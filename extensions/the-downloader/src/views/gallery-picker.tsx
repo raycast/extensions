@@ -16,10 +16,11 @@ import {
   GalleryItem,
   GalleryItemKind,
   GalleryListing,
+  GalleryMedia,
   PickNotice,
   canOpenItem,
   downloadTitle,
-  emptyNotice,
+  gallerySelection,
   listingFailure,
   listingNotes,
   onceUntilLeft,
@@ -44,6 +45,7 @@ export type GalleryPick = {
 
 type GalleryPickerProps = {
   url: string;
+  media: GalleryMedia;
   binaryPath: string;
   /** Most items listed (`galleryPickLimit`). */
   limit: number;
@@ -101,7 +103,7 @@ export function GalleryPicker(props: GalleryPickerProps) {
           setPhase({ status: "listed", url, listing });
           // Why the list stopped early is too long for the section's subtitle: said once, here.
           const stopped = stoppedEarly(listing, loginHint);
-          if (stopped) {
+          if (stopped && gallerySelection(listing, props.media, loginHint).items.length) {
             void showToast({
               style: Toast.Style.Failure,
               title: stopped.title,
@@ -122,14 +124,9 @@ export function GalleryPicker(props: GalleryPickerProps) {
   }
   useEffect(() => listing.current?.attach(), []);
 
-  const notice =
-    phase.status === "failed"
-      ? phase.notice
-      : phase.status === "listed"
-        ? emptyNotice(phase.listing, loginHint)
-        : undefined;
-  // A notice stands in for the items (a site block shows none of what it got), so nothing can be picked then.
-  const items = phase.status === "listed" && !notice ? phase.listing.items : [];
+  const selection = phase.status === "listed" ? gallerySelection(phase.listing, props.media, loginHint) : undefined;
+  const notice = phase.status === "failed" ? phase.notice : selection?.notice;
+  const items = selection?.items ?? [];
   const picked = items.filter((item) => selected.has(item.index));
 
   const toggle = (item: GalleryItem) => {
@@ -191,7 +188,11 @@ export function GalleryPicker(props: GalleryPickerProps) {
   return (
     <Grid columns={5} navigationTitle={navigationTitle} searchBarPlaceholder="Filter items by name">
       <Grid.Section
-        title={phase.status === "listed" ? sectionTitle(phase.listing) : undefined}
+        title={
+          phase.status === "listed"
+            ? `${props.media === "all" ? "" : `${items.length} of `}${sectionTitle(phase.listing)}`
+            : undefined
+        }
         subtitle={notes.join(" · ") || undefined}
       >
         {items.map((item) => {

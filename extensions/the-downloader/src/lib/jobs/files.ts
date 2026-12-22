@@ -162,6 +162,7 @@ type JobSpecBase = {
 };
 export type VideoJobSpec = JobSpecBase & {
   kind: "video";
+  gif?: boolean;
   binaryPath: string;
   options: Omit<
     VideoDownloadArgs,
@@ -265,6 +266,14 @@ export function isLiveSpec(spec: JobSpec): spec is VideoJobSpec & { options: { l
 export function isPausableSpec(spec: JobSpec): boolean {
   return (spec.kind === "video" && !isLiveSpec(spec)) || spec.kind === "gallery" || spec.kind === "file";
 }
+
+export function discardGifWork(dir: string): void {
+  try {
+    fs.rmSync(path.join(dir, "gif"), { recursive: true, force: true });
+  } catch {
+    return;
+  }
+}
 export const JOB_KINDS = ["video", "gallery", "website", "thumbnail", "transcript", "file"] as const;
 
 export type GalleryValue = { files: number };
@@ -333,7 +342,8 @@ export type JobError = {
   step?: LocalStep;
   /**
    * FinishError, and an InterruptedError of a recording that could not be finished after its worker died: the files
-   * that hold the recording, left where they are.
+   * that hold the recording, left where they are. An AbortError of a recording saved in parts: the finished parts,
+   * which a discard leaves in their folder.
    */
   kept?: string[];
 };

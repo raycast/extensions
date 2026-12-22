@@ -99,6 +99,8 @@ export type DownloadSnapshot = DownloadInit & {
   listTotal?: number;
   /** Bytes of the playlist's videos that are already done. */
   finishedBytes?: number;
+  /** Size of the saved file when it was made from the download rather than downloaded (a GIF). */
+  convertedBytes?: number;
   /** A clip is being cut: ffmpeg fetches it and reports no progress until it's done. */
   cutting?: boolean;
   /** Files saved so far (gallery-dl), or the videos a playlist saved. */
@@ -146,8 +148,13 @@ function pushSample(samples: number[], value: number): number[] {
   return halved;
 }
 
-/** Sum of every stream size yt-dlp has announced so far, over all of a playlist's videos. */
+/** The download's size: the converted file's, or what was fetched. */
 export function knownTotalBytes(s: DownloadSnapshot): number | undefined {
+  return s.convertedBytes ?? fetchedBytes(s);
+}
+
+/** Sum of every stream size yt-dlp has announced so far, over all of a playlist's videos. */
+export function fetchedBytes(s: DownloadSnapshot): number | undefined {
   const sizes = s.streamBytes.filter((b): b is number => typeof b === "number");
   const finished = s.finishedBytes ?? 0;
   return sizes.length > 0 || finished > 0 ? sizes.reduce((a, b) => a + b, finished) : undefined;
@@ -418,6 +425,11 @@ export class DownloadSession {
     this.update({ stage: "download", detail }, true);
   }
 
+  /** The saved file was converted from the download: its own size is the one to show. */
+  converted(bytes: number) {
+    this.update({ convertedBytes: bytes }, true);
+  }
+
   /** `items` and `folder` are for a playlist: how many videos it saved, and the folder they went into. */
   succeed(
     result: { filePath?: string; title?: string; message?: string; items?: number; folder?: string },
@@ -443,9 +455,15 @@ export class DownloadSession {
     );
   }
 
-  fail(result: { title?: string; message?: string; cancelled?: boolean }, now = Date.now()) {
+  /** `items` and `folder` are for a discarded recording: the parts it had saved, and their folder. */
+  fail(
+    result: { title?: string; message?: string; cancelled?: boolean; items?: number; folder?: string },
+    now = Date.now(),
+  ) {
     this.update(
       {
+        ...(result.items !== undefined ? { items: result.items } : {}),
+        ...(result.folder ? { folder: result.folder } : {}),
         status: result.cancelled ? "cancelled" : "failed",
         eta: undefined,
         finishedAt: now,

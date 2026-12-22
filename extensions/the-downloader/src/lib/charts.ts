@@ -1,5 +1,5 @@
 import path from "node:path";
-import { DownloadKind, DownloadSnapshot, Stage, knownTotalBytes, stagesFor } from "./download-session.js";
+import { DownloadKind, DownloadSnapshot, Stage, fetchedBytes, knownTotalBytes, stagesFor } from "./download-session.js";
 import {
   clockTime,
   formatBitrate,
@@ -95,7 +95,7 @@ const mean = (samples: number[]) =>
 
 /** Bytes over the time progress was actually flowing, so preparing and merging don't drag it down. */
 function averageSpeed(s: DownloadSnapshot): number | undefined {
-  const total = knownTotalBytes(s);
+  const total = fetchedBytes(s);
   const { firstProgressAt: first, lastProgressAt: last } = s;
   if (total !== undefined && first !== undefined && last !== undefined && last - first >= 500) {
     return total / ((last - first) / 1000);
@@ -160,11 +160,11 @@ function ring(s: DownloadSnapshot, now: number, accent: string): string {
     bigColor = theme.red;
     small = "see details below";
   } else if (s.status === "cancelled" && s.live) {
-    // A recording discarded, or a wait cancelled: nothing was kept.
+    // A recording discarded, or a wait cancelled: nothing was kept but the parts already saved.
     big = "Cancelled";
     bigSize = 26;
     bigColor = theme.muted;
-    small = "nothing saved";
+    small = s.items > 0 ? `${plural(s.items, "part")} kept` : "nothing saved";
   } else if (s.status === "cancelled") {
     if (s.percent !== undefined && !noun) arcs = arc(s.percent / 100, theme.muted, 0.6);
     big = "Stopped";
@@ -441,7 +441,11 @@ function chartCard(s: DownloadSnapshot, accent: string, now: number): string {
       theme.text,
     );
   } else if (s.status === "cancelled" && s.live) {
-    body = messageCard(s.resultTitle ?? "Cancelled", "Nothing was saved.", theme.muted);
+    body = messageCard(
+      s.resultTitle ?? "Cancelled",
+      (s.items > 0 && s.resultMessage) || "Nothing was saved.",
+      theme.muted,
+    );
   } else if (s.status === "cancelled") {
     body = messageCard("Stopped", "The download was stopped before it finished.", theme.muted);
   } else if (s.status === "running" && s.live?.phase === "waiting") {

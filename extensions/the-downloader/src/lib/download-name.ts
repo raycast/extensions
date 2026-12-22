@@ -24,19 +24,27 @@ export const MAX_NAME_BYTES = 200;
 export function safeFileName(text: string, fallback = "file"): string {
   const raw = text.replace(INVISIBLE, "");
   const ext = path.extname(raw);
-  let stem = raw
-    .slice(0, raw.length - ext.length)
+  let safeExt = ext.replace(UNSAFE, "").replace(/\s+/g, "").toLowerCase();
+  // An extension is a dot and a few characters; anything longer is part of the name.
+  if (safeExt.length > 16 || safeExt === ".") safeExt = "";
+  return `${safeStem(raw.slice(0, raw.length - ext.length), MAX_NAME_BYTES - Buffer.byteLength(safeExt)) || fallback}${safeExt}`;
+}
+
+/** `text` as a safe folder name. It has no extension: a dot in it (`Team A vs. Team B`) is part of the name. */
+export function safeFolderName(text: string, fallback = "folder"): string {
+  return safeStem(text.replace(INVISIBLE, ""), MAX_NAME_BYTES) || fallback;
+}
+
+function safeStem(text: string, maxBytes: number): string {
+  let stem = text
     .replace(UNSAFE, " ")
     .replace(/\s+/g, " ")
     .trim()
     .replace(/^[. ]+|[. ]+$/g, "");
-  let safeExt = ext.replace(UNSAFE, "").replace(/\s+/g, "").toLowerCase();
-  // An extension is a dot and a few characters; anything longer is part of the name.
-  if (safeExt.length > 16 || safeExt === ".") safeExt = "";
   // Cut on a code point, within the bytes a file name may have.
-  while (stem && Buffer.byteLength(stem + safeExt, "utf8") > MAX_NAME_BYTES) stem = [...stem].slice(0, -1).join("");
+  while (stem && Buffer.byteLength(stem, "utf8") > maxBytes) stem = [...stem].slice(0, -1).join("");
   // Windows keeps these names for devices, whatever the extension.
-  return `${safeDeviceName(stem) || fallback}${safeExt}`;
+  return safeDeviceName(stem);
 }
 
 /** A link's last path segment, decoded; "" when it has none. */

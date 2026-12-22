@@ -23,7 +23,18 @@
  */
 const SITE_DEFAULT_AUDIO = "[language_preference>0]";
 
-export function videoFormatSelector(quality: string, container: string): string {
+const VIDEO_CODECS = [
+  { value: "h264", title: "H.264", pattern: /^(avc1|avc3|h264)/ },
+  { value: "hevc", title: "HEVC (H.265)", pattern: /^(hev1|hvc1|hevc|h265)/ },
+  { value: "vp9", title: "VP9", pattern: /^(vp9|vp09)/ },
+  { value: "av1", title: "AV1", pattern: /^(av01|av1)/ },
+];
+
+export function videoCodecs(container: string) {
+  return VIDEO_CODECS.filter(({ value }) => container !== "webm" || value === "vp9" || value === "av1");
+}
+
+export function videoFormatSelector(quality: string, container: string, codec?: string): string {
   const cap = quality === "1080" || quality === "720" || quality === "480" ? `[height<=${quality}]` : "";
   const stem = quality === "smallest" ? "worst" : "best";
   const v = `${stem}video${cap}`;
@@ -33,14 +44,18 @@ export function videoFormatSelector(quality: string, container: string): string 
     (stem === "worst" ? [`${SITE_DEFAULT_AUDIO}${audioFilter}`, audioFilter] : [audioFilter])
       .map((filter) => `${v}${videoFilter}+${stem}audio${filter}`)
       .join("/");
-  if (container === "mp4") {
-    // H.264+AAC first, then a progressive H.264 file, then any best streams.
-    return `${merged("[vcodec^=avc1]", "[ext=m4a]")}/${stem}${cap}[vcodec^=avc1]/${merged("", "")}/${stem}${cap}`;
+  const preferred = videoCodecs(container).find(({ value }) => value === codec);
+  const audio = container === "mp4" ? "[ext=m4a]" : container === "webm" ? "[ext=webm]" : "";
+  const automatic = container === "mp4" ? "[vcodec^=avc1]" : container === "webm" ? "[ext=webm]" : "";
+  const alternatives: string[] = [];
+  if (preferred) {
+    const filter = `[vcodec~='${preferred.pattern.source}']`;
+    alternatives.push(merged(filter, audio), `${stem}${cap}${filter}`);
+    if (audio) alternatives.push(merged(filter, ""));
   }
-  if (container === "webm") {
-    return `${merged("[ext=webm]", "[ext=webm]")}/${stem}${cap}[ext=webm]/${merged("", "")}/${stem}${cap}`;
-  }
-  return `${merged("", "")}/${stem}${cap}`;
+  if (automatic) alternatives.push(merged(automatic, audio), `${stem}${cap}${automatic}`);
+  alternatives.push(merged("", ""), `${stem}${cap}`);
+  return alternatives.join("/");
 }
 
 /**
@@ -54,10 +69,11 @@ export function composeVideoFormat(o: {
   mediaType: "video" | "audio";
   quality: string;
   container: string;
+  codec?: string;
   audioFormat: string;
 }): string {
   if (o.mediaType === "audio") {
     return `bestaudio#${o.audioFormat}`;
   }
-  return `${videoFormatSelector(o.quality, o.container)}#${o.container}`;
+  return `${videoFormatSelector(o.quality, o.container, o.codec)}#${o.container}`;
 }

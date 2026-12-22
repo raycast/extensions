@@ -227,7 +227,7 @@ export function clampFiletype(source: SourceType, current: Filetype, audioPrefer
 export function filetypeGuidance(source: SourceType): string {
   switch (source) {
     case "gallery":
-      return "Image gallery — Image downloads every image with gallery-dl. Video and Audio are offered when yt-dlp finds a video at the link.";
+      return "Under Image, use Gallery Media to download all files, just images or just videos. Choose Pick Items to select individual files.";
     case "webpage":
       return "Not a known media site — it will be saved as a webpage with monolith. If it hosts a video, choose Video or Audio to try yt-dlp. If the link is a file, choose File.";
     case "file":

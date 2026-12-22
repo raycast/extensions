@@ -198,7 +198,7 @@ export function paintRecordingSettledElsewhere(
 
 /** Paint a recording's end on its toast: the saved file, the files kept, a failure to copy, or a cancel. */
 export function paintRecordingOutcome(toast: Toast, outcome: JobOutcome, folder: string): void {
-  const { status, title, message, filePath } = outcome;
+  const { status, title, message, filePath, list, kept } = outcome;
   toast.style = status === "done" ? Toast.Style.Success : Toast.Style.Failure;
   toast.title = title;
   toast.message = message;
@@ -206,13 +206,14 @@ export function paintRecordingOutcome(toast: Toast, outcome: JobOutcome, folder:
   if (status === "done") {
     toast.primaryAction = {
       title: "Open Folder",
-      onAction: () => (filePath ? showInFinder(filePath) : open(folder)),
+      onAction: () => (filePath ? showInFinder(filePath) : open(list?.folder ?? folder)),
     };
     if (filePath) toast.secondaryAction = { title: "Open File", onAction: () => open(filePath) };
   } else if (status === "cancelled") {
-    toast.primaryAction = undefined;
-  } else if (title === "Recording Kept") {
-    toast.primaryAction = { title: "Open Folder", onAction: () => open(folder) };
+    toast.primaryAction = list ? { title: "Open Folder", onAction: () => open(list.folder) } : undefined;
+  } else if (kept) {
+    // Shown in Finder, not opened by folder: a part's file is in a hidden one.
+    toast.primaryAction = { title: "Open Folder", onAction: () => showInFinder(kept) };
   } else {
     toast.primaryAction = message ? { title: "Copy Error", onAction: () => Clipboard.copy(message) } : undefined;
   }

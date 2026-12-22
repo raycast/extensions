@@ -153,6 +153,8 @@ export type RecordingParts = {
   phase: LivePhase;
 };
 
+export const LIVE_PART_MINUTES = [5, 10, 15, 30, 60];
+
 /**
  * The recording a form state or a Fast Download start asks for. A stream that has not started is waited for; from
  * the start only where `offersFromStart` allows it; the length limit as the preference says.
@@ -165,6 +167,7 @@ export function recordingParts(o: {
   container: string;
   audioFormat: string;
   fromStart?: boolean;
+  partMinutes?: number;
   maxSeconds?: number;
   ffmpegPath: string;
   title?: string;
@@ -173,7 +176,8 @@ export function recordingParts(o: {
   fileName?: FileName;
 }): RecordingParts {
   const live: LiveOptions = {};
-  if (o.fromStart && offersFromStart(o.url)) live.fromStart = true;
+  if (!o.audio && o.partMinutes && LIVE_PART_MINUTES.includes(o.partMinutes)) live.segmentSeconds = o.partMinutes * 60;
+  else if (o.fromStart && offersFromStart(o.url)) live.fromStart = true;
   if (o.status === "upcoming") live.wait = { min: LIVE_WAIT_RANGE_SEC.min, max: LIVE_WAIT_RANGE_SEC.max };
   if (o.maxSeconds !== undefined) live.maxSeconds = o.maxSeconds;
   return {

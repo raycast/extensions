@@ -1,5 +1,6 @@
 import { Format, Video } from "../types.js";
 import { formatBytes } from "./format.js";
+import { videoCodecs } from "./video-format.js";
 
 // What each Quality choice will actually fetch, estimated from the formats yt-dlp
 // listed for the URL. Mirrors `videoFormatSelector`: yt-dlp lists formats worst
@@ -46,27 +47,52 @@ function pick(formats: Format[], keep: (f: Format) => boolean, best: boolean): F
 }
 
 /** The formats `videoFormatSelector(quality, container)` would resolve to, or undefined when nothing matches. */
-export function selectFormats(video: Video, quality: QualityValue, container: string): Format[] | undefined {
+export function selectFormats(
+  video: Video,
+  quality: QualityValue,
+  container: string,
+  codec?: string,
+  language?: string,
+): Format[] | undefined {
   const formats = video.formats ?? [];
   const cap = quality === "1080" || quality === "720" || quality === "480" ? Number(quality) : undefined;
   const best = quality !== "smallest";
   const fits = (f: Format) => cap === undefined || (heightOf(f) ?? Infinity) <= cap;
   const videoOnly = (f: Format) => hasVideo(f) && !hasAudio(f) && fits(f);
-  const audioOnly = (f: Format) => hasAudio(f) && !hasVideo(f);
-  const progressive = (f: Format) => hasVideo(f) && hasAudio(f) && fits(f);
+  const audioOnly = (item: Format) => hasAudio(item) && !hasVideo(item) && (!language || item.language === language);
+  const progressive = (item: Format) => !language && hasVideo(item) && hasAudio(item) && fits(item);
   const avc = (f: Format) => f.vcodec.startsWith("avc1");
+  const audio = (extension?: string) => {
+    const matches = (item: Format) => audioOnly(item) && (!extension || item.ext === extension);
+    if (!best) {
+      const original = formats.find((item) => matches(item) && (item.language_preference ?? 0) > 0);
+      if (original) return original;
+    }
+    return pick(formats, matches, best);
+  };
 
   const merged = (v?: Format, a?: Format) => (v && a ? [v, a] : undefined);
   const single = (f?: Format) => (f ? [f] : undefined);
+
+  const preferred = videoCodecs(container).find(({ value }) => value === codec);
+  if (preferred) {
+    const extension = container === "mp4" ? "m4a" : container === "webm" ? "webm" : undefined;
+    const stream = pick(formats, (item) => videoOnly(item) && preferred.pattern.test(item.vcodec), best);
+    const selected =
+      merged(stream, audio(extension)) ??
+      single(pick(formats, (item) => progressive(item) && preferred.pattern.test(item.vcodec), best)) ??
+      merged(stream, audio());
+    if (selected) return selected;
+  }
 
   if (container === "mp4") {
     return (
       merged(
         pick(formats, (f) => videoOnly(f) && avc(f), best),
-        pick(formats, (f) => audioOnly(f) && f.ext === "m4a", best),
+        audio("m4a"),
       ) ??
       single(pick(formats, (f) => progressive(f) && avc(f), best)) ??
-      merged(pick(formats, videoOnly, best), pick(formats, audioOnly, best)) ??
+      merged(pick(formats, videoOnly, best), audio()) ??
       single(pick(formats, progressive, best))
     );
   }
@@ -75,20 +101,45 @@ export function selectFormats(video: Video, quality: QualityValue, container: st
     return (
       merged(
         pick(formats, (f) => videoOnly(f) && webm(f), best),
-        pick(formats, (f) => audioOnly(f) && webm(f), best),
+        audio("webm"),
       ) ??
       single(pick(formats, (f) => progressive(f) && webm(f), best)) ??
-      merged(pick(formats, videoOnly, best), pick(formats, audioOnly, best)) ??
+      merged(pick(formats, videoOnly, best), audio()) ??
       single(pick(formats, progressive, best))
     );
   }
-  return (
-    merged(pick(formats, videoOnly, best), pick(formats, audioOnly, best)) ?? single(pick(formats, progressive, best))
-  );
+  return merged(pick(formats, videoOnly, best), audio()) ?? single(pick(formats, progressive, best));
 }
 
-export function estimateQuality(video: Video, quality: QualityValue, container: string): Estimate {
-  const selected = selectFormats(video, quality, container);
+/**
+ * What a preferred codec adds to the file name (` [AV1]`), so the download isn't skipped as the one already saved in
+ * another codec. Nothing when Auto fetches the same formats (the codec is Auto's own choice, or the site doesn't have
+ * it): that is the same file. Without the formats it can't be told which codec comes: ` [Prefer AV1]`.
+ */
+export function codecSuffix(
+  video: Video | undefined,
+  quality: QualityValue,
+  container: string,
+  codec: string,
+  language?: string,
+): string {
+  const preferred = videoCodecs(container).find(({ value }) => value === codec);
+  if (!preferred) return "";
+  const name = preferred.title.replace(/ \(.*\)$/, "");
+  const selected = video && selectFormats(video, quality, container, codec, language);
+  if (!video || !selected) return ` [Prefer ${name}]`;
+  const ids = (formats: Format[] | undefined) => formats?.map((format) => format.format_id).join("+");
+  return ids(selected) === ids(selectFormats(video, quality, container, undefined, language)) ? "" : ` [${name}]`;
+}
+
+export function estimateQuality(
+  video: Video,
+  quality: QualityValue,
+  container: string,
+  codec?: string,
+  language?: string,
+): Estimate {
+  const selected = selectFormats(video, quality, container, codec, language);
   if (!selected) return {};
   const heights = selected.map(heightOf).filter((h): h is number => h !== undefined);
   const sizes = selected.map((f) => sizeOf(f, video.duration));

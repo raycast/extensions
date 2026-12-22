@@ -56,7 +56,7 @@ export function finishSession(session: DownloadSession, outcome: JobOutcome, fin
   if (status === "done") {
     session.succeed({ filePath: outcome.filePath || undefined, title, message, ...outcome.list }, finishedAt);
   } else {
-    session.fail({ title, message, cancelled: status === "cancelled" }, finishedAt);
+    session.fail({ title, message, cancelled: status === "cancelled", ...outcome.list }, finishedAt);
   }
 }
 

@@ -9,6 +9,7 @@ import {
   Icon,
   Keyboard,
   Toast,
+  confirmAlert,
   environment,
   getPreferenceValues,
   open,
@@ -46,7 +47,7 @@ import {
   saveModeLabel,
   supportedFiletypes,
 } from "../lib/filetype.js";
-import { composeVideoFormat } from "../lib/video-format.js";
+import { composeVideoFormat, videoCodecs } from "../lib/video-format.js";
 import {
   LiveStreamError,
   PlaylistInfo,
@@ -60,6 +61,7 @@ import {
   playlistTemplateIn,
 } from "../lib/ytdlp.js";
 import {
+  LIVE_PART_MINUTES,
   LIVE_TEXT,
   alreadyRecordingMessage,
   liveLimitText,
@@ -115,6 +117,8 @@ import {
 import { SPONSOR_CUTS, parseSponsorCut } from "../lib/sponsorblock.js";
 import { ensureFreshTools, hintOutdatedTool } from "../lib/tool-updates.js";
 import { GalleryDownloadError, isLoginRequiredError } from "../lib/gallerydl.js";
+import { listGallery } from "../lib/gallery-list.js";
+import { GalleryMedia, PickNotice, gallerySelection, listingFailure } from "../lib/gallery-pick.js";
 import { resolveBrowser } from "../lib/browsers.js";
 import { AbortError, errorSummary, isNoMediaError } from "../lib/run.js";
 import { ABOUT_URL, SUPPORTED_SITES_URL } from "../lib/docs.js";
@@ -157,7 +161,14 @@ import { useJobCounts } from "../lib/jobs/use-running-jobs.js";
 import { markSettledAfter, videoJob } from "../lib/jobs/video-job.js";
 import { entryFromSnapshot, recordDownload } from "../lib/history.js";
 import { LinkedFile, linkedFileTitle, linkedFilesNote, loadLinkedFiles } from "../lib/linked-files.js";
-import { QUALITY_VALUES, QualityValue, estimateQuality, maxHeight, qualityTitle } from "../lib/estimate.js";
+import {
+  QUALITY_VALUES,
+  QualityValue,
+  codecSuffix,
+  estimateQuality,
+  maxHeight,
+  qualityTitle,
+} from "../lib/estimate.js";
 import { formatCount, qualityName } from "../lib/media-info.js";
 import { formatClock, plural, progressMessage } from "../lib/format.js";
 import { transcriptJobTools } from "../transcript.js";
@@ -406,12 +417,16 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   const backgroundLine = countsLine(jobCounts);
 
   const [url, setUrl] = useState(initialUrl);
+  const [partMinutes, setPartMinutes] = useState("0");
   const [pickedFiletype, setFiletype] = useState<Filetype>(() =>
     isValidUrl(initialUrl) ? defaultFiletype(detectSource(initialUrl), audioPreferred) : "video",
   );
   const [filetypeTouched, setFiletypeTouched] = useState(false);
   // Controlled so the Quality size estimates follow the chosen container.
   const [container, setContainer] = useState<string>(prefs.videoContainer);
+  const [codec, setCodec] = useState("auto");
+  const [audioLanguage, setAudioLanguage] = useState("");
+  const [galleryMedia, setGalleryMedia] = useState<GalleryMedia>("all");
   const [quality, setQuality] = useState<string>(prefs.videoQuality);
   const [exactFormat, setExactFormat] = useState("auto");
   const [destination, setDestination] = useState([downloadPath]);
@@ -420,6 +435,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   const [saveMode, setSaveMode] = useState<string>(prefs.webpageSaveMode);
   // Controlled so a mistyped time shows under the field, and so a new link starts without the last one's clip.
   const [clipText, setClipText] = useState(initialClip ?? "");
+  const [saveAsGif, setSaveAsGif] = useState(false);
   const [videoNumbersText, setVideoNumbersText] = useState("");
   const [refresh, setRefresh] = useState(0);
   const [editingUrl, setEditingUrl] = useState(false);
@@ -446,6 +462,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   const copyingMediaUrl = useRef(false);
   const mediaUrlAbortable = useRef<AbortController | null>(null);
   useEffect(() => () => mediaUrlAbortable.current?.abort(), []);
+  const galleryListing = useRef<AbortController | null>(null);
 
   /**
    * Wire an AbortController to a toast and the download view: returns the
@@ -877,13 +894,20 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       ? ["These options were checked against this link.", unavailableNote].filter(Boolean).join(" ")
       : filetypeGuidance(source);
 
+  const soundtracks = metaReady && video && !playlistLink ? audioLanguages(video) : [];
+  const soundtrack = (code: unknown) => soundtracks.find((track) => track.code === code) ?? soundtracks[0];
+  const language = soundtrack(audioLanguage)?.code;
   // A playlist's sizes can't be told from its first video.
+  const codecs = videoCodecs(container);
+  const preferred = recording ? undefined : codecs.find(({ value }) => value === codec);
   const estimates =
     metaReady && video && !asPlaylist
-      ? (Object.fromEntries(QUALITY_VALUES.map((q) => [q, estimateQuality(video, q, container)])) as Record<
-          QualityValue,
-          ReturnType<typeof estimateQuality>
-        >)
+      ? (Object.fromEntries(
+          QUALITY_VALUES.map((choice) => [
+            choice,
+            estimateQuality(video, choice, container, preferred?.value, language),
+          ]),
+        ) as Record<QualityValue, ReturnType<typeof estimateQuality>>)
       : undefined;
 
   // Part of one video, or a caption track of it: neither applies to a whole playlist.
@@ -899,20 +923,64 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     ? parseVideoNumbers(videoNumbersText, playlistTotal)
     : { items: [] as number[], error: undefined };
   const tracks = metaReady && video && !playlistLink ? subtitleTracks(video) : [];
-  // The soundtracks of a video that has several (dubbed audio); empty for the usual single one.
-  const soundtracks = metaReady && video && !playlistLink ? audioLanguages(video) : [];
 
   const toMarkdownFolder = filetype === "website" && isMarkdownMode(saveMode) && markdownPath !== downloadPath;
   const selectedFolder = toMarkdownFolder ? noteDestination : destination;
   const formats = metaReady && video && !asPlaylist ? getVideoFormats(video) : [];
+  const gifOffered =
+    filetype === "video" && metaReady && !!video && isSingleVideo(video) && !playlistLink && !liveStatus;
+  const gifSelected = gifOffered && saveAsGif;
+
+  function selectedFormat(type: Filetype, values: Form.Values) {
+    const gif = type === "video" && gifOffered && Boolean(values.saveAsGif ?? saveAsGif);
+    const target = String(values.container ?? container);
+    const exact =
+      type === "video" && !playlistLink && !recording && !gif && prefs.exactFormatSelection
+        ? formats.find((item) => getFormatValue(item) === values.exactFormat)
+        : undefined;
+    const preference =
+      type === "video" && !recording && !gif && !exact
+        ? videoCodecs(target).find(({ value }) => value === (values.codec ?? codec))
+        : undefined;
+    const format = exact
+      ? getFormatValue(exact)
+      : composeVideoFormat({
+          mediaType: type === "audio" ? "audio" : "video",
+          quality: String(values.quality ?? quality),
+          container: target,
+          codec: preference?.value,
+          audioFormat: String(values.audioFmt ?? prefs.audioFormat),
+        });
+    return { format, exact, preference, gif };
+  }
 
   // Copy Media URL: for one video whose details are in, as Video or Audio (not a playlist, a gallery's pictures or a
   // webpage). A live stream gives its stream's address; one that hasn't started or has just ended has none yet.
   const mediaUrlOffered =
-    metaReady && !!video && mediaFiletype && !playlistLink && liveStatus !== "upcoming" && liveStatus !== "ended";
+    !gifSelected &&
+    metaReady &&
+    !!video &&
+    mediaFiletype &&
+    !playlistLink &&
+    liveStatus !== "upcoming" &&
+    liveStatus !== "ended";
 
-  // Pick Items: the files of a gallery link that gallery-dl downloads, chosen one by one (Download takes them all).
   const galleryPickOffered = validUrl && source === "gallery" && filetype === "image" && !missingTool;
+  useEffect(() => () => galleryListing.current?.abort(), [url, filetype, galleryMedia]);
+  function linkChanged(link: string) {
+    if (link === normalizeUrl(url)) return false;
+    void showToast({
+      style: Toast.Style.Failure,
+      title: "The Link Changed",
+      message: "Check the options and try again.",
+    });
+    return true;
+  }
+
+  function selectedGalleryMedia(values: Form.Values): GalleryMedia {
+    const media = values.galleryMedia;
+    return media === "all" || media === "image" || media === "video" ? media : galleryMedia;
+  }
 
   const urlError = spotifyLink
     ? SPOTIFY_REFUSAL.title
@@ -940,7 +1008,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       // Back to the running download's live view: a new toast here would replace
       // its progress toast, the only Stop control left once the view was closed.
       if (activeSession.current) push(<DownloadView session={activeSession.current} />);
-      else await showToast({ style: Toast.Style.Failure, title: "A download is already running" });
+      else if (!galleryListing.current)
+        await showToast({ style: Toast.Style.Failure, title: "A download is already running" });
       return;
     }
     const rawUrl = String(values.url ?? "").trim();
@@ -957,6 +1026,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     // treats a bare host as a local file path).
     const submitUrl = normalizeUrl(rawUrl);
     const ft = values.filetype as Filetype;
+    if ((ft === "image" || ft === "video" || ft === "audio") && linkChanged(submitUrl)) return;
     if ((ft === "video" || ft === "audio") && clipText.trim() && (asPlaylist || isYouTubeListUrl(submitUrl))) {
       await showToast({
         style: Toast.Style.Failure,
@@ -1017,16 +1087,53 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       return;
     }
 
+    // Save as GIF is hidden while the details are read again (after a tool update): without this the whole video would
+    // be saved instead.
+    if (ft === "video" && saveAsGif && shouldFetchMeta && metaLoading) {
+      await showToast({ style: Toast.Style.Failure, title: "Still reading the video's details…" });
+      return;
+    }
+
     submitInFlight.current = true;
     try {
-      let bytes: number | undefined;
-      if (ft === "video" && estimates && !recording && !clipText.trim() && submitUrl === normalizeUrl(url)) {
-        if (values.exactFormat && values.exactFormat !== "auto") {
-          const format = formats.find((item) => getFormatValue(item) === values.exactFormat);
-          bytes = format?.filesize ?? format?.filesize_approx;
-        } else {
-          bytes = estimates[String(values.quality ?? quality) as QualityValue]?.bytes;
+      const wantsGif = ft === "video" && Boolean(values.saveAsGif ?? gifSelected);
+      if (wantsGif) {
+        if (!gifOffered) {
+          await showToast({ style: Toast.Style.Failure, title: "Check the Video Before Saving a GIF" });
+          return;
         }
+        const seconds = (clip?.end ?? video?.duration ?? 0) - (clip?.start ?? 0);
+        if (seconds <= 0 || seconds > 30) {
+          const proceed = await confirmAlert({
+            title: "Save a Long GIF?",
+            message:
+              "A GIF can be much larger than the video. Use Clip for a shorter animation, or continue with this selection.",
+            primaryAction: { title: "Save GIF" },
+            dismissAction: { title: "Go Back" },
+          });
+          if (!proceed) return;
+        }
+      }
+      let bytes: number | undefined;
+      if (
+        ft === "video" &&
+        !wantsGif &&
+        video &&
+        estimates &&
+        !recording &&
+        !clipText.trim() &&
+        submitUrl === normalizeUrl(url)
+      ) {
+        const { exact, preference } = selectedFormat(ft, values);
+        bytes = exact
+          ? (exact.filesize ?? exact.filesize_approx)
+          : estimateQuality(
+              video,
+              String(values.quality ?? quality) as QualityValue,
+              String(values.container ?? container),
+              preference?.value,
+              soundtrack(values.audioLanguage ?? language)?.code,
+            ).bytes;
       }
       const issue = await destinationIssue(folder, bytes, markdown);
       // A recording grows for hours: it needs room to start with (the worker saves it below the same floor).
@@ -1059,7 +1166,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     if (missingTool) return;
     if (submitInFlight.current) {
       if (activeSession.current) push(<DownloadView session={activeSession.current} />);
-      else await showToast({ style: Toast.Style.Failure, title: "A download is already running" });
+      else if (!galleryListing.current)
+        await showToast({ style: Toast.Style.Failure, title: "A download is already running" });
       return;
     }
     const rawUrl = String(values.url ?? "").trim();
@@ -1068,6 +1176,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       return;
     }
     const link = normalizeUrl(rawUrl);
+    if (linkChanged(link)) return;
     const browser = resolveBrowser(prefs.cookiesFromBrowser, prefs.cookiesFromBrowserCustom);
     if (browser.warning) {
       await showToast({
@@ -1092,6 +1201,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     push(
       <GalleryPicker
         url={link}
+        media={selectedGalleryMedia(values)}
         binaryPath={getGalleryDlPath()}
         limit={galleryPickLimit()}
         sleepRequest={galleryLimits().sleepRequest}
@@ -1401,10 +1511,6 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         title: "Downloading Gallery",
         message: pick ? `0 of ${pick.items.length} picked files` : "0 files",
       });
-      // A pick downloads the link its listing read (a short link's target): the short link, with linked galleries
-      // left out, would save nothing.
-      const galleryUrl = pick?.url ?? submitUrl;
-
       if (browser.warning) {
         toast.style = Toast.Style.Failure;
         toast.title = "Cookies from Browser";
@@ -1413,6 +1519,49 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         return;
       }
 
+      const loginHint = galleryLoginHint(browser.label);
+      const media = selectedGalleryMedia(values);
+      if (!pick && media !== "all") {
+        const showFailure = (failure: PickNotice) => {
+          toast.style = Toast.Style.Failure;
+          toast.title = failure.title;
+          toast.message = failure.text;
+          toast.primaryAction =
+            failure.kind === "login"
+              ? { title: "Open Extension Preferences", onAction: openExtensionPreferences }
+              : undefined;
+        };
+        const limit = galleryPickLimit();
+        toast.title = "Listing Gallery Files";
+        toast.message = `Checking up to ${limit} items`;
+        const controller = new AbortController();
+        galleryListing.current = controller;
+        toast.primaryAction = { title: "Stop Download", onAction: () => controller.abort() };
+        try {
+          const result = await listGallery(getGalleryDlPath(), submitUrl, {
+            limit,
+            sleepRequest: galleryLimits().sleepRequest,
+            cookiesFromBrowser: browser.spec || undefined,
+            idleMs: getIdleTimeoutMs(),
+            signal: controller.signal,
+          });
+          if (controller.signal.aborted) throw new AbortError();
+          const { items, notice } = gallerySelection(result.listing, media, loginHint);
+          const failure = result.listing.error ? listingFailure(result.listing.error, loginHint) : notice;
+          if (failure) return showFailure(failure);
+          pick = { url: result.url, items: items.map((item) => item.index) };
+          toast.title = "Downloading Gallery";
+          toast.message = `0 of ${pick.items.length} matching files`;
+        } catch (error) {
+          if (error instanceof AbortError) failToast(toast, error);
+          else
+            showFailure(listingFailure({ message: error instanceof Error ? error.message : String(error) }, loginHint));
+          return;
+        } finally {
+          galleryListing.current = null;
+        }
+      }
+      const galleryUrl = pick?.url ?? submitUrl;
       const session = openSession({ kind: "gallery", url: galleryUrl, folder }, false);
       const signal = startAbortable(toast, session);
       let job: { runId: string; dir: string } | undefined;
@@ -1433,7 +1582,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               ...(pick ? { items: pick.items } : {}),
             },
             titles: { done: "Gallery Downloaded", failed: "Download Failed" },
-            loginHint: galleryLoginHint(browser.label),
+            loginHint,
           }),
           {
             stopSignal: signal,
@@ -1549,22 +1698,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     }
 
     // video or audio → yt-dlp.
-    const format =
-      ft === "audio"
-        ? composeVideoFormat({
-            mediaType: "audio",
-            quality: "best",
-            container: "mp4",
-            audioFormat: String(values.audioFmt ?? prefs.audioFormat),
-          })
-        : values.exactFormat && values.exactFormat !== "auto"
-          ? String(values.exactFormat)
-          : composeVideoFormat({
-              mediaType: "video",
-              quality: String(values.quality ?? prefs.videoQuality),
-              container: String(values.container ?? prefs.videoContainer),
-              audioFormat: prefs.audioFormat,
-            });
+    const { format, exact, preference, gif } = selectedFormat(ft, values);
     const denoPath = getDenoPath();
     // The picked videos of a playlist (none picked: all of them, or up to the per-run limit), a clip, a caption track.
     const picked = [
@@ -1597,7 +1731,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     const list = isList ? { items: picked, maxItems } : undefined;
     const cut = list ? undefined : clip;
     // The soundtrack picked from the ones this link offered (the original comes first), and whether it is a dub.
-    const track = list ? undefined : (soundtracks.find((s) => s.code === values.audioLanguage) ?? soundtracks[0]);
+    const track = list || gif ? undefined : soundtrack(values.audioLanguage ?? language);
     const dub = track && !track.original ? track : undefined;
     // An exact format with picture and sound in one file carries its own
     // soundtrack: saying "German" on a file that isn't would be worse than refusing.
@@ -1631,10 +1765,21 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     }
     // A playlist left to download by itself stops at the videos the hourly YouTube limit had left for it.
     if (list && picked.length === 0) list.maxItems = listMaxItems(maxItems, rateCheck.granted);
-    const suffix = `${cut ? clipSuffix(cut) : ""}${dub ? languageSuffix(dub) : ""}`;
+    // Not for a playlist: its archive knows its videos by id, whatever they are named.
+    const codecPart =
+      preference && !list
+        ? codecSuffix(
+            video,
+            String(values.quality ?? quality) as QualityValue,
+            String(values.container ?? container),
+            preference.value,
+            track?.code,
+          )
+        : "";
+    const suffix = `${cut ? clipSuffix(cut) : ""}${dub ? languageSuffix(dub) : ""}${codecPart}`;
     // The Video: File Name template, as this download's kind uses it.
     const fileName = forMedia(extras.fileName, ft === "audio");
-    const wanted = ft === "video" && !list && !cut ? parseSubtitleValue(values.subtitles) : undefined;
+    const wanted = ft === "video" && !gif && !list && !cut ? parseSubtitleValue(values.subtitles) : undefined;
     // Only a track this link offered: the dropdown's value could be an earlier link's.
     const subtitles =
       wanted && tracks.some((t) => t.code === wanted.code && t.automatic === wanted.automatic) ? wanted : undefined;
@@ -1643,13 +1788,15 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       title: list ? "Downloading Playlist" : ft === "audio" ? "Downloading Audio" : "Downloading Video",
       message: "0%",
     });
-    const exact = ft === "video" && !list && values.exactFormat && values.exactFormat !== "auto";
     const formatLabel = [
-      ft === "audio"
-        ? formatTitle(String(values.audioFmt ?? prefs.audioFormat))
-        : exact
-          ? `Format ${String(values.exactFormat).split("#")[0]}`
-          : `${QUALITY_TITLE[String(values.quality ?? prefs.videoQuality)] ?? "Best"} · ${formatTitle(String(values.container ?? prefs.videoContainer))}`,
+      gif
+        ? "GIF · 10 fps"
+        : ft === "audio"
+          ? formatTitle(String(values.audioFmt ?? prefs.audioFormat))
+          : exact
+            ? `Format ${exact.format_id}`
+            : `${QUALITY_TITLE[String(values.quality ?? quality)] ?? "Best"} · ${formatTitle(String(values.container ?? container))}`,
+      preference ? `Prefer ${preference.title}` : undefined,
       cut ? `Clip ${clipLabel(cut)}` : undefined,
       dub ? `Audio: ${dub.title}` : undefined,
       subtitles ? "Subtitles" : undefined,
@@ -1695,6 +1842,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         jobEnv(),
         videoJob({
           init: session.getSnapshot(),
+          gif,
           binaryPath: getytdlPath(),
           options: {
             url: submitUrl,
@@ -1721,7 +1869,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
             cookiesFromBrowser: extras.cookiesFromBrowser,
             embedMetadata: extras.embedMetadata,
             // The form's own choice for this download; the preference where the field isn't shown.
-            sponsorCut: parseSponsorCut(values.sponsorBlock ?? extras.sponsorCut),
+            sponsorCut: gif ? undefined : parseSponsorCut(values.sponsorBlock ?? extras.sponsorCut),
             forceIpv4: extras.forceIpv4,
             useConfig: extras.useConfig,
           },
@@ -1918,6 +2066,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       container,
       audioFormat,
       fromStart: Boolean(values.fromStart),
+      partMinutes: Number(values.partMinutes ?? partMinutes),
       maxSeconds: liveMaxSeconds(),
       ffmpegPath: getffmpegPath(),
       title: stream.title,
@@ -1925,12 +2074,13 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       fileName: forMedia(extras.fileName, ft === "audio"),
     });
     // The soundtrack picked, where the stream offers several.
-    const track = soundtracks.find((s) => s.code === values.audioLanguage) ?? soundtracks[0];
+    const track = soundtrack(values.audioLanguage ?? language);
     const audioLanguage = track && takesAudioLanguage(format.split("#")[0]) ? track.code : undefined;
     const dub = track && !track.original && audioLanguage ? track : undefined;
     const formatLabel = [
       ft === "audio" ? formatTitle(audioFormat) : `${QUALITY_TITLE[quality] ?? "Best"} · ${formatTitle(container)}`,
       parts.live.fromStart ? "From the Start" : undefined,
+      parts.live.segmentSeconds ? `${parts.live.segmentSeconds / 60} min per part` : undefined,
       dub ? `Audio: ${dub.title}` : undefined,
     ]
       .filter(Boolean)
@@ -2018,7 +2168,10 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       }
     } finally {
       if (!settledElsewhere) {
-        await settleYouTubeReservation({ reservationId: rateCheck.reservationId, actualCount: savedCount });
+        await settleYouTubeReservation({
+          reservationId: rateCheck.reservationId,
+          actualCount: Math.min(1, savedCount),
+        });
       }
       // Last, once the entry is in the history: until then a later start would settle the job again.
       if (job && !settledElsewhere) void markSettledAfter(job.dir, recorded);
@@ -2033,6 +2186,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
    */
   async function copyMediaUrl(values: Form.Values) {
     if (copyingMediaUrl.current || !mediaUrlOffered || !video) return;
+    if (linkChanged(normalizeUrl(String(values.url ?? "").trim()))) return;
     const link = normalizeUrl(url);
     const extras = getVideoExtras(link);
     if (extras.cookieWarning) {
@@ -2044,24 +2198,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       });
       return;
     }
-    // The format a download of this choice gets (see `runSubmit`); a recording has no Exact Format.
-    const format =
-      filetype === "audio"
-        ? composeVideoFormat({
-            mediaType: "audio",
-            quality: "best",
-            container: "mp4",
-            audioFormat: String(values.audioFmt ?? prefs.audioFormat),
-          })
-        : !recording && values.exactFormat && values.exactFormat !== "auto"
-          ? String(values.exactFormat)
-          : composeVideoFormat({
-              mediaType: "video",
-              quality: String(values.quality ?? quality),
-              container: String(values.container ?? container),
-              audioFormat: prefs.audioFormat,
-            });
-    const track = soundtracks.find((s) => s.code === values.audioLanguage) ?? soundtracks[0];
+    const { format } = selectedFormat(filetype, values);
+    const track = soundtrack(values.audioLanguage ?? language);
     const withLanguage = track && takesAudioLanguage(format.split("#")[0]);
     if (track && !track.original && !withLanguage) {
       await showToast({
@@ -2261,8 +2399,13 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           // A clip belongs to the video it was typed for, video numbers to their playlist.
           if (next !== url) {
             setClipText("");
+            setSaveAsGif(false);
+            setPartMinutes("0");
             setVideoNumbersText("");
             setExactFormat("auto");
+            setCodec("auto");
+            setAudioLanguage("");
+            setGalleryMedia("all");
           }
           setUrl(next);
         }}
@@ -2280,6 +2423,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               // link (Image for Pinterest), the user's own choice must stay, so
               // pasting a video link again brings their Audio back.
               if (next === filetype) return;
+              setSaveAsGif(false);
               setFiletype(next as Filetype);
               setFiletypeTouched(true);
             }}
@@ -2289,7 +2433,30 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
             ))}
           </Form.Dropdown>
 
-          {filetype === "video" && (
+          {galleryPickOffered && (
+            <Form.Dropdown
+              id="galleryMedia"
+              title="Gallery Media"
+              value={galleryMedia}
+              onChange={(value) => setGalleryMedia(value as GalleryMedia)}
+              info={`Download and Pick Items filter the first ${galleryPickLimit()} files by type. Filtering lists the gallery first and skips linked galleries.`}
+            >
+              <Form.Dropdown.Item value="all" title="All Files" />
+              <Form.Dropdown.Item value="image" title="Images Only" />
+              <Form.Dropdown.Item value="video" title="Videos Only" />
+            </Form.Dropdown>
+          )}
+          {gifOffered && (
+            <Form.Checkbox
+              id="saveAsGif"
+              title="Animation"
+              label="Save as GIF"
+              value={saveAsGif}
+              onChange={setSaveAsGif}
+              info="A silent loop, up to 480 pixels on the longer side at 10 fps. Use Clip to pick a short section."
+            />
+          )}
+          {filetype === "video" && !gifSelected && (
             <>
               <Form.Dropdown
                 id="quality"
@@ -2315,13 +2482,30 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
                 id="container"
                 title="Container"
                 value={container}
-                onChange={setContainer}
-                info="MP4 prefers H.264 so the file opens in QuickTime and most players (up to 1080p on YouTube). MKV and WebM take the best streams of any codec."
+                onChange={(next) => {
+                  setContainer(next);
+                  if (!videoCodecs(next).some(({ value }) => value === codec)) setCodec("auto");
+                }}
+                info="On Auto, MP4 prefers H.264 for QuickTime, WebM prefers WebM streams, and MKV accepts any codec."
               >
                 <Form.Dropdown.Item value="mp4" title="MP4" />
                 <Form.Dropdown.Item value="mkv" title="MKV" />
                 <Form.Dropdown.Item value="webm" title="WebM" />
               </Form.Dropdown>
+              {!recording && (
+                <Form.Dropdown
+                  id="codec"
+                  title="Preferred Codec"
+                  value={preferred?.value ?? "auto"}
+                  onChange={setCodec}
+                  info="Prefer this video codec within the selected quality limit. Falls back to Auto without re-encoding. Exact Format overrides this choice."
+                >
+                  <Form.Dropdown.Item value="auto" title="Auto" />
+                  {codecs.map((choice) => (
+                    <Form.Dropdown.Item key={choice.value} value={choice.value} title={choice.title} />
+                  ))}
+                </Form.Dropdown>
+              )}
               {prefs.exactFormatSelection && !asPlaylist && !recording && (
                 <Form.Dropdown
                   id="exactFormat"
@@ -2329,7 +2513,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
                   value={formats.some((item) => getFormatValue(item) === exactFormat) ? exactFormat : "auto"}
                   onChange={setExactFormat}
                 >
-                  <Form.Dropdown.Item value="auto" title="Auto — use Quality + Container above" />
+                  <Form.Dropdown.Item value="auto" title="Auto — use Quality, Container and Preferred Codec" />
                   {formats.map((f) => (
                     <Form.Dropdown.Item key={f.format_id} value={getFormatValue(f)} title={getFormatTitle(f)} />
                   ))}
@@ -2387,13 +2571,14 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
             </Form.Dropdown>
           )}
 
-          {mediaFiletype && !asPlaylist && soundtracks.length > 1 && (
+          {mediaFiletype && !gifSelected && !asPlaylist && soundtracks.length > 1 && (
             <Form.Dropdown
               id="audioLanguage"
               // A new link starts at its own original soundtrack.
               key={`audioLanguage-${url}`}
               title="Audio Language"
-              defaultValue={soundtracks[0].code}
+              value={language}
+              onChange={setAudioLanguage}
               info="This video has more than one soundtrack. A dubbed one is saved under its own file name."
             >
               {soundtracks.map((s) => (
@@ -2419,7 +2604,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           )}
 
           {/* Not with a clip: SponsorBlock's times are the whole video's. */}
-          {mediaFiletype && isYouTube(url) && !clip && !recording && (
+          {mediaFiletype && !gifSelected && isYouTube(url) && !clip && !recording && (
             <Form.Dropdown
               id="sponsorBlock"
               title="SponsorBlock"
@@ -2432,7 +2617,22 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
             </Form.Dropdown>
           )}
 
-          {recording && offersFromStart(url) && (
+          {recording && filetype === "video" && (
+            <Form.Dropdown
+              id="partMinutes"
+              title="Save Live Video"
+              value={partMinutes}
+              onChange={setPartMinutes}
+              info="Record from now into numbered videos in one folder. Cuts follow keyframes. Stop and Save keeps the last, shorter part. The length limit applies to the whole recording."
+            >
+              <Form.Dropdown.Item value="0" title="One File" />
+              {LIVE_PART_MINUTES.map((minutes) => (
+                <Form.Dropdown.Item key={minutes} value={String(minutes)} title={`Every ${minutes} Minutes`} />
+              ))}
+            </Form.Dropdown>
+          )}
+
+          {recording && (filetype !== "video" || partMinutes === "0") && offersFromStart(url) && (
             <Form.Checkbox
               id="fromStart"
               // A new link starts from now.

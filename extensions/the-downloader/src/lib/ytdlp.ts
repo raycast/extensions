@@ -22,6 +22,7 @@ import {
   runWithWatchdog,
 } from "./run.js";
 import {
+  LIVE_CAPTURE_NAME,
   LIVE_PROGRESS_TEMPLATE,
   LiveEnd,
   LiveOptions,
@@ -847,9 +848,9 @@ export function buildVideoDownloadArgs(a: VideoDownloadArgs): string[] {
  */
 function liveArgs(a: VideoDownloadArgs, live: LiveOptions): string[] {
   const args = [
-    ...ytDlpLead(a.useConfig),
+    ...ytDlpLead(live.segmentSeconds ? false : a.useConfig),
     "-o",
-    a.outputTemplate,
+    live.segmentSeconds ? LIVE_CAPTURE_NAME : a.outputTemplate,
     "--ffmpeg-location",
     a.ffmpegPath,
     "--no-playlist",
@@ -859,6 +860,18 @@ function liveArgs(a: VideoDownloadArgs, live: LiveOptions): string[] {
   ];
   if (a.denoPath) args.push("--js-runtimes", `deno:${a.denoPath}`);
   if (live.fromStart) args.push("--live-from-start");
+  if (live.segmentSeconds) {
+    const duration = live.maxSeconds ? `-t ${live.maxSeconds} ` : "";
+    const segments = `-f segment -segment_format matroska -segment_time ${live.segmentSeconds} -reset_timestamps 1 -segment_start_number 1 Part-%05d.mkv`;
+    args.push(
+      "--fixup",
+      "never",
+      "--downloader",
+      "ffmpeg",
+      "--downloader-args",
+      `ffmpeg_o:${duration}${segments} -f ffmetadata`,
+    );
+  }
   if (live.wait) args.push("--wait-for-video", `${live.wait.min}-${live.wait.max}`);
   const [downloadFormat, target] = a.format.split("#");
   if (downloadFormat === "bestaudio") {
@@ -866,7 +879,8 @@ function liveArgs(a: VideoDownloadArgs, live: LiveOptions): string[] {
   } else {
     // A from-start recording's streams are merged by yt-dlp after the stop, as a video's are.
     const selector = formatSelector(a.format, a.audioLanguage);
-    args.push("--format", selector, "--merge-output-format", target === "webm" ? "webm/mkv" : target);
+    const mergeFormat = live.segmentSeconds ? "mkv" : target === "webm" ? "webm/mkv" : target;
+    args.push("--format", selector, "--merge-output-format", mergeFormat);
   }
   args.push(
     "--no-quiet",
@@ -1675,7 +1689,7 @@ async function runLiveRecording(
     const destination = DESTINATION_RE.exec(line.trim());
     if (destination) {
       waiting = false;
-      destinations.push(destination[1].trim());
+      destinations.push(live.segmentSeconds ? options.outputTemplate : destination[1].trim());
       reportFiles();
       // A finish was waiting for this file to be named: it can ask the tool to finish now.
       if (drain) {
@@ -1685,7 +1699,7 @@ async function runLiveRecording(
       }
     }
     const mergeTarget = MERGE_TARGET_RE.exec(line.trim());
-    if (mergeTarget) {
+    if (mergeTarget && !live.segmentSeconds) {
       mergeTargets.push(mergeTarget[1]);
       // The merge then deletes the streams: from then on the merged file is the recording.
       reportFiles();
@@ -1699,9 +1713,9 @@ async function runLiveRecording(
     }
     const tagged = FILEPATH_LINE_RE.exec(line.trim());
     if (tagged) {
-      filePath = tagged[1].trim();
+      filePath = live.segmentSeconds ? options.outputTemplate : tagged[1].trim();
       files.push(filePath);
-      options.onFileSaved?.(files.length, filePath);
+      if (!live.segmentSeconds) options.onFileSaved?.(files.length, filePath);
     }
   };
   let stderrBuffer = "";
@@ -1731,6 +1745,7 @@ async function runLiveRecording(
   let runError: Error | undefined;
   try {
     result = await runWithWatchdog(binaryPath, buildVideoDownloadArgs(options), {
+      cwd: live.segmentSeconds ? path.dirname(options.outputTemplate) : undefined,
       idleMs: options.idleMs ?? DEFAULT_IDLE_MS,
       // Infinity is capped to the longest timer there is: no watchdog while waiting.
       idleScale: () => (waiting ? Infinity : postProcessing ? POSTPROCESS_IDLE_SCALE : 1),
@@ -1773,7 +1788,10 @@ async function runLiveRecording(
   const stderr = result?.stderr.trim() ?? "";
   const hasFile = filePath !== "" && fs.existsSync(filePath);
   const leftovers = liveLeftovers([...destinations, ...mergeTargets], hasFile ? filePath : "");
-  const endedBy: LiveEnd = stoppedFor ?? (runError ? "idle" : code === 0 ? "ended" : "error");
+  const { seconds, bytes } = meter.reading();
+  const atLimit =
+    live.segmentSeconds && live.maxSeconds !== undefined && seconds !== undefined && seconds >= live.maxSeconds - 1;
+  const endedBy: LiveEnd = stoppedFor ?? (runError ? "idle" : code !== 0 ? "error" : atLimit ? "cap" : "ended");
   // The tool's own error, when there is one: an interrupted tool that had to be ended has none to tell.
   const toolError = code !== 0 && (stoppedFor === undefined || /^ERROR:/m.test(stderr)) ? stderr : undefined;
   // What the tool said is kept in the job's result and shown in the history and a notification, so it goes through
@@ -1786,7 +1804,6 @@ async function runLiveRecording(
     if (runError) throw runError;
     throw new Error(failure ?? (liveToolError(stderr) || "yt-dlp recorded nothing."));
   }
-  const { seconds, bytes } = meter.reading();
   return {
     filePath: hasFile ? filePath : "",
     files: hasFile ? files : [],

@@ -49,6 +49,7 @@ export function reservationOf(rateCheck: RateLimitCheck, count: number): JobRese
 /** The job a call site's runVideoDownload arguments describe. */
 export function videoJob(o: {
   init: DownloadInit;
+  gif?: boolean;
   binaryPath: string;
   options: VideoDownloadArgs;
   list: boolean;
@@ -67,6 +68,7 @@ export function videoJob(o: {
     init: initOf(o.init),
     binaryPath: o.binaryPath,
     options: plainOptions(o.options),
+    ...(o.gif ? { gif: true } : {}),
     list: o.list,
     noun: o.noun,
     verb: o.verb,

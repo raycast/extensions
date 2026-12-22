@@ -6,6 +6,7 @@ import { DownloadSession, DownloadSnapshot, EndMode, LivePhase, QueueSnapshot, S
 import { GalleryDownloadError } from "../gallerydl.js";
 import { AbortError } from "../run.js";
 import { FinishError, isFinishingTemp, removeRecordingTemps } from "../live-finish.js";
+import { cleanParts, partFiles, unfinishedParts } from "../live-parts.js";
 import { siteOf } from "../site.js";
 import {
   LiveStreamError,
@@ -47,6 +48,7 @@ import {
   createJobDir,
   isLiveSpec,
   isPausableSpec,
+  discardGifWork,
   jobKey,
   latestRecovery,
   listJobDirs,
@@ -812,6 +814,7 @@ async function cancelWithoutWorker(job: Job): Promise<JobResult | undefined> {
       /* what could not be removed stays; the result matters more */
     }
   }
+  if (job.spec.kind === "video" && job.spec.gif) discardGifWork(dir);
   return cancelled;
 }
 
@@ -1139,7 +1142,12 @@ export async function reconcileDeadJob(job: Job): Promise<JobResult | undefined>
   if (before) return before;
   const state = readJson<JobState>(path.join(dir, STATE_FILE)) ?? job.state;
   const cancelled = stopModeOf(dir) === "cancel";
-  if (isLiveSpec(spec) && state?.live && state.live.phase !== "waiting" && !cancelled) {
+  if (
+    isLiveSpec(spec) &&
+    state?.live &&
+    (state.live.phase !== "waiting" || spec.options.live.segmentSeconds) &&
+    !cancelled
+  ) {
     return reconcileDeadRecording(job, state);
   }
   // A worker asked to pause that died before it could (or that a pause had to end): the person asked to keep the
@@ -1157,10 +1165,18 @@ export async function reconcileDeadJob(job: Job): Promise<JobResult | undefined>
     await Promise.all(state.children.map((child) => killIdentified(child)));
     const meanwhile = existingResult(dir);
     if (meanwhile) return meanwhile;
-    for (const file of state.live.leftovers) removeQuietly(file);
-    // A finish that died part way left its temporary file, which the state never names.
-    removeRecordingTemps(state.live.leftovers);
-    return publishResult(job, state, { ok: false, error: { name: "AbortError", message: "aborted" } });
+    let kept: string[] = [];
+    if (spec.options.live.segmentSeconds && state.live.leftovers[0]) {
+      cleanParts(state.live.leftovers[0], true);
+      kept = partFiles(state.live.leftovers[0], false);
+    } else {
+      for (const file of state.live.leftovers) removeQuietly(file);
+      removeRecordingTemps(state.live.leftovers);
+    }
+    return publishResult(job, state, {
+      ok: false,
+      error: { name: "AbortError", message: "aborted", ...(kept.length ? { kept } : {}) },
+    });
   }
 
   // The tool outlives its worker; it would keep writing into the files the cleanup removes. Stopping it takes
@@ -1185,6 +1201,7 @@ export async function reconcileDeadJob(job: Job): Promise<JobResult | undefined>
         /* what could not be removed stays; the result matters more */
       }
     }
+    if (spec.kind === "video" && spec.gif) discardGifWork(dir);
     return publishResult(job, now, { ok: false, error: { name: "InterruptedError", message: INTERRUPTED_MESSAGE } });
   } finally {
     release();
@@ -1249,8 +1266,7 @@ function recordingOnDisk(state: JobState): string[] {
  * may wait. Each start is marked `recovering.<n>`, made exclusively, so two commands never start two finishes of
  * one recording; the mark also tells a worker that was in fact alive to end its tools and let the files be. While
  * the finish runs the job reads as running, and its worker writes the result: `endedBy: "interrupted"`, or an
- * InterruptedError naming the kept files. After MAX_RECOVERIES finishes that died, or with nothing to start one
- * with, the files are named in an InterruptedError and left where they are. Nothing is ever deleted here.
+ * InterruptedError naming the kept files.
  */
 async function reconcileDeadRecording(job: Job, state: JobState): Promise<JobResult | undefined> {
   const { dir, spec } = job;
@@ -1258,10 +1274,13 @@ async function reconcileDeadRecording(job: Job, state: JobState): Promise<JobRes
   const meanwhile = existingResult(dir);
   if (meanwhile) return meanwhile;
 
-  const files = recordingOnDisk(state);
+  const partsFolder = isLiveSpec(spec) && spec.options.live.segmentSeconds ? state.live?.leftovers[0] : undefined;
+  const files = partsFolder ? unfinishedParts(partsFolder) : recordingOnDisk(state);
+  const saved = partsFolder ? partFiles(partsFolder, false) : [];
   // Died before anything was recorded: an ordinary interrupted job, with nothing to delete either.
-  if (files.length === 0) {
-    removeRecordingTemps(state.live?.leftovers ?? []);
+  if (!files.length && !saved.length) {
+    if (partsFolder) cleanParts(partsFolder, false);
+    else removeRecordingTemps(state.live?.leftovers ?? []);
     return publishResult(job, state, {
       ok: false,
       error: { name: "InterruptedError", message: INTERRUPTED_MESSAGE },
@@ -1270,7 +1289,24 @@ async function reconcileDeadRecording(job: Job, state: JobState): Promise<JobRes
   // Nobody finishes it any more: the files are named and left, and a dead finish's temporary file goes, so that
   // nothing but the recording is left beside them.
   const kept = (reason: string) => {
-    removeRecordingTemps(files);
+    if (partsFolder) cleanParts(partsFolder, false);
+    else removeRecordingTemps(files);
+    if (partsFolder && saved.length) {
+      const bytes = saved.reduce((sum, file) => sum + (fs.lstatSync(file, { throwIfNoEntry: false })?.size ?? 0), 0);
+      const snapshot = { ...state.snapshot, downloadedBytes: bytes };
+      return publishResult(
+        job,
+        { ...state, savedCount: saved.length, snapshot },
+        {
+          ok: true,
+          value: {
+            filePath: partsFolder,
+            files: saved,
+            live: { endedBy: "interrupted", seconds: snapshot.live?.seconds, bytes, leftovers: files },
+          },
+        },
+      );
+    }
     return publishResult(job, state, {
       ok: false,
       error: { name: "InterruptedError", message: new FinishError(reason, files).message, kept: files },

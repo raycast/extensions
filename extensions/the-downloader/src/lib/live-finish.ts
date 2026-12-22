@@ -257,6 +257,7 @@ export async function finishRecording(o: {
   target: FinishTarget;
   /** Path without extension the finished file gets; made unique, never overwrites. */
   outputBase: string;
+  segment?: boolean;
   title?: string;
   url?: string;
   signal?: AbortSignal;
@@ -292,7 +293,7 @@ export async function finishRecording(o: {
   const folder = path.dirname(o.outputBase);
   const base = path.basename(o.outputBase);
 
-  if (plan.asIs) {
+  if (plan.asIs && !o.segment) {
     const input = inputs[0];
     if (path.resolve(input) === path.resolve(`${o.outputBase}.${plan.ext}`)) return { filePath: input };
     try {
@@ -323,6 +324,7 @@ export async function finishRecording(o: {
         "pipe:1",
         ...inputs.flatMap((i) => ["-i", i]),
         ...plan.streams,
+        ...(o.segment && plan.ext === "mp4" ? ["-avoid_negative_ts", "make_non_negative"] : []),
         // The stream's own tags (MPEG-TS service names) say nothing; the title and the link do.
         "-map_metadata",
         "-1",

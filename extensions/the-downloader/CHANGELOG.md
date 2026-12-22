@@ -1,5 +1,12 @@
 # The Downloader Changelog
 
+## [Download Options] - {PR_MERGE_DATE}
+
+- **Save Live Video** — save numbered videos every 5, 10, 15, 30 or 60 minutes while recording. Stop and Save keeps the last part. The recording length limit now also offers 5 hours.
+- **Preferred Codec** — prefer H.264, HEVC, VP9 or AV1 within the quality limit, with automatic fallback. Estimates and Copy Media URL use the same preference.
+- **Gallery Media** — download or pick only images or only videos from the first files in a gallery, keeping their original positions and the listing limit.
+- **Save as GIF** — turn a single video or a section picked with **Clip** into a silent loop in Download. The conversion runs locally in the background and can be paused or stopped.
+
 ## [Local Transcripts] - {PR_MERGE_DATE}
 
 - **Transcripts without captions** — with the new preference Transcript: Transcribe Locally Without Captions on, Download's Transcript transcribes a video that has no captions at all on your Mac, from its audio, with the third-party tool desertant (`brew install desert-ant-labs/tap/desertant`, which you install yourself; Download offers Copy Install Command when it is missing). Apple Silicon Macs only; elsewhere the preference does nothing.

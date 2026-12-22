@@ -74,6 +74,8 @@ export function DownloadView({ session }: { session: DownloadSession }) {
   const status = statusLine(s);
   const total = knownTotalBytes(s);
   const filePath = s.filePath;
+  // A discarded recording's parts that were saved before: they stay in their folder.
+  const keptParts = s.status === "cancelled" && !!s.live && s.items > 0;
   const fileName = filePath ? path.basename(filePath) : undefined;
   // A job view whose folder could not be read has no link: it says what happened instead.
   const hasUrl = s.url !== "";
@@ -167,8 +169,9 @@ export function DownloadView({ session }: { session: DownloadSession }) {
           )}
           {(s.status === "failed" || s.status === "cancelled") && (
             <ActionPanel.Section>
+              {keptParts && <Action title="Open Folder" icon={Icon.Folder} onAction={() => open(s.folder)} />}
               <Action title="Back to Form" icon={Icon.ArrowLeft} onAction={pop} />
-              {s.resultMessage && (
+              {s.resultMessage && !keptParts && (
                 <Action.CopyToClipboard
                   title="Copy Error"
                   content={s.resultMessage}

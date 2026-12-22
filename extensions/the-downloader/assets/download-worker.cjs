@@ -2126,8 +2126,8 @@ var require_readability = __commonJS({
 });
 
 // src/worker/main.ts
-var import_node_fs25 = __toESM(require("node:fs"), 1);
-var import_node_path26 = __toESM(require("node:path"), 1);
+var import_node_fs26 = __toESM(require("node:fs"), 1);
+var import_node_path27 = __toESM(require("node:path"), 1);
 
 // src/lib/jobs/files.ts
 var import_node_crypto = require("node:crypto");
@@ -2203,6 +2203,13 @@ function isLiveSpec(spec) {
 function isPausableSpec(spec) {
   return spec.kind === "video" && !isLiveSpec(spec) || spec.kind === "gallery" || spec.kind === "file";
 }
+function discardGifWork(dir2) {
+  try {
+    import_node_fs.default.rmSync(import_node_path.default.join(dir2, "gif"), { recursive: true, force: true });
+  } catch {
+    return;
+  }
+}
 var JOB_KINDS = ["video", "gallery", "website", "thumbnail", "transcript", "file"];
 var FILE_MODE = 384;
 function listJobDirs(root) {
@@ -2268,13 +2275,13 @@ function ageMs(file, now = Date.now()) {
 }
 
 // src/worker/exit.ts
-var import_node_path25 = __toESM(require("node:path"), 1);
+var import_node_path26 = __toESM(require("node:path"), 1);
 
 // src/lib/jobs/client.ts
 var import_node_child_process9 = require("node:child_process");
 var import_node_crypto4 = require("node:crypto");
-var import_node_fs12 = __toESM(require("node:fs"), 1);
-var import_node_path12 = __toESM(require("node:path"), 1);
+var import_node_fs14 = __toESM(require("node:fs"), 1);
+var import_node_path14 = __toESM(require("node:path"), 1);
 
 // src/lib/format.ts
 function formatClock(seconds) {
@@ -2287,8 +2294,8 @@ function formatClock(seconds) {
 }
 function clockTime(seconds) {
   const total = Math.max(0, Math.floor(seconds));
-  const two = (n2) => String(n2).padStart(2, "0");
-  return `${Math.floor(total / 3600)}:${two(Math.floor(total % 3600 / 60))}:${two(total % 60)}`;
+  const two2 = (n2) => String(n2).padStart(2, "0");
+  return `${Math.floor(total / 3600)}:${two2(Math.floor(total % 3600 / 60))}:${two2(total % 60)}`;
 }
 function plural(count2, noun) {
   return `${count2} ${noun}${count2 === 1 ? "" : "s"}`;
@@ -2315,6 +2322,9 @@ function pushSample(samples, value) {
   return halved;
 }
 function knownTotalBytes(s) {
+  return s.convertedBytes ?? fetchedBytes(s);
+}
+function fetchedBytes(s) {
   const sizes = s.streamBytes.filter((b) => typeof b === "number");
   const finished7 = s.finishedBytes ?? 0;
   return sizes.length > 0 || finished7 > 0 ? sizes.reduce((a2, b) => a2 + b, finished7) : void 0;
@@ -2515,6 +2525,10 @@ var DownloadSession = class {
   working(detail) {
     this.update({ stage: "download", detail }, true);
   }
+  /** The saved file was converted from the download: its own size is the one to show. */
+  converted(bytes) {
+    this.update({ convertedBytes: bytes }, true);
+  }
   /** `items` and `folder` are for a playlist: how many videos it saved, and the folder they went into. */
   succeed(result, now = Date.now()) {
     const s = this.snapshot;
@@ -2536,9 +2550,12 @@ var DownloadSession = class {
       true
     );
   }
+  /** `items` and `folder` are for a discarded recording: the parts it had saved, and their folder. */
   fail(result, now = Date.now()) {
     this.update(
       {
+        ...result.items !== void 0 ? { items: result.items } : {},
+        ...result.folder ? { folder: result.folder } : {},
         status: result.cancelled ? "cancelled" : "failed",
         eta: void 0,
         finishedAt: now,
@@ -3159,7 +3176,7 @@ async function finishRecording(o2) {
   if ("error" in plan) throw new FinishError(plan.error, inputs);
   const folder = import_node_path2.default.dirname(o2.outputBase);
   const base = import_node_path2.default.basename(o2.outputBase);
-  if (plan.asIs) {
+  if (plan.asIs && !o2.segment) {
     const input = inputs[0];
     if (import_node_path2.default.resolve(input) === import_node_path2.default.resolve(`${o2.outputBase}.${plan.ext}`)) return { filePath: input };
     try {
@@ -3189,6 +3206,7 @@ async function finishRecording(o2) {
         "pipe:1",
         ...inputs.flatMap((i2) => ["-i", i2]),
         ...plan.streams,
+        ...o2.segment && plan.ext === "mp4" ? ["-avoid_negative_ts", "make_non_negative"] : [],
         // The stream's own tags (MPEG-TS service names) say nothing; the title and the link do.
         "-map_metadata",
         "-1",
@@ -3225,6 +3243,510 @@ async function finishRecording(o2) {
   return { filePath: final };
 }
 
+// src/lib/live-parts.ts
+var import_node_fs5 = __toESM(require("node:fs"), 1);
+var import_node_path4 = __toESM(require("node:path"), 1);
+
+// src/lib/download-name.ts
+var import_node_fs3 = __toESM(require("node:fs"), 1);
+var import_node_path3 = __toESM(require("node:path"), 1);
+
+// src/lib/platform-paths.ts
+function safeDeviceName(name) {
+  return /^(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]) *(?:\.|$)/i.test(name) ? `_${name}` : name;
+}
+
+// src/lib/download-name.ts
+var UNSAFE = /[<>:"/\\|?*\u0000-\u001f\u007f]+/g;
+var INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2066-\u2069\u061C\uFEFF]/g;
+var MAX_NAME_BYTES = 200;
+function safeFileName(text, fallback = "file") {
+  const raw = text.replace(INVISIBLE, "");
+  const ext = import_node_path3.default.extname(raw);
+  let safeExt = ext.replace(UNSAFE, "").replace(/\s+/g, "").toLowerCase();
+  if (safeExt.length > 16 || safeExt === ".") safeExt = "";
+  return `${safeStem(raw.slice(0, raw.length - ext.length), MAX_NAME_BYTES - Buffer.byteLength(safeExt)) || fallback}${safeExt}`;
+}
+function safeFolderName(text, fallback = "folder") {
+  return safeStem(text.replace(INVISIBLE, ""), MAX_NAME_BYTES) || fallback;
+}
+function safeStem(text, maxBytes) {
+  let stem = text.replace(UNSAFE, " ").replace(/\s+/g, " ").trim().replace(/^[. ]+|[. ]+$/g, "");
+  while (stem && Buffer.byteLength(stem, "utf8") > maxBytes) stem = [...stem].slice(0, -1).join("");
+  return safeDeviceName(stem);
+}
+function lastSegment(address) {
+  const raw = address.pathname.split("/").filter(Boolean).pop() ?? "";
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+function extValue(value) {
+  const match = /^([^']*)'[^']*'(.*)$/.exec(value.trim());
+  if (!match) return void 0;
+  const charset = match[1].toLowerCase();
+  try {
+    if (charset === "utf-8" || charset === "") return decodeURIComponent(match[2]);
+    if (charset === "iso-8859-1") {
+      return match[2].replace(/%([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+    }
+  } catch {
+    return void 0;
+  }
+  return void 0;
+}
+function dispositionName(header) {
+  if (!header) return void 0;
+  const params = /* @__PURE__ */ new Map();
+  const re = /;\s*([^\s=;]+)\s*=\s*("(?:[^"\\]|\\.)*"|[^;]*)/g;
+  for (let match = re.exec(header); match; match = re.exec(header)) {
+    const name = match[1].toLowerCase();
+    let value = match[2].trim();
+    if (value.startsWith('"')) value = value.slice(1, -1).replace(/\\(.)/g, "$1");
+    if (!params.has(name)) params.set(name, value);
+  }
+  const extended = params.get("filename*");
+  const decoded = extended !== void 0 ? extValue(extended) : void 0;
+  if (decoded?.trim()) return decoded;
+  const plain2 = params.get("filename");
+  return plain2?.trim() ? plain2 : void 0;
+}
+var TYPE_EXTENSIONS = {
+  "application/pdf": ".pdf",
+  "application/zip": ".zip",
+  "application/x-zip-compressed": ".zip",
+  "application/gzip": ".gz",
+  "application/x-gzip": ".gz",
+  "application/x-tar": ".tar",
+  "application/x-7z-compressed": ".7z",
+  "application/vnd.rar": ".rar",
+  "application/x-rar-compressed": ".rar",
+  "application/x-bzip2": ".bz2",
+  "application/x-xz": ".xz",
+  "application/zstd": ".zst",
+  "application/epub+zip": ".epub",
+  "application/msword": ".doc",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
+  "application/vnd.ms-excel": ".xls",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
+  "application/vnd.ms-powerpoint": ".ppt",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": ".pptx",
+  "application/vnd.oasis.opendocument.text": ".odt",
+  "application/vnd.oasis.opendocument.spreadsheet": ".ods",
+  "application/vnd.oasis.opendocument.presentation": ".odp",
+  "application/rtf": ".rtf",
+  "application/x-apple-diskimage": ".dmg",
+  "application/x-iso9660-image": ".iso",
+  "application/vnd.android.package-archive": ".apk",
+  "application/x-msdownload": ".exe",
+  "application/x-msi": ".msi",
+  "application/x-debian-package": ".deb",
+  "application/x-rpm": ".rpm",
+  "application/json": ".json",
+  "application/xml": ".xml",
+  "text/csv": ".csv",
+  "text/tab-separated-values": ".tsv",
+  "text/plain": ".txt",
+  "text/markdown": ".md",
+  "text/vtt": ".vtt",
+  "application/x-subrip": ".srt",
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/gif": ".gif",
+  "image/webp": ".webp",
+  "image/avif": ".avif",
+  "image/heic": ".heic",
+  "image/bmp": ".bmp",
+  "image/tiff": ".tif",
+  "image/svg+xml": ".svg",
+  "video/mp4": ".mp4",
+  "video/webm": ".webm",
+  "video/quicktime": ".mov",
+  "video/x-matroska": ".mkv",
+  "video/x-msvideo": ".avi",
+  "audio/mpeg": ".mp3",
+  "audio/mp4": ".m4a",
+  "audio/x-m4a": ".m4a",
+  "audio/wav": ".wav",
+  "audio/x-wav": ".wav",
+  "audio/flac": ".flac",
+  "audio/ogg": ".ogg",
+  "audio/opus": ".opus",
+  "font/ttf": ".ttf",
+  "font/otf": ".otf",
+  "font/woff": ".woff",
+  "font/woff2": ".woff2"
+};
+function extensionForType(contentType) {
+  return TYPE_EXTENSIONS[contentType.split(";")[0].trim().toLowerCase()] ?? "";
+}
+function downloadFileName(o2) {
+  const fromHeader = dispositionName(o2.disposition);
+  const answered = lastSegment(o2.answered);
+  const linked = lastSegment(o2.link);
+  const raw = fromHeader ?? (import_node_path3.default.extname(answered) ? answered : linked || answered);
+  let name = safeFileName(raw, "download");
+  if (!import_node_path3.default.extname(name)) name += extensionForType(o2.contentType);
+  return name;
+}
+function freeFilePath(folder, name, exists = (p) => import_node_fs3.default.existsSync(p)) {
+  const ext = import_node_path3.default.extname(name);
+  const stem = name.slice(0, name.length - ext.length);
+  for (let n2 = 1; ; n2++) {
+    const candidate = import_node_path3.default.join(folder, n2 === 1 ? name : `${stem} (${n2})${ext}`);
+    if (!exists(candidate) && !exists(`${candidate}.part`)) return candidate;
+  }
+}
+
+// src/lib/live.ts
+var import_node_fs4 = __toESM(require("node:fs"), 1);
+
+// src/lib/file-name.ts
+var DEFAULT_FILE_NAME_TEXT = "{title} ({id})";
+var SEPARATOR = "[ \\-\u2013\u2014_.,;\xB7~+\u2022]";
+var TRAILING_SEPARATOR_RE = new RegExp(`${SEPARATOR}+$`);
+var LEADING_SEPARATOR_RE = new RegExp(`^${SEPARATOR}+`);
+var TRAILING_OPEN_BRACKET_RE = new RegExp(`${SEPARATOR}*\\[$`);
+var LEADING_CLOSE_BRACKET_RE = new RegExp(`^\\]${SEPARATOR}*`);
+var utf8 = (text) => Buffer.byteLength(text, "utf8");
+var TOTAL = { plain: 200, suffix: 180, playlist: 185, live: 180 };
+var DEFAULT_TITLE = { plain: 180, suffix: 160, playlist: 170, live: 160 };
+var RESERVE = { id: 24, date: 10, resolution: 6, site: 40 };
+var MAX_UPLOADER = 60;
+var MIN_TITLE = 40;
+var MIN_UPLOADER = 16;
+function budgets(pieces, variant, appendId = false) {
+  let fixed = appendId ? utf8(" ()") + (RESERVE.id ?? 0) : 0;
+  let titles = 0;
+  let uploaders = 0;
+  for (const p of pieces) {
+    if (p.kind === "text") {
+      fixed += utf8(p.text);
+      continue;
+    }
+    fixed += utf8(p.before) + utf8(p.after) + (RESERVE[p.token] ?? 0);
+    if (p.token === "title") titles++;
+    if (p.token === "uploader") uploaders++;
+  }
+  const room = TOTAL[variant] - fixed;
+  const unit = titles * 3 + uploaders > 0 ? Math.floor(room / (titles * 3 + uploaders)) : 0;
+  const uploader = Math.min(MAX_UPLOADER, unit);
+  const title = titles > 0 ? Math.min(DEFAULT_TITLE[variant], Math.floor((room - uploader * uploaders) / titles)) : 0;
+  if (room < 0 || titles > 0 && title < MIN_TITLE || uploaders > 0 && uploader < MIN_UPLOADER) return void 0;
+  return { title, uploader, fixed };
+}
+var DEFAULT_PIECES = [
+  { kind: "token", token: "title", before: "", after: "" },
+  { kind: "text", text: " (" },
+  { kind: "token", token: "id", before: "", after: "" },
+  { kind: "text", text: ")" }
+];
+var DEFAULT_FILE_NAME = { text: DEFAULT_FILE_NAME_TEXT, pieces: DEFAULT_PIECES, isDefault: true };
+var formatText = (text) => text.replace(/[{}]/g, (c3) => c3 + c3);
+function optionalField(field, value, p, budget) {
+  const around = (text) => text ? `%(${field}&${formatText(text)}|)s` : "";
+  if (budget !== void 0) return `${around(p.before)}%(${field}|).${budget}B${around(p.after)}`;
+  const plain2 = !p.before && !p.after && value === "{}";
+  const body = plain2 ? "|" : `&${formatText(p.before)}${value}${formatText(p.after)}|`;
+  return `%(${field}${body})s`;
+}
+function render(fileName, variant, b) {
+  return fileName.pieces.map((p) => {
+    if (p.kind === "text") return p.text.replace(/%/g, "%%");
+    switch (p.token) {
+      case "title":
+        return `%(${variant === "live" ? "fulltitle,title" : "title"}).${b.title}B`;
+      case "id":
+        return "%(id)s";
+      case "uploader":
+        return optionalField("uploader,channel", "{}", p, b.uploader);
+      case "date":
+        return optionalField("upload_date>%Y-%m-%d", "{}", p);
+      case "site":
+        return optionalField("webpage_url_domain", "{}", p, RESERVE.site);
+      case "resolution":
+        return fileName.audio ? "" : optionalField("height", "{}p", p);
+    }
+  }).join("");
+}
+function customBudgets(fileName, variant, appendId = false) {
+  return budgets(fileName.pieces, variant, appendId) ?? { title: DEFAULT_TITLE[variant], uploader: 0, fixed: 0 };
+}
+function plainName(fileName = DEFAULT_FILE_NAME) {
+  if (fileName.isDefault) return "%(title).180B (%(id)s).%(ext)s";
+  return `${render(fileName, "plain", customBudgets(fileName, "plain"))}.%(ext)s`;
+}
+
+// src/lib/progress.ts
+var PROGRESS_TAG = "THE-DOWNLOADER-PROGRESS:";
+var PROGRESS_TEMPLATE = `download:${PROGRESS_TAG}` + [
+  "%(progress.downloaded_bytes)s",
+  "%(progress.total_bytes)s",
+  "%(progress.total_bytes_estimate)s",
+  "%(progress.speed)s",
+  "%(progress.eta)s"
+].join(":");
+function num(value) {
+  if (value === void 0 || value === "NA" || value === "None") return void 0;
+  const n2 = Number(value);
+  return Number.isFinite(n2) ? n2 : void 0;
+}
+var LEGACY_PROGRESS_RE = /^\s*\[download\]\s+(\d+(?:\.\d+)?)%/;
+var FORMATS_RE = /^\[info\] .*: Downloading \d+ format\(s\): (\S+)/;
+var ITEM_RE = /^\[download\] Downloading item (\d+) of (\d+)/;
+var SECTIONS_RE = /^\[info\] .*: Downloading \d+ time ranges?:/;
+var POSTPROCESSORS = /^\[(Merger|ExtractAudio|VideoRemuxer|VideoConvertor|FixupM3u8|FixupM4a|FixupStretched|FixupDuplicateMoov|FixupTimestamp|EmbedThumbnail|Metadata|MoveFiles|SponsorBlock|ModifyChapters|ThumbnailsConvertor)\]/;
+function parseYtdlpLine(raw) {
+  const line = raw.trim();
+  if (!line) return void 0;
+  if (line.startsWith(PROGRESS_TAG)) {
+    const [downloaded, total, estimate, speed, eta] = line.slice(PROGRESS_TAG.length).split(":");
+    const downloadedBytes = num(downloaded);
+    const totalBytes = num(total) ?? num(estimate);
+    const percent = downloadedBytes !== void 0 && totalBytes ? Math.min(100, downloadedBytes / totalBytes * 100) : void 0;
+    return {
+      type: "progress",
+      progress: { percent, downloadedBytes, totalBytes, speed: num(speed), eta: num(eta) }
+    };
+  }
+  const legacy = LEGACY_PROGRESS_RE.exec(line);
+  if (legacy) return { type: "progress", progress: { percent: Number(legacy[1]) } };
+  const formats = FORMATS_RE.exec(line);
+  if (formats) return { type: "formats", streams: formats[1].split("+").length };
+  const item = ITEM_RE.exec(line);
+  if (item) return { type: "item", index: Number(item[1]), total: Number(item[2]) };
+  if (SECTIONS_RE.test(line)) return { type: "sections" };
+  if (line.startsWith("[download] Destination:")) return { type: "stream-start" };
+  if (line.startsWith("[download]") && line.includes("has already been downloaded")) {
+    return { type: "stream-skipped" };
+  }
+  const post = POSTPROCESSORS.exec(line);
+  if (post) {
+    const step = post[1] === "Merger" ? "merge" : post[1] === "ExtractAudio" ? "extract-audio" : "other";
+    return { type: "postprocess", step };
+  }
+  return void 0;
+}
+
+// src/lib/live.ts
+var LIVE_CAPTURE_NAME = "capture.mkv";
+var StreamNotStartedError = class extends Error {
+  constructor(waitedMs) {
+    const hours = waitedMs / 36e5;
+    const span = hours >= 1 ? `${Math.round(hours)} hour${Math.round(hours) === 1 ? "" : "s"}` : `${Math.max(1, Math.round(waitedMs / 6e4))} minute${Math.round(waitedMs / 6e4) === 1 ? "" : "s"}`;
+    super(`The stream didn't start within ${span}.`);
+    this.name = "StreamNotStartedError";
+  }
+};
+var two = (n2) => String(n2).padStart(2, "0");
+function liveTimestamp(date) {
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())} ${two(date.getHours())}.${two(date.getMinutes())}.${two(date.getSeconds())}`;
+}
+var LIVE_PROGRESS_TEMPLATE = PROGRESS_TEMPLATE + ":" + [
+  "%(progress.fragment_index)s",
+  "%(progress.fragment_count)s",
+  "%(info.target_duration)s",
+  "%(progress.progress_idx)s",
+  "%(info.tbr)s"
+].join(":");
+function num2(value) {
+  if (value === void 0 || value === "NA" || value === "None" || value === "") return void 0;
+  const n2 = Number(value);
+  return Number.isFinite(n2) ? n2 : void 0;
+}
+var UNIT_BYTES = {
+  B: 1,
+  // ffmpeg's `kB` has always been 1024 bytes; newer builds say so with `KiB`.
+  kB: 1024,
+  KiB: 1024,
+  MB: 1024 * 1024,
+  MiB: 1024 * 1024,
+  GB: 1024 * 1024 * 1024,
+  GiB: 1024 * 1024 * 1024
+};
+var SIZE_RE = /(?:^|\s|L)size=\s*(N\/A|[\d.]+\s*(?:[KMG]iB|[kMG]B|B))/;
+var TIME_RE = /(?:^|\s)time=\s*(N\/A|-?\d+:\d{2}:\d{2}(?:\.\d+)?)/;
+var BITRATE_RE = /(?:^|\s)bitrate=\s*(N\/A|[\d.]+\s*kbits\/s)/;
+function parseFfmpegStats(line) {
+  const size = SIZE_RE.exec(line);
+  const time = TIME_RE.exec(line);
+  if (!size && !time) return void 0;
+  const stats = {};
+  if (size && size[1] !== "N/A") {
+    const [, value, unit] = /^([\d.]+)\s*(\S+)$/.exec(size[1]) ?? [];
+    const bytes = Number(value) * (UNIT_BYTES[unit] ?? NaN);
+    if (Number.isFinite(bytes)) stats.bytes = Math.round(bytes);
+  }
+  if (time && time[1] !== "N/A") {
+    const negative = time[1].startsWith("-");
+    const [h2, m, s] = time[1].replace("-", "").split(":").map(Number);
+    const seconds = h2 * 3600 + m * 60 + s;
+    if (Number.isFinite(seconds)) stats.seconds = negative ? 0 : Math.round(seconds * 100) / 100;
+  }
+  const bitrate = BITRATE_RE.exec(line);
+  if (bitrate && bitrate[1] !== "N/A") {
+    const kbits = Number.parseFloat(bitrate[1]);
+    if (Number.isFinite(kbits)) stats.bitrate = Math.round(kbits * 1e3);
+  }
+  return stats;
+}
+var STATS_RE = /(?:^|\s)(?:frame|size|time|bitrate|speed)=/;
+var CHATTER_RE = /^(?:(?:Input|Output) #\d|Stream #\d|Stream mapping:|Press \[q\]|Opening '|Duration:|Metadata:|Program \d|\[[\w:./-]+ @ (?:0x)?[0-9a-f]+\])/i;
+var URL_RE = /\b[a-z][a-z\d+.-]*:\/\/[^\s'"<>]+/gi;
+function withoutAddresses(line) {
+  return line.replace(URL_RE, (url) => {
+    try {
+      const { protocol, host } = new URL(url);
+      return host ? `${protocol}//${host}/\u2026` : "\u2026";
+    } catch {
+      return "\u2026";
+    }
+  });
+}
+function liveToolError(text) {
+  const lines = (text ?? "").split(/\r\n|\r|\n/).filter((line) => line.trim() !== "" && !/^\s/.test(line)).map((line) => line.trim());
+  const errors = lines.filter((line) => /^ERROR:/i.test(line));
+  const said = errors.length > 0 ? errors : lines.filter((line) => !STATS_RE.test(line) && !CHATTER_RE.test(line));
+  return said.length > 0 ? said.map(withoutAddresses).join("\n") : void 0;
+}
+function parseLiveProgress(raw) {
+  const [, lineNumber, line] = /^(?:(\d+): )?(.*)$/.exec(raw.trim()) ?? [];
+  if (!line?.startsWith(PROGRESS_TAG)) return void 0;
+  const fields = line.slice(PROGRESS_TAG.length).split(":");
+  if (fields.length < 10) return void 0;
+  const [downloaded, , , , , fragments, , fragmentSeconds, stream, tbr] = fields;
+  return {
+    stream: num2(stream) ?? (lineNumber ? Number(lineNumber) - 1 : 0),
+    bytes: num2(downloaded),
+    fragments: num2(fragments),
+    fragmentSeconds: num2(fragmentSeconds),
+    tbr: num2(tbr)
+  };
+}
+var WAIT_RE = /^\[wait\] Waiting for (\d+):(\d{2}):(\d{2})\b/;
+function parseWaitLine(raw, now = Date.now()) {
+  const line = raw.trim();
+  if (!line.startsWith("[wait]")) return void 0;
+  const wait2 = WAIT_RE.exec(line);
+  if (wait2) {
+    const seconds = Number(wait2[1]) * 3600 + Number(wait2[2]) * 60 + Number(wait2[3]);
+    return { kind: "wait", startsAt: now + seconds * 1e3 };
+  }
+  if (line.startsWith("[wait] Remaining time")) return { kind: "tick" };
+  return { kind: "ended" };
+}
+var RecordingMeter = class {
+  ffmpegStats = {};
+  // Per stream, the most seen: recorded content only grows, and yt-dlp's last line for a stream (once it is
+  // finished) carries its size but no fragment count, from which the fallback would measure less.
+  streams = /* @__PURE__ */ new Map();
+  ffmpeg(stats) {
+    this.ffmpegStats = {
+      bytes: stats.bytes ?? this.ffmpegStats.bytes,
+      seconds: stats.seconds ?? this.ffmpegStats.seconds,
+      bitrate: stats.bitrate ?? this.ffmpegStats.bitrate
+    };
+  }
+  fragments(p) {
+    const content = p.fragments !== void 0 && p.fragmentSeconds ? p.fragments * p.fragmentSeconds : p.bytes !== void 0 && p.tbr ? p.bytes * 8 / (p.tbr * 1e3) : void 0;
+    const before2 = this.streams.get(p.stream);
+    const most = (a2, b) => a2 === void 0 ? b : b === void 0 ? a2 : Math.max(a2, b);
+    this.streams.set(p.stream, { bytes: most(before2?.bytes, p.bytes), seconds: most(before2?.seconds, content) });
+  }
+  reading() {
+    if (this.streams.size === 0) return { ...this.ffmpegStats };
+    let bytes;
+    let seconds;
+    for (const s of this.streams.values()) {
+      if (s.bytes !== void 0) bytes = (bytes ?? 0) + s.bytes;
+      if (s.seconds !== void 0) seconds = Math.max(seconds ?? 0, s.seconds);
+    }
+    if (this.ffmpegStats.seconds !== void 0) seconds = Math.max(seconds ?? 0, this.ffmpegStats.seconds);
+    const bitrate = bytes !== void 0 && seconds ? Math.round(bytes * 8 / seconds) : void 0;
+    return { bytes, seconds, bitrate };
+  }
+};
+function recordingFiles(destinations) {
+  return [...new Set(destinations.flatMap((destination2) => [`${destination2}.part`, destination2]))];
+}
+function liveLeftovers(destinations, finished7) {
+  const found = [];
+  for (const destination2 of destinations) {
+    for (const file of [`${destination2}.part`, destination2]) {
+      if (file === finished7 || found.includes(file)) continue;
+      try {
+        if (import_node_fs4.default.statSync(file).isFile()) found.push(file);
+      } catch {
+      }
+    }
+  }
+  return found;
+}
+
+// src/lib/live-parts.ts
+function createPartsFolder(parent, title) {
+  const stamp = liveTimestamp(/* @__PURE__ */ new Date());
+  const folder = import_node_fs5.default.mkdtempSync(import_node_path4.default.join(parent, `${safeFolderName(title ?? "", "Live")} ${stamp}-`));
+  import_node_fs5.default.mkdirSync(import_node_path4.default.join(folder, ".capture"), { mode: 448 });
+  return folder;
+}
+function partFiles(folder, pending) {
+  const directory = pending ? import_node_path4.default.join(folder, ".capture") : folder;
+  const pattern = pending ? /^Part-\d{5,}\.mkv$/ : /^Part-\d{5,}(?: \(\d+\))?\.(mp4|mkv|webm)$/;
+  try {
+    if (!import_node_fs5.default.lstatSync(folder).isDirectory() || !import_node_fs5.default.lstatSync(directory).isDirectory()) return [];
+    return import_node_fs5.default.readdirSync(directory, { withFileTypes: true }).filter((entry) => entry.isFile() && pattern.test(entry.name)).map((entry) => import_node_path4.default.join(directory, entry.name)).sort();
+  } catch (error) {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  }
+}
+function partBase(file) {
+  return import_node_path4.default.join(import_node_path4.default.dirname(import_node_path4.default.dirname(file)), import_node_path4.default.basename(finishedBase(file)));
+}
+function captureFiles(folder) {
+  const work = import_node_path4.default.join(folder, ".capture");
+  if (!import_node_fs5.default.lstatSync(folder, { throwIfNoEntry: false })?.isDirectory() || !import_node_fs5.default.lstatSync(work, { throwIfNoEntry: false })?.isDirectory())
+    return [];
+  return [LIVE_CAPTURE_NAME, "capture.txt", "capture.txt.mp4", "capture.txt.webm", "capture.txt.mkv"].flatMap((name) => [name, `${name}.part`]).map((name) => import_node_path4.default.join(work, name)).filter((file) => import_node_fs5.default.lstatSync(file, { throwIfNoEntry: false })?.isFile());
+}
+function isCaptureMetadata(file) {
+  if (!import_node_fs5.default.statSync(file).size) return true;
+  const header = Buffer.alloc(12);
+  const descriptor = import_node_fs5.default.openSync(file, "r");
+  try {
+    import_node_fs5.default.readSync(descriptor, header);
+    return header.toString() === ";FFMETADATA1";
+  } finally {
+    import_node_fs5.default.closeSync(descriptor);
+  }
+}
+function unfinishedParts(folder) {
+  const pending = partFiles(folder, true).filter((file) => import_node_fs5.default.lstatSync(file, { throwIfNoEntry: false })?.size);
+  return [...pending, ...captureFiles(folder).filter((file) => !isCaptureMetadata(file))];
+}
+function cleanParts(folder, discard2) {
+  const work = import_node_path4.default.join(folder, ".capture");
+  try {
+    if (!import_node_fs5.default.lstatSync(folder).isDirectory() || !import_node_fs5.default.lstatSync(work).isDirectory()) return;
+    for (const file of [...partFiles(folder, true), ...captureFiles(folder)]) {
+      try {
+        const segment = import_node_path4.default.basename(file).startsWith("Part-");
+        if (segment) removeFinishingTemps(partBase(file));
+        if (discard2 || (segment ? !import_node_fs5.default.statSync(file).size : isCaptureMetadata(file))) import_node_fs5.default.unlinkSync(file);
+      } catch {
+        continue;
+      }
+    }
+    import_node_fs5.default.rmdirSync(work);
+    import_node_fs5.default.rmdirSync(folder);
+  } catch {
+    return;
+  }
+}
+
 // src/lib/site.ts
 var SAME_SITE = {
   "youtu.be": "youtube.com",
@@ -3252,8 +3774,8 @@ function siteOf(url) {
 
 // src/lib/ytdlp.ts
 var import_node_crypto3 = require("node:crypto");
-var import_node_fs11 = __toESM(require("node:fs"), 1);
-var import_node_path11 = __toESM(require("node:path"), 1);
+var import_node_fs13 = __toESM(require("node:fs"), 1);
+var import_node_path13 = __toESM(require("node:path"), 1);
 var import_node_string_decoder4 = require("node:string_decoder");
 
 // node_modules/is-plain-obj/index.js
@@ -4212,12 +4734,12 @@ var handleCommand = (filePath, rawArguments, rawOptions) => {
 };
 
 // node_modules/execa/lib/arguments/options.js
-var import_node_path9 = __toESM(require("node:path"), 1);
+var import_node_path11 = __toESM(require("node:path"), 1);
 var import_node_process11 = __toESM(require("node:process"), 1);
 
 // node_modules/npm-run-path/index.js
 var import_node_process6 = __toESM(require("node:process"), 1);
-var import_node_path4 = __toESM(require("node:path"), 1);
+var import_node_path6 = __toESM(require("node:path"), 1);
 
 // node_modules/npm-run-path/node_modules/path-key/index.js
 function pathKey(options = {}) {
@@ -4234,7 +4756,7 @@ function pathKey(options = {}) {
 // node_modules/unicorn-magic/node.js
 var import_node_util4 = require("node:util");
 var import_node_child_process3 = require("node:child_process");
-var import_node_path3 = __toESM(require("node:path"), 1);
+var import_node_path5 = __toESM(require("node:path"), 1);
 var import_node_url2 = require("node:url");
 var execFileOriginal = (0, import_node_util4.promisify)(import_node_child_process3.execFile);
 function toPath(urlOrPath) {
@@ -4243,12 +4765,12 @@ function toPath(urlOrPath) {
 function traversePathUp(startPath) {
   return {
     *[Symbol.iterator]() {
-      let currentPath = import_node_path3.default.resolve(toPath(startPath));
+      let currentPath = import_node_path5.default.resolve(toPath(startPath));
       let previousPath;
       while (previousPath !== currentPath) {
         yield currentPath;
         previousPath = currentPath;
-        currentPath = import_node_path3.default.resolve(currentPath, "..");
+        currentPath = import_node_path5.default.resolve(currentPath, "..");
       }
     }
   };
@@ -4263,27 +4785,27 @@ var npmRunPath = ({
   execPath: execPath2 = import_node_process6.default.execPath,
   addExecPath = true
 } = {}) => {
-  const cwdPath = import_node_path4.default.resolve(toPath(cwd));
+  const cwdPath = import_node_path6.default.resolve(toPath(cwd));
   const result = [];
-  const pathParts = pathOption.split(import_node_path4.default.delimiter);
+  const pathParts = pathOption.split(import_node_path6.default.delimiter);
   if (preferLocal) {
     applyPreferLocal(result, pathParts, cwdPath);
   }
   if (addExecPath) {
     applyExecPath(result, pathParts, execPath2, cwdPath);
   }
-  return pathOption === "" || pathOption === import_node_path4.default.delimiter ? `${result.join(import_node_path4.default.delimiter)}${pathOption}` : [...result, pathOption].join(import_node_path4.default.delimiter);
+  return pathOption === "" || pathOption === import_node_path6.default.delimiter ? `${result.join(import_node_path6.default.delimiter)}${pathOption}` : [...result, pathOption].join(import_node_path6.default.delimiter);
 };
 var applyPreferLocal = (result, pathParts, cwdPath) => {
   for (const directory of traversePathUp(cwdPath)) {
-    const pathPart = import_node_path4.default.join(directory, "node_modules/.bin");
+    const pathPart = import_node_path6.default.join(directory, "node_modules/.bin");
     if (!pathParts.includes(pathPart)) {
       result.push(pathPart);
     }
   }
 };
 var applyExecPath = (result, pathParts, execPath2, cwdPath) => {
-  const pathPart = import_node_path4.default.resolve(cwdPath, toPath(execPath2), "..");
+  const pathPart = import_node_path6.default.resolve(cwdPath, toPath(execPath2), "..");
   if (!pathParts.includes(pathPart)) {
     result.push(pathPart);
   }
@@ -5368,7 +5890,7 @@ var getReason = ({ reason }) => {
 
 // node_modules/execa/lib/methods/node.js
 var import_node_process7 = require("node:process");
-var import_node_path5 = __toESM(require("node:path"), 1);
+var import_node_path7 = __toESM(require("node:path"), 1);
 var mapNode = ({ options }) => {
   if (options.node === false) {
     throw new TypeError('The "node" option cannot be false with `execaNode()`.');
@@ -5406,7 +5928,7 @@ var handleNodeOption = (file, commandArguments, {
     throw new TypeError('The "nodeOptions" option must be an array of strings.');
   }
   const normalizedNodePath = safeNormalizeFileUrl(nodePath, 'The "nodePath" option');
-  const resolvedNodePath = import_node_path5.default.resolve(cwd, normalizedNodePath);
+  const resolvedNodePath = import_node_path7.default.resolve(cwd, normalizedNodePath);
   const newOptions = {
     __proto__: null,
     shell: false,
@@ -5418,7 +5940,7 @@ var handleNodeOption = (file, commandArguments, {
   if (!shouldHandleNode) {
     return [file, commandArguments, newOptions];
   }
-  if (import_node_path5.default.basename(file, ".exe") === "node") {
+  if (import_node_path7.default.basename(file, ".exe") === "node") {
     throw new TypeError('When the "node" option is true, the first argument does not need to be "node".');
   }
   return [
@@ -5528,14 +6050,14 @@ var ENCODING_ALIASES = {
 var serializeEncoding = (encoding) => typeof encoding === "string" ? `"${encoding}"` : String(encoding);
 
 // node_modules/execa/lib/arguments/command-file.js
-var import_node_fs4 = require("node:fs");
+var import_node_fs7 = require("node:fs");
 var import_node_buffer = require("node:buffer");
-var import_node_path7 = __toESM(require("node:path"), 1);
+var import_node_path9 = __toESM(require("node:path"), 1);
 var import_node_process9 = __toESM(require("node:process"), 1);
 
 // node_modules/which-command/index.js
-var import_node_fs3 = __toESM(require("node:fs"), 1);
-var import_node_path6 = __toESM(require("node:path"), 1);
+var import_node_fs6 = __toESM(require("node:fs"), 1);
+var import_node_path8 = __toESM(require("node:path"), 1);
 var import_node_process8 = __toESM(require("node:process"), 1);
 var isWindows = import_node_process8.default.platform === "win32";
 var separatorPattern = isWindows ? new RegExp("[\\/\\\\]", "v") : new RegExp("\\/", "v");
@@ -5554,8 +6076,8 @@ function resolveOptions(command, options) {
   return { cwd, searchPath, pathExt };
 }
 function windowsExtensions(command, pathExt) {
-  const extensions = pathExt.split(import_node_path6.default.delimiter).filter(Boolean);
-  const commandExtension = import_node_path6.default.extname(command).toLowerCase();
+  const extensions = pathExt.split(import_node_path8.default.delimiter).filter(Boolean);
+  const commandExtension = import_node_path8.default.extname(command).toLowerCase();
   if (commandExtension !== "" && extensions.some((extension) => extension.toLowerCase() === commandExtension)) {
     return ["", ...extensions];
   }
@@ -5564,7 +6086,7 @@ function windowsExtensions(command, pathExt) {
 function* candidatePaths(command, { cwd, searchPath, pathExt }) {
   const extensions = isWindows ? windowsExtensions(command, pathExt) : [""];
   if (separatorPattern.test(command)) {
-    const base = import_node_path6.default.resolve(cwd, command);
+    const base = import_node_path8.default.resolve(cwd, command);
     for (const extension of extensions) {
       yield base + extension;
     }
@@ -5573,14 +6095,14 @@ function* candidatePaths(command, { cwd, searchPath, pathExt }) {
   const directories = [
     // Windows searches the current directory before `PATH`.
     ...isWindows ? [cwd] : [],
-    ...searchPath.split(import_node_path6.default.delimiter)
+    ...searchPath.split(import_node_path8.default.delimiter)
   ];
   for (const directory of directories) {
     const unquoted = isWindows && directory.length > 1 && directory.startsWith('"') && directory.endsWith('"') ? directory.slice(1, -1) : directory;
     if (unquoted === "") {
       continue;
     }
-    const base = import_node_path6.default.resolve(cwd, unquoted, command);
+    const base = import_node_path8.default.resolve(cwd, unquoted, command);
     for (const extension of extensions) {
       yield base + extension;
     }
@@ -5589,7 +6111,7 @@ function* candidatePaths(command, { cwd, searchPath, pathExt }) {
 function isExecutableSync(filePath) {
   let stats;
   try {
-    stats = import_node_fs3.default.statSync(filePath);
+    stats = import_node_fs6.default.statSync(filePath);
   } catch (error) {
     return isWindows && error.code === "EACCES";
   }
@@ -5600,7 +6122,7 @@ function isExecutableSync(filePath) {
     return true;
   }
   try {
-    import_node_fs3.default.accessSync(filePath, import_node_fs3.default.constants.X_OK);
+    import_node_fs6.default.accessSync(filePath, import_node_fs6.default.constants.X_OK);
     return true;
   } catch {
     return false;
@@ -5634,7 +6156,7 @@ var escapeWindowsCommand = (parsed) => {
   for (const value of [parsed.file, ...parsed.commandArguments]) {
     assertNoLineBreak(value);
   }
-  const escapedFile = escapeMetaChars(import_node_path7.default.normalize(resolvedFile ?? parsed.file));
+  const escapedFile = escapeMetaChars(import_node_path9.default.normalize(resolvedFile ?? parsed.file));
   const escapedArguments = parsed.commandArguments.map((argument) => escapeArgument(argument));
   const commandLine = `"${[escapedFile, ...escapedArguments].join(" ")}"`;
   parsed.options.windowsVerbatimArguments = true;
@@ -5659,10 +6181,10 @@ var resolvePath = (parsed) => {
   const environment = parsed.options.env || import_node_process9.default.env;
   const cwd = parsed.options.cwd ?? import_node_process9.default.cwd();
   const environmentPathExt = getWindowsEnvironmentValue(environment, "PATHEXT");
-  const commandExtension = import_node_path7.default.extname(parsed.file);
-  const pathExt = commandExtension === "" ? environmentPathExt : `${commandExtension}${import_node_path7.default.delimiter}${environmentPathExt ?? ""}`;
+  const commandExtension = import_node_path9.default.extname(parsed.file);
+  const pathExt = commandExtension === "" ? environmentPathExt : `${commandExtension}${import_node_path9.default.delimiter}${environmentPathExt ?? ""}`;
   if (hasWindowsPathSeparator(parsed.file)) {
-    return whichCommandSync(import_node_path7.default.resolve(cwd, parsed.file), { cwd, pathExt });
+    return whichCommandSync(import_node_path9.default.resolve(cwd, parsed.file), { cwd, pathExt });
   }
   const searchPath = getWindowsEnvironmentValue(environment, "PATH") ?? getWindowsEnvironmentValue(import_node_process9.default.env, "PATH") ?? "";
   const resolveOptions2 = {
@@ -5675,12 +6197,12 @@ var resolvePath = (parsed) => {
 var hasWindowsPathSeparator = (file) => file.includes("/") || file.includes("\\") || file.includes(":");
 var shouldSearchCurrentDirectory = (environment) => getWindowsEnvironmentValue(import_node_process9.default.env, "NODEFAULTCURRENTDIRECTORYINEXEPATH") === void 0 && getWindowsEnvironmentValue(environment, "NODEFAULTCURRENTDIRECTORYINEXEPATH") === void 0;
 var resolvePathDirectories = (file, { cwd, path: searchPath, pathExt }) => {
-  for (const directory of searchPath.split(import_node_path7.default.delimiter)) {
+  for (const directory of searchPath.split(import_node_path9.default.delimiter)) {
     const unquotedDirectory = directory.length > 1 && directory.startsWith('"') && directory.endsWith('"') ? directory.slice(1, -1) : directory;
     if (unquotedDirectory === "") {
       continue;
     }
-    const resolvedFile = whichCommandSync(import_node_path7.default.resolve(cwd, unquotedDirectory, file), { cwd, pathExt });
+    const resolvedFile = whichCommandSync(import_node_path9.default.resolve(cwd, unquotedDirectory, file), { cwd, pathExt });
     if (resolvedFile !== void 0) {
       return resolvedFile;
     }
@@ -5695,11 +6217,11 @@ var readShebang = (file) => {
   const buffer = import_node_buffer.Buffer.alloc(SHEBANG_BYTE_LENGTH);
   let bytesRead = 0;
   try {
-    const fileDescriptor = (0, import_node_fs4.openSync)(file, "r");
+    const fileDescriptor = (0, import_node_fs7.openSync)(file, "r");
     try {
-      bytesRead = (0, import_node_fs4.readSync)(fileDescriptor, buffer, 0, SHEBANG_BYTE_LENGTH, 0);
+      bytesRead = (0, import_node_fs7.readSync)(fileDescriptor, buffer, 0, SHEBANG_BYTE_LENGTH, 0);
     } finally {
-      (0, import_node_fs4.closeSync)(fileDescriptor);
+      (0, import_node_fs7.closeSync)(fileDescriptor);
     }
   } catch {
     return void 0;
@@ -5746,12 +6268,12 @@ var escapeArgument = (rawArgument) => {
 var shouldQuoteArgument = (argument) => argument === "" || argument.endsWith("\\") || quotedCharacterRegExp.test(argument);
 
 // node_modules/execa/lib/arguments/cwd.js
-var import_node_fs5 = require("node:fs");
-var import_node_path8 = __toESM(require("node:path"), 1);
+var import_node_fs8 = require("node:fs");
+var import_node_path10 = __toESM(require("node:path"), 1);
 var import_node_process10 = __toESM(require("node:process"), 1);
 var normalizeCwd = (cwd = getDefaultCwd()) => {
   const cwdString = safeNormalizeFileUrl(cwd, 'The "cwd" option');
-  return import_node_path8.default.resolve(cwdString);
+  return import_node_path10.default.resolve(cwdString);
 };
 var getDefaultCwd = () => {
   try {
@@ -5774,7 +6296,7 @@ var fixCwdError = (originalMessage, cwd) => {
   }
   let cwdStat;
   try {
-    cwdStat = (0, import_node_fs5.statSync)(cwd);
+    cwdStat = (0, import_node_fs8.statSync)(cwd);
   } catch (error) {
     return `The "cwd" option is invalid: ${cwd}.
 ${error.message}
@@ -5806,7 +6328,7 @@ var normalizeOptions = (filePath, rawArguments, rawOptions) => {
   options.killSignal = normalizeKillSignal(options.killSignal);
   options.forceKillAfterDelay = normalizeForceKillAfterDelay(options.forceKillAfterDelay);
   options.lines = options.lines.map((lines, fdNumber) => lines && !BINARY_ENCODINGS.has(options.encoding) && options.buffer[fdNumber]);
-  if (import_node_process11.default.platform === "win32" && cmdExeRegExp.test(import_node_path9.default.basename(file))) {
+  if (import_node_process11.default.platform === "win32" && cmdExeRegExp.test(import_node_path11.default.basename(file))) {
     commandArguments.unshift("/q");
   }
   return { file, commandArguments, options };
@@ -6949,7 +7471,7 @@ var handleResult = (result, verboseInfo, { reject }) => {
 };
 
 // node_modules/execa/lib/stdio/handle-sync.js
-var import_node_fs7 = require("node:fs");
+var import_node_fs10 = require("node:fs");
 
 // node_modules/execa/lib/stdio/type.js
 var getStdioItemType = (value, optionName) => {
@@ -7305,7 +7827,7 @@ var isFixedOutputPipe = (fdNumber, input) => input === true && isStandardOutputF
 var isStandardOutputFd = (fdNumber) => fdNumber === 1 || fdNumber === 2;
 
 // node_modules/execa/lib/stdio/native.js
-var import_node_fs6 = require("node:fs");
+var import_node_fs9 = require("node:fs");
 var import_node_tty2 = __toESM(require("node:tty"), 1);
 
 // node_modules/execa/lib/arguments/fd-options.js
@@ -7419,7 +7941,7 @@ var getTargetFd = ({ value, optionName, fdNumber, direction }) => {
   if (import_node_tty2.default.isatty(targetFdNumber)) {
     throw new TypeError(`The \`${optionName}: ${serializeOptionValue(value)}\` option is invalid: it cannot be a TTY with synchronous methods.`);
   }
-  return { type: "uint8Array", contents: () => [bufferToUint8Array((0, import_node_fs6.readFileSync)(targetFdNumber))], optionName };
+  return { type: "uint8Array", contents: () => [bufferToUint8Array((0, import_node_fs9.readFileSync)(targetFdNumber))], optionName };
 };
 var getTargetFdNumber = (value, fdNumber) => {
   if (value === "inherit") {
@@ -7487,10 +8009,10 @@ var getInputFileType = (inputFile) => {
 };
 
 // node_modules/execa/lib/stdio/duplicate.js
-var import_node_path10 = __toESM(require("node:path"), 1);
+var import_node_path12 = __toESM(require("node:path"), 1);
 var import_node_url3 = require("node:url");
 var isFileType = (type) => SPECIAL_DUPLICATE_TYPES_SYNC.has(type);
-var getFileTarget = ({ type, value }) => type === "filePath" ? import_node_path10.default.resolve(value.file) : (0, import_node_url3.fileURLToPath)(value);
+var getFileTarget = ({ type, value }) => type === "filePath" ? import_node_path12.default.resolve(value.file) : (0, import_node_url3.fileURLToPath)(value);
 var filterDuplicates = (stdioItems) => stdioItems.filter((stdioItemOne, indexOne) => stdioItems.every((stdioItemTwo, indexTwo) => !hasSameValueAndDirection(stdioItemOne, stdioItemTwo) || indexOne >= indexTwo || stdioItemOne.type === "generator" || stdioItemOne.type === "asyncGenerator"));
 var hasSameValueAndDirection = (stdioItemOne, stdioItemTwo) => stdioItemOne.value === stdioItemTwo.value && stdioItemOne.direction === stdioItemTwo.direction;
 var getDuplicateStream = ({ stdioItem: { type, value, optionName }, direction, fileDescriptors, isSync }) => {
@@ -7813,8 +8335,8 @@ var addPropertiesSync = {
     generator: forbiddenInputTransformIfSync,
     native: forbiddenNativeInputIfSync,
     // Files and iterables are read lazily, so that a file which cannot be read, or an iterable which throws, is reported like any other early error, instead of being thrown as a raw error
-    fileUrl: ({ value }) => ({ contents: () => [bufferToUint8Array((0, import_node_fs7.readFileSync)(value))] }),
-    filePath: ({ value: { file } }) => ({ contents: () => [bufferToUint8Array((0, import_node_fs7.readFileSync)(file))] }),
+    fileUrl: ({ value }) => ({ contents: () => [bufferToUint8Array((0, import_node_fs10.readFileSync)(value))] }),
+    filePath: ({ value: { file } }) => ({ contents: () => [bufferToUint8Array((0, import_node_fs10.readFileSync)(file))] }),
     fileNumber: forbiddenIfSync,
     iterable: ({ value }) => ({ contents: () => [...value] }),
     string: ({ value }) => ({ contents: [value] }),
@@ -8110,7 +8632,7 @@ var throwOnSerializableInput = (optionName, invalidItem) => {
 };
 
 // node_modules/execa/lib/io/output-sync.js
-var import_node_fs8 = require("node:fs");
+var import_node_fs11 = require("node:fs");
 
 // node_modules/execa/lib/verbose/output.js
 var shouldLogOutput = ({ stdioItems, encoding, verboseInfo, fdNumber }) => fdNumber !== "all" && isFullVerbose(verboseInfo, fdNumber) && !BINARY_ENCODINGS.has(encoding) && isFdVerbose(fdNumber) && (stdioItems.some(({ type, value }) => type === "native" && PIPED_STDIO_VALUES.has(value)) || stdioItems.every(({ type }) => TRANSFORM_TYPES.has(type)));
@@ -8236,17 +8758,17 @@ var writeToFiles = (chunks, stdioItems, outputFiles) => {
   const writtenPaths = /* @__PURE__ */ new Set();
   for (const stdioItem of fileItems) {
     const { type, append: append4 } = stdioItem;
-    const path30 = type === "fileNumber" ? stdioItem.path : getFileTarget(stdioItem);
-    if (writtenPaths.has(path30)) {
+    const path31 = type === "fileNumber" ? stdioItem.path : getFileTarget(stdioItem);
+    if (writtenPaths.has(path31)) {
       continue;
     }
-    writtenPaths.add(path30);
-    if (append4 || outputFiles.has(path30)) {
-      (0, import_node_fs8.appendFileSync)(path30, contents);
+    writtenPaths.add(path31);
+    if (append4 || outputFiles.has(path31)) {
+      (0, import_node_fs11.appendFileSync)(path31, contents);
     } else {
-      (0, import_node_fs8.writeFileSync)(path30, contents);
+      (0, import_node_fs11.writeFileSync)(path31, contents);
     }
-    outputFiles.add(path30);
+    outputFiles.add(path31);
   }
 };
 
@@ -8759,7 +9281,7 @@ var handleDummyPromise = async ({ error, command, escapedCommand, fileDescriptor
 };
 
 // node_modules/execa/lib/stdio/handle-async.js
-var import_node_fs9 = require("node:fs");
+var import_node_fs12 = require("node:fs");
 var import_node_buffer6 = require("node:buffer");
 var import_node_stream3 = require("node:stream");
 var handleStdioAsync = (options, verboseInfo) => handleStdio(addPropertiesAsync, options, verboseInfo, false);
@@ -8806,8 +9328,8 @@ var addPropertiesAsync = {
     ...addProperties2,
     generator: generatorToInputStream,
     asyncGenerator: generatorToInputStream,
-    fileUrl: ({ value }) => ({ stream: (0, import_node_fs9.createReadStream)(value) }),
-    filePath: ({ value: { file } }) => ({ stream: (0, import_node_fs9.createReadStream)(file) }),
+    fileUrl: ({ value }) => ({ stream: (0, import_node_fs12.createReadStream)(value) }),
+    filePath: ({ value: { file } }) => ({ stream: (0, import_node_fs12.createReadStream)(file) }),
     webStream: ({ value }, options, objectMode) => ({ stream: import_node_stream3.Readable.fromWeb(value, { objectMode }) }),
     iterable: ({ value, optionName }, options, objectMode) => ({ stream: import_node_stream3.Readable.from(objectMode ? value : validateIterable(value, optionName)) }),
     asyncIterable: ({ value, optionName }, options, objectMode) => ({ stream: import_node_stream3.Readable.from(objectMode ? value : validateAsyncIterable(value, optionName)) }),
@@ -8816,8 +9338,8 @@ var addPropertiesAsync = {
   },
   output: {
     ...addProperties2,
-    fileUrl: ({ value }) => ({ stream: (0, import_node_fs9.createWriteStream)(value) }),
-    filePath: ({ value: { file, append: append4 } }) => ({ stream: (0, import_node_fs9.createWriteStream)(file, append4 ? { flags: "a" } : {}) }),
+    fileUrl: ({ value }) => ({ stream: (0, import_node_fs12.createWriteStream)(value) }),
+    filePath: ({ value: { file, append: append4 } }) => ({ stream: (0, import_node_fs12.createWriteStream)(file, append4 ? { flags: "a" } : {}) }),
     // Web writers accept arbitrary chunks, including when a shared writer receives both bytes and objects.
     webStream: ({ value }) => ({ stream: import_node_stream3.Writable.fromWeb(value, { objectMode: true }) }),
     iterable: forbiddenIfAsync,
@@ -11086,57 +11608,6 @@ function sectionArg(clip) {
 var STAMP = String.raw`\d{1,2}(?::\d{2}){1,2}`;
 var MOMENT_RE = new RegExp(String.raw`\[(${STAMP})(?:\s*[–—-]\s*(${STAMP}))?\]`, "g");
 
-// src/lib/progress.ts
-var PROGRESS_TAG = "THE-DOWNLOADER-PROGRESS:";
-var PROGRESS_TEMPLATE = `download:${PROGRESS_TAG}` + [
-  "%(progress.downloaded_bytes)s",
-  "%(progress.total_bytes)s",
-  "%(progress.total_bytes_estimate)s",
-  "%(progress.speed)s",
-  "%(progress.eta)s"
-].join(":");
-function num(value) {
-  if (value === void 0 || value === "NA" || value === "None") return void 0;
-  const n2 = Number(value);
-  return Number.isFinite(n2) ? n2 : void 0;
-}
-var LEGACY_PROGRESS_RE = /^\s*\[download\]\s+(\d+(?:\.\d+)?)%/;
-var FORMATS_RE = /^\[info\] .*: Downloading \d+ format\(s\): (\S+)/;
-var ITEM_RE = /^\[download\] Downloading item (\d+) of (\d+)/;
-var SECTIONS_RE = /^\[info\] .*: Downloading \d+ time ranges?:/;
-var POSTPROCESSORS = /^\[(Merger|ExtractAudio|VideoRemuxer|VideoConvertor|FixupM3u8|FixupM4a|FixupStretched|FixupDuplicateMoov|FixupTimestamp|EmbedThumbnail|Metadata|MoveFiles|SponsorBlock|ModifyChapters|ThumbnailsConvertor)\]/;
-function parseYtdlpLine(raw) {
-  const line = raw.trim();
-  if (!line) return void 0;
-  if (line.startsWith(PROGRESS_TAG)) {
-    const [downloaded, total, estimate, speed, eta] = line.slice(PROGRESS_TAG.length).split(":");
-    const downloadedBytes = num(downloaded);
-    const totalBytes = num(total) ?? num(estimate);
-    const percent = downloadedBytes !== void 0 && totalBytes ? Math.min(100, downloadedBytes / totalBytes * 100) : void 0;
-    return {
-      type: "progress",
-      progress: { percent, downloadedBytes, totalBytes, speed: num(speed), eta: num(eta) }
-    };
-  }
-  const legacy = LEGACY_PROGRESS_RE.exec(line);
-  if (legacy) return { type: "progress", progress: { percent: Number(legacy[1]) } };
-  const formats = FORMATS_RE.exec(line);
-  if (formats) return { type: "formats", streams: formats[1].split("+").length };
-  const item = ITEM_RE.exec(line);
-  if (item) return { type: "item", index: Number(item[1]), total: Number(item[2]) };
-  if (SECTIONS_RE.test(line)) return { type: "sections" };
-  if (line.startsWith("[download] Destination:")) return { type: "stream-start" };
-  if (line.startsWith("[download]") && line.includes("has already been downloaded")) {
-    return { type: "stream-skipped" };
-  }
-  const post = POSTPROCESSORS.exec(line);
-  if (post) {
-    const step = post[1] === "Merger" ? "merge" : post[1] === "ExtractAudio" ? "extract-audio" : "other";
-    return { type: "postprocess", step };
-  }
-  return void 0;
-}
-
 // src/lib/subtitles.ts
 var escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 function subtitleArgs(pick) {
@@ -11149,235 +11620,6 @@ function subtitleArgs(pick) {
 }
 function isSubtitleFile(file) {
   return /\.(vtt|srt|ass|ssa|ttml|lrc|sbv|json3|srv[1-3])$/i.test(file);
-}
-
-// src/lib/live.ts
-var import_node_fs10 = __toESM(require("node:fs"), 1);
-
-// src/lib/file-name.ts
-var DEFAULT_FILE_NAME_TEXT = "{title} ({id})";
-var SEPARATOR = "[ \\-\u2013\u2014_.,;\xB7~+\u2022]";
-var TRAILING_SEPARATOR_RE = new RegExp(`${SEPARATOR}+$`);
-var LEADING_SEPARATOR_RE = new RegExp(`^${SEPARATOR}+`);
-var TRAILING_OPEN_BRACKET_RE = new RegExp(`${SEPARATOR}*\\[$`);
-var LEADING_CLOSE_BRACKET_RE = new RegExp(`^\\]${SEPARATOR}*`);
-var utf8 = (text) => Buffer.byteLength(text, "utf8");
-var TOTAL = { plain: 200, suffix: 180, playlist: 185, live: 180 };
-var DEFAULT_TITLE = { plain: 180, suffix: 160, playlist: 170, live: 160 };
-var RESERVE = { id: 24, date: 10, resolution: 6, site: 40 };
-var MAX_UPLOADER = 60;
-var MIN_TITLE = 40;
-var MIN_UPLOADER = 16;
-function budgets(pieces, variant, appendId = false) {
-  let fixed = appendId ? utf8(" ()") + (RESERVE.id ?? 0) : 0;
-  let titles = 0;
-  let uploaders = 0;
-  for (const p of pieces) {
-    if (p.kind === "text") {
-      fixed += utf8(p.text);
-      continue;
-    }
-    fixed += utf8(p.before) + utf8(p.after) + (RESERVE[p.token] ?? 0);
-    if (p.token === "title") titles++;
-    if (p.token === "uploader") uploaders++;
-  }
-  const room = TOTAL[variant] - fixed;
-  const unit = titles * 3 + uploaders > 0 ? Math.floor(room / (titles * 3 + uploaders)) : 0;
-  const uploader = Math.min(MAX_UPLOADER, unit);
-  const title = titles > 0 ? Math.min(DEFAULT_TITLE[variant], Math.floor((room - uploader * uploaders) / titles)) : 0;
-  if (room < 0 || titles > 0 && title < MIN_TITLE || uploaders > 0 && uploader < MIN_UPLOADER) return void 0;
-  return { title, uploader, fixed };
-}
-var DEFAULT_PIECES = [
-  { kind: "token", token: "title", before: "", after: "" },
-  { kind: "text", text: " (" },
-  { kind: "token", token: "id", before: "", after: "" },
-  { kind: "text", text: ")" }
-];
-var DEFAULT_FILE_NAME = { text: DEFAULT_FILE_NAME_TEXT, pieces: DEFAULT_PIECES, isDefault: true };
-var formatText = (text) => text.replace(/[{}]/g, (c3) => c3 + c3);
-function optionalField(field, value, p, budget) {
-  const around = (text) => text ? `%(${field}&${formatText(text)}|)s` : "";
-  if (budget !== void 0) return `${around(p.before)}%(${field}|).${budget}B${around(p.after)}`;
-  const plain2 = !p.before && !p.after && value === "{}";
-  const body = plain2 ? "|" : `&${formatText(p.before)}${value}${formatText(p.after)}|`;
-  return `%(${field}${body})s`;
-}
-function render(fileName, variant, b) {
-  return fileName.pieces.map((p) => {
-    if (p.kind === "text") return p.text.replace(/%/g, "%%");
-    switch (p.token) {
-      case "title":
-        return `%(${variant === "live" ? "fulltitle,title" : "title"}).${b.title}B`;
-      case "id":
-        return "%(id)s";
-      case "uploader":
-        return optionalField("uploader,channel", "{}", p, b.uploader);
-      case "date":
-        return optionalField("upload_date>%Y-%m-%d", "{}", p);
-      case "site":
-        return optionalField("webpage_url_domain", "{}", p, RESERVE.site);
-      case "resolution":
-        return fileName.audio ? "" : optionalField("height", "{}p", p);
-    }
-  }).join("");
-}
-function customBudgets(fileName, variant, appendId = false) {
-  return budgets(fileName.pieces, variant, appendId) ?? { title: DEFAULT_TITLE[variant], uploader: 0, fixed: 0 };
-}
-function plainName(fileName = DEFAULT_FILE_NAME) {
-  if (fileName.isDefault) return "%(title).180B (%(id)s).%(ext)s";
-  return `${render(fileName, "plain", customBudgets(fileName, "plain"))}.%(ext)s`;
-}
-
-// src/lib/live.ts
-var StreamNotStartedError = class extends Error {
-  constructor(waitedMs) {
-    const hours = waitedMs / 36e5;
-    const span = hours >= 1 ? `${Math.round(hours)} hour${Math.round(hours) === 1 ? "" : "s"}` : `${Math.max(1, Math.round(waitedMs / 6e4))} minute${Math.round(waitedMs / 6e4) === 1 ? "" : "s"}`;
-    super(`The stream didn't start within ${span}.`);
-    this.name = "StreamNotStartedError";
-  }
-};
-var LIVE_PROGRESS_TEMPLATE = PROGRESS_TEMPLATE + ":" + [
-  "%(progress.fragment_index)s",
-  "%(progress.fragment_count)s",
-  "%(info.target_duration)s",
-  "%(progress.progress_idx)s",
-  "%(info.tbr)s"
-].join(":");
-function num2(value) {
-  if (value === void 0 || value === "NA" || value === "None" || value === "") return void 0;
-  const n2 = Number(value);
-  return Number.isFinite(n2) ? n2 : void 0;
-}
-var UNIT_BYTES = {
-  B: 1,
-  // ffmpeg's `kB` has always been 1024 bytes; newer builds say so with `KiB`.
-  kB: 1024,
-  KiB: 1024,
-  MB: 1024 * 1024,
-  MiB: 1024 * 1024,
-  GB: 1024 * 1024 * 1024,
-  GiB: 1024 * 1024 * 1024
-};
-var SIZE_RE = /(?:^|\s|L)size=\s*(N\/A|[\d.]+\s*(?:[KMG]iB|[kMG]B|B))/;
-var TIME_RE = /(?:^|\s)time=\s*(N\/A|-?\d+:\d{2}:\d{2}(?:\.\d+)?)/;
-var BITRATE_RE = /(?:^|\s)bitrate=\s*(N\/A|[\d.]+\s*kbits\/s)/;
-function parseFfmpegStats(line) {
-  const size = SIZE_RE.exec(line);
-  const time = TIME_RE.exec(line);
-  if (!size && !time) return void 0;
-  const stats = {};
-  if (size && size[1] !== "N/A") {
-    const [, value, unit] = /^([\d.]+)\s*(\S+)$/.exec(size[1]) ?? [];
-    const bytes = Number(value) * (UNIT_BYTES[unit] ?? NaN);
-    if (Number.isFinite(bytes)) stats.bytes = Math.round(bytes);
-  }
-  if (time && time[1] !== "N/A") {
-    const negative = time[1].startsWith("-");
-    const [h2, m, s] = time[1].replace("-", "").split(":").map(Number);
-    const seconds = h2 * 3600 + m * 60 + s;
-    if (Number.isFinite(seconds)) stats.seconds = negative ? 0 : Math.round(seconds * 100) / 100;
-  }
-  const bitrate = BITRATE_RE.exec(line);
-  if (bitrate && bitrate[1] !== "N/A") {
-    const kbits = Number.parseFloat(bitrate[1]);
-    if (Number.isFinite(kbits)) stats.bitrate = Math.round(kbits * 1e3);
-  }
-  return stats;
-}
-var STATS_RE = /(?:^|\s)(?:frame|size|time|bitrate|speed)=/;
-var CHATTER_RE = /^(?:(?:Input|Output) #\d|Stream #\d|Stream mapping:|Press \[q\]|Opening '|Duration:|Metadata:|Program \d|\[[\w:./-]+ @ (?:0x)?[0-9a-f]+\])/i;
-var URL_RE = /\b[a-z][a-z\d+.-]*:\/\/[^\s'"<>]+/gi;
-function withoutAddresses(line) {
-  return line.replace(URL_RE, (url) => {
-    try {
-      const { protocol, host } = new URL(url);
-      return host ? `${protocol}//${host}/\u2026` : "\u2026";
-    } catch {
-      return "\u2026";
-    }
-  });
-}
-function liveToolError(text) {
-  const lines = (text ?? "").split(/\r\n|\r|\n/).filter((line) => line.trim() !== "" && !/^\s/.test(line)).map((line) => line.trim());
-  const errors = lines.filter((line) => /^ERROR:/i.test(line));
-  const said = errors.length > 0 ? errors : lines.filter((line) => !STATS_RE.test(line) && !CHATTER_RE.test(line));
-  return said.length > 0 ? said.map(withoutAddresses).join("\n") : void 0;
-}
-function parseLiveProgress(raw) {
-  const [, lineNumber, line] = /^(?:(\d+): )?(.*)$/.exec(raw.trim()) ?? [];
-  if (!line?.startsWith(PROGRESS_TAG)) return void 0;
-  const fields = line.slice(PROGRESS_TAG.length).split(":");
-  if (fields.length < 10) return void 0;
-  const [downloaded, , , , , fragments, , fragmentSeconds, stream, tbr] = fields;
-  return {
-    stream: num2(stream) ?? (lineNumber ? Number(lineNumber) - 1 : 0),
-    bytes: num2(downloaded),
-    fragments: num2(fragments),
-    fragmentSeconds: num2(fragmentSeconds),
-    tbr: num2(tbr)
-  };
-}
-var WAIT_RE = /^\[wait\] Waiting for (\d+):(\d{2}):(\d{2})\b/;
-function parseWaitLine(raw, now = Date.now()) {
-  const line = raw.trim();
-  if (!line.startsWith("[wait]")) return void 0;
-  const wait2 = WAIT_RE.exec(line);
-  if (wait2) {
-    const seconds = Number(wait2[1]) * 3600 + Number(wait2[2]) * 60 + Number(wait2[3]);
-    return { kind: "wait", startsAt: now + seconds * 1e3 };
-  }
-  if (line.startsWith("[wait] Remaining time")) return { kind: "tick" };
-  return { kind: "ended" };
-}
-var RecordingMeter = class {
-  ffmpegStats = {};
-  // Per stream, the most seen: recorded content only grows, and yt-dlp's last line for a stream (once it is
-  // finished) carries its size but no fragment count, from which the fallback would measure less.
-  streams = /* @__PURE__ */ new Map();
-  ffmpeg(stats) {
-    this.ffmpegStats = {
-      bytes: stats.bytes ?? this.ffmpegStats.bytes,
-      seconds: stats.seconds ?? this.ffmpegStats.seconds,
-      bitrate: stats.bitrate ?? this.ffmpegStats.bitrate
-    };
-  }
-  fragments(p) {
-    const content = p.fragments !== void 0 && p.fragmentSeconds ? p.fragments * p.fragmentSeconds : p.bytes !== void 0 && p.tbr ? p.bytes * 8 / (p.tbr * 1e3) : void 0;
-    const before2 = this.streams.get(p.stream);
-    const most = (a2, b) => a2 === void 0 ? b : b === void 0 ? a2 : Math.max(a2, b);
-    this.streams.set(p.stream, { bytes: most(before2?.bytes, p.bytes), seconds: most(before2?.seconds, content) });
-  }
-  reading() {
-    if (this.streams.size === 0) return { ...this.ffmpegStats };
-    let bytes;
-    let seconds;
-    for (const s of this.streams.values()) {
-      if (s.bytes !== void 0) bytes = (bytes ?? 0) + s.bytes;
-      if (s.seconds !== void 0) seconds = Math.max(seconds ?? 0, s.seconds);
-    }
-    if (this.ffmpegStats.seconds !== void 0) seconds = Math.max(seconds ?? 0, this.ffmpegStats.seconds);
-    const bitrate = bytes !== void 0 && seconds ? Math.round(bytes * 8 / seconds) : void 0;
-    return { bytes, seconds, bitrate };
-  }
-};
-function recordingFiles(destinations) {
-  return [...new Set(destinations.flatMap((destination2) => [`${destination2}.part`, destination2]))];
-}
-function liveLeftovers(destinations, finished7) {
-  const found = [];
-  for (const destination2 of destinations) {
-    for (const file of [`${destination2}.part`, destination2]) {
-      if (file === finished7 || found.includes(file)) continue;
-      try {
-        if (import_node_fs10.default.statSync(file).isFile()) found.push(file);
-      } catch {
-      }
-    }
-  }
-  return found;
 }
 
 // src/lib/sponsorblock.ts
@@ -11441,7 +11683,7 @@ function extractDumpJson(stdout) {
   }
 }
 function outputTemplateIn(folder, name = DEFAULT_FILE_NAME) {
-  return import_node_path11.default.join(folder.replace(/%/g, "%%"), typeof name === "string" ? name : plainName(name));
+  return import_node_path13.default.join(folder.replace(/%/g, "%%"), typeof name === "string" ? name : plainName(name));
 }
 var NO_MEDIA_FOUND = "No media found at this link.";
 async function runForJson(ytdlPath, args, opts, stopOn) {
@@ -11690,9 +11932,9 @@ function buildVideoDownloadArgs(a2) {
 }
 function liveArgs(a2, live) {
   const args = [
-    ...ytDlpLead(a2.useConfig),
+    ...ytDlpLead(live.segmentSeconds ? false : a2.useConfig),
     "-o",
-    a2.outputTemplate,
+    live.segmentSeconds ? LIVE_CAPTURE_NAME : a2.outputTemplate,
     "--ffmpeg-location",
     a2.ffmpegPath,
     "--no-playlist",
@@ -11702,13 +11944,26 @@ function liveArgs(a2, live) {
   ];
   if (a2.denoPath) args.push("--js-runtimes", `deno:${a2.denoPath}`);
   if (live.fromStart) args.push("--live-from-start");
+  if (live.segmentSeconds) {
+    const duration2 = live.maxSeconds ? `-t ${live.maxSeconds} ` : "";
+    const segments = `-f segment -segment_format matroska -segment_time ${live.segmentSeconds} -reset_timestamps 1 -segment_start_number 1 Part-%05d.mkv`;
+    args.push(
+      "--fixup",
+      "never",
+      "--downloader",
+      "ffmpeg",
+      "--downloader-args",
+      `ffmpeg_o:${duration2}${segments} -f ffmetadata`
+    );
+  }
   if (live.wait) args.push("--wait-for-video", `${live.wait.min}-${live.wait.max}`);
   const [downloadFormat, target] = a2.format.split("#");
   if (downloadFormat === "bestaudio") {
     args.push("--format", formatSelector(a2.format, a2.audioLanguage));
   } else {
     const selector = formatSelector(a2.format, a2.audioLanguage);
-    args.push("--format", selector, "--merge-output-format", target === "webm" ? "webm/mkv" : target);
+    const mergeFormat = live.segmentSeconds ? "mkv" : target === "webm" ? "webm/mkv" : target;
+    args.push("--format", selector, "--merge-output-format", mergeFormat);
   }
   args.push(
     "--no-quiet",
@@ -11725,13 +11980,13 @@ function liveArgs(a2, live) {
 var COVER_FOLDER_PREFIX = ".the-downloader-";
 var COVER_FOLDER_RE = /^\.the-downloader-[0-9a-f]{12}$/;
 function exactHome(folder, platform2) {
-  const p = platform2 === "win32" ? import_node_path11.default.win32 : import_node_path11.default.posix;
+  const p = platform2 === "win32" ? import_node_path13.default.win32 : import_node_path13.default.posix;
   if (!p.isAbsolute(folder) || p.dirname(folder) === folder || p.parse(folder).root === folder) return false;
   if (/^\s|\s$/.test(folder) || folder.startsWith("~") || folder.includes("$")) return false;
   return !(platform2 === "win32" && folder.includes("%"));
 }
 function coverFolderArgs(a2, platform2 = process.platform) {
-  const p = platform2 === "win32" ? import_node_path11.default.win32 : import_node_path11.default.posix;
+  const p = platform2 === "win32" ? import_node_path13.default.win32 : import_node_path13.default.posix;
   const parts = a2.outputTemplate.split(platform2 === "win32" ? /[\\/]/ : "/");
   const firstField = parts.findIndex((part) => part.replace(/%%/g, "").includes("%"));
   if (firstField <= 0) return void 0;
@@ -11759,21 +12014,21 @@ function coverFolderOf(args) {
   const home = args.find((arg, i2) => args[i2 - 1] === "-P" && arg.startsWith("home:"));
   const temp = args.find((arg, i2) => args[i2 - 1] === "-P" && arg.startsWith("temp:"));
   if (!home || !temp) return void 0;
-  return { home: home.slice(5), folder: import_node_path11.default.join(home.slice(5), temp.slice(5)) };
+  return { home: home.slice(5), folder: import_node_path13.default.join(home.slice(5), temp.slice(5)) };
 }
 function isRealFolder(folder) {
   try {
-    return import_node_fs11.default.lstatSync(folder).isDirectory();
+    return import_node_fs13.default.lstatSync(folder).isDirectory();
   } catch {
     return false;
   }
 }
 function moveToFreeName2(from, to) {
-  const ext = import_node_path11.default.extname(to);
-  const base = import_node_path11.default.join(import_node_path11.default.dirname(to), import_node_path11.default.basename(to, ext));
+  const ext = import_node_path13.default.extname(to);
+  const base = import_node_path13.default.join(import_node_path13.default.dirname(to), import_node_path13.default.basename(to, ext));
   const taken = (candidate) => {
     try {
-      import_node_fs11.default.lstatSync(candidate);
+      import_node_fs13.default.lstatSync(candidate);
       return true;
     } catch {
       return false;
@@ -11783,7 +12038,7 @@ function moveToFreeName2(from, to) {
     const candidate = n2 === 1 ? to : `${base} (${n2})${ext}`;
     if (taken(candidate)) continue;
     try {
-      import_node_fs11.default.linkSync(from, candidate);
+      import_node_fs13.default.linkSync(from, candidate);
     } catch (error) {
       const code = error.code;
       if (code === "EEXIST") continue;
@@ -11791,47 +12046,47 @@ function moveToFreeName2(from, to) {
         throw error;
       }
       if (taken(candidate)) continue;
-      import_node_fs11.default.renameSync(from, candidate);
+      import_node_fs13.default.renameSync(from, candidate);
       return candidate;
     }
-    import_node_fs11.default.unlinkSync(from);
+    import_node_fs13.default.unlinkSync(from);
     return candidate;
   }
   throw new Error(`No free name for ${to}`);
 }
 function emptyFolder(folder, keep) {
-  for (const entry of import_node_fs11.default.readdirSync(folder, { withFileTypes: true })) {
-    const file = import_node_path11.default.join(folder, entry.name);
+  for (const entry of import_node_fs13.default.readdirSync(folder, { withFileTypes: true })) {
+    const file = import_node_path13.default.join(folder, entry.name);
     try {
       if (entry.isDirectory()) {
         emptyFolder(file, keep);
-        import_node_fs11.default.rmdirSync(file);
+        import_node_fs13.default.rmdirSync(file);
       } else if (!keep.has(file)) {
-        import_node_fs11.default.rmSync(file, { force: true });
+        import_node_fs13.default.rmSync(file, { force: true });
       }
     } catch {
     }
   }
 }
-function discardCoverFolder(folder, finished7, home = import_node_path11.default.dirname(folder)) {
-  const own = import_node_path11.default.resolve(folder);
-  if (!COVER_FOLDER_RE.test(import_node_path11.default.basename(own)) || import_node_path11.default.dirname(own) !== import_node_path11.default.resolve(home)) return [];
+function discardCoverFolder(folder, finished7, home = import_node_path13.default.dirname(folder)) {
+  const own = import_node_path13.default.resolve(folder);
+  if (!COVER_FOLDER_RE.test(import_node_path13.default.basename(own)) || import_node_path13.default.dirname(own) !== import_node_path13.default.resolve(home)) return [];
   if (!isRealFolder(own)) return [];
   const moved = [];
   const stays = /* @__PURE__ */ new Set();
-  for (const file of new Set(Array.from(finished7, (f) => import_node_path11.default.resolve(f)))) {
-    const relative = import_node_path11.default.relative(own, file);
-    const parts = relative.split(import_node_path11.default.sep);
-    if (relative.startsWith("..") || import_node_path11.default.isAbsolute(relative) || parts.length > 2) continue;
-    if (parts.length === 2 && !isRealFolder(import_node_path11.default.join(own, parts[0]))) continue;
+  for (const file of new Set(Array.from(finished7, (f) => import_node_path13.default.resolve(f)))) {
+    const relative = import_node_path13.default.relative(own, file);
+    const parts = relative.split(import_node_path13.default.sep);
+    if (relative.startsWith("..") || import_node_path13.default.isAbsolute(relative) || parts.length > 2) continue;
+    if (parts.length === 2 && !isRealFolder(import_node_path13.default.join(own, parts[0]))) continue;
     try {
-      if (!import_node_fs11.default.lstatSync(file).isFile()) continue;
+      if (!import_node_fs13.default.lstatSync(file).isFile()) continue;
     } catch {
       continue;
     }
     try {
-      const target = import_node_path11.default.join(import_node_path11.default.dirname(own), relative);
-      import_node_fs11.default.mkdirSync(import_node_path11.default.dirname(target), { recursive: true });
+      const target = import_node_path13.default.join(import_node_path13.default.dirname(own), relative);
+      import_node_fs13.default.mkdirSync(import_node_path13.default.dirname(target), { recursive: true });
       moved.push(moveToFreeName2(file, target));
     } catch {
       stays.add(file);
@@ -11839,7 +12094,7 @@ function discardCoverFolder(folder, finished7, home = import_node_path11.default
   }
   try {
     emptyFolder(own, stays);
-    import_node_fs11.default.rmdirSync(own);
+    import_node_fs13.default.rmdirSync(own);
   } catch {
   }
   return moved;
@@ -11850,19 +12105,19 @@ function discardCoverFolderOf(state) {
 function coverFoldersOf(files) {
   const folders = /* @__PURE__ */ new Set();
   for (const file of files) {
-    const parent = import_node_path11.default.dirname(file);
-    for (const dir2 of [parent, import_node_path11.default.dirname(parent)]) {
-      if (COVER_FOLDER_RE.test(import_node_path11.default.basename(dir2))) folders.add(dir2);
+    const parent = import_node_path13.default.dirname(file);
+    for (const dir2 of [parent, import_node_path13.default.dirname(parent)]) {
+      if (COVER_FOLDER_RE.test(import_node_path13.default.basename(dir2))) folders.add(dir2);
     }
   }
   return folders;
 }
 function removeEmptyFolders(folder) {
   try {
-    for (const entry of import_node_fs11.default.readdirSync(folder, { withFileTypes: true })) {
-      if (entry.isDirectory()) removeEmptyFolders(import_node_path11.default.join(folder, entry.name));
+    for (const entry of import_node_fs13.default.readdirSync(folder, { withFileTypes: true })) {
+      if (entry.isDirectory()) removeEmptyFolders(import_node_path13.default.join(folder, entry.name));
     }
-    import_node_fs11.default.rmdirSync(folder);
+    import_node_fs13.default.rmdirSync(folder);
   } catch {
   }
 }
@@ -11887,25 +12142,25 @@ var SAVED_IMAGE_RE = / \([^()]+\)\.(?:webp|jpe?g|png)$/i;
 var MAX_SHIELDED_IMAGES = 200;
 var MAX_COPIED_IMAGE_BYTES = 3 * 1024 * 1024;
 var MAX_COPIED_IMAGES_BYTES = 100 * 1024 * 1024;
-var samePath = (file) => import_node_path11.default.normalize(file).normalize("NFC");
+var samePath = (file) => import_node_path13.default.normalize(file).normalize("NFC");
 function shieldSavedImages(folder, onShield) {
   const kept = [];
   let names2 = [];
   let copied = 0;
   try {
-    names2 = import_node_fs11.default.readdirSync(folder).filter((name) => SAVED_IMAGE_RE.test(name) && !name.startsWith("."));
+    names2 = import_node_fs13.default.readdirSync(folder).filter((name) => SAVED_IMAGE_RE.test(name) && !name.startsWith("."));
   } catch {
   }
   for (const [n2, name] of names2.slice(0, MAX_SHIELDED_IMAGES).entries()) {
-    const file = import_node_path11.default.join(folder, name);
-    const keep = import_node_path11.default.join(folder, `.${(0, import_node_crypto3.randomUUID)()}-${n2}.keep`);
+    const file = import_node_path13.default.join(folder, name);
+    const keep = import_node_path13.default.join(folder, `.${(0, import_node_crypto3.randomUUID)()}-${n2}.keep`);
     try {
-      const { size, mtimeMs } = import_node_fs11.default.statSync(file);
+      const { size, mtimeMs } = import_node_fs13.default.statSync(file);
       if (size <= MAX_COPIED_IMAGE_BYTES && copied + size <= MAX_COPIED_IMAGES_BYTES) {
-        import_node_fs11.default.copyFileSync(file, keep, import_node_fs11.default.constants.COPYFILE_EXCL | import_node_fs11.default.constants.COPYFILE_FICLONE);
+        import_node_fs13.default.copyFileSync(file, keep, import_node_fs13.default.constants.COPYFILE_EXCL | import_node_fs13.default.constants.COPYFILE_FICLONE);
         copied += size;
       } else {
-        import_node_fs11.default.linkSync(file, keep);
+        import_node_fs13.default.linkSync(file, keep);
       }
       kept.push({ file, keep, size, mtimeMs });
     } catch {
@@ -11923,10 +12178,10 @@ function restoreShieldedImages(kept, touched) {
   const byThisRun = new Set(Array.from(touched, samePath));
   for (const { file, keep, size, mtimeMs } of kept) {
     try {
-      const now = byThisRun.has(samePath(file)) ? import_node_fs11.default.statSync(file, { throwIfNoEntry: false }) : void 0;
+      const now = byThisRun.has(samePath(file)) ? import_node_fs13.default.statSync(file, { throwIfNoEntry: false }) : void 0;
       const taken = byThisRun.has(samePath(file)) && (!now || now.size !== size || now.mtimeMs !== mtimeMs);
-      if (taken) import_node_fs11.default.renameSync(keep, file);
-      else import_node_fs11.default.rmSync(keep, { force: true });
+      if (taken) import_node_fs13.default.renameSync(keep, file);
+      else import_node_fs13.default.rmSync(keep, { force: true });
     } catch {
     }
   }
@@ -11934,30 +12189,30 @@ function restoreShieldedImages(kept, touched) {
 function removePartialDownloads(destinations, mergeTargets = [], extras = []) {
   for (const extra of extras) {
     try {
-      import_node_fs11.default.rmSync(extra, { force: true });
+      import_node_fs13.default.rmSync(extra, { force: true });
     } catch {
     }
   }
   for (const target of mergeTargets) {
-    const ext = import_node_path11.default.extname(target);
+    const ext = import_node_path13.default.extname(target);
     try {
-      import_node_fs11.default.rmSync(`${target.slice(0, target.length - ext.length)}.temp${ext}`, { force: true });
+      import_node_fs13.default.rmSync(`${target.slice(0, target.length - ext.length)}.temp${ext}`, { force: true });
     } catch {
     }
   }
   for (const destination2 of destinations) {
     const leftovers = [`${destination2}.part`, `${destination2}.ytdl`];
     if (INTERMEDIATE_RE.test(destination2)) leftovers.push(destination2);
-    const fragmentPrefix = `${import_node_path11.default.basename(destination2)}.part-Frag`;
+    const fragmentPrefix = `${import_node_path13.default.basename(destination2)}.part-Frag`;
     try {
-      for (const name of import_node_fs11.default.readdirSync(import_node_path11.default.dirname(destination2))) {
-        if (name.startsWith(fragmentPrefix)) leftovers.push(import_node_path11.default.join(import_node_path11.default.dirname(destination2), name));
+      for (const name of import_node_fs13.default.readdirSync(import_node_path13.default.dirname(destination2))) {
+        if (name.startsWith(fragmentPrefix)) leftovers.push(import_node_path13.default.join(import_node_path13.default.dirname(destination2), name));
       }
     } catch {
     }
     for (const leftover of leftovers) {
       try {
-        import_node_fs11.default.rmSync(leftover, { force: true });
+        import_node_fs13.default.rmSync(leftover, { force: true });
       } catch {
       }
     }
@@ -12007,7 +12262,7 @@ async function runVideoDownload(binaryPath, options, onProgress, onEvent) {
       if (gone) deleted.push(gone[1].trim());
       const converted = THUMBNAIL_CONVERT_RE.exec(line.trim());
       if (converted) {
-        const ext = import_node_path11.default.extname(converted[1]);
+        const ext = import_node_path13.default.extname(converted[1]);
         thumbnails.push(`${converted[1].slice(0, converted[1].length - ext.length)}.${converted[2]}`);
       }
     }
@@ -12039,7 +12294,7 @@ async function runVideoDownload(binaryPath, options, onProgress, onEvent) {
   const coverFolder = coverFolderOf(args);
   const finishedInFolder = () => {
     if (!coverFolder) return [];
-    const inside2 = (file) => !import_node_path11.default.relative(coverFolder.folder, import_node_path11.default.resolve(file)).startsWith("..");
+    const inside2 = (file) => !import_node_path13.default.relative(coverFolder.folder, import_node_path13.default.resolve(file)).startsWith("..");
     const streams = destinations.filter((file) => !INTERMEDIATE_RE.test(file) && !isSubtitleFile(file));
     return [.../* @__PURE__ */ new Set([...streams, ...mergeTargets, ...rewrittenFiles])].filter(inside2);
   };
@@ -12066,7 +12321,7 @@ async function runVideoDownload(binaryPath, options, onProgress, onEvent) {
   } : handleLine;
   let result;
   let paused = false;
-  const restoreImages = args.includes("--embed-thumbnail") && !coverFolder ? shieldSavedImages(import_node_path11.default.dirname(options.outputTemplate).replace(/%%/g, "%"), (kept) => {
+  const restoreImages = args.includes("--embed-thumbnail") && !coverFolder ? shieldSavedImages(import_node_path13.default.dirname(options.outputTemplate).replace(/%%/g, "%"), (kept) => {
     if (kept.length === 0) return;
     shield = kept;
     reportCleanup();
@@ -12146,7 +12401,7 @@ function discardRecording(destinations, mergeTargets, finished7) {
   removePartialDownloads(destinations, mergeTargets);
   for (const file of new Set([...destinations, ...mergeTargets, finished7].filter(Boolean))) {
     try {
-      import_node_fs11.default.rmSync(file, { force: true });
+      import_node_fs13.default.rmSync(file, { force: true });
     } catch {
     }
   }
@@ -12208,7 +12463,7 @@ async function runLiveRecording(binaryPath, options, live, onEvent) {
     const destination2 = DESTINATION_RE.exec(line.trim());
     if (destination2) {
       waiting = false;
-      destinations.push(destination2[1].trim());
+      destinations.push(live.segmentSeconds ? options.outputTemplate : destination2[1].trim());
       reportFiles();
       if (drain) {
         clearTimeout(drain);
@@ -12217,7 +12472,7 @@ async function runLiveRecording(binaryPath, options, live, onEvent) {
       }
     }
     const mergeTarget = MERGE_TARGET_RE.exec(line.trim());
-    if (mergeTarget) {
+    if (mergeTarget && !live.segmentSeconds) {
       mergeTargets.push(mergeTarget[1]);
       reportFiles();
     }
@@ -12229,9 +12484,9 @@ async function runLiveRecording(binaryPath, options, live, onEvent) {
     }
     const tagged = FILEPATH_LINE_RE.exec(line.trim());
     if (tagged) {
-      filePath = tagged[1].trim();
+      filePath = live.segmentSeconds ? options.outputTemplate : tagged[1].trim();
       files.push(filePath);
-      options.onFileSaved?.(files.length, filePath);
+      if (!live.segmentSeconds) options.onFileSaved?.(files.length, filePath);
     }
   };
   let stderrBuffer = "";
@@ -12258,6 +12513,7 @@ async function runLiveRecording(binaryPath, options, live, onEvent) {
   let runError;
   try {
     result = await runWithWatchdog(binaryPath, buildVideoDownloadArgs(options), {
+      cwd: live.segmentSeconds ? import_node_path13.default.dirname(options.outputTemplate) : void 0,
       idleMs: options.idleMs ?? DEFAULT_IDLE_MS,
       // Infinity is capped to the longest timer there is: no watchdog while waiting.
       idleScale: () => waiting ? Infinity : postProcessing ? POSTPROCESS_IDLE_SCALE : 1,
@@ -12270,7 +12526,7 @@ async function runLiveRecording(binaryPath, options, live, onEvent) {
       abortSignal: options.abortSignal ? AbortSignal.any([options.abortSignal, endNow.signal]) : endNow.signal
     });
   } catch (error) {
-    const kept = error instanceof AbortError && !options.abortSignal?.aborted && stoppedFor === "finish" && liveLeftovers([...destinations, ...mergeTargets], "").length + (filePath && import_node_fs11.default.existsSync(filePath) ? 1 : 0) > 0;
+    const kept = error instanceof AbortError && !options.abortSignal?.aborted && stoppedFor === "finish" && liveLeftovers([...destinations, ...mergeTargets], "").length + (filePath && import_node_fs13.default.existsSync(filePath) ? 1 : 0) > 0;
     if (error instanceof AbortError && !kept) {
       discardRecording(destinations, mergeTargets, filePath);
       throw error;
@@ -12289,16 +12545,17 @@ async function runLiveRecording(binaryPath, options, live, onEvent) {
   if (stderrBuffer) onStderrChunk("\n");
   const code = result?.code;
   const stderr = result?.stderr.trim() ?? "";
-  const hasFile = filePath !== "" && import_node_fs11.default.existsSync(filePath);
+  const hasFile = filePath !== "" && import_node_fs13.default.existsSync(filePath);
   const leftovers = liveLeftovers([...destinations, ...mergeTargets], hasFile ? filePath : "");
-  const endedBy = stoppedFor ?? (runError ? "idle" : code === 0 ? "ended" : "error");
+  const { seconds, bytes } = meter.reading();
+  const atLimit = live.segmentSeconds && live.maxSeconds !== void 0 && seconds !== void 0 && seconds >= live.maxSeconds - 1;
+  const endedBy = stoppedFor ?? (runError ? "idle" : code !== 0 ? "error" : atLimit ? "cap" : "ended");
   const toolError = code !== 0 && (stoppedFor === void 0 || /^ERROR:/m.test(stderr)) ? stderr : void 0;
   const failure = runError?.message ?? (blockedLine !== void 0 ? liveToolError(blockedLine) ?? blockedLine : void 0) ?? (toolError !== void 0 ? liveToolError(toolError) || `yt-dlp exited with code ${code}` : void 0);
   if (!hasFile && leftovers.length === 0) {
     if (runError) throw runError;
     throw new Error(failure ?? (liveToolError(stderr) || "yt-dlp recorded nothing."));
   }
-  const { seconds, bytes } = meter.reading();
   return {
     filePath: hasFile ? filePath : "",
     files: hasFile ? files : [],
@@ -12397,14 +12654,14 @@ var HEARTBEAT_STALE_MS = 1e4;
 var UNKNOWN_DEAD_AFTER_MS = 10 * 6e4;
 var START_GRACE_MS = 1e4;
 function readResult(dir2) {
-  return readJson(import_node_path12.default.join(dir2, CLAIMED_FILE)) ?? readJson(import_node_path12.default.join(dir2, RESULT_FILE));
+  return readJson(import_node_path14.default.join(dir2, CLAIMED_FILE)) ?? readJson(import_node_path14.default.join(dir2, RESULT_FILE));
 }
 function hasResultFile(dir2) {
-  return import_node_fs12.default.existsSync(import_node_path12.default.join(dir2, RESULT_FILE)) || import_node_fs12.default.existsSync(import_node_path12.default.join(dir2, CLAIMED_FILE));
+  return import_node_fs14.default.existsSync(import_node_path14.default.join(dir2, RESULT_FILE)) || import_node_fs14.default.existsSync(import_node_path14.default.join(dir2, CLAIMED_FILE));
 }
 function readJob(dir2) {
   try {
-    const spec = readJson(import_node_path12.default.join(dir2, JOB_FILE));
+    const spec = readJson(import_node_path14.default.join(dir2, JOB_FILE));
     if (!spec || typeof spec.runId !== "string" || typeof spec.key !== "string" || typeof spec.createdAt !== "number") {
       return void 0;
     }
@@ -12412,11 +12669,11 @@ function readJob(dir2) {
     return {
       dir: dir2,
       spec,
-      state: readJson(import_node_path12.default.join(dir2, STATE_FILE)),
+      state: readJson(import_node_path14.default.join(dir2, STATE_FILE)),
       result: readResult(dir2),
-      claimed: import_node_fs12.default.existsSync(import_node_path12.default.join(dir2, CLAIMED_FILE)),
-      settled: import_node_fs12.default.existsSync(import_node_path12.default.join(dir2, SETTLED_FILE)),
-      paused: readJson(import_node_path12.default.join(dir2, PAUSED_FILE))
+      claimed: import_node_fs14.default.existsSync(import_node_path14.default.join(dir2, CLAIMED_FILE)),
+      settled: import_node_fs14.default.existsSync(import_node_path14.default.join(dir2, SETTLED_FILE)),
+      paused: readJson(import_node_path14.default.join(dir2, PAUSED_FILE))
     };
   } catch {
     return void 0;
@@ -12431,7 +12688,7 @@ function listJobs(root) {
   return jobs;
 }
 function startedAt(dir2, now) {
-  const file = import_node_path12.default.join(dir2, STARTED_FILE);
+  const file = import_node_path14.default.join(dir2, STARTED_FILE);
   const marker = readJson(file);
   if (marker && typeof marker.at === "number") return marker.at;
   const age = ageMs(file, now);
@@ -12440,7 +12697,7 @@ function startedAt(dir2, now) {
 async function jobLiveness(job, now = Date.now()) {
   if (job.result || job.claimed || hasResultFile(job.dir)) return "finished";
   const markers = () => {
-    const queued = import_node_fs12.default.existsSync(import_node_path12.default.join(job.dir, QUEUED_FILE));
+    const queued = import_node_fs14.default.existsSync(import_node_path14.default.join(job.dir, QUEUED_FILE));
     const paused = isPausedOnDisk(job.dir);
     return { queued, paused, started: startedAt(job.dir, now) };
   };
@@ -12466,12 +12723,12 @@ async function jobLiveness(job, now = Date.now()) {
   return "dead";
 }
 function isPausedOnDisk(dir2) {
-  return import_node_fs12.default.existsSync(import_node_path12.default.join(dir2, PAUSED_FILE)) || resumeClaims(dir2).length > 0;
+  return import_node_fs14.default.existsSync(import_node_path14.default.join(dir2, PAUSED_FILE)) || resumeClaims(dir2).length > 0;
 }
 function claimStart(dir2) {
   const run3 = (0, import_node_crypto4.randomUUID)();
   const marker = { schema: 1, at: Date.now(), run: run3 };
-  return publishJsonExclusive(import_node_path12.default.join(dir2, STARTED_FILE), marker) ? run3 : void 0;
+  return publishJsonExclusive(import_node_path14.default.join(dir2, STARTED_FILE), marker) ? run3 : void 0;
 }
 var workerArgs = (dir2, run3) => [dir2, `${RUN_ARG_PREFIX}${run3}`];
 function ranksBefore(a2, b) {
@@ -12490,7 +12747,7 @@ async function spawnWorker(worker, args) {
   child.unref();
 }
 function queueCap(env) {
-  const file = import_node_path12.default.join(env.jobsRoot, QUEUE_FILE);
+  const file = import_node_path14.default.join(env.jobsRoot, QUEUE_FILE);
   const read = () => {
     const stored = readJson(file);
     if (!stored) return void 0;
@@ -12498,9 +12755,9 @@ function queueCap(env) {
   };
   if (env.maxAtOnce === void 0) return read() ?? null;
   const max = env.maxAtOnce === null ? null : normalCap(env.maxAtOnce);
-  if (read() !== max || !import_node_fs12.default.existsSync(file)) {
+  if (read() !== max || !import_node_fs14.default.existsSync(file)) {
     try {
-      import_node_fs12.default.mkdirSync(env.jobsRoot, { recursive: true, mode: 448 });
+      import_node_fs14.default.mkdirSync(env.jobsRoot, { recursive: true, mode: 448 });
       writeJsonAtomic(file, { schema: 1, max });
     } catch {
     }
@@ -12551,7 +12808,7 @@ ${spec.batch.site}` : void 0;
       failed.set(job.dir, error);
     }
     try {
-      import_node_fs12.default.rmSync(import_node_path12.default.join(job.dir, QUEUED_FILE), { force: true });
+      import_node_fs14.default.rmSync(import_node_path14.default.join(job.dir, QUEUED_FILE), { force: true });
     } catch {
     }
   }
@@ -12568,24 +12825,24 @@ function stopModeOf(dir2) {
   return readStopMode(dir2);
 }
 function requestStop(dir2, mode = "cancel") {
-  const file = import_node_path12.default.join(dir2, STOP_FILE);
+  const file = import_node_path14.default.join(dir2, STOP_FILE);
   const current = stopModeOf(dir2);
   if (current === "cancel" && mode !== "cancel") return;
   if (mode === "pause" && current === "finish") return;
   const tmp = `${file}.${process.pid}.${(0, import_node_crypto4.randomUUID)()}.tmp`;
   try {
-    import_node_fs12.default.writeFileSync(tmp, mode, { mode: 384 });
-    import_node_fs12.default.renameSync(tmp, file);
+    import_node_fs14.default.writeFileSync(tmp, mode, { mode: 384 });
+    import_node_fs14.default.renameSync(tmp, file);
   } catch (error) {
     try {
-      import_node_fs12.default.rmSync(tmp, { force: true });
+      import_node_fs14.default.rmSync(tmp, { force: true });
     } catch {
     }
     throw error;
   }
 }
 function pauseWaiting(dir2, reason) {
-  if (!publishJsonExclusive(import_node_path12.default.join(dir2, STARTED_FILE), { schema: 1, at: Date.now() })) {
+  if (!publishJsonExclusive(import_node_path14.default.join(dir2, STARTED_FILE), { schema: 1, at: Date.now() })) {
     return false;
   }
   if (hasResultFile(dir2)) return false;
@@ -12594,7 +12851,7 @@ function pauseWaiting(dir2, reason) {
   } catch {
   }
   if (!publishPaused(dir2, reason)) return false;
-  import_node_fs12.default.rmSync(import_node_path12.default.join(dir2, QUEUED_FILE), { force: true });
+  import_node_fs14.default.rmSync(import_node_path14.default.join(dir2, QUEUED_FILE), { force: true });
   return true;
 }
 async function pauseQueuedForSite(root, site) {
@@ -12615,19 +12872,19 @@ async function pauseQueuedForSite(root, site) {
 }
 
 // src/worker/run-job.ts
-var import_node_fs24 = __toESM(require("node:fs"), 1);
-var import_node_path24 = __toESM(require("node:path"), 1);
+var import_node_fs25 = __toESM(require("node:fs"), 1);
+var import_node_path25 = __toESM(require("node:path"), 1);
 
 // src/lib/jobs/batch-notify.ts
-var import_node_fs14 = __toESM(require("node:fs"), 1);
-var import_node_path16 = __toESM(require("node:path"), 1);
+var import_node_fs16 = __toESM(require("node:fs"), 1);
+var import_node_path18 = __toESM(require("node:path"), 1);
 
 // src/lib/job-outcome.ts
-var import_node_path15 = __toESM(require("node:path"), 1);
+var import_node_path17 = __toESM(require("node:path"), 1);
 
 // src/lib/local-transcript.ts
-var import_node_fs13 = __toESM(require("node:fs"), 1);
-var import_node_path13 = __toESM(require("node:path"), 1);
+var import_node_fs15 = __toESM(require("node:fs"), 1);
+var import_node_path15 = __toESM(require("node:path"), 1);
 var DESERTANT_INSTALL_COMMAND = "brew install desert-ant-labs/tap/desertant";
 var LOCAL_TRANSCRIPT_NOTE = "[Transcribed on this Mac from the audio, in the language spoken. Not from captions.]";
 var LOCAL_TRANSCRIPT_FORMAT = "Plain text \xB7 transcribed locally";
@@ -12800,13 +13057,13 @@ function localStageText(stage, modelReady) {
 }
 var DESTINATION_RE2 = /^\[download\] Destination:\s*(.+)$/;
 var OUT_TIME_RE = /^out_time_(?:us|ms)=(\d+)$/;
-var inside = (folder, file) => import_node_path13.default.dirname(import_node_path13.default.resolve(file)) === import_node_path13.default.resolve(folder);
+var inside = (folder, file) => import_node_path15.default.dirname(import_node_path15.default.resolve(file)) === import_node_path15.default.resolve(folder);
 function findAudio(folder) {
   let best;
-  for (const name of import_node_fs13.default.readdirSync(folder)) {
+  for (const name of import_node_fs15.default.readdirSync(folder)) {
     if (!name.startsWith("audio.") || /\.(?:part|ytdl|temp)$|\.part-Frag/.test(name)) continue;
-    const file = import_node_path13.default.join(folder, name);
-    const stat = import_node_fs13.default.statSync(file, { throwIfNoEntry: false });
+    const file = import_node_path15.default.join(folder, name);
+    const stat = import_node_fs15.default.statSync(file, { throwIfNoEntry: false });
     if (stat?.isFile() && stat.size > 0 && (!best || stat.size > best.size)) best = { file, size: stat.size };
   }
   return best?.file;
@@ -12852,7 +13109,7 @@ var minutes = (ms) => Math.max(1, Math.round(ms / 6e4));
 async function transcribeLocally(tools, o2) {
   const cap = localCapReason(o2.video.duration, o2.maxSeconds);
   if (cap) throw new LocalTranscriptError(capMessage(cap), "cap");
-  if (!import_node_fs13.default.existsSync(tools.desertantPath)) throw new LocalTranscriptError(toolMissingMessage(), "tool");
+  if (!import_node_fs15.default.existsSync(tools.desertantPath)) throw new LocalTranscriptError(toolMissingMessage(), "tool");
   if (o2.signal.aborted) throw new AbortError();
   let modelReady = await desertantModelReady(tools.desertantPath, { signal: o2.signal, onSpawn: o2.onSpawn });
   if (modelReady === false) {
@@ -12875,9 +13132,9 @@ async function transcribeLocally(tools, o2) {
     modelReady = true;
   }
   const { workDir } = o2;
-  import_node_fs13.default.mkdirSync(workDir, { recursive: true, mode: 448 });
+  import_node_fs15.default.mkdirSync(workDir, { recursive: true, mode: 448 });
   const destinations = [];
-  const speech = import_node_path13.default.join(workDir, "speech.m4a");
+  const speech = import_node_path15.default.join(workDir, "speech.m4a");
   const extras = () => [...destinations, speech];
   try {
     o2.onFiles?.([], extras());
@@ -12888,7 +13145,7 @@ async function transcribeLocally(tools, o2) {
         url: o2.url,
         playlistIndex: o2.video.playlist_index,
         format: localAudioFormat(o2.video),
-        outputTemplate: import_node_path13.default.join(workDir, "audio.%(ext)s"),
+        outputTemplate: import_node_path15.default.join(workDir, "audio.%(ext)s"),
         ffmpegPath: tools.ffmpegPath,
         denoPath: tools.denoPath,
         forceIpv4: tools.forceIpv4,
@@ -12930,11 +13187,11 @@ async function transcribeLocally(tools, o2) {
         if (out) converted = Number(out[1]) / 1e6;
       }
     });
-    if (convert.code !== 0 || !import_node_fs13.default.existsSync(speech)) {
+    if (convert.code !== 0 || !import_node_fs15.default.existsSync(speech)) {
       const said = withoutPaths(lastLine(convert.stderr), [audio, speech]);
       throw new LocalTranscriptError(`ffmpeg couldn't prepare the audio${said ? `: ${said}` : "."}`, "convert");
     }
-    import_node_fs13.default.rmSync(audio, { force: true });
+    import_node_fs15.default.rmSync(audio, { force: true });
     o2.onStage?.("transcribe", modelReady);
     const seconds = o2.video.duration > 0 ? o2.video.duration : converted;
     const limitMs = o2.transcribeLimitMs ?? transcribeLimitMs(seconds, modelReady);
@@ -12954,7 +13211,7 @@ async function transcribeLocally(tools, o2) {
     if (!text) throw new LocalTranscriptError(NO_SPEECH_MESSAGE, "speech");
     return text;
   } finally {
-    import_node_fs13.default.rmSync(workDir, { recursive: true, force: true });
+    import_node_fs15.default.rmSync(workDir, { recursive: true, force: true });
     o2.onFiles?.([], []);
   }
 }
@@ -12979,7 +13236,7 @@ function linkedFilesNote(result) {
 }
 
 // src/lib/video-outcome.ts
-var import_node_path14 = __toESM(require("node:path"), 1);
+var import_node_path16 = __toESM(require("node:path"), 1);
 
 // src/lib/playlist-outcome.ts
 function playlistOutcome(o2) {
@@ -13058,12 +13315,12 @@ function describeVideoOutcome(o2) {
       more
     });
     if (!result.ok) return { status: "failed", title: result.title, message: result.message };
-    const folders = new Set(files.map((file) => import_node_path14.default.dirname(file)));
-    const folder = folders.size === 1 ? import_node_path14.default.dirname(files[0]) : o2.folder;
+    const folders = new Set(files.map((file) => import_node_path16.default.dirname(file)));
+    const folder = folders.size === 1 ? import_node_path16.default.dirname(files[0]) : o2.folder;
     return { status: "done", title: result.title, message: result.message, list: { items: files.length, folder } };
   }
   if (!filePath) return { status: "done", title: "Downloaded", message: "Video" };
-  return { status: "done", title: "Downloaded", message: import_node_path14.default.basename(filePath), filePath };
+  return { status: "done", title: "Downloaded", message: import_node_path16.default.basename(filePath), filePath };
 }
 function recordingError(text) {
   const said = liveToolError(text);
@@ -13103,17 +13360,28 @@ function endText(endedBy, failure, maxSeconds, notice) {
 function describeRecordingOutcome(outcome, live, notice) {
   if (!outcome.ok) {
     const { error } = outcome;
-    if (error.name === "AbortError") return { status: "cancelled", title: "Cancelled" };
+    if (error.name === "AbortError") {
+      const saved = error.kept?.length ?? 0;
+      if (!error.kept || !saved) return { status: "cancelled", title: "Cancelled" };
+      const folder = import_node_path16.default.dirname(error.kept[0]);
+      return {
+        status: "cancelled",
+        title: "Cancelled",
+        message: `${plural(saved, "saved video part")} kept in ${import_node_path16.default.basename(folder)}.`,
+        list: { items: saved, folder }
+      };
+    }
     if (error.name === "StreamNotStartedError") {
       return { status: "failed", title: "The Stream Didn't Start", message: error.message };
     }
     if (error.kept && error.kept.length > 0) {
-      const folder = import_node_path14.default.dirname(error.kept[0]);
-      const names2 = error.kept.map((file) => import_node_path14.default.basename(file)).join(", ");
+      const folder = import_node_path16.default.dirname(error.kept[0]);
+      const names2 = error.kept.map((file) => import_node_path16.default.basename(file)).join(", ");
       return {
         status: "failed",
         title: "Recording Kept",
-        message: `The recording could not be converted. It is in ${folder}: ${names2}.`
+        message: `The recording could not be converted. It is in ${folder}: ${names2}.`,
+        kept: error.kept[0]
       };
     }
     if (error.name === "InterruptedError") {
@@ -13126,13 +13394,22 @@ function describeRecordingOutcome(outcome, live, notice) {
       message: recordingError(error.message) ?? "The recording stopped before anything was saved."
     };
   }
-  const { filePath, live: result, failure } = outcome.value;
+  const { filePath, files, live: result, failure } = outcome.value;
   if (!filePath) return { status: "done", title: "Recording Saved" };
-  const parts = [import_node_path14.default.basename(filePath)];
+  const parts = [import_node_path16.default.basename(filePath)];
+  const split = files?.length > 0 && files[0] !== filePath;
+  if (split) parts.push(files.length === 1 ? "1 video part" : `${files.length} video parts`);
   if (result?.seconds !== void 0) parts.push(clockTime(result.seconds));
   const why = result ? endText(result.endedBy, failure, live.maxSeconds, notice) : void 0;
   if (why) parts.push(why);
-  return { status: "done", title: "Recording Saved", message: parts.join(" \xB7 "), filePath };
+  const partial = split && !!result?.leftovers.length;
+  if (partial) parts.push("Some parts could not be finished. The originals are in .capture.");
+  return {
+    status: "done",
+    title: partial ? "Recording Partially Saved" : "Recording Saved",
+    message: parts.join(" \xB7 "),
+    ...split ? { list: { items: files.length, folder: filePath } } : { filePath }
+  };
 }
 
 // src/lib/job-outcome.ts
@@ -13148,11 +13425,11 @@ function commonFailure(error) {
 }
 function savedPage(title, value) {
   const { filePath, images, linked, archive } = value;
-  const message = [import_node_path15.default.basename(filePath), imagesNote(images), linkedFilesNote(linked), archiveNote(archive)].filter(Boolean).join(" \xB7 ");
+  const message = [import_node_path17.default.basename(filePath), imagesNote(images), linkedFilesNote(linked), archiveNote(archive)].filter(Boolean).join(" \xB7 ");
   return { status: "done", title, message, filePath };
 }
 function savedFile(title, filePath) {
-  return filePath ? { status: "done", title, message: import_node_path15.default.basename(filePath), filePath } : { status: "done", title };
+  return filePath ? { status: "done", title, message: import_node_path17.default.basename(filePath), filePath } : { status: "done", title };
 }
 function describeJobOutcome(spec, result, notice) {
   const { outcome } = result;
@@ -13228,10 +13505,10 @@ var NOTIFIED_FILE = "notified";
 var BATCH_OPEN_STALE_MS = 6e4;
 var NOTIFY_TITLE = "The Downloader";
 function markDir(root, id) {
-  return /^[A-Za-z0-9-]{1,64}$/.test(id) ? import_node_path16.default.join(root, `${BATCH_MARK_PREFIX}${id}`) : void 0;
+  return /^[A-Za-z0-9-]{1,64}$/.test(id) ? import_node_path18.default.join(root, `${BATCH_MARK_PREFIX}${id}`) : void 0;
 }
 function stillOpen(dir2, now) {
-  const age = ageMs(import_node_path16.default.join(dir2, OPEN_FILE), now);
+  const age = ageMs(import_node_path18.default.join(dir2, OPEN_FILE), now);
   return age !== void 0 && age < BATCH_OPEN_STALE_MS;
 }
 async function batchCounts(root, id, now = Date.now()) {
@@ -13240,13 +13517,13 @@ async function batchCounts(root, id, now = Date.now()) {
   let interrupted = 0;
   let shown = false;
   const fresh = (dir2, file) => {
-    const age = ageMs(import_node_path16.default.join(dir2, file), now);
+    const age = ageMs(import_node_path18.default.join(dir2, file), now);
     return age !== void 0 && age <= WATCH_FRESH_MS;
   };
   for (const job of listJobs(root)) {
     if (job.spec.batch?.id !== id) continue;
     const liveness = await jobLiveness(job, now);
-    if (liveness === "paused" && readJson(import_node_path16.default.join(job.dir, PAUSED_FILE))?.reason === "interrupted") {
+    if (liveness === "paused" && readJson(import_node_path18.default.join(job.dir, PAUSED_FILE))?.reason === "interrupted") {
       interrupted++;
       continue;
     }
@@ -13278,11 +13555,11 @@ async function notifyBatchIfDone(root, id, notify2, now = Date.now(), o2 = {}) {
   const text = batchFinishedText(counts);
   try {
     if (!text) {
-      if (import_node_fs14.default.existsSync(dir2)) publishJsonExclusive(import_node_path16.default.join(dir2, NOTIFIED_FILE), { schema: 1, at: now });
+      if (import_node_fs16.default.existsSync(dir2)) publishJsonExclusive(import_node_path18.default.join(dir2, NOTIFIED_FILE), { schema: 1, at: now });
       return false;
     }
-    import_node_fs14.default.mkdirSync(dir2, { recursive: true, mode: 448 });
-    if (!publishJsonExclusive(import_node_path16.default.join(dir2, NOTIFIED_FILE), { schema: 1, at: now })) return false;
+    import_node_fs16.default.mkdirSync(dir2, { recursive: true, mode: 448 });
+    if (!publishJsonExclusive(import_node_path18.default.join(dir2, NOTIFIED_FILE), { schema: 1, at: now })) return false;
   } catch {
     return false;
   }
@@ -13292,8 +13569,8 @@ async function notifyBatchIfDone(root, id, notify2, now = Date.now(), o2 = {}) {
 }
 
 // src/lib/transcript-core.ts
-var import_node_fs16 = __toESM(require("node:fs"), 1);
-var import_node_path17 = __toESM(require("node:path"), 1);
+var import_node_fs18 = __toESM(require("node:fs"), 1);
+var import_node_path19 = __toESM(require("node:path"), 1);
 var import_node_crypto5 = __toESM(require("node:crypto"), 1);
 
 // node_modules/srt-parser-2/dist/index.js
@@ -13408,11 +13685,6 @@ var Parser = class {
 };
 var dist_default = Parser;
 
-// src/lib/platform-paths.ts
-function safeDeviceName(name) {
-  return /^(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³]) *(?:\.|$)/i.test(name) ? `_${name}` : name;
-}
-
 // src/lib/binary.ts
 var isWindows3 = process.platform === "win32";
 var isMac = process.platform === "darwin";
@@ -13440,7 +13712,7 @@ function sanitizeVideoTitle(name) {
 }
 
 // src/lib/js-runtime.ts
-var import_node_fs15 = __toESM(require("node:fs"), 1);
+var import_node_fs17 = __toESM(require("node:fs"), 1);
 
 // src/lib/direct-file.ts
 var MEDIA_EXTENSIONS = new Set(
@@ -13532,7 +13804,7 @@ var SPOTIFY_UNSUPPORTED = `${SPOTIFY_REFUSAL.title}. ${SPOTIFY_REFUSAL.reason}`;
 
 // src/lib/js-runtime.ts
 function runtimeFor(url, candidate) {
-  if (import_node_fs15.default.existsSync(candidate)) return candidate;
+  if (import_node_fs17.default.existsSync(candidate)) return candidate;
   if (needsJsRuntime(url))
     throw new Error("YouTube requires Deno. Open The Downloader \u2192 Check Tools \u2192 Deno to install it.");
   return void 0;
@@ -13637,10 +13909,10 @@ function buildTranscriptArgs(o2) {
 async function fetchSubtitlesWith(tools, url, requested, o2 = {}) {
   const { ytdlPath, ffmpegPath, forceIpv4, idleMs } = tools;
   const { signal, cookiesFromBrowser } = o2;
-  if (!import_node_fs16.default.existsSync(ytdlPath)) {
+  if (!import_node_fs18.default.existsSync(ytdlPath)) {
     throw new Error("yt-dlp is not installed. Open The Downloader \u2192 Check Tools \u2192 yt-dlp.");
   }
-  if (!import_node_fs16.default.existsSync(ffmpegPath)) {
+  if (!import_node_fs18.default.existsSync(ffmpegPath)) {
     throw new Error("ffmpeg is not installed. Open The Downloader \u2192 Check Tools \u2192 ffmpeg.");
   }
   const deno = runtimeFor(url, tools.denoPath);
@@ -13662,8 +13934,8 @@ async function fetchSubtitlesWith(tools, url, requested, o2 = {}) {
     throw new NoTranscriptError(noCaptionsMessage(missing), video, noCaptionsReason(missing));
   }
   const languages = track ? [track] : wanted;
-  const tmpDir = import_node_path17.default.join(tools.scratchRoot, `transcript-${import_node_crypto5.default.randomUUID()}`);
-  import_node_fs16.default.mkdirSync(tmpDir, { recursive: true });
+  const tmpDir = import_node_path19.default.join(tools.scratchRoot, `transcript-${import_node_crypto5.default.randomUUID()}`);
+  import_node_fs18.default.mkdirSync(tmpDir, { recursive: true });
   try {
     const args = buildTranscriptArgs({
       url,
@@ -13682,7 +13954,7 @@ async function fetchSubtitlesWith(tools, url, requested, o2 = {}) {
       abortSignal: signal,
       onSpawn: o2.onSpawn
     });
-    const subtitleFile = pickSubtitleFile(import_node_fs16.default.readdirSync(tmpDir), languages);
+    const subtitleFile = pickSubtitleFile(import_node_fs18.default.readdirSync(tmpDir), languages);
     if (!subtitleFile) {
       const failed = captionDownloadError(stderr);
       if (!failed && code !== 0) throw new Error(stderr.trim() || "Failed to download subtitles");
@@ -13691,11 +13963,11 @@ async function fetchSubtitlesWith(tools, url, requested, o2 = {}) {
     }
     return {
       video,
-      srt: import_node_fs16.default.readFileSync(import_node_path17.default.join(tmpDir, subtitleFile), "utf-8"),
+      srt: import_node_fs18.default.readFileSync(import_node_path19.default.join(tmpDir, subtitleFile), "utf-8"),
       language: languageOf(subtitleFile)
     };
   } finally {
-    import_node_fs16.default.rmSync(tmpDir, { recursive: true, force: true });
+    import_node_fs18.default.rmSync(tmpDir, { recursive: true, force: true });
   }
 }
 async function extractTranscriptWith(tools, url, language, o2 = {}) {
@@ -13761,20 +14033,20 @@ function notify(title, message) {
 }
 
 // src/worker/runners.ts
-var import_node_fs23 = __toESM(require("node:fs"), 1);
+var import_node_fs24 = __toESM(require("node:fs"), 1);
 var import_promises13 = __toESM(require("node:fs/promises"), 1);
-var import_node_path23 = __toESM(require("node:path"), 1);
+var import_node_path24 = __toESM(require("node:path"), 1);
 
 // src/lib/direct-download.ts
-var import_node_fs20 = __toESM(require("node:fs"), 1);
+var import_node_fs21 = __toESM(require("node:fs"), 1);
 var import_promises12 = __toESM(require("node:fs/promises"), 1);
-var import_node_path19 = __toESM(require("node:path"), 1);
+var import_node_path20 = __toESM(require("node:path"), 1);
 var import_node_stream10 = require("node:stream");
 
 // src/lib/download-mark.ts
 var import_node_child_process11 = require("node:child_process");
 var import_node_crypto6 = require("node:crypto");
-var import_node_fs17 = __toESM(require("node:fs"), 1);
+var import_node_fs19 = __toESM(require("node:fs"), 1);
 var XATTR = "/usr/bin/xattr";
 var MARK_TIMEOUT_MS = 5e3;
 function quarantineValue(now = Date.now(), id = (0, import_node_crypto6.randomUUID)()) {
@@ -13799,155 +14071,15 @@ async function markDownloaded(file, url, platform2 = process.platform) {
         );
       });
     } else if (platform2 === "win32") {
-      await import_node_fs17.default.promises.writeFile(`${file}:Zone.Identifier`, zoneIdentifier(url));
+      await import_node_fs19.default.promises.writeFile(`${file}:Zone.Identifier`, zoneIdentifier(url));
     }
   } catch {
-  }
-}
-
-// src/lib/download-name.ts
-var import_node_fs18 = __toESM(require("node:fs"), 1);
-var import_node_path18 = __toESM(require("node:path"), 1);
-var UNSAFE = /[<>:"/\\|?*\u0000-\u001f\u007f]+/g;
-var INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2066-\u2069\u061C\uFEFF]/g;
-var MAX_NAME_BYTES = 200;
-function safeFileName(text, fallback = "file") {
-  const raw = text.replace(INVISIBLE, "");
-  const ext = import_node_path18.default.extname(raw);
-  let stem = raw.slice(0, raw.length - ext.length).replace(UNSAFE, " ").replace(/\s+/g, " ").trim().replace(/^[. ]+|[. ]+$/g, "");
-  let safeExt = ext.replace(UNSAFE, "").replace(/\s+/g, "").toLowerCase();
-  if (safeExt.length > 16 || safeExt === ".") safeExt = "";
-  while (stem && Buffer.byteLength(stem + safeExt, "utf8") > MAX_NAME_BYTES) stem = [...stem].slice(0, -1).join("");
-  return `${safeDeviceName(stem) || fallback}${safeExt}`;
-}
-function lastSegment(address) {
-  const raw = address.pathname.split("/").filter(Boolean).pop() ?? "";
-  try {
-    return decodeURIComponent(raw);
-  } catch {
-    return raw;
-  }
-}
-function extValue(value) {
-  const match = /^([^']*)'[^']*'(.*)$/.exec(value.trim());
-  if (!match) return void 0;
-  const charset = match[1].toLowerCase();
-  try {
-    if (charset === "utf-8" || charset === "") return decodeURIComponent(match[2]);
-    if (charset === "iso-8859-1") {
-      return match[2].replace(/%([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
-    }
-  } catch {
-    return void 0;
-  }
-  return void 0;
-}
-function dispositionName(header) {
-  if (!header) return void 0;
-  const params = /* @__PURE__ */ new Map();
-  const re = /;\s*([^\s=;]+)\s*=\s*("(?:[^"\\]|\\.)*"|[^;]*)/g;
-  for (let match = re.exec(header); match; match = re.exec(header)) {
-    const name = match[1].toLowerCase();
-    let value = match[2].trim();
-    if (value.startsWith('"')) value = value.slice(1, -1).replace(/\\(.)/g, "$1");
-    if (!params.has(name)) params.set(name, value);
-  }
-  const extended = params.get("filename*");
-  const decoded = extended !== void 0 ? extValue(extended) : void 0;
-  if (decoded?.trim()) return decoded;
-  const plain2 = params.get("filename");
-  return plain2?.trim() ? plain2 : void 0;
-}
-var TYPE_EXTENSIONS = {
-  "application/pdf": ".pdf",
-  "application/zip": ".zip",
-  "application/x-zip-compressed": ".zip",
-  "application/gzip": ".gz",
-  "application/x-gzip": ".gz",
-  "application/x-tar": ".tar",
-  "application/x-7z-compressed": ".7z",
-  "application/vnd.rar": ".rar",
-  "application/x-rar-compressed": ".rar",
-  "application/x-bzip2": ".bz2",
-  "application/x-xz": ".xz",
-  "application/zstd": ".zst",
-  "application/epub+zip": ".epub",
-  "application/msword": ".doc",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx",
-  "application/vnd.ms-excel": ".xls",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": ".xlsx",
-  "application/vnd.ms-powerpoint": ".ppt",
-  "application/vnd.openxmlformats-officedocument.presentationml.presentation": ".pptx",
-  "application/vnd.oasis.opendocument.text": ".odt",
-  "application/vnd.oasis.opendocument.spreadsheet": ".ods",
-  "application/vnd.oasis.opendocument.presentation": ".odp",
-  "application/rtf": ".rtf",
-  "application/x-apple-diskimage": ".dmg",
-  "application/x-iso9660-image": ".iso",
-  "application/vnd.android.package-archive": ".apk",
-  "application/x-msdownload": ".exe",
-  "application/x-msi": ".msi",
-  "application/x-debian-package": ".deb",
-  "application/x-rpm": ".rpm",
-  "application/json": ".json",
-  "application/xml": ".xml",
-  "text/csv": ".csv",
-  "text/tab-separated-values": ".tsv",
-  "text/plain": ".txt",
-  "text/markdown": ".md",
-  "text/vtt": ".vtt",
-  "application/x-subrip": ".srt",
-  "image/jpeg": ".jpg",
-  "image/png": ".png",
-  "image/gif": ".gif",
-  "image/webp": ".webp",
-  "image/avif": ".avif",
-  "image/heic": ".heic",
-  "image/bmp": ".bmp",
-  "image/tiff": ".tif",
-  "image/svg+xml": ".svg",
-  "video/mp4": ".mp4",
-  "video/webm": ".webm",
-  "video/quicktime": ".mov",
-  "video/x-matroska": ".mkv",
-  "video/x-msvideo": ".avi",
-  "audio/mpeg": ".mp3",
-  "audio/mp4": ".m4a",
-  "audio/x-m4a": ".m4a",
-  "audio/wav": ".wav",
-  "audio/x-wav": ".wav",
-  "audio/flac": ".flac",
-  "audio/ogg": ".ogg",
-  "audio/opus": ".opus",
-  "font/ttf": ".ttf",
-  "font/otf": ".otf",
-  "font/woff": ".woff",
-  "font/woff2": ".woff2"
-};
-function extensionForType(contentType) {
-  return TYPE_EXTENSIONS[contentType.split(";")[0].trim().toLowerCase()] ?? "";
-}
-function downloadFileName(o2) {
-  const fromHeader = dispositionName(o2.disposition);
-  const answered = lastSegment(o2.answered);
-  const linked = lastSegment(o2.link);
-  const raw = fromHeader ?? (import_node_path18.default.extname(answered) ? answered : linked || answered);
-  let name = safeFileName(raw, "download");
-  if (!import_node_path18.default.extname(name)) name += extensionForType(o2.contentType);
-  return name;
-}
-function freeFilePath(folder, name, exists = (p) => import_node_fs18.default.existsSync(p)) {
-  const ext = import_node_path18.default.extname(name);
-  const stem = name.slice(0, name.length - ext.length);
-  for (let n2 = 1; ; n2++) {
-    const candidate = import_node_path18.default.join(folder, n2 === 1 ? name : `${stem} (${n2})${ext}`);
-    if (!exists(candidate) && !exists(`${candidate}.part`)) return candidate;
   }
 }
 
 // src/lib/safe-fetch.ts
 var import_node_dns = __toESM(require("node:dns"), 1);
-var import_node_fs19 = __toESM(require("node:fs"), 1);
+var import_node_fs20 = __toESM(require("node:fs"), 1);
 var import_node_http = __toESM(require("node:http"), 1);
 var import_node_https = __toESM(require("node:https"), 1);
 var import_node_net = __toESM(require("node:net"), 1);
@@ -14279,7 +14411,7 @@ async function safeDownload(url, filePath, options) {
     let bytes = 0;
     try {
       arm(idleMs);
-      handle = await import_node_fs19.default.promises.open(filePath, "wx");
+      handle = await import_node_fs20.default.promises.open(filePath, "wx");
       created = true;
       for await (const chunk of stream) {
         if (controller.signal.aborted) throw abortError();
@@ -14298,7 +14430,7 @@ async function safeDownload(url, filePath, options) {
     return { url: reached.toString(), contentType: hop.contentType, bytes };
   } catch (error) {
     await handle?.close().catch(() => void 0);
-    if (created) import_node_fs19.default.rmSync(filePath, { force: true });
+    if (created) import_node_fs20.default.rmSync(filePath, { force: true });
     if (options.signal?.aborted) throw abortError();
     if (timedOut) throw new Error("The download stalled.");
     throw error;
@@ -14376,11 +14508,11 @@ function isRetryable(error, started = true) {
 }
 function readNote(file, url, folder) {
   try {
-    const note = JSON.parse(import_node_fs20.default.readFileSync(file, "utf8"));
+    const note = JSON.parse(import_node_fs21.default.readFileSync(file, "utf8"));
     if (note?.schema !== 1 || note.url !== url) return void 0;
-    const dir2 = import_node_path19.default.resolve(folder);
-    if (import_node_path19.default.dirname(import_node_path19.default.resolve(note.finalPath)) !== dir2) return void 0;
-    if (import_node_path19.default.resolve(note.partPath) !== `${import_node_path19.default.resolve(note.finalPath)}.part`) return void 0;
+    const dir2 = import_node_path20.default.resolve(folder);
+    if (import_node_path20.default.dirname(import_node_path20.default.resolve(note.finalPath)) !== dir2) return void 0;
+    if (import_node_path20.default.resolve(note.partPath) !== `${import_node_path20.default.resolve(note.finalPath)}.part`) return void 0;
     return note;
   } catch {
     return void 0;
@@ -14388,12 +14520,12 @@ function readNote(file, url, folder) {
 }
 function writeNote(file, note) {
   const tmp = `${file}.${process.pid}.tmp`;
-  import_node_fs20.default.writeFileSync(tmp, JSON.stringify(note), { mode: 384 });
-  import_node_fs20.default.renameSync(tmp, file);
+  import_node_fs21.default.writeFileSync(tmp, JSON.stringify(note), { mode: 384 });
+  import_node_fs21.default.renameSync(tmp, file);
 }
 function sizeOf(file) {
   try {
-    const stat = import_node_fs20.default.statSync(file);
+    const stat = import_node_fs21.default.statSync(file);
     return stat.isFile() ? stat.size : void 0;
   } catch {
     return void 0;
@@ -14401,7 +14533,7 @@ function sizeOf(file) {
 }
 function removeQuietly2(file) {
   try {
-    import_node_fs20.default.rmSync(file, { force: true });
+    import_node_fs21.default.rmSync(file, { force: true });
   } catch {
   }
 }
@@ -14432,11 +14564,11 @@ function wait(ms, signals2) {
   });
 }
 function moveIntoPlace(partPath, finalPath) {
-  const next = () => freeFilePath(import_node_path19.default.dirname(finalPath), import_node_path19.default.basename(finalPath));
+  const next = () => freeFilePath(import_node_path20.default.dirname(finalPath), import_node_path20.default.basename(finalPath));
   let target = finalPath;
   for (; ; ) {
     try {
-      import_node_fs20.default.linkSync(partPath, target);
+      import_node_fs21.default.linkSync(partPath, target);
       removeQuietly2(partPath);
       return target;
     } catch (error) {
@@ -14447,11 +14579,11 @@ function moveIntoPlace(partPath, finalPath) {
       }
       if (!NO_HARD_LINKS.has(code)) throw error;
     }
-    if (import_node_fs20.default.existsSync(target)) {
+    if (import_node_fs21.default.existsSync(target)) {
       target = next();
       continue;
     }
-    import_node_fs20.default.renameSync(partPath, target);
+    import_node_fs21.default.renameSync(partPath, target);
     return target;
   }
 }
@@ -14477,7 +14609,7 @@ async function downloadDirectFile(o2) {
   if (note && sizeOf(note.partPath) === void 0) note = void 0;
   if (note) {
     o2.onPart?.(note.partPath);
-    o2.onName?.(import_node_path19.default.basename(note.finalPath));
+    o2.onName?.(import_node_path20.default.basename(note.finalPath));
   }
   const ended = () => {
     if (o2.releaseSignal?.aborted) return new AbortError();
@@ -14568,7 +14700,7 @@ async function downloadDirectFile(o2) {
         expected = range.end - range.start + 1;
       }
       const encoding = String(response.headers["content-encoding"] ?? "").trim().toLowerCase();
-      const name = note ? import_node_path19.default.basename(note.finalPath) : downloadFileName({
+      const name = note ? import_node_path20.default.basename(note.finalPath) : downloadFileName({
         disposition: response.headers["content-disposition"],
         answered: response.url,
         link,
@@ -14593,7 +14725,7 @@ async function downloadDirectFile(o2) {
           }
           note = { schema: 1, url: o2.url, partPath, finalPath, identity: !unzip };
           o2.onPart?.(partPath);
-          o2.onName?.(import_node_path19.default.basename(finalPath));
+          o2.onName?.(import_node_path20.default.basename(finalPath));
           break;
         }
       } else {
@@ -14717,7 +14849,7 @@ async function downloadDirectFile(o2) {
       fresh = true;
       if (note) {
         try {
-          import_node_fs20.default.truncateSync(note.partPath, 0);
+          import_node_fs21.default.truncateSync(note.partPath, 0);
         } catch {
         }
       }
@@ -14737,8 +14869,8 @@ async function downloadDirectFile(o2) {
 }
 
 // src/lib/linked-files.ts
-var import_node_fs21 = __toESM(require("node:fs"), 1);
-var import_node_path21 = __toESM(require("node:path"), 1);
+var import_node_fs22 = __toESM(require("node:fs"), 1);
+var import_node_path22 = __toESM(require("node:path"), 1);
 
 // node_modules/linkedom/esm/shared/symbols.js
 var CHANGED = /* @__PURE__ */ Symbol("changed");
@@ -34601,8 +34733,8 @@ function markdownLinks(markdown, baseUrl) {
 
 // src/lib/page-markdown.ts
 var import_node_crypto7 = require("node:crypto");
-var fs17 = __toESM(require("node:fs"), 1);
-var path23 = __toESM(require("node:path"), 1);
+var fs18 = __toESM(require("node:fs"), 1);
+var path24 = __toESM(require("node:path"), 1);
 
 // src/lib/html-markdown.ts
 var ELEMENT = 1;
@@ -34980,10 +35112,10 @@ function imageExtension(body) {
 }
 
 // src/lib/monolith.ts
-var fs16 = __toESM(require("node:fs"), 1);
-var import_node_path20 = __toESM(require("node:path"), 1);
+var fs17 = __toESM(require("node:fs"), 1);
+var import_node_path21 = __toESM(require("node:path"), 1);
 function buildMonolithArgs(o2) {
-  const args = ["--output", import_node_path20.default.basename(o2.outputPath)];
+  const args = ["--output", import_node_path21.default.basename(o2.outputPath)];
   if (o2.noJavaScript) args.push("--no-js");
   args.push(o2.url);
   return args;
@@ -35002,15 +35134,15 @@ function webpageFilename(url) {
   }
   return `${safe || "webpage"}.html`;
 }
-function webpageOutputPath(folder, url, exists = fs16.existsSync) {
+function webpageOutputPath(folder, url, exists = fs17.existsSync) {
   return uniqueFilePath(folder, webpageFilename(url).replace(/\.html$/, ""), "html", exists);
 }
 function reserveWebpagePath(folder, url) {
-  const taken = (p) => fs16.lstatSync(p, { throwIfNoEntry: false }) !== void 0;
+  const taken = (p) => fs17.lstatSync(p, { throwIfNoEntry: false }) !== void 0;
   for (; ; ) {
     const candidate = webpageOutputPath(folder, url, taken);
     try {
-      fs16.writeFileSync(candidate, "", { flag: "wx" });
+      fs17.writeFileSync(candidate, "", { flag: "wx" });
       return candidate;
     } catch (error) {
       if (error.code !== "EEXIST") throw error;
@@ -35019,7 +35151,7 @@ function reserveWebpagePath(folder, url) {
 }
 function releaseEmpty(filePath) {
   try {
-    if (fs16.statSync(filePath).size === 0) fs16.unlinkSync(filePath);
+    if (fs17.statSync(filePath).size === 0) fs17.unlinkSync(filePath);
   } catch {
   }
 }
@@ -35027,7 +35159,7 @@ async function runMonolithSave(binaryPath, options) {
   let result;
   try {
     result = await runWithWatchdog(binaryPath, buildMonolithArgs(options), {
-      cwd: import_node_path20.default.dirname(options.outputPath),
+      cwd: import_node_path21.default.dirname(options.outputPath),
       idleMs: options.idleMs ?? DEFAULT_IDLE_MS,
       abortSignal: options.abortSignal,
       onSpawn: options.onSpawn
@@ -35577,10 +35709,10 @@ async function saveImages(urls, dir2, options = {}) {
         if (!extension) continue;
         bytes += response.body.length;
         const name = `image-${String(index + 1).padStart(2, "0")}.${extension}`;
-        fs17.mkdirSync(dir2, { recursive: true });
-        fs17.writeFileSync(path23.join(dir2, name), response.body, { flag: "wx" });
-        options.written?.push(path23.join(dir2, name));
-        options.onWritten?.(path23.resolve(dir2, name));
+        fs18.mkdirSync(dir2, { recursive: true });
+        fs18.writeFileSync(path24.join(dir2, name), response.body, { flag: "wx" });
+        options.written?.push(path24.join(dir2, name));
+        options.onWritten?.(path24.resolve(dir2, name));
         saved.set(list2[index], name);
       } catch {
       }
@@ -35606,15 +35738,15 @@ async function savePageAsMarkdown(url, folder, options = {}) {
     if (!urls.includes(address)) urls.push(address);
     return address;
   });
-  fs17.mkdirSync(folder, { recursive: true });
+  fs18.mkdirSync(folder, { recursive: true });
   const base = markdownBasename(page.ctx.title, page.ctx.url);
-  const taken = (p) => fs17.lstatSync(p, { throwIfNoEntry: false }) !== void 0;
+  const taken = (p) => fs18.lstatSync(p, { throwIfNoEntry: false }) !== void 0;
   let filePath;
   for (; ; ) {
     filePath = uniqueFilePath(folder, base, "md", taken);
     try {
-      fs17.writeFileSync(filePath, markdown, { flag: "wx" });
-      options.onWritten?.(path23.resolve(filePath));
+      fs18.writeFileSync(filePath, markdown, { flag: "wx" });
+      options.onWritten?.(path24.resolve(filePath));
       break;
     } catch (error) {
       if (error.code !== "EEXIST") throw error;
@@ -35626,12 +35758,12 @@ async function savePageAsMarkdown(url, folder, options = {}) {
   let dir2;
   const removeIfEmpty2 = (folderPath) => {
     try {
-      fs17.rmdirSync(folderPath);
+      fs18.rmdirSync(folderPath);
     } catch {
     }
   };
   try {
-    const assets = reserveAssetsDir(folder, path23.basename(filePath, ".md"));
+    const assets = reserveAssetsDir(folder, path24.basename(filePath, ".md"));
     dir2 = assets.dir;
     const saved = await saveImages(urls, dir2, { signal: options.signal, written, onWritten: options.onWritten });
     if (saved.size > 0) {
@@ -35642,7 +35774,7 @@ async function savePageAsMarkdown(url, folder, options = {}) {
       replaceFile(filePath, pageMarkdown(page, now, local));
     } else {
       removeIfEmpty2(dir2);
-      removeIfEmpty2(path23.join(folder, ASSETS_FOLDER));
+      removeIfEmpty2(path24.join(folder, ASSETS_FOLDER));
     }
     return {
       ...result,
@@ -35650,30 +35782,30 @@ async function savePageAsMarkdown(url, folder, options = {}) {
       ...saved.size > 0 ? { assets: { ...assets, files: written } } : {}
     };
   } catch (error) {
-    fs17.rmSync(filePath, { force: true });
-    for (const file of written) fs17.rmSync(file, { force: true });
+    fs18.rmSync(filePath, { force: true });
+    for (const file of written) fs18.rmSync(file, { force: true });
     if (dir2) removeIfEmpty2(dir2);
-    removeIfEmpty2(path23.join(folder, ASSETS_FOLDER));
+    removeIfEmpty2(path24.join(folder, ASSETS_FOLDER));
     throw error;
   }
 }
 function replaceFile(filePath, text) {
-  const draft = path23.join(path23.dirname(filePath), `.${(0, import_node_crypto7.randomUUID)()}.tmp`);
+  const draft = path24.join(path24.dirname(filePath), `.${(0, import_node_crypto7.randomUUID)()}.tmp`);
   try {
-    fs17.writeFileSync(draft, text, { flag: "wx" });
-    fs17.renameSync(draft, filePath);
+    fs18.writeFileSync(draft, text, { flag: "wx" });
+    fs18.renameSync(draft, filePath);
   } catch (error) {
-    fs17.rmSync(draft, { force: true });
+    fs18.rmSync(draft, { force: true });
     throw error;
   }
 }
 function reserveAssetsDir(folder, name) {
-  fs17.mkdirSync(path23.join(folder, ASSETS_FOLDER), { recursive: true });
+  fs18.mkdirSync(path24.join(folder, ASSETS_FOLDER), { recursive: true });
   for (let n2 = 1; ; n2++) {
     const candidate = n2 === 1 ? name : `${name} (${n2})`;
-    const dir2 = path23.join(folder, ASSETS_FOLDER, candidate);
+    const dir2 = path24.join(folder, ASSETS_FOLDER, candidate);
     try {
-      fs17.mkdirSync(dir2);
+      fs18.mkdirSync(dir2);
       return { dir: dir2, name: candidate };
     } catch (error) {
       if (error.code !== "EEXIST") throw error;
@@ -35706,7 +35838,7 @@ function filesAmong(links, page) {
   for (const { target, label } of links) {
     if (target.protocol !== "http:" && target.protocol !== "https:") continue;
     if (!sameSite(target.hostname, page.hostname)) continue;
-    const ext = import_node_path21.default.posix.extname(target.pathname).slice(1).toLowerCase();
+    const ext = import_node_path22.default.posix.extname(target.pathname).slice(1).toLowerCase();
     if (!FILE_EXTENSIONS2.has(ext)) continue;
     target.hash = "";
     const known = found.get(target.href);
@@ -35754,7 +35886,7 @@ async function loadLinkedFiles(url, options = {}) {
   return isMarkdownFile(type, response.url) ? findLinkedFilesInMarkdown(text, response.url) : [];
 }
 function freeName(name, taken) {
-  const ext = import_node_path21.default.extname(name);
+  const ext = import_node_path22.default.extname(name);
   const stem = name.slice(0, name.length - ext.length);
   for (let n2 = 1; ; n2++) {
     const candidate = n2 === 1 ? name : `${stem} (${n2})${ext}`;
@@ -35765,8 +35897,8 @@ async function saveLinkedFiles(files, dir2, options = {}) {
   const saved = /* @__PURE__ */ new Map();
   const failed = [];
   let left = MAX_LINKED_TOTAL_BYTES;
-  import_node_fs21.default.mkdirSync(dir2, { recursive: true });
-  const taken = new Set(import_node_fs21.default.readdirSync(dir2).map((name) => name.toLowerCase()));
+  import_node_fs22.default.mkdirSync(dir2, { recursive: true });
+  const taken = new Set(import_node_fs22.default.readdirSync(dir2).map((name) => name.toLowerCase()));
   for (const [index, file] of files.entries()) {
     if (options.signal?.aborted) throw new AbortError();
     if (left <= 0) {
@@ -35776,15 +35908,15 @@ async function saveLinkedFiles(files, dir2, options = {}) {
     const name = freeName(file.name, taken);
     taken.add(name.toLowerCase());
     options.onProgress?.({ index: index + 1, total: files.length, name });
-    options.onWritten?.(import_node_path21.default.resolve(dir2, name));
+    options.onWritten?.(import_node_path22.default.resolve(dir2, name));
     try {
-      const { bytes } = await safeDownload(file.url, import_node_path21.default.join(dir2, name), {
+      const { bytes } = await safeDownload(file.url, import_node_path22.default.join(dir2, name), {
         signal: options.signal,
         maxBytes: Math.min(MAX_LINKED_FILE_BYTES, left),
         refuse: ["text/html", "application/xhtml+xml"]
       });
       left -= bytes;
-      options.written?.push(import_node_path21.default.join(dir2, name));
+      options.written?.push(import_node_path22.default.join(dir2, name));
       saved.set(file.url, name);
     } catch (error) {
       if (options.signal?.aborted) throw new AbortError();
@@ -35805,17 +35937,17 @@ function linkKey(address) {
 var escapeLinkText = (text) => text.replace(/[\\`*_[\]<]/g, "\\$&");
 function removeIfEmpty(folder) {
   try {
-    import_node_fs21.default.rmdirSync(folder);
+    import_node_fs22.default.rmdirSync(folder);
   } catch {
   }
 }
 async function attachLinkedFiles(page, files, options = {}) {
-  const folder = import_node_path21.default.dirname(page.filePath);
+  const folder = import_node_path22.default.dirname(page.filePath);
   const written = [];
   let reserved;
   const dropOwnFolders = () => {
     if (reserved) removeIfEmpty(reserved.dir);
-    removeIfEmpty(import_node_path21.default.join(folder, ASSETS_FOLDER));
+    removeIfEmpty(import_node_path22.default.join(folder, ASSETS_FOLDER));
   };
   let total = files?.length ?? 0;
   try {
@@ -35830,7 +35962,7 @@ async function attachLinkedFiles(page, files, options = {}) {
     }
     if (files.length === 0) return { saved: 0, total: 0, failed: [] };
     if (!page.assets) {
-      reserved = reserveAssetsDir(folder, import_node_path21.default.basename(page.filePath, import_node_path21.default.extname(page.filePath)));
+      reserved = reserveAssetsDir(folder, import_node_path22.default.basename(page.filePath, import_node_path22.default.extname(page.filePath)));
     }
     const assets = page.assets ?? reserved;
     const { saved, failed } = await saveLinkedFiles(files, assets.dir, { ...options, written });
@@ -35842,7 +35974,7 @@ async function attachLinkedFiles(page, files, options = {}) {
       const local = new Map(
         [...saved].map(([url, name]) => [linkKey(url), assetLink([ASSETS_FOLDER, assets.name, name])])
       );
-      const note = import_node_fs21.default.readFileSync(page.filePath, "utf8");
+      const note = import_node_fs22.default.readFileSync(page.filePath, "utf8");
       const linked = /* @__PURE__ */ new Set();
       let pointed = rewriteLinkTargets(note, ({ address, html }) => {
         const copy = html ? void 0 : local.get(linkKey(address));
@@ -35867,14 +35999,14 @@ ${unlinked.join("\n")}
     }
     return { saved: saved.size, total: files.length, failed, dir: assets.dir };
   } catch (error) {
-    for (const file of written) import_node_fs21.default.rmSync(file, { force: true });
+    for (const file of written) import_node_fs22.default.rmSync(file, { force: true });
     if (!(error instanceof AbortError)) {
       dropOwnFolders();
       const reason = error instanceof Error ? error.message : String(error);
       return { saved: 0, total, failed: (files ?? []).map((file) => ({ name: file.name, reason })) };
     }
-    import_node_fs21.default.rmSync(page.filePath, { force: true });
-    for (const file of page.assets?.files ?? []) import_node_fs21.default.rmSync(file, { force: true });
+    import_node_fs22.default.rmSync(page.filePath, { force: true });
+    for (const file of page.assets?.files ?? []) import_node_fs22.default.rmSync(file, { force: true });
     if (page.assets) removeIfEmpty(page.assets.dir);
     dropOwnFolders();
     throw error;
@@ -35882,14 +36014,14 @@ ${unlinked.join("\n")}
 }
 
 // src/lib/transcript-save.ts
-var import_node_fs22 = __toESM(require("node:fs"), 1);
-var import_node_path22 = __toESM(require("node:path"), 1);
+var import_node_fs23 = __toESM(require("node:fs"), 1);
+var import_node_path23 = __toESM(require("node:path"), 1);
 function saveTranscript(folder, title, transcript) {
   const filePath = uniqueFilePath(folder, title, "txt");
-  if (import_node_path22.default.dirname(import_node_path22.default.resolve(filePath)) !== import_node_path22.default.resolve(folder)) {
+  if (import_node_path23.default.dirname(import_node_path23.default.resolve(filePath)) !== import_node_path23.default.resolve(folder)) {
     throw new Error("Refusing to write the transcript outside the chosen folder.");
   }
-  import_node_fs22.default.writeFileSync(filePath, transcript, "utf-8");
+  import_node_fs23.default.writeFileSync(filePath, transcript, "utf-8");
   return filePath;
 }
 
@@ -35909,7 +36041,7 @@ async function sizeOnDisk(files) {
 }
 var existing = (files) => files.filter((file) => {
   try {
-    return import_node_fs23.default.statSync(file).isFile();
+    return import_node_fs24.default.statSync(file).isFile();
   } catch {
     return false;
   }
@@ -35917,12 +36049,12 @@ var existing = (files) => files.filter((file) => {
 function discard(files) {
   for (const file of files) {
     try {
-      import_node_fs23.default.rmSync(file, { force: true });
+      import_node_fs24.default.rmSync(file, { force: true });
     } catch {
     }
   }
 }
-async function runLiveVideo(spec, live, ctx) {
+async function runLiveVideo(spec, live, ctx, parts) {
   let phase = live.wait ? "waiting" : "recording";
   let files = [];
   const named = /* @__PURE__ */ new Set();
@@ -35957,10 +36089,10 @@ async function runLiveVideo(spec, live, ctx) {
     if (checking || reason) return;
     checking = true;
     try {
-      const recorded = await sizeOnDisk(files);
+      const recorded = await sizeOnDisk(parts ? partFiles(parts.folder, true) : files);
       const floor = Math.max(settings?.minFreeBytes ?? 0, recorded * FINISH_ROOM_FACTOR);
       if (floor <= 0) return;
-      const folder = files.length > 0 ? import_node_path23.default.dirname(files[0]) : spec.init.folder;
+      const folder = files.length > 0 ? import_node_path24.default.dirname(files[0]) : spec.init.folder;
       const disk = await import_promises13.default.statfs(folder);
       if (disk.blocks > 0 && disk.bavail * disk.bsize < floor) finishFor("disk");
     } catch {
@@ -35981,6 +36113,7 @@ async function runLiveVideo(spec, live, ctx) {
       spec.binaryPath,
       {
         ...spec.options,
+        outputTemplate: parts ? import_node_path24.default.join(parts.folder, ".capture", LIVE_CAPTURE_NAME) : spec.options.outputTemplate,
         abortSignal: ctx.signal,
         finishSignal: finish.signal,
         onFileSaved: ctx.onFileSaved,
@@ -36000,6 +36133,15 @@ async function runLiveVideo(spec, live, ctx) {
         else if (event.type === "recording") {
           enter("recording");
           recordingStarted();
+          if (parts) {
+            const bytes = parts.bytes;
+            ctx.session.ytdlp({
+              ...event,
+              bytes,
+              bitrate: event.seconds && bytes ? Math.round(bytes * 8 / event.seconds) : void 0
+            });
+            return;
+          }
         } else if (event.type === "postprocess") enter("finishing");
         ctx.session.ytdlp(event);
       }
@@ -36023,7 +36165,7 @@ async function runLiveVideo(spec, live, ctx) {
     throw new AbortError();
   }
   const endedBy = result.endedBy === "finish" && reason && reason !== "gave-up" ? reason : result.endedBy;
-  if (!settings) return { ...value, live: { ...result, endedBy } };
+  if (!settings || parts) return { ...value, live: { ...result, endedBy } };
   files = inputs;
   for (const file of inputs) named.add(file);
   phase = "finishing";
@@ -36072,7 +36214,143 @@ var InterruptedRecordingError = class extends Error {
     this.kept = kept;
   }
 };
+var PartsKeptError = class extends AbortError {
+  constructor(kept) {
+    super();
+    this.kept = kept;
+  }
+  kept;
+};
+var DISK_FULL_RE = /no space left on device|ENOSPC|disk quota exceeded|EDQUOT/i;
+async function runLiveParts(spec, live, ctx, recovery2) {
+  const finish = spec.live?.finish;
+  if (!finish || finish.target.kind !== "video" || live.fromStart)
+    throw new Error("Record video from now to save separate parts.");
+  const folder = recovery2 ?? createPartsFolder(spec.init.folder, finish.title);
+  const progress = { folder, bytes: 0 };
+  let savedBytes = 0;
+  let savedParts = recovery2 ? partFiles(folder, false).length : 0;
+  if (savedParts) ctx.onFileSaved(savedParts);
+  const signal = ctx.releaseSignal ? AbortSignal.any([ctx.signal, ctx.releaseSignal]) : ctx.signal;
+  const report = (phase) => ctx.onLive?.({ phase, leftovers: [folder] });
+  const unfinished = /* @__PURE__ */ new Set();
+  const save = async (last) => {
+    const pending = partFiles(folder, true);
+    if (!last) {
+      progress.bytes = savedBytes + await sizeOnDisk(pending);
+      pending.pop();
+    }
+    for (const input of pending) {
+      if (signal.aborted) throw new AbortError();
+      if (!last && unfinished.has(input)) continue;
+      if (!import_node_fs24.default.statSync(input).size) continue;
+      const outputBase = partBase(input);
+      if (recovery2) removeFinishingTemps(outputBase);
+      try {
+        const { filePath } = await finishRecording({
+          ...finish,
+          inputs: [input],
+          outputBase,
+          segment: true,
+          url: spec.options.url,
+          signal,
+          onSpawn: ctx.onSpawn
+        });
+        ctx.onFileSaved(++savedParts);
+        savedBytes += import_node_fs24.default.statSync(filePath).size;
+      } catch (error) {
+        if (!(error instanceof FinishError)) throw error;
+        if (last) continue;
+        if (DISK_FULL_RE.test(error.message)) throw error;
+        unfinished.add(input);
+      }
+    }
+  };
+  let writing;
+  let timer;
+  const stop = new AbortController();
+  let stopError;
+  let value = { filePath: "", files: [], live: { endedBy: "interrupted", leftovers: [] } };
+  try {
+    if (!recovery2) {
+      timer = setInterval(() => {
+        if (writing || signal.aborted || stop.signal.aborted) return;
+        writing = save(false).catch((error) => {
+          stopError = error instanceof Error ? error.message : String(error);
+          stop.abort();
+        }).finally(() => {
+          writing = void 0;
+        });
+      }, 1e3);
+      try {
+        value = await runLiveVideo(
+          spec,
+          live,
+          {
+            ...ctx,
+            onLive: (state) => report(state.phase),
+            finishSignal: ctx.finishSignal ? AbortSignal.any([ctx.finishSignal, stop.signal]) : stop.signal
+          },
+          progress
+        );
+      } catch (error) {
+        if (signal.aborted || !partFiles(folder, true).length && !partFiles(folder, false).length) throw error;
+        value.live = { endedBy: "error", leftovers: [] };
+        value.failure = error instanceof Error ? error.message : String(error);
+      } finally {
+        clearInterval(timer);
+        await writing;
+      }
+    }
+    if (signal.aborted) throw new AbortError();
+    report("finishing");
+    ctx.session.ytdlp({ type: "postprocess", step: "other" });
+    await save(true);
+    if (signal.aborted) throw new AbortError();
+    const files = partFiles(folder, false);
+    const leftovers = unfinishedParts(folder);
+    if (!files.length) {
+      if (leftovers.length) throw new FinishError("no video part could be finished", leftovers);
+      if (recovery2) throw new InterruptedRecordingError("No live video parts were recorded.", []);
+      throw new Error("No live video parts were recorded.");
+    }
+    const bytes = await sizeOnDisk(files);
+    if (signal.aborted) throw new AbortError();
+    const seconds = value.live?.seconds ?? ctx.session.getSnapshot().live?.seconds;
+    ctx.session.ytdlp({ type: "recording", bytes, seconds });
+    const stoppedBy = stopError === void 0 ? void 0 : DISK_FULL_RE.test(stopError) ? "disk" : "error";
+    return {
+      ...value,
+      ...stopError !== void 0 ? { failure: stopError } : {},
+      filePath: folder,
+      files,
+      live: {
+        endedBy: stoppedBy ?? value.live?.endedBy ?? "ended",
+        seconds,
+        bytes,
+        leftovers
+      }
+    };
+  } catch (error) {
+    if (signal.aborted) {
+      const saved = partFiles(folder, false);
+      throw saved.length ? new PartsKeptError(saved) : new AbortError();
+    }
+    if (error instanceof InterruptedRecordingError || error instanceof AbortError) throw error;
+    const pending = error instanceof FinishError ? error.kept : unfinishedParts(folder);
+    if (pending.length) {
+      const failed = error instanceof FinishError ? error : new FinishError(String(error), pending);
+      if (recovery2) throw new InterruptedRecordingError(failed.message, pending);
+      throw failed;
+    }
+    throw error;
+  } finally {
+    if (!ctx.releaseSignal?.aborted) cleanParts(folder, ctx.signal.aborted);
+  }
+}
 async function finishInterrupted(spec, leftovers, ctx) {
+  if (spec.options.live?.segmentSeconds && leftovers[0])
+    return runLiveParts(spec, spec.options.live, ctx, leftovers[0]);
   const inputs = existing(leftovers.filter((file) => !isFinishingTemp(file)));
   ctx.onLive?.({ phase: "finishing", leftovers: inputs });
   ctx.session.ytdlp({ type: "postprocess", step: "other" });
@@ -36123,8 +36401,103 @@ function resumedOptions(spec, ctx) {
   if (left <= 0) return void 0;
   return { ...spec.options, playlist: { ...spec.options.playlist, maxItems: left } };
 }
+async function gifSource(spec, ctx, work) {
+  if (ctx.releaseSignal?.aborted || ctx.signal.aborted) throw new AbortError();
+  const ready = import_node_path24.default.join(work, "ready");
+  if (import_node_fs24.default.existsSync(ready)) {
+    const [saved2] = import_node_fs24.default.readdirSync(ready);
+    if (saved2 && import_node_fs24.default.lstatSync(import_node_path24.default.join(ready, saved2), { throwIfNoEntry: false })?.isFile())
+      return import_node_path24.default.join(ready, saved2);
+  }
+  const source = import_node_path24.default.join(work, "source");
+  const { options } = spec;
+  import_node_fs24.default.mkdirSync(source, { recursive: true });
+  const result = await runVideoDownload(
+    spec.binaryPath,
+    {
+      ...options,
+      outputTemplate: outputTemplateIn(source, import_node_path24.default.basename(options.outputTemplate)),
+      format: "bestvideo[height<=480]/best[height<=480]/worstvideo/worst#mkv",
+      playlist: { items: [1] },
+      useConfig: false,
+      embedMetadata: false,
+      abortSignal: ctx.signal,
+      pauseSignal: eitherSignal(ctx.pauseSignal, ctx.releaseSignal),
+      onSpawn: ctx.onSpawn
+    },
+    () => void 0,
+    (event) => ctx.session.ytdlp(event)
+  );
+  if (ctx.releaseSignal?.aborted) throw new AbortError();
+  if (result.failure) throw new Error(result.failure);
+  const input = result.filePath;
+  if (!input || import_node_path24.default.dirname(input) !== source || !import_node_fs24.default.lstatSync(input, { throwIfNoEntry: false })?.isFile()) {
+    throw new Error("No video was saved to convert to GIF.");
+  }
+  import_node_fs24.default.mkdirSync(ready, { recursive: true });
+  const saved = import_node_path24.default.join(ready, import_node_path24.default.basename(input));
+  import_node_fs24.default.renameSync(input, saved);
+  return saved;
+}
+async function runGif(spec, ctx) {
+  const work = import_node_path24.default.join(ctx.dir, "gif");
+  const output = import_node_path24.default.join(work, "animation.gif");
+  const { options } = spec;
+  let paused = false;
+  try {
+    const input = await gifSource(spec, ctx, work);
+    if (!ctx.earlier?.count) ctx.onFileSaved(1);
+    ctx.session.ytdlp({ type: "postprocess", step: "other" });
+    const converted = await runWithWatchdog(
+      options.ffmpegPath,
+      [
+        "-nostdin",
+        "-y",
+        "-loglevel",
+        "error",
+        "-nostats",
+        "-progress",
+        "pipe:1",
+        "-i",
+        input,
+        "-an",
+        "-vf",
+        "fps=10,scale='min(480,iw)':'min(480,ih)':force_original_aspect_ratio=decrease:flags=lanczos,split[frames][colors];[colors]palettegen=stats_mode=single[palette];[frames][palette]paletteuse=new=1",
+        "-loop",
+        "0",
+        output
+      ],
+      {
+        idleMs: options.idleMs ?? DEFAULT_IDLE_MS,
+        abortSignal: eitherSignal(ctx.signal, ctx.pauseSignal, ctx.releaseSignal),
+        onSpawn: ctx.onSpawn
+      }
+    );
+    if (ctx.signal.aborted || ctx.releaseSignal?.aborted) throw new AbortError();
+    if (ctx.pauseSignal?.aborted) throw new PausedError();
+    if (converted.code !== 0 || !import_node_fs24.default.statSync(output, { throwIfNoEntry: false })?.size) {
+      const reason = converted.stderr.replaceAll(work + import_node_path24.default.sep, "").trim().slice(-400);
+      throw new Error(`ffmpeg could not create the GIF.${reason ? ` ${reason}` : ""}`);
+    }
+    const filePath = uniqueFilePath(spec.init.folder, import_node_path24.default.parse(input).name, "gif");
+    import_node_fs24.default.copyFileSync(output, filePath, import_node_fs24.default.constants.COPYFILE_EXCL);
+    ctx.session.converted(import_node_fs24.default.statSync(filePath).size);
+    return { filePath, files: [filePath] };
+  } catch (error) {
+    if (ctx.releaseSignal?.aborted) throw new AbortError();
+    if (!ctx.signal.aborted && (error instanceof PausedError || error instanceof AbortError && ctx.pauseSignal?.aborted)) {
+      paused = true;
+      throw new PausedError();
+    }
+    throw error;
+  } finally {
+    if (!paused && !ctx.releaseSignal?.aborted) discardGifWork(ctx.dir);
+  }
+}
 function runVideo(spec, ctx) {
+  if (spec.options.live?.segmentSeconds) return runLiveParts(spec, spec.options.live, ctx);
   if (spec.options.live) return runLiveVideo(spec, spec.options.live, ctx);
+  if (spec.gif) return runGif(spec, ctx);
   const options = resumedOptions(spec, ctx);
   if (!options) {
     const files = [...ctx.earlier?.files ?? []];
@@ -36242,7 +36615,7 @@ async function runLocalTranscript(spec, local, video, ctx, deps) {
     {
       url: spec.url,
       video,
-      workDir: import_node_path23.default.join(ctx.dir, "local-transcript"),
+      workDir: import_node_path24.default.join(ctx.dir, "local-transcript"),
       maxSeconds: local.maxSeconds,
       cookiesFromBrowser: spec.cookiesFromBrowser,
       signal: ctx.signal,
@@ -36272,7 +36645,7 @@ function missingToolMessage(tool) {
   return `${tool} is not installed. Open The Downloader to install it, then download again.`;
 }
 async function savePageInstead(spec, page, ctx, deps) {
-  if (page.save.mode === "html" && !import_node_fs23.default.existsSync(page.save.binaryPath))
+  if (page.save.mode === "html" && !import_node_fs24.default.existsSync(page.save.binaryPath))
     throw new Error(missingToolMessage("monolith"));
   ctx.session.become("website", { folder: page.folder, format: page.format });
   const value = await runWebsite(
@@ -36299,7 +36672,7 @@ async function downloadFile(spec, ctx, deps) {
   const { filePath, bytes } = await downloadDirectFile({
     url: spec.url,
     folder: spec.folder,
-    noteFile: import_node_path23.default.join(ctx.dir, RESUME_NOTE),
+    noteFile: import_node_path24.default.join(ctx.dir, RESUME_NOTE),
     signal: ctx.signal,
     pauseSignal: ctx.pauseSignal,
     releaseSignal: ctx.releaseSignal,
@@ -36360,6 +36733,7 @@ var RESULT_RETRY_MS = 200;
 var NOTIFY_TITLE2 = "The Downloader";
 function jobError(error) {
   const message = error instanceof Error ? error.message : String(error);
+  if (error instanceof PartsKeptError) return { name: "AbortError", message, kept: error.kept };
   if (error instanceof AbortError) return { name: "AbortError", message };
   if (error instanceof LiveStreamError) return { name: "LiveStreamError", message };
   if (error instanceof FinishError) return { name: "FinishError", message, kept: error.kept };
@@ -36374,8 +36748,8 @@ var sleep = (ms) => new Promise((resolve3) => setTimeout(resolve3, ms));
 async function writeResult(dir2, result) {
   for (let attempt = 1; ; attempt++) {
     try {
-      if (import_node_fs24.default.existsSync(import_node_path24.default.join(dir2, CLAIMED_FILE))) return false;
-      return publishJsonExclusive(import_node_path24.default.join(dir2, RESULT_FILE), result);
+      if (import_node_fs25.default.existsSync(import_node_path25.default.join(dir2, CLAIMED_FILE))) return false;
+      return publishJsonExclusive(import_node_path25.default.join(dir2, RESULT_FILE), result);
     } catch (error) {
       if (attempt >= RESULT_ATTEMPTS) throw error;
       await sleep(RESULT_RETRY_MS);
@@ -36437,8 +36811,8 @@ function endedWithSiteBlock(spec, outcome) {
 }
 function blockedSiteOf(dir2) {
   try {
-    const spec = readJson(import_node_path24.default.join(dir2, JOB_FILE));
-    const result = readJson(import_node_path24.default.join(dir2, CLAIMED_FILE)) ?? readJson(import_node_path24.default.join(dir2, RESULT_FILE));
+    const spec = readJson(import_node_path25.default.join(dir2, JOB_FILE));
+    const result = readJson(import_node_path25.default.join(dir2, CLAIMED_FILE)) ?? readJson(import_node_path25.default.join(dir2, RESULT_FILE));
     if (!spec || !result || !spec.init) return void 0;
     return endedWithSiteBlock(spec, result.outcome) ? siteOf(spec.init.url) || void 0 : void 0;
   } catch {
@@ -36447,16 +36821,16 @@ function blockedSiteOf(dir2) {
 }
 async function runJob(dir2, deps) {
   const startTime = deps?.processStartTime ?? processStartTime;
-  const spec = readJson(import_node_path24.default.join(dir2, JOB_FILE));
+  const spec = readJson(import_node_path25.default.join(dir2, JOB_FILE));
   if (!spec) throw new Error(`No readable ${JOB_FILE} in ${dir2}`);
   if (!JOB_KINDS.includes(spec.kind)) throw new Error(`Unsupported job kind in ${dir2}`);
-  if (import_node_fs24.default.existsSync(import_node_path24.default.join(dir2, RESULT_FILE)) || import_node_fs24.default.existsSync(import_node_path24.default.join(dir2, CLAIMED_FILE))) return {};
+  if (import_node_fs25.default.existsSync(import_node_path25.default.join(dir2, RESULT_FILE)) || import_node_fs25.default.existsSync(import_node_path25.default.join(dir2, CLAIMED_FILE))) return {};
   const isLive = isLiveSpec(spec);
   const run3 = isLive ? void 0 : deps?.run;
   const lostRun = () => run3 !== void 0 && startOwner(dir2, run3) === "other";
   if (lostRun()) return {};
   const pausable = isPausableSpec(spec);
-  if (!isLive && (import_node_fs24.default.existsSync(import_node_path24.default.join(dir2, PAUSED_FILE)) || resumeClaims(dir2).length > 0)) return {};
+  if (!isLive && (import_node_fs25.default.existsSync(import_node_path25.default.join(dir2, PAUSED_FILE)) || resumeClaims(dir2).length > 0)) return {};
   if (pausable && readStopMode(dir2) === "pause") {
     publishPaused(dir2, "user");
     return {};
@@ -36467,17 +36841,17 @@ async function runJob(dir2, deps) {
   const controller = new AbortController();
   const finisher = new AbortController();
   const releaser = new AbortController();
-  let live;
-  const stateFile = import_node_path24.default.join(dir2, STATE_FILE);
+  const stateFile = import_node_path25.default.join(dir2, STATE_FILE);
   const before2 = recovery2 > 0 ? readJson(stateFile) : void 0;
+  let live = before2?.live;
   const previous = isLive ? void 0 : readJson(stateFile);
   const carried = previous?.runId === spec.runId ? previous : void 0;
   const previousCleanup = keptCleanup(carried?.cleanup);
   const previousSaved = carried?.savedCount ?? 0;
   let savedFiles = [...carried?.savedFiles ?? []];
   const earlierUnnamed = Math.max(0, previousSaved - savedFiles.length);
-  const resultFile = import_node_path24.default.join(dir2, RESULT_FILE);
-  const claimedFile = import_node_path24.default.join(dir2, CLAIMED_FILE);
+  const resultFile = import_node_path25.default.join(dir2, RESULT_FILE);
+  const claimedFile = import_node_path25.default.join(dir2, CLAIMED_FILE);
   let worker = { pid: process.pid, startedAt: "" };
   let children = [];
   let cleanup = mergeCleanup(previousCleanup, emptyCleanup());
@@ -36545,12 +36919,12 @@ async function runJob(dir2, deps) {
     ).then(() => void 0);
   };
   const checkStop = () => {
-    if (isLive && import_node_fs24.default.existsSync(recoveryFile(dir2, recovery2 + 1))) return release();
+    if (isLive && import_node_fs25.default.existsSync(recoveryFile(dir2, recovery2 + 1))) return release();
     if (!isLive) {
       if (releaser.signal.aborted) return;
       if (lostRun()) return release();
     }
-    if (import_node_fs24.default.existsSync(resultFile) || import_node_fs24.default.existsSync(claimedFile)) {
+    if (import_node_fs25.default.existsSync(resultFile) || import_node_fs25.default.existsSync(claimedFile)) {
       if (isLive) release();
       else controller.abort();
       return;
@@ -36654,8 +37028,7 @@ async function runJob(dir2, deps) {
             cleanup = mergeCleanup(previousCleanup, state);
             writeState();
           },
-          // A direct file's download runs in this process: a release has no tool to end, so it ends the download.
-          ...spec.kind === "file" ? { releaseSignal: releaser.signal } : {},
+          ...spec.kind === "file" || spec.kind === "video" && spec.gif ? { releaseSignal: releaser.signal } : {},
           ...isLive ? {
             finishSignal: finisher.signal,
             releaseSignal: releaser.signal,
@@ -36699,12 +37072,13 @@ async function runJob(dir2, deps) {
     children = [];
     if (pausedRun) {
       writeState();
-      if (import_node_fs24.default.existsSync(resultFile) || import_node_fs24.default.existsSync(claimedFile)) return {};
+      if (import_node_fs25.default.existsSync(resultFile) || import_node_fs25.default.existsSync(claimedFile)) return {};
       publishPaused(dir2, pausedReason);
       if (pausedReason === "interrupted") await tellInterrupted(dir2, spec, deps?.notify ?? notify);
       return {};
     }
     if (pausable && !outcome.ok && outcome.error.name === "AbortError") {
+      if (spec.kind === "video" && spec.gif) discardGifWork(dir2);
       removePartialDownloads(cleanup.destinations, cleanup.mergeTargets, [...cleanup.extras, ...cleanup.parts ?? []]);
       discardCoverFolderOf(cleanup);
     }
@@ -36713,10 +37087,10 @@ async function runJob(dir2, deps) {
     writeState();
     const snapshot = finalSnapshot(session, spec);
     savedCount = Math.max(fileSavedCount, savedOf(spec, outcome));
-    const superseded = isLive && import_node_fs24.default.existsSync(recoveryFile(dir2, recovery2 + 1));
+    const superseded = isLive && import_node_fs25.default.existsSync(recoveryFile(dir2, recovery2 + 1));
     if (!releaser.signal.aborted && !superseded && endedWithSiteBlock(spec, outcome)) {
       const site = siteOf(spec.init.url);
-      if (site) await pauseQueuedForSite(import_node_path24.default.dirname(import_node_path24.default.resolve(dir2)), site);
+      if (site) await pauseQueuedForSite(import_node_path25.default.dirname(import_node_path25.default.resolve(dir2)), site);
     }
     published = !releaser.signal.aborted && !superseded && await writeResult(dir2, {
       schema: 1,
@@ -36739,7 +37113,7 @@ async function runJob(dir2, deps) {
   if (spec.batch) {
     if (spec.batch.notify) {
       try {
-        await notifyBatchIfDone(import_node_path24.default.dirname(import_node_path24.default.resolve(dir2)), spec.batch.id, deps?.notify ?? notify);
+        await notifyBatchIfDone(import_node_path25.default.dirname(import_node_path25.default.resolve(dir2)), spec.batch.id, deps?.notify ?? notify);
       } catch {
       }
     }
@@ -36748,7 +37122,7 @@ async function runJob(dir2, deps) {
   if (!spec.notify) return end;
   try {
     const fresh = (file) => {
-      const age = ageMs(import_node_path24.default.join(dir2, file));
+      const age = ageMs(import_node_path25.default.join(dir2, file));
       return age !== void 0 && age <= WATCH_FRESH_MS;
     };
     if (fresh(WATCH_FILE) || fresh(VIEW_FILE)) return end;
@@ -36763,12 +37137,12 @@ var INTERRUPTED_NOTICE = "Download Paused \xB7 The connection was lost. Resume i
 async function tellInterrupted(dir2, spec, notify2) {
   try {
     if (spec.batch) {
-      if (spec.batch.notify) await notifyBatchIfDone(import_node_path24.default.dirname(import_node_path24.default.resolve(dir2)), spec.batch.id, notify2);
+      if (spec.batch.notify) await notifyBatchIfDone(import_node_path25.default.dirname(import_node_path25.default.resolve(dir2)), spec.batch.id, notify2);
       return;
     }
     if (!spec.notify) return;
     const fresh = (file) => {
-      const age = ageMs(import_node_path24.default.join(dir2, file));
+      const age = ageMs(import_node_path25.default.join(dir2, file));
       return age !== void 0 && age <= WATCH_FRESH_MS;
     };
     if (fresh(WATCH_FILE) || fresh(VIEW_FILE)) return;
@@ -36809,7 +37183,7 @@ function workerExit(o2) {
   let leaving = false;
   let crashTimer;
   const pumpBeforeExit = async (held) => {
-    const root = import_node_path25.default.dirname(import_node_path25.default.resolve(o2.dir));
+    const root = import_node_path26.default.dirname(import_node_path26.default.resolve(o2.dir));
     if (!held) {
       try {
         const site = blockedSiteOf(o2.dir);
@@ -36850,16 +37224,16 @@ var run2 = second?.startsWith(RUN_ARG_PREFIX) ? second.slice(RUN_ARG_PREFIX.leng
 var recovery = second === void 0 || run2 !== void 0 ? 0 : Number(second);
 function log(dir2, error) {
   try {
-    const file = import_node_path26.default.join(dir2, LOG_FILE);
+    const file = import_node_path27.default.join(dir2, LOG_FILE);
     const text = `${(/* @__PURE__ */ new Date()).toISOString()} ${error instanceof Error ? error.stack ?? error.message : String(error)}
 `;
     let previous = "";
     try {
-      previous = import_node_fs25.default.readFileSync(file, "utf8");
+      previous = import_node_fs26.default.readFileSync(file, "utf8");
     } catch {
     }
     const all = Buffer.from(previous + text, "utf8");
-    import_node_fs25.default.writeFileSync(file, all.length > LOG_LIMIT ? all.subarray(all.length - LOG_LIMIT) : all, { mode: 384 });
+    import_node_fs26.default.writeFileSync(file, all.length > LOG_LIMIT ? all.subarray(all.length - LOG_LIMIT) : all, { mode: 384 });
   } catch {
   }
 }

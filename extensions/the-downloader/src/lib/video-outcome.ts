@@ -16,6 +16,8 @@ export type VideoOutcome = {
   filePath?: string;
   /** Set for a list that ended well: how many files it saved (0 when all were there already), and their folder. */
   list?: { items: number; folder: string };
+  /** A recording that could not be converted: the first of the files that hold it. */
+  kept?: string;
 };
 
 /** What a finished video job says in the history and in a notification, with no toast to write to. */
@@ -148,7 +150,18 @@ function describeRecordingOutcome(
 ): VideoOutcome {
   if (!outcome.ok) {
     const { error } = outcome;
-    if (error.name === "AbortError") return { status: "cancelled", title: "Cancelled" };
+    if (error.name === "AbortError") {
+      // Discarded with parts already saved: those stay, so say how many and where.
+      const saved = error.kept?.length ?? 0;
+      if (!error.kept || !saved) return { status: "cancelled", title: "Cancelled" };
+      const folder = path.dirname(error.kept[0]);
+      return {
+        status: "cancelled",
+        title: "Cancelled",
+        message: `${plural(saved, "saved video part")} kept in ${path.basename(folder)}.`,
+        list: { items: saved, folder },
+      };
+    }
     if (error.name === "StreamNotStartedError") {
       return { status: "failed", title: "The Stream Didn't Start", message: error.message };
     }
@@ -160,6 +173,7 @@ function describeRecordingOutcome(
         status: "failed",
         title: "Recording Kept",
         message: `The recording could not be converted. It is in ${folder}: ${names}.`,
+        kept: error.kept[0],
       };
     }
     // Died while waiting, or before anything was recorded: as any download that was interrupted.
@@ -173,11 +187,20 @@ function describeRecordingOutcome(
       message: recordingError(error.message) ?? "The recording stopped before anything was saved.",
     };
   }
-  const { filePath, live: result, failure } = outcome.value;
+  const { filePath, files, live: result, failure } = outcome.value;
   if (!filePath) return { status: "done", title: "Recording Saved" };
   const parts = [path.basename(filePath)];
+  const split = files?.length > 0 && files[0] !== filePath;
+  if (split) parts.push(files.length === 1 ? "1 video part" : `${files.length} video parts`);
   if (result?.seconds !== undefined) parts.push(clockTime(result.seconds));
   const why = result ? endText(result.endedBy, failure, live.maxSeconds, notice) : undefined;
   if (why) parts.push(why);
-  return { status: "done", title: "Recording Saved", message: parts.join(" · "), filePath };
+  const partial = split && !!result?.leftovers.length;
+  if (partial) parts.push("Some parts could not be finished. The originals are in .capture.");
+  return {
+    status: "done",
+    title: partial ? "Recording Partially Saved" : "Recording Saved",
+    message: parts.join(" · "),
+    ...(split ? { list: { items: files.length, folder: filePath } } : { filePath }),
+  };
 }

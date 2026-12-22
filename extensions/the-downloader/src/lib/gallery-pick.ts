@@ -8,6 +8,7 @@ import { SITE_BLOCK_MESSAGE, isSiteBlock } from "./site-block.js";
 // its own; the view (src/views/gallery-picker.tsx) only shows it.
 
 export type GalleryItemKind = "image" | "video" | "other";
+export type GalleryMedia = "all" | "image" | "video";
 
 export type GalleryItem = {
   /**
@@ -221,6 +222,20 @@ export function pickPositions(selected: Iterable<unknown>, maxFiles?: number): n
 
 export type PickNotice = { kind: "login" | "block" | "error" | "empty" | "galleries"; title: string; text: string };
 
+export function gallerySelection(listing: GalleryListing, media: GalleryMedia, loginHint: string) {
+  const notice = emptyNotice(listing, loginHint);
+  if (notice) return { items: [], notice };
+  if (media === "all") return { items: listing.items };
+  const items = listing.items.filter((item) => item.kind === media);
+  if (items.length) return { items };
+  const empty: PickNotice = {
+    kind: "empty",
+    title: media === "image" ? "No Images Found" : "No Videos Found",
+    text: `No matches in ${sectionTitle(listing).toLowerCase()}. Choose All Files to include other file types.`,
+  };
+  return { items, notice: stoppedEarly(listing, loginHint) ?? empty };
+}
+
 /**
  * What a listing that failed says. A block is the site's limit, not a login matter: its words never point at
  * cookies or signing in, and there is nothing to retry now. A login wall gets the Cookies from Browser hint the
@@ -252,7 +267,7 @@ export function emptyNotice(listing: GalleryListing, loginHint: string): PickNot
     return {
       kind: "galleries",
       title: "Several Galleries at This Link",
-      text: "This link holds galleries of its own rather than single files, so there are no items to pick. Download takes it as before.",
+      text: "This link contains galleries rather than individual files. Choose All Files and use Download without picking items.",
     };
   }
   return { kind: "empty", title: "Nothing to Pick", text: "gallery-dl found no files at this link." };

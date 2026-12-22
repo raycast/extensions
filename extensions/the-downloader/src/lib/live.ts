@@ -3,8 +3,11 @@ import path from "node:path";
 import { DEFAULT_FILE_NAME, FileName, liveName } from "./file-name.js";
 import { PROGRESS_TAG, PROGRESS_TEMPLATE } from "./progress.js";
 
+export const LIVE_CAPTURE_NAME = "capture.mkv";
+
 /** How a live stream is recorded (`VideoDownloadArgs.live`). */
 export type LiveOptions = {
+  segmentSeconds?: number;
   /** `--live-from-start`: the stream's start, as far back as the site keeps it. */
   fromStart?: boolean;
   /** `--wait-for-video min-max` (seconds): the stream has not started. */
@@ -47,6 +50,10 @@ export type LiveResult = {
 
 const two = (n: number) => String(n).padStart(2, "0");
 
+export function liveTimestamp(date: Date): string {
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())} ${two(date.getHours())}.${two(date.getMinutes())}.${two(date.getSeconds())}`;
+}
+
 /**
  * `Title (id) 2026-12-20 05.02.07`, so two recordings of one stream never share a name. To the second, not the
  * minute: a recording stopped and started again within a minute would otherwise write over the first one's
@@ -56,9 +63,7 @@ const two = (n: number) => String(n).padStart(2, "0");
  * name is that template's (`liveName`), and the start time still comes last.
  */
 export function liveTemplateIn(folder: string, startedAt: Date, fileName: FileName = DEFAULT_FILE_NAME): string {
-  const d = startedAt;
-  const stamp = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}.${two(d.getMinutes())}.${two(d.getSeconds())}`;
-  return path.join(folder.replace(/%/g, "%%"), liveName(fileName, stamp));
+  return path.join(folder.replace(/%/g, "%%"), liveName(fileName, liveTimestamp(startedAt)));
 }
 
 /**

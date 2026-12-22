@@ -26,7 +26,7 @@ export function RecordingStopActions({ phase, onStop }: { phase: LivePhase; onSt
       onAction={async () => {
         const confirmed = await confirmAlert({
           title: "Discard this recording?",
-          message: "Nothing will be saved.",
+          message: "Unsaved video or audio will be deleted. Numbered parts already saved will stay in their folder.",
           icon: Icon.Trash,
           primaryAction: { title: "Discard Recording", style: Alert.ActionStyle.Destructive },
         });

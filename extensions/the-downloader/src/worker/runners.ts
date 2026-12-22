@@ -3,8 +3,9 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import { DownloadSession } from "../lib/download-session.js";
 import { runGalleryDownload } from "../lib/gallerydl.js";
-import { LiveEnd, LiveOptions, LiveResult, StreamNotStartedError } from "../lib/live.js";
+import { LIVE_CAPTURE_NAME, LiveEnd, LiveOptions, LiveResult, StreamNotStartedError } from "../lib/live.js";
 import { LIVE_WAIT_GIVE_UP_MS } from "../lib/limit-constants.js";
+import { cleanParts, createPartsFolder, partBase, partFiles, unfinishedParts } from "../lib/live-parts.js";
 import {
   FinishError,
   finishRecording,
@@ -12,7 +13,17 @@ import {
   isFinishingTemp,
   removeFinishingTemps,
 } from "../lib/live-finish.js";
-import { AbortError, MAX_TIMER_MS, OnSpawn } from "../lib/run.js";
+import {
+  AbortError,
+  DEFAULT_IDLE_MS,
+  MAX_TIMER_MS,
+  OnSpawn,
+  PausedError,
+  eitherSignal,
+  runWithWatchdog,
+} from "../lib/run.js";
+import { discardGifWork } from "../lib/jobs/files.js";
+import { uniqueFilePath } from "../lib/unique-path.js";
 import type {
   FileJobSpec,
   FileValue,
@@ -53,6 +64,7 @@ import {
   downloadCap,
   emptyCleanup,
   isLiveStream,
+  outputTemplateIn,
   runThumbnailDownload,
   runVideoDownload,
 } from "../lib/ytdlp.js";
@@ -168,7 +180,12 @@ function discard(files: string[]): void {
  * before anything was recorded is a cancel (there is nothing to keep); a wait that is given up is a
  * `StreamNotStartedError`.
  */
-async function runLiveVideo(spec: VideoJobSpec, live: LiveOptions, ctx: RunnerContext): Promise<VideoDownloadResult> {
+async function runLiveVideo(
+  spec: VideoJobSpec,
+  live: LiveOptions,
+  ctx: RunnerContext,
+  parts?: { folder: string; bytes: number },
+): Promise<VideoDownloadResult> {
   let phase: LiveState["phase"] = live.wait ? "waiting" : "recording";
   let files: string[] = [];
   // Every file ever named as the recording's, so a cancel takes all of them, whatever the state lists by then.
@@ -216,7 +233,7 @@ async function runLiveVideo(spec: VideoJobSpec, live: LiveOptions, ctx: RunnerCo
     if (checking || reason) return;
     checking = true;
     try {
-      const recorded = await sizeOnDisk(files);
+      const recorded = await sizeOnDisk(parts ? partFiles(parts.folder, true) : files);
       const floor = Math.max(settings?.minFreeBytes ?? 0, recorded * FINISH_ROOM_FACTOR);
       if (floor <= 0) return;
       const folder = files.length > 0 ? path.dirname(files[0]) : spec.init.folder;
@@ -242,6 +259,7 @@ async function runLiveVideo(spec: VideoJobSpec, live: LiveOptions, ctx: RunnerCo
       spec.binaryPath,
       {
         ...spec.options,
+        outputTemplate: parts ? path.join(parts.folder, ".capture", LIVE_CAPTURE_NAME) : spec.options.outputTemplate,
         abortSignal: ctx.signal,
         finishSignal: finish.signal,
         onFileSaved: ctx.onFileSaved,
@@ -262,6 +280,15 @@ async function runLiveVideo(spec: VideoJobSpec, live: LiveOptions, ctx: RunnerCo
         else if (event.type === "recording") {
           enter("recording");
           recordingStarted();
+          if (parts) {
+            const bytes = parts.bytes;
+            ctx.session.ytdlp({
+              ...event,
+              bytes,
+              bitrate: event.seconds && bytes ? Math.round((bytes * 8) / event.seconds) : undefined,
+            });
+            return;
+          }
         } else if (event.type === "postprocess") enter("finishing");
         ctx.session.ytdlp(event);
       },
@@ -290,7 +317,7 @@ async function runLiveVideo(spec: VideoJobSpec, live: LiveOptions, ctx: RunnerCo
   }
   // The finish asked for, by whom: `runVideoDownload` only knows that one was.
   const endedBy: LiveEnd = result.endedBy === "finish" && reason && reason !== "gave-up" ? reason : result.endedBy;
-  if (!settings) return { ...value, live: { ...result, endedBy } };
+  if (!settings || parts) return { ...value, live: { ...result, endedBy } };
 
   files = inputs;
   for (const file of inputs) named.add(file);
@@ -351,6 +378,153 @@ export class InterruptedRecordingError extends Error {
   }
 }
 
+/** Discard Recording after parts were saved: a cancel, with the finished videos that stay (`kept`). */
+export class PartsKeptError extends AbortError {
+  constructor(readonly kept: string[]) {
+    super();
+  }
+}
+
+/** ffmpeg's and Node's words for a disk with no room left. */
+const DISK_FULL_RE = /no space left on device|ENOSPC|disk quota exceeded|EDQUOT/i;
+
+async function runLiveParts(
+  spec: VideoJobSpec,
+  live: LiveOptions,
+  ctx: RunnerContext,
+  recovery?: string,
+): Promise<VideoDownloadResult> {
+  const finish = spec.live?.finish;
+  if (!finish || finish.target.kind !== "video" || live.fromStart)
+    throw new Error("Record video from now to save separate parts.");
+  const folder = recovery ?? createPartsFolder(spec.init.folder, finish.title);
+  const progress = { folder, bytes: 0 };
+  let savedBytes = 0;
+  let savedParts = recovery ? partFiles(folder, false).length : 0;
+  if (savedParts) ctx.onFileSaved(savedParts);
+  const signal = ctx.releaseSignal ? AbortSignal.any([ctx.signal, ctx.releaseSignal]) : ctx.signal;
+  const report = (phase: LiveState["phase"]) => ctx.onLive?.({ phase, leftovers: [folder] });
+  // Parts that could not be finished while recording: left in .capture, and tried once more at the end.
+  const unfinished = new Set<string>();
+  const save = async (last: boolean) => {
+    const pending = partFiles(folder, true);
+    if (!last) {
+      progress.bytes = savedBytes + (await sizeOnDisk(pending));
+      pending.pop();
+    }
+    for (const input of pending) {
+      if (signal.aborted) throw new AbortError();
+      if (!last && unfinished.has(input)) continue;
+      if (!fs.statSync(input).size) continue;
+      const outputBase = partBase(input);
+      if (recovery) removeFinishingTemps(outputBase);
+      try {
+        const { filePath } = await finishRecording({
+          ...finish,
+          inputs: [input],
+          outputBase,
+          segment: true,
+          url: spec.options.url,
+          signal,
+          onSpawn: ctx.onSpawn,
+        });
+        ctx.onFileSaved(++savedParts);
+        savedBytes += fs.statSync(filePath).size;
+      } catch (error) {
+        if (!(error instanceof FinishError)) throw error;
+        if (last) continue;
+        // One bad part is no reason to lose the rest of the stream; a full disk is, since every next part would fail.
+        if (DISK_FULL_RE.test(error.message)) throw error;
+        unfinished.add(input);
+      }
+    }
+  };
+  let writing: Promise<void> | undefined;
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const stop = new AbortController();
+  let stopError: string | undefined;
+  let value: VideoDownloadResult = { filePath: "", files: [], live: { endedBy: "interrupted", leftovers: [] } };
+  try {
+    if (!recovery) {
+      timer = setInterval(() => {
+        if (writing || signal.aborted || stop.signal.aborted) return;
+        writing = save(false)
+          .catch((error) => {
+            stopError = error instanceof Error ? error.message : String(error);
+            stop.abort();
+          })
+          .finally(() => {
+            writing = undefined;
+          });
+      }, 1000);
+      try {
+        value = await runLiveVideo(
+          spec,
+          live,
+          {
+            ...ctx,
+            onLive: (state) => report(state.phase),
+            finishSignal: ctx.finishSignal ? AbortSignal.any([ctx.finishSignal, stop.signal]) : stop.signal,
+          },
+          progress,
+        );
+      } catch (error) {
+        if (signal.aborted || (!partFiles(folder, true).length && !partFiles(folder, false).length)) throw error;
+        value.live = { endedBy: "error", leftovers: [] };
+        value.failure = error instanceof Error ? error.message : String(error);
+      } finally {
+        clearInterval(timer);
+        await writing;
+      }
+    }
+    if (signal.aborted) throw new AbortError();
+    report("finishing");
+    ctx.session.ytdlp({ type: "postprocess", step: "other" });
+    await save(true);
+    if (signal.aborted) throw new AbortError();
+    const files = partFiles(folder, false);
+    const leftovers = unfinishedParts(folder);
+    if (!files.length) {
+      if (leftovers.length) throw new FinishError("no video part could be finished", leftovers);
+      if (recovery) throw new InterruptedRecordingError("No live video parts were recorded.", []);
+      throw new Error("No live video parts were recorded.");
+    }
+    const bytes = await sizeOnDisk(files);
+    if (signal.aborted) throw new AbortError();
+    const seconds = value.live?.seconds ?? ctx.session.getSnapshot().live?.seconds;
+    ctx.session.ytdlp({ type: "recording", bytes, seconds });
+    const stoppedBy: LiveEnd | undefined =
+      stopError === undefined ? undefined : DISK_FULL_RE.test(stopError) ? "disk" : "error";
+    return {
+      ...value,
+      ...(stopError !== undefined ? { failure: stopError } : {}),
+      filePath: folder,
+      files,
+      live: {
+        endedBy: stoppedBy ?? value.live?.endedBy ?? "ended",
+        seconds,
+        bytes,
+        leftovers,
+      },
+    };
+  } catch (error) {
+    if (signal.aborted) {
+      const saved = partFiles(folder, false);
+      throw saved.length ? new PartsKeptError(saved) : new AbortError();
+    }
+    if (error instanceof InterruptedRecordingError || error instanceof AbortError) throw error;
+    const pending = error instanceof FinishError ? error.kept : unfinishedParts(folder);
+    if (pending.length) {
+      const failed = error instanceof FinishError ? error : new FinishError(String(error), pending);
+      if (recovery) throw new InterruptedRecordingError(failed.message, pending);
+      throw failed;
+    }
+    throw error;
+  } finally {
+    if (!ctx.releaseSignal?.aborted) cleanParts(folder, ctx.signal.aborted);
+  }
+}
+
 /**
  * Finish a recording whose worker died, from the files its state named (`leftovers`): the existing ones, never a
  * finish's temporary file, which a finish that died left behind and which is removed first. Runs in a worker a
@@ -362,6 +536,8 @@ export async function finishInterrupted(
   leftovers: string[],
   ctx: RunnerContext,
 ): Promise<VideoDownloadResult> {
+  if (spec.options.live?.segmentSeconds && leftovers[0])
+    return runLiveParts(spec, spec.options.live, ctx, leftovers[0]);
   const inputs = existing(leftovers.filter((file) => !isFinishingTemp(file)));
   ctx.onLive?.({ phase: "finishing", leftovers: inputs });
   ctx.session.ytdlp({ type: "postprocess", step: "other" });
@@ -425,8 +601,112 @@ function resumedOptions(spec: VideoJobSpec, ctx: RunnerContext): VideoJobSpec["o
   return { ...spec.options, playlist: { ...spec.options.playlist, maxItems: left } };
 }
 
+async function gifSource(spec: VideoJobSpec, ctx: RunnerContext, work: string): Promise<string> {
+  if (ctx.releaseSignal?.aborted || ctx.signal.aborted) throw new AbortError();
+  const ready = path.join(work, "ready");
+  if (fs.existsSync(ready)) {
+    const [saved] = fs.readdirSync(ready);
+    if (saved && fs.lstatSync(path.join(ready, saved), { throwIfNoEntry: false })?.isFile())
+      return path.join(ready, saved);
+  }
+  const source = path.join(work, "source");
+  const { options } = spec;
+  fs.mkdirSync(source, { recursive: true });
+  const result = await runVideoDownload(
+    spec.binaryPath,
+    {
+      ...options,
+      outputTemplate: outputTemplateIn(source, path.basename(options.outputTemplate)),
+      format: "bestvideo[height<=480]/best[height<=480]/worstvideo/worst#mkv",
+      playlist: { items: [1] },
+      useConfig: false,
+      embedMetadata: false,
+      abortSignal: ctx.signal,
+      pauseSignal: eitherSignal(ctx.pauseSignal, ctx.releaseSignal),
+      onSpawn: ctx.onSpawn,
+    },
+    () => undefined,
+    (event) => ctx.session.ytdlp(event),
+  );
+  if (ctx.releaseSignal?.aborted) throw new AbortError();
+  if (result.failure) throw new Error(result.failure);
+  const input = result.filePath;
+  if (!input || path.dirname(input) !== source || !fs.lstatSync(input, { throwIfNoEntry: false })?.isFile()) {
+    throw new Error("No video was saved to convert to GIF.");
+  }
+  fs.mkdirSync(ready, { recursive: true });
+  const saved = path.join(ready, path.basename(input));
+  fs.renameSync(input, saved);
+  return saved;
+}
+
+async function runGif(spec: VideoJobSpec, ctx: RunnerContext): Promise<VideoDownloadResult> {
+  const work = path.join(ctx.dir, "gif");
+  const output = path.join(work, "animation.gif");
+  const { options } = spec;
+  let paused = false;
+  try {
+    const input = await gifSource(spec, ctx, work);
+    if (!ctx.earlier?.count) ctx.onFileSaved(1);
+    ctx.session.ytdlp({ type: "postprocess", step: "other" });
+    const converted = await runWithWatchdog(
+      options.ffmpegPath,
+      [
+        "-nostdin",
+        "-y",
+        "-loglevel",
+        "error",
+        "-nostats",
+        "-progress",
+        "pipe:1",
+        "-i",
+        input,
+        "-an",
+        "-vf",
+        "fps=10,scale='min(480,iw)':'min(480,ih)':force_original_aspect_ratio=decrease:flags=lanczos," +
+          "split[frames][colors];[colors]palettegen=stats_mode=single[palette];[frames][palette]paletteuse=new=1",
+        "-loop",
+        "0",
+        output,
+      ],
+      {
+        idleMs: options.idleMs ?? DEFAULT_IDLE_MS,
+        abortSignal: eitherSignal(ctx.signal, ctx.pauseSignal, ctx.releaseSignal),
+        onSpawn: ctx.onSpawn,
+      },
+    );
+    if (ctx.signal.aborted || ctx.releaseSignal?.aborted) throw new AbortError();
+    if (ctx.pauseSignal?.aborted) throw new PausedError();
+    if (converted.code !== 0 || !fs.statSync(output, { throwIfNoEntry: false })?.size) {
+      const reason = converted.stderr
+        .replaceAll(work + path.sep, "")
+        .trim()
+        .slice(-400);
+      throw new Error(`ffmpeg could not create the GIF.${reason ? ` ${reason}` : ""}`);
+    }
+    const filePath = uniqueFilePath(spec.init.folder, path.parse(input).name, "gif");
+    fs.copyFileSync(output, filePath, fs.constants.COPYFILE_EXCL);
+    ctx.session.converted(fs.statSync(filePath).size);
+    return { filePath, files: [filePath] };
+  } catch (error) {
+    if (ctx.releaseSignal?.aborted) throw new AbortError();
+    if (
+      !ctx.signal.aborted &&
+      (error instanceof PausedError || (error instanceof AbortError && ctx.pauseSignal?.aborted))
+    ) {
+      paused = true;
+      throw new PausedError();
+    }
+    throw error;
+  } finally {
+    if (!paused && !ctx.releaseSignal?.aborted) discardGifWork(ctx.dir);
+  }
+}
+
 function runVideo(spec: VideoJobSpec, ctx: RunnerContext): Promise<VideoDownloadResult> {
+  if (spec.options.live?.segmentSeconds) return runLiveParts(spec, spec.options.live, ctx);
   if (spec.options.live) return runLiveVideo(spec, spec.options.live, ctx);
+  if (spec.gif) return runGif(spec, ctx);
   const options = resumedOptions(spec, ctx);
   if (!options) {
     // The paused runs saved the whole limit (the pause came as the tool was leaving): the list is done as a run that

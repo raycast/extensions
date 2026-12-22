@@ -21,6 +21,7 @@ import {
   WATCH_FILE,
   WATCH_FRESH_MS,
   ageMs,
+  discardGifWork,
   isLiveSpec,
   isPausableSpec,
   latestRecovery,
@@ -64,6 +65,7 @@ import {
 import { notify as systemNotify } from "./notify.js";
 import {
   InterruptedRecordingError,
+  PartsKeptError,
   RunnerContext,
   RunnerDeps,
   finishInterrupted,
@@ -86,6 +88,7 @@ const NOTIFY_TITLE = "The Downloader";
 
 function jobError(error: unknown): JobError {
   const message = error instanceof Error ? error.message : String(error);
+  if (error instanceof PartsKeptError) return { name: "AbortError", message, kept: error.kept };
   if (error instanceof AbortError) return { name: "AbortError", message };
   if (error instanceof LiveStreamError) return { name: "LiveStreamError", message };
   // A recording that could not be finished: the files that hold it are named, and nothing was deleted.
@@ -272,12 +275,12 @@ export async function runJob(
   // A live recording is ended in two ways: a finish keeps it, a cancel (`controller`) discards it.
   const finisher = new AbortController();
   const releaser = new AbortController();
-  let live: LiveState | undefined;
   // A recovery worker finishes the files the dead one's state named; a later attempt marked while this worker runs
   // means this one was judged dead too, and it lets go.
   const stateFile = path.join(dir, STATE_FILE);
   // Read before this worker writes its own: it names the files of the recording to finish.
   const before = recovery > 0 ? readJson<JobState>(stateFile) : undefined;
+  let live: LiveState | undefined = before?.live;
   // A resumed download: the paused run's last state names the partial files it left and how many files it saved.
   // Its files stay this job's until it ends, so a stop after the resume removes what either run left.
   const previous = isLive ? undefined : readJson<JobState>(stateFile);
@@ -515,8 +518,7 @@ export async function runJob(
             cleanup = mergeCleanup(previousCleanup, state);
             writeState();
           },
-          // A direct file's download runs in this process: a release has no tool to end, so it ends the download.
-          ...(spec.kind === "file" ? { releaseSignal: releaser.signal } : {}),
+          ...(spec.kind === "file" || (spec.kind === "video" && spec.gif) ? { releaseSignal: releaser.signal } : {}),
           ...(isLive
             ? {
                 finishSignal: finisher.signal,
@@ -587,6 +589,7 @@ export async function runJob(
     // A stop: the runner removed what this run left, and what the paused runs before it left goes too, as does what
     // this run kept when the stop came as it was pausing (the runner's last report named it).
     if (pausable && !outcome.ok && outcome.error.name === "AbortError") {
+      if (spec.kind === "video" && spec.gif) discardGifWork(dir);
       removePartialDownloads(cleanup.destinations, cleanup.mergeTargets, [...cleanup.extras, ...(cleanup.parts ?? [])]);
       // The cover folder a paused run kept its partial files in, which this run's own end may not have seen.
       discardCoverFolderOf(cleanup);
