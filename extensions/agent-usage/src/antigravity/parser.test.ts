@@ -427,200 +427,6 @@ test("parseAntigravityQuotaSummaryResponse keeps window-labeled unmetered bucket
   assert.equal(realResult.usage?.quotaGroups?.[0].buckets[0].percentLeft, 100);
 });
 
-test("parseAntigravityUserQuotaResponse maps per-model buckets and drops unmetered sentinels", async () => {
-  const { parseAntigravityUserQuotaResponse } = await import("./parser.ts");
-
-  const nowMs = Date.parse("2099-12-24T09:00:00.000Z");
-  const result = parseAntigravityUserQuotaResponse(
-    {
-      buckets: [
-        { modelId: "claude-opus-5-5-high", remainingFraction: 1, resetTime: "2099-12-24T12:00:00Z" },
-        { modelId: "gemini-2.5-flash", remainingFraction: 0.61131704, resetTime: "2099-12-24T10:00:00Z" },
-        { modelId: "gemini-3-flash", remainingFraction: 0.61131704, resetTime: "2099-12-24T10:00:00Z" },
-        { modelId: "tab_flash_lite_preview", remainingFraction: 1 },
-      ],
-    },
-    { email: "user@example.com", plan: "Google AI Pro" },
-    nowMs,
-  );
-
-  assert.equal(result.error, null);
-  assert.equal(result.usage?.models.length, 3);
-  assert.equal(result.usage?.accountEmail, "user@example.com");
-  assert.equal(result.usage?.accountPlan, "Google AI Pro");
-  assert.equal(result.usage?.primaryModel?.modelId, "gemini-2.5-flash");
-  assert.equal(result.usage?.primaryModel?.percentLeft, 61);
-  assert.equal(result.usage?.secondaryModel?.modelId, "claude-opus-5-5-high");
-  assert.equal(result.usage?.secondaryModel?.percentLeft, 100);
-  assert.equal(result.usage?.tertiaryModel?.modelId, "gemini-3-flash");
-  assert.equal(result.usage?.quotaGroups?.length, 2);
-  assert.equal(result.usage?.quotaGroups?.[0].displayName, "Gemini models");
-  assert.equal(result.usage?.quotaGroups?.[0].buckets[0].percentLeft, 61);
-  assert.equal(result.usage?.quotaGroups?.[0].buckets[0].displayName, "Five Hour Limit Remaining");
-  assert.equal(result.usage?.quotaGroups?.[1].displayName, "Claude and GPT models");
-  assert.equal(result.usage?.quotaGroups?.[1].buckets[0].percentLeft, 100);
-});
-
-test("buildAntigravityPoolGroups partitions by family, then by window within each family", async () => {
-  const { buildAntigravityPoolGroups } = await import("./parser.ts");
-
-  const model = (modelId: string, percentLeft: number, resetAt: string | null) => ({
-    label: modelId,
-    modelId,
-    percentLeft,
-    resetsIn: "1h",
-    resetAt,
-  });
-
-  // nowMs = 2099-12-24T09:00Z: the 10:00 resets are ~1h out (5h window), the
-  // next-day reset is ~25h out (weekly window), the 12:00 resets ~3h out (5h).
-  const nowMs = Date.parse("2099-12-24T09:00:00.000Z");
-  const groups = buildAntigravityPoolGroups(
-    [
-      model("claude-opus-5-5-high", 100, "2099-12-24T12:00:00.000Z"),
-      model("claude-sonnet-5-5-high", 100, "2099-12-24T12:00:00.000Z"),
-      model("gemini-2.5-flash", 61, "2099-12-24T10:00:00.000Z"),
-      model("gemini-3-flash", 61, "2099-12-24T10:00:00.000Z"),
-      // Same fraction as the other Gemini models but a different reset time:
-      // a second window (bucket) inside the same Gemini group.
-      model("gemini-2.5-pro", 61, "2099-12-25T10:00:00.000Z"),
-    ],
-    nowMs,
-  );
-
-  assert.equal(groups.length, 2);
-  // Gemini group first, with one bucket per distinct window, soonest reset first.
-  assert.equal(groups[0].displayName, "Gemini models");
-  assert.equal(groups[0].buckets.length, 2);
-  assert.equal(groups[0].buckets[0].percentLeft, 61);
-  assert.equal(groups[0].buckets[0].resetAt, "2099-12-24T10:00:00.000Z");
-  assert.equal(groups[0].buckets[0].displayName, "Five Hour Limit Remaining");
-  assert.equal(groups[0].buckets[0].window, "5h");
-  assert.equal(groups[0].buckets[1].resetAt, "2099-12-25T10:00:00.000Z");
-  assert.equal(groups[0].buckets[1].displayName, "Weekly Limit Remaining");
-  assert.equal(groups[0].buckets[1].window, "weekly");
-  assert.equal(groups[0].description, undefined);
-  assert.equal(groups[1].displayName, "Claude and GPT models");
-  assert.equal(groups[1].buckets.length, 1);
-  assert.equal(groups[1].buckets[0].percentLeft, 100);
-  assert.equal(groups[1].buckets[0].displayName, "Five Hour Limit Remaining");
-  assert.equal(groups[1].description, undefined);
-});
-
-test("buildAntigravityPoolGroups never merges families that share fraction and reset time", async () => {
-  const { buildAntigravityPoolGroups } = await import("./parser.ts");
-
-  // Right after a reset every pool is full and reset times align; families must
-  // still stay separate (this merge is what made the two pools disappear).
-  const model = (modelId: string) => ({
-    label: modelId,
-    modelId,
-    percentLeft: 100,
-    resetsIn: "5h",
-    resetAt: "2099-12-24T12:00:00.000Z",
-  });
-
-  const groups = buildAntigravityPoolGroups(
-    [model("claude-opus-5-5-high"), model("gemini-2.5-flash"), model("gemini-3-flash")],
-    Date.parse("2099-12-24T09:00:00.000Z"),
-  );
-
-  assert.equal(groups.length, 2);
-  assert.equal(groups[0].displayName, "Gemini models");
-  assert.equal(groups[0].buckets[0].percentLeft, 100);
-  assert.equal(groups[0].buckets[0].window, "5h");
-  assert.equal(groups[1].displayName, "Claude and GPT models");
-  assert.equal(groups[1].buckets[0].percentLeft, 100);
-  assert.equal(groups[1].buckets[0].window, "5h");
-});
-
-test("mergeAntigravityQuotaGroups merges per family, preferring per-model rows for covered windows", async () => {
-  const { mergeAntigravityQuotaGroups } = await import("./parser.ts");
-
-  const summaryGroups = [
-    {
-      displayName: "Claude and GPT models",
-      description: "Models within this group: Claude Opus 5.5",
-      buckets: [
-        {
-          bucketId: "3p-weekly",
-          displayName: "Weekly Limit Remaining",
-          window: "weekly",
-          percentLeft: 100,
-          resetsIn: "unknown",
-          resetAt: null,
-        },
-        {
-          bucketId: "3p-5h",
-          displayName: "Five Hour Limit Remaining",
-          window: "5h",
-          percentLeft: 100,
-          resetsIn: "unknown",
-          resetAt: null,
-        },
-      ],
-    },
-  ];
-  const poolGroups = [
-    {
-      displayName: "Gemini models",
-      buckets: [
-        {
-          bucketId: "gemini-0",
-          displayName: "Five Hour Limit Remaining",
-          window: "5h",
-          percentLeft: 61,
-          resetsIn: "1h",
-          resetAt: "2099-12-24T10:00:00.000Z",
-        },
-      ],
-    },
-    {
-      displayName: "Claude and GPT models",
-      buckets: [
-        {
-          bucketId: "thirdParty-0",
-          displayName: "Five Hour Limit Remaining",
-          window: "5h",
-          percentLeft: 100,
-          resetsIn: "5h",
-          resetAt: "2099-12-24T12:00:00.000Z",
-        },
-      ],
-    },
-  ];
-
-  const merged = mergeAntigravityQuotaGroups(summaryGroups, poolGroups);
-
-  assert.equal(merged.length, 2);
-  // Gemini keeps its pool even though the summary has no Gemini group.
-  assert.equal(merged[0].displayName, "Gemini models");
-  assert.equal(merged[0].buckets.length, 1);
-  assert.equal(merged[0].buckets[0].percentLeft, 61);
-  // Claude/GPT: per-model 5h row wins (it has a reset time), the summary's 5h
-  // row is deduped, and the summary's weekly row fills the gap.
-  assert.equal(merged[1].displayName, "Claude and GPT models");
-  assert.equal(merged[1].buckets.length, 2);
-  assert.equal(merged[1].buckets[0].window, "5h");
-  assert.equal(merged[1].buckets[0].resetsIn, "5h");
-  assert.equal(merged[1].buckets[1].window, "weekly");
-  assert.equal(merged[1].buckets[1].resetsIn, "unknown");
-});
-
-test("parseAntigravityUserQuotaResponse returns parse_error when every bucket is an unmetered sentinel", async () => {
-  const { parseAntigravityUserQuotaResponse } = await import("./parser.ts");
-
-  const result = parseAntigravityUserQuotaResponse({
-    buckets: [
-      { modelId: "tab_flash_lite_preview", remainingFraction: 1 },
-      { modelId: "tab_jump_flash_lite_preview", remainingFraction: 1 },
-    ],
-  });
-
-  assert.equal(result.usage, null);
-  assert.equal(result.error?.type, "parse_error");
-});
-
 test("isPlaceholderReset detects resets anchored to request time + 5h", async () => {
   const { isPlaceholderReset } = await import("./parser.ts");
 
@@ -634,35 +440,6 @@ test("isPlaceholderReset detects resets anchored to request time + 5h", async ()
   assert.equal(isPlaceholderReset(at("2026-12-21T01:02:00.000Z"), nowMs), false); // +5h2m: outside tolerance
   assert.equal(isPlaceholderReset(at("2026-12-27T20:00:00.000Z"), nowMs), false); // weekly horizon
   assert.equal(isPlaceholderReset(at("not-a-date"), nowMs), false);
-});
-
-test("buildAntigravityPoolGroups renders full placeholder pools as unmetered 5h rows", async () => {
-  const { buildAntigravityPoolGroups } = await import("./parser.ts");
-
-  const nowMs = Date.parse("2026-12-20T20:00:00.000Z");
-  const model = (modelId: string) => ({
-    label: modelId,
-    modelId,
-    percentLeft: 100,
-    resetsIn: "4h 59m",
-    resetAt: "2026-12-21T01:00:00.000Z", // now + 5h exactly: placeholder
-  });
-
-  const groups = buildAntigravityPoolGroups(
-    [model("gemini-2.5-flash"), model("gemini-3-flash"), model("claude-opus-5-5-high")],
-    nowMs,
-  );
-
-  assert.equal(groups.length, 2);
-  for (const group of groups) {
-    assert.equal(group.buckets.length, 1);
-    assert.equal(group.buckets[0].displayName, "Five Hour Limit Remaining");
-    assert.equal(group.buckets[0].window, "5h");
-    assert.equal(group.buckets[0].percentLeft, 100);
-    // Normalized so the renderer shows the kickoff label, not a stuck countdown.
-    assert.equal(group.buckets[0].resetAt, null);
-    assert.equal(group.buckets[0].resetsIn, "unknown");
-  }
 });
 
 test("parseAntigravityQuotaSummaryResponse normalizes placeholder resets to unmetered rows", async () => {
@@ -695,37 +472,30 @@ test("parseAntigravityQuotaSummaryResponse normalizes placeholder resets to unme
   assert.equal(bucket?.resetsIn, "unknown");
 });
 
-test("mergeAntigravityQuotaGroups prefers the row with a real reset for a shared window", async () => {
-  const { mergeAntigravityQuotaGroups } = await import("./parser.ts");
+test("parseAntigravityQuotaSummaryResponse keeps an explicit weekly reset near five hours", async () => {
+  const { parseAntigravityQuotaSummaryResponse } = await import("./parser.ts");
 
-  const bucket = (window: string, resetAt: string | null, resetsIn: string) => ({
-    bucketId: `${window}-${resetAt ?? "none"}`,
-    displayName: window === "5h" ? "Five Hour Limit Remaining" : "Weekly Limit Remaining",
-    window,
-    percentLeft: 100,
-    resetsIn,
-    resetAt,
+  const resetTime = new Date(Date.now() + 5 * 3600_000).toISOString();
+  const result = parseAntigravityQuotaSummaryResponse({
+    groups: [
+      {
+        displayName: "Claude and GPT models",
+        buckets: [
+          {
+            bucketId: "3p-weekly",
+            displayName: "Weekly Limit Remaining",
+            window: "weekly",
+            remainingFraction: 1,
+            resetTime,
+          },
+        ],
+      },
+    ],
   });
 
-  // Pool row is a normalized placeholder (no reset); summary row for the same
-  // window has a real reset — the summary row must win.
-  const merged = mergeAntigravityQuotaGroups(
-    [
-      {
-        displayName: "Claude and GPT models",
-        buckets: [bucket("5h", "2026-12-21T01:59:02.000Z", "4h 58m")],
-      },
-    ],
-    [
-      {
-        displayName: "Claude and GPT models",
-        buckets: [bucket("5h", null, "unknown")],
-      },
-    ],
-  );
-
-  assert.equal(merged.length, 1);
-  assert.equal(merged[0].buckets.length, 1);
-  assert.equal(merged[0].buckets[0].resetAt, "2026-12-21T01:59:02.000Z");
-  assert.equal(merged[0].buckets[0].resetsIn, "4h 58m");
+  assert.equal(result.error, null);
+  const bucket = result.usage?.quotaGroups?.[0].buckets[0];
+  assert.equal(bucket?.window, "weekly");
+  assert.equal(bucket?.resetAt, resetTime);
+  assert.notEqual(bucket?.resetsIn, "unknown");
 });

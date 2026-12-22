@@ -127,6 +127,62 @@ test("fetchAntigravityUsage keeps probe error when OAuth credentials are unavail
   assert.equal(result.error?.type, "not_running");
 });
 
+test("fetchAntigravityUsage preserves explicit summary windows and leaves ambiguous rows unlabeled", async () => {
+  const { fetchAntigravityUsage } = await import("./fetcher.ts");
+
+  const now = Date.now();
+  const weeklyReset = new Date(now + 60 * 60 * 1000).toISOString();
+  const fiveHourReset = new Date(now + 2 * 60 * 60 * 1000).toISOString();
+  const ambiguousReset = new Date(now + 3 * 60 * 60 * 1000).toISOString();
+  const result = await fetchAntigravityUsage(async () => ({
+    source: "GetUserStatus",
+    payload: { code: 0, userStatus: { cascadeModelConfigData: { clientModelConfigs: [] } } },
+    quotaSummaryPayload: {
+      response: {
+        groups: [
+          {
+            displayName: "Claude and GPT models",
+            buckets: [
+              {
+                bucketId: "3p-weekly",
+                displayName: "Weekly Limit Remaining",
+                window: "weekly",
+                remainingFraction: 0.75,
+                resetTime: weeklyReset,
+              },
+              {
+                bucketId: "3p-5h",
+                displayName: "Five Hour Limit Remaining",
+                window: "5h",
+                remainingFraction: 0.5,
+                resetTime: fiveHourReset,
+              },
+              {
+                bucketId: "3p-ambiguous",
+                displayName: "Limit Remaining",
+                remainingFraction: 0.4,
+                resetTime: ambiguousReset,
+              },
+            ],
+          },
+        ],
+      },
+    },
+  }));
+
+  assert.equal(result.error, null);
+  const buckets = result.usage?.quotaGroups?.[0].buckets;
+  assert.equal(buckets?.length, 3);
+  assert.deepEqual(
+    buckets?.map((bucket) => bucket.window),
+    ["weekly", "5h", "unknown"],
+  );
+  assert.equal(buckets?.[0].percentLeft, 75);
+  assert.equal(buckets?.[0].resetAt, weeklyReset);
+  assert.equal(buckets?.[1].percentLeft, 50);
+  assert.equal(buckets?.[2].displayName, "Limit Remaining");
+});
+
 test("fetchAntigravityUsage falls back to OAuth when no local API port answers", async () => {
   const { fetchAntigravityUsage } = await import("./fetcher.ts");
   const { AntigravityProbeError } = await import("./probe.ts");

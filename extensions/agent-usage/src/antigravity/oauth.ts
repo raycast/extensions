@@ -4,14 +4,11 @@ import { resolveAntigravityAccessToken } from "./auth.ts";
 import {
   extractAntigravityPlanFromLoadCodeAssist,
   extractEmailFromUserInfo,
-  mergeAntigravityQuotaGroups,
   parseAntigravityQuotaSummaryResponse,
-  parseAntigravityUserQuotaResponse,
 } from "./parser.ts";
 import type { AntigravityError, AntigravityUsage } from "./types.ts";
 
 const QUOTA_SUMMARY_URL = "https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary";
-const USER_QUOTA_URL = "https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuota";
 const LOAD_CODE_ASSIST_URL = "https://daily-cloudcode-pa.googleapis.com/v1internal:loadCodeAssist";
 const USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo";
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -103,8 +100,12 @@ async function getJson(
 }
 
 /**
- * Fetch Antigravity quota via stored Google OAuth credentials (no local language_server).
+ * Fetch the Antigravity quota summary via stored Google OAuth credentials (no local language_server).
  * Returns null when no usable credentials are available (caller should keep the probe error).
+ *
+ * The additional per-model RetrieveUserQuota call introduced by the quota fix is intentionally
+ * not made while Google's third-party support for that internal endpoint is unconfirmed. The
+ * pre-existing summary and identity requests are unchanged.
  */
 export async function fetchAntigravityOauthUsage(
   resolveAccessToken: AccessTokenResolver = resolveAntigravityAccessToken,
@@ -117,9 +118,8 @@ export async function fetchAntigravityOauthUsage(
     return null;
   }
 
-  const [summaryResult, userQuotaResult, assistResult, userInfoResult] = await Promise.all([
+  const [summaryResult, assistResult, userInfoResult] = await Promise.all([
     post(QUOTA_SUMMARY_URL, accessToken, {}, timeoutMs),
-    post(USER_QUOTA_URL, accessToken, {}, timeoutMs),
     post(LOAD_CODE_ASSIST_URL, accessToken, {}, timeoutMs),
     get(USERINFO_URL, accessToken, timeoutMs),
   ]);
@@ -129,39 +129,9 @@ export async function fetchAntigravityOauthUsage(
     plan: assistResult.error ? null : extractAntigravityPlanFromLoadCodeAssist(assistResult.data),
   };
 
-  // Merge per model family: summary buckets carry explicit weekly/5h labels,
-  // per-model windows carry reset times; each fills the other's gaps, so a
-  // family missing from the summary (e.g. Gemini) keeps its pool.
-  const summaryParsed = summaryResult.error ? null : parseAntigravityQuotaSummaryResponse(summaryResult.data, account);
-  const userQuotaParsed = userQuotaResult.error
-    ? null
-    : parseAntigravityUserQuotaResponse(userQuotaResult.data, account);
-  const userQuota = userQuotaParsed?.usage;
-
-  const models = userQuota?.models ?? [];
-  const quotaGroups = mergeAntigravityQuotaGroups(
-    summaryParsed?.usage?.quotaGroups ?? [],
-    userQuota?.quotaGroups ?? [],
-  );
-
-  if (models.length === 0 && quotaGroups.length === 0) {
-    const error = userQuotaResult.error ?? summaryResult.error ?? userQuotaParsed?.error ?? summaryParsed?.error;
-    return {
-      usage: null,
-      error: error ?? { type: "parse_error", message: "No Antigravity quota data available" },
-    };
+  if (summaryResult.error) {
+    return { usage: null, error: summaryResult.error };
   }
 
-  return {
-    usage: {
-      accountEmail: account.email,
-      accountPlan: account.plan,
-      models,
-      primaryModel: userQuota?.primaryModel ?? null,
-      secondaryModel: userQuota?.secondaryModel ?? null,
-      tertiaryModel: userQuota?.tertiaryModel ?? null,
-      quotaGroups,
-    },
-    error: null,
-  };
+  return parseAntigravityQuotaSummaryResponse(summaryResult.data, account);
 }
