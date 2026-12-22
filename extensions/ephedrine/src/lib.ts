@@ -233,19 +233,22 @@ export function headlineText(s: Pick<Status, "headline" | "stayAwake">, now: Dat
   return `Awake for ${left} more`;
 }
 
-/** What to say once Stay Awake was asked for: what Ephedrine does now, not what was asked. */
-export function stayResult(
-  after: Pick<Status, "stayAwake" | "keepingAwake" | "headline"> | null,
-  done: string,
-): string {
-  // At the battery limit, or too hot, Ephedrine ends it at once: its headline says why.
-  if (after && !after.keepingAwake) return after.headline;
-  return after?.stayAwake ? done : "Ephedrine didn't answer, so check its menu";
+/**
+ * Whether what was asked for happened, and what to say. Only a status that shows
+ * it counts: an older timer still running is not the new one.
+ */
+export function outcome<S extends Pick<Status, "keepingAwake" | "headline">>(
+  after: S | null,
+  worked: (s: S) => boolean,
+  done: (s: S) => string,
+): { ok: boolean; text: string } {
+  if (after && worked(after)) return { ok: true, text: done(after) };
+  // At the battery limit, or too hot, Ephedrine keeps nothing awake: its headline says why.
+  const stopped = after && !after.keepingAwake && after.headline.includes("letting the Mac sleep");
+  return { ok: false, text: stopped ? after.headline : "Ephedrine didn't answer, so check its menu" };
 }
 
-/** The same for I'm Leaving. Ephedrine ignores it in the two seconds after you come back. */
-export function leavingResult(after: Pick<Status, "away" | "stayAwake"> | null): string {
-  if (!after?.away) return "I'm Leaving didn't start, so try again in a moment";
+export function leavingDone(after: Pick<Status, "stayAwake">): string {
   return after.stayAwake ? "Apps paused, screen off" : "Apps paused, screen off. The Mac sleeps when agents are done";
 }
 

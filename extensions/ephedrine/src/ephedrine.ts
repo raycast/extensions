@@ -14,7 +14,7 @@ import {
   parseStatus,
   plistVersion,
   Status,
-  stayResult,
+  outcome,
   versionAtLeast,
 } from "./lib";
 
@@ -65,13 +65,13 @@ export async function ensureEphedrine(): Promise<boolean> {
 }
 
 /**
- * Opens an ephedrine:// link (launching Ephedrine if needed), then shows `hud`.
+ * Opens an ephedrine:// link, launching Ephedrine if needed.
  * In the background, so nothing takes the focus and a Raycast view stays open.
  * `asRaycast` opens it as Raycast itself: for Settings, which should come to
  * the front, and for turning the main switch off, which Ephedrine otherwise
  * announces in case it was a web page's doing. False (and a toast) if it didn't work.
  */
-export async function send(link: string, hud?: string, asRaycast = false): Promise<boolean> {
+export async function send(link: string, asRaycast = false): Promise<boolean> {
   try {
     if (!(await ensureEphedrine())) return false;
     if (asRaycast) await open(link);
@@ -80,7 +80,6 @@ export async function send(link: string, hud?: string, asRaycast = false): Promi
     await showFailureToast(error, { title: "Couldn't reach Ephedrine" });
     return false;
   }
-  if (hud) await showHUD(hud);
   return true;
 }
 
@@ -106,15 +105,43 @@ export async function statusWhen(ready: (s: Status) => boolean, wasRunning: bool
   }
 }
 
-/** Starts Stay Awake and says what came of it. False if Ephedrine couldn't be reached. */
-export async function startStayAwake(minutes: number): Promise<boolean> {
+/**
+ * Opens a link, waits for Ephedrine to have done it, and says so. If it didn't,
+ * a toast says why, which leaves an open view as it was. True only if it worked.
+ */
+export async function ask(
+  link: string,
+  worked: (s: Status) => boolean,
+  done: (s: Status) => string,
+  failed: string,
+  asRaycast = false,
+): Promise<boolean> {
   const wasRunning = (await readStatus()) !== null;
+  if (!(await send(link, asRaycast))) return false;
+  const { ok, text } = outcome(await statusWhen(worked, wasRunning), worked, done);
+  if (ok) await showHUD(text);
+  else await showToast({ style: Toast.Style.Failure, title: failed, message: text });
+  return ok;
+}
+
+export async function startStayAwake(minutes: number): Promise<boolean> {
   const askedAt = new Date();
-  if (!(await send(links.stayAwake(minutes)))) return false;
-  const after = await statusWhen((s) => isStay(s.stayAwake, minutes, askedAt), wasRunning);
-  const done = minutes > 0 ? `Staying awake for ${formatMinutes(minutes)}` : "Staying awake until you turn it off";
-  await showHUD(stayResult(after, done));
-  return true;
+  return ask(
+    links.stayAwake(minutes),
+    (s) => s.keepingAwake && isStay(s.stayAwake, minutes, askedAt),
+    () => (minutes > 0 ? `Staying awake for ${formatMinutes(minutes)}` : "Staying awake until you turn it off"),
+    "Stay Awake didn't start",
+  );
+}
+
+export async function setKeepAwake(on: boolean): Promise<boolean> {
+  return ask(
+    links.keepAwake(on ? "on" : "off"),
+    (s) => s.enabled === on,
+    () => (on ? "Keeping the Mac awake while agents work" : "Keep awake for agents is off"),
+    on ? "Keep awake for agents didn't turn on" : "Keep awake for agents didn't turn off",
+    !on,
+  );
 }
 
 /** What Ephedrine says it's doing, or null when it isn't running. */

@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { getProgressIcon } from "@raycast/utils";
 import { JSX, useCallback, useEffect, useState } from "react";
-import { findProblem, HOMEPAGE, Problem, readStatus, send } from "./ephedrine";
+import { findProblem, HOMEPAGE, Problem, readStatus, send, setKeepAwake } from "./ephedrine";
 import {
   agentsText,
   clock,
@@ -63,7 +63,7 @@ export default function Command() {
                   title="Open Ephedrine"
                   icon={Icon.Power}
                   onAction={async () => {
-                    if (await send(links.settings, undefined, true)) setTimeout(refresh, 1500);
+                    if (await send(links.settings, true)) setTimeout(refresh, 1500);
                   }}
                 />
               )}
@@ -82,7 +82,7 @@ export default function Command() {
         key="settings"
         title="Open Ephedrine Settings"
         icon={Icon.Gear}
-        onAction={() => send(links.settings, undefined, true)}
+        onAction={() => send(links.settings, true)}
       />
     ),
     stay60: <Action key="stay60" title="Stay Awake for 1 Hour" icon={Icon.Clock} onAction={act(links.stayAwake(60))} />,
@@ -108,11 +108,7 @@ export default function Command() {
         key="keepAwake"
         title={status?.enabled ? "Pause Keep Awake for Agents" : "Resume Keep Awake for Agents"}
         icon={Icon.Power}
-        onAction={() =>
-          status?.enabled
-            ? send(links.keepAwake("off"), "Keep awake for agents is off", true)
-            : act(links.keepAwake("on"))()
-        }
+        onAction={() => (status?.enabled ? setKeepAwake(false) : act(links.keepAwake("on"))())}
       />
     ),
   };
