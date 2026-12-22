@@ -1,0 +1,79 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "maczones",
+  "title": "MacZones",
+  "description": "Snap windows to zones, switch layouts and run scenes in MacZones.",
+  "icon": "icon.png",
+  "author": "alex_jolley",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity",
+    "System"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "move-to-zone",
+      "title": "Move Window to Zone",
+      "subtitle": "MacZones",
+      "description": "Snap the front window to a zone by its number.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "zone",
+          "type": "text",
+          "placeholder": "Zone",
+          "required": true
+        },
+        {
+          "name": "display",
+          "type": "text",
+          "placeholder": "Display",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "window-actions",
+      "title": "Window Actions",
+      "subtitle": "MacZones",
+      "description": "Halves, thirds, maximize, center and the other MacZones shortcuts.",
+      "mode": "view"
+    },
+    {
+      "name": "switch-layout",
+      "title": "Switch Layout",
+      "subtitle": "MacZones",
+      "description": "Use another layout on the front window's display.",
+      "mode": "view"
+    },
+    {
+      "name": "run-scene",
+      "title": "Run Scene",
+      "subtitle": "MacZones",
+      "description": "Put a saved set of windows back in place.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist -o dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "prepublishOnly": "echo \"Use 'npm run publish' to publish to the Raycast Store, not 'npm publish'.\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
