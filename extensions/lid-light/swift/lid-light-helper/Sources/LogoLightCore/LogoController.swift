@@ -11,10 +11,15 @@ public protocol MappingStore: AnyObject {
 @MainActor
 public final class DefaultsMappingStore: MappingStore {
     private static let key = "DisplayBrightnessMapping"
-    public init() {}
+    private let defaults: UserDefaults
+
+    public init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
     public var mapping: [[Double]]? {
-        get { UserDefaults.standard.array(forKey: Self.key) as? [[Double]] }
-        set { UserDefaults.standard.set(newValue, forKey: Self.key) }
+        get { defaults.array(forKey: Self.key) as? [[Double]] }
+        set { defaults.set(newValue, forKey: Self.key) }
     }
 }
 
@@ -117,7 +122,8 @@ public final class LogoController {
     /// default, the system's audio, where macOS lets it be heard).
     public static func live(batteryCharge: @escaping @MainActor () -> Double? = Battery.charge,
                             powerState: @escaping @MainActor () -> Battery.PowerState? = Battery.powerState,
-                            soundSource: SoundLevelSource? = SystemSound.source()) -> LogoController {
+                            soundSource: SoundLevelSource? = SystemSound.source(),
+                            mappingStore: MappingStore = DefaultsMappingStore()) -> LogoController {
         LogoController(
             reader: LogoStatusReader(),
             emitter: CoreBrightnessService().map { LightEmitter(service: $0, clock: LightEmitter.uptime) },
@@ -126,7 +132,8 @@ public final class LogoController {
             isRuleInstalled: { PasswordlessRule.isInstalled },
             batteryCharge: batteryCharge,
             powerState: powerState,
-            soundSource: soundSource
+            soundSource: soundSource,
+            mappingStore: mappingStore
         )
     }
 
@@ -430,26 +437,31 @@ public final class LogoController {
     public var canControlDisplayBrightnessMapping: Bool { emitter?.brightnessMapping != nil }
 
     /// Follow the system's display-to-logo brightness curve, or use the independent curve.
-    /// The selected brightness, battery level, and animation continue to scale the result.
-    public func setFollowsDisplayBrightness(_ follows: Bool) {
+    /// The choice is recorded only when CoreBrightness accepts the requested mapping.
+    @discardableResult
+    public func setFollowsDisplayBrightness(_ follows: Bool) -> Bool {
+        guard !isLent, applyDisplayBrightnessPreference(follows) else { return false }
         displayBrightnessPreference = follows
-        refreshDisplayBrightnessMapping()
+        return true
     }
 
     /// Reapply the selected curve after a wake, borrowing the logo, or a daemon restart.
     public func refreshDisplayBrightnessMapping() {
         guard !isLent else { return }
         if let follows = displayBrightnessPreference {
-            // While the built-in display is closed, the explicit closed-lid light mode uses
-            // independent brightness until the display is available again.
-            if follows && !(lightsWithLidClosed && emitter?.isLidClosed == true) {
-                tieBrightnessToDisplay()
-            } else {
-                untieBrightnessFromDisplay()
-            }
+            _ = applyDisplayBrightnessPreference(follows)
         } else {
             keepBrightnessUntied()
         }
+    }
+
+    private func applyDisplayBrightnessPreference(_ follows: Bool) -> Bool {
+        // While the built-in display is closed, the explicit closed-lid light mode uses
+        // independent brightness until the display is available again.
+        if follows && !(lightsWithLidClosed && emitter?.isLidClosed == true) {
+            return tieBrightnessToDisplay()
+        }
+        return untieBrightnessFromDisplay()
     }
 
     /// Unties the logo's brightness from the display's: corebrightnessd normally maps the display's nits
@@ -464,23 +476,36 @@ public final class LogoController {
     /// Until the mapping is taken, the logo still dims with the display. The level isn't raised to make
     /// up for that: corebrightnessd raises `AppliedNits` the moment it takes the mapping, before a look
     /// could notice, and a raised level then flashed to 2.6 times its light for half a second.
-    public func untieBrightnessFromDisplay() {
-        guard let emitter, let current = emitter.brightnessMapping else { return }
+    @discardableResult
+    public func untieBrightnessFromDisplay() -> Bool {
+        guard let emitter, let current = emitter.brightnessMapping else { return false }
         if !LightEmitter.isFlat(current) {
+            let previous = mappingStore.mapping
             mappingStore.mapping = current
-            if emitter.setBrightnessMapping(LightEmitter.flatMapping) { applyMapping() }
+            guard emitter.setBrightnessMapping(LightEmitter.flatMapping) else {
+                mappingStore.mapping = previous
+                return false
+            }
+            applyMapping()
         }
         isUntiedFromDisplay = true
+        return true
     }
 
     /// Ties the logo's brightness to the display's again, as macOS has it: writes back the mapping that
     /// `untieBrightnessFromDisplay()` replaced (macOS's own if that's lost), and has corebrightnessd take
-    /// it at once. Only a flat mapping, the one this app writes, is replaced. `restoreNormalLighting()`
-    /// calls this.
-    private func tieBrightnessToDisplay() {
+    /// it at once. Only a flat mapping, the one this app writes, is replaced.
+    @discardableResult
+    private func tieBrightnessToDisplay() -> Bool {
+        guard let emitter, let current = emitter.brightnessMapping else { return false }
+        if LightEmitter.isFlat(current) {
+            guard emitter.setBrightnessMapping(mappingStore.mapping ?? LightEmitter.defaultMapping) else {
+                return false
+            }
+            applyMapping()
+        }
         isUntiedFromDisplay = false
-        guard let emitter, let current = emitter.brightnessMapping, LightEmitter.isFlat(current) else { return }
-        if emitter.setBrightnessMapping(mappingStore.mapping ?? LightEmitter.defaultMapping) { applyMapping() }
+        return true
     }
 
     /// Has corebrightnessd take the mapping just written, by writing the display's brightness back as it
@@ -673,7 +698,9 @@ public final class LogoController {
         guard let animator else { return }
         self.lightsWithLidClosed = lightsWithLidClosed
         updateLidOverride()
-        setFollowsDisplayBrightness(followsDisplayBrightness)
+        // Restore the saved choice; transient failures will be retried by the refresh timer.
+        displayBrightnessPreference = followsDisplayBrightness
+        refreshDisplayBrightnessMapping()
         if let brightness { chosenBrightness = min(max(brightness, 0), 1) }
         self.followsBattery = followsBattery
         if followsBattery { readBattery() }

@@ -40,7 +40,7 @@ final class LidObserver {
 ///
 /// The kernel keeps that setting after the process that made it has gone, so a LogoLight that
 /// crashed or was killed would leave a Mac that stays awake in a bag. A second process, the guard
-/// (`LogoLight --lid-guard <pid>`), waits for this one to exit and then turns lid sleep back on.
+/// (`guardLidSleep <pid>`), waits for this one to exit and then turns lid sleep back on.
 @MainActor
 final class LidSleepBlocker {
     private var assertions: [IOPMAssertionID] = []
@@ -72,10 +72,9 @@ final class LidSleepBlocker {
     /// Starts the guard, once: it outlives this process by a moment, whatever ends it.
     private func startGuard() -> Bool {
         if hasGuard { return true }
-        guard let executable = Bundle.main.executableURL else { return false }
         let process = Process()
-        process.executableURL = executable
-        process.arguments = [LidSleep.guardArgument, String(ProcessInfo.processInfo.processIdentifier)]
+        process.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
+        process.arguments = ["guardLidSleep", String(ProcessInfo.processInfo.processIdentifier)]
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
@@ -86,8 +85,6 @@ final class LidSleepBlocker {
 
 /// Lid sleep: whether closing the lid puts the Mac to sleep.
 enum LidSleep {
-    static let guardArgument = "--lid-guard"
-
     /// Turns lid sleep off or back on. Needs no privileges. Returns whether the kernel took it.
     static func setDisabled(_ disabled: Bool) -> Bool {
         let root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
@@ -102,18 +99,17 @@ enum LidSleep {
 
     /// The guard process: waits for the app (`pid`) to exit, turns lid sleep back on, and exits.
     /// The app has done that itself if it quit normally; doing it twice does no harm.
-    static func runGuard(for pid: pid_t) -> Never {
+    static func runGuard(for pid: pid_t) async {
         let source = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: .main)
-        source.setEventHandler {
-            _ = setDisabled(false)
-            exit(0)
+        await withCheckedContinuation { continuation in
+            source.setEventHandler { source.cancel() }
+            source.setCancelHandler {
+                _ = setDisabled(false)
+                continuation.resume()
+            }
+            source.resume()
+            // The worker may have gone before the event source was set up.
+            if kill(pid, 0) != 0, errno == ESRCH { source.cancel() }
         }
-        source.resume()
-        // It may have gone before the source was set up.
-        if kill(pid, 0) != 0, errno == ESRCH {
-            _ = setDisabled(false)
-            exit(0)
-        }
-        dispatchMain()
     }
 }

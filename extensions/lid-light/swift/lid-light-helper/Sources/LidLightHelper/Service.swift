@@ -3,7 +3,7 @@ import LogoLightCore
 
 struct Request: Decodable {
     enum Operation: String, Decodable {
-        case status, toggle, brightness, displayBrightness, effect, battery, charging, lid, morse, stopMorse, login, takeOver, quit
+        case status, toggle, brightness, displayBrightness, effect, battery, charging, lid, morse, stopMorse, takeOver, quit
     }
 
     var operation: Operation
@@ -35,7 +35,6 @@ struct Snapshot: Encodable {
     var morse: String?
     var morseLoops: Bool
     var lastMorse: String
-    var login: Bool
     var soundError: String?
 }
 
@@ -51,9 +50,9 @@ struct CommandError: LocalizedError {
 
 @MainActor
 final class LidLightService {
-    private let controller = LogoController.live()
+    private let controller: LogoController
+    private let defaults: UserDefaults
     private let reader = LogoStatusReader()
-    private let defaults = UserDefaults.standard
     private let blocker = LidSleepBlocker()
     private lazy var loan = LoanWatcher(controller: controller)
     private var active = false
@@ -68,6 +67,12 @@ final class LidLightService {
     private var soundError: String?
     private let frameNudge = FrameNudge()
 
+    init() {
+        let defaults = UserDefaults(suiteName: "local.raycast.lidlight.helper") ?? .standard
+        self.defaults = defaults
+        controller = LogoController.live(mappingStore: DefaultsMappingStore(defaults: defaults))
+    }
+
     private static var originalApps: [NSRunningApplication] {
         NSRunningApplication.runningApplications(withBundleIdentifier: "app.logolight.LogoLight")
             .filter { !$0.isTerminated }
@@ -81,7 +86,7 @@ final class LidLightService {
         active = true
         controller.onSoundFailed = { [weak self] error in
             self?.defaults.set(LogoEffect.none.rawValue, forKey: "Effect")
-            self?.soundError = "Allow Lid Light Helper under System Audio Recording Only in System Settings, then choose Sound again. " + error.localizedDescription
+            self?.soundError = "Allow the requesting app under System Audio Recording Only in System Settings, then choose Sound again. " + error.localizedDescription
         }
         controller.onRiseFromDark = { [weak self] in self?.frameNudge.show() }
         loan.check()
@@ -200,7 +205,12 @@ final class LidLightService {
                 throw CommandError("Display brightness mapping is unavailable on this version of macOS.")
             }
             let enabled = request.enabled ?? !controller.followsDisplayBrightness
-            controller.setFollowsDisplayBrightness(enabled)
+            guard !controller.isLent else {
+                throw CommandError("The logo is temporarily controlled by another app. Try again when it is free.")
+            }
+            guard controller.setFollowsDisplayBrightness(enabled) else {
+                throw CommandError("macOS rejected the display brightness mapping. Your previous setting was kept.")
+            }
             defaults.set(enabled, forKey: "FollowsDisplayBrightness")
         case .effect:
             guard let raw = request.effect, let effect = LogoEffect(rawValue: raw) else {
@@ -238,8 +248,6 @@ final class LidLightService {
             defaults.set(loops, forKey: "MorseLoops")
         case .stopMorse:
             controller.stopMorse()
-        case .login:
-            try LaunchAtLogin.setEnabled(request.enabled ?? !LaunchAtLogin.isEnabled)
         case .status, .takeOver, .quit:
             break
         }
@@ -263,7 +271,7 @@ final class LidLightService {
             lidKeepsMacAwake: blocker.isHolding, morse: controller.morse?.text,
             morseLoops: controller.morse?.loops ?? defaults.bool(forKey: "MorseLoops"),
             lastMorse: defaults.string(forKey: "MorseText") ?? "SOS",
-            login: LaunchAtLogin.isEnabled, soundError: soundError
+            soundError: soundError
         )
     }
 

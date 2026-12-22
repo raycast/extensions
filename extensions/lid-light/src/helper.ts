@@ -1,16 +1,14 @@
-import { environment } from "@raycast/api";
-import { execFile } from "node:child_process";
+import { LocalStorage } from "@raycast/api";
+import { raycastSession, startLidLightWorker } from "swift:../swift/lid-light-helper";
 import { lstat } from "node:fs/promises";
 import { createConnection } from "node:net";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { promisify } from "node:util";
-
-const run = promisify(execFile);
 const uid = process.getuid?.();
 const socketDirectory = `/tmp/raycast-lid-light-${uid}`;
 const socketPath = join(socketDirectory, "control.sock");
-const helperApp = join(environment.assetsPath, "Lid Light Helper.app");
+const resumeKey = "resume-with-raycast";
+const stoppedSessionKey = "stopped-raycast-session";
 
 export const effects = {
   none: "Steady",
@@ -42,26 +40,31 @@ export interface State {
   morse?: string;
   morseLoops: boolean;
   lastMorse: string;
-  login: boolean;
+  resumeWithRaycast: boolean;
   soundError?: string;
 }
 
-export type Request =
+type WorkerRequest =
   | { operation: "status" | "toggle" | "takeOver" | "quit" | "stopMorse" }
-  | { operation: "displayBrightness" | "battery" | "charging" | "lid" | "login"; enabled?: boolean }
+  | { operation: "displayBrightness" | "battery" | "charging" | "lid"; enabled?: boolean }
   | { operation: "brightness"; level: number }
   | { operation: "effect"; effect: Effect }
   | { operation: "morse"; text: string; loops: boolean };
 
+export type Request = WorkerRequest | { operation: "resume" };
+
+type WorkerState = Omit<State, "resumeWithRaycast">;
+
 interface Reply {
-  state?: State;
+  state?: WorkerState;
   error?: string;
 }
 
 class HelperUnavailable extends Error {}
 class HelperStopping extends Error {}
+class ResumeSuspended extends Error {}
 
-async function exchange(request: Request): Promise<State> {
+async function exchange(request: WorkerRequest): Promise<WorkerState> {
   try {
     const info = await lstat(socketDirectory);
     if (!info.isDirectory() || info.uid !== uid || (info.mode & 0o777) !== 0o700) {
@@ -110,29 +113,78 @@ async function exchange(request: Request): Promise<State> {
   });
 }
 
-export async function send(request: Request, launch = true): Promise<State> {
+async function sendWorker(
+  request: WorkerRequest,
+  launch = true,
+  mayResume?: () => Promise<boolean>,
+): Promise<WorkerState> {
   let nextLaunchAttempt = 0;
   for (let attempt = 0; attempt < 40; attempt++) {
+    if (mayResume && !(await mayResume())) throw new ResumeSuspended();
     try {
       return await exchange(request);
     } catch (error) {
       if (!(error instanceof HelperUnavailable || error instanceof HelperStopping)) throw error;
       if (!launch) throw new Error("The Lid Light helper is stopped.");
       if (error instanceof HelperStopping) {
-        // Wait until the old helper exits before asking Launch Services to reopen it.
+        // Wait until the previous worker exits before starting another one.
         nextLaunchAttempt = attempt + 1;
       } else if (attempt >= nextLaunchAttempt) {
         try {
-          await run("/usr/bin/open", ["-g", helperApp], { timeout: 5_000 });
+          await startLidLightWorker();
         } catch (error) {
-          throw new Error(`Couldn’t open the Lid Light helper. ${errorMessage(error)}`);
+          throw new Error(`Couldn’t start the Lid Light helper. ${errorMessage(error)}`);
         }
         nextLaunchAttempt = attempt + 6;
       }
     }
     await delay(150);
   }
-  throw new Error("The Lid Light helper did not start. Rebuild the extension and try again.");
+  throw new Error("The Lid Light helper did not start. Try the command again.");
+}
+
+async function resumeEnabled(): Promise<boolean> {
+  return (await LocalStorage.getItem<boolean>(resumeKey)) === true;
+}
+
+export async function send(request: Request, launch = true): Promise<State> {
+  if (request.operation === "resume") {
+    const state = await sendWorker({ operation: "status" }, launch);
+    const enabled = !(await resumeEnabled());
+    await LocalStorage.setItem(resumeKey, enabled);
+    return { ...state, resumeWithRaycast: enabled };
+  }
+
+  if (request.operation === "quit") {
+    const session = await raycastSession();
+    const previous = await LocalStorage.getItem<number>(stoppedSessionKey);
+    await LocalStorage.setItem(stoppedSessionKey, session);
+    try {
+      return { ...(await sendWorker(request, false)), resumeWithRaycast: await resumeEnabled() };
+    } catch (error) {
+      if (previous === undefined) await LocalStorage.removeItem(stoppedSessionKey);
+      else await LocalStorage.setItem(stoppedSessionKey, previous);
+      throw error;
+    }
+  }
+
+  const state = await sendWorker(request, launch);
+  // A user-initiated command explicitly restarts the helper after Stop Helper.
+  if (launch) await LocalStorage.removeItem(stoppedSessionKey);
+  return { ...state, resumeWithRaycast: await resumeEnabled() };
+}
+
+/** Raycast schedules this only while it is running. Stop Helper suspends it for the current session. */
+export async function resumeAutomatically(): Promise<void> {
+  if (!(await resumeEnabled())) return;
+  const session = await raycastSession();
+  const mayResume = async () =>
+    (await resumeEnabled()) && (await LocalStorage.getItem<number>(stoppedSessionKey)) !== session;
+  try {
+    await sendWorker({ operation: "status" }, true, mayResume);
+  } catch (error) {
+    if (!(error instanceof ResumeSuspended)) throw error;
+  }
 }
 
 export function errorMessage(error: unknown): string {
