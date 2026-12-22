@@ -75,8 +75,8 @@ describe("caskHasSymlinkArtifacts", () => {
     { zap: [{ trash: "~/.config/op" }] },
   ];
   const fontInter: CaskArtifact[] = [
-    { font: ["InterVariable.ttf"], target: "/Users/messina/Library/Fonts/InterVariable.ttf" },
-    { font: ["extras/otf/Inter-Black.otf"], target: "/Users/messina/Library/Fonts/Inter-Black.otf" },
+    { font: ["InterVariable.ttf"], target: "/Users/me/Library/Fonts/InterVariable.ttf" },
+    { font: ["extras/otf/Inter-Black.otf"], target: "/Users/me/Library/Fonts/Inter-Black.otf" },
   ];
 
   it("is true for a cask with manpages and completions", () => {
