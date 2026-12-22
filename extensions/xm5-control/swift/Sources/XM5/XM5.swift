@@ -77,6 +77,20 @@ private func check(_ change: Change) throws {
     }
 }
 
+/// The headphones refuse a second control connection while one is open, and
+/// Raycast can run two calls at once, so calls take turns. The lock goes away
+/// with the process.
+private func waitForTurn() throws {
+    let path = FileManager.default.temporaryDirectory.appendingPathComponent("xm5-control.lock").path
+    let file = open(path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+    guard file >= 0 else { return }
+    let limit = Date(timeIntervalSinceNow: 20)
+    while flock(file, LOCK_EX | LOCK_NB) != 0 {
+        if Date() >= limit { throw Failure("The headphones are busy. Try again in a moment.") }
+        usleep(50_000)
+    }
+}
+
 private func connect() throws -> Link {
     if CBManager.authorization == .notDetermined {
         // The first run makes macOS ask, so wait for the answer.
@@ -90,6 +104,7 @@ private func connect() throws -> Link {
     guard CBManager.authorization == .allowedAlways else {
         throw Failure("Allow Raycast in System Settings > Privacy & Security > Bluetooth")
     }
+    try waitForTurn()
     let devices = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
     guard let device = devices.first(where: { $0.isConnected() && ($0.name ?? "").contains("WH-1000XM5") }) else {
         throw Failure("WH-1000XM5 is not connected to this Mac")
@@ -107,14 +122,21 @@ private func connect() throws -> Link {
     guard let record = device.getServiceRecord(for: service), record.getRFCOMMChannelID(&channelID) == kIOReturnSuccess
     else { throw Failure("The headphones' control service was not found") }
 
-    let link = Link()
-    var channel: IOBluetoothRFCOMMChannel?
-    let status = device.openRFCOMMChannelAsync(&channel, withChannelID: channelID, delegate: link)
-    link.channel = channel
-    guard status == kIOReturnSuccess, link.wait(6, until: { link.opened != nil }), link.opened == kIOReturnSuccess else {
-        link.close()
-        throw Failure("Could not open the headphones' control channel")
+    // Another app may hold the channel for a moment, so try again before giving up.
+    var opened: Link?
+    for attempt in 0..<3 where opened == nil {
+        if attempt > 0 { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5)) }
+        let link = Link()
+        var channel: IOBluetoothRFCOMMChannel?
+        let status = device.openRFCOMMChannelAsync(&channel, withChannelID: channelID, delegate: link)
+        link.channel = channel
+        if status == kIOReturnSuccess, link.wait(4, until: { link.opened != nil }), link.opened == kIOReturnSuccess {
+            opened = link
+        } else {
+            link.close()
+        }
     }
+    guard let link = opened else { throw Failure("Could not open the headphones' control channel") }
     guard link.ask([0x00, 0x00], { $0[0] == 0x01 }) != nil else {
         link.close()
         throw Failure("The headphones did not answer")

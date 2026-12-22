@@ -65,7 +65,8 @@ export default function Command() {
     />
   );
 
-  if (!data || error) {
+  // A failed refresh shows a toast and keeps the last known settings on screen.
+  if (!data) {
     return (
       <List isLoading={isLoading}>
         {!isLoading && (
