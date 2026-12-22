@@ -20,10 +20,19 @@ export default function SleepTimerWidget() {
   // moved away from it. A stale reading stops the clock where it was, rather than counting on from it.
   const said = answeredAt ?? opened.current;
   const ends = useRef<number>(undefined);
-  if (left === null) ends.current = undefined;
-  else {
+  // Whether the end kept came from a current reading: the first current one replaces an end worked
+  // out from a kept reading, however close the two are.
+  const endsCurrent = useRef(false);
+  if (left === null) {
+    ends.current = undefined;
+    endsCurrent.current = false;
+  } else {
     const fresh = said + left * 60_000;
-    if (ends.current === undefined || Math.abs(fresh - ends.current) > 90_000) ends.current = fresh;
+    const firstCurrent = !isStale && !endsCurrent.current;
+    if (ends.current === undefined || firstCurrent || Math.abs(fresh - ends.current) > 90_000) {
+      ends.current = fresh;
+      endsCurrent.current = !isStale;
+    }
   }
   const empty = (!data && emptyFor(error)) || {
     title: "No sleep timer",

@@ -11,8 +11,8 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { useCachedState } from "@raycast/utils";
-import { useEffect, useState } from "react";
+import { useCachedState, useForm } from "@raycast/utils";
+import { useEffect } from "react";
 import { Unavailable } from "./lib/components";
 import { changer, useSoundBar } from "./lib/live";
 import {
@@ -44,7 +44,7 @@ const MAC_LEVELS = [0, 10, 25, 40, 50, 60, 75, 100];
 /** Every app with sound open, the ones playing first, then the Mac's own output and microphone. */
 /** A deeplink or quicklink may open it with the panel shown or hidden: `launchContext={"detail":true}`. */
 export default function Mixer(props: LaunchProps<{ launchContext?: { detail?: boolean } }>) {
-  const { data, error, isLoading, revalidate } = useSoundBar<Status>(["status"]);
+  const { data, error, hasAnswered, revalidate } = useSoundBar<Status>(["status"]);
   const { data: devices } = useSoundBar<Devices>(["devices"], 10_000);
   const { data: profiles } = useSoundBar<Profiles>(["profiles"], 60_000);
   const [showsDetail, setShowsDetail] = useCachedState("mixer-detail", false);
@@ -57,7 +57,7 @@ export default function Mixer(props: LaunchProps<{ launchContext?: { detail?: bo
 
   if (error && !data) {
     return (
-      <List isLoading={isLoading}>
+      <List isLoading={!hasAnswered}>
         <Unavailable error={error} />
       </List>
     );
@@ -238,7 +238,7 @@ export default function Mixer(props: LaunchProps<{ launchContext?: { detail?: bo
   const inputDevice = devices?.inputs.find((device) => device.name === input?.device);
 
   return (
-    <List isLoading={isLoading && !data} isShowingDetail={showsDetail} searchBarPlaceholder="Search apps">
+    <List isLoading={!hasAnswered && !data} isShowingDetail={showsDetail} searchBarPlaceholder="Search apps">
       <List.Section title="Playing" subtitle={playing.length ? String(playing.length) : undefined}>
         {playing.map(appItem)}
         {loneSong && (
@@ -514,38 +514,38 @@ function AppDetail({ app, song, macPlaysOn }: { app: AppSound; song?: Song; macP
 /** Any volume from 0 to 200%, typed. */
 function VolumeForm({ app, onDone }: { app: AppSound; onDone: () => void }) {
   const { pop } = useNavigation();
-  const [problem, setProblem] = useState<string>();
+  const { handleSubmit, itemProps } = useForm<{ percent: string }>({
+    initialValues: { percent: String(app.volume_percent) },
+    validation: {
+      percent: (value) => (wholeNumber(value ?? "", 0, 200) === undefined ? "A number from 0 to 200" : undefined),
+    },
+    onSubmit: async (values) => {
+      const level = wholeNumber(values.percent, 0, 200);
+      if (level === undefined) return;
+      try {
+        const done = await soundbar<Done>(["set", app.id, String(level)]);
+        await showToast({ style: Toast.Style.Success, title: done.message ?? "Done" });
+        onDone();
+        pop();
+      } catch (caught) {
+        await showFailure(caught, `Couldn't set ${app.name}`);
+      }
+    },
+  });
   return (
     <Form
       navigationTitle={`${app.name}’s Volume`}
       actions={
         <ActionPanel>
-          <Action.SubmitForm
-            title="Set Volume"
-            onSubmit={async (values: { percent: string }) => {
-              const level = wholeNumber(values.percent, 0, 200);
-              if (level === undefined) return setProblem("A number from 0 to 200");
-              try {
-                const done = await soundbar<Done>(["set", app.id, String(level)]);
-                await showToast({ style: Toast.Style.Success, title: done.message ?? "Done" });
-                onDone();
-                pop();
-              } catch (caught) {
-                await showFailure(caught, `Couldn't set ${app.name}`);
-              }
-            }}
-          />
+          <Action.SubmitForm title="Set Volume" onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
       <Form.TextField
-        id="percent"
         title="Volume"
         placeholder="0 to 200"
         info="100% is the app as it plays without SoundBar. Past 100% it is boosted, through a limiter."
-        defaultValue={String(app.volume_percent)}
-        error={problem}
-        onChange={() => setProblem(undefined)}
+        {...itemProps.percent}
       />
     </Form>
   );

@@ -7,8 +7,8 @@ import { Devices, OutputDevice, Status } from "./lib/types";
 
 /** Where the Mac plays: one device, or several at once, each with its volume and its battery. */
 export default function OutputCommand() {
-  const { data, error, isLoading, revalidate } = useSoundBar<Devices>(["devices"], 3_000);
-  const { data: status, revalidate: again } = useSoundBar<Status>(["status"], 3_000);
+  const { data, error, hasAnswered, revalidate } = useSoundBar<Devices>(["devices"], 3_000);
+  const { data: status, isStale: statusStale, revalidate: again } = useSoundBar<Status>(["status"], 3_000);
   const run = changer(() => {
     revalidate();
     again();
@@ -16,24 +16,23 @@ export default function OutputCommand() {
 
   if (error && !data) {
     return (
-      <List isLoading={isLoading}>
+      <List isLoading={!hasAnswered}>
         <Unavailable error={error} />
       </List>
     );
   }
 
   // The devices the Mac plays on now: the members of a group made by ticking, or the one device.
-  const playingOn = status?.output.devices.length
-    ? status.output.devices
-    : status?.output.device
-      ? [status.output.device]
-      : [];
+  // Only this launch's latest status counts: one kept from before could name devices that have
+  // since changed, and adding to it would replace what plays now.
+  const now = statusStale ? undefined : status;
+  const playingOn = now?.output.devices.length ? now.output.devices : now?.output.device ? [now.output.device] : [];
   const outputs = (data?.outputs ?? []).filter((device) => device.connection !== "group");
   const isOn = (device: OutputDevice) =>
     playingOn.includes(device.name) || (playingOn.length === 0 && device.is_mac_output);
   // Adding or taking off a device needs every device the Mac plays on now, which only status
   // gives: without it, Also Play Here would replace the output instead of adding to it.
-  const knowsOutputs = status !== undefined;
+  const knowsOutputs = now !== undefined;
 
   const item = (device: OutputDevice) => {
     const on = isOn(device);
@@ -97,7 +96,7 @@ export default function OutputCommand() {
   };
 
   return (
-    <List isLoading={isLoading && !data} searchBarPlaceholder="Search output devices">
+    <List isLoading={!hasAnswered && !data} searchBarPlaceholder="Search output devices">
       <List.Section
         title="Playing Here"
         subtitle={playingOn.length > 1 ? `${playingOn.length} devices at once` : undefined}

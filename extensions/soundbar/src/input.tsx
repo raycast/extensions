@@ -6,7 +6,7 @@ import { Devices, InputDevice, Status } from "./lib/types";
 
 /** The Mac's microphone: choose one, or mute it in every app. */
 export default function InputCommand() {
-  const { data, error, isLoading, revalidate } = useSoundBar<Devices>(["devices"], 3_000);
+  const { data, error, hasAnswered, revalidate } = useSoundBar<Devices>(["devices"], 3_000);
   const { data: status, revalidate: again } = useSoundBar<Status>(["status"], 3_000);
   const muted = status?.input.muted ?? false;
   const run = changer(() => {
@@ -16,7 +16,7 @@ export default function InputCommand() {
 
   if (error && !data) {
     return (
-      <List isLoading={isLoading}>
+      <List isLoading={!hasAnswered}>
         <Unavailable error={error} />
       </List>
     );
@@ -81,7 +81,7 @@ export default function InputCommand() {
   };
 
   return (
-    <List isLoading={isLoading && !data} searchBarPlaceholder="Search microphones">
+    <List isLoading={!hasAnswered && !data} searchBarPlaceholder="Search microphones">
       <List.Section title="In Use">{inputs.filter((device) => device.is_mac_input).map(item)}</List.Section>
       <List.Section title="Other Microphones">{inputs.filter((device) => !device.is_mac_input).map(item)}</List.Section>
     </List>

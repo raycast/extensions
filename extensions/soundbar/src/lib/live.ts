@@ -9,8 +9,9 @@ import { Done } from "./types";
  * a level that changes in the notch changes here too. Raycast's own hook runs the reads: an answer
  * that arrives after a newer one is dropped, so a slow poll never puts back a volume just changed.
  * A poll is skipped while a read is still out. The last answer is kept between launches and shown
- * at once, but `isLoading` stays true until this launch's first answer (or failure) is in, so a card
- * Raycast saves in the background is never one made from an old answer.
+ * at once. `isLoading` is Raycast's own, true while any read is out, including this launch's first,
+ * so a card Raycast saves is never one made from an old answer. `hasAnswered` is true once this
+ * launch's first read is in: a view's list shows its loading bar until then, not on every poll.
  * `revalidate` asks again at once, after a change. `isStale` is true while the answer shown is not
  * this launch's latest: kept from an earlier launch, or the last one before a read failed.
  * `answeredAt` is when the latest answer of this launch arrived, for cards that count on from it.
@@ -48,7 +49,8 @@ export function useSoundBar<T>(args: string[], everyMs = 2_000) {
   return {
     data: data as T | undefined,
     error,
-    isLoading: !answered,
+    isLoading,
+    hasAnswered: answered,
     isStale: data !== undefined && !current,
     answeredAt,
     revalidate: () => again.current(),

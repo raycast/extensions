@@ -10,13 +10,13 @@ const TIMER = [15, 30, 45, 60, 90];
 
 /** Night mode and the rest of SoundBar's switches, and the sleep timer. */
 export default function SettingsCommand() {
-  const { data, error, isLoading, revalidate } = useSoundBar<Status>(["status"], 3_000);
+  const { data, error, hasAnswered, revalidate } = useSoundBar<Status>(["status"], 3_000);
 
   const run = changer(revalidate);
 
   if (error && !data) {
     return (
-      <List isLoading={isLoading}>
+      <List isLoading={!hasAnswered}>
         <Unavailable error={error} />
       </List>
     );
@@ -24,7 +24,7 @@ export default function SettingsCommand() {
 
   const left = data?.sleep_timer_minutes_left ?? null;
   return (
-    <List isLoading={isLoading && !data} searchBarPlaceholder="Search settings">
+    <List isLoading={!hasAnswered && !data} searchBarPlaceholder="Search settings">
       <List.Section title="Sound">
         {data &&
           SWITCHES.map((item) => {

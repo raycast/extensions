@@ -7,11 +7,11 @@ import { Done, Profiles } from "./lib/types";
 
 /** The profiles saved in SoundBar, each a whole mix, applied with Return. */
 export default function ProfilesCommand() {
-  const { data, error, isLoading } = useSoundBar<Profiles>(["profiles"], 30_000);
+  const { data, error, hasAnswered } = useSoundBar<Profiles>(["profiles"], 30_000);
 
   if (error && !data) {
     return (
-      <List isLoading={isLoading}>
+      <List isLoading={!hasAnswered}>
         <Unavailable error={error} />
       </List>
     );
@@ -19,7 +19,7 @@ export default function ProfilesCommand() {
 
   const settings = () => open("soundbar://settings?page=profiles");
   return (
-    <List isLoading={isLoading} searchBarPlaceholder="Search profiles">
+    <List isLoading={!hasAnswered} searchBarPlaceholder="Search profiles">
       {data && !data.profiles.length && (
         <List.EmptyView
           icon={Icon.Layers}
