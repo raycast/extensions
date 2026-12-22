@@ -1,5 +1,9 @@
 # Resilience Club Changelog
 
+## [Task Performance Removed] - {PR_MERGE_DATE}
+
+- Open Resilience Club no longer lists Task Performance, a page the app no longer has.
+
 ## [Last List Fix] - 2026-12-21
 
 - Fixed Create Task opening on the first list instead of the list used last.
