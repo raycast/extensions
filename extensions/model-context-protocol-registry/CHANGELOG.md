@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Fix Fastero Icon] - 2026-12-22
+
+- Point Fastero's icon at its new place in the fastero-mcp repository; the old address returns 404.
+
 ## [Search Fragments Homepage Copy] - 2026-12-22
 
 - Search Fragments' entry now matches its homepage: "Cross-check answers and research all in one place. Ask a question or drop in a document: Search Fragments checks it against every AI and source, and tells you what's supported, what's worth chasing, and what can't be found." The tool list is unchanged.
