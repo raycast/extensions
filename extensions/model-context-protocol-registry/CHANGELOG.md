@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add NodeHelix MCP Server] - {PR_MERGE_DATE}
+## [Add NodeHelix MCP Server] - 2026-12-22
 
 - Add NodeHelix to the official registry: deploy and manage cloud servers, generate AI images and video, and run chat models. Hosted Streamable HTTP server at https://nodehelix.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in, NodeHelix account required.
 
