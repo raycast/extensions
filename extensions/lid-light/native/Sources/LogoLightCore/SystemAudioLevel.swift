@@ -29,6 +29,7 @@ public final class SystemAudioLevel: SoundLevelSource {
     private var procID: AudioDeviceIOProcID?
     private var outputListener: AudioObjectPropertyListenerBlock?
     private var isListening = false
+    public private(set) var captureError: Error?
 
     public init() {}
 
@@ -36,6 +37,7 @@ public final class SystemAudioLevel: SoundLevelSource {
 
     public func start() throws {
         guard !isListening else { return }
+        captureError = nil
         isListening = true
         do {
             try open()
@@ -48,6 +50,7 @@ public final class SystemAudioLevel: SoundLevelSource {
 
     public func stop() {
         isListening = false
+        captureError = nil
         if let outputListener {
             var address = Self.defaultOutputAddress
             AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main, outputListener)
@@ -162,7 +165,12 @@ public final class SystemAudioLevel: SoundLevelSource {
                 guard let self, self.isListening else { return }
                 self.close()
                 self.meter.reset()
-                try? self.open()
+                do {
+                    try self.open()
+                } catch {
+                    self.stop()
+                    self.captureError = error
+                }
             }
         }
         guard AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main, listener) == noErr

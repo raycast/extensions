@@ -292,6 +292,12 @@ public final class LogoAnimator {
         task = Task { [weak self] in
             var follower = SoundFollower()
             while let self, !Task.isCancelled, self.isDisplayAwake() {
+                if let error = soundSource.captureError {
+                    soundSource.stop()
+                    self.taskDidEnd()
+                    self.soundFailed(error)
+                    return
+                }
                 let target = follower.level(forLoudness: soundSource.loudness, peak: self.level)
                 if let now = self.emitter.fadeLevel {
                     switch follower.decide(now: now, target: target) {

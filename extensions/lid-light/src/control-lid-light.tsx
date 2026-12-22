@@ -1,4 +1,5 @@
-import { Action, ActionPanel, Color, Form, Icon, List, Toast, showToast, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Color, Form, Icon, List, useNavigation } from "@raycast/api";
+import { showFailureToast, useForm, usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { effects, errorMessage, send, type Effect, type Request, type State } from "./helper";
 
@@ -8,61 +9,53 @@ const audioSettings = "x-apple.systempreferences:com.apple.preference.security?P
 const onOff = (enabled: boolean) => (enabled ? "On" : "Off");
 
 export default function ControlLidLight() {
-  const [state, setState] = useState<State>();
-  const [problem, setProblem] = useState<string>();
-  const [loading, setLoading] = useState(true);
   const [stopped, setStopped] = useState(false);
+  const [mutating, setMutating] = useState(false);
   const busy = useRef(false);
+  const firstRead = useRef(true);
+  const { data: state, error, isLoading, revalidate } = usePromise(async () => {
+    const launch = firstRead.current;
+    firstRead.current = false;
+    return send({ operation: "status" }, launch);
+  }, [], {
+    execute: !stopped,
+    onError: () => {}, // The empty view exposes errors without repeatedly showing a toast during polling.
+  });
+  const loading = isLoading || mutating;
+  const problem = error && errorMessage(error);
 
   useEffect(() => {
-    let mounted = true;
-    let polling = false;
-
-    async function refresh(launch: boolean) {
-      if (busy.current || polling) return;
-      polling = true;
-      try {
-        const updated = await send({ operation: "status" }, launch);
-        if (mounted && !busy.current) {
-          setState(updated);
-          setProblem(undefined);
-        }
-      } catch (error) {
-        if (mounted && !busy.current) {
-          setState(undefined);
-          setProblem(errorMessage(error));
-        }
-      } finally {
-        polling = false;
-        if (mounted) setLoading(false);
-      }
-    }
-
-    if (stopped) return;
-    void refresh(true);
-    const interval = setInterval(() => void refresh(false), 1250);
-    return () => {
-      mounted = false;
-      clearInterval(interval);
-    };
-  }, [stopped]);
+    if (stopped || loading) return;
+    const interval = setInterval(() => {
+      if (!busy.current) void revalidate().catch(() => {});
+    }, 1250);
+    return () => clearInterval(interval);
+  }, [stopped, loading, revalidate]);
 
   const command: Command = async (request) => {
     if (busy.current) return false;
     busy.current = true;
-    setLoading(true);
+    setMutating(true);
     try {
       const updated = await send(request);
-      setState(updated);
-      setProblem(undefined);
-      if (request.operation === "quit") setStopped(true);
+      if (request.operation === "quit") {
+        setStopped(true);
+      } else if (stopped) {
+        setStopped(false);
+      } else {
+        await revalidate();
+      }
+      if (request.operation === "effect" && request.effect === "sound" && updated.soundError) {
+        await showFailureToast(new Error(updated.soundError), { title: "Sound Unavailable" });
+        return false;
+      }
       return true;
     } catch (error) {
-      await showToast(Toast.Style.Failure, "Lid Light", errorMessage(error));
+      await showFailureToast(error, { title: "Lid Light" });
       return false;
     } finally {
       busy.current = false;
-      setLoading(false);
+      setMutating(false);
     }
   };
 
@@ -76,9 +69,7 @@ export default function ControlLidLight() {
           icon={Icon.LightBulb}
           actions={
             <ActionPanel>
-              <Action title="Start Lid Light" icon={Icon.Play} onAction={async () => {
-                if (await command({ operation: "status" })) setStopped(false);
-              }} />
+              <Action title="Start Lid Light" icon={Icon.Play} onAction={() => command({ operation: "status" })} />
             </ActionPanel>
           }
         />
@@ -129,14 +120,14 @@ export default function ControlLidLight() {
               <ActionPanel>
                 <Action.Push title="Set Brightness" icon={Icon.Sun} target={<BrightnessForm current={state.chosenBrightness} command={command} />} />
                 {[25, 50, 75, 100].map((level) => (
-                  <Action key={level} title={`Set Brightness to ${level}%`} onAction={() => command({ operation: "brightness", level })} />
+                  <Action key={level} title={`Set Brightness to ${level}%`} icon={Icon.Sun} onAction={() => command({ operation: "brightness", level })} />
                 ))}
               </ActionPanel>
             } />
             <List.Item title="Effect" icon={Icon.Waveform} accessories={[{ text: effectTitle }]} actions={
               <ActionPanel>
                 <Action.Push title="Choose Effect" icon={Icon.Waveform} target={<EffectList state={state} command={command} />} />
-                {state.soundError && <Action.Open title="Open Audio Privacy Settings" target={audioSettings} />}
+                {state.soundError && <Action.Open title="Open Audio Privacy Settings" icon={Icon.Gear} target={audioSettings} />}
               </ActionPanel>
             } subtitle={state.soundError ? "Sound needs access to system audio" : undefined} />
             <List.Item title="Morse Code" icon={Icon.Text} accessories={[{ text: morseTitle }]} actions={
@@ -192,23 +183,27 @@ function SwitchRow({ title, subtitle, icon, enabled, onChange }: {
 }
 
 function BrightnessForm({ current, command }: { current: number; command: Command }) {
-  const [error, setError] = useState<string>();
   const { pop } = useNavigation();
+  const { handleSubmit, itemProps } = useForm<{ level: string }>({
+    initialValues: { level: String(current) },
+    validation: {
+      level: (value) => {
+        const input = value?.trim() ?? "";
+        if (!/^\d{1,3}$/.test(input) || Number(input) > 100) {
+          return "Enter a whole number between 0 and 100.";
+        }
+      },
+    },
+    onSubmit: async ({ level }) => {
+      if (await command({ operation: "brightness", level: Number(level.trim()) })) pop();
+    },
+  });
 
   return (
     <Form navigationTitle="Set Brightness" actions={
-      <ActionPanel><Action.SubmitForm title="Set Brightness" onSubmit={async ({ level }: { level: string }) => {
-        const input = level.trim();
-        const number = Number(input);
-        if (!/^\d{1,3}$/.test(input) || number > 100) {
-          setError("Enter a whole number between 0 and 100.");
-          return;
-        }
-        setError(undefined);
-        if (await command({ operation: "brightness", level: number })) pop();
-      }} /></ActionPanel>
+      <ActionPanel><Action.SubmitForm title="Set Brightness" onSubmit={handleSubmit} /></ActionPanel>
     }>
-      <Form.TextField id="level" title="Brightness (%)" defaultValue={String(current)} error={error} onChange={() => setError(undefined)} />
+      <Form.TextField title="Brightness (%)" placeholder="0–100" {...itemProps.level} />
     </Form>
   );
 }
@@ -242,7 +237,7 @@ function MorseForm({ state, command }: { state: State; command: Command }) {
         if (await command({ operation: "morse", text, loops })) pop();
       }} /></ActionPanel>
     }>
-      <Form.TextField id="text" title="Message" defaultValue={state.lastMorse} />
+      <Form.TextField id="text" title="Message" placeholder="SOS" defaultValue={state.lastMorse} />
       <Form.Checkbox id="loops" label="Loop until stopped" defaultValue={state.morseLoops} />
     </Form>
   );

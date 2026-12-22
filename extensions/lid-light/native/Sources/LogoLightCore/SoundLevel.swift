@@ -11,6 +11,12 @@ public protocol SoundLevelSource: AnyObject {
     /// How loud the sound is right now, from 0 (silence) to 1 (as loud as it has been lately). See
     /// `LoudnessMeter`.
     var loudness: Double { get }
+    /// A failure reported after capture started.
+    var captureError: Error? { get }
+}
+
+public extension SoundLevelSource {
+    var captureError: Error? { nil }
 }
 
 /// Why the sound can't be followed.

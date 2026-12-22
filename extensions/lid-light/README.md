@@ -10,19 +10,6 @@ Control the illuminated Apple logo on a MacBook Pro with PROLED XDR Display. Bot
 
 If LogoLight is running, choose **Quit LogoLight and Take Control** in the control command. Both apps control the same LED.
 
-## Build from source
-
-On a Mac, install Node.js 22.22.2 or later and Xcode or the Xcode Command Line Tools with Swift 6. Run:
-
-```sh
-npm ci
-npm run build
-```
-
-The install step compiles and ad-hoc signs the Apple silicon helper from the Swift sources in `native/`. The Raycast build includes the generated helper in its assets. No precompiled helper is checked into the source.
-
-For local use, select this folder with Raycast’s **Import Extension** command, then run `npm run build:local`. For development with automatic rebuilds, use `npm run dev`.
-
 ## Native hardware control
 
 The helper uses CoreBrightness’s private LED controls. Compatibility may change with macOS updates. It communicates over a Unix socket in a directory accessible only to the current user. When direct on/off control is unavailable on supported hardware, the helper can invoke Apple’s documented switch with a macOS administrator prompt.

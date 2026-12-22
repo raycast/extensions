@@ -57,6 +57,7 @@ interface Reply {
 }
 
 class HelperUnavailable extends Error {}
+class HelperStopping extends Error {}
 
 async function exchange(request: Request): Promise<State> {
   try {
@@ -95,6 +96,7 @@ async function exchange(request: Request): Promise<State> {
       if (end === -1) return;
       try {
         const reply: Reply = JSON.parse(response.slice(0, end));
+        if (reply.error === "The Lid Light helper is stopping.") throw new HelperStopping(reply.error);
         if (!reply.state) throw new Error(reply.error ?? "The Lid Light helper returned an invalid response.");
         resolve(reply.state);
       } catch (error) {
@@ -107,25 +109,26 @@ async function exchange(request: Request): Promise<State> {
 }
 
 export async function send(request: Request, launch = true): Promise<State> {
-  try {
-    return await exchange(request);
-  } catch (error) {
-    if (!(error instanceof HelperUnavailable)) throw error;
-    if (!launch) throw new Error("The Lid Light helper is stopped.");
-  }
-
-  try {
-    await run("/usr/bin/open", ["-g", helperApp], { timeout: 5_000 });
-  } catch (error) {
-    throw new Error(`Couldn’t open the Lid Light helper. ${errorMessage(error)}`);
-  }
+  let nextLaunchAttempt = 0;
   for (let attempt = 0; attempt < 40; attempt++) {
-    await delay(150);
     try {
       return await exchange(request);
     } catch (error) {
-      if (!(error instanceof HelperUnavailable)) throw error;
+      if (!(error instanceof HelperUnavailable || error instanceof HelperStopping)) throw error;
+      if (!launch) throw new Error("The Lid Light helper is stopped.");
+      if (error instanceof HelperStopping) {
+        // Wait until the old helper exits before asking Launch Services to reopen it.
+        nextLaunchAttempt = attempt + 1;
+      } else if (attempt >= nextLaunchAttempt) {
+        try {
+          await run("/usr/bin/open", ["-g", helperApp], { timeout: 5_000 });
+        } catch (error) {
+          throw new Error(`Couldn’t open the Lid Light helper. ${errorMessage(error)}`);
+        }
+        nextLaunchAttempt = attempt + 6;
+      }
     }
+    await delay(150);
   }
   throw new Error("The Lid Light helper did not start. Rebuild the extension and try again.");
 }

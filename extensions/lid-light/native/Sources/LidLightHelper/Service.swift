@@ -247,7 +247,7 @@ final class LidLightService {
             lidAvailable: controller.canLightWithLidClosed, brightness: percent(controller.brightness),
             chosenBrightness: percent(savedBrightness), effect: controller.effect.rawValue,
             battery: controller.followsBattery, charging: controller.breathesWhileCharging,
-            chargingNow: controller.isCharging || controller.isAwaitingCharge, lid: controller.lightsWithLidClosed,
+            chargingNow: controller.breathesWhileCharging && (controller.isCharging || controller.isAwaitingCharge), lid: controller.lightsWithLidClosed,
             lidKeepsMacAwake: blocker.isHolding, morse: controller.morse?.text,
             morseLoops: controller.morse?.loops ?? defaults.bool(forKey: "MorseLoops"),
             lastMorse: defaults.string(forKey: "MorseText") ?? "SOS",
