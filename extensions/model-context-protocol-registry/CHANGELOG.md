@@ -4,6 +4,10 @@
 
 - Add Magic Hour to the official registry: create and edit images, video and audio: text to video, image to video, lip sync, face swap, video translation and voice generation. Official server run by Magic Hour. Hosted Streamable HTTP server at https://mcp.magichour.ai with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. This entry loads the 18 core tools; remove ?profile=core from the URL for the full set. A Magic Hour account and API key are required, and creating media uses credits.
 
+## [Add Edge Signals and Pathmint MCP servers] - 2026-12-22
+
+- Add Edge Signals (on-chain and market data for AI agents, with a free `edge_signals_market_pulse` preview tool and optional x402 paid tools from $0.001 USDC on Base) and Pathmint (checks x402 sellers before an agent pays, with a free `pathmint_probe_basic` preview tool and optional x402 paid tools from $0.01 USDC on Base) to the official registry.
+
 ## [Fix Fastero Icon] - 2026-12-22
 
 - Point Fastero's icon at its new place in the fastero-mcp repository; the old address returns 404.
