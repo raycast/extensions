@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "amply",
+    title: "Amply",
+    description:
+      "Create, target and launch in-app campaigns for your iOS and Android apps from your AI assistant: build the screens they show, start and stop them, read their statistics, and manage App Store and Google Play prices by country. Official server run by Amply. Hosted Streamable HTTP server at https://api.amply.tools/mcp with OAuth 2.1 sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. An Amply account is required. Granted permissions can launch live campaigns and submit irreversible store price changes. The assistant may also read or create SDK API keys that remain valid after disconnecting until separately revoked.",
+    icon: "https://amply.tools/favicon/android-chrome-512x512.png",
+    homepage: "https://amply.tools",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.amply.tools/mcp"],
+    },
+    remoteUrl: "https://api.amply.tools/mcp",
+  },
+  {
     name: "appscend",
     title: "AppScend",
     description:
