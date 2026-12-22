@@ -27,7 +27,9 @@ function topModel(usage: FxUsageResponse) {
 
 export default function Usage() {
   const { data, error, isLoading, revalidate } = useCachedPromise(loadUsage, ["7d"]);
-  const totals = data?.totals;
+  const signedOut = isFxSignedOut(error);
+  // The hook keeps the last totals after an error. They can stand in for a failed refresh, but not once signed out.
+  const totals = signedOut ? undefined : data?.totals;
   const hasUsage = Boolean(totals?.request_count || totals?.total_tokens || totals?.spend);
   const model = data && topModel(data);
   const status = (detail: string) => ({
@@ -39,7 +41,7 @@ export default function Usage() {
   if (error) {
     if (isFxNotInstalled(error)) {
       empty = { title: "fx Not Found", subtitle: "Set the fx executable path in the extension preferences" };
-    } else if (isFxSignedOut(error)) {
+    } else if (signedOut) {
       empty = { title: "Signed Out of fx", subtitle: error.message };
     } else {
       empty = { title: "Could Not Load Usage", subtitle: error.message };
