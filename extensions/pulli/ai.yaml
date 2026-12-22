@@ -1,0 +1,89 @@
+instructions: |
+  Pulli is a native macOS download manager. Use "fetch" language: fetching, fetched, pause/resume a fetch.
+  Never invent fetch ids — call list-fetches first and reuse the returned ids exactly. An id is an opaque string such as "f_12".
+  pause-fetches and resume-fetches act on each id on its own and return the ids that failed in `failed`. Tell the user which ones failed and why.
+  list-fetches lists fetches only. list-contents with a fetch's id returns what it holds: a torrent pack's files or a collection's items.
+  A torrent pack's files come from list-contents with the pack's fetch id. Those files have no ids and cannot be paused or resumed one by one, so pause or resume the pack's fetch itself.
+  Valid sources for add-fetch: http(s) URLs, magnet: links, and absolute .torrent paths.
+  The scheduler gate controls whether fetches can run; force active/sleep is session-scoped.
+  list-fetches placements are fetches (Fetch List), scheduled, and finished. Queued is occupancy wait-copy, not a lane. Pass active: true for live Fetch List rows.
+  If a tool says to open Pulli and turn on CLI & local integrations, tell the user exactly that. The switch is in Pulli's Preferences → Connected apps and needs Pulli Pro.
+  If a tool says to update Pulli, pass that on and do not try another way.
+
+evals:
+  - input: "@pulli what's fetching right now?"
+    mocks:
+      list-fetches:
+        - id: "f_12"
+          name: large-dataset.zip
+          host: example.com
+          status: fetching
+          lane: fetches
+          progress: 42
+          size: 1.2 GB
+          shape: single
+    expected:
+      - callsTool: list-fetches
+      - includes: large-dataset.zip
+    usedAsExample: true
+
+  - input: "@pulli pause everything"
+    mocks:
+      list-fetches:
+        - id: "f_12"
+          name: large-dataset.zip
+          host: example.com
+          status: fetching
+          lane: fetches
+          progress: 42
+          size: 1.2 GB
+          shape: single
+        - id: "f_13"
+          name: video.mkv
+          host: cdn.example.com
+          status: fetching
+          lane: fetches
+          progress: 10
+          size: 4.0 GB
+          shape: single
+      pause-fetches:
+        paused: ["f_12", "f_13"]
+        failed: []
+    expected:
+      - callsTool: list-fetches
+      - callsTool:
+          name: pause-fetches
+          arguments:
+            ids:
+              and:
+                - includes: "f_12"
+                - includes: "f_13"
+    usedAsExample: true
+
+  - input: "@pulli add this magnet magnet:?xt=urn:btih:deadbeef"
+    mocks:
+      add-fetch:
+        id: "f_99"
+        kind: magnet
+        source: "magnet:?xt=urn:btih:deadbeef"
+    expected:
+      - callsTool:
+          name: add-fetch
+          arguments:
+            source:
+              includes: magnet:?xt=urn:btih:deadbeef
+    usedAsExample: true
+
+  - input: "@pulli is Pulli asleep?"
+    mocks:
+      get-scheduler:
+        status: sleep
+        may_run_now: false
+        is_work_time: false
+        work_time_description: Outside work hours
+        next_open_at: "2026-07-26T09:00:00Z"
+        next_close_at: null
+    expected:
+      - callsTool: get-scheduler
+      - includes: sleep
+    usedAsExample: true

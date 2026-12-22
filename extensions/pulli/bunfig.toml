@@ -1,0 +1,4 @@
+[test]
+coverageThreshold = { lines = 0.90, functions = 0.90 }
+# Shared `@raycast/api` mock, not product code; bun gates each file on its own.
+coveragePathIgnorePatterns = ["test-support/**"]

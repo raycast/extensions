@@ -1,0 +1,37 @@
+import { Action, ActionPanel, Icon, Keyboard, showInFinder } from "@raycast/api";
+
+/// A file is on disk once Core marks it completed and names its path. Open,
+/// Reveal and Quick Look need that, so a line and a collection item share the rule.
+export function canRevealFile(file: { completed: boolean; path: string }): boolean {
+	return file.completed && file.path.length > 0;
+}
+
+/// Open, reveal and Quick Look for a file on disk. Nothing is listed for a file
+/// that is still downloading or has no path yet.
+export function FileSection({ path, completed }: { path: string; completed: boolean }) {
+	if (!canRevealFile({ completed, path })) return null;
+	return (
+		<ActionPanel.Section title="File">
+			<Action.Open title="Open File" target={path} icon={Icon.Document} shortcut={Keyboard.Shortcut.Common.Open} />
+			<Action
+				title="Reveal in Finder"
+				icon={Icon.Finder}
+				shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
+				onAction={() => showInFinder(path)}
+			/>
+			<Action.ToggleQuickLook shortcut={Keyboard.Shortcut.Common.ToggleQuickLook} />
+		</ActionPanel.Section>
+	);
+}
+
+/// Copy URL, and the file path when there is one.
+export function CopySection({ url, path }: { url: string; path: string }) {
+	return (
+		<ActionPanel.Section title="Copy">
+			<Action.CopyToClipboard title="Copy URL" content={url} shortcut={Keyboard.Shortcut.Common.Copy} />
+			{path.length > 0 && (
+				<Action.CopyToClipboard title="Copy File Path" content={path} shortcut={Keyboard.Shortcut.Common.CopyPath} />
+			)}
+		</ActionPanel.Section>
+	);
+}
