@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "warmr",
+    title: "Warmr",
+    description:
+      "Plan, schedule and publish posts on Instagram, TikTok, LinkedIn and YouTube, read account statistics, and reply to Instagram comments. Scheduling, rescheduling and replying each require an explicit confirmation; cancelling a scheduled post does not. Official server run by PT-PRO, the makers of Warmr. Hosted Streamable HTTP server at https://warmr.pt-pro.ch/app/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Warmr account is required; the free plan includes the server and 4 posts a month per network.",
+    icon: "https://warmr.pt-pro.ch/warmr/icon-512.png",
+    homepage: "https://warmr.pt-pro.ch/en/ai-assistant",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://warmr.pt-pro.ch/app/mcp"],
+    },
+    remoteUrl: "https://warmr.pt-pro.ch/app/mcp",
+  },
+  {
     name: "edge-signals",
     title: "Edge Signals",
     description:
