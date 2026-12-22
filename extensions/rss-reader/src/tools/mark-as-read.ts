@@ -1,4 +1,4 @@
-import { LocalStorage } from "@raycast/api";
+import { markStoryAsRead } from "../utils/feed-data";
 
 type Input = {
   /**
@@ -13,14 +13,7 @@ type Input = {
  */
 export default async function (input: Input) {
   const { storyGuid } = input;
-
-  const storyLastReadString = await LocalStorage.getItem<string>("storyLastRead");
-  const storyLastRead: Record<string, number> = JSON.parse(storyLastReadString ?? "{}");
-
-  const lastRead = new Date().valueOf();
-  storyLastRead[storyGuid] = lastRead;
-
-  await LocalStorage.setItem("storyLastRead", JSON.stringify(storyLastRead));
+  const lastRead = await markStoryAsRead(storyGuid);
 
   return {
     storyGuid,

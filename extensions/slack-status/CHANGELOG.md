@@ -1,5 +1,16 @@
 # Slack Status Change
 
+## [Multiple Workspaces] - 2026-12-13
+
+- Connect additional Slack workspaces with **Manage Workspaces** (`⌘ + ⇧ + W`) and set, clear, or pause notifications in all of them at once
+- Choose which workspaces get status updates; the choice is remembered
+- If one workspace fails, the others are still updated and the failure names the workspace
+
+## [Fix Stable Preset IDs] - 2026-10-02
+
+- Use stable IDs for default presets so quicklinks survive storage resets
+- Improve the error message when a linked preset is not found
+
 ## [Support pausing notifications] - 2024-12-17
 
 - Presets can now pause notifications for the duration of that status. You will be asked to reconnect your Slack account to get the right permissions.

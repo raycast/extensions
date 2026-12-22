@@ -7,6 +7,10 @@
  * Everything here exists to pull that out so callers can distinguish "the server
  * said no" from "there was no server".
  */
+import { clearRejectedKey, markKeyRejected } from "./apiError";
+import { getApiConfig, getCustomHeadersSafe } from "./config";
+import { isCustomHeadersError, mergeHeaders } from "./headers";
+import { buildFetchTarget, fetchWithSafeRedirects, sanitizeUrlForDisplay } from "./url";
 
 /** Node/undici cause codes that mean the request never reached a server. */
 const CONNECTION_ERROR_CODES = new Set([
@@ -59,7 +63,7 @@ export function isConnectionError(error: unknown): boolean {
  */
 export function describeConnectionError(error: unknown, apiUrl?: string): string {
   const code = getConnectionErrorCode(error);
-  const target = apiUrl ? ` at ${apiUrl}` : "";
+  const target = apiUrl ? ` at ${sanitizeUrlForDisplay(apiUrl)}` : "";
 
   switch (code) {
     case "ECONNREFUSED":
@@ -117,10 +121,83 @@ export async function isApiReachable(apiUrl: string, timeoutMs = 3_000): Promise
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    await fetch(new URL("/api/v1/bookmarks?limit=1", apiUrl).toString(), { signal: controller.signal });
+    const { url, basicAuthHeader } = buildFetchTarget(apiUrl, "/api/v1/bookmarks?limit=1");
+    const customHeaders = getCustomHeadersSafe();
+    const headers = mergeHeaders(basicAuthHeader ? { Authorization: basicAuthHeader } : undefined, customHeaders);
+    await fetch(url, {
+      headers: Object.keys(headers).length > 0 ? headers : undefined,
+      redirect: "manual",
+      signal: controller.signal,
+    });
     return true;
   } catch {
     return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** What one probe request can tell us about the configured instance. */
+type ApiProbeResult = "ok" | "unauthorized" | "unreachable" | "invalid-headers";
+
+/**
+ * Is the server there, AND is our key good — in a single request.
+ *
+ * `isApiReachable` deliberately answers only the first half, which is right for
+ * "can I attempt a write" but is what let a bad key cascade: the probe passed,
+ * every gate opened, and each view then fired its own doomed request and its own
+ * toast. A wrong key produced "Couldn't load lists HTTP 401" over a bookmarks
+ * command the user never asked to load lists for.
+ *
+ * `/api/v1/users/me` because it is the cheapest authenticated route Karakeep
+ * has — it answers 401 for a bad, missing or expired bearer and carries no
+ * payload worth fetching. Verified against a live instance: bad key → 401 with
+ * the plain-text body `Unauthorized`.
+ *
+ * Fails OPEN on anything that is not a 401. An older instance without this route
+ * answers 404, and a 404 must not lock the user out of an extension whose key is
+ * perfectly good — only an explicit 401 is treated as a rejected key.
+ */
+export async function probeApi(apiUrl: string, timeoutMs = 3_000): Promise<ApiProbeResult> {
+  // Read the config OUTSIDE the request try/catch. getApiConfig throws when the
+  // key is blank, and swallowing that into "unreachable" would tell a first-run
+  // user Karakeep isn't running — pointing them at Docker when the fix is to
+  // paste a key into Settings. No key is a credential problem, not a network one.
+  let apiKey: string;
+  let customHeaders: Record<string, string>;
+  try {
+    ({ apiKey, customHeaders } = await getApiConfig());
+  } catch (error) {
+    if (isCustomHeadersError(error)) {
+      return "invalid-headers";
+    }
+    return "unauthorized";
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const { url } = buildFetchTarget(apiUrl, "/api/v1/users/me");
+    const response = await fetchWithSafeRedirects(url, {
+      headers: mergeHeaders({ Accept: "application/json" }, customHeaders, { Authorization: `Bearer ${apiKey}` }),
+      signal: controller.signal,
+    });
+
+    // This probe OWNS the rejected-key latch, and that is what keeps the latch
+    // from being a trap. Once a key is latched the fetch layer short-circuits
+    // every request without touching the network, so nothing routed through it
+    // can ever produce the success that would clear it — a key that starts
+    // working again (an interleaved 401 during a restart, a token re-provisioned
+    // server-side) would stay locked out for the rest of the run. probeApi does
+    // not go through that layer, so it is always able to ask the server again.
+    if (response.status === 401) {
+      markKeyRejected(apiKey);
+      return "unauthorized";
+    }
+    clearRejectedKey(apiKey);
+    return "ok";
+  } catch {
+    return "unreachable";
   } finally {
     clearTimeout(timer);
   }
@@ -136,5 +213,37 @@ export function getPortFromUrl(apiUrl: string): string | undefined {
     return undefined;
   } catch {
     return undefined;
+  }
+}
+
+/**
+ * Whether the server at the configured URL identifies as Karakeep.
+ *
+ * `isApiReachable` deliberately accepts ANY HTTP response, which is right for
+ * "can I make a request" but useless for "is this actually my instance" — an
+ * unrelated app holding the same port answers just as well.
+ *
+ * This asks the application rather than inspecting the container image, because
+ * users run forks and custom tags: a /karakeep/i match on the image would be a
+ * false negative for them and a false positive for anything else named after
+ * the project.
+ *
+ * A wrong API key produces the same "no" as a stranger's server. That is the
+ * intended trade for a caller about to do something destructive — the message
+ * names both possibilities.
+ */
+export async function respondsAsKarakeep(timeoutMs = 5_000): Promise<boolean> {
+  try {
+    const { apiUrl, apiKey, customHeaders } = await getApiConfig();
+    const { url } = buildFetchTarget(apiUrl, "/api/v1/lists");
+    const response = await fetchWithSafeRedirects(url, {
+      headers: mergeHeaders({ Accept: "application/json" }, customHeaders, { Authorization: `Bearer ${apiKey}` }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!response.ok) return false;
+    const body = await response.json();
+    return Array.isArray((body as { lists?: unknown })?.lists);
+  } catch {
+    return false;
   }
 }

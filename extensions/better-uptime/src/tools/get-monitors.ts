@@ -1,14 +1,13 @@
-import { baseUrl } from "../constants";
-import { MonitorsState } from "../interface";
-import { getPreferenceValues } from "@raycast/api";
-import fetch from "node-fetch";
+import { fetchAllPages } from "../api";
+import { endpoints } from "../constants";
+import { MonitorItem } from "../interface";
+import { describeMonitor } from "../tool-data";
 
+/**
+ * Get every monitor with its status, URL, type and when it was last checked.
+ */
 export default async function () {
-  const preferences = getPreferenceValues<Preferences>();
-  const response = await fetch(`${baseUrl}/monitors`, {
-    headers: { Authorization: `Bearer ${preferences.apiKey}` },
-  });
-  const monitors = (await response.json()) as MonitorsState;
+  const monitors = await fetchAllPages<MonitorItem>(endpoints.monitors);
 
-  return monitors;
+  return { monitors: monitors.map(describeMonitor) };
 }

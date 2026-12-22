@@ -2,10 +2,13 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "copee",
   "title": "Copee",
-  "description": "Copies text as txt file.",
+  "description": "Turn selected text or your latest clipboard entry into a .txt file, then copy or paste the file into any app.",
   "icon": "extension-icon.png",
   "author": "gianpiero_spinelli",
-  "categories": ["Data", "Productivity"],
+  "categories": [
+    "Data",
+    "Productivity"
+  ],
   "license": "MIT",
   "commands": [
     {
@@ -57,12 +60,12 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.99.3",
-    "@raycast/utils": "^1.17.0"
+    "@raycast/api": "^1.104.25",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",
-    "@types/node": "22.13.10",
+    "@types/node": "22.19.17",
     "@types/react": "19.0.10",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
@@ -75,5 +78,11 @@
     "lint": "ray lint",
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
     "publish": "npx @raycast/api@latest publish"
+  },
+  "overrides": {
+    "brace-expansion@1": "1.1.21",
+    "brace-expansion@2": "2.1.7",
+    "js-yaml@4": "4.3.2",
+    "minimatch@>=9 <11": "^11.0.13"
   }
 }

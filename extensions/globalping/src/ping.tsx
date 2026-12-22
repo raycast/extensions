@@ -11,6 +11,8 @@ import {
   formatProbeListTitle,
   formatProbeSubtitle,
   getLatencyIcon,
+  getResultFailureLabel,
+  formatFailureMarkdown,
   formatResultsAsMarkdownTable,
 } from "./utils/formatters";
 import { getProbeLimitPreference } from "./utils/preferences";
@@ -45,6 +47,17 @@ function hasPingStats(result: PingResult): result is PingResult & { stats: Succe
     result.stats.max != null &&
     result.stats.loss != null
   );
+}
+
+/**
+ * Labels failed pings, including finished pings without complete stats, which have no failure source.
+ */
+function getPingFailureLabel(result: PingResult): string | undefined {
+  if (result.status === "finished") {
+    return hasPingStats(result) ? undefined : "Failed";
+  }
+
+  return getResultFailureLabel(result);
 }
 
 /**
@@ -95,15 +108,15 @@ function ProbeDetail({ probeResult }: { probeResult: ProbeResult }) {
   const receivedCount = stats?.rcv ?? result.timings?.length ?? 0;
   const transmittedCount = stats?.total ?? result.timings?.length ?? 0;
   const samples = result.timings?.slice(0, PING_PACKET_COUNT) ?? [];
-  const failed = result.status === "failed" || (result.status !== "in-progress" && !hasPingStats(result));
+  const failureLabel = getPingFailureLabel(result);
   const inProgress = result.status === "in-progress";
   const successfulStats = hasPingStats(result) ? result.stats : null;
 
   return (
     <List.Item.Detail
       markdown={
-        failed
-          ? `## Ping failed\n\n\`\`\`\n${getPingFailureMessage(result)}\n\`\`\``
+        failureLabel !== undefined
+          ? `## Ping failed\n\n${formatFailureMarkdown(failureLabel, getPingFailureMessage(result))}`
           : inProgress
             ? "*Ping in progress…*"
             : undefined
@@ -119,9 +132,9 @@ function ProbeDetail({ probeResult }: { probeResult: ProbeResult }) {
             <List.Item.Detail.Metadata.Label title="Hostname" text={result.resolvedHostname} />
           )}
           <List.Item.Detail.Metadata.Separator />
-          {failed ? (
+          {failureLabel !== undefined ? (
             <>
-              <List.Item.Detail.Metadata.Label title="Status" text={{ value: "Failed", color: Color.Red }} />
+              <List.Item.Detail.Metadata.Label title="Status" text={{ value: failureLabel, color: Color.Red }} />
               <List.Item.Detail.Metadata.Label title="Packets" text={`${receivedCount}/${transmittedCount}`} />
             </>
           ) : inProgress ? (
@@ -144,8 +157,8 @@ function ProbeDetail({ probeResult }: { probeResult: ProbeResult }) {
               <List.Item.Detail.Metadata.Label title="Packets" text={`${receivedCount}/${transmittedCount}`} />
             </>
           )}
-          {!failed && !inProgress && samples.length > 0 && <List.Item.Detail.Metadata.Separator />}
-          {!failed &&
+          {failureLabel === undefined && !inProgress && samples.length > 0 && <List.Item.Detail.Metadata.Separator />}
+          {failureLabel === undefined &&
             !inProgress &&
             samples.map((sample, index) => (
               <List.Item.Detail.Metadata.Label
@@ -248,6 +261,7 @@ function PingCommand({
 
             return {
               probe: r.probe,
+              failureLabel: getPingFailureLabel(pingResult),
               min: pingResult.stats?.min ?? undefined,
               max: pingResult.stats?.max ?? undefined,
               avg: pingResult.stats?.avg ?? undefined,
@@ -324,7 +338,7 @@ function PingCommand({
         const label = formatPingProviderName(formatProbeListTitle(probeResult.probe));
         const isFinished = result.status !== "in-progress";
         const successful = hasPingStats(result);
-        const failed = isFinished && !successful;
+        const failureLabel = getPingFailureLabel(result);
 
         return (
           <List.Item
@@ -341,11 +355,11 @@ function PingCommand({
                       tooltip: `Min: ${result.stats.min}ms / Max: ${result.stats.max}ms / Loss: ${result.stats.loss}%`,
                     },
                   ]
-                : failed
+                : failureLabel !== undefined
                   ? [
                       {
                         icon: { source: Icon.XMarkCircle, tintColor: Color.Red },
-                        text: "Failed",
+                        text: failureLabel,
                         tooltip: getPingFailureMessage(result),
                       },
                     ]

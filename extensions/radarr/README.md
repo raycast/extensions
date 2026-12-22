@@ -17,7 +17,6 @@ A comprehensive Raycast extension that provides full integration with your Radar
 
 - **Upcoming Releases** - View upcoming movie releases from calendar
 - **Download Queue** - Monitor active downloads with real-time progress tracking
-- **System Status** - Background health check with notifications
 
 ### 🔧 Multi-Instance Support
 
@@ -29,6 +28,7 @@ A comprehensive Raycast extension that provides full integration with your Radar
 
 ### Prerequisites
 
+- Raycast for macOS or Windows
 - Radarr v3.0+ running and accessible
 - Radarr API key (found in Settings > General > Security)
 
@@ -66,7 +66,28 @@ A comprehensive Raycast extension that provides full integration with your Radar
 | **Missing Movies**     | Find wanted movies and their availability status           |
 | **Unmonitored Movies** | Manage movies not being actively monitored                 |
 | **Instance Status**    | Monitor connection status of your Radarr instances         |
-| **System Status**      | Check system health (background command)                   |
+
+## AI Extension
+
+Mention `@radarr` in Raycast AI Chat or Quick AI to manage your library in natural language:
+
+- `@radarr is Dune in my library?`
+- `@radarr what's downloading right now?`
+- `@radarr add the movie Arrival`
+- `@radarr which movies are coming out in the next two months?`
+- `@radarr is my server healthy?`
+
+| Tool                      | Description                                                              |
+| ------------------------- | ------------------------------------------------------------------------ |
+| **Get Movies**            | List library movies filtered by title, year, monitored or downloaded     |
+| **Lookup Movies**         | Search TMDB for movies to add and see whether they are already in Radarr |
+| **Add Movie**             | Add a movie by TMDB id (asks for confirmation first)                     |
+| **Get Download Queue**    | Show active downloads with progress, time left and warnings              |
+| **Get Upcoming Releases** | List cinema, digital and physical releases for a date range              |
+| **Get Missing Movies**    | List monitored movies without a file, flagged as missing or upcoming     |
+| **Get Instance Status**   | Check that your instances are online and report health issues            |
+
+Tools use the active instance by default, except Get Instance Status, which checks all configured instances. Name an instance in your prompt to target it.
 
 ## Development
 
@@ -96,19 +117,32 @@ ray lint            # Same as npm run lint
 
 ```
 src/
-├── types.ts                    # TypeScript interfaces
-├── config.ts                   # Multi-instance configuration
-├── utils.ts                    # Helper functions
-├── hooks/
-│   └── useRadarrAPI.ts        # API hooks with error handling
-├── search-movies.tsx          # Search and add movies
-├── upcoming-releases.tsx      # Calendar view
-├── download-queue.tsx         # Download management
-├── movie-library.tsx          # Collection browser
-├── missing-movies.tsx         # Missing movie tracking
-├── unmonitored-movies.tsx     # Unmonitored management
-├── instance-status.tsx        # Instance status monitoring
-└── system-status.ts           # Health checks
+├── search-movies.tsx                     # Search and add movies
+├── upcoming-releases.tsx                 # Calendar view
+├── download-queue.tsx                    # Download management
+├── movie-library.tsx                     # Collection browser
+├── missing-movies.tsx                    # Missing movie tracking
+├── unmonitored-movies.tsx                # Unmonitored management
+├── instance-status.tsx                   # Instance status monitoring
+├── tools/                                # AI tools used by @radarr in Raycast AI
+└── lib/
+    ├── api/
+    │   └── radarr-client.ts              # Toast-free client used by AI tools
+    ├── components/
+    │   ├── AddMovieForm.tsx              # Add-movie configuration form
+    │   └── OpenPreferencesAction.tsx     # Cross-platform preferences action
+    ├── hooks/
+    │   ├── useInstanceManager.ts         # Instance state management
+    │   └── useRadarrAPI.ts               # API hooks with error handling
+    ├── types/                            # TypeScript interfaces
+    │   ├── config.ts                     # Multi-instance configuration
+    │   ├── movie.ts
+    │   ├── queue.ts
+    │   └── system.ts
+    └── utils/
+        ├── add-movie-options.ts          # Remembered add options and add payload
+        ├── api-helpers.ts                # URL building and error handling
+        └── formatting.ts                 # Display formatting helpers
 ```
 
 ## API Integration

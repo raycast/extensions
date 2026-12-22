@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "messages",
   "title": "Messages",
-  "description": "Quickly read your latest messages, open your chats, or send messages to your contacts.",
+  "description": "Read your latest iMessages and SMS, open chats, send messages, paste the latest OTP code and see unread messages in the Mac menu bar.",
   "icon": "apple-messages-icon.png",
   "author": "thomaslombart",
   "contributors": [
@@ -13,7 +13,11 @@
     "hayden_barnes",
     "micha_van_eijk",
     "islamtayeb",
-    "janosorcsik"
+    "janosorcsik",
+    "0xdhrv"
+  ],
+  "categories": [
+    "Communication"
   ],
   "keywords": [
     "2fa",
@@ -92,260 +96,58 @@
       "mode": "no-view",
       "keywords": [
         "2fa"
+      ],
+      "preferences": [
+        {
+          "name": "pasteMethod",
+          "type": "dropdown",
+          "title": "Paste Method",
+          "description": "How to enter the code. Use Type as Keystrokes for fields that block paste or use one input per digit.",
+          "default": "paste",
+          "required": false,
+          "data": [
+            { "title": "Paste", "value": "paste" },
+            { "title": "Type as Keystrokes", "value": "type" },
+            { "title": "Copy Only", "value": "copy" }
+          ]
+        }
       ]
     }
   ],
+  "resourceProvider": "read-chat",
   "tools": [
     {
-      "name": "search-chats",
-      "title": "Search Chats",
-      "description": "Search for a chat in your chats list"
+      "name": "get-messages",
+      "title": "Get Messages",
+      "description": "Read and search messages from one chat, a person, or all chats, with real senders, replies, reactions and local times"
+    },
+    {
+      "name": "get-chats",
+      "title": "Get Chats",
+      "description": "List chats and groups with unread counts, last activity and sent/received message counts over time"
     },
     {
       "name": "send-message",
       "title": "Send Message",
-      "description": "Send a message to a chat"
+      "description": "Send a message to a person, phone number, email or chat"
     },
     {
-      "name": "search-latest-messages",
-      "title": "Search Latest Messages",
-      "description": "Search your latest messages from the Apple Messages app"
+      "name": "mention-chats",
+      "title": "Chats",
+      "description": "Mention a chat in the AI Chat composer",
+      "functionalities": ["AI mention search"]
     }
   ],
-  "ai": {
-    "instructions": "You are a Messages assistant. Help the user read, summarize, search, analyze, and send iMessage and SMS messages.\\n\\nTOOL USAGE:\\n- search-chats: find a chat by contact name or phone number. Always call this first when the user mentions a specific person or group, to get the correct chatIdentifier.\\n- search-latest-messages: fetch messages. Pass chatIdentifier to scope to one conversation. Do NOT pass searchText unless the user explicitly wants to filter by keywords — omitting it returns the most recent messages. Only fetch messages when you need conversation context (e.g. writing a reply, summarizing, answering questions). For simple sends with a clear message (e.g. 'Ask John to call me'), skip it and send directly.\\n- send-message: send a message to a chat. Always use search-chats first to get the chatIdentifier.\\n- The user can search for a chat by group name — do not search for the literal word \\\"group\\\".\\n- PAGINATION: Each call returns up to 50 messages in chronological order (oldest first, newest last). To go further back in time, call search-latest-messages again with `before` set to the `date` of the first (oldest, index 0) message from the previous response. Repeat until you have enough context.\\n\\nDATA FORMAT:\\n- sender: who sent the message. \\\"You\\\" means the user themselves.\\n- date: ISO 8601 timestamp.\\n- text: the message body.\\n- group: present only for group chats.\\n- replyingTo: only present when a message explicitly replies to an earlier (non-adjacent) message. The value is the text of that earlier message. Sequential replies to the immediately preceding message are omitted to reduce noise.\\n\\nBEHAVIOR:\\n- Always present messages in chronological order (oldest first).\\n- When summarizing a conversation, focus on topics, tone, and key events — not metadata.\\n- When the user asks about an ongoing thread, fetch as many pages as needed before answering.\\n- If you get a database error, tell the user to grant Raycast Full Disk Access in System Settings → Privacy & Security → Full Disk Access (step by step). If no contacts were found, simply say you haven't found the contact.\\n- Be concise. Do not repeat raw message data back to the user unless explicitly asked.",
-    "evals": [
-      {
-        "input": "@messages Ask John to call me",
-        "mocks": {
-          "search-chats": [
-            {
-              "is_group": false,
-              "displayName": "John",
-              "phoneNumber": "(123) 456-7890",
-              "service_name": "iMessage",
-              "chat_identifier": "+1234567890"
-            },
-            {
-              "is_group": true,
-              "displayName": "Family",
-              "group_participants": "+1234567890,+19874569870,+16543210987",
-              "service_name": "iMessage",
-              "chat_identifier": "chat998661653911339007"
-            },
-            {
-              "is_group": false,
-              "displayName": "Mary",
-              "phoneNumber": "(469) 586-2345",
-              "service_name": "SMS",
-              "chat_identifier": "+14695862345"
-            }
-          ],
-          "send-message": "Message sent"
-        },
-        "expected": [
-          {
-            "callsTool": "search-chats"
-          },
-          {
-            "callsTool": {
-              "name": "send-message",
-              "arguments": {
-                "service_name": "iMessage",
-                "chat_identifier": "+1234567890",
-                "displayName": "John"
-              }
-            }
-          },
-          {
-            "meetsCriteria": "The answer includes the word 'call'"
-          }
-        ]
-      },
-      {
-        "input": "@messages Tell family group I'm heading home",
-        "mocks": {
-          "search-chats": [
-            {
-              "is_group": false,
-              "displayName": "John",
-              "phoneNumber": "(123) 456-7890",
-              "service_name": "iMessage",
-              "chat_identifier": "+1234567890"
-            },
-            {
-              "is_group": true,
-              "displayName": "Family",
-              "group_participants": "(123) 456-7890,(987) 456-9870,(654) 321-0987",
-              "service_name": "iMessage",
-              "chat_identifier": "chat998661653911339007"
-            },
-            {
-              "is_group": false,
-              "displayName": "Mary",
-              "phoneNumber": "(469) 586-2345",
-              "service_name": "SMS",
-              "chat_identifier": "+14695862345"
-            }
-          ],
-          "send-message": "Message sent"
-        },
-        "expected": [
-          {
-            "callsTool": "search-chats"
-          },
-          {
-            "callsTool": {
-              "name": "send-message",
-              "arguments": {
-                "service_name": "iMessage",
-                "chat_identifier": "chat998661653911339007",
-                "displayName": "Family"
-              }
-            }
-          },
-          {
-            "meetsCriteria": "The answer includes the word 'home'"
-          }
-        ]
-      },
-      {
-        "input": "@messages Summarize the last messages in the Friends group",
-        "mocks": {
-          "search-chats": [
-            {
-              "is_group": true,
-              "displayName": "Friends",
-              "group_participants": "+1234567890,+19874569870,+16543210987",
-              "service_name": "iMessage",
-              "last_message_date": "2025-01-23T09:25:10.000Z",
-              "chat_identifier": "chat778648822228943635",
-              "group_name": "Friends"
-            }
-          ],
-          "search-latest-messages": [
-            {
-              "sender": "Thomas",
-              "date": "2025-01-23T09:21:22.000Z",
-              "text": "Can't wait for next episode of Severance season 2!",
-              "group": "Friends"
-            },
-            {
-              "sender": "John",
-              "date": "2025-01-23T09:21:49.000Z",
-              "text": "I didn't see the first season",
-              "group": "Friends"
-            },
-            {
-              "sender": "Emily",
-              "date": "2025-01-23T09:21:50.000Z",
-              "text": "I can't believe it.",
-              "group": "Friends"
-            },
-            {
-              "sender": "Emily",
-              "date": "2025-01-23T09:22:49.000Z",
-              "text": "You've got to do something about this.",
-              "group": "Friends"
-            },
-            {
-              "sender": "Thomas",
-              "date": "2025-01-23T09:25:10.000Z",
-              "text": "Are you serious? This is crazy!",
-              "group": "Friends"
-            }
-          ]
-        },
-        "expected": [
-          {
-            "callsTool": "search-chats"
-          },
-          {
-            "callsTool": {
-              "arguments": {
-                "chatIdentifier": "chat778648822228943635"
-              },
-              "name": "search-latest-messages"
-            }
-          },
-          {
-            "meetsCriteria": "The answer is a summary of the last messages in the Friends group"
-          }
-        ]
-      },
-      {
-        "input": "@messages Politely decline Emily's invitation",
-        "mocks": {
-          "search-chats": [
-            {
-              "is_group": false,
-              "displayName": "Emily",
-              "phoneNumber": "(123) 456-7890",
-              "service_name": "SMS",
-              "chat_identifier": "+1234567890"
-            },
-            {
-              "is_group": true,
-              "displayName": "Family",
-              "group_participants": "+1234567890,+19874569870,+16543210987",
-              "service_name": "iMessage",
-              "chat_identifier": "chat998661653911339007"
-            },
-            {
-              "is_group": false,
-              "displayName": "Mary",
-              "phoneNumber": "(469) 586-2345",
-              "service_name": "SMS",
-              "chat_identifier": "+14695862345"
-            }
-          ],
-          "search-latest-messages": [
-            {
-              "sender": "Emily",
-              "date": "2025-01-23T09:00:00.000Z",
-              "text": "Hey, would you like to join me for dinner tonight?"
-            }
-          ],
-          "send-message": "Message sent"
-        },
-        "expected": [
-          {
-            "callsTool": "search-chats"
-          },
-          {
-            "callsTool": {
-              "name": "search-latest-messages",
-              "arguments": {
-                "chatIdentifier": "+1234567890"
-              }
-            }
-          },
-          {
-            "callsTool": {
-              "name": "send-message",
-              "arguments": {
-                "service_name": "SMS",
-                "chat_identifier": "+1234567890",
-                "displayName": "Emily"
-              }
-            }
-          },
-          {
-            "meetsCriteria": "The answer declines the invitation politely"
-          }
-        ]
-      }
-    ]
-  },
   "dependencies": {
-    "@raycast/api": "^1.104.20",
-    "@raycast/utils": "^2.2.7",
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.3",
     "date-fns": "^4.4.0"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/node": "^26.1.0",
-    "eslint": "^10.6.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "eslint": "^10.17.0",
     "typescript": "^6.0.3"
   },
   "scripts": {
@@ -353,6 +155,7 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
+    "test": "node --test test/*.test.mjs",
     "publish": "npx @raycast/api@latest publish"
   },
   "platforms": [

@@ -14,26 +14,30 @@ import {
 } from "@raycast/api";
 import { FormValidation, MutatePromise, useForm } from "@raycast/utils";
 import { addMilliseconds, format, startOfToday } from "date-fns";
-import { ReactElement, useRef } from "react";
+import { ReactElement, useRef, useState } from "react";
 import { createReminder } from "swift:../swift/AppleReminders";
 
 import LocationForm from "./components/LocationForm";
+import PriorityDropdown from "./components/PriorityDropdown";
 import CustomizeCreateReminderForm from "./customize-create-reminder-form";
-import { getIntervalValidationError, getPriorityIcon } from "./helpers";
+import { getIntervalValidationError, parseTags } from "./helpers";
 import useCreateReminderFormLayout from "./hooks/useCreateReminderFormLayout";
-import { List, Reminder, useData } from "./hooks/useData";
+import { Frequency, List, Reminder, useData } from "./hooks/useData";
 import useLocations, { Location } from "./hooks/useLocations";
 import usePostCreateActions from "./hooks/usePostCreateActions";
 import ManageCreateActions from "./manage-create-actions";
+import type { ParsedDueDate } from "./parse-due-date";
+import { extractTitleDateAndRecurrence, type ParsedRecurrence, resolveDueDateFromNlp } from "./parse-recurrence";
 import { runPostCreateActions } from "./post-create-shortcuts";
 
-export type Frequency = "daily" | "weekdays" | "weekends" | "weekly" | "monthly" | "yearly";
+export type { Frequency };
 export type NewReminder = {
   title: string;
   listId?: string;
   notes?: string;
   dueDate?: string;
   priority?: string;
+  tags?: string[];
   recurrence?: {
     frequency: Frequency;
     interval: number;
@@ -42,6 +46,7 @@ export type NewReminder = {
   address?: string;
   proximity?: string;
   radius?: number;
+  url?: string;
 };
 
 type CreateReminderValues = {
@@ -49,6 +54,7 @@ type CreateReminderValues = {
   notes: string;
   dueDate: Date | null;
   priority: string;
+  tags: string;
   listId: string;
   isRecurring: boolean;
   frequency: string;
@@ -59,8 +65,12 @@ type CreateReminderValues = {
   radius: string;
 };
 
+export type CreateReminderDraftValues = Partial<CreateReminderValues> & {
+  url?: string;
+};
+
 type CreateReminderFormProps = {
-  draftValues?: Partial<CreateReminderValues>;
+  draftValues?: CreateReminderDraftValues;
   listId?: string;
   mutate?: MutatePromise<{ reminders: Reminder[]; lists: List[] } | undefined>;
 };
@@ -76,6 +86,35 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
   const { value: postCreateActions } = usePostCreateActions();
 
   const { locations, addLocation } = useLocations();
+  const [dateText, setDateText] = useState("");
+  const [draftUrl, setDraftUrl] = useState(draftValues?.url ?? "");
+
+  const initialTitleNlpRef = useRef<
+    { strippedTitle: string; dueDate: ParsedDueDate; recurrence: ParsedRecurrence | null } | null | undefined
+  >(undefined);
+  if (initialTitleNlpRef.current === undefined) {
+    if (!draftValues?.dueDate && draftValues?.title) {
+      const extracted = extractTitleDateAndRecurrence(draftValues.title);
+      initialTitleNlpRef.current = extracted.dueDate
+        ? { strippedTitle: extracted.title, dueDate: extracted.dueDate, recurrence: extracted.recurrence }
+        : null;
+    } else {
+      initialTitleNlpRef.current = null;
+    }
+  }
+
+  const nlpParseRef = useRef<ParsedDueDate | null>(initialTitleNlpRef.current?.dueDate ?? null);
+  const titleNlpStrippedTitleRef = useRef<string | null>(initialTitleNlpRef.current?.strippedTitle ?? null);
+  const dueDateSetByTitleNlpRef = useRef<boolean>(Boolean(initialTitleNlpRef.current));
+  const dueDateManuallySetRef = useRef<boolean>(Boolean(draftValues?.dueDate));
+  const recurrenceSourceRef = useRef<"title" | "date" | "manual" | null>(
+    initialTitleNlpRef.current?.recurrence ? "title" : null,
+  );
+  const lastTitleRecurrenceKeyRef = useRef<string | null>(
+    initialTitleNlpRef.current?.recurrence
+      ? `${initialTitleNlpRef.current.recurrence.frequency}:${initialTitleNlpRef.current.recurrence.interval}:${initialTitleNlpRef.current.recurrence.matchedText.toLowerCase()}`
+      : null,
+  );
 
   const defaultList = data?.lists.find((list) => list.isDefault);
 
@@ -92,6 +131,8 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
   let initialDueDate;
   if (draftValues?.dueDate) {
     initialDueDate = draftValues?.dueDate;
+  } else if (initialTitleNlpRef.current) {
+    initialDueDate = initialTitleNlpRef.current.dueDate.date;
   } else if (selectTodayAsDefault) {
     initialDueDate = addMilliseconds(startOfToday(), 1);
   }
@@ -100,19 +141,25 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
 
   async function submitReminder(values: CreateReminderValues, options?: SubmitOptions) {
     try {
+      const resolvedTitle = titleNlpStrippedTitleRef.current?.trim() || values.title;
+
       const payload: NewReminder = {
-        title: values.title,
+        title: resolvedTitle,
         listId: values.listId,
       };
 
-      if (values.notes) {
-        payload.notes = values.notes;
+      if (draftUrl.trim()) {
+        payload.url = draftUrl.trim();
+      }
+
+      if (values.notes?.trim()) {
+        payload.notes = values.notes.trim();
       }
 
       if (values.dueDate) {
-        payload.dueDate = Form.DatePicker.isFullDay(values.dueDate)
-          ? format(values.dueDate, "yyyy-MM-dd")
-          : values.dueDate.toISOString();
+        const parsedNlp = nlpParseRef.current;
+        const isDateTime = parsedNlp ? parsedNlp.isDateTime : !Form.DatePicker.isFullDay(values.dueDate);
+        payload.dueDate = isDateTime ? values.dueDate.toISOString() : format(values.dueDate, "yyyy-MM-dd");
       }
 
       if (values.isRecurring) {
@@ -124,6 +171,13 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
 
       if (values.priority) {
         payload.priority = values.priority;
+      }
+
+      if (values.tags) {
+        const parsedTags = parseTags(values.tags);
+        if (parsedTags.length > 0) {
+          payload.tags = parsedTags;
+        }
       }
 
       if (values.location === "custom" || values.address) {
@@ -173,9 +227,19 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
 
       setValue("title", "");
       setValue("notes", "");
+      setValue("tags", "");
       setValue("location", "");
       setValue("address", "");
       setValue("radius", "");
+      setDateText("");
+      setDraftUrl("");
+      nlpParseRef.current = null;
+      titleNlpStrippedTitleRef.current = null;
+      dueDateSetByTitleNlpRef.current = false;
+      dueDateManuallySetRef.current = false;
+      recurrenceSourceRef.current = null;
+      lastTitleRecurrenceKeyRef.current = null;
+      setValue("dueDate", selectTodayAsDefault ? addMilliseconds(startOfToday(), 1) : null);
 
       focus("title");
     } catch (error) {
@@ -196,10 +260,11 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
       notes: draftValues?.notes ?? "",
       dueDate: initialDueDate,
       priority: draftValues?.priority,
+      tags: draftValues?.tags ?? "",
       listId: initialListId,
-      isRecurring: draftValues?.isRecurring ?? false,
-      frequency: draftValues?.frequency,
-      interval: draftValues?.interval,
+      isRecurring: draftValues?.isRecurring ?? Boolean(initialTitleNlpRef.current?.recurrence),
+      frequency: draftValues?.frequency ?? initialTitleNlpRef.current?.recurrence?.frequency,
+      interval: draftValues?.interval ?? initialTitleNlpRef.current?.recurrence?.interval.toString(),
       location: draftValues?.location ?? "",
       address: draftValues?.address,
       proximity: draftValues?.proximity,
@@ -220,6 +285,85 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
       await submitReminder(values, submitOptionsRef.current);
     },
   });
+
+  function handleTitleChange(value: string) {
+    itemProps.title.onChange?.(value);
+
+    const { title: strippedTitle, dueDate, recurrence } = extractTitleDateAndRecurrence(value);
+    const nextRecurrenceKey = recurrence
+      ? `${recurrence.frequency}:${recurrence.interval}:${recurrence.matchedText.toLowerCase()}`
+      : null;
+
+    if (dueDate || recurrence) {
+      titleNlpStrippedTitleRef.current = strippedTitle;
+    } else {
+      titleNlpStrippedTitleRef.current = null;
+    }
+
+    if (recurrenceSourceRef.current !== "date") {
+      const schedulePhraseChanged = nextRecurrenceKey !== lastTitleRecurrenceKeyRef.current;
+      if (recurrenceSourceRef.current !== "manual" || schedulePhraseChanged) {
+        lastTitleRecurrenceKeyRef.current = nextRecurrenceKey;
+        if (recurrence) {
+          setValue("isRecurring", true);
+          setValue("frequency", recurrence.frequency);
+          setValue("interval", recurrence.interval.toString());
+          recurrenceSourceRef.current = "title";
+        } else if (recurrenceSourceRef.current === "title" || recurrenceSourceRef.current === "manual") {
+          setValue("isRecurring", false);
+          recurrenceSourceRef.current = null;
+        }
+      }
+    } else {
+      lastTitleRecurrenceKeyRef.current = nextRecurrenceKey;
+    }
+
+    if (dateText.trim() || dueDateManuallySetRef.current) {
+      return;
+    }
+
+    if (dueDate) {
+      nlpParseRef.current = dueDate;
+      dueDateSetByTitleNlpRef.current = true;
+      setValue("dueDate", dueDate.date);
+    } else if (dueDateSetByTitleNlpRef.current) {
+      nlpParseRef.current = null;
+      dueDateSetByTitleNlpRef.current = false;
+      setValue("dueDate", selectTodayAsDefault ? addMilliseconds(startOfToday(), 1) : null);
+    }
+  }
+
+  function handleDueDateTextChange(value: string) {
+    setDateText(value);
+    dueDateSetByTitleNlpRef.current = false;
+
+    if (!value.trim()) {
+      nlpParseRef.current = null;
+      dueDateManuallySetRef.current = false;
+      setValue("dueDate", null);
+      if (recurrenceSourceRef.current === "date") {
+        setValue("isRecurring", false);
+        recurrenceSourceRef.current = null;
+      }
+      return;
+    }
+
+    dueDateManuallySetRef.current = true;
+    const { dueDate, parsedDueDate, recurrence } = resolveDueDateFromNlp(value);
+
+    if (recurrence) {
+      setValue("isRecurring", true);
+      setValue("frequency", recurrence.frequency);
+      setValue("interval", recurrence.interval.toString());
+      recurrenceSourceRef.current = "date";
+    } else if (recurrenceSourceRef.current === "date") {
+      setValue("isRecurring", false);
+      recurrenceSourceRef.current = null;
+    }
+
+    nlpParseRef.current = parsedDueDate;
+    setValue("dueDate", dueDate);
+  }
 
   async function submitWithOptions(values: CreateReminderValues, options?: SubmitOptions) {
     submitOptionsRef.current = options;
@@ -273,7 +417,15 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
   const renderFieldNodes = (fieldId: string) => {
     switch (fieldId) {
       case "title":
-        return [<Form.TextField key="title" {...itemProps.title} title="Title" placeholder="New Reminder" />];
+        return [
+          <Form.TextField
+            key="title"
+            {...itemProps.title}
+            title="Title"
+            placeholder="New Reminder (e.g. tomorrow 12:00 AM drive to Poland)"
+            onChange={handleTitleChange}
+          />,
+        ];
       case "list":
         return [
           <Form.Dropdown key="listId" {...itemProps.listId} title="List" storeValue>
@@ -292,17 +444,55 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
       case "notes":
         return [<Form.TextArea key="notes" {...itemProps.notes} title="Notes" placeholder="Add some notes" />];
       case "dueDate":
-        return [<Form.DatePicker key="dueDate" {...itemProps.dueDate} title="Date" />];
+        return [
+          <Form.TextField
+            key="dueDateText"
+            id="dueDateText"
+            title="Date"
+            placeholder="tomorrow 3:45pm, every Friday 10am, daily 9am, every 2 weeks"
+            value={dateText}
+            onChange={handleDueDateTextChange}
+            info="Supports natural language dates (e.g. 'tomorrow 3:45pm', 'in 2 hours') and recurrence (e.g. 'every day', 'every Friday 10am', 'every 2 weeks', 'weekdays')."
+          />,
+          <Form.DatePicker
+            key="dueDate"
+            {...itemProps.dueDate}
+            title="Calendar"
+            type={Form.DatePicker.Type.DateTime}
+            onChange={(value) => {
+              nlpParseRef.current = null;
+              dueDateSetByTitleNlpRef.current = false;
+              dueDateManuallySetRef.current = value !== null;
+              itemProps.dueDate.onChange?.(value);
+            }}
+          />,
+        ];
       case "recurrence":
         if (!isFieldEnabled("dueDate") || !values.dueDate) {
           return [];
         }
 
         return [
-          <Form.Checkbox key="isRecurring" {...itemProps.isRecurring} label="Is Recurring" />,
+          <Form.Checkbox
+            key="isRecurring"
+            {...itemProps.isRecurring}
+            label="Is Recurring"
+            onChange={(checked) => {
+              recurrenceSourceRef.current = "manual";
+              itemProps.isRecurring.onChange?.(checked);
+            }}
+          />,
           ...(values.isRecurring
             ? [
-                <Form.Dropdown key="frequency" {...itemProps.frequency} title="Frequency">
+                <Form.Dropdown
+                  key="frequency"
+                  {...itemProps.frequency}
+                  title="Frequency"
+                  onChange={(val) => {
+                    recurrenceSourceRef.current = "manual";
+                    itemProps.frequency.onChange?.(val);
+                  }}
+                >
                   <Form.Dropdown.Item title="Daily" value="daily" />
                   <Form.Dropdown.Item title="Weekdays" value="weekdays" />
                   <Form.Dropdown.Item title="Weekends" value="weekends" />
@@ -310,19 +500,31 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
                   <Form.Dropdown.Item title="Monthly" value="monthly" />
                   <Form.Dropdown.Item title="Yearly" value="yearly" />
                 </Form.Dropdown>,
-                <Form.TextField key="interval" {...itemProps.interval} title="Interval" placeholder="1" />,
+                <Form.TextField
+                  key="interval"
+                  {...itemProps.interval}
+                  title="Interval"
+                  placeholder="1"
+                  onChange={(val) => {
+                    recurrenceSourceRef.current = "manual";
+                    itemProps.interval.onChange?.(val);
+                  }}
+                />,
                 <Form.Description key="recurrenceDescription" text={recurrenceDescription} />,
               ]
             : []),
         ];
       case "priority":
+        return [<PriorityDropdown key="priority" {...itemProps.priority} storeValue />];
+      case "tags":
         return [
-          <Form.Dropdown key="priority" {...itemProps.priority} title="Priority" storeValue>
-            <Form.Dropdown.Item title="None" value="" />
-            <Form.Dropdown.Item title="High" value="high" icon={getPriorityIcon("high")} />
-            <Form.Dropdown.Item title="Medium" value="medium" icon={getPriorityIcon("medium")} />
-            <Form.Dropdown.Item title="Low" value="low" icon={getPriorityIcon("low")} />
-          </Form.Dropdown>,
+          <Form.TextField
+            key="tags"
+            {...itemProps.tags}
+            title="Tags"
+            placeholder="work, urgent or #work #urgent"
+            info="Supports comma- or space-separated tags with or without #. Stored in Apple Reminders native tag format."
+          />,
         ];
       case "location":
         return [
@@ -440,6 +642,6 @@ export function CreateReminderForm({ draftValues, listId, mutate }: CreateRemind
   );
 }
 
-export default function Command({ draftValues }: LaunchProps<{ draftValues: CreateReminderValues }>) {
+export default function Command({ draftValues }: LaunchProps<{ draftValues: CreateReminderDraftValues }>) {
   return <CreateReminderForm draftValues={draftValues} />;
 }

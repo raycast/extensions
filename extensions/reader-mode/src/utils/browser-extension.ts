@@ -7,12 +7,12 @@
  */
 
 import { BrowserExtension } from "@raycast/api";
-import { urlLog } from "./logger";
-import { parseArticle } from "./readability";
-import { formatArticle } from "./markdown";
-import { getBrowserTabsSafe, hasBrowserExtension, withTimeout } from "./host-api";
-import { BrowserTab, BrowserContentResult, TabContentResult } from "../types/browser";
 import { ArticleState } from "../types/article";
+import { BrowserContentResult, BrowserTab, TabContentResult } from "../types/browser";
+import { getBrowserTabsSafe, hasBrowserExtension, withTimeout } from "./host-api";
+import { urlLog } from "./logger";
+import { formatArticle } from "./markdown";
+import { parseArticle } from "./readability";
 
 /**
  * Check if the browser extension is available.
@@ -44,13 +44,55 @@ async function getContentSafe(options: { format: "html"; tabId?: number }): Prom
   return withTimeout(() => BrowserExtension.getContent(options), null, TAB_CONTENT_TIMEOUT_MS, "getContent");
 }
 
+const TRACKING_PARAMS = new Set([
+  "fbclid",
+  "gclid",
+  "dclid",
+  "msclkid",
+  "igshid",
+  "mc_cid",
+  "mc_eid",
+  "ref_src",
+  "reflink",
+]);
+
+const isTrackingParam = (name: string): boolean => name.startsWith("utm_") || TRACKING_PARAMS.has(name);
+
+/** A raw `name=value` pair's decoded name, for matching and sorting only. */
+function paramName(pair: string): string {
+  const raw = pair.split("=", 1)[0].replace(/\+/g, " ");
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
 /**
- * Normalize URL for comparison (strips trailing slashes, lowercases hostname)
+ * Drops tracking parameters and sorts the rest by name, keeping each pair's original bytes.
+ * Re-serializing through URLSearchParams would turn distinct non-UTF-8 values into the same
+ * replacement character. The sort is stable, so repeated parameters keep their order.
+ */
+function normalizeQuery(search: string): string {
+  const pairs = search
+    .slice(1)
+    .split("&")
+    .filter((pair) => pair && !isTrackingParam(paramName(pair).toLowerCase()));
+  pairs.sort((a, b) => {
+    const nameA = paramName(a);
+    const nameB = paramName(b);
+    return nameA < nameB ? -1 : nameA > nameB ? 1 : 0;
+  });
+  return pairs.length > 0 ? `?${pairs.join("&")}` : "";
+}
+
+/**
+ * Normalize URL for comparison.
  */
 function normalizeUrl(url: string): string {
   try {
     const parsed = new URL(url);
-    return `${parsed.protocol}//${parsed.hostname.toLowerCase()}${parsed.pathname.replace(/\/$/, "")}${parsed.search}`;
+    return `${parsed.protocol}//${parsed.hostname.toLowerCase()}${parsed.pathname.replace(/\/$/, "")}${normalizeQuery(parsed.search)}`;
   } catch {
     return url;
   }
@@ -265,9 +307,9 @@ export async function getContentFromTab(
     return { success: false, error: "The Raycast browser extension is not available." };
   }
 
-  const startTime = Date.now();
+  const startTime = performance.now();
   try {
-    urlLog.log("fetch:extension:calling-api", { url, tabId, timestamp: startTime });
+    urlLog.log("fetch:extension:calling-api", { url, tabId });
 
     // Transferring a full page can legitimately take longer than a metadata call,
     // so this gets its own budget rather than the short URL-resolution one.
@@ -278,7 +320,7 @@ export async function getContentFromTab(
       "getContent",
     );
 
-    const duration = Date.now() - startTime;
+    const duration = Math.round(performance.now() - startTime);
     urlLog.log("fetch:extension:api-returned", { url, tabId, durationMs: duration, hasContent: !!html });
 
     if (!html || html.trim().length === 0) {

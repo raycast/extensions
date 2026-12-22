@@ -1,0 +1,46 @@
+{
+  "ok": true,
+  "result": {
+    "unreachable": [],
+    "bots": [
+      {
+        "id": "bot-01",
+        "name": "Builder",
+        "agent": "claude",
+        "paused": false,
+        "linked": [
+          "GitHub"
+        ],
+        "specialty": "Builds code from requests and hands the execution to workers.",
+        "chats": {
+          "count": 1,
+          "home": true
+        }
+      },
+      {
+        "id": "bot-02",
+        "name": "Scout",
+        "agent": "antigravity",
+        "paused": false,
+        "linked": [],
+        "specialty": "Fast research and critical review.",
+        "chats": {
+          "count": 5,
+          "home": true
+        }
+      },
+      {
+        "id": "bot-03",
+        "name": "Reviewer",
+        "agent": "grok",
+        "paused": true,
+        "linked": [],
+        "specialty": "Second opinion: arbitrates and reviews, never builds.",
+        "chats": {
+          "count": 2,
+          "home": true
+        }
+      }
+    ]
+  }
+}

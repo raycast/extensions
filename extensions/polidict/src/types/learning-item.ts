@@ -8,6 +8,7 @@ export interface ItemDefinition {
 
 export interface LearningItem {
   id: string;
+  lastModified?: string;
   text: string;
   comment?: string;
   imageUrl?: string;

@@ -24,8 +24,29 @@ const isTesseractInstalled = async () => {
   return fs.existsSync(getPreferenceValues<Preferences>().tesseract_path);
 };
 
+// Tesseract reads several languages at once when their codes are joined with "+", e.g. "jpn+eng".
 const isValidLanguage = (lang: string) => {
-  return lang in languages;
+  return lang.split("+").every((code) => Object.prototype.hasOwnProperty.call(languages, code));
+};
+
+// The Tesseract language preference with case, spaces, empty parts and repeats tidied:
+// " JPN + eng+jpn+" becomes "jpn+eng".
+const preferredLanguage = () => {
+  const codes = getPreferenceValues<Preferences>()
+    .tesseract_lang.toLowerCase()
+    .split("+")
+    .map((code) => code.trim())
+    .filter(Boolean);
+
+  return [...new Set(codes)].join("+");
+};
+
+// Names for a Tesseract language value, for the toast: "jpn+eng" gives "Japanese, English".
+const languageNames = (lang: string) => {
+  return lang
+    .split("+")
+    .map((code) => (languages as Record<string, string>)[code] ?? code)
+    .join(", ");
 };
 
 const getInstalledLanguages = async () => {
@@ -67,5 +88,7 @@ const utils = {
   isInstalledLanguage,
   isTesseractInstalled,
   isValidLanguage,
+  languageNames,
+  preferredLanguage,
 };
 export default utils;

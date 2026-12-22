@@ -1,15 +1,12 @@
 import { getPreferenceValues } from "@raycast/api";
 import { readFile } from "fs/promises";
+import { buildWorkItemsWiql } from "./wiql";
 
 export function parseList(s: string | undefined): string[] {
   return (s ?? "")
     .split(",")
     .map((x) => x.trim())
     .filter(Boolean);
-}
-
-function quoteList(values: string[]): string {
-  return values.map((v) => `'${v.replace(/'/g, "''")}'`).join(", ");
 }
 
 export interface WorkItem {
@@ -76,6 +73,11 @@ export interface WorkItemFilters {
   states?: string[];
   /** When set, filter to specific work item types. Empty/undefined = all types. */
   types?: string[];
+  /**
+   * Restrict to items assigned to the current user. Defaults to true.
+   * When false, a bounding filter (project/states/types) is required.
+   */
+  assignedToMe?: boolean;
 }
 
 /**
@@ -88,26 +90,14 @@ export interface WorkItemFilters {
 export async function getMyWorkItems(filters: WorkItemFilters = {}): Promise<WorkItem[]> {
   const { headers, org } = getAuth();
   const project = filters.project?.trim() || undefined;
-  const states = filters.states ?? [];
-  const types = filters.types ?? [];
-
-  // WIQL is scoped per-project if @project clause is included; otherwise org-wide
-  const projectClause = project ? `AND [System.TeamProject] = '${project.replace(/'/g, "''")}'` : "";
-  const stateClause = states.length
-    ? `AND [System.State] IN (${quoteList(states)})`
-    : `AND [System.State] NOT IN ('Closed', 'Removed', 'Done')`;
-  const typeClause = types.length ? `AND [System.WorkItemType] IN (${quoteList(types)})` : "";
 
   const wiql = {
-    query: `
-      SELECT [System.Id]
-      FROM WorkItems
-      WHERE [System.AssignedTo] = @Me
-        ${stateClause}
-        ${typeClause}
-        ${projectClause}
-      ORDER BY [System.ChangedDate] DESC
-    `,
+    query: buildWorkItemsWiql({
+      project,
+      states: filters.states,
+      types: filters.types,
+      assignedToMe: filters.assignedToMe,
+    }),
   };
 
   const wiqlUrl = project
@@ -624,6 +614,12 @@ export interface CreateWorkItemInput {
   assignedTo?: string;
   parentId?: number;
   attachments?: { filePath: string; name: string }[];
+  /** Sprint to plan the item in. Not set = the project's default iteration, as before. */
+  iterationPath?: string;
+  /** Area path. Not set = the project's default area, as before. */
+  areaPath?: string;
+  /** Other fields to set, by reference name (for example the estimate). */
+  fields?: Record<string, string | number>;
 }
 
 type PatchOp = {
@@ -648,6 +644,15 @@ export async function createWorkItem(input: CreateWorkItemInput): Promise<WorkIt
       path: "/fields/System.AssignedTo",
       value: input.assignedTo,
     });
+  }
+  if (input.areaPath) {
+    ops.push({ op: "add", path: "/fields/System.AreaPath", value: input.areaPath });
+  }
+  if (input.iterationPath) {
+    ops.push({ op: "add", path: "/fields/System.IterationPath", value: input.iterationPath });
+  }
+  for (const [name, value] of Object.entries(input.fields ?? {})) {
+    ops.push({ op: "add", path: `/fields/${name}`, value });
   }
   if (input.parentId) {
     ops.push({

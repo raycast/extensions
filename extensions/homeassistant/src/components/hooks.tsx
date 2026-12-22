@@ -1,5 +1,6 @@
 import { getHAAreas } from "@components/area/utils";
 import { getHADevices } from "@components/device/utils";
+import { filterHiddenEntities, useEntityOverrides } from "@lib/entity-overrides";
 import { State } from "@lib/haapi";
 import { useCachedState } from "@raycast/utils";
 import { Connection, entitiesColl, subscribeEntities } from "home-assistant-js-websocket";
@@ -15,7 +16,7 @@ interface EntityRegistryEntry {
   hidden_by?: string | null;
 }
 
-class EntityRegistry {
+export class EntityRegistry {
   constructor(private readonly entries: EntityRegistryEntry[] | null | undefined) {}
 
   isUserVisible(entity_id: string): boolean {
@@ -32,7 +33,7 @@ class EntityRegistry {
   }
 }
 
-async function getEntityRegistryEntries(con: Connection): Promise<EntityRegistryEntry[]> {
+export async function getEntityRegistryEntries(con: Connection): Promise<EntityRegistryEntry[]> {
   console.log("fetch entity registry");
   const entries: EntityRegistryEntry[] | null | undefined = await con.sendMessagePromise({
     type: "config/entity_registry/list",
@@ -127,4 +128,15 @@ export function useHAStates(): {
   }, []);
 
   return { states, error, isLoading };
+}
+
+export function useVisibleHAStates(): {
+  states?: State[];
+  error?: Error;
+  isLoading: boolean;
+} {
+  const { states, error, isLoading } = useHAStates();
+  const { hiddenEntityIds } = useEntityOverrides();
+  const visibleStates = filterHiddenEntities(states, hiddenEntityIds);
+  return { states: visibleStates, error, isLoading };
 }

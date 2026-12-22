@@ -1,4 +1,4 @@
-import { exec, execFile } from "child_process";
+import { execFile } from "child_process";
 import path from "path";
 import { promisify } from "util";
 
@@ -26,7 +26,7 @@ type CloneRepositoryFormProps = {
 
 export default function CloneRepositoryForm({ repository }: CloneRepositoryFormProps) {
   const { octokit } = getGitHubClient();
-  const { application, repositoryCloneProtocol } = getPreferenceValues<Preferences.SearchRepositories>();
+  const { application, baseClonePath, repositoryCloneProtocol } = getPreferenceValues<Preferences.SearchRepositories>();
 
   const { data: branches, isLoading } = useCachedPromise(
     async (repo) => {
@@ -47,6 +47,7 @@ export default function CloneRepositoryForm({ repository }: CloneRepositoryFormP
     cloneTool: AcceptableCloneTool;
   }>({
     initialValues: {
+      clonePath: baseClonePath ? [baseClonePath] : [],
       cloneProtocol: repositoryCloneProtocol,
       cloneTool: "git",
     },
@@ -61,7 +62,6 @@ export default function CloneRepositoryForm({ repository }: CloneRepositoryFormP
       });
 
       const branchOption = values.branch ? ["-b", values.branch] : [];
-      const execAsync = promisify(exec);
       const execFileAsync = promisify(execFile);
 
       let ghExecutable = "gh";
@@ -112,9 +112,7 @@ export default function CloneRepositoryForm({ repository }: CloneRepositoryFormP
           primaryAction: {
             title: "Open Repository",
             async onAction() {
-              const applicationPath = application?.path.replaceAll(" ", "\\ ");
-              const openCommand = `open -a ${applicationPath} ${targetDir}`;
-              await execAsync(openCommand);
+              await execFileAsync("open", application ? ["-a", application.path, targetDir] : [targetDir]);
               await closeMainWindow();
             },
           },
@@ -166,6 +164,14 @@ export default function CloneRepositoryForm({ repository }: CloneRepositoryFormP
           <Form.Dropdown.Item key={tool} value={tool} title={CLONE_TOOLS_TO_LABELS[tool]} />
         ))}
       </Form.Dropdown>
+      <Form.Description
+        title="Clone Location"
+        text={
+          baseClonePath
+            ? `Starts at your Default Clone Path (${baseClonePath}). Choose another directory to override it for this clone.`
+            : "Choose the directory where the repository should be cloned. Set a Default Clone Path in extension preferences to reuse a directory."
+        }
+      />
       <Form.FilePicker
         {...itemProps.clonePath}
         title="Clone Path"

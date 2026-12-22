@@ -1,71 +1,171 @@
-import React from "react";
-import { Action, ActionPanel, Color, List, Toast, getPreferenceValues, showToast } from "@raycast/api";
-import { simplifiedJourneys, SimplifiedJourney } from "sncf-api-wrapper";
-import { Journey, Preferences } from "./types";
-import { useEffect, useState } from "react";
-import { dateToReadableDate } from "./utils/datetime";
+import {
+  Action,
+  ActionPanel,
+  Color,
+  Icon,
+  Keyboard,
+  List,
+  Toast,
+  environment,
+  getPreferenceValues,
+  openExtensionPreferences,
+  showToast,
+} from "@raycast/api";
+import { useCachedPromise, usePromise } from "@raycast/utils";
+import { useState } from "react";
+import { ApiErrorView, onApiError } from "./components/api-error";
+import { fetchTrains } from "./lib/api";
+import { routeMarkdown } from "./lib/route";
+import { followTrain, getFollowedTrains, unfollowTrain } from "./lib/storage";
+import {
+  HOUR_OPTIONS,
+  Train,
+  TrainStatus,
+  baseDeparture,
+  departureClock,
+  formatDuration,
+  formatTime,
+  requestDate,
+  sameJourney,
+  statusLabel,
+  trainStatus,
+} from "./lib/trains";
+import { FollowedTrain, Journey, Preferences } from "./types";
 
-type DetailProps = {
-  journey: Journey;
+export const STATUS_COLOR: Record<TrainStatus["kind"], Color> = {
+  cancelled: Color.Red,
+  delayed: Color.Orange,
+  onTime: Color.Green,
+  scheduled: Color.SecondaryText,
 };
 
-export default function Detail(props: DetailProps) {
-  const { journey } = props;
-  const [journeys, setJourneys] = useState<SimplifiedJourney[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [isShowingDetail, setIsShowingDetail] = useState(false);
+export default function Detail({ journey }: { journey: Journey }) {
+  const { sncfApiKey } = getPreferenceValues<Preferences>();
+  const [choice, setChoice] = useState("now");
+  // Display clock only: the search start is computed inside the fetcher, so the cache key stays stable between launches
+  const [now, setNow] = useState(() => new Date());
+  const [isShowingDetail, setIsShowingDetail] = useState(true);
 
-  const preferences = getPreferenceValues<Preferences>();
+  const {
+    data: trains = [],
+    isLoading,
+    error,
+    revalidate,
+  } = useCachedPromise(
+    (apiKey: string, journey: Journey, choice: string) => fetchTrains(apiKey, journey, requestDate(choice, new Date())),
+    [sncfApiKey, journey, choice],
+    {
+      keepPreviousData: true,
+      onError: onApiError,
+    },
+  );
+  const { data: followed = [], revalidate: reloadFollowed } = usePromise(getFollowedTrains);
 
-  useEffect(() => {
-    if (!journey) {
-      return;
+  const errorView = error ? ApiErrorView({ error }) : null;
+  if (errorView) return errorView;
+
+  const asFollowed = (train: Train): FollowedTrain => ({ ...journey, departureTime: departureClock(train.journey) });
+  const isFollowed = (train: Train) =>
+    followed.some((f) => sameJourney(f, journey) && f.departureTime === departureClock(train.journey));
+
+  const toggleFollow = async (train: Train) => {
+    const target = asFollowed(train);
+    if (isFollowed(train)) {
+      await unfollowTrain(target);
+      await showToast({ title: `Stopped following the ${target.departureTime} train` });
+    } else {
+      await followTrain(target);
+      await showToast({ title: `Following the ${target.departureTime} train`, style: Toast.Style.Success });
     }
-
-    simplifiedJourneys(preferences.sncfApiKey, {
-      from: journey.departure.code,
-      to: journey.arrival.code,
-      count: 5,
-      data_freshness: "realtime",
-    })
-      .then((response) => {
-        setJourneys(response);
-        setLoading(false);
-      })
-      .catch((e) => {
-        console.log(e);
-        showToast({
-          title: "Error while searching for journeys",
-          style: Toast.Style.Failure,
-        });
-      });
-  }, [journey]);
-
-  if (!journey) {
-    return (
-      <List>
-        <List.EmptyView title="No journey selected" />
-      </List>
-    );
-  }
+    reloadFollowed();
+  };
 
   return (
-    <List isShowingDetail={isShowingDetail} isLoading={loading}>
-      {journeys.map((journey, index) => {
-        const isDelayed = journey?.status === "SIGNIFICANT_DELAYS";
+    <List
+      navigationTitle={`${journey.departure.name} → ${journey.arrival.name}`}
+      isLoading={isLoading}
+      isShowingDetail={isShowingDetail && trains.length > 0}
+      searchBarAccessory={
+        <List.Dropdown
+          tooltip="Departure Time"
+          value={choice}
+          onChange={(value) => {
+            if (value === choice) return;
+            setChoice(value);
+            setNow(new Date());
+          }}
+        >
+          <List.Dropdown.Item title="Now" value="now" />
+          {HOUR_OPTIONS.map((hour) => (
+            <List.Dropdown.Item key={hour} title={hour} value={hour} />
+          ))}
+        </List.Dropdown>
+      }
+    >
+      {error ? (
+        <List.EmptyView
+          title="Could not load trains"
+          description={error.message}
+          icon={Icon.ExclamationMark}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView title="No train at this time" icon={Icon.Train} />
+      )}
+      {trains.map((train, index) => {
+        const status = trainStatus(train);
+        const followedTrain = isFollowed(train);
+        const accessories: List.Item.Accessory[] = [];
+        if (followedTrain)
+          accessories.push({ icon: { source: Icon.Star, tintColor: Color.Yellow }, tooltip: "Followed" });
+        if (status.kind === "delayed" || status.kind === "cancelled") {
+          accessories.push({ text: { value: statusLabel(status), color: STATUS_COLOR[status.kind] } });
+        }
         return (
           <List.Item
-            key={index}
-            title={`${dateToReadableDate(journey.departureTime)} - ${dateToReadableDate(journey.arrivalTime)}`}
-            subtitle={journey.duration}
-            accessories={[
-              { tag: { value: isDelayed ? "Delayed" : "In time", color: isDelayed ? Color.Red : Color.Green } },
-            ]}
-            detail={<List.Item.Detail markdown={getDetailMarkdown(journey)} metadata={getDetailMetadata(journey)} />}
+            key={`${index}-${departureClock(train.journey)}`}
+            icon={{ source: Icon.CircleFilled, tintColor: STATUS_COLOR[status.kind] }}
+            title={formatTime(baseDeparture(train.journey), now)}
+            subtitle={`→ ${formatTime(train.journey.arrivalTime, now)}`}
+            accessories={accessories}
+            detail={<TrainDetail train={train} status={status} now={now} />}
             actions={
-              <ActionPanel title="Actions">
-                <Action title="Show Detail" onAction={() => setIsShowingDetail(true)} />
-                <Action title="Hide Detail" onAction={() => setIsShowingDetail(false)} />
+              <ActionPanel>
+                {followedTrain ? (
+                  <Action
+                    title="Unfollow This Train"
+                    icon={Icon.StarDisabled}
+                    shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
+                    onAction={() => toggleFollow(train)}
+                  />
+                ) : (
+                  <Action
+                    title="Follow This Train"
+                    icon={Icon.Star}
+                    shortcut={{ modifiers: ["cmd"], key: "f" }}
+                    onAction={() => toggleFollow(train)}
+                  />
+                )}
+                <Action
+                  title={isShowingDetail ? "Hide Details" : "Show Details"}
+                  icon={Icon.Sidebar}
+                  shortcut={{ modifiers: ["cmd"], key: "d" }}
+                  onAction={() => setIsShowingDetail((shown) => !shown)}
+                />
+                <Action
+                  title="Refresh"
+                  icon={Icon.ArrowClockwise}
+                  shortcut={Keyboard.Shortcut.Common.Refresh}
+                  onAction={() => {
+                    setNow(new Date());
+                    revalidate();
+                  }}
+                />
+                <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
               </ActionPanel>
             }
           />
@@ -75,61 +175,42 @@ export default function Detail(props: DetailProps) {
   );
 }
 
-function getDetailMarkdown(journey: SimplifiedJourney): string {
-  return `
-  | Departure | Arrival | Duration |
-  | --- | --- | --- |
-  | ${dateToReadableDate(journey.departureTime)} | ${dateToReadableDate(journey.arrivalTime)} | ${journey.duration} |
-  `;
-}
-
-function getDetailMetadata(journey: SimplifiedJourney): React.ReactNode {
-  const hasMultipleSections = journey.sections.length > 1;
+function TrainDetail({ train, status, now }: { train: Train; status: TrainStatus; now: Date }) {
+  const { journey } = train;
+  const first = journey.sections[0];
+  const causes = [...new Set(journey.sections.flatMap((s) => (s.disruptions ?? []).flatMap((d) => d.messages ?? [])))];
   return (
-    <List.Item.Detail.Metadata>
-      {journey.sections.map((section, index) => {
-        const readableDepartureTime = dateToReadableDate(section.departureTime);
-        const readableArrivalTime = dateToReadableDate(section.arrivalTime);
-        const readableBaseDepartureTime = section.baseDepartureTime
-          ? dateToReadableDate(section.baseDepartureTime)
-          : null;
-        const readableBaseArrivalTime = section.baseArrivalTime ? dateToReadableDate(section.baseArrivalTime) : null;
-
-        const hasDisruptions =
-          readableBaseDepartureTime &&
-          readableBaseArrivalTime &&
-          (readableDepartureTime !== readableBaseDepartureTime || readableArrivalTime !== readableBaseArrivalTime);
-
-        return (
-          <React.Fragment key={index}>
-            <List.Item.Detail.Metadata.TagList
-              title={hasMultipleSections ? `${section.from} -> ${section.to}` : "Detail"}
-            >
+    <List.Item.Detail
+      markdown={routeMarkdown(journey.sections, now, environment.appearance)}
+      metadata={
+        <List.Item.Detail.Metadata>
+          {first?.train && (
+            <List.Item.Detail.Metadata.TagList title="Train">
               <List.Item.Detail.Metadata.TagList.Item
-                text={hasDisruptions ? "Delayed" : "In time"}
-                color={hasDisruptions ? "#ff0000" : "#00ff00"}
+                text={`${first.train.code} ${first.train.number}`}
+                color={`#${first.train.color}`}
               />
             </List.Item.Detail.Metadata.TagList>
-            {hasDisruptions && (
-              <React.Fragment>
-                <List.Item.Detail.Metadata.Label title="Initial departure time" text={readableBaseDepartureTime} />
-                <List.Item.Detail.Metadata.Label title="Initial arrival time" text={readableBaseArrivalTime} />
-                <List.Item.Detail.Metadata.Label title="Delay" text={section.delay} />
-                {section.disruptions.map((disruption, index) => (
-                  <List.Item.Detail.Metadata.Label
-                    key={index}
-                    title="Reason"
-                    text={disruption.messages?.join(",") ?? "?"}
-                  />
-                ))}
-              </React.Fragment>
-            )}
-            <List.Item.Detail.Metadata.Label title="Departure" text={readableDepartureTime} />
-            <List.Item.Detail.Metadata.Label title="Arrival" text={readableArrivalTime} />
-            <List.Item.Detail.Metadata.Separator />
-          </React.Fragment>
-        );
-      })}
-    </List.Item.Detail.Metadata>
+          )}
+          {first?.train && <List.Item.Detail.Metadata.Label title="Network" text={first.train.network} />}
+          {first?.train && <List.Item.Detail.Metadata.Label title="Direction" text={first.train.direction} />}
+          {status.kind === "delayed" && (
+            <List.Item.Detail.Metadata.Label
+              title="Delay"
+              text={{ value: statusLabel(status), color: STATUS_COLOR.delayed }}
+            />
+          )}
+          {causes.length > 0 && <List.Item.Detail.Metadata.Label title="Cause" text={causes.join(", ")} />}
+          <List.Item.Detail.Metadata.Label title="Real-time" text={first?.realtime ? "Yes" : "No"} />
+          <List.Item.Detail.Metadata.Label title="Duration" text={formatDuration(journey.durationSeconds)} />
+          {journey.co2Grams !== null && (
+            <List.Item.Detail.Metadata.Label title="CO₂" text={`${(journey.co2Grams / 1000).toFixed(1)} kg`} />
+          )}
+          {journey.sections.length > 1 && (
+            <List.Item.Detail.Metadata.Label title="Changes" text={String(journey.sections.length - 1)} />
+          )}
+        </List.Item.Detail.Metadata>
+      }
+    />
   );
 }

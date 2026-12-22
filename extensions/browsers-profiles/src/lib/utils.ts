@@ -12,8 +12,14 @@ export const sortProfiles = (profiles: BrowserProfile[]) => {
   });
 };
 
+export const parseBrowserFilter = (value?: string) =>
+  (value ?? "")
+    .split(",")
+    .map((filter) => filter.trim())
+    .filter((filter) => filter.length > 0);
+
 export const isBrowserEnabled = (filters: string[], browser: Browser) => {
-  if (!filters) {
+  if (!filters || filters.length === 0) {
     return true;
   }
 

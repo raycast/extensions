@@ -2,13 +2,15 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "pokedex",
   "title": "Pokédex",
-  "description": "Explore the world of Pokémon with stunning visuals and detailed information in Raycast.",
+  "description": "Explore the Pokédex: Pokémon stats, abilities, moves, evolution chains and encounters, plus a type chart, weaknesses, natures and items.",
   "icon": "icon.png",
   "author": "anhthang",
   "contributors": [
     "miguel-felix1",
-    "DanBennett",
     "ridemountainpig"
+  ],
+  "pastContributors": [
+    "DanBennett"
   ],
   "license": "MIT",
   "categories": [
@@ -143,6 +145,19 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "pokemon-of-the-day",
+      "title": "Pokémon of the Day",
+      "description": "Meet a new Pokémon every day, with its artwork, number and types.",
+      "interval": "6h"
+    },
+    {
+      "name": "whos-that-pokemon",
+      "title": "Who's That Pokémon?",
+      "description": "Guess the Pokémon from its silhouette, then reveal it."
+    }
+  ],
   "preferences": [
     {
       "name": "language",
@@ -243,6 +258,10 @@
         {
           "title": "Scarlet & Violet Sprites",
           "value": "sv"
+        },
+        {
+          "title": "Pokémon GO",
+          "value": "go"
         }
       ]
     },
@@ -257,10 +276,10 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.10",
-    "@raycast/utils": "^2.2.3",
-    "axios": "^1.13.6",
-    "json2md": "^2.0.3",
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3",
+    "axios": "^1.22.0",
+    "json2md": "^2.0.4",
     "lodash.debounce": "^4.0.8",
     "lodash.groupby": "^4.6.0",
     "lodash.orderby": "^4.6.0",
@@ -275,10 +294,9 @@
     "@types/lodash.orderby": "^4.6.9",
     "@types/lodash.shuffle": "^4.2.9",
     "@types/lodash.uniqby": "^4.7.9",
-    "@types/react": "^19.2.14",
-    "eslint": "^10.0.3",
-    "prettier": "^3.8.1",
-    "typescript": "^5.9.3"
+    "@types/react": "^19.3.3",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2"
   },
   "scripts": {
     "build": "ray build",

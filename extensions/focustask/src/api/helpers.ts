@@ -1,5 +1,4 @@
 import {getPreferenceValues} from "@raycast/api"
-import fetch from "node-fetch"
 import {
   ChecklistResponse,
   CreateTaskResponse,
@@ -12,7 +11,7 @@ export const getApiRoot = () => {
   return "https://focustask.app"
 }
 
-const preferences = getPreferenceValues()
+const preferences = getPreferenceValues<Preferences>()
 
 export const getTasks = async () => {
   const response = await fetchJson<TasksResponse>({path: "tasks"})
@@ -23,12 +22,20 @@ export const createTask = (data: {
   title: string
   note: string
   status: TaskStatus
-  checklistId: string | undefined
+  listId: string | undefined
 }) => {
+  // FocusTask's task model uses listId; older clients may have sent checklistId.
+  // Send both so the selected list is honored whichever key the API reads.
   return fetchJson<CreateTaskResponse>({
     path: "tasks/create",
     method: "post",
-    data,
+    data: {
+      title: data.title,
+      note: data.note,
+      status: data.status,
+      listId: data.listId,
+      checklistId: data.listId,
+    },
   })
 }
 
@@ -61,9 +68,9 @@ const fetchJson = async <T>({
     const json = await result.json()
 
     return json as T
-  } catch (e: any) {
+  } catch (e) {
     console.log("error:", e)
 
-    return {error: e.message}
+    return {error: e instanceof Error ? e.message : "Unknown Error"}
   }
 }

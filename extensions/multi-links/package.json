@@ -2,16 +2,19 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "multi-links",
   "title": "Open Multiple Links",
-  "description": "Opens all the links from the selected text in the default browser.",
+  "description": "Open all links found in selected text or your clipboard at once, including Markdown links and file paths, filter them by domain, and replay past batches.",
   "icon": "extension-icon.png",
   "author": "wrick17",
   "contributors": [
-    "tim_gailey"
+    "tim_gailey",
+    "alexi.build"
   ],
   "categories": [
     "Productivity"
   ],
-  "platforms": ["macOS"],
+  "platforms": [
+    "macOS"
+  ],
   "license": "MIT",
   "commands": [
     {

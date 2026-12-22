@@ -15,6 +15,7 @@ Search, save, upload, and organize your mymind library with the official mymind 
 ## Commands
 
 - `Search mymind` searches your full library, supports type filters, and opens rich item details.
+- `Top of Mind` shows pinned items in a grid in their saved order. Adjust the number of columns with Media Grid Size. Filter by text or type, or open a card for details. With full access, use the same Pin shortcut to add or remove a card from any item list or detail view.
 - `Search Spaces` browses your spaces, opens the items inside them, and lets you manage spaces.
 - `Search Tags` browses your manual tags and the items inside each tag.
 - `Save to mymind` saves links, notes, and files with optional tags, spaces, and attached notes.
@@ -55,9 +56,10 @@ Read tools work with any key. Tools that create, edit, move, tag, pin, or delete
 - Filter results by type across search flows
 - Save links, notes, images, PDFs, videos, markdown files, and other supported local files
 - Add existing tags, assign a space, and attach notes while saving
-- Start in file mode automatically when Raycast launches the command with selected supported files
+- Paste a link, write a note or add files: Save to mymind works out what you're saving, with no type to pick
 - Upload multiple files at once and remove individual files before submitting
 - Pre-fill from explicit launch context when available
+- Optionally detect what to save: selected text, the active browser tab, files selected in Finder, or the clipboard, with a quick switch between them
 - Rename items, retag them, move them between spaces, and edit notes
 - Create, rename, recolor, and delete spaces
 - Open richer detail views with previews, summaries, spaces, and tags

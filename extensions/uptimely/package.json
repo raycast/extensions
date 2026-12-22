@@ -1,0 +1,115 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "uptimely",
+  "title": "Uptimely",
+  "description": "See what is down in Uptimely, search monitors and incidents, mute alerts, add monitors and ask AI with an Uptimely account (Pro to add or mute).",
+  "icon": "icon.png",
+  "author": "devinosolutions",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "keywords": [
+    "uptime",
+    "monitoring",
+    "status",
+    "incident",
+    "downtime",
+    "website monitor",
+    "devops"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search-monitors",
+      "title": "Search Monitors",
+      "subtitle": "Uptimely",
+      "description": "Search your Uptimely monitors with their current status and 30-day uptime, open the details, and mute or unmute alerts.",
+      "mode": "view"
+    },
+    {
+      "name": "recent-incidents",
+      "title": "Recent Incidents",
+      "subtitle": "Uptimely",
+      "description": "Browse your project's incidents, newest first, with their state, severity and affected monitors.",
+      "mode": "view"
+    },
+    {
+      "name": "monitor-status",
+      "title": "Monitor Status",
+      "subtitle": "Uptimely",
+      "description": "Show how many of your Uptimely monitors are down in the menu bar, refreshed in the background.",
+      "mode": "menu-bar",
+      "interval": "1h"
+    },
+    {
+      "name": "create-monitor",
+      "title": "Add Monitor",
+      "subtitle": "Uptimely",
+      "description": "Add a website, API, ping, port, DNS, SSL certificate or domain monitor to your Uptimely project.",
+      "mode": "view"
+    }
+  ],
+  "tools": [
+    {
+      "name": "check-monitor-status",
+      "title": "Check Monitor Status",
+      "description": "Looks up the user's Uptimely monitors and returns each one's current status (for example Operational, Degraded or Offline), whether probing is switched off, and its uptime over the last 30 days. Pass a name or part of a name to check one monitor (\"is the docs site down?\"); leave it empty to get every monitor, which is how to answer \"what is down right now?\"."
+    },
+    {
+      "name": "list-incidents",
+      "title": "List Incidents",
+      "description": "Lists the user's Uptimely incidents, newest first, with their number, title, state (resolved or not), severity, creation time and the monitors each one affected. Set activeOnly to true to get only unresolved incidents."
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "API Key",
+      "description": "An Uptimely project API key (starts with uptimely_live_). Create one in Uptimely under Settings → API Keys.",
+      "type": "password",
+      "required": true,
+      "placeholder": "uptimely_live_…"
+    },
+    {
+      "name": "projectSlug",
+      "title": "Project Slug",
+      "description": "Optional. The part after /dashboard/ in your Uptimely dashboard URL. With it, \"Open in Uptimely\" goes straight to the monitor or incident; without it, it opens your dashboard.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "my-project"
+    },
+    {
+      "name": "showUptimeInList",
+      "title": "List Options",
+      "label": "Show 30-day uptime in Search Monitors",
+      "description": "Computes each monitor's 30-day uptime from its status timeline. This costs one API request per monitor each time the list loads.",
+      "type": "checkbox",
+      "default": true,
+      "required": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.7.3",
+    "@raycast/utils": "^2.3.2"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.13.10",
+    "@types/react": "19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

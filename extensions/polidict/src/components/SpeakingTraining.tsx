@@ -14,6 +14,7 @@ import { TrainingType } from "../types";
 import { createApiClient } from "../api";
 import { formatRaycastError, playSpeech } from "../utils";
 import type { TrainingProgress } from "./MixedTrainingRouter";
+import { formatTrainingProgress } from "../utils/training-progress";
 
 const execAsync = promisify(exec);
 const execFileAsync = promisify(execFile);
@@ -291,7 +292,7 @@ export function SpeakingTraining({
 
   return (
     <Detail
-      navigationTitle={`Speaking (${(progress?.offset ?? 0) + currentIndex + 1}/${(progress?.total ?? items.length) + queue.length - items.length})`}
+      navigationTitle={`Speaking (${formatTrainingProgress(currentIndex, items.length, progress)})`}
       markdown={definitionMarkdown + stateMessage}
       actions={
         <ActionPanel>

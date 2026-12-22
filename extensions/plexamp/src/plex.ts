@@ -1,9 +1,12 @@
 export {
   clearManagedConfiguration,
+  clearPendingAuthPin,
   getConfiguredPlexampUrl,
   getImageUrl,
+  getPendingAuthPin,
   getPlexSetupStatus,
   saveManagedAuthToken,
+  savePendingAuthPin,
   saveSelectedLibrary,
   saveSelectedServer,
 } from "./plex-config";
@@ -27,15 +30,18 @@ export {
   getTracksForPlaylist,
   getTracksPage,
   resolveSelectedLibrary,
+  resolveTrackAlbum,
+  resolveTrackArtist,
   searchLibrary,
 } from "./plex-library";
-export type { PageResult } from "./plex-library";
+export type { PageResult, TrackAlbumTarget, TrackArtistTarget } from "./plex-library";
 export {
   clearPlayQueue,
   getPlayQueue,
   getPlayQueueForTimeline,
   getTimeline,
   movePlayQueueItem,
+  playAlbumFromTrack,
   playItem,
   playNextItem,
   playPause,

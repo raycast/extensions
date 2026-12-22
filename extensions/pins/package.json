@@ -2,8 +2,8 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "pins",
   "title": "Pins",
-  "version": "1.9.0",
-  "description": "Create pins for paths and URLs and display them in the menu bar",
+  "version": "1.10.0",
+  "description": "Pin URLs, files, folders, apps and Terminal commands to your Mac menu bar, organize them in groups, and import or export your pins.",
   "keywords": [
     "pin",
     "menubar",
@@ -21,7 +21,8 @@
   "icon": "command-icon.png",
   "author": "HelloImSteven",
   "contributors": [
-    "pernielsentikaer"
+    "pernielsentikaer",
+    "matheuscoelho3006"
   ],
   "categories": [
     "Productivity",
@@ -326,6 +327,20 @@
       ]
     },
     {
+      "name": "open-pin-group",
+      "title": "Open Pin Group",
+      "description": "Open all pins in a group",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "groupId",
+          "type": "text",
+          "required": true,
+          "placeholder": "Group ID"
+        }
+      ]
+    },
+    {
       "name": "copy-pins",
       "title": "Export Pin Data",
       "description": "Export pins and groups in JSON, CSV, TOML, YAML, or XML format",
@@ -513,8 +528,8 @@
   ],
   "dependencies": {
     "@iarna/toml": "^2.2.5",
-    "@raycast/api": "^1.77.1",
-    "@raycast/utils": "^1.16.1",
+    "@raycast/api": "^1.104.25",
+    "@raycast/utils": "^2.3.3",
     "@types/papaparse": "^5.3.8",
     "@types/xml-js": "^1.0.0",
     "papaparse": "^5.4.1",
@@ -524,8 +539,8 @@
   },
   "devDependencies": {
     "@raycast/eslint-config": "^1.0.8",
-    "@types/node": "20.8.10",
-    "@types/react": "18.3.3",
+    "@types/node": "22.19.17",
+    "@types/react": "19.0.10",
     "eslint": "^8.57.0",
     "prettier": "^3.2.5",
     "typescript": "^5.4.5"
@@ -536,5 +551,17 @@
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "publish": "ray publish"
+  },
+  "platforms": [
+    "macOS"
+  ],
+  "overrides": {
+    "placeholders-toolkit": {
+      "@raycast/utils": "$@raycast/utils"
+    },
+    "brace-expansion": "5.0.13",
+    "js-yaml@4": "4.3.2",
+    "minimatch@>=9 <11": "^11.0.13",
+    "flat-cache@3": "4.0.1"
   }
 }

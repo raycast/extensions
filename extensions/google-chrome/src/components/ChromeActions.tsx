@@ -1,14 +1,31 @@
 import { ReactElement } from "react";
-import { Action, ActionPanel, closeMainWindow, getPreferenceValues, Keyboard, Icon } from "@raycast/api";
-import { closeActiveTab, openNewTab, reloadTab, setActiveTab, createNewGuestWindowToWebsite } from "../actions";
-import { Preferences, SettingsProfileOpenBehaviour, Tab } from "../interfaces";
-import { useCachedState } from "@raycast/utils";
-import { CHROME_PROFILE_KEY, DEFAULT_CHROME_PROFILE_ID } from "../constants";
+import {
+  Action,
+  ActionPanel,
+  closeMainWindow,
+  getPreferenceValues,
+  Keyboard,
+  Icon,
+  Toast,
+  showToast,
+} from "@raycast/api";
+import {
+  closeActiveTab,
+  openNewTab,
+  reloadTab,
+  setActiveTab,
+  createNewGuestWindowToWebsite,
+  setActiveWindow,
+} from "../actions";
+import { Preferences, SettingsProfileOpenBehaviour, Tab, ChromeWindow } from "../interfaces";
+import { showFailureToast, useCachedState } from "@raycast/utils";
+import { CHROME_PROFILE_KEY, DEFAULT_CHROME_PROFILE_ID, TAB_NOT_FOUND_MESSAGE } from "../constants";
 
 export class ChromeActions {
   public static NewTab = NewTabActions;
   public static TabList = TabListItemActions;
   public static TabHistory = HistoryItemActions;
+  public static WindowList = WindowListActions;
 }
 
 function NewTabActions({ query, url }: { query?: string; url?: string }): ReactElement {
@@ -29,11 +46,11 @@ function NewTabActions({ query, url }: { query?: string; url?: string }): ReactE
   );
 }
 
-function TabListItemActions({ tab, onTabClosed }: { tab: Tab; onTabClosed?: () => void }) {
+function TabListItemActions({ tab, onTabsChanged }: { tab: Tab; onTabsChanged?: () => void }) {
   return (
     <ActionPanel title={tab.title}>
-      <GoToTab tab={tab} />
-      <ReloadTab tab={tab} />
+      <GoToTab tab={tab} onTabsChanged={onTabsChanged} />
+      <ReloadTab tab={tab} onTabsChanged={onTabsChanged} />
       <Action
         title="Open in Guest Window"
         icon={{ source: Icon.Person }}
@@ -53,7 +70,7 @@ function TabListItemActions({ tab, onTabClosed }: { tab: Tab; onTabClosed?: () =
         content={tab.title}
         shortcut={{ modifiers: ["cmd", "shift"], key: "enter" }}
       />
-      <CloseTab tab={tab} onTabClosed={onTabClosed} />
+      <CloseTab tab={tab} onTabsChanged={onTabsChanged} />
       <ActionPanel.Section>
         <Action.CreateQuicklink
           quicklink={{ link: tab.url, name: tab.title, application: "Google Chrome" }}
@@ -68,62 +85,82 @@ function HistoryItemActions({
   title,
   url,
   profile: profileOriginal,
+  onVisit,
+  onResetRanking,
 }: {
   title: string;
   url: string;
   profile: string;
+  onVisit?: () => Promise<void>;
+  onResetRanking?: () => void | Promise<void>;
 }): ReactElement {
   const { openTabInProfile } = getPreferenceValues<Preferences>();
   const [profileCurrent] = useCachedState(CHROME_PROFILE_KEY, DEFAULT_CHROME_PROFILE_ID);
 
+  async function openAndRecordVisit(openBehaviour: SettingsProfileOpenBehaviour): Promise<void> {
+    onVisit?.().catch((error) => console.error("Failed to record bookmark visit:", error));
+    await openNewTab({ url, profileOriginal, profileCurrent, openTabInProfile: openBehaviour });
+  }
+
   return (
     <ActionPanel title={title}>
-      <Action onAction={() => openNewTab({ url, profileOriginal, profileCurrent, openTabInProfile })} title={"Open"} />
+      <Action onAction={() => openAndRecordVisit(openTabInProfile)} title={"Open"} />
       <Action
         title="Open in Guest Window"
         icon={{ source: Icon.Person }}
         onAction={async () => {
+          onVisit?.().catch((error) => console.error("Failed to record bookmark visit:", error));
           await createNewGuestWindowToWebsite(url);
           await closeMainWindow();
         }}
       />
       <ActionPanel.Section title={"Open in profile"}>
         <Action
-          onAction={() =>
-            openNewTab({
-              url,
-              profileOriginal,
-              profileCurrent,
-              openTabInProfile: SettingsProfileOpenBehaviour.ProfileCurrent,
-            })
-          }
+          onAction={() => openAndRecordVisit(SettingsProfileOpenBehaviour.ProfileCurrent)}
           title={"Open in Current Profile"}
           shortcut={Keyboard.Shortcut.Common.Open}
         />
         <Action
-          onAction={() =>
-            openNewTab({
-              url,
-              profileOriginal,
-              profileCurrent,
-              openTabInProfile: SettingsProfileOpenBehaviour.ProfileOriginal,
-            })
-          }
+          onAction={() => openAndRecordVisit(SettingsProfileOpenBehaviour.ProfileOriginal)}
           title={"Open in Original Profile"}
           shortcut={Keyboard.Shortcut.Common.OpenWith}
         />
       </ActionPanel.Section>
       <Action.CopyToClipboard title="Copy URL" content={url} shortcut={{ modifiers: ["cmd"], key: "c" }} />
+      {onResetRanking ? (
+        <ActionPanel.Section>
+          <Action
+            title="Reset Ranking"
+            icon={{ source: Icon.ArrowCounterClockwise }}
+            onAction={onResetRanking}
+            shortcut={{ modifiers: ["ctrl", "shift"], key: "r" }}
+          />
+        </ActionPanel.Section>
+      ) : null}
     </ActionPanel>
   );
 }
 
-function GoToTab(props: { tab: Tab }) {
+/**
+ * The list can outlive changes to Chrome's tabs, so a row may point at a tab that is gone.
+ * Tell the user and refresh the list instead of failing with a generic error.
+ */
+async function handleMissingTab(e: unknown, onTabsChanged?: () => void): Promise<boolean> {
+  if (e instanceof Error && e.message === TAB_NOT_FOUND_MESSAGE) {
+    onTabsChanged?.();
+    await showFailureToast(e, { title: TAB_NOT_FOUND_MESSAGE });
+    return true;
+  }
+  return false;
+}
+
+function GoToTab(props: { tab: Tab; onTabsChanged?: () => void }) {
   async function handleAction() {
     try {
       await setActiveTab(props.tab);
       await closeMainWindow();
     } catch (e) {
+      if (await handleMissingTab(e, props.onTabsChanged)) return;
       if (e instanceof Error) {
         throw new Error("Issue with tab: '" + props.tab.sourceLine + "'\n" + e.message);
       } else {
@@ -135,11 +172,16 @@ function GoToTab(props: { tab: Tab }) {
   return <ActionPanel.Item title="Open Tab" icon={{ source: Icon.Eye }} onAction={handleAction} />;
 }
 
-function CloseTab(props: { tab: Tab; onTabClosed?: () => void }) {
+function CloseTab(props: { tab: Tab; onTabsChanged?: () => void }) {
   async function handleAction() {
-    await closeActiveTab(props.tab);
+    try {
+      await closeActiveTab(props.tab);
+    } catch (e) {
+      if (await handleMissingTab(e, props.onTabsChanged)) return;
+      throw e;
+    }
     await closeMainWindow();
-    props.onTabClosed?.();
+    props.onTabsChanged?.();
   }
 
   return (
@@ -152,12 +194,13 @@ function CloseTab(props: { tab: Tab; onTabClosed?: () => void }) {
   );
 }
 
-function ReloadTab(props: { tab: Tab }) {
+function ReloadTab(props: { tab: Tab; onTabsChanged?: () => void }) {
   async function handleAction() {
     try {
       await reloadTab(props.tab);
       await closeMainWindow();
     } catch (e) {
+      if (await handleMissingTab(e, props.onTabsChanged)) return;
       if (e instanceof Error) {
         throw new Error("Issue with tab: '" + props.tab.sourceLine + "'\n" + e.message);
       } else {
@@ -173,5 +216,35 @@ function ReloadTab(props: { tab: Tab }) {
       onAction={handleAction}
       shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
     />
+  );
+}
+
+function WindowListActions({
+  window,
+  refreshWindowsListOnFailure,
+}: {
+  window: ChromeWindow;
+  refreshWindowsListOnFailure?: () => void;
+}): ReactElement {
+  return (
+    <ActionPanel title={window.title}>
+      <Action
+        title="Focus Window"
+        icon={{ source: Icon.Window }}
+        onAction={async () => {
+          try {
+            await setActiveWindow(window.id);
+            await closeMainWindow();
+          } catch {
+            await showToast({
+              style: Toast.Style.Failure,
+              title: "Failed to focus window",
+              message: "Window may have been closed",
+            });
+            if (refreshWindowsListOnFailure) refreshWindowsListOnFailure();
+          }
+        }}
+      />
+    </ActionPanel>
   );
 }

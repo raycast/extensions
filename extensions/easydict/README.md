@@ -1,408 +1,490 @@
-<p align="center">
-  <img src="https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/Eudic-1671180098.png" height="256">
-  <h1 align="center">Easydict</h1>
-  <h4 align="center"> Easily look up words or translate text. </p>
-<p align="center">🇨🇳 🇺🇸 🇯🇵 🇰🇷 🇫🇷 🇪🇸 🇵🇹 🇮🇹 🇷🇺 🇩🇪 🇸🇦 🇸🇪 🇳🇱 🇷🇴 🇹🇭 🇸🇰 🇭🇺 🇬🇷 🇩🇰 🇫🇮 🇵🇱 🇨🇿 🇹🇷 🇱🇹 🇱🇻 🇺🇦 🇧🇬 🇮🇩 🇲🇾 🇸🇮 🇪🇪 🇻🇳 🇮🇷 🇵🇰 🇹🇱 🇹🇦 🇮🇳 🇵🇭 🇫🇮 🇰🇭 🇱🇦 🇧🇳 🇲🇲 🇳🇴 🇷🇸 🇭🇷 🇲🇳 🇮🇱 </p>
-
+<p align="right">
+  <a href="./README_ZH.md">中文</a> &nbsp;&nbsp;|&nbsp;&nbsp; English
 </p>
 
 <p align="center">
-<a title="Install Easy Dictionary Raycast Extension" href="https://www.raycast.com/isfeng/easydict#install">
-    <img height="64" style="height: 64px" src="https://assets.raycast.com/isfeng/easydict/install_button@2x.png">
-</a>
+  <img src="https://raw.githubusercontent.com/tisfeng/Raycast-Easydict/main/assets/extension-icon.png" width="128" alt="Raycast Easydict icon" />
 </p>
 
-## What is Easydict? [【中文介绍】](https://github.com/tisfeng/Raycast-Easydict/blob/main/docs/README_ZH.md)
+<h1 align="center">Raycast Easydict</h1>
 
-`Easydict` is an easy dictionary, for looking up words or translating text easily. Use it out of the box, automatically detect the input text language, and support [Linguee](https://www.linguee.com/) and [Youdao Dictionary](https://www.youdao.com/), support OpenAI, **🍎 MacOS system translation**, [DeepL](https://www.deepl.com/translator), [Google](https://translate.google.com), [Bing](https://www.bing.com/translator), [Baidu](https://fanyi.baidu.com/), [Tencent](https://fanyi.qq.com/), [Volcano](https://www.volcengine.com/product/machine-translation), [Youdao](https://fanyi.youdao.com/), and [Caiyun](https://fanyi.caiyunapp.com/#/) translation.
+<p align="center">
+  Easily look up words or translate text
+</p>
 
-![easydict-1-1671806758](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/easydict-1-1671806758.png)
+<p align="center">
+  <a title="Install Easy Dictionary Raycast Extension" href="https://www.raycast.com/isfeng/easydict#install">
+    <img width="256" style="width: 256px" src="https://assets.raycast.com/isfeng/easydict/install_button@2x.png" alt="Install Easy Dictionary Raycast Extension" />
+  </a>
+</p>
 
-![OpenAI-Translate-1679670891](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/OpenAI-Translate-1679670891.gif)
+<p align="right">
+  <sup>
+    <em>
+      Originally developed by <a href="https://github.com/tisfeng">tisfeng</a>, currently maintained by
+      <a href="https://github.com/maxchang3">maxchang3</a>.
+    </em>
+  </sup>
+</p>
+
+<p align="center">
+  <a href="#features">Features</a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#configuration">Configuration</a> ·
+  <a href="#integrations">Integrations</a> ·
+  <a href="#supported-languages-and-services">Languages</a>
+</p>
+
+## Overview
+
+**Raycast Easydict** is a clean, easy-to-use, **cross-platform dictionary and translation extension for Raycast** (supporting both macOS and Windows). It brings together traditional dictionaries, multi-engine machine translation, and AI-powered lookups and translation (via Raycast AI or any OpenAI-compatible endpoint) for fast everyday word lookups and text translation.
+
+Beyond quick lookups, Raycast Easydict also doubles as a lightweight language-learning companion: save complete lookup results to favorites for review, inspect Chinese character stroke-order diagrams, or export your favorites to [Anki](https://apps.ankiweb.net/) for spaced-repetition practice.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/easydict-1-1671806758.png" width="49%" />
+  <img src="https://github.com/user-attachments/assets/268ced8a-1ba8-47f4-bee5-bc3af4987c7a" width="49%" />
+</p>
+
+<p>
+  <sup>💡 <b>Looking for a native macOS app?</b> Try the standalone <a href="https://github.com/tisfeng/Easydict">Easydict App</a></sup>
+</p>
 
 ## Features
 
-- [x] Out of the box, easy to look up words or translate text.
-- [x] Automatically detect the input language and automatically query the preferred language.
-- [x] Provide word-rich query information, including basic translation, pronunciation, the types of exams that include the word, multiple parts of speech and explanations, forms and tenses, web translations, and web phrases.
-- [x] Support automatic query selected text, enabled by default.
-- [x] Support screenshot OCR translate.
-- [x] Support to open the [Eudic Dictionary](https://apps.apple.com/us/app/eudic-%E6%AC%A7%E8%B7%AF%E8%AF%8D%E5%85%B8/id434350458?l=zh&mt=12) and quickly look up words, if installed on your Mac.
-- [x] Support automatic playback of word pronunciation. Use `Cmd + S` to play the pronunciation of words manually.
-- [x] Support Youdao Text to Speech(TTS).
-- [x] Support to sort query results manually.
-- [x] Support [Arguments](https://developers.raycast.com/information/lifecycle/arguments).
-- [x] Support [Fallback Commands](https://manual.raycast.com/fallback-commands).
-- [x] Support system proxy.
-- [x] Support Linguee and Youdao Dictionary.
-- [x] Support macOS system translation. (_Please see [How to use 🍎 macOS system translation in Easydict?](https://github.com/tisfeng/Raycast-Easydict/blob/main/docs/How-to-use-macOS%F0%9F%8D%8Esystem-translation-in-Easydict.md)_)
-- [x] Support OpenAI, DeepL, Google, Bing, Baidu, Tencent, Volcano, Youdao, and Caiyun translation.
-- [x] Support 48+ languages.
+**Look up and translate**
 
-**_If you like this extension, please give it a [Star](https://github.com/tisfeng/Raycast-Easydict) ⭐️, thanks!_**
+- 📦 **Out of the box**: Automatically detects input language and selects your preferred target language; supports automatic selected-text lookup (enabled by default) and cross-platform OCR screenshot translation.
+- 🎨 **Rich dictionary results**: Displays translations, phonetics and audio pronunciation, exam tags, parts of speech, tenses and word forms, web phrases, and more.
+- 🌐 **Multiple services in one place**:
+  - **Dictionaries**: Built-in Youdao, Linguee, and Wiktionary dictionaries.
+  - **Machine translation**: Supports DeepLX, Bing, DeepL, Google, Baidu, Volcano, Youdao, Caiyun, and 🍎 Apple System Translation (macOS only).
+  - **🤖 AI lookup and translation**: Works with Raycast AI or any OpenAI-compatible endpoint; dictionary mode generates structured entries for words and terms.
+- 🔊 **Auto pronunciation**: Automatically plays audio when looking up English words, preferring audio bundled with the result and falling back to Youdao pronunciation or system TTS.
 
----
+**Learn and review**
 
-## Recommendation
+- ✍️ **Stroke order**: View Chinese character stroke-order diagrams to aid memorization and writing.
+- ⭐ **Favorite Words**: Save full snapshots of query results for offline browsing and management.
+- 🧠 **Anki integration**: Export saved favorites to [Anki](https://apps.ankiweb.net/) via AnkiConnect for spaced-repetition review.
 
-My other project, [Easydict](https://github.com/tisfeng/Easydict) is a concise and easy-to-use translation dictionary macOS App that allows you to easily and elegantly look up words or translate text, feel free to try it!
+<details>
+<summary><b>Screenshots</b></summary>
 
-**Look up word**
-![iShot_2023-03-17_18.01.22_11zon-1679056100](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/iShot_2023-03-17_18.01.22_11zon-1679056100.jpg)
+**Manage Providers**
 
-**Translate text**
-![iShot_2023-01-28_17.49.53-1674901731](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/iShot_2023-01-28_17.49.53-1674901731.png)
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/bace6248-bf41-4561-88c8-b6ba7e2b7ee2" width="49%" />
+  <img src="https://github.com/user-attachments/assets/bb908545-5a5c-45f7-8712-4e3943dfa243" width="49%" />
+</p>
 
-**Auto select translate**
-![iShot_2023-01-20_11.01.35-1674183779](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/iShot_2023-01-20_11.01.35-1674183779.gif)
+**Favorite Words & Chinese Stroke Order**
 
-**OCR screenshot translate**
-![iShot_2023-01-20_11.26.25-1674185209](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/iShot_2023-01-20_11.26.25-1674185209.gif)
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/f6a39ed5-d3ae-46e5-bb35-d0645c278e15" width="49%" />
+  <img src="https://github.com/user-attachments/assets/81b8154e-8d1b-4d2c-8665-92a3520f91da" width="49%" />
+</p>
 
----
+**Dictionary Details**
 
-### Arguments
+**Youdao Modern Chinese Dictionary**
 
-![arguments-1666060638](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/arguments-1666060638.png)
+<p align="center">
+  <img src="https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/xiaxi-1665674049.png" width="49%" />
+  <img src="https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/yi-1665582552.png" width="49%" />
+</p>
 
-![hello-1666060655](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/hello-1666060655.png)
+**[Linguee Dictionary](https://www.linguee.com/)**
 
-### Youdao Modern Chinese Dict
+| English ↔ Chinese | English ↔ French |
+| --- | --- |
+| ![](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/easydict-3-1666538642.png) | ![](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/easydict-3-1660916319.png) |
+| ![](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/image-20220822170315915-1661158995.png) | ![](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/image-20220822163332948-1661157213.png) |
 
-![xiaxi-1665674049](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/xiaxi-1665674049.png)
+**Show More Details (macOS `Cmd+M` / Windows `Ctrl+M`)**
 
-![yi-1665582552](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/yi-1665582552.png)
+<p align="center">
+  <img src="https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/showMore-1664440735.png" width="49%" />
+  <img src="https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/uk-1666538447.png" width="49%" />
+</p>
 
-![ai](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/ai-1666538579.png)
+**Text Translation**
 
-[艾](https://youdao.com/result?word=%E8%89%BE&lang=en)
+<p align="center">
+  <img src="https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/easydict-5-1663604001.png" width="49%" />
+  <img src="https://github.com/user-attachments/assets/94e8f82d-c7b9-456e-b01f-d291926cfcac" width="49%" />
+</p>
 
-#### ![ai-1665582690](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/ai-1665582690.png)
+</details>
 
-### [Linguee Dictionary](https://www.linguee.com/)：English <--> Chinese
-
-![easydict-3](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/easydict-3-1666538642.png)
-
-#### [float](https://www.linguee.com/english-chinese/search?query=float)
-
-![image-20220822170315915](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/image-20220822170315915-1661158995.png)
-
-### [Linguee Dictionary](https://www.linguee.com/)：English <--> French
-
-![easydict-3](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/easydict-3-1660916319.png)
-
-#### [good](https://www.linguee.com/english-french/search?query=good)
-
-![image-20220822163332948](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/image-20220822163332948-1661157213.png)
-
-### Show More Details（Shortcut `Cmd + M`）
-
-![showMore-1664440735](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/showMore-1664440735.png)
-
-![uk](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/uk-1666538447.png)
-
-### Translation
-
-![easydict-4-1663604001](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/easydict-5-1663604001.png)
-
-![easydict-5-1663604086](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/easydict-6-1663604086.png)
-
-![easydict-6-1666538717](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/easydict-6-1666538717.png)
+> If you find this extension helpful, please consider giving it a [Star](https://github.com/tisfeng/Raycast-Easydict) ⭐️!
 
 ## Installation
 
-[`Easydict`](<(https://www.raycast.com/isfeng/easydict)>) is an extension of Raycast, so you need to install [Raycast](https://www.raycast.com/) first.
+Easydict is an extension for [Raycast](https://www.raycast.com/), so you will need to install Raycast first (available on both macOS and Windows).
 
-> [Raycast](https://www.raycast.com/) is a blazingly fast, totally extendable launcher. Similar to [Alfred](https://www.alfredapp.com/) but it's completely free!
+> [Raycast](https://www.raycast.com/) is a blazingly fast, totally extendable launcher. Like [Alfred](https://www.alfredapp.com/), its core features are completely free.
 
-### Install from Raycast Store
+### Install from the Raycast Store
 
 <a title="Install Easy Dictionary Raycast Extension" href="https://www.raycast.com/isfeng/easydict#install">
-          <img height="64" style="height: 64px" src="https://assets.raycast.com/isfeng/easydict/install_button@2x.png">
+  <img width="256" style="width: 256px" src="https://assets.raycast.com/isfeng/easydict/install_button@2x.png" alt="Install Easy Dictionary Raycast Extension" />
 </a>
 
-### Manually Install
+### Build from Source
+
+Requires Node.js 22.22.2 or later:
 
 ```bash
-git clone https://github.com/tisfeng/Raycast-Easydict.git && cd Raycast-Easydict
+git clone https://github.com/tisfeng/Raycast-Easydict.git
+cd Raycast-Easydict
 
-npm install && npm run dev
+npm install
+npm run dev
 ```
 
----
+## Quick Start
 
-## Advanced
+### Commands
 
-Actually, it works well without you having to do any extra work. The next are advanced documents for those who want to use `Easydict` better or understand how the extension works.
+Once installed, the extension provides 6 commands in Raycast:
 
-![setting-1664441069](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/setting-1664441069.png)
+| Command | Description | Platform |
+| --- | --- | --- |
+| **Search Word** | Main dictionary and translation view; type directly or auto-query selected text | macOS / Windows |
+| **Search Selected Text** | Hotkey-oriented command for back-to-back selection lookups; always starts a fresh query | macOS / Windows |
+| **OCR Translate** | Capture a screen region, recognize text locally with OCR, and translate it | macOS / Windows |
+| **Select OCR Language** | Choose an installed Windows OCR language for OCR Translate | Windows only |
+| **Favorite Words** | Browse and manage saved words offline, and export them to Anki | macOS / Windows |
+| **Manage Providers** | Configure translation and dictionary providers | macOS / Windows |
 
-### Supported Languages
+### Query Selected Text
 
-Currently we support 48 languages: **Chinese-Simplified, Chinese-Traditional, English, Japanese, Korean, French, Spanish, Portuguese, Italian, German, Russian, Arabic, Swedish, Romanian, Thai, Slovak, Dutch, Hungarian, Greek, Danish, Finnish, Polish, Czech, Turkish, Lithuanian, Latvian, Ukrainian, Bulgarian, Indonesian, Malay, Slovenian, Estonian, Vietnamese, Persian, Hindi, Telugu, Tamil, Urdu, Filipino, Khmer, Lao, Bengali, Burmese, Norwegian, Serbian, Croatian, Mongolian, Hebrew.**
+**Query Selected Text Automatically** is enabled by default—opening **Search Word** automatically queries whatever text is selected in the frontmost app.
 
-#### Language Detection
+Depending on your workflow, assign a global hotkey (such as `Cmd+E`) to either command:
 
-Currently, we support 5 language detection APIs, including Baidu, Tencent, Volcano, Apple and Bing. Apple language detection is a macOS feature, but you need to install a shortcut to use it.
+- **Assign to Search Word**: Select text and press your hotkey to look it up—great for occasional single lookups.
+- **Assign to Search Selected Text** *(recommended for consecutive lookups)*: Reads the selection before Raycast takes focus and always replaces any search that is still open, whereas re-invoking **Search Word** while it is open may simply return to the previous search. If nothing is selected, it reopens the last query and restores any manually chosen target language (retained for 30 minutes; cleared when you clear the search bar, or with **Clear Query Cache** when caching is enabled).
 
-Considering user privacy, only Bing language detection is enabled by default (no App Key is required, and no user personal data is recorded!) Other language detection APIs are enabled only when the corresponding translation feature is enabled. Note, however, that in general, the more language detection APIs are enabled, the more accurate the text will be and the faster the response time will be.
+### Shortcuts
 
-Details of the languages supported by each language detection service are as follows:
+| Action | View | macOS | Windows |
+| --- | --- | --- | --- |
+| Add / Remove from Favorites | Search Word | `Cmd+.` | `Ctrl+.` |
+| Show More Details | Search Word | `Cmd+M` | `Ctrl+M` |
+| Open Current Service in Browser (`Open in …`) | Search Word | `Cmd+O` | `Ctrl+O` |
+| Read Query Text / Read Word | Search Word / Favorite Words | `Cmd+R` | `Ctrl+R` |
+| Read Result Text | Search Word | `Cmd+Shift+R` | `Ctrl+Shift+R` |
+| Requery All Services | Search Word | `Cmd+Option+R` | `Ctrl+Alt+R` |
+| Add to Anki | Favorite Words | `Cmd+Option+A` | `Ctrl+Shift+A` |
+| Move Up / Move Down | Manage Providers | `Cmd+Option+Up/Down` | `Ctrl+Alt+Up/Down` |
 
-| Languages             | Bing | 🍎 Apple | Baidu | Volcano | Tencent |
-| :-------------------- | :--: | :------: | :---: | :-----: | :-----: |
-| Chinese (Simplified)  |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |
-| Chinese (Traditional) |  ✅  |    ❌    |  ❌   |   ✅    |   ❌    |
-| English               |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |
-| Japanese              |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |
-| Korean                |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |
-| French                |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |
-| Spanish               |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |
-| Portuguese            |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |
-| Italian               |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |
-| German                |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |
-| Russian               |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |
-| Arabic                |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Swedish               |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Romanian              |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Thai                  |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |
-| Slovak                |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Dutch                 |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Hungarian             |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Greek                 |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Danish                |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Finnish               |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Polish                |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Czech                 |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Turkish               |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |
-| Lithuanian            |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Latvian               |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Ukrainian             |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Bulgarian             |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Indonesian            |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |
-| Malay                 |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |
-| Slovenian             |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Estonian              |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Vietnamese            |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |
-| Persian               |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Hindi                 |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Telugu                |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Tamil                 |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Urdu                  |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Filipino              |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Khmer                 |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Lao                   |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Bengali               |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Burmese               |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Georgian              |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Serbian               |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Croatian              |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Mongolian             |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
-| Hebrew                |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |
+## Configuration
 
-#### Dictionary
+Easydict works out of the box. You can customize the following options in **Extension Settings** or **Manage Providers** as needed.
 
-##### Youdao Dictionary
+### Preferred Languages and Target Language
 
-Support 5 languages, (Chinese), English, French, Japanese, Korean.
+Extension Settings provides two language preferences—**First Language** (defaults to Simplified Chinese) and **Second Language** (defaults to English)—which must be set to different languages. Together, they control:
 
-##### Linguee Dictionary
+- **More accurate language detection**: During automatic detection, First Language and Second Language are prioritized together as a pair over other languages, without strictly ranking First ahead of Second. For example, the English word `heel` is sometimes misidentified as Dutch; if English is one of your preferred languages, it will be recognized as English instead.
+- **Automatic target language selection**: **Second Language** is used as the default target language; if the detected source language is your Second Language, **First Language** is used instead.
+  - With the default settings (Simplified Chinese / English): Chinese → English, English → Simplified Chinese, and other languages such as Japanese or French → English.
+- **Manual target language override**: Enable **Show Select Target Language** (off by default) in Extension Settings to temporarily pick another target language from the action panel.
 
-Support 19 languages, (Chinese, Japanese, Russian), English, French, Spanish, Portuguese, Italian, German, Swedish, Romanian, Slovak, Dutch, Hungarian, Greek, Danish, Finnish, Polish, Czech.
+### Providers and AI Services
 
-#### Translation
+Run **Manage Providers** to configure translation and dictionary providers:
 
-Currently, we support DeepL, Google, Bing, 🍎 Apple, Baidu, Tencent, Volcano, Youdao and Caiyun translation, total 9 translation services.
+- **Ordering and enabling services**: Use **Move Up** / **Move Down** to reorder any service, and enable or disable dictionary and translation services directly in **Manage Providers**. For built-in services, changes made here override the corresponding checkbox in Extension Settings (marked with `*` on the status tag)—use **Follow Extension Settings** to clear the override. API keys and other built-in service options are still configured in Extension Settings.
+- **Connecting AI providers**: Supports **Raycast AI** and any **OpenAI-compatible endpoint**. Built-in presets cover popular providers (OpenAI, Gemini, DeepSeek, OpenRouter, SiliconFlow, Zhipu GLM, Kimi, MiniMax, Xiaomi MiMo, and more)—pick a preset, add your API key, and adjust the model if needed. Missing your provider? See the [contribution guide](https://github.com/tisfeng/Raycast-Easydict/blob/main/docs/development/adding-ai-provider.md).
+- **AI dictionary mode**: Set **Word & Term Results** to either **Plain Translation** or **AI-Generated Dictionary Entry**. Dictionary mode builds a structured entry for words and terms (phonetics, definitions, examples, and word forms) while translating longer text normally. Because it produces structured output, responses can be slower and may occasionally require a retry.
 
-Google and DeepL translations will use the system proxy by default. (DeepL works without a proxy, but sometimes requests time out)
+<details>
+<summary><b>Legacy settings migration (versions prior to v3.2.0)</b></summary>
 
-> Note ⚠️: Since the Chinese version of Google Translate is currently unavailable, you can only use the international version, so you need to use a proxy to use Google Translate.
-
-Supported translation languages:
-
-| Languages             | Youdao | DeepL | Google | Bing | 🍎 Apple | Baidu | Volcano | Tencent | Caiyun |
-| :-------------------- | :----: | :---: | :----: | :--: | :------: | :---: | :-----: | :-----: | :----: |
-| Chinese (Simplified)  |   ✅   |  ✅   |   ✅   |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |   ✅   |
-| Chinese (Traditional) |   ✅   |  ⚠️   |   ✅   |  ✅  |    ⚠️    |  ✅   |   ✅    |   ✅    |   ⚠️   |
-| English               |   ✅   |  ✅   |   ✅   |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |   ✅   |
-| Japanese              |   ✅   |  ✅   |   ✅   |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |   ✅   |
-| Korean                |   ✅   |  ❌   |   ✅   |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |   ❌   |
-| French                |   ✅   |  ✅   |   ✅   |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |   ❌   |
-| Spanish               |   ✅   |  ✅   |   ✅   |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |   ❌   |
-| Portuguese            |   ✅   |  ✅   |   ✅   |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |   ❌   |
-| Italian               |   ✅   |  ✅   |   ✅   |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |   ❌   |
-| German                |   ✅   |  ✅   |   ✅   |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |   ❌   |
-| Russian               |   ✅   |  ✅   |   ✅   |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |   ❌   |
-| Arabic                |   ✅   |  ❌   |   ✅   |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |   ❌   |
-| Swedish               |   ✅   |  ✅   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Romanian              |   ✅   |  ✅   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Thai                  |   ✅   |  ❌   |   ✅   |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |   ❌   |
-| Slovak                |   ✅   |  ✅   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Dutch                 |   ✅   |  ✅   |   ✅   |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Hungarian             |   ✅   |  ✅   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Greek                 |   ✅   |  ✅   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Danish                |   ✅   |  ✅   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Finnish               |   ✅   |  ✅   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Polish                |   ✅   |  ✅   |   ✅   |  ✅  |    ✅    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Czech                 |   ✅   |  ✅   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Turkish               |   ✅   |  ✅   |   ✅   |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |   ❌   |
-| Lithuanian            |   ✅   |  ✅   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Latvian               |   ✅   |  ✅   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Ukrainian             |   ✅   |  ✅   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Bulgarian             |   ✅   |  ✅   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Indonesian            |   ✅   |  ✅   |   ✅   |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |   ❌   |
-| Malay                 |   ✅   |  ❌   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ✅    |   ❌   |
-| Slovenian             |   ✅   |  ✅   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Estonian              |   ✅   |  ✅   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Vietnamese            |   ✅   |  ❌   |   ✅   |  ✅  |    ✅    |  ✅   |   ✅    |   ✅    |   ❌   |
-| Persian               |   ✅   |  ❌   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Hindi                 |   ✅   |  ❌   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ✅    |   ❌   |
-| Telugu                |   ✅   |  ❌   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Tamil                 |   ✅   |  ❌   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Urdu                  |   ✅   |  ❌   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Filipino              |   ✅   |  ❌   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Khmer                 |   ✅   |  ❌   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Lao                   |   ✅   |  ❌   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Bengali               |   ✅   |  ❌   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Burmese               |   ✅   |  ❌   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Norwegian             |   ✅   |  ❌   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Serbian               |   ✅   |  ❌   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Croatian              |   ✅   |  ❌   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Mongolian             |   ✅   |  ❌   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-| Hebrew                |   ✅   |  ❌   |   ✅   |  ✅  |    ❌    |  ✅   |   ✅    |   ❌    |   ❌   |
-
-> Note: ⚠️ means the translation of source language to Traditional Chinese is not supported, such as DeepL. If you enter Traditional Chinese for translation, it will be treated as Simplified Chinese.
-
-### Preferred Languages
-
-The default preferred languages are simplified Chinese and English. You can change them according to your preferences.
-
-Preference language has two main functions:
-
-<details><summary> First, it improves the accuracy of automatic detection of input text language. </summary>
-
-<p>
-
-Preference language will be given priority in order during automatic detection. This is because some words may represent multiple languages at the same time, and the automatic detection program cannot work as expected. In most cases, the automatic detection of input text is very useful, except for very few special cases. For example, the English word `heel` will be automatically recognized into Dutch by Youdao translation, and then the translation results are not what we expect. At this time, if your `Easydict` preferred language contains English, it will be recognized into English first and translated correctly.
-
-</p>
+- OpenAI and Gemini fields labeled **Legacy** in Extension Settings are retained only for migration or manual import and are no longer queried directly.
+- Legacy settings with an API key migrate automatically the next time you open **Search Word**, **Search Selected Text**, **OCR Translate**, or **Manage Providers**, preserving connection settings, enabled state, and provider order.
+- Choosing **Add from Legacy OpenAI/Gemini Settings…** in **Manage Providers** creates a separate AI provider copy from the old fields (initially disabled—enable it after saving). Editing or deleting it does not modify the legacy settings.
 
 </details>
 
-<details><summary> Second, it is used to confirm your target translation language.  </summary>
+### Built-in Service Setup
 
-<p>
+Here is an overview of the default state and API key requirements for all built-in services:
 
-For example, if you input a sentence arbitrarily, it will be translated into the first preferred language. If the automatically recognized language is the same as your first preferred language, it will be automatically translated into the second preferred language.
+| Service | Type | Enabled by Default | API Key | Notes |
+| --- | --- | --- | --- | --- |
+| Youdao Dictionary | Dictionary | ✅ | Not required | Simplified Chinese ↔ English, French, Japanese, Korean |
+| Linguee Dictionary | Dictionary | ✅ | Not required | Bilingual definitions and examples across 19 languages |
+| Wiktionary Dictionary | Dictionary | ❌ | Not required | Powered by English Wiktionary; great for less common pairs |
+| DeepLX | Translation | ✅ | Not required | Free DeepL translation endpoint |
+| Bing Translate | Translation | ✅ | Not required | Supports switching **Bing Host** in Extension Settings |
+| Google Translate | Translation | ❌ | Not required | Requires a system proxy in mainland China |
+| Youdao Translate | Translation | ❌ | Not required | Web endpoint; Simplified Chinese ↔ selected languages only |
+| 🍎 Apple System Translation | Translation | ❌ | Not required | macOS only; requires a one-time Shortcuts setup |
+| Caiyun Translate | Translation | ❌ | Optional (built-in test token) | Ready to try; [apply for your own token](https://bobtranslate.com/service/translate/caiyun.html) for regular use |
+| DeepL | Translation | ❌ | Required | [Apply for a DeepL API Key](https://www.deepl.com/pro-api); supports custom **DeepL API URL** |
+| Baidu Translate | Translation | ❌ | Required | [Apply for App ID and App Secret](https://bobtranslate.com/service/translate/baidu.html) |
+| Volcano Translate | Translation / Detection | ❌ | Required | [Apply for Access Key](https://bobtranslate.com/service/translate/volcengine.html) |
 
-</p>
+> **Tip**: Caiyun Translate's built-in official test token is shared and rate-limited, so it may slow down or fail under heavy use. If you rely on it regularly, apply for your own key and set it in Extension Settings. Check each provider's website for current free-tier quotas.
 
-</details>
+### Auto-Play Word Pronunciation
 
-### Automatic Query Selected Text
+**Play Word Pronunciation Automatically** is enabled by default and works as follows:
 
-<details><summary> Automatic query selected text of the frontmost application, this option is turned on by default. </summary>
+- Audio plays automatically only when the query is recognized as an English word or phrase (such as `good` or `look for`). Use **Read Query Text** to manually read any other input.
+- **Audio fallback chain**: Prefers audio returned with the lookup result (from Youdao, Linguee, or Wiktionary); falls back to Youdao dictionary audio for English words without bundled audio, and to system TTS (macOS `say` / Windows Speech Synthesis) for other languages.
+- When reading long text with system TTS, speech is truncated to the first 40 characters.
 
-<p>
+### Query Cache
 
-In order to better match the automatic selected text feature, it is a good idea to set a hotkey for `Easydict`, such as `Cmd` + `E`, so that after selected the text, you can directly query words through the hotkey, which is very smooth and elegant.
+Two independent local cache settings are available, both set to **Off** by default:
 
-</p>
+- **Query Cache**: Controls caching for built-in dictionary and machine translation results.
+- **AI Query Cache**: Controls caching for AI translations and AI-generated dictionary entries.
 
-</details>
+**Modes and retention**
 
-### Automatic Play Query Word Pronunciation
+- **Off**: Do not cache results.
+- **Words Only**: Cache only inputs identified as words or phrases.
+- **All Text**: Cache all inputs, including sentences and longer text.
+- **Expiration**: Built-in dictionary results are kept for up to **7 days**; machine translations, AI results, and confirmed language detection results are kept for up to **24 hours**.
+- Language detection does not have a separate switch: confirmed detection results are cached whenever either cache setting permits caching the current input, and are not cached when both are **Off**.
 
-<details><summary> Automatically play the word audio after querying the word, turned on by default. </summary>
+**Managing cached results**
 
-<p>
+Cached results display a clock icon and can be controlled from the action panel:
 
-Note that when this option is started, the voice will be played only when the query is judged to be `is_Word` and in English, e.g. `good`, `look for`, etc. For other queries, the voice can be played with the shortcut `Cmd + S`.
+- **Requery All Services**: Bypass existing cache, run fresh language detection, and query all enabled services.
+- **Regenerate AI Result**: Regenerate output for the currently selected AI provider without affecting other services.
+- **Clear Query Cache**: Clear cached dictionary, translation, AI, and language detection entries (shown only when at least one cache setting is enabled).
 
-The content of playing voice: English words are pronounced by the online Youdao dictionary first, and other words are pronounced by the TTS service of Youdao translation. For long text playback, use the say command.
-
-</p>
-
-</details>
-
-Use `Cmd + S` to play the pronunciation of words manually.
-
-![beauty](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/beauty-1660917383.png)
-
-### Select Target Language
-
-<details><summary> Specify the target language. This option is turned off by default. </summary>
-
-<p>
-
-By default, the extension will automatically select the preferred language as the target translation language. However, sometimes if you want to manually specify a language as the target language, you can turn on this option in the preferences and then you can temporarily select another target language in the action panel.
-
-</p>
-
-</details>
-
-### Sort Query Results Manually
-
-<details> <summary> You can sort query results by your preference, default is Youao Dictionary, Linguee Dictionary, DeepL, Google, Bing, Apple, Baidu, Tencent, Volcano, Youdao, Caiyun. </summary>
-
-<p>
-
-Name case are insensitive, use comma to separate. Example: `youdao dictionary, linguee dictionary, deepl, google, bing, apple, baidu, tencent, volcano, youdao, caiyun`.
-You can also specify a part of the sort, for example: `youdao dictionary, apple, tencent`，the actual sort is: `youdao dictionary, apple, tencent, linguee dictionary, deepl, google, bing, baidu, volcano, youdao, caiyun`.
-
-> Note: This sort is the overall sort, if a translation service is not enabled, the sort will be automatically ignored.
-
-</p>
-
-</details>
-
-### 🍎 Apple Translate
-
-`Easydict` support MacOS system translate, for more information, please see [How to use macOS Apple System Translation in Easydict?](https://github.com/tisfeng/Raycast-Easydict/blob/main/docs/How-to-use-macOS%F0%9F%8D%8Esystem-translation-in-Easydict.md)
+Fresh results obtained via requery or regeneration automatically replace cached entries when permitted by the active cache mode.
 
 ### System Proxy
 
-When this feature is turned on, `Easydict` will try to get the Mac system agent, and if successful, all subsequent network requests will be sent through the system agent. It is disabled by default. This feature is intended to counter IP blocking (some services such as Linguee have frequency restrictions on IPs), **but it can slow down the response time to requests, so please enable it only when needed. **
+Easydict does not have its own proxy toggle—all network requests follow Raycast's global proxy setting.
 
-> Note ⚠️: Please don't turn on `Use System Proxy` while using the developer tools with MitM, otherwise some service requests will report certificate errors, for example: https://github.com/tisfeng/Raycast-Easydict/issues/18 .
+To route traffic through your system proxy, open **Raycast → Settings → Advanced → Connection** and enable **Use System Proxy Settings**. This is useful for accessing Google Translate in mainland China or working around IP rate limits on services like Linguee.
 
-### Use with PopClip
+> Enabling a proxy can add network latency, so turn it on only when needed.
 
-You need to install [PopClip](https://pilotmoon.com/popclip/) first, then add a shortcut key for `Easydict`, such as `Cmd + E`, then you can open `Easydict` quickly with `PopClip`!
+### Windows OCR Language
 
-Usage: Select the following code block, `PopClip` will show "Install Easydict", just click it.
+On Windows, **OCR Translate** uses the built-in Windows OCR engine and relies on OCR language packs installed on your system:
 
+- Run **Select OCR Language** to inspect installed OCR languages and pin a specific language.
+- The default **Automatic (Windows profile)** option initializes the engine with the first OCR-capable language in your Windows language list.
+- To recognize additional languages, install the corresponding language packs in **Windows Settings → Time & language → Language & region**.
+
+This command applies to Windows only and does not affect macOS (macOS uses the Apple Vision framework with automatic language detection).
+
+## Integrations
+
+### Anki
+
+Export saved favorites to [Anki](https://apps.ankiweb.net/) via the [AnkiConnect](https://ankiweb.net/shared/info/2055492159) add-on (code `2055492159`) for spaced-repetition review.
+
+- **Adding cards**: Keep Anki open, then select **Add to Anki** (macOS `Cmd+Option+A` / Windows `Ctrl+Shift+A`) or **Add All to Anki** from the action menu in **Favorite Words**. If Anki is closed, words are still saved to Favorites and can be sent later with **Add All to Anki**.
+- **Card fields**: The front contains the word, phonetics, and audio (saved pronunciation is downloaded into Anki and auto-plays); the back contains translations and dictionary definitions. Words already in the deck are skipped automatically, and removing a favorite never deletes its Anki card so your review history stays intact.
+
+**Anki settings**
+
+- **Add Favorites to Anki Automatically**: Automatically send words to Anki when favorited (off by default).
+- **Anki Deck**: Destination deck name (defaults to `Easydict`); created automatically along with an `Easydict` note type on first use.
+- **AnkiConnect URL**: Endpoint for the AnkiConnect add-on (defaults to `http://127.0.0.1:8765`); update this if AnkiConnect uses a custom port or runs on another machine.
+
+### PopClip (macOS only)
+
+Install [PopClip](https://pilotmoon.com/popclip/) and assign a hotkey (for example `Cmd+E`) to **Search Word** (or **Search Selected Text**) to trigger Easydict directly from the PopClip popup.
+
+Select the snippet below and click **Install "Easydict"** in PopClip:
+
+```yaml
+# popclip
+name: Easydict
+icon: search E
+key combo: command E
 ```
-  # popclip
-  name: Easydict
-  icon: search E
-  key combo: command E
-```
 
-> Ref: https://github.com/pilotmoon/PopClip-Extensions#extension-snippets-examples
+> Reference: [PopClip Extension Snippets Examples](https://github.com/pilotmoon/PopClip-Extensions#extension-snippets-examples)
+
+### Eudic
+
+If [Eudic](https://www.eudic.net/v4/en/app/eudic) is installed on your computer, an **Open in Eudic App** action appears in the result action menu to open the current word in Eudic (supported on macOS and Windows; Windows requires Eudic to register the `eudic://` URL protocol).
+
+To make it the primary action instead of **Copy Text**, enable **Show Open in Eudic First** in Extension Settings.
+
+## Supported Languages and Services
+
+<!-- automd:easydictLanguages locale="en" -->
+
+Currently we support 49 languages: **Simplified Chinese, Traditional Chinese, English, Japanese, Korean, French, Spanish, Portuguese, Italian, German, Russian, Arabic, Swedish, Romanian, Thai, Slovak, Dutch, Hungarian, Greek, Danish, Finnish, Polish, Czech, Turkish, Lithuanian, Latvian, Ukrainian, Bulgarian, Indonesian, Malay, Slovenian, Estonian, Vietnamese, Persian, Hindi, Telugu, Tamil, Urdu, Filipino, Khmer, Lao, Bangla, Burmese, Norwegian, Georgian, Serbian, Croatian, Mongolian, Hebrew.**
+
+<!-- /automd -->
+
+### Language Detection
+
+Easydict uses Bing, Baidu, and Volcano for remote language detection, with Franc as a local fallback:
+
+- **Bing** and **Baidu** are enabled by default; **Volcano** can be enabled in Extension Settings (requires an Access Key).
+- **Detect Language Speed First** is enabled by default and returns early as soon as a preferred language is matched. Turning it off waits for cross-checks across more services for higher accuracy, at the cost of extra latency.
+
+<details>
+<summary>Show language detection support matrix (49 languages)</summary>
+
+<!-- automd:easydictDetectionTable locale="en" -->
+
+| Languages | Bing | Baidu | Volcano |
+| - | - | - | - |
+| Simplified Chinese | ✅ | ✅ | ✅ |
+| Traditional Chinese | ✅ | ✅ | ✅ |
+| English | ✅ | ✅ | ✅ |
+| Japanese | ✅ | ✅ | ✅ |
+| Korean | ✅ | ✅ | ✅ |
+| French | ✅ | ✅ | ✅ |
+| Spanish | ✅ | ✅ | ✅ |
+| Portuguese | ✅ | ✅ | ✅ |
+| Italian | ✅ | ✅ | ✅ |
+| German | ✅ | ✅ | ✅ |
+| Russian | ✅ | ✅ | ✅ |
+| Arabic | ✅ | ✅ | ✅ |
+| Swedish | ✅ | ✅ | ✅ |
+| Romanian | ✅ | ✅ | ✅ |
+| Thai | ✅ | ✅ | ✅ |
+| Slovak | ✅ | ✅ | ✅ |
+| Dutch | ✅ | ✅ | ✅ |
+| Hungarian | ✅ | ✅ | ✅ |
+| Greek | ✅ | ✅ | ✅ |
+| Danish | ✅ | ✅ | ✅ |
+| Finnish | ✅ | ✅ | ✅ |
+| Polish | ✅ | ✅ | ✅ |
+| Czech | ✅ | ✅ | ✅ |
+| Turkish | ✅ | ✅ | ✅ |
+| Lithuanian | ✅ | ✅ | ✅ |
+| Latvian | ✅ | ✅ | ✅ |
+| Ukrainian | ✅ | ✅ | ✅ |
+| Bulgarian | ✅ | ✅ | ✅ |
+| Indonesian | ✅ | ✅ | ✅ |
+| Malay | ✅ | ✅ | ✅ |
+| Slovenian | ✅ | ✅ | ✅ |
+| Estonian | ✅ | ✅ | ✅ |
+| Vietnamese | ✅ | ✅ | ✅ |
+| Persian | ✅ | ✅ | ✅ |
+| Hindi | ✅ | ✅ | ✅ |
+| Telugu | ✅ | ✅ | ✅ |
+| Tamil | ✅ | ✅ | ✅ |
+| Urdu | ✅ | ✅ | ✅ |
+| Filipino | ✅ | ✅ | ✅ |
+| Khmer | ✅ | ✅ | ✅ |
+| Lao | ✅ | ✅ | ✅ |
+| Bangla | ✅ | ✅ | ✅ |
+| Burmese | ✅ | ✅ | ✅ |
+| Norwegian | ✅ | ✅ | ✅ |
+| Georgian | ✅ | ✅ | ✅ |
+| Serbian | ✅ | ✅ | ✅ |
+| Croatian | ✅ | ✅ | ✅ |
+| Mongolian | ✅ | ❌ | ✅ |
+| Hebrew | ✅ | ✅ | ✅ |
+
+<!-- /automd -->
+
+</details>
+
+### Dictionaries
+
+- **Youdao Dictionary**: Supports Simplified Chinese ↔ English, French, Japanese, and Korean. Does not support Traditional Chinese or direct lookups between non-Chinese languages.
+- **Linguee Dictionary**: Supports 19 languages—Chinese, Japanese, and Russian pair only with English, while the remaining 16 languages (English, French, Spanish, Portuguese, Italian, German, Swedish, Romanian, Slovak, Dutch, Hungarian, Greek, Danish, Finnish, Polish, and Czech) can be looked up freely between one another.
+- **Wiktionary Dictionary**: Free, keyless dictionary backed by [English Wiktionary](https://en.wiktionary.org/) (off by default; enable it in Extension Settings). Displays English definitions for non-English words and target-language translations for English words, including parts of speech, IPA pronunciation, recorded audio, word forms, and examples—handy for language pairs not covered by Linguee.
 
 ### Translation Services
 
-For easy to use, we provide some built-in translation APIs appid and appkey, but these Services have request frequency limits. If many people use them at the same time, it is likely to slow down or even stop. Therefore, for a better use experience, you'd better apply for a dedicated appid and appkey, and then replace the built-in services on the Preferences page.
+Easydict includes DeepLX, Bing, DeepL, Google, Baidu, Volcano, Youdao, Caiyun, and macOS-only 🍎 Apple System Translation, and lets you add AI services such as Raycast AI, OpenAI, Gemini, and DeepSeek in **Manage Providers**.
 
-Don't worry, these translation services have free quotas. Generally speaking, personal use is enough.
+See [Built-in Service Setup](#built-in-service-setup) for API keys and defaults, and [System Proxy](#system-proxy) for proxy configuration.
 
-The following application tutorial is from [`Bob`](https://bobtranslate.com/guide/advance/service.html). Follow the tutorial and you should be able to complete the application soon.
+> **Google Translate**: The China site (`translate.google.cn`) is no longer available and requests now use the international endpoint (`translate.google.com`), which requires a system proxy in mainland China.
+>
+> **🍎 Apple System Translation**: macOS only; requires a one-time setup in the Shortcuts app. See [How to use macOS Apple System Translation in Easydict?](https://github.com/tisfeng/Raycast-Easydict/blob/main/docs/How-to-use-macOS%F0%9F%8D%8Esystem-translation-in-Easydict.md).
 
-- [Youdao Translate](https://bobtranslate.com/service/translate/youdao.html)： Select `text translation` and `speech synthesis`. (You will receive ¥50 experience fund)
-- [Baidu Translate](https://bobtranslate.com/service/translate/baidu.html)
+<details>
+<summary>Show translation service support matrix (49 languages)</summary>
 
-- [Tencent Translate](https://bobtranslate.com/service/translate/tencent.html)
+<!-- automd:easydictTranslationTable locale="en" -->
 
-- [Volcano Translate](https://bobtranslate.com/service/translate/volcengine.html)
+| Languages | Youdao | DeepL | DeepLX | Google | Bing | 🍎 Apple | Baidu | Volcano | Caiyun |
+| - | - | - | - | - | - | - | - | - | - |
+| Simplified Chinese | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Traditional Chinese | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| English | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Japanese | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Korean | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| French | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Spanish | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Portuguese | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Italian | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| German | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Russian | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Arabic | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Swedish | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Romanian | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Thai | ✅ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Slovak | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Dutch | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Hungarian | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Greek | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Danish | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Finnish | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Polish | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Czech | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Turkish | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Lithuanian | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Latvian | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Ukrainian | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Bulgarian | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Indonesian | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Malay | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Slovenian | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Estonian | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Vietnamese | ❌ | ❌ | ❌ | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Persian | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Hindi | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Telugu | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Tamil | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Urdu | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Filipino | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Khmer | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Lao | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Bangla | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Burmese | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Norwegian | ❌ | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Georgian | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Serbian | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Croatian | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
+| Mongolian | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ | ❌ | ✅ | ❌ |
+| Hebrew | ❌ | ❌ | ❌ | ✅ | ✅ | ❌ | ✅ | ✅ | ❌ |
 
-- [Caiyun Translate](https://bobtranslate.com/service/translate/caiyun.html)
+<!-- /automd -->
 
-- [DeepL](https://www.deepl.com/translator)
+</details>
 
-![A2ECFJ-1664270926](https://raw.githubusercontent.com/tisfeng/ImageBed/main/uPic/A2ECFJ-1664270926.png)
+> **Youdao Translate**: Supports Simplified Chinese ↔ English, Japanese, Korean, French, German, Russian, Spanish, Italian, Arabic, Dutch, and Thai only; Traditional Chinese is not supported.
+>
+> **Baidu Translate**: Some less common languages require an enterprise-verified premium plan. If a request fails, check the [official Baidu language list](https://ai.baidu.com/ai-doc/MT/4kqryjku9).
 
 ## Acknowledgements
 
-- This project is inspired by [raycast-Parrot](https://github.com/Haojen/raycast-Parrot) and [Bob](https://github.com/ripperhe/Bob), and the first version is based on [raycast-Parrot](https://github.com/Haojen/raycast-Parrot). `Easydict` has improved many UI displays, added more practical features, deleted some complex or inappropriate operations, and made a lot of optimization && improvements on the original project.
-- OCR Translate feature refers to [ScreenOCR](https://github.com/raycast/extensions/tree/d0cb79de95d41891d8ca0568a60db67aefa5806b/extensions/screenocr/), thanks to [aidevjoe](https://github.com/aidevjoe)'s PR [feat: add OCR recognition](https://github.com/tisfeng/Raycast-Easydict/pull/41).
+- Inspired by [raycast-Parrot](https://github.com/Haojen/raycast-Parrot) and [Bob](https://github.com/ripperhe/Bob), with its initial version built on top of [raycast-Parrot](https://github.com/Haojen/raycast-Parrot). Easydict refines the UI, adds practical features, removes unnecessary complexity, and heavily optimizes performance.
+- OCR Translate draws inspiration from [ScreenOCR](https://github.com/raycast/extensions/tree/main/extensions/screenocr):
+  - Special thanks to [@aidevjoe](https://github.com/aidevjoe) for the original macOS implementation ([#41](https://github.com/tisfeng/Raycast-Easydict/pull/41)).
+  - Special thanks to [@duckieeeduck](https://github.com/duckieeeduck) for the original Windows implementation ([raycast/extensions#30884](https://github.com/raycast/extensions/pull/30884)).
+
+<p align="center">
+  <a href="https://github.com/tisfeng/Raycast-Easydict/graphs/contributors">
+    <img src="https://contrib.rocks/image?repo=tisfeng/Raycast-Easydict" alt="Contributors" />
+  </a>
+</p>

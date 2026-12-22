@@ -1,5 +1,74 @@
 # Claude Usage (ccusage) Changelog
 
+## [Add Usage Limits (Compact) widget] - 2026-12-21
+
+### Added
+
+- Usage Limits (Compact) widget that lists each limit as one line with a pie, the time until reset, and the percent, so even the smallest card shows the 5-hour and 7-day limits together. It follows the Usage Display Mode preference and uses the same yellow and red as the Usage Limits widget. A Click Action setting picks what clicking a row opens: the Claude Usage command (the default), your usage page in the Claude app or on Claude.ai, the Claude app, or a refresh of the limits. While extra usage is turned on, its spend against the monthly limit takes the title row's place as the last line.
+
+## [Add Usage Limits widget] - 2026-12-11
+
+### Added
+
+- Usage Limits widget that shows the 5-hour, 7-day, and per-model limits as gauges, with the time until each resets. It follows the Usage Display Mode preference and turns yellow at 70% and red at 90% used.
+
+## [Add Token Usage widget] - 2026-12-11
+
+### Added
+
+- Token Usage widget that charts Claude Code total tokens, cost, input, output, and cache tokens over a chosen period (7, 14, 30, or 90 days, default 7), with each chart's total for the period
+
+### Changed
+
+- Token counts show billions and trillions as `B` and `T`
+- Updated to `@raycast/api` 2.16
+
+## [Fix Today's Usage showing an earlier day] - 2026-12-03
+
+### Fixed
+
+- Today's Usage no longer shows the last day you used Claude Code as today when there is no usage yet today ([#25159](https://github.com/raycast/extensions/issues/25159))
+
+## [Support plans without a 5-hour limit] - 2026-11-04
+
+### Fixed
+
+- Usage limits load again on plans that no longer have a 5-hour limit. The 5-hour rows are hidden, and the menu bar title, pie icon, time remaining, and `{usageLimit}` placeholder fall back to the 7-day limit.
+- A limit window or `limits` entry that is missing or in an unexpected format no longer blocks the others from showing.
+- When no limit window can be read, the error shows the actual problem and the response's structure (keys and types only) instead of always suggesting `claude login`.
+
+## [Fix loading and add section preferences] - 2026-10-18
+
+### Fixed
+
+- Share summary and session requests across views to avoid duplicate scans and timeouts on large histories.
+- Cache compact session results while preserving model totals from the full history. Reuse fresh reports across launches and keep cached data visible when a refresh fails.
+- Show completed summaries while session details are still loading, and distinguish loading from empty results.
+
+### Added
+
+- Main-command preferences to show or hide each section. Reports and refresh timers run only when a visible section needs them.
+- A This Month section after This Week, with monthly totals and comparisons.
+
+## [Fix npx failure with missing npm prefix and surface CLI errors] - 2026-09-07
+
+### Fixed
+
+- Only set `npm_config_prefix` to `~/.npm-global` when that directory exists — pointing npm at a missing prefix made npx fail with ENOENT on nvm/Homebrew installs, breaking every command
+- Report the actual failure reason (spawn error, exit code, signal, or timeout, with stderr) when the ccusage CLI fails, instead of a misleading "No output received"
+
+## [Fable support and per-model limits] - 2026-08-29
+
+### Added
+
+- **Frontier model tier:** Model Statistics now groups Fable into a Frontier tier above Premium, so its higher per-token pricing stays separate from Opus. Tiers also render in a fixed order rather than in whatever order the models arrive.
+- **Per-model limits everywhere:** The Usage Limits detail view and the `get-usage-limits` AI tool now show per-model windows alongside the 5-hour and 7-day totals. Previously these appeared only in the menu bar.
+
+### Changed
+
+- Per-model limits are read from the usage endpoint's self-describing `limits` array, so a window for any model shows up under its own name and period without an extension update. The older `seven_day_sonnet` and `seven_day_opus` fields still supply any window the array does not carry.
+- The menu bar and Usage Limits view render every limit window through one path instead of hardcoding a block per window, so the 5-hour, 7-day, and per-model rows stay consistent with each other.
+
 ## [Rename to Claude Usage] - 2026-07-29
 
 ### Changed

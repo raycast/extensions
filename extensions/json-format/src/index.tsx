@@ -2,7 +2,7 @@ import { ActionPanel, Icon, Form, Action, useNavigation } from "@raycast/api";
 
 import { copyFormattedJs, formatJS } from "./utils";
 import { useForm } from "@raycast/utils";
-import { FormattedJsonDetail } from "./formattedJsonDetail";
+import { JsonTreeView } from "./jsonTreeView";
 
 interface FormInput {
   input: string;
@@ -19,7 +19,7 @@ export default function main() {
         if (action === "format") {
           await copyFormattedJs(output);
         } else {
-          push(<FormattedJsonDetail json={output} />);
+          push(<JsonTreeView json={output} />);
         }
       }
     },

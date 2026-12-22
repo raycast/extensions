@@ -22,7 +22,35 @@ export const awardMap: Record<string, string> = {
   YPOTS: "Young Player of the Season",
 };
 
+export const TOTAL_MATCHWEEKS = 38;
+
+// A match that kicked off this long ago may still be in progress.
+export const LIVE_WINDOW_HOURS = 3;
+
+export type MatchResult = "W" | "D" | "L";
+
+export const resultColor: Record<MatchResult, Color> = {
+  W: Color.Green,
+  D: Color.SecondaryText,
+  L: Color.Red,
+};
+
+export const getMatchResult = (match: Fixture, teamId: string): MatchResult => {
+  const { homeTeam, awayTeam } = match;
+  if (homeTeam.score === awayTeam.score) return "D";
+
+  const homeWon = homeTeam.score > awayTeam.score;
+
+  return homeWon === (homeTeam.id === teamId) ? "W" : "L";
+};
+
 export const livePeriods = ["FirstHalf", "SecondHalf", "HalfTime"];
+
+export const isFinished = (match: Fixture): boolean =>
+  match.period === "FullTime";
+
+export const isLive = (match: Fixture): boolean =>
+  livePeriods.includes(match.period) || match.period === "L";
 
 export const getFlagEmoji = (isoCode?: string) => {
   if (!isoCode) return "🏴";
@@ -46,14 +74,34 @@ export const getFlagEmoji = (isoCode?: string) => {
     .replace(/./g, (char) => String.fromCodePoint(127397 + char.charCodeAt(0)));
 };
 
+export const getCompetitionTimestamp = (date: Date): string => {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/London",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+
+  const part = (type: string) =>
+    parts.find((p) => p.type === type)?.value ?? "00";
+
+  return `${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")}:${part("second")}`;
+};
+
+export const getKickoffDate = (str: string, tz: string = "GMT"): Date =>
+  new Date(`${str}${tz === "BST" ? "+01:00" : "+00:00"}`);
+
 export const convertISOToLocalTime = (
   str: string,
   tz: string = "GMT",
   output: string = "EEE d MMM yyyy, HH:mm",
 ) => {
   try {
-    const stringWithTZ = tz === "BST" ? `${str}+01:00` : `${str}+00:00`;
-    return format(new Date(stringWithTZ), output);
+    return format(getKickoffDate(str, tz), output);
   } catch (error) {
     showFailureToast(error, { message: `Invalid ISO date value: ${str}` });
 
@@ -78,6 +126,16 @@ export const getProfileImg = (optaId: string | undefined) => {
 export const getClubLogo = (optaId: string) => {
   return `https://resources.premierleague.com/premierleague25/badges/${optaId}.png`;
 };
+
+export const getClubUrl = (id: string, name: string) =>
+  `https://www.premierleague.com/en/clubs/${id}/${name.replace(/ /g, "-")}/overview`;
+
+export const getMatchUrl = (matchId: string, tab?: string) =>
+  `https://www.premierleague.com/en/match/${matchId}${tab ? `?tab=${tab}` : ""}`;
+
+// Such as "ARS 2–1 CHE"; a match just kicked off may have no score yet.
+export const formatScore = ({ homeTeam, awayTeam }: Fixture) =>
+  `${homeTeam.abbr} ${homeTeam.score ?? 0}–${awayTeam.score ?? 0} ${awayTeam.abbr}`;
 
 export const positions = ["Goalkeeper", "Defender", "Midfielder", "Forward"];
 

@@ -68,10 +68,10 @@ export function useAuth() {
     }
   }, []);
 
-  const verifyEmailMagicLink = useCallback(async (magicLinkOrToken: string) => {
+  const verifyEmailMagicLink = useCallback(async (magicLinkOrToken: string, email?: string) => {
     setIsLoading(true);
     try {
-      const newToken = await verifyEmailMagicLinkApi(magicLinkOrToken);
+      const newToken = await verifyEmailMagicLinkApi(magicLinkOrToken, email);
       setToken(newToken);
     } catch (error) {
       const userError = formatRaycastError(error);

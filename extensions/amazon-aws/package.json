@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "aws",
   "title": "Amazon AWS",
-  "description": "The best way to interact with your AWS resources",
+  "description": "Find and manage AWS resources like EC2, S3, Lambda, ECS, DynamoDB, SQS, CloudWatch logs and Secrets Manager, and switch between AWS profiles.",
   "icon": "aws-logo.png",
   "author": "Falcon",
   "contributors": [
@@ -24,7 +24,8 @@
     "davzoku",
     "marco_deleu",
     "espenbye",
-    "sebastian_maliszczak"
+    "sebastian_maliszczak",
+    "ChinmayPalaye"
   ],
   "pastContributors": [
     "JonathanWbn"
@@ -142,7 +143,10 @@
           "required": true,
           "title": "Script or command",
           "description": "Script or command to execute for the chosen <profile>",
-          "default": "/bin/zsh -l -c \"assume -c <profile>\""
+          "default": {
+            "macOS": "/bin/zsh -l -c \"assume -c <profile>\"",
+            "Windows": "assume.exe -c \"<profile>\""
+          }
         }
       ]
     },
@@ -327,25 +331,25 @@
     ]
   },
   "dependencies": {
-    "@aws-sdk/client-amplify": "^3.1052.0",
-    "@aws-sdk/client-api-gateway": "^3.1052.0",
-    "@aws-sdk/client-apigatewayv2": "^3.1052.0",
-    "@aws-sdk/client-appsync": "^3.1052.0",
-    "@aws-sdk/client-cloudformation": "^3.1052.0",
-    "@aws-sdk/client-cloudwatch-logs": "^3.1052.0",
-    "@aws-sdk/client-codeartifact": "^3.1052.0",
-    "@aws-sdk/client-codepipeline": "^3.1052.0",
-    "@aws-sdk/client-dynamodb": "^3.1052.0",
-    "@aws-sdk/client-ec2": "^3.1052.0",
-    "@aws-sdk/client-ecr": "^3.1052.0",
-    "@aws-sdk/client-ecs": "^3.1052.0",
-    "@aws-sdk/client-glue": "^3.1052.0",
-    "@aws-sdk/client-lambda": "^3.1052.0",
-    "@aws-sdk/client-s3": "^3.1052.0",
-    "@aws-sdk/client-secrets-manager": "^3.1052.0",
-    "@aws-sdk/client-sfn": "^3.1052.0",
-    "@aws-sdk/client-sqs": "^3.1052.0",
-    "@aws-sdk/client-ssm": "^3.1052.0",
+    "@aws-sdk/client-amplify": "^3.1152.0",
+    "@aws-sdk/client-api-gateway": "^3.1152.0",
+    "@aws-sdk/client-apigatewayv2": "^3.1152.0",
+    "@aws-sdk/client-appsync": "^3.1152.0",
+    "@aws-sdk/client-cloudformation": "^3.1152.0",
+    "@aws-sdk/client-cloudwatch-logs": "^3.1152.0",
+    "@aws-sdk/client-codeartifact": "^3.1152.0",
+    "@aws-sdk/client-codepipeline": "^3.1152.0",
+    "@aws-sdk/client-dynamodb": "^3.1152.0",
+    "@aws-sdk/client-ec2": "^3.1152.0",
+    "@aws-sdk/client-ecr": "^3.1152.0",
+    "@aws-sdk/client-ecs": "^3.1152.0",
+    "@aws-sdk/client-glue": "^3.1152.0",
+    "@aws-sdk/client-lambda": "^3.1152.0",
+    "@aws-sdk/client-s3": "^3.1152.0",
+    "@aws-sdk/client-secrets-manager": "^3.1152.0",
+    "@aws-sdk/client-sfn": "^3.1152.0",
+    "@aws-sdk/client-sqs": "^3.1152.0",
+    "@aws-sdk/client-ssm": "^3.1152.0",
     "@aws-sdk/shared-ini-file-loader": "^3.374.0",
     "@aws-sdk/util-dynamodb": "^3.996.2",
     "@raycast/api": "^1.102.4",
@@ -367,6 +371,7 @@
     "publish": "npx @raycast/api@latest publish"
   },
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ]
 }

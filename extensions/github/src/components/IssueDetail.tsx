@@ -1,13 +1,12 @@
 import { Color, Detail } from "@raycast/api";
-import { MutatePromise, useCachedPromise } from "@raycast/utils";
+import { useCachedPromise } from "@raycast/utils";
 import { format } from "date-fns";
 
 import { getGitHubClient } from "../api/githubClient";
 import { IssueDetailFieldsFragment, IssueFieldsFragment, UserFieldsFragment } from "../generated/graphql";
-import { pluralize } from "../helpers";
+import { pluralize, RevalidateList } from "../helpers";
 import { getIssueAuthor, getIssueStatus } from "../helpers/issue";
 import { getGitHubUser } from "../helpers/users";
-import { useMyIssues } from "../hooks/useMyIssues";
 import { useViewer } from "../hooks/useViewer";
 
 import IssueActions from "./IssueActions";
@@ -15,10 +14,12 @@ import IssueActions from "./IssueActions";
 type IssueDetailProps = {
   initialIssue: IssueFieldsFragment;
   viewer?: UserFieldsFragment;
-  mutateList?: MutatePromise<IssueFieldsFragment[] | undefined> | ReturnType<typeof useMyIssues>["mutate"];
+  mutateList?: RevalidateList;
+  /** Rendered as the command's root view, where Raycast already shows the command title. */
+  isRoot?: boolean;
 };
 
-export default function IssueDetail({ initialIssue, mutateList }: IssueDetailProps) {
+export default function IssueDetail({ initialIssue, mutateList, isRoot = false }: IssueDetailProps) {
   const { github } = getGitHubClient();
 
   const viewer = useViewer();
@@ -49,7 +50,7 @@ export default function IssueDetail({ initialIssue, mutateList }: IssueDetailPro
     <Detail
       isLoading={isLoading}
       markdown={markdown}
-      navigationTitle={`#${issue.number}`}
+      navigationTitle={isRoot ? undefined : `#${issue.number}`}
       metadata={
         <Detail.Metadata>
           <Detail.Metadata.Label title="Repository" text={issue.repository.nameWithOwner} />

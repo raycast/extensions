@@ -1,5 +1,46 @@
 # 1Password Changelog
 
+## [Faster Loading and Reliable Auto Renew] - 2026-12-20
+
+### 💎 Improvements
+
+- **My Passwords and My Vaults**: Loading state appears immediately and lists fill in as data arrives, instead of an empty "No items found" view
+- **Windows**: Account lookup and the category dropdown no longer delay the item list; category templates load after your items
+- **Generate Password**: Keeps a loading Form on screen during the sign-in check instead of opening an empty List first
+- **Authentication Required**: Redesigned as a Detail view with the 1Password icon and centered layout
+- **Item Actions**: Copy, Open, and Edit actions use Raycast's standard keyboard shortcuts, and "Open in 1Password" shows the 1Password icon
+- **Auto Renew Authorization**: On Windows, renewal uses a single `op account get` call with a timeout and no longer blocks Raycast while waiting on a locked app or an unanswered prompt
+- **Auto Renew Authorization**: Skips background renewal once the CLI session has already expired, so after a long lock or sleep the authorization prompt waits for your next command instead of appearing on its own
+
+### 🐞 Fixes
+
+- **Windows**: The sign-in check no longer blocks the first render, so commands no longer stay blank for several seconds before showing their loading state
+
+## [Remember Password Generator Settings] - 2026-12-16
+
+- Added a **Use as default** checkbox to **Generate Password**. When it is on, the length, numbers and symbols you choose are used the next time you open the command, like the 1Password app's password generator. It is off by default, so nothing changes unless you turn it on.
+
+## [Reopen Raycast After Unlocking] - 2026-11-11
+
+- Fixed Raycast staying closed on macOS after you answer 1Password's Touch ID or password prompt on launch. It now reopens on the command, so you don't have to open it again by hand.
+- While it waits for you to sign in, the command shows a loading screen instead of "Authentication Required".
+
+## [Added new screenshots] - 2026-10-13
+
+## [Fix Repeated Re-Authentication] - 2026-08-14
+
+- Fixed the "Authentication Required" screen appearing on macOS even though the 1Password desktop-app integration works. The `op account get` fallback added in the previous release only ran on Windows, so macOS still trusted `op whoami`, which reports "account is not signed in" without an `op signin` session.
+- Because the same check gates **Auto Renew Authorization**, that command starts renewing on macOS for people who sign in through the desktop app. Its guard always failed for them before, so it never renewed anything.
+- Failures while loading accounts or items now show the error with **Retry** and **Copy Error Details** instead of the "No items found" empty state.
+- Authentication errors from the 1Password CLI keep their full output, including the steps the CLI suggests, instead of only the first line.
+- Documented the desktop app integration, the available commands and preferences, and how to enable Auto Renew Authorization in the README.
+
+## [Windows Desktop-App Integration Fixes] - 2026-08-13
+
+- Fixed constant "cannot connect to 1Password app" failures on Windows. The 1Password app briefly has no CLI pipe listener right after a previous `op` process disconnects; back-to-back `op` invocations are now serialized and connection failures are retried instead of surfacing immediately.
+- Fixed the "Authentication Required" screen appearing on Windows even though the 1Password desktop-app integration works. `op whoami` reports "account is not signed in" without an `op signin` session, so the sign-in check and account resolution now fall back to `op account get`, which uses the app's delegated sessions.
+- Item actions (copy/paste credentials, share, open in browser, password generation) now run through the same guarded execution path instead of spawning `op` directly, so they benefit from the same connection-failure handling.
+
 ## [Bug Fix] - 2026-06-15
 
 - Reduce memory usage when loading large item lists by avoiding the full item payload until it is needed. Opt in via **Reduce item list memory usage** in extension preferences.

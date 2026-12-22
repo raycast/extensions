@@ -29,7 +29,18 @@ import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import {
   CancelledError,
   COMMAND_REQUIRES_ADMIN,
+  CTRL_SIGNAL_RECEIVED,
+  DOWNLOAD_FAILED,
   getExitCodeMessage,
+  INSTALL_CANCELLED_BY_USER,
+  INSTALL_DISK_FULL,
+  INSTALL_FILE_IN_USE,
+  INSTALL_INSTALL_IN_PROGRESS,
+  INSTALL_INSUFFICIENT_MEMORY,
+  INSTALL_NO_NETWORK,
+  INSTALL_PACKAGE_IN_USE,
+  INSTALL_PACKAGE_IN_USE_BY_APPLICATION,
+  INSTALL_REBOOT_REQUIRED_FOR_INSTALL,
   NO_APPLICATIONS_FOUND,
   PORTABLE_UNINSTALL_FAILED,
   toUnsignedHResult,
@@ -45,8 +56,16 @@ import {
   type TableParseResult,
 } from "./parser";
 import { WingetProgressDetector } from "./progress";
-import { runWinget, runWingetElevated, UAC_DECLINED_EXIT_CODE, withQuerySlot } from "./spawn";
 import {
+  runWinget,
+  runWingetElevated,
+  runWingetUpgradeBatchElevated,
+  UAC_DECLINED_EXIT_CODE,
+  withQuerySlot,
+} from "./spawn";
+import {
+  type BatchUpgradeResult,
+  type BatchUpgradeTarget,
   type ExecutorResult,
   type WingetExecutorOptions,
   type WingetInstalledPackage,
@@ -219,7 +238,7 @@ async function executeOperation(args: string[], options: WingetExecutorOptions =
     const execResult = await runWinget(args, {
       signal: options.signal,
       timeout: options.timeout,
-      staleWatchdog: true,
+      onSilence: (silentMinutes) => options.onProgress?.({ type: "stalled", silentMinutes }),
       onSpawn: options.onSpawn,
       onStdout: (chunk) => detector.feed(chunk),
       onStderr: (chunk) => detector.feed(chunk),
@@ -362,12 +381,17 @@ async function showPackageDetails(
   id: string,
   source: WingetSource,
   signal?: AbortSignal,
+  version?: string,
 ): Promise<WingetPackageDetails | null> {
   return withQuerySlot(async () => {
-    const result = await runWinget(withSource(["show", ...EXACT_ID_FLAGS, id, ...BASE_FLAGS], source), {
-      timeout: DETAILS_TIMEOUT_MS,
-      signal,
-    });
+    const versionFlags = version ? ["--version", version] : [];
+    const result = await runWinget(
+      withSource(["show", ...EXACT_ID_FLAGS, id, ...versionFlags, ...BASE_FLAGS], source),
+      {
+        timeout: DETAILS_TIMEOUT_MS,
+        signal,
+      },
+    );
     const details = parsePackageDetails(result.stdout);
     if (details === null && result.exitCode !== 0 && toUnsignedHResult(result.exitCode) !== NO_APPLICATIONS_FOUND) {
       // Transient failure (network/source), not a definitive "no such
@@ -689,6 +713,40 @@ function isModifiedPortableFailure(result: WingetOperationResult): boolean {
   return /portable package/i.test(message) && /modified/i.test(message);
 }
 
+/**
+ * Failure classes caused by the environment or the user's own choice
+ * (declines, busy installers, disk/memory/network, reboot pending), not by
+ * the offered installer. A later attempt can succeed with the SAME version,
+ * so these must never produce a failed-upgrade marker.
+ */
+const RETRYABLE_FAILURE_CODES: ReadonlySet<number> = new Set([
+  CTRL_SIGNAL_RECEIVED,
+  INSTALL_CANCELLED_BY_USER,
+  COMMAND_REQUIRES_ADMIN,
+  INSTALL_PACKAGE_IN_USE,
+  INSTALL_INSTALL_IN_PROGRESS,
+  INSTALL_FILE_IN_USE,
+  INSTALL_PACKAGE_IN_USE_BY_APPLICATION,
+  INSTALL_DISK_FULL,
+  INSTALL_INSUFFICIENT_MEMORY,
+  INSTALL_NO_NETWORK,
+  DOWNLOAD_FAILED,
+  INSTALL_REBOOT_REQUIRED_FOR_INSTALL,
+]);
+
+/** True when the same operation may succeed later without a version change. */
+function isRetryableFailure(result: WingetOperationResult): boolean {
+  if (result.cancelled || result.exitCode === UAC_DECLINED_EXIT_CODE) {
+    return true;
+  }
+  if (result.exitCode !== undefined && RETRYABLE_FAILURE_CODES.has(toUnsignedHResult(result.exitCode))) {
+    return true;
+  }
+  // Installer-level busy states surface as embedded codes or as the curated
+  // app-in-use message (silent installers only disclose it in their logs).
+  return isInstallerBusyFailure(result) || /^App in use/.test(result.message ?? "");
+}
+
 async function upgradePackage(
   id: string,
   source: WingetSource,
@@ -806,11 +864,60 @@ async function importPackages(
   return executeOperation(args, options);
 }
 
+const ELEVATED_BATCH_UPGRADE_FLAGS = [...BASE_FLAGS, ...PACKAGE_AGREEMENT_FLAGS, ...SILENT_FLAGS];
+
+interface ElevatedBatchUpgradeOptions<T extends BatchUpgradeTarget = BatchUpgradeTarget> {
+  signal?: AbortSignal;
+  onHelperPid?: (pid: number | null) => void;
+  onChildPid?: (pid: number | null) => void;
+  onPackageStart?: (index: number, target: T) => void | Promise<void>;
+  onPackageComplete?: (index: number, target: T, result: WingetOperationResult) => void | Promise<void>;
+}
+
+/**
+ * Run Upgrade All in a single elevated helper process (one UAC prompt).
+ * Each package's stdout/exit-code is passed back through the normal
+ * interpreter and failure-enrichment pipeline.
+ */
+async function upgradePackagesElevatedBatch<T extends BatchUpgradeTarget>(
+  targets: T[],
+  options: ElevatedBatchUpgradeOptions<T> = {},
+): Promise<BatchUpgradeResult> {
+  return runWingetUpgradeBatchElevated(targets, {
+    flags: ELEVATED_BATCH_UPGRADE_FLAGS,
+    signal: options.signal,
+    onHelperPid: options.onHelperPid,
+    onChildPid: options.onChildPid,
+    onPackageStart: async (index) => {
+      const target = targets[index];
+      if (target) {
+        await options.onPackageStart?.(index, target);
+      }
+    },
+    onPackageResult: async (index, raw) => {
+      const target = targets[index];
+      if (!target) return;
+      const interpreted = interpretOperationResult(raw.exitCode, raw.stdout);
+      const enriched = await enrichFailureMessage(interpreted, options.signal);
+      let result = remapUpgradeNotFound(enriched);
+      if (raw.usedForce && result.success && !result.noop) {
+        const note = "modified portable package, used --force";
+        result = {
+          ...result,
+          message: result.message ? `${result.message} (${note})` : note.charAt(0).toUpperCase() + note.slice(1),
+        };
+      }
+      await options.onPackageComplete?.(index, target, result);
+    },
+  });
+}
+
 export {
   ensureTableQuerySucceeded,
   isElevationFailure,
   isInstallerBusyFailure,
   isModifiedPortableFailure,
+  isRetryableFailure,
   remapUninstallNotFound,
   remapUpgradeNotFound,
   downloadInstaller,
@@ -831,5 +938,6 @@ export {
   uninstallPackage,
   unpinPackage,
   upgradePackage,
+  upgradePackagesElevatedBatch,
   type MutableData,
 };

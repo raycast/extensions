@@ -2,12 +2,13 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "anonaddy",
   "title": "Addy",
-  "description": "Easily generate and manage your Addy email aliases directly from your keyboard.",
+  "description": "Create, generate and manage Addy (AnonAddy) email aliases, send email from an alias, and name new aliases with AI.",
   "icon": "icon.png",
   "author": "http.james",
   "contributors": [
     "pernielsentikaer",
-    "mormubis"
+    "mormubis",
+    "adriamontoto"
   ],
   "categories": [
     "Productivity"
@@ -74,6 +75,8 @@
     {
       "name": "apiKey",
       "description": "Your personal access token from Addy. Generate one at Settings → API Keys.",
+      "link": "https://app.addy.io/settings/api-keys",
+      "placeholder": "ak_xxxxxxxxxxxxxxxx",
       "type": "password",
       "required": true,
       "title": "Addy API Key"
@@ -85,6 +88,15 @@
       "type": "textfield",
       "required": false,
       "title": "Custom URL"
+    },
+    {
+      "name": "closeAfterCopy",
+      "type": "checkbox",
+      "label": "Close the Raycast window after copying an alias",
+      "description": "Close the Raycast window after copying an alias so the paste target is frontmost. When off, the window stays open and a toast confirms the copy.",
+      "default": true,
+      "required": false,
+      "title": "Close Window After Copying"
     }
   ]
 }

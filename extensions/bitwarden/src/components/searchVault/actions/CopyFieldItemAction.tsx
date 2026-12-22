@@ -3,9 +3,11 @@ import { showCopySuccessMessage } from "~/utils/clipboard";
 import { captureException } from "~/utils/development";
 import { getTransientCopyPreference } from "~/utils/preferences";
 
+type Content = string | number | Clipboard.Content;
+
 type CopyFieldItemActionProps = {
   label: string;
-  content: string | number | Clipboard.Content;
+  content: Content | (() => Promise<Content | undefined>);
   type?: "password" | "other";
   shortcut?: Keyboard.Shortcut;
 };
@@ -13,8 +15,10 @@ type CopyFieldItemActionProps = {
 function CopyFieldItemAction({ label, content, type, shortcut }: CopyFieldItemActionProps) {
   const tryCopy = async () => {
     try {
-      const transient = getTransientCopyPreference(type ?? "other");
-      await Clipboard.copy(content, { transient });
+      const concealed = getTransientCopyPreference(type ?? "other");
+      const value = typeof content === "function" ? await content() : content;
+      if (value === undefined) return;
+      await Clipboard.copy(value, { concealed });
       await showCopySuccessMessage(`Copied ${label}`);
     } catch (error) {
       await showToast(Toast.Style.Failure, `Failed to copy ${label}`);

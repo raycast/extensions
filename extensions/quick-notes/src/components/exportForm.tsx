@@ -1,37 +1,19 @@
-import { Form, ActionPanel, Action, Icon, popToRoot, showToast, useNavigation, Toast } from "@raycast/api";
-import { exportNotes, getTintColor } from "../utils/utils";
-import fs from "fs";
-import { useAtom } from "jotai";
-import { notesAtom } from "../services/atoms";
+import { Action, ActionPanel, Form, Icon } from "@raycast/api";
+import { useStore } from "../hooks/useStore";
+import { exportNotes } from "../services/transfer";
+import { getTintColor } from "../utils/utils";
 
-const ExportForm = () => {
-  const [notes] = useAtom(notesAtom);
-  const { pop } = useNavigation();
+export default function ExportForm() {
+  const { notes } = useStore();
 
   return (
     <Form
       actions={
         <ActionPanel>
           <Action.SubmitForm
-            title={"Export Notes"}
-            icon={{
-              source: Icon.Download,
-              tintColor: getTintColor("green"),
-            }}
-            onSubmit={async (values: { folders: string[] }) => {
-              if (notes.length === 0) {
-                showToast({ title: "No Notes to Export", message: "⌘ + N for new note", style: Toast.Style.Failure });
-                pop();
-                return;
-              }
-              const folder = values.folders[0];
-              if (!fs.existsSync(folder) || !fs.lstatSync(folder).isDirectory()) {
-                return false;
-              }
-              await exportNotes(folder, notes);
-              showToast({ title: "Notes Exported" });
-              popToRoot();
-            }}
+            title="Export Notes"
+            icon={{ source: Icon.Download, tintColor: getTintColor("green") }}
+            onSubmit={(values: { folders?: string[] }) => exportNotes(values.folders?.[0])}
           />
         </ActionPanel>
       }
@@ -43,10 +25,8 @@ const ExportForm = () => {
         allowMultipleSelection={false}
         canChooseDirectories
         canChooseFiles={false}
-        info="Choose a file to export all your notes once"
+        info="Choose a folder to export all your notes once"
       />
     </Form>
   );
-};
-
-export default ExportForm;
+}

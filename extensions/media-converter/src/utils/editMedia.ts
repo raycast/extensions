@@ -1,11 +1,18 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { findFFmpegPath } from "./ffmpeg";
+import { findFFmpegPath, MIN_FFMPEG_HEIC_INPUT_VERSION, supportsHeicInput } from "./ffmpeg";
 import { probeDurationSec, runFFmpegWithProgress, type ProgressInfo } from "./ffmpegRun";
 import { inspectMedia } from "./mediaProbe";
-import { formatProcessForDisplay, type ProcessSpec } from "./process";
-import { getMediaType, type AllOutputExtension } from "../types/media";
+import { formatProcessForDisplay, runProcess, type ProcessSpec } from "./process";
+import { getMediaType, OUTPUT_ALL_EXTENSIONS, type AllOutputExtension } from "../types/media";
 import { recordEditHistory } from "./historyRecording";
+import { buildTrimArgs, preserveFileTimestamps, replaceFileSafely, shouldPreserveFileDates } from "./converter";
+import { resolveTrim } from "./conversionOptions";
+import { trimmedDuration } from "./targetSize";
+import { formatTimeString } from "./time";
+
+export const EDIT_FRAME_RATES = [24, 30, 60] as const;
 
 export type EditRequest =
   | {
@@ -17,7 +24,10 @@ export type EditRequest =
       cropX?: number;
       cropY?: number;
     }
-  | { operation: "speed"; speed: number }
+  | { operation: "trim"; start?: string; end?: string; replaceOriginal?: boolean }
+  | { operation: "speed"; speed: number; frameRate?: number; removeAudio?: boolean }
+  | { operation: "frame-rate"; frameRate: number; removeAudio?: boolean }
+  | { operation: "remove-audio" }
   | { operation: "extract-audio"; audioFormat: ".mp3" | ".m4a" | ".wav" | ".flac" }
   | { operation: "normalize"; integratedLufs: number }
   | { operation: "subtitles"; mode: "burn" | "remove"; subtitlePath?: string };
@@ -30,27 +40,139 @@ export type EditOptions = {
 
 export async function editMedia(inputPath: string, request: EditRequest, options: EditOptions = {}): Promise<string> {
   const startedAt = Date.now();
+  let inputBytes = 0;
+  try {
+    inputBytes = fs.statSync(inputPath).size;
+  } catch {
+    inputBytes = 0;
+  }
   const ffmpeg = await findFFmpegPath();
   if (!ffmpeg) throw new Error("FFmpeg is not installed or configured.");
   const inspection = await inspectMedia(inputPath);
   const hasAudio = inspection.streams.some((stream) => stream.type === "audio");
   const hasVideo = inspection.streams.some((stream) => stream.type === "video");
+  const replaceOriginal = request.operation === "trim" && request.replaceOriginal === true;
   const outputExtension = editOutputExtension(inputPath, request);
-  const outputPath = uniqueEditPath(inputPath, outputExtension, options.outputDir);
-  const spec = buildEditProcessSpec(ffmpeg.path, inputPath, outputPath, request, { hasAudio, hasVideo });
+  const fileExtension =
+    request.operation === "trim" ? path.extname(inputPath).toLowerCase() || outputExtension : outputExtension;
+  const writeTarget = replaceOriginal
+    ? tempReplacePath(inputPath)
+    : uniqueEditPath(
+        inputPath,
+        fileExtension,
+        options.outputDir,
+        request.operation === "trim" ? "-trimmed" : "-edited",
+      );
+  let effectiveInputPath = inputPath;
+  let tempHeicPng: string | null = null;
+  if (path.extname(inputPath).toLowerCase() === ".heic" && request.operation === "resize-crop") {
+    if (!supportsHeicInput(ffmpeg.version)) {
+      throw new Error(
+        `HEIC input requires macOS or FFmpeg ${MIN_FFMPEG_HEIC_INPUT_VERSION}+ (found FFmpeg v${ffmpeg.version}).`,
+      );
+    }
+    tempHeicPng = path.join(os.tmpdir(), `${path.basename(inputPath, path.extname(inputPath))}_edit_${Date.now()}.png`);
+    const decodeSpec: ProcessSpec =
+      process.platform === "darwin"
+        ? { command: "sips", args: ["--setProperty", "format", "png", inputPath, "--out", tempHeicPng] }
+        : {
+            command: ffmpeg.path,
+            args: ["-i", inputPath, "-frames:v", "1", "-compression_level", "1", "-y", tempHeicPng],
+          };
+    try {
+      await runProcess(decodeSpec, options.signal);
+      effectiveInputPath = tempHeicPng;
+    } catch (error) {
+      if (fs.existsSync(tempHeicPng)) {
+        try {
+          fs.unlinkSync(tempHeicPng);
+        } catch {
+          /* ignore temp cleanup error */
+        }
+      }
+      throw error;
+    }
+  }
+  const spec = buildEditProcessSpec(ffmpeg.path, effectiveInputPath, writeTarget, request, { hasAudio, hasVideo });
   const duration = inspection.durationSec ?? (await probeDurationSec(ffmpeg.path, inputPath)) ?? undefined;
+  if (request.operation === "trim" && duration !== undefined) {
+    const trimResolution = resolveTrim(request.start, request.end);
+    if (trimResolution.startSec !== undefined && trimResolution.startSec >= duration) {
+      if (tempHeicPng && fs.existsSync(tempHeicPng)) {
+        try {
+          fs.unlinkSync(tempHeicPng);
+        } catch {
+          /* ignore temp cleanup error */
+        }
+      }
+      throw new Error(
+        `Trim start time (${formatTimeString(trimResolution.startSec)}) must be before the media duration (${formatTimeString(duration)}).`,
+      );
+    }
+  }
+  const expectedDuration =
+    request.operation === "speed" && duration !== undefined
+      ? duration / request.speed
+      : request.operation === "trim" && duration !== undefined
+        ? trimmedDuration(duration, resolveTrim(request.start, request.end).trim)
+        : duration;
   console.log(`Executing FFmpeg edit command: ${formatProcessForDisplay(spec)}`);
-  await runFFmpegWithProgress(spec, {
-    totalDurationSec: duration,
-    onProgress: options.onProgress,
-    signal: options.signal,
-  });
+  try {
+    await runFFmpegWithProgress(spec, {
+      totalDurationSec: expectedDuration,
+      onProgress: options.onProgress,
+      signal: options.signal,
+    });
+    if (request.operation === "trim") {
+      const trimmedSize = fs.existsSync(writeTarget) ? fs.statSync(writeTarget).size : 0;
+      if (trimmedSize <= 0) {
+        throw new Error(
+          "Trim produced an empty file. Check that your start and end times fall within the media duration.",
+        );
+      }
+      const trimmedInspection = await inspectMedia(writeTarget);
+      const hasTrimmedMedia = trimmedInspection.streams.some(
+        (stream) => stream.type === "video" || stream.type === "audio",
+      );
+      const trimmedDur = trimmedInspection.durationSec ?? (await probeDurationSec(ffmpeg.path, writeTarget));
+      if (!hasTrimmedMedia || (trimmedDur !== null && trimmedDur <= 0)) {
+        throw new Error(
+          "Trim produced no playable media. Check that your start and end times fall within the media duration.",
+        );
+      }
+    }
+    if (shouldPreserveFileDates()) {
+      preserveFileTimestamps(inputPath, writeTarget);
+    }
+    if (replaceOriginal) {
+      await replaceFileSafely(writeTarget, inputPath);
+    }
+  } catch (error) {
+    if (replaceOriginal && fs.existsSync(writeTarget)) {
+      try {
+        fs.unlinkSync(writeTarget);
+      } catch {
+        /* ignore temp cleanup error */
+      }
+    }
+    throw error;
+  } finally {
+    if (tempHeicPng && fs.existsSync(tempHeicPng)) {
+      try {
+        fs.unlinkSync(tempHeicPng);
+      } catch {
+        /* ignore temp cleanup error */
+      }
+    }
+  }
+  const outputPath = replaceOriginal ? inputPath : writeTarget;
   try {
     await recordEditHistory({
       input: inputPath,
       output: outputPath,
       outputFormat: outputExtension,
       durationMs: Date.now() - startedAt,
+      inputBytes,
     });
   } catch (error) {
     console.warn("Failed to write edit history:", error);
@@ -98,19 +220,68 @@ export function buildEditProcessSpec(
       }
       break;
     }
-    case "speed": {
-      if (!Number.isFinite(request.speed) || request.speed < 0.25 || request.speed > 4) {
-        throw new Error("Speed must be between 0.25× and 4×.");
+    case "trim": {
+      if (inputType !== "video" && inputType !== "audio") {
+        throw new Error("Trim requires a video or audio file.");
       }
-      if (streams.hasVideo) args.push("-filter:v", `setpts=PTS/${request.speed}`);
-      if (streams.hasAudio) args.push("-filter:a", buildAtempoFilter(request.speed));
+      if (!streams.hasVideo && !streams.hasAudio) {
+        throw new Error("No trimmable audio or video stream was found.");
+      }
+      const trimResolution = resolveTrim(request.start, request.end);
+      if (trimResolution.error) throw new Error(trimResolution.error);
+      if (!trimResolution.trim) throw new Error("Enter a start time, end time, or both to trim.");
+      const trimArgs = buildTrimArgs(trimResolution.trim);
+      const ext = path.extname(outputPath).toLowerCase();
+      const faststartArgs = ext === ".mp4" || ext === ".m4a" ? ["-movflags", "+faststart"] : [];
+      return {
+        command: ffmpegPath,
+        args: [
+          ...trimArgs,
+          "-i",
+          inputPath,
+          "-map",
+          "0",
+          "-c",
+          "copy",
+          ...faststartArgs,
+          "-map_metadata",
+          "0",
+          "-y",
+          outputPath,
+        ],
+      };
+    }
+    case "speed": {
+      if (!Number.isFinite(request.speed) || request.speed < 0.25 || request.speed > 40) {
+        throw new Error("Speed must be between 0.25× and 40×.");
+      }
+      if (request.frameRate !== undefined || request.removeAudio) {
+        requireVideoInput(inputType, streams.hasVideo);
+      }
+      if (streams.hasVideo) {
+        const filters = [`setpts=PTS/${request.speed}`];
+        if (request.frameRate !== undefined) filters.push(frameRateFilter(request.frameRate));
+        args.push("-filter:v", filters.join(","));
+      }
+      if (request.removeAudio) args.push("-an");
+      else if (streams.hasAudio) args.push("-filter:a", buildAtempoFilter(request.speed));
       if (!streams.hasVideo && !streams.hasAudio) throw new Error("No editable audio or video stream was found.");
       if (streams.hasVideo) args.push("-c:v", "libx264", "-preset", "medium", "-crf", "23");
-      if (streams.hasAudio) {
+      if (streams.hasAudio && !request.removeAudio) {
         args.push("-c:a", streams.hasVideo ? "aac" : "libmp3lame", "-b:a", "192k");
       }
       break;
     }
+    case "frame-rate":
+      requireVideoInput(inputType, streams.hasVideo);
+      args.push("-vf", frameRateFilter(request.frameRate), "-c:v", "libx264", "-preset", "medium", "-crf", "23");
+      if (request.removeAudio) args.push("-an");
+      else if (streams.hasAudio) args.push("-c:a", "aac", "-b:a", "192k");
+      break;
+    case "remove-audio":
+      requireVideoInput(inputType, streams.hasVideo);
+      args.push("-map", "0:v:0", "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "23");
+      break;
     case "extract-audio":
       if (!streams.hasAudio) throw new Error("This file has no audio stream to extract.");
       args.push("-vn", ...audioCodecArgs(request.audioFormat));
@@ -167,9 +338,27 @@ export function buildAtempoFilter(speed: number): string {
   return factors.map((factor) => `atempo=${Number(factor.toFixed(5))}`).join(",");
 }
 
+function requireVideoInput(inputType: string | null, hasVideo: boolean): void {
+  if (inputType !== "video" || !hasVideo) throw new Error("Frame rate and audio removal require a video file.");
+}
+
+function frameRateFilter(frameRate: number): string {
+  if (!EDIT_FRAME_RATES.some((rate) => rate === frameRate)) {
+    throw new Error("Output frame rate must be 24, 30, or 60 fps.");
+  }
+  return `fps=${frameRate}`;
+}
+
 function editOutputExtension(inputPath: string, request: EditRequest): AllOutputExtension {
   if (request.operation === "extract-audio") return request.audioFormat;
   const inputType = getMediaType(path.extname(inputPath));
+  if (request.operation === "trim") {
+    const extension = path.extname(inputPath).toLowerCase();
+    if ((OUTPUT_ALL_EXTENSIONS as readonly string[]).includes(extension)) {
+      return extension as AllOutputExtension;
+    }
+    return inputType === "audio" ? ".mp3" : ".mp4";
+  }
   if (inputType === "image") {
     const extension = path.extname(inputPath).toLowerCase();
     return [".jpg", ".png", ".webp", ".tiff", ".avif"].includes(extension) ? (extension as AllOutputExtension) : ".png";
@@ -178,13 +367,20 @@ function editOutputExtension(inputPath: string, request: EditRequest): AllOutput
   return ".mp4";
 }
 
-function uniqueEditPath(inputPath: string, extension: string, outputDir?: string): string {
+function uniqueEditPath(inputPath: string, extension: string, outputDir?: string, suffix = "-edited"): string {
   const dir = outputDir || path.dirname(inputPath);
-  const base = `${path.basename(inputPath, path.extname(inputPath))}-edited`;
+  const base = `${path.basename(inputPath, path.extname(inputPath))}${suffix}`;
   let output = path.join(dir, `${base}${extension}`);
   let counter = 1;
   while (fs.existsSync(output)) output = path.join(dir, `${base}(${counter++})${extension}`);
   return output;
+}
+
+function tempReplacePath(inputPath: string): string {
+  const dir = path.dirname(inputPath);
+  const ext = path.extname(inputPath);
+  const base = path.basename(inputPath, ext);
+  return path.join(dir, `${base}.trim-tmp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}${ext}`);
 }
 
 function audioCodecArgs(format: ".mp3" | ".m4a" | ".wav" | ".flac"): string[] {

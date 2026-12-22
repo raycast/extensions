@@ -38,12 +38,15 @@ import {
   installPackage,
   installPackageVersion,
   isModifiedPortableFailure,
+  isRetryableFailure,
   pinPackage,
   repairPackage,
   uninstallPackage,
   unpinPackage,
   upgradePackage,
+  upgradePackagesElevatedBatch,
 } from "../cli/commands";
+import { UAC_DECLINED_EXIT_CODE } from "../cli/spawn";
 import { type WingetExecutorOptions, type WingetOperationResult } from "../cli/types";
 
 import { finalizeOperationToast, operationTitle, progressMessage, showBusyToast, showOperationToast } from "./feedback";
@@ -53,7 +56,9 @@ import {
   bumpMutationEpoch,
   currentMutationEpoch,
   loadIndex,
+  markMutableStale,
   markUpdateNotApplicable,
+  markUpgradeFailed,
   packageKey,
   patchMutable,
   type IndexPaths,
@@ -63,6 +68,7 @@ import {
   DEFAULT_ENV,
   HEARTBEAT_MS,
   heartbeatLock,
+  registerHelperPid,
   registerWingetPid,
   releaseLock,
   STALE_MS,
@@ -82,6 +88,7 @@ import {
   writeOperationState,
 } from "./operations";
 import { supportPath } from "./paths";
+import { getElevateUpgradeAll } from "./prefs";
 import { isMutableDataStale, refreshSlicesIncrementally } from "./refresh";
 
 const CANCEL_POLL_MS = 500;
@@ -147,18 +154,31 @@ function statusFromResult(result: WingetOperationResult): OperationStatus {
 
 /**
  * Upgrade All's target list, derived from the index: every upgradable package
- * that is not pinned and whose offered version is not marked not-applicable —
- * the same exclusions the upgradable view applies.
+ * that is not pinned, whose offered version is not marked not-applicable, and
+ * whose offered version did not already fail — the same exclusions the
+ * upgradable view's Upgrade All applies. `previouslyFailed` counts the
+ * last exclusion so bulk results can disclose it.
  */
-function upgradableTargets(indexPaths: IndexPaths): PackageTarget[] {
+function upgradableTargets(indexPaths: IndexPaths): { targets: PackageTarget[]; previouslyFailed: number } {
   const index = loadIndex(indexPaths);
   if (!index) {
-    return [];
+    return { targets: [], previouslyFailed: 0 };
   }
   const pinnedKeys = new Set(index.pinned.map((p) => packageKey(p)));
-  return index.upgradable
-    .filter((u) => !pinnedKeys.has(packageKey(u)) && index.notApplicable[packageKey(u)] !== u.available)
-    .map((u) => ({ id: u.id, name: u.name, source: u.source }));
+  let previouslyFailed = 0;
+  const targets: PackageTarget[] = [];
+  for (const u of index.upgradable) {
+    const key = packageKey(u);
+    if (pinnedKeys.has(key) || index.notApplicable[key] === u.available) {
+      continue;
+    }
+    if (index.failedUpgrades[key]?.version === u.available) {
+      previouslyFailed++;
+      continue;
+    }
+    targets.push({ id: u.id, name: u.name, source: u.source });
+  }
+  return { targets, previouslyFailed };
 }
 
 /**
@@ -177,6 +197,24 @@ function markNotApplicableIfListed(indexPaths: IndexPaths, target: PackageTarget
   }
   markUpdateNotApplicable(indexPaths, DEFAULT_ENV, target, row.available);
   return row.available;
+}
+
+/**
+ * Record a failed upgrade against the version winget currently offers, so
+ * bulk runs stop retrying exactly that version (the marker reconciles away
+ * when a different version appears; explicit single retries stay allowed).
+ * Environment-caused failures are excluded — they can succeed on a later
+ * attempt with the same version.
+ */
+function markUpgradeFailedIfListed(indexPaths: IndexPaths, target: PackageTarget, result: WingetOperationResult): void {
+  if (result.success || isRetryableFailure(result)) {
+    return;
+  }
+  const row = loadIndex(indexPaths)?.upgradable.find((u) => packageKey(u) === packageKey(target));
+  if (!row) {
+    return;
+  }
+  markUpgradeFailed(indexPaths, DEFAULT_ENV, target, { version: row.available, message: result.message });
 }
 
 /**
@@ -347,6 +385,10 @@ async function runOperation(request: OperationRequest): Promise<OperationState |
     // post-operation refresh: any that winget immediately re-offers get
     // hidden as not-applicable.
     const succeededTargets: PackageTarget[] = [];
+    // Set when the bulk preflight changed the target list — the count the
+    // user saw in the view differs from what actually ran, which reads as a
+    // bug unless disclosed (surfaces in the terminal toast and history).
+    let targetsNote: string | undefined;
     try {
       switch (request.kind) {
         case "upgrade-all":
@@ -366,12 +408,25 @@ async function runOperation(request: OperationRequest): Promise<OperationState |
                 signal: controller.signal,
               });
               if (refreshed.outcome !== "fenced") {
-                request.targets = upgradableTargets(indexPaths);
+                const snapshotCount = request.targets?.length ?? 0;
+                request.targets = upgradableTargets(indexPaths).targets;
+                if (request.targets.length !== snapshotCount) {
+                  targetsNote = `the update list was refreshed: ${snapshotCount} → ${request.targets.length} packages`;
+                }
               }
             } catch (error) {
               // Preflight is an upgrade in accuracy, not a gate: proceed with
               // the snapshot targets (stale rows fail per-package, honestly).
               console.error("upgrade-all preflight refresh failed", error);
+            }
+          }
+          {
+            // Targets everywhere are derived with failed-version exclusion;
+            // without disclosure the missing rows would read as a bug.
+            const { previouslyFailed } = upgradableTargets(indexPaths);
+            if (previouslyFailed > 0) {
+              const note = `${previouslyFailed} skipped: the offered version already failed before`;
+              targetsNote = targetsNote ? `${targetsNote}; ${note}` : note;
             }
           }
         // fall through
@@ -385,6 +440,7 @@ async function runOperation(request: OperationRequest): Promise<OperationState |
             lockPath,
             opId,
             () => fenced || cancelling,
+            controller.signal,
             request.kind === "upgrade-all" ? succeededTargets : undefined,
           );
           break;
@@ -414,6 +470,9 @@ async function runOperation(request: OperationRequest): Promise<OperationState |
           registerWingetPid(lockPath, opId, null); // child exited
           if (result.success && !result.noop && (request.kind === "upgrade" || request.kind === "install")) {
             succeededTargets.push(request.target);
+          }
+          if (!fenced && request.kind === "upgrade") {
+            markUpgradeFailedIfListed(indexPaths, request.target, result);
           }
           if (!fenced && PATCHABLE_KINDS.has(request.kind)) {
             // Optimistic patch: open views update on their next tick.
@@ -461,6 +520,9 @@ async function runOperation(request: OperationRequest): Promise<OperationState |
           result.message = `Version ${hidden} does not apply to this system and is hidden until a newer version appears`;
         }
       }
+    }
+    if (targetsNote) {
+      result.message = result.message ? `${result.message} (${targetsNote})` : `Note: ${targetsNote}`;
     }
     publish(
       {
@@ -537,6 +599,11 @@ async function runOperation(request: OperationRequest): Promise<OperationState |
         ) {
           state.message =
             "winget reported success, but the package is still installed. The uninstaller may have opened a window in the background";
+          // The observed state is mid-transition (registration typically
+          // clears once the uninstaller finishes); drop the freshness stamp
+          // so the next view mount re-queries instead of trusting it for
+          // the full staleness window.
+          markMutableStale(indexPaths, DEFAULT_ENV);
         }
       } catch (error) {
         console.error("post-operation refresh failed", error);
@@ -576,6 +643,7 @@ async function runBulkOperation(
   lockPath: string,
   opId: string,
   shouldStop: () => boolean,
+  signal: AbortSignal,
   succeededTargets?: PackageTarget[],
 ): Promise<WingetOperationResult> {
   const targets = request.targets ?? [];
@@ -588,6 +656,11 @@ async function runBulkOperation(
 
   if (targets.length === 0) {
     return { success: true, noop: true };
+  }
+
+  const useElevatedBatch = request.kind === "upgrade-all" && (request.elevated ?? getElevateUpgradeAll());
+  if (useElevatedBatch) {
+    return runElevatedBulkUpgrade(targets, publish, indexPaths, lockPath, opId, shouldStop, signal, succeededTargets);
   }
 
   const bulkCounts = () => ({
@@ -646,6 +719,9 @@ async function runBulkOperation(
       failed++;
       failedNames.push(target.name);
       failedDetails.push(`${target.name}: ${result.message ?? "Unknown error"}`);
+      if (perPackageKind === "upgrade" && !shouldStop()) {
+        markUpgradeFailedIfListed(indexPaths, target, result);
+      }
     }
     publish({
       bulk: {
@@ -688,6 +764,149 @@ async function runBulkOperation(
  * its commit if a mutation interleaves), so a user idling on the confirmation
  * dialog cannot hold the global lock; the engine acquires it normally after.
  */
+
+async function runElevatedBulkUpgrade(
+  targets: PackageTarget[],
+  publish: (patch: Partial<OperationState>, options?: { force?: boolean }) => void,
+  indexPaths: IndexPaths,
+  lockPath: string,
+  opId: string,
+  shouldStop: () => boolean,
+  signal: AbortSignal,
+  succeededTargets?: PackageTarget[],
+): Promise<WingetOperationResult> {
+  let completed = 0;
+  let succeeded = 0;
+  let skipped = 0;
+  let failed = 0;
+  const failedNames: string[] = [];
+  const failedDetails: string[] = [];
+  const completedIndices = new Set<number>();
+
+  const bulkCounts = () => ({
+    total: targets.length,
+    succeeded,
+    skipped,
+    failed,
+    failedNames,
+    failedDetails,
+  });
+
+  publish(
+    {
+      bulk: { index: 0, ...bulkCounts() },
+      message: "Waiting for UAC approval…",
+      stage: "uac",
+    },
+    { force: true },
+  );
+
+  let batchResult: Awaited<ReturnType<typeof upgradePackagesElevatedBatch>>;
+  try {
+    batchResult = await upgradePackagesElevatedBatch(targets, {
+      signal,
+      onHelperPid: (pid) => {
+        registerHelperPid(lockPath, opId, pid);
+      },
+      onChildPid: (pid) => {
+        registerWingetPid(lockPath, opId, pid);
+      },
+      onPackageStart: (index, target) => {
+        publish(
+          {
+            target,
+            bulk: { index: completed, ...bulkCounts(), currentPackageName: target.name },
+            message: `${target.name} (${index + 1}/${targets.length}) • Elevated`,
+            stage: "installing",
+          },
+          { force: true },
+        );
+      },
+      onPackageComplete: (index, target, result) => {
+        completedIndices.add(index);
+        completed++;
+        if (result.success && result.noop) {
+          skipped++;
+          if (!shouldStop()) {
+            markNotApplicableIfListed(indexPaths, target);
+          }
+        } else if (result.success) {
+          succeeded++;
+          succeededTargets?.push(target);
+          if (!shouldStop()) {
+            patchMutable(
+              indexPaths,
+              DEFAULT_ENV,
+              {},
+              (slices) => applyOperationPatch("upgrade", target, target.version, result, slices) ?? slices,
+            );
+          }
+        } else {
+          failed++;
+          failedNames.push(target.name);
+          failedDetails.push(`${target.name}: ${result.message ?? "Unknown error"}`);
+          if (!shouldStop()) {
+            markUpgradeFailedIfListed(indexPaths, target, result);
+          }
+        }
+        publish({
+          bulk: {
+            index: completed,
+            ...bulkCounts(),
+            currentPackageName: target.name,
+          },
+        });
+      },
+    });
+  } finally {
+    registerWingetPid(lockPath, opId, null);
+    registerHelperPid(lockPath, opId, null);
+  }
+
+  if (batchResult.uacDeclined) {
+    return {
+      success: false,
+      exitCode: UAC_DECLINED_EXIT_CODE,
+      message: "Cancelled in the UAC prompt",
+    };
+  }
+
+  if (shouldStop() || batchResult.cancelled) {
+    publish({ bulk: { index: completed, ...bulkCounts() }, target: undefined }, { force: true });
+    return {
+      success: false,
+      cancelled: true,
+      message: "Operation was cancelled",
+    };
+  }
+
+  for (let i = 0; i < targets.length; i++) {
+    if (!completedIndices.has(i)) {
+      const target = targets[i]!;
+      completed++;
+      failed++;
+      failedNames.push(target.name);
+      failedDetails.push(
+        `${target.name}: Elevated batch runner exited unexpectedly (exit code ${batchResult.exitCode})`,
+      );
+    }
+  }
+
+  publish(
+    {
+      bulk: { index: completed, ...bulkCounts() },
+      target: undefined,
+    },
+    { force: true },
+  );
+
+  if (failed > 0) {
+    const failedList = failedNames.slice(0, 5).join(", ") + (failedNames.length > 5 ? ", …" : "");
+    return { success: false, message: `Failed: ${failedList}` };
+  }
+  return { success: true, noop: succeeded === 0 };
+}
+
 async function runDirectUpgradeAll(): Promise<void> {
   const indexPaths = getIndexPaths();
 
@@ -704,6 +923,7 @@ async function runDirectUpgradeAll(): Promise<void> {
   });
 
   let targets: PackageTarget[];
+  let previouslyFailed = 0;
   try {
     const startEpoch = currentMutationEpoch(indexPaths);
     // Batch fetch, not incremental commits: the target list must come from
@@ -726,7 +946,7 @@ async function runDirectUpgradeAll(): Promise<void> {
 
     // The commit above published this snapshot (markers reconciled), so the
     // index is now the single derivation source for both preflight paths.
-    targets = upgradableTargets(indexPaths);
+    ({ targets, previouslyFailed } = upgradableTargets(indexPaths));
   } catch (error) {
     toast.style = Toast.Style.Failure;
     toast.title = "Could not check for updates";
@@ -737,11 +957,14 @@ async function runDirectUpgradeAll(): Promise<void> {
 
   if (targets.length === 0) {
     toast.style = Toast.Style.Success;
-    toast.title = "All packages are up to date";
-    toast.message = undefined;
+    toast.title = previouslyFailed > 0 ? "Nothing to upgrade" : "All packages are up to date";
+    toast.message =
+      previouslyFailed > 0 ? `${previouslyFailed} skipped: the offered version already failed before` : undefined;
     await toast.show();
     return;
   }
+
+  const elevated = getElevateUpgradeAll();
 
   // Bulk mutations require confirmation; tolerate environments where the
   // Alert API is unavailable by proceeding.
@@ -751,9 +974,14 @@ async function runDirectUpgradeAll(): Promise<void> {
       .slice(0, 8)
       .map((t) => t.name)
       .join(", ");
+    const summary = names + (targets.length > 8 ? ", …" : "");
     confirmed = await confirmAlert({
-      title: `Upgrade ${targets.length} ${targets.length === 1 ? "package" : "packages"}?`,
-      message: names + (targets.length > 8 ? ", …" : ""),
+      title: elevated
+        ? `Upgrade ${targets.length} ${targets.length === 1 ? "package" : "packages"} as Administrator?`
+        : `Upgrade ${targets.length} ${targets.length === 1 ? "package" : "packages"}?`,
+      message: elevated
+        ? `${summary}\n\nRequests UAC once for the batch. Per-user installations may be affected.`
+        : summary,
     });
   } catch {
     confirmed = true;
@@ -768,6 +996,7 @@ async function runDirectUpgradeAll(): Promise<void> {
     kind: "upgrade-all",
     title: operationTitle("upgrade-all"),
     targets,
+    elevated,
   });
 }
 
@@ -817,4 +1046,4 @@ async function runOperationWithFollowUp(request: OperationRequest): Promise<Oper
   return runOperation(createOperationRequest({ ...request, force: true }));
 }
 
-export { getIndexPaths, runDirectUpgradeAll, runOperation, runOperationWithFollowUp };
+export { getIndexPaths, runDirectUpgradeAll, runElevatedBulkUpgrade, runOperation, runOperationWithFollowUp };

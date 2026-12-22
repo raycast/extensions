@@ -2,7 +2,7 @@
   <h1 align="center">Premier League</h1>
 </p>
 
-Get instant access to Premier League data right from your Raycast menu. Easily search for teams, players, fixtures, results, standings and awards.
+Check Premier League tables, fixtures, live matches and results, and browse clubs, player stats and awards, including past seasons.
 
 ![Example](./metadata/premier-league-1.png)
 
@@ -11,7 +11,8 @@ Get instant access to Premier League data right from your Raycast menu. Easily s
 ### Features
 
 * **Standings:** Access detailed standings information, including played matches, goals for/against, goal difference, points, and form.
-* **Fixtures and Results:** Access upcoming and past match fixtures, results, and match details.
+* **Matches:** Review completed matches a matchweek at a time, scrolling back through the season.
+* **Fixtures:** Follow matches in progress and look ahead at upcoming ones, scrolling forward through the season.
 * **Clubs:** Explore individual team profiles with information on players, managers, and recent performance.
 * **Players:** Search for player profiles, including statistics, career highlights, and transfer history.
 * **Managers:** View manager profiles with information on teams managed and career achievements.

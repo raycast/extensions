@@ -1,17 +1,16 @@
 import { Action, Color, Icon, List } from "@raycast/api";
-import { MutatePromise } from "@raycast/utils";
 import { format } from "date-fns";
 import { useMemo } from "react";
 
 import { PullRequestFieldsFragment, UserFieldsFragment } from "../generated/graphql";
+import { RevalidateList } from "../helpers";
 import {
   getCheckStateAccessory,
   getNumberOfComments,
   getPullRequestAuthor,
   getPullRequestStatus,
-  getReviewDecision,
+  getReviewStatusAccessory,
 } from "../helpers/pull-request";
-import { useMyPullRequests } from "../hooks/useMyPullRequests";
 
 import PullRequestActions from "./PullRequestActions";
 import PullRequestDetail from "./PullRequestDetail";
@@ -20,7 +19,7 @@ import { SortActionProps } from "./SortAction";
 type PullRequestListItemProps = {
   pullRequest: PullRequestFieldsFragment;
   viewer?: UserFieldsFragment;
-  mutateList?: MutatePromise<PullRequestFieldsFragment[] | undefined> | ReturnType<typeof useMyPullRequests>["mutate"];
+  mutateList?: RevalidateList;
   showAuthor?: boolean;
 };
 
@@ -37,7 +36,7 @@ export default function PullRequestListItem({
   const numberOfComments = useMemo(() => getNumberOfComments(pullRequest), [pullRequest]);
   const author = showAuthor ? getPullRequestAuthor(pullRequest) : null;
   const status = getPullRequestStatus(pullRequest);
-  const reviewDecision = getReviewDecision(pullRequest.reviewDecision);
+  const reviewStatus = getReviewStatusAccessory(pullRequest);
 
   const accessories: List.Item.Accessory[] = [
     {
@@ -55,7 +54,7 @@ export default function PullRequestListItem({
   });
 
   accessories.unshift(
-    reviewDecision ?? { icon: { source: Icon.Circle, tintColor: Color.SecondaryText }, tooltip: "No review requested" },
+    reviewStatus ?? { icon: { source: Icon.Circle, tintColor: Color.SecondaryText }, tooltip: "No review requested" },
   );
 
   if (pullRequest.repository.autoMergeAllowed && pullRequest.autoMergeRequest) {

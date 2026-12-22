@@ -1,15 +1,11 @@
-import { Action, ActionPanel, getPreferenceValues, Icon, open, showToast, Toast } from "@raycast/api";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { Action, ActionPanel, getPreferenceValues, Icon, Keyboard, open, showToast, Toast } from "@raycast/api";
 
 import resetCache from "../../reset-cache";
 import { Item, User } from "../types";
-import { ActionID, getCliPath, handleErrors, hrefToOpenInBrowser, windowsEnv } from "../utils";
+import { ActionID, execOp, handleErrors, hrefToOpenInBrowser } from "../utils";
 import { CopyToClipboard } from "./ActionCopyToClipboard";
 import { ShareItem } from "./ActionShareItem";
 import { SwitchAccount } from "./ActionSwitchAccount";
-
-const execFileAsync = promisify(execFile);
 
 export function ItemActionPanel({
   account,
@@ -85,6 +81,7 @@ function CopyShareItem(item: Item) {
     <ShareItem
       id={item.id}
       key="share-item"
+      // eslint-disable-next-line @raycast/prefer-common-shortcut
       shortcut={{
         macOS: { key: "s", modifiers: ["cmd", "shift"] },
         Windows: { key: "s", modifiers: ["ctrl", "shift"] },
@@ -100,10 +97,7 @@ function CopyUsername(item: Item) {
       field="username"
       id={item.id}
       key="copy-username"
-      shortcut={{
-        macOS: { key: "c", modifiers: ["cmd", "shift"] },
-        Windows: { key: "c", modifiers: ["ctrl", "shift"] },
-      }}
+      shortcut={Keyboard.Shortcut.Common.Copy}
       vault_id={item.vault.id}
     />
   );
@@ -114,12 +108,10 @@ function OpenIn1Password(account: undefined | User, item: Item) {
     return (
       <Action.Open
         key="open-in-1password"
-        shortcut={{
-          macOS: { key: "o", modifiers: ["cmd", "shift"] },
-          Windows: { key: "o", modifiers: ["ctrl", "shift"] },
-        }}
-        target={`onepassword://view-item/?a=${account.account_uuid}&v=${item.vault.id}&i=${item.id}`}
+        icon="1password-icon.png"
         title="Open in 1Password"
+        target={`onepassword://view-item/?a=${account.account_uuid}&v=${item.vault.id}&i=${item.id}`}
+        shortcut={Keyboard.Shortcut.Common.Open}
       />
     );
   }
@@ -152,19 +144,15 @@ function OpenInBrowser(account: undefined | User, item: Item) {
         const toast = await showToast({ style: Toast.Style.Animated, title: "Opening in browser..." });
 
         try {
-          const { stdout } = await execFileAsync(
-            getCliPath(),
-            [
-              ...(account ? ["--account", account.account_uuid] : []),
-              "item",
-              "get",
-              item.id,
-              "--vault",
-              item.vault.id,
-              "--format=json",
-            ],
-            { encoding: "utf8", maxBuffer: 4096 * 1024, ...(windowsEnv ? { env: windowsEnv } : {}) },
-          );
+          const stdout = await execOp([
+            ...(account ? ["--account", account.account_uuid] : []),
+            "item",
+            "get",
+            item.id,
+            "--vault",
+            item.vault.id,
+            "--format=json",
+          ]);
           const detailedItem = JSON.parse(stdout) as Item;
           const detailedHref = hrefToOpenInBrowser(detailedItem);
 

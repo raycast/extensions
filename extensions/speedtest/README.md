@@ -46,6 +46,17 @@ Unlock the true potential of your internet connection with Raycast's Speedtest e
 * Precise internet speed tests using the official [speedtest.net CLI](https://www.speedtest.net/apps/cli)  
 * Automatic CLI download and setup  
 * Comprehensive metrics: Download speed, upload speed, latency, and jitter
+* Live speed meter: a speedometer that follows the running phase (ping → download → upload), a bandwidth-over-time chart, and both meters side by side when the test finishes
+* Everything else (ISP, server, latency details, call/stream quality, result link) stays visible in the side panel, and the classic detailed list is one shortcut away (`⌘ L`)
+
+## **Widgets**
+
+**Last Speed Test** shows the download, upload and ping of the newest test in **Speed Test History**. Hover a value to see when the test ran, the server and the ISP. After 24 hours the values are marked as out of date. The widget never starts a test on its own. It follows the history preferences: tests outside the limits do not show, and with **History Size** set to **Off**, new tests do not show. The widget itself never removes a test. A test you remove from the history also leaves the card.
+
+* **Open Results in Browser** (the main action when the result has a link) opens the result on speedtest.net.
+* **Run Speedtest** opens the Test Internet Speed command, which starts a new test. With no saved test yet, this is the main action.
+* **Copy Results** copies the last result as text.
+* **Open Speed Test History** opens the saved tests.
 
 ## **Why Raycast Speedtest?**
 
@@ -67,8 +78,19 @@ Raycast Speedtest gives you the real-time data you need to:
 
 1. Install the Raycast Speedtest extension  
 2. Fire up Raycast and type "speedtest"  
-3. Watch as your network stats come to life
+3. Watch the meter run; press `⌘ L` for the detailed list, `⌘ R` to run the test again
 
+> **Note:** Ookla rate-limits the CLI. If you run the test many times in a short period you will see a "rate limit reached" message; wait a few minutes and try again.
+
+
+## **Speed Test History**
+
+Open **Speed Test History** to browse the completed tests saved on this computer.
+
+- **History Size** keeps the newest tests. Choose a preset or **Custom**, then set **Custom History Size** to a whole number from 1 to 1000.
+- **History Retention Days** takes a whole number from 1 to 3650. Leave it blank or set it to 0 to keep records indefinitely, subject to the count limit.
+
+Opening history or saving a test permanently removes records outside these limits. **Off** stops saving new tests without clearing existing ones; the age limit still applies when you open history.
 
 ## ⚠️ Speedtest.net CLI license agreements ⚠️
 

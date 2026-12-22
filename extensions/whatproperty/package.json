@@ -1,0 +1,155 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "whatproperty",
+  "title": "What Property",
+  "description": "Find UK property deals, check listings, research prices, rents and yields, and run investment calculators with What Property.",
+  "icon": "extension-icon.png",
+  "author": "ryanerras",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Finance",
+    "Data"
+  ],
+  "keywords": [
+    "property",
+    "real estate",
+    "buy to let",
+    "hmo",
+    "brrr",
+    "rental yield",
+    "stamp duty",
+    "rightmove",
+    "zoopla",
+    "uk"
+  ],
+  "commands": [
+    {
+      "name": "browse-deals",
+      "title": "Browse Checked Deals",
+      "subtitle": "What Property",
+      "description": "Browse UK homes for sale that What Property's daily scan checked in full and scored Pursue, by place and strategy. No account needed.",
+      "mode": "view"
+    },
+    {
+      "name": "check-property",
+      "title": "Check Property",
+      "subtitle": "What Property",
+      "description": "Score a UK listing or address against five investment strategies. Uses the listing open in your browser when you give none.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "listing",
+          "type": "text",
+          "placeholder": "Listing link or address",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "search-checks",
+      "title": "Search Checks",
+      "subtitle": "What Property",
+      "description": "Search the properties saved to your What Property account and open their scores and figures.",
+      "mode": "view"
+    },
+    {
+      "name": "area-market",
+      "title": "Look up Area Market",
+      "subtitle": "What Property",
+      "description": "Prices, rents, yields, growth and landlord rules for a council, town or postcode in Great Britain, from the Market Atlas. No account needed.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "place",
+          "type": "text",
+          "placeholder": "Town or postcode",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "property-calculators",
+      "title": "Property Calculators",
+      "subtitle": "What Property",
+      "description": "Work out buy-to-let, HMO, BRRR, flip and serviced accommodation deals, mortgages, bridging, stamp duty and more. No account needed.",
+      "mode": "view"
+    }
+  ],
+  "ai": {
+    "mcp": {
+      "url": "https://www.whatproperty.co.uk/mcp"
+    },
+    "instructions": "What Property is a UK property investor toolkit. Running or reanalysing a check, or a find_deals search, uses one of the member's credits: say so in a few words and wait for their yes before calling it. Reading saved checks, browse_deals, the calculators, area_market, rank_areas and the lookups are free. Answer from the figures the tools return, not estimates of your own, and give the url each reply offers. Money is in pounds sterling. The results are decision support, not financial advice.",
+    "evals": [
+      {
+        "input": "@whatproperty find HMO deals in Sunderland under £150,000",
+        "mocks": {
+          "browse_deals": {
+            "place": "Sunderland",
+            "found": 1,
+            "inPlace": 1,
+            "deals": [
+              {
+                "home": "4 bed terraced house",
+                "town": "Sunderland",
+                "askingPrice": 120000,
+                "score": 81,
+                "scoredAs": "as a HMO",
+                "pursueFor": [
+                  "HMO"
+                ],
+                "checked": "2026-12-04",
+                "url": "https://www.whatproperty.co.uk/preview/example"
+              }
+            ],
+            "page": "https://www.whatproperty.co.uk/property-deals/sunderland"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "browse_deals"
+          }
+        ]
+      },
+      {
+        "input": "@whatproperty what's the stamp duty on a £250,000 buy-to-let in England?",
+        "expected": [
+          {
+            "callsTool": "run_calculator"
+          }
+        ]
+      },
+      {
+        "input": "@whatproperty what are rents and yields like in Gateshead?",
+        "expected": [
+          {
+            "callsTool": "area_market"
+          }
+        ]
+      }
+    ]
+  },
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

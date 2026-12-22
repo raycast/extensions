@@ -40,16 +40,18 @@ export class Tab {
     public readonly windowsId: number,
     public readonly tabIndex: number,
     public readonly sourceLine: string,
+    // Chrome's tab id: stable while the tab is open, unlike windowsId + tabIndex, which change as tabs move or close.
+    public readonly tabId: string,
   ) {}
 
   static parse(line: string): Tab {
     const parts = line.split(this.TAB_CONTENTS_SEPARATOR);
 
-    return new Tab(parts[0], parts[1], parts[2], +parts[3], +parts[4], line);
+    return new Tab(parts[0], parts[1], parts[2], +parts[3], +parts[4], line, parts[5] ?? "");
   }
 
   key(): string {
-    return `${this.windowsId}${Tab.TAB_CONTENTS_SEPARATOR}${this.tabIndex}`;
+    return this.tabId;
   }
 
   urlWithoutScheme(): string {
@@ -112,4 +114,20 @@ export interface ExecError extends Error {
 export interface ChromeProfile {
   readonly name: string;
   readonly id: string;
+}
+
+export class ChromeWindow {
+  static readonly WINDOW_FIELD_SEPARATOR: string = "\x1F";
+  static readonly WINDOW_RECORD_SEPARATOR: string = "\x1E";
+
+  constructor(
+    public readonly id: number,
+    public readonly title: string,
+    public readonly activeTabUrl: string,
+  ) {}
+
+  static parse(line: string): ChromeWindow {
+    const parts = line.split(this.WINDOW_FIELD_SEPARATOR);
+    return new ChromeWindow(+parts[0], parts[1], parts[2] || "");
+  }
 }

@@ -1,5 +1,17 @@
 # Toothpick Changelog
 
+## [Bluetooth Devices Widget] - 2026-12-16
+
+- Added a **Bluetooth Devices** widget that lists connected devices with the battery levels they report (main, case, left and right), followed by favorite devices that are not connected.
+- Clicking a device opens **Manage Bluetooth Connections**. On macOS, each device also has a **Connect** or **Disconnect** action that uses the selected Bluetooth backend.
+- Updated `@raycast/api` to 2.16.
+
+## [Windows Support] - 2026-09-11
+
+- Added Windows support for connecting, disconnecting, toggling, and refreshing Bluetooth headphones and speakers.
+- Windows connections turn Bluetooth on when needed and give the device you chose priority over automatic reconnections.
+- blueutil on macOS now turns Bluetooth on before connecting.
+
 ## [Add Keyboard Shortcuts] - 2026-05-16
 
 - Added the standard Refresh keyboard shortcut to the **Refresh** action in Manage Bluetooth Connections.

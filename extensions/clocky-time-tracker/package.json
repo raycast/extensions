@@ -1,0 +1,200 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "clocky-time-tracker",
+  "title": "Clocky - Time Tracker",
+  "description": "Track work hours, breaks and overtime on your Mac with optional automatic tracking, flexible schedules and reports.",
+  "icon": "extension_icon.png",
+  "author": "jeffnawroth",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "preferences": [
+    {
+      "name": "targetWeeklyHours",
+      "title": "Weekly Target Hours",
+      "type": "textfield",
+      "default": "40",
+      "required": false,
+      "placeholder": "40",
+      "description": "Your planned working hours per week."
+    },
+    {
+      "name": "workDaysPerWeek",
+      "title": "Work Days per Week",
+      "type": "textfield",
+      "default": "5",
+      "required": false,
+      "placeholder": "5",
+      "description": "Work days per week, starting on Monday."
+    },
+    {
+      "name": "automaticTrackingWindow",
+      "title": "Automatic Tracking Window",
+      "type": "textfield",
+      "default": "07:00-19:00",
+      "required": false,
+      "placeholder": "07:00-19:00",
+      "description": "Local hours for automatic tracking on scheduled workdays. Run Enable Automatic Tracking once. The menu bar is optional."
+    },
+    {
+      "name": "menuBarDisplay",
+      "title": "Menu Bar Display",
+      "type": "dropdown",
+      "required": false,
+      "default": "icon",
+      "data": [
+        { "title": "Icon Only", "value": "icon" },
+        { "title": "Time Worked Today", "value": "worked" },
+        { "title": "Overtime Balance", "value": "overtime" }
+      ],
+      "description": "Choose what the optional Status command shows. Disable Status to hide it completely."
+    },
+    {
+      "name": "forgotClockOutThresholdMinutes",
+      "title": "Forgot Clock Out After (Minutes)",
+      "type": "textfield",
+      "default": "15",
+      "required": false,
+      "placeholder": "15",
+      "description": "How long the computer must have been asleep before Status suggests you forgot to clock out."
+    },
+    {
+      "name": "forgotClockInThresholdMinutes",
+      "title": "Forgot Clock In After (Minutes)",
+      "type": "textfield",
+      "default": "30",
+      "required": false,
+      "placeholder": "30",
+      "description": "How long you can be awake without an active session before Status suggests you forgot to clock in."
+    }
+  ],
+  "commands": [
+    {
+      "name": "clock-in",
+      "title": "Clock in",
+      "subtitle": "Clocky",
+      "description": "Starts tracking your work time and records your current session start.",
+      "mode": "view"
+    },
+    {
+      "name": "clock-out",
+      "title": "Clock out",
+      "subtitle": "Clocky",
+      "description": "Stops tracking and calculates your total working time after breaks and shows your daily delta and projected overtime balance.",
+      "mode": "view"
+    },
+    {
+      "name": "toggle-pause",
+      "title": "Toggle Pause",
+      "subtitle": "Clocky",
+      "description": "Toggles your break state and tracks total pause duration automatically.",
+      "mode": "view"
+    },
+    {
+      "name": "today",
+      "title": "Today",
+      "subtitle": "Clocky",
+      "description": "Shows your worked hours, break time, and current daily delta compared to your target hours.",
+      "mode": "view"
+    },
+    {
+      "name": "week",
+      "title": "Week",
+      "subtitle": "Clocky",
+      "description": "Displays your weekly working time, daily breakdown, and overall time balance (plus/minus hours).",
+      "mode": "view"
+    },
+    {
+      "name": "overtime",
+      "title": "Overtime",
+      "subtitle": "Clocky",
+      "description": "Track overtime, shortfalls, time off in lieu, payouts and corrections across weeks.",
+      "keywords": [
+        "balance",
+        "flexitime",
+        "Überstunden",
+        "Zeitkonto"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "schedule",
+      "title": "Work Schedule",
+      "subtitle": "Clocky",
+      "description": "Set working hours by weekday and calculate public holidays for a German state.",
+      "keywords": ["Arbeitszeit", "Wochenplan", "Feiertage", "holidays"],
+      "mode": "view"
+    },
+    {
+      "name": "reports",
+      "title": "Reports",
+      "subtitle": "Clocky",
+      "description": "Review monthly and yearly work, absences and overtime with a spreadsheet export.",
+      "keywords": ["Monat", "Jahr", "month", "year", "Auswertung"],
+      "mode": "view"
+    },
+    {
+      "name": "backup",
+      "title": "Backup and Restore",
+      "subtitle": "Clocky",
+      "description": "Save a local backup of your Clocky data or restore it from a file.",
+      "keywords": ["Sicherung", "Wiederherstellen", "import", "export"],
+      "mode": "view"
+    },
+    {
+      "name": "automatic-tracking",
+      "title": "Enable Automatic Tracking",
+      "subtitle": "Clocky",
+      "description": "Enable background tracking of work and breaks from local Mac activity. Manage it in Today. No menu bar required.",
+      "keywords": ["Automatik", "Zeiterfassung", "Hintergrund", "hands-free"],
+      "mode": "no-view",
+      "interval": "1m"
+    },
+    {
+      "name": "status",
+      "title": "Status",
+      "subtitle": "Clocky",
+      "description": "Show an optional menu bar icon and control work and breaks. Automatic tracking runs independently.",
+      "disabledByDefault": true,
+      "mode": "menu-bar",
+      "interval": "1m"
+    },
+    {
+      "name": "history",
+      "title": "Adjust Entries",
+      "subtitle": "Clocky",
+      "description": "Add, edit, or delete sessions and pauses to keep your time records accurate.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.3.1",
+    "@raycast/utils": "2.3.3",
+    "feiertagejs": "1.5.1",
+    "proper-lockfile": "4.1.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.20.2",
+    "@types/proper-lockfile": "4.1.4",
+    "@types/react": "19.3.0",
+    "eslint": "^10.10.0",
+    "prettier": "^3.9.6",
+    "typescript": "6.0.3",
+    "vitest": "^5.0.0"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "test": "vitest run",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

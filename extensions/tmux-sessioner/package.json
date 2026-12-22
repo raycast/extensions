@@ -2,15 +2,17 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "tmux-sessioner",
   "title": "Tmux Sessioner",
-  "description": "Quick Tmux Session Switcher",
+  "description": "Switch, create and kill tmux sessions and windows, search output across all sessions and save sessions with tmux-resurrect.",
   "icon": "command-icon.png",
   "author": "louishuyng",
   "contributors": [
-    "sxn",
     "jasonshanks",
     "guide",
     "janwvjaarsveld",
     "mattiacolombomc"
+  ],
+  "pastContributors": [
+    "sxn"
   ],
   "categories": [
     "Developer Tools"
@@ -48,6 +50,18 @@
       "title": "Manage Tmux Windows",
       "description": "Manage Tmux Windows that user can switch or delete any tmux window from here",
       "mode": "view"
+    },
+    {
+      "name": "search_session_output",
+      "title": "Search Session Output",
+      "description": "Search commands and printed output across the scrollback of all tmux sessions",
+      "mode": "view"
+    },
+    {
+      "name": "save_sessions",
+      "title": "Save Tmux Sessions",
+      "description": "Force tmux-resurrect to save all sessions now (requires the tmux-resurrect plugin; pairs with tmux-continuum)",
+      "mode": "no-view"
     }
   ],
   "preferences": [
@@ -66,6 +80,38 @@
       "placeholder": "e.g. claude or npm run dev",
       "type": "textfield",
       "required": false
+    },
+    {
+      "name": "startupPreset1",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "e.g. claude",
+      "title": "Startup Command Preset 1",
+      "description": "Commands offered in a Startup Command dropdown in Create New Session. Leave all empty to keep a plain text field."
+    },
+    {
+      "name": "startupPreset2",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "e.g. nvim",
+      "description": "Another command offered in the Startup Command dropdown.",
+      "title": "Startup Command Preset 2"
+    },
+    {
+      "name": "startupPreset3",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "e.g. npm run dev",
+      "description": "Another command offered in the Startup Command dropdown.",
+      "title": "Startup Command Preset 3"
+    },
+    {
+      "name": "startupPreset4",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "e.g. codex",
+      "description": "Another command offered in the Startup Command dropdown.",
+      "title": "Startup Command Preset 4"
     },
     {
       "name": "createFolderByDefault",
@@ -87,8 +133,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.23",
-    "@raycast/utils": "^1.18.1"
+    "@raycast/api": "^1.104.23"
   },
   "devDependencies": {
     "@raycast/eslint-config": "1.0.11",

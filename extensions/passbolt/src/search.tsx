@@ -1,62 +1,131 @@
-import { ActionPanel, Action, List, showToast, Toast, Clipboard, Icon, Color } from "@raycast/api";
-import { useState, useEffect, useMemo } from "react";
-import { PassboltClient } from "./lib/passbolt";
+import {
+  ActionPanel,
+  Action,
+  List,
+  showToast,
+  showHUD,
+  Toast,
+  Clipboard,
+  Icon,
+  Color,
+  getPreferenceValues,
+  LaunchProps,
+  Keyboard,
+  openExtensionPreferences,
+} from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+import { useState, useEffect, useMemo, useRef } from "react";
+import { getPassboltClient, PassboltClient } from "./lib/passbolt";
+import { getActiveWebsites } from "./lib/active-website";
+import { partitionResourcesByWebsite, websiteHostname, chooseActiveWebsite, type ActiveWebsite } from "./utils/website";
 import ResourceDetail from "./details";
 import { Resource } from "./types";
+import { PasskeyListItem, PasskeyHelp } from "./passkey-item";
+import { vaultUrl } from "./utils/passkeys";
+import { filterResources } from "./utils/resources";
 
-export default function Command() {
+export default function Command(props: LaunchProps<{ launchContext?: { url?: string } }>) {
+  return <VaultSearch launchUrl={props.launchContext?.url} />;
+}
+
+export function VaultSearch({ launchUrl, passkeysOnly = false }: { launchUrl?: string; passkeysOnly?: boolean }) {
+  const [revision, setRevision] = useState(0);
+  const [failed, setFailed] = useState(false);
   const [searchText, setSearchText] = useState("");
   const [allItems, setAllItems] = useState<Resource[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [client] = useState(() => new PassboltClient());
+  const [client] = useState(() => getPassboltClient());
 
-  // Load all resources once on mount
+  const [activeWebsites, setActiveWebsites] = useState<ActiveWebsite[]>([]);
+  const [selectedItemId, setSelectedItemId] = useState<string>();
+  const autoSelect = useRef(true);
+  const refresh = () => {
+    setIsLoading(true);
+    setAllItems([]);
+    setSelectedItemId(undefined);
+    autoSelect.current = !searchText;
+    setRevision((value) => value + 1);
+  };
+  const { matchCurrentWebsite = true, passboltUrl } = getPreferenceValues<Preferences.Search | Preferences.Passkeys>();
+  const vault = useMemo(() => vaultUrl(passboltUrl), [passboltUrl]);
+
   useEffect(() => {
+    let cancelled = false;
+    setActiveWebsites([]);
+    if (matchCurrentWebsite) {
+      getActiveWebsites(launchUrl).then((websites) => {
+        if (!cancelled) setActiveWebsites(websites);
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [matchCurrentWebsite, launchUrl, revision]);
+
+  // The best website can change while entries stream in: a partial vault can favor a
+  // title-only match for one window over an exact match for another. Re-evaluate on
+  // every update so the choice settles on the complete vault instead of freezing the
+  // first guess; the row selection pin below keeps the selection stable meanwhile.
+  const activeWebsite = useMemo(
+    () => chooseActiveWebsite(allItems, activeWebsites, undefined, vault),
+    [allItems, activeWebsites, vault],
+  );
+
+  // Stop pending requests and decryption when the command closes or refreshes.
+  useEffect(() => {
+    const controller = new AbortController();
     async function fetchResources() {
       setIsLoading(true);
+      setFailed(false);
       try {
-        // Fetch all resources (empty query returns all)
-        const response = await client.searchResources("");
-        if (response.body && Array.isArray(response.body)) {
-          setAllItems(response.body);
-        } else {
-          console.log("Response body is not an array:", response);
-          setAllItems([]);
+        const response = await client.searchResources("", {
+          passkeysOnly,
+          signal: controller.signal,
+          onProgress: ({ items }) => {
+            if (!controller.signal.aborted) setAllItems(items);
+          },
+        });
+        if (controller.signal.aborted) return;
+        setAllItems(response.body);
+        const failures = response.body.filter((resource) => resource.metadata_error);
+        if (failures.length) {
+          await showToast({
+            style: Toast.Style.Failure,
+            title: `Could not decrypt metadata for ${failures.length} ${failures.length === 1 ? "resource" : "resources"}`,
+            message: failures[0].metadata_error,
+          });
         }
       } catch (error) {
-        showToast({
-          style: Toast.Style.Failure,
+        if (controller.signal.aborted) return;
+        setFailed(true);
+        await showFailureToast("Passbolt vault load failed", {
           title: "Failed to fetch resources",
-          message: String(error),
+          message: error instanceof Error ? error.message : "Check your Passbolt settings.",
+          primaryAction: { title: "Open Extension Preferences", onAction: openExtensionPreferences },
         });
       } finally {
-        setIsLoading(false);
+        if (!controller.signal.aborted) setIsLoading(false);
       }
     }
 
     fetchResources();
-  }, [client]);
+    return () => controller.abort();
+  }, [client, revision, passkeysOnly]);
 
   // Filter items client-side for instant feedback
-  const filteredItems = useMemo(() => {
-    if (!searchText) return allItems;
+  const filteredItems = useMemo(() => filterResources(allItems, searchText), [allItems, searchText]);
 
-    const lowerSearch = searchText.toLowerCase();
-    return allItems.filter(
-      (item) =>
-        item.name.toLowerCase().includes(lowerSearch) ||
-        (item.username && item.username.toLowerCase().includes(lowerSearch)) ||
-        (item.uri && item.uri.toLowerCase().includes(lowerSearch)) ||
-        (item.description && item.description.toLowerCase().includes(lowerSearch)),
-    );
-  }, [searchText, allItems]);
+  const { matching, others: remainingItems } = useMemo(
+    () => partitionResourcesByWebsite(filteredItems, activeWebsite?.url, activeWebsite?.title, vault),
+    [filteredItems, activeWebsite, vault],
+  );
 
-  // Separate favorites from other items
+  // Separate favorites from the remaining items
   const { favoriteItems, otherItems } = useMemo(() => {
     const favorites: Resource[] = [];
     const others: Resource[] = [];
 
-    filteredItems.forEach((item) => {
+    remainingItems.forEach((item) => {
       if (item.favorite) {
         favorites.push(item);
       } else {
@@ -65,72 +134,145 @@ export default function Command() {
     });
 
     return { favoriteItems: favorites, otherItems: others };
-  }, [filteredItems]);
+  }, [remainingItems]);
 
-  async function copyPassword(resourceId: string) {
+  useEffect(() => {
+    if (!autoSelect.current || searchText || !matching.length) return;
+    autoSelect.current = false;
+    setSelectedItemId(matching[0].id);
+  }, [matching, searchText]);
+
+  const onSelectionChange = (id: string | null) => {
+    if (id === null) return;
+    // Raycast also reports its default first selection as streamed items arrive.
+    const firstId = matching[0]?.id ?? favoriteItems[0]?.id ?? otherItems[0]?.id;
+    if (id !== firstId) autoSelect.current = false;
+    setSelectedItemId(id);
+  };
+  const onSearchTextChange = (text: string) => {
+    if (text) autoSelect.current = false;
+    setSearchText(text);
+    setSelectedItemId(undefined);
+  };
+
+  async function copyPassword(item: Resource) {
     const toast = await showToast({ style: Toast.Style.Animated, title: "Decrypting password..." });
     try {
-      const secretRes = await client.getSecret(resourceId);
-      // secretRes is usually { id, data, ... } or just the secret object
-      // The secret data is in `data` field usually, encrypted.
-      // Wait, `getSecret` returns `json.body`.
-      // Check API docs for `viewSecret`.
-      // Response body: { id, user_id, resource_id, data, ... }
-      // `data` is the encrypted secret.
-
-      if (!secretRes || !secretRes.data) {
-        throw new Error("No secret data found");
-      }
-
-      const decrypted = await client.decryptSecret(secretRes.data);
-      await Clipboard.copy(decrypted);
-      toast.style = Toast.Style.Success;
-      toast.title = "Password copied!";
+      const { password: decrypted } = await client.readPassword(item);
+      await Clipboard.copy(decrypted, { concealed: true });
     } catch (error) {
       toast.style = Toast.Style.Failure;
       toast.title = "Failed to decrypt";
       toast.message = String(error);
+      return;
     }
+    // Kept outside the try so a UI hiccup after a successful copy is never reported as a decrypt failure.
+    await toast.hide();
+    // showHUD closes the Raycast window so focus returns to the previous app for pasting.
+    await showHUD("Password copied");
+  }
+
+  function renderItem(item: Resource) {
+    // An unreadable entry might be a passkey even when the schema is unavailable.
+    if (item.metadata_error && !item.passkey) {
+      return (
+        <List.Item
+          key={item.id}
+          id={item.id}
+          title={item.name || "Unable to decrypt resource"}
+          icon={Icon.ExclamationMark}
+          accessories={[{ text: item.metadata_error }]}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Refresh Vault"
+                icon={Icon.ArrowClockwise}
+                onAction={refresh}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+              />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
+        />
+      );
+    }
+    return item.passkey ? (
+      <PasskeyListItem key={item.id} item={item} client={client} refresh={refresh} />
+    ) : (
+      <ResourceListItem key={item.id} item={item} client={client} onCopyPassword={copyPassword} />
+    );
   }
 
   const isEmpty = allItems.length === 0;
 
+  const emptyActions = (
+    <ActionPanel>
+      {passkeysOnly && !failed && <PasskeyHelp />}
+      <Action
+        title="Refresh Vault"
+        icon={Icon.ArrowClockwise}
+        onAction={refresh}
+        shortcut={Keyboard.Shortcut.Common.Refresh}
+      />
+      {failed && <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />}
+    </ActionPanel>
+  );
+
   return (
     <List
       isLoading={isLoading}
-      onSearchTextChange={setSearchText}
-      searchBarPlaceholder="Search vault..."
+      searchText={searchText}
+      onSearchTextChange={onSearchTextChange}
+      selectedItemId={selectedItemId}
+      onSelectionChange={onSelectionChange}
+      searchBarPlaceholder={passkeysOnly ? "Search passkeys by domain, username, or name…" : "Search vault…"}
       filtering={false}
     >
       {!isLoading && isEmpty ? (
         <List.EmptyView
-          icon={{ source: Icon.Lock, tintColor: Color.SecondaryText }}
-          title="Vault is empty"
-          description="No passwords found in your Passbolt vault"
+          icon={{ source: passkeysOnly ? Icon.Fingerprint : Icon.Lock, tintColor: Color.SecondaryText }}
+          title={failed ? "Unable to load vault" : passkeysOnly ? "No passkeys found" : "Vault is empty"}
+          description={
+            failed
+              ? "Check your Passbolt settings and try again."
+              : passkeysOnly
+                ? "On a website, add a passkey in account settings and save it with Passbolt 5.19 or later."
+                : "No resources found in your Passbolt vault"
+          }
+          actions={emptyActions}
         />
       ) : !isLoading && filteredItems.length === 0 ? (
         <List.EmptyView
           icon={{ source: Icon.MagnifyingGlass, tintColor: Color.SecondaryText }}
           title="No matching items found"
           description="Try a different search term"
+          actions={emptyActions}
         />
       ) : (
         <>
-          {favoriteItems.length > 0 && (
-            <List.Section title="⭐ Favorites" subtitle={`${favoriteItems.length} items`}>
-              {favoriteItems.map((item) => (
-                <ResourceListItem key={item.id} item={item} client={client} onCopyPassword={copyPassword} />
-              ))}
+          {matching.length > 0 && (
+            <List.Section
+              key="current-website"
+              title={`Current Website · ${websiteHostname(activeWebsite?.url)}`}
+              subtitle={`${matching.length} items`}
+            >
+              {matching.map(renderItem)}
             </List.Section>
           )}
-          <List.Section
-            title={favoriteItems.length > 0 ? "Other Items" : "All Items"}
-            subtitle={`${otherItems.length} items`}
-          >
-            {otherItems.map((item) => (
-              <ResourceListItem key={item.id} item={item} client={client} onCopyPassword={copyPassword} />
-            ))}
-          </List.Section>
+          {favoriteItems.length > 0 && (
+            <List.Section key="favorites" title="⭐ Favorites" subtitle={`${favoriteItems.length} items`}>
+              {favoriteItems.map(renderItem)}
+            </List.Section>
+          )}
+          {otherItems.length > 0 && (
+            <List.Section
+              key="other-items"
+              title={matching.length > 0 || favoriteItems.length > 0 ? "Other Items" : "All Items"}
+              subtitle={`${otherItems.length} items`}
+            >
+              {otherItems.map(renderItem)}
+            </List.Section>
+          )}
         </>
       )}
     </List>
@@ -140,7 +282,7 @@ export default function Command() {
 interface ResourceListItemProps {
   item: Resource;
   client: PassboltClient;
-  onCopyPassword: (id: string) => void;
+  onCopyPassword: (item: Resource) => void;
 }
 
 function ResourceListItem({ item, client, onCopyPassword }: ResourceListItemProps) {
@@ -165,7 +307,8 @@ function ResourceListItem({ item, client, onCopyPassword }: ResourceListItemProp
 
   return (
     <List.Item
-      title={item.name}
+      id={item.id}
+      title={item.name || "Unnamed resource"}
       subtitle={item.username}
       icon={item.favorite ? { source: Icon.Star, tintColor: Color.Yellow } : Icon.Key}
       accessories={accessories}
@@ -174,7 +317,7 @@ function ResourceListItem({ item, client, onCopyPassword }: ResourceListItemProp
           <ActionPanel.Section title="Password">
             <Action
               title="Copy Password"
-              onAction={() => onCopyPassword(item.id)}
+              onAction={() => onCopyPassword(item)}
               icon={Icon.Key}
               shortcut={{ modifiers: ["cmd"], key: "c" }}
             />

@@ -9,9 +9,9 @@ import {
   open,
 } from "@raycast/api"
 import {FormValidation, useForm} from "@raycast/utils"
-import {createTask} from "api/helpers"
-import {TaskStatus} from "api/types"
-import {labelForTaskColumn} from "helpers/focustask"
+import {createTask} from "../../api/helpers"
+import {TaskStatus} from "../../api/types"
+import {labelForTaskColumn} from "../../helpers/focustask"
 import {FC} from "react"
 import {ListPicker} from "./list-picker"
 
@@ -21,7 +21,7 @@ interface CreateFormValues {
   title: string
   note: string
   status: string
-  checklistId: string | undefined
+  listId: string | undefined
 }
 
 export const CreateForm: FC<{initialTitle?: string}> = ({initialTitle}) => {
@@ -35,12 +35,12 @@ export const CreateForm: FC<{initialTitle?: string}> = ({initialTitle}) => {
         message: "This should only take a moment",
       })
 
-      const {title, note, status, checklistId} = values
+      const {title, note, status, listId} = values
       const response = await createTask({
         title,
         note,
         status: status as TaskStatus,
-        checklistId,
+        listId,
       })
 
       if ("id" in response) {
@@ -54,16 +54,18 @@ export const CreateForm: FC<{initialTitle?: string}> = ({initialTitle}) => {
             toast.hide()
           },
         }
+        popToRoot()
       } else {
-        toast.style = Toast.Style.Success
+        toast.style = Toast.Style.Failure
         toast.title = "Failure"
         toast.message = "Failed to create a task"
       }
-
-      popToRoot()
     },
     validation: {
       title: FormValidation.Required,
+    },
+    initialValues: {
+      title: initialTitle,
     },
   })
 
@@ -105,7 +107,7 @@ export const CreateForm: FC<{initialTitle?: string}> = ({initialTitle}) => {
         ))}
       </Form.Dropdown>
 
-      <ListPicker {...itemProps.checklistId} />
+      <ListPicker {...itemProps.listId} />
     </Form>
   )
 }

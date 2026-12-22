@@ -1,7 +1,7 @@
 {
   "name": "ticktick",
   "title": "TickTick",
-  "description": "Check and search tasks in TickTick via Raycast",
+  "description": "See TickTick tasks for today, the next 7 days and your inbox, search tasks and quickly add new ones in the TickTick Mac app, with AI tools.",
   "icon": "tick-logo.png",
   "author": "appest",
   "contributors": [
@@ -9,7 +9,8 @@
     "Alireza",
     "yakitrak",
     "ridemountainpig",
-    "harsh_varshney"
+    "harsh_varshney",
+    "ViGeng"
   ],
   "license": "MIT",
   "categories": [
@@ -121,6 +122,16 @@
       "subtitle": "TickTick",
       "description": "Quick way to add task in TickTick.",
       "mode": "no-view",
+      "preferences": [
+        {
+          "name": "nlpEnabled",
+          "description": "Recognize dates and times (tomorrow 3pm), priorities (!High, !Medium, !Low, !None), tags (#tag), and lists (~list) in the task title. When enabled, the Default Date preference is ignored, even if the title contains no date.",
+          "type": "checkbox",
+          "default": true,
+          "label": "Enable NLP",
+          "required": false
+        }
+      ],
       "arguments": [
         {
           "name": "text",
@@ -132,6 +143,34 @@
           "name": "description",
           "placeholder": "Description",
           "type": "text"
+        }
+      ]
+    }
+  ],
+  "widgets": [
+    {
+      "name": "tasks",
+      "title": "TickTick Tasks",
+      "description": "See today's tasks or the next 7 days in Root Search and open tasks in TickTick.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "list",
+          "type": "dropdown",
+          "title": "Task List",
+          "description": "Choose which TickTick list to show.",
+          "required": false,
+          "default": "today",
+          "data": [
+            {
+              "title": "Today",
+              "value": "today"
+            },
+            {
+              "title": "Next 7 Days",
+              "value": "next7Days"
+            }
+          ]
         }
       ]
     }
@@ -225,7 +264,7 @@
     ]
   },
   "dependencies": {
-    "@raycast/api": "^1.93.1",
+    "@raycast/api": "^2.16.0",
     "@raycast/utils": "^1.19.0",
     "lodash": "^4.17.21",
     "moment": "^2.29.1",
@@ -236,8 +275,8 @@
   "devDependencies": {
     "@raycast/eslint-config": "^1.0.11",
     "@types/lodash": "^4.14.194",
-    "@types/node": "~16.10.0",
-    "@types/react": "^18.2.46",
+    "@types/node": "^22.19.17",
+    "@types/react": "^19.0.10",
     "@types/similarity": "^1.2.1",
     "@types/sql.js": "^1.4.3",
     "@typescript-eslint/eslint-plugin": "^5.0.0",
@@ -247,7 +286,7 @@
     "eslint-plugin-html": "^6.2.0",
     "eslint-plugin-react-hooks": "^4.2.0",
     "prettier": "^2.8.7",
-    "typescript": "^4.4.3"
+    "typescript": "^5.9.3"
   },
   "scripts": {
     "build": "ray build -e dist",

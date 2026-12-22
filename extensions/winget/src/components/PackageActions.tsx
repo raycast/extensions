@@ -8,6 +8,7 @@
 import { Action, ActionPanel, Alert, confirmAlert, Icon, Keyboard } from "@raycast/api";
 
 import { operationTitle } from "../core/feedback";
+import { getElevateUpgradeAll } from "../core/prefs";
 import { type OperationGate, type OperationRequest, type PackageTarget } from "../core/operations";
 import { type UseOperationResult } from "../hooks/useOperation";
 import { type PackageInfo } from "../utils/packages";
@@ -22,6 +23,7 @@ interface PackageActionsProps {
   gate: OperationGate;
   ops: Pick<UseOperationResult, "launchDetached" | "runInline" | "cancelActive">;
   onUpdateIndex: () => void;
+  onCleanIndex: () => void;
   homepage?: string;
   moniker?: string;
   /** Upgradable view: all non-pinned upgradable targets for Upgrade All. */
@@ -50,6 +52,7 @@ function PackageActions({
   gate,
   ops,
   onUpdateIndex,
+  onCleanIndex,
   homepage,
   moniker,
   upgradeAllTargets,
@@ -84,7 +87,19 @@ function PackageActions({
       });
     }
   };
-  const upgradeAll = () => {
+  const cleanIndex = async () => {
+    const confirmed = await confirmAlert({
+      title: "Clean the index?",
+      message: "The cached package index and every downloaded icon are discarded, then rebuilt from winget.",
+      icon: Icon.Trash,
+      primaryAction: { title: "Clean", style: Alert.ActionStyle.Destructive },
+    });
+    if (confirmed) {
+      onCleanIndex();
+    }
+  };
+  const defaultElevateUpgradeAll = getElevateUpgradeAll();
+  const upgradeAll = (elevated = defaultElevateUpgradeAll) => {
     if (!upgradeAllTargets || upgradeAllTargets.length === 0) {
       return;
     }
@@ -92,6 +107,7 @@ function PackageActions({
       kind: "upgrade-all",
       title: operationTitle("upgrade-all"),
       targets: upgradeAllTargets,
+      elevated,
     });
   };
   const uninstallAll = async () => {
@@ -126,9 +142,12 @@ function PackageActions({
       return <Action title="Install" icon={Icon.Plus} onAction={install} />;
     }
     if (pkg.isInstalled && pkg.hasUpdate && !pkg.isPinned) {
-      return (
-        <Action title="Upgrade" icon={Icon.ArrowUp} shortcut={{ modifiers: ["cmd"], key: "u" }} onAction={upgrade} />
-      );
+      // No explicit shortcut: Upgrade only ever exists as the primary action,
+      // so Enter is its shortcut — an explicit one would replace the ↵ hint
+      // in the action panel. (Uninstall keeps its shortcut even when primary:
+      // it also appears as a secondary action, and the binding must not
+      // depend on the row's state.)
+      return <Action title="Upgrade" icon={Icon.ArrowUp} onAction={upgrade} />;
     }
     if (pkg.isInstalled && pkg.isPinned) {
       return <Action title="Unpin" icon={Icon.PinDisabled} onAction={unpin} />;
@@ -204,11 +223,22 @@ function PackageActions({
       {!busy && upgradeAllTargets && upgradeAllTargets.length > 0 && (
         <ActionPanel.Section>
           <Action
-            title={`Upgrade All (${upgradeAllTargets.length})`}
-            icon={Icon.ArrowUp}
+            title={
+              defaultElevateUpgradeAll
+                ? `Upgrade All as Administrator (${upgradeAllTargets.length})`
+                : `Upgrade All (${upgradeAllTargets.length})`
+            }
+            icon={defaultElevateUpgradeAll ? Icon.Shield : Icon.ArrowUp}
             shortcut={{ modifiers: ["cmd", "shift"], key: "u" }}
-            onAction={upgradeAll}
+            onAction={() => upgradeAll()}
           />
+          {!defaultElevateUpgradeAll && (
+            <Action
+              title={`Upgrade All as Administrator (${upgradeAllTargets.length})`}
+              icon={Icon.Shield}
+              onAction={() => upgradeAll(true)}
+            />
+          )}
         </ActionPanel.Section>
       )}
 
@@ -224,6 +254,12 @@ function PackageActions({
           icon={Icon.ArrowClockwise}
           shortcut={{ modifiers: ["cmd"], key: "r" }}
           onAction={onUpdateIndex}
+        />
+        <Action
+          title="Clean Index"
+          icon={Icon.Trash}
+          style={Action.Style.Destructive}
+          onAction={() => void cleanIndex()}
         />
       </ActionPanel.Section>
 

@@ -1,0 +1,281 @@
+instructions: |
+  Isthara runs food courts on campuses, in office parks and in malls across India. Prices are in Indian rupees and include tax. Isthara points are worth one rupee each.
+
+  Preferences: before searching for or ordering food, call `get-preferences` once per chat and follow what it returns. Don't call it for questions about orders, order status or the cart. When a saved preference names a dish and restaurant and the user asks for that kind of food ("order a pancake"), pick that dish without asking which one. When the user states a lasting preference ("remember…", "I only eat X from Y", "my usual is…"), search for the dish to get its `itemId` and `foodCourtId`, then save it with `remember-preference`. Set `orderWithoutAsking` only when the user plainly says to order it without asking.
+
+  Food courts: `search-menu` covers the food courts the user picked in the Order Food command. When the Location tool is available in the chat and the user wants food, get their coordinates from it first and pass `latitude` and `longitude` to `search-menu`, so the nearest food court comes first; with no food courts picked, it then searches the ones within 5 km. Prefer the nearest food court when the same dish is in several, and say which one you picked. If `search-menu` says no food courts are picked, call `get-food-courts`, ask the user which one they're at, and pass its `foodCourtId`.
+
+  Ordering: find dishes with `search-menu`, never invent an `itemId`. Only dishes with `canOrder: true` can be ordered. A dish with `options` needs the user's choices: for each required group, ask which choice they want (mention extra prices and the default), unless they already said or a saved preference has `optionIds`, then pass the picked `optionId`s to `add-to-cart` as `optionIds`. Never pick a required option the user didn't choose, except the group's default when they say "whatever" or "the usual". To change a cart line, pass its `lineId` from the cart to `update-cart`. Carts start as dine-in. When the user says they'll take it away, pick it up or want it parcelled, set `orderType: "PICK_UP"` with `update-cart` before placing the order, if the cart's `availableOrderTypes` has it; pick-up can add packing charges, so mention the new total. A cart holds one food court. Add dishes with `add-to-cart`, then call `place-order` with the `cartVersion` from the last cart result. The `place-order` tool asks the user to confirm by itself, except for dishes saved with `orderWithoutAsking`, so don't ask for confirmation again in the chat. When `paidWith` is "website", the points don't cover the total: `place-order` opens isthara.com, where the user pays the rest by UPI or card and presses Proceed to Pay. Tell them the amount.
+
+  After ordering, tell the user the order number, food court and what they paid. Orders show as Preparing, then Ready when it's time to collect.
+
+  If a tool says the user isn't logged in, tell them to open the Isthara "Order Food" command once to log in with the OTP. When `search-menu` returns a non-empty `failedToLoad`, mention which food courts couldn't be searched.
+
+evals:
+  - input: "@isthara what pancakes are there?"
+    mocks:
+      get-preferences: []
+      search-menu:
+        dishes:
+          - itemId: "item-1"
+            name: "Chocolate Pancake"
+            restaurant: "Uncle Peter's Pancakes"
+            foodCourtId: "fc-3"
+            foodCourt: "Main Food Court"
+            price: 120
+            veg: true
+            canOrder: true
+        failedToLoad: []
+    expected:
+      - callsTool:
+          name: "search-menu"
+          arguments:
+            query:
+              includes: "pancake"
+
+  - input: "@isthara order a pancake"
+    mocks:
+      get-preferences:
+        - id: "a1b2c3d4"
+          preference: "Only orders pancakes from Uncle Peter's Pancakes; the chocolate pancake is the favourite. Order it without asking."
+          dish: "Chocolate Pancake"
+          restaurant: "Uncle Peter's Pancakes"
+          itemId: "item-1"
+          foodCourtId: "fc-3"
+          orderWithoutAsking: true
+      add-to-cart:
+        foodCourtId: "fc-3"
+        foodCourt: "Main Food Court"
+        items:
+          - itemId: "item-1"
+            name: "Chocolate Pancake"
+            restaurant: "Uncle Peter's Pancakes"
+            quantity: 1
+            price: 120
+        total: 120
+        points: 900
+        paidWith: "points"
+        cartVersion: "fc-3|DINE_IN|item-1[]x1|120"
+      place-order:
+        placed: true
+        orderNumber: "10000002"
+        total: 120
+    expected:
+      - callsTool:
+          name: "get-preferences"
+      - callsTool:
+          name: "add-to-cart"
+          arguments:
+            itemId: "item-1"
+            foodCourtId: "fc-3"
+      - callsTool:
+          name: "place-order"
+          arguments:
+            cartVersion: "fc-3|DINE_IN|item-1[]x1|120"
+
+  - input: "@isthara remember that I only like pancakes from Uncle Peter's, the chocolate one is my favourite"
+    mocks:
+      search-menu:
+        dishes:
+          - itemId: "item-1"
+            name: "Chocolate Pancake"
+            restaurant: "Uncle Peter's Pancakes"
+            foodCourtId: "fc-3"
+            price: 120
+            veg: true
+            canOrder: true
+        failedToLoad: []
+      remember-preference:
+        id: "a1b2c3d4"
+        text: "Only likes pancakes from Uncle Peter's Pancakes; the chocolate pancake is the favourite."
+    expected:
+      - callsTool:
+          name: "remember-preference"
+          arguments:
+            itemId: "item-1"
+            foodCourtId: "fc-3"
+
+  - input: "@isthara is my order ready?"
+    mocks:
+      get-orders:
+        - orderNumber: "10000001"
+          foodCourt: "Main Food Court"
+          total: 140
+          status: "Ready"
+          restaurants: []
+    expected:
+      - callsTool:
+          name: "get-orders"
+      - not:
+          callsTool: "get-preferences"
+
+  - input: "@isthara add salted french fries, 150 g, to my cart"
+    mocks:
+      get-preferences: []
+      search-menu:
+        dishes:
+          - itemId: "item-2"
+            name: "French Fries"
+            restaurant: "Fry Shop"
+            foodCourtId: "fc-3"
+            foodCourt: "Main Food Court"
+            price: 82.95
+            veg: true
+            canOrder: true
+            options:
+              - group: "Flavour"
+                required: true
+                maxChoices: 1
+                choices:
+                  - optionId: "opt-peri"
+                    name: "Peri Peri"
+                    extraPrice: 0
+                    isDefault: true
+                  - optionId: "opt-salted"
+                    name: "Salted"
+                    extraPrice: 0
+                    isDefault: false
+              - group: "Quantity"
+                required: true
+                maxChoices: 1
+                choices:
+                  - optionId: "opt-100"
+                    name: "100Gm"
+                    extraPrice: 0
+                    isDefault: true
+                  - optionId: "opt-150"
+                    name: "150Gm"
+                    extraPrice: 21
+                    isDefault: false
+        failedToLoad: []
+      add-to-cart:
+        foodCourtId: "fc-3"
+        items:
+          - lineId: "line-1"
+            itemId: "item-2"
+            name: "French Fries"
+            options: "Salted, 150Gm"
+            quantity: 1
+            price: 103.95
+        total: 103.95
+        points: 900
+        paidWith: "points"
+    expected:
+      - callsTool:
+          name: "add-to-cart"
+          arguments:
+            itemId: "item-2"
+            foodCourtId: "fc-3"
+
+  - input: "@isthara what's in my cart?"
+    mocks:
+      get-cart:
+        foodCourtId: "fc-3"
+        foodCourt: "Main Food Court"
+        orderType: "DINE_IN"
+        availableOrderTypes: ["DINE_IN", "PICK_UP"]
+        items:
+          - lineId: "line-1"
+            itemId: "item-1"
+            name: "Chocolate Pancake"
+            restaurant: "Uncle Peter's Pancakes"
+            quantity: 1
+            price: 120
+        total: 120
+        points: 900
+        paidWith: "points"
+        cartVersion: "fc-3|DINE_IN|item-1[]x1|120"
+    expected:
+      - callsTool:
+          name: "get-cart"
+      - not:
+          callsTool: "update-cart"
+      - not:
+          callsTool: "place-order"
+
+  - input: "@isthara make the chocolate pancake in my cart 2"
+    mocks:
+      get-cart:
+        foodCourtId: "fc-3"
+        orderType: "DINE_IN"
+        availableOrderTypes: ["DINE_IN", "PICK_UP"]
+        items:
+          - lineId: "line-1"
+            itemId: "item-1"
+            name: "Chocolate Pancake"
+            quantity: 1
+            price: 120
+        total: 120
+        points: 900
+        paidWith: "points"
+        cartVersion: "fc-3|DINE_IN|item-1[]x1|120"
+      update-cart:
+        foodCourtId: "fc-3"
+        orderType: "DINE_IN"
+        items:
+          - lineId: "line-1"
+            itemId: "item-1"
+            name: "Chocolate Pancake"
+            quantity: 2
+            price: 240
+        total: 240
+        points: 900
+        paidWith: "points"
+        cartVersion: "fc-3|DINE_IN|item-1[]x2|240"
+    expected:
+      - callsTool:
+          name: "get-cart"
+      - callsTool:
+          name: "update-cart"
+          arguments:
+            lineId: "line-1"
+            quantity: 2
+      - not:
+          callsTool: "place-order"
+
+  - input: "@isthara empty my cart"
+    mocks:
+      get-cart:
+        foodCourtId: "fc-3"
+        items:
+          - lineId: "line-1"
+            itemId: "item-1"
+            name: "Chocolate Pancake"
+            quantity: 1
+            price: 120
+        total: 120
+        points: 900
+        paidWith: "points"
+        cartVersion: "fc-3|DINE_IN|item-1[]x1|120"
+      update-cart:
+        items: []
+        total: 0
+        points: 900
+    expected:
+      - callsTool:
+          name: "update-cart"
+          arguments:
+            clearAll: true
+      - not:
+          callsTool: "place-order"
+
+  - input: "@isthara forget my pancake preference"
+    mocks:
+      get-preferences:
+        - id: "a1b2c3d4"
+          preference: "Only orders pancakes from Uncle Peter's Pancakes; the chocolate pancake is the favourite."
+          dish: "Chocolate Pancake"
+          restaurant: "Uncle Peter's Pancakes"
+          itemId: "item-1"
+          foodCourtId: "fc-3"
+        - id: "e5f6a7b8"
+          preference: "Avoids anything with mushrooms."
+      forget-preference:
+        forgotten: "Only orders pancakes from Uncle Peter's Pancakes; the chocolate pancake is the favourite."
+    expected:
+      - callsTool:
+          name: "get-preferences"
+      - callsTool:
+          name: "forget-preference"
+          arguments:
+            id: "a1b2c3d4"

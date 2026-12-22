@@ -1,44 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import {
-  buildCardsSearchParams,
   getRecoveryHint,
   getUserFacingErrorMessage,
-  normalizeLimit,
   RaycastApiError,
   toErrorCode,
 } from "../lib/apiErrors";
 
 describe("raycast api helpers", () => {
-  test("buildCardsSearchParams trims and encodes query params", () => {
-    expect(
-      buildCardsSearchParams({
-        favorited: true,
-        limit: 50,
-        query: "  design systems  ",
-        sort: "oldest",
-        tag: "research",
-        type: "link",
-      }),
-    ).toBe(
-      "q=design+systems&type=link&tag=research&favorited=true&sort=oldest&limit=50",
-    );
-  });
-
-  test("buildCardsSearchParams omits empty query", () => {
-    expect(buildCardsSearchParams({ query: "   ", limit: 50 })).toBe(
-      "limit=50",
-    );
-  });
-
-  test("normalizeLimit clamps limits to backend contract", () => {
-    expect(normalizeLimit(0)).toBe(1);
-    expect(normalizeLimit(101)).toBe(100);
-    expect(normalizeLimit(Number.NaN)).toBe(50);
-  });
-
   test("toErrorCode falls back for unknown values", () => {
-    expect(toErrorCode("INVALID_API_KEY", "REQUEST_FAILED")).toBe(
-      "INVALID_API_KEY",
+    expect(toErrorCode("SIGN_IN_REQUIRED", "REQUEST_FAILED")).toBe(
+      "SIGN_IN_REQUIRED",
     );
     expect(toErrorCode("NOT_FOUND", "REQUEST_FAILED")).toBe("NOT_FOUND");
     expect(toErrorCode("SOMETHING_ELSE", "REQUEST_FAILED")).toBe(
@@ -46,10 +17,10 @@ describe("raycast api helpers", () => {
     );
   });
 
-  test("maps invalid key errors to a user-facing message", () => {
+  test("maps a rejected credential to sign-in guidance", () => {
     const error = new RaycastApiError("INVALID_API_KEY", 401);
-    expect(getUserFacingErrorMessage(error)).toContain("invalid or revoked");
-    expect(getRecoveryHint(error)).toContain("Open extension preferences");
+    expect(getUserFacingErrorMessage(error)).toContain("Sign in again");
+    expect(getRecoveryHint(error)).toContain("sign in with your browser");
   });
 
   test("maps rate limit errors to retry guidance", () => {
@@ -70,14 +41,14 @@ describe("raycast api helpers", () => {
     expect(getUserFacingErrorMessage(error)).toContain(
       "missing required configuration",
     );
-    expect(getRecoveryHint(error)).toContain("CONVEX_HTTP_BASE_URL");
+    expect(getRecoveryHint(error)).toContain("dev raycast");
   });
 
-  test("maps missing local api gateway errors to dev guidance", () => {
+  test("maps missing local API errors to dev guidance", () => {
     const error = new RaycastApiError("DEV_API_UNAVAILABLE", 404);
 
-    expect(getUserFacingErrorMessage(error)).toContain("API gateway");
-    expect(getRecoveryHint(error)).toContain("bun run dev:api");
+    expect(getUserFacingErrorMessage(error)).toContain("API");
+    expect(getRecoveryHint(error)).toContain("bun run dev raycast");
   });
 
   test("maps not found errors without implying a card was deleted", () => {

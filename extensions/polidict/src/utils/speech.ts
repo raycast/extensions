@@ -1,5 +1,7 @@
 import { execFile } from "child_process";
-import { randomUUID } from "crypto";
+import { mkdtemp, rm } from "fs/promises";
+import { tmpdir } from "os";
+import { join } from "path";
 
 export function playSpeech(text: string, speechUrl?: string): void {
   if (speechUrl) {
@@ -11,18 +13,7 @@ export function playSpeech(text: string, speechUrl?: string): void {
     } catch {
       return;
     }
-    const tmpFile = `/tmp/polidict-speech-${randomUUID()}.mp3`;
-    execFile("curl", ["-sL", speechUrl, "-o", tmpFile], { timeout: 30_000 }, (error) => {
-      if (error) {
-        console.error("Failed to download speech audio:", error.message);
-        return;
-      }
-      execFile("afplay", [tmpFile], { timeout: 30_000 }, (playError) => {
-        if (playError) {
-          console.error("Failed to play audio:", playError.message);
-        }
-      });
-    });
+    void playRemoteSpeech(speechUrl);
   } else {
     execFile("say", [text], { timeout: 30_000 }, (error) => {
       if (error) {
@@ -30,4 +21,24 @@ export function playSpeech(text: string, speechUrl?: string): void {
       }
     });
   }
+}
+
+async function playRemoteSpeech(speechUrl: string): Promise<void> {
+  let directory: string | undefined;
+  try {
+    directory = await mkdtemp(join(tmpdir(), "polidict-speech-"));
+    const file = join(directory, "speech.mp3");
+    await run("curl", ["-sL", speechUrl, "-o", file]);
+    await run("afplay", [file]);
+  } catch (error) {
+    console.error("Failed to play speech audio:", error instanceof Error ? error.message : error);
+  } finally {
+    if (directory) await rm(directory, { recursive: true, force: true });
+  }
+}
+
+function run(command: string, args: string[]): Promise<void> {
+  return new Promise((resolve, reject) => {
+    execFile(command, args, { timeout: 30_000 }, (error) => (error ? reject(error) : resolve()));
+  });
 }

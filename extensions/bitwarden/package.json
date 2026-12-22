@@ -2,12 +2,11 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "bitwarden",
   "title": "Bitwarden Vault",
-  "description": "Access your Bitwarden vault directly from Raycast",
+  "description": "Search and edit your Bitwarden password vault, copy passwords, usernames and TOTP codes, generate passwords, and create or receive Sends.",
   "icon": "bitwarden-512.png",
   "author": "jomifepe",
   "contributors": [
     "daniel-stoneuk",
-    "andreaselia",
     "pernielsentikaer",
     "eth-p",
     "Yamen",
@@ -20,10 +19,13 @@
     "clins1994",
     "naokiiida",
     "mabraithwaite",
-    "edobry"
+    "edobry",
+    "just_me",
+    "zf_x"
   ],
   "pastContributors": [
-    "pomdtr"
+    "pomdtr",
+    "andreaselia"
   ],
   "license": "MIT",
   "platforms": [
@@ -435,13 +437,13 @@
     "@raycast/api": "^1.104.13",
     "@raycast/utils": "^2.2.4",
     "execa": "^7.0.0",
-    "fast-fuzzy": "^1.12.0",
+    "graphemesplit": "2.6.0",
     "node-stream-zip": "^1.15.0"
   },
   "devDependencies": {
     "@babel/core": "^7.29.0",
     "@babel/preset-env": "^7.29.0",
-    "@faker-js/faker": "^7.6.0",
+    "@faker-js/faker": "^10.6.0",
     "@types/jest": "^29.5.0",
     "@types/node": "22.13.10",
     "@types/react": "19.0.10",
@@ -453,6 +455,7 @@
     "eslint-plugin-prettier": "^4.2.1",
     "eslint-plugin-promise": "^6.1.1",
     "eslint-plugin-react-hooks": "^4.6.0",
+    "fast-fuzzy": "^1.12.0",
     "jest": "^29.5.0",
     "prettier": "^2.8.4",
     "ts-jest": "^29.1.0",
