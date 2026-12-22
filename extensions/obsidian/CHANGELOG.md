@@ -1,6 +1,6 @@
 # Obsidian Changelog
 
-## [Fix Custom Action Quicklinks] - {PR_MERGE_DATE}
+## [Fix Custom Action Quicklinks] - 2026-12-22
 
 - Show how to create a new Quicklink when the linked action cannot be found.
 
