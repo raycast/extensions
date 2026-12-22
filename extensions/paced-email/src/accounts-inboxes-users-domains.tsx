@@ -115,6 +115,7 @@ function ListInboxes({ account_id, account_name }: ListInboxesProps) {
     data: inboxes,
     mutate,
     pagination,
+    error,
   } = useFetch((options) => API_URL + `inboxes?account_id=${account_id}&page=${options.page + 1}`, {
     headers: API_HEADERS,
     mapResult(result: InboxesResponse) {
@@ -144,7 +145,7 @@ function ListInboxes({ account_id, account_name }: ListInboxesProps) {
       const toast = await showToast({ title: "Deleting Inbox", message: inbox.alias, style: Toast.Style.Animated });
       try {
         await mutate(
-          fetch(API_URL + `inboxes/${"inbox.id"}?account_id=${account_id}`, {
+          fetch(API_URL + `inboxes/${inbox.id}?account_id=${account_id}`, {
             headers: API_HEADERS,
             method: "DELETE",
           }).then(async (response) => {
@@ -176,7 +177,9 @@ function ListInboxes({ account_id, account_name }: ListInboxesProps) {
       isShowingDetail
       pagination={pagination}
     >
-      {!isLoading && !inboxes.length ? (
+      {error ? (
+        <ErrorComponent error={error} />
+      ) : !isLoading && !inboxes.length ? (
         <List.EmptyView
           title="No inboxes"
           actions={
@@ -247,35 +250,38 @@ function CreateInbox({ account_id, onInboxCreated }: CreateInboxProps) {
   const [errors, setErrors] = useState<MultiErrorResponse>();
   const { pop } = useNavigation();
 
-  const { isLoading: isLoadingData, data } = useCachedPromise(async () => {
-    let domains: Domain[] = [];
-    let users: User[] = [];
+  const { isLoading: isLoadingData, data } = useCachedPromise(
+    async (accountId: string) => {
+      let domains: Domain[] = [];
+      let users: User[] = [];
 
-    const toast = await showToast({ title: "Fetching Domains and Users", style: Toast.Style.Animated });
-    const [domainsResponse, meResponse] = await Promise.all([
-      fetch(API_URL + `domains?account_id=${account_id}`, { headers: API_HEADERS }),
-      fetch(API_URL + "me", { headers: API_HEADERS }),
-    ]);
-    const [domainsData, meData] = await Promise.all([
-      (await domainsResponse.json()) as SingleErrorResponse | DomainsResponse,
-      (await meResponse.json()) as SingleErrorResponse | User,
-    ]);
-    let numOfDomains = 0;
-    if ("entries" in domainsData) {
-      numOfDomains = domainsData.entries.length + 1;
-      domains = [...domainsData.entries, { id: "", host_name: DEFAULT_DOMAIN, valid_dns: true }];
-    }
-    const numOfUsers = 1;
-    if ("id" in meData) {
-      users = [{ ...meData, id: "" }];
-    }
-    toast.style = Toast.Style.Success;
-    toast.title = `Fetched ${numOfDomains} domains and ${numOfUsers} user`;
-    return {
-      domains,
-      users,
-    };
-  });
+      const toast = await showToast({ title: "Fetching Domains and Users", style: Toast.Style.Animated });
+      const [domainsResponse, meResponse] = await Promise.all([
+        fetch(API_URL + `domains?account_id=${accountId}`, { headers: API_HEADERS }),
+        fetch(API_URL + "me", { headers: API_HEADERS }),
+      ]);
+      const [domainsData, meData] = await Promise.all([
+        (await domainsResponse.json()) as SingleErrorResponse | DomainsResponse,
+        (await meResponse.json()) as SingleErrorResponse | User,
+      ]);
+      let numOfDomains = 0;
+      if ("entries" in domainsData) {
+        numOfDomains = domainsData.entries.length + 1;
+        domains = [...domainsData.entries, { id: "", host_name: DEFAULT_DOMAIN, valid_dns: true }];
+      }
+      const numOfUsers = 1;
+      if ("id" in meData) {
+        users = [{ ...meData, id: "" }];
+      }
+      toast.style = Toast.Style.Success;
+      toast.title = `Fetched ${numOfDomains} domains and ${numOfUsers} user`;
+      return {
+        domains,
+        users,
+      };
+    },
+    [account_id],
+  );
 
   const { handleSubmit, itemProps } = useForm<CreateInboxFormValues>({
     async onSubmit(values) {
@@ -423,7 +429,7 @@ function CreateInbox({ account_id, onInboxCreated }: CreateInboxProps) {
         title="Description"
         {...itemProps.description}
         placeholder="Add a note about this alias"
-        info="Add optional internal notes to keep yourself organised."
+        info="Add optional internal notes to keep yourself organized."
       />
 
       <Form.Separator />

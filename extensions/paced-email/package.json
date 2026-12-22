@@ -14,14 +14,14 @@
       "name": "accounts-inboxes-users-domains",
       "title": "Accounts, Inboxes, Users, Domains",
       "subtitle": "Paced Email",
-      "description": "List all your Accounts and manage Inboxes",
+      "description": "List all your accounts and manage inboxes",
       "mode": "view"
     },
     {
       "name": "current-user",
       "title": "Current User",
       "subtitle": "Paced Email",
-      "description": "Fetch Information about the current user",
+      "description": "Fetch information about the current user",
       "mode": "view"
     }
   ],

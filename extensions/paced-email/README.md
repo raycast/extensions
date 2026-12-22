@@ -14,6 +14,12 @@ Create private email aliases, burner addresses, and newsletter digests that forw
 
     `Get` your _Personal Access Token_ by `following` instructions from [Authentication](https://docs.paced.email/article/32-authentication)
 
+
+## ⌘ Commands
+
+- **Accounts, Inboxes, Users, Domains** - List all your accounts and manage inboxes
+- **Current User** - Fetch information about the current user
+
 ---
 
 ### Looking for more email extensions? Try these:
