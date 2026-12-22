@@ -1,5 +1,11 @@
 # Video Downloader Changelog
 
+## [Widgets] - 2026-12-22
+
+- A new **Recent Downloads** widget shows your newest downloads on Raycast's root search, marked as a video or an audio file. Click one to open its file, or Option-click to show it in Finder. Clicking a failed download, or one whose file is gone, opens Download History
+- A new **Downloads in Progress** widget shows a ring for each running download, and how many of a batch are done. When nothing is running, it shows the last download or batch. Click a batch to see it in Download History
+- The Voz setting now comes right after Fast Remux in Preferences
+
 ## [Convert Downloads] - 2026-12-21
 
 - A new **Convert with Media Converter** action on a finished download in Download History opens the Media Converter extension with the file filled in, or its Store page if you don't have it

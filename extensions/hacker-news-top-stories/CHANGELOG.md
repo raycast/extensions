@@ -1,5 +1,9 @@
 # Hacker News Top Stories Changelog
 
+## [Security Fix] - 2026-12-22
+
+Fixes a story title being able to run a command on your Mac when it shows in a notification. Thanks to [kta1kri](https://github.com/sponsors/kta1kri) for reporting it.
+
 ## [Remove Mark as Read Tool] - 2026-10-06
 
 Removes the Raycast AI tool for marking stories as read.
