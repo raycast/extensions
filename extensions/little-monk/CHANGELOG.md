@@ -1,6 +1,6 @@
 # Little Monk Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-22
 
 - Added Root Search widgets: **Today**, **Deep Work**, **Daily Stones**, and **Saved Quote**.
 - Added companion commands: **Today**, **Add Task**, **Quick Capture**, and **Saved Quotes**.
