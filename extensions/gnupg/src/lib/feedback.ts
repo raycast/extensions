@@ -1,11 +1,6 @@
 import { confirmAlert, showToast, Toast } from "@raycast/api";
 import { GpgError } from "./gpg";
 
-export function failureToast(error: unknown, title = "GnuPG failed") {
-  const message = error instanceof Error ? error.message : String(error);
-  showToast({ style: Toast.Style.Failure, title, message });
-}
-
 export function successToast(title: string, message?: string) {
   showToast({ style: Toast.Style.Success, title, message });
 }

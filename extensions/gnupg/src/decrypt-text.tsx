@@ -1,7 +1,7 @@
-import { Action, ActionPanel, Clipboard, Detail, Form, Icon, popToRoot, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Clipboard, Detail, Form, Icon, popToRoot, showToast, Toast, useNavigation } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { gpgConfig } from "./lib/config";
-import { failureToast } from "./lib/feedback";
 import { armorBlock } from "./lib/gpg";
 import { decryptText } from "./lib/operations";
 
@@ -12,8 +12,8 @@ type Values = {
 
 export default function DecryptText() {
   const [message, setMessage] = useState("");
-  const [result, setResult] = useState<string>();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { push } = useNavigation();
 
   useEffect(() => {
     Clipboard.readText()
@@ -34,31 +34,14 @@ export default function DecryptText() {
     setIsSubmitting(true);
     try {
       const plaintext = await decryptText(gpgConfig(), values.message, values.passphrase || undefined);
-      setResult(plaintext);
       await Clipboard.copy(plaintext);
+      push(<DecryptedMessage plaintext={plaintext} />);
       showToast({ style: Toast.Style.Success, title: "Decrypted and copied" });
     } catch (error) {
-      failureToast(error, "Could Not Decrypt");
+      showFailureToast(error, { title: "Could Not Decrypt" });
     } finally {
       setIsSubmitting(false);
     }
-  }
-
-  if (result !== undefined) {
-    return (
-      <Detail
-        navigationTitle="Decrypted Message"
-        markdown={[`Copied to the clipboard.`, "", armorBlock(result.trim())].join("\n")}
-        actions={
-          <ActionPanel>
-            <Action.CopyToClipboard title="Copy Plaintext" content={result} icon={Icon.Clipboard} />
-            <Action.Paste title="Paste Plaintext" content={result} icon={Icon.Text} />
-            <Action title="Decrypt Another" icon={Icon.LockUnlocked} onAction={() => setResult(undefined)} />
-            <Action title="Done" icon={Icon.CheckCircle} onAction={popToRoot} />
-          </ActionPanel>
-        }
-      />
-    );
   }
 
   return (
@@ -87,5 +70,25 @@ export default function DecryptText() {
       />
       <Form.Description text="OpenPGP messages usually start with -----BEGIN PGP MESSAGE-----." />
     </Form>
+  );
+}
+
+/** Pushed on top of the form so Escape returns to it instead of closing the command. */
+function DecryptedMessage({ plaintext }: { plaintext: string }) {
+  const { pop } = useNavigation();
+
+  return (
+    <Detail
+      navigationTitle="Decrypted Message"
+      markdown={["Copied to the clipboard.", "", armorBlock(plaintext.trim())].join("\n")}
+      actions={
+        <ActionPanel>
+          <Action.CopyToClipboard title="Copy Plaintext" content={plaintext} icon={Icon.Clipboard} />
+          <Action.Paste title="Paste Plaintext" content={plaintext} icon={Icon.Text} />
+          <Action title="Decrypt Another" icon={Icon.LockUnlocked} onAction={pop} />
+          <Action title="Done" icon={Icon.CheckCircle} onAction={popToRoot} />
+        </ActionPanel>
+      }
+    />
   );
 }

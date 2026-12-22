@@ -11,9 +11,9 @@ import {
   Toast,
   Keyboard,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useState } from "react";
 import { gpgConfig } from "./lib/config";
-import { failureToast } from "./lib/feedback";
 import { formatFingerprint, shortKeyId } from "./lib/gpg";
 import { importKeyMaterial } from "./lib/keys";
 import { findPublicKeys, FoundKey, keyserverUrl, LookupProblem } from "./lib/keyserver";
@@ -27,11 +27,33 @@ type Outcome = {
   keys: FoundKey[];
   problems: LookupProblem[];
   query: string;
+  community: boolean;
 };
 
 export default function FindPublicKeys() {
   const [outcome, setOutcome] = useState<Outcome>();
   const [isSearching, setIsSearching] = useState(false);
+
+  async function runLookup(query: string, community: boolean) {
+    setIsSearching(true);
+    try {
+      const result = await findPublicKeys(gpgConfig(), query, { communityServer: community });
+      setOutcome({ ...result, query, community });
+      if (!result.keys.length) {
+        showToast({
+          style: Toast.Style.Failure,
+          title: result.problems.length ? "Lookup failed" : "No key found",
+          message: result.problems.length
+            ? result.problems.map((problem) => `${problem.source}: ${problem.message}`).join("\n")
+            : "Try the exact email address or the full fingerprint.",
+        });
+      }
+    } catch (error) {
+      showFailureToast(error, { title: "Lookup failed" });
+    } finally {
+      setIsSearching(false);
+    }
+  }
 
   async function handleSubmit(values: Values) {
     const query = values.query.trim();
@@ -40,22 +62,7 @@ export default function FindPublicKeys() {
       return;
     }
 
-    setIsSearching(true);
-    try {
-      const result = await findPublicKeys(gpgConfig(), query, { communityServer: values.community });
-      setOutcome({ ...result, query });
-      if (!result.keys.length) {
-        showToast({
-          style: Toast.Style.Failure,
-          title: "No key found",
-          message: "Try the exact email address or the full fingerprint.",
-        });
-      }
-    } catch (error) {
-      failureToast(error, "Lookup failed");
-    } finally {
-      setIsSearching(false);
-    }
+    await runLookup(query, values.community);
   }
 
   if (!outcome) {
@@ -86,24 +93,38 @@ export default function FindPublicKeys() {
     );
   }
 
-  return (
-    <List
-      isLoading={isSearching}
-      navigationTitle={`Results for ${outcome.query}`}
-      searchBarPlaceholder="Filter results"
-    >
-      <List.EmptyView
-        icon={Icon.MagnifyingGlass}
-        title="No Public Key Found"
-        description={`Nothing for ${outcome.query}. WKD only works if the domain publishes keys, and keys.openpgp.org only returns keys whose owner confirmed their email.`}
-        actions={
-          <ActionPanel>
-            <Action title="Search Again" icon={Icon.ArrowClockwise} onAction={() => setOutcome(undefined)} />
-          </ActionPanel>
-        }
-      />
+  const retry = () => runLookup(outcome.query, outcome.community);
+  const searchAgain = () => setOutcome(undefined);
 
-      <List.Section title="Keys">
+  if (!outcome.keys.length) {
+    return (
+      <List isLoading={isSearching} searchBarPlaceholder="Filter results">
+        <List.EmptyView
+          icon={outcome.problems.length ? Icon.Warning : Icon.MagnifyingGlass}
+          title={outcome.problems.length ? "Lookup Failed" : "No Public Key Found"}
+          description={
+            outcome.problems.length
+              ? `Some sources could not be queried for ${outcome.query}.\n\n${outcome.problems
+                  .map((problem) => `${problem.source}: ${problem.message}`)
+                  .join("\n")}`
+              : `Nothing for ${outcome.query}. WKD only works if the domain publishes keys, and keys.openpgp.org only returns keys whose owner confirmed their email.`
+          }
+          actions={
+            <ActionPanel>
+              {outcome.problems.length ? (
+                <Action title="Retry Lookup" icon={Icon.ArrowClockwise} onAction={retry} />
+              ) : null}
+              <Action title="Search Again" icon={Icon.Pencil} onAction={searchAgain} />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
+  }
+
+  return (
+    <List isLoading={isSearching} searchBarPlaceholder="Filter results">
+      <List.Section title={`Keys for ${outcome.query}`}>
         {outcome.keys.map((found) => (
           <List.Item
             key={found.key.fingerprint}
@@ -170,14 +191,18 @@ export default function FindPublicKeys() {
                           message: "Trust is still unset. Certify it if you verified the fingerprint.",
                         });
                       } catch (error) {
-                        failureToast(error, "Could not import the key");
+                        showFailureToast(error, { title: "Could not import the key" });
                       }
                     }}
                   />
                   <Action
                     title="Show My Keys"
                     icon={Icon.Key}
-                    onAction={() => launchCommand({ name: "search-keys", type: LaunchType.UserInitiated })}
+                    onAction={() => {
+                      launchCommand({ name: "search-keys", type: LaunchType.UserInitiated }).catch((error) =>
+                        showFailureToast(error, { title: "Could not open Search Keys" }),
+                      );
+                    }}
                     shortcut={{ modifiers: ["cmd", "shift"], key: "k" }}
                   />
                 </ActionPanel.Section>
@@ -204,7 +229,7 @@ export default function FindPublicKeys() {
                   <Action
                     title="Search Again"
                     icon={Icon.ArrowClockwise}
-                    onAction={() => setOutcome(undefined)}
+                    onAction={searchAgain}
                     shortcut={Keyboard.Shortcut.Common.Refresh}
                   />
                 </ActionPanel.Section>
@@ -223,6 +248,12 @@ export default function FindPublicKeys() {
               subtitle={problem.message}
               icon={Icon.Warning}
               accessories={[{ text: "Skipped" }]}
+              actions={
+                <ActionPanel>
+                  <Action title="Retry Lookup" icon={Icon.ArrowClockwise} onAction={retry} />
+                  <Action.CopyToClipboard title="Copy Error" content={`${problem.source}: ${problem.message}`} />
+                </ActionPanel>
+              }
             />
           ))}
         </List.Section>

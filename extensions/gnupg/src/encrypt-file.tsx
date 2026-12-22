@@ -76,7 +76,7 @@ export default function EncryptFiles() {
   }
 
   if (results) {
-    return <FileResults results={results} navigationTitle="Encrypted Files" />;
+    return <FileResults results={results} />;
   }
 
   return (

@@ -68,8 +68,29 @@ async function lookupProton(query: string): Promise<Buffer | null> {
 }
 
 /**
+ * Fetches one key from a WKD directory. The advanced layout proves the domain
+ * opted in by serving a policy file; the direct layout publishes the key
+ * without one, so it is requested without that check.
+ */
+async function fetchFromWkd(
+  base: string,
+  hash: string,
+  localPart: string,
+  requirePolicy: boolean,
+): Promise<Buffer | null> {
+  if (requirePolicy) {
+    const policy = await fetch(`${base}/policy`, { signal: AbortSignal.timeout(TIMEOUT_MS) }).catch(() => null);
+    if (!policy?.ok) return null;
+  }
+
+  return fetchKeyMaterial(`${base}/hu/${hash}?l=${encodeURIComponent(localPart)}`);
+}
+
+/**
  * Web Key Directory: the domain publishes the key itself, which is the most
- * trustworthy lookup available without a keyserver.
+ * trustworthy lookup available without a keyserver. The advanced method is
+ * tried first and the direct method is the fallback for domains that do not
+ * serve a policy file.
  */
 async function lookupWkd(query: string): Promise<Buffer | null> {
   if (!isEmail(query)) return null;
@@ -77,12 +98,16 @@ async function lookupWkd(query: string): Promise<Buffer | null> {
   const [localPart, domain] = query.trim().toLowerCase().split("@");
   if (!localPart || !domain) return null;
 
-  const base = `https://openpgpkey.${domain}/.well-known/openpgpkey/${domain}`;
-  const policy = await fetch(`${base}/policy`, { signal: AbortSignal.timeout(TIMEOUT_MS) }).catch(() => null);
-  if (!policy?.ok) return null;
-
   const hash = zbase32(sha1(localPart));
-  return fetchKeyMaterial(`${base}/hu/${hash}?l=${encodeURIComponent(localPart)}`);
+  const advanced = await fetchFromWkd(
+    `https://openpgpkey.${domain}/.well-known/openpgpkey/${domain}`,
+    hash,
+    localPart,
+    true,
+  );
+  if (advanced) return advanced;
+
+  return fetchFromWkd(`https://${domain}/.well-known/openpgpkey`, hash, localPart, false);
 }
 
 /** Community keyserver: supports substring search by name, but is often down. */

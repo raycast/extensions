@@ -56,7 +56,7 @@ export default function DecryptFiles() {
   }
 
   if (results) {
-    return <FileResults results={results} navigationTitle="Decrypted Files" />;
+    return <FileResults results={results} />;
   }
 
   return (

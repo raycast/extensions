@@ -1,9 +1,20 @@
-import { Action, ActionPanel, Clipboard, Detail, Form, Icon, popToRoot, showToast, Toast } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import {
+  Action,
+  ActionPanel,
+  Clipboard,
+  Detail,
+  Form,
+  Icon,
+  popToRoot,
+  showToast,
+  Toast,
+  useNavigation,
+} from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { RecipientPicker } from "./components/RecipientPicker";
 import { gpgConfig } from "./lib/config";
-import { confirmUntrustedKey, failureToast } from "./lib/feedback";
+import { confirmUntrustedKey } from "./lib/feedback";
 import { armorBlock, GpgError } from "./lib/gpg";
 import { listKeys } from "./lib/keys";
 import { encryptText } from "./lib/operations";
@@ -15,7 +26,7 @@ type Values = {
 
 export default function EncryptText() {
   const { data: keys = [], isLoading: isLoadingKeys, error: keysError } = usePromise(listKeys, [gpgConfig()]);
-  const [result, setResult] = useState<{ armored: string; count: number }>();
+  const { push } = useNavigation();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSubmit(values: Values) {
@@ -45,33 +56,13 @@ export default function EncryptText() {
       }
 
       await Clipboard.copy(armored);
-      setResult({ armored, count: values.recipients.length });
+      push(<EncryptedMessage armored={armored} count={values.recipients.length} />);
       showToast({ style: Toast.Style.Success, title: "Encrypted and copied" });
     } catch (error) {
-      failureToast(error);
+      showFailureToast(error, { title: "Could Not Encrypt" });
     } finally {
       setIsSubmitting(false);
     }
-  }
-
-  if (result) {
-    return (
-      <Detail
-        navigationTitle="Encrypted Message"
-        markdown={[
-          `Encrypted for ${result.count} ${result.count === 1 ? "recipient" : "recipients"}. Copied to the clipboard.`,
-          "",
-          armorBlock(result.armored.trim()),
-        ].join("\n")}
-        actions={
-          <ActionPanel>
-            <Action.CopyToClipboard title="Copy Encrypted Text" content={result.armored} icon={Icon.Clipboard} />
-            <Action title="Encrypt Something Else" icon={Icon.Plus} onAction={() => setResult(undefined)} />
-            <Action title="Done" icon={Icon.CheckCircle} onAction={popToRoot} />
-          </ActionPanel>
-        }
-      />
-    );
   }
 
   return (
@@ -93,5 +84,33 @@ export default function EncryptText() {
       <RecipientPicker keys={keys} />
       {keysError ? <Form.Description title="Keyring" text={keysError.message} /> : null}
     </Form>
+  );
+}
+
+type EncryptedMessageProps = {
+  armored: string;
+  count: number;
+};
+
+/** Pushed on top of the form so Escape returns to it and edits the same recipients. */
+function EncryptedMessage({ armored, count }: EncryptedMessageProps) {
+  const { pop } = useNavigation();
+
+  return (
+    <Detail
+      navigationTitle="Encrypted Message"
+      markdown={[
+        `Encrypted for ${count} ${count === 1 ? "recipient" : "recipients"}. Copied to the clipboard.`,
+        "",
+        armorBlock(armored.trim()),
+      ].join("\n")}
+      actions={
+        <ActionPanel>
+          <Action.CopyToClipboard title="Copy Encrypted Text" content={armored} icon={Icon.Clipboard} />
+          <Action title="Encrypt Something Else" icon={Icon.Plus} onAction={pop} />
+          <Action title="Done" icon={Icon.CheckCircle} onAction={popToRoot} />
+        </ActionPanel>
+      }
+    />
   );
 }

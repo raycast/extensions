@@ -10,12 +10,11 @@ export type FileResult = {
 
 type Props = {
   results: FileResult[];
-  navigationTitle: string;
 };
 
-export function FileResults({ results, navigationTitle }: Props) {
+export function FileResults({ results }: Props) {
   return (
-    <List navigationTitle={navigationTitle} searchBarPlaceholder="Filter files">
+    <List searchBarPlaceholder="Filter files">
       {results.map((result) => (
         <List.Item
           key={`${result.source}-${result.path}`}
