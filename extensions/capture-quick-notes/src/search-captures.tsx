@@ -202,7 +202,7 @@ function CaptureListItem({
           <Action title="Open in Capture" onAction={handleOpen} />
           <Action.CopyToClipboard
             title="Copy Content"
-            content={capture.content || phoneNumbers}
+            content={capture.content || firstURL || phoneNumbers}
           />
           {firstURL ? (
             <Action.CopyToClipboard title="Copy First URL" content={firstURL} />
