@@ -116,7 +116,7 @@ export default function ControlLidLight() {
         />
         {state.direct && (
           <>
-            <List.Item title="Brightness" icon={Icon.Sun} accessories={[{ text: brightness }]} actions={
+            <List.Item title="Brightness" icon={Icon.Sun} subtitle={state.followsDisplayBrightness ? "Relative to display brightness" : undefined} accessories={[{ text: brightness }]} actions={
               <ActionPanel>
                 <Action.Push title="Set Brightness" icon={Icon.Sun} target={<BrightnessForm current={state.chosenBrightness} command={command} />} />
                 {[25, 50, 75, 100].map((level) => (
@@ -124,6 +124,15 @@ export default function ControlLidLight() {
                 ))}
               </ActionPanel>
             } />
+            {state.displayBrightnessAvailable && (
+              <SwitchRow
+                title="Follow Display Brightness"
+                subtitle="Adjust the logo with the built-in display"
+                icon={Icon.Monitor}
+                enabled={state.followsDisplayBrightness}
+                onChange={() => command({ operation: "displayBrightness" })}
+              />
+            )}
             <List.Item title="Effect" icon={Icon.Waveform} accessories={[{ text: effectTitle }]} actions={
               <ActionPanel>
                 <Action.Push title="Choose Effect" icon={Icon.Waveform} target={<EffectList state={state} command={command} />} />

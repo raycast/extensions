@@ -421,6 +421,37 @@ public final class LogoController {
     /// (`untieBrightnessFromDisplay()`), so it ties it back when it quits.
     public private(set) var isUntiedFromDisplay = false
 
+    /// The chosen display mapping, once the controller has been started or configured.
+    private var displayBrightnessPreference: Bool?
+
+    public var followsDisplayBrightness: Bool { displayBrightnessPreference ?? false }
+
+    /// Whether this system exposes the logo's native brightness mapping.
+    public var canControlDisplayBrightnessMapping: Bool { emitter?.brightnessMapping != nil }
+
+    /// Follow the system's display-to-logo brightness curve, or use the independent curve.
+    /// The selected brightness, battery level, and animation continue to scale the result.
+    public func setFollowsDisplayBrightness(_ follows: Bool) {
+        displayBrightnessPreference = follows
+        refreshDisplayBrightnessMapping()
+    }
+
+    /// Reapply the selected curve after a wake, borrowing the logo, or a daemon restart.
+    public func refreshDisplayBrightnessMapping() {
+        guard !isLent else { return }
+        if let follows = displayBrightnessPreference {
+            // While the built-in display is closed, the explicit closed-lid light mode uses
+            // independent brightness until the display is available again.
+            if follows && !(lightsWithLidClosed && emitter?.isLidClosed == true) {
+                tieBrightnessToDisplay()
+            } else {
+                untieBrightnessFromDisplay()
+            }
+        } else {
+            keepBrightnessUntied()
+        }
+    }
+
     /// Unties the logo's brightness from the display's: corebrightnessd normally maps the display's nits
     /// to the logo's (`LEPWMBrightnessNitsMapping`), so the logo dims with the display; this writes a flat
     /// mapping, so only the brightness chosen here and the ambient light set it (see docs/corebrightnessd.md,
@@ -516,7 +547,7 @@ public final class LogoController {
     /// may have sent the lid state again while it slept, and leaves a held level lit by itself.
     public func displayDidWake() {
         updateLidOverride()
-        keepBrightnessUntied()
+        refreshDisplayBrightnessMapping()
         guard isDisplayAwake else { return }
         emitter?.displayDidChange(isAwake: true)
         // The charge may have changed while the Mac slept, with no notification since. The resume
@@ -596,6 +627,7 @@ public final class LogoController {
         } else {
             displayDidSleep()
             darkenForClosedLid()
+            refreshDisplayBrightnessMapping()
         }
     }
 
@@ -626,8 +658,8 @@ public final class LogoController {
         emitter.endLidOverride()
     }
 
-    /// Applies the saved choices at launch, after anything a previous run left behind, and unties the
-    /// logo's brightness from the display's (`untieBrightnessFromDisplay()`).
+    /// Applies the saved choices and the selected display brightness curve at launch, after anything
+    /// a previous run left behind.
     ///
     /// A previous run that didn't quit cleanly may have left the logo held at a level, with the
     /// endless fade duration. If the logo is on and a level or an effect is chosen, it goes
@@ -636,11 +668,12 @@ public final class LogoController {
     /// the level is the battery's charge, and `brightness` is kept for when that's turned off. With
     /// `breathesWhileCharging` and the battery charging, Breathe plays in place of `effect`.
     public func start(brightness: Double?, effect: LogoEffect, followsBattery: Bool = false,
-                      lightsWithLidClosed: Bool = false, breathesWhileCharging: Bool = false) {
+                      lightsWithLidClosed: Bool = false, breathesWhileCharging: Bool = false,
+                      followsDisplayBrightness: Bool = false) {
         guard let animator else { return }
         self.lightsWithLidClosed = lightsWithLidClosed
         updateLidOverride()
-        untieBrightnessFromDisplay()
+        setFollowsDisplayBrightness(followsDisplayBrightness)
         if let brightness { chosenBrightness = min(max(brightness, 0), 1) }
         self.followsBattery = followsBattery
         if followsBattery { readBattery() }

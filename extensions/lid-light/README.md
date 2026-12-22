@@ -3,6 +3,7 @@
 Control the illuminated Apple logo on a MacBook Pro with PROLED XDR Display. Both commands live in Raycast. A background macOS helper keeps effects running after you dismiss Raycast.
 
 - **Control Lid Light** shows whether the logo is on and its current glow. Adjust brightness, choose Steady, Breathe, Pulse, Heartbeat, or Sound, and play a Morse message once or on a loop.
+- **Follow Display Brightness** uses macOS's native logo brightness curve by default. The brightness percentage and effects still scale the logo's output. Turn following off to control the logo independently of the display. The closed-lid light mode uses independent brightness while the lid is closed.
 - **Toggle Lid Light** flips the current setting from Raycast search. It can also be assigned a Raycast hotkey.
 - **Battery Indicator** maps brightness to the battery charge. **Charging Light** breathes while the Mac charges.
 - **Lit with Lid Closed** can keep the Mac awake while it is plugged in. **Stop Helper** stops the effects and returns the logo to its normal brightness.

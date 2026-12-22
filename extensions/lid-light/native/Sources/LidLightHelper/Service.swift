@@ -3,7 +3,7 @@ import LogoLightCore
 
 struct Request: Decodable {
     enum Operation: String, Decodable {
-        case status, toggle, brightness, effect, battery, charging, lid, morse, stopMorse, login, takeOver, quit
+        case status, toggle, brightness, displayBrightness, effect, battery, charging, lid, morse, stopMorse, login, takeOver, quit
     }
 
     var operation: Operation
@@ -24,6 +24,8 @@ struct Snapshot: Encodable {
     var lidAvailable: Bool
     var brightness: Int
     var chosenBrightness: Int
+    var displayBrightnessAvailable: Bool
+    var followsDisplayBrightness: Bool
     var effect: String
     var battery: Bool
     var charging: Bool
@@ -88,7 +90,8 @@ final class LidLightService {
             effect: savedEffect,
             followsBattery: defaults.bool(forKey: "Battery"),
             lightsWithLidClosed: defaults.bool(forKey: "Lid"),
-            breathesWhileCharging: defaults.bool(forKey: "Charging")
+            breathesWhileCharging: defaults.bool(forKey: "Charging"),
+            followsDisplayBrightness: defaults.object(forKey: "FollowsDisplayBrightness") as? Bool ?? true
         )
         loan.start()
         observeDisplay()
@@ -99,7 +102,7 @@ final class LidLightService {
         }
         let timer = Timer(timeInterval: 10, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.controller.keepBrightnessUntied()
+                self?.controller.refreshDisplayBrightnessMapping()
                 self?.updateSleepBlocker()
             }
         }
@@ -175,7 +178,7 @@ final class LidLightService {
         guard active else { throw LogoLightError.unsupportedMac }
         let needsDirect: Bool
         switch request.operation {
-        case .brightness, .effect, .battery, .charging, .lid, .morse, .stopMorse: needsDirect = true
+        case .brightness, .displayBrightness, .effect, .battery, .charging, .lid, .morse, .stopMorse: needsDirect = true
         default: needsDirect = false
         }
         if needsDirect, !controller.canControlDirectly {
@@ -192,6 +195,13 @@ final class LidLightService {
             let brightness = Double(level) / 100
             controller.setBrightness(brightness)
             defaults.set(brightness, forKey: "Brightness")
+        case .displayBrightness:
+            guard controller.canControlDisplayBrightnessMapping else {
+                throw CommandError("Display brightness mapping is unavailable on this version of macOS.")
+            }
+            let enabled = request.enabled ?? !controller.followsDisplayBrightness
+            controller.setFollowsDisplayBrightness(enabled)
+            defaults.set(enabled, forKey: "FollowsDisplayBrightness")
         case .effect:
             guard let raw = request.effect, let effect = LogoEffect(rawValue: raw) else {
                 throw CommandError("Choose an available effect.")
@@ -245,7 +255,9 @@ final class LidLightService {
             setting: status.setting?.rawValue, glow: percent(controller.liveGlow),
             direct: controller.canControlDirectly, soundAvailable: controller.canFollowSound,
             lidAvailable: controller.canLightWithLidClosed, brightness: percent(controller.brightness),
-            chosenBrightness: percent(savedBrightness), effect: controller.effect.rawValue,
+            chosenBrightness: percent(savedBrightness),
+            displayBrightnessAvailable: controller.canControlDisplayBrightnessMapping,
+            followsDisplayBrightness: controller.followsDisplayBrightness, effect: controller.effect.rawValue,
             battery: controller.followsBattery, charging: controller.breathesWhileCharging,
             chargingNow: controller.breathesWhileCharging && (controller.isCharging || controller.isAwaitingCharge), lid: controller.lightsWithLidClosed,
             lidKeepsMacAwake: blocker.isHolding, morse: controller.morse?.text,

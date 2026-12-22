@@ -31,6 +31,8 @@ export interface State {
   lidAvailable: boolean;
   brightness: number;
   chosenBrightness: number;
+  displayBrightnessAvailable: boolean;
+  followsDisplayBrightness: boolean;
   effect: Effect;
   battery: boolean;
   charging: boolean;
@@ -46,7 +48,7 @@ export interface State {
 
 export type Request =
   | { operation: "status" | "toggle" | "takeOver" | "quit" | "stopMorse" }
-  | { operation: "battery" | "charging" | "lid" | "login"; enabled?: boolean }
+  | { operation: "displayBrightness" | "battery" | "charging" | "lid" | "login"; enabled?: boolean }
   | { operation: "brightness"; level: number }
   | { operation: "effect"; effect: Effect }
   | { operation: "morse"; text: string; loops: boolean };
