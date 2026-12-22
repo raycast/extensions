@@ -1,3 +1,3 @@
-# web3coverage Crypto Changelog
+# Web3coverage Changelog
 
 ## [Initial Version] - {PR_MERGE_DATE}

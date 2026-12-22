@@ -1,4 +1,4 @@
-# web3coverage Crypto
+# Web3coverage
 
 Crypto data in Raycast from [web3coverage.com](https://web3coverage.com): free, no API key, no account.
 

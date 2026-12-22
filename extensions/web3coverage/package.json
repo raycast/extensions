@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "web3coverage",
-  "title": "web3coverage Crypto",
+  "title": "Web3coverage",
   "description": "View crypto prices, market stats, news, token unlocks and airdrops from web3coverage without an API key.",
   "platforms": ["macOS", "Windows"],
   "icon": "icon.png",
