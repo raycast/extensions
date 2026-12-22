@@ -37,6 +37,8 @@ import useGhostBrowserBookmarks from "./hooks/useGhostBrowserBookmarks";
 import useHeliumBookmarks from "./hooks/useHeliumBookmarks";
 import useIslandBookmarks from "./hooks/useIslandBookmarks";
 import useLibreWolfBookmarks from "./hooks/useLibreWolfBookmarks";
+import useOrionBookmarks from "./hooks/useOrionBookmarks";
+import useOrionRcBookmarks from "./hooks/useOrionRcBookmarks";
 import usePrismaAccessBookmarks from "./hooks/usePrismaAccessBookmarks";
 import useSafariBookmarks from "./hooks/useSafariBookmarks";
 import useSearchBookmarks from "./hooks/useSearchBookmarks";
@@ -56,7 +58,7 @@ import {
 } from "./utils/browserOpening";
 import { getInitialBrowserSelection } from "./utils/browsers";
 // Note: frecency is intentionally misspelled: https://wiki.mozilla.org/User:Jesse/NewFrecency.
-import { createBookmarkSearch } from "./utils/bookmarkSearch";
+import { createBookmarkSearch, searchLiteralBookmarks } from "./utils/bookmarkSearch";
 import { getBookmarkIcon } from "./utils/icons";
 import { BookmarkFrecency, getBookmarkFrecency } from "./utils/frecency";
 import { hasChromiumPermissionError, isFileAccessPermissionError } from "./utils/chromiumProfiles";
@@ -167,9 +169,10 @@ function normalizeStoredBrowsers(browsers: string[]) {
 
 export default function Command() {
   const { data: availableBrowsers, isLoading: isLoadingAvailableBrowsers } = useAvailableBrowsers();
+  const launchableBrowsers = availableBrowsers?.filter((browser) => browser.path) ?? [];
   const availableBrowserIdsKey = availableBrowsers?.map((browser) => browser.browserId).join("|") ?? "__pending__";
 
-  const { showDomain, openBookmarkBrowser, replaceCurrentTab, copyLinkShortcut, searchStrictness } =
+  const { showDomain, openBookmarkBrowser, replaceCurrentTab, copyLinkShortcut, searchStrictness, secondaryBrowser } =
     getPreferenceValues<Preferences>();
 
   const {
@@ -250,6 +253,8 @@ export default function Command() {
   const hasHelium = browsers.includes(BROWSERS_BUNDLE_ID.helium) ?? false;
   const hasIsland = browsers.includes(BROWSERS_BUNDLE_ID.island) ?? false;
   const hasLibreWolf = browsers.includes(BROWSERS_BUNDLE_ID.libreWolf) ?? false;
+  const hasOrion = browsers.includes(BROWSERS_BUNDLE_ID.orion) ?? false;
+  const hasOrionRc = browsers.includes(BROWSERS_BUNDLE_ID.orionRc) ?? false;
   const hasPrismaAccess = browsers.includes(BROWSERS_BUNDLE_ID.prismaAccess) ?? false;
   const hasSafari = browsers.includes(BROWSERS_BUNDLE_ID.safari) ?? false;
   const hasSearch = browsers.includes(BROWSERS_BUNDLE_ID.search) ?? false;
@@ -279,6 +284,8 @@ export default function Command() {
   const helium = useHeliumBookmarks(hasHelium);
   const island = useIslandBookmarks(hasIsland);
   const libreWolf = useLibreWolfBookmarks(hasLibreWolf);
+  const orion = useOrionBookmarks(hasOrion);
+  const orionRc = useOrionRcBookmarks(hasOrionRc);
   const prismaAccess = usePrismaAccessBookmarks(hasPrismaAccess);
   const safari = useSafariBookmarks(hasSafari);
   const searchBrowser = useSearchBookmarks(hasSearch);
@@ -313,6 +320,8 @@ export default function Command() {
       ...helium.bookmarks,
       ...island.bookmarks,
       ...libreWolf.bookmarks,
+      ...orion.bookmarks,
+      ...orionRc.bookmarks,
       ...prismaAccess.bookmarks,
       ...safari.bookmarks,
       ...searchBrowser.bookmarks,
@@ -375,6 +384,8 @@ export default function Command() {
     helium.bookmarks,
     island.bookmarks,
     libreWolf.bookmarks,
+    orion.bookmarks,
+    orionRc.bookmarks,
     prismaAccess.bookmarks,
     safari.bookmarks,
     searchBrowser.bookmarks,
@@ -409,6 +420,8 @@ export default function Command() {
       ...helium.folders,
       ...island.folders,
       ...libreWolf.folders,
+      ...orion.folders,
+      ...orionRc.folders,
       ...prismaAccess.folders,
       ...safari.folders,
       ...searchBrowser.folders,
@@ -441,6 +454,8 @@ export default function Command() {
     helium.folders,
     island.folders,
     libreWolf.folders,
+    orion.folders,
+    orionRc.folders,
     prismaAccess.folders,
     safari.folders,
     searchBrowser.folders,
@@ -469,7 +484,7 @@ export default function Command() {
   }, [bookmarks, selectedFolderId, folders]);
 
   const fuse = useMemo(
-    () => createBookmarkSearch(folderBookmarks, Number(searchStrictness)),
+    () => (searchStrictness === "literal" ? null : createBookmarkSearch(folderBookmarks, Number(searchStrictness))),
     [folderBookmarks, searchStrictness],
   );
 
@@ -478,6 +493,10 @@ export default function Command() {
   const filteredBookmarks = useMemo(() => {
     if (query === "") {
       return folderBookmarks;
+    }
+
+    if (!fuse) {
+      return searchLiteralBookmarks(folderBookmarks, query);
     }
 
     const searchResults = fuse.search(query);
@@ -576,6 +595,12 @@ export default function Command() {
     if (hasLibreWolf) {
       libreWolf.mutate();
     }
+    if (hasOrion) {
+      orion.mutate();
+    }
+    if (hasOrionRc) {
+      orionRc.mutate();
+    }
     if (hasPrismaAccess) {
       prismaAccess.mutate();
     }
@@ -654,6 +679,8 @@ export default function Command() {
   if (
     isFileAccessPermissionError(safari.error) ||
     isFileAccessPermissionError(duckDuckGo.error) ||
+    isFileAccessPermissionError(orion.error) ||
+    isFileAccessPermissionError(orionRc.error) ||
     chromiumPermissionError
   ) {
     return <PermissionErrorScreen browsers={browsers} onSelectBrowsers={setBrowsers} />;
@@ -691,6 +718,8 @@ export default function Command() {
         helium.isLoading ||
         island.isLoading ||
         libreWolf.isLoading ||
+        orion.isLoading ||
+        orionRc.isLoading ||
         prismaAccess.isLoading ||
         safari.isLoading ||
         searchBrowser.isLoading ||
@@ -797,6 +826,44 @@ export default function Command() {
                   shortcut={COPY_LINK_SHORTCUTS[copyLinkShortcut] ?? COPY_LINK_SHORTCUTS["cmd-c"]}
                   onCopy={() => updateFrecency(item)}
                 />
+
+                {secondaryBrowser ? (
+                  <Action
+                    title={`Open in ${secondaryBrowser.name}`}
+                    icon={{ fileIcon: secondaryBrowser.path }}
+                    shortcut={{
+                      macOS: { modifiers: ["opt"], key: "enter" },
+                      Windows: { modifiers: ["alt"], key: "enter" },
+                    }}
+                    onAction={async () => {
+                      await open(item.url, secondaryBrowser);
+                      await updateFrecency(item);
+                    }}
+                  />
+                ) : null}
+
+                {launchableBrowsers.length > 1 ? (
+                  <ActionPanel.Submenu
+                    title="Open with…"
+                    icon={Icon.Globe}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "enter" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "enter" },
+                    }}
+                  >
+                    {launchableBrowsers.map((browser) => (
+                      <Action
+                        key={browser.browserId}
+                        title={browser.name}
+                        icon={{ fileIcon: browser.path }}
+                        onAction={async () => {
+                          await open(item.url, browser);
+                          await updateFrecency(item);
+                        }}
+                      />
+                    ))}
+                  </ActionPanel.Submenu>
+                ) : null}
 
                 <Action title="Reset Ranking" icon={Icon.ArrowCounterClockwise} onAction={() => removeFrecency(item)} />
 
@@ -1052,6 +1119,32 @@ export default function Command() {
                     profiles={libreWolf.profiles}
                     currentProfile={libreWolf.currentProfile}
                     setCurrentProfile={libreWolf.setCurrentProfile}
+                  />
+                  <SelectProfileSubmenu
+                    availableBrowsers={availableBrowsers}
+                    bundleId={BROWSERS_BUNDLE_ID.orion}
+                    name="Orion"
+                    icon="orion.png"
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "k" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "k" },
+                    }}
+                    profiles={orion.profiles}
+                    currentProfile={orion.currentProfile}
+                    setCurrentProfile={orion.setCurrentProfile}
+                  />
+                  <SelectProfileSubmenu
+                    availableBrowsers={availableBrowsers}
+                    bundleId={BROWSERS_BUNDLE_ID.orionRc}
+                    name="Orion RC"
+                    icon="orion.png"
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "opt", "shift"], key: "k" },
+                      Windows: { modifiers: ["alt", "shift"], key: "k" },
+                    }}
+                    profiles={orionRc.profiles}
+                    currentProfile={orionRc.currentProfile}
+                    setCurrentProfile={orionRc.setCurrentProfile}
                   />
                   <SelectProfileSubmenu
                     availableBrowsers={availableBrowsers}

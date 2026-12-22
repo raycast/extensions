@@ -1,5 +1,13 @@
 # Is Agentic Changelog
 
+## [Improve Widget] - 2026-12-22
+
+- Show each website in the Readiness Scores widget as a dial colored by its score.
+
+## [Add Widget] - 2026-12-11
+
+- Add a **Readiness Scores** widget that lists the scores of recently checked websites above Raycast's root search.
+
 ## [Fix Website Search] - 2026-10-13
 
 - Debounce URL edits and cancel replaced requests so only the current website report is shown and saved to history.

@@ -10,7 +10,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { runAppleScript, runPowerShellScript, usePromise } from "@raycast/utils";
+import { runAppleScript, usePromise } from "@raycast/utils";
 import { basename, dirname } from "path";
 import { useEffect, useState } from "react";
 import tildify from "tildify";
@@ -25,7 +25,7 @@ import {
   ListOrGridItem,
   ListOrGridSection,
 } from "./lib/grid-or-list";
-import { getBuildScheme, getVSCodeCLI } from "./lib/vscode";
+import { getRemoteProjectUrl, openLocalProject, openRemoteProjectInWindows } from "./lib/open-project";
 import { usePinnedEntries } from "./lib/pinned";
 import {
   build,
@@ -55,7 +55,7 @@ import {
 import { Shortcut } from "./lib/shortcuts";
 import { getEditorApplication, openUrlInEditor } from "./utils/editor";
 import { execFilePromise } from "./utils/exec";
-import { getGitBranch } from "./utils/git";
+import { getCachedGitBranch, getGitBranch } from "./utils/git";
 import { OpenInShell } from "./lib/actions";
 
 export default function Command() {
@@ -226,6 +226,7 @@ function LocalItem(
   const prettyPath = tildify(path);
   const subtitle = dirname(prettyPath);
   const keywords = path.split("/");
+  const branchDirectory = isFolderEntry(props.entry) ? path : dirname(path);
   const [gitBranch, setGitBranch] = useState<string | null>(null);
   // Stagger branch lookups down the list so dozens of git resolutions don't
   // land at once and stall the action panel until they all settle. Top items
@@ -238,64 +239,30 @@ function LocalItem(
   });
 
   useEffect(() => {
+    if (!showGitBranch) return;
+    const cached = getCachedGitBranch(branchDirectory);
+    setGitBranch(cached ?? null);
+    if (cached !== undefined) return;
+
     let mounted = true;
-
-    async function fetchGitBranch() {
-      try {
-        const branch = await getGitBranch(path);
-        if (mounted) {
-          setGitBranch(branch);
-        }
-      } catch {
-        // Silently handle errors - they're already handled in getGitBranch
-      }
-    }
-
-    if (showGitBranch) {
-      // Defer past first paint so the list (and Ctrl+K) stays responsive
-      // while git processes resolve.
-      const timer = setTimeout(fetchGitBranch, fetchDelay);
-      return () => {
-        mounted = false;
-        clearTimeout(timer);
-      };
-    }
+    const timer = setTimeout(async () => {
+      const branch = await getGitBranch(path);
+      if (mounted) setGitBranch(branch);
+    }, fetchDelay);
     return () => {
       mounted = false;
+      clearTimeout(timer);
     };
-  }, [path, name, fetchDelay]);
+  }, [path, branchDirectory, fetchDelay]);
 
   const getTitle = (revert = false) => {
     return `Open in ${build} ${closeOtherWindows !== revert ? "and Close Other" : ""}`;
   };
 
-  const getAction = (revert = false) => {
-    return async () => {
-      if (closeOtherWindows !== revert) {
-        if (isWin) {
-          await runPowerShellScript(`
-        $AppName = "${build}"
-
-        while (Get-Process -Name $AppName -ErrorAction SilentlyContinue | Where-Object {$_.MainWindowTitle}) {
-          Get-Process -Name $AppName | Where-Object {$_.MainWindowTitle} | Select-Object -First 1 | ForEach-Object {$_.CloseMainWindow()}
-        }
-          `);
-        } else {
-          await runAppleScript(`
-        tell application "System Events"
-          tell process "${build}"
-            repeat while window 1 exists
-              click button 1 of window 1
-            end repeat
-          end tell
-        end tell
-        `);
-        }
-      }
-
-      open(isWin ? path : props.uri, editorApp);
-    };
-  };
+  const getAction =
+    (revert = false) =>
+    () =>
+      openLocalProject(props.uri, editorApp, closeOtherWindows !== revert);
 
   const accessories = [];
   if (showGitBranch && gitBranch) {
@@ -371,9 +338,6 @@ function RemoteItem(
 ) {
   const remoteDisplay = getRemoteDisplay(props.entry, props.uri, props.subtitle);
   const remoteIconPath = getRemoteFileIconPath(props.uri, getEntryRemoteAuthority(props.entry));
-  const scheme = getBuildScheme();
-
-  const uri = props.uri.replace("vscode-remote://", `${scheme}://vscode-remote/`);
 
   let keywords: string[] = [];
   if (isRemoteEntry(props.entry)) {
@@ -386,29 +350,11 @@ function RemoteItem(
     return `Open in ${build} ${closeOtherWindows !== revert ? "and Close Other" : ""}`;
   };
 
-  const getUrl = (uri: string, revert = false) => {
-    const url = new URL(uri);
-    if (closeOtherWindows !== revert) {
-      // close other windows
-      url.searchParams.delete("windowId");
-    } else {
-      // don't close other windows
-      url.searchParams.set("windowId", "_blank");
-    }
-    return url.toString();
-  };
+  const getUrl = (revert = false) => getRemoteProjectUrl(props.uri, closeOtherWindows !== revert);
 
   const openRemoteInWindows = async (revert = false) => {
     try {
-      const cli = getVSCodeCLI();
-      const reuseWindow = closeOtherWindows !== revert;
-
-      if (isRemoteWorkspaceEntry(props.entry)) {
-        cli.openFileURISync(props.uri, reuseWindow);
-        return;
-      }
-
-      cli.openFolderURISync(props.uri, reuseWindow);
+      openRemoteProjectInWindows(props.uri, isRemoteWorkspaceEntry(props.entry), closeOtherWindows !== revert);
     } catch (error) {
       await showToast({
         style: Toast.Style.Failure,
@@ -441,15 +387,11 @@ function RemoteItem(
               </>
             ) : (
               <>
-                <Action
-                  title={getTitle()}
-                  icon="action-icon.png"
-                  onAction={() => openUrlInEditor(getUrl(uri), build)}
-                />
+                <Action title={getTitle()} icon="action-icon.png" onAction={() => openUrlInEditor(getUrl(), build)} />
                 <Action
                   title={getTitle(true)}
                   icon="action-icon.png"
-                  onAction={() => openUrlInEditor(getUrl(uri, true), build)}
+                  onAction={() => openUrlInEditor(getUrl(true), build)}
                   shortcut={Shortcut.AlternateOpen}
                 />
               </>

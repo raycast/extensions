@@ -237,8 +237,7 @@ The AI model to use to answer to the prompt. Defaults to `AI.Model["OpenAI_GPT-6
 | OpenAI_GPT-5.5_Instant | OpenAI's fast, capable model for everyday work with improved info-seeking, how-tos, and technical writing. |
 | OpenAI_GPT-5.6_Terra | OpenAI's balanced GPT-5.6 model for everyday work across writing, analysis, and coding. |
 | OpenAI_GPT-5.6_Luna | OpenAI's fastest GPT-5.6 model for responsive everyday tasks. |
-| OpenAI_GPT-6_Astra | OpenAI's frontier GPT-6 model for the hardest end-to-end reasoning, coding, and agentic work. |
-| OpenAI_GPT-6.2_Astra | OpenAI's frontier GPT-6.2 model for the hardest end-to-end reasoning, coding, and agentic work. |
+| OpenAI_GPT-6.3_Astra | OpenAI's frontier GPT-6.3 model for the hardest end-to-end reasoning, coding, and agentic work. |
 | OpenAI_GPT-6_Sol | OpenAI's GPT-6 model for complex coding and agentic workflows. |
 | OpenAI_GPT-6.1_Sol | OpenAI's GPT-6.1 model for complex coding and agentic workflows. |
 | OpenAI_GPT-6.2_Sol | OpenAI's GPT-6.2 model for complex coding and agentic workflows. |
@@ -257,11 +256,10 @@ The AI model to use to answer to the prompt. Defaults to `AI.Model["OpenAI_GPT-6
 | Perplexity_Sonar_Pro | Advanced Perplexity model for complex queries with search integration. |
 | Vercel_Muse_Spark_1.3 | Meta's flagship agentic reasoning model with multimodal understanding and zero-shot tool/MCP use. |
 | Vercel_Muse_Wonder_1.0 | Meta's frontier model for complex coding and long-running agentic work, with multimodal understanding and reliable tool use. |
-| Vercel_Muse_Ember | Meta's fast, low-cost multimodal reasoning model for conversational and agentic work with reliable tool use. |
+| Vercel_Muse_Ember_1.1 | Meta's fast, low-cost multimodal reasoning model for conversational and agentic work with reliable tool use. |
 | Mistral_Large | Top-tier reasoning model with strong multilingual support. |
 | Mistral_Medium | A powerful, cost-effective, frontier-class multimodal model. |
 | Mistral_Small | Latest enterprise-grade small model with improved reasoning. |
-| Mistral_Codestral | Specialized model for code-related tasks and testing. |
 | Google_Gemini_4_Carbon | Next generation thinking model for complex problem solving. |
 | Google_Gemini_4_Argon | Google's flagship reasoning model for complex software engineering, math and science, and long-running agentic work. |
 | Google_Gemini_4_Hydrogen | Fast Gemini 4 model for everyday coding, analysis and agentic workflows. |
@@ -274,6 +272,7 @@ The AI model to use to answer to the prompt. Defaults to `AI.Model["OpenAI_GPT-6
 | Vercel_GLM-5.2 | Z.AI's previous flagship model with MoE + DSA architecture for efficient long-context coding, agentic, and reasoning tasks. |
 | Vercel_GLM-5.3 | Z.AI's flagship model with stronger coding and agent capabilities than GLM-5.2, driven by post-training on the same base. |
 | Vercel_GLM-5.3_Flash | Z.AI's native multimodal coding model with hybrid attention, visual coding, and agentic tool use. |
+| Vercel_GLM-5.4 | Z.AI's flagship model and the first built on its Loop Transformer architecture, with image input for coding and agentic work. |
 | Vercel_Kimi_K2.7_Code | Moonshot AI's code-optimized trillion-parameter multimodal model with enhanced coding capabilities and agentic tool-calling. |
 | Vercel_Kimi_K3 | Moonshot AI's trillion-parameter multimodal model with strong reasoning and agentic tool-calling. |
 | Vercel_Kimi_K3.1_Pro | Moonshot AI's frontier multimodal model for complex reasoning, coding, and long-horizon agentic work. |

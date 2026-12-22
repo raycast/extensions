@@ -7,7 +7,9 @@ import {
   windowsStopCaffeinateIfMatches,
 } from "./windowsApi";
 import { parseCaffeinateTimeout } from "./duration";
+import { getSleepOptions, SleepOptions } from "./sleepOptions";
 import { getUserStopDecision } from "./userStopPolicy";
+import { batteryRefusedMessage, batteryStoppedMessage, getBatteryBlock, recordPowerSource } from "./battery";
 import {
   CaffeinationReason,
   CaffeinationState,
@@ -23,14 +25,36 @@ import {
   stateAfter,
   stopMacCaffeinate,
   stopMacCaffeinateIfMatches,
+  stopMacCaffeinateSession,
   stopMacLegacyCaffeinate,
 } from "./caffeination";
 
 export type { Schedule, CaffeinationReason, CaffeinationState, LegacySession, SessionPrevention };
 
-type Updates = {
+export type Updates = {
   menubar: boolean;
   status: boolean;
+};
+
+/** The durations the menu bar and the widget offer. */
+export const DURATION_PRESETS: { label: string; seconds: number }[] = [
+  { label: "10 Minutes", seconds: 10 * 60 },
+  { label: "30 Minutes", seconds: 30 * 60 },
+  { label: "1 Hour", seconds: 1 * 3600 },
+  { label: "2 Hours", seconds: 2 * 3600 },
+  { label: "4 Hours", seconds: 4 * 3600 },
+  { label: "8 Hours", seconds: 8 * 3600 },
+  { label: "12 Hours", seconds: 12 * 3600 },
+];
+
+/** What the menu bar and the widget build on before the first scan lands. */
+export const EMPTY_STATE: CaffeinationState = {
+  isRunning: false,
+  isManaged: false,
+  sessionId: null,
+  externalCount: process.platform === "win32" ? null : 0,
+  totalSeconds: null,
+  startTime: null,
 };
 
 const CAFFEINATION_REASON_KEY = "caffeinationReason";
@@ -112,13 +136,40 @@ export function stoppedCaffeinationMessage(state: CaffeinationState, schedulePau
   return state.externalCount ? `${message}; external caffeination remains active` : message;
 }
 
-/** Returns the new session ID and what it prevents, if the session is still running. */
+export type StartResult = Pick<CaffeinationState, "sessionId" | "prevention"> & {
+  /** The message for the user when the Battery Limit refused the start. */
+  batteryRefusal?: string;
+};
+
+/**
+ * Returns the new session ID and what it prevents, if the session is still running.
+ *
+ * Starts nothing while the Battery Limit applies. A start the user asked for then also ends the
+ * session still running and says so; an automatic one changes nothing.
+ *
+ * `pauseRunningSchedule` pauses today's schedule only if it's running, since pausing one that hasn't started would
+ * keep it off until the user resumes it. A start the Battery Limit refuses pauses nothing.
+ * `onlyIfStopped` only applies on macOS.
+ */
 export async function startCaffeinate(
   updates: Updates,
   hudMessage?: string,
   additionalArgs?: string,
   reason?: CaffeinationReason,
-): Promise<Pick<CaffeinationState, "sessionId" | "prevention">> {
+  options?: { automatic?: boolean; onlyIfStopped?: boolean; pauseRunningSchedule?: boolean },
+): Promise<StartResult> {
+  const limit = await getBatteryBlock();
+  if (limit !== undefined) {
+    if (options?.automatic) return { sessionId: null, batteryRefusal: batteryRefusedMessage(limit) };
+    // A session still running would end on the next check anyway.
+    const stopped = await stopForBatteryLimit(await getCaffeinationState());
+    const batteryRefusal = stopped ? batteryStoppedMessage(limit) : batteryRefusedMessage(limit);
+    const refresh = update(updates);
+    if (hudMessage) await showHUD(batteryRefusal);
+    await refresh;
+    return { sessionId: null, batteryRefusal };
+  }
+  if (options?.pauseRunningSchedule) await pauseRunningSchedule();
   const extraArgs = additionalArgs?.split(/\s+/).filter(Boolean) ?? [];
   const timeout = parseCaffeinateTimeout(extraArgs);
   let session: Pick<CaffeinationState, "sessionId" | "prevention">;
@@ -127,11 +178,13 @@ export async function startCaffeinate(
     await setWindowsSessionInfo(started.sessionId, { reason, prevention: started.prevention });
     session = started;
   } else {
-    const { preventDisplay, allowScreenSaver } = getPreferenceValues<Preferences>();
-    const { sessionId, prevention } = await startMacCaffeinate(generateArgs(timeout !== null, extraArgs), reason, {
-      allowScreenSaver: preventDisplay && allowScreenSaver,
+    const sleepOptions = await getSleepOptions();
+    const started = await startMacCaffeinate(generateArgs(sleepOptions, timeout !== null, extraArgs), reason, {
+      allowScreenSaver: sleepOptions.preventDisplay && sleepOptions.allowScreenSaver,
+      onlyIfStopped: options?.onlyIfStopped,
     });
-    session = { sessionId, prevention };
+    if (!started) return { sessionId: null };
+    session = { sessionId: started.sessionId, prevention: started.prevention };
   }
 
   // showHUD closes the window and Raycast 2 unloads view commands, so spawn
@@ -163,6 +216,7 @@ export async function stopCaffeinate(
     throw e;
   }
   state ??= await stateAfter(getCaffeinationState);
+  await recordPowerSource();
   // Windows reasons are tied to worker identity. Leave them in place so a
   // concurrent replacement cannot lose its metadata during this stop's cleanup.
   if (process.platform !== "win32") await LocalStorage.removeItem(CAFFEINATION_REASON_KEY);
@@ -206,6 +260,33 @@ export async function stopLegacyCaffeinate(
   return state;
 }
 
+export async function stopCaffeinateForBatteryLimit(updates: Updates, state: CaffeinationState): Promise<boolean> {
+  const stopped = await stopForBatteryLimit(state);
+  if (stopped) await update(updates);
+  return stopped;
+}
+
+/** Stops the session in `state` only if it is still the current one. macOS only, like the Battery Limit. */
+async function stopForBatteryLimit(state: CaffeinationState): Promise<boolean> {
+  if (!state.isManaged || !state.sessionId) return false;
+  const { stopped } = await stopMacCaffeinateSession(state.sessionId);
+  // Still marked as running, the schedule would block Decaffeinate or be paused by it. A session that replaced the
+  // schedule's own leaves today's schedule marked as running too.
+  if (stopped) {
+    await markScheduleStopped(
+      state.reason?.kind === "schedule" ? state.reason.day : numberToDayString(new Date().getDay()).toLowerCase(),
+    );
+  }
+  return stopped;
+}
+
+async function markScheduleStopped(day: string) {
+  const schedule = parseSchedule(await LocalStorage.getItem(day));
+  if (!schedule?.IsRunning) return;
+  schedule.IsRunning = false;
+  await LocalStorage.setItem(day, JSON.stringify(schedule));
+}
+
 /** Schedule expiry must not stop a session that replaced the one it observed. */
 export async function stopCaffeinateIfMatches(
   updates: Updates,
@@ -226,7 +307,8 @@ export async function stopCaffeinateIfMatches(
   return result;
 }
 
-async function update(updates: Updates) {
+/** Refresh the menu bar and the status command after something changed what they show. */
+export async function update(updates: Updates) {
   const tasks: Promise<void>[] = [];
   if (updates.menubar) {
     tasks.push(tryLaunchCommand("index", {}));
@@ -245,8 +327,7 @@ async function tryLaunchCommand(commandName: string, context: { skipScheduleMoni
   }
 }
 
-function generateArgs(timed: boolean, extraArgs: string[]) {
-  const preferences = getPreferenceValues<Preferences>();
+function generateArgs(preferences: SleepOptions, timed: boolean, extraArgs: string[]) {
   const flags = [];
 
   if (preferences.preventDisplay) flags.push("d");

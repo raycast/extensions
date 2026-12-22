@@ -1,13 +1,30 @@
-import { environment, showHUD } from "@raycast/api";
+import {
+  environment,
+  getPreferenceValues,
+  LaunchProps,
+  showHUD,
+} from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import path from "path";
 import { runViewer } from "swift:../swift/HotkeysViewer";
+import { buildViewerHash } from "./hotkeys";
+import { withViewerToken } from "./viewer-token";
 
-export default async function Command() {
+interface LaunchContext {
+  selectedKey?: string;
+}
+
+export default async function Command(
+  props: LaunchProps<{ launchContext?: LaunchContext }>,
+) {
   try {
     const htmlPath = path.join(environment.assetsPath, "raycast-hotkeys.html");
+    const prefs = getPreferenceValues<Preferences.OpenHotkeysMap>();
+    const hash = buildViewerHash(prefs, props.launchContext?.selectedKey);
     await showHUD("Opening Raycast Hotkeys Map");
-    await runViewer(htmlPath);
+    await withViewerToken(prefs.mcpBearerToken?.trim() ?? "", (socketPath) =>
+      runViewer(htmlPath, socketPath, hash),
+    );
   } catch (error) {
     await showFailureToast(error, { title: "Failed to open Hotkeys Map" });
   }

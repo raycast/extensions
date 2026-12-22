@@ -26,13 +26,86 @@
       "name": "open-hotkeys-map",
       "title": "Open Hotkeys Map",
       "description": "Open the interactive Raycast Hotkeys keyboard visualizer in its own window",
-      "mode": "no-view"
+      "mode": "no-view",
+      "preferences": [
+        {
+          "name": "mcpBearerToken",
+          "type": "password",
+          "placeholder": "Paste your MCP bearer token",
+          "required": false,
+          "title": "MCP Bearer Token",
+          "description": "Optional token for the local Raycast MCP server. Quit and reopen the Hotkeys Map viewer after changing it."
+        }
+      ]
     },
     {
       "name": "menu-bar-hotkeys",
       "title": "Hotkeys Menu Bar",
       "description": "Quick-glance menu bar cheat sheet and launcher for Raycast Hotkeys Map",
       "mode": "menu-bar"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "defaultLayout",
+      "type": "dropdown",
+      "required": false,
+      "title": "Default Keyboard Layout",
+      "description": "Keyboard physical layout used when opening the Hotkeys Map",
+      "default": "ANSI",
+      "data": [
+        { "title": "ANSI (US)", "value": "ANSI" },
+        { "title": "ISO (EU / UK)", "value": "ISO" }
+      ]
+    },
+    {
+      "name": "defaultKeymap",
+      "type": "dropdown",
+      "required": false,
+      "title": "Default Keymap",
+      "description": "Keyboard letter layout shown on keycaps",
+      "default": "QWERTY",
+      "data": [
+        { "title": "QWERTY", "value": "QWERTY" },
+        { "title": "QWERTZ", "value": "QWERTZ" },
+        { "title": "AZERTY", "value": "AZERTY" },
+        { "title": "Dvorak", "value": "Dvorak" },
+        { "title": "Colemak", "value": "Colemak" }
+      ]
+    },
+    {
+      "name": "defaultProfile",
+      "type": "dropdown",
+      "required": false,
+      "title": "Default Keyboard Profile",
+      "description": "Keyboard size shown when opening the Hotkeys Map",
+      "default": "macbook",
+      "data": [
+        { "title": "MacBook (Compact)", "value": "macbook" },
+        { "title": "TKL (F-Row)", "value": "tkl" },
+        { "title": "Full (Numpad)", "value": "full" }
+      ]
+    },
+    {
+      "name": "defaultTheme",
+      "type": "dropdown",
+      "required": false,
+      "title": "Default Theme",
+      "description": "Color theme for the Hotkeys Map editor window",
+      "default": "dark",
+      "data": [
+        { "title": "Dark", "value": "dark" },
+        { "title": "Light", "value": "light" }
+      ]
+    },
+    {
+      "name": "hyperIncludeShift",
+      "type": "checkbox",
+      "required": false,
+      "title": "Hyper Key Includes Shift",
+      "description": "Whether your Raycast Hyper Key includes Shift (⌃⌥⇧⌘ instead of ⌃⌥⌘)",
+      "label": "Treat ⌃⌥⇧⌘ as Hyper Key",
+      "default": false
     }
   ],
   "dependencies": {

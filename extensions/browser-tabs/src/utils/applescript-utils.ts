@@ -75,7 +75,9 @@ const jumpToChromeTab = async (browser: string, tab: Tab) => {
 
 export const jumpToBrowserTab = async (browser: Application, tab: Tab) => {
   if (browser.bundleId === ARC_BUNDLE_ID || browser.bundleId === DIA_BUNDLE_ID) {
-    const ret = await runAppleScriptOnArcAndDiaTab(browser, tab, "select", true);
+    // Arc selects a tab with `select`; Dia's scripting dictionary uses `focus` instead.
+    const action = browser.bundleId === DIA_BUNDLE_ID ? "focus" : "select";
+    const ret = await runAppleScriptOnArcAndDiaTab(browser, tab, action, true);
     if (isEmpty(ret)) {
       return ret;
     }

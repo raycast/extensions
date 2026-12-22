@@ -45,16 +45,16 @@
       "preferences": [
         {
           "name": "openInNewWindow",
-          "description": "Open each connection in a new window instead of a tab.",
+          "description": "TablePlus only: open each connection in a new window instead of a tab. Ignored by DBeaver and Terminal.",
           "type": "checkbox",
           "required": false,
-          "title": "Window Behavior",
+          "title": "Window Behavior (TablePlus only)",
           "label": "Open connections in a new window",
           "default": true
         },
         {
           "name": "colorLocal",
-          "description": "Status-bar hex color for the Local environment.",
+          "description": "TablePlus status-bar hex color for the Local environment.",
           "type": "textfield",
           "required": false,
           "title": "Local Color",
@@ -62,7 +62,7 @@
         },
         {
           "name": "colorTesting",
-          "description": "Status-bar hex color for the Testing environment.",
+          "description": "TablePlus status-bar hex color for the Testing environment.",
           "type": "textfield",
           "required": false,
           "title": "Testing Color",
@@ -70,7 +70,7 @@
         },
         {
           "name": "colorDevelopment",
-          "description": "Status-bar hex color for the Development environment.",
+          "description": "TablePlus status-bar hex color for the Development environment.",
           "type": "textfield",
           "required": false,
           "title": "Development Color",
@@ -78,7 +78,7 @@
         },
         {
           "name": "colorStaging",
-          "description": "Status-bar hex color for the Staging environment.",
+          "description": "TablePlus status-bar hex color for the Staging environment.",
           "type": "textfield",
           "required": false,
           "title": "Staging Color",
@@ -86,7 +86,7 @@
         },
         {
           "name": "colorProduction",
-          "description": "Status-bar hex color for the Production environment.",
+          "description": "TablePlus status-bar hex color for the Production environment.",
           "type": "textfield",
           "required": false,
           "title": "Production Color",
@@ -144,29 +144,49 @@
       "type": "appPicker",
       "required": true,
       "title": "Terminal"
+    },
+    {
+      "name": "databaseApp",
+      "description": "The application used to open databases. Terminal (proxy only) starts the Teleport proxy in your terminal for any other client.",
+      "type": "dropdown",
+      "required": false,
+      "title": "Database Client",
+      "default": "tableplus",
+      "data": [
+        {
+          "title": "TablePlus",
+          "value": "tableplus"
+        },
+        {
+          "title": "DBeaver",
+          "value": "dbeaver"
+        },
+        {
+          "title": "Terminal (proxy only)",
+          "value": "terminal"
+        }
+      ]
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.60.1",
-    "@raycast/utils": "^1.10.0",
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3",
     "run-applescript": "^6.1.0"
   },
   "devDependencies": {
-    "@types/node": "^20.8.8",
-    "@types/react": "^18.2.31",
-    "@typescript-eslint/eslint-plugin": "^5.0.0",
-    "@typescript-eslint/parser": "^5.0.0",
-    "eslint": "^7.32.0",
-    "eslint-config-prettier": "^8.3.0",
-    "prettier": "^2.5.1",
-    "typescript": "^4.4.3"
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.20.7",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.2",
+    "typescript": "^5.9.3"
   },
   "scripts": {
     "build": "ray build -e dist",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "publish": "ray publish"
+    "publish": "npx @raycast/api@latest publish"
   },
   "platforms": [
     "macOS"

@@ -482,9 +482,34 @@ const keyboardMap = (() => {
 
   const MODE_NAMES = { map: "Keyboard Map", free: "Free Keys", heatmap: "Heatmap" };
   const PROFILE_NAMES = { macbook: "MacBook", tkl: "TKL", full: "Full" };
+  const KEYMAP_ORDER = ["QWERTY", "QWERTZ", "AZERTY", "Dvorak", "Colemak"];
+  const KEYMAP_TABLES = {
+    QWERTY: {},
+    QWERTZ: { Y: "Z", Z: "Y" },
+    AZERTY: { Q: "A", W: "Z", A: "Q", Z: "W", ";": "M", M: ",", ",": ";", ".": ":", "/": "!" },
+    Dvorak: {
+      "-": "[", "=": "]",
+      Q: "'", W: ",", E: ".", R: "P", T: "Y", Y: "F", U: "G", I: "C", O: "R", P: "L", "[": "/", "]": "=",
+      A: "A", S: "O", D: "E", F: "U", G: "I", H: "D", J: "H", K: "T", L: "N", ";": "S", "'": "-",
+      Z: ";", X: "Q", C: "J", V: "K", B: "X", N: "B", M: "M", ",": "W", ".": "V", "/": "Z",
+    },
+    Colemak: {
+      E: "F", R: "P", T: "G", Y: "J", U: "L", I: "U", O: "Y", P: ";",
+      S: "R", D: "S", F: "T", G: "D", J: "N", K: "E", L: "I", ";": "O",
+      N: "K",
+    },
+  };
+
+  function mapKeyForKeymap(key, keymap = "QWERTY") {
+    const tbl = KEYMAP_TABLES[keymap];
+    if (!tbl || !tbl[key.id]) return key;
+    const mapped = tbl[key.id];
+    return { ...key, id: mapped, label: mapped };
+  }
 
   function renderKeyboardSvg({
     layout = "ANSI",
+    keymap = "QWERTY",
     profile = "macbook",
     mode = "map",
     theme = "dark",
@@ -540,7 +565,11 @@ const keyboardMap = (() => {
     const maxCount = Math.max(1, ...Array.from(byKey.values(), (entries) => entries.length));
     const available = accent(160, 0.15),
       modifier = accent(287, 0.16);
-    const baseRows = layout === "ISO" ? ROWS_ISO : ROWS_ANSI;
+    const rawRows = layout === "ISO" ? ROWS_ISO : ROWS_ANSI;
+    const baseRows =
+      keymap && keymap !== "QWERTY"
+        ? rawRows.map((row) => row.map((key) => (key.type === "arrows" ? key : mapKeyForKeymap(key, keymap))))
+        : rawRows;
     const functionRow = profile !== "macbook";
     const gap = 7,
       pad = compact ? 10 : 18,
@@ -557,8 +586,9 @@ const keyboardMap = (() => {
     const height = keysBottom + pad + (legendRows ? 14 + 28 * legendRows : 0);
     const gradId = light ? "capGradLight" : "capGradDark";
     const summary = `${layout} · ${PROFILE_NAMES[profile]} · ${count} ${count === 1 ? "shortcut" : "shortcuts"}`;
+    const description = escapeXml(`${MODE_NAMES[mode]} · ${summary}`);
     const parts = [
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${MODE_NAMES[mode]} · ${summary}"><title>${MODE_NAMES[mode]} · ${summary}</title><defs><linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${capTop}"/><stop offset="100%" stop-color="${capBottom}"/></linearGradient></defs><rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="18" fill="${board}" stroke="${boardEdge}" stroke-width="1"/><g font-family="-apple-system,BlinkMacSystemFont,Helvetica Neue,Arial,sans-serif" fill="${ink}">`,
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${description}"><title>${description}</title><defs><linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${capTop}"/><stop offset="100%" stop-color="${capBottom}"/></linearGradient></defs><rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="18" fill="${board}" stroke="${boardEdge}" stroke-width="1"/><g font-family="-apple-system,BlinkMacSystemFont,Helvetica Neue,Arial,sans-serif" fill="${ink}">`,
     ];
     function text(x, y, value, size, attrs = "") {
       parts.push(
@@ -744,6 +774,7 @@ const keyboardMap = (() => {
     renderKeyboardSvg,
     MODE_NAMES,
     PROFILE_NAMES,
+    KEYMAP_ORDER,
   };
 })();
 if (typeof module !== "undefined") module.exports = keyboardMap;

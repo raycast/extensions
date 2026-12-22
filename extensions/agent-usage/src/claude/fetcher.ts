@@ -16,6 +16,8 @@ const REQUEST_TIMEOUT = 10000;
 
 // OAuth beta header required by Anthropic API (as of 2025-04-20)
 const CLAUDE_OAUTH_BETA_HEADER = "oauth-2025-04-20";
+// The usage endpoint answers HTTP 429 to any client whose User-Agent does not start with "claude-code".
+const CLAUDE_USAGE_USER_AGENT = "claude-code/2.1.0";
 
 type CredentialSource = "file" | "keychain";
 
@@ -297,18 +299,28 @@ export function readClaudeAccountIdentity(configDir: string): ClaudeAccountIdent
     if (!fs.existsSync(configPath)) return null;
 
     const parsed = JSON.parse(fs.readFileSync(configPath, "utf-8")) as {
-      oauthAccount?: { emailAddress?: string; displayName?: string; organizationName?: string };
+      oauthAccount?: {
+        accountUuid?: string;
+        organizationUuid?: string;
+        emailAddress?: string;
+        displayName?: string;
+        organizationName?: string;
+      };
     };
     const account = parsed.oauthAccount;
     if (!account) return null;
 
+    const accountUuid = pickString(account.accountUuid);
+    const organizationUuid = pickString(account.organizationUuid);
     const identity = {
+      ...(accountUuid && { accountUuid }),
+      ...(organizationUuid && { organizationUuid }),
       email: pickString(account.emailAddress) ?? null,
       displayName: pickString(account.displayName) ?? null,
       organizationName: pickString(account.organizationName) ?? null,
     };
 
-    return identity.email || identity.displayName || identity.organizationName ? identity : null;
+    return accountUuid || identity.email || identity.displayName || identity.organizationName ? identity : null;
   } catch {
     return null;
   }
@@ -584,6 +596,7 @@ export async function fetchClaudeUsage(
         Accept: "application/json",
         "Content-Type": "application/json",
         "anthropic-beta": CLAUDE_OAUTH_BETA_HEADER,
+        "User-Agent": CLAUDE_USAGE_USER_AGENT,
       },
       signal: controller.signal,
     });
@@ -600,6 +613,7 @@ export async function fetchClaudeUsage(
             Accept: "application/json",
             "Content-Type": "application/json",
             "anthropic-beta": CLAUDE_OAUTH_BETA_HEADER,
+            "User-Agent": CLAUDE_USAGE_USER_AGENT,
           },
           signal: controller.signal,
         });
@@ -690,6 +704,7 @@ export async function fetchClaudeUsage(
         modelWindows[modelName] = {
           percentageRemaining: clampPercent(100 - window.utilization),
           resetsIn: formatResetsIn(window.resets_at),
+          resetsAt: window.resets_at ?? null,
         };
       }
     }
@@ -705,6 +720,7 @@ export async function fetchClaudeUsage(
         modelWindows[key] = {
           percentageRemaining: clampPercent(100 - limit.percent),
           resetsIn: formatResetsIn(limit.resets_at),
+          resetsAt: limit.resets_at ?? null,
         };
       }
     }
@@ -726,6 +742,7 @@ export async function fetchClaudeUsage(
           ? {
               percentageRemaining: clampPercent(100 - fiveHour.utilization),
               resetsIn: formatResetsIn(fiveHour.resets_at),
+              resetsAt: fiveHour.resets_at ?? null,
             }
           : null,
       sevenDay:
@@ -733,6 +750,7 @@ export async function fetchClaudeUsage(
           ? {
               percentageRemaining: clampPercent(100 - sevenDay.utilization),
               resetsIn: formatResetsIn(sevenDay.resets_at),
+              resetsAt: sevenDay.resets_at ?? null,
             }
           : null,
       modelWindows,

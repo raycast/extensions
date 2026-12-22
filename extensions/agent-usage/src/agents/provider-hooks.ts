@@ -18,7 +18,7 @@ import { readClineCredentials } from "../clinepass/auth.ts";
 import { fetchClinePassUsage } from "../clinepass/fetcher.ts";
 import { clearClineLocalCredential, loadClineLocalCredential, saveClineLocalCredential } from "../clinepass/storage.ts";
 import type { ClinePassError, ClinePassUsage } from "../clinepass/types.ts";
-import { buildCodexAccountCandidates } from "../codex/accounts.ts";
+import { buildCodexAccountCandidates, codexAccountKey } from "../codex/accounts.ts";
 import { listCodexOAuthAccounts } from "../codex/auth.ts";
 import { parseAdditionalHomes } from "./home-dirs.ts";
 import { fetchCodexUsage } from "../codex/fetcher.ts";
@@ -58,9 +58,12 @@ import { fetchRaycastUsage, normalizeRaycastCookieHeader } from "../raycast/fetc
 import type { RaycastError, RaycastUsage } from "../raycast/types.ts";
 import { fetchSyntheticUsage, SYNTHETIC_OPENCODE_KEY } from "../synthetic/fetcher.ts";
 import type { SyntheticError, SyntheticUsage } from "../synthetic/types.ts";
+import { fetchVercelTokenPassUsage } from "../vercel-token-pass/fetcher.ts";
+import type { VercelTokenPassError, VercelTokenPassUsage } from "../vercel-token-pass/types.ts";
 import { resolveZaiAuthTokens } from "../zai/auth.ts";
 import { fetchZaiUsage, ZAI_OPENCODE_KEY } from "../zai/fetcher.ts";
 import type { ZaiError, ZaiUsage } from "../zai/types.ts";
+import { claudeAccountKey, clinePassAccountKey } from "./account-keys.ts";
 import { createAccountsHook, createUsageHook } from "./hooks.ts";
 import { readOpencodeAuthToken } from "./opencode-auth.ts";
 
@@ -89,6 +92,7 @@ type SharedPrefs = {
   opencodegoApiKey?: string;
   openrouterApiKey?: string;
   raycastCookieHeader?: string;
+  vercelAiGatewayApiKey?: string;
 };
 
 function prefValue(key: keyof SharedPrefs): string {
@@ -138,6 +142,7 @@ export const useClaudeAccounts = createAccountsHook<
   ReturnType<typeof listClaudeOAuthAccounts>[number]
 >({
   agentId: "claude",
+  resolveAccountKey: claudeAccountKey,
   getAccounts: async () => {
     const defaultAccounts = listClaudeOAuthAccounts();
     const additionalAccounts = parseAdditionalHomes(prefValue("additionalClaudeHomes")).flatMap(
@@ -360,12 +365,31 @@ export const useRaycastUsage = createUsageHook<RaycastUsage, RaycastError>({
   },
 });
 
+export const useVercelTokenPassUsage = createUsageHook<VercelTokenPassUsage, VercelTokenPassError>({
+  agentId: "vercel-token-pass",
+  resolveAuthKey: async () => prefValue("vercelAiGatewayApiKey"),
+  fetcher: async (apiKey) => {
+    if (!apiKey) {
+      return {
+        usage: null,
+        error: {
+          type: "not_configured",
+          message:
+            "Vercel AI Gateway API key not configured. Create a standard AI Gateway API key at vercel.com (AI Gateway → API Keys) and paste it in extension settings (Cmd+,). Only the Token Pass allowance is shown; AI Gateway credits are ignored.",
+        },
+      };
+    }
+    return fetchVercelTokenPassUsage(apiKey);
+  },
+});
+
 export const useCodexAccounts = createAccountsHook<
   CodexUsage,
   CodexError,
   ReturnType<typeof buildCodexAccountCandidates>[number]
 >({
   agentId: "codex",
+  resolveAccountKey: codexAccountKey,
   getAccounts: async () => {
     const defaultAccounts = listCodexOAuthAccounts();
     const additionalAccounts = parseAdditionalHomes(prefValue("additionalCodexHomes")).flatMap((codexHome, homeIndex) =>
@@ -404,6 +428,7 @@ export const useClinePassAccounts = createAccountsHook<
   ReturnType<typeof buildClinePassAccountCandidates>[number]
 >({
   agentId: "clinepass",
+  resolveAccountKey: clinePassAccountKey,
   getAccounts: async () => {
     const localCredential = await loadClineLocalCredential();
     const fileCredential = readClineCredentials({ clineHome: localCredential?.clineHome })[0] ?? null;

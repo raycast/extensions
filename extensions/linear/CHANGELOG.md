@@ -1,5 +1,14 @@
 # Linear Changelog
 
+## [Fix My Issues Widget Fallback] - 2026-12-18
+
+- Fall back to `Search Issues` or opening the issue directly in Linear when clicking an issue in the **My Issues** widget while the **My Issues** or **Created Issues** command is disabled.
+
+## [My Issues Widget] - 2026-12-18
+
+- Add a **My Issues** widget that lists the issues assigned to you or created by you. You can filter it by status and sort it by priority or recent activity.
+- Select an issue in the widget to open it in Raycast. If you're signed out, you can sign in from the widget.
+
 ## [Group Menu Bar Notifications] - 2026-11-17
 
 - Add **Group notifications like Linear** to the menu bar preferences. When enabled, related notifications appear as one entry and are marked read together.

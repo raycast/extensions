@@ -3,6 +3,7 @@ import { useCachedPromise } from "@raycast/utils";
 import type { ReactNode } from "react";
 import { listCards } from "../lib/ift.ts";
 import type { Card } from "../lib/parse.ts";
+import { IftErrorActions } from "./ift-error-actions.tsx";
 
 const STATE_COLORS: Record<string, Color> = {
   working: Color.Purple,
@@ -13,13 +14,18 @@ const STATE_COLORS: Record<string, Color> = {
 
 // Every card on the canvas, across workspaces, in number order. The caller supplies what a row does.
 export function CardList({ actions }: { actions: (card: Card) => ReactNode }) {
-  const { data, isLoading, error } = useCachedPromise(listCards, [], { keepPreviousData: false });
+  const { data, isLoading, error, revalidate } = useCachedPromise(listCards, [], { keepPreviousData: false });
   const cards = [...(data ?? [])].sort((a, b) => a.number - b.number);
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Filter cards by directory or number">
       {error && (
-        <List.EmptyView icon={Icon.ExclamationMark} title="infiniterm is not reachable" description={error.message} />
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="infiniterm is not reachable"
+          description={error.message}
+          actions={<IftErrorActions onRetry={revalidate} />}
+        />
       )}
       {cards.map((c) => (
         <List.Item

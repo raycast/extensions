@@ -306,7 +306,7 @@ declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Types {
     type RouteData<T> = { error?: never; ok: true; result: T };
-    type RouteError = { error: string; ok: false; result?: never };
+    type RouteError = { error: string; ok: false; result?: never; recovery?: "sign-in" | "preferences" };
 
     type RouteResponse<T> = RouteData<T> | RouteError;
   }

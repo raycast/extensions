@@ -12,6 +12,8 @@ export type DetailedSprint = {
   startDate?: string;
 };
 
+const MAX_CONCURRENT_SPRINT_REQUESTS = 4;
+
 type GetSprintsParams = {
   fieldName: string;
   fieldValue: string;
@@ -24,15 +26,19 @@ export async function getSprints({ fieldName, fieldValue }: GetSprintsParams) {
 
   const sprints = response?.results || [];
 
-  const allSprints = await Promise.all(
-    sprints.map((sprint) => {
-      try {
-        return request<DetailedSprint>(`/sprint/${sprint.value}`, { useAgileApi: true });
-      } catch {
-        return null;
-      }
-    }),
-  );
+  // Jira returns one suggestion per sprint and each needs its own request for details. Fetching them all
+  // at once can trip Jira's rate limit, so load a few at a time and skip sprints that fail.
+  const allSprints: (DetailedSprint | null)[] = [];
+  for (let index = 0; index < sprints.length; index += MAX_CONCURRENT_SPRINT_REQUESTS) {
+    const batch = sprints.slice(index, index + MAX_CONCURRENT_SPRINT_REQUESTS);
+    allSprints.push(
+      ...(await Promise.all(
+        batch.map((sprint) =>
+          request<DetailedSprint>(`/sprint/${sprint.value}`, { useAgileApi: true }).catch(() => null),
+        ),
+      )),
+    );
+  }
 
   const filteredSprints = allSprints.filter((sprint) => sprint !== null) as DetailedSprint[];
 

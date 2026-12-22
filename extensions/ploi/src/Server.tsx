@@ -6,7 +6,8 @@ import { ISite, SitesList } from "./Site";
 import { useIsMounted, usePolling } from "./helpers";
 import { PLOI_PANEL_URL } from "./config";
 import { usePromise } from "@raycast/utils";
-import { OpenSshAction, sshCommandLabel } from "./SshAction";
+import { OpenSshAction, PingIpAction, sshCommandLabel } from "./SshAction";
+import { pingCommandLabel } from "./ping";
 
 export const ServersList = () => {
   const [servers, setServers] = useState<IServer[]>([]);
@@ -220,6 +221,18 @@ const SingleServerView = ({ server, sites: cachedSites }: { server: IServer; sit
           }
         />
         <List.Item
+          id="ping-ip"
+          key="ping-ip"
+          title="Ping IP Address"
+          icon={Icon.Network}
+          accessories={[{ text: pingCommandLabel(server.ipAddress) }]}
+          actions={
+            <ActionPanel>
+              <PingIpAction server={server} />
+            </ActionPanel>
+          }
+        />
+        <List.Item
           id="server-id"
           key="server-id"
           title="Server ID"
@@ -316,6 +329,7 @@ export const ServerCommands = ({ server }: { server: IServer }) => {
         onAction={() => Server.reboot({ serverId: server.id })}
       />
       <Action.CopyToClipboard title="Copy IP Address" content={server.ipAddress} />
+      <PingIpAction server={server} />
       <Action.OpenInBrowser title="Open in ploi.io" url={`${PLOI_PANEL_URL}/servers/${server.id}`} />
     </>
   );

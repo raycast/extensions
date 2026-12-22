@@ -2,19 +2,30 @@
 
 [Slashtype](https://slashtype.co/?utm_source=raycast) keeps your text snippets in one cloud library and types them on every Mac you use: type `/addr` in any app and it becomes your address. This extension brings that library into Raycast, and brings your Raycast snippets into it.
 
+## Check your export before you connect
+
+Run **Export Snippets** in Raycast. [Check the JSON in your browser](https://slashtype.co/raycast-snippets?utm_source=raycast&utm_medium=store#check-snippets) to see which keywords repeat, which snippets need a keyword, and which placeholders will appear as plain text. You can try the example without an account or a file.
+
+You can also open **Import Raycast Snippets**, press **⌘ K** and choose **Check Export in Browser**. Select the file in the browser to check it locally. The action opens the page without sending your file. Only submitting the import form in Raycast sends the file to your connected library.
+
+### Two Macs with different shortcuts
+
+Run **Export Snippets** on each Mac. In **Import Raycast Snippets**, press **⌘ K** and choose **Merge Two Exports in Browser** or [compare the two files here](https://slashtype.co/merge-snippets?utm_source=raycast&utm_medium=store&utm_campaign=two-macs). If the same keyword has different replies, choose one or give the second reply a new shortcut. Download the combined JSON for free, or review the selection in Slashtype to sync later edits. The comparison works before you connect and leaves both Raycast libraries unchanged.
+
 ## Commands
 
 - **Search Snippets**: search your library by keyword, name or text, then paste or copy a snippet.
 - **Create Snippet**: add a snippet to your library. Every Mac you connected types it after its next sync.
-- **Import Raycast Snippets**: run Raycast's own Export Snippets command, then choose the file it saved. Every snippet with a keyword comes into your library; a keyword your library already has is left as it is.
+- **Import Raycast Snippets**: run Raycast's own Export Snippets command, then choose the file it saved. New, valid keywords are added up to your library limit. Existing snippets stay as they are.
 
 ## Setup
 
-1. Create your free library at [slashtype.co](https://slashtype.co/?utm_source=raycast).
-2. On your library's [Raycast & Alfred page](https://slashtype.co/app/keys?app=raycast&utm_source=raycast), choose **Make a Raycast key** and copy it. It is shown once.
-3. Open any Slashtype command in Raycast and paste the key when it asks for it.
+1. Open any Slashtype command in Raycast and press Return to **Connect in Browser**. Raycast shows a code and opens slashtype.co.
+2. Make your free library there (or sign in), check that the page shows the same code, and choose **Connect Raycast**. The command goes on by itself. There is no key to copy.
 
-To type your snippets in every app, also install Slashtype on each Mac (once, in Terminal), then allow it under System Settings > Privacy & Security > Accessibility:
+Prefer a key? Make one on your library's [Raycast & Alfred page](https://slashtype.co/app/keys?app=raycast&utm_source=raycast) and paste it in the extension's preferences.
+
+To type your snippets in every app, also install Slashtype on each Mac: [download it](https://slashtype.co/download/Slashtype.dmg?utm_source=raycast) (notarized by Apple) or run this once in Terminal. Then allow it under System Settings > Privacy & Security > Accessibility:
 
 ```
 curl -fsSL https://slashtype.co/install/raycast | sh
@@ -22,6 +33,6 @@ curl -fsSL https://slashtype.co/install/raycast | sh
 
 ## Privacy
 
-The key can read your snippets and add new ones. It cannot change or delete a snippet, and it works until you turn it off on your Raycast & Alfred page. Slashtype emails you whenever a key is made. The extension talks only to slashtype.co, over HTTPS, and keeps the key in Raycast's preferences. How Slashtype protects your snippets: [slashtype.co/security](https://slashtype.co/security?utm_source=raycast).
+The key can read your snippets and add new ones. It cannot change or delete a snippet, and it works until you turn it off on your Raycast & Alfred page. Slashtype emails you whenever a key is made. The extension talks only to slashtype.co, over HTTPS, and keeps the key in Raycast's preferences, or in Raycast's own storage for this extension when you connect in the browser. How Slashtype protects your snippets: [slashtype.co/security](https://slashtype.co/security?utm_source=raycast).
 
-A free library holds up to 20 snippets on one Mac. The Personal library has no snippet limit and types on up to five Macs.
+A free library holds up to 20 snippets on one Mac. The Personal library has no snippet limit and syncs across up to 5 Macs ($39 once for life, or $24/year). The Team library shares one library across up to 25 team Macs for one flat price ($240/year or $29/month).

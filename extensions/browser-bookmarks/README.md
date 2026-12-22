@@ -1,6 +1,6 @@
 # Browser Bookmarks
 
-Integrate bookmarks from Brave, ChatGPT Atlas, Chrome, Edge, Firefox, Safari, Arc, Ardia, Sidekick, Vivaldi, Prisma Access, Perplexity Comet, Dia, DuckDuckGo, Ghost Browser, Helium, or Search.
+Integrate bookmarks from Brave, ChatGPT Atlas, Chrome, Edge, Firefox, Safari, Arc, Ardia, Sidekick, Vivaldi, Prisma Access, Perplexity Comet, Dia, DuckDuckGo, Ghost Browser, Helium, Orion, or Search.
 
 ## Configuration
 
@@ -34,6 +34,7 @@ If you have multiple profiles, you can select the one you want from the enabled 
 - Edge: `⌘` + `⇧` + `E`
 - Firefox: `⌘` + `⇧` + `F`
 - Helium: `⌘` + `⇧` + `H`
+- Orion: `⌘` + `⇧` + `K`
 - Arc: `⌘` + `⇧` + `A`
 - Ardia: `⌘` + `⇧` + `R`
 - Vivaldi / Vivaldi Snapshot: `⌘` + `⇧` + `V`
@@ -41,3 +42,9 @@ If you have multiple profiles, you can select the one you want from the enabled 
 - Perplexity Comet: `⌘` + `⇧` + `O`
 - Whale: `⌘` + `⇧` + `W`
 - Zen: `⌘` + `⇧` + `Z`
+
+## Opening in Another Browser
+
+You can pick a `Secondary Browser` in the extension preferences. Once set, an `Open in <Browser>` action (`⌥` + `↵`) opens the selected bookmark in that browser, while `↵` keeps opening it in your main browser.
+
+To pick a browser on the fly instead, use the `Open with…` submenu (`⌘` + `⇧` + `↵`), which lists every installed browser supported by the extension.

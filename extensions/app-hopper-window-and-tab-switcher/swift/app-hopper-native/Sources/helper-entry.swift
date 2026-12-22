@@ -10,6 +10,10 @@ func helperExecutablePath() -> String {
 /// Workers use the same Store-built executable and keep their original stdout protocols.
 @raycast
 func runHelper(helper: String, args: [String]) async {
+  // The session answers from the main queue instead of holding the main actor for its lifetime.
+  if helper == "macos-session" {
+    await DesktopSession.run()
+  }
   await MainActor.run {
     do {
       switch helper {
@@ -18,6 +22,12 @@ func runHelper(helper: String, args: [String]) async {
         print(String(decoding: data, as: UTF8.self))
       case "macos-windows":
         try MacOSWindowsHelper.run(args: args)
+      case "macos-application":
+        try handleApplicationAction(args: args)
+      case "macos-scoped-windows":
+        try MacOSWindowsHelper.handleScopedWindows(args: args)
+      case "macos-visibility":
+        handleWatchVisibility()
       case "chromium-ax":
         BrowserHelperRuntime.run(args: args, list: ChromiumHelper.handleList, focus: ChromiumHelper.handleFocus)
       case "search-browser":
@@ -26,6 +36,8 @@ func runHelper(helper: String, args: [String]) async {
         BrowserHelperRuntime.run(args: args, list: WebKitHelper.handleList, focus: WebKitHelper.handleFocus)
       case "firefox-ax":
         BrowserHelperRuntime.run(args: args, list: FirefoxHelper.handleList, focus: FirefoxHelper.handleFocus)
+      case "search-bridge":
+        try FirefoxBridge.start(args: args, search: true)
       case "firefox-bridge":
         try FirefoxBridge.start(args: args)
       default:

@@ -145,6 +145,19 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "pokemon-of-the-day",
+      "title": "Pokémon of the Day",
+      "description": "Meet a new Pokémon every day, with its artwork, number and types.",
+      "interval": "6h"
+    },
+    {
+      "name": "whos-that-pokemon",
+      "title": "Who's That Pokémon?",
+      "description": "Guess the Pokémon from its silhouette, then reveal it."
+    }
+  ],
   "preferences": [
     {
       "name": "language",
@@ -263,10 +276,10 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.5.2",
-    "@raycast/utils": "^2.3.2",
-    "axios": "^1.20.0",
-    "json2md": "^2.0.3",
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3",
+    "axios": "^1.22.0",
+    "json2md": "^2.0.4",
     "lodash.debounce": "^4.0.8",
     "lodash.groupby": "^4.6.0",
     "lodash.orderby": "^4.6.0",
@@ -281,9 +294,9 @@
     "@types/lodash.orderby": "^4.6.9",
     "@types/lodash.shuffle": "^4.2.9",
     "@types/lodash.uniqby": "^4.7.9",
-    "@types/react": "^19.3.0",
-    "eslint": "^10.11.0",
-    "prettier": "^3.9.9"
+    "@types/react": "^19.3.3",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2"
   },
   "scripts": {
     "build": "ray build",

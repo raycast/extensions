@@ -52,6 +52,7 @@ import {
 } from "./utils/windows-services";
 import {
   fetchRunningProcesses,
+  getEndedChildProcessIds,
   getKillTargets,
   killProcess as killSelectedProcess,
   killProcessesByName,
@@ -425,9 +426,7 @@ export default function ProcessList() {
   /** The names of every process a row stands for; a grouped app has several. */
   const namesOf = (process: Process): string[] => [
     process.processName,
-    ...(process.type === "aggregatedApp" ? (process.childProcessIds ?? []) : []).flatMap(
-      (id) => listed.nameById.get(id) ?? [],
-    ),
+    ...getEndedChildProcessIds(process).flatMap((id) => listed.nameById.get(id) ?? []),
   ];
 
   /**
@@ -539,7 +538,7 @@ export default function ProcessList() {
     const processNames = namesOf(process);
 
     const processName = process.processName === "-" ? `process ${process.id}` : process.processName;
-    const others = process.type === "aggregatedApp" ? (process.childProcessCount ?? 0) : 0;
+    const others = getEndedChildProcessIds(process).length;
     const message =
       others > 0
         ? `This ends ${processName} and its ${others} other ${others === 1 ? "process" : "processes"}.`

@@ -2,7 +2,7 @@ import { Color, Icon, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useMemo } from "react";
 import { fetchNatures } from "./api";
-import { getLocalizedName } from "./utils";
+import { getLocalizedName, matchesSearch } from "./utils";
 
 export const natureIconMap: Record<string, Icon> = {
   // Neutral
@@ -53,7 +53,7 @@ export default function NatureCommand(props: {
     if (!search || !natures) return natures;
     return natures.filter((n) => {
       const natureName = getLocalizedName(n.naturenames, n.name);
-      return natureName.toLowerCase().includes(search.toLowerCase());
+      return matchesSearch(search, n.name, natureName);
     });
   }, [search, natures]);
 

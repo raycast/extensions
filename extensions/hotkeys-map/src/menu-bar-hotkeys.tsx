@@ -15,7 +15,7 @@ async function openMap(shortcutId?: string) {
 }
 
 export default function Command() {
-  const { data, isLoading } = usePromise(loadHotkeys, []);
+  const { data, isLoading, error } = usePromise(loadHotkeys, []);
   const rows = data && !data.starter ? shortcutRows(data) : [];
   const aliases = rows.filter((row) => !row.hotkey);
   return (
@@ -25,6 +25,17 @@ export default function Command() {
       isLoading={isLoading}
     >
       <MenuBarExtra.Section>
+        {(error || data?.fallbackWarning) && (
+          <MenuBarExtra.Item
+            title={
+              error
+                ? "Could not read the saved hotkeys"
+                : (data?.fallbackWarning ?? "")
+            }
+            icon={Icon.Warning}
+            onAction={() => openMap()}
+          />
+        )}
         <MenuBarExtra.Item
           title={
             data && !data.starter

@@ -1,5 +1,16 @@
 # Visual Studio Code Changelog
 
+## [Show cached Git branches immediately] - 2026-12-21
+
+- Skip the startup delay for recent projects with a cached branch. Keep new Git lookups staggered.
+
+## [Add Ask AI Support] - 2026-12-08
+
+- Find recent and pinned projects, open recent projects, and check Git branches for local projects.
+- List installed extensions and their versions, search the marketplace, and open extension pages in the browser.
+- Install and uninstall extensions after confirming the exact extension ID.
+- Search Command Palette entries with the Raycast for VS Code companion extension.
+
 ## [Add Grok Build] - 2026-12-07
 
 - Add `Grok Build` as a build option (macOS). It shares Cursor's bundle ID and data folder, so both are handled.

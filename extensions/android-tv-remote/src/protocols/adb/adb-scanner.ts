@@ -537,3 +537,84 @@ export async function sendKeyEventViaAdb(
   await runAdb(adbPath, ["connect", serial], 2200);
   await runAdb(adbPath, ["-s", serial, "shell", "input", "keyevent", String(keyCode)], 3000);
 }
+
+export async function setVolumePercentViaAdb(
+  adbPath: string,
+  tvIp: string,
+  adbPort: number,
+  percent: number
+): Promise<{ level: number; max: number; percent: number }> {
+  const serial = `${tvIp}:${adbPort}`;
+  await runAdb(adbPath, ["connect", serial], 2200);
+
+  let getOut = "";
+  let useLegacyCmd = false;
+  try {
+    const res = await runAdb(
+      adbPath,
+      ["-s", serial, "shell", "cmd", "media_session", "volume", "--stream", "3", "--get"],
+      3000
+    );
+    getOut = res.stdout;
+  } catch {
+    useLegacyCmd = true;
+    const res = await runAdb(adbPath, ["-s", serial, "shell", "media", "volume", "--stream", "3", "--get"], 3000);
+    getOut = res.stdout;
+  }
+
+  const rangeMatch = getOut.match(/range\s+is\s+\[0\.\.(\d+)\]/i);
+  if (!rangeMatch?.[1]) {
+    throw new Error("Unable to parse TV media volume range over ADB.");
+  }
+  const max = Math.max(1, Number(rangeMatch[1]));
+  const targetStep = Math.max(0, Math.min(max, Math.round((percent / 100) * max)));
+
+  if (!useLegacyCmd) {
+    try {
+      await runAdb(
+        adbPath,
+        ["-s", serial, "shell", "cmd", "media_session", "volume", "--stream", "3", "--set", String(targetStep)],
+        3000
+      );
+    } catch {
+      await runAdb(
+        adbPath,
+        ["-s", serial, "shell", "media", "volume", "--stream", "3", "--set", String(targetStep)],
+        3000
+      );
+    }
+  } else {
+    await runAdb(
+      adbPath,
+      ["-s", serial, "shell", "media", "volume", "--stream", "3", "--set", String(targetStep)],
+      3000
+    );
+  }
+
+  return {
+    level: targetStep,
+    max,
+    percent: Math.round((targetStep / max) * 100),
+  };
+}
+
+export async function toggleSystemCaptionsViaAdb(
+  adbPath: string,
+  tvIp: string,
+  adbPort: number
+): Promise<{ enabled: boolean }> {
+  const serial = `${tvIp}:${adbPort}`;
+  await runAdb(adbPath, ["connect", serial], 2200);
+  const { stdout } = await runAdb(
+    adbPath,
+    ["-s", serial, "shell", "settings", "get", "secure", "accessibility_captioning_enabled"],
+    2500
+  );
+  const nextEnabled = stdout.trim() !== "1";
+  await runAdb(
+    adbPath,
+    ["-s", serial, "shell", "settings", "put", "secure", "accessibility_captioning_enabled", nextEnabled ? "1" : "0"],
+    2500
+  );
+  return { enabled: nextEnabled };
+}

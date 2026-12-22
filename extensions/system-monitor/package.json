@@ -100,7 +100,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.20",
+    "@raycast/api": "^2.16.1",
     "@raycast/utils": "^2.2.2",
     "os-utils": "0.0.14",
     "plist": "^3.1.0",
@@ -109,10 +109,10 @@
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",
-    "@types/node": "22.13.10",
+    "@types/node": "^26.6.12",
     "@types/os-utils": "0.0.4",
     "@types/plist": "^3.0.5",
-    "@types/react": "19.0.10",
+    "@types/react": "^19.3.3",
     "@vitest/coverage-v8": "^3.2.6",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
@@ -244,5 +244,13 @@
   ],
   "platforms": [
     "macOS"
+  ],
+  "widgets": [
+    {
+      "name": "resources",
+      "title": "System Resources",
+      "description": "Current CPU usage and memory pressure.",
+      "interval": "1m"
+    }
   ]
 }

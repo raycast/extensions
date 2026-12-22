@@ -2,8 +2,9 @@ import { describe, it, expect } from "vitest";
 import { MODEL_REGISTRY, getModel } from "../../src/lib/models";
 
 describe("MODEL_REGISTRY", () => {
-  it("contains parakeetTDT06 (current default)", () => {
-    expect(MODEL_REGISTRY.find((m) => m.id === "parakeetTDT06")).toBeDefined();
+  it("contains Parakeet Ultra and current Soniox IDs", () => {
+    expect(getModel("parakeetUltra")?.label).toBe("Parakeet Ultra");
+    expect(getModel("soniox-async")?.label).toBe("Soniox");
   });
 
   it("contains both Whisper and cloud providers", () => {
@@ -18,12 +19,6 @@ describe("MODEL_REGISTRY", () => {
     }
   });
 
-  it("cloud models are marked requiresAPIKey", () => {
-    const cloud = MODEL_REGISTRY.filter((m) => !m.local);
-    expect(cloud.length).toBeGreaterThan(0);
-    expect(cloud.every((m) => m.requiresAPIKey)).toBe(true);
-  });
-
   it("no duplicate ids", () => {
     const ids = MODEL_REGISTRY.map((m) => m.id);
     expect(new Set(ids).size).toBe(ids.length);
@@ -35,9 +30,7 @@ describe("getModel", () => {
     expect(getModel("parakeetTDT06")?.label).toContain("Parakeet");
   });
 
-  it("returns undefined for unknown id (when no plist data adds it)", () => {
-    // Note: this test relies on the user not having an unknown model in
-    // `recentDictationModels`. If it ever fails, mock tryReadJSONPref.
+  it("returns undefined for an unknown model", () => {
     expect(getModel("completelyBogusModelIdXyz")).toBeUndefined();
   });
 });

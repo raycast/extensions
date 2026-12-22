@@ -1,5 +1,9 @@
 # Stock Tracker Changelog
 
+## [Stocks Widgets] - {PR_MERGE_DATE}
+
+- Add **Stocks: List** and **Stocks: Chart** widgets. They show live quotes and intraday charts for up to 12 of your favorites from **View Stocks**, in the order you saved them.
+
 ## [Menu Bar Stocks] - 2026-07-23
 
 - Add a new Menu Bar Stocks command that shows live prices for selected stocks in the macOS menu bar, refreshing every minute

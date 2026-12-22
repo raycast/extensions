@@ -1,5 +1,10 @@
 # Capacities Changelog
 
+## [Revert Open Space switcher] - 2026-12-08
+
+- Revert the native space switcher for Open Space. It did not confirm the selected space and fell back to the deep link after a delay, so Open Space again opens the space directly.
+- The proper fix should be on the Capacities resolver side, so a space link honors Settings → Editor → "When this space opens".
+
 ## [Open Space respects "Where I left off"] - 2026-12-08
 
 - Open Space on macOS uses Capacities' native switcher when it can confirm the selected space, so Settings → Editor → "When this space opens" can be honored. If the switcher cannot confirm the match, Open Space uses the existing space deep link.
