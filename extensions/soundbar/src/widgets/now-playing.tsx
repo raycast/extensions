@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Icon, Widget } from "@raycast/api";
-import { useMemo, useRef } from "react";
+import { useRef } from "react";
 import { useSoundBar } from "../lib/live";
 import { appIcon, songApp, songCover, useApps } from "../lib/look";
 import { openMixer } from "../lib/soundbar";
@@ -8,7 +8,8 @@ import { RetryAction, actor, emptyFor, show } from "../lib/widget";
 
 /** The song SoundBar shows, with its cover and how far into it the player is, and play, pause, next and previous. */
 export default function NowPlayingWidget() {
-  const { data, error, isLoading, revalidate } = useSoundBar<Status>(["status"], 2_000);
+  const { data, error, isLoading, isStale, answeredAt, revalidate } = useSoundBar<Status>(["status"], 2_000);
+  const opened = useRef(Date.now());
   const apps = useApps();
   const act = actor(revalidate);
   const song = data?.song ?? undefined;
@@ -17,8 +18,9 @@ export default function NowPlayingWidget() {
     title: "No song playing",
     subtitle: "A song shows here while your music plays",
   };
-  // When this answer arrived: the card counts the song on from here until the next one.
-  const answeredAt = useMemo(() => Date.now(), [data]);
+  // When this answer arrived: the card counts the song on from here until the next one. A stale
+  // answer, from before this launch or kept after a failed read, is shown standing still.
+  const at = answeredAt ?? opened.current;
   // A SoundBar before 1.4.1 names the song and nothing more. Then the card is given the moment
   // this song was first seen and no length, so it draws no bar it can't fill truthfully.
   const seen = useRef<{ key: string; at: number }>(undefined);
@@ -36,8 +38,8 @@ export default function NowPlayingWidget() {
               artwork: songCover(song),
               duration: typeof song.duration_seconds === "number" ? song.duration_seconds : undefined,
               position: placed ? (song.position_seconds as number) : 0,
-              observedAt: placed ? answeredAt : (seen.current?.at ?? answeredAt),
-              isPlaying: song.playing ?? app?.playing ?? true,
+              observedAt: placed ? at : (seen.current?.at ?? at),
+              isPlaying: !isStale && (song.playing ?? app?.playing ?? true),
               appIcon: song.app_id || app ? appIcon({ id: song.app_id ?? app?.id ?? "" }, apps.paths) : undefined,
             }
           : undefined

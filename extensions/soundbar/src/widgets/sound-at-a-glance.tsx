@@ -8,7 +8,16 @@ import { RetryAction, actor, emptyFor, show } from "../lib/widget";
 /** Where the Mac plays and how loud, the microphone, how many apps are playing, and the headphones' battery. */
 export default function SoundAtAGlanceWidget() {
   const { data: s, error, isLoading, revalidate } = useSoundBar<Status>(["status"], 3_000);
-  const { data: devices, isLoading: devicesLoading } = useSoundBar<Devices>(["devices"], 30_000);
+  const {
+    data: devices,
+    isLoading: devicesLoading,
+    isStale: batteryStale,
+    revalidate: readDevices,
+  } = useSoundBar<Devices>(["devices"], 30_000);
+  const retry = () => {
+    revalidate();
+    readDevices();
+  };
   const empty = (!s && emptyFor(error)) || { title: "No sound devices", subtitle: "SoundBar found nothing to play on" };
   const stale = Boolean(error && s);
   const act = actor(revalidate);
@@ -29,7 +38,7 @@ export default function SoundAtAGlanceWidget() {
     </ActionPanel>
   );
   return (
-    <Widget.Stats isLoading={isLoading || devicesLoading} actions={actions(<RetryAction onRetry={revalidate} />)}>
+    <Widget.Stats isLoading={isLoading || devicesLoading} actions={actions(<RetryAction onRetry={retry} />)}>
       <Widget.EmptyState title={empty.title} subtitle={empty.subtitle} />
       {output && (
         <Widget.Stats.Item
@@ -84,8 +93,8 @@ export default function SoundAtAGlanceWidget() {
           value={`${Math.round(charge)}%`}
           fraction={charge / 100}
           color={chargeColor(charge)}
-          tooltip={batteryText(headphones)}
-          isStale={stale}
+          tooltip={batteryStale ? `${batteryText(headphones)}, last reading` : batteryText(headphones)}
+          isStale={stale || batteryStale}
           actions={actions()}
         />
       )}

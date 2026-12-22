@@ -31,6 +31,9 @@ export default function OutputCommand() {
   const outputs = (data?.outputs ?? []).filter((device) => device.connection !== "group");
   const isOn = (device: OutputDevice) =>
     playingOn.includes(device.name) || (playingOn.length === 0 && device.is_mac_output);
+  // Adding or taking off a device needs every device the Mac plays on now, which only status
+  // gives: without it, Also Play Here would replace the output instead of adding to it.
+  const knowsOutputs = status !== undefined;
 
   const item = (device: OutputDevice) => {
     const on = isOn(device);
@@ -62,7 +65,7 @@ export default function OutputCommand() {
                 icon={Icon.SpeakerHigh}
                 onAction={() => run(["output", device.name], `Couldn't switch to ${device.name}`)}
               />
-              {!on && (
+              {knowsOutputs && !on && (
                 <Action
                   title="Also Play Here"
                   icon={Icon.Plus}
@@ -70,7 +73,7 @@ export default function OutputCommand() {
                   onAction={() => run(["output", [...playingOn, device.name].join(",")], `Couldn't add ${device.name}`)}
                 />
               )}
-              {on && playingOn.length > 1 && (
+              {knowsOutputs && on && playingOn.length > 1 && (
                 <Action
                   title="Stop Playing Here"
                   icon={Icon.Minus}

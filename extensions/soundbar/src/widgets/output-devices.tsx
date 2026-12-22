@@ -7,20 +7,25 @@ import { RetryAction, actor, emptyFor, show } from "../lib/widget";
 /** Every output device, the one the Mac plays on first, each a click from being the output. */
 export default function OutputDevicesWidget() {
   const { data, error, isLoading, revalidate } = useSoundBar<Devices>(["devices"], 5_000);
-  const { data: status, isLoading: statusLoading, revalidate: again } = useSoundBar<Status>(["status"], 5_000);
-  const act = actor(() => {
+  const {
+    data: status,
+    isLoading: statusLoading,
+    isStale: statusStale,
+    revalidate: again,
+  } = useSoundBar<Status>(["status"], 5_000);
+  const both = () => {
     revalidate();
     again();
-  });
+  };
+  const act = actor(both);
   const empty = (!data && emptyFor(error)) || {
     title: "No output devices",
     subtitle: "SoundBar found nothing to play on",
   };
-  const playingOn = status?.output.devices.length
-    ? status.output.devices
-    : status?.output.device
-      ? [status.output.device]
-      : [];
+  // An old status would mark the wrong device; without a current one, the device the devices
+  // reading marks as the Mac's output stands in.
+  const now = statusStale ? undefined : status;
+  const playingOn = now?.output.devices.length ? now.output.devices : now?.output.device ? [now.output.device] : [];
   const isOn = (device: OutputDevice) =>
     playingOn.includes(device.name) || (playingOn.length === 0 && device.is_mac_output);
   const outputs = (data?.outputs ?? []).filter((device) => device.connection !== "group");
@@ -32,7 +37,7 @@ export default function OutputDevicesWidget() {
       actions={
         <ActionPanel>
           <Action title="Switch Output Device" icon={Icon.Headphones} onAction={show("output")} />
-          <RetryAction onRetry={revalidate} />
+          <RetryAction onRetry={both} />
         </ActionPanel>
       }
     >

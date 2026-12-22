@@ -31,7 +31,7 @@ Add them to the top of Raycast's root search from Manage Widgets. They stay live
 
 ## Requirements
 
-- [SoundBar](https://soundbarmac.com) 1.4.0 or later, running: a paid app with a 3-day free trial ([pricing](https://soundbarmac.com/pricing)).
+- [SoundBar](https://soundbarmac.com) 1.4.1 or later, running: a paid app with a 3-day free trial ([pricing](https://soundbarmac.com/pricing)).
 - macOS 15 or later.
 - **Control SoundBar from Terminal and AI assistants** turned on in SoundBar → Settings → Integrations. The extension asks SoundBar through its `soundbar` command, which answers only when this is on.
 

@@ -1,8 +1,22 @@
-import { Action, ActionPanel, Icon, List, open } from "@raycast/api";
-import { SOUNDBAR_DOWNLOAD, SOUNDBAR_SITE, SoundBarMissingError } from "./soundbar";
+import { Action, ActionPanel, Icon, List, open, openExtensionPreferences } from "@raycast/api";
+import { SOUNDBAR_DOWNLOAD, SOUNDBAR_SITE, SoundBarMissingError, SoundBarPathError } from "./soundbar";
 
 /** What a view shows when SoundBar can't answer: not installed, off, or not running, with the way to fix it. */
 export function Unavailable({ error }: { error: Error }) {
+  if (error instanceof SoundBarPathError) {
+    return (
+      <List.EmptyView
+        icon={Icon.ExclamationMark}
+        title="No soundbar command at that path"
+        description={`The soundbar Command preference says ${error.path}, and there's nothing there. Fix the path, or leave it empty to use the one SoundBar installs.`}
+        actions={
+          <ActionPanel>
+            <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+          </ActionPanel>
+        }
+      />
+    );
+  }
   if (error instanceof SoundBarMissingError) {
     return (
       <List.EmptyView

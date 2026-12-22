@@ -1,4 +1,4 @@
-import { Cache, getPreferenceValues, open, showHUD } from "@raycast/api";
+import { Cache, getPreferenceValues, open, openExtensionPreferences, showHUD } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -31,6 +31,14 @@ export class SoundBarMissingError extends Error {
   }
 }
 
+/** The soundbar Command preference names a file that isn't there: the fix is in the preferences, not a download. */
+export class SoundBarPathError extends Error {
+  constructor(readonly path: string) {
+    super(`No soundbar command at ${path}`);
+    this.name = "SoundBarPathError";
+  }
+}
+
 /** The command ran and said why it couldn't do it: not running, switched off, no license, no such app. */
 export class SoundBarAnswerError extends Error {
   constructor(message: string) {
@@ -44,7 +52,7 @@ export function soundbarPath(): string {
   const chosen = soundbarPath?.trim().replace(/^~(?=\/)/, homedir());
   if (chosen) {
     if (existsSync(chosen)) return chosen;
-    throw new SoundBarMissingError();
+    throw new SoundBarPathError(chosen);
   }
   const found = KNOWN_PATHS.find((path) => existsSync(path));
   if (!found) throw new SoundBarMissingError();
@@ -91,6 +99,14 @@ export async function change(args: string[], failed: string): Promise<boolean> {
 }
 
 export async function showFailure(error: unknown, title: string) {
+  if (error instanceof SoundBarPathError) {
+    await showFailureToast(error, {
+      title: "The soundbar Command preference points to nothing",
+      message: error.path,
+      primaryAction: { title: "Open Extension Preferences", onAction: () => openExtensionPreferences() },
+    });
+    return;
+  }
   if (error instanceof SoundBarMissingError) {
     await showFailureToast(error, {
       title: "SoundBar isn't installed",

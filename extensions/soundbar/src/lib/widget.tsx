@@ -1,10 +1,12 @@
 import { Action, Icon, LaunchType, launchCommand, showHUD } from "@raycast/api";
-import { SoundBarMissingError, openMixer, soundbar } from "./soundbar";
+import { SoundBarMissingError, SoundBarPathError, openMixer, soundbar } from "./soundbar";
 import { Done } from "./types";
 
 /** What a card says when SoundBar can't answer: not installed, off, or not running, with what to do. */
 export function emptyFor(error?: Error): { title: string; subtitle?: string } | undefined {
   if (!error) return undefined;
+  if (error instanceof SoundBarPathError)
+    return { title: "No soundbar command there", subtitle: "Fix the path in the extension's preferences" };
   if (error instanceof SoundBarMissingError)
     return { title: "SoundBar isn't installed", subtitle: "Get it at soundbarmac.com" };
   if (/command is off|Settings → Integrations/.test(error.message))
