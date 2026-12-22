@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Ori Notebook] - 2026-12-22
+## [Add Ori Notebook] - {PR_MERGE_DATE}
 
 - Add Ori Notebook to the official registry: find, read and add to your own notes, kept as Markdown files on your computer. Hosted Streamable HTTP server at https://mcp.orinotebook.com/mcp with OAuth sign-in, connected through `mcp-remote`.
 
