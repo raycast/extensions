@@ -1,6 +1,6 @@
 # Custom AI Chat Changelog
 
-## [View and Model Detail Polish] - {PR_MERGE_DATE}
+## [View and Model Detail Polish] - 2026-12-22
 
 - Fixed launching Ask AI from Search with a question showing the previous conversation instead of the new one
 - Fixed an issue where switching conversations while chat history was still loading could leave message sending blocked until the command was restarted
