@@ -1,6 +1,6 @@
 # Changelog
 
-## [Improve Widget] - {PR_MERGE_DATE}
+## [Improve Widget] - 2026-12-22
 
 - Keep the Top Network Apps widget updating every few seconds while it is on screen.
 - Show a single combined rate per app in the widget, with download and upload in its tooltip.
