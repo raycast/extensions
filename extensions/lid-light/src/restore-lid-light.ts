@@ -1,11 +1,15 @@
-import { environment, LaunchType, showHUD } from "@raycast/api";
+import { environment, LaunchType, openCommandPreferences, showHUD, type LaunchProps } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { resumeAutomatically, send } from "./helper";
 
-export default async function RestoreLidLight() {
+export default async function RestoreLidLight({ launchContext }: LaunchProps<{
+  launchContext: { configureResume?: boolean };
+}>) {
   try {
     if (environment.launchType === LaunchType.Background) {
       await resumeAutomatically();
+    } else if (launchContext?.configureResume) {
+      await openCommandPreferences();
     } else {
       await send({ operation: "status" });
       await showHUD("Lid Light ready");

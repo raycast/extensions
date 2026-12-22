@@ -164,7 +164,9 @@ export default function ControlLidLight() {
         </List.Section>
       )}
       <List.Section title="Helper">
-        <SwitchRow title="Resume with Raycast" subtitle="Restore lighting when Raycast runs" icon={Icon.Clock} enabled={state.resumeWithRaycast} onChange={() => command({ operation: "resume" })} />
+        <List.Item title="Resume with Raycast" subtitle="Manage background refresh in Raycast preferences" icon={Icon.Clock} actions={
+          <ActionPanel><Action title="Configure Background Refresh" icon={Icon.Gear} onAction={() => command({ operation: "configureResume" })} /></ActionPanel>
+        } />
         <List.Item title="Stop Helper" icon={Icon.Stop} subtitle="Stop effects and suspend automatic restore until Raycast restarts" actions={
           <ActionPanel><Action title="Stop Helper" icon={Icon.Stop} onAction={() => command({ operation: "quit" })} /></ActionPanel>
         } />

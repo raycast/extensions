@@ -7,7 +7,7 @@ Control the illuminated Apple logo on a MacBook Pro with PROLED XDR Display. All
 - **Toggle Lid Light** flips the current setting from Raycast search. It can also be assigned a Raycast hotkey.
 - **Battery Indicator** maps brightness to the battery charge. **Charging Light** breathes while the Mac charges.
 - **Lit with Lid Closed** can keep the Mac awake while it is plugged in. **Stop Helper** stops the effects and returns the logo to its normal brightness.
-- **Resume with Raycast** optionally restores the saved lighting through Raycast’s automatic background refresh. It starts when Raycast runs and background refresh is enabled. **Stop Helper** suspends automatic restore for the current Raycast session.
+- **Resume with Raycast** opens the Restore Lid Light command’s Raycast preferences, where you can enable or disable background refresh. Enabling refresh restores the saved lighting while Raycast runs. **Stop Helper** suspends automatic restore for the current Raycast session.
 - **Sound** uses macOS system audio capture, with permission, to read the current loudness. The helper does not save audio.
 
 If LogoLight is running, choose **Quit LogoLight and Take Control** in the control command. Both apps control the same LED.

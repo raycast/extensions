@@ -1,4 +1,4 @@
-import { LocalStorage } from "@raycast/api";
+import { launchCommand, LaunchType, LocalStorage } from "@raycast/api";
 import { raycastSession, startLidLightWorker } from "swift:../swift/lid-light-helper";
 import { lstat } from "node:fs/promises";
 import { createConnection } from "node:net";
@@ -7,7 +7,6 @@ import { setTimeout as delay } from "node:timers/promises";
 const uid = process.getuid?.();
 const socketDirectory = `/tmp/raycast-lid-light-${uid}`;
 const socketPath = join(socketDirectory, "control.sock");
-const resumeKey = "resume-with-raycast";
 const stoppedSessionKey = "stopped-raycast-session";
 
 export const effects = {
@@ -40,7 +39,6 @@ export interface State {
   morse?: string;
   morseLoops: boolean;
   lastMorse: string;
-  resumeWithRaycast: boolean;
   soundError?: string;
 }
 
@@ -51,12 +49,10 @@ type WorkerRequest =
   | { operation: "effect"; effect: Effect }
   | { operation: "morse"; text: string; loops: boolean };
 
-export type Request = WorkerRequest | { operation: "resume" };
-
-type WorkerState = Omit<State, "resumeWithRaycast">;
+export type Request = WorkerRequest | { operation: "configureResume" };
 
 interface Reply {
-  state?: WorkerState;
+  state?: State;
   error?: string;
 }
 
@@ -64,7 +60,7 @@ class HelperUnavailable extends Error {}
 class HelperStopping extends Error {}
 class ResumeSuspended extends Error {}
 
-async function exchange(request: WorkerRequest): Promise<WorkerState> {
+async function exchange(request: WorkerRequest): Promise<State> {
   try {
     const info = await lstat(socketDirectory);
     if (!info.isDirectory() || info.uid !== uid || (info.mode & 0o777) !== 0o700) {
@@ -117,7 +113,7 @@ async function sendWorker(
   request: WorkerRequest,
   launch = true,
   mayResume?: () => Promise<boolean>,
-): Promise<WorkerState> {
+): Promise<State> {
   let nextLaunchAttempt = 0;
   for (let attempt = 0; attempt < 40; attempt++) {
     if (mayResume && !(await mayResume())) throw new ResumeSuspended();
@@ -143,16 +139,15 @@ async function sendWorker(
   throw new Error("The Lid Light helper did not start. Try the command again.");
 }
 
-async function resumeEnabled(): Promise<boolean> {
-  return (await LocalStorage.getItem<boolean>(resumeKey)) === true;
-}
-
 export async function send(request: Request, launch = true): Promise<State> {
-  if (request.operation === "resume") {
+  if (request.operation === "configureResume") {
     const state = await sendWorker({ operation: "status" }, launch);
-    const enabled = !(await resumeEnabled());
-    await LocalStorage.setItem(resumeKey, enabled);
-    return { ...state, resumeWithRaycast: enabled };
+    await launchCommand({
+      name: "restore-lid-light",
+      type: LaunchType.UserInitiated,
+      context: { configureResume: true },
+    });
+    return state;
   }
 
   if (request.operation === "quit") {
@@ -160,7 +155,7 @@ export async function send(request: Request, launch = true): Promise<State> {
     const previous = await LocalStorage.getItem<number>(stoppedSessionKey);
     await LocalStorage.setItem(stoppedSessionKey, session);
     try {
-      return { ...(await sendWorker(request, false)), resumeWithRaycast: await resumeEnabled() };
+      return await sendWorker(request, false);
     } catch (error) {
       if (previous === undefined) await LocalStorage.removeItem(stoppedSessionKey);
       else await LocalStorage.setItem(stoppedSessionKey, previous);
@@ -171,15 +166,14 @@ export async function send(request: Request, launch = true): Promise<State> {
   const state = await sendWorker(request, launch);
   // A user-initiated command explicitly restarts the helper after Stop Helper.
   if (launch) await LocalStorage.removeItem(stoppedSessionKey);
-  return { ...state, resumeWithRaycast: await resumeEnabled() };
+  return state;
 }
 
 /** Raycast schedules this only while it is running. Stop Helper suspends it for the current session. */
 export async function resumeAutomatically(): Promise<void> {
-  if (!(await resumeEnabled())) return;
   const session = await raycastSession();
   const mayResume = async () =>
-    (await resumeEnabled()) && (await LocalStorage.getItem<number>(stoppedSessionKey)) !== session;
+    (await LocalStorage.getItem<number>(stoppedSessionKey)) !== session;
   try {
     await sendWorker({ operation: "status" }, true, mayResume);
   } catch (error) {
