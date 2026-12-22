@@ -1,6 +1,6 @@
 # GotEmail Changelog
 
-## [Pin and Unpin] - {PR_MERGE_DATE}
+## [Pin and Unpin] - 2026-12-22
 
 - Pin and Unpin: keep a message at the top of its list in GotEmail, or let it go again, from Search Mail and Unread Mail.
 
