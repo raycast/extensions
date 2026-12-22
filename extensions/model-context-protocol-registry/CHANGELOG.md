@@ -1,5 +1,17 @@
 # Model Context Protocol Registry Changelog
 
+## [Add XOXI MCP Server] - 2026-12-22
+
+- Add XOXI to the official registry: portfolio and hiring platform with job, people, article and theme search, portfolio editing, job applications and job posts. Hosted Streamable HTTP server at https://mcp.xoxi.me/mcp; public tools need no account, account tools use OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add YepCodes MCP Server] - 2026-12-22
+
+- Add YepCodes to the official registry: coupon codes for online stores with each code's record of reported tries, five read-only tools. Hosted Streamable HTTP server at https://mcp.yepcodes.com/mcp without credentials, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Digital Silk Route MCP Server] - 2026-12-22
+
+- Add Digital Silk Route to the official registry: academy courses, software marketplace, Solutions, blog and Problem Bazaar, with learning progress and seller listings when signed in. Hosted Streamable HTTP server at https://mcp.digitalsilkroute.com/mcp; public tools need no account, account tools use OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Sphere Vault MCP Server] - 2026-12-21
 
 - Add Sphere Vault to the official registry: one secure vault for connectors and credentials shared across AI assistants, 411 tools, connect once and control read/write access, AI never sees raw credentials. Hosted Streamable HTTP server at https://mcp.getsphere.xyz/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
