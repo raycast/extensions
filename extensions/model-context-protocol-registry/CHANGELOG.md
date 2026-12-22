@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add NordAI MCP Server] - {PR_MERGE_DATE}
+## [Add NordAI MCP Server] - 2026-12-22
 
 - Add NordAI to the official registry: EU and Dutch legislation by provision and version, case law, regulator documents, Dutch parliamentary papers and pending proposals, with exact citations and legal status. Hosted Streamable HTTP server at https://mcp.nordai.eu/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
