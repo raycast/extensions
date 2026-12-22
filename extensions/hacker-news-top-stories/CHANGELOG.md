@@ -1,6 +1,6 @@
 # Hacker News Top Stories Changelog
 
-## [Security Fix] - {PR_MERGE_DATE}
+## [Security Fix] - 2026-12-22
 
 Fixes a story title being able to run a command on your Mac when it shows in a notification. Thanks to [kta1kri](https://github.com/sponsors/kta1kri) for reporting it.
 
