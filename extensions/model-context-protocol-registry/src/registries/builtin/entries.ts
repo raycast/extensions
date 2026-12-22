@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "sleuthxbt",
+    title: "SleuthXBT",
+    description:
+      "Onchain data in plain English: token safety (honeypots, taxes, mint and blacklist powers, liquidity, holder concentration), wallet investigations (who funded a wallet, counterparties, history in USD), Hyperliquid traders' open positions, leverage and liquidation risk, and perp funding rates and open interest compared across Binance, OKX, Bitget and Hyperliquid. Read-only. Official server run by SleuthXBT. Hosted Streamable HTTP server at https://sleuthxbt.com/api/mcp with OAuth 2.1 sign-in (dynamic client registration) or an API key as a Bearer token, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A SleuthXBT account is required; 5 free questions, then paid plans.",
+    icon: getFavicon("https://sleuthxbt.com"),
+    homepage: "https://sleuthxbt.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://sleuthxbt.com/api/mcp"],
+    },
+    remoteUrl: "https://sleuthxbt.com/api/mcp",
+  },
+  {
     name: "batch-banana",
     title: "Batch Banana",
     description:

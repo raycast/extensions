@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add SleuthXBT MCP Server] - {PR_MERGE_DATE}
+
+- Add SleuthXBT to the official registry: onchain data in plain English, covering token safety, wallet funding trails, Hyperliquid positions and liquidation risk, and perp funding rates across exchanges. Hosted Streamable HTTP server at https://sleuthxbt.com/api/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A SleuthXBT account is required.
+
 ## [Search Fragments Homepage Copy] - 2026-12-22
 
 - Search Fragments' entry now matches its homepage: "Cross-check answers and research all in one place. Ask a question or drop in a document: Search Fragments checks it against every AI and source, and tells you what's supported, what's worth chasing, and what can't be found." The tool list is unchanged.
