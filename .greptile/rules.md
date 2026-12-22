@@ -10,7 +10,7 @@ Never review commits made by `raycastbot` after merge ("Update CHANGELOG.md", im
 
 ## Reviews after a push
 
-Every push to an open PR starts a new review. Keep follow-up reviews small:
+A push that adds commits to an open PR starts a new review. A force-push that rewrites history doesn't. Keep follow-up reviews small:
 
 - Review what the new commits change, and check whether they fix the earlier findings.
 - Don't repeat a finding that is still open, and don't post it again in other words or on another line. One comment per problem is enough.
