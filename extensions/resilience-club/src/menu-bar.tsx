@@ -79,7 +79,9 @@ export default function MenuBar() {
   const todayTasks = pendingTasks.filter((task) => task.deadline === dayKey);
   const pendingCount = (data?.isResting ? 0 : pendingHabits.length) + pendingTasks.length;
 
-  const taskLists = new Map((data?.taskLists ?? []).map((taskList) => [taskList.id, taskList.name]));
+  const taskLists = new Map(
+    (data?.taskLists ?? []).map((taskList) => [taskList.id, taskList.name.toLocaleUpperCase()]),
+  );
 
   const subtitles = getDistinctSubtitles([
     ...(data?.isResting ? [] : pendingHabits).map((habit) => ({

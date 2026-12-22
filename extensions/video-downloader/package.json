@@ -13,13 +13,15 @@
     "xmorse",
     "litomore",
     "anwarulislam",
-    "yusifaliyevpro",
     "xilopaint",
     "chrismessina",
     "showbiz0",
     "RUSRUSHB",
     "volkmar_eich",
     "victorhugoguimaraes"
+  ],
+  "pastContributors": [
+    "yusifaliyevpro"
   ],
   "categories": [
     "Applications",
@@ -34,6 +36,20 @@
     "yt-dlp"
   ],
   "license": "MIT",
+  "widgets": [
+    {
+      "name": "recent-downloads",
+      "title": "Recent Downloads",
+      "description": "Your newest downloads, including any that failed",
+      "interval": "5m"
+    },
+    {
+      "name": "downloads-in-progress",
+      "title": "Downloads in Progress",
+      "description": "Your running downloads, or the last one to finish",
+      "interval": "1m"
+    }
+  ],
   "commands": [
     {
       "name": "index",
@@ -70,15 +86,6 @@
     }
   ],
   "preferences": [
-    {
-      "name": "useVoz",
-      "type": "checkbox",
-      "title": "Local Transcription",
-      "label": "Use Voz when subtitles are unavailable",
-      "description": "Download audio and transcribe it in the spoken language. Requires Apple Silicon and the Desert Ant CLI (brew install desert-ant-labs/tap/desertant).",
-      "required": false,
-      "default": false
-    },
     {
       "name": "downloadPath",
       "title": "Download Path",
@@ -213,6 +220,15 @@
       "required": false
     },
     {
+      "name": "useVoz",
+      "type": "checkbox",
+      "title": "Local Transcription",
+      "label": "Use Voz when subtitles are unavailable",
+      "description": "Download audio and transcribe it in the spoken language. Requires Apple Silicon and the Desert Ant CLI (brew install desert-ant-labs/tap/desertant).",
+      "required": false,
+      "default": false
+    },
+    {
       "name": "verboseLogging",
       "title": "Debug Logging",
       "description": "Show detailed logs in the console for debugging.",
@@ -290,7 +306,7 @@
   "dependencies": {
     "@chrismessina/raycast-downloader": "^0.5.0",
     "@chrismessina/raycast-logger": "^2.0.0",
-    "@raycast/api": "^2.16.2",
+    "@raycast/api": "^2.18.1",
     "@raycast/utils": "^2.3.3",
     "@types/validator": "^13.15.11",
     "date-fns": "^4.4.0",

@@ -102,9 +102,9 @@ export interface HolidayGroup {
   markets: { market: Market; close?: Date }[];
 }
 
-/** Include every affected exchange, even when the holiday was found outside the pinned list. */
-export function holidayTimelineIds(group: HolidayGroup, pinned: string[]): string[] {
-  return [...new Set([...group.markets.map(({ market }) => market.id), ...pinned])];
+/** Include every affected exchange, even when the holiday was found outside the favorites. */
+export function holidayTimelineIds(group: HolidayGroup, favorites: string[]): string[] {
+  return [...new Set([...group.markets.map(({ market }) => market.id), ...favorites])];
 }
 
 /** The day `key` as a Date at noon UTC, for labels that don't depend on a zone. */

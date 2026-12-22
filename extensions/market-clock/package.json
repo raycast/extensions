@@ -35,7 +35,7 @@
       "name": "market-timeline",
       "title": "Market Timeline",
       "subtitle": "Global Trading Sessions",
-      "description": "Your pinned markets on one 24-hour timeline in your local time, with holidays and the next open and close.",
+      "description": "Your favorite markets on one 24-hour timeline in your local time, with holidays and the next open and close.",
       "mode": "view",
       "keywords": [
         "stock",
@@ -89,6 +89,22 @@
           ]
         }
       ]
+    },
+    {
+      "name": "session-alerts",
+      "title": "Market Session Alerts",
+      "subtitle": "Global Trading Sessions",
+      "description": "Runs in the background and shows a notification when a favorite market opens. Optionally include pre-market, after-hours and overnight sessions.",
+      "mode": "no-view",
+      "interval": "1m",
+      "keywords": [
+        "alert",
+        "notification",
+        "notify",
+        "open",
+        "session",
+        "market"
+      ]
     }
   ],
   "dependencies": {
@@ -131,6 +147,33 @@
         {
           "title": "24-hour",
           "value": "24h"
+        }
+      ]
+    },
+    {
+      "name": "sessionAlerts",
+      "title": "Session Alerts",
+      "label": "Notify when a favorite market's session opens",
+      "description": "Show a notification when a favorite market's session opens. Requires the Market Session Alerts command to be enabled.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "alertScope",
+      "title": "Alert On",
+      "description": "Which session starts trigger an alert.",
+      "type": "dropdown",
+      "required": false,
+      "default": "regular",
+      "data": [
+        {
+          "title": "Regular Open",
+          "value": "regular"
+        },
+        {
+          "title": "All Sessions (Pre-market, Regular, After-hours, Overnight)",
+          "value": "all"
         }
       ]
     }
