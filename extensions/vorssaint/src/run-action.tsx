@@ -132,6 +132,7 @@ function ActionItem({
           {deepLinks && action.rowId && (
             <Action.CopyToClipboard
               title="Copy Deep Link"
+              icon={Icon.Clipboard}
               content={rowUrl(action.rowId)}
               shortcut={Keyboard.Shortcut.Common.Copy}
             />

@@ -111,6 +111,7 @@ export default function ShowFeatures() {
                     />
                     <Action.CopyToClipboard
                       title="Copy Feature ID"
+                      icon={Icon.Clipboard}
                       content={feature.id}
                     />
                     <Action
