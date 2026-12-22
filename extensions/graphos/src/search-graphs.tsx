@@ -2,52 +2,8 @@ import { Action, ActionPanel, Color, Icon, List, LocalStorage } from "@raycast/a
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { ExploreVariantActions } from "./explore-variant";
-import { GRAPH_API_KEY_ERROR, PreferenceError, queryPlatformApi } from "./platform-api";
+import { fetchOrganizations } from "./graphs";
 import { usePlatformList } from "./use-platform-list";
-
-const SEARCH_GRAPHS = /* GraphQL */ `
-  query SearchGraphs {
-    me {
-      __typename
-      ... on User {
-        memberships {
-          account {
-            id
-            name
-            graphs(includeDeleted: false) {
-              id
-              title
-              variants {
-                name
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-`;
-
-type Organization = {
-  id: string;
-  name: string;
-  graphs: { id: string; title: string; variants: { name: string }[] }[];
-};
-
-type SearchGraphsData = {
-  me: { __typename: "User"; memberships: { account: Organization }[] } | { __typename: string };
-};
-
-async function fetchOrganizations() {
-  const { me } = await queryPlatformApi<SearchGraphsData>(SEARCH_GRAPHS);
-  if (!("memberships" in me)) {
-    throw new PreferenceError(GRAPH_API_KEY_ERROR);
-  }
-  return me.memberships.map(({ account }) => ({
-    ...account,
-    variantCount: account.graphs.reduce((count, graph) => count + graph.variants.length, 0),
-  }));
-}
 
 const FAVORITES_KEY = "favorite-variants";
 

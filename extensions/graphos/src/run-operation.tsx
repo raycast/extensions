@@ -12,9 +12,7 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { parse } from "graphql/language";
-import { buildSchema } from "graphql/utilities";
-import { validate } from "graphql/validation";
+import { validateOperation as validateDocument } from "./validate-operation";
 import { publishedSchema } from "./variant";
 import { GraphQLError } from "graphql/error";
 import { useMemo, useRef, useState } from "react";
@@ -184,7 +182,7 @@ function RunForm({
     try {
       const schema = await publishedSchema(target.graphRef);
       if (!schema) throw new Error("No published schema for this variant.");
-      const errors = validate(buildSchema(schema.document, { noLocation: true }), parse(fillDocument(query, values)));
+      const errors = validateDocument(schema.document, fillDocument(query, values));
       if (errors.length) throw errors[0];
       toast.style = Toast.Style.Success;
       toast.title = "Operation matches the published schema";
