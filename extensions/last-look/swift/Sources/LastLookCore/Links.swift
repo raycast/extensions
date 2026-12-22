@@ -6,10 +6,14 @@ enum LinkResult: Sendable {
   case fails(String)
 }
 
+/// Printed addresses often leave out https://. One inside a query doesn't count as the link's own.
+func webURL(_ link: String) -> URL? {
+  let hasScheme = link.range(of: "^https?://", options: [.regularExpression, .caseInsensitive]) != nil
+  return URL(string: hasScheme ? link : "https://" + link)
+}
+
 func openLink(_ link: String) async -> LinkResult {
-  guard let url = URL(string: link.contains("://") ? link : "https://" + link) else {
-    return .fails("not a valid address")
-  }
+  guard let url = webURL(link) else { return .fails("not a valid address") }
   let config = URLSessionConfiguration.ephemeral
   config.timeoutIntervalForRequest = 6
   config.timeoutIntervalForResource = 7

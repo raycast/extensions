@@ -49,11 +49,8 @@ public enum TextRules {
       line
     )
     .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?)]}\"'")) }
-    // "at home.In winter" is a missing space, not a web address.
-    .filter {
-      matches(#"^[^/]*\.[A-Z][a-z]+$"#, $0).isEmpty
-        || $0.range(of: #"\.[A-Z][a-z]+$"#, options: .regularExpression) == nil
-    }
+    // "at home.In winter" is a missing space, not a web address. Only a bare host name can be one.
+    .filter { $0.range(of: #"^[^/?#:]+\.[A-Z][a-z]+$"#, options: .regularExpression) == nil }
   }
 
   public static func dates(_ line: String) -> [String] {
