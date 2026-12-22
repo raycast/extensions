@@ -1,6 +1,6 @@
 # Nyxe Mail Changelog
 
-## [Menu Bar Refresh] - {PR_MERGE_DATE}
+## [Menu Bar Refresh] - 2026-12-22
 
 - Menu Bar Inbox refreshes every five minutes instead of every minute; opening the menu still fetches fresh
 - API token links and messages point at Settings → Connected apps → API tokens
