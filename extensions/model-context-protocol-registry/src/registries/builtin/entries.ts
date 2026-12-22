@@ -5297,6 +5297,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.runningcompass.com/mcp",
   },
   {
+    name: "gradually-ai-benchmarks",
+    title: "Gradually AI Benchmarks",
+    description:
+      "Compare AI models with the benchmarks published on gradually.ai: the Gradually Meta-Score for language models and the GraduallyBench tests for image generation, decisions, speech to text and text to speech. Read-only, no account or API key required.",
+    icon: "https://mcp.gradually.ai/icon.png",
+    homepage: "https://www.gradually.ai/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.gradually.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.gradually.ai/mcp",
+  },
+  {
     name: "paper-plane-post",
     title: "Paper Plane Post",
     description: "Create and send an AI-illustrated postcard anywhere in the world",

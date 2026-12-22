@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Gradually AI Benchmarks MCP Server] - 2026-12-22
+
+- Add Gradually AI Benchmarks to the official registry: compare AI models in the Gradually Meta-Score and the GraduallyBench tests. Raycast connects directly over HTTP without an account or API key. Other clients use the `mcp-remote` fallback.
+
 ## [Add NodeHelix MCP Server] - 2026-12-22
 
 - Add NodeHelix to the official registry: deploy and manage cloud servers, generate AI images and video, and run chat models. Hosted Streamable HTTP server at https://nodehelix.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in, NodeHelix account required.
