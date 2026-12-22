@@ -1,8 +1,35 @@
 import { LocalStorage, Cache } from "@raycast/api";
 import { useEffect, useState } from "react";
-import { Feed } from "./matching";
+import type { Feed } from "./matching";
+import { channels } from "./stories";
 
-type Library = { feeds: Feed[]; pin?: string };
+// Keep older installations’ local data intact. Only the server supplies personal tracks.
+export type Library = {
+  feeds: Feed[];
+  pin?: string;
+  slots?: string[];
+  width?: number;
+  pending?: Record<string, string>;
+};
+export const defaultSlots = ["pain", "switching", "repos", "launches"];
+export function positions(state: Library | undefined, ids?: string[]) {
+  const slots = [...(state?.slots ?? defaultSlots)];
+  if (!ids) return slots;
+  if (!state?.slots && state?.pin && ids.includes(state.pin))
+    slots[0] = state.pin;
+  for (const [index, id] of Object.entries(state?.pending ?? {})) {
+    if (ids.includes(id)) slots[Number(index)] = id;
+  }
+  // A successful sync can remove a track. Restore only that column and avoid duplicates.
+  for (const [index, id] of slots.entries()) {
+    if (Object.hasOwn(channels, id) || ids.includes(id)) continue;
+    slots[index] =
+      [defaultSlots[index], ...Object.keys(channels)].find(
+        (key) => !slots.includes(key),
+      ) ?? id;
+  }
+  return slots;
+}
 const key = "library-v1";
 const changes = new Cache({ namespace: "opportunity-radar" });
 
@@ -15,22 +42,17 @@ async function update(change: (state: Library) => Library) {
   await LocalStorage.setItem(key, JSON.stringify(state));
   changes.set(key, String(Date.now()));
 }
-export function saveAndPin(feed: Feed) {
-  return update(({ feeds }) => ({
-    feeds: [feed, ...feeds.filter((f) => f.id !== feed.id)],
-    pin: feed.id,
-  }));
+export function configure(slots: string[], width: number) {
+  return update((state) => ({ feeds: state.feeds, slots, width }));
 }
-export function pinFeed(id?: string) {
-  return update((state) => ({ ...state, pin: id }));
+// Only update the local layout once the server has created the track.
+export function placeTrack(id: string, position: number, ids: string[]) {
+  return update((state) => {
+    const slots = positions(state, ids);
+    slots[position] = id;
+    return { feeds: state.feeds, width: state.width, slots };
+  });
 }
-export function deleteFeed(id: string) {
-  return update(({ feeds, pin }) => ({
-    feeds: feeds.filter((f) => f.id !== id),
-    pin: pin === id ? undefined : pin,
-  }));
-}
-
 export function useLibrary(widget = false) {
   const [library, setLibrary] = useState<Library>();
   const [error, setError] = useState(false);

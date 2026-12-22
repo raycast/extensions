@@ -4,6 +4,15 @@ import { DateTime } from "luxon";
 import { ANY_MARKER, convertDates, dateToken, DateFormat, FIELDS, lineFormat, markerSource } from "./dateMarkers";
 import type { DateField } from "./dateMarkers";
 import { fenceTracker } from "./fence";
+import {
+  Priority,
+  priorityRank,
+  priorityStyle,
+  priorityTokens,
+  readPriority,
+  setPriorityInBody,
+  stripPriority,
+} from "./priority";
 import { hasTaskTag, hideTaskTag, withTaskTag } from "./taskTag";
 import { updateNote } from "./noteWrite";
 import { parsedYAMLFrontmatter } from "./frontmatter";
@@ -44,6 +53,7 @@ export interface MarkdownTask {
   completed: boolean;
   /** Tagged #waiting: someone else has the ball */
   waiting: boolean;
+  priority?: Priority;
   start?: string;
   scheduled?: string;
   due?: string;
@@ -79,7 +89,7 @@ function readMarker(text: string, field: DateField): string | undefined {
 }
 
 function stripMarkers(text: string): string {
-  return text.replace(new RegExp(`\\s*(?:${ANY_MARKER.source})`, "gu"), "").trim();
+  return stripPriority(text.replace(new RegExp(`\\s*(?:${ANY_MARKER.source})`, "gu"), ""));
 }
 
 /** Index one past the last child line of the item at `index` (lines indented deeper, no blank lines). */
@@ -129,6 +139,7 @@ export function parseTasks(content: string, relativePath: string, inProject: boo
       completed: status !== "open",
       // From the full title: a hidden task tag must not change which list the task is in.
       waiting: hasWaitingTag(fullTitle),
+      priority: readPriority(body),
       start: readMarker(body, "start"),
       scheduled: readMarker(body, "scheduled"),
       due: readMarker(body, "due"),
@@ -220,12 +231,30 @@ export function listTasks(tasks: MarkdownTask[], list: TaskListName, inbox: stri
   const overdueFirst = (t: MarkdownTask) => (groupOf(t, now) === "overdue" ? 0 : 1);
   return tasks
     .filter((t) => t.status === "open" && inList(t, list, inbox, now))
-    .sort((a, b) => overdueFirst(a) - overdueFirst(b) || sortKey(a).localeCompare(sortKey(b)));
+    .sort(
+      (a, b) =>
+        overdueFirst(a) - overdueFirst(b) || (sortsByPriority(list) ? comparePriorityFirst(a, b) : compareTasks(a, b))
+    );
 }
 
 /** Earliest relevant date, for sorting upcoming tasks. */
 export function sortKey(task: MarkdownTask): string {
   return [whenOf(task), task.due].filter(Boolean).sort()[0] ?? "9999-99-99";
+}
+
+/** Earliest date first; on the same date (or none), higher priority first. */
+export function compareTasks(a: MarkdownTask, b: MarkdownTask): number {
+  return sortKey(a).localeCompare(sortKey(b)) || priorityRank(a.priority) - priorityRank(b.priority);
+}
+
+/** Higher priority first, then earliest date. Used inside the groups of Today, Anytime, Inbox and All. */
+export function comparePriorityFirst(a: MarkdownTask, b: MarkdownTask): number {
+  return priorityRank(a.priority) - priorityRank(b.priority) || sortKey(a).localeCompare(sortKey(b));
+}
+
+/** Lists whose groups are ordered by priority; Upcoming and Waiting For stay in date order. */
+export function sortsByPriority(list: TaskListName): boolean {
+  return list !== "upcoming" && list !== "waiting";
 }
 
 /** True when the task was completed or cancelled today. */
@@ -276,15 +305,24 @@ export const lineEdits = {
     const tagged = hasWaitingTag(title) ? line : lineEdits.setTitle(line, `${title} ${WAITING_TAG}`);
     return followUp === undefined ? tagged : lineEdits.setWhen(tagged, followUp);
   },
-  /** Replaces the title text, keeping indent, status, markers and the task tag. */
+  /** Replaces the title text, keeping indent, status, priority, markers and the task tag. */
   setTitle(line: string, title: string): string {
     const match = line.match(TASK_LINE);
     if (!match) return line;
     const markers = [...match[4].matchAll(ANY_MARKER)].map((m) => m[0]).join(" ");
     // The tag may be hidden from the edited title; keep it so the task stays a task.
-    return `${match[1]}${match[2]} [${match[3]}] ${withTaskTag(title.trim().replace(/\s*\n\s*/g, " "))}${
-      markers ? " " + markers : ""
-    }`;
+    const text = withTaskTag(stripPriority(title.trim().replace(/\s*\n\s*/g, " ")));
+    // The priority is kept exactly as written, e.g. `(Q)` or `(priority:: HIGH)`.
+    const { prefix, tokens } = priorityTokens(match[4]);
+    const trailing = [...tokens, markers].filter(Boolean).join(" ");
+    return `${match[1]}${match[2]} [${match[3]}] ${prefix}${text}${trailing ? " " + trailing : ""}`;
+  },
+  /** Sets or clears the priority, in the format the line already uses (else the preference). */
+  setPriority(line: string, priority: Priority | null, format?: ReturnType<typeof priorityStyle>): string {
+    const match = line.match(TASK_LINE);
+    if (!match || readPriority(match[4]) === (priority ?? undefined)) return line;
+    const body = setPriorityInBody(match[4], priority, new RegExp(ANY_MARKER.source, "u"), format);
+    return `${match[1]}${match[2]} [${match[3]}] ${body}`;
   },
 };
 

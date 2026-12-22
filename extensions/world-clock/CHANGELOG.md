@@ -1,5 +1,18 @@
 # World Clock Changelog
 
+## [Cleaner City Search] - 2026-12-21
+
+- Search results no longer repeat a city's timezone in an Other section. Raw timezones, such as UTC or Europe/Rome, show only when no city matches.
+- The top match is selected as you type, without the list jumping when cities load.
+- Cities show their country, such as Milan Italy, instead of their region.
+- The List detail replaces the white clock card with a large time in your theme's text color, a 24-hour bar that marks daylight and the current hour, and the date with the time difference from you, such as "Tomorrow, Mon, Dec 21 · 13h ahead".
+- Grid layout shows starred timezones and search results as the same transparent card: a large time over a small 24-hour bar, drawn digital or analog. This replaces the black and white cards and the sun and moon clock icons.
+- Grid, List, and menu bar titles show city names, such as Berlin instead of Europe/Berlin.
+- Grid and List times show how far they are from you, such as "Tomorrow · 14h ahead" or "Same time as here".
+- Switch between List and Grid layout with ⇧⌘L (Ctrl+Shift+L on Windows), and between digital and analog cards with ⇧⌘A (Ctrl+Shift+A). The actions are also in empty search results. Your choice is kept across launches; the preferences set the default.
+- Grid layout shows 5 columns by default.
+- New Store screenshots.
+
 ## [Instant Time and More Cities] - 2026-12-20
 
 - Query World Time and the menu bar now compute times on your computer instead of calling TimeAPI, so selecting a timezone shows its time at once, also offline.

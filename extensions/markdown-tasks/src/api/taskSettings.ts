@@ -6,6 +6,7 @@ import { scanTasks } from "./tasks.service";
 import { OpenWith, parseOpenWith } from "./opener";
 import { DateFormat, setDateFormat } from "./dateMarkers";
 import { setTaskTag } from "./taskTag";
+import { PriorityFormat, setPriorityFormat } from "./priority";
 
 /** Extension-level preferences shared by every command and widget. */
 export interface TaskSettings {
@@ -26,6 +27,8 @@ export interface TaskSettings {
   dateFormat: DateFormat;
   /** When set, only checkboxes with this tag are tasks */
   taskTag: string;
+  /** How new priorities are written; every format is always read */
+  priorityFormat: PriorityFormat;
 }
 
 function waitingDays(value: string): number | null {
@@ -37,6 +40,9 @@ export function getTaskSettings(): TaskSettings {
   const p = getPreferenceValues<Preferences>();
   const dateFormat: DateFormat = p.dateFormat === "dataview" ? "dataview" : "emoji";
   setDateFormat(dateFormat);
+  const priorityFormat: PriorityFormat =
+    p.priorityFormat === "dataview" || p.priorityFormat === "todotxt" ? p.priorityFormat : "emoji";
+  setPriorityFormat(priorityFormat);
   setTaskTag(p.taskTag ?? "", p.hideTaskTag === true);
   return {
     folder: p.tasksFolder || "",
@@ -51,6 +57,7 @@ export function getTaskSettings(): TaskSettings {
     waitingFollowUpDays: waitingDays(p.waitingFollowUp || "3"),
     dateFormat,
     taskTag: (p.taskTag ?? "").trim(),
+    priorityFormat,
   };
 }
 

@@ -19,17 +19,86 @@ export function withCommand(command: string, preference?: string) {
   return [...known, command].join(` ${SEPARATOR} `);
 }
 
+const MODIFIERS: Record<string, Keyboard.KeyModifier> = {
+  cmd: "cmd",
+  command: "cmd",
+  "⌘": "cmd",
+  ctrl: "ctrl",
+  control: "ctrl",
+  "⌃": "ctrl",
+  opt: "opt",
+  option: "opt",
+  alt: "opt",
+  "⌥": "opt",
+  shift: "shift",
+  "⇧": "shift",
+};
+
+// Raycast's names for the keys that aren't one character, and what people type for them
+const KEYS: Record<string, Keyboard.KeyEquivalent> = {
+  return: "return",
+  enter: "return",
+  "↵": "return",
+  escape: "escape",
+  esc: "escape",
+  backspace: "backspace",
+  "⌫": "backspace",
+  delete: "delete",
+  del: "delete",
+  deleteforward: "deleteForward",
+  tab: "tab",
+  "⇥": "tab",
+  space: "space",
+  plus: "+",
+  arrowup: "arrowUp",
+  up: "arrowUp",
+  arrowdown: "arrowDown",
+  down: "arrowDown",
+  arrowleft: "arrowLeft",
+  left: "arrowLeft",
+  arrowright: "arrowRight",
+  right: "arrowRight",
+  pageup: "pageUp",
+  pagedown: "pageDown",
+  home: "home",
+  end: "end",
+};
+
+/**
+ * A shortcut typed as text, such as `cmd+opt+r` or `⌘⌥R`, or nothing when it isn't one.
+ * It needs a modifier, so that it can't take over typing in the search bar.
+ */
+export function shortcut(text?: string): Keyboard.Shortcut | undefined {
+  const parts = (text ?? "")
+    .trim()
+    .toLowerCase()
+    // The separator is also a key: `cmd++` and `⌘+` end with it
+    .replace(/([+⌘⌃⌥⇧]\s*)\+$/, "$1plus")
+    .replace(/[⌘⌃⌥⇧]/g, (symbol) => `${symbol}+`)
+    .split(/[+\s]+/)
+    .filter(Boolean);
+  const last = parts.pop();
+  if (!last || parts.length === 0) return;
+
+  const modifiers: Keyboard.KeyModifier[] = [];
+  for (const part of parts) {
+    const modifier = MODIFIERS[part];
+    if (!modifier) return;
+    if (!modifiers.includes(modifier)) modifiers.push(modifier);
+  }
+
+  const key = KEYS[last] ?? (last.length === 1 ? (last as Keyboard.KeyEquivalent) : undefined);
+  if (!key) return;
+  return { modifiers, key };
+}
+
 type Shortcuts = { rename: Keyboard.Shortcut; closeSession: Keyboard.Shortcut };
 
-/** The keys of the Keyboard Shortcuts preference: this extension's, or those people coming from Tmux Sessioner know */
+/** The keys for renaming and closing a session: those typed in the preferences, or this extension's */
 export function shortcuts(): Shortcuts {
-  return getPreferenceValues<Preferences>().shortcuts === "tmux-sessioner"
-    ? {
-        rename: { modifiers: ["cmd", "opt"], key: "r" },
-        closeSession: { modifiers: ["cmd", "opt"], key: "x" },
-      }
-    : {
-        rename: { modifiers: ["cmd", "shift"], key: "e" },
-        closeSession: Keyboard.Shortcut.Common.RemoveAll,
-      };
+  const { renameShortcut, closeSessionShortcut } = getPreferenceValues<Preferences>();
+  return {
+    rename: shortcut(renameShortcut) ?? { modifiers: ["cmd", "shift"], key: "e" },
+    closeSession: shortcut(closeSessionShortcut) ?? Keyboard.Shortcut.Common.RemoveAll,
+  };
 }
