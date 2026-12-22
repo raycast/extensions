@@ -2,10 +2,10 @@
 
 ## [Fix Antigravity quota stuck at 100%] - {PR_MERGE_DATE}
 
-- Load Antigravity quota from the local agy session when the CLI is running — authenticating with the session token from its daemon file — so available pools show real limits with reset countdowns; fall back to the pre-existing Google OAuth quota summary when the CLI is not running
+- Show real Antigravity quota limits and reset countdowns when the agy CLI is running, with Google account quota information as a fallback
 - Show the quota pools and **Weekly Limit Remaining** / **Five Hour Limit Remaining** rows reported by the API, with plain pool labels instead of long model lists
 - Detect "no window open" placeholder responses (full quota whose reset re-anchors to five hours out on every fetch) and label those limits **Starts on first use** instead of showing a stuck countdown or a permanent 100%
-- Keep window labels tied to explicit API data: weekly resets near five hours are not relabeled as 5-hour limits, ambiguous rows stay unlabeled, and the OAuth fallback does not call the additional per-model internal endpoint
+- Fix weekly quota limits being incorrectly shown as 5-hour limits when their reset is near
 - Base the accessory badge on the Gemini pool so a full Claude/GPT pool no longer pins it at 100%
 
 ## [Fix Claude "HTTP 429"] - 2026-12-21
