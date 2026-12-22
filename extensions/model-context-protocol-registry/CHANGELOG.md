@@ -2,7 +2,7 @@
 
 ## [Add Claude-Mem MCP Server] - {PR_MERGE_DATE}
 
-- Add Claude-Mem to the community registry: persistent local SQLite memory for AI coding agents across sessions with search, timeline, observation, and code-structure MCP tools. Local stdio server via `npx -y claude-mem@17.18.1 mcp`; requires Node.js 20.19+ or 22.12+, no account or API key required.
+- Add Claude-Mem to the community registry: persistent local SQLite memory for AI coding agents across sessions with search, timeline, observation, and code-structure MCP tools. Local stdio server via `npx -y claude-mem@17.18.1 mcp` (requires Node.js 20.19+ or 22.12+; no account or API key for local MCP reads; automatic capture via `npx claude-mem install` uses an observer that requires a Claude Code login or LLM API key by default, with an optional paid hosted plan upstream).
 
 ## [Add Plunko MCP Server] - 2026-12-22
 
