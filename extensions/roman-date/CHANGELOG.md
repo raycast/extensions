@@ -1,6 +1,6 @@
 # Roman Date Changelog
 
-## [Initial Release] - {PR_MERGE_DATE}
+## [Initial Release] - 2026-12-22
 
 - Convert civil dates to Latin and back, with optional macrons and grammar notes.
 - Browse Roman festivals and liturgical seasons in a monthly calendar.
