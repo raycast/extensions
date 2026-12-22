@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.2.3] - {PR_MERGE_DATE}
+## [1.2.3] - 2026-12-22
 
 - The "This machine" marker now uses a dedicated icon that keeps the same connected-state language as other devices (filled green disc = online, hollow grey ring = offline, monitor silhouette = this machine) across the device lists, device detail and the widget.
 - Opening All Devices / My Devices / Device Detail, or a Status refresh, now also updates the widgets on the next 1-minute render tick instead of waiting a full background cycle; widgets keep their regular self-refresh (at most every 2 minutes at the default cadence) either way.
