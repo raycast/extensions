@@ -1,7 +1,7 @@
 // Run with: node --test test/url.test.mts
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseWebUrl } from "../src/url.ts";
+import { parseWebUrl, readingListUrl } from "../src/url.ts";
 
 const accepted: [string, string][] = [
   ["raycast.com", "https://raycast.com/"],
@@ -41,3 +41,15 @@ for (const input of rejected) {
     assert.throws(() => parseWebUrl(input));
   });
 }
+
+test("Reading List preserves escapes, queries and fragments", () => {
+  const url = "https://example.com/a%20b?q=a%26b&x=1#section";
+  assert.equal(readingListUrl(" " + url + "\n"), url);
+  assert.equal(readingListUrl('example.com/"hello"'), "https://example.com/%22hello%22");
+});
+
+test("Reading List requires one web address", () => {
+  for (const text of [undefined, " ", "private text", "file:///tmp/a", "javascript:alert(1)", "a.com\nb.com"]) {
+    assert.throws(() => readingListUrl(text), /Copy a single/);
+  }
+});

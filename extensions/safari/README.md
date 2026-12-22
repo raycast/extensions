@@ -14,6 +14,7 @@ Search your Safari tabs, bookmarks, history and Reading List from anywhere, and 
 
 **Tabs and windows**
 
+- **Add Clipboard URL to Reading List** saves a copied web address without opening it.
 - **Add to Reading List**: Save the current tab to your Reading List.
 - **Copy URL to Clipboard**: Copy the current tab's URL.
 - **Copy Title as Link to Clipboard**: Copy the current tab as a Markdown link, `[title](url)`.
