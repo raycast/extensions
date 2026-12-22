@@ -80,7 +80,12 @@ private final class LidLightWorker {
         }
         executableIdentity = identity
         let source = DispatchSource.makeProcessSource(identifier: hostPID, eventMask: .exit, queue: .main)
-        source.setEventHandler { [weak self] in MainActor.assumeIsolated { self?.stop() } }
+        source.setEventHandler { [weak self] in
+            MainActor.assumeIsolated { () -> Void in
+                guard let self else { return }
+                self.stop()
+            }
+        }
         source.resume()
         hostExit = source
         // Also stop if Raycast uninstalls or replaces the extension binary.
@@ -99,7 +104,12 @@ private final class LidLightWorker {
         signalSources = [SIGTERM, SIGINT, SIGHUP].map { number in
             signal(number, SIG_IGN)
             let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
-            source.setEventHandler { [weak self] in MainActor.assumeIsolated { self?.stop() } }
+            source.setEventHandler { [weak self] in
+                MainActor.assumeIsolated { () -> Void in
+                    guard let self else { return }
+                    self.stop()
+                }
+            }
             source.resume()
             return source
         }
@@ -108,10 +118,16 @@ private final class LidLightWorker {
             stop()
         }
         do {
-            let service = LidLightService(onStop: { [weak self] in self?.stop() })
+            let service = LidLightService(onStop: { [weak self] in
+                guard let self else { return }
+                self.stop()
+            })
             server = try LocalServer(
                 directory: "/tmp/raycast-lid-light-\(getuid())",
-                onFailure: { [weak self] in self?.stop() },
+                onFailure: { [weak self] in
+                    guard let self else { return }
+                    self.stop()
+                },
                 handle: { [service] data in await service.reply(to: data) }
             )
             self.service = service
