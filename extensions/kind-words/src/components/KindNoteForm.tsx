@@ -258,8 +258,9 @@ function NoteRewrite({
   const { isLoading, data, error } = useAI(rewritePrompt(note), {
     creativity: "low",
     stream: false,
-    onError: async (error) => {
-      await showFailureToast(error, { title: "Couldn't rewrite" });
+    failureToastOptions: {
+      title: "Couldn't rewrite",
+      primaryAction: { title: "Dismiss", onAction: (toast) => toast.hide() },
     },
   });
   const finished = useRef(false);
@@ -271,7 +272,7 @@ function NoteRewrite({
       onFinish();
     } else {
       void onAnswer(data)
-        .catch((error) => showFailureToast(error, { title: "Couldn't rewrite" }))
+        .catch((error) => console.error("Failed to finish rewrite", error))
         .finally(onFinish);
     }
   }, [isLoading, data, error, onAnswer, onFinish]);
