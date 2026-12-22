@@ -1,40 +1,67 @@
-import { callTool, requireRepoTool } from "./mcp";
+import { basename } from "node:path";
+import { openAsBlob, statSync } from "node:fs";
+
+import { callTool, CorsairError } from "./mcp";
 
 export const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 // ---- search ----
 
+/** One result. Corsair names the app and the kind of record only inside `open.id` (`gmail:messages:123`). */
 export type SearchHit = {
-  pointer: { plugin: string; entityType: string; entityId: string };
+  id: string;
+  app: string;
+  kind: string;
   title?: string;
-  occurredAt?: string;
   what?: string;
   who?: { from?: string; to?: string[] };
+  where?: string;
+  state?: string;
   when?: { at?: string };
-  excerpt?: { text?: string };
-  open?: { id: string; url?: string };
-  relevance?: number;
-  why?: { by?: string; strength?: "strong" | "possible" | string };
-  thread?: { key?: string; count?: number; latest?: { who?: string; at?: string } };
+  /** The record's own words, or a summary of it. */
+  text: string;
+  possible: boolean;
+  thread?: { count?: number; latest?: { who?: string; at?: string } };
   account?: { email?: string; name?: string };
-  summary?: string;
 };
 
-export type CoverageApp = {
-  app: string;
-  source?: string;
-  syncedAt?: string;
-  note?: string;
-  failed?: boolean;
+type RawHit = Omit<SearchHit, "id" | "app" | "kind" | "text" | "possible"> & {
+  open?: { id?: string };
+  answer?: string;
+  text?: string;
+  summary?: string;
+  strength?: string;
+};
+
+type RawReply = {
+  hits?: RawHit[];
+  near_misses?: RawHit[];
+  coverage?: { apps?: { app: string; note?: string; failed?: boolean }[] };
 };
 
 export type SearchReply = {
-  query?: string;
-  hits?: SearchHit[];
-  near_misses?: SearchHit[];
-  coverage?: { apps?: CoverageApp[]; notConnected?: string[]; answerable?: boolean };
-  live_failed?: { app: string; reason: string; code?: string; skipped?: boolean }[];
+  hits: SearchHit[];
+  nearMisses: SearchHit[];
+  /** Apps whose live read failed, with Corsair's reason. */
+  failed: { app: string; reason: string }[];
 };
+
+/** A result with no id can't be opened or named, so it is left out. */
+export function toHit(raw: RawHit): SearchHit | undefined {
+  const { open, answer, text, summary, strength, ...rest } = raw;
+  if (!open?.id) return undefined;
+  const [app = "", kind = ""] = open.id.split(":");
+  return {
+    ...rest,
+    id: open.id,
+    app,
+    kind,
+    text: answer || text || summary || "",
+    possible: strength === "possible",
+  };
+}
+
+const toHits = (raw: RawHit[] | undefined) => (raw ?? []).flatMap((h) => toHit(h) ?? []);
 
 export type FullRecord = {
   id: string;
@@ -57,9 +84,9 @@ export type SearchOptions = {
   limit?: number;
 };
 
-export function search({ query, sort, apps, limit }: SearchOptions) {
+export async function search({ query, sort, apps, limit }: SearchOptions): Promise<SearchReply> {
   const recent = sort === "recent" || !query.trim();
-  return callTool<SearchReply>(
+  const reply = await callTool<RawReply>(
     "search",
     {
       ...(query.trim() ? { query: query.trim() } : {}),
@@ -70,6 +97,11 @@ export function search({ query, sort, apps, limit }: SearchOptions) {
     },
     query.trim() ? "search from Raycast" : "recent activity in Raycast",
   );
+  return {
+    hits: toHits(reply.hits),
+    nearMisses: toHits(reply.near_misses),
+    failed: (reply.coverage?.apps ?? []).flatMap((a) => (a.failed ? [{ app: a.app, reason: a.note ?? "" }] : [])),
+  };
 }
 
 export async function openRecord(id: string, page?: number): Promise<FullRecord | undefined> {
@@ -78,7 +110,24 @@ export async function openRecord(id: string, page?: number): Promise<FullRecord 
     { ids: [id], ...(page ? { page } : {}), timeZone: timeZone() },
     "open a record in Raycast",
   );
-  return reply.records?.[0] ?? reply.record;
+  const record = reply.records?.[0] ?? reply.record;
+  return record && { ...record, url: record.url ?? linkIn(record.fields) ?? gmailLink(record.id) };
+}
+
+/** Gmail gives no link, but opens a message by its id. */
+const gmailLink = (id: string) => {
+  const message = id.match(/^gmail:messages:([0-9a-f]+)$/)?.[1];
+  return message && `https://mail.google.com/mail/#all/${message}`;
+};
+
+// A record's web page is one of its fields, under the name its app gives it.
+const LINK_FIELD = /^(url|permalink|link|html_?url|html_?link|web_?url|web_?link|webViewLink)$/i;
+
+export function linkIn(fields: Record<string, unknown> | undefined): string | undefined {
+  const link = Object.entries(fields ?? {}).find(
+    ([key, value]) => LINK_FIELD.test(key) && typeof value === "string" && /^https?:\/\//.test(value),
+  );
+  return link?.[1] as string | undefined;
 }
 
 // ---- apps ----
@@ -132,85 +181,42 @@ export const listOperations = (integration: string, search?: string) =>
     "browse what an app can do in Raycast",
   );
 
-// ---- memories ----
-
-/** A memory: one short markdown file in the person's Corsair repo, `id` being its search id (`repo:<path>`). */
-export type Memory = { id: string; name: string; text: string; updated_at?: string };
-
-// Where memories live: <space>/memory/ for each link, and memory/ in older repos.
-const MEMORY_PATHS = ["memory/**", "*/memory/**"];
-
-const stripFrontmatter = (text: string) => text.replace(/^---\n[\s\S]*?\n---\n?/, "").trim();
-
-/** Memories matching `query`, or the newest ones. Found with search, which covers the repo they live in. */
-export async function searchMemories(query?: string): Promise<Memory[]> {
-  await requireRepoTool("memory");
-  const reply = await callTool<SearchReply>(
-    "search",
-    {
-      ...(query?.trim() ? { query: query.trim() } : { sort: "recent" }),
-      paths: MEMORY_PATHS,
-      limit: 50,
-      timeZone: timeZone(),
-    },
-    "memories in Raycast",
-  );
-  return (reply.hits ?? [])
-    .filter((hit) => hit.open?.id)
-    .map((hit) => ({
-      id: hit.open!.id,
-      name: hit.title ?? "",
-      text: stripFrontmatter(hit.excerpt?.text ?? hit.summary ?? ""),
-      updated_at: hit.occurredAt ?? hit.when?.at,
-    }));
-}
-
-/** A memory's whole text, for editing: search shows only the part that matched. */
-export async function memoryText(id: string): Promise<string> {
-  const record = await openRecord(id);
-  return stripFrontmatter(record?.text ?? "");
-}
-
-export async function createMemory(text: string) {
-  await requireRepoTool("memory");
-  return callTool<Memory>("memory", { text }, "save a memory from Raycast");
-}
-
-export async function updateMemory(id: string, text: string) {
-  await requireRepoTool("memory");
-  return callTool<Memory>("memory", { id, text }, "edit a memory in Raycast");
-}
-
-export async function deleteMemory(id: string) {
-  await requireRepoTool("memory");
-  return callTool<{ id: string; deleted: boolean }>("memory", { id }, "delete a memory in Raycast");
-}
-
 // ---- files ----
 
-/** Where an upload landed in the person's Corsair repo. */
-export type SavedFile = { name: string; path: string };
+export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
-// upload_file with no file returns a short-lived link that takes a multipart POST of any size,
-// so files go straight from disk to Corsair instead of through a tool call.
-export async function uploadFiles(paths: string[], folder?: string): Promise<SavedFile[]> {
-  await requireRepoTool("upload_file");
-  const { url } = await callTool<{ url?: string }>(
-    "upload_file",
-    folder ? { folder } : {},
-    "upload files from Raycast",
-  );
-  if (!url) throw new Error("Corsair didn't return an upload link.");
-  const { openAsBlob } = await import("node:fs");
-  const { basename } = await import("node:path");
+/** A file Corsair took. It holds it for a day under `fileId`; a link with a Corsair repo keeps it there, at `path`. */
+export type UploadedFile = { name: string; fileId?: string; path?: string; expiresAt?: string };
+
+type UploadReply = {
+  files?: { name: string; fileId: string; expiresAt?: string | null }[];
+  repo?: { name: string; path: string }[];
+  error?: { message?: string };
+};
+
+/** A link that takes files straight from disk for ten minutes, so their bytes stay out of the tool call. */
+export async function uploadLink(): Promise<string> {
+  const { url } = await callTool<{ url?: string }>("upload_file", {}, "upload files from Raycast");
+  if (!url) throw new CorsairError("Corsair didn't return an upload link. Try again in a moment.");
+  return url;
+}
+
+/** Sends one file. One at a time, because Corsair caps a whole request at about the size of one large file. */
+export async function uploadFile(url: string, path: string): Promise<UploadedFile> {
+  const name = basename(path);
+  if (statSync(path).size > MAX_FILE_BYTES) {
+    throw new CorsairError(`${name} is over ${MAX_FILE_BYTES / (1024 * 1024)} MB, the most Corsair takes.`);
+  }
   const form = new FormData();
-  for (const path of paths) form.append("file", await openAsBlob(path), basename(path));
+  form.append("file", await openAsBlob(path), name);
   const res = await fetch(url, { method: "POST", headers: { accept: "application/json" }, body: form });
-  const body = (await res.json().catch(() => ({}))) as {
-    repo?: { name: string; path: string }[];
-    error?: string;
-    message?: string;
-  };
-  if (!res.ok || !body.repo) throw new Error(body.message ?? body.error ?? `Upload failed (${res.status}).`);
-  return body.repo.map(({ name, path }) => ({ name, path }));
+  const body = (await res.json().catch(() => ({}))) as UploadReply;
+  const held = body.files?.[0];
+  const kept = body.repo?.[0];
+  if (!res.ok || !(held || kept)) {
+    throw new CorsairError(body.error?.message ?? `Corsair didn't take ${name} (${res.status}).`);
+  }
+  return kept
+    ? { name: kept.name, path: kept.path }
+    : { name: held!.name, fileId: held!.fileId, expiresAt: held!.expiresAt ?? undefined };
 }

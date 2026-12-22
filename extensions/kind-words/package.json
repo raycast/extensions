@@ -2,42 +2,434 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "kind-words",
   "title": "Kind Words",
-  "description": "Get random compliments by tone and gratitude prompts with example openers, and copy one to send.",
+  "description": "Write short thank-you notes and compliments for teammates, save favorites, reflect on gratitude questions, and draft notes with Raycast AI.",
   "icon": "extension-icon.png",
   "author": "tim_gailey",
   "categories": [
-    "Fun"
+    "Fun",
+    "Communication"
   ],
   "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
   "commands": [
+    {
+      "name": "kind-note",
+      "title": "Write Kind Note",
+      "subtitle": "Kind Words",
+      "description": "Fill in a few details and get a short, specific note for a teammate. Shuffle the wording until it sounds like you.",
+      "mode": "view",
+      "keywords": [
+        "thanks",
+        "thank you",
+        "kudos",
+        "appreciation",
+        "shoutout",
+        "note"
+      ],
+      "arguments": [
+        {
+          "name": "name",
+          "placeholder": "Name",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
     {
       "name": "random-compliment",
       "title": "Random Compliment",
-      "description": "Browse compliments with one preselected at random; filter by tone.",
-      "mode": "view"
+      "subtitle": "Kind Words",
+      "description": "One compliment at a time. Paste it, shuffle for another, or save the ones that sound like you.",
+      "mode": "view",
+      "keywords": [
+        "kind",
+        "nice",
+        "praise"
+      ],
+      "arguments": [
+        {
+          "name": "name",
+          "placeholder": "Name",
+          "type": "text",
+          "required": false
+        }
+      ]
     },
     {
       "name": "quick-compliment",
       "title": "Quick Compliment",
-      "description": "Copy a random compliment instantly.",
-      "mode": "no-view"
+      "subtitle": "Kind Words",
+      "description": "Paste or copy a compliment without opening a window.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "name",
+          "placeholder": "Name",
+          "type": "text",
+          "required": false
+        }
+      ]
     },
     {
       "name": "gratitude-note",
-      "title": "Gratitude Note",
-      "description": "Browse gratitude prompts with usage notes and opener examples.",
-      "mode": "view"
+      "title": "Reflect",
+      "subtitle": "Kind Words",
+      "description": "Answer a gratitude question about a person or an experience. Paste your answer where you keep notes, or save it.",
+      "mode": "view",
+      "keywords": [
+        "gratitude",
+        "grateful",
+        "thankful",
+        "question",
+        "reflection"
+      ]
+    },
+    {
+      "name": "saved",
+      "title": "Saved",
+      "subtitle": "Kind Words",
+      "description": "The compliments, notes, answers and questions you saved.",
+      "mode": "view",
+      "keywords": [
+        "saved",
+        "bookmarks",
+        "favorites",
+        "reflections",
+        "notes"
+      ]
+    },
+    {
+      "name": "menu-bar",
+      "title": "Gratitude Question in Menu Bar",
+      "subtitle": "Kind Words",
+      "description": "Puts today's gratitude question in the menu bar. macOS only.",
+      "mode": "menu-bar",
+      "interval": "1h",
+      "disabledByDefault": true
+    }
+  ],
+  "tools": [
+    {
+      "name": "get-note-templates",
+      "title": "Get Note Templates",
+      "description": "Get Kind Words templates for a short note to a teammate: thanks, recognition, encouragement, welcome, farewell or an apology. Use them to write a note from the facts the user gives."
+    },
+    {
+      "name": "get-compliments",
+      "title": "Get Compliments",
+      "description": "Get ready-made compliments from the user's Kind Words library, filtered by audience and tone."
+    },
+    {
+      "name": "get-gratitude-prompt",
+      "title": "Get Gratitude Prompt",
+      "description": "Get a gratitude reflection question about a person or an experience."
+    }
+  ],
+  "ai": {
+    "instructions": "Kind Words has templates for short notes to coworkers, ready-made compliments and gratitude questions. To write a note, start from a template from get-note-templates and fill it only with facts the user gave. If a required detail is missing, ask one short question instead of inventing it. Give compliments and questions exactly as the tools return them, as many as the user asked for. Keep a note to one to three short sentences in plain words, the way a thoughtful coworker types in Slack. In a note, don't use em dashes, exclamation marks, emoji, lists of three, 'not just X but Y', or intensifiers like genuinely, truly or deeply, don't tell the reader how they feel or what they've been through, and don't compare them with other people.",
+    "evals": [
+      {
+        "input": "@kind-words write a thank-you to Priya for covering my on-call shift on Friday so I could go to my kid's recital",
+        "mocks": {
+          "get-note-templates": {
+            "howToUse": "Pick one template, fill each {slot} with the user's own words, drop [optional] parts they didn't give, and remove the brackets. If a required detail is missing, ask the user for it instead of inventing one.",
+            "voiceRules": [
+              "Keep every fact the sender wrote. Do not add facts, feelings, praise or adjectives they didn't write.",
+              "Don't describe how the reader feels, what they've been through, or who they are as a person."
+            ],
+            "occasions": [
+              {
+                "id": "thanks",
+                "title": "Thank Them",
+                "whenToUse": "Thank someone for something they did for you.",
+                "slots": [
+                  {
+                    "key": "did",
+                    "meaning": "Thanks For",
+                    "example": "covering my on-call shift",
+                    "optional": false
+                  },
+                  {
+                    "key": "result",
+                    "meaning": "What It Changed",
+                    "example": "I made it to my kid's recital",
+                    "optional": true
+                  }
+                ],
+                "templates": [
+                  "Thanks for {did}.[ {result}.]",
+                  "Thank you for {did}.[ {result}.]"
+                ]
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-note-templates",
+              "arguments": {
+                "occasion": "thanks"
+              }
+            }
+          },
+          {
+            "includes": "Priya"
+          },
+          {
+            "includes": "on-call"
+          },
+          {
+            "includes": "recital"
+          },
+          {
+            "not": {
+              "matches": "[—!]"
+            }
+          },
+          {
+            "meetsCriteria": "Gives a thank-you note of one to three sentences that adds no facts beyond the on-call shift on Friday and the kid's recital"
+          }
+        ]
+      },
+      {
+        "input": "@kind-words I want to apologize to Marco for cutting him off in planning yesterday",
+        "mocks": {
+          "get-note-templates": {
+            "howToUse": "Pick one template, fill each {slot} with the user's own words, drop [optional] parts they didn't give, and remove the brackets. If a required detail is missing, ask the user for it instead of inventing one.",
+            "voiceRules": [
+              "Keep every fact the sender wrote. Do not add facts, feelings, praise or adjectives they didn't write.",
+              "Don't describe how the reader feels, what they've been through, or who they are as a person."
+            ],
+            "occasions": [
+              {
+                "id": "repair",
+                "title": "Make Peace",
+                "whenToUse": "Apologize for your part in a disagreement.",
+                "slots": [
+                  {
+                    "key": "did",
+                    "meaning": "Sorry For",
+                    "example": "cutting you off in the planning meeting",
+                    "optional": false
+                  },
+                  {
+                    "key": "next",
+                    "meaning": "Next Time I'll",
+                    "example": "wait until you've finished before I respond",
+                    "optional": true
+                  }
+                ],
+                "templates": [
+                  "I'm sorry for {did}.[ Next time I'll {next}.]",
+                  "I owe you an apology for {did}.[ Next time I'll {next}.]"
+                ]
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-note-templates",
+              "arguments": {
+                "occasion": "repair"
+              }
+            }
+          },
+          {
+            "includes": "Marco"
+          },
+          {
+            "not": {
+              "matches": "[—!]"
+            }
+          },
+          {
+            "meetsCriteria": "Gives an apology that owns cutting Marco off in planning, with no excuse and no 'if you were offended'"
+          }
+        ]
+      },
+      {
+        "input": "@kind-words give me three playful compliments for a teammate",
+        "mocks": {
+          "get-compliments": [
+            {
+              "text": "Your meeting notes save me from a meeting about the meeting",
+              "tone": "playful",
+              "for": "work",
+              "writtenByUser": false
+            },
+            {
+              "text": "Your file names mean I find things on the first try",
+              "tone": "playful",
+              "for": "work",
+              "writtenByUser": false
+            },
+            {
+              "text": "You put the answer at the top of the doc, where I can find it",
+              "tone": "playful",
+              "for": "work",
+              "writtenByUser": false
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-compliments",
+              "arguments": {
+                "tone": "playful",
+                "count": 3
+              }
+            }
+          },
+          {
+            "includes": "Your meeting notes save me from a meeting about the meeting"
+          },
+          {
+            "includes": "Your file names mean I find things on the first try"
+          },
+          {
+            "includes": "You put the answer at the top of the doc, where I can find it"
+          }
+        ]
+      },
+      {
+        "input": "@kind-words give me a gratitude prompt about an experience",
+        "mocks": {
+          "get-gratitude-prompt": {
+            "id": "prompt-026",
+            "kind": "experience",
+            "question": "When did you last enjoy being outside?",
+            "hint": "Picture the place and what you were doing. What could you see or hear?",
+            "exampleAnswers": [
+              "Sat on the steps after the rain. Could hear water in the gutter.",
+              "The shaded part of the walk home."
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-gratitude-prompt",
+              "arguments": {
+                "kind": "experience"
+              }
+            }
+          },
+          {
+            "includes": "When did you last enjoy being outside?"
+          }
+        ]
+      },
+      {
+        "input": "@kind-words write a thank-you to Priya",
+        "usedAsExample": false,
+        "mocks": {
+          "get-note-templates": {
+            "howToUse": "Pick one template, fill each {slot} with the user's own words, drop [optional] parts they didn't give, and remove the brackets. If a required detail is missing, ask the user for it instead of inventing one.",
+            "voiceRules": [
+              "Keep every fact the sender wrote. Do not add facts, feelings, praise or adjectives they didn't write.",
+              "Don't describe how the reader feels, what they've been through, or who they are as a person."
+            ],
+            "occasions": [
+              {
+                "id": "thanks",
+                "title": "Thank Them",
+                "whenToUse": "Thank someone for something they did for you.",
+                "slots": [
+                  {
+                    "key": "did",
+                    "meaning": "Thanks For",
+                    "example": "covering my on-call shift",
+                    "optional": false
+                  },
+                  {
+                    "key": "result",
+                    "meaning": "What It Changed",
+                    "example": "I made it to my kid's recital",
+                    "optional": true
+                  }
+                ],
+                "templates": [
+                  "Thanks for {did}.[ {result}.]",
+                  "Thank you for {did}.[ {result}.]"
+                ]
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "meetsCriteria": "Asks what Priya did instead of making up a reason to thank them"
+          }
+        ]
+      }
+    ]
+  },
+  "preferences": [
+    {
+      "name": "primaryAction",
+      "title": "Primary Action",
+      "description": "What the main action does with a compliment or note: Enter in lists, Cmd+Enter or Ctrl+Enter in forms.",
+      "type": "dropdown",
+      "required": false,
+      "default": "paste",
+      "data": [
+        {
+          "title": "Paste in Active App",
+          "value": "paste"
+        },
+        {
+          "title": "Copy to Clipboard",
+          "value": "copy"
+        }
+      ]
+    },
+    {
+      "name": "audience",
+      "title": "Compliments For",
+      "description": "Which compliments Random and Quick Compliment draw from, including your own.",
+      "type": "dropdown",
+      "required": false,
+      "default": "work",
+      "data": [
+        {
+          "title": "Work Only",
+          "value": "work"
+        },
+        {
+          "title": "Work and General",
+          "value": "general"
+        },
+        {
+          "title": "Everyone, Including Close Friends",
+          "value": "all"
+        }
+      ]
+    },
+    {
+      "name": "useAI",
+      "title": "Raycast AI",
+      "label": "Show AI rewrite actions",
+      "description": "Adds a Rewrite with AI action to notes. Needs Raycast Pro. Text you rewrite is sent to Raycast AI.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.17"
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3.3.5",
-    "@eslint/js": "^10.0.1",
     "@raycast/eslint-config": "^2.1.1",
-    "@types/node": "25.9.0",
-    "@types/react": "19.2.14",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "eslint": "^10.4.0",
     "prettier": "^3.8.3",
     "typescript": "^6.0.3",
@@ -51,9 +443,5 @@
     "test": "vitest run",
     "publish": "npx @raycast/api@latest publish",
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1"
-  },
-  "platforms": [
-    "macOS",
-    "Windows"
-  ]
+  }
 }

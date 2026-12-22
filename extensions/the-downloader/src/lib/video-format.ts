@@ -34,8 +34,11 @@ export function videoFormatSelector(quality: string, container: string): string 
       .map((filter) => `${v}${videoFilter}+${stem}audio${filter}`)
       .join("/");
   if (container === "mp4") {
-    // H.264+AAC first, then a progressive H.264 file, then any best streams.
-    return `${merged("[vcodec^=avc1]", "[ext=m4a]")}/${stem}${cap}[vcodec^=avc1]/${merged("", "")}/${stem}${cap}`;
+    // H.264+AAC first, then a progressive H.264 file, then a progressive mp4 with no codec listed, then any
+    // best streams. Instagram lists no codec or height for its H.264 files, only for its VP9 streams, so
+    // `?` lets a missing value pass.
+    const unlabelled = `${stem}${cap.replace("<=", "<=?")}[ext=mp4][vcodec^=?avc1]`;
+    return `${merged("[vcodec^=avc1]", "[ext=m4a]")}/${stem}${cap}[vcodec^=avc1]/${unlabelled}/${merged("", "")}/${stem}${cap}`;
   }
   if (container === "webm") {
     return `${merged("[ext=webm]", "[ext=webm]")}/${stem}${cap}[ext=webm]/${merged("", "")}/${stem}${cap}`;

@@ -12,8 +12,12 @@ export function reportWindow(hours: string, until?: string) {
   };
 }
 
+export function metricValues(row: Row) {
+  return Object.fromEntries(row.metrics.map((m) => [m.type, m.value]));
+}
+
 export function metrics(row: Row) {
-  const values = Object.fromEntries(row.metrics.map((m) => [m.type, m.value]));
+  const values = metricValues(row);
   const count = values.REQUEST_COUNT ?? values.FETCH_COUNT;
   const errors = values.REQUEST_WITH_ERROR_COUNT ?? values.FETCH_WITH_ERRORS_COUNT;
   const latency = values.REQUEST_LATENCY_P90_MS ?? values.FETCH_LATENCY_P90_MS;
