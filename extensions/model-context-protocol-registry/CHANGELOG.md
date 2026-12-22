@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Search Fragments Homepage Copy] - 2026-12-22
+
+- Search Fragments' entry now matches its homepage: "Cross-check answers and research all in one place. Ask a question or drop in a document: Search Fragments checks it against every AI and source, and tells you what's supported, what's worth chasing, and what can't be found." The tool list is unchanged.
+
 ## [Add Crawler MCP Server] - 2026-12-22
 
 - Add Crawler to the community registry: code recon for AI agents (a folder map of classes and functions with line numbers, one method with its call sites, or an exact line range in one call). Local stdio server, a native macOS binary installed with Homebrew; one read-only tool, no network access, no API key.
