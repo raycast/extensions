@@ -260,6 +260,24 @@ test("tied recent timestamps break ties in favor of the latest stored entries", 
   );
 });
 
+test("legacy RECENTLY_OPENED_PAGES keeps its newest-first order", async () => {
+  const legacy = Array.from({ length: 15 }, (_, index) => ({
+    ...page("legacy-" + (index + 1)),
+    last_edited_time: "2026-01-" + String(28 - index).padStart(2, "0") + "T00:00:00Z",
+  }));
+  const { widget } = setup({
+    storage: { RECENTLY_OPENED_PAGES: JSON.stringify(legacy) },
+    respond: ({ url }) => page(url.split("/").pop()),
+  });
+
+  const result = await widget.loadPages();
+  assert.equal(result.status, "ok");
+  assert.deepEqual(
+    result.pages.map((p) => p.id),
+    Array.from({ length: 12 }, (_, index) => "legacy-" + (index + 1)),
+  );
+});
+
 test("opening a page from the widget saves the visit to RECENT_PAGES", async () => {
   const { widget, store, opened } = setup({
     storage: {

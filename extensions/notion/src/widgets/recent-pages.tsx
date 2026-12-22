@@ -94,9 +94,12 @@ async function readEntries() {
   const pinned = parseEntries(pinnedRaw)
     .reverse()
     .sort((a, b) => (b.pinned_time ?? 0) - (a.pinned_time ?? 0));
-  const recent = (recentRaw ? parseEntries(recentRaw) : parseEntries(legacyRecentRaw))
-    .reverse()
-    .sort((a, b) => (b.last_visited_time ?? 0) - (a.last_visited_time ?? 0));
+  // RECENT_PAGES is stored oldest-first; legacy RECENTLY_OPENED_PAGES was stored newest-first without visit times.
+  const recent = recentRaw
+    ? parseEntries(recentRaw)
+        .reverse()
+        .sort((a, b) => (b.last_visited_time ?? 0) - (a.last_visited_time ?? 0))
+    : parseEntries(legacyRecentRaw);
 
   const seen = new Set<string>();
   // Keep every stored entry: missing or trashed pages are dropped after fetching, so later entries can fill the card.
@@ -113,7 +116,9 @@ async function readEntries() {
 export async function recordRecentPage(page: Page): Promise<void> {
   const recentRaw = await LocalStorage.getItem("RECENT_PAGES");
   const legacyRaw = recentRaw ? undefined : await LocalStorage.getItem("RECENTLY_OPENED_PAGES");
-  const existing = parseEntries(recentRaw ?? legacyRaw).filter((entry) => entry.id !== page.id);
+  const existing = (recentRaw ? parseEntries(recentRaw) : parseEntries(legacyRaw).reverse()).filter(
+    (entry) => entry.id !== page.id,
+  );
   const updated: StoredEntry[] = [...existing, { id: page.id, type: page.object, last_visited_time: Date.now() }].slice(
     -MAX_RECENT_STORED,
   );
