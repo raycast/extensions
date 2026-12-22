@@ -22,7 +22,13 @@ async function check(mode: string): Promise<Report | null> {
   let paths: string[];
   try {
     paths = (await getSelectedFinderItems()).map((item) => item.path);
-  } catch {
+  } catch (error) {
+    // Raycast also throws when Finder isn't in front, which only means nothing is selected.
+    if (!/frontmost/i.test(String(error))) {
+      throw new Error(
+        "Select your file in a Finder window. If you already have, allow Raycast to control Finder in System Settings › Privacy & Security › Automation, then check again.",
+      );
+    }
     paths = [];
   }
   paths = paths.filter((path) => SUPPORTED.includes(extname(path).toLowerCase())).sort();
@@ -73,7 +79,7 @@ export default function Command() {
       {error ? (
         <List.EmptyView
           icon={Icon.XMarkCircle}
-          title="Couldn't Check This File"
+          title="Couldn't Check Your Files"
           description={error.message}
           actions={<ActionPanel>{recheck}</ActionPanel>}
         />

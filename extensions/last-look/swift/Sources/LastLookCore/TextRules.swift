@@ -45,7 +45,7 @@ public enum TextRules {
     // Bare domains need a common ending, so file names such as notes.md are not treated as websites.
     let common = "com|org|net|in|app|io|ai|dev|co|me|edu|gov|info|xyz|page|link|site|store|shop|tech|uk|us|ly|gle|bio"
     return matches(
-      #"(?<![\w@.-])((https?://|www\.)([a-z0-9-]+\.)+[a-z]{2,}|([a-z0-9-]+\.)+(\#(common)))(?![\w@-])(:\d+)?(/[^\s]*)?"#,
+      #"(?<![\w@.-])((https?://|www\.)([a-z0-9-]+\.)+[a-z]{2,}|([a-z0-9-]+\.)+(\#(common)))(?![\w@-])(:\d+)?([/?#][^\s]*)?"#,
       line
     )
     .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?)]}\"'")) }

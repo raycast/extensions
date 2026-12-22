@@ -24,7 +24,6 @@
     {
       "name": "check-files",
       "title": "Check Selected Files",
-      "subtitle": "Last Look",
       "description": "Check the images or PDFs selected in Finder and list every phone number, date, name and link to confirm.",
       "mode": "view"
     }
