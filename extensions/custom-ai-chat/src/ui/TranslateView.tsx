@@ -98,7 +98,9 @@ export function TranslateView({ language }: { language?: string }) {
   }, []);
 
   let markdown = "";
-  if (capture.status === "captured" || capture.status === "capturing") {
+  if (loadingStore || loadingCatalog) {
+    markdown = "_Loading settings…_";
+  } else if (capture.status === "captured" || capture.status === "capturing") {
     markdown = `## Selected text\n\n${capture.text || "_Capturing…_"}\n\n## Translation\n\n${answer || (isGenerating ? "_Translating…_" : "")}`;
   } else if (capture.status === "failed") {
     markdown = `## No text selected\n\nSelect text in an app, then run **AI Translate** again.\n\n\`\`\`\n${capture.error ?? ""}\n\`\`\``;
@@ -107,7 +109,7 @@ export function TranslateView({ language }: { language?: string }) {
   return (
     <Detail
       markdown={markdown}
-      isLoading={capture.status === "capturing" || (isGenerating && !answer)}
+      isLoading={loadingStore || loadingCatalog || capture.status === "capturing" || (isGenerating && !answer)}
       actions={
         <ActionPanel>
           {answer ? <Action.CopyToClipboard title="Copy Translation" content={answer} icon={Icon.Clipboard} /> : null}
