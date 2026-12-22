@@ -3920,10 +3920,9 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "chime-scheduler",
     title: "Chime Scheduler",
     description:
-      'Free social media scheduler for your AI assistant: write a post in chat, say when it should go out in your own words ("Tuesday at 9am"), and Chime Scheduler publishes it to LinkedIn, X, YouTube, Pinterest (business accounts), Google Business Profile, Bluesky, Mastodon, WordPress, Hashnode, Dev.to, Slack, Discord, Telegram, Nostr or Lemmy at that time. Schedule one post to several networks, save drafts, publish now, add images or video, and list, reschedule, edit or cancel posts. Posts go out only when you ask; it never reads your feeds, messages or connections. Hosted Streamable HTTP server at https://schedule.getchime.co/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, no API key to paste. Free on every network except X (5 cents a post, 75 cents with a link).',
+      'Free social media scheduler for your AI assistant: write a post in chat, say when it should go out in your own words ("Tuesday at 9am"), and Chime Scheduler publishes it to LinkedIn, X, Facebook Pages, Instagram, Threads, YouTube, Pinterest (business accounts), Google Business Profile, Bluesky, Mastodon, WordPress, Hashnode, Dev.to, Slack, Discord, Telegram, Nostr or Lemmy at that time. Schedule one post to several networks, save drafts, publish now, add images or video, and list, reschedule, edit or cancel posts. Posts go out only when you ask; it never reads your feeds, messages or connections. Hosted Streamable HTTP server at https://schedule.getchime.co/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, no API key to paste. Free on every network except X (5 cents a post, 75 cents with a link).',
     icon: "https://raw.githubusercontent.com/wednesday-solutions/chime-scheduler/9ec3d18adc67a156a1c2d9f852eceed8514619f5/store-logo.png",
-    homepage:
-      "https://schedule.getchime.co/?utm_source=raycast_mcp&utm_medium=directory&utm_campaign=scheduler_listings",
+    homepage: "https://schedule.getchime.co/?utm_source=raycast&utm_medium=directory&utm_campaign=scheduler_listings",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://schedule.getchime.co/mcp"],

@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Update Chime Scheduler entry] - 2026-12-22
+
+- Update the Chime Scheduler entry: it now also posts to Facebook Pages, Instagram and Threads.
+
 ## [Add Gradually AI Benchmarks MCP Server] - 2026-12-22
 
 - Add Gradually AI Benchmarks to the official registry: compare AI models in the Gradually Meta-Score and the GraduallyBench tests. Raycast connects directly over HTTP without an account or API key. Other clients use the `mcp-remote` fallback.
