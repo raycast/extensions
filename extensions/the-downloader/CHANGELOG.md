@@ -1,6 +1,6 @@
 # The Downloader Changelog
 
-## [Playable Instagram Videos] - {PR_MERGE_DATE}
+## [Playable Instagram Videos] - 2026-12-22
 
 - **Instagram videos open in QuickTime**: with **Video: Container** set to MP4, Instagram posts and reels now download as H.264. Before, they came down as VP9 inside an MP4, which QuickTime can't play, and a reel failed when a quality of 1080p or lower was picked.
 
