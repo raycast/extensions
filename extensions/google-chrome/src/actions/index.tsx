@@ -328,6 +328,26 @@ export async function getActiveTabURL(): Promise<string> {
   return url;
 }
 
+export type CopyTab = { title: string; url: string };
+
+export async function getTabsForCopy(scope: "active" | "window"): Promise<CopyTab[]> {
+  await checkAppInstalled();
+  const result = await runAppleScriptRaycast(
+    `function run() {
+      const chrome = Application("Google Chrome");
+      if (!chrome.running() || !chrome.windows.length) return "[]";
+      const win = chrome.windows[0];
+      const tabs = ${scope === "active" ? "[win.activeTab()]" : "win.tabs()"};
+      return JSON.stringify(tabs.map(t => ({
+        title: t.title() || "", url: t.url() || ""
+      })));
+    }`,
+    { language: "JavaScript" },
+  );
+  const tabs: CopyTab[] = JSON.parse(result);
+  return tabs.filter(({ url }) => url.trim().length > 0 && url.trim() !== "missing value");
+}
+
 export async function getOpenWindows(): Promise<ChromeWindow[]> {
   await checkAppInstalled();
   try {
