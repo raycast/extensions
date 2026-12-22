@@ -66,6 +66,7 @@ export async function showApiError(err: unknown, fallbackTitle?: string): Promis
             title: "Open API Tokens",
             onAction: async (toast) => {
               await toast.hide();
+              // Kept on the old tab: live Mail still has it, and the shell redirects it.
               await open(`${DEFAULT_WEB_URL}/m/settings?tab=api-tokens`);
             },
           },
