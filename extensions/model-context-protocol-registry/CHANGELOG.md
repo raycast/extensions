@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Seonix MCP Server] - {PR_MERGE_DATE}
+
+- Add Seonix to the official registry: SEO for your own website, from the site audit and Search Console data to writing and publishing articles. Hosted Streamable HTTP server at https://api.seonix.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in.
+
 ## [Update Chime Scheduler entry] - 2026-12-22
 
 - Update the Chime Scheduler entry: it now also posts to Facebook Pages, Instagram and Threads.
