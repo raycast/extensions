@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Amply MCP Server] - {PR_MERGE_DATE}
+## [Add Amply MCP Server] - 2026-12-22
 
 - Add Amply to the official registry: create, target and launch in-app campaigns for iOS and Android apps, read their statistics, and manage App Store and Google Play prices by country. Hosted Streamable HTTP server at https://api.amply.tools/mcp with OAuth 2.1 sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. An Amply account is required.
 
