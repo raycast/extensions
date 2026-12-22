@@ -1,4 +1,4 @@
-import { Tool } from "@raycast/api";
+import { Action, Tool } from "@raycast/api";
 import { eachFetch } from "../lib/each-fetch";
 import { PulliError } from "../lib/pulli-error";
 import { readFetch, startFetch } from "../lib/pulli-client";
@@ -19,6 +19,7 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
 	const count = input.ids.length;
 	const mode = input.fromScratch ? "from scratch" : "resume";
 	return {
+		...(input.fromScratch && { style: Action.Style.Destructive }),
 		message: count === 1 ? `${capitalize(mode)} this fetch?` : `${capitalize(mode)} ${count} fetches?`,
 		info: [{ name: "IDs", value: input.ids.join(", ") }],
 	};

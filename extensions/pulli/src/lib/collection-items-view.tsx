@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Alert, Icon, List, confirmAlert } from "@raycast/api";
+import { Action, ActionPanel, Alert, Icon, Keyboard, List, confirmAlert } from "@raycast/api";
 import type { CollectionSummary } from "./fetch-row-copy";
 import { CopySection, FileSection, canRevealFile } from "./file-actions";
 import { emptyCollectionDescription, fileListNavigationTitle } from "./file-list-copy";
@@ -59,7 +59,7 @@ function CollectionItemRow({
 							title="Remove from Pulli"
 							icon={Icon.XMarkCircle}
 							style={Action.Style.Destructive}
-							shortcut={{ modifiers: ["ctrl"], key: "x" }}
+							shortcut={Keyboard.Shortcut.Common.Remove}
 							onAction={async () => {
 								const ok = await confirmAlert({
 									title: "Remove from Pulli?",

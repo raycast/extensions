@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { PulliError, shouldStopPolling } from "./pulli-error";
 
 interface PollerOptions<T> {
@@ -87,10 +87,7 @@ export function usePoller<T>(load: () => Promise<T>, options: PollerOptions<T>) 
 				scheduleNext();
 				if (!hasToasted) {
 					hasToasted = true;
-					await showToast({
-						style: Toast.Style.Failure,
-						title: caught instanceof PulliError ? caught.message : failureTitleRef.current,
-					}).catch((toastError: unknown) => {
+					await showFailureToast(caught, { title: failureTitleRef.current }).catch((toastError: unknown) => {
 						console.error("Couldn't show the polling failure toast", toastError);
 					});
 				}

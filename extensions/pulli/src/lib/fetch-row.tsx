@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Alert, Color, Icon, List, confirmAlert } from "@raycast/api";
+import { Action, ActionPanel, Alert, Color, Icon, Keyboard, List, confirmAlert } from "@raycast/api";
 import { getProgressIcon } from "@raycast/utils";
 import type { ReactNode } from "react";
 import { fetchName } from "./display-name";
@@ -109,7 +109,7 @@ function FetchRowActions({
 					title="Remove from Pulli"
 					icon={Icon.XMarkCircle}
 					style={Action.Style.Destructive}
-					shortcut={{ modifiers: ["ctrl"], key: "x" }}
+					shortcut={Keyboard.Shortcut.Common.Remove}
 					onAction={async () => {
 						const ok = await confirmAlert({
 							title: "Remove from Pulli?",

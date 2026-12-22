@@ -1,4 +1,5 @@
-import { open, showToast, Toast } from "@raycast/api";
+import { open, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { getConnectedAppsURL } from "./flavor";
 import { isNotListening, PulliError, type PulliErrorCode } from "./pulli-error";
 
@@ -24,18 +25,12 @@ const OPEN_SETTINGS: Toast.ActionOptions = {
 export async function showErrorToast(error: unknown): Promise<void> {
 	if (error instanceof PulliError) {
 		const title = TITLES[error.code] ?? "Pulli rejected the request";
-		await showToast({
-			style: Toast.Style.Failure,
+		await showFailureToast(error, {
 			title,
-			message: error.message,
 			...(isNotListening(error) && { primaryAction: OPEN_SETTINGS }),
 		});
 		return;
 	}
 
-	await showToast({
-		style: Toast.Style.Failure,
-		title: "Unexpected error",
-		message: error instanceof Error ? error.message : String(error),
-	});
+	await showFailureToast(error, { title: "Unexpected error" });
 }
