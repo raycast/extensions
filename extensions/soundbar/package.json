@@ -1,0 +1,240 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "soundbar",
+  "title": "SoundBar",
+  "description": "Control each app's volume, mute apps, and switch output devices with SoundBar, a paid Mac app with a 3-day free trial.",
+  "icon": "icon.png",
+  "author": "attacomsian",
+  "categories": [
+    "Media",
+    "System",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "mixer",
+      "title": "Volume Mixer",
+      "subtitle": "SoundBar",
+      "description": "Every app with sound open, its volume, mute, equalizer and output, with the apps playing first. Change any of them, or reset an app.",
+      "mode": "view"
+    },
+    {
+      "name": "output",
+      "title": "Switch Output Device",
+      "subtitle": "SoundBar",
+      "description": "Choose where your Mac plays, or play on several devices at once. Shows each device's volume and the battery of headphones.",
+      "mode": "view"
+    },
+    {
+      "name": "input",
+      "title": "Switch Microphone",
+      "subtitle": "SoundBar",
+      "description": "Choose your Mac's microphone, or mute it.",
+      "mode": "view"
+    },
+    {
+      "name": "profiles",
+      "title": "Apply Profile",
+      "subtitle": "SoundBar",
+      "description": "Apply one of your SoundBar profiles: every app's volume, mute, equalizer and output as you saved them.",
+      "mode": "view"
+    },
+    {
+      "name": "settings",
+      "title": "Sound Settings",
+      "subtitle": "SoundBar",
+      "description": "Turn night mode, loudness match, lowering apps during calls, pausing the music, the media keys and the speaker boost on or off, and start a sleep timer.",
+      "mode": "view"
+    },
+    {
+      "name": "set-app-volume",
+      "title": "Set App Volume",
+      "subtitle": "SoundBar",
+      "description": "Sets one app's volume, from 0 to 200%.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "app",
+          "placeholder": "App",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "percent",
+          "placeholder": "Percent",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "mute-app",
+      "title": "Mute or Unmute App",
+      "subtitle": "SoundBar",
+      "description": "Mutes one app, or unmutes it if it is muted. The other apps keep playing.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "app",
+          "placeholder": "App",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "mute-all",
+      "title": "Mute or Unmute Every App",
+      "subtitle": "SoundBar",
+      "description": "Mutes every app, or brings them all back at the volumes they had.",
+      "mode": "no-view"
+    },
+    {
+      "name": "set-mac-volume",
+      "title": "Set Mac Volume",
+      "subtitle": "SoundBar",
+      "description": "Sets the Mac's own output volume, from 0 to 100%, for every app at once.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "percent",
+          "placeholder": "Percent",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "mute-microphone",
+      "title": "Mute or Unmute Microphone",
+      "subtitle": "SoundBar",
+      "description": "Mutes the Mac's microphone in every app, or unmutes it.",
+      "mode": "no-view"
+    },
+    {
+      "name": "night-mode",
+      "title": "Toggle Night Mode",
+      "subtitle": "SoundBar",
+      "description": "Quiet passages up and loud ones down, in every app. Turns it on, or off if it is on.",
+      "mode": "no-view"
+    },
+    {
+      "name": "play-pause",
+      "title": "Play or Pause",
+      "subtitle": "SoundBar",
+      "description": "Plays or pauses the song SoundBar shows, in the app playing it.",
+      "mode": "no-view"
+    },
+    {
+      "name": "sleep-timer",
+      "title": "Start Sleep Timer",
+      "subtitle": "SoundBar",
+      "description": "Every app fades out over the minutes you give, 30 if you give none, then mutes. Type off to cancel a timer.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "minutes",
+          "placeholder": "Minutes (30)",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "open-soundbar",
+      "title": "Open SoundBar",
+      "subtitle": "SoundBar",
+      "description": "Opens SoundBar's mixer, in the notch or the menu bar.",
+      "mode": "no-view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "apps-playing",
+      "title": "Apps Playing",
+      "description": "The apps playing sound now, each app's icon in a ring filled to its volume, and mute a click away.",
+      "interval": "5m"
+    },
+    {
+      "name": "sound-at-a-glance",
+      "title": "Sound at a Glance",
+      "description": "Where your Mac plays and at what volume, the microphone's level, how many apps are playing, and your headphones' battery.",
+      "interval": "5m"
+    },
+    {
+      "name": "now-playing",
+      "title": "Now Playing",
+      "description": "The song SoundBar shows, with its cover and how far into it the player is, and play, pause, next and previous.",
+      "interval": "5m"
+    },
+    {
+      "name": "output-devices",
+      "title": "Output Devices",
+      "description": "Every output device, the one your Mac plays on first, each a click from being the output.",
+      "interval": "5m"
+    },
+    {
+      "name": "headphones-battery",
+      "title": "Headphones Battery",
+      "description": "The battery of your headphones as rings: each AirPod and the case, or one ring for each pair connected.",
+      "interval": "15m"
+    },
+    {
+      "name": "microphone",
+      "title": "Microphone",
+      "description": "Your Mac's microphone and its input level, with mute for every app a click away.",
+      "interval": "5m"
+    },
+    {
+      "name": "sleep-timer",
+      "title": "Sleep Timer",
+      "description": "SoundBar's sleep timer counting down to when every app has faded out, and a new timer a click away.",
+      "interval": "5m"
+    },
+    {
+      "name": "sound-settings",
+      "title": "Sound Settings",
+      "description": "Night mode, loudness match, lowering apps during calls, pausing the music, the media keys and the speaker boost, each on or off with a click.",
+      "interval": "15m"
+    },
+    {
+      "name": "profiles",
+      "title": "Profiles",
+      "description": "Your SoundBar profiles, each a whole mix applied with a click.",
+      "interval": "15m"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "soundbarPath",
+      "title": "soundbar Command",
+      "description": "Where the soundbar command is. Leave empty to use the one SoundBar installs.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "~/Library/Application Support/SoundBar/soundbar"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.0",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.6.0"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
