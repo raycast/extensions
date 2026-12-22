@@ -87,6 +87,7 @@ function UnlockDatabase({ databases, onUnlock, onQuickUnlock, onShowUnlockForm }
     <Form
       actions={
         <ActionPanel>
+          <Action.SubmitForm title="Unlock" icon={Icon.LockUnlocked} onSubmit={handleSubmit} />
           {onQuickUnlock && (
             <Action
               title="Quick Unlock"
@@ -95,7 +96,6 @@ function UnlockDatabase({ databases, onUnlock, onQuickUnlock, onShowUnlockForm }
               onAction={onQuickUnlock}
             />
           )}
-          <Action.SubmitForm title="Unlock" icon={Icon.LockUnlocked} onSubmit={handleSubmit} />
           <Action
             title={showPassword ? "Hide Password" : "Show Password"}
             icon={showPassword ? Icon.EyeDisabled : Icon.Eye}
@@ -119,6 +119,7 @@ function UnlockDatabase({ databases, onUnlock, onQuickUnlock, onShowUnlockForm }
         <PasswordInput
           key={database.path}
           title={truncate(database.name, 20)}
+          placeholder="Database password"
           {...itemProps[database.path]}
           value={undefined}
           defaultValue={typedPasswords[database.path]}

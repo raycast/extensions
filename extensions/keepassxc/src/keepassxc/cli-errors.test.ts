@@ -1,16 +1,17 @@
-import { showToast, Toast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { describe, expect, it, vi } from "vitest";
 
 import { showToastKeepassxcCliErrors } from "./cli-errors";
 
-vi.mock("@raycast/api", () => import("../../test/support/raycast-api"));
 vi.mock("@raycast/utils", () => ({ showFailureToast: vi.fn() }));
 
 describe("showToastKeepassxcCliErrors", () => {
-  it("shows the short message of the error in a failure toast", () => {
-    showToastKeepassxcCliErrors(new Error("Error while reading the database: Invalid credentials were provided"));
-    expect(showToast).toHaveBeenCalledWith(Toast.Style.Failure, "Error", "Invalid Credentials");
+  it("shows diagnostic actions without including private CLI output for a known error", () => {
+    showToastKeepassxcCliErrors(new Error("Invalid credentials for /private/example.kdbx"));
+    expect(showFailureToast).toHaveBeenCalledWith(new Error("Invalid Credentials"), {
+      title: "Error",
+      message: "Invalid Credentials",
+    });
   });
 
   it("shows an unknown error with the action to copy the logs or report it", () => {

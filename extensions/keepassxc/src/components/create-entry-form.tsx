@@ -229,13 +229,19 @@ function CreateEntryForm({ databases, passwords, defaultGroup, defaultTitle, onC
       <Form.Description text="Entry" />
       <Form.TextField
         title="Title"
+        placeholder="Account or service name"
         info="This extension tells entries apart by their title, so each title must be unique in its group and can't contain /. For other titles, create the entry in the KeePassXC app"
         autoFocus
         {...itemProps.title}
         onBlur={() => checkTitle(entryGroup)}
       />
-      <Form.TextField title="Username" {...itemProps.username} />
-      <PasswordInput title="Password" info={`Generate one with ${GENERATE_SHORTCUT}`} {...itemProps.password} />
+      <Form.TextField title="Username" placeholder="Username or email" {...itemProps.username} />
+      <PasswordInput
+        title="Password"
+        placeholder="Enter or generate a password"
+        info={`Generate one with ${GENERATE_SHORTCUT}`}
+        {...itemProps.password}
+      />
       <Form.TextField title="URL" placeholder="https://example.com" {...itemProps.url} />
       <Form.Separator />
       <Form.Description text="Location" />

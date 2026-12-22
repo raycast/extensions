@@ -1,4 +1,3 @@
-import { showToast, Toast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 
 /** Short messages of the known CLI errors, by a part of their message */
@@ -33,16 +32,14 @@ const getKeepassxcCliErrorMessage = (error: { message: string }): string => {
 };
 
 /**
- * Shows a failure toast for a CLI error: its short message if it is known, otherwise
- * the error with the action to copy the logs or report it
+ * Shows a failure toast with diagnostic actions, using a sanitized error for known CLI failures
  *
  * @param error - The error, whose `message` is the CLI's output
  * @param title - The title of the toast (e.g. the name of the database)
  */
 const showToastKeepassxcCliErrors = (error: Error, title: string = "Error"): void => {
   const known = getKnownErrorMessage(error);
-  if (known) showToast(Toast.Style.Failure, title, known);
-  else showFailureToast(error, { title, message: getKeepassxcCliErrorMessage(error) });
+  showFailureToast(known ? new Error(known) : error, { title, message: getKeepassxcCliErrorMessage(error) });
 };
 
 export { getKeepassxcCliErrorMessage, showToastKeepassxcCliErrors };
