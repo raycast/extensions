@@ -1,17 +1,15 @@
 import { Action, ActionPanel, Detail, Icon, Keyboard } from "@raycast/api";
 import { useCachedState, usePromise } from "@raycast/utils";
-import { useEffect } from "react";
 import { keepCounting } from "./lib/counter";
-import { health, load, Period, PERIODS } from "./lib/data";
+import { load, Period, PERIODS } from "./lib/data";
 import { heatMapMarkdown, total } from "./lib/keys";
-import { CounterActions, SetupAction, setupMessage } from "./lib/setup";
+import { SetupAction, setupMessage, StopAction } from "./lib/setup";
 import TopKeys from "./top-keys";
 
 export default function HeatMap() {
   const [period, setPeriod] = useCachedState<Period>("period", "today");
   const { data, isLoading, error, revalidate } = usePromise(load, [period]);
-  useEffect(keepCounting, []);
-  const status = health();
+  const { data: status, isLoading: isChecking, revalidate: recheck } = usePromise(keepCounting);
   const setup = setupMessage(status);
   const chosen = PERIODS.find((p) => p.id === period) ?? PERIODS[0];
   const empty = !total(data?.counts ?? {});
@@ -19,19 +17,23 @@ export default function HeatMap() {
   const markdown = [
     setup && (empty ? `# ${setup.title}\n\n${setup.description}` : `**${setup.title}.** ${setup.description}`),
     error && `**Couldn't read your counts.** ${error.message}`,
-    data && !(setup && empty) && heatMapMarkdown(data.counts, chosen.when),
+    data && !(empty && (setup || !status)) && heatMapMarkdown(data.counts, chosen.when),
   ]
     .filter(Boolean)
     .join("\n\n");
 
+  const refresh = () => {
+    recheck();
+    revalidate();
+  };
+
   return (
     <Detail
-      isLoading={isLoading}
-      navigationTitle={`Keyboard Heat Map: ${chosen.title}`}
+      isLoading={isLoading || isChecking}
       markdown={markdown}
       actions={
         <ActionPanel>
-          <SetupAction state={status.state} onDone={revalidate} />
+          <SetupAction status={status} onDone={refresh} />
           <Action.Push title="Show Top Keys" icon={Icon.BarChart} target={<TopKeys />} />
           <ActionPanel.Section title="Period">
             {PERIODS.map((p, i) => (
@@ -49,10 +51,10 @@ export default function HeatMap() {
               title="Refresh"
               icon={Icon.ArrowClockwise}
               shortcut={Keyboard.Shortcut.Common.Refresh}
-              onAction={revalidate}
+              onAction={refresh}
             />
           </ActionPanel.Section>
-          <CounterActions state={status.state} onDone={revalidate} />
+          <StopAction status={status} onDone={refresh} />
         </ActionPanel>
       }
     />

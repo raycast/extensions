@@ -2,12 +2,18 @@ import { Icon, launchCommand, LaunchType, MenuBarExtra, open, showHUD } from "@r
 import { usePromise } from "@raycast/utils";
 import { existsSync } from "fs";
 import { keepCounting } from "./lib/counter";
-import { health, load, loadYears } from "./lib/data";
+import { load, loadYears } from "./lib/data";
 import { full, keyName, short, total } from "./lib/keys";
 import { makeReport, reportPath } from "./lib/report";
 import { SETTINGS } from "./lib/setup";
 
-const go = (name: string) => launchCommand({ name, type: LaunchType.UserInitiated });
+async function go(name: string) {
+  try {
+    await launchCommand({ name, type: LaunchType.UserInitiated });
+  } catch {
+    await showHUD("Couldn't open this. Check that the command is enabled in Raycast Settings.");
+  }
+}
 
 async function lastYearsReport(year: string) {
   try {
@@ -18,12 +24,10 @@ async function lastYearsReport(year: string) {
 }
 
 export default function KeysToday() {
-  const { data: today, isLoading: a } = usePromise(async () => {
-    keepCounting();
-    return load("today");
-  });
+  const { data: today, isLoading: a } = usePromise(() => load("today"));
   const { data: years, isLoading: b } = usePromise(loadYears);
-  const { state } = health();
+  const { data: status, isLoading: c } = usePromise(keepCounting); // also starts it after a login
+  const state = status?.state ?? "ok";
   const n = total(today?.counts ?? {});
   const top = Object.entries(today?.counts ?? {})
     .sort((x, y) => y[1] - x[1])
@@ -39,7 +43,7 @@ export default function KeysToday() {
       icon={state === "ok" ? Icon.Keyboard : Icon.ExclamationMark}
       title={today && state !== "off" ? short(n) : undefined}
       tooltip={`${full(n)} keys today`}
-      isLoading={a || b}
+      isLoading={a || b || c}
     >
       {reportDue && (
         <MenuBarExtra.Item
@@ -53,7 +57,7 @@ export default function KeysToday() {
       )}
       {(state === "off" || state === "problem") && (
         <MenuBarExtra.Item
-          title={state === "off" ? "Start Counting" : "The Counter Has Stopped"}
+          title={state === "off" ? "Start Counting" : "The Counter Isn't Running"}
           icon={Icon.Play}
           onAction={() => go("heat-map")}
         />

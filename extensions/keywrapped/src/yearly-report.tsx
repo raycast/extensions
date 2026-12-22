@@ -1,14 +1,15 @@
 import { Action, ActionPanel, Icon, List, open, showToast, Toast } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { existsSync } from "fs";
-import { health, loadYears } from "./lib/data";
+import { keepCounting } from "./lib/counter";
+import { loadYears } from "./lib/data";
 import { full } from "./lib/keys";
 import { makeReport, reportPath } from "./lib/report";
 import { SetupAction, setupMessage } from "./lib/setup";
 
 export default function YearlyReport() {
   const { data, isLoading, error, revalidate } = usePromise(loadYears);
-  const status = health();
+  const { data: status, isLoading: isChecking, revalidate: recheck } = usePromise(keepCounting);
   const setup = setupMessage(status);
   const now = String(new Date().getFullYear());
 
@@ -25,8 +26,13 @@ export default function YearlyReport() {
     }
   }
 
+  const refresh = () => {
+    recheck();
+    revalidate();
+  };
+
   return (
-    <List isLoading={isLoading} searchBarPlaceholder="Find a year">
+    <List isLoading={isLoading || isChecking} searchBarPlaceholder="Find a year">
       <List.EmptyView
         icon={Icon.Document}
         title={error ? "Couldn't read your counts" : (setup?.title ?? "Nothing counted yet")}
@@ -34,7 +40,7 @@ export default function YearlyReport() {
         actions={
           setup && (
             <ActionPanel>
-              <SetupAction state={status.state} onDone={revalidate} />
+              <SetupAction status={status} onDone={refresh} />
             </ActionPanel>
           )
         }

@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "keywrapped",
   "title": "Keywrapped",
-  "description": "See how often you press each key: a keyboard heat map, top keys, today's count and a yearly PDF. Counts stay on your Mac.",
+  "description": "See how often you press each key with a keyboard heat map, top keys, today's count in the menu bar and a yearly PDF.",
   "icon": "icon.png",
   "author": "FazalKareem",
   "platforms": [
@@ -63,9 +63,6 @@
     "dev": "ray develop",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
-    "publish": "npx @raycast/api@latest publish",
-    "build-counter": "bash native/build.sh",
-    "check-local": "node scripts/check-local.mjs",
-    "demo": "node scripts/demo.mjs"
+    "publish": "npx @raycast/api@latest publish"
   }
 }

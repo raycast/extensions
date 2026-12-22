@@ -6,4 +6,4 @@
 - Every key with its count, share and presses per day
 - Today's count in the menu bar
 - A PDF for every year
-- One-click setup of the background counter, which cannot use the network
+- One-click setup of the background counter, which runs while Raycast is open and cannot use the network

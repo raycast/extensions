@@ -1,13 +1,14 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { useCachedState, usePromise } from "@raycast/utils";
-import { health, load, Period, PERIODS } from "./lib/data";
+import { keepCounting } from "./lib/counter";
+import { load, Period, PERIODS } from "./lib/data";
 import { full, keycap, keyName, total } from "./lib/keys";
 import { SetupAction, setupMessage } from "./lib/setup";
 
 export default function TopKeys() {
   const [period, setPeriod] = useCachedState<Period>("period", "today");
   const { data, isLoading, error, revalidate } = usePromise(load, [period]);
-  const status = health();
+  const { data: status, isLoading: isChecking, revalidate: recheck } = usePromise(keepCounting);
   const setup = setupMessage(status);
 
   const counts = data?.counts ?? {};
@@ -16,9 +17,14 @@ export default function TopKeys() {
   const ranked = Object.entries(counts).sort((a, b) => b[1] - a[1]);
   const top = ranked[0]?.[1] ?? 1;
 
+  const refresh = () => {
+    recheck();
+    revalidate();
+  };
+
   return (
     <List
-      isLoading={isLoading}
+      isLoading={isLoading || isChecking}
       searchBarPlaceholder="Find a key"
       searchBarAccessory={
         <List.Dropdown tooltip="Period" value={period} onChange={(p) => setPeriod(p as Period)}>
@@ -31,11 +37,11 @@ export default function TopKeys() {
       <List.EmptyView
         icon={Icon.Keyboard}
         title={error ? "Couldn't read your counts" : (setup?.title ?? "No keys here yet")}
-        description={error?.message ?? setup?.description ?? "New presses show up within 30 seconds."}
+        description={error?.message ?? setup?.description ?? "New presses show up when you pause typing."}
         actions={
           setup && (
             <ActionPanel>
-              <SetupAction state={status.state} onDone={revalidate} />
+              <SetupAction status={status} onDone={refresh} />
             </ActionPanel>
           )
         }
@@ -55,7 +61,7 @@ export default function TopKeys() {
             ]}
             actions={
               <ActionPanel>
-                <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
+                <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} />
                 <Action.CopyToClipboard title="Copy Count" content={String(n)} />
               </ActionPanel>
             }

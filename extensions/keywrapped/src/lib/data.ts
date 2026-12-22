@@ -1,6 +1,6 @@
 import { environment } from "@raycast/api";
 import { executeSQL } from "@raycast/utils";
-import { existsSync, readFileSync, statSync } from "fs";
+import { existsSync, statSync } from "fs";
 import { homedir } from "os";
 import { join } from "path";
 import { Counts } from "./keys";
@@ -8,12 +8,9 @@ import { Counts } from "./keys";
 /** Outside Raycast's own folders, so that a year of counts survives reinstalling the extension. */
 export const DATA = join(homedir(), ".local/share/keywrapped");
 export const DB = join(DATA, "counts.db");
-export const LOG = join(DATA, "counter.log");
 export const REPORTS = join(DATA, "reports");
-export const LABEL = "local.keywrapped.counter";
-export const PLIST = join(homedir(), "Library/LaunchAgents", `${LABEL}.plist`);
 
-/** Made by `npm run demo`, so that store screenshots never show anyone's real typing. */
+/** Made by `node ../tools/demo.mjs`, so that store screenshots never show anyone's real typing. */
 const DEMO = join(DATA, "demo.db");
 export const isDemo = () => environment.isDevelopment && existsSync(DEMO);
 
@@ -85,15 +82,4 @@ export function loadYear(year: string): Promise<[KeyRow[], HourRow[]]> {
     query<KeyRow>(`SELECT day, key, n FROM keys WHERE day LIKE '${year}-%'`),
     query<HourRow>(`SELECT day, hour, n FROM hours WHERE day LIKE '${year}-%'`),
   ]);
-}
-
-export type Health = "ok" | "off" | "needs-permission" | "problem";
-
-/** What the background counter last said about itself. */
-export function health(): { state: Health; detail: string } {
-  if (isDemo()) return { state: "ok", detail: "" };
-  if (!existsSync(PLIST)) return { state: "off", detail: "" };
-  const detail = existsSync(LOG) ? (readFileSync(LOG, "utf8").trim().split("\n").pop() ?? "") : "";
-  if (detail.includes("waiting")) return { state: "needs-permission", detail };
-  return { state: detail === "" || detail.includes("listening") ? "ok" : "problem", detail };
 }
