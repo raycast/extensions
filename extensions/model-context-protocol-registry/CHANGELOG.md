@@ -2,7 +2,7 @@
 
 ## [Add SkipCalls MCP Server] - {PR_MERGE_DATE}
 
-- Add SkipCalls to the official registry: review AI phone receptionist calls and transcripts, update the greeting and transfer numbers, book appointments and send texts to callers. Hosted server at https://be.skipcalls.com/mcp with OAuth sign-in, connected through `mcp-remote`. A SkipCalls account is required.
+- Add SkipCalls to the official registry: review AI phone receptionist calls and transcripts, update the greeting and transfer numbers, book appointments and send texts to callers. Hosted server at https://be.skipcalls.com/mcp with OAuth sign-in, connected through `mcp-remote`. A paid SkipCalls plan is required. Monthly Starter has a 7-day free trial that needs a card and becomes a paid subscription unless you cancel before it ends.
 
 ## [Add Plunko MCP Server] - 2026-12-22
 
