@@ -58,6 +58,9 @@ export async function generateTranslation(options: GenerateTranslationOptions): 
           usedTokens = tokens;
         },
       });
+      if (!received.trim()) {
+        throw new Error("The model returned no text");
+      }
       // Count only a successful generation.
       void markUsage(model.key);
       if (usedTokens !== undefined) void addTokens(model.key, usedTokens);

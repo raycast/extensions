@@ -35,7 +35,7 @@ export function TranslateView({ language }: { language?: string }) {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       setCapture({ status: "failed", text: "", error: message });
-      await showToast({ style: Toast.Style.Failure, title: "No text selected" });
+      await showFailureToast(error, { title: "No text selected" });
       return;
     }
 
@@ -98,7 +98,6 @@ export function TranslateView({ language }: { language?: string }) {
     <Detail
       markdown={markdown}
       isLoading={capture.status === "capturing" || (isGenerating && !answer)}
-      navigationTitle="AI Translate"
       actions={
         <ActionPanel>
           {answer ? <Action.CopyToClipboard title="Copy Translation" content={answer} icon={Icon.Clipboard} /> : null}

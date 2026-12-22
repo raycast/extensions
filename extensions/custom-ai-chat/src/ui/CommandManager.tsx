@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Icon, Keyboard, List, useNavigation } from "@raycast/api";
-import { showFailureToast, usePromise } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { loadCommands, updateCommand } from "../storage/commands";
 import type { ManagedCommand } from "../types";
 import { CommandDetail } from "./CommandDetail";
@@ -16,16 +16,7 @@ export function CommandManager() {
   };
 
   const openEdit = (command: ManagedCommand) => {
-    push(
-      <EditCommandForm
-        command={command}
-        onSave={(updated) => {
-          void handleSave(updated).catch((error) => {
-            void showFailureToast(error, { title: "Failed to save command" });
-          });
-        }}
-      />,
-    );
+    push(<EditCommandForm command={command} onSave={handleSave} />);
   };
 
   const renderItem = (command: ManagedCommand) => (
@@ -39,7 +30,7 @@ export function CommandManager() {
           <Action
             title="Edit Command"
             icon={Icon.Pencil}
-            shortcut={Keyboard.Shortcut.Common.Open}
+            shortcut={Keyboard.Shortcut.Common.Edit}
             onAction={() => openEdit(command)}
           />
         </ActionPanel>

@@ -25,8 +25,8 @@ export default async function Command(props: TranslateInPlaceLaunchProps) {
     let appName: string;
     try {
       [original, appName] = await Promise.all([getSelectedText(), getFrontmostApplication().then((app) => app.name)]);
-    } catch {
-      await showToast({ style: Toast.Style.Failure, title: "No text selected" });
+    } catch (error) {
+      await showToast({ style: Toast.Style.Failure, title: "No text selected", message: getErrorMessage(error) });
       return;
     }
     if (!original.trim()) {

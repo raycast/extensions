@@ -2,13 +2,11 @@
 
 ## [Quick Commands and Unified Command Management] - {PR_MERGE_DATE}
 
-- Added AI Translate, a command that translates the selected text with your own model and shows the original above the streaming translation in a detail view
-- Added copy, retry, and cancel actions to the AI Translate result view, so you can reuse the translation or run it again
-- Added an optional target language argument to both AI Translate and AI Translate in Place; when omitted, the configured primary and secondary languages are used
-- Added AI Translate in Place, a no-view command that replaces the selected text in the original app without opening a panel
-- Added a safety check before in-place replacement: the original app and selected text are re-read, and the replacement is cancelled if either changed
-- Added shared settings for the two Translate commands, so changing the languages, prompt, or model in one applies to both
-- Added Manage Commands to configure commands in one place, grouped into Conversation, Panel Commands, and Quick Commands
+- Added AI Translate to translate the selected text with your own model and view the result in a panel
+- Added AI Translate in Place to replace the selected text with its translation directly in the original app
+- Added an optional target language argument to both Translate commands, with shared settings for languages, prompt, and model
+- Added a safety check before in-place replacement so the original text is never overwritten if the selection changes
+- Added Manage Commands to configure all commands in one place
 - Moved Ask AI's Default Layout, Launch Behavior, and Question Launch Behavior from extension preferences into Manage Commands; set them again after updating
 
 ## [View and Model Detail Polish] - 2026-12-22
