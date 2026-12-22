@@ -8,6 +8,18 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "ori-notebook",
+    title: "Ori Notebook",
+    description:
+      "Ori Notebook keeps your notes as Markdown files on your own computer. Connect it and your assistant can find and read pages in the notebooks you choose and name the page each answer came from. It can also save new pages, add to lists, tick tasks, change dates on your Ori calendar, update tables and leave comments. Every change it makes carries its name in Ori and can be undone from the page's history. Pages you mark Discreet, Keep it from AI or Sealed are never shared. Official server run by Ori Notebook. Hosted Streamable HTTP server at https://mcp.orinotebook.com/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), connected through `mcp-remote`. Needs the Ori Notebook desktop app with Ori Sync on for at least one notebook.",
+    icon: "https://www.orinotebook.com/apple-touch-icon.png",
+    homepage: "https://www.orinotebook.com/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.orinotebook.com/mcp"],
+    },
+  },
+  {
     name: "plunko",
     title: "Plunko",
     description:
