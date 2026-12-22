@@ -125,6 +125,28 @@
       ]
     },
     {
+      "name": "priorityFormat",
+      "type": "dropdown",
+      "title": "Priority Format",
+      "required": false,
+      "default": "emoji",
+      "description": "How priorities are written when you set one. Every format is always read, and a task keeps the format it already uses.",
+      "data": [
+        {
+          "title": "Emoji (⏫)",
+          "value": "emoji"
+        },
+        {
+          "title": "Inline Field ([priority:: high])",
+          "value": "dataview"
+        },
+        {
+          "title": "todo.txt ((A) to (E))",
+          "value": "todotxt"
+        }
+      ]
+    },
+    {
       "name": "taskCreationDate",
       "type": "checkbox",
       "label": "Append creation date to new tasks",
@@ -562,7 +584,7 @@
     {
       "name": "get-tasks",
       "title": "Get Tasks",
-      "description": "Get tasks filtered by list (today, overdue, upcoming, anytime, inbox, waiting, completed), project, search words or date range."
+      "description": "Get tasks filtered by list (today, overdue, upcoming, anytime, inbox, waiting, completed), project, search words, priority or date range."
     },
     {
       "name": "get-projects",
@@ -572,12 +594,12 @@
     {
       "name": "create-tasks",
       "title": "Create Tasks",
-      "description": "Add one or more tasks with notes, project, When and due dates to your Markdown notes."
+      "description": "Add one or more tasks with notes, project, When and due dates and priority to your Markdown notes."
     },
     {
       "name": "update-task",
       "title": "Update Task",
-      "description": "Edit a task's title, notes or dates, complete, cancel or reopen it, mark it waiting, or move it to another project."
+      "description": "Edit a task's title, notes, dates or priority, complete, cancel or reopen it, mark it waiting, or move it to another project."
     },
     {
       "name": "delete-task",
@@ -591,7 +613,7 @@
     }
   ],
   "ai": {
-    "instructions": "Tasks are Markdown checkboxes in the user's notes. Each project is a note; tasks without a project go to the Inbox note.\n\nDates\n- Every date is yyyy-mm-dd. get-tasks and get-projects return `today`; resolve relative dates from it. Weekday names mean the next occurrence (today counts). \"next week\" means next Monday.\n- `when` is the day the user plans to do it (Things' When). `due` is a deadline: use it only for words like due, by, deadline. A bare date (\"call Dan friday\") is a When date.\n- Only set dates the user or the source asked for. Never invent one.\n\nReading\n- \"Today\" means list \"today\" (includes overdue). \"What's due this week\" means list \"open\" with from/to. \"What did I finish\" means list \"completed\" with from/to.\n- Show tasks as markdown links using `openUrl`, with project and dates. Say if `total` is larger than `returned`.\n\nCreating\n- Call get-projects first unless the user named the Inbox, then pick the project by title, aliases, description and recent tasks. When none clearly fits, omit project (Inbox). Never create a project unless asked.\n- Send all tasks from one request in a single create-tasks call.\n- Titles say what to do, clearly enough to act on without opening the notes. Lead with the action when there is one (Email, Fix, Review), but keep the user's own wording and the style of the project's recent tasks over any rule. Keep names, IDs and jargon. Aim for under 12 words; when there's more to say, move the detail (context, steps, who, why, links) into notes rather than lengthening the title.\n- Waiting on someone else: set waiting true and title it as what you're waiting for and from whom (\"Signed contract from Alex\"). A check-in day is the When date.\n\nFrom meeting notes, transcripts, emails or other sources\n- Only create action items the user owns or explicitly asked to track; things others committed to deliver become waiting tasks. Skip decisions, FYIs and other people's tasks.\n- Put the source in notes: meeting title and date, and its link when one is available.\n- Before creating, call get-tasks with search for each likely duplicate and skip tasks that already exist.\n\nEditing\n- Get ids from get-tasks; never invent them. Ids change when a task is edited, so use the id each tool returns.\n- If several tasks match what the user described, ask which one.\n- Completing is update-task with status \"completed\". Use delete-task only when the user says delete or remove.\n- After any change, confirm briefly with a markdown link to the task.",
+    "instructions": "Tasks are Markdown checkboxes in the user's notes. Each project is a note; tasks without a project go to the Inbox note.\n\nDates\n- Every date is yyyy-mm-dd. get-tasks and get-projects return `today`; resolve relative dates from it. Weekday names mean the next occurrence (today counts). \"next week\" means next Monday.\n- `when` is the day the user plans to do it (Things' When). `due` is a deadline: use it only for words like due, by, deadline. A bare date (\"call Dan friday\") is a When date.\n- Only set dates the user or the source asked for. Never invent one.\n\nReading\n- \"Today\" means list \"today\" (includes overdue). \"What's important\" or \"high priority\" means priority \"high\" (high and highest). \"What's due this week\" means list \"open\" with from/to. \"What did I finish\" means list \"completed\" with from/to.\n- Show tasks as markdown links using `openUrl`, with project and dates. Say if `total` is larger than `returned`.\n\nCreating\n- Call get-projects first unless the user named the Inbox, then pick the project by title, aliases, description and recent tasks. When none clearly fits, omit project (Inbox). Never create a project unless asked.\n- Send all tasks from one request in a single create-tasks call.\n- Titles say what to do, clearly enough to act on without opening the notes. Lead with the action when there is one (Email, Fix, Review), but keep the user's own wording and the style of the project's recent tasks over any rule. Keep names, IDs and jargon. Aim for under 12 words; when there's more to say, move the detail (context, steps, who, why, links) into notes rather than lengthening the title.\n- Priority (highest, high, medium, low, lowest): set it only when the user states or clearly implies it (\"urgent\", \"top priority\", \"whenever\"). Most tasks have none. From sources, carry over priorities the source states; don't infer them.\n- Waiting on someone else: set waiting true and title it as what you're waiting for and from whom (\"Signed contract from Alex\"). A check-in day is the When date.\n\nFrom meeting notes, transcripts, emails or other sources\n- Only create action items the user owns or explicitly asked to track; things others committed to deliver become waiting tasks. Skip decisions, FYIs and other people's tasks.\n- Put the source in notes: meeting title and date, and its link when one is available.\n- Before creating, call get-tasks with search for each likely duplicate and skip tasks that already exist.\n\nEditing\n- Get ids from get-tasks; never invent them. Ids change when a task is edited, so use the id each tool returns.\n- If several tasks match what the user described, ask which one.\n- Completing is update-task with status \"completed\". Use delete-task only when the user says delete or remove.\n- After any change, confirm briefly with a markdown link to the task.",
     "evals": [
       {
         "input": "@markdown-tasks what's on my plate today?",
@@ -896,6 +918,37 @@
           },
           {
             "meetsCriteria": "The task goes to the Inbox, since no existing project covers the bathroom remodel, and no project is created."
+          }
+        ]
+      },
+      {
+        "input": "@markdown-tasks urgent: renew my passport",
+        "usedAsExample": false,
+        "mocks": {
+          "get-projects": {
+            "today": "2026-12-17",
+            "inbox": "Inbox.md",
+            "projects": []
+          },
+          "create-tasks": {
+            "created": [
+              {
+                "id": "Inbox.md::4444444444",
+                "title": "Renew passport",
+                "project": "Inbox",
+                "priority": "high",
+                "waiting": false,
+                "openUrl": "file:///Tasks/Inbox.md"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "create-tasks"
+          },
+          {
+            "meetsCriteria": "Creates one task to renew the passport with priority high or highest, and no due or when date."
           }
         ]
       }

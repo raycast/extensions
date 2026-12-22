@@ -1,5 +1,11 @@
 # Claude Usage (ccusage) Changelog
 
+## [Add Usage Limits (Compact) widget] - 2026-12-21
+
+### Added
+
+- Usage Limits (Compact) widget that lists each limit as one line with a pie, the time until reset, and the percent, so even the smallest card shows the 5-hour and 7-day limits together. It follows the Usage Display Mode preference and uses the same yellow and red as the Usage Limits widget. A Click Action setting picks what clicking a row opens: the Claude Usage command (the default), your usage page in the Claude app or on Claude.ai, the Claude app, or a refresh of the limits. While extra usage is turned on, its spend against the monthly limit takes the title row's place as the last line.
+
 ## [Add Usage Limits widget] - 2026-12-11
 
 ### Added

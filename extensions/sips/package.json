@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "sips",
   "title": "Image Modification",
-  "description": "Resize, rotate, flip, convert and compress images on your Mac, remove backgrounds, strip EXIF data and apply filters, including WebP and AVIF.",
+  "description": "Resize, rotate, flip, convert and compress images on your Mac, remove backgrounds, strip EXIF data and apply filters, including WebP, AVIF, and JXL.",
   "icon": "command-icon.png",
   "author": "HelloImSteven",
   "contributors": [
@@ -200,6 +200,14 @@
           "label": "JP2",
           "name": "showJP2",
           "description": "Whether to show JP2 as a conversion option",
+          "type": "checkbox",
+          "default": true,
+          "required": false
+        },
+        {
+          "label": "JXL",
+          "name": "showJXL",
+          "description": "Whether to show JXL as a conversion option",
           "type": "checkbox",
           "default": true,
           "required": false
@@ -1118,7 +1126,7 @@
     {
       "title": "Image Operation Settings",
       "name": "useLosslessConversion",
-      "description": "Whether to use lossless conversion when performing operations on WebP and AVIF images.",
+      "description": "Whether to use lossless conversion when performing operations on WebP, AVIF, and JXL images.",
       "label": "Lossless Conversions",
       "type": "checkbox",
       "default": false,

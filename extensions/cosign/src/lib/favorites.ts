@@ -1,14 +1,12 @@
+import { randomUUID } from "node:crypto";
 import { LocalStorage } from "@raycast/api";
 import { callTool } from "./cosign-mcp";
-import { organizationImage } from "./inbox";
 
 export type FavoriteKind = "people" | "organizations";
 
 export interface Favorite {
   kind: FavoriteKind;
   id: string;
-  /** Id that edit_list_entries removes by (the list entry's nominee). */
-  entryId: string;
   name: string;
   imageUrl: string | null;
   subtitle: string | null;
@@ -26,8 +24,14 @@ interface ListSummary {
 }
 
 interface ListEntry {
-  card?: { kind?: string; organizationId?: string; tagline?: string | null } | null;
-  nominee: { nomineeId: string; displayName: string; imageUrl: string | null; displayHandle?: string | null };
+  card?: { tagline: string | null };
+  /** Cosign's name for the entry; it has one of the two ids, by the list's kind. */
+  nominee: {
+    personIdentityId?: string;
+    organizationIdentityId?: string;
+    displayName: string;
+    imageUrl: string | null;
+  };
 }
 
 interface ListDetail {
@@ -68,10 +72,11 @@ async function findList(kind: FavoriteKind, create: boolean): Promise<string | u
   const ids = await readIds();
   if (ids[kind]) return ids[kind];
 
-  const lists = await callTool<ListSummary[]>("find_lists", { request: { action: "mine", args: {} } });
-  let found = lists.find((l) => l.kind === kind && l.titleBody === TITLES[kind])?.listId;
+  const { items } = await callTool<{ items: ListSummary[] }>("find_lists", { request: { action: "mine", args: {} } });
+  let found = items.find((l) => l.kind === kind && l.titleBody === TITLES[kind])?.listId;
   if (!found && create) {
     const made = await callTool<{ listId: string }>("create_list", {
+      idempotencyKey: randomUUID(),
       title: TITLES[kind],
       kind,
       visibility: "private",
@@ -114,17 +119,15 @@ async function readList(kind: FavoriteKind, retried = false): Promise<Favorite[]
     return retried ? [] : readList(kind, true);
   }
   return list.members.flatMap((m): Favorite[] => {
-    const orgId = m.card?.kind === "organization" ? m.card.organizationId : undefined;
-    const entityId = kind === "organizations" ? orgId : m.nominee.nomineeId;
-    if (!entityId) return [];
+    const id = kind === "organizations" ? m.nominee.organizationIdentityId : m.nominee.personIdentityId;
+    if (!id) return [];
     return [
       {
         kind,
-        id: entityId,
-        entryId: m.nominee.nomineeId,
+        id,
         name: m.nominee.displayName,
-        imageUrl: kind === "organizations" ? organizationImage(entityId) : m.nominee.imageUrl,
-        subtitle: kind === "organizations" ? (m.card?.tagline ?? null) : (m.nominee.displayHandle ?? null),
+        imageUrl: m.nominee.imageUrl,
+        subtitle: m.card?.tagline ?? null,
       },
     ];
   });
@@ -166,19 +169,24 @@ export const addFavorite = (kind: FavoriteKind, id: string) =>
     await callTool("edit_list_entries", {
       request: {
         action: "add",
-        args: { listId: list, target: kind === "people" ? { kind, nomineeId: id } : { kind, organizationId: id } },
+        args: {
+          listId: list,
+          target: kind === "people" ? { kind, personIdentityId: id } : { kind, organizationIdentityId: id },
+        },
       },
     });
   });
 
-export const removeFavorite = (favorite: Favorite) =>
-  write(favorite.kind, async () => {
-    const list = await listId(favorite.kind, false);
+export const removeFavorite = ({ kind, id }: Favorite) =>
+  write(kind, async () => {
+    const list = await listId(kind, false);
     if (!list) return;
+    // Adding names the list's kind (plural); editing names the entry's kind (singular).
+    const item =
+      kind === "people"
+        ? { kind: "person", personIdentityId: id }
+        : { kind: "organization", organizationIdentityId: id };
     await callTool("edit_list_entries", {
-      request: {
-        action: "edit",
-        args: { listId: list, item: { kind: "member", nomineeId: favorite.entryId }, change: { operation: "remove" } },
-      },
+      request: { action: "edit", args: { listId: list, item, change: { operation: "remove" } } },
     });
   });
