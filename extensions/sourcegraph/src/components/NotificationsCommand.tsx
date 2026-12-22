@@ -123,6 +123,8 @@ export default function NotificationsCommand({ src }: { src: Sourcegraph }) {
             actions={
               <ActionPanel>
                 <Action.OpenInBrowser url={url} />
+                <Action.CopyToClipboard title="Copy Link" content={url} shortcut={copyShortcut} />
+                <Action title="Refresh" icon={Icon.ArrowClockwise} shortcut={refreshShortcut} onAction={revalidate} />
                 <Action
                   title="Dismiss"
                   icon={Icon.XMarkCircle}
@@ -130,8 +132,6 @@ export default function NotificationsCommand({ src }: { src: Sourcegraph }) {
                   shortcut={deleteShortcut}
                   onAction={() => dismiss(n.id)}
                 />
-                <Action.CopyToClipboard title="Copy Link" content={url} shortcut={copyShortcut} />
-                <Action title="Refresh" icon={Icon.ArrowClockwise} shortcut={refreshShortcut} onAction={revalidate} />
               </ActionPanel>
             }
           />
