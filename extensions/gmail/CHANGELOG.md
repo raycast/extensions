@@ -1,5 +1,10 @@
 # Gmail Changelog
 
+## [Unread Mail Across Labels] - {PR_MERGE_DATE}
+
+- List Unread and Unread Menu now include unread messages that skip the inbox.
+- Choose **Open Unread in Browser** from the menu bar to manage the full unread list in Gmail.
+
 ## [Fix] - 2026-12-18
 
 - Handle missing or blank OAuth Client ID gracefully with an actionable prompt to open extension preferences instead of throwing `clientId is required` during OAuth authorization.
