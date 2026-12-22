@@ -4,7 +4,7 @@ Search, triage and send your Nyxe mail without leaving the keyboard. Grab sign-i
 
 ## Setup
 
-1. In Nyxe, open **Settings → API tokens** and create a token. Keep every permission on unless you want a read-only setup.
+1. In Nyxe, open **Settings → Connected apps → API tokens** and create a token. Keep every permission on unless you want a read-only setup.
 2. Copy the token (it starts with `nyxe_pat_`). You only see it once.
 3. Run any Nyxe Mail command in Raycast and paste the token when asked.
 
@@ -22,7 +22,7 @@ When creating the token you choose what it may do (**Read mail**, **Triage**, **
 | Email Selection to Myself | Sends the selected text (or clipboard) to your own inbox. |
 | Copy My Address | Your address, aliases and team addresses. |
 | Find Contact | Look up people you've had mail from. |
-| Menu Bar Inbox | Unread count and newest mail, refreshed every minute. |
+| Menu Bar Inbox | Unread count and newest mail, refreshed every five minutes and whenever you open it. |
 
 Thread actions in Search Mail and Inbox: open in Nyxe, reply in Nyxe (opens the thread to reply there), archive, mark read or unread, snooze, tag, and copy the sender's address.
 
