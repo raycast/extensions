@@ -1,6 +1,6 @@
 # Google Fonts Changelog
 
-## [2.0: The Whole Catalog] - {PR_MERGE_DATE}
+## [2.0: The Whole Catalog] - 2026-12-22
 
 - Every family on Google Fonts, read live from fonts.google.com: about 1,950 today (up from 1,428), including Instrument Sans, Geist, and Figtree. New families appear without an extension update. Refresh Catalog (⌘R) shows what changed.
 - Search by designer as well as family name. Filter by What's New (added in the last 90 days), by category, or by fonts.google.com's style tags: Feeling, Serif, Script, Appearance, and more. The filter is remembered between launches.
