@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Firmowid MCP Server] - 2026-12-22
+## [Add Firmowid MCP Server] - {PR_MERGE_DATE}
 
 - Add Firmowid to the official registry: issue and read invoices in KSeF, the Polish national e-invoicing system, match bank transfers to invoices, log work time and request leave, for small companies in Poland. Official server run by Firmowid. Hosted Streamable HTTP server at https://firmowid.pl/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Firmowid account is required; the free plan is enough. An invoice is sent to KSeF only after you confirm a preview; other changes, such as logged time, are saved right away.
 
