@@ -1,5 +1,9 @@
 # Replicate Changelog
 
+## [Security Fix] - 2026-12-22
+
+- Stops links to your computer or local network from being fetched when an image is copied to a model or a model's output is saved. Thanks to [kta1kri](https://github.com/sponsors/kta1kri) for reporting it.
+
 ## [Windows support] - 2026-09-29
 
 - Runs on Raycast for Windows as well as macOS

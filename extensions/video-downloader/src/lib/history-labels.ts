@@ -8,6 +8,7 @@ import {
   summarizeItems,
   type Download,
 } from "./download-status.js";
+import { isAudioFile } from "./thumbnail-files.js";
 
 // What Download History says about its rows. Nothing here touches Raycast or the disk.
 
@@ -24,6 +25,17 @@ export function formatTag(status: Download): string | undefined {
       .slice(1)
       .toUpperCase() || undefined
   );
+}
+
+// Whether a download is audio: what was asked for, else its file type, as
+// records from before the medium was stored have none.
+export function isAudioDownload(status: Download): boolean {
+  return downloadMeta(status).medium === "Audio" || isAudioFile(status.outputPath ?? "");
+}
+
+// What opening a finished file opens: a video, unless it's audio.
+export function openTitle(status: Download): "Open Video" | "Open Audio File" {
+  return isAudioDownload(status) ? "Open Audio File" : "Open Video";
 }
 
 export function playlistAccessory(title: string): string {
@@ -104,11 +116,26 @@ function mediaWord(statuses: Download[]): "Audio File" | "Video" {
     : "Video";
 }
 
-export function batchTitle(statuses: Download[]): string {
-  const { done, total } = batchProgress(statuses);
+// The playlist's title when every download is from the same one.
+export function batchPlaylist(statuses: Download[]): string | undefined {
   const [first, ...rest] = statuses.map((status) => downloadMeta(status).playlist);
   const isOnePlaylist = first && rest.every((other) => other?.title === first.title && other.url === first.url);
-  return `${isOnePlaylist ? first.title : plural(total, mediaWord(statuses).toLowerCase())} · ${done} of ${total} downloaded`;
+  return isOnePlaylist ? first.title : undefined;
+}
+
+// The playlist's title, else a count such as "10 videos".
+export function batchName(statuses: Download[]): string {
+  return batchPlaylist(statuses) ?? plural(statuses.length, mediaWord(statuses).toLowerCase());
+}
+
+// The batch a widget asks Download History to show.
+export function launchedBatch(context: { batchId?: unknown } | undefined): string | undefined {
+  return typeof context?.batchId === "string" && context.batchId ? context.batchId : undefined;
+}
+
+export function batchTitle(statuses: Download[]): string {
+  const { done, total } = batchProgress(statuses);
+  return `${batchName(statuses)} · ${done} of ${total} downloaded`;
 }
 
 export function cancelAllQuestion(active: Download[]): { title: string; message: string } {

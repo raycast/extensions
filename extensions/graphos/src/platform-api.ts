@@ -1,4 +1,11 @@
-import { authorize, client, personalApiKey } from "./auth";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { authorize, client, personalApiKey, SIGN_IN_REQUIRED } from "./auth";
+
+const backgroundRequest = new AsyncLocalStorage<true>();
+
+export function withExistingGraphOSSignIn<T>(read: () => Promise<T>): Promise<T> {
+  return backgroundRequest.run(true, read);
+}
 
 const ENDPOINT = "https://api.apollographql.com/api/graphql";
 
@@ -21,14 +28,21 @@ export const GRAPH_API_KEY_ERROR = "Graph API keys aren't supported. Use a Perso
 const AUTH_ERRORS = new Set(["AUTH_ERROR", "UNAUTHENTICATED", "INVALID_API_KEY", "API_KEY_MISSING_OR_INVALID"]);
 
 async function request<T>(body: string): Promise<T | undefined> {
+  const background = backgroundRequest.getStore() === true;
   const response = await fetch(ENDPOINT, {
     method: "POST",
     headers: {
       "content-type": "application/json",
       ...CLIENT_HEADERS,
-      ...(personalApiKey ? { "x-api-key": personalApiKey } : { authorization: `Bearer ${await authorize()}` }),
+      ...(personalApiKey
+        ? { "x-api-key": personalApiKey }
+        : { authorization: `Bearer ${await authorize(!background)}` }),
     },
     body,
+    ...(background ? { redirect: "error", signal: AbortSignal.timeout(12_000) } : {}),
+  }).catch((error: unknown) => {
+    if (background) throw new Error("Could not reach the GraphOS Platform API.");
+    throw error;
   });
 
   if (response.status === 401) {
@@ -39,6 +53,16 @@ async function request<T>(body: string): Promise<T | undefined> {
   const { data, errors } = result ?? {};
   if (errors?.some(({ extensions }) => extensions?.code && AUTH_ERRORS.has(extensions.code))) {
     return undefined;
+  }
+  if (background && (errors?.length || !response.ok)) {
+    const denied =
+      response.status === 403 ||
+      errors?.some(({ extensions }) => /^(FORBIDDEN|ACCESS_DENIED|PERMISSION_DENIED)$/.test(extensions?.code ?? ""));
+    throw new Error(
+      denied
+        ? "You do not have permission to read this data in GraphOS."
+        : "GraphOS could not load this data. Try the same request in Search Graphs for details.",
+    );
   }
   if (errors?.length) {
     throw new Error(errors.map((error) => error.message).join("\n"));
@@ -72,6 +96,8 @@ export async function queryPlatformApi<T>(query: string, variables?: Record<stri
   if (personalApiKey) {
     throw new PreferenceError("GraphOS rejected your Personal API key. Check it in extension preferences.");
   }
+
+  if (backgroundRequest.getStore()) throw new Error(SIGN_IN_REQUIRED);
 
   await client.removeTokens();
   const retry = await request<T>(body);
