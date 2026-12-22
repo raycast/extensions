@@ -1,6 +1,6 @@
 # SoundBar Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-22
 
 - Volume Mixer: every app's volume, mute, equalizer and output, with the Mac's output and the microphone, and a panel with each app's slider
 - Switch Output Device, with several devices at once and the battery of headphones
