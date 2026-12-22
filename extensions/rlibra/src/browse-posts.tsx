@@ -5,12 +5,14 @@ import {
   Icon,
   Image,
   Keyboard,
+  type LaunchProps,
   List,
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { AboutView } from "./components/about";
+import { NotificationsView } from "./components/notifications";
 import {
   type PostLoadMoreResult,
   PostDetailView,
@@ -126,8 +128,32 @@ function formatCount(value: number, width: number): string {
   return toTabularDigits(String(count).padEnd(width, COUNT_PADDING));
 }
 
-export default function BrowsePostsCommand() {
+interface BrowsePostsLaunchContext {
+  shortId?: unknown;
+}
+
+function launchShortId(
+  context: BrowsePostsLaunchContext | undefined,
+): string | undefined {
+  if (typeof context?.shortId !== "string") return undefined;
+  const shortId = context.shortId.trim();
+  return shortId || undefined;
+}
+
+export default function BrowsePostsCommand({
+  launchContext,
+}: LaunchProps<{ launchContext?: BrowsePostsLaunchContext }>) {
   const auth = useAuth();
+  const shortId = launchShortId(launchContext);
+
+  if (shortId) {
+    return <PostDetailView auth={auth} shortId={shortId} />;
+  }
+
+  return <BrowsePostsView auth={auth} />;
+}
+
+function BrowsePostsView({ auth }: { auth: AuthState }) {
   const [feed, setFeed] = useState<Feed>("latest");
   const [searchText, setSearchText] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
@@ -689,6 +715,11 @@ function AccountSection({ auth }: { auth: AuthState }) {
     <ActionPanel.Section title={UI.browse.accountSection}>
       {auth.user ? (
         <>
+          <Action.Push
+            title={UI.notifications.view}
+            icon={Icon.Bell}
+            target={<NotificationsView auth={auth} />}
+          />
           <Action.Push
             title={UI.browse.viewProfile}
             icon={Icon.Person}

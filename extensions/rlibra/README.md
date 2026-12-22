@@ -2,13 +2,13 @@ English | [简体中文](README.zh-CN.md)
 
 # Rlibra
 
-Browse 2Libra, read and write comments, and react or reward content from Raycast.
+Browse 2Libra, manage notifications, read and write comments, and react or reward content from Raycast.
 
 > Rlibra is an independent, unofficial client for 2Libra. It is not affiliated with, endorsed by, or operated by 2Libra.
 
 ## Overview
 
-Rlibra brings 2Libra into Raycast for fast, keyboard-driven reading and interaction. Anonymous browsing works out of the box. Signing in is optional and adds account identity, personalized fields, higher read quotas, comments, reactions, and rewards.
+Rlibra brings 2Libra into Raycast for fast, keyboard-driven reading and interaction. Anonymous browsing works out of the box. Signing in is optional and adds account identity, personalized fields, higher read quotas, notifications, comments, reactions, and rewards.
 
 ## Features
 
@@ -17,6 +17,8 @@ Rlibra brings 2Libra into Raycast for fast, keyboard-driven reading and interact
 - **Full-site search**: enter at least two characters to search 2Libra posts. Results paginate automatically.
 - **Unified details**: read post content and threaded comments in one Markdown detail, including images, emoji shortcodes, author badges, nodes, tags, view counts, and access restrictions.
 - **Comments**: write top-level comments and threaded replies in Markdown, insert 2Libra emoji, and preview before posting.
+- **Notifications**: view unread counts, filter notifications by type or unread status, search notification content, open related posts, and mark one or all notifications as read.
+- **Notification widget**: add **Rlibra Unread** to Raycast Root Search to browse unread notifications directly; select a notification to open its related post, or open the full notification center. It refreshes whenever Raycast opens.
 - **Profile**: signed-in users can open their 2Libra profile to view account details, attributes, introduction, and community counts.
 - **Optional 2Libra sign-in**: authenticate through OAuth 2.0 with PKCE using a local loopback callback. No backend service or client secret is required.
 - **Reactions**: react to posts and comments after signing in. Each action shows its coin cost and requires confirmation.
@@ -25,9 +27,10 @@ Rlibra brings 2Libra into Raycast for fast, keyboard-driven reading and interact
 
 ## Commands
 
-| Command      | Description                                                                                                        |
-| ------------ | ------------------------------------------------------------------------------------------------------------------ |
-| Browse Posts | Browse 2Libra feeds and search results, read and write comments, view your profile, and interact after signing in. |
+| Command       | Description                                                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Browse Posts  | Browse 2Libra feeds and search results, read and write comments, view your profile, and interact after signing in.             |
+| Notifications | View and manage your 2Libra notifications after signing in, including unread counts, filters, search, and mark-as-read actions. |
 
 ## Setup
 
@@ -37,13 +40,14 @@ No API key, client ID, or additional configuration is required.
 2. Clear the search field to browse feeds, or enter at least two characters to search 2Libra.
 3. Select a post to read its content and comments in the unified detail view.
 4. To write a comment, choose **Write Comment**. To reply, react, or reward, open the Action Panel and choose **Interact...**, then select a post or comment.
-5. When signed in, open the account actions and choose **View Profile** to view your 2Libra profile.
+5. When signed in, run **Notifications** or choose **Notifications** from the account actions.
+6. When signed in, open the account actions and choose **View Profile** to view your 2Libra profile.
 
 ### Anonymous and signed-in behavior
 
 - Anonymous browsing uses 2Libra's public read endpoints.
 - Signed-in requests include your Bearer token, which can provide account-specific fields and higher read quotas.
-- Comments, reactions, coin balance checks, rewards, and profile details are available only after signing in.
+- Notifications, comments, reactions, coin balance checks, rewards, and profile details are available only after signing in.
 
 ## Account and OAuth
 
@@ -62,18 +66,27 @@ Rlibra uses a public OAuth 2.0 client with Authorization Code flow and PKCE:
 | --------------- | ---------------------------------------------------------------------------- |
 | `profile`       | Display the signed-in user's identity and profile details.                   |
 | `read`          | Read posts, comments, and user content with authenticated fields and quotas. |
+| `read:me`       | Read your notifications and other private account lists.                     |
+| `read:economy`  | Read your coin balance and related account data.                             |
+| `write:topic`   | Reserved for upcoming post creation and editing.                             |
 | `write:comment` | Publish comments and replies when you submit them.                           |
-| `interact`      | Send or remove reactions on posts and comments.                              |
-| `read:economy`  | Read the current coin balance.                                               |
+| `interact`      | React to, favorite, bookmark, and follow content.                            |
 | `write:economy` | Submit rewards and other coin-spending interactions.                         |
+| `upload`        | Reserved for upcoming image uploads.                                         |
 
-Rlibra does not create posts or run background coin operations. Comments and replies are published only when you submit them.
+All scopes are requested upfront so future features do not require repeated authorization. Rlibra does not create posts, upload images, or run background coin operations. Comments, reactions, rewards, and notifications are user-initiated.
+
+## Notifications
+
+Signed-in users can open the **Notifications** command or choose **Notifications** from the account actions in **Browse Posts**. The list shows unread status and relative time, supports unread and type filters, searches notification content, paginates automatically, and can mark one or all notifications as read. Opening a notification marks it as read and opens the related post when available. Add the **Rlibra Unread** widget in Manage Widgets to browse unread notifications directly in Root Search; select a notification to open its related post, or choose **Open Notifications** to view the full list.
+
+Notifications are fetched only when you open the command, show the widget, or refresh it. Rlibra does not keep a background connection or poll notifications while Raycast is closed.
 
 ## Comments and Replies
 
 Signed-in users can write top-level comments and threaded replies. The composer supports Raycast's Markdown shortcuts, 2Libra emoji shortcodes, and a read-only preview before posting. Replies follow 2Libra's reply levels, and comments closed by the post author cannot be replied to.
 
-Existing sign-in tokens need a new sign-in to grant `write:comment`.
+Existing sign-in tokens need a new sign-in to grant the newly added scopes, including `read:me` and `write:comment`.
 
 ## Interactions and Coin Costs
 
@@ -110,7 +123,7 @@ Daily spending limits are 3,000 coins per user and 20,000 coins per app. Current
 - Keep Raycast and the browser window open until the callback page reports success.
 - The callback server runs only while sign-in is in progress and closes afterward.
 - If authorization times out or is canceled, retry from the Action Panel.
-- If interaction or comment actions are missing after an update, sign out and sign in again so 2Libra issues a token with the current scopes.
+- If notification, interaction, or comment actions are missing after an update, sign out and sign in again so 2Libra issues a token with the current scopes.
 
 ### Network requests fail
 

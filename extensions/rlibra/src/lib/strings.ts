@@ -274,12 +274,82 @@ export const UI = {
     following: "Following",
     followers: "Followers",
   },
+  notifications: {
+    view: "Notifications",
+    navigationTitle: "Notifications",
+    navigationTitleUnread: (count: number) => `Notifications (${count} unread)`,
+    subtitleUnread: (count: number) => `${count} unread`,
+    loading: "Loading notifications...",
+    checkingSignIn: "Checking sign-in status...",
+    signInRequired: "Sign in to 2Libra to view notifications.",
+    signIn: "Sign In to 2Libra",
+    loadFailedTitle: "Failed to Load Notifications",
+    loadFailed: (error: string) =>
+      `**Failed to Load Notifications**\n\n${error}`,
+    searchPlaceholder: "Search notifications (up to 50 characters)...",
+    searchTooLongTitle: "Search Is Too Long",
+    searchTooLongDescription:
+      "Notification search supports up to 50 characters.",
+    filterTooltip: "Filter Notifications",
+    quickFilters: "Quick Filters",
+    typeFilters: "Notification Types",
+    filterAll: "All Notifications",
+    filterUnread: "Unread",
+    noNotifications: "No Notifications",
+    noNotificationsDescription: "There are no notifications to display.",
+    noUnread: "No Unread Notifications",
+    noUnreadDescription: "You're all caught up.",
+    noSearchResults: "No Matching Notifications",
+    noSearchResultsDescription: (query: string) =>
+      `No notifications match "${query}".`,
+    unreadSummary: (count: number) =>
+      count > 0 ? `${count} unread` : "All caught up",
+    unread: "Unread",
+    markRead: "Mark as Read",
+    markAllRead: "Mark All as Read",
+    markingAllRead: "Marking All as Read",
+    allMarkedRead: "All Notifications Marked as Read",
+    noUnreadToast: "No Unread Notifications",
+    markReadFailedTitle: "Failed to Mark as Read",
+    openPost: "Open Post",
+    openProfile: "Open Profile",
+    openLink: "Open Link",
+    copyLink: "Copy Link",
+    loadMore: "Load More",
+    loadMoreFailed: "Failed to Load More",
+    loadingMore: "Loading More...",
+    typeReply: "Reply",
+    typeReplyMention: "Reply + Mention",
+    typeMention: "Mention",
+    typeReaction: "Reaction",
+    typeFavorite: "Favorite",
+    typeCommentPin: "Pinned Comment",
+    typeFollow: "New Follower",
+    typeBadgeUnlocked: "Badge Unlocked",
+    typeLevelUp: "Level Up",
+    typeAttributeUp: "Attribute Up",
+    typeReward: "Reward",
+    typePandora: "Pandora",
+    typeContentCheck: "Content Review",
+    typeSystem: "System",
+    typeOther: "Notification",
+    coinsSigned: (amount: number) => `${amount > 0 ? "+" : ""}${amount} coins`,
+    followedYou: "Followed you",
+  },
+  widgets: {
+    openNotifications: "Open Notifications",
+    signedOutTitle: "Signed Out",
+    signedOutSubtitle: "Sign in to see unread notifications.",
+    loadFailedTitle: "Unable to Load Notifications",
+    openFailedTitle: "Unable to Open Notification",
+    checking: "Loading unread notifications...",
+  },
   about: {
     navigationTitle: (extensionTitle: string) => `About ${extensionTitle}`,
     markdown: (extensionTitle: string, developerName: string) =>
       `# ${extensionTitle}
 
-Browse public 2Libra posts and comments anonymously, or sign in for account identity, personalized fields, higher read quotas, and user-initiated comments, reactions, and rewards.
+Browse public 2Libra posts and comments anonymously, or sign in for account identity, personalized fields, higher read quotas, notifications, comments, reactions, and rewards.
 
 ${extensionTitle} is independently developed and operated by ${developerName}. It is not affiliated with or endorsed by 2Libra.
 
@@ -291,16 +361,19 @@ Sign-in uses the serverless public-client PKCE flow without \`client_secret\`. T
 
 - \`profile\`: Read the signed-in user's public profile for account identity.
 - \`read\`: Read public posts, comments, and user content with a token for higher quotas and personalized fields.
+- \`read:me\`: Read your notifications and other private account lists.
+- \`read:economy\`: Read your coin balance and related account data.
+- \`write:topic\`: Reserved for upcoming post creation and editing.
 - \`write:comment\`: Publish comments and replies when you submit them.
-- \`interact\`: React to posts and comments.
-- \`read:economy\`: Read your coin balance.
+- \`interact\`: React to, favorite, bookmark, and follow content.
 - \`write:economy\`: Submit rewards and other interactions that may change coin balance.
+- \`upload\`: Reserved for upcoming image uploads.
 
 Reactions follow 2Libra's site rules: standard reactions cost 20 coins; thumbs-up and heart reactions cost 45 coins on posts (24 to the author) and 35 coins on comments (16 to the author). Each reaction shows the cost and requires confirmation before submission. Rewards show the current balance; fixed amounts require confirmation before submission, while random rewards are submitted immediately and the success toast shows the exact amount.
 
 Rewards range from 100 to 500 coins, with daily limits of 3,000 coins per user and 20,000 coins per app. You cannot reward your own content or reward the same post or comment more than once.
 
-Users with an existing sign-in token must sign out and sign in again to receive newly added scopes; the application also needs \`write:comment\`, \`interact\`, \`read:economy\`, and \`write:economy\` permissions on 2Libra. You can revoke access at any time from 2Libra's authorized applications page. This version does not create posts or perform any automatic coin operations. Comments and replies are published only when you submit them.`,
+All scopes are requested upfront so future features do not require repeated authorization. Users with an existing sign-in token must sign out and sign in again to receive newly added scopes; the application also needs all listed scopes approved on 2Libra. You can revoke access at any time from 2Libra's authorized applications page. This version does not create posts, upload images, or perform any automatic coin operations. Comments, reactions, rewards, and notifications are user-initiated.`,
   },
   auth: {
     expiredMessage: "Your sign-in has expired. Sign in to 2Libra again.",
@@ -355,6 +428,9 @@ Users with an existing sign-in token must sign out and sign in again to receive 
     invalidComments: "Unexpected comments response format.",
     invalidEmojiMap: "Unexpected emoji mapping response format.",
     invalidBalance: "Unexpected coin balance response format.",
+    invalidNotifications: "Unexpected notifications response format.",
+    invalidNotificationCount:
+      "Unexpected notification unread count response format.",
     unknown: "An unknown error occurred.",
     insufficientScope: (message: string, scopes: string[]) => {
       const base = message.trim().replace(/[.!?。！？]$/, "");

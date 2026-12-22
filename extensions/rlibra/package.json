@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "rlibra",
   "title": "Rlibra",
-  "description": "Browse 2Libra posts and comments, search posts, and write comments or react and reward after signing in.",
+  "description": "Browse 2Libra posts and comments, manage notifications, search posts, and write comments or react and reward after signing in.",
   "icon": "icon.png",
   "author": "Aboceder",
   "platforms": ["macOS", "Windows"],
@@ -13,6 +13,7 @@
     "forum",
     "posts",
     "reader",
+    "notifications",
     "anonymous"
   ],
   "commands": [
@@ -21,6 +22,19 @@
       "title": "Browse Posts",
       "description": "Browse and search 2Libra posts, read comments, and write comments or interact after signing in.",
       "mode": "view"
+    },
+    {
+      "name": "notifications",
+      "title": "Notifications",
+      "description": "View and manage your 2Libra notifications.",
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "unread-notifications",
+      "title": "Rlibra Unread",
+      "description": "Browse unread 2Libra notifications when you open Raycast."
     }
   ],
   "dependencies": {

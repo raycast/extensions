@@ -10,10 +10,11 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   describeActionError,
+  type Emoji,
   type PostDetail as PostDetailData,
   reactToReply,
   reactToTopic,
@@ -32,6 +33,7 @@ import {
   formatRelativeTime,
   reactionSummary,
 } from "../lib/format";
+import { createEmojiLookup, replaceEmojiShortcodes } from "../lib/emojis";
 import {
   hasMyReaction,
   reactionEmojiValues,
@@ -51,6 +53,7 @@ import { RewardForm } from "./reward-form";
 interface InteractionTargetsViewProps {
   auth: AuthState;
   avatarSources: Record<string, string>;
+  emojis: Emoji[];
   post: PostDetailData;
   comments: FlattenedComment[];
   commentsError?: string;
@@ -106,6 +109,7 @@ function commentLabel(
 export function InteractionTargetsView({
   auth,
   avatarSources,
+  emojis,
   post,
   comments,
   commentsError,
@@ -126,6 +130,7 @@ export function InteractionTargetsView({
   const [loadCommentsError, setLoadCommentsError] = useState<string>();
   const commentsRequestId = useRef(0);
   const actionLock = useRef(false);
+  const emojiLookup = useMemo(() => createEmojiLookup(emojis), [emojis]);
 
   useEffect(
     () => () => {
@@ -177,9 +182,15 @@ export function InteractionTargetsView({
 
   const postAuthorIdForPost = postState.author?.id;
   const postNodeId = postState.node?.id;
-  const postTitle = postState.title?.trim() || UI.common.untitled;
+  const postTitle = replaceEmojiShortcodes(
+    postState.title?.trim() || UI.common.untitled,
+    emojiLookup,
+  );
   const postTargetLabel = UI.post.targetLabel(
-    postState.title?.trim() || postState.short_id,
+    replaceEmojiShortcodes(
+      postState.title?.trim() || postState.short_id,
+      emojiLookup,
+    ),
   );
   const isPostSelf = Boolean(auth.user && postAuthorIdForPost === auth.user.id);
   const isAnonymousPost = Boolean(postState.is_anonymous_author);
@@ -647,7 +658,7 @@ export function InteractionTargetsView({
             id={comment.id}
             icon={commentIcon(comment, avatarSources)}
             title={`${isPinned ? "📌 " : ""}${label}`}
-            subtitle={commentPreview(comment)}
+            subtitle={commentPreview(comment, emojiLookup)}
             accessories={[
               ...(commentReactionBadge !== UI.common.none
                 ? [{ text: commentReactionBadge }]
@@ -697,7 +708,12 @@ export function InteractionTargetsView({
                           type: "comment",
                           id: comment.id,
                           label: UI.interactions.targetLabel(label),
-                          content: comment.content?.trim() || undefined,
+                          content: comment.content?.trim()
+                            ? replaceEmojiShortcodes(
+                                comment.content.trim(),
+                                emojiLookup,
+                              )
+                            : undefined,
                         }}
                         path={
                           commentInteractionPath(
@@ -733,7 +749,7 @@ export function InteractionTargetsView({
                             depth: item.depth,
                             floorLabel: floorPath,
                             authorName: comment.author?.username,
-                            preview: commentPreview(comment),
+                            preview: commentPreview(comment, emojiLookup),
                             parentId:
                               item.replyParentId ??
                               comment.parent?.id ??

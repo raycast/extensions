@@ -1,5 +1,6 @@
 import {
   AuthExpiredError,
+  getAuthSessionVersion,
   getValidAccessToken,
   logout,
   refreshAccessToken,
@@ -197,6 +198,117 @@ export interface Emoji {
   keywords?: string[];
 }
 
+export const NOTIFICATION_TYPES = [
+  "reply",
+  "reply_mention",
+  "mention",
+  "reaction",
+  "favorite",
+  "comment_pin",
+  "follow",
+  "badge_unlocked",
+  "level_up",
+  "attribute_up",
+  "get_reward",
+  "pandora",
+  "content_check",
+  "system",
+] as const;
+
+export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+export interface NotificationFromUser {
+  id?: string;
+  username?: string;
+  avatar_url?: string | null;
+  is_pro?: boolean;
+}
+
+export interface NotificationPayload {
+  postId?: string;
+  postShortId?: string;
+  postTitle?: string;
+  postNodeSlug?: string;
+  postSlug?: string;
+  commentId?: string;
+  commentText?: string;
+  commentLevel?: number;
+  target?: string;
+  path?: string;
+  articleTitle?: string;
+  articleLink?: string;
+  reactionType?: string;
+  reactions?: Record<string, number>;
+  relations?: Array<{
+    emoji?: string;
+    username?: string;
+    avatar_url?: string | null;
+    from_user_id?: string;
+    created_at?: string;
+    is_pro?: boolean;
+  }>;
+  amount?: number;
+  rewardType?: string;
+  message?: string;
+  error?: string;
+  event_name?: string;
+  event_title?: string;
+  contentType?: string;
+  contentTitle?: string;
+  badge_name?: string;
+  followerUsername?: string;
+  follower_username?: string;
+  alias_id?: string;
+  alias_name?: string;
+  alias_avatar_url?: string | null;
+  coins?: number;
+  feedUrl?: string;
+  consecutiveFailures?: number;
+  rssFeedId?: string;
+  post_short_id?: string;
+  node_slug?: string;
+  comment_id?: string;
+  related_id?: string;
+  [key: string]: unknown;
+}
+
+export interface NotificationItem {
+  id: string;
+  type: NotificationType | string;
+  payload?: NotificationPayload | null;
+  is_read?: boolean;
+  created_at: string;
+  from_user?: NotificationFromUser | null;
+  emojis?: Record<string, string>;
+  related_id?: string | null;
+  path?: string | null;
+}
+
+export interface NotificationsPage {
+  list: NotificationItem[];
+  total: number;
+  page: number;
+  limit: number;
+  total_pages: number;
+}
+
+export interface NotificationUnreadCount {
+  unread_count: number;
+  badge_unread_count?: number;
+  follow_unread_count?: number;
+  home_unread_count?: number;
+  community_unread_count?: number;
+  watch_content_count?: number;
+}
+
+export interface GetNotificationsOptions {
+  page?: number;
+  limit?: number;
+  type?: NotificationType;
+  unreadOnly?: boolean;
+  keyword?: string;
+}
+
 type AuthMode = "none" | "optional" | "required";
 
 interface RequestOptions {
@@ -239,10 +351,15 @@ async function request<T>(
 ): Promise<T> {
   const url = `${API_BASE}${path}`;
   const authMode = options.auth ?? "optional";
+  const sessionVersion = getAuthSessionVersion();
   let token: string | undefined;
 
   if (authMode !== "none") {
     token = await getValidAccessToken();
+  }
+
+  if (token && getAuthSessionVersion() !== sessionVersion) {
+    throw new AuthExpiredError();
   }
 
   if (authMode === "required" && !token) {
@@ -256,12 +373,22 @@ async function request<T>(
     if (!token) throw error;
 
     if (error instanceof ApiError && error.status === 401) {
+      if (getAuthSessionVersion() !== sessionVersion) {
+        throw error;
+      }
+
       const refreshedToken = await refreshAccessToken();
+      if (getAuthSessionVersion() !== sessionVersion) {
+        throw error;
+      }
 
       try {
         return await fetchApi<T>(url, options.signal, refreshedToken, options);
       } catch (retryError) {
         if (retryError instanceof ApiError && retryError.status === 401) {
+          if (getAuthSessionVersion() !== sessionVersion) {
+            throw retryError;
+          }
           await logout();
           throw new AuthExpiredError();
         }
@@ -514,6 +641,60 @@ export async function getCoinBalance(signal?: AbortSignal): Promise<number> {
     throw new ApiError(UI.api.invalidBalance, 0);
   }
   return result.coins;
+}
+
+export async function getNotifications(
+  options: GetNotificationsOptions = {},
+  signal?: AbortSignal,
+): Promise<NotificationsPage> {
+  const params = new URLSearchParams({
+    page: String(Math.max(1, Math.trunc(options.page ?? 1))),
+    limit: String(Math.min(50, Math.max(1, Math.trunc(options.limit ?? 50)))),
+  });
+  if (options.type) params.set("type", options.type);
+  if (options.unreadOnly) params.set("unread_only", "true");
+  const keyword = options.keyword?.trim();
+  if (keyword) params.set("keyword", keyword);
+
+  const result = await request<NotificationsPage | null>(
+    `/me/notifications?${params.toString()}`,
+    { signal, auth: "required" },
+  );
+  if (!result || !Array.isArray(result.list)) {
+    throw new ApiError(UI.api.invalidNotifications, 0);
+  }
+  return result;
+}
+
+export async function getNotificationUnreadCount(
+  signal?: AbortSignal,
+): Promise<NotificationUnreadCount> {
+  const result = await request<NotificationUnreadCount | null>(
+    "/me/notifications/unread-count",
+    { signal, auth: "required" },
+  );
+  if (
+    !result ||
+    typeof result.unread_count !== "number" ||
+    !Number.isFinite(result.unread_count)
+  ) {
+    throw new ApiError(UI.api.invalidNotificationCount, 0);
+  }
+  return result;
+}
+
+export async function markNotificationsRead(
+  ids?: string[],
+  signal?: AbortSignal,
+): Promise<void> {
+  if (ids && ids.length === 0) return;
+
+  await request<{ ok?: boolean } | null>("/me/notifications/read", {
+    method: "POST",
+    auth: "required",
+    signal,
+    ...(ids ? { body: { id: ids.slice(0, 100) } } : {}),
+  });
 }
 
 export function describeActionError(error: unknown): string {

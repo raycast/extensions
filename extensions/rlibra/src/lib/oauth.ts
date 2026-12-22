@@ -15,10 +15,13 @@ export const OAUTH_CALLBACK_PATH = "/oauth/callback";
 export const OAUTH_SCOPES = [
   "profile",
   "read",
+  "read:me",
+  "read:economy",
+  "write:topic",
   "write:comment",
   "interact",
-  "read:economy",
   "write:economy",
+  "upload",
 ] as const;
 
 const LOGIN_TIMEOUT_MS = 5 * 60 * 1000;
@@ -211,7 +214,6 @@ export async function startLoopbackServer(): Promise<LoopbackServer> {
                 UI.oauth.stateMismatchTitle,
                 UI.oauth.stateMismatchMessage,
               );
-              finish(new Error(UI.oauth.stateMismatchError));
               return;
             }
 
@@ -245,18 +247,17 @@ export async function startLoopbackServer(): Promise<LoopbackServer> {
               UI.oauth.authorizationSuccessMessage,
             );
             finish(undefined, code);
-          } catch (error) {
-            sendHtml(
-              response,
-              500,
-              UI.oauth.authorizationFailedTitle,
-              UI.oauth.callbackFailedMessage,
-            );
-            finish(
-              error instanceof Error
-                ? error
-                : new Error(UI.oauth.callbackFailedError),
-            );
+          } catch {
+            if (!response.headersSent) {
+              sendHtml(
+                response,
+                500,
+                UI.oauth.authorizationFailedTitle,
+                UI.oauth.callbackFailedMessage,
+              );
+            } else if (!response.writableEnded) {
+              response.end();
+            }
           }
         };
 

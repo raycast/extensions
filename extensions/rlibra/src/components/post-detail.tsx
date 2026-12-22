@@ -630,6 +630,7 @@ export function PostDetailView({
               target={
                 <InteractionTargetsView
                   auth={auth}
+                  emojis={emojis}
                   post={post}
                   comments={flattened}
                   commentsLoading={isCommentsLoading}

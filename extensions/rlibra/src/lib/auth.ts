@@ -166,6 +166,10 @@ export async function getValidAccessToken(): Promise<string | undefined> {
   return refreshAccessToken();
 }
 
+export function getAuthSessionVersion(): number {
+  return authSessionVersion;
+}
+
 export async function refreshAccessToken(): Promise<string> {
   if (sessionClearPromise) {
     throw new AuthExpiredError();
