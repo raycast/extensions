@@ -1,6 +1,6 @@
 # Dygma Layer Lens Changelog
 
-## [Initial Release] - {PR_MERGE_DATE}
+## [Initial Release] - 2026-12-22
 
 - Show, hide, or pin the current keyboard layer through Bazecor.
 - Start a timed preview without assigning a key on the keyboard.
