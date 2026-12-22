@@ -1,6 +1,6 @@
 # Kind Words Changelog
 
-## [Kind notes, saving and AI] - {PR_MERGE_DATE}
+## [Kind notes, saving and AI] - 2026-12-22
 
 - New: Write Kind Note. Fill in what happened and get a short note for a teammate, with wording you can shuffle without losing your answers. Occasions: thanks, recognition, encouragement, welcome, goodbye and apologies.
 - New: Saved. Keep the compliments, notes, answers and questions you want to come back to, and paste them again later.
