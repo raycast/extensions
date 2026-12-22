@@ -1,38 +1,62 @@
-import { Action, ActionPanel, Color, Icon, List, getPreferenceValues } from "@raycast/api";
-import { showFailureToast, useFetch } from "@raycast/utils";
-import { Flashcard, strengthLabel } from "./api";
+import { Action, ActionPanel, Color, Icon, List, openExtensionPreferences } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
+import { useEffect, useState } from "react";
+import { Flashcard, strengthLabel, yapkin } from "./api";
 
 type Page = { courseId: string; cards: Flashcard[]; nextCursor: string | null };
 
 const strengthColor = [Color.Red, Color.Orange, Color.Yellow, Color.Green];
 
 export default function Command() {
-  const { apiKey } = getPreferenceValues<Preferences>();
-  const { isLoading, data, pagination } = useFetch(
-    (options) =>
-      `https://api.yapkin.app/v1/flashcards?limit=100${options.cursor ? `&cursor=${encodeURIComponent(options.cursor)}` : ""}`,
-    {
-      headers: { Authorization: `Bearer ${apiKey.trim()}`, Accept: "application/json" },
-      mapResult(result: Page) {
-        return { data: result.cards, hasMore: Boolean(result.nextCursor), cursor: result.nextCursor ?? undefined };
-      },
-      keepPreviousData: true,
-      initialData: [],
-      onError: (error) => {
-        showFailureToast(error, { title: "Couldn't load your flashcards" });
-      },
+  const [searchText, setSearchText] = useState("");
+  const { isLoading, data, error, pagination, revalidate } = usePromise(
+    () => async (options: { page: number; cursor?: string }) => {
+      const cursor = options.cursor ? `&cursor=${encodeURIComponent(options.cursor)}` : "";
+      const result = await yapkin<Page>(`/flashcards?limit=100${cursor}`);
+      return { data: result.cards, hasMore: Boolean(result.nextCursor), cursor: result.nextCursor ?? undefined };
     },
+    [],
+    { failureToastOptions: { title: "Couldn't load your flashcards" } },
   );
 
-  const cards = (data ?? []) as Flashcard[];
+  const cards = data ?? [];
+  const searching = searchText.trim().length > 0;
+  const hasMore = Boolean(pagination?.hasMore) && !error;
+
+  // The list filters the cards it has, so a search needs the rest of the deck loaded too.
+  useEffect(() => {
+    if (searching && hasMore && !isLoading) pagination?.onLoadMore();
+  }, [searching, hasMore, isLoading, pagination]);
 
   return (
-    <List isLoading={isLoading} pagination={pagination} searchBarPlaceholder="Search your flashcards">
-      <List.EmptyView
-        icon={Icon.Bookmark}
-        title="No flashcards yet"
-        description="Save one with the Save Flashcard command."
-      />
+    <List
+      isLoading={isLoading || (searching && hasMore)}
+      pagination={pagination}
+      filtering={true}
+      onSearchTextChange={setSearchText}
+      searchBarPlaceholder="Search your flashcards"
+    >
+      {error ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Couldn't load your flashcards"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
+        />
+      ) : searching ? (
+        <List.EmptyView icon={Icon.MagnifyingGlass} title="No matching flashcards" />
+      ) : (
+        <List.EmptyView
+          icon={Icon.Bookmark}
+          title="No flashcards yet"
+          description="Save one with the Save Flashcard command."
+        />
+      )}
       {cards.map((card) => (
         <List.Item
           key={card.id}

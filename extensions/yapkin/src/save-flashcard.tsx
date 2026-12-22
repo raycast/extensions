@@ -1,7 +1,9 @@
 import { Action, ActionPanel, Form, Icon, Toast, getSelectedText, popToRoot, showToast } from "@raycast/api";
-import { useForm } from "@raycast/utils";
+import { showFailureToast, useForm } from "@raycast/utils";
 import { useEffect } from "react";
 import { Flashcard, yapkin } from "./api";
+
+const suggestKey = process.platform === "win32" ? "Ctrl+M" : "⌘M";
 
 type Values = { text: string; meaning: string; example: string };
 
@@ -23,9 +25,7 @@ export default function Command() {
         toast.message = result.card.text;
         await popToRoot();
       } catch (error) {
-        toast.style = Toast.Style.Failure;
-        toast.title = "Couldn't save";
-        toast.message = error instanceof Error ? error.message : String(error);
+        await showFailureToast(error, { title: "Couldn't save" });
       }
     },
     validation: {
@@ -62,9 +62,7 @@ export default function Command() {
       toast.style = Toast.Style.Success;
       toast.title = result.meaning ? "Meaning added" : "No meaning found";
     } catch (error) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Couldn't get a meaning";
-      toast.message = error instanceof Error ? error.message : String(error);
+      await showFailureToast(error, { title: "Couldn't get a meaning" });
     }
   }
 
@@ -76,7 +74,7 @@ export default function Command() {
           <Action
             title="Suggest Meaning"
             icon={Icon.Wand}
-            shortcut={{ modifiers: ["cmd"], key: "m" }}
+            shortcut={{ macOS: { modifiers: ["cmd"], key: "m" }, Windows: { modifiers: ["ctrl"], key: "m" } }}
             onAction={suggestMeaning}
           />
           <Action.OpenInBrowser title="Open Yapkin" url="https://learn.yapkin.app" />
@@ -86,7 +84,9 @@ export default function Command() {
       <Form.TextField title="Word or Phrase" placeholder="¿Me trae la cuenta, por favor?" {...itemProps.text} />
       <Form.TextField title="Meaning" placeholder="Could you bring me the bill, please?" {...itemProps.meaning} />
       <Form.TextArea title="Example" placeholder="Optional sentence you found it in" {...itemProps.example} />
-      <Form.Description text="Press ⌘M to suggest a meaning. Cards go to the course you're learning now." />
+      <Form.Description
+        text={`Press ${suggestKey} to suggest a meaning. Cards go to the course you're learning now.`}
+      />
     </Form>
   );
 }

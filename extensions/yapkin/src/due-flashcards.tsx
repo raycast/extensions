@@ -1,4 +1,5 @@
-import { open, showHUD, showToast, Toast } from "@raycast/api";
+import { open, showHUD } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { yapkin } from "./api";
 
 export default async function Command() {
@@ -12,10 +13,6 @@ export default async function Command() {
     await showHUD(`${count} flashcard${dueCount === 1 ? "" : "s"} due. Opening Yapkin`);
     await open("https://learn.yapkin.app/practice");
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Couldn't check your flashcards",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Couldn't check your flashcards" });
   }
 }

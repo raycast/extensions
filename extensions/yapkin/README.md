@@ -4,7 +4,7 @@ Save words and phrases to your [Yapkin](https://yapkin.app) language flashcards 
 
 ## Commands
 
-- **Save Flashcard**: select a word or phrase anywhere, run the command and it's filled in. Press ⌘M for a suggested meaning, then save.
+- **Save Flashcard**: select a word or phrase anywhere, run the command and it's filled in. Press ⌘M (Ctrl+M on Windows) for a suggested meaning, then save.
 - **Browse Flashcards**: search your deck and see how well you know each card and when it's next due.
 - **Due Flashcards**: see how many cards are due and open practice in Yapkin.
 
