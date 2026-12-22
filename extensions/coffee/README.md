@@ -141,6 +141,16 @@ macOS lets only the process that blocks sleep stop blocking it, so the first act
 
 The action is missing for processes of other users, including root, for Raycast, and for macOS's own services, which macOS would restart right away. To stop one of those from blocking sleep, turn off the feature it names as the reason, such as Handoff in System Settings.
 
+### 12. **Battery Limit**
+
+On a MacBook, choose a **Battery Limit** to keep Coffee from draining the battery. When the charge falls below the limit, Coffee stops its session, and it doesn't start a new one while the limit applies. If you start Coffee below the limit, it tells you instead of starting. Schedules wait until the limit no longer applies. **Start caffeination when Raycast starts** is skipped until the next time Raycast starts. Turn on **Ignore Battery Limit on power adapter** to let Coffee run below the limit while the power adapter is connected.
+
+Coffee checks the battery about once a minute while the _Caffeinate Status_ or _Caffeinate Status Menu Bar_ command is enabled. Processes that Coffee didn't start keep running. macOS only.
+
+### 13. **Start on Power Adapter**
+
+Turn on **Start caffeination when power adapter is connected** to start an indefinite session whenever you plug in your Mac and Coffee is off. A running session stays as it is. Nothing starts if the adapter was already connected when Raycast started or your Mac went to sleep, or while the Battery Limit applies. Like the Battery Limit, this needs _Caffeinate Status_ or _Caffeinate Status Menu Bar_ enabled and can take about a minute to react. macOS only.
+
 ## Development
 
 Run `npm run check` for the test suite, TypeScript checking, and source/test linting. `npm run lint` additionally runs Raycast's extension validation. The Windows native bridge also requires a Windows-target Rust compilation check; release packaging from macOS requires `cargo-xwin` and the Windows build dependencies.

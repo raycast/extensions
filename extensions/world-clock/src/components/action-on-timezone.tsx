@@ -3,7 +3,8 @@ import { CurrentTime, Timezone } from "../types/types";
 import { ActionToggleDetails } from "./action-toggle-details";
 import { ActionOpenCommandPreferences } from "./action-open-command-preferences";
 import { ActionTimeInfo } from "./action-time-info";
-import { itemLayout } from "../types/preferences";
+import { ActionSwitchView } from "./action-switch-view";
+import { useViewOptions } from "../hooks/useViewOptions";
 import { addTimeZones, calculateDateTimeByTimezone } from "../utils/common-utils";
 import { MutatePromise } from "@raycast/utils";
 
@@ -17,6 +18,7 @@ export function ActionOnTimezone(props: {
   showDetailMutate: MutatePromise<boolean | undefined, boolean | undefined> | undefined;
 }) {
   const { currentTime, starTimezones, timezone, alias, mutate, showDetail, showDetailMutate } = props;
+  const { layout } = useViewOptions();
   return (
     <ActionPanel>
       <ActionTimeInfo currentTime={currentTime} />
@@ -29,7 +31,8 @@ export function ActionOnTimezone(props: {
           await mutate();
         }}
       />
-      {itemLayout === "List" && <ActionToggleDetails showDetail={showDetail} showDetailMutate={showDetailMutate} />}
+      {layout === "List" && <ActionToggleDetails showDetail={showDetail} showDetailMutate={showDetailMutate} />}
+      <ActionSwitchView />
       <ActionOpenCommandPreferences command={true} extension={true} />
     </ActionPanel>
   );

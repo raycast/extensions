@@ -1,0 +1,151 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "bright-data",
+  "title": "Bright Data",
+  "description": "Search Google and Bing, read web pages as Markdown, and get structured data from 1,200+ sites. Requires a Bright Data account and API key.",
+  "icon": "extension-icon.png",
+  "author": "danielsha-brd",
+  "categories": [
+    "Web",
+    "Developer Tools"
+  ],
+  "keywords": [
+    "web search",
+    "scrape",
+    "scraper",
+    "serp",
+    "google",
+    "bing",
+    "markdown",
+    "web data",
+    "unblock"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "search",
+      "title": "Search Web",
+      "subtitle": "Bright Data",
+      "description": "Search Google or Bing and read results as Markdown.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "query",
+          "type": "text",
+          "placeholder": "Query",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "read",
+      "title": "Read Web Page",
+      "subtitle": "Bright Data",
+      "description": "Read any public web page as Markdown.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "url",
+          "type": "text",
+          "placeholder": "URL",
+          "required": true
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "search-web",
+      "title": "Search Web",
+      "description": "Search Google or Bing and return the organic results with title, link and description."
+    },
+    {
+      "name": "read-page",
+      "title": "Read Page",
+      "description": "Read any public web page as Markdown, with Bright Data handling blocks and CAPTCHAs."
+    },
+    {
+      "name": "find-scrapers",
+      "title": "Find Scrapers",
+      "description": "Find Bright Data pre-built scrapers that return structured JSON for a site or data type."
+    },
+    {
+      "name": "run-scraper",
+      "title": "Run Scraper",
+      "description": "Run a Bright Data pre-built scraper on up to 5 URLs and return structured JSON records."
+    },
+    {
+      "name": "get-scraper-results",
+      "title": "Get Scraper Results",
+      "description": "Check a scraper run that is still collecting data and return its records when ready."
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "API Key",
+      "description": "Your Bright Data API key. Create one in Account settings at brightdata.com/cp/setting/users.",
+      "type": "password",
+      "required": true,
+      "placeholder": "Bright Data API key"
+    },
+    {
+      "name": "searchEngine",
+      "title": "Search Engine",
+      "description": "Engine used by Search Web, and by Raycast AI when it doesn't choose one.",
+      "type": "dropdown",
+      "required": false,
+      "default": "google",
+      "data": [
+        {
+          "title": "Google",
+          "value": "google"
+        },
+        {
+          "title": "Bing",
+          "value": "bing"
+        }
+      ]
+    },
+    {
+      "name": "serpZone",
+      "title": "SERP Zone",
+      "description": "Bright Data zone used for searches. Created automatically on first use if it doesn't exist.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "raycast_serp"
+    },
+    {
+      "name": "unlockerZone",
+      "title": "Web Unlocker Zone",
+      "description": "Bright Data zone used to read pages. Created automatically on first use if it doesn't exist.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "raycast_unlocker"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
