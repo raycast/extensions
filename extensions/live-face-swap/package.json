@@ -2,10 +2,9 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "live-face-swap",
   "title": "Live Face Swap",
-  "description": "Browse and favorite webcam portraits, video styles, and virtual outfits. Open a selected preset in Live Face Swap or find one with Raycast AI.",
+  "description": "Browse and save favorite webcam portraits, video styles, and virtual outfits, or find a preset with Raycast AI.",
   "icon": "icon.png",
   "author": "qing_shao",
-  "version": "1.0.0",
   "license": "MIT",
   "platforms": [
     "macOS",
@@ -19,7 +18,6 @@
     {
       "name": "browse-presets",
       "title": "Browse Presets",
-      "subtitle": "Live Face Swap",
       "description": "Search portraits, video styles, and outfits, save favorites, and reopen recent presets in your browser.",
       "keywords": [
         "webcam",
