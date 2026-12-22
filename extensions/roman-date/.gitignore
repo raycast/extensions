@@ -1,0 +1,11 @@
+node_modules
+dist
+raycast-env.d.ts
+.raycast-swift-build
+.DS_Store
+
+generated_images/
+
+# Local previews and development launcher
+/Essai.html
+/Tester-RayCast.command
