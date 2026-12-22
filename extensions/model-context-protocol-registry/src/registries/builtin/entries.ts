@@ -2512,6 +2512,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://worknext.tech/mcp",
   },
   {
+    name: "ganttpro",
+    title: "GanttPRO",
+    description:
+      "Official GanttPRO MCP server: read and update Gantt projects, tasks, dates, dependencies and people. Hosted Streamable HTTP server at https://mcp.ganttpro.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Requires a GanttPRO account; no API key.",
+    icon: "https://cdn.ganttpro.com/statics/media/favicon/android-chrome-512x512.png",
+    homepage: "https://ganttpro.com/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.ganttpro.com/mcp"],
+    },
+    remoteUrl: "https://mcp.ganttpro.com/mcp",
+  },
+  {
     name: "gaugedb",
     title: "GaugeDB",
     description:

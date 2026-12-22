@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add GanttPRO MCP Server] - {PR_MERGE_DATE}
+
+- Add GanttPRO to the official registry: read and update Gantt projects, tasks, dates, dependencies and people. Hosted Streamable HTTP server at https://mcp.ganttpro.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Edge Signals and Pathmint MCP servers] - 2026-12-22
 
 - Add Edge Signals (on-chain and market data for AI agents, with a free `edge_signals_market_pulse` preview tool and optional x402 paid tools from $0.001 USDC on Base) and Pathmint (checks x402 sellers before an agent pays, with a free `pathmint_probe_basic` preview tool and optional x402 paid tools from $0.01 USDC on Base) to the official registry.
