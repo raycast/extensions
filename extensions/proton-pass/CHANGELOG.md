@@ -1,6 +1,6 @@
 # proton-pass Changelog
 
-## [Recently Used and Pinned Items] - {PR_MERGE_DATE}
+## [Recently Used and Pinned Items] - 2026-12-22
 
 - Sort by, and the Sort items by preferences of Browse Items and Get TOTP Code, offer Recently Used, after Most Used: the item used last comes first, whether you used it from Raycast or Proton Pass filled it in (with pass-cli 2.7.1 or later). Items never used come last, by name
 - Items pinned in Proton Pass come first, under Pinned, whatever the order: in All Vaults, a vault, an opened folder and a folder's side panel, and in Get TOTP Code. Logins suggested for the active browser tab stay above them. Items are pinned in Proton Pass, and show as pinned with pass-cli 2.8.1, which the extension downloads
