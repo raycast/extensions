@@ -70,9 +70,12 @@ try {
 
     if ($watcherChanged -and $rpcUp) {
         try {
-            Stop-Aria2Watcher -Paths $paths
             if ([bool]$newSettings['notifications'] -or [bool]$newSettings['autoStopWhenIdle']) {
+                # Watch-Aria2.ps1 reloads notifications and autoStopWhenIdle on each poll,
+                # so keep the running watcher alive to preserve completion/idle state.
                 $null = Start-Aria2Watcher -Paths $paths
+            } else {
+                Stop-Aria2Watcher -Paths $paths
             }
         } catch {
         }

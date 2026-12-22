@@ -1,16 +1,23 @@
 import { Aria2Settings, DEFAULT_SETTINGS } from "./types";
 
-const MIN_SPLIT_SIZE_PATTERN = /^(\d+)([KMG])$/i;
+const SIZE_PATTERN = /^(\d+)([KMG])?$/i;
 const LIMIT_PATTERN = /^(0|[0-9]+[KMG]?)$/i;
 const PROXY_SCHEME_PATTERN = /^[a-z][a-z0-9+.-]*:\/\//i;
 
 function parseSizeBytes(value: string): number | null {
-  const match = MIN_SPLIT_SIZE_PATTERN.exec(value.trim());
+  const match = SIZE_PATTERN.exec(value.trim());
   if (!match) return null;
   const amount = Number.parseInt(match[1], 10);
   if (!Number.isFinite(amount)) return null;
-  const unit = match[2].toUpperCase();
-  const multiplier = unit === "G" ? 1024 ** 3 : unit === "M" ? 1024 ** 2 : 1024;
+  const unit = (match[2] ?? "").toUpperCase();
+  const multiplier =
+    unit === "G"
+      ? 1024 ** 3
+      : unit === "M"
+        ? 1024 ** 2
+        : unit === "K"
+          ? 1024
+          : 1;
   return amount * multiplier;
 }
 

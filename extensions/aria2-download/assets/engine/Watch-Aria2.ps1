@@ -85,6 +85,23 @@ try {
     }
 
     while ($true) {
+        if (Test-Path -LiteralPath $paths.SettingsFile -PathType Leaf) {
+            try {
+                $liveSettings = Read-Aria2Settings -Path $paths.SettingsFile
+                $notificationsEnabled = [bool]$liveSettings['notifications']
+                $autoStopWhenIdle = [bool]$liveSettings['autoStopWhenIdle']
+            } catch {
+                # Keep previous values if settings.json is momentarily unavailable.
+            }
+        }
+        if (-not $notificationsEnabled -and -not $autoStopWhenIdle) {
+            Write-Aria2EngineLog -Paths $paths -Message 'watch: notifications and autoStopWhenIdle disabled; exiting'
+            exit $exitCodes.Success
+        }
+        if (-not $autoStopWhenIdle) {
+            $idlePolls = 0
+        }
+
         if (-not (Test-Aria2RpcAvailable -Port $port -Secret $secret -TimeoutMs 1200)) {
             $consecutiveFailures = $consecutiveFailures + 1
             if ($consecutiveFailures -ge 3) {
