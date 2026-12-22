@@ -1,6 +1,6 @@
 # KeePassXC Extension Changelog
 
-## [2.0.0] - {PR_MERGE_DATE}
+## [2.0.0] - 2026-12-22
 
 ### Added
 
