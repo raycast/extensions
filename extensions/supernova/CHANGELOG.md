@@ -1,9 +1,6 @@
 # Supernova.io Changelog
 
-## [Asset Contrast] - {PR_MERGE_DATE}
-
-- Added contrast to assets in `dark`
-- Modernized to use latest Raycast configuration
+## [Maintenane Release] - {PR_MERGE_DATE}
 
 ## [Initial Release] - 2022-08-25
 
