@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Crawler MCP Server] - {PR_MERGE_DATE}
+## [Add Crawler MCP Server] - 2026-12-22
 
 - Add Crawler to the community registry: code recon for AI agents (a folder map of classes and functions with line numbers, one method with its call sites, or an exact line range in one call). Local stdio server, a native macOS binary installed with Homebrew; one read-only tool, no network access, no API key.
 
