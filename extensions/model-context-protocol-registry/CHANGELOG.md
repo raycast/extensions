@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add AppScend MCP Server] - {PR_MERGE_DATE}
+## [Add AppScend MCP Server] - 2026-12-22
 
 - Add AppScend to the official registry: publish your iOS app from your AI assistant. It checks the app for what Apple would reject, sets up App Store Connect, tests the app in the Simulator and submits. Hosted Streamable HTTP server at https://api.appscend.ai/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Requires an AppScend account (scans are free).
 
