@@ -3,7 +3,10 @@ import { relativeDay, todayKey } from "./domain";
 import { taskFromLine } from "./lib/actions";
 import { api, capitalise, showError } from "./lib/weekboard";
 
-export default async function AddTask({ arguments: args, fallbackText }: LaunchProps<{ arguments: { text: string } }>) {
+export default async function AddTask({
+  arguments: args,
+  fallbackText,
+}: LaunchProps<{ arguments: Arguments.AddTask }>) {
   const today = todayKey();
   const payload = taskFromLine(fallbackText ?? args.text, today);
   if (!payload) {

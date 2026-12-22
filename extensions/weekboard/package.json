@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "weekboard",
   "title": "Weekboard",
-  "description": "See, plan and finish your weekboard tasks, and add new ones in a line.",
+  "description": "See, plan and finish tasks from your self-hosted Weekboard, add new ones in one line, and note points for your next retro. Needs a Weekboard server and an API token.",
   "icon": "icon.png",
   "author": "mathis_beauville",
   "platforms": [
@@ -67,7 +67,7 @@
     {
       "name": "url",
       "title": "Weekboard URL",
-      "description": "Where your weekboard runs.",
+      "description": "Where your Weekboard runs.",
       "type": "textfield",
       "placeholder": "https://weekboard.example.com",
       "required": true
@@ -75,7 +75,7 @@
     {
       "name": "token",
       "title": "API Token",
-      "description": "Create one in weekboard: account menu, API tokens.",
+      "description": "Create one in Weekboard: account menu, API tokens.",
       "type": "password",
       "placeholder": "wbt_...",
       "required": true

@@ -5,7 +5,7 @@ import { api, showError } from "./lib/weekboard";
 export default async function NoteRetroPoint({
   arguments: args,
   fallbackText,
-}: LaunchProps<{ arguments: { text: string } }>) {
+}: LaunchProps<{ arguments: Arguments.NoteRetroPoint }>) {
   const text = (fallbackText ?? args.text).trim();
   if (!text) {
     await showToast({ style: Toast.Style.Failure, title: "The point is empty" });
