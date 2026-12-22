@@ -1,5 +1,5 @@
 import { isMarketsFile, isHolidaysFile } from "./validation";
-import { Cache, getPreferenceValues } from "@raycast/api";
+import { Cache, LocalStorage, getPreferenceValues } from "@raycast/api";
 import { usePromise, useLocalStorage } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 import bundledHolidays from "../../data/holidays.json";
@@ -36,14 +36,15 @@ const loadHolidays = scheduleLoader(cache, "holidays", bundledHolidays as Holida
   download("holidays"),
 );
 
-async function loadSchedules(revision: number) {
-  const [markets, holidays] = await Promise.all([loadMarkets(revision > 0), loadHolidays(revision > 0)]);
+/** Cached schedules, refreshed from GitHub when due (or now, when `force`). */
+export async function loadSchedules(force = false) {
+  const [markets, holidays] = await Promise.all([loadMarkets(force), loadHolidays(force)]);
   return { markets: markets.markets, calendars: holidays.calendars };
 }
 
 export function useMarketData() {
   const [revision, setRevision] = useState(0);
-  const { data, isLoading } = usePromise(loadSchedules, [revision]);
+  const { data, isLoading } = usePromise((r: number) => loadSchedules(r > 0), [revision]);
   return {
     markets: data?.markets ?? (bundledMarkets as MarketsFile).markets,
     calendars: data?.calendars ?? (bundledHolidays as HolidaysFile).calendars,
@@ -52,9 +53,22 @@ export function useMarketData() {
   };
 }
 
+const FAVORITES_KEY = "watchlist";
+
+/** Favorite ids outside React, for background commands. */
+export async function readFavorites(): Promise<string[]> {
+  try {
+    const raw = await LocalStorage.getItem<string>(FAVORITES_KEY);
+    const value: unknown = raw ? JSON.parse(raw) : undefined;
+    return Array.isArray(value) && value.every((id) => typeof id === "string") ? value : DEFAULT_FAVORITES;
+  } catch {
+    return DEFAULT_FAVORITES;
+  }
+}
+
 /** Favorite market ids, in the order they were added. Stored under "watchlist", its original name. */
 export function useFavorites() {
-  const { value, setValue, isLoading } = useLocalStorage<string[]>("watchlist", DEFAULT_FAVORITES);
+  const { value, setValue, isLoading } = useLocalStorage<string[]>(FAVORITES_KEY, DEFAULT_FAVORITES);
   const ids = value ?? DEFAULT_FAVORITES;
 
   return {

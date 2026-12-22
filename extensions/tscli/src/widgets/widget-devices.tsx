@@ -1,47 +1,25 @@
 import { Action, ActionPanel, Clipboard, Icon, LocalStorage, Widget, showHUD } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { launchRecoveryCommand } from "../components/ErrorList";
-import { dataplaneEnabled, getDataplane, peerForDevice } from "../api/surge";
-import { backgroundTtlMs, listDevices, widgetContextKey } from "../api/tscli";
-import { deviceLabel, primaryIp, sortDevices, statusIcon } from "../lib/format";
-import { dataplaneBadge } from "../types";
-
-interface Row {
-  label: string;
-  ip?: string;
-  online: boolean;
-  full: string;
-  /** FR-B9: local (Surge) path badge, only when opt-in is on and peer is live */
-  badge?: string;
-}
-interface DevicesSnapshot {
-  /** epoch ms of the underlying fetch — cadence gate across widget runs (see `load`) */
-  at: number;
-  /** tailnet/self-binding/Surge/cadence fingerprint; a mismatch invalidates the snapshot */
-  ctx: string;
-  errored: boolean;
-  items: Row[];
-}
-
-const SNAPSHOT_KEY = "widget-devices-snapshot";
+import { dataplaneEnabled, getDataplane } from "../api/surge";
+import { listDevices, resolveSelfDevice, widgetContextKey } from "../api/tscli";
+import { selfStatusIcon, statusIcon } from "../lib/format";
+import {
+  buildDeviceRows,
+  DEVICES_SNAPSHOT_KEY as SNAPSHOT_KEY,
+  DevicesSnapshot,
+  WidgetDeviceRow as Row,
+  widgetPullTtlMs,
+} from "../lib/widgetSync";
 
 async function fetchRows(): Promise<{ errored: boolean; items: Row[] }> {
   try {
-    const [devices, dp] = await Promise.all([
-      listDevices({ ttlMs: backgroundTtlMs() }),
+    const [devices, dp, self] = await Promise.all([
+      listDevices({ ttlMs: widgetPullTtlMs() }),
       dataplaneEnabled() ? getDataplane() : Promise.resolve(null),
+      resolveSelfDevice({ ttlMs: widgetPullTtlMs() }),
     ]);
-    const sorted = sortDevices(devices);
-    return {
-      errored: false,
-      items: sorted.slice(0, 12).map((d) => ({
-        label: deviceLabel(d),
-        ip: primaryIp(d),
-        online: d.online,
-        full: d.ips.join(", "),
-        badge: dp ? dataplaneBadge(peerForDevice(dp, d.id, d.name, d.ips)) : undefined,
-      })),
-    };
+    return { errored: false, items: buildDeviceRows(devices, dp, self.device?.id) };
   } catch {
     return { errored: true, items: [] };
   }
@@ -71,7 +49,7 @@ function parseSnapshot(raw?: string): DevicesSnapshot | undefined {
 async function load(): Promise<DevicesSnapshot> {
   const ctx = await widgetContextKey();
   const cached = parseSnapshot(await LocalStorage.getItem<string>(SNAPSHOT_KEY));
-  if (cached && cached.ctx === ctx && Date.now() - cached.at < backgroundTtlMs()) return cached;
+  if (cached && cached.ctx === ctx && Date.now() - cached.at < widgetPullTtlMs()) return cached;
   const fresh: DevicesSnapshot = { at: Date.now(), ctx, ...(await fetchRows()) };
   if (!fresh.errored) await LocalStorage.setItem(SNAPSHOT_KEY, JSON.stringify(fresh));
   return fresh;
@@ -90,7 +68,7 @@ async function load(): Promise<DevicesSnapshot> {
  * persists the last snapshot across runs.
  */
 export default function DevicesWidget() {
-  const { data, isLoading, revalidate } = useCachedPromise(load, []);
+  const { data, isLoading, revalidate } = useCachedPromise(load, []); // gate: widgetPullTtlMs (render tick 1m, pull floored at 2m)
   const { errored, items } = data ?? { errored: false, items: [] as Row[] };
 
   const emptyState = errored
@@ -129,9 +107,9 @@ export default function DevicesWidget() {
           key={it.label}
           id={it.label}
           title={it.label}
-          subtitle={it.online ? (it.badge ? `online · ${it.badge}` : "online") : "offline"}
+          subtitle={`${it.self ? "this machine · " : ""}${it.online ? (it.badge ? `online · ${it.badge}` : "online") : "offline"}`}
           accessories={it.ip ? [{ text: it.ip }] : []}
-          icon={statusIcon(it.online)}
+          icon={it.self ? selfStatusIcon(it.online) : statusIcon(it.online)}
           actions={
             <ActionPanel>
               {it.full && (

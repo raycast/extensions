@@ -1,9 +1,17 @@
 import { Action, ActionPanel, Detail, Icon, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { getDataplane, peerForDevice } from "./api/surge";
-import { getDeviceByNodeId, getDevicePosture, listDeviceInvites, listDevices, listRoutesForDevice } from "./api/tscli";
+import {
+  getDeviceByNodeId,
+  getDevicePosture,
+  listDeviceInvites,
+  listDevices,
+  listRoutesForDevice,
+  resolveSelfDevice,
+} from "./api/tscli";
 import { ErrorList } from "./components/ErrorList";
-import { deviceLabel, deviceStateLabel, relTime, statusIcon } from "./lib/format";
+import { deviceLabel, deviceStateLabel, relTime, selfStatusIcon, statusIcon } from "./lib/format";
+import { syncDevicesWidgetSnapshot } from "./lib/widgetSync";
 import { ApiRecord, dataplaneBadge, Device, DeviceRoute } from "./types";
 
 /**
@@ -12,27 +20,38 @@ import { ApiRecord, dataplaneBadge, Device, DeviceRoute } from "./types";
  * complementing the inline detail in All Devices.
  */
 export default function DeviceDetail() {
-  const { data, isLoading, error, revalidate } = usePromise(() => listDevices(), []);
+  const { data, isLoading, error, revalidate } = usePromise(async () => {
+    const devices = await listDevices();
+    void syncDevicesWidgetSnapshot(); // foreground fetch = widget freshness signal (see lib/widgetSync)
+    return devices;
+  }, []);
   const { data: dp } = usePromise(async () => getDataplane(), []);
+  const { data: self } = usePromise(() => resolveSelfDevice(), []);
   if (error) return <ErrorList error={error} onRetry={() => void revalidate()} originalTitle="Device Detail" />;
 
+  const selfId = self?.device?.id;
   const devices = data ?? [];
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Choose a device…">
       <List.Section title={`Devices · ${devices.length}`}>
         {devices.map((d) => {
           const badge = dp ? dataplaneBadge(peerForDevice(dp, d.id, d.name, d.ips)) : undefined;
+          const isSelf = !!selfId && d.id === selfId;
           return (
             <List.Item
               key={d.id}
               title={deviceLabel(d)}
-              subtitle={`${deviceStateLabel(d)} · ${d.os ?? "?"}`}
+              subtitle={`${isSelf ? "This machine · " : ""}${deviceStateLabel(d)} · ${d.os ?? "?"}`}
               accessories={badge ? [{ text: badge }] : undefined}
-              icon={statusIcon(d.online)}
+              icon={isSelf ? selfStatusIcon(d.online) : statusIcon(d.online)}
               keywords={[d.name, d.hostname, ...d.ips]}
               actions={
                 <ActionPanel>
-                  <Action.Push title="Full Detail" icon={Icon.Eye} target={<RichDevice nodeId={d.id} fallback={d} />} />
+                  <Action.Push
+                    title="Full Detail"
+                    icon={Icon.Eye}
+                    target={<RichDevice nodeId={d.id} fallback={d} selfId={selfId} />}
+                  />
                 </ActionPanel>
               }
             />
@@ -43,7 +62,7 @@ export default function DeviceDetail() {
   );
 }
 
-function RichDevice({ nodeId, fallback }: { nodeId: string; fallback: Device }) {
+function RichDevice({ nodeId, fallback, selfId }: { nodeId: string; fallback: Device; selfId?: string }) {
   const { data, isLoading, error } = usePromise(async () => {
     const [full, posture, routes, dp, invites] = await Promise.all([
       getDeviceByNodeId(nodeId),
@@ -70,6 +89,7 @@ function RichDevice({ nodeId, fallback }: { nodeId: string; fallback: Device }) 
     `# ${deviceLabel(d)}`,
     "",
     "## Identity",
+    selfId ? `- This machine: ${d.id === selfId ? "**yes**" : "no"}` : "",
     `- FQDN: \`${d.name}\``,
     `- Hostname: ${d.hostname}`,
     `- NodeID: \`${d.id}\``,

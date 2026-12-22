@@ -3,21 +3,12 @@ import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 
 import { FxErrorActions } from "./components/fx-error-actions";
-import {
-  defaultWorkingDirectory,
-  FxUsageResponse,
-  FxUsageTotals,
-  getFxPreferences,
-  markdownEscape,
-  runFxJson,
-} from "./lib/fx";
+import { FxUsagePeriod, FxUsageResponse, FxUsageTotals, isFxSignedOut, loadUsage, markdownEscape } from "./lib/fx";
 
-type Period = "24h" | "7d" | "30d";
-
-const PERIOD_LABELS: Record<Period, string> = {
-  "24h": "Last 24 Hours",
+const PERIOD_LABELS: Record<FxUsagePeriod, string> = {
+  today: "Today",
   "7d": "Last 7 Days",
-  "30d": "Last 30 Days",
+  month: "This Month",
 };
 
 function formatNumber(value?: number | null): string {
@@ -54,7 +45,7 @@ function UsageActions({ data, revalidate }: { data: FxUsageResponse; revalidate:
   );
 }
 
-function OverviewDetail({ data, period }: { data: FxUsageResponse; period: Period }) {
+function OverviewDetail({ data, period }: { data: FxUsageResponse; period: FxUsagePeriod }) {
   const totals = data.totals || {};
   const windowStart = data.window_start_ms ? new Date(data.window_start_ms).toLocaleString() : "Unknown";
   const snapshot = data.snapshot_time_ms ? new Date(data.snapshot_time_ms).toLocaleString() : "Unknown";
@@ -136,16 +127,10 @@ function ModelDetail({ model, totals }: { model: string; totals: FxUsageTotals }
 }
 
 export default function Command() {
-  const [period, setPeriod] = useState<Period>("7d");
-  const { fxPath, defaultWorkspace } = getFxPreferences();
-  const { data, error, isLoading, revalidate } = usePromise(
-    async (selectedPeriod: Period) =>
-      runFxJson<FxUsageResponse>(fxPath, ["usage", "--json", "--period", selectedPeriod], {
-        cwd: defaultWorkingDirectory(defaultWorkspace),
-      }),
-    [period],
-    { failureToastOptions: { title: "Could Not Load fx Usage" } },
-  );
+  const [period, setPeriod] = useState<FxUsagePeriod>("7d");
+  const { data, error, isLoading, revalidate } = usePromise(loadUsage, [period], {
+    failureToastOptions: { title: "Could Not Load fx Usage" },
+  });
 
   const totals = data?.totals || {};
   const tokenMetrics = [
@@ -165,16 +150,16 @@ export default function Command() {
       isShowingDetail={Boolean(data)}
       searchBarPlaceholder="Search usage metrics or models…"
       searchBarAccessory={
-        <List.Dropdown tooltip="Usage Period" value={period} onChange={(value) => setPeriod(value as Period)}>
-          <List.Dropdown.Item title="Last 24 Hours" value="24h" />
+        <List.Dropdown tooltip="Usage Period" value={period} onChange={(value) => setPeriod(value as FxUsagePeriod)}>
+          <List.Dropdown.Item title="Today" value="today" />
           <List.Dropdown.Item title="Last 7 Days" value="7d" />
-          <List.Dropdown.Item title="Last 30 Days" value="30d" />
+          <List.Dropdown.Item title="This Month" value="month" />
         </List.Dropdown>
       }
     >
       {error ? (
         <List.EmptyView
-          title="Could Not Load fx Usage"
+          title={isFxSignedOut(error) ? "Signed Out of fx" : "Could Not Load fx Usage"}
           description={error.message}
           icon={{ source: Icon.ExclamationMark, tintColor: Color.Red }}
           actions={<FxErrorActions error={error} retry={revalidate} />}
