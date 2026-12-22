@@ -1,5 +1,9 @@
 # Browser Bookmarks Changelog
 
+## [Fix Missing Zen Bookmarks] - 2026-12-22
+
+- Fixed missing bookmarks when searching while Zen is open
+
 ## [Literal Bookmark Search] - 2026-12-20
 
 - Added a `Literal` option to `Search Strictness` for case-insensitive substring matching with exact titles first ([#10584](https://github.com/raycast/extensions/issues/10584)).

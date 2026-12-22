@@ -2,9 +2,8 @@ import { Alert, Form, Toast, confirmAlert, getPreferenceValues, showToast } from
 import { showFailureToast, useLocalStorage, usePromise } from "@raycast/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { loadModelCatalog, loadModelCatalogSync } from "../config/providers";
-import { createConversation } from "../lib/conversation";
 import { resetProvidersConfig } from "../config/providers-writer";
-import type { CatalogResult, Conversation } from "../types";
+import type { CatalogResult } from "../types";
 import { useChatStream } from "../hooks/useChatStream";
 import { useConnectionTests } from "../hooks/useConnectionTests";
 import { useConversationStore } from "../hooks/useConversationStore";
@@ -78,6 +77,7 @@ export function MainView({ prompt, draftValues }: { prompt: string; draftValues?
     isLoadingSavedConversationId,
     setSavedConversationId,
     launchMode,
+    promptLaunchMode: promptMode,
     isPromptLaunch,
     isSending,
     cancelRef,
@@ -93,8 +93,7 @@ export function MainView({ prompt, draftValues }: { prompt: string; draftValues?
     promoteConversation,
     appendToMessage,
     setMessageResult,
-    selectFromList,
-    prependConversation,
+    selectConversation,
     newConversation,
     deleteConversation,
   } = store;
@@ -162,40 +161,37 @@ export function MainView({ prompt, draftValues }: { prompt: string; draftValues?
 
   const handleSelectionChange = useCallback(
     (id: string) => {
-      selectFromList(id);
+      selectConversation(id);
     },
-    [selectFromList],
+    [selectConversation],
   );
 
   useEffect(() => {
     if (autoSentRef.current || draftValues) {
       return;
     }
+    // The load effect prepares the target (creating and selecting a fresh one
+    // for a "new" prompt launch). Wait for it before sending.
+    if (isLoadingConversations) {
+      return;
+    }
     if (!prompt || !isModelReady) {
       return;
     }
 
-    // Reuse the load-time placeholder empty conversation when present, so a
-    // prompt launch doesn't leave a stray "New Conversation" row behind.
-    // prependConversation moves it to the top and selects it in one update.
-    let target: Conversation;
-    if (promptMode === "new") {
-      target =
-        conversationsSnapshotRef.current.find((conversation) => conversation.messages.length === 0) ??
-        createConversation();
-      prependConversation(target);
-    } else {
-      const selected = conversationsSnapshotRef.current.find(
-        (conversation) => conversation.id === selectedIdSnapshotRef.current,
-      );
-      if (!selected) {
-        return;
-      }
-      target = selected;
+    // The load effect already prepared the target: for "new" it created and
+    // selected a fresh conversation; for "last" it selected the stored one.
+    // Send into the current selection — no prepend here, so Raycast's internal
+    // highlight (captured at first render) never has to follow a new row.
+    const target = conversationsSnapshotRef.current.find(
+      (conversation) => conversation.id === selectedIdSnapshotRef.current,
+    );
+    if (!target) {
+      return;
     }
     autoSentRef.current = true;
     void send(target, prompt);
-  }, [draftValues, isModelReady, prompt, promptMode, send, prependConversation]);
+  }, [draftValues, isModelReady, isLoadingConversations, prompt, send]);
 
   if (draftValues && !draftDismissed) {
     return (
@@ -214,6 +210,15 @@ export function MainView({ prompt, draftValues }: { prompt: string; draftValues?
 
   if (catalog.status !== "ready" || models.length === 0) {
     return <SetupView catalog={catalog} onRetry={() => void revalidate()} onStartOver={() => void startOver()} />;
+  }
+
+  // Wait until history loading finishes before mounting the List. Raycast
+  // captures its internal highlight on List's first render; mounting early with
+  // the sync snapshot makes it latch onto the old row, which it never leaves
+  // even after selectedItemId changes. Returning null here delays that first
+  // render until selectedId already points at the prompt-launch conversation.
+  if (isLoadingConversations) {
+    return null;
   }
 
   // "Last used" mode: wait until the stored view is applied before choosing which view to render.

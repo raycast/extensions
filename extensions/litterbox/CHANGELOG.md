@@ -1,6 +1,11 @@
 # Litterbox Changelog
 
-## [Add Widget] - {PR_MERGE_DATE}
+## [Improve Widget] - 2026-12-22
+
+- Count down the time left in the Active Uploads widget while it is on screen, and drop uploads as they expire.
+- Highlight the time left in orange during an upload’s last hour, replacing the extra clock icon.
+
+## [Add Widget] - 2026-12-11
 
 - Add an **Active Uploads** widget that lists uploads that are still live above Raycast's root search, soonest to expire first.
 

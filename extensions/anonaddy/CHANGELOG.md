@@ -1,5 +1,15 @@
 # Addy Changelog
 
+## [Explain send-from] - 2026-12-22
+
+### Added
+
+- The send-from command now explains how Addy's send-from addresses work and previews the address as you type
+
+### Fixed
+
+- Selected text now prefills the recipient in the send-from command
+- Inactive aliases are no longer offered as senders
 ## [Copy and paste flow] - 2026-12-21
 
 ### Added
