@@ -10,7 +10,15 @@ interface Values {
   intent?: string;
 }
 
-export function ResultView({ result, heading }: { result: TaskResult; heading: string }) {
+export function ResultView({
+  result,
+  heading,
+  isLoading,
+}: {
+  result: TaskResult;
+  heading: string;
+  isLoading?: boolean;
+}) {
   const meta = [
     result.taskId ? `**Task ID:** \`${result.taskId}\`` : "",
     result.status ? `**Status:** ${result.status}` : "",
@@ -20,6 +28,7 @@ export function ResultView({ result, heading }: { result: TaskResult; heading: s
   const markdown = `# ${heading}\n\n${meta}\n\n${result.summary}`;
   return (
     <Detail
+      isLoading={isLoading}
       markdown={markdown}
       actions={
         <ActionPanel>

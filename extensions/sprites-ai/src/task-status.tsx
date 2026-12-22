@@ -9,7 +9,7 @@ function TaskStatus(props: LaunchProps<{ arguments: Arguments.TaskStatus }>) {
   const { data, isLoading, error } = useCachedPromise((id: string) => callTool("task_status", { runId: id }), [runId]);
   if (error) return <Detail markdown={`# Task ${runId}\n\n${error.message}`} />;
   if (!data) return <Detail isLoading={isLoading} markdown="Checking the task with Sprites..." />;
-  return <ResultView result={data} heading={`Task ${runId}`} />;
+  return <ResultView result={data} heading={`Task ${runId}`} isLoading={isLoading} />;
 }
 
 export default withAccessToken(sprites)(TaskStatus);

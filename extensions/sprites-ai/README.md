@@ -2,6 +2,8 @@
 
 [Sprites](https://sprites.ai) is the AI ads agent. It runs, researches and analyzes your Google, Meta, LinkedIn, TikTok, Reddit and Microsoft Ads from plain-language requests, and every change to an ad account waits for your approval.
 
+Sprites is a paid service: it starts with a 7-day trial for $1, then a paid plan. See [pricing](https://www.sprites.ai/pricing).
+
 ## Commands
 
 - **Ask Sprites**: give Sprites any ads or marketing job, for example "pause keywords that spent over $50 last week with no conversions".
