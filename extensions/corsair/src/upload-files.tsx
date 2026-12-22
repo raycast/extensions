@@ -1,26 +1,27 @@
 import { statSync } from "node:fs";
 import { basename } from "node:path";
 
-import { Action, ActionPanel, Clipboard, Form, Icon, Toast, open, showToast } from "@raycast/api";
+import { Action, ActionPanel, Clipboard, Form, Icon, Toast, showToast } from "@raycast/api";
 import { useForm, usePromise, withAccessToken } from "@raycast/utils";
 import { useEffect } from "react";
 
-import { hubLinks } from "./lib/apps";
-import { uploadFiles } from "./lib/corsair";
+import { uploadFile, uploadLink, type UploadedFile } from "./lib/corsair";
 import { finderSelection } from "./lib/finder";
-import { plural, showError } from "./lib/format";
+import { fullDate, plural, showError } from "./lib/format";
 import { corsairAuth } from "./lib/oauth";
 
-type Values = { files: string[]; folder: string };
+type Values = { files: string[] };
+
+/** What to paste into an AI tool or an app: the id Corsair holds the file under, or its place in the repo. */
+const handle = (f: UploadedFile) => f.fileId ?? f.path ?? f.name;
 
 function UploadFiles() {
   const { data: selected, isLoading } = usePromise(finderSelection);
   const { handleSubmit, itemProps, setValue } = useForm<Values>({
     validation: {
       files: (v) => (v && v.length > 0 ? undefined : "Choose at least one file"),
-      folder: (v) => (v && /(^|\/)\.\.(\/|$)/.test(v) ? "Use a folder name, without .." : undefined),
     },
-    async onSubmit({ files, folder }) {
+    async onSubmit({ files }) {
       const paths = files.filter((p) => statSync(p).isFile());
       if (paths.length === 0) {
         await showToast({ style: Toast.Style.Failure, title: "Choose files, not folders" });
@@ -30,20 +31,32 @@ function UploadFiles() {
         style: Toast.Style.Animated,
         title: `Uploading ${plural(paths.length, "file")}`,
       });
+      const uploaded: UploadedFile[] = [];
       try {
-        const saved = await uploadFiles(paths, folder.trim().replace(/^\/+|\/+$/g, "") || undefined);
+        const link = await uploadLink();
+        for (const [i, path] of paths.entries()) {
+          if (paths.length > 1) toast.message = `${i + 1} of ${paths.length}: ${basename(path)}`;
+          uploaded.push(await uploadFile(link, path));
+        }
         toast.style = Toast.Style.Success;
-        toast.title = `Uploaded ${plural(saved.length, "file")} to your Corsair repo`;
-        toast.message = saved.map((f) => f.path).join(", ");
-        toast.primaryAction = {
-          title: `Copy File Path${saved.length > 1 ? "s" : ""}`,
-          onAction: () => Clipboard.copy(saved.map((f) => f.path).join("\n")),
-        };
-        toast.secondaryAction = { title: "Open Corsair", onAction: () => open(hubLinks.home) };
+        toast.title = `Uploaded ${plural(uploaded.length, "file")}`;
+        const until = fullDate(uploaded[0].expiresAt);
+        toast.message = until
+          ? `Give your AI tool the copied file ID. It works until ${until}.`
+          : "Copied its place in your Corsair repo.";
+        await Clipboard.copy(uploaded.map(handle).join("\n"));
         setValue("files", []);
       } catch (err) {
         toast.hide();
-        await showError(err, "Upload failed");
+        // The files before the one that failed are uploaded, so only the rest are left to send again.
+        if (uploaded.length) {
+          await Clipboard.copy(uploaded.map(handle).join("\n"));
+          setValue("files", paths.slice(uploaded.length));
+        }
+        await showError(
+          err,
+          uploaded.length ? `Uploaded ${uploaded.length} of ${paths.length}, then stopped` : "Upload failed",
+        );
       }
     },
   });
@@ -66,12 +79,6 @@ function UploadFiles() {
       {!isLoading && (
         <Form.FilePicker title="Files" allowMultipleSelection canChooseDirectories={false} {...itemProps.files} />
       )}
-      <Form.TextField
-        title="Folder"
-        placeholder="Optional, like contracts/2026"
-        info="The folder under downloads in your Corsair repo. Leave empty for the top level."
-        {...itemProps.folder}
-      />
       <Form.Description
         title=""
         text={
@@ -79,6 +86,10 @@ function UploadFiles() {
             ? `Picked ${plural(initial.length, "file")} from Finder: ${initial.map((p) => basename(p)).join(", ")}`
             : "Select files in Finder before opening this command to have them picked for you."
         }
+      />
+      <Form.Description
+        title=""
+        text="Up to 25 MB each. Corsair holds a file for a day and copies its file ID, which you can give to any AI tool or app connected to Corsair."
       />
     </Form>
   );
