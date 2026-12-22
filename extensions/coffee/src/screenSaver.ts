@@ -66,25 +66,31 @@ function run(argv) {
   return launchVerdict(Number(argv[1]), state) + " " + state.delay;
 }`;
 
-// macOS skips its idle screen saver while any app prevents display sleep, including Coffee's caffeinate -d.
-export const SCREEN_SAVER_WATCHER = `pid=$1 started=$2 uid=$(id -u) armed=1 unknown=0 fresh=60 limit= last=0 slept=0 overran=0 blocked= blocked_for=
-# ps exits 0 without output when it can't read the process table, and 1 both once the PID is gone and when it fails.
+// Returns 0 while $pid is the caffeinate process started at $started, 2 once it's gone, and 1 when that's unknown.
+export const OWNER_CHECK = `# ps exits 0 without output when it can't read the process table, and 1 both once the PID is gone and when it fails.
 owner() {
   lstart=$(ps -p "$pid" -o lstart= 2>/dev/null) || { kill -0 "$pid" 2>/dev/null && return 1; return 2; }
   [ -n "$lstart" ] || return 1
   [ "$(echo $lstart)" = "$started" ] || return 2
-}
+}`;
+
+// Sets $idle to the milliseconds since the last input.
+export const SAMPLE_IDLE = `sample_idle() {
+  value=$(ioreg -c IOHIDSystem -d 4 | awk '/HIDIdleTime/ { printf "%d", $NF / 1000000; exit }')
+  case $value in "" | *[!0-9]*) return 1 ;; esac
+  idle=$value
+}`;
+
+// macOS skips its idle screen saver while any app prevents display sleep, including Coffee's caffeinate -d.
+export const SCREEN_SAVER_WATCHER = `pid=$1 started=$2 uid=$(id -u) armed=1 unknown=0 fresh=60 limit= last=0 slept=0 overran=0 blocked= blocked_for=
+${OWNER_CHECK}
 read_limit() {
   fresh=0
   value=$(osascript -l JavaScript -e "$COFFEE_IDLE_TIME" com.apple.screensaver 2>/dev/null) || return
   case $value in "" | *[!0-9]*) return 1 ;; esac
   limit=$value
 }
-sample_idle() {
-  value=$(ioreg -c IOHIDSystem -d 4 | awk '/HIDIdleTime/ { printf "%d", $NF / 1000000; exit }')
-  case $value in "" | *[!0-9]*) return 1 ;; esac
-  idle=$value
-}
+${SAMPLE_IDLE}
 # HIDIdleTime only falls on input, and otherwise grows at least as much as each requested sleep.
 # A sleep that overran by a whole delay could hide input, so that counts too.
 had_input() {
