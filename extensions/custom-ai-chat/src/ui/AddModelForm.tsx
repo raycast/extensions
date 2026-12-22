@@ -3,7 +3,7 @@ import { FormValidation, showFailureToast, useForm } from "@raycast/utils";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { addModelToProvidersYaml, deriveProviderIdentity } from "../config/providers-writer";
 import { loadModelCatalogSync, normalizeBaseUrl } from "../config/providers";
-import { getKeyOptions, NO_KEY_VALUE, parseKeyValue } from "../lib/api-key-options";
+import { getKeyOptions, NO_KEY_VALUE, UNAVAILABLE_KEY_VALUE, parseKeyValue } from "../lib/api-key-options";
 import { testModelConnection, type ConnectionResult } from "../lib/test-connection";
 import type { ModelRef } from "../types";
 import { ApiKeyFields } from "./ApiKeyFields";
@@ -49,18 +49,33 @@ function resolveAddGroup(baseUrl: string): GroupInfo {
 export function AddModelForm({ onSaved, onDone, initialValues, enableDrafts, navigationTitle }: AddModelFormProps) {
   const { pop } = useNavigation();
   const [baseUrl, setBaseUrl] = useState(typeof initialValues?.baseUrl === "string" ? initialValues.baseUrl : "");
-  const [useExistingKey, setUseExistingKey] = useState(false);
+  const [useExistingKey, setUseExistingKey] = useState(initialValues?.useExistingKey === true);
   const [apiKey, setApiKey] = useState(typeof initialValues?.apiKey === "string" ? initialValues.apiKey : "");
-  const [selectedAlias, setSelectedAlias] = useState(NO_KEY_VALUE);
   const [testResult, setTestResult] = useState<ConnectionResult | null>(null);
   const [isTesting, setIsTesting] = useState(false);
   const testingRef = useRef(false);
 
   const keyOptions = useMemo(() => getKeyOptions(baseUrl), [baseUrl]);
+  const [selectedAlias, setSelectedAlias] = useState(() => {
+    const saved = typeof initialValues?.existingKey === "string" ? initialValues.existingKey : NO_KEY_VALUE;
+    if (saved === NO_KEY_VALUE) {
+      return NO_KEY_VALUE;
+    }
+    return keyOptions.some((option) => option.value === saved) ? saved : UNAVAILABLE_KEY_VALUE;
+  });
   const groupInfo = useMemo(() => resolveAddGroup(baseUrl), [baseUrl]);
 
   useEffect(() => {
-    setSelectedAlias(keyOptions[0]?.value ?? NO_KEY_VALUE);
+    // Keep a restored draft alias only if it is still valid for this Base URL.
+    // NO_KEY_VALUE is an explicit "No API Key" choice — preserve it. A saved
+    // alias that no longer exists becomes UNAVAILABLE_KEY_VALUE (not a key, not
+    // "no key"), so the user must pick again before saving.
+    setSelectedAlias((current) => {
+      if (current === NO_KEY_VALUE || current === UNAVAILABLE_KEY_VALUE) {
+        return current;
+      }
+      return keyOptions.some((option) => option.value === current) ? current : UNAVAILABLE_KEY_VALUE;
+    });
   }, [baseUrl, keyOptions]);
 
   const { handleSubmit, itemProps, values } = useForm<AddModelValues>({
@@ -74,6 +89,14 @@ export function AddModelForm({ onSaved, onDone, initialValues, enableDrafts, nav
       modelId: FormValidation.Required,
     },
     async onSubmit(values) {
+      if (useExistingKey && selectedAlias === UNAVAILABLE_KEY_VALUE) {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: "Select an API key first",
+          message: "The key saved in this draft is no longer available. Pick another key or choose No API Key.",
+        });
+        return false;
+      }
       try {
         const trimmedNewKey = apiKey.trim();
         const source = useExistingKey && selectedAlias !== NO_KEY_VALUE ? parseKeyValue(selectedAlias) : undefined;

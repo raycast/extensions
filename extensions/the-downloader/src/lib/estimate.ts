@@ -55,6 +55,8 @@ export function selectFormats(video: Video, quality: QualityValue, container: st
   const audioOnly = (f: Format) => hasAudio(f) && !hasVideo(f);
   const progressive = (f: Format) => hasVideo(f) && hasAudio(f) && fits(f);
   const avc = (f: Format) => f.vcodec.startsWith("avc1");
+  const unlabelled = (f: Format) =>
+    !f.vcodec && f.acodec !== "none" && f.ext === "mp4" && (cap === undefined || (heightOf(f) ?? 0) <= cap);
 
   const merged = (v?: Format, a?: Format) => (v && a ? [v, a] : undefined);
   const single = (f?: Format) => (f ? [f] : undefined);
@@ -66,6 +68,7 @@ export function selectFormats(video: Video, quality: QualityValue, container: st
         pick(formats, (f) => audioOnly(f) && f.ext === "m4a", best),
       ) ??
       single(pick(formats, (f) => progressive(f) && avc(f), best)) ??
+      single(pick(formats, unlabelled, best)) ??
       merged(pick(formats, videoOnly, best), pick(formats, audioOnly, best)) ??
       single(pick(formats, progressive, best))
     );
