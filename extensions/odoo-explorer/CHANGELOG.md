@@ -1,6 +1,6 @@
 # Odoo Explorer Changelog
 
-## [Variant & contact improvements] - {PR_MERGE_DATE}
+## [Variant & contact improvements] - 2026-12-22
 
 ### Improvements
 
