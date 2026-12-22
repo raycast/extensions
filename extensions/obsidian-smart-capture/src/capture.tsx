@@ -6,6 +6,7 @@ import {
   Color,
   environment,
   Form,
+  getPreferenceValues,
   getSelectedText,
   Icon,
   List,
@@ -18,7 +19,7 @@ import {
 } from "@raycast/api";
 import { runAppleScript } from "@raycast/utils";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { YoutubeTranscript } from "youtube-transcript";
 import AdvancedURIPluginNotInstalled from "./components/Notifications/AdvancedURIPluginNotInstalled";
@@ -28,22 +29,34 @@ import { SUMMARY_PROMPT } from "./utils/constants";
 
 import { urlToMarkdown, useObsidianVaults, vaultPluginCheck } from "./utils/utils";
 
+import { DestinationPicker } from "./components/DestinationPicker";
+import { writeCapture } from "./utils/writeCapture";
+
 export default function Capture() {
   const canAccessAI = environment.canAccess(AI);
   const { ready, vaults: allVaults } = useObsidianVaults();
-  const [vaultsWithPlugin] = vaultPluginCheck(allVaults, "obsidian-advanced-uri");
+  const { openObsidian = true } = getPreferenceValues<{ openObsidian: boolean }>();
+  const vaults = useMemo(
+    () => (openObsidian ? vaultPluginCheck(allVaults, "obsidian-advanced-uri")[0] : allVaults),
+    [allVaults, openObsidian]
+  );
+  const [vaultPath, setVaultPath] = useState<string>();
+  const [folder, setFolder] = useState<string>();
+  const [title, setTitle] = useState("");
+  const activeVault = vaults.find((v) => v.path === vaultPath) ?? vaults[0];
 
-  const [defaultVault, setDefaultVault] = useState<string | undefined>(undefined);
-  const [defaultPath, setDefaultPath] = useState<string | undefined>(undefined);
-
-  LocalStorage.getItem("vault").then((savedVault) => {
-    if (savedVault) setDefaultVault(savedVault.toString());
-  });
-
-  LocalStorage.getItem("path").then((savedPath) => {
-    if (savedPath) setDefaultPath(savedPath.toString());
-    else setDefaultPath("inbox");
-  });
+  useEffect(() => {
+    async function restoreDestination() {
+      const [savedVault, savedPath] = await Promise.all([
+        LocalStorage.getItem<string>("vault"),
+        LocalStorage.getItem<string>("path"),
+      ]);
+      const saved = vaults.find((v) => v.path === savedVault || v.name === savedVault);
+      setVaultPath(saved?.path);
+      setFolder(saved ? savedPath ?? "inbox" : "inbox");
+    }
+    if (ready) restoreDestination().catch(() => setFolder("inbox"));
+  }, [ready, vaults]);
 
   const formatData = (
     content?: string,
@@ -71,26 +84,28 @@ export default function Capture() {
     return data.join("\n\n");
   };
 
-  async function createNewNote({ fileName, content, link, vault, path, highlight }: Form.Values) {
+  async function createNewNote({ fileName, content, link, path, highlight }: Form.Values) {
     try {
-      await LocalStorage.setItem("vault", vault);
-      await LocalStorage.setItem("path", path);
-
-      // Without `mode=append`, Advanced URI only opens a note that already
-      // exists and drops the captured data.
-      const target = `obsidian://advanced-uri?vault=${encodeURIComponent(vault)}&filepath=${encodeURIComponent(
-        path
-      )}/${encodeURIComponent(fileName)}&data=${encodeURIComponent(
-        formatData(content, link, highlight, includePageContents, includeSummary)
-      )}&mode=append`;
-      await open(target);
+      if (!fileName.trim()) throw new Error("Enter a note title.");
+      const data = formatData(content, link, highlight, includePageContents, includeSummary);
+      if (openObsidian) {
+        const destination = [path, fileName].filter(Boolean).map(encodeURIComponent).join("/");
+        const target = `obsidian://advanced-uri?vault=${encodeURIComponent(
+          activeVault.name
+        )}&filepath=${destination}&data=${encodeURIComponent(data)}&mode=append`;
+        await open(target);
+      } else {
+        await writeCapture(activeVault.path, path, fileName, data);
+      }
+      await Promise.allSettled([LocalStorage.setItem("vault", activeVault.path), LocalStorage.setItem("path", path)]);
       popToRoot();
       closeMainWindow();
       showHUD("Note Captured", { clearRootSearch: true });
     } catch (e) {
       showToast({
         style: Toast.Style.Failure,
-        title: "Failed to capture. Try again",
+        title: "Failed to capture",
+        message: e instanceof Error ? e.message : String(e),
       });
     }
   }
@@ -203,18 +218,31 @@ export default function Capture() {
     }
   }, [selectedText, selectedResource, pageContent]);
 
-  if (!ready) {
+  if (!ready || folder === undefined) {
     return <List isLoading={true}></List>;
   } else if (allVaults.length === 0) {
     return <NoVaultFoundMessage />;
-  } else if (vaultsWithPlugin.length === 0) {
+  } else if (vaults.length === 0) {
     return <AdvancedURIPluginNotInstalled />;
-  } else if (vaultsWithPlugin.length >= 1) {
+  } else {
     return (
       <Form
         actions={
           <ActionPanel>
             <Action.SubmitForm title="Capture" onSubmit={createNewNote} />
+            <Action.Push
+              title="Choose Note or Folder"
+              icon={Icon.Folder}
+              target={
+                <DestinationPicker
+                  vaultPath={activeVault.path}
+                  onSelect={(path, note) => {
+                    setFolder(path);
+                    if (note !== undefined) setTitle(note);
+                  }}
+                />
+              }
+            />
             <Action
               title="Clear Capture"
               shortcut={{ modifiers: ["opt"], key: "backspace" }}
@@ -231,23 +259,37 @@ export default function Capture() {
           </ActionPanel>
         }
       >
-        {ready && vaultsWithPlugin.length >= 1 && (
-          <Form.Dropdown id="vault" title="Vault" defaultValue={defaultVault}>
-            {vaultsWithPlugin.map((vault) => (
-              <Form.Dropdown.Item key={vault.key} value={vault.name} title={vault.name} icon="🧳" />
-            ))}
-          </Form.Dropdown>
-        )}
-        {ready && (
-          <Form.TextField
-            id="path"
-            title="Storage Path"
-            defaultValue={defaultPath}
-            info="Path where newly captured notes will be saved"
-          />
-        )}
-
-        <Form.TextField title="Title" id="fileName" placeholder="Title for the resource" autoFocus />
+        <Form.Dropdown
+          id="vault"
+          title="Vault"
+          value={activeVault.path}
+          onChange={(value) => {
+            if (value !== activeVault.path) {
+              setVaultPath(value);
+              setFolder("");
+              setTitle("");
+            }
+          }}
+        >
+          {vaults.map((vault) => (
+            <Form.Dropdown.Item key={vault.key} value={vault.path} title={vault.name} icon="🧳" />
+          ))}
+        </Form.Dropdown>
+        <Form.TextField
+          id="path"
+          title="Storage Path"
+          value={folder}
+          onChange={setFolder}
+          info="Leave empty for the vault root or use Choose Note or Folder in Actions."
+        />
+        <Form.TextField
+          title="Title"
+          id="fileName"
+          value={title}
+          onChange={setTitle}
+          placeholder="Title for the resource"
+          autoFocus
+        />
 
         {selectedText && (
           <Form.Checkbox

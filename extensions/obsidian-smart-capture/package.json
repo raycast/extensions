@@ -17,7 +17,18 @@
       "name": "capture",
       "title": "Obsidian Smart Capture",
       "description": "Capture whats on your screen into obsidian",
-      "mode": "view"
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "openObsidian",
+          "type": "checkbox",
+          "title": "Open Obsidian After Capture",
+          "label": "Open Obsidian after capture",
+          "description": "Use Advanced URI to capture in Obsidian. Disable to write directly to local Markdown files without launching Obsidian.",
+          "required": false,
+          "default": true
+        }
+      ]
     }
   ],
   "dependencies": {
