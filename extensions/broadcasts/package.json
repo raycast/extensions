@@ -1,0 +1,64 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "broadcasts",
+  "title": "Broadcasts",
+  "description": "Play saved radio stations and control Broadcasts.",
+  "icon": "broadcasts.png",
+  "author": "dannyism",
+  "platforms": [
+    "macOS"
+  ],
+  "license": "MIT",
+  "categories": [
+    "Media"
+  ],
+  "commands": [
+    {
+      "name": "play-station",
+      "title": "Play Station",
+      "subtitle": "Broadcasts",
+      "description": "Search and play saved stations",
+      "mode": "view"
+    },
+    {
+      "name": "play-pause",
+      "title": "Play/Pause",
+      "subtitle": "Broadcasts",
+      "description": "Toggle radio playback",
+      "mode": "no-view"
+    },
+    {
+      "name": "set-volume",
+      "title": "Set Volume",
+      "subtitle": "Broadcasts",
+      "description": "Set Broadcasts volume from 0 to 100",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "volume",
+          "placeholder": "Volume (0–100)",
+          "type": "text",
+          "required": true
+        }
+      ]
+    }
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.18.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9"
+  }
+}
