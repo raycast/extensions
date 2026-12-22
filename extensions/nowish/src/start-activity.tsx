@@ -13,7 +13,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import {
   CliError,
   clock,
@@ -24,14 +24,14 @@ import {
   openSettings,
   resolveCliPath,
   startActivity,
-  stopTiming,
-  type Current,
+  stopAndDescribe,
 } from "./cli";
 import { NOW_ID, buildView, wasAlreadyRunning, type Row } from "./list";
 
-type Prefs = { cliPath?: string };
-
-const STOP_SHORTCUT: Keyboard.Shortcut = { modifiers: ["cmd", "shift"], key: "s" };
+const STOP_SHORTCUT: Keyboard.Shortcut = {
+  macOS: { modifiers: ["cmd", "shift"], key: "s" },
+  Windows: { modifiers: ["ctrl", "shift"], key: "s" },
+};
 
 /** Ticks once a second, so the running time moves. */
 function useNow(): number {
@@ -69,7 +69,7 @@ function Problem(props: { error: Error; cli: string; onRetry: () => void }) {
       await openSettings(props.cli);
       await showHUD("Opened Nowish settings");
     } catch (e) {
-      await showToast({ style: Toast.Style.Failure, title: "Couldn't open Nowish", message: errorText(e) });
+      await showFailureToast(e, { title: "Couldn't open Nowish" });
     }
   }
 
@@ -97,14 +97,20 @@ function Problem(props: { error: Error; cli: string; onRetry: () => void }) {
   );
 }
 
-export default function StartActivity(props: LaunchProps<{ arguments: { activity?: string } }>) {
-  const cli = resolveCliPath(getPreferenceValues<Prefs>().cliPath);
-  const argument = props.arguments?.activity?.trim() ?? "";
+export default function StartActivity(props: LaunchProps<{ arguments: Arguments.StartActivity }>) {
+  const cli = resolveCliPath(getPreferenceValues<Preferences>().cliPath);
+  const argument = (props.arguments?.activity ?? "").trim();
   const [text, setText] = useState(argument || props.fallbackText || "");
   const [starting, setStarting] = useState(!!argument);
   const now = useNow();
 
   const status = usePromise(async (path: string) => ({ status: await getStatus(path), at: Date.now() }), [cli]);
+  // Keep the Now row honest if the activity is stopped or switched elsewhere.
+  const revalidateStatus = status.revalidate;
+  useEffect(() => {
+    const timer = setInterval(revalidateStatus, 5000);
+    return () => clearInterval(timer);
+  }, [revalidateStatus]);
   const suggestions = usePromise((path: string, input: string) => getSuggestions(path, input), [cli, text], {
     // Wait for status so a cold start launches Nowish once, not from two processes at once.
     execute: !!status.data,
@@ -136,13 +142,12 @@ export default function StartActivity(props: LaunchProps<{ arguments: { activity
     void start(argument);
   }, []);
 
-  async function stop(current: Current, ranMs: number | null) {
+  async function stop() {
     try {
-      await stopTiming(cli);
-      await showHUD(`Stopped: ${label(current)}${ranMs !== null ? ` · ${clock(ranMs)}` : ""}`);
+      await showHUD(await stopAndDescribe(cli));
       await popToRoot({ clearSearchBar: true });
     } catch (e) {
-      await showToast({ style: Toast.Style.Failure, title: "Couldn't stop", message: errorText(e) });
+      await showFailureToast(e, { title: "Couldn't stop" });
     }
   }
 
@@ -151,15 +156,8 @@ export default function StartActivity(props: LaunchProps<{ arguments: { activity
   const ran = status.data ? elapsed(status.data.status, status.data.at, now) : null;
   const view = buildView(text, current, suggestions.data ?? [], suggestions.data !== undefined);
 
-  const stopAction = (secondary: boolean) =>
-    current && (
-      <Action
-        title="Stop Timing"
-        icon={Icon.Stop}
-        shortcut={secondary ? STOP_SHORTCUT : undefined}
-        onAction={() => stop(current, ran)}
-      />
-    );
+  const stopAction = () =>
+    current && <Action title="Stop Timing" icon={Icon.Stop} shortcut={STOP_SHORTCUT} onAction={stop} />;
 
   function actions(row: Row) {
     if (row.kind === "tag") {
@@ -167,7 +165,7 @@ export default function StartActivity(props: LaunchProps<{ arguments: { activity
       return (
         <ActionPanel>
           <Action title="Use Tag" icon={Icon.Tag} onAction={() => setText(row.value)} />
-          {stopAction(true)}
+          {stopAction()}
         </ActionPanel>
       );
     }
@@ -177,7 +175,7 @@ export default function StartActivity(props: LaunchProps<{ arguments: { activity
         {row.kind !== "start" && (
           <Action title="Edit Before Starting" icon={Icon.Pencil} onAction={() => setText(row.value)} />
         )}
-        {stopAction(true)}
+        {stopAction()}
       </ActionPanel>
     );
   }
@@ -205,7 +203,7 @@ export default function StartActivity(props: LaunchProps<{ arguments: { activity
 
   return (
     <List
-      isLoading={starting || status.isLoading || suggestions.isLoading}
+      isLoading={starting || (status.isLoading && !status.data) || suggestions.isLoading}
       filtering={false}
       throttle
       searchText={text}
@@ -231,7 +229,7 @@ export default function StartActivity(props: LaunchProps<{ arguments: { activity
                 icon={Icon.Clock}
                 title={label(current)}
                 accessories={ran !== null ? [{ text: clock(ran) }] : []}
-                actions={<ActionPanel>{stopAction(false)}</ActionPanel>}
+                actions={<ActionPanel>{stopAction()}</ActionPanel>}
               />
             </List.Section>
           )}

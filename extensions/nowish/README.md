@@ -7,7 +7,7 @@ Tell Nowish what you're doing now without opening its window. Start or switch an
 **Start Activity** shows what Nowish is timing, then the lines of your note and your recent activities, the same candidates as Nowish's own quick input. Type to filter or to write something new, add `#tags` as you like, and press Enter to start it. Starting an activity switches from the one that was running.
 
 - Start straight from the Raycast root search with the optional argument: type Start Activity, press Tab, write `Write the report #writing` and press Enter.
-- Press Cmd Shift S on any row to stop timing.
+- Press Cmd Shift S (Ctrl Shift S on Windows) on any row to stop timing.
 - Opening the command never stops the timer by accident: Enter starts the first note line or recent activity, and Stop Timing is only the default action on the "Now" row.
 
 **Stop Timing** stops the running activity and shows how long it ran.

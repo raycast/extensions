@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "nowish",
   "title": "Nowish",
-  "description": "Tell Nowish what you're doing now, or stop timing, without opening its window.",
+  "description": "Tell Nowish what you're doing now, or stop timing, without opening its window. Requires the Nowish app.",
   "icon": "icon.png",
   "author": "jielim36",
   "categories": [
@@ -79,7 +79,6 @@
     "dev": "ray develop",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
-    "test": "node --test \"test/*.test.ts\"",
     "publish": "npx @raycast/api@latest publish"
   }
 }

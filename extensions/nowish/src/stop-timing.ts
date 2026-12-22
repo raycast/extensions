@@ -1,20 +1,11 @@
 import { getPreferenceValues, showHUD } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { clock, getStatus, label, resolveCliPath, stopTiming } from "./cli";
-
-type Prefs = { cliPath?: string };
+import { resolveCliPath, stopAndDescribe } from "./cli";
 
 export default async function StopTiming() {
-  const cli = resolveCliPath(getPreferenceValues<Prefs>().cliPath);
+  const cli = resolveCliPath(getPreferenceValues<Preferences>().cliPath);
   try {
-    const status = await getStatus(cli);
-    const current = status.current;
-    if (!current) {
-      await showHUD("Not timing");
-      return;
-    }
-    await stopTiming(cli);
-    await showHUD(`Stopped: ${label(current)} · ${clock(status.now_ms - current.started_at)}`);
+    await showHUD(await stopAndDescribe(cli));
   } catch (e) {
     await showFailureToast(e, { title: "Couldn't stop" });
   }

@@ -126,3 +126,12 @@ export async function stopTiming(path: string): Promise<void> {
 export async function openSettings(path: string): Promise<void> {
   await run(path, ["settings"]);
 }
+
+/** Reads fresh status, stops whatever is running and says what it was. */
+export async function stopAndDescribe(cli: string): Promise<string> {
+  const status = await getStatus(cli);
+  const current = status.current;
+  if (!current) return "Not timing";
+  await stopTiming(cli);
+  return `Stopped: ${label(current)} · ${clock(status.now_ms - current.started_at)}`;
+}
