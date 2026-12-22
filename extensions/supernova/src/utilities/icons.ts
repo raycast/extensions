@@ -8,7 +8,7 @@
 // --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- ---
 // MARK: - Imports
 
-import { Color, environment, Image } from "@raycast/api"
+import { Image } from "@raycast/api"
 import { ColorToken, Component, ComponentPropertyLinkElementType, ComponentPropertyType, DesignComponent, TokenType } from "@supernovaio/supernova-sdk"
 import { ColorTokenValue } from "@supernovaio/supernova-sdk/build/Typescript/src/model/tokens/SDKTokenValue"
 import tinycolor from "tinycolor2"
