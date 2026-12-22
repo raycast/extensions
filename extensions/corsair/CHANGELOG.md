@@ -1,6 +1,6 @@
 # Corsair Changelog
 
-## [Fix Search, Browse Actions and Uploads] - {PR_MERGE_DATE}
+## [Fix Search, Browse Actions and Uploads] - 2026-12-22
 
 - Search Corsair and the Search Records mention search work again. Corsair changed the shape of its results, and the extension failed whenever a search found something.
 - Search shows where a record is, like a Slack channel or a GitHub repository, and whether an issue is open. Open in App and Copy Link fetch the link when you use them. Slack messages have no link, so Enter opens the full record.
