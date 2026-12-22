@@ -11,7 +11,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "mypropedge",
     title: "MyPropEdge",
     description:
-      "Research prop-firm challenge rules before paying an evaluation fee: compare fees, payout costs, drawdowns, refunds, consistency rules, reset times, minimum trading days, and pass-risk scenarios across tracked plans. Official server run by Tickwire Labs. Hosted Streamable HTTP server at https://edge.mypropguard.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Public read-only research tools need no account or API key; optional OAuth or a Bearer API key unlocks private library and validation features. It does not execute trades or provide financial advice.",
+      "Research prop-firm challenge rules before paying an evaluation fee: compare fees, payout costs, drawdowns, refunds, consistency rules, reset times, minimum trading days, and pass-risk scenarios across tracked plans. Official server run by Tickwire Labs. Hosted Streamable HTTP server at https://edge.mypropguard.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Public read-only research tools need no account or API key. OAuth or a Bearer API key unlocks private library and validation features; the free workspace includes 10 private studies a month, and paid plans start at $19 monthly. It does not execute trades or provide financial advice.",
     icon: "https://edge.mypropguard.io/icon.png",
     homepage: "https://edge.mypropguard.io/ai",
     configuration: {
