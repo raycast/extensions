@@ -9,6 +9,10 @@ type Input = {
   list?: string;
   /** Set to true to move the capture out of its list back to the Inbox. */
   clearList?: boolean;
+  /** The new start date (reminder) as an ISO 8601 date and time with a time zone offset, e.g. 2026-10-23T09:00:00+02:00. */
+  startDate?: string;
+  /** Set to true to remove the capture's start date. */
+  clearStartDate?: boolean;
 };
 
 export default async function (input: Input) {
@@ -16,5 +20,7 @@ export default async function (input: Input) {
     content: input.content,
     list: input.list,
     clearList: input.clearList,
+    startDate: input.startDate,
+    clearStartDate: input.clearStartDate,
   });
 }
