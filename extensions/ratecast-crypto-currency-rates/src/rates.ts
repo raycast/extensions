@@ -44,6 +44,7 @@ interface CoinGeckoMarketRow {
   symbol: string;
   name: string;
   current_price: number | null;
+  last_updated?: string | null;
   price_change_percentage_24h: number | null;
   sparkline_in_7d?: {
     price?: number[];
@@ -200,7 +201,7 @@ function buildQuote(params: {
 function extractYahooTimedPoints(
   payload: YahooChartResponse,
   windowMs: number,
-): { spot: number | null; points: TimedPoint[] } {
+): { spot: number | null; spotTime?: number; points: TimedPoint[] } {
   const result = payload.chart?.result?.[0];
   const timestamps = result?.timestamp ?? [];
   const closes = result?.indicators?.quote?.[0]?.close ?? [];
@@ -219,12 +220,12 @@ function extractYahooTimedPoints(
   const trimmed = allPoints.filter((point) => point.time >= cutoff);
   const points = trimmed.length >= 2 ? trimmed : allPoints;
   const metaSpot = result?.meta?.regularMarketPrice;
-  const spot =
-    typeof metaSpot === "number" && Number.isFinite(metaSpot) && metaSpot > 0
-      ? metaSpot
-      : (points[points.length - 1]?.value ?? null);
-
-  return { spot, points };
+  if (typeof metaSpot === "number" && Number.isFinite(metaSpot) && metaSpot > 0) {
+    const time = result?.meta?.regularMarketTime;
+    return { spot: metaSpot, spotTime: typeof time === "number" ? time * 1000 : undefined, points };
+  }
+  const latest = points[points.length - 1];
+  return { spot: latest?.value ?? null, spotTime: latest?.time, points };
 }
 
 function isRecentMarketTime(time: number | undefined, maxAgeMs: number): boolean {
@@ -303,14 +304,12 @@ async function fetchYahooSeries(
     if (!response.ok) return null;
 
     const payload = (await response.json()) as YahooChartResponse;
-    const { spot, points } = extractYahooTimedPoints(payload, windowMs);
+    const { spot, spotTime, points } = extractYahooTimedPoints(payload, windowMs);
     if (spot === null) return null;
     // Crypto markets trade around the clock. Do not apply this check to fiat FX (e.g. weekends).
     if (ticker.endsWith("-USD")) {
-      const marketTime = payload.chart?.result?.[0]?.meta?.regularMarketTime;
-      const latestTime = typeof marketTime === "number" ? marketTime * 1000 : points[points.length - 1]?.time;
       const intervalMs = (chartRange === "7d" ? 60 : 30) * 60_000;
-      if (!isRecentMarketTime(latestTime, intervalMs)) return null;
+      if (!isRecentMarketTime(spotTime, intervalMs)) return null;
     }
     return { spot, points };
   } catch {
@@ -591,6 +590,10 @@ async function fetchCryptosFromCoinGecko(
       const row = byCoinId.get(asset.coinId);
       if (!row || typeof row.current_price !== "number" || !Number.isFinite(row.current_price)) continue;
 
+      const updatedAt = typeof row.last_updated === "string" ? Date.parse(row.last_updated) : NaN;
+      // Apply the same freshness limit as a 30-minute crypto quote, regardless of chart range.
+      if (!isRecentMarketTime(updatedAt, 30 * 60_000)) continue;
+
       const price = directSupported ? row.current_price : row.current_price * conversion.spot;
       if (!canConvertHistory) {
         quotes.set(
@@ -614,9 +617,8 @@ async function fetchCryptosFromCoinGecko(
       const rawSparkline = (row.sparkline_in_7d?.price ?? []).filter(
         (value): value is number => typeof value === "number" && Number.isFinite(value),
       );
-      const now = Date.now();
       const timedSparkline: TimedPoint[] = rawSparkline.map((value, idx) => ({
-        time: now - (rawSparkline.length - 1 - idx) * 60 * 60_000,
+        time: updatedAt - (rawSparkline.length - 1 - idx) * 60 * 60_000,
         value,
       }));
       const selectedTimed = chartRange === "24h" ? timedSparkline.slice(-24) : timedSparkline;

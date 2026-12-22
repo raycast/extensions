@@ -59,15 +59,23 @@ function isValidAsset(value: unknown): value is WatchlistAsset {
   return false;
 }
 
-function normalizeToncoin(asset: WatchlistAsset): WatchlistAsset {
-  if (asset.kind !== "crypto") return asset;
+function isGram(asset: WatchlistAsset): boolean {
+  if (asset.kind !== "crypto") return false;
 
   // Yahoo search derived the coin ID from the name. A ticker alone can identify another token.
   const isYahooToncoin =
     asset.coinId === "toncoin" &&
     (asset.symbol === "TON" || asset.symbol === "TON11419") &&
     asset.yahooSymbol === `${asset.symbol}-USD`;
-  if (asset.coinId !== "the-open-network" && !isYahooToncoin) return asset;
+  return asset.coinId === "the-open-network" || isYahooToncoin;
+}
+
+export function sameWatchlistAsset(a: WatchlistAsset, b: WatchlistAsset): boolean {
+  return a.id === b.id || (isGram(a) && isGram(b));
+}
+
+function normalizeToncoin(asset: WatchlistAsset): WatchlistAsset {
+  if (!isGram(asset)) return asset;
 
   // Use Gram's verified quote sources without carrying over the old Yahoo ticker.
   const gram = POPULAR_CRYPTOS.find((coin) => coin.coinId === "the-open-network");
@@ -82,21 +90,24 @@ export async function loadWatchlist(): Promise<WatchlistAsset[]> {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return DEFAULT_WATCHLIST;
-    return parsed.filter(isValidAsset).slice(0, MAX_WATCHLIST_ITEMS).map(normalizeToncoin);
+    return normalizeWatchlist(parsed.filter(isValidAsset));
   } catch {
     return DEFAULT_WATCHLIST;
   }
 }
 
-export async function saveWatchlist(assets: WatchlistAsset[]): Promise<WatchlistAsset[]> {
+function normalizeWatchlist(assets: WatchlistAsset[]): WatchlistAsset[] {
   const deduped: WatchlistAsset[] = [];
-  const seen = new Set<string>();
   for (const asset of assets) {
-    if (seen.has(asset.id)) continue;
-    seen.add(asset.id);
+    if (deduped.some((item) => sameWatchlistAsset(item, asset))) continue;
     deduped.push(normalizeToncoin(asset));
     if (deduped.length >= MAX_WATCHLIST_ITEMS) break;
   }
+  return deduped;
+}
+
+export async function saveWatchlist(assets: WatchlistAsset[]): Promise<WatchlistAsset[]> {
+  const deduped = normalizeWatchlist(assets);
   await LocalStorage.setItem(WATCHLIST_STORAGE_KEY, JSON.stringify(deduped));
   return deduped;
 }
