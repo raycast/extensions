@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add PosteAhora MCP Server] - {PR_MERGE_DATE}
+
+- Add PosteAhora to the official registry: schedule and publish posts to 16 social networks, read analytics, and reply to messages and comments. Hosted Streamable HTTP server at https://mcp.posteahora.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A PosteAhora account is required.
+
 ## [Add Plunko MCP Server] - 2026-12-22
 
 - Add Plunko to the official registry: covers every company in Norway with roles, annual accounts and company events. Agents search Norwegian companies, look up a company by organization number, save searches as tables, follow signals and enrich rows after confirming credit cost. Answers are in Norwegian. Hosted Streamable HTTP server at https://plunko.no/api/mcp with OAuth 2.1 sign-in with PKCE, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

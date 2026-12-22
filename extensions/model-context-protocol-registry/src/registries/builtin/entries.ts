@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "posteahora",
+    title: "PosteAhora",
+    description:
+      "Schedule and publish posts to 16 social networks (Instagram, TikTok, YouTube, X, LinkedIn, Threads, Facebook, Bluesky, Pinterest, Mastodon, Telegram, Discord, WordPress, Dev.to, Tumblr and Google Business Profile), read analytics, reply to messages and comments, set up auto-replies, import posts from CSV and RSS feeds, and manage link-in-bio pages and your team. Granted permissions can publish posts, send messages, delete content and invite team members. Official server run by PosteAhora. Hosted Streamable HTTP server at https://mcp.posteahora.com/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A PosteAhora account is required.",
+    icon: "https://posteahora.com/apple-touch-icon.png",
+    homepage: "https://posteahora.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.posteahora.com/mcp"],
+    },
+    remoteUrl: "https://mcp.posteahora.com/mcp",
+  },
+  {
     name: "plunko",
     title: "Plunko",
     description:
