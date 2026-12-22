@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Batch Banana MCP Server] - 2026-12-22
+
+- Add Batch Banana to the official registry: Make images, videos and 3D models with leading AI models (Nano Banana, GPT Image, Flux, Seedream, Recraft, Ideogram and more), edit images, and keep a project consistent with saved references and styles. Run batches of many prompts at once; results are saved to your Batch Banana library. Official server run by Batch Banana. Hosted Streamable HTTP server at https://mcp.batchbanana.com/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Batch Banana account is required; generations use credits, and new accounts start for free. By default, connections have no daily credit cap; workspace owners can set a daily limit per connection in Settings.
+
 ## [Add Amply MCP Server] - 2026-12-22
 
 - Add Amply to the official registry: create, target and launch in-app campaigns for iOS and Android apps, read their statistics, and manage App Store and Google Play prices by country. Hosted Streamable HTTP server at https://api.amply.tools/mcp with OAuth 2.1 sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. An Amply account is required.
