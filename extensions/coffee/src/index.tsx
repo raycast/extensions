@@ -26,7 +26,8 @@ import {
   DURATION_PRESETS,
   EMPTY_STATE,
 } from "./utils";
-import { maybeAutoCaffeinate } from "./status";
+import { checkBatteryLimit, checkPowerConnected, maybeAutoCaffeinate } from "./status";
+import { getBatteryBlock } from "./battery";
 import { useMenuVisibility } from "./hooks/useMenuVisibility";
 import { getSleepOptions, setSleepOption, SleepOption } from "./sleepOptions";
 
@@ -39,10 +40,21 @@ const menuSleepOptions = (
   ] satisfies { key: SleepOption; title: string; macOnly?: boolean }[]
 ).filter((option) => !option.macOnly || process.platform !== "win32");
 
+// Apply the Battery Limit first, so the menu doesn't show a session it is about to end. The automatic starts run
+// here too, because Raycast can unload a background menu bar command as soon as it stops loading.
+async function loadMenuState(): Promise<CaffeinationState> {
+  await checkBatteryLimit({ menubar: false, status: true }).catch((error) =>
+    console.error("Cannot apply the Battery Limit:", error),
+  );
+  await maybeAutoCaffeinate().catch((error) => console.error("Cannot start caffeination on launch:", error));
+  await checkPowerConnected().catch((error) => console.error("Cannot start caffeination on power:", error));
+  return getCaffeinationState();
+}
+
 function useCaffeinateInfo() {
   // Raycast relaunches the menu bar command on every click; the cached result
   // keeps the menu populated while the fresh process scan runs.
-  const result = useCachedPromise(getCaffeinationState, [], { onError: () => {} });
+  const result = useCachedPromise(loadMenuState, [], { onError: () => {} });
   const { revalidate } = result;
   useEffect(() => {
     const interval = setInterval(() => revalidate(), process.platform === "win32" ? 5000 : 60000);
@@ -87,11 +99,6 @@ export default function Command(props: LaunchProps) {
   });
 
   useEffect(() => {
-    if (isLoading || error) return;
-    void maybeAutoCaffeinate().catch(console.error);
-  }, [isLoading, error]);
-
-  useEffect(() => {
     if (!data.isManaged || data.totalSeconds === null || data.startTime === null) return;
     const interval = setInterval(() => setTick((t) => t + 1), 1000);
     return () => clearInterval(interval);
@@ -121,7 +128,9 @@ export default function Command(props: LaunchProps) {
   })();
 
   const handleStartFor = async (seconds: number | null, durationLabel: string) => {
-    setCachedCaffeinated(true);
+    // Below the Battery Limit the start is refused, so the icon must not show it running.
+    const refused = (await getBatteryBlock()) !== undefined;
+    if (!refused) setCachedCaffeinated(true);
     const additionalArgs = seconds === null ? undefined : `-t ${seconds}`;
     const reason =
       seconds === null
@@ -132,17 +141,25 @@ export default function Command(props: LaunchProps) {
         ? `Caffeinating your ${deviceName()} ${durationLabel}`
         : `Caffeinating your ${deviceName()} for ${durationLabel}`;
     try {
-      await mutate(startCaffeinate({ menubar: true, status: true }, hudMessage, additionalArgs, reason), {
-        optimisticUpdate: () => ({
-          ...data,
-          isRunning: true,
-          isManaged: true,
-          sessionId: null,
-          totalSeconds: seconds,
-          startTime: Date.now(),
-          reason,
-        }),
-      });
+      const start = startCaffeinate({ menubar: true, status: true }, hudMessage, additionalArgs, reason);
+      await mutate(
+        start,
+        refused
+          ? undefined
+          : {
+              optimisticUpdate: () => ({
+                ...data,
+                isRunning: true,
+                isManaged: true,
+                sessionId: null,
+                totalSeconds: seconds,
+                startTime: Date.now(),
+                reason,
+              }),
+            },
+      );
+      // The refused start may have ended a running session, or the limit applied only after the check above.
+      if ((await start).batteryRefusal) setCachedCaffeinated(Boolean(data.externalCount));
     } catch (error) {
       setCachedCaffeinated(data.isRunning);
       await showFailure({ style: Toast.Style.Failure, title: "Failed to caffeinate", message: String(error) });
