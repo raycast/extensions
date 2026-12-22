@@ -1,6 +1,6 @@
 # Changelog
 
-## [Recent Captures Widget] - {PR_MERGE_DATE}
+## [Recent Captures Widget] - 2026-12-22
 
 - Add a Recent Captures widget that shows your newest captures in the Raycast widget row. Click a capture to open it in Capture.
 - Set, move, or clear a capture's reminder date with Raycast AI.
