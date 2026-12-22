@@ -1,8 +1,8 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "monitorcontrol",
-  "title": "MonitorControl",
-  "description": "Adjust display brightness and volume, toggle mute, and fine-tune levels with keyboard-controlled sliders using MonitorControl.",
+  "title": "MonitorControl - Brightness & Volume",
+  "description": "Adjust display brightness and volume through your existing MonitorControl setup, with native on-screen feedback, precise steps, sliders, and mute.",
   "icon": "extension-icon.png",
   "author": "carneiro",
   "platforms": [

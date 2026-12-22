@@ -1,6 +1,6 @@
-# MonitorControl
+# MonitorControl - Brightness & Volume
 
-Adjust an external display with [MonitorControl](https://github.com/MonitorControl/MonitorControl) on macOS. Keep your MonitorControl keyboard scale and on-screen display, assign independent Raycast hotkeys for each direction, or adjust a level with the arrow keys. No additional DDC command-line tool is required.
+Adjust an external display with [MonitorControl](https://github.com/MonitorControl/MonitorControl) on macOS. Keep your MonitorControl keyboard scale, on-screen display, and DDC/CI setup, assign independent Raycast hotkeys for each direction, or adjust a level with the arrow keys. No additional DDC command-line tool is required.
 
 ## Setup
 
