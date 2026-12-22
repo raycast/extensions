@@ -1,6 +1,6 @@
 # Addy Changelog
 
-## [Explain send-from] - {PR_MERGE_DATE}
+## [Explain send-from] - 2026-12-22
 
 ### Added
 
