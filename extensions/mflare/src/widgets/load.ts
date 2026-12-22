@@ -132,7 +132,7 @@ function preferenceKey(widget: string, parts: (string | undefined)[]): string {
   return [widget, ...parts.map((part) => encodeURIComponent((part ?? "").trim().toLowerCase()))].join("|");
 }
 
-async function settle<T>(
+async function settle<T extends { empty: unknown }>(
   subject: string,
   key: string,
   stale: (model: T, notice: string) => T,
@@ -147,7 +147,7 @@ async function settle<T>(
     if (problem.kind === "offline" || problem.kind === "failed") {
       try {
         const cached = readCache<T>(key);
-        if (cached) return { ok: true, model: stale(cached, staleNotice(problem)) };
+        if (cached && cached.empty === null) return { ok: true, model: stale(cached, staleNotice(problem)) };
       } catch {
         removeCache(key);
       }

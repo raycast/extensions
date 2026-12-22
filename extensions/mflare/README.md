@@ -18,7 +18,7 @@ The connection only reaches MFlare on this Mac (`127.0.0.1`), and its token is u
 
 ## Commands
 
-- **Cloudflare Usage** shows the Usage of each Cloudflare service (Workers, Durable Objects, KV, R2 and D1) against its Quota, with the estimated overage on the Workers Paid plan.
+- **Cloudflare Usage** shows the Usage of each Cloudflare service (Workers, Durable Objects, KV, R2, D1, Browser Run and Stream) against its Quota, with the estimated overage on the Workers Paid plan.
 - **Cloudflare Workers** lists your Workers with their latest Deployment or Build. Open a Worker to see its history, and open a Build to read its Build Log, which updates while the Build runs.
 - **Cloudflare Web Analytics** lists the sites that had a page load in the past 7 days. Open a site, or one of its hostnames, to see visits, page views, Core Web Vitals and the breakdowns shown in MFlare.
 

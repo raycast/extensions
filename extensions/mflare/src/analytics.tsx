@@ -65,7 +65,11 @@ export default function Command() {
           icon={Icon.BarChart}
           title="No Web Analytics sites"
           description="No site had a page load in the past 7 days."
-          actions={<SiteListActions accountId={data.account_id} onRefresh={reload} />}
+          actions={
+            <ActionPanel>
+              <SiteListActions accountId={data.account_id} onRefresh={reload} />
+            </ActionPanel>
+          }
         />
       ) : (
         data?.sites.map((site, index) => (

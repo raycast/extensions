@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, launchCommand, LaunchType, openExtensionPreferences } from "@raycast/api";
+import { Action, ActionPanel, Icon, launchCommand, LaunchType, openCommandPreferences } from "@raycast/api";
 import { openMFlare, type MFlarePage } from "../mflare";
 import type { WidgetProblem } from "./present";
 
@@ -66,7 +66,7 @@ function recoveryFor(problem?: WidgetProblem): Recovery | undefined {
       return {
         title: "Configure Widget",
         icon: Icon.Gear,
-        run: () => void openExtensionPreferences(),
+        run: () => void openCommandPreferences(),
       };
     case "noAccounts":
       return {
