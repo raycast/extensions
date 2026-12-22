@@ -102,12 +102,6 @@ export function splitPinned<T extends Item>(items: T[]): { pinned: T[]; others: 
   return { pinned: items.filter((item) => item.pinned), others: items.filter((item) => !item.pinned) };
 }
 
-/** The items pinned in Proton Pass first, each part in the order given. */
-export function pinnedFirst<T extends Item>(items: T[]): T[] {
-  const { pinned, others } = splitPinned(items);
-  return [...pinned, ...others];
-}
-
 function compareVaultNames(a: Vault, b: Vault): number {
   return a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true });
 }

@@ -18,7 +18,6 @@ import {
   SortOrder,
   compareNames,
   preferredFolderSortOrder,
-  pinnedFirst,
   preferredSortOrder,
   sortItems,
   splitPinned,
@@ -211,15 +210,26 @@ export function ItemList({
     [visitItem, setLastUses],
   );
 
-  /** The folder's subfolders, then its items, pinned ones first, as the folder shows them once opened. */
+  /** The folder's pinned items, then its subfolders, then its other items, as the folder shows them once opened. */
   function renderInsideFolder(folder: FolderEntry) {
     const inside = insideFolders?.get(folderEntryValue(folder));
     if (!inside) return undefined;
     if (inside.folders.length === 0 && inside.items.length === 0) return <List.Item.Detail markdown="Empty folder" />;
+    const { pinned: pinnedInside, others: othersInside } = splitPinned(inSortOrder(inside.items));
+    const renderLabel = (item: Item) => (
+      <List.Item.Detail.Metadata.Label
+        key={itemKey(item)}
+        title={item.title}
+        icon={getListIcon(item, showWebsiteIcons)}
+        // What tells the item apart: a login's username or email, a card's last digits, etc. The icon gives its type.
+        text={item.username ?? item.email ?? item.summary}
+      />
+    );
     return (
       <List.Item.Detail
         metadata={
           <List.Item.Detail.Metadata>
+            {pinnedInside.map(renderLabel)}
             {inFolderOrder(inside.folders).map((subfolder) => (
               <List.Item.Detail.Metadata.Label
                 key={folderEntryValue(subfolder)}
@@ -228,15 +238,7 @@ export function ItemList({
                 text={formatItemCount(subfolder.itemCount)}
               />
             ))}
-            {pinnedFirst(inSortOrder(inside.items)).map((item) => (
-              <List.Item.Detail.Metadata.Label
-                key={itemKey(item)}
-                title={item.title}
-                icon={getListIcon(item, showWebsiteIcons)}
-                // What tells the item apart: a login's username or email, a card's last digits, etc. The icon gives its type.
-                text={item.username ?? item.email ?? item.summary}
-              />
-            ))}
+            {othersInside.map(renderLabel)}
           </List.Item.Detail.Metadata>
         }
       />

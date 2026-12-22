@@ -1805,8 +1805,10 @@ test("pinned items come first in their own section, in the list's order, once, a
     sectionsOf(render(items, [items[1]], byName)).join(" | "),
     "Suggested: Zulu | Pinned: Kilo | All Items: Alpha,Beta",
   );
-  // In a vault, before its folders; a folder's panel shows its pinned items first too, as the folder will.
-  const folder = { shareId: "vault", path: [{ id: "f", name: "Banking" }], itemCount: 2 };
+  // In a vault, before its folders; a folder's panel shows its pinned items first too, then its subfolders and its
+  // other items, as the folder will.
+  const folder = { shareId: "vault", path: [{ id: "f", name: "Banking" }], itemCount: 3 };
+  const subfolder = { shareId: "vault", path: [...folder.path, { id: "a", name: "Archives" }], itemCount: 1 };
   const inFolder = [
     { ...item, itemId: "c", title: "Card" },
     { ...item, itemId: "s", title: "Savings", pinned: true },
@@ -1814,7 +1816,7 @@ test("pinned items come first in their own section, in the list's order, once, a
   const vault = render(items, [], {
     ...byName,
     folders: [folder],
-    insideFolders: new Map([[folders.folderEntryValue(folder), { folders: [], items: inFolder }]]),
+    insideFolders: new Map([[folders.folderEntryValue(folder), { folders: [subfolder], items: inFolder }]]),
   });
   assert.equal(sectionsOf(vault).join(" | "), "Pinned: Kilo,Zulu | Folders: Banking | Items: Alpha,Beta");
   const fragment = vault.props.children as Element;
@@ -1825,7 +1827,7 @@ test("pinned items come first in their own section, in the list's order, once, a
       .flat(Infinity)
       .map((label) => (label as Element).props.title)
       .join(),
-    "Savings,Card",
+    "Savings,Archives,Card",
   );
   // Without pinned items, as before: no sections.
   assert.equal(
