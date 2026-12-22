@@ -1,5 +1,10 @@
 # Graph Tools for Apollo GraphOS Changelog
 
+## [Favorite Variants and links from AI answers] - {PR_MERGE_DATE}
+
+- Open Favorite Variants from Raycast to explore pinned variants without searching all graphs.
+- Follow links from Raycast AI answers to schema checks, launches, proposals, and published schema items.
+
 ## [Read-only tools for Raycast AI] - 2026-12-22
 
 - Find variants, look up schema fields, and validate GraphQL documents without running them.

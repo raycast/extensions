@@ -18,7 +18,7 @@ function createSchemaLoader() {
   };
 }
 
-export function BrowseSchema({ graphRef }: { graphRef: string }) {
+export function BrowseSchema({ graphRef, coordinate }: { graphRef: string; coordinate?: string }) {
   const load = useMemo(createSchemaLoader, []);
   const { data, isLoading, errorView, revalidate } = usePlatformList(load, [graphRef], "Couldn't load schema");
   if (errorView) return errorView;
@@ -44,7 +44,7 @@ export function BrowseSchema({ graphRef }: { graphRef: string }) {
       </List>
     );
   }
-  return <SchemaList {...data} title={graphRef} refresh={refresh} isLoading={isLoading} />;
+  return <SchemaList {...data} initialSearch={coordinate} title={graphRef} refresh={refresh} isLoading={isLoading} />;
 }
 
 const PAGE_SIZE = 50;
@@ -54,14 +54,20 @@ type SchemaListProps = {
   index: SchemaIndex;
   title: string;
   typeName?: string;
+  initialSearch?: string;
   refresh?: React.ReactNode;
   isLoading?: boolean;
 };
 
-function SchemaList({ index, runTarget, title, typeName, refresh, isLoading }: SchemaListProps) {
-  const [search, setSearch] = useState("");
+function SchemaList({ index, runTarget, title, typeName, refresh, isLoading, initialSearch = "" }: SchemaListProps) {
+  const [search, setSearch] = useState(initialSearch);
   const [limit, setLimit] = useState(PAGE_SIZE);
-  const sections = useMemo(() => searchSchema(index, search, typeName), [index, search, typeName]);
+  const sections = useMemo(() => {
+    const matches = searchSchema(index, search, typeName);
+    if (!initialSearch || search !== initialSearch) return matches;
+    const items = matches.flatMap((section) => section.items.filter((item) => item.coordinate === initialSearch));
+    return [{ title: "Exact Matches", items }];
+  }, [index, search, typeName, initialSearch]);
   const total = sections.reduce((count, section) => count + section.items.length, 0);
   let remaining = limit;
   return (
@@ -69,6 +75,7 @@ function SchemaList({ index, runTarget, title, typeName, refresh, isLoading }: S
       navigationTitle={title}
       isLoading={isLoading}
       isShowingDetail={total > 0}
+      searchText={search}
       searchBarPlaceholder={typeName ? `Search ${typeName}` : "Search types or fields, e.g. Product.price"}
       onSearchTextChange={(text) => {
         setSearch(text);
@@ -78,6 +85,11 @@ function SchemaList({ index, runTarget, title, typeName, refresh, isLoading }: S
     >
       <List.EmptyView
         title="No matching types or fields"
+        description={
+          initialSearch && search === initialSearch
+            ? "This item is no longer in the published schema. Clear the search to browse it."
+            : undefined
+        }
         actions={refresh ? <ActionPanel>{refresh}</ActionPanel> : undefined}
       />
       {sections.map(({ title, items }) => {

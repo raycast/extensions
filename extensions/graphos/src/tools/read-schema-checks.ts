@@ -1,6 +1,7 @@
 import { excerpt, preview, requireGraphRef } from "../ai-results";
-import { CHECK_LIMIT, errorMessages, fetchCheckErrors, fetchChecks, taskName } from "../check-data";
+import { CHECK_LIMIT, errorMessages, fetchCheckDetails, fetchChecks, taskName } from "../check-data";
 import { withExistingGraphOSSignIn } from "../platform-api";
+import { resultLink } from "../result-link";
 import { splitRef, studioUrl } from "../variant";
 
 type Input = {
@@ -23,7 +24,7 @@ export default function tool({ graphRef, branch, checkId, failedOnly }: Input) {
     const matching = failedOnly && !checkId ? recent.filter((check) => check.status === "FAILED") : recent;
     const check = checkId ? matching.find(({ id }) => id === checkId) : matching[0];
     if (checkId && !check) throw new Error(`Check not found among the latest ${CHECK_LIMIT} checks for this filter.`);
-    const details = check?.status === "FAILED" ? await fetchCheckErrors(graphId, check.id) : [];
+    const details = check?.status === "FAILED" ? (await fetchCheckDetails(graphRef, check.id)).tasks : [];
     return {
       graphRef,
       branch,
@@ -31,12 +32,14 @@ export default function tool({ graphRef, branch, checkId, failedOnly }: Input) {
       searchLimit: CHECK_LIMIT,
       recentChecks: excerpt(matching, 8, ({ id, createdAt, status, implementingServiceName }) => ({
         id,
+        raycastUrl: resultLink("check", graphRef, id),
         createdAt,
         status,
         subgraph: implementingServiceName,
       })),
       selectedCheck: check && {
         id: check.id,
+        raycastUrl: resultLink("check", graphRef, check.id),
         createdAt: check.createdAt,
         status: check.status,
         commit: check.gitContext?.commit,

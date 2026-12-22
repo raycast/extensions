@@ -24,6 +24,8 @@ Try these prompts with a graph ref you can access:
 - “What changed in the latest launch? What schema proposals are open?”
 - “Which operations had the most errors last hour? Which clients use `Product.price`?”
 
+When an answer includes **Open in Raycast**, follow the link to see the check, launch, proposal, or published schema item. Raycast loads the details from GraphOS when you open the link. A schema link shows the current publication, not a saved copy.
+
 Raycast AI receives the GraphOS data returned by these tools. It does not receive your GraphOS credentials. Use Search Graphs instead if you do not want to share graph data with Raycast AI.
 
 The AI tools do not run operations, start checks, or make changes in GraphOS.
@@ -35,6 +37,8 @@ A variant is a named environment for a graph, such as `staging` or `prod`. Searc
 If you belong to several organizations, use the menu beside the search field to filter by organization. You can also search for a graph ref such as `storefront@staging`.
 
 Choose Pin Variant from the Actions menu to move a variant to Favorites. Favorites stay on this device and respect the organization filter and search. Choose Unpin Variant to move it back.
+
+Open **Favorite Variants** from Raycast to search just your pinned variants. Press Enter to explore one. You can assign a hotkey to this command in Raycast Settings.
 
 Select a variant and press Enter to explore it in Raycast. Type a few letters to find a tool. For example, type `checks` and press Enter to see schema checks.
 
