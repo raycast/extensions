@@ -20,13 +20,13 @@
     {
       "name": "reset-status",
       "title": "Reset Status",
-      "subtitle": "SI Resets",
       "description": "Check the last usage-limit reset and read its announcement.",
       "mode": "view"
     }
   ],
   "dependencies": {
     "@raycast/api": "2.15.1",
+    "@raycast/utils": "2.3.3",
     "react": "19.3.1"
   },
   "devDependencies": {

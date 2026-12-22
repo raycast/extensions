@@ -7,70 +7,84 @@ import {
   Toast,
   showToast,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { useCachedPromise } from "@raycast/utils";
+import { useEffect, useRef, useState } from "react";
 import {
   announcementMarkdown,
   readSnapshot,
   refreshTrackers,
   resetAge,
+  skipWait,
 } from "./trackers";
 
 export default function ResetStatus() {
-  const [snapshot, setSnapshot] = useState(readSnapshot);
+  const [initialData] = useState(readSnapshot);
   const [now, setNow] = useState(Date.now);
-  const [loading, setLoading] = useState(
-    !snapshot.trackers.length && !snapshot.failed,
-  );
   const [showDetails, setShowDetails] = useState(false);
+  const lastFailure = useRef(0);
 
-  useEffect(() => {
-    let active = true;
-    let lastFailure = 0;
-
-    async function update() {
-      const result = await refreshTrackers();
-      if (!active) return;
-      setSnapshot(result);
+  const {
+    data: snapshot,
+    isLoading,
+    revalidate,
+  } = useCachedPromise(refreshTrackers, [], {
+    initialData,
+    onData(result) {
       setNow(Date.now());
-      setLoading(false);
       if (
-        result.failed &&
+        result.error &&
         result.trackers.length &&
-        result.attemptedAt !== lastFailure
+        result.attemptedAt !== lastFailure.current
       ) {
-        lastFailure = result.attemptedAt;
-        await showToast({
+        lastFailure.current = result.attemptedAt;
+        showToast({
           style: Toast.Style.Failure,
-          title: "Couldn't refresh",
-          message: "Showing saved reset status",
+          title: "Showing saved status",
+          message: result.error,
+          primaryAction: {
+            title: "Try Again",
+            onAction(toast) {
+              toast.hide();
+              tryAgain();
+            },
+          },
         });
       }
-    }
+    },
+  });
 
-    function tick() {
-      update().catch(() => {
-        if (active) setLoading(false);
-      });
-    }
+  function tryAgain() {
+    skipWait();
+    revalidate();
+  }
 
-    tick();
-    const timer = setInterval(tick, 60_000);
-    return () => {
-      active = false;
-      clearInterval(timer);
-    };
-  }, []);
+  // Keeps the ages current. refreshTrackers only sends a request when the last
+  // one is at least 15 minutes old.
+  useEffect(() => {
+    const timer = setInterval(revalidate, 60_000);
+    return () => clearInterval(timer);
+  }, [revalidate]);
 
   return (
     <List
-      isLoading={loading}
+      isLoading={isLoading}
       isShowingDetail={showDetails}
       searchBarPlaceholder="Find a tracker…"
     >
-      {!loading && !snapshot.trackers.length ? (
+      {snapshot.error && !snapshot.trackers.length ? (
         <List.EmptyView
           icon={Icon.ExclamationMark}
           title="Couldn't load reset status"
+          description={snapshot.error}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Try Again"
+                icon={Icon.ArrowClockwise}
+                onAction={tryAgain}
+              />
+            </ActionPanel>
+          }
         />
       ) : null}
       {snapshot.trackers.map((tracker) => {

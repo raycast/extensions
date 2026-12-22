@@ -26,7 +26,7 @@ export interface Tracker {
 interface Snapshot {
   attemptedAt: number;
   trackers: Tracker[];
-  failed?: boolean;
+  error?: string;
 }
 
 export function readSnapshot(): Snapshot {
@@ -48,7 +48,7 @@ function readTrackers(payload: unknown): Tracker[] {
     !("data" in payload) ||
     !Array.isArray(payload.data)
   ) {
-    throw new Error("Invalid tracker data");
+    throw new Error("si-resets.com sent data in an unexpected format.");
   }
 
   const trackers = new Map<string, Tracker>();
@@ -76,8 +76,20 @@ function readTrackers(payload: unknown): Tracker[] {
       text: typeof text === "string" ? text.trim() : "",
     });
   }
-  if (!trackers.size) throw new Error("No trackers in the response");
+  if (!trackers.size) throw new Error("si-resets.com sent no trackers.");
   return [...trackers.values()];
+}
+
+function describeError(error: unknown) {
+  if (!(error instanceof Error)) return String(error);
+  if (error.name === "TimeoutError")
+    return "si-resets.com didn't answer within 10 seconds.";
+  if (error instanceof SyntaxError)
+    return "si-resets.com sent a response that couldn't be read.";
+  // Node's fetch reports every connection problem as "fetch failed".
+  if (error.message === "fetch failed")
+    return "Couldn't connect to si-resets.com. Check your internet connection.";
+  return error.message;
 }
 
 async function refresh(): Promise<Snapshot> {
@@ -85,22 +97,26 @@ async function refresh(): Promise<Snapshot> {
   const now = Date.now();
   if (now - snapshot.attemptedAt < POLL_MS) return snapshot;
 
+  // Saved before the request, so closing the command doesn't lift the limit.
+  // With nothing to show yet, the next open needs a reason and a way to retry.
   const pending = { ...snapshot, attemptedAt: now };
+  if (!snapshot.trackers.length)
+    pending.error = "The last request was interrupted.";
   cache.set(CACHE_KEY, JSON.stringify(pending));
-  let result;
+  let result: Snapshot;
   try {
     const response = await fetch(API, {
       credentials: "omit",
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok)
-      throw new Error(`Tracker request returned HTTP ${response.status}`);
+      throw new Error(`si-resets.com returned HTTP ${response.status}.`);
     result = {
       attemptedAt: now,
       trackers: readTrackers(await response.json()),
     };
-  } catch {
-    result = { ...pending, failed: true };
+  } catch (error) {
+    result = { ...pending, error: describeError(error) };
   }
   cache.set(CACHE_KEY, JSON.stringify(result));
   return result;
@@ -113,6 +129,11 @@ export function refreshTrackers() {
     polling = undefined;
   });
   return polling;
+}
+
+/** Lets the next refresh run without waiting for the 15 minutes to pass. */
+export function skipWait() {
+  cache.set(CACHE_KEY, JSON.stringify({ ...readSnapshot(), attemptedAt: 0 }));
 }
 
 export function resetAge(resetAt: number | null, now: number) {
