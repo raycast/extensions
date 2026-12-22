@@ -1,4 +1,4 @@
-import { getAvatarIcon, getFavicon, showFailureToast, useCachedPromise, useFetch, useForm } from "@raycast/utils";
+import { getAvatarIcon, getFavicon, useCachedPromise, useFetch, useForm } from "@raycast/utils";
 import { API_HEADERS, API_URL, DEFAULT_DOMAIN, DIGEST_FORMATS, PERIODICITIES } from "./constants";
 import {
   Action,
@@ -110,7 +110,6 @@ type ListInboxesProps = {
   account_name: string;
 };
 function ListInboxes({ account_id, account_name }: ListInboxesProps) {
-  const [isDeleting, setIsDeleting] = useState(false);
   const {
     isLoading,
     data: inboxes,
@@ -281,37 +280,36 @@ function CreateInbox({ account_id, onInboxCreated }: CreateInboxProps) {
   const { handleSubmit, itemProps } = useForm<CreateInboxFormValues>({
     async onSubmit(values) {
       setIsLoading(true);
-      await showToast({ title: "Creating Inbox", style: Toast.Style.Animated });
+      const toast = await showToast({ title: "Creating Inbox", style: Toast.Style.Animated });
+      try {
+        if (values.domain_id === "") delete values.domain_id;
+        if (values.username_id === "") delete values.username_id;
+        const params = Object.entries(values)
+          .map(([key, val]) => `inbox[${key}]=${val}`)
+          .join("&");
+        const response = await fetch(API_URL + `inboxes?account_id=${account_id}&${params}`, {
+          headers: API_HEADERS,
+          method: "POST",
+        });
+        const result = (await response.json()) as MultiErrorResponse | SingleErrorResponse | { inbox: string };
 
-      // Leaving these commented-out lines so when API starts to support username_id properly, we can uncomment and use as a base
-      // const recipients = Object.entries(values).filter(([key, val]) => key.startsWith("recipient_") && val).map(([key,]) => key.replace("recipient_", ""));
-      // const selected_recipient_ids_param = recipients.map(recipient => `inbox[selected_recipient_ids][]=${encodeURIComponent(recipient)}`).join("&");
-
-      // const valuesWithoutRecipients = Object.fromEntries(Object.entries(values).filter(([key,]) => !key.startsWith("recipient_")));
-      // const params = Object.entries(valuesWithoutRecipients).map(([key, val]) => `inbox[${key}]=${val}`).join("&");
-      // const apiResponse = await fetch(API_URL + `inboxes?account_id=${account_id}&${params}&${selected_recipient_ids_param}`, { headers: API_HEADERS, method: "POST" });
-      if (values.domain_id === "") delete values.domain_id;
-      if (values.username_id === "") delete values.username_id;
-      const params = Object.entries(values)
-        .map(([key, val]) => `inbox[${key}]=${val}`)
-        .join("&");
-      const apiResponse = await fetch(API_URL + `inboxes?account_id=${account_id}&${params}`, {
-        headers: API_HEADERS,
-        method: "POST",
-      });
-      const response = (await apiResponse.json()) as MultiErrorResponse | SingleErrorResponse | { inbox: string };
-
-      if ("inbox" in response) {
-        await showToast({ title: "Inbox Created", message: response.inbox });
+        if ("errors" in result) {
+          setErrors(result);
+          throw new Error("");
+        }
+        if ("error" in result) throw new Error(result.error);
+        toast.style = Toast.Style.Success;
+        toast.title = "Inbox Created";
+        toast.message = result.inbox;
         onInboxCreated();
         pop();
-      } else if ("errors" in response) {
-        await showFailureToast("");
-        setErrors(response);
-      } else {
-        await showFailureToast(response.error);
+      } catch (error) {
+        toast.style = Toast.Style.Failure;
+        toast.title = "Failed";
+        toast.message = `${error}`;
+      } finally {
+        setIsLoading(false);
       }
-      setIsLoading(false);
     },
     validation: {
       name(value) {
