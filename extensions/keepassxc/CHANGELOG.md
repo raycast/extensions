@@ -1,5 +1,28 @@
 # KeePassXC Extension Changelog
 
+## [2.0.0] - 2026-12-22
+
+### Added
+
+- Multiple databases are supported (#20431). Add, edit or remove them with the new `Manage Databases` command (passwords are only asked in Search). Search shows the entries of every unlocked database, filterable by database from the dropdown, and unlocks the locked ones from a single form.
+- Quick Unlock (macOS only for now) reopens the databases locked after inactivity with Touch ID instead of their passwords (#20429). On by default, it can be turned off in the extension preferences.
+- `Immediately` option for the database locking after inactivity, to lock the databases each time Search opens.
+- Create entries from Search with `Create Entry` (`⌘N`) (#32353). Choose their group or create one, and generate their password with KeePassXC's generator (length and characters configurable). `Create Entry and Copy Password` (`⇧⌘↵`) also copies it.
+
+### Changed
+
+- The database is no longer set in the extension preferences: add it once with `Manage Databases` (or from `Search`). Its pinned entries are kept.
+- Entries are read from the XML export of the database instead of the CSV one. The recycle bin is detected from the database instead of its group name, and groups named "Deprecated" are no longer hidden.
+
+### Fixed
+
+- Entries of groups whose search is disabled in KeePassXC no longer show up (#20189).
+- Values with leading or trailing spaces (e.g. passwords) are no longer trimmed.
+- References to fields of other entries (e.g. `{REF:P@I:…}`) are resolved (#17560).
+- Placeholders are resolved in the list, the search and the `Open URL` action too.
+- Databases can be unlocked when KeePassXC is in another language than English, and its errors (e.g. invalid credentials) are recognized in every language.
+- Pasting no longer crashes the extension when Raycast can't paste (#35513). An error is shown instead, with an action opening the Accessibility settings when Raycast lacks the permission.
+
 ## [1.12.0] - 2026-10-30
 
 ### Added
