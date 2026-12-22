@@ -69,25 +69,6 @@
         {
           "title": "camelCase",
           "value": "camel"
-    "$schema": "https://www.raycast.com/schemas/extension.json",
-    "name": "supernova",
-    "title": "Supernova",
-    "description": "Search your Supernova design system tokens, components, assets and documentation, and switch between design systems.",
-    "icon": "command-icon.png",
-    "author": "JiriTrecak",
-    "categories": [
-        "Design Tools",
-        "Developer Tools",
-        "Documentation",
-        "Productivity"
-    ],
-    "license": "MIT",
-    "commands": [{
-            "name": "search-tokens",
-            "title": "Search Tokens",
-            "subtitle": "Supernova",
-            "description": "Search your design system tokens - colors, fonts, measure, and many others",
-            "mode": "view"
         },
         {
           "title": "kebab-case",
