@@ -43,7 +43,7 @@ export function PulliListShell({
 	searchBarAccessory,
 	children,
 }: PulliListShellProps) {
-	const gate = pulliGate({ error: load.error, onRetry: load.refresh, purpose, navigationTitle });
+	const gate = pulliGate({ error: load.error, onRetry: load.refresh, purpose, navigationTitle, searchPlaceholder });
 	if (gate != null) return gate;
 
 	const surface = pulliListSurface({

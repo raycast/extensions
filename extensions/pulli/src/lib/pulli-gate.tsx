@@ -12,16 +12,25 @@ interface PulliGateProps {
 	onRetry: () => void;
 	purpose: PulliGatePurpose;
 	navigationTitle?: string;
+	searchPlaceholder?: string;
 }
 
 /// Shared offline / update empty states. Returns null when the list
 /// can render its own content. Call as a function, not as JSX — JSX is
 /// always a non-null element even when the component would render null.
-export function pulliGate({ error, onRetry, purpose, navigationTitle }: PulliGateProps): ReactElement | null {
+export function pulliGate({
+	error,
+	onRetry,
+	purpose,
+	navigationTitle,
+	searchPlaceholder,
+}: PulliGateProps): ReactElement | null {
+	const placeholder = searchPlaceholder ?? searchPlaceholderFor(purpose);
 	if (isNotListening(error)) {
 		return (
 			<RetryView
 				navigationTitle={navigationTitle}
+				searchPlaceholder={placeholder}
 				title="Pulli isn't listening"
 				description={notListeningDescription(purpose)}
 				onRetry={onRetry}
@@ -34,6 +43,7 @@ export function pulliGate({ error, onRetry, purpose, navigationTitle }: PulliGat
 		return (
 			<RetryView
 				navigationTitle={navigationTitle}
+				searchPlaceholder={placeholder}
 				title="Pulli timed out"
 				description={error.message}
 				onRetry={onRetry}
@@ -43,7 +53,13 @@ export function pulliGate({ error, onRetry, purpose, navigationTitle }: PulliGat
 
 	if (needsPulliUpdate(error) && error instanceof PulliError) {
 		return (
-			<RetryView navigationTitle={navigationTitle} title="Update Pulli" description={error.message} onRetry={onRetry} />
+			<RetryView
+				navigationTitle={navigationTitle}
+				searchPlaceholder={placeholder}
+				title="Update Pulli"
+				description={error.message}
+				onRetry={onRetry}
+			/>
 		);
 	}
 
@@ -55,17 +71,19 @@ function RetryView({
 	description,
 	onRetry,
 	navigationTitle,
+	searchPlaceholder,
 	offersSettings = false,
 }: {
 	title: string;
 	description: string;
 	onRetry: () => void;
 	navigationTitle?: string;
+	searchPlaceholder: string;
 	/// Adds the action that lands on the switch that makes Pulli listen.
 	offersSettings?: boolean;
 }) {
 	return (
-		<List navigationTitle={navigationTitle}>
+		<List navigationTitle={navigationTitle} isLoading={false} searchBarPlaceholder={searchPlaceholder}>
 			<List.EmptyView
 				icon={Icon.AppWindow}
 				title={title}
@@ -97,5 +115,14 @@ function notListeningDescription(purpose: PulliGatePurpose): string {
 		.with("fileList", "list", () => {
 			return `To list and control fetches from Raycast, ${turnOn}`;
 		})
+		.exhaustive();
+}
+
+function searchPlaceholderFor(purpose: PulliGatePurpose): string {
+	return match(purpose)
+		.with("finished", () => "Search finished fetches…")
+		.with("fileList", () => "Search files…")
+		.with("scheduler", () => "Pulli Scheduler")
+		.with("list", () => "Search fetches…")
 		.exhaustive();
 }
