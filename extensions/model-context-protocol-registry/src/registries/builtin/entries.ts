@@ -10040,6 +10040,326 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
   {
+    name: "mambalabs-b2b-reddit-conversation-monitor",
+    title: "B2B Reddit Conversation Monitor MCP",
+    description:
+      "Find the Reddit threads that name a company, its competitors, or a product category: tagged threads and comments (complaint, switching, buying intent, alternative request) with an intent score, plus share of. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-b2b-reddit-conversation-monitor",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-b2b-reddit-conversation-monitor"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-bbb-business-search",
+    title: "Bbb Business Search MCP",
+    description:
+      "Bbb Business Search. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-bbb-business-search",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-bbb-business-search"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-bluesky-brand-presence-mapper",
+    title: "Bluesky Brand Presence Mapper MCP",
+    description:
+      "Resolve a company domain to its Bluesky account with exact follower, following and post counts. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-bluesky-brand-presence-mapper",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-bluesky-brand-presence-mapper"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-bluesky-posts-scraper",
+    title: "Bluesky Posts Scraper MCP",
+    description:
+      "Bluesky posts by keyword or account, and replies by post, with exact counts. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-bluesky-posts-scraper",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-bluesky-posts-scraper"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-company-contact-details-extractor",
+    title: "Company Contact Details Extractor MCP",
+    description:
+      "Find a company contact page and extract role emails, a phone number and a postal address. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-company-contact-details-extractor",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-company-contact-details-extractor"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-company-headcount-estimator",
+    title: "Company Headcount Estimator MCP",
+    description:
+      "Employee count band for any company domain from the LinkedIn company size in Google results, Wikidata, and the company site, with the source and a confidence score. Never opens linkedin.com. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-company-headcount-estimator",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-company-headcount-estimator"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-email-verifier",
+    title: "Email Verifier MCP",
+    description:
+      "Verify email lists on your own ZeroBounce, NeverBounce, MillionVerifier, or BounceBan key: one flat row per address with a valid, invalid, catch all, risky, or unknown verdict plus role, free, and disposable flags. Runs on A. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-email-verifier",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-email-verifier"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-email-waterfall-orchestrator",
+    title: "Email Waterfall Orchestrator MCP",
+    description:
+      "Give it contacts and your own provider API keys and it finds a work email for each, verifies it, and returns real per-provider spend attribution as flat Clay-ready JSON. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-email-waterfall-orchestrator",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-email-waterfall-orchestrator"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-facebook-posts-scraper",
+    title: "Facebook Posts Scraper MCP",
+    description:
+      "Facebook Posts Scraper. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-facebook-posts-scraper",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-facebook-posts-scraper"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-facebook-reels-scraper",
+    title: "Facebook Reels Scraper MCP",
+    description:
+      "Facebook Reels Scraper. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-facebook-reels-scraper",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-facebook-reels-scraper"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-houzz-professionals",
+    title: "Houzz Professionals MCP",
+    description:
+      "Houzz Professionals. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-houzz-professionals",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-houzz-professionals"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-lead-file-import-checker",
+    title: "Lead File Import Checker MCP",
+    description:
+      "Check a lead list before a CRM or sequencer import: duplicates, email syntax, free, role, and disposable addresses, MX, parked sites, company match. One verdict per row. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-lead-file-import-checker",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-lead-file-import-checker"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-link-in-bio-newsletter-checker",
+    title: "Link in Bio Scraper and Newsletter Detector MCP",
+    description:
+      "Creator handles or link in bio URLs in, a newsletter verdict and contact details out. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-link-in-bio-newsletter-checker",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-link-in-bio-newsletter-checker"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-linkedin-company-presence-mapper",
+    title: "Linkedin Company Presence Mapper MCP",
+    description:
+      "Free. Resolve a company domain to its verified LinkedIn page, with name and tagline, and a follower count on some companies. No firmographics. No request to LinkedIn. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-linkedin-company-presence-mapper",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-linkedin-company-presence-mapper"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-multi-platform-social-posts-comments",
+    title: "Multi Platform Social Posts Comments MCP",
+    description:
+      "Public posts and comments from 6 platforms in one row layout. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-multi-platform-social-posts-comments",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-multi-platform-social-posts-comments"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-people-finder",
+    title: "People Finder & Email Verifier MCP",
+    description:
+      "Finds people at a company by role, seniority and department, and returns structured contact records with optional verified business email. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-people-finder",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-people-finder"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-personal-email-to-company-resolver",
+    title: "Personal Email to Company Resolver MCP",
+    description:
+      "Find the likely employer behind a Gmail, Outlook, or other free mail signup, with a confidence and the public evidence, from Gravatar, signed GitHub commits, and LinkedIn results. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-personal-email-to-company-resolver",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-personal-email-to-company-resolver"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-reddit-search-thread-scraper",
+    title: "Reddit Search Thread Scraper MCP",
+    description:
+      "Reddit posts and comments by keyword, subreddit, or thread URL. Arctic Shift archive plus your own Serper or Brave key for search across all of Reddit. No Reddit login. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-reddit-search-thread-scraper",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-reddit-search-thread-scraper"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-sequencer-event-poller",
+    title: "Sequencer Event Poller MCP",
+    description:
+      "Replies, bounces, unsubscribes, meetings, and LinkedIn replies from your own Instantly, Smartlead, HeyReach, and lemlist accounts, one row per event. Read only. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-sequencer-event-poller",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-sequencer-event-poller"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-telegram-channel-messages",
+    title: "Telegram Channel Messages MCP",
+    description:
+      "Telegram Channel Messages. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-telegram-channel-messages",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-telegram-channel-messages"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
     name: "500toolbox",
     title: "500Toolbox",
     description:
