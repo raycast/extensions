@@ -86,9 +86,10 @@ function Sites({ hotel, search }: { hotel: Hotel; search: Search }) {
               ]}
               actions={
                 <ActionPanel>
-                  {o.bookingUrl && <Action.OpenInBrowser title="Open Offer" url={o.bookingUrl} />}
+                  {o.bookingUrl && <Action.OpenInBrowser title="Open Offer" icon={Icon.Globe} url={o.bookingUrl} />}
                   <Action.CopyToClipboard
                     title="Copy Price"
+                    icon={Icon.Clipboard}
                     content={`${hotel.name}: ${total ?? "no price"} on ${o.vendor}, ${search.checkIn}, ${nightsText(search.nights)}`}
                   />
                 </ActionPanel>
@@ -171,12 +172,14 @@ function Results({ search }: { search: Search }) {
                       target={<Sites hotel={h} search={search} />}
                     />
                   )}
-                  {h.googleHotelsUrl && <Action.OpenInBrowser title="Open in Google Hotels" url={h.googleHotelsUrl} />}
-                  {h.website && <Action.OpenInBrowser title="Open Hotel Website" url={h.website} />}
+                  {h.googleHotelsUrl && (
+                    <Action.OpenInBrowser title="Open in Google Hotels" icon={Icon.Globe} url={h.googleHotelsUrl} />
+                  )}
+                  {h.website && <Action.OpenInBrowser title="Open Hotel Website" icon={Icon.House} url={h.website} />}
                   {h.googleMapsUrl && (
                     <Action.OpenInBrowser title="Show on Map" icon={Icon.Map} url={h.googleMapsUrl} />
                   )}
-                  <Action.CopyToClipboard title="Copy Summary" content={summary(h, search)} />
+                  <Action.CopyToClipboard title="Copy Summary" icon={Icon.Clipboard} content={summary(h, search)} />
                 </ActionPanel>
               }
             />

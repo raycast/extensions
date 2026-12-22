@@ -101,11 +101,11 @@ export function ratingText(h: Hotel): string | undefined {
   return h.rating.toFixed(1) + (h.reviewCount ? ` (${h.reviewCount.toLocaleString("en-US")})` : "");
 }
 
-/** Google's own price text. When only the amount came, it is written in the currency of the search. */
+/** Google's own price text. When only the amount came, it is written in the currency of the search: cents only when there are some. */
 export function priceText(display: string | null, amount: number | null, currency: string): string | undefined {
   if (display) return display;
   if (amount == null) return undefined;
-  return amount.toLocaleString("en-US", { style: "currency", currency, maximumFractionDigits: 0 });
+  return amount.toLocaleString("en-US", { style: "currency", currency, trailingZeroDisplay: "stripIfInteger" });
 }
 
 export function summary(h: Hotel, s: Search): string {
