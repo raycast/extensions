@@ -2,9 +2,11 @@
 
 View today's plan, live deep work timer, daily stones, and saved quotes directly in Raycast Root Search, and quickly add tasks or save captures to Little Monk.
 
+**Paid service notice:** This extension requires a paid **Little Monk Pro** plan. The free Little Monk app covers planning, focus sessions, and captures at no cost. **Little Monk Pro** is a paid upgrade that adds sync, web access, and connected assistants — which this extension relies on. Pro is bought in the Little Monk app on iPhone, iPad, or Mac; see plans and pricing at [https://littlemonk.app/pricing](https://littlemonk.app/pricing).
+
 ## Requirements
 
-- A **Little Monk account** with **Little Monk Pro** (cloud sync, web access, and connected tools require Pro).
+- A **Little Monk account** with a paid **Little Monk Pro** plan (sync, web access, and connected assistants require Pro).
 - Sign in directly from any Little Monk command or widget using your Little Monk account — no API keys to copy.
 
 ## Included Widgets
