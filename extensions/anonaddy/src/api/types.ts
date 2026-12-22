@@ -58,7 +58,7 @@ type Alias = {
    * anonymously to a forwarded email. If left blank, then the email alias
    * itself will be used as the 'From Name' e.g. "oyj9hyd8@brick.email".
    */
-  from_name: null;
+  from_name: string | null;
   /**
    * ID of the alias.
    */

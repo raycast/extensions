@@ -241,6 +241,13 @@ export function downloadTarget(video: LoadedVideo | undefined, pageUrl: string):
   return video?.mediaUrl ? ["--referer", video.mediaReferer ?? pageUrl, video.mediaUrl] : [pageUrl];
 }
 
+// The same for running yt-dlp directly, with "--" so that it can't take the URL
+// for an option.
+export function downloadTargetArgs(video: LoadedVideo | undefined, pageUrl: string): string[] {
+  const target = downloadTarget(video, pageUrl);
+  return [...target.slice(0, -1), "--", ...target.slice(-1)];
+}
+
 const DUMP_HEADER = /^\[generic\] Dumping request to (.+)$/;
 // A repeated group, (?:x{4})*, overflows the regex stack on a body of a few MB,
 // so the length is checked separately.

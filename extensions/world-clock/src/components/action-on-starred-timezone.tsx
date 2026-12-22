@@ -1,11 +1,12 @@
-import { Action, ActionPanel, getPreferenceValues, Icon, LocalStorage } from "@raycast/api";
+import { Action, ActionPanel, Icon, LocalStorage } from "@raycast/api";
 import { CurrentTime, Timezone } from "../types/types";
 import { localStorageKey } from "../utils/costants";
 import { ActionToggleDetails } from "./action-toggle-details";
 import { ActionOpenCommandPreferences } from "./action-open-command-preferences";
 import { ActionTimeInfo } from "./action-time-info";
 import EditTimeZone from "../edit-time-zone";
-import { Preferences } from "../types/preferences";
+import { ActionSwitchView } from "./action-switch-view";
+import { useViewOptions } from "../hooks/useViewOptions";
 import { addTimeZones } from "../utils/common-utils";
 import { MutatePromise } from "@raycast/utils";
 
@@ -19,6 +20,7 @@ export function ActionOnStarredTimezone(props: {
   showDetailMutate: MutatePromise<boolean | undefined, boolean | undefined> | undefined;
 }) {
   const { index, currentTime, starTimezones, timezone, mutate, showDetail, showDetailMutate } = props;
+  const { layout } = useViewOptions();
   return (
     <ActionPanel>
       <ActionTimeInfo currentTime={currentTime} />
@@ -57,9 +59,8 @@ export function ActionOnStarredTimezone(props: {
         />
       </ActionPanel.Section>
 
-      {getPreferenceValues<Preferences>().itemLayout === "List" && (
-        <ActionToggleDetails showDetail={showDetail} showDetailMutate={showDetailMutate} />
-      )}
+      {layout === "List" && <ActionToggleDetails showDetail={showDetail} showDetailMutate={showDetailMutate} />}
+      <ActionSwitchView />
 
       <ActionPanel.Section>
         {index != 0 && (
