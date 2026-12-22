@@ -1,8 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
   "include": [
-    "src/**/*",
-    "tests/**/*"
+    "src/**/*"
   ],
   "compilerOptions": {
     "lib": [

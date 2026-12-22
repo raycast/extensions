@@ -53,7 +53,7 @@ export default function StartKeepAwakeCommand() {
   }
 
   return (
-    <List navigationTitle="Start Keep Awake" searchBarPlaceholder="Choose a Lidnight keep-awake duration...">
+    <List searchBarPlaceholder="Choose a Lidnight keep-awake duration...">
       <List.Section title="Keep Awake Presets" subtitle={status.active ? "Currently active" : undefined}>
         {KEEP_AWAKE_PRESETS.map((preset) => (
           <List.Item

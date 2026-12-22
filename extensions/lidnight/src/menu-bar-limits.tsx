@@ -1,4 +1,4 @@
-import { Icon, MenuBarExtra, Toast, open, showToast } from "@raycast/api";
+import { Icon, MenuBarExtra, open, showHUD } from "@raycast/api";
 import { PROVIDER_FIELDS, formatMenuBarTitle, isLidnightInstalled, readLidnightStatus } from "./status.ts";
 import { APP_TAGLINE, DOWNLOAD_URL, KEEP_AWAKE_PRESETS, OPEN_URL, STOP_URL } from "./urls.ts";
 
@@ -6,18 +6,7 @@ async function openLidnightUrl(url: string) {
   try {
     await open(url);
   } catch {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could Not Open Lidnight",
-      message: APP_TAGLINE,
-      primaryAction: {
-        title: "Download Lidnight",
-        onAction: async (toast) => {
-          await open(DOWNLOAD_URL);
-          await toast.hide();
-        },
-      },
-    });
+    await showHUD("Could not open Lidnight");
   }
 }
 
@@ -29,8 +18,9 @@ export default function MenuBarLimitsCommand() {
     return (
       <MenuBarExtra icon={Icon.Moon} title="Lidnight" tooltip={APP_TAGLINE}>
         <MenuBarExtra.Item title={APP_TAGLINE} />
-        <MenuBarExtra.Separator />
-        <MenuBarExtra.Item title="Download Lidnight" icon={Icon.Download} onAction={() => open(DOWNLOAD_URL)} />
+        <MenuBarExtra.Section>
+          <MenuBarExtra.Item title="Download Lidnight" icon={Icon.Download} onAction={() => open(DOWNLOAD_URL)} />
+        </MenuBarExtra.Section>
       </MenuBarExtra>
     );
   }

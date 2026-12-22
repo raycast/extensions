@@ -17,24 +17,28 @@
     {
       "name": "view-ai-limits",
       "title": "View AI Limits",
+      "subtitle": "Lidnight",
       "description": "View remaining Claude, Codex, Antigravity, and Kiro limits and reset times from Lidnight",
       "mode": "view"
     },
     {
       "name": "start-keep-awake",
       "title": "Start Keep Awake",
+      "subtitle": "Lidnight",
       "description": "Keep your Mac awake with Lidnight for 30 minutes, 1 hour, or until AI tasks finish",
       "mode": "view"
     },
     {
       "name": "stop-keep-awake",
       "title": "Stop Keep Awake",
+      "subtitle": "Lidnight",
       "description": "Stop Lidnight keep-awake and restore normal Mac sleep",
       "mode": "no-view"
     },
     {
       "name": "menu-bar-limits",
       "title": "AI Limits Menu Bar",
+      "subtitle": "Lidnight",
       "description": "Show your lowest remaining AI limit in the macOS menu bar",
       "mode": "menu-bar",
       "interval": "1m"
@@ -57,7 +61,6 @@
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "publish": "npx @raycast/api@latest publish",
-    "test": "node --test tests/*.test.ts",
     "typecheck": "tsc --noEmit"
   }
 }

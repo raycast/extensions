@@ -116,10 +116,7 @@ export default function ViewAiLimitsCommand() {
   }
 
   return (
-    <List
-      navigationTitle="Lidnight AI Limits"
-      searchBarPlaceholder="Filter Claude, Codex, Antigravity, or Kiro limits..."
-    >
+    <List searchBarPlaceholder="Filter Claude, Codex, Antigravity, or Kiro limits...">
       {PROVIDER_FIELDS.map(({ key, label }) => {
         const items = status.limits.filter((l) => l.provider === key);
         if (items.length === 0) return null;
