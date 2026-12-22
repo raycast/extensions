@@ -1,19 +1,29 @@
 import { Action, ActionPanel, Form, Icon, Toast, showToast } from "@raycast/api";
 import { useEffect, useMemo, useState } from "react";
-import { getApp, getOidcRedirectUris, putApp, setOidcRedirectUris } from "../okta";
+import {
+  getApp,
+  getOidcRedirectUris,
+  getOidcPostLogoutRedirectUris,
+  putApp,
+  setOidcRedirectUris,
+  setOidcPostLogoutRedirectUris,
+} from "../okta";
 
 type Props = {
   appId: string;
+  kind?: "signIn" | "signOut";
 };
 
-export default function ManageOidcRedirects({ appId }: Props) {
+export default function ManageOidcRedirects({ appId, kind }: Props) {
   const [loading, setLoading] = useState(true);
   const [rawUris, setRawUris] = useState<string>("");
+  const [hasLoaded, setHasLoaded] = useState(false);
 
   useEffect(() => {
     let alive = true;
     async function load() {
       setLoading(true);
+      setHasLoaded(false);
       try {
         const app = await getApp(appId);
         if (!alive) return;
@@ -28,8 +38,9 @@ export default function ManageOidcRedirects({ appId }: Props) {
           return;
         }
 
-        const uris = getOidcRedirectUris(app);
+        const uris = kind === "signOut" ? getOidcPostLogoutRedirectUris(app) : getOidcRedirectUris(app);
         setRawUris(uris.join("\n"));
+        setHasLoaded(true);
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
       } catch (e: any) {
         if (!alive) return;
@@ -42,7 +53,7 @@ export default function ManageOidcRedirects({ appId }: Props) {
     return () => {
       alive = false;
     };
-  }, [appId]);
+  }, [appId, kind]);
 
   const normalized = useMemo(() => {
     return rawUris
@@ -52,6 +63,7 @@ export default function ManageOidcRedirects({ appId }: Props) {
   }, [rawUris]);
 
   async function save() {
+    if (!hasLoaded) return;
     try {
       await showToast({ style: Toast.Style.Animated, title: "Saving" });
 
@@ -62,7 +74,8 @@ export default function ManageOidcRedirects({ appId }: Props) {
       }
 
       const unique = Array.from(new Set(normalized));
-      const updated = setOidcRedirectUris(app, unique);
+      const updated =
+        kind === "signOut" ? setOidcPostLogoutRedirectUris(app, unique) : setOidcRedirectUris(app, unique);
       await putApp(appId, updated);
 
       await showToast({ style: Toast.Style.Success, title: "Saved", message: `${unique.length} redirect URIs` });
@@ -84,7 +97,7 @@ export default function ManageOidcRedirects({ appId }: Props) {
       <Form.Description title="App ID" text={appId} />
       <Form.TextArea
         id="redirectUris"
-        title="Redirect URIs"
+        title={kind === "signOut" ? "Sign-out Redirect URIs" : "Sign-in Redirect URIs"}
         placeholder="One URI per line"
         value={rawUris}
         onChange={setRawUris}
