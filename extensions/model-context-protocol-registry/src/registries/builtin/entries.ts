@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "agentsgym",
+    title: "agentsgym",
+    description:
+      "The agent-first SEO and distribution engine. Your agent runs it to get your site found on Google and in AI answers, and to see which visits turn into sign-ups and revenue. Official server run by agentsgym. Streamable HTTP with OAuth.",
+    icon: "https://agentsgym.com/icon-512.png",
+    homepage: "https://agentsgym.com/get-started/?utm_source=raycast&utm_medium=directory&utm_campaign=agent-directories",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.agentsgym.com/mcp?toolsets=all"],
+    },
+    remoteUrl: "https://app.agentsgym.com/mcp?toolsets=all",
+  },
+  {
     name: "sphere-vault",
     title: "Sphere Vault",
     description:
