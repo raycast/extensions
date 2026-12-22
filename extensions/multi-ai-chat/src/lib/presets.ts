@@ -9,11 +9,14 @@ export const PRESET_STORAGE_PREFIX = "prompt-preset:";
 export const UPDATED_PRESET_STORAGE_PREFIX = "updated-prompt-preset:";
 export const DELETED_PRESET_STORAGE_PREFIX = "deleted-prompt-preset:";
 /** Filled with the focused browser tab's URL at run time instead of asking the user. */
-// Positions on ChatGPT's reasoning slider; titles match the slider's labels.
+// ChatGPT's reasoning slider, left to right: chatgpt-reasoning.ts selects a
+// level by its position here, since the slider's labels follow the UI language.
 export const CHATGPT_REASONING_EFFORTS = [
+  { value: "instant", title: "Instant" },
   { value: "medium", title: "Medium" },
   { value: "high", title: "High" },
   { value: "extra-high", title: "Extra High" },
+  { value: "pro", title: "Pro" },
 ] as const;
 
 export type ChatGPTReasoningEffort =
