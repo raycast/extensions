@@ -35,24 +35,30 @@ export default function AppSyncApiDetail({ apiId }: { apiId: string }) {
   const markdown = `# ${api.name}
 
 ## Overview
-**API ID:** ${api.apiId}  
-**ARN:** ${api.arn}  
-**Authentication:** ${authenticationType.text}  
+**API ID:** ${api.apiId}
+
+**ARN:** ${api.arn}
+
+**Authentication:** ${authenticationType.text}
+
 **Owner:** ${api.ownerContact || "Not specified"}
 
 ## Endpoints
-**GraphQL Endpoint:**  
+**GraphQL Endpoint:**
+
 \`${apiEndpoint}\`
 
 ${
   realtimeEndpoint
-    ? `**Realtime Endpoint:**  
+    ? `**Realtime Endpoint:**
+
 \`${realtimeEndpoint}\``
     : ""
 }
 
 ## Configuration
-**Logging:** ${api.logConfig?.cloudWatchLogsRoleArn ? "✅ Enabled" : "❌ Disabled"}  
+**Logging:** ${api.logConfig?.cloudWatchLogsRoleArn ? "✅ Enabled" : "❌ Disabled"}
+
 ${api.logConfig?.fieldLogLevel ? `**Log Level:** ${api.logConfig.fieldLogLevel}` : ""}
 ${api.logConfig?.excludeVerboseContent ? "**Exclude Verbose Content:** Yes" : ""}
 
@@ -92,25 +98,37 @@ ${Object.entries(api.tags)
           <Action.Push
             title="View Data Sources"
             icon={Icon.HardDrive}
-            shortcut={{ modifiers: ["cmd"], key: "d" }}
+            shortcut={{
+              Windows: { modifiers: ["ctrl"], key: "d" },
+              macOS: { modifiers: ["cmd"], key: "d" },
+            }}
             target={<AppSyncDataSources apiId={api.apiId || ""} apiName={api.name || ""} />}
           />
           <Action.Push
             title="View Resolvers"
             icon={Icon.Link}
-            shortcut={{ modifiers: ["cmd"], key: "r" }}
+            shortcut={{
+              Windows: { modifiers: ["ctrl"], key: "r" },
+              macOS: { modifiers: ["cmd"], key: "r" },
+            }}
             target={<AppSyncResolvers apiId={api.apiId || ""} apiName={api.name || ""} />}
           />
           <Action.Push
             title="View Schema"
             icon={Icon.Document}
-            shortcut={{ modifiers: ["cmd"], key: "s" }}
+            shortcut={{
+              Windows: { modifiers: ["ctrl"], key: "s" },
+              macOS: { modifiers: ["cmd"], key: "s" },
+            }}
             target={<AppSyncSchema apiId={api.apiId || ""} apiName={api.name || ""} />}
           />
           <Action.Push
             title="View API Keys"
             icon={Icon.Key}
-            shortcut={{ modifiers: ["cmd"], key: "k" }}
+            shortcut={{
+              Windows: { modifiers: ["ctrl", "shift"], key: "k" },
+              macOS: { modifiers: ["cmd", "shift"], key: "k" },
+            }}
             target={<AppSyncApiKeys apiId={api.apiId || ""} apiName={api.name || ""} />}
           />
           <ActionPanel.Section>
@@ -119,7 +137,10 @@ ${Object.entries(api.tags)
               icon={Icon.Play}
               title="Open GraphQL Playground"
               url={resourceToConsoleLink(api.apiId, "AWS::AppSync::GraphQLApi::Playground")}
-              shortcut={{ modifiers: ["cmd"], key: "p" }}
+              shortcut={{
+                Windows: { modifiers: ["ctrl"], key: "p" },
+                macOS: { modifiers: ["cmd"], key: "p" },
+              }}
             />
           </ActionPanel.Section>
           <ActionPanel.Section title={"Copy"}>
