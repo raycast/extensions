@@ -169,16 +169,11 @@ function isCachedBinaryValid(target: string, expected: string): boolean {
   return true;
 }
 
-/** Shares one download across concurrent callers (list + quota on first open). */
+/** Shares an in-flight download across concurrent callers and re-validates on each call. */
 export function ensureAgyAuthBinary(proxy?: string): Promise<string> {
-  const target = agyCachePath();
-  if (target && !existsSync(target)) {
+  if (binaryPromise) return binaryPromise;
+  binaryPromise = downloadAgyAuthBinary(proxy).finally(() => {
     binaryPromise = undefined;
-    verifiedBinary = undefined;
-  }
-  binaryPromise ??= downloadAgyAuthBinary(proxy).catch((error) => {
-    binaryPromise = undefined;
-    throw error;
   });
   return binaryPromise;
 }

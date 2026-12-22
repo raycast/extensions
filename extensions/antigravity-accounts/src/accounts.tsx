@@ -15,7 +15,7 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { useCachedPromise, usePromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise, usePromise } from "@raycast/utils";
 import { join } from "path";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -745,11 +745,9 @@ export function SignInForm({ onLaunched }: { onLaunched: () => void }) {
         toast.style = Toast.Style.Success;
         toast.title = "Sign-in started";
         toast.message = "Approve access in the browser, then paste the code.";
-        void open(nextUrl).catch(() => {
-          void showToast({
-            style: Toast.Style.Failure,
+        void open(nextUrl).catch((error) => {
+          void showFailureToast(error, {
             title: "Could not open browser",
-            message: "Use Copy Sign-In Link and open it manually.",
           });
         });
       });
@@ -801,10 +799,13 @@ export function SignInForm({ onLaunched }: { onLaunched: () => void }) {
         }
         return;
       }
+      const errorMessage =
+        summarizeLoginOutput(result.output) || "agy-auth login failed.";
       settled.current = true;
-      setMessage(
-        summarizeLoginOutput(result.output) || "agy-auth login failed.",
-      );
+      toast.style = Toast.Style.Failure;
+      toast.title = "Sign-in failed";
+      toast.message = errorMessage;
+      setMessage(errorMessage);
       setPhase("error");
     });
   }
@@ -881,9 +882,8 @@ export function SignInForm({ onLaunched }: { onLaunched: () => void }) {
                   title="Open Browser Again"
                   icon={Icon.Globe}
                   onAction={() => {
-                    void open(url).catch(() => {
-                      void showToast({
-                        style: Toast.Style.Failure,
+                    void open(url).catch((error) => {
+                      void showFailureToast(error, {
                         title: "Could not open browser",
                       });
                     });
