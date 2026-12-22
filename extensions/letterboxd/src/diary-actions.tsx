@@ -6,7 +6,7 @@ import {
   launchCommand,
   openExtensionPreferences,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { loadDiary, username } from "./diary-data";
 
 export function useDiary() {
@@ -33,11 +33,18 @@ export function Launch({
   name: (typeof Command)[keyof typeof Command];
 }) {
   const search = name === Command.Films;
+  const title = search ? "Search Movies" : "View Diary";
   return (
     <Action
-      title={search ? "Search Movies" : "View Diary"}
+      title={title}
       icon={search ? Icon.MagnifyingGlass : Icon.Book}
-      onAction={() => launchCommand({ name, type: LaunchType.UserInitiated })}
+      onAction={async () => {
+        try {
+          await launchCommand({ name, type: LaunchType.UserInitiated });
+        } catch (error) {
+          await showFailureToast(error, { title: `Could not open ${title}` });
+        }
+      }}
     />
   );
 }

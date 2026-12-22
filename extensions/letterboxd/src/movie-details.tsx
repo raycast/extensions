@@ -54,7 +54,6 @@ export default function MovieDetails(props: MovieDetailsProps) {
             title="Open in Letterboxd"
             url={movie.links.letterboxd}
           />
-          <TrailerAction url={details?.trailerUrl} />
           {movie.links.imdb ? (
             <Action.OpenInBrowser title="Open in IMDb" url={movie.links.imdb} />
           ) : null}
@@ -65,6 +64,7 @@ export default function MovieDetails(props: MovieDetailsProps) {
             title={STRINGS.copyMarkdownLink}
             content={getMarkdownLink(movie)}
           />
+          <TrailerAction url={details?.trailerUrl} />
         </ActionPanel>
       }
     />

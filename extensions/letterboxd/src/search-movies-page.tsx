@@ -188,12 +188,6 @@ function MovieItem({
             target={<MovieDetails movie={movie} />}
             onPush={onOpen}
           />
-          <Action
-            title={preview ? "Hide Preview" : "Show Preview"}
-            icon={Icon.Sidebar}
-            onAction={togglePreview}
-          />
-          {preview && <TrailerAction url={details?.trailerUrl} />}
           <Action.OpenInBrowser
             title="Open in Letterboxd"
             url={movie.links.letterboxd}
@@ -205,6 +199,12 @@ function MovieItem({
           {movie.links.tmdb ? (
             <Action.OpenInBrowser title="Open in TMDB" url={movie.links.tmdb} />
           ) : null}
+          <Action
+            title={preview ? "Hide Preview" : "Show Preview"}
+            icon={Icon.Sidebar}
+            onAction={togglePreview}
+          />
+          {preview && <TrailerAction url={details?.trailerUrl} />}
           <ActionPanel.Section>
             <Action.CopyToClipboard
               shortcut={Keyboard.Shortcut.Common.Copy}
