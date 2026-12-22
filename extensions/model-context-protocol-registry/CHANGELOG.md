@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Telegraph MCP Server] - {PR_MERGE_DATE}
+
+- Add Telegraph to the official registry: live data, research and checks from providers ranked by measured performance. Local stdio server via `npx -y @telegraphprotocol/telegraph-protocol-mcp@latest`; needs an Anjoman API key (`TELEGRAPH_API_KEY`), asks are paid per answer.
+
 ## [Update Chime Scheduler entry] - 2026-12-22
 
 - Update the Chime Scheduler entry: it now also posts to Facebook Pages, Instagram and Threads.

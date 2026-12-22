@@ -8,6 +8,22 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "telegraph",
+    title: "Telegraph",
+    description:
+      "Live data, research and checks for your AI assistant: one plain-language ask returns an answer on prices, FX, weather, web, news and academic search, security, sanctions and address-risk checks, or code review, from providers ranked by measured performance, with who answered and what it cost. Eight tools; asks are paid per answer with a spend cap per ask, the browse tools (intents, providers, rankings, account, docs) are free. Official server run by Telegraph Protocol. Local stdio server via npx; needs an Anjoman API key.",
+    icon: "https://avatars.githubusercontent.com/u/191927346?v=4",
+    homepage: "https://github.com/telegraphprotocol/telegraph-mcp",
+    apiKeyUrl: "https://anjoman.ai/dashboard/api-keys",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@telegraphprotocol/telegraph-protocol-mcp@latest"],
+      env: {
+        TELEGRAPH_API_KEY: "YOUR_ANJOMAN_API_KEY",
+      },
+    },
+  },
+  {
     name: "nodehelix",
     title: "NodeHelix",
     description:
