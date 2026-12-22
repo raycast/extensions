@@ -56,7 +56,7 @@ export function ListActionPanel({
         title="Delete Reminder"
         style={Action.Style.Destructive}
         icon={Icon.Trash}
-        shortcut={{ modifiers: ["cmd", "shift"], key: "backspace" }}
+        shortcut={{ modifiers: ["ctrl"], key: "x" }}
         onAction={() => onDeleteReminderAction(reminder.id)}
       />
     </ActionPanel>

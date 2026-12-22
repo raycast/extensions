@@ -1,5 +1,9 @@
 # Simple Reminder Changelog
 
+## [Delete Reminder Shortcut] - {PR_MERGE_DATE}
+
+- Press `⌃X` instead of `⇧⌘⌫` to delete a reminder after confirmation.
+
 ## [Mobile notifications] - 2024-11-29
 
 - Add new configuration for self-hosted ntfy servers
