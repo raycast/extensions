@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add HookTrack MCP Server] - {PR_MERGE_DATE}
+
+- Add HookTrack to the official registry: grow your app on TikTok, Instagram and YouTube right from your AI. Hosted Streamable HTTP server at https://hooktrack.app/api/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Plunko MCP Server] - 2026-12-22
 
 - Add Plunko to the official registry: covers every company in Norway with roles, annual accounts and company events. Agents search Norwegian companies, look up a company by organization number, save searches as tables, follow signals and enrich rows after confirming credit cost. Answers are in Norwegian. Hosted Streamable HTTP server at https://plunko.no/api/mcp with OAuth 2.1 sign-in with PKCE, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
