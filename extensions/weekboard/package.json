@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "weekboard",
   "title": "Weekboard",
-  "description": "See, plan and finish tasks from your self-hosted Weekboard, add new ones in one line, and note points for your next retro. Needs a Weekboard server and an API token.",
+  "description": "Plan, add and finish tasks and capture retro notes on a self-hosted Weekboard server using an API token.",
   "icon": "icon.png",
   "author": "mathis_beauville",
   "platforms": [
