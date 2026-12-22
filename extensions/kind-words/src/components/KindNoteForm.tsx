@@ -10,6 +10,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
+import { showFailureToast, useAI } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { occasionById, occasions, templatesFor } from "../data/templates.schema";
 import { FormSendActions } from "../lib/actions";
@@ -55,8 +56,7 @@ export function KindNoteForm({ name, occasion, draft, enableDrafts, returnAfterS
   const [state, setState] = useState(opening);
   /** Templates to avoid, most recent first: what was sent before, plus what this form already showed. */
   const [recent, setRecent] = useState<string[]>([]);
-  const [isRewriting, setIsRewriting] = useState(false);
-  const rewrite = useRef<AbortController | undefined>(undefined);
+  const [rewriteNote, setRewriteNote] = useState<string>();
   const latest = useRef(state);
   latest.current = state;
   const saved = useSaved();
@@ -74,7 +74,6 @@ export function KindNoteForm({ name, occasion, draft, enableDrafts, returnAfterS
       if (draft || !history.includes(opening.template.id)) return;
       setState((current) => (current === opening ? withTemplate(opening, choose(opening.occasion, history)) : current));
     });
-    return () => rewrite.current?.abort();
   }, []);
 
   function choose(occasionId: OccasionId, avoid: string[], current?: string): Template {
@@ -102,49 +101,43 @@ export function KindNoteForm({ name, occasion, draft, enableDrafts, returnAfterS
       await showToast({ style: Toast.Style.Failure, title: "Not ready to rewrite", message: blockedReason });
       return;
     }
-    if (rewrite.current) return;
-    const request = new AbortController();
-    rewrite.current = request;
-    setIsRewriting(true);
-    const toast = new Toast({ style: Toast.Style.Animated, title: "Rewriting…" });
-    try {
-      await toast.show();
-      const answer = await AI.ask(rewritePrompt(note), { creativity: "low", signal: request.signal });
-      if (request.signal.aborted) return;
-      const text = cleanAIOutput(answer);
-      if (!text) throw new Error("Raycast AI returned an empty note.");
-      if (noteText(latest.current) !== note) {
-        toast.style = Toast.Style.Failure;
-        toast.title = "Kept your changes";
-        toast.message = "The note changed while AI was rewriting it. Try again if you still want a rewrite.";
-        return;
-      }
-      toast.style = Toast.Style.Success;
-      if (text === note.trim()) {
-        toast.title = "Nothing to change";
-        toast.message = "Raycast AI kept your wording.";
-        return;
-      }
-      setState((current) => applyRewrite(current, text));
-      toast.title = "Rewritten";
-      toast.message = "The action panel can bring your wording back";
-    } catch (error) {
-      if (request.signal.aborted) return;
-      toast.style = Toast.Style.Failure;
-      toast.title = "Couldn't rewrite";
-      toast.message = error instanceof Error ? error.message : String(error);
-    } finally {
-      if (request.signal.aborted) toast.hide().catch(() => undefined);
-      else {
-        rewrite.current = undefined;
-        setIsRewriting(false);
-      }
+    if (!aiEnabled || rewriteNote !== undefined) return;
+    setRewriteNote(note);
+  }
+
+  async function finishRewrite(original: string, answer: string) {
+    const text = cleanAIOutput(answer);
+    if (!text) {
+      await showFailureToast(new Error("Raycast AI returned an empty note."), { title: "Couldn't rewrite" });
+      return;
     }
+    if (noteText(latest.current) !== original) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Kept your changes",
+        message: "The note changed while AI was rewriting it. Try again if you still want a rewrite.",
+      });
+      return;
+    }
+    if (text === original.trim()) {
+      await showToast({
+        style: Toast.Style.Success,
+        title: "Nothing to change",
+        message: "Raycast AI kept your wording.",
+      });
+      return;
+    }
+    setState((current) => (noteText(current) === original ? applyRewrite(current, text) : current));
+    await showToast({
+      style: Toast.Style.Success,
+      title: "Rewritten",
+      message: "The action panel can bring your wording back",
+    });
   }
 
   return (
     <Form
-      isLoading={isRewriting}
+      isLoading={rewriteNote !== undefined}
       enableDrafts={enableDrafts}
       navigationTitle={enableDrafts ? undefined : occasionById(state.occasion).title}
       actions={
@@ -178,7 +171,7 @@ export function KindNoteForm({ name, occasion, draft, enableDrafts, returnAfterS
                 onAction={() => setState(withTemplate(state, state.template))}
               />
             )}
-            {aiEnabled && (
+            {aiEnabled && rewriteNote === undefined && (
               <Action title="Rewrite with AI" icon={Icon.Wand} shortcut={SHORTCUT.rewrite} onAction={rewriteWithAI} />
             )}
             {canRestore(state) && (
@@ -193,6 +186,13 @@ export function KindNoteForm({ name, occasion, draft, enableDrafts, returnAfterS
         </ActionPanel>
       }
     >
+      {rewriteNote !== undefined && (
+        <NoteRewrite
+          note={rewriteNote}
+          onFinish={() => setRewriteNote(undefined)}
+          onAnswer={(answer) => finishRewrite(rewriteNote, answer)}
+        />
+      )}
       <Form.Dropdown
         id="occasion"
         title="Occasion"
@@ -244,4 +244,37 @@ export function KindNoteForm({ name, occasion, draft, enableDrafts, returnAfterS
       {wordingHint && <Form.Description text={wordingHint} />}
     </Form>
   );
+}
+
+function NoteRewrite({
+  note,
+  onFinish,
+  onAnswer,
+}: {
+  note: string;
+  onFinish: () => void;
+  onAnswer: (answer: string) => Promise<void>;
+}) {
+  const { isLoading, data, error } = useAI(rewritePrompt(note), {
+    creativity: "low",
+    stream: false,
+    onError: async (error) => {
+      await showFailureToast(error, { title: "Couldn't rewrite" });
+    },
+  });
+  const finished = useRef(false);
+
+  useEffect(() => {
+    if (isLoading || finished.current) return;
+    finished.current = true;
+    if (error) {
+      onFinish();
+    } else {
+      void onAnswer(data)
+        .catch((error) => showFailureToast(error, { title: "Couldn't rewrite" }))
+        .finally(onFinish);
+    }
+  }, [isLoading, data, error, onAnswer, onFinish]);
+
+  return null;
 }
