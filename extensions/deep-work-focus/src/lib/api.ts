@@ -154,7 +154,7 @@ async function resolveStartPlan(
 export async function handleApiRequest(
   rawContext: unknown,
   supportPath: string,
-  prefs: ExtensionPreferences,
+  prefs: ExtensionPreferences | (() => ExtensionPreferences),
   adapter?: Partial<ApiControlAdapter>,
 ): Promise<ResultV1> {
   const input = isRecord(rawContext) ? rawContext : {};
@@ -165,7 +165,9 @@ export async function handleApiRequest(
     if (input.callbackLaunchOptions !== undefined)
       callback = validateCallbackLaunchOptions(input.callbackLaunchOptions);
     const ctx = validateApiContext(input);
-    result = validateResultV1(await resolveApiRequest(ctx, supportPath, prefs, adapter));
+    result = validateResultV1(
+      await resolveApiRequest(ctx, supportPath, typeof prefs === "function" ? prefs() : prefs, adapter),
+    );
   } catch (error) {
     result = { v: 1, requestId, ok: false, error: error instanceof ValidationError ? "invalid" : "unavailable" };
   }

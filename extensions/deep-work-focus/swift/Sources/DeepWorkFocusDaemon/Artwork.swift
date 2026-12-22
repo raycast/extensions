@@ -42,6 +42,7 @@ final class ArtworkManager: @unchecked Sendable {
     private var fetchedTheme: String? = nil
     /// Theme key -> cache keys ("artic-123") fetched for that theme. Persisted to art-cache/themes.json.
     private var themeIndex: [String: [String]] = [:]
+    private var readyTheme: String?
     private var themeIndexLoaded = false
 
     private let urlSession: URLSession
@@ -84,31 +85,40 @@ final class ArtworkManager: @unchecked Sendable {
     private func cancelMuseumFetch() {
         lock.lock()
         let task = fetchTask
+        readyTheme = nil
         fetchTask = nil
         museumSearchQueued = false
         lock.unlock()
         task?.cancel()
     }
 
-    func loadNextArtwork(completion: @escaping @Sendable (LoadedArtwork?) -> Void) {
+    func takeReadyTheme() -> String? {
+        lock.lock()
+        defer { lock.unlock() }
+        let theme = readyTheme
+        readyTheme = nil
+        return theme
+    }
+
+    func loadNextArtwork(museumOnly: Bool = false, completion: @escaping @Sendable (LoadedArtwork?) -> Void) {
         workQueue.async { [weak self] in
             guard let self else {
                 completion(nil)
                 return
             }
-            let art = self.loadNextArtworkSync()
+            let art = self.loadNextArtworkSync(museumOnly: museumOnly)
             completion(art)
         }
     }
 
-    private func loadNextArtworkSync() -> LoadedArtwork? {
+    private func loadNextArtworkSync(museumOnly: Bool) -> LoadedArtwork? {
         scanLocalFolder()
         scanCacheFolder()
 
         lock.lock()
         let cfg = artConfig
         let targetPixels = maxPixelSize
-        let localSnapshot = localFiles
+        let localSnapshot = museumOnly ? [:] : localFiles
         let museumSnapshot = cachedMuseumItems
         scheduler.updatePools(
             local: Array(localSnapshot.keys).sorted(),
@@ -155,6 +165,8 @@ final class ArtworkManager: @unchecked Sendable {
             remainingMuseum.remove(id)
             scheduler.updatePools(local: remainingLocal.sorted(), museum: remainingMuseum.sorted())
         }
+
+        if museumOnly { return nil }
 
         // The bundled museum image is also subject to the user's preference.
         if cfg.museum {
@@ -299,6 +311,9 @@ final class ArtworkManager: @unchecked Sendable {
         for k in keys where !set.contains(k) { set.append(k) }
         if set.count > 120 { set.removeFirst(set.count - 120) }
         themeIndex[theme] = set
+        if !Task.isCancelled, artConfig.museum, theme == Self.themeKey(artConfig.theme) {
+            readyTheme = theme
+        }
         let snapshot = themeIndex
         lock.unlock()
         if let data = try? JSONEncoder().encode(snapshot) {
@@ -380,12 +395,11 @@ final class ArtworkManager: @unchecked Sendable {
             }
         }
 
-        var fetchedKeys: [String] = []
         for (source, id) in pairs {
             if Task.isCancelled { return }
             let key = "\(source.rawValue)-\(id)"
             if isCached(key: key) {
-                fetchedKeys.append(key)
+                recordThemeKeys(theme: theme, keys: [key])
                 continue
             }
             if source == .artic {
@@ -393,9 +407,8 @@ final class ArtworkManager: @unchecked Sendable {
             } else {
                 await fetchMetItem(id: id)
             }
-            if isCached(key: key) { fetchedKeys.append(key) }
+            if isCached(key: key) { recordThemeKeys(theme: theme, keys: [key]) }
         }
-        recordThemeKeys(theme: theme, keys: fetchedKeys)
     }
 
     private func isCached(key: String) -> Bool {

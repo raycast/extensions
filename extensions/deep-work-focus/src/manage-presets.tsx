@@ -1,3 +1,4 @@
+import { ruleDraft, editedRules, changeCategories } from "./lib/rule-editor.ts";
 import {
   Action,
   ActionPanel,
@@ -29,6 +30,7 @@ import {
   drainLocalEventsSilently,
   getExtensionPrefs,
   refreshMenuBar,
+  runForeground,
   showErrorToast,
 } from "./ui/raycast.ts";
 import { RuleFields } from "./ui/RuleFields.tsx";
@@ -69,9 +71,12 @@ function PresetFormView({
   const [durationChoice, setDurationChoice] = useState(initDur.choice);
   const [customDuration, setCustomDuration] = useState(initDur.customText);
   const [mode, setMode] = useState<Mode>(baseCfg.mode);
-  const [categoryIds, setCategoryIds] = useState<string[]>([...baseCfg.categoryIds]);
-  const [apps, setApps] = useState<string[]>([...baseCfg.apps]);
-  const [sitesText, setSitesText] = useState(baseCfg.sites.join("\n"));
+  const [draft, setDraft] = useState(() => ruleDraft(baseCfg, categories));
+  const {
+    apps,
+    sitesText,
+    config: { categoryIds },
+  } = draft;
   const [curtain, setCurtain] = useState<boolean>(baseCfg.curtain);
   const initArtChoice = initial?.art ? themeChoiceFor(initial.art.theme ?? "") : PREFS_THEME_VALUE;
   const [artFields, setArtFields] = useState<ArtFieldsState>({
@@ -130,12 +135,10 @@ function PresetFormView({
     let config: Config;
     try {
       config = validateConfig({
+        ...editedRules(draft, categories),
         goal: trimmedGoal,
         durationMin,
         mode,
-        apps,
-        sites: parsedSites.sites,
-        categoryIds,
         curtain,
       });
     } catch (err) {
@@ -226,7 +229,12 @@ function PresetFormView({
         <Form.Dropdown.Item value="block" title="Block Selected Apps & Websites" />
         <Form.Dropdown.Item value="allow" title="Allow Only Selected Apps & Websites" />
       </Form.Dropdown>
-      <Form.TagPicker id="categoryIds" title="Focus Categories" value={categoryIds} onChange={setCategoryIds}>
+      <Form.TagPicker
+        id="categoryIds"
+        title="Focus Categories"
+        value={categoryIds}
+        onChange={(ids) => setDraft(changeCategories(draft, categories, ids))}
+      >
         {categories.map((cat) => (
           <Form.TagPicker.Item key={cat.id} value={cat.id} title={cat.name} />
         ))}
@@ -234,10 +242,10 @@ function PresetFormView({
       <RuleFields
         applications={applications}
         apps={apps}
-        onAppsChange={setApps}
+        onAppsChange={(apps) => setDraft({ ...draft, apps })}
         sitesText={sitesText}
         onSitesTextChange={(v) => {
-          setSitesText(v);
+          setDraft({ ...draft, sitesText: v });
           setSitesError(undefined);
         }}
         sitesError={sitesError}
@@ -384,7 +392,11 @@ export default function ManagePresetsCommand() {
               actions={
                 <ActionPanel>
                   {!active && (
-                    <Action title="Start Preset" icon={Icon.Play} onAction={() => handleStartPreset(preset)} />
+                    <Action
+                      title="Start Preset"
+                      icon={Icon.Play}
+                      onAction={() => runForeground(() => handleStartPreset(preset))}
+                    />
                   )}
                   <Action
                     title="Edit Preset"

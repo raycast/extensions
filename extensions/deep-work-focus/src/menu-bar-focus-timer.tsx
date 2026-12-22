@@ -7,15 +7,23 @@ import { artFromPreferences } from "./lib/defaults.ts";
 import { formatFailureMessage, inspectSession, recoverSession, sendControl, startSession } from "./lib/ipc.ts";
 import type { Plan, Preset } from "./lib/types.ts";
 import { combineEffectiveRules, findMissingCategoryIds } from "./lib/validate.ts";
-import { confirmAllowPlan, drainLocalEventsSilently, getExtensionPrefs } from "./ui/raycast.ts";
+import { runWithHUD, confirmAllowPlan, drainLocalEventsSilently, getExtensionPrefs } from "./ui/raycast.ts";
 
 export default function MenuBarFocusTimerCommand() {
-  const { data, isLoading, revalidate } = usePromise(async () => {
-    void drainLocalEventsSilently();
-    const snapshot = inspectSession(environment.supportPath);
-    const catalog = await loadCatalog(environment.supportPath);
-    return { snapshot, catalog };
-  });
+  const { data, error, isLoading, revalidate } = usePromise(
+    async () => {
+      void drainLocalEventsSilently();
+      const snapshot = inspectSession(environment.supportPath);
+      const catalog = await loadCatalog(environment.supportPath);
+      return { snapshot, catalog };
+    },
+    [],
+    {
+      onError: (error) => {
+        void showHUD(error.message);
+      },
+    },
+  );
 
   const snapshot = data?.snapshot;
   const catalog = data?.catalog;
@@ -31,8 +39,16 @@ export default function MenuBarFocusTimerCommand() {
   }, [running]);
 
   const openCommand = async (name: string) => {
-    await launchCommand({ name, type: LaunchType.UserInitiated });
+    await runWithHUD(() => launchCommand({ name, type: LaunchType.UserInitiated }));
   };
+
+  if (error) {
+    return (
+      <MenuBarExtra icon={Icon.ExclamationMark} tooltip={error.message} isLoading={isLoading}>
+        <MenuBarExtra.Item title="Retry Loading Focus Session" icon={Icon.ArrowClockwise} onAction={revalidate} />
+      </MenuBarExtra>
+    );
+  }
 
   if (!state) {
     const presets = catalog?.presets ?? [];
@@ -76,7 +92,7 @@ export default function MenuBarFocusTimerCommand() {
                 key={preset.id}
                 title={preset.name}
                 icon={preset.config.curtain ? Icon.Image : Icon.Clock}
-                onAction={() => startPreset(preset)}
+                onAction={() => runWithHUD(() => startPreset(preset))}
               />
             ))}
           </MenuBarExtra.Section>
@@ -143,7 +159,11 @@ export default function MenuBarFocusTimerCommand() {
 
       {snapshot?.needsRecovery && (
         <MenuBarExtra.Section title="Daemon Stale">
-          <MenuBarExtra.Item title="Recover Daemon" icon={Icon.ArrowClockwise} onAction={handleRecover} />
+          <MenuBarExtra.Item
+            title="Recover Daemon"
+            icon={Icon.ArrowClockwise}
+            onAction={() => runWithHUD(handleRecover)}
+          />
         </MenuBarExtra.Section>
       )}
 
@@ -159,17 +179,17 @@ export default function MenuBarFocusTimerCommand() {
         <MenuBarExtra.Item
           title={paused ? "Resume Session" : "Pause Session"}
           icon={paused ? Icon.Play : Icon.Pause}
-          onAction={() => runControl({ op: paused ? "resume" : "pause" })}
+          onAction={() => runWithHUD(() => runControl({ op: paused ? "resume" : "pause" }))}
         />
         <MenuBarExtra.Item
           title="Complete Session"
           icon={Icon.CheckCircle}
-          onAction={() => runControl({ op: "complete" })}
+          onAction={() => runWithHUD(() => runControl({ op: "complete" }))}
         />
         <MenuBarExtra.Item
           title={state.curtainVisible ? "Hide Art Curtain" : "Show Art Curtain"}
           icon={Icon.Image}
-          onAction={() => runControl({ op: "curtain", enabled: !state.curtainVisible })}
+          onAction={() => runWithHUD(() => runControl({ op: "curtain", enabled: !state.curtainVisible }))}
         />
         <MenuBarExtra.Item
           title="Edit Current Session..."

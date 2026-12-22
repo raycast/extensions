@@ -95,6 +95,7 @@ public struct FocusConfig: Codable, Equatable, Sendable {
     public var mode: FocusMode
     public var apps: [String]
     public var sites: [String]
+    public var exclusions: FocusRules?
     public var categoryIds: [String]
     public var curtain: Bool
 
@@ -104,6 +105,7 @@ public struct FocusConfig: Codable, Equatable, Sendable {
         mode: FocusMode,
         apps: [String] = [],
         sites: [String] = [],
+        exclusions: FocusRules? = nil,
         categoryIds: [String] = [],
         curtain: Bool = false
     ) {
@@ -112,12 +114,13 @@ public struct FocusConfig: Codable, Equatable, Sendable {
         self.mode = mode
         self.apps = apps
         self.sites = sites
+        self.exclusions = exclusions
         self.categoryIds = categoryIds
         self.curtain = curtain
     }
 
     private enum CodingKeys: String, CodingKey {
-        case goal, durationMin, mode, apps, sites, categoryIds, curtain
+        case goal, durationMin, mode, apps, sites, exclusions, categoryIds, curtain
     }
 
     public init(from decoder: Decoder) throws {
@@ -128,6 +131,7 @@ public struct FocusConfig: Codable, Equatable, Sendable {
                   mode: try c.decode(FocusMode.self, forKey: .mode),
                   apps: try c.decode([String].self, forKey: .apps),
                   sites: try c.decode([String].self, forKey: .sites),
+                  exclusions: c.contains(.exclusions) ? try c.decode(FocusRules.self, forKey: .exclusions) : nil,
                   categoryIds: try c.decode([String].self, forKey: .categoryIds),
                   curtain: try c.decode(Bool.self, forKey: .curtain))
     }
@@ -139,6 +143,7 @@ public struct FocusConfig: Codable, Equatable, Sendable {
         try container.encode(mode, forKey: .mode)
         try container.encode(apps, forKey: .apps)
         try container.encode(sites, forKey: .sites)
+        try container.encodeIfPresent(exclusions, forKey: .exclusions)
         try container.encode(categoryIds, forKey: .categoryIds)
         try container.encode(curtain, forKey: .curtain)
     }
@@ -171,6 +176,7 @@ public struct FocusConfig: Codable, Equatable, Sendable {
             mode: mode,
             apps: validatedRules.apps,
             sites: validatedRules.sites,
+            exclusions: try exclusions?.validated(),
             categoryIds: dedupCats,
             curtain: curtain
         )
@@ -240,7 +246,14 @@ public struct FocusPlan: Codable, Equatable, Sendable {
 
     public func validated() throws -> FocusPlan {
         let validConfig = try config.validated()
-        let validEffective = try effective.validated()
+        // The client expands categories from its catalog before sending the plan.
+        var validEffective = try effective.validated()
+        if let exclusions = validConfig.exclusions {
+            let apps = Set(exclusions.apps)
+            let sites = Set(exclusions.sites)
+            validEffective.apps.removeAll { apps.contains($0) }
+            validEffective.sites.removeAll { sites.contains($0) }
+        }
         let validArt = try art.validated()
         return FocusPlan(config: validConfig, effective: validEffective, art: validArt)
     }

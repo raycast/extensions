@@ -18,6 +18,7 @@ export type Config = Rules & {
   durationMin: number | null;
   mode: Mode;
   categoryIds: string[];
+  exclusions?: Rules;
   curtain: boolean;
 };
 

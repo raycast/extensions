@@ -7,7 +7,7 @@ Save a set of apps and websites as a focus preset, cover every display with art,
 Use Raycast on macOS 13 or later. No separate browser extension or account is required for blocking.
 
 1. Open **Start Focus Session**. Choose **Morning Journal** (20 minutes with the Art Curtain), **Deep Work** (150 minutes without it), or **Skip Setup** for a custom session.
-2. Review the apps and websites in the form. Both starter presets block Social Media, Messaging, Email, News, and Video & Entertainment. In **Allow** mode, include the browser itself as well as any sites you need.
+2. Review the apps and websites in the form. Remove individual entries to make exceptions without editing the category. Both starter presets block Social Media, Messaging, Email, News, and Video & Entertainment. In **Allow** mode, include the browser itself as well as any sites you need.
 3. Select **Start Focus Session** when ready. Hold **Escape for three seconds** to hide the curtain while keeping the timer running. Open **Menu Bar Focus Timer** for controls and permission warnings.
 
 ## Permissions
@@ -63,9 +63,9 @@ Deep Work Focus is a voluntary focus aid. If session controls stop responding, u
 
 - All hooks default to **Disabled** and require explicit local opt-in via **Manage Hooks**.
 - Only the local UI can create or edit hooks; the cross-extension API cannot read or modify hooks.
-- Extension commands receive `EventV1` in `launchContext.event`. The JSON fields are `v`, `eventId`, `sessionId`, `rev`, `at` (Unix milliseconds), `event`, `goal`, `elapsedMs`, and `blockedCount`. Block events also include `resource` (`app` or `site`). The blocked target stays private. Deeplinks open as configured without event data.
+- Extension command hooks open a [Raycast deeplink](https://developers.raycast.com/information/lifecycle/deeplinks). Raycast may ask for confirmation. A successful delivery means the link opened. It does not confirm that the command finished. Installed, enabled commands receive `EventV1` in `launchContext.event`. The JSON fields are `v`, `eventId`, `sessionId`, `rev`, `at` (Unix milliseconds), `event`, `goal`, `elapsedMs`, and `blockedCount`. Block events also include `resource` (`app` or `site`). The blocked target stays private. Plain deeplink hooks open as configured without event data.
 - Recursive hooks targeting `aesadde/deep-work-focus` are rejected.
-- Shell (`/bin/zsh`), AppleScript (`/usr/bin/osascript`), and Apple Shortcuts (`/usr/bin/shortcuts`) receive the structured `EventV1` JSON on **stdin** with a **10-second timeout**. Deep Work Focus never interpolates goals, URLs, or session fields into script code or deeplinks.
+- Shell (`/bin/zsh`), AppleScript (`/usr/bin/osascript`), and Apple Shortcuts (`/usr/bin/shortcuts`) receive the structured `EventV1` JSON on **stdin** with a **10-second timeout**. Deep Work Focus never inserts event data into script code. Extension command hooks include the encoded event in the deeplink URL.
 - Each `(eventId, hookId)` execution is claimed atomically before dispatch so crashes never auto-retry ambiguous side effects. Failed and interrupted deliveries appear in **Manage Hooks**.
 
 ---
@@ -100,6 +100,8 @@ The offline image is the [Art Institute of Chicago rendition of Seurat’s paint
 ## Cross-Extension API (`raycast-cross-extension`)
 
 Keep **Focus API** enabled. It provides session controls and status to other extensions through [`raycast-cross-extension`](https://www.npmjs.com/package/raycast-cross-extension). The daemon also opens `raycast://extensions/aesadde/deep-work-focus/focus-api` without a payload to process pending events, including hooks and Markdown logging.
+
+When passing a session config, optional `exclusions` contains `apps` and `sites` arrays. Entries are removed from the combined manual and category lists in both block and allow modes.
 
 ### 1. Declare Deep Work Focus in your consumer extension's `package.json`
 
@@ -149,31 +151,3 @@ export default async function ReceiveFocus(props: LaunchProps<{ launchContext?: 
 Save the request ID before launching, match it in the callback and handle installation errors or an absent callback. On timeout, request status with a new ID before deciding whether to act. Never retry a toggle with a fresh ID without checking the session first.
 
 Responses (`ResultV1`) intentionally exclude goals, rules, scripts, and local file paths, returning only sanitized session status (`id`, `phase`, `endsAt`, `elapsedMs`, `blockedCount`, `snoozeUntil`, `curtainVisible`) or a typed error (`invalid`, `busy`, `stale`, `idle`, `expired`, `permission`, `unavailable`).
-
----
-
-## Local development
-
-Deep Work Focus runs on macOS 13 or later with Raycast. Building the extension requires Node.js 22.22.2+ and full Xcode 16.3+ with its command line tools selected. Open Xcode once to finish setup.
-
-Both `npm run dev` and `npm run build` compile the daemon from source using Raycast’s Swift tools. The Swift package embeds the permission descriptions from `swift/Resources/Info.plist`. Generated executables stay out of Git.
-
-```bash
-npm install
-npm run dev
-```
-
-To verify a release build, run these commands from the extension directory.
-
-```bash
-npm run build
-npm test
-npx tsc --noEmit
-npm run lint
-```
-
-For Node tests alone, run `node --experimental-strip-types --test tests/*.test.ts`. Daemon integration tests skip until a Raycast build or SwiftPM debug build exists. Run `bash scripts/test-swift.sh` to check that Swift Testing executes the FocusCore suite.
-
-## License
-
-MIT License — see [`LICENSE`](LICENSE).

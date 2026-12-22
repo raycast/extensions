@@ -246,7 +246,11 @@ export function validateRules(raw: unknown, label = "rules"): Rules {
 
 export function validateConfig(raw: unknown): Config {
   if (!isRecord(raw)) throw new ValidationError("Invalid config");
-  assertAllowedKeys(raw, ["goal", "durationMin", "mode", "apps", "sites", "categoryIds", "curtain"], "config");
+  assertAllowedKeys(
+    raw,
+    ["goal", "durationMin", "mode", "apps", "sites", "categoryIds", "exclusions", "curtain"],
+    "config",
+  );
 
   if (typeof raw.goal !== "string") throw new ValidationError("Goal must be a string");
   const goal = raw.goal.trim() || "Focus";
@@ -297,6 +301,7 @@ export function validateConfig(raw: unknown): Config {
     apps: rules.apps,
     sites: rules.sites,
     categoryIds,
+    ...(raw.exclusions === undefined ? {} : { exclusions: validateRules(raw.exclusions, "config.exclusions") }),
     curtain: raw.curtain,
   };
 }
@@ -353,6 +358,8 @@ export function combineEffectiveRules(config: Config, categories: Category[]): R
     for (const app of cat.apps) apps.add(app);
     for (const site of cat.sites) sites.add(site);
   }
+  for (const id of config.exclusions?.apps ?? []) apps.delete(id);
+  for (const site of config.exclusions?.sites ?? []) sites.delete(site);
   return {
     apps: Array.from(apps),
     sites: Array.from(sites),

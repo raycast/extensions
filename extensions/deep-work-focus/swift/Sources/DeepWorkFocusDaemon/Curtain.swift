@@ -312,6 +312,7 @@ final class CurtainController {
     private var presentationID: UUID?
     private var readyForInput = false
     private var generation = 0
+    private var loadingArtwork = false
     private var currentConfig: FocusArtConfig?
     private var currentIntervalSec: Int = 300
     private var isPaused: Bool = false
@@ -364,7 +365,15 @@ final class CurtainController {
         updateOverlayText(state: state, now: now)
         // Session elapsed time already excludes pauses and includes sleep.
         let elapsed = SessionReducer.elapsedMs(for: state, at: now)
-        if !isPaused, elapsed - lastRotationMs >= Int64(currentIntervalSec) * 1000 {
+        guard !isPaused, !loadingArtwork else { return }
+        if state.plan.art.museum, ArtSourceKind.shouldRevealTheme(
+            ready: artworkManager.takeReadyTheme(),
+            selected: ArtworkManager.themeKey(state.plan.art.theme),
+            showing: currentArtwork?.metadata.source
+        ) {
+            lastRotationMs = elapsed
+            advanceArtwork(animated: true, museumOnly: true)
+        } else if elapsed - lastRotationMs >= Int64(currentIntervalSec) * 1000 {
             lastRotationMs = elapsed
             advanceArtwork(animated: true)
         }
@@ -378,6 +387,7 @@ final class CurtainController {
         presentationID = nil
         readyForInput = false
         generation += 1
+        loadingArtwork = false
         artworkManager.stop()
         cancelEscapeHold()
 
@@ -456,12 +466,15 @@ final class CurtainController {
         lastRotationMs = SessionReducer.elapsedMs(for: state, at: now)
     }
 
-    private func advanceArtwork(animated: Bool) {
+    private func advanceArtwork(animated: Bool, museumOnly: Bool = false) {
         guard isPresented, !animated || !isPaused else { return }
+        loadingArtwork = true
         let expected = generation
-        artworkManager.loadNextArtwork { [weak self] loaded in
+        artworkManager.loadNextArtwork(museumOnly: museumOnly) { [weak self] loaded in
             Task { @MainActor [weak self] in
-                guard let self, self.isPresented, self.generation == expected, !animated || !self.isPaused else { return }
+                guard let self, self.isPresented, self.generation == expected else { return }
+                self.loadingArtwork = false
+                guard !animated || !self.isPaused, !museumOnly || loaded != nil else { return }
                 self.currentArtwork = loaded
                 self.applyArtworkToAllWindows(loaded, animated: animated)
             }

@@ -19,6 +19,21 @@ export type HookRuntime = {
   openDeeplink: (url: string) => Promise<void>;
 };
 
+export function deeplinkRuntime(open: (url: string) => Promise<void>): HookRuntime {
+  return {
+    async launchExtension({ ownerOrAuthorName, extensionName, name, event }) {
+      const segments = [ownerOrAuthorName, extensionName, name];
+      if (segments.some((part) => part === "." || part === "..")) throw new Error("Invalid extension command path");
+      const command = segments.map(encodeURIComponent).join("/");
+      const context = encodeURIComponent(JSON.stringify({ event }));
+      const url = `raycast://extensions/${command}?context=${context}`;
+      if (isSelfDeeplink(url)) throw new Error("Recursive self-target rejected");
+      await open(url);
+    },
+    openDeeplink: open,
+  };
+}
+
 export type DrainSummary = {
   eventsProcessed: number;
   hooksRun: number;

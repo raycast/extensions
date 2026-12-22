@@ -105,8 +105,13 @@ export function supportPaths(supportPath: string) {
 export function readSessionState(supportPath: string): State | null {
   const raw = readFileNoFollow(supportPaths(supportPath).session);
   if (raw === null) return null;
-  const parsed: unknown = JSON.parse(raw);
-  return validateState(parsed);
+  try {
+    return validateState(JSON.parse(raw));
+  } catch (cause) {
+    throw new Error("Cannot read session.json. A session may still be active. Retry after the daemon updates it.", {
+      cause,
+    });
+  }
 }
 
 export function readHealth(supportPath: string): Health | null {

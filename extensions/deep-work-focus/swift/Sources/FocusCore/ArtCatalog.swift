@@ -5,6 +5,11 @@ public enum ArtSourceKind: String, Codable, Equatable, Sendable {
     case artic
     case met
     case fallback
+
+    public static func shouldRevealTheme(ready: String?, selected: String, showing: ArtSourceKind?) -> Bool {
+        guard let ready, !ready.isEmpty, ready == selected else { return false }
+        return showing == nil || showing == .fallback || showing == .local
+    }
 }
 
 public struct ArtMetadata: Codable, Equatable, Sendable {

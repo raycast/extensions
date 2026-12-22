@@ -1,7 +1,6 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "deep-work-focus",
-  "version": "1.0.0",
   "private": true,
   "type": "module",
   "title": "Deep Work Focus",
@@ -197,7 +196,6 @@
     "build": "ray build -e dist",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
-    "test": "bash scripts/test-swift.sh && node --experimental-strip-types --test tests/*.test.ts",
     "prepublishOnly": "node -e \"process.exit(1)\"",
     "publish": "ray publish"
   },

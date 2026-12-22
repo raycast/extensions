@@ -14,5 +14,5 @@
     "resolveJsonModule": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src/**/*", "tests/**/*", "raycast-env.d.ts"]
+  "include": ["src/**/*", "raycast-env.d.ts"]
 }

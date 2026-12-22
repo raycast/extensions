@@ -3,7 +3,7 @@ import { usePromise } from "@raycast/utils";
 import { checkPermissions } from "../lib/permissions.ts";
 import { SEED_PRESETS } from "../lib/defaults.ts";
 import type { Preset } from "../lib/types.ts";
-import { showErrorToast } from "./raycast.ts";
+import { runForeground, showErrorToast } from "./raycast.ts";
 
 export const onboardingKey = "onboardingCompleted";
 
@@ -97,12 +97,22 @@ export function Setup({ onChoose }: { onChoose?: (preset: Preset) => void }) {
             <Action
               title="Open Accessibility Settings"
               icon={Icon.Gear}
-              onAction={() => open("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")}
+              onAction={() =>
+                runForeground(
+                  () => open("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"),
+                  true,
+                )
+              }
             />
             <Action
               title="Open Automation Settings"
               icon={Icon.Gear}
-              onAction={() => open("x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")}
+              onAction={() =>
+                runForeground(
+                  () => open("x-apple.systempreferences:com.apple.preference.security?Privacy_Automation"),
+                  true,
+                )
+              }
             />
           </ActionPanel.Section>
         </ActionPanel>

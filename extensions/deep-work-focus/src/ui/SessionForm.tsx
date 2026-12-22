@@ -1,3 +1,4 @@
+import { ruleDraft, editedRules, changeCategories } from "../lib/rule-editor.ts";
 import { Action, ActionPanel, Alert, type Application, confirmAlert, Form, Icon, useNavigation } from "@raycast/api";
 import { isDeepStrictEqual } from "node:util";
 import { Setup } from "./Setup.tsx";
@@ -5,35 +6,12 @@ import { useEffect, useRef, useState } from "react";
 import { DURATION_PRESET_MINUTES } from "../lib/defaults.ts";
 import type { Category, Config, Mode, Preset, Rules } from "../lib/types.ts";
 import { combineEffectiveRules, findMissingCategoryIds, parseSitesText, validateConfig } from "../lib/validate.ts";
-import { confirmAllowPlan } from "./raycast.ts";
+import { confirmAllowPlan, runForeground } from "./raycast.ts";
 import { RuleFields } from "./RuleFields.tsx";
 import { ArtFields, artFromFields, type ArtFieldsState } from "./ArtFields.tsx";
 import { CUSTOM_THEME_VALUE, themeChoiceFor } from "../lib/art-themes.ts";
 import { PromptCategoryForm } from "./PromptCategoryForm.tsx";
 import type { Art } from "../lib/types.ts";
-
-function categoryRules(ids: string[], categories: Category[]): Rules {
-  const apps = new Set<string>();
-  const sites = new Set<string>();
-  for (const id of ids) {
-    const cat = categories.find((c) => c.id === id);
-    if (!cat) continue;
-    for (const a of cat.apps) apps.add(a);
-    for (const w of cat.sites) sites.add(w);
-  }
-  return { apps: [...apps], sites: [...sites] };
-}
-
-function union(a: string[], b: string[]): string[] {
-  return [...new Set([...a, ...b])];
-}
-
-function splitSites(text: string): string[] {
-  return text
-    .split(/[\n,]/)
-    .map((x) => x.trim())
-    .filter(Boolean);
-}
 
 const CUSTOM_PRESET_VALUE = "__custom__";
 const DURATION_CUSTOM_VALUE = "custom";
@@ -99,10 +77,12 @@ export function SessionForm({
   const [durationChoice, setDurationChoice] = useState<string>(initDur.choice);
   const [customDuration, setCustomDuration] = useState<string>(initDur.customText);
   const [ruleMode, setRuleMode] = useState<Mode>(initialConfig.mode);
-  const initialCat = categoryRules(initialConfig.categoryIds, categories);
-  const [apps, setApps] = useState<string[]>(union(initialConfig.apps, initialCat.apps));
-  const [sitesText, setSitesText] = useState<string>(union(initialConfig.sites, initialCat.sites).join("\n"));
-  const [categoryIds, setCategoryIds] = useState<string[]>([...initialConfig.categoryIds]);
+  const [draft, setDraft] = useState(() => ruleDraft(initialConfig, categories));
+  const {
+    apps,
+    sitesText,
+    config: { categoryIds },
+  } = draft;
   const [curtain, setCurtain] = useState<boolean>(initialConfig.curtain);
   const [categoriesState, setCategoriesState] = useState<Category[]>(categories);
   const initThemeChoice = themeChoiceFor(initialArt.theme ?? "");
@@ -141,10 +121,7 @@ export function SessionForm({
     setDurationChoice(dur.choice);
     setCustomDuration(dur.customText);
     setRuleMode(preset.config.mode);
-    const pc = categoryRules(preset.config.categoryIds, categoriesState);
-    setApps(union(preset.config.apps, pc.apps));
-    setSitesText(union(preset.config.sites, pc.sites).join("\n"));
-    setCategoryIds([...preset.config.categoryIds]);
+    setDraft(ruleDraft(preset.config, categoriesState));
     setCurtain(preset.config.curtain);
     const presetArt = preset.art ?? initialArt;
     const choice = themeChoiceFor(presetArt.theme ?? "");
@@ -196,7 +173,7 @@ export function SessionForm({
       return;
     }
 
-    const missingCats = findMissingCategoryIds(categoryIds, categories);
+    const missingCats = findMissingCategoryIds(categoryIds, categoriesState);
     if (missingCats.length > 0) {
       setCategoriesError(`Remove unavailable focus categories: ${missingCats.join(", ")}`);
       return;
@@ -205,12 +182,10 @@ export function SessionForm({
     let config: Config;
     try {
       config = validateConfig({
+        ...editedRules(draft, categoriesState),
         goal: trimmedGoal,
         durationMin,
         mode: ruleMode,
-        apps,
-        sites: parsedSites.sites,
-        categoryIds,
         curtain,
       });
     } catch (err) {
@@ -218,7 +193,7 @@ export function SessionForm({
       return;
     }
 
-    const effective = combineEffectiveRules(config, categories);
+    const effective = combineEffectiveRules(config, categoriesState);
 
     if (!(await confirmAllowPlan({ config, effective }, submitTitle))) return;
 
@@ -247,24 +222,7 @@ export function SessionForm({
   const handleCategoriesChange = (next: string[]) => {
     detachPreset();
     setCategoriesError(undefined);
-    const before = categoryRules(categoryIds, categoriesState);
-    const after = categoryRules(next, categoriesState);
-    const currentSites = splitSites(sitesText);
-    const removedApps = new Set(before.apps.filter((a) => !after.apps.includes(a)));
-    const removedSites = new Set(before.sites.filter((w) => !after.sites.includes(w)));
-    setApps(
-      union(
-        apps.filter((a) => !removedApps.has(a)),
-        after.apps,
-      ),
-    );
-    setSitesText(
-      union(
-        currentSites.filter((w) => !removedSites.has(w)),
-        after.sites,
-      ).join("\n"),
-    );
-    setCategoryIds(next);
+    setDraft(changeCategories(draft, categoriesState, next));
   };
 
   const { push } = useNavigation();
@@ -293,10 +251,9 @@ export function SessionForm({
         catalogRev={catalogRev}
         onSaved={(created) => {
           if (!created) return;
-          setCategoriesState((prev) => [...prev.filter((c) => c.id !== created.id), created]);
-          setCategoryIds((prev) => (prev.includes(created.id) ? prev : [...prev, created.id]));
-          setApps((prev) => union(prev, created.apps));
-          setSitesText((prev) => union(splitSites(prev), created.sites).join("\n"));
+          const updated = [...categoriesState.filter((c) => c.id !== created.id), created];
+          setCategoriesState(updated);
+          setDraft(changeCategories(draft, updated, [...new Set([...categoryIds, created.id])]));
           onCategoriesChanged?.();
         }}
       />,
@@ -311,7 +268,7 @@ export function SessionForm({
       isLoading={isLoading}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title={submitTitle} icon={Icon.Play} onSubmit={handleSubmit} />
+          <Action.SubmitForm title={submitTitle} icon={Icon.Play} onSubmit={() => runForeground(handleSubmit)} />
           <Action
             title="Create Category from Prompt"
             icon={Icon.Stars}
@@ -323,7 +280,7 @@ export function SessionForm({
               title="Complete Session"
               icon={Icon.CheckCircle}
               shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
-              onAction={onCompleteSession}
+              onAction={() => runForeground(onCompleteSession)}
             />
           )}
           {mode === "edit" && onCancelSession && (
@@ -332,11 +289,15 @@ export function SessionForm({
               icon={Icon.XMarkCircle}
               style={Action.Style.Destructive}
               shortcut={{ modifiers: ["cmd", "shift"], key: "x" }}
-              onAction={handleCancelClick}
+              onAction={() => runForeground(handleCancelClick)}
             />
           )}
           {mode === "edit" && onRecoverSession && recoveryWarning && (
-            <Action title="Recover Daemon" icon={Icon.ArrowClockwise} onAction={onRecoverSession} />
+            <Action
+              title="Recover Daemon"
+              icon={Icon.ArrowClockwise}
+              onAction={() => runForeground(onRecoverSession)}
+            />
           )}
           <Action title={mode === "start" ? "Run Setup" : "Check Permissions"} icon={Icon.Gear} onAction={openSetup} />
         </ActionPanel>
@@ -430,12 +391,12 @@ export function SessionForm({
         apps={apps}
         onAppsChange={(v) => {
           detachPreset();
-          setApps(v);
+          setDraft({ ...draft, apps: v });
         }}
         sitesText={sitesText}
         onSitesTextChange={(v) => {
           detachPreset();
-          setSitesText(v);
+          setDraft({ ...draft, sitesText: v });
           setSitesError(undefined);
         }}
         sitesError={sitesError}

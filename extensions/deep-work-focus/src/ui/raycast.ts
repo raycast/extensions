@@ -6,11 +6,10 @@ import {
   launchCommand,
   LaunchType,
   open,
-  showToast,
-  Toast,
+  showHUD,
 } from "@raycast/api";
-import { crossLaunchCommand } from "raycast-cross-extension";
-import { drainPendingEvents, type DrainSummary, type HookRuntime } from "../lib/hooks.ts";
+import { showFailureToast } from "@raycast/utils";
+import { deeplinkRuntime, drainPendingEvents, type DrainSummary, type HookRuntime } from "../lib/hooks.ts";
 import type { ExtensionPreferences, Plan } from "../lib/types.ts";
 
 export function getExtensionPrefs(): ExtensionPreferences {
@@ -18,23 +17,7 @@ export function getExtensionPrefs(): ExtensionPreferences {
 }
 
 export function createRaycastHookRuntime(): HookRuntime {
-  return {
-    async launchExtension({ ownerOrAuthorName, extensionName, name, event }) {
-      await crossLaunchCommand(
-        {
-          ownerOrAuthorName,
-          extensionName,
-          name,
-          type: LaunchType.UserInitiated,
-          context: { event },
-        },
-        false,
-      );
-    },
-    async openDeeplink(url) {
-      await open(url);
-    },
-  };
+  return deeplinkRuntime(open);
 }
 
 export async function drainLocalEventsSilently(): Promise<DrainSummary | null> {
@@ -57,11 +40,26 @@ export async function refreshMenuBar(): Promise<void> {
 }
 
 export async function showErrorToast(title: string, message?: string): Promise<void> {
-  await showToast({
-    style: Toast.Style.Failure,
-    title,
-    message,
-  });
+  await showFailureToast(new Error(message ?? title), { title, message });
+}
+
+export async function runWithHUD(action: () => Promise<void>) {
+  try {
+    await action();
+  } catch (error) {
+    await showHUD(error instanceof Error ? error.message : String(error));
+  }
+}
+
+export async function runForeground(action: () => Promise<void>, retryable = false) {
+  try {
+    await action();
+  } catch (error) {
+    await showFailureToast(error, {
+      title: "Focus Action Failed",
+      ...(retryable && { primaryAction: { title: "Retry", onAction: () => runForeground(action, true) } }),
+    });
+  }
 }
 
 export async function confirmAllowPlan({ config, effective }: Pick<Plan, "config" | "effective">, title: string) {
