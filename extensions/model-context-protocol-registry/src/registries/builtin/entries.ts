@@ -11,7 +11,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "browserlol",
     title: "Browser.lol",
     description:
-      "A real cloud browser for your AI agent: it opens pages, clicks, types and fills in forms in an isolated session while you watch in a live view and take over at any time, for example to sign in. Official server run by Browser.lol. Hosted Streamable HTTP server at https://api.browser.lol/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Browser.lol account required; what an agent can do depends on the plan.",
+      "A real cloud browser for your AI agent: it opens pages, clicks, types and fills in forms in an isolated session while you watch in a live view and take over at any time, for example to sign in. Official server run by Browser.lol. Hosted Streamable HTTP server at https://api.browser.lol/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Its tools act on any page open in the session, including sites you sign in to there: they can submit forms, send messages and change data. The server asks for no confirmation of its own, so review tool calls in your client. Requires a Browser.lol account with the paid Premium plan.",
     icon: "https://browser.lol/img/favicon/android-chrome-512x512.png",
     homepage: "https://browser.lol/en/docs/mcp",
     configuration: {
