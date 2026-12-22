@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Fix Fastero Icon] - {PR_MERGE_DATE}
+## [Fix Fastero Icon] - 2026-12-22
 
 - Point Fastero's icon at its new place in the fastero-mcp repository; the old address returns 404.
 
