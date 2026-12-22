@@ -1,6 +1,6 @@
 # mxr changelog
 
-## [Needs Attention in Now] - {PR_MERGE_DATE}
+## [Needs Attention in Now] - 2026-12-22
 
 - See urgent and important mail at the top of Now, with the reason it was flagged and the total count.
 - Dismiss a flagged message from its actions once you have dealt with it.
