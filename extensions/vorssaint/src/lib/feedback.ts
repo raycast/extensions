@@ -1,4 +1,5 @@
 import { open, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { IssueGuidance, openVorssaint, SetupError } from "./setup";
 
 export function errorMessage(error: unknown): string {
@@ -34,10 +35,8 @@ export async function showFailure(
           try {
             await followGuidance(guidance);
           } catch (actionError) {
-            await showToast({
-              style: Toast.Style.Failure,
+            await showFailureToast(actionError, {
               title: `Could Not ${guidance.actionTitle}`,
-              message: errorMessage(actionError),
             });
           }
         },
@@ -45,9 +44,5 @@ export async function showFailure(
     });
     return;
   }
-  await showToast({
-    style: Toast.Style.Failure,
-    title,
-    message: errorMessage(error),
-  });
+  await showFailureToast(error, { title });
 }

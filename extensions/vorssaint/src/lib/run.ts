@@ -1,7 +1,8 @@
+import { runAppleScript } from "@raycast/utils";
 import { execFile } from "child_process";
 import { promisify } from "util";
 import { ActionPlan } from "./actions";
-import { OPEN_BIN, OSASCRIPT_BIN } from "./constants";
+import { OPEN_BIN } from "./constants";
 import { isRunning, SetupError } from "./setup";
 import { keystrokeScript } from "./shortcuts";
 
@@ -28,10 +29,10 @@ export function isAccessibilityDenial(output: string): boolean {
 
 async function pressShortcut(script: string): Promise<void> {
   try {
-    await execFileAsync(OSASCRIPT_BIN, ["-e", script], { timeout: 10000 });
+    await runAppleScript(script, [], { timeout: 10000 });
   } catch (error) {
-    const stderr = (error as { stderr?: string }).stderr ?? "";
-    if (isAccessibilityDenial(stderr)) throw new SetupError("accessibility");
+    const output = error instanceof Error ? error.message : String(error);
+    if (isAccessibilityDenial(output)) throw new SetupError("accessibility");
     throw error;
   }
 }

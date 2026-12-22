@@ -18,7 +18,6 @@ export const DEEP_LINK_SCHEME = "vorssaint";
 export const DEFAULTS_BIN = "/usr/bin/defaults";
 export const PLUTIL_BIN = "/usr/bin/plutil";
 export const OPEN_BIN = "/usr/bin/open";
-export const OSASCRIPT_BIN = "/usr/bin/osascript";
 export const PGREP_BIN = "/usr/bin/pgrep";
 
 /** Seconds between the Unix epoch and the Cocoa reference date (2001-01-01). */
