@@ -34,7 +34,7 @@ export default function RatesChartsWidget() {
   const [currencyOverride, setCurrencyOverride] = useState<string>();
 
   const { data, error, refresh, mutate, isLoading } = useWidgetData<CachedCharts>(
-    `rates-charts-v4:${currencyOverride ?? prefCurrency}:${chartRange}:${prefCrypto}:${prefFiat}`,
+    `rates-charts-v5:${currencyOverride ?? prefCurrency}:${chartRange}:${prefCrypto}:${prefFiat}`,
     async (signal) => {
       const [assets, quoteCurrency, providers] = await Promise.all([
         loadWatchlist(),

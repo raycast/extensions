@@ -14,11 +14,15 @@ const CMC_SLUG_OVERRIDES: Record<string, string> = {
   ripple: "xrp",
   binancecoin: "bnb",
   "avalanche-2": "avalanche",
-  "the-open-network": "toncoin",
+  "the-open-network": "gram",
   "matic-network": "polygon",
   "polygon-ecosystem-token": "polygon-ecosystem-token",
   "shiba-inu": "shiba-inu",
   "wrapped-bitcoin": "wrapped-bitcoin",
+};
+
+const COINGECKO_SLUG_OVERRIDES: Record<string, string> = {
+  "the-open-network": "gram",
 };
 
 const COINBASE_SLUG_OVERRIDES: Record<string, string> = {
@@ -37,7 +41,8 @@ function cryptoSlug(quote: RateQuote, overrides?: Record<string, string>): strin
 export const CRYPTO_PROVIDERS: Record<CryptoProviderId, ProviderDefinition> = {
   coingecko: {
     title: "CoinGecko",
-    buildUrl: (quote) => `https://www.coingecko.com/en/coins/${encodeURIComponent(cryptoSlug(quote))}`,
+    buildUrl: (quote) =>
+      `https://www.coingecko.com/en/coins/${encodeURIComponent(cryptoSlug(quote, COINGECKO_SLUG_OVERRIDES))}`,
   },
   coinmarketcap: {
     title: "CoinMarketCap",
