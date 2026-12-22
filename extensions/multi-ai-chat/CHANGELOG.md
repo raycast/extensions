@@ -1,6 +1,6 @@
 # Multi AI Chat Changelog
 
-## [Type Grok Prompts and Add ChatGPT Instant and Pro] - {PR_MERGE_DATE}
+## [Type Grok Prompts and Add ChatGPT Instant and Pro] - 2026-12-22
 
 - Type prompts into Grok's message box instead of putting them in its link, which Grok answered with an error page for long prompts, and send them when Grok auto-send is on. In unsupported browsers, the prompt is copied to the clipboard to paste.
 - Add Instant and Pro to the ChatGPT reasoning levels, and set the level on chatgpt.com in any interface language.
