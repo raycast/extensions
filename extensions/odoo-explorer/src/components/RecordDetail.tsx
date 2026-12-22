@@ -1,15 +1,53 @@
 import { Action, ActionPanel, Detail, Icon, openExtensionPreferences, Keyboard } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useCallback, useRef } from "react";
-import { buildDetailMarkdown, pickDetailFields } from "../lib/detail";
+import {
+  buildDetailMarkdown,
+  detailRelationFields,
+  formatDetailRelationRows,
+  pickDetailFields,
+  DetailRelationRow,
+} from "../lib/detail";
 import { isAbortError, OdooError } from "../lib/errors";
 import { getProfileById } from "../lib/profiles";
 import { raycastStore } from "../lib/raycast-storage";
 import { createClientForProfile } from "../lib/runtime";
-import { ModelConfig, OdooRecord, Profile } from "../lib/types";
+import { FieldMeta, ModelConfig, OdooRecord, Profile } from "../lib/types";
 import { buildRecordUrl } from "../lib/url";
 import ErrorView from "./ErrorView";
 import ProfileSwitcher from "./ProfileSwitcher";
+
+async function loadDetailRelationRows(
+  client: ReturnType<typeof createClientForProfile>,
+  config: ModelConfig,
+  record: OdooRecord,
+  signal?: AbortSignal,
+): Promise<DetailRelationRow[]> {
+  const rows: DetailRelationRow[] = [];
+  for (const relation of config.detailRelations ?? []) {
+    const value = record[relation.field];
+    const ids = Array.isArray(value) ? value.filter((id): id is number => typeof id === "number") : [];
+    if (ids.length === 0) {
+      continue;
+    }
+    try {
+      const related = await client.searchRead<OdooRecord>(
+        relation.model,
+        [["id", "in", ids]],
+        { fields: relation.fields ?? ["display_name"], order: "id asc" },
+        signal,
+      );
+      const byId = new Map(related.map((item) => [item.id, item]));
+      const ordered = ids.map((id) => byId.get(id)).filter((item): item is OdooRecord => Boolean(item));
+      rows.push(...formatDetailRelationRows(ordered, relation));
+    } catch (error) {
+      if (isAbortError(error)) {
+        throw error;
+      }
+    }
+  }
+  return rows;
+}
 
 interface Props {
   config: ModelConfig;
@@ -31,16 +69,22 @@ export default function RecordDetail({ config, recordId, profileId, onProfilesCh
         throw new OdooError("not_found", "The Odoo profile for this record is no longer available.");
       }
       const client = createClientForProfile(sourceProfile);
-      const meta = await client.fieldsGet(model).catch(() => ({}));
+      const meta = await client.fieldsGet(model).catch((): Record<string, FieldMeta> => ({}));
       const fields = pickDetailFields(config, meta);
+      const metaLoaded = Object.keys(meta).length > 0;
+      const relationFields = detailRelationFields(config).filter(
+        (field) => !fields.includes(field) && (!metaLoaded || Boolean(meta[field])),
+      );
+      const signal = abortable.current?.signal;
       const record = await client.getRecord<OdooRecord>(
         model,
         id,
-        fields,
-        abortable.current?.signal,
+        [...fields, ...relationFields],
+        signal,
         config.optionalFields,
       );
-      return { record, meta, fields };
+      const relationRows = await loadDetailRelationRows(client, config, record, signal);
+      return { record, meta, fields, relationRows };
     },
     [config.model, recordId, profile ?? null],
     { abortable, execute: profile !== undefined, onError: () => undefined },
@@ -79,7 +123,10 @@ export default function RecordDetail({ config, recordId, profileId, onProfilesCh
   const record = recordState.data?.record;
   const meta = recordState.data?.meta ?? {};
   const fields = recordState.data?.fields ?? pickDetailFields(config, {});
-  const { title, markdown } = record ? buildDetailMarkdown(record, fields, meta, config) : { title: "", markdown: "" };
+  const relationRows = recordState.data?.relationRows ?? [];
+  const { title, markdown } = record
+    ? buildDetailMarkdown(record, fields, meta, config, relationRows)
+    : { title: "", markdown: "" };
   const url = profile ? buildRecordUrl(profile.url, config.model, recordId) : "";
 
   return (
