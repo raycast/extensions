@@ -35,10 +35,10 @@ export default function Command() {
   const { hourFormat } = usePreferences();
   const now = useMinute(useNow(60000));
   const localTimeZone = systemTimeZone();
-  const [filter, setFilter] = useState("pinned");
+  const [filter, setFilter] = useState("favorites");
 
   const { groups, partial } = useMemo(() => {
-    const ids = filter === "all" ? markets.map((m) => m.id) : filter === "pinned" ? favorites.ids : [filter];
+    const ids = filter === "all" ? markets.map((m) => m.id) : filter === "favorites" ? favorites.ids : [filter];
     const selected = marketsById(ids, markets);
     const partial = selected.filter((m) => !hasHolidayCoverage(calendars[m.calendar], m, now, HOLIDAY_HORIZON_DAYS));
     const groups = holidayGroups(selected, calendars, now, HOLIDAY_HORIZON_DAYS, localTimeZone).map((group) => ({
@@ -106,7 +106,7 @@ export default function Command() {
       searchBarPlaceholder="Search holidays…"
       searchBarAccessory={
         <List.Dropdown tooltip="Exchange" storeValue onChange={setFilter}>
-          <List.Dropdown.Item title="Pinned Exchanges" value="pinned" icon={Icon.Pin} />
+          <List.Dropdown.Item title="Favorite Exchanges" value="favorites" icon={Icon.Star} />
           <List.Dropdown.Item title="All Exchanges" value="all" icon={Icon.Globe} />
           <List.Dropdown.Section>
             {markets.map((m) => (

@@ -94,13 +94,18 @@ export async function cancelBackgroundDownload(id: string): Promise<boolean> {
   if (!before || isTerminal(before.state)) return true;
   // The pid pins the cancel to this attempt, so it cannot reach a retry that
   // took over the id while this one was shutting down.
+  let killed = false;
   try {
-    await killDownload({ id, pid: before.pid });
+    killed = await killDownload({ id, pid: before.pid });
   } catch {
     // Whether it stopped is read from the status below.
   }
   const after = readStatus(id);
-  return !after || after.pid !== before.pid || isTerminal(after.state);
+  if (!after || isTerminal(after.state)) return true;
+  // A waiting item names the queue's process until its own takes over, so for
+  // one a new pid can mean that it started.
+  if (isCommandStatus(before) && before.queued) return killed;
+  return after.pid !== before.pid;
 }
 
 // When each quiet download was first seen with a stale heartbeat, in seconds

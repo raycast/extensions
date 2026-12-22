@@ -1,0 +1,84 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "phosphene",
+  "title": "Phosphene",
+  "description": "Generate offline images, video with sound, speech, and music on Apple Silicon. Requires the Phosphene app running locally.",
+  "icon": "extension-icon.png",
+  "author": "mrbizarro",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Media",
+    "Developer Tools",
+    "Design Tools"
+  ],
+  "preferences": [
+    {
+      "name": "studioUrl",
+      "type": "textfield",
+      "required": false,
+      "title": "Custom Studio URL",
+      "description": "Optional local loopback URL override (must use 127.0.0.1, localhost, or [::1], for example http://127.0.0.1:8198) so prompts and media never leave this Mac. Leave empty to auto-discover your running Phosphene Mac app or Pinokio instance.",
+      "placeholder": "http://127.0.0.1:8198"
+    },
+    {
+      "name": "exportDirectory",
+      "type": "directory",
+      "required": false,
+      "title": "Export Folder",
+      "description": "Optional folder to copy finished renders into when waiting for completion."
+    }
+  ],
+  "commands": [
+    {
+      "name": "make-image",
+      "title": "Make Image",
+      "subtitle": "Phosphene",
+      "description": "Generate an offline image (Ideogram 4.6, Ming-Image 0.2 RGBA, P-H3-Image, or FLUX 3 Klein) via your local Phosphene Studio and reveal it in Finder",
+      "mode": "view"
+    },
+    {
+      "name": "make-video",
+      "title": "Make Video",
+      "subtitle": "Phosphene",
+      "description": "Queue an offline LTX-2.5 or licensed Hailuo H3 video with synchronized sound via your local Phosphene Studio",
+      "mode": "view"
+    },
+    {
+      "name": "make-speech-music",
+      "title": "Make Speech or Music",
+      "subtitle": "Phosphene",
+      "description": "Generate a local spoken WAV line with Qwen3-TTS or an offline song with ACE Music V1.5 or YuE2",
+      "mode": "view"
+    },
+    {
+      "name": "render-jobs",
+      "title": "Render Jobs",
+      "subtitle": "Phosphene",
+      "description": "View live and completed local Phosphene render jobs, reveal files in Finder, copy files, or open Phosphene Studio",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "22.13.10",
+    "@types/react": "19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish",
+    "typecheck": "tsc --noEmit"
+  }
+}

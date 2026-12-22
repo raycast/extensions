@@ -1,8 +1,8 @@
-# Apollo GraphOS for Raycast
+# Graph Tools for Apollo GraphOS
 
 Find a graph across your GraphOS organizations, browse its schema, check a launch, or run a GraphQL operation without leaving Raycast. You can also open the graph in Apollo Studio or copy its graph ref, such as `storefront@staging`.
 
-An Apollo engineer created this community-maintained extension. It is not an official Apollo product.
+Created by an Apollo engineer and maintained as a community project. This is not an official GraphOS product, and Apollo does not endorse or provide technical support for this extension.
 
 The free GraphOS plan includes the schema registry and one day of history for checks and insights. Paid plans keep that history longer. Access to proposals and contracts depends on your plan. See [Apollo GraphOS pricing](https://www.apollographql.com/pricing) for details.
 
@@ -12,11 +12,29 @@ Open Search Graphs in Raycast. By default, the extension prompts you to sign in 
 
 To use a Personal API key instead, paste only the key into the Personal API Key field in the extension preferences. The extension does not accept graph API keys. Clear the field to use Sign in with GraphOS again.
 
+## Ask Raycast AI
+
+Open **Ask Graph Tools for Apollo GraphOS** in Raycast. The AI tools use the same Sign in with GraphOS or Personal API key as Search Graphs. If you are not signed in, open Search Graphs to connect first.
+
+Try these prompts with a graph ref you can access:
+
+- “Find the staging variant for Storefront. What arguments does its `Query.product` field take?”
+- “Does this GraphQL operation match the published schema for `storefront@staging`?”
+- “Why did the latest failed schema check for `storefront@staging` fail?”
+- “What changed in the latest launch? What schema proposals are open?”
+- “Which operations had the most errors last hour? Which clients use `Product.price`?”
+
+Raycast AI receives the GraphOS data returned by these tools. It does not receive your GraphOS credentials. Use Search Graphs instead if you do not want to share graph data with Raycast AI.
+
+The AI tools do not run operations, start checks, or make changes in GraphOS.
+
 ## Explore a variant
 
 A variant is a named environment for a graph, such as `staging` or `prod`. Search Graphs groups variants by organization and shows one row per variant.
 
 If you belong to several organizations, use the menu beside the search field to filter by organization. You can also search for a graph ref such as `storefront@staging`.
+
+Choose Pin Variant from the Actions menu to move a variant to Favorites. Favorites stay on this device and respect the organization filter and search. Choose Unpin Variant to move it back.
 
 Select a variant and press Enter to explore it in Raycast. Type a few letters to find a tool. For example, type `checks` and press Enter to see schema checks.
 
@@ -44,8 +62,8 @@ To start a query or mutation, select a root field and choose Create Starter Oper
 
 In Explore Variant, look under Schema Delivery.
 
-- **Schema Checks** show the latest 25 checks. Choose Filter by Branch to narrow the list. Select a check to see failed tasks and how many operations the change affects.
-- **Launches** show recent builds and publications. Open a failed launch to read build errors. For a published launch, choose View Schema Changes to compare it with the previous publication.
+- **Schema Checks** show the latest 25 checks. Choose Filter by Branch to narrow the list. On a failed check, choose View Check Errors to see the available details. Choose Copy Errors to copy them.
+- **Launches** show recent builds and publications. Open a failed launch to read or copy build errors. For a published launch, choose View Schema Changes to compare it with the previous publication.
 - **Schema Changelog** shows changes in the latest publication, grouped by severity.
 - **Compare Schemas** compares the selected variant with another variant of the same graph. Raycast compares type definitions locally. It does not check changes against production traffic.
 - **Proposals** show proposals for the selected source variant, their revisions, and active reviews.
@@ -82,7 +100,9 @@ The response shows the name of the root query type, usually `Query`.
 
 The endpoint is the URL that receives the request. Raycast uses the URL from Studio if available. You can change it for one run, for example to `http://localhost:4000/graphql`. Edits in the run form do not change the saved operation or the endpoint in Studio.
 
-The response view shows the HTTP status, elapsed time, and any GraphQL errors. If the preview cuts off a large response, choose Copy Response to copy the full body. Open Response in Editor writes the full body to a temporary file on your computer.
+The response view distinguishes HTTP errors, GraphQL errors, and partial data. It also shows the HTTP status and elapsed time. Choose Copy Response to copy the full body, even if the preview cuts it off. Open Response in Editor writes the full body to a temporary file on your computer.
+
+Raycast stops waiting for a response after 30 seconds and does not retry. The endpoint can still finish the operation. Before you run a mutation again, make sure that it did not already take effect.
 
 ## Supply headers and placeholder values
 
@@ -100,6 +120,6 @@ A placeholder such as `{{token}}` creates one field even if it appears several t
 
 To remove remembered values for this variant, choose Clear Placeholder Values in the run form. This keeps the variant headers.
 
-Before you run an operation, make sure that you trust the endpoint. If you change the URL, Raycast sends the variant headers and any placeholder values in the request to the new URL.
+Before you run an operation, make sure that you trust the endpoint. If you change its scheme, host, or port, Raycast shows the new destination and leaves out variant headers. You can choose to include them for that run only. Raycast still sends the operation, variables, and headers from the form, including their placeholder values.
 
 Raycast does not run Studio scripts or import default headers or environment variables from Studio. For operations that require scripts, subscriptions, or file uploads, choose Open in Explorer from Search Graphs.

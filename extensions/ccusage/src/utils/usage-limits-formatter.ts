@@ -27,6 +27,40 @@ export const formatTimeRemaining = (resetTimeStr: string): string => {
   }
 };
 
+/**
+ * Time until reset in two fixed-width parts ("1h 02m", "4d 00h"), so rows stacked in a widget
+ * keep their columns lined up as the numbers change.
+ */
+// Extra usage credits come in minor units (cents for USD); whole amounts drop the ".00"
+export const formatCredits = (minorUnits: number, decimalPlaces = 2, currency = "USD"): string => {
+  const amount = minorUnits / 10 ** decimalPlaces;
+  const fractionDigits = Number.isInteger(amount) ? 0 : decimalPlaces;
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency,
+      minimumFractionDigits: fractionDigits,
+      maximumFractionDigits: fractionDigits,
+    }).format(amount);
+  } catch {
+    return `${amount.toFixed(fractionDigits)} ${currency}`;
+  }
+};
+
+export const formatTimeRemainingFixed = (resetTimeStr: string, now: Date = new Date()): string => {
+  const diffMs = new Date(resetTimeStr).getTime() - now.getTime();
+  if (Number.isNaN(diffMs)) return "Unknown";
+  if (diffMs <= 0) return "now";
+
+  const totalMinutes = Math.ceil(diffMs / 60000);
+  const days = Math.floor(totalMinutes / 1440);
+  const hours = Math.floor((totalMinutes % 1440) / 60);
+  const minutes = totalMinutes % 60;
+  const twoDigits = (value: number) => String(value).padStart(2, "0");
+
+  return days > 0 ? `${days}d ${twoDigits(hours)}h` : `${hours}h ${twoDigits(minutes)}m`;
+};
+
 export const formatRelativeTime = (date: Date | null): string => {
   if (!date) return "Never";
 
