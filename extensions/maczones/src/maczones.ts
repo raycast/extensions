@@ -1,4 +1,5 @@
 import { closeMainWindow, getApplications, open, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -34,10 +35,18 @@ async function linksAreOn(): Promise<boolean> {
   }
 }
 
-export async function runAction(
-  kind: "scene" | "layout" | "zone" | "action",
-  values: Record<string, string | undefined>,
-) {
+type Kind = "scene" | "layout" | "zone" | "action";
+type Values = Record<string, string | undefined>;
+
+export async function runAction(kind: Kind, values: Values) {
+  try {
+    await openLink(kind, values);
+  } catch (error) {
+    await showFailureToast(error, { title: "Couldn't run the MacZones action" });
+  }
+}
+
+async function openLink(kind: Kind, values: Values) {
   const app = (await getApplications()).find(({ bundleId }) => bundleId === bundleID);
   if (!app) {
     await showToast({

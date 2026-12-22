@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
-import { useEffect, useState } from "react";
-import { Item, readItems, runAction } from "./maczones";
+import { usePromise } from "@raycast/utils";
+import { readItems, runAction } from "./maczones";
 
 type Props = {
   file: "library.json" | "sessions.json";
@@ -23,21 +23,21 @@ export function ItemList({
   emptyTitle,
   emptyDescription,
 }: Props) {
-  const [items, setItems] = useState<Item[]>();
-  const [error, setError] = useState<string>();
-
-  useEffect(() => {
-    readItems(file, itemsKey)
-      .then(setItems)
-      .catch((reason) => setError(String(reason)));
-  }, [file, itemsKey]);
+  const { data: items, error, isLoading, revalidate } = usePromise(readItems, [file, itemsKey]);
 
   return (
-    <List isLoading={!items && !error} searchBarPlaceholder={searchPlaceholder}>
+    <List isLoading={isLoading} searchBarPlaceholder={searchPlaceholder}>
       <List.EmptyView
         icon={error ? Icon.Warning : icon}
         title={error ? "Couldn't read MacZones' data" : emptyTitle}
-        description={error ?? emptyDescription}
+        description={error ? error.message : emptyDescription}
+        actions={
+          error && (
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          )
+        }
       />
       {items?.map((item) => (
         <List.Item
