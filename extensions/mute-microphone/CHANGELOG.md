@@ -1,5 +1,9 @@
 # Mute microphone Changelog
 
+## [Remove Unused Microphone Helper] - {PR_MERGE_DATE}
+
+- Removed an unused macOS executable from the extension download.
+
 ## [Windows Support] - 2026-01-27
 
 - Added support for Windows using PowerShell scripts
