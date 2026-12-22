@@ -24,6 +24,8 @@ export interface Slot {
   key: string;
   label: string;
   placeholder: string;
+  /** Words the templates put in front of this slot, dropped when an answer repeats them. Lowercase, longest first. */
+  repeats?: string[];
   /** Optional slots may only appear inside `[ ... ]` segments, which drop out when the slot is empty. */
   optional?: boolean;
 }

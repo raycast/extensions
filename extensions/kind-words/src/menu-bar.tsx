@@ -21,9 +21,9 @@ export default function Command() {
       </MenuBarExtra.Section>
       <MenuBarExtra.Section>
         <MenuBarExtra.Item
-          title="Write a Kind Note"
+          title="Write Kind Note"
           icon={Icon.Envelope}
-          onAction={open("kind-note", "Write a Kind Note")}
+          onAction={open("kind-note", "Write Kind Note")}
         />
         <MenuBarExtra.Item title="Open Saved" icon={Icon.Bookmark} onAction={open("saved", "Saved")} />
       </MenuBarExtra.Section>

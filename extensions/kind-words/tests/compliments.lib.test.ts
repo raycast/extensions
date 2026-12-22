@@ -23,13 +23,13 @@ describe("eligible", () => {
   it("narrows the library by audience", () => {
     const ids = (audience: "work" | "general" | "all") =>
       eligible(items, { audience, tone: "any", hidden: [] }).map((c) => c.id);
-    expect(ids("work")).toEqual(["w", "p", "mine"]);
-    expect(ids("general")).toEqual(["w", "g", "p", "mine"]);
+    expect(ids("work")).toEqual(["w", "p"]);
+    expect(ids("general")).toEqual(["w", "g", "p"]);
     expect(ids("all")).toEqual(["w", "g", "c", "p", "mine"]);
   });
 
-  it("always includes the user's own compliments regardless of audience", () => {
-    expect(eligible(items, { audience: "work", tone: "any", hidden: [] }).some((c) => c.id === "mine")).toBe(true);
+  it("never offers a line the user wrote for someone close to a wider audience", () => {
+    expect(eligible(items, { audience: "general", tone: "any", hidden: [] }).some((c) => c.id === "mine")).toBe(false);
   });
 
   it("filters by tone and drops hidden ids", () => {
@@ -63,6 +63,7 @@ describe("AI helpers", () => {
       '"Quick Info" was confusing, so thanks for renaming it to "Account Details".',
     );
     expect(cleanAIOutput("Thanks for the help. — Sam")).toBe("Thanks for the help. Sam");
+    expect(cleanAIOutput("Thanks for covering my shift.\n\n— Sam")).toBe("Thanks for covering my shift.\n\nSam");
     expect(cleanAIOutput("  Thanks.  ")).toBe("Thanks.");
   });
 });

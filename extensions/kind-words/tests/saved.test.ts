@@ -91,7 +91,13 @@ describe("reading stored values", () => {
   });
 
   it("drops custom compliments with an unknown tone or audience", () => {
-    const good = { id: "c", text: "You ask good questions", tone: "warm", setting: "work", createdAt: "" };
+    const good = {
+      id: "c",
+      text: "You ask good questions",
+      tone: "warm",
+      setting: "work",
+      createdAt: "2026-12-21T00:00:00.000Z",
+    };
     expect(customList([good, { ...good, tone: "specific-skill" }, { ...good, text: " " }])).toEqual([good]);
     expect(customList({})).toEqual([]);
   });
@@ -107,8 +113,13 @@ describe("saved markdown", () => {
     expect(savedMarkdown({ id: "1", kind: "note", text: "Hello\r\nWorld", savedAt: "" })).toBe("Hello  \nWorld");
   });
 
+  it("escapes literal entities and heading underlines", () => {
+    const item: SavedItem = { id: "a", kind: "note", text: "&copy;\n===", savedAt: at(1).toISOString() };
+    expect(savedMarkdown(item)).toBe("\\&copy;  \n\\=\\=\\=");
+  });
+
   it("shows strikethrough marks and indented lines as typed", () => {
     const item: SavedItem = { id: "a", kind: "note", text: "~~not this~~\n    indented", savedAt: at(1).toISOString() };
-    expect(savedMarkdown(item)).toBe("\\~\\~not this\\~\\~  \nindented");
+    expect(savedMarkdown(item)).toBe("\\~\\~not this\\~\\~  \n\u00a0\u00a0\u00a0\u00a0indented");
   });
 });

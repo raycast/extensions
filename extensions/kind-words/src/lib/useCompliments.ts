@@ -1,19 +1,9 @@
 import { Alert, confirmAlert, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useMemo } from "react";
-import { compliments } from "../data/compliments.schema";
-import type { ComplimentItem } from "./compliments";
-import { putBack, useSaved, type NewSaved } from "./saved";
+import { libraryWith, type ComplimentItem } from "./compliments";
+import { oneAtATime, putBack, useSaved, type NewSaved } from "./saved";
 import { customList, KEYS, newId, stringList, useStored, type CustomCompliment, type SavedItem } from "./storage";
-
-const library: ComplimentItem[] = compliments.map((c) => ({ ...c, custom: false }));
-
-/** Edits and deletes touch two stored lists, so each one finishes, or is undone, before the next starts. */
-let lastChange: Promise<unknown> = Promise.resolve();
-function oneAtATime<T>(change: () => Promise<T>): Promise<T> {
-  const run = lastChange.then(change);
-  lastChange = run.catch(() => undefined);
-  return run;
-}
 
 /** Undoes the first of two writes after the second failed. When that fails too, the error says what's left. */
 async function undoAfter(error: unknown, undo: () => Promise<unknown>, leftover: string): Promise<never> {
@@ -22,10 +12,6 @@ async function undoAfter(error: unknown, undo: () => Promise<unknown>, leftover:
     () => false,
   );
   throw undone ? error : new Error(leftover);
-}
-
-function toggle(list: string[], id: string): string[] {
-  return list.includes(id) ? list.filter((x) => x !== id) : [id, ...list];
 }
 
 export function savedCompliment(item: ComplimentItem): NewSaved {
@@ -38,19 +24,56 @@ export function useCompliments() {
   const hidden = useStored<string[]>(KEYS.hidden, [], stringList);
   const custom = useStored<CustomCompliment[]>(KEYS.custom, [], customList);
 
-  const all = useMemo<ComplimentItem[]>(
-    () => [...custom.value.map((c) => ({ ...c, custom: true })), ...library],
-    [custom.value],
+  const all = useMemo(() => libraryWith(custom.value), [custom.value]);
+  const savedIds = useMemo(
+    () => new Set(saved.items.filter((s) => s.kind === "compliment").map((s) => s.sourceId)),
+    [saved.items],
   );
+
+  async function setHidden(id: string, hide: boolean) {
+    let changed = false;
+    try {
+      await hidden.update((list) => {
+        if (list.includes(id) === hide) return list;
+        changed = true;
+        return hide ? [id, ...list] : list.filter((x) => x !== id);
+      });
+    } catch (error) {
+      await showFailureToast(error, {
+        title: hide ? "Couldn't hide the compliment" : "Couldn't unhide the compliment",
+      });
+      return;
+    }
+    if (!hide || !changed) return;
+    await showToast({
+      style: Toast.Style.Success,
+      title: "Hidden",
+      message: "It won't come up again.",
+      primaryAction: {
+        title: "Undo",
+        onAction: async (toast) => {
+          await toast.hide().catch(() => undefined);
+          await setHidden(id, false);
+        },
+      },
+    }).catch(() => undefined);
+  }
 
   return {
     all,
     hidden: hidden.value,
     isLoading: saved.isLoading || hidden.isLoading || custom.isLoading,
-    isSaved: (item: ComplimentItem) => saved.isSaved(savedCompliment(item)),
+    error: hidden.error ?? custom.error ?? saved.error,
+    reload: () => {
+      hidden.reload();
+      custom.reload();
+      saved.reload();
+    },
+    savedIds,
+    isSaved: (item: ComplimentItem) => savedIds.has(item.id),
     toggleSaved: (item: ComplimentItem) => saved.toggle(savedCompliment(item)),
-    toggleHidden: (id: string) => hidden.update((list) => toggle(list, id)),
-    saveCustom: (entry: Omit<CustomCompliment, "id" | "createdAt"> & { id?: string }) =>
+    setHidden,
+    saveCustom: (entry: Omit<CustomCompliment, "id"> & { id?: string }) =>
       oneAtATime(async () => {
         const before: { edit?: CustomCompliment } = {};
         const next = await custom.update((list) => {
@@ -58,14 +81,19 @@ export function useCompliments() {
           if (before.edit) {
             return list.map((c) => (c.id === entry.id ? { ...c, ...entry, id: c.id } : c));
           }
-          return [{ ...entry, id: newId("custom"), createdAt: new Date().toISOString() }, ...list];
+          if (entry.id) throw new Error("This compliment is no longer available.");
+          return [{ ...entry, id: newId("custom") }, ...list];
         });
         // A saved copy of an edited compliment should read the same as the compliment.
         const original = before.edit;
         if (original) {
           try {
             await saved.update((list) =>
-              list.map((s) => (s.kind === "compliment" && s.sourceId === original.id ? { ...s, text: entry.text } : s)),
+              list.map((s) =>
+                s.kind === "compliment" && s.sourceId === original.id && s.text !== entry.text
+                  ? { ...s, text: entry.text }
+                  : s,
+              ),
             );
           } catch (error) {
             await undoAfter(
@@ -80,7 +108,7 @@ export function useCompliments() {
     deleteCustom: async (item: ComplimentItem) => {
       const confirmed = await confirmAlert({
         title: "Delete this compliment?",
-        message: saved.isSaved(savedCompliment(item)) ? "It will also be removed from Saved." : undefined,
+        message: "If you saved it, it will also be removed from Saved.",
         primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
       });
       if (!confirmed) return;
@@ -102,13 +130,9 @@ export function useCompliments() {
             );
           }
         });
-        await showToast({ style: Toast.Style.Success, title: "Compliment deleted" });
+        await showToast({ style: Toast.Style.Success, title: "Compliment deleted" }).catch(() => undefined);
       } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Couldn't delete it",
-          message: error instanceof Error ? error.message : String(error),
-        });
+        await showFailureToast(error, { title: "Couldn't delete it" });
       }
     },
   };

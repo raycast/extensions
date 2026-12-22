@@ -1,8 +1,8 @@
-import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
 import { useState } from "react";
 import { prompts } from "../data/prompts.schema";
 import { PROMPT_KIND_LABEL, savedQuestion } from "../lib/reflection";
-import { SAVE_SHORTCUT, useSaved } from "../lib/saved";
+import { useSaved } from "../lib/saved";
 import { ReflectionForm } from "./ReflectionForm";
 
 export function PromptBrowser() {
@@ -46,7 +46,7 @@ export function PromptBrowser() {
                 <Action
                   title={isSaved ? "Remove from Saved" : "Save Question"}
                   icon={isSaved ? Icon.MinusCircle : Icon.Bookmark}
-                  shortcut={SAVE_SHORTCUT}
+                  shortcut={Keyboard.Shortcut.Common.Save}
                   onAction={() => saved.toggle(savedQuestion(prompt))}
                 />
               </ActionPanel>

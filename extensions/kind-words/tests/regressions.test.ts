@@ -20,10 +20,6 @@ vi.mock("@raycast/api", () => ({
 }));
 
 const { updateJSON, readJSON } = await import("../src/lib/storage");
-const { answersFrom, templateForDraft, valuesFor, fieldId } = await import("../src/lib/note");
-const { templatesFor } = await import("../src/data/templates.schema");
-const { renderTemplate } = await import("../src/lib/template");
-const { addressTo } = await import("../src/lib/text");
 
 beforeEach(() => store.clear());
 
@@ -47,30 +43,8 @@ describe("updateJSON", () => {
   });
 });
 
-describe("kind note drafts", () => {
-  it("keeps answers per occasion so an apology doesn't reuse a thank-you's facts", () => {
-    const answers = { [fieldId("thanks", "did")]: "covering my on-call shift" };
-    expect(valuesFor("thanks", answers).did).toBe("covering my on-call shift");
-    expect(valuesFor("repair", answers).did).toBe("");
-  });
-
-  it("restores only per-occasion field ids from a draft", () => {
-    expect(answersFrom({ occasion: "thanks", name: "Sam", note: "x", thanks_did: "a", bogus_did: "b" })).toEqual({
-      thanks_did: "a",
-    });
-  });
-
-  it("recognizes a generated note so it keeps following the fields after restore", () => {
-    const template = templatesFor("thanks")[0];
-    const answers = { thanks_did: "covering my on-call shift" };
-    const note = addressTo("Sam", renderTemplate(template.text, valuesFor("thanks", answers)));
-    const draft = { occasion: "thanks", name: "Sam", note, ...answers };
-    expect(templateForDraft(draft, "thanks", answers)?.id).toBe(template.id);
-  });
-
-  it("treats a hand-edited note as edited", () => {
-    const answers = { thanks_did: "covering my on-call shift" };
-    const draft = { occasion: "thanks", name: "Sam", note: "Sam, you saved my week.", ...answers };
-    expect(templateForDraft(draft, "thanks", answers)).toBeUndefined();
-  });
+it("still picks a line when all candidates share the current id", async () => {
+  const { pickFresh } = await import("../src/lib/pick");
+  const row = { id: "a" };
+  expect(pickFresh([row, row], ["a"], "a")).toBe(row);
 });

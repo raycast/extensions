@@ -1,14 +1,5 @@
-import {
-  Action,
-  ActionPanel,
-  Detail,
-  getPreferenceValues,
-  Icon,
-  Keyboard,
-  type LaunchProps,
-  showToast,
-  Toast,
-} from "@raycast/api";
+import { Action, ActionPanel, Detail, getPreferenceValues, Icon, Keyboard, type LaunchProps } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 import { ComplimentForm } from "./components/ComplimentForm";
 import { ComplimentActionsExtra, ComplimentList, TONE_COLOR } from "./components/ComplimentList";
@@ -16,7 +7,8 @@ import { SendActions } from "./lib/actions";
 import { eligible, isAudience, SETTING_LABEL, TONE_LABEL, type ToneFilter } from "./lib/compliments";
 import { pickFresh, remember } from "./lib/pick";
 import { markdownText } from "./lib/saved";
-import { getRecent, markRecent, useStored } from "./lib/storage";
+import { SHORTCUT } from "./lib/shortcuts";
+import { getRecent, KEYS, markRecent, useStored } from "./lib/storage";
 import { addressTo } from "./lib/text";
 import { useCompliments } from "./lib/useCompliments";
 import { TONES, type Tone } from "./types";
@@ -29,10 +21,10 @@ const toneFilter = (raw: unknown): ToneFilter =>
 export default function Command(props: LaunchProps<{ arguments: Arguments.RandomCompliment }>) {
   const name = props.arguments.name?.trim() || undefined;
   const prefs = getPreferenceValues<Preferences>();
-  const audience = isAudience(prefs.audience) ? prefs.audience : "general";
+  const audience = isAudience(prefs.audience) ? prefs.audience : "work";
 
   const state = useCompliments();
-  const tone = useStored<ToneFilter>("filter:tone", "any", toneFilter);
+  const tone = useStored<ToneFilter>(KEYS.tone, "any", toneFilter);
   const [recent, setRecent] = useState<string[] | undefined>();
   const [currentId, setCurrentId] = useState<string | undefined>();
 
@@ -45,6 +37,7 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Random
     [state.all, audience, tone.value, state.hidden],
   );
   const isLoading = state.isLoading || tone.isLoading || recent === undefined;
+  const error = state.error ?? tone.error;
   const current = pool.find((c) => c.id === currentId);
 
   function show(id: string | undefined) {
@@ -57,41 +50,47 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Random
   // Picks the first card once history, filters and hidden lines have loaded, and picks again whenever the
   // card on screen stops being eligible (hidden, deleted, filtered out). A card that's still eligible stays put.
   useEffect(() => {
-    if (isLoading) return;
+    if (isLoading || error) return;
     if (currentId === undefined || !pool.some((c) => c.id === currentId)) {
       show(pickFresh(pool, recent, currentId)?.id);
     }
-  }, [isLoading, pool]);
+  }, [isLoading, error, pool]);
 
   function next() {
     return show(pickFresh(pool, recent, currentId)?.id);
   }
 
   async function changeTone(value: ToneFilter) {
-    await tone.update(() => value);
+    try {
+      await tone.update(() => value);
+    } catch (error) {
+      await showFailureToast(error, { title: "Couldn't change the tone" });
+    }
   }
 
-  async function hideCurrent() {
-    if (!current) return;
-    const id = current.id;
-    await state.toggleHidden(id);
-    await showToast({
-      style: Toast.Style.Success,
-      title: "Hidden",
-      message: "It won't come up again.",
-      primaryAction: { title: "Undo", onAction: () => state.toggleHidden(id) },
-    });
+  if (isLoading) return <Detail isLoading />;
+  if (error) {
+    return (
+      <Detail
+        markdown={`## Couldn't load compliments\n\n${markdownText(error.message)}`}
+        actions={
+          <ActionPanel>
+            <Action
+              title="Try Again"
+              icon={Icon.ArrowClockwise}
+              onAction={() => {
+                state.reload();
+                tone.reload();
+              }}
+            />
+          </ActionPanel>
+        }
+      />
+    );
   }
 
   const toneMenu = (
-    <ActionPanel.Submenu
-      title="Filter by Tone"
-      icon={Icon.Filter}
-      shortcut={{
-        macOS: { modifiers: ["cmd", "shift"], key: "t" },
-        Windows: { modifiers: ["ctrl", "shift"], key: "t" },
-      }}
-    >
+    <ActionPanel.Submenu title="Filter by Tone" icon={Icon.Filter} shortcut={SHORTCUT.filterTone}>
       <Action
         title="Any Tone"
         icon={tone.value === "any" ? Icon.Checkmark : undefined}
@@ -112,7 +111,7 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Random
     <Action.Push
       title="Browse All Compliments"
       icon={Icon.List}
-      shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
+      shortcut={SHORTCUT.browse}
       target={<ComplimentList name={name} />}
     />
   );
@@ -125,11 +124,11 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Random
     />
   );
 
-  if (!isLoading && pool.length === 0) {
+  if (pool.length === 0) {
     const toneWord = tone.value === "any" ? "" : `${TONE_LABEL[tone.value].toLowerCase()} `;
     return (
       <Detail
-        markdown={`## Nothing to show\n\nYou've hidden every ${toneWord}compliment for your **Compliments For** preference (${AUDIENCE_LABEL[audience]}). Unhide some, or add your own.`}
+        markdown={`## Nothing to show\n\nNo ${toneWord}compliments match **Compliments For** (${AUDIENCE_LABEL[audience]}). Unhide some, or add your own.`}
         actions={
           <ActionPanel>
             <Action.Push
@@ -147,50 +146,41 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Random
     );
   }
 
-  const text = current ? addressTo(name, current.text) : "";
-  const isSaved = current ? state.isSaved(current) : false;
+  if (!current) return <Detail isLoading />;
+  const text = addressTo(name, current.text);
+  const isSaved = state.isSaved(current);
 
   return (
     <Detail
-      isLoading={isLoading}
-      markdown={current ? `# ${markdownText(text)}` : ""}
+      markdown={`# ${markdownText(text)}`}
       metadata={
-        current && (
-          <Detail.Metadata>
-            <Detail.Metadata.TagList title="Tone">
-              <Detail.Metadata.TagList.Item text={TONE_LABEL[current.tone]} color={TONE_COLOR[current.tone]} />
-            </Detail.Metadata.TagList>
-            <Detail.Metadata.Label title="For" text={SETTING_LABEL[current.setting]} />
-            {current.custom && <Detail.Metadata.Label title="Source" text="Written by you" icon={Icon.Person} />}
-            {isSaved && <Detail.Metadata.Label title="Saved" icon={Icon.Bookmark} />}
-            <Detail.Metadata.Separator />
-            <Detail.Metadata.Label
-              title="Drawing from"
-              text={`${pool.length} compliments${tone.value === "any" ? "" : `, ${TONE_LABEL[tone.value].toLowerCase()} only`}`}
-            />
-          </Detail.Metadata>
-        )
+        <Detail.Metadata>
+          <Detail.Metadata.TagList title="Tone">
+            <Detail.Metadata.TagList.Item text={TONE_LABEL[current.tone]} color={TONE_COLOR[current.tone]} />
+          </Detail.Metadata.TagList>
+          <Detail.Metadata.Label title="For" text={SETTING_LABEL[current.setting]} />
+          {current.custom && <Detail.Metadata.Label title="Source" text="Written by you" icon={Icon.Person} />}
+          {isSaved && <Detail.Metadata.Label title="Saved" icon={Icon.Bookmark} />}
+          <Detail.Metadata.Separator />
+          <Detail.Metadata.Label
+            title="Drawing from"
+            text={`${pool.length} compliment${pool.length === 1 ? "" : "s"}${tone.value === "any" ? "" : `, ${TONE_LABEL[tone.value].toLowerCase()} only`}`}
+          />
+        </Detail.Metadata>
       }
       actions={
-        current && (
-          <ActionPanel>
-            <ActionPanel.Section>
-              <SendActions text={text} />
-              <Action
-                title="Next Compliment"
-                icon={Icon.Shuffle}
-                shortcut={Keyboard.Shortcut.Common.Refresh}
-                onAction={() => next()}
-              />
-            </ActionPanel.Section>
-            <ActionPanel.Section>
-              <ComplimentActionsExtra item={current} state={state} onHide={hideCurrent} />
-              {toneMenu}
-              {browse}
-              {add}
-            </ActionPanel.Section>
-          </ActionPanel>
-        )
+        <ActionPanel>
+          <ActionPanel.Section>
+            <SendActions text={text} />
+            <Action title="Next Compliment" icon={Icon.Shuffle} shortcut={SHORTCUT.next} onAction={() => next()} />
+          </ActionPanel.Section>
+          <ActionPanel.Section>
+            <ComplimentActionsExtra item={current} state={state} />
+            {toneMenu}
+            {browse}
+            {add}
+          </ActionPanel.Section>
+        </ActionPanel>
       }
     />
   );

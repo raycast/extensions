@@ -2,68 +2,56 @@ export function cleanName(name: string | undefined): string {
   return (name ?? "").trim().replace(/[\s,.;:!]+$/, "");
 }
 
-/**
- * Addresses a line to someone: "Sam" + "Thanks for the notes." → "Sam, thanks for the notes."
- * The first letter is lowered only for an ordinary capitalized word, so "I", "I'm" and acronyms like "PR" keep their case.
- */
+/** Words that are only capitalized because they open a sentence. Anything else might be a name, like Friday or Raycast. */
+const OPENER =
+  /^(A|All|An|Before|Every|Everyone|Everything|Good|Great|Happy|He|Her|His|How|If|It|It's|Many|My|Nice|No|Nobody|One|Our|Quick|Sending|She|Something|Thank|Thanks|That|The|Their|There|These|They|This|Those|We|Welcome|Well|What|When|You|Wishing|Working|You're|Your)(?=[\s,.-]|$)/;
+
+/** For text that moves into the middle of a sentence. */
+export function lowerOpener(text: string): string {
+  return OPENER.test(text.replace("’", "'")) ? text[0].toLowerCase() + text.slice(1) : text;
+}
+
+/** Capitalizes an ordinary first word. "iOS" and "macOS" already carry their own capitals. */
+export function capitalize(text: string): string {
+  return /^[a-z]+(?![A-Za-z])/.test(text) ? text[0].toUpperCase() + text.slice(1) : text;
+}
+
+/** "Sam" + "Thanks for the notes." → "Sam, thanks for the notes." */
 export function addressTo(name: string | undefined, text: string): string {
   const who = cleanName(name);
-  if (!who) return text;
-  const lowered = /^[A-Z][a-z]/.test(text) ? text[0].toLowerCase() + text.slice(1) : text;
-  return `${who}, ${lowered}`;
-}
-
-/** A greeting the note is owed: To is empty, and the next name typed goes in front of it. */
-export interface OwedGreeting {
-  /** The note's first word. If the sender has changed it since, the opening is theirs and no greeting is added. */
-  first: string;
-  /** Whether the first letter was only a capital because it opened the note. */
-  lower: boolean;
-}
-
-const firstWord = (text: string) => text.trimStart().split(/\s/, 1)[0];
-
-/** For wording that was written without a name, because To was empty. */
-export function owedGreeting(text: string): OwedGreeting {
-  return { first: firstWord(text), lower: /^[A-Z][a-z]/.test(text.trimStart()) };
-}
-
-/** Carries an owed greeting over to a rewrite of the note. A sender who had changed the opening stays without one. */
-export function owedAfterRewrite(
-  owed: OwedGreeting | undefined,
-  before: string,
-  after: string,
-): OwedGreeting | undefined {
-  if (!owed || firstWord(before) !== owed.first) return undefined;
-  return firstWord(after) === owed.first ? owed : owedGreeting(after);
+  return who ? `${who}, ${lowerOpener(text)}` : text;
 }
 
 /**
- * Moves an edited note to a new name when the sender changes who it's to: "Sam, thanks." → "Lee, thanks."
- * Clearing To takes the greeting off and leaves it owed, so the next name typed puts it back.
- * A note that opens any other way is the sender's own wording and is left alone.
+ * Moves the greeting of a note that someone wrote for `from` over to `to`: "Hi Sam, thanks." → "Hi Lee, thanks."
+ * With no `to`, the name comes off. A note that opens any other way is returned as it is.
  */
-export function readdress(
-  note: string,
-  from: string | undefined,
-  to: string | undefined,
-  owed?: OwedGreeting,
-): { note: string; owed?: OwedGreeting } {
+export function regreet(text: string, from: string | undefined, to: string | undefined): string {
   const before = cleanName(from);
   const who = cleanName(to);
-  const body = note.trimStart();
-  const space = note.slice(0, note.length - body.length);
+  const [opener] = /^\s*(?:(?:hi|hey|hello|dear)\s+)?/i.exec(text) ?? [""];
+  const rest = text.slice(opener.length);
+  const after = rest.slice(before.length);
+  if (!before || before === who || !rest.toLowerCase().startsWith(before.toLowerCase()) || !/^\s*[,:!\n]/.test(after))
+    return text;
 
-  if (!before) {
-    if (!body || !owed || firstWord(body) !== owed.first) return { note };
-    if (!who) return { note, owed };
-    const rest = owed.lower ? body.charAt(0).toLowerCase() + body.slice(1) : body;
-    return { note: `${space}${who}, ${rest}` };
-  }
+  if (who) return opener + who + after;
+  if (opener.trim() && !/dear/i.test(opener)) return opener.trimEnd() + after;
+  const body = after.replace(/^\s*[,:!]?\s*/, "");
+  return opener.replace(/dear\s+$/i, "") + capitalize(body);
+}
 
-  if (!body.startsWith(`${before}, `)) return { note };
-  const rest = body.slice(before.length + 2);
-  if (who) return { note: `${space}${who}, ${rest}` };
-  const opened = rest.charAt(0).toUpperCase() + rest.slice(1);
-  return { note: space + opened, owed: { first: firstWord(opened), lower: opened !== rest } };
+/** Whether the text opens by greeting `name`. */
+export function greets(text: string, name: string): boolean {
+  return regreet(text, name, "") !== text;
+}
+
+/** Whether `name` appears as words of its own, so "Al" isn't found in "Always". */
+export function mentions(text: string, name: string): boolean {
+  const words = (value: string) =>
+    ` ${value
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim()} `;
+  return words(text).includes(words(name));
 }

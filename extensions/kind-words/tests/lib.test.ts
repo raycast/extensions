@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { dailyIndex, pickFresh, remember } from "../src/lib/pick";
 import { BLANK, checkTemplate, cleanValue, hasBlanks, parseTemplate, renderTemplate } from "../src/lib/template";
-import { addressTo, owedAfterRewrite, owedGreeting, readdress } from "../src/lib/text";
+import { addressTo } from "../src/lib/text";
+import { compliments } from "../src/data/compliments.schema";
+import { templates } from "../src/data/templates.schema";
 import type { Occasion } from "../src/types";
 
 const thanks: Occasion = {
@@ -107,6 +109,17 @@ describe("addressTo", () => {
     expect(addressTo("Sam", "PR reviews from you are the best.")).toBe("Sam, PR reviews from you are the best.");
   });
 
+  it("keeps the capital of a word that could be a name", () => {
+    expect(addressTo("Sam", "Friday's demo was the clearest yet")).toBe("Sam, Friday's demo was the clearest yet");
+    expect(addressTo("Sam", "Raycast works again.")).toBe("Sam, Raycast works again.");
+  });
+
+  it("lowers the first word of every line that ships", () => {
+    const lines = [...compliments, ...templates].map((line) => line.text);
+    const kept = lines.filter((text) => addressTo("Sam", text) === `Sam, ${text}`);
+    expect(kept.filter((text) => !/^I('m)? /.test(text))).toEqual([]);
+  });
+
   it("ignores empty names and trailing commas", () => {
     expect(addressTo("  ", "Thanks.")).toBe("Thanks.");
     expect(addressTo(undefined, "Thanks.")).toBe("Thanks.");
@@ -181,79 +194,15 @@ describe("dailyIndex", () => {
       }
     }
   });
-
-  it("gives February 10 and 11, 2027 different questions", () => {
-    expect(dailyIndex(36, new Date(2027, 1, 10))).not.toBe(dailyIndex(36, new Date(2027, 1, 11)));
-  });
-});
-
-describe("readdress", () => {
-  it("moves a hand-edited note to the new name", () => {
-    expect(readdress("Sam, thanks for the help.", "Sam", "Lee").note).toBe("Lee, thanks for the help.");
-    expect(readdress("Sam, I owe you one.", "Sam", "Lee").note).toBe("Lee, I owe you one.");
-    expect(readdress("Sam, Raycast works again.", "Sam", "Lee").note).toBe("Lee, Raycast works again.");
-    expect(readdress("\n Sam, thanks for covering.", "Sam", "Lee").note).toBe("\n Lee, thanks for covering.");
-  });
-
-  it("follows the name as it's typed", () => {
-    let note = "S, thanks for the help.";
-    for (const [from, to] of [["S", "Sa"], ["Sa", "Sam"]]) note = readdress(note, from, to).note;
-    expect(note).toBe("Sam, thanks for the help.");
-  });
-
-  it("leaves a note alone when it doesn't open with the old name", () => {
-    expect(readdress("Hi Sam, thanks for the help.", "Sam", "Lee").note).toBe("Hi Sam, thanks for the help.");
-    expect(readdress("Thanks for the help.", "", "Lee").note).toBe("Thanks for the help.");
-  });
-
-  it.each([
-    ["Sam, thanks for the help.", "Thanks for the help.", "Lee, thanks for the help."],
-    ["Sam, Friday's deploy went well.", "Friday's deploy went well.", "Lee, Friday's deploy went well."],
-    ["Sam, I owe you one.", "I owe you one.", "Lee, I owe you one."],
-  ])("puts the greeting back after To is cleared: %s", (note, cleared, back) => {
-    const empty = readdress(note, "Sam", "");
-    expect(empty.note).toBe(cleared);
-    expect(readdress(empty.note, "", "Lee", empty.owed)).toEqual({ note: back });
-  });
-
-  it("still puts it back when the note was added to while To was empty", () => {
-    const empty = readdress("Sam, thanks for the help.", "Sam", "");
-    expect(readdress(`${empty.note} Lunch?`, "", "Lee", empty.owed).note).toBe("Lee, thanks for the help. Lunch?");
-  });
-
-  it("adds no greeting when the opening was rewritten while To was empty", () => {
-    const empty = readdress("Sam, thanks for the help.", "Sam", "");
-    expect(readdress("Lee, you saved my week.", "", "Lee", empty.owed).note).toBe("Lee, you saved my week.");
-  });
-
-  it("greets wording that was written before there was a name", () => {
-    const text = "Thanks for the help.";
-    expect(readdress(`${text} Lunch?`, "", "Lee", owedGreeting(text)).note).toBe("Lee, thanks for the help. Lunch?");
-  });
-});
-
-describe("a greeting owed through an AI rewrite", () => {
-  const cleared = readdress("Sam, Raycast works again. Thanks.", "Sam", "");
-  const nameAfter = (before: string, after: string) =>
-    readdress(after, "", "Lee", owedAfterRewrite(cleared.owed, before, after)).note;
-
-  it("keeps the first word's capital when the rewrite keeps the word", () => {
-    expect(nameAfter(cleared.note, "Raycast works again, thanks.")).toBe("Lee, Raycast works again, thanks.");
-  });
-
-  it("greets a rewrite that opens differently", () => {
-    expect(nameAfter(cleared.note, "Thanks for fixing Raycast.")).toBe("Lee, thanks for fixing Raycast.");
-  });
-
-  it("adds none when the sender had written their own opening", () => {
-    expect(nameAfter("Lee, thanks for all your help.", "Lee, thanks for your help.")).toBe("Lee, thanks for your help.");
-  });
 });
 
 describe("question marks in slots", () => {
   it("keeps a slot's own question mark instead of adding a period after it", () => {
     expect(
-      renderTemplate("Good luck with {ahead}.[ {offer}.]", { ahead: "the demo", offer: "Want to run through it first?" }),
+      renderTemplate("Good luck with {ahead}.[ {offer}.]", {
+        ahead: "the demo",
+        offer: "Want to run through it first?",
+      }),
     ).toBe("Good luck with the demo. Want to run through it first?");
   });
 

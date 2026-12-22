@@ -1,7 +1,4 @@
-/**
- * Rules shared by every AI request in the extension. They restate docs/voice.md for a model:
- * keep the sender's facts, add nothing, and avoid the sentence shapes that read as machine-written.
- */
+/** Shared by every AI request: keep the sender's facts, add nothing, and avoid shapes that read as machine-written. */
 export const VOICE_RULES = [
   "Keep every fact the sender wrote. Do not add facts, feelings, praise or adjectives they didn't write.",
   "Don't describe how the reader feels, what they've been through, or who they are as a person.",
@@ -35,7 +32,8 @@ export function cleanAIOutput(output: string): string {
     .replace(/^(note|rewritten note):\s*/i, "")
     .replace(/^"([^"]*)"$/s, "$1")
     .replace(/^“([^“”]*)”$/s, "$1")
-    .replace(/([.,;:?!])\s*—\s*/g, "$1 ")
-    .replace(/\s*—\s*/g, ", ")
+    .replace(/^[ \t]*—[ \t]*/gm, "")
+    .replace(/([.,;:?!])[ \t]*—[ \t]*/g, "$1 ")
+    .replace(/[ \t]*—[ \t]*/g, ", ")
     .trim();
 }

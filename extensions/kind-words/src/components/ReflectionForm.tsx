@@ -1,9 +1,10 @@
-import { Action, ActionPanel, Form, Icon, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Form, Icon, Keyboard, showToast, Toast } from "@raycast/api";
 import { useState } from "react";
 import { FormSendActions } from "../lib/actions";
 import { PROMPT_KIND_LABEL } from "../lib/reflection";
-import { SAVE_SHORTCUT, savedText, useSaved, type NewSaved } from "../lib/saved";
+import { savedText, useSaved, type NewSaved } from "../lib/saved";
 import { markRecent } from "../lib/storage";
+import { cleanName } from "../lib/text";
 import type { Prompt } from "../types";
 import { KindNoteForm } from "./KindNoteForm";
 
@@ -17,7 +18,7 @@ export function ReflectionForm({ prompt }: { prompt: Prompt }) {
     kind: "reflection",
     text: text.trim(),
     question: prompt.text,
-    to: prompt.kind === "person" ? person.trim() || undefined : undefined,
+    to: prompt.kind === "person" ? cleanName(person) || undefined : undefined,
     sourceId: prompt.id,
   };
   const blockedReason = reflection.text ? undefined : "Write your answer first.";
@@ -39,14 +40,14 @@ export function ReflectionForm({ prompt }: { prompt: Prompt }) {
         <ActionPanel>
           <ActionPanel.Section>
             <FormSendActions text={savedText(reflection)} onSent={markAnswered} blockedReason={blockedReason} />
-            <Action title="Save Answer" icon={Icon.Bookmark} shortcut={SAVE_SHORTCUT} onAction={save} />
+            <Action title="Save Answer" icon={Icon.Bookmark} shortcut={Keyboard.Shortcut.Common.Save} onAction={save} />
           </ActionPanel.Section>
           {prompt.kind === "person" && (
             <ActionPanel.Section>
               <Action.Push
                 title="Write Them a Note"
                 icon={Icon.Envelope}
-                target={<KindNoteForm name={person.trim() || undefined} occasion="thanks" />}
+                target={<KindNoteForm name={cleanName(person)} occasion="thanks" returnAfterSend />}
               />
             </ActionPanel.Section>
           )}
@@ -73,7 +74,7 @@ export function ReflectionForm({ prompt }: { prompt: Prompt }) {
           info="Used when you write them a note."
         />
       )}
-      <Form.Description text="Paste it where you keep notes, or save it here. Nothing is kept unless you save it." />
+      <Form.Description text="Paste and Copy include the question. Nothing is kept unless you save it." />
     </Form>
   );
 }

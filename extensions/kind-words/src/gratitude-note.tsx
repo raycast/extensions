@@ -1,4 +1,5 @@
-import { Action, ActionPanel, Detail, Icon, Keyboard, type LaunchProps, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Detail, Icon, Keyboard, type LaunchProps } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { PromptBrowser } from "./components/PromptBrowser";
 import { ReflectionForm } from "./components/ReflectionForm";
@@ -6,7 +7,8 @@ import { SavedList } from "./components/SavedList";
 import { prompts } from "./data/prompts.schema";
 import { pickFresh } from "./lib/pick";
 import { PROMPT_KIND_LABEL, savedQuestion } from "./lib/reflection";
-import { SAVE_SHORTCUT, useSaved } from "./lib/saved";
+import { useSaved } from "./lib/saved";
+import { SHORTCUT } from "./lib/shortcuts";
 import { getRecent } from "./lib/storage";
 import type { Prompt } from "./types";
 
@@ -28,11 +30,7 @@ export default function Command(props: LaunchProps<{ launchContext: { promptId?:
       setCurrent(next);
       if (next) setSeen((previous) => [next.id, ...previous.filter((id) => id !== next.id)]);
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Couldn't load a question",
-        message: error instanceof Error ? error.message : String(error),
-      });
+      await showFailureToast(error, { title: "Couldn't load a question" });
     } finally {
       picking.current = false;
       setIsLoading(false);
@@ -72,17 +70,12 @@ export default function Command(props: LaunchProps<{ launchContext: { promptId?:
           {current && (
             <Action.Push title="Write an Answer" icon={Icon.Pencil} target={<ReflectionForm prompt={current} />} />
           )}
-          <Action
-            title="Next Question"
-            icon={Icon.Shuffle}
-            shortcut={Keyboard.Shortcut.Common.Refresh}
-            onAction={nextPrompt}
-          />
+          <Action title="Next Question" icon={Icon.Shuffle} shortcut={SHORTCUT.next} onAction={nextPrompt} />
           {current && (
             <Action
               title={isSaved ? "Remove from Saved" : "Save Question"}
               icon={isSaved ? Icon.MinusCircle : Icon.Bookmark}
-              shortcut={SAVE_SHORTCUT}
+              shortcut={Keyboard.Shortcut.Common.Save}
               onAction={() => saved.toggle(savedQuestion(current))}
             />
           )}
@@ -90,14 +83,14 @@ export default function Command(props: LaunchProps<{ launchContext: { promptId?:
             <Action.Push
               title="Browse Questions"
               icon={Icon.List}
-              shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
+              shortcut={SHORTCUT.browse}
               target={<PromptBrowser />}
             />
             <Action.Push
               title="Open Saved"
               icon={Icon.Bookmark}
               shortcut={Keyboard.Shortcut.Common.Open}
-              target={<SavedList />}
+              target={<SavedList navigationTitle="Saved" />}
             />
           </ActionPanel.Section>
         </ActionPanel>

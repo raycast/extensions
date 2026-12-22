@@ -10,150 +10,83 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { occasionById, occasions, templatesFor } from "../data/templates.schema";
-import { FormSendActions, MOD } from "../lib/actions";
+import { FormSendActions } from "../lib/actions";
 import { cleanAIOutput, rewritePrompt } from "../lib/ai";
+import {
+  applyRewrite,
+  canRestore,
+  changeAnswer,
+  changeName,
+  changeNote,
+  fieldId,
+  isExample,
+  noteText,
+  notReady,
+  phrasingHint,
+  restorePrevious,
+  startNote,
+  withTemplate,
+  writtenHint,
+  type KindNoteDraft,
+} from "../lib/note";
 import { pickFresh, remember } from "../lib/pick";
-import { SAVE_SHORTCUT, useSaved } from "../lib/saved";
+import { useSaved } from "../lib/saved";
+import { MOD, MOD_SHIFT, SHORTCUT } from "../lib/shortcuts";
 import { getRecent, markRecent } from "../lib/storage";
-import { hasBlanks, renderTemplate } from "../lib/template";
-import { addressTo, cleanName, owedAfterRewrite, owedGreeting, readdress, type OwedGreeting } from "../lib/text";
-import { answersFrom, fieldId, templateForDraft, valuesFor, type KindNoteDraft } from "../lib/note";
+import { cleanName } from "../lib/text";
 import { isOccasionId, type OccasionId, type Template } from "../types";
-
-export type { KindNoteDraft } from "../lib/note";
 
 interface KindNoteFormProps {
   name?: string;
   occasion?: OccasionId;
-  /** Values Raycast restored from an unfinished draft. */
   draft?: KindNoteDraft;
   /** Turned on for the root command only; pushed forms can't keep drafts. */
   enableDrafts?: boolean;
+  /** Goes back to the view underneath after sending, for when that view holds unsaved work. */
+  returnAfterSend?: boolean;
 }
 
-export function KindNoteForm({ name: initialName, occasion: initialOccasion, draft, enableDrafts }: KindNoteFormProps) {
-  const startOccasion: OccasionId = isOccasionId(draft?.occasion) ? draft.occasion : (initialOccasion ?? "thanks");
-  const [occasionId, setOccasionId] = useState<OccasionId>(startOccasion);
-  const [name, setName] = useState(draft?.name ?? initialName ?? "");
-  const [answers, setAnswers] = useState<Record<string, string>>(() => answersFrom(draft));
-  const [restored] = useState(() => templateForDraft(draft, startOccasion, answersFrom(draft)));
-  const [template, setTemplate] = useState<Template | undefined>(
-    () => restored ?? pickFresh(templatesFor(startOccasion)),
+export function KindNoteForm({ name, occasion, draft, enableDrafts, returnAfterSend }: KindNoteFormProps) {
+  const [opening] = useState(() =>
+    startNote({ name, occasion, draft, pick: (templates) => pickFresh(templates) ?? templates[0] }),
   );
-  /** Wording to avoid, most recent first: what was sent before, plus what was already shown in this form. */
-  const [recentTemplates, setRecentTemplates] = useState<string[]>([]);
-  /** Set once the sender asks for other wording, so history loading late doesn't swap what they chose. */
-  const choseWording = useRef(false);
-  /** Set once the sender types in the note itself; from then on the note stops following the fields. */
-  const [editedNote, setEditedNote] = useState<string | undefined>(() =>
-    draft?.note && !restored ? draft.note : undefined,
-  );
-  /**
-   * What the note was before a rewrite, a shuffle or a rebuild replaced it, so Restore My Wording can bring it back.
-   * `note` is undefined when the note was following the fields, and restoring sets it following them again.
-   * `name` and `owed` say who it was addressed to, so it comes back addressed to whoever the note is for now.
-   */
-  const [previous, setPrevious] = useState<{ note: string | undefined; name: string; owed?: OwedGreeting }>();
-  /** Set while an edited note has lost its greeting, or never had one, because To is empty. */
-  const owed = useRef<OwedGreeting | undefined>(undefined);
-  /** True while the note is the AI's text, which never counts as the sender's own wording. */
-  const isAIText = useRef(false);
+  const [state, setState] = useState(opening);
+  /** Templates to avoid, most recent first: what was sent before, plus what this form already showed. */
+  const [recent, setRecent] = useState<string[]>([]);
   const [isRewriting, setIsRewriting] = useState(false);
+  const rewrite = useRef<AbortController | undefined>(undefined);
+  const latest = useRef(state);
+  latest.current = state;
   const saved = useSaved();
 
-  const occasion = occasionById(occasionId);
-  const values = useMemo(() => valuesFor(occasionId, answers), [occasionId, answers]);
+  const slots = occasionById(state.occasion).slots;
+  const note = noteText(state);
+  const blockedReason = notReady(state);
+  const wordingHint = phrasingHint(state);
   const aiEnabled = getPreferenceValues<Preferences>().useAI && environment.canAccess(AI);
 
   useEffect(() => {
-    getRecent("templates").then((recent) => {
-      setRecentTemplates((shown) => shown.reduceRight((list, id) => remember(list, id), recent));
-      // The first pick happened before history loaded. Re-pick only if it landed on recent wording and is still
-      // the first pick, so the note doesn't change under the sender for no reason.
-      const templates = templatesFor(startOccasion);
-      const hasUnused = templates.some((t) => !recent.includes(t.id));
-      if (!draft?.note && !restored && !choseWording.current && hasUnused) {
-        setTemplate((current) =>
-          current && current.occasion === startOccasion && recent.includes(current.id)
-            ? pickFresh(templates, recent, current.id)
-            : current,
-        );
-      }
+    getRecent("templates").then((history) => {
+      setRecent((shown) => shown.reduceRight((list, id) => remember(list, id), history));
+      // The first pick was made without history. Improve on it only while the form is untouched.
+      if (draft || !history.includes(opening.template.id)) return;
+      setState((current) => (current === opening ? withTemplate(opening, choose(opening.occasion, history)) : current));
     });
+    return () => rewrite.current?.abort();
   }, []);
 
-  const generated = useMemo(
-    () => (template ? addressTo(name, renderTemplate(template.text, values)) : ""),
-    [template, name, values],
-  );
-  const note = editedNote ?? generated;
-  const restorable =
-    previous?.note === undefined ? { note: generated } : readdress(previous.note, previous.name, name, previous.owed);
-  /** The note as of the latest render, so a slow AI reply can tell whether the sender changed anything meanwhile. */
-  const latestNote = useRef(note);
-  latestNote.current = note;
-
-  const missing = occasion.slots.filter((s) => !s.optional && !(values[s.key] ?? "").trim());
-  const blockedReason =
-    editedNote === undefined && missing.length > 0
-      ? `Fill in ${missing.map((s) => s.label).join(" and ")} first.`
-      : hasBlanks(note)
-        ? "Replace the ___ in your note first."
-        : note.trim().length === 0
-          ? "Your note is empty."
-          : undefined;
-
-  /** Lets the note follow the fields again, keeping a hand-edited note so Restore My Wording can bring it back. */
-  function followFields() {
-    if (editedNote !== undefined && !isAIText.current) setPrevious({ note: editedNote, name, owed: owed.current });
-    owed.current = undefined;
-    isAIText.current = false;
-    setEditedNote(undefined);
-  }
-
-  function changeOccasion(next: string) {
-    if (!isOccasionId(next) || next === occasionId) return;
-    choseWording.current = true;
-    setOccasionId(next);
-    setTemplate(pickFresh(templatesFor(next), recentTemplates));
-    followFields();
+  function choose(occasionId: OccasionId, avoid: string[], current?: string): Template {
+    const templates = templatesFor(occasionId);
+    return pickFresh(templates, avoid, current) ?? templates[0];
   }
 
   function shuffleWording() {
-    choseWording.current = true;
-    const shown = template ? remember(recentTemplates, template.id) : recentTemplates;
-    setRecentTemplates(shown);
-    setTemplate(pickFresh(templatesFor(occasionId), shown, template?.id));
-    followFields();
-  }
-
-  function changeName(next: string) {
-    if (editedNote !== undefined) {
-      const moved = readdress(editedNote, name, next, owed.current);
-      owed.current = moved.owed;
-      setEditedNote(moved.note);
-    }
-    setName(next);
-  }
-
-  function changeNote(next: string) {
-    if (editedNote === undefined && !cleanName(name)) owed.current = owedGreeting(generated);
-    if (next !== note) isAIText.current = false;
-    setEditedNote(next === generated ? undefined : next);
-  }
-
-  function restoreWording() {
-    if (!previous) return;
-    owed.current = restorable.owed;
-    isAIText.current = false;
-    setEditedNote(previous.note === undefined ? undefined : restorable.note);
-    setPrevious(undefined);
-  }
-
-  async function onSent() {
-    if (template) setRecentTemplates(await markRecent("templates", template.id));
+    const { id } = state.template;
+    const shown = remember(recent, id);
+    setRecent(shown);
+    setState(withTemplate(state, choose(state.occasion, shown, id)));
   }
 
   async function saveNote() {
@@ -161,7 +94,7 @@ export function KindNoteForm({ name: initialName, occasion: initialOccasion, dra
       await showToast({ style: Toast.Style.Failure, title: "Not ready to save", message: blockedReason });
       return;
     }
-    await saved.save({ kind: "note", text: note.trim(), to: name.trim() || undefined });
+    await saved.save({ kind: "note", text: note.trim(), to: cleanName(state.name) || undefined });
   }
 
   async function rewriteWithAI() {
@@ -169,39 +102,43 @@ export function KindNoteForm({ name: initialName, occasion: initialOccasion, dra
       await showToast({ style: Toast.Style.Failure, title: "Not ready to rewrite", message: blockedReason });
       return;
     }
-    if (isRewriting) return;
-    const original = note;
+    if (rewrite.current) return;
+    const request = new AbortController();
+    rewrite.current = request;
     setIsRewriting(true);
-    const toast = await showToast({ style: Toast.Style.Animated, title: "Rewriting…" });
+    const toast = new Toast({ style: Toast.Style.Animated, title: "Rewriting…" });
     try {
-      const result = cleanAIOutput(await AI.ask(rewritePrompt(original), { creativity: "low" }));
-      if (!result) throw new Error("Raycast AI returned an empty note.");
-      if (latestNote.current !== original) {
+      await toast.show();
+      const answer = await AI.ask(rewritePrompt(note), { creativity: "low", signal: request.signal });
+      if (request.signal.aborted) return;
+      const text = cleanAIOutput(answer);
+      if (!text) throw new Error("Raycast AI returned an empty note.");
+      if (noteText(latest.current) !== note) {
         toast.style = Toast.Style.Failure;
         toast.title = "Kept your changes";
         toast.message = "The note changed while AI was rewriting it. Try again if you still want a rewrite.";
         return;
       }
-      if (result === original.trim()) {
-        toast.style = Toast.Style.Success;
+      toast.style = Toast.Style.Success;
+      if (text === note.trim()) {
         toast.title = "Nothing to change";
         toast.message = "Raycast AI kept your wording.";
         return;
       }
-      if (!isAIText.current) setPrevious({ note: editedNote, name, owed: owed.current });
-      const due = editedNote === undefined && !cleanName(name) ? owedGreeting(generated) : owed.current;
-      owed.current = owedAfterRewrite(due, original, result);
-      isAIText.current = true;
-      setEditedNote(result);
-      toast.style = Toast.Style.Success;
+      setState((current) => applyRewrite(current, text));
       toast.title = "Rewritten";
-      toast.message = "Restore My Wording in the action panel undoes it";
+      toast.message = "The action panel can bring your wording back";
     } catch (error) {
+      if (request.signal.aborted) return;
       toast.style = Toast.Style.Failure;
       toast.title = "Couldn't rewrite";
       toast.message = error instanceof Error ? error.message : String(error);
     } finally {
-      setIsRewriting(false);
+      if (request.signal.aborted) toast.hide().catch(() => undefined);
+      else {
+        rewrite.current = undefined;
+        setIsRewriting(false);
+      }
     }
   }
 
@@ -209,63 +146,77 @@ export function KindNoteForm({ name: initialName, occasion: initialOccasion, dra
     <Form
       isLoading={isRewriting}
       enableDrafts={enableDrafts}
-      navigationTitle={enableDrafts ? undefined : occasion.title}
+      navigationTitle={enableDrafts ? undefined : occasionById(state.occasion).title}
       actions={
         <ActionPanel>
           <ActionPanel.Section>
-            <FormSendActions text={note.trim()} onSent={onSent} blockedReason={blockedReason} />
-            <Action title="Save Note" icon={Icon.Bookmark} shortcut={SAVE_SHORTCUT} onAction={saveNote} />
+            <FormSendActions
+              text={note.trim()}
+              onSent={() => markRecent("templates", state.template.id)}
+              blockedReason={blockedReason}
+              returnAfterSend={returnAfterSend}
+            />
+            <Action
+              title="Save Note"
+              icon={Icon.Bookmark}
+              shortcut={Keyboard.Shortcut.Common.Save}
+              onAction={saveNote}
+            />
           </ActionPanel.Section>
           <ActionPanel.Section>
             <Action
               title="Try Different Wording"
               icon={Icon.Shuffle}
-              shortcut={Keyboard.Shortcut.Common.Refresh}
+              shortcut={SHORTCUT.next}
               onAction={shuffleWording}
             />
-            {editedNote !== undefined && (
+            {state.written && (
               <Action
                 title="Rebuild Note from Fields"
                 icon={Icon.ArrowCounterClockwise}
-                shortcut={{
-                  macOS: { modifiers: ["cmd", "shift"], key: "r" },
-                  Windows: { modifiers: ["ctrl", "shift"], key: "r" },
-                }}
-                onAction={followFields}
+                shortcut={SHORTCUT.rebuild}
+                onAction={() => setState(withTemplate(state, state.template))}
               />
             )}
             {aiEnabled && (
-              <Action
-                title="Rewrite with AI"
-                icon={Icon.Wand}
-                shortcut={{ macOS: { modifiers: ["cmd"], key: "j" }, Windows: { modifiers: ["ctrl"], key: "j" } }}
-                onAction={rewriteWithAI}
-              />
+              <Action title="Rewrite with AI" icon={Icon.Wand} shortcut={SHORTCUT.rewrite} onAction={rewriteWithAI} />
             )}
-            {previous && restorable.note !== note && (
+            {canRestore(state) && (
               <Action
-                title="Restore My Wording"
+                title="Restore Previous Wording"
                 icon={Icon.Undo}
-                shortcut={{
-                  macOS: { modifiers: ["cmd", "shift"], key: "j" },
-                  Windows: { modifiers: ["ctrl", "shift"], key: "j" },
-                }}
-                onAction={restoreWording}
+                shortcut={SHORTCUT.restore}
+                onAction={() => setState(restorePrevious)}
               />
             )}
           </ActionPanel.Section>
         </ActionPanel>
       }
     >
-      <Form.Dropdown id="occasion" title="Occasion" info={occasion.hint} value={occasionId} onChange={changeOccasion}>
+      <Form.Dropdown
+        id="occasion"
+        title="Occasion"
+        info={occasionById(state.occasion).hint}
+        value={state.occasion}
+        onChange={(next) => {
+          if (isOccasionId(next) && next !== state.occasion) setState(withTemplate(state, choose(next, recent)));
+        }}
+      >
         {occasions.map((o) => (
           <Form.Dropdown.Item key={o.id} value={o.id} title={o.title} />
         ))}
       </Form.Dropdown>
       <Form.Description text={`Fill in what happened. ${MOD}R tries different wording and keeps your answers.`} />
-      <Form.TextField id="name" title="To" placeholder="Their name (optional)" value={name} onChange={changeName} />
-      {occasion.slots.map((slot) => {
-        const id = fieldId(occasionId, slot.key);
+      <Form.TextField
+        id="name"
+        title="To"
+        placeholder="Their name (optional)"
+        value={state.name}
+        onChange={(next) => setState((current) => changeName(current, next))}
+      />
+      {slots.map((slot) => {
+        const id = fieldId(state.occasion, slot.key);
+        const value = state.answers[id] ?? "";
         return (
           <Form.TextField
             key={id}
@@ -273,8 +224,8 @@ export function KindNoteForm({ name: initialName, occasion: initialOccasion, dra
             title={slot.label}
             placeholder={slot.placeholder}
             info={slot.optional ? "Optional. Leave it empty and the note still reads cleanly." : undefined}
-            value={answers[id] ?? ""}
-            onChange={(v) => setAnswers((current) => ({ ...current, [id]: v }))}
+            value={value}
+            onChange={(next) => setState((current) => changeAnswer(current, id, next))}
           />
         );
       })}
@@ -282,10 +233,15 @@ export function KindNoteForm({ name: initialName, occasion: initialOccasion, dra
       <Form.TextArea
         id="note"
         title="Note"
-        value={note}
-        onChange={changeNote}
-        info="Updates as you fill in the fields. Edit it directly if you like."
+        placeholder={note}
+        value={isExample(state) ? "" : note}
+        onChange={(next) => setState((current) => changeNote(current, next))}
+        info="Updates as you fill in the fields, until you edit it yourself."
       />
+      {state.written && (
+        <Form.Description text={`${writtenHint(state)} ${MOD_SHIFT}R builds it from the fields again.`} />
+      )}
+      {wordingHint && <Form.Description text={wordingHint} />}
     </Form>
   );
 }

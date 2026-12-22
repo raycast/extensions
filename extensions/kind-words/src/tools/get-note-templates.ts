@@ -1,13 +1,13 @@
 import { occasions, templatesFor } from "../data/templates.schema";
 import { VOICE_RULES } from "../lib/ai";
-import { isOccasionId } from "../types";
+import { isOccasionId, type OccasionId } from "../types";
 
 type Input = {
   /**
    * Which kind of note: "thanks", "recognition", "encouragement", "welcome", "farewell" or "repair" (an apology).
    * Leave empty to get all of them.
    */
-  occasion?: string;
+  occasion?: OccasionId;
 };
 
 /**

@@ -4,7 +4,7 @@ import { prompts } from "../src/data/prompts.schema";
 import { occasions, templates, templatesFor } from "../src/data/templates.schema";
 import { BLANK, renderTemplate } from "../src/lib/template";
 
-/** Patterns from docs/voice.md. Each one fails the build when it appears in shipped copy. */
+/** Phrases that read as machine-written or presumptuous. Each one fails the build when it appears in shipped copy. */
 const BANNED: [string, RegExp][] = [
   ["em dash", /—/],
   ["spaced en dash", / – /],
@@ -41,7 +41,7 @@ function shippedLines(): Line[] {
   return lines;
 }
 
-describe("shipped copy follows docs/voice.md", () => {
+describe("shipped copy sounds like a person wrote it", () => {
   const lines = shippedLines();
 
   it("has copy to check", () => {

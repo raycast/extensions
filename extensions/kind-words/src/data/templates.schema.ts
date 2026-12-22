@@ -17,7 +17,16 @@ function validateSlot(entry: unknown, where: string): Slot {
   if (s.optional !== undefined && typeof s.optional !== "boolean") {
     throw new Error(`${where}: slot ${s.key} optional must be boolean`);
   }
-  return { key: s.key, label: s.label, placeholder: s.placeholder, optional: s.optional === true };
+  if (s.repeats !== undefined && !(Array.isArray(s.repeats) && s.repeats.every(isNonEmptyString))) {
+    throw new Error(`${where}: slot ${s.key} repeats must be a list of words`);
+  }
+  return {
+    key: s.key,
+    label: s.label,
+    placeholder: s.placeholder,
+    repeats: s.repeats,
+    optional: s.optional === true,
+  };
 }
 
 export function validate(data: unknown): { occasions: Occasion[]; templates: Template[] } {

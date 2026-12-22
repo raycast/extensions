@@ -73,7 +73,7 @@
   },
   {
     "id": "prompt-010",
-    "kind": "person",
+    "kind": "experience",
     "text": "What did a stranger do for you recently that you remember?",
     "context": "Picture where you were when it happened. What did their action make easier?",
     "examples": [
@@ -90,7 +90,7 @@
   },
   {
     "id": "prompt-012",
-    "kind": "person",
+    "kind": "experience",
     "text": "What kindness between other people did you see recently?",
     "context": "Describe what you saw without guessing what either person was thinking.",
     "examples": [

@@ -1,5 +1,7 @@
-import { type Keyboard, showToast, Toast } from "@raycast/api";
-import { KEYS, newId, savedList, useStored, type SavedItem, type SavedKind } from "./storage";
+import { showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+import { createHash } from "node:crypto";
+import { customList, KEYS, readJSON, useSavedItems, type SavedItem, type SavedKind } from "./storage";
 
 export const SAVED_KIND_LABEL: Record<SavedKind, string> = {
   note: "Note",
@@ -25,7 +27,13 @@ export function sameSaved(a: NewSaved, b: NewSaved): boolean {
 /** Puts the item first, unless the same thing is already saved. */
 export function addSaved(list: readonly SavedItem[], item: NewSaved, now: Date = new Date()): SavedItem[] {
   if (list.some((saved) => sameSaved(saved, item))) return [...list];
-  return [{ ...item, id: newId("saved"), savedAt: now.toISOString() }, ...list];
+  // Independent commands saving the same thing must address the same record.
+  const identity =
+    item.sourceId && (item.kind === "compliment" || item.kind === "question")
+      ? [item.kind, item.sourceId]
+      : [item.kind, item.text, item.to ?? "", item.question ?? ""];
+  const id = createHash("sha256").update(JSON.stringify(identity)).digest("hex");
+  return [{ ...item, id, savedAt: now.toISOString() }, ...list];
 }
 
 /** Puts removed items back, skipping any that were saved again in the meantime. */
@@ -40,8 +48,8 @@ export function newestFirst(list: readonly SavedItem[]): SavedItem[] {
 /** Escapes the user's words so a stray * or # shows as typed instead of turning into formatting. */
 export function markdownText(text: string): string {
   return text
-    .replace(/^[ \t]+/gm, "")
-    .replace(/[\\`*_{}[\]()#+\-.!|<>~]/g, "\\$&")
+    .replace(/^[ \t]+/gm, (indent) => "\u00a0".repeat(indent.replace(/\t/g, "    ").length))
+    .replace(/[\\`*_{}[\]()#+\-.!|<>~&=$]/g, "\\$&")
     .replace(/\r?\n/g, "  \n");
 }
 
@@ -54,17 +62,24 @@ export function formatSavedDate(value: string): string {
   return new Date(value).toLocaleDateString("en-US", { dateStyle: "medium" });
 }
 
-function failure(title: string, error: unknown) {
-  return showToast({
-    style: Toast.Style.Failure,
-    title,
-    message: error instanceof Error ? error.message : String(error),
-  });
+// An edit or deletion touches both Custom and Saved. Queue saves and Undo behind the whole change.
+let lastChange: Promise<unknown> = Promise.resolve();
+export function oneAtATime<T>(change: () => Promise<T>): Promise<T> {
+  const run = lastChange.then(change);
+  lastChange = run.catch(() => undefined);
+  return run;
+}
+
+async function currentSource<T extends NewSaved>(item: T): Promise<T> {
+  if (item.kind !== "compliment" || !item.sourceId?.startsWith("custom-")) return item;
+  const source = (await readJSON(KEYS.custom, [], customList)).find((c) => c.id === item.sourceId);
+  if (!source) throw new Error("This compliment is no longer available.");
+  return { ...item, text: source.text };
 }
 
 /** The Saved list, shared by every view that can save or show something. */
 export function useSaved() {
-  const saved = useStored<SavedItem[]>(KEYS.saved, [], savedList);
+  const saved = useSavedItems();
 
   function isSaved(item: NewSaved): boolean {
     return saved.value.some((s) => sameSaved(s, item));
@@ -74,14 +89,20 @@ export function useSaved() {
   async function save(item: NewSaved): Promise<boolean> {
     let already = false;
     try {
-      await saved.update((list) => {
-        already = list.some((s) => sameSaved(s, item));
-        return addSaved(list, item);
+      await oneAtATime(async () => {
+        const current = await currentSource(item);
+        await saved.update((list) => {
+          const next = addSaved(list, current);
+          already = next.length === list.length;
+          return next;
+        });
       });
-      await showToast({ style: Toast.Style.Success, title: already ? "Already saved" : "Saved" });
+      await showToast({ style: Toast.Style.Success, title: already ? "Already saved" : "Saved" }).catch(
+        () => undefined,
+      );
       return true;
     } catch (error) {
-      await failure("Couldn't save", error);
+      await showFailureToast(error, { title: "Couldn't save" });
       return false;
     }
   }
@@ -89,10 +110,12 @@ export function useSaved() {
   async function removeWhere(match: (s: SavedItem) => boolean) {
     let removed: SavedItem[] = [];
     try {
-      await saved.update((list) => {
-        removed = list.filter(match);
-        return list.filter((s) => !match(s));
-      });
+      await oneAtATime(() =>
+        saved.update((list) => {
+          removed = list.filter(match);
+          return removed.length ? list.filter((s) => !match(s)) : list;
+        }),
+      );
       // A second quick press finds nothing left. Leave the first toast up, because its Undo still has the item.
       if (removed.length === 0) return;
       await showToast({
@@ -100,12 +123,17 @@ export function useSaved() {
         title: "Removed from Saved",
         primaryAction: {
           title: "Undo",
-          onAction: () =>
-            saved.update((list) => putBack(list, removed)).catch((error) => failure("Couldn't put it back", error)),
+          onAction: async (toast) => {
+            await toast.hide().catch(() => undefined);
+            await oneAtATime(async () => {
+              const current = await Promise.all(removed.map(currentSource));
+              await saved.update((list) => putBack(list, current));
+            }).catch((error) => showFailureToast(error, { title: "Couldn't put it back" }));
+          },
         },
-      });
+      }).catch(() => undefined);
     } catch (error) {
-      await failure("Couldn't remove it", error);
+      await showFailureToast(error, { title: "Couldn't remove it" });
     }
   }
 
@@ -121,13 +149,17 @@ export function useSaved() {
     return removeWhere((s) => s.id === item.id);
   }
 
-  return { items: saved.value, isLoading: saved.isLoading, isSaved, save, toggle, remove, update: saved.update };
+  return {
+    items: saved.value,
+    isLoading: saved.isLoading,
+    error: saved.error,
+    reload: saved.reload,
+    isSaved,
+    save,
+    toggle,
+    remove,
+    update: saved.update,
+  };
 }
 
 export type SavedState = ReturnType<typeof useSaved>;
-
-/** Shortcut for every Save action, so it's the same key everywhere. */
-export const SAVE_SHORTCUT: Keyboard.Shortcut = {
-  macOS: { modifiers: ["cmd"], key: "s" },
-  Windows: { modifiers: ["ctrl"], key: "s" },
-};

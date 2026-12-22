@@ -1,4 +1,5 @@
 import type { Occasion, Template } from "../types";
+import { capitalize, lowerOpener } from "./text";
 
 /** Shown in place of a required slot the sender hasn't filled yet. Sending is blocked while it remains. */
 export const BLANK = "___";
@@ -44,7 +45,7 @@ export function parseTemplate(text: string): Node[] {
   return nodes;
 }
 
-/** Throws with a readable message when a template breaks the authoring rules in docs/voice.md. */
+/** Throws with a readable message when a template breaks the slot rules: required slots appear once, optional ones sit inside [ ]. */
 export function checkTemplate(template: Template, occasion: Occasion): void {
   const where = `template ${template.id}`;
   let nodes: Node[];
@@ -95,14 +96,11 @@ export function cleanValue(value: string | undefined): string {
     .replace(/[\s.,;:!]+$/, "");
 }
 
-function capitalizeSentences(text: string): string {
-  return text.replace(/(^|[.?!]\s+)([a-z])/g, (_, lead: string, ch: string) => lead + ch.toUpperCase());
-}
+const lowerWord = (text: string, word: RegExp) => text.replace(word, (match) => match.toLowerCase());
 
 /**
  * Fills a template. Empty required slots render as BLANK; optional segments whose slot is empty are dropped.
- * Sentence starts are capitalized, so a slot value typed in lower case still reads correctly after a period.
- * A slot value that ends in a question mark drops the template's period after it.
+ * Only the case of a slot's first word changes, to suit where it lands in the sentence.
  */
 export function renderTemplate(text: string, values: Record<string, string | undefined>): string {
   const isFilled = (part: Part) => part.kind === "text" || cleanValue(values[part.key]).length > 0;
@@ -111,16 +109,23 @@ export function renderTemplate(text: string, values: Record<string, string | und
     return node.parts.every(isFilled) ? node.parts : [];
   });
 
-  const out = parts
-    .map((part, i) => {
-      if (part.kind === "slot") return cleanValue(values[part.key]) || BLANK;
-      const before = parts[i - 1];
-      const afterQuestion = before?.kind === "slot" && cleanValue(values[before.key]).endsWith("?");
-      return afterQuestion ? part.value.replace(/^\./, "") : part.value;
-    })
-    .join("");
-
-  return capitalizeSentences(out.replace(/\s+/g, " ").trim());
+  let out = "";
+  for (const part of parts) {
+    if (part.kind === "text") {
+      // A slot that ends in a question mark needs no period after it.
+      out += out.endsWith("?") ? part.value.replace(/^\./, "") : part.value;
+      continue;
+    }
+    const value = cleanValue(values[part.key]);
+    if (!value) out += BLANK;
+    else if (/(^|[.?!]\s+)$/.test(out)) out += capitalize(value);
+    // A verb always follows "I can" and "I'll", so its capital can't belong to a name.
+    else if (/\bI( can|'ll) $/.test(out)) out += lowerWord(value, /^[A-Z][a-z]+\b/);
+    // "Thanks for Covering", but "Welcome to Boeing".
+    else if (/\b(for|into|on|regret|with) $/.test(out)) out += lowerWord(lowerOpener(value), /^[A-Z][a-z]+ing\b/);
+    else out += lowerOpener(value);
+  }
+  return out.replace(/\s+/g, " ").trim();
 }
 
 export function hasBlanks(note: string): boolean {

@@ -15,6 +15,7 @@ const getGratitudePrompt = (await import("../src/tools/get-gratitude-prompt")).d
 const { compliments } = await import("../src/data/compliments.schema");
 const { prompts } = await import("../src/data/prompts.schema");
 const { OCCASIONS } = await import("../src/types");
+const manifest = (await import("../package.json")).default;
 
 beforeEach(() => store.clear());
 
@@ -50,8 +51,9 @@ describe("get-compliments", () => {
     expect(await getGratitudePrompt(undefined)).toHaveProperty("question");
   });
 
-    it("filters by audience and tone", async () => {
+  it("filters by audience and tone", async () => {
     const work = await getCompliments({ audience: "work", tone: "playful", count: 10 });
+    expect(work).toHaveLength(10);
     expect(work.every((c) => c.for === "work" && c.tone === "playful")).toBe(true);
   });
 
@@ -63,7 +65,13 @@ describe("get-compliments", () => {
   });
 
   it("applies the audience to the user's own compliments", async () => {
-    const own = { id: "custom-1", text: "You make the best soup", tone: "warm", setting: "close", createdAt: "" };
+    const own = {
+      id: "custom-1",
+      text: "You make the best soup",
+      tone: "warm",
+      setting: "close",
+      createdAt: "2026-12-21T00:00:00.000Z",
+    };
     store.set("custom-compliments", JSON.stringify([own]));
     store.set("hidden", JSON.stringify(compliments.map((c) => c.id)));
     expect(await getCompliments({ audience: "work" })).toEqual([]);
@@ -72,10 +80,10 @@ describe("get-compliments", () => {
     ]);
   });
 
-  it("survives stored values of the wrong shape", async () => {
+  it("does not suggest hidden lines when the hidden list cannot be read", async () => {
     store.set("hidden", "{}");
-    store.set("custom-compliments", '{"not":"a list"}');
-    expect(await getCompliments({})).toHaveLength(5);
+    await expect(getCompliments({})).rejects.toThrow(/hidden/);
+    expect(store.get("hidden")).toBe("{}");
   });
 });
 
@@ -91,5 +99,27 @@ describe("get-gratitude-prompt", () => {
     const result = await getGratitudePrompt({ kind: "experience" });
     expect(result).toMatchObject({ kind: "experience" });
     expect("question" in result && result.question.endsWith("?")).toBe(true);
+  });
+});
+
+describe("evals in package.json", () => {
+  const tools = manifest.tools.map((tool) => tool.name);
+
+  it("mocks and expects a tool the extension has", () => {
+    for (const { input, mocks, expected } of manifest.ai.evals) {
+      expect(input).toContain(`@${manifest.name}`);
+      const mocked = Object.keys(mocks);
+      expect(mocked).toHaveLength(1);
+      expect(tools).toContain(mocked[0]);
+      const calls = expected.flatMap((e) => ("callsTool" in e && e.callsTool ? [e.callsTool.name] : []));
+      expect(calls.filter((name) => name !== mocked[0])).toEqual([]);
+    }
+  });
+
+  it("mocks compliments the library still has", () => {
+    const texts = new Set(compliments.map((c) => c.text));
+    const mocked = manifest.ai.evals.flatMap((e) => ("get-compliments" in e.mocks ? e.mocks["get-compliments"] : []));
+    expect(mocked?.length).toBeGreaterThan(0);
+    for (const compliment of mocked ?? []) expect(texts).toContain(compliment.text);
   });
 });

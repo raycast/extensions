@@ -6,8 +6,8 @@ import {
   PopToRootType,
   showHUD,
 } from "@raycast/api";
-import { compliments } from "./data/compliments.schema";
-import { eligible, isAudience, truncate, type ComplimentItem } from "./lib/compliments";
+import { showFailureToast } from "@raycast/utils";
+import { eligible, isAudience, libraryWith, truncate } from "./lib/compliments";
 import { pickFresh } from "./lib/pick";
 import { customList, getRecent, KEYS, markRecent, readJSON, stringList } from "./lib/storage";
 import { addressTo } from "./lib/text";
@@ -22,9 +22,19 @@ async function tryCopy(text: string): Promise<boolean> {
   }
 }
 
-export default async function main(props: LaunchProps<{ arguments: Arguments.QuickCompliment }>): Promise<void> {
+type Props = LaunchProps<{ arguments: Arguments.QuickCompliment }>;
+
+export default async function main(props: Props): Promise<void> {
+  try {
+    await send(props.arguments.name);
+  } catch (error) {
+    await showFailureToast(error, { title: "Couldn't get a compliment" });
+  }
+}
+
+async function send(name: string | undefined): Promise<void> {
   const prefs = getPreferenceValues<Preferences>();
-  const audience = isAudience(prefs.audience) ? prefs.audience : "general";
+  const audience = isAudience(prefs.audience) ? prefs.audience : "work";
 
   const [recent, hidden, custom] = await Promise.all([
     getRecent("compliments"),
@@ -32,25 +42,21 @@ export default async function main(props: LaunchProps<{ arguments: Arguments.Qui
     readJSON(KEYS.custom, [], customList),
   ]);
 
-  const all: ComplimentItem[] = [
-    ...custom.map((c) => ({ ...c, custom: true })),
-    ...compliments.map((c) => ({ ...c, custom: false })),
-  ];
   // Quick follows preferences only; the tone filter in Random Compliment is a browsing choice.
-  const pick = pickFresh(eligible(all, { audience, tone: "any", hidden }), recent);
+  const pick = pickFresh(eligible(libraryWith(custom), { audience, tone: "any", hidden }), recent);
 
   if (!pick) {
-    await showHUD("Every compliment is hidden. Unhide some from Random Compliment.");
+    await showHUD("Nothing left to pick from. Unhide or add some in Random Compliment.");
     return;
   }
 
-  const text = addressTo(props.arguments.name, pick.text);
+  const text = addressTo(name, pick.text);
   const markSent = () => markRecent("compliments", pick.id).catch(() => undefined);
 
   if (prefs.primaryAction === "copy") {
     if (!(await tryCopy(text))) return;
-    await showHUD(`Copied: ${truncate(text, 70)}`, { popToRootType: PopToRootType.Immediate });
     await markSent();
+    await showHUD(`Copied: ${truncate(text, 70)}`, { popToRootType: PopToRootType.Immediate }).catch(() => undefined);
     return;
   }
   await closeMainWindow({ popToRootType: PopToRootType.Immediate });
@@ -58,7 +64,9 @@ export default async function main(props: LaunchProps<{ arguments: Arguments.Qui
     await Clipboard.paste(text);
   } catch {
     if (!(await tryCopy(text))) return;
-    await showHUD("Couldn't paste, so it's on your clipboard");
+    await markSent();
+    await showHUD("Couldn't paste, so it's on your clipboard").catch(() => undefined);
+    return;
   }
   await markSent();
 }

@@ -1,9 +1,10 @@
 import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
 import { useMemo, useState } from "react";
 import { prompts } from "../data/prompts.schema";
-import { MOD, SendActions } from "../lib/actions";
+import { SendActions } from "../lib/actions";
 import { formatSavedDate, newestFirst, SAVED_KIND_LABEL, savedMarkdown, savedText, useSaved } from "../lib/saved";
-import type { SavedKind } from "../lib/storage";
+import { MOD } from "../lib/shortcuts";
+import { markRecent, type SavedItem, type SavedKind } from "../lib/storage";
 import { KindNoteForm } from "./KindNoteForm";
 import { ReflectionForm } from "./ReflectionForm";
 
@@ -21,7 +22,13 @@ const FILTERS: { value: SavedKind; title: string }[] = [
   { value: "question", title: "Questions" },
 ];
 
-export function SavedList() {
+/** A saved compliment that was just sent shouldn't be the next one Quick Compliment picks. */
+async function markSent({ kind, sourceId }: SavedItem) {
+  if (kind === "compliment" && sourceId) await markRecent("compliments", sourceId);
+}
+
+/** `navigationTitle` is for pushed uses; the Saved command already shows its own title. */
+export function SavedList({ navigationTitle }: { navigationTitle?: string }) {
   const saved = useSaved();
   const [filter, setFilter] = useState<SavedKind | "all">("all");
   const items = useMemo(
@@ -33,7 +40,7 @@ export function SavedList() {
     <List
       isLoading={saved.isLoading}
       isShowingDetail={items.length > 0}
-      navigationTitle="Saved"
+      navigationTitle={navigationTitle}
       searchBarPlaceholder="Search saved"
       searchBarAccessory={
         <List.Dropdown tooltip="Show" value={filter} onChange={(value) => setFilter(value as SavedKind | "all")}>
@@ -44,22 +51,35 @@ export function SavedList() {
         </List.Dropdown>
       }
     >
-      <List.EmptyView
-        icon={Icon.Bookmark}
-        title={saved.items.length > 0 ? "Nothing matches" : "Nothing saved yet"}
-        description={
-          saved.items.length > 0
-            ? "Try another word, or show everything."
-            : `Press ${MOD}S on a compliment, a note, an answer or a question to keep it here.`
-        }
-        actions={
-          filter !== "all" ? (
+      {saved.error ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Couldn't load what you saved"
+          description={saved.error.message}
+          actions={
             <ActionPanel>
-              <Action title="Show Everything" icon={Icon.List} onAction={() => setFilter("all")} />
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={saved.reload} />
             </ActionPanel>
-          ) : undefined
-        }
-      />
+          }
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.Bookmark}
+          title={saved.items.length > 0 ? "Nothing matches" : "Nothing saved yet"}
+          description={
+            saved.items.length > 0
+              ? "Try another word, or show everything."
+              : `Press ${MOD}S on a compliment, a note, an answer or a question to keep it here.`
+          }
+          actions={
+            filter !== "all" ? (
+              <ActionPanel>
+                <Action title="Show Everything" icon={Icon.List} onAction={() => setFilter("all")} />
+              </ActionPanel>
+            ) : undefined
+          }
+        />
+      )}
       {items.map((item) => {
         const prompt = item.kind === "question" ? prompts.find((p) => p.id === item.sourceId) : undefined;
         return (
@@ -68,7 +88,7 @@ export function SavedList() {
             id={item.id}
             title={item.text.split(/\r?\n/).find((line) => line.trim()) ?? ""}
             icon={KIND_ICON[item.kind]}
-            keywords={[SAVED_KIND_LABEL[item.kind], item.to ?? "", item.question ?? ""]}
+            keywords={[SAVED_KIND_LABEL[item.kind], item.to ?? "", item.question ?? "", item.text]}
             detail={
               <List.Item.Detail
                 markdown={savedMarkdown(item)}
@@ -86,7 +106,7 @@ export function SavedList() {
             actions={
               <ActionPanel>
                 <ActionPanel.Section>
-                  <SendActions text={savedText(item)} />
+                  <SendActions text={savedText(item)} onSent={() => markSent(item)} />
                 </ActionPanel.Section>
                 <ActionPanel.Section>
                   {prompt && (

@@ -123,8 +123,8 @@
     "setting": "work"
   },
   {
-    "id": "playful-work-010",
-    "text": "Your spreadsheets have column names a human can read",
+    "id": "playful-work-020",
+    "text": "Your spreadsheets make sense before I open the second tab",
     "tone": "playful",
     "setting": "work"
   },
@@ -164,7 +164,12 @@
     "tone": "playful",
     "setting": "work"
   },
-  { "id": "playful-work-017", "text": "Your standup updates fit in one breath", "tone": "playful", "setting": "work" },
+  {
+    "id": "playful-work-021",
+    "text": "Your standup updates tell me what changed and leave time for coffee",
+    "tone": "playful",
+    "setting": "work"
+  },
   {
     "id": "playful-work-018",
     "text": "Your messages include the link I was about to ask for",
@@ -214,8 +219,8 @@
     "setting": "work"
   },
   {
-    "id": "sincere-work-007",
-    "text": "You own your mistakes in front of the team",
+    "id": "sincere-work-021",
+    "text": "You ask for feedback and then use it",
     "tone": "sincere",
     "setting": "work"
   },
@@ -319,14 +324,14 @@
     "tone": "warm",
     "setting": "anyone"
   },
-  { "id": "warm-anyone-008", "text": "I feel welcome every time I come over", "tone": "warm", "setting": "anyone" },
+  { "id": "warm-anyone-008", "text": "I feel welcome every time I come over", "tone": "warm", "setting": "close" },
   {
     "id": "warm-anyone-009",
     "text": "You return things in better shape than when you borrowed them",
     "tone": "warm",
     "setting": "anyone"
   },
-  { "id": "warm-anyone-010", "text": "I'm glad we're friends", "tone": "warm", "setting": "anyone" },
+  { "id": "warm-anyone-010", "text": "I'm glad we're friends", "tone": "warm", "setting": "close" },
   { "id": "warm-anyone-011", "text": "You're easy to talk to", "tone": "warm", "setting": "anyone" },
   {
     "id": "playful-anyone-001",

@@ -14,6 +14,7 @@ export function pickFresh<T extends { id: string }>(
   if (items.length === 1) return items[0];
 
   const others = items.filter((item) => item.id !== current);
+  if (!others.length) return items[0];
   const recentSet = new Set(recent);
   const fresh = others.filter((item) => !recentSet.has(item.id));
   if (fresh.length > 0) return fresh[Math.floor(rng() * fresh.length)];
@@ -37,7 +38,7 @@ function gcd(a: number, b: number): number {
 /**
  * Stable index for a calendar day, so today's question stays the same all day and changes tomorrow.
  * It steps through the list by a stride that shares no factor with its length, so every item comes up once
- * before any repeats, and two days in a row never land on neighbours in the list.
+ * before any repeats, and two days in a row never land on neighbors in the list.
  */
 export function dailyIndex(length: number, date: Date = new Date()): number {
   if (length <= 1) return 0;

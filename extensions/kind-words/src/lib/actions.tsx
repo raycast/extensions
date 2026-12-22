@@ -2,7 +2,6 @@ import {
   Action,
   Clipboard,
   closeMainWindow,
-  getFrontmostApplication,
   getPreferenceValues,
   Icon,
   popToRoot,
@@ -10,41 +9,39 @@ import {
   showHUD,
   showToast,
   Toast,
+  useNavigation,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { showFailureToast } from "@raycast/utils";
+import { useRef } from "react";
 
-export function prefersCopy(): boolean {
+function prefersCopy(): boolean {
   return getPreferenceValues<Preferences>().primaryAction === "copy";
 }
 
-/** Goes straight before a key in hints: ⌘S on macOS, Ctrl+S on Windows. */
-export const MOD = process.platform === "win32" ? "Ctrl+" : "⌘";
-
 interface SendActionsProps {
   text: string;
-  /** Called when the text is sent. Best effort: a failure here never stops the send. */
+  /** Called once the text is out. Best effort: a failure here never counts against the send. */
   onSent?: () => void | Promise<unknown>;
 }
 
-function recordSend(onSent: SendActionsProps["onSent"]) {
-  return Promise.resolve()
-    .then(() => onSent?.())
+const ignoreFailure = (task: () => unknown) =>
+  Promise.resolve()
+    .then(task)
     .catch(() => undefined);
-}
 
-/**
- * Paste and Copy, ordered by the user's "Primary action" preference. Whichever comes first is ↵,
- * the other gets Raycast's default secondary shortcut.
- */
+/** Paste and Copy, in the order the Primary Action preference asks for. */
 export function SendActions({ text, onSent }: SendActionsProps) {
-  const paste = <Action.Paste key="paste" content={text} onPaste={() => recordSend(onSent)} />;
-  const copy = <Action.CopyToClipboard key="copy" content={text} onCopy={() => recordSend(onSent)} />;
+  const sent = () => ignoreFailure(() => onSent?.());
+  const paste = <Action.Paste key="paste" content={text} onPaste={sent} />;
+  const copy = <Action.CopyToClipboard key="copy" content={text} onCopy={sent} />;
   return <>{prefersCopy() ? [copy, paste] : [paste, copy]}</>;
 }
 
 interface FormSendActionsProps extends SendActionsProps {
   /** When set, sending is blocked and this message is shown instead (e.g. an unfilled blank). */
   blockedReason?: string;
+  /** Goes back one view after sending, instead of to root. */
+  returnAfterSend?: boolean;
 }
 
 /**
@@ -52,49 +49,35 @@ interface FormSendActionsProps extends SendActionsProps {
  * otherwise a note you already sent would come back the next time you open the command. A blocked send is a plain
  * action, so pressing ↵ too early doesn't count as a submit and the draft survives.
  */
-export function FormSendActions({ text, onSent, blockedReason }: FormSendActionsProps) {
-  const [appName, setAppName] = useState<string>();
-  useEffect(() => {
-    getFrontmostApplication()
-      .then((app) => setAppName(app.name))
-      .catch(() => undefined);
-  }, []);
-
-  /** A message over the app in front that leaves the form where it is. Best effort, like history. */
-  const tell = (message: string) => showHUD(message, { popToRootType: PopToRootType.Suspended }).catch(() => undefined);
-
-  const pasteTitle = appName ? `Paste in ${appName}` : "Paste in Active App";
-
+export function FormSendActions({ text, onSent, blockedReason, returnAfterSend }: FormSendActionsProps) {
+  const { pop } = useNavigation();
+  const isSending = useRef(false);
   if (blockedReason) {
     const block = () => showToast({ style: Toast.Style.Failure, title: "Not ready to send", message: blockedReason });
-    const paste = <Action key="paste" title={pasteTitle} icon={Icon.AppWindow} onAction={block} />;
+    const paste = <Action key="paste" title="Paste in Active App" icon={Icon.AppWindow} onAction={block} />;
     const copy = <Action key="copy" title="Copy to Clipboard" icon={Icon.Clipboard} onAction={block} />;
     return <>{prefersCopy() ? [copy, paste] : [paste, copy]}</>;
   }
 
-  /**
-   * The form goes back to root only once the text is out. A failed send leaves it open and returns false,
-   * so Raycast shows that the submit failed.
-   */
-  async function send(mode: "paste" | "copy"): Promise<boolean> {
-    if (mode === "copy") {
-      try {
-        await Clipboard.copy(text);
-      } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Couldn't copy",
-          message: error instanceof Error ? error.message : String(error),
-        });
-        return false;
-      }
-      await recordSend(onSent);
-      await showHUD("Copied to Clipboard", { popToRootType: PopToRootType.Immediate });
-      return true;
-    }
-    await closeMainWindow({ popToRootType: PopToRootType.Suspended });
+  /** Shows a message over the app in front and leaves the form where it is. */
+  const tell = (message: string) => ignoreFailure(() => showHUD(message, { popToRootType: PopToRootType.Suspended }));
+
+  async function copy(): Promise<boolean> {
     try {
+      await Clipboard.copy(text);
+    } catch (error) {
+      await showFailureToast(error, { title: "Couldn't copy" });
+      return false;
+    }
+    await tell("Copied to Clipboard");
+    return true;
+  }
+
+  async function paste(): Promise<boolean> {
+    try {
+      await closeMainWindow({ popToRootType: PopToRootType.Suspended });
       await Clipboard.paste(text);
+      return true;
     } catch {
       try {
         await Clipboard.copy(text);
@@ -103,17 +86,29 @@ export function FormSendActions({ text, onSent, blockedReason }: FormSendActions
         return false;
       }
       await tell("Couldn't paste, so it's on your clipboard");
+      return true;
     }
-    await recordSend(onSent);
-    await popToRoot();
-    return true;
   }
 
-  const paste = (
-    <Action.SubmitForm key="paste" title={pasteTitle} icon={Icon.AppWindow} onSubmit={() => send("paste")} />
+  /** The form closes only once the text is out. A failed send leaves it open and tells Raycast the submit failed. */
+  async function send(deliver: () => Promise<boolean>): Promise<boolean> {
+    if (isSending.current) return false;
+    isSending.current = true;
+    try {
+      if (!(await deliver())) return false;
+      await ignoreFailure(() => onSent?.());
+      await ignoreFailure(() => (returnAfterSend ? pop() : popToRoot()));
+      return true;
+    } finally {
+      isSending.current = false;
+    }
+  }
+
+  const pasteAction = (
+    <Action.SubmitForm key="paste" title="Paste in Active App" icon={Icon.AppWindow} onSubmit={() => send(paste)} />
   );
-  const copy = (
-    <Action.SubmitForm key="copy" title="Copy to Clipboard" icon={Icon.Clipboard} onSubmit={() => send("copy")} />
+  const copyAction = (
+    <Action.SubmitForm key="copy" title="Copy to Clipboard" icon={Icon.Clipboard} onSubmit={() => send(copy)} />
   );
-  return <>{prefersCopy() ? [copy, paste] : [paste, copy]}</>;
+  return <>{prefersCopy() ? [copyAction, pasteAction] : [pasteAction, copyAction]}</>;
 }

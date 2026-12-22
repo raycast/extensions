@@ -1,8 +1,8 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
 import { useMemo, useState } from "react";
-import { MOD, SendActions } from "../lib/actions";
+import { SendActions } from "../lib/actions";
 import { SETTING_LABEL, TONE_LABEL, type ComplimentItem } from "../lib/compliments";
-import { SAVE_SHORTCUT } from "../lib/saved";
+import { MOD, SHORTCUT } from "../lib/shortcuts";
 import { markRecent } from "../lib/storage";
 import { addressTo } from "../lib/text";
 import type { ComplimentsState } from "../lib/useCompliments";
@@ -14,16 +14,7 @@ export const TONE_COLOR: Record<Tone, Color> = { warm: Color.Orange, playful: Co
 
 type Filter = "all" | "saved" | "yours" | "hidden" | Tone;
 
-export function ComplimentActionsExtra({
-  item,
-  state,
-  onHide,
-}: {
-  item: ComplimentItem;
-  state: ComplimentsState;
-  /** Replaces the default hide toggle, e.g. so the card can move on to the next compliment. */
-  onHide?: () => void;
-}) {
+export function ComplimentActionsExtra({ item, state }: { item: ComplimentItem; state: ComplimentsState }) {
   const isSaved = state.isSaved(item);
   const isHidden = state.hidden.includes(item.id);
   return (
@@ -31,7 +22,7 @@ export function ComplimentActionsExtra({
       <Action
         title={isSaved ? "Remove from Saved" : "Save Compliment"}
         icon={isSaved ? Icon.MinusCircle : Icon.Bookmark}
-        shortcut={SAVE_SHORTCUT}
+        shortcut={Keyboard.Shortcut.Common.Save}
         onAction={() => state.toggleSaved(item)}
       />
       {item.custom && (
@@ -54,8 +45,8 @@ export function ComplimentActionsExtra({
         <Action
           title={isHidden ? "Unhide Compliment" : "Hide Compliment"}
           icon={isHidden ? Icon.Eye : Icon.EyeDisabled}
-          shortcut={Keyboard.Shortcut.Common.Remove}
-          onAction={!isHidden && onHide ? onHide : () => state.toggleHidden(item.id)}
+          shortcut={SHORTCUT.hide}
+          onAction={() => state.setHidden(item.id, !isHidden)}
         />
       )}
     </>
@@ -68,16 +59,17 @@ export function ComplimentList({ name, initialFilter = "all" }: { name?: string;
   const [filter, setFilter] = useState<Filter>(initialFilter);
 
   const sections = useMemo(() => {
+    if (state.isLoading || state.error) return [];
     const hidden = new Set(state.hidden);
     const visible = state.all.filter((c) => (filter === "hidden" ? hidden.has(c.id) : !hidden.has(c.id)));
     const filtered = visible.filter((c) => {
-      if (filter === "saved") return state.isSaved(c);
+      if (filter === "saved") return state.savedIds.has(c.id);
       if (filter === "yours") return c.custom;
       if (filter === "warm" || filter === "playful" || filter === "sincere") return c.tone === filter;
       return true;
     });
-    const saved = filtered.filter((c) => state.isSaved(c));
-    const rest = filtered.filter((c) => !state.isSaved(c));
+    const saved = filtered.filter((c) => state.savedIds.has(c.id));
+    const rest = filtered.filter((c) => !state.savedIds.has(c.id));
     return [
       { title: "Saved", items: saved },
       { title: "Yours", items: rest.filter((c) => c.custom) },
@@ -85,7 +77,25 @@ export function ComplimentList({ name, initialFilter = "all" }: { name?: string;
       { title: "General", items: rest.filter((c) => !c.custom && c.setting === "anyone") },
       { title: "Close", items: rest.filter((c) => !c.custom && c.setting === "close") },
     ].filter((s) => s.items.length > 0);
-  }, [state.all, state.isSaved, state.hidden, filter]);
+  }, [state.isLoading, state.error, state.all, state.savedIds, state.hidden, filter]);
+
+  if (state.isLoading) return <List isLoading navigationTitle="All Compliments" />;
+  if (state.error) {
+    return (
+      <List navigationTitle="All Compliments">
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Couldn't load compliments"
+          description={state.error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={state.reload} />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
+  }
 
   const addAction = (
     <Action.Push
@@ -98,7 +108,6 @@ export function ComplimentList({ name, initialFilter = "all" }: { name?: string;
 
   return (
     <List
-      isLoading={state.isLoading}
       navigationTitle="All Compliments"
       searchBarPlaceholder="Search compliments"
       searchBarAccessory={
@@ -117,13 +126,23 @@ export function ComplimentList({ name, initialFilter = "all" }: { name?: string;
     >
       <List.EmptyView
         icon={filter === "saved" ? Icon.Bookmark : Icon.Heart}
-        title={filter === "saved" ? "Nothing saved yet" : filter === "yours" ? "You haven't added any" : "Nothing here"}
+        title={
+          sections.length
+            ? "Nothing matches"
+            : filter === "saved"
+              ? "Nothing saved yet"
+              : filter === "yours"
+                ? "You haven't added any"
+                : "Nothing here"
+        }
         description={
-          filter === "saved"
-            ? `Press ${MOD}S on a compliment to save it.`
-            : filter === "yours"
-              ? "Add the compliments you find yourself sending."
-              : "Try a different search or filter."
+          sections.length
+            ? "Try another word or filter."
+            : filter === "saved"
+              ? `Press ${MOD}S on a compliment to save it.`
+              : filter === "yours"
+                ? "Add the compliments you find yourself sending."
+                : "Try a different search or filter."
         }
         actions={<ActionPanel>{addAction}</ActionPanel>}
       />
@@ -135,10 +154,10 @@ export function ComplimentList({ name, initialFilter = "all" }: { name?: string;
               <List.Item
                 key={c.id}
                 id={c.id}
-                title={c.text}
+                title={text}
                 keywords={[c.tone, SETTING_LABEL[c.setting], c.custom ? "yours" : "library"]}
                 accessories={[
-                  ...(state.isSaved(c) ? [{ icon: Icon.Bookmark, tooltip: "Saved" }] : []),
+                  ...(state.savedIds.has(c.id) ? [{ icon: Icon.Bookmark, tooltip: "Saved" }] : []),
                   { tag: { value: TONE_LABEL[c.tone], color: TONE_COLOR[c.tone] } },
                 ]}
                 actions={

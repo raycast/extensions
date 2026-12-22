@@ -1,14 +1,21 @@
+import { compliments } from "../data/compliments.schema";
 import type { Compliment, Setting, Tone } from "../types";
 
 export type Audience = "work" | "general" | "all";
 export type ToneFilter = Tone | "any";
 
-/** A library or user-written compliment, as the UI sees it. */
 export interface ComplimentItem extends Compliment {
   custom: boolean;
 }
 
-export const SETTINGS_FOR: Record<Audience, readonly Setting[]> = {
+const library: ComplimentItem[] = compliments.map((c) => ({ ...c, custom: false }));
+
+/** The user's own compliments, then the ones that ship with the extension. */
+export function libraryWith(custom: readonly Compliment[]): ComplimentItem[] {
+  return [...custom.map((c) => ({ ...c, custom: true })), ...library];
+}
+
+const SETTINGS_FOR: Record<Audience, readonly Setting[]> = {
   work: ["work"],
   general: ["work", "anyone"],
   all: ["work", "anyone", "close"],
@@ -19,8 +26,8 @@ export function isAudience(value: unknown): value is Audience {
 }
 
 /**
- * Everything eligible for a random pick: library plus the user's own lines, minus hidden ones,
- * narrowed to the audience and tone. The user's own lines ignore the audience; they wrote them for a reason.
+ * Everything eligible for a random pick: minus hidden lines, narrowed to the audience and tone. The audience holds
+ * for the user's own lines too, because Quick Compliment sends without a preview.
  */
 export function eligible(
   items: readonly ComplimentItem[],
@@ -29,7 +36,7 @@ export function eligible(
   const hiddenSet = new Set(hidden);
   const settings = SETTINGS_FOR[audience];
   return items.filter(
-    (c) => !hiddenSet.has(c.id) && (c.custom || settings.includes(c.setting)) && (tone === "any" || c.tone === tone),
+    (c) => !hiddenSet.has(c.id) && settings.includes(c.setting) && (tone === "any" || c.tone === tone),
   );
 }
 
