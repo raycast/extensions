@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Gradually AI Benchmarks MCP Server] - {PR_MERGE_DATE}
+## [Add Gradually AI Benchmarks MCP Server] - 2026-12-22
 
 - Add Gradually AI Benchmarks to the official registry: compare AI models in the Gradually Meta-Score and the GraduallyBench tests. Raycast connects directly over HTTP without an account or API key. Other clients use the `mcp-remote` fallback.
 
