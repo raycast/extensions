@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add 20 Mamba Labs servers] - {PR_MERGE_DATE}
+
+- Add 20 Mamba Labs MCP servers to the community registry: B2B Reddit Conversation Monitor MCP, Bbb Business Search MCP, Bluesky Brand Presence Mapper MCP, Bluesky Posts Scraper MCP, Company Contact Details Extractor MCP, Company Headcount Estimator MCP, Email Verifier MCP, Email Waterfall Orchestrator MCP, Facebook Posts Scraper MCP, Facebook Reels Scraper MCP, Houzz Professionals MCP, Lead File Import Checker MCP, Link in Bio Scraper and Newsletter Detector MCP, Linkedin Company Presence Mapper MCP, Multi Platform Social Posts Comments MCP, People Finder & Email Verifier MCP, Personal Email to Company Resolver MCP, Reddit Search Thread Scraper MCP, Sequencer Event Poller MCP, Telegram Channel Messages MCP. Each is a local stdio server via `npx` with your own Apify API token.
+
 ## [Add Gradually AI Benchmarks MCP Server] - 2026-12-22
 
 - Add Gradually AI Benchmarks to the official registry: compare AI models in the Gradually Meta-Score and the GraduallyBench tests. Raycast connects directly over HTTP without an account or API key. Other clients use the `mcp-remote` fallback.
