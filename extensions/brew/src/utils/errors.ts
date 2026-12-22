@@ -560,11 +560,23 @@ function isNoiseLine(line: string): boolean {
   return BREW_NOISE_LINE_PATTERNS.some((pattern) => pattern.test(line));
 }
 
+/**
+ * brew ends some errors at a colon and puts the part that matters on indented
+ * lines below ("Fix your permissions on:" then one keg per line). Returns the
+ * first of those, counting the rest, since a toast message is a single line.
+ */
+function indentedDetail(rawLines: string[], errorLine: string): string {
+  const start = rawLines.map((line) => line.trim()).lastIndexOf(errorLine) + 1;
+  const rest = rawLines.slice(start);
+  const end = rest.findIndex((line) => !/^\s+\S/.test(line));
+  const items = (end === -1 ? rest : rest.slice(0, end)).map((line) => line.trim());
+  if (items.length === 0) return "";
+  return items.length === 1 ? ` ${items[0]}` : ` ${items[0]} (and ${items.length - 1} more)`;
+}
+
 function summarizeBrewOutput(output: string): string {
-  const lines = output
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
+  const rawLines = output.split(/\r?\n/);
+  const lines = rawLines.map((line) => line.trim()).filter(Boolean);
 
   if (lines.length === 0) {
     return "";
@@ -572,7 +584,8 @@ function summarizeBrewOutput(output: string): string {
 
   const errorLines = lines.filter((line) => /^Error:/i.test(line));
   if (errorLines.length > 0) {
-    return errorLines[errorLines.length - 1];
+    const errorLine = errorLines[errorLines.length - 1];
+    return errorLine.endsWith(":") ? errorLine + indentedDetail(rawLines, errorLine) : errorLine;
   }
 
   const nonNoiseLines = lines.filter((line) => !isNoiseLine(line));
