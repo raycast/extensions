@@ -3,6 +3,7 @@
 ## [Fix iCloud sign-in] - {PR_MERGE_DATE}
 
 - Fixed an iCloud sign-in failure that returned HTTP 503.
+- Retry the first sign-in step once if Apple returns error `-900007`.
 
 ## [Fix stuck loading toast on email creation] - 2026-12-11
 

@@ -42,6 +42,7 @@ const ENDPOINTS = {
 interface ErrorData {
   error?: string;
   reason?: string;
+  serviceErrors?: { code?: string }[];
   [key: string]: unknown;
 }
 
@@ -114,10 +115,6 @@ export class iCloudSession {
         console.log("------- Error -------");
         console.log("------- Request -------");
         console.log("Request URL:", error.config.url);
-        console.log("Request Headers:");
-        for (const key in error.config.headers) {
-          console.log(`${key}: ${error.config.headers[key]}`);
-        }
         console.log("------- Response -------");
         const response = error?.response;
         if (response) {
@@ -150,7 +147,23 @@ export class iCloudSession {
     updateLocalStorage: boolean = true,
   ): Promise<AxiosResponse> {
     try {
-      const response = await this.instance.request({ method, url, ...options });
+      const config = { method, url, ...options };
+      const response = await this.instance.request(config).catch((error: unknown) => {
+        // iCloud can ask for a second sign-in initialization with a fresh scnt.
+        if (
+          config.method?.toLowerCase() !== "post" ||
+          config.url !== `${ENDPOINTS.DEFAULT.AUTH_ENDPOINT}/signin/init` ||
+          !axios.isAxiosError<ErrorData>(error) ||
+          error.response?.status !== 400 ||
+          error.response.data?.serviceErrors?.[0]?.code !== "-900007"
+        ) {
+          throw error;
+        }
+
+        const scnt = error.response.headers.scnt;
+        const headers = typeof scnt === "string" && scnt ? { ...config.headers, scnt } : config.headers;
+        return this.instance.request({ ...config, headers });
+      });
 
       Object.entries(iCloudSession.HEADER_DATA).forEach(([header, value]) => {
         const headerValue = getNestedHeader(response.headers, header);
