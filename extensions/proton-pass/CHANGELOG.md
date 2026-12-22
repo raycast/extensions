@@ -1,5 +1,12 @@
 # proton-pass Changelog
 
+## [Attachments] - {PR_MERGE_DATE}
+
+- The item details list an item's attachments under its note, each with its name and size
+- Each attachment has a Download action, in the item's actions once its details are loaded. It saves the file in your Downloads folder and shows it in Finder, without opening it. A file that's already there is never replaced: the new one gets a number, e.g. "passport 2.pdf"
+- A downloaded attachment is a file like any other, outside Proton Pass: nothing removes it afterwards
+- In Browse Items, a paperclip marks the items that have attachments. The list of a vault's items already says which ones do, so this runs no other pass-cli command
+
 ## [Proton Pass CLI 2.8.1] - 2026-12-10
 
 - The extension downloads Proton Pass CLI 2.8.1 instead of 2.7.1. You stay logged in. On Apple silicon Macs, macOS doesn't ask for keychain access again if the extension already ran pass-cli 2.7.1; otherwise it asks once: choose Always Allow
