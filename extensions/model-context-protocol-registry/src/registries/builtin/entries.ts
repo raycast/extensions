@@ -10117,6 +10117,18 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
   {
+    name: "claude-mem",
+    title: "Claude-Mem",
+    description:
+      "Persistent memory for AI coding agents across sessions. Stores session observations in a local SQLite database and provides MCP tools to search memory (search, timeline, get_observations, save_memory), inspect code structure (smart_search, smart_outline, smart_unfold), and manage corpora. Local stdio server from the claude-mem npm package (npx -y claude-mem@17.18.1 mcp); requires Node.js 20.19+ or 22.12+, no account or API key required. Apache-2.0.",
+    icon: "https://raw.githubusercontent.com/thedotmack/claude-mem/main/plugin/ui/claude-mem-logo-stylized.png",
+    homepage: "https://github.com/thedotmack/claude-mem",
+    configuration: {
+      command: "npx",
+      args: ["-y", "claude-mem@17.18.1", "mcp"],
+    },
+  },
+  {
     name: "crawler",
     title: "Crawler",
     description:

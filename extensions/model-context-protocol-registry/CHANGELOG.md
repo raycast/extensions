@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Claude-Mem MCP Server] - {PR_MERGE_DATE}
+
+- Add Claude-Mem to the community registry: persistent local SQLite memory for AI coding agents across sessions with search, timeline, observation, and code-structure MCP tools. Local stdio server via `npx -y claude-mem@17.18.1 mcp`; requires Node.js 20.19+ or 22.12+, no account or API key required.
+
 ## [Add Edge Signals and Pathmint MCP servers] - 2026-12-22
 
 - Add Edge Signals (on-chain and market data for AI agents, with a free `edge_signals_market_pulse` preview tool and optional x402 paid tools from $0.001 USDC on Base) and Pathmint (checks x402 sellers before an agent pays, with a free `pathmint_probe_basic` preview tool and optional x402 paid tools from $0.01 USDC on Base) to the official registry.
