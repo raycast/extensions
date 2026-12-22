@@ -156,7 +156,6 @@ function ListInboxes({ account_id, account_name }: ListInboxesProps) {
             optimisticUpdate(data) {
               return data.filter((i) => i.id !== inbox.id);
             },
-            shouldRevalidateAfter: false,
           },
         );
         toast.style = Toast.Style.Success;
@@ -169,7 +168,9 @@ function ListInboxes({ account_id, account_name }: ListInboxesProps) {
     }
   }
 
-  return (
+  return error ? (
+    <ErrorComponent error={error} />
+  ) : (
     <List
       navigationTitle={`${account_name} > Inboxes`}
       searchBarPlaceholder="Search inbox"
@@ -177,9 +178,7 @@ function ListInboxes({ account_id, account_name }: ListInboxesProps) {
       isShowingDetail
       pagination={pagination}
     >
-      {error ? (
-        <ErrorComponent error={error} />
-      ) : !isLoading && !inboxes.length ? (
+      {!isLoading && !inboxes.length ? (
         <List.EmptyView
           title="No inboxes"
           actions={
