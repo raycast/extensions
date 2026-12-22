@@ -5,7 +5,7 @@ import { StreamableHTTPClientTransport, StreamableHTTPError } from "@modelcontex
 // MFlare's Raycast Integration (ADR-0007): the extension reads through the same read-only MCP tools agents use,
 // with a token of its own.
 
-export type Service = "workers" | "durable_objects" | "kv" | "r2" | "d1";
+export type Service = "workers" | "durable_objects" | "kv" | "r2" | "d1" | "browser_run" | "stream";
 export type Unit = "count" | "bytes" | "milliseconds" | "minutes" | "gigabyte_seconds";
 export type Level = "normal" | "warning" | "exceeded";
 
@@ -66,10 +66,11 @@ const SCHEMES = [RELEASE_SCHEME, "mflare-debug"];
 const RELEASE_BUNDLE_ID = "io.yuy1n.mflare";
 export const MFLARE_WEBSITE = "https://mflare.yuy1n.io";
 
-// A page of MFlare to open on: in its menu bar Panel, an Account's Usage, or its Deployments at a Worker and one of
-// its Deployments or Builds; in its Settings, Integrations or License.
+// A page of MFlare to open on: in its menu bar Panel, an Account's Usage, its Web Analytics, or its Deployments at a
+// Worker and one of its Deployments or Builds; in its Settings, Integrations or License.
 export type MFlarePage =
   | { page: "usage"; accountId: string }
+  | { page: "analytics"; accountId: string }
   | { page: "deployments"; accountId: string; worker?: string; activity?: Activity }
   | { page: "integrations" }
   | { page: "license" };
@@ -281,6 +282,83 @@ export async function listWorkers(accountId?: string): Promise<Worker[]> {
 
 export async function listDeployments(worker: string, accountId?: string): Promise<Activity[]> {
   return (await callTool<{ history: Activity[] }>("list_deployments", withAccount(accountId, { worker }))).history;
+}
+
+export type WebAnalyticsPeriod = "day" | "week" | "month";
+export type WebAnalyticsBreakdown = "pages" | "referrers" | "browsers" | "operating_systems" | "device_types";
+
+export interface WebAnalyticsSite {
+  id: string;
+  name: string;
+  hosts: string[];
+}
+
+export interface WebAnalyticsSitesResponse {
+  account_id: string;
+  account_name: string;
+  fetched_at: string;
+  sites: WebAnalyticsSite[];
+}
+
+export interface WebAnalyticsBucket {
+  start: string;
+  visits: number;
+  page_views: number;
+}
+
+export interface WebAnalyticsRank {
+  label: string;
+  page_views: number;
+}
+
+export interface WebVitals {
+  lcp_ms: number | null;
+  inp_ms: number | null;
+  cls: number | null;
+}
+
+export interface WebAnalyticsReport {
+  account_id: string;
+  account_name: string;
+  site_id: string;
+  site_name: string;
+  host: string | null;
+  available_hosts: string[];
+  period: WebAnalyticsPeriod;
+  window: { start: string; end: string };
+  fetched_at: string;
+  summary: {
+    visits: number;
+    page_views: number;
+    previous_visits: number | null;
+    previous_page_views: number | null;
+    visits_change_percent: number | null;
+    page_views_change_percent: number | null;
+  };
+  buckets: WebAnalyticsBucket[];
+  vitals: WebVitals;
+  breakdowns: Partial<Record<WebAnalyticsBreakdown, WebAnalyticsRank[]>>;
+  included_breakdowns: WebAnalyticsBreakdown[];
+  hidden_breakdowns: WebAnalyticsBreakdown[];
+}
+
+export async function listWebAnalyticsSites(accountId?: string): Promise<WebAnalyticsSitesResponse> {
+  return callTool<WebAnalyticsSitesResponse>("list_web_analytics_sites", withAccount(accountId));
+}
+
+// Omitting `breakdowns` follows MFlare's Settings › Display. The read is reused for 5 minutes.
+export async function getWebAnalytics(options: {
+  accountId?: string;
+  siteId: string;
+  host?: string;
+  period?: WebAnalyticsPeriod;
+  breakdowns?: WebAnalyticsBreakdown[];
+}): Promise<WebAnalyticsReport> {
+  const args: Record<string, unknown> = { site_id: options.siteId };
+  if (options.host) args.host = options.host;
+  if (options.period) args.period = options.period;
+  if (options.breakdowns) args.breakdowns = options.breakdowns;
+  return callTool<WebAnalyticsReport>("get_web_analytics", withAccount(options.accountId, args));
 }
 
 // Reads a Build Log from Cloudflare, which uses up MFlare's request budget, so it's read only when asked for.
