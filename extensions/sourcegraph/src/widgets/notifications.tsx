@@ -126,7 +126,12 @@ export default function Notifications() {
                   {/* Sourcegraph dismisses notifications when their page is viewed. Dismiss is only
                       offered on cards that show a single item. */}
                   <Action.OpenInBrowser url={notificationURL(data.instance, n)} />
-                  <Action title="Dismiss" icon={Icon.XMarkCircle} onAction={() => dismiss(n.id)} />
+                  <Action
+                    title="Dismiss"
+                    icon={Icon.XMarkCircle}
+                    style={Action.Style.Destructive}
+                    onAction={() => dismiss(n.id)}
+                  />
                 </ActionPanel>
               }
             />
