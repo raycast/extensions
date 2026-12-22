@@ -44,6 +44,9 @@ export function cleanTitle(title: string | undefined) {
   return (m ? m[2] : t).trim() || "Untitled";
 }
 
+/** Apps whose records Corsair has no web link for: Enter opens the full record instead. */
+const LINKLESS = new Set(["slack"]);
+
 /** A result carries no link, so its record is read for one. */
 async function withLink(id: string, app: string, use: (url: string) => Promise<void>, done: string) {
   const toast = await showToast({ style: Toast.Style.Animated, title: `Getting the ${appName(app)} link` });
@@ -129,6 +132,7 @@ function HitItem({
   const title = cleanTitle(hit.title);
   const when = hitWhen(hit);
   const count = hit.thread?.count ?? 0;
+  const openAction = <Action title={`Open in ${appName(app)}`} icon={Icon.Globe} onAction={() => openInApp(id, app)} />;
 
   return (
     <List.Item
@@ -151,8 +155,8 @@ function HitItem({
       detail={<HitDetail hit={hit} />}
       actions={
         <ActionPanel>
+          {LINKLESS.has(app) ? null : openAction}
           <Action.Push title="Show Full Record" icon={Icon.Eye} target={<RecordDetail id={id} title={title} />} />
-          <Action title={`Open in ${appName(app)}`} icon={Icon.Globe} onAction={() => openInApp(id, app)} />
           <Action
             title={showingDetail ? "Hide Details" : "Show Details"}
             icon={Icon.Sidebar}
@@ -160,12 +164,14 @@ function HitItem({
             onAction={toggleDetail}
           />
           <ActionPanel.Section>
-            <Action
-              title="Copy Link"
-              icon={Icon.Link}
-              shortcut={Keyboard.Shortcut.Common.Copy}
-              onAction={() => copyLink(id, app)}
-            />
+            {LINKLESS.has(app) ? null : (
+              <Action
+                title="Copy Link"
+                icon={Icon.Link}
+                shortcut={Keyboard.Shortcut.Common.Copy}
+                onAction={() => copyLink(id, app)}
+              />
+            )}
             <Action.CopyToClipboard title="Copy Title" content={title} shortcut={Keyboard.Shortcut.Common.CopyName} />
             <Action.CopyToClipboard title="Copy Record ID" content={id} />
           </ActionPanel.Section>

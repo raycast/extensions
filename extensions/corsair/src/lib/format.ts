@@ -1,3 +1,4 @@
+import type { Toast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 
 import { SignInRequiredError } from "./oauth";
@@ -54,6 +55,13 @@ export function errorMessage(err: unknown): string {
 }
 
 /** A failure toast with Raycast's standard actions; a lost sign-in says so in its title. */
-export async function showError(err: unknown, title = "Something went wrong"): Promise<void> {
-  await showFailureToast(err, { title: err instanceof SignInRequiredError ? "Signed out of Corsair" : title });
+export async function showError(
+  err: unknown,
+  title = "Something went wrong",
+  primaryAction?: Toast.ActionOptions,
+): Promise<void> {
+  await showFailureToast(err, {
+    title: err instanceof SignInRequiredError ? "Signed out of Corsair" : title,
+    ...(primaryAction ? { primaryAction } : {}),
+  });
 }

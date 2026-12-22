@@ -15,6 +15,23 @@ type Values = { files: string[] };
 /** What to paste into an AI tool or an app: the id Corsair holds the file under, or its place in the repo. */
 const handle = (f: UploadedFile) => f.fileId ?? f.path ?? f.name;
 
+/** Copies what names each file. False when the clipboard refused: the upload still stands, and copyAction tries again. */
+async function copyHandles(files: UploadedFile[]): Promise<boolean> {
+  try {
+    await Clipboard.copy(files.map(handle).join("\n"));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const copyAction = (files: UploadedFile[]): Toast.ActionOptions => ({
+  title: `Copy ${files[0].fileId ? "File ID" : "File Path"}${files.length > 1 ? "s" : ""}`,
+  onAction: async (toast) => {
+    toast.message = (await copyHandles(files)) ? "Copied. Paste it into your AI tool." : "Couldn't copy. Try again.";
+  },
+});
+
 function UploadFiles() {
   const { data: selected, isLoading } = usePromise(finderSelection);
   const { handleSubmit, itemProps, setValue } = useForm<Values>({
@@ -32,32 +49,33 @@ function UploadFiles() {
         title: `Uploading ${plural(paths.length, "file")}`,
       });
       const uploaded: UploadedFile[] = [];
+      let failure: unknown;
       try {
         const link = await uploadLink();
         for (const [i, path] of paths.entries()) {
           if (paths.length > 1) toast.message = `${i + 1} of ${paths.length}: ${basename(path)}`;
           uploaded.push(await uploadFile(link, path));
         }
-        toast.style = Toast.Style.Success;
-        toast.title = `Uploaded ${plural(uploaded.length, "file")}`;
-        const until = fullDate(uploaded[0].expiresAt);
-        toast.message = until
-          ? `Give your AI tool the copied file ID. It works until ${until}.`
-          : "Copied its place in your Corsair repo.";
-        await Clipboard.copy(uploaded.map(handle).join("\n"));
-        setValue("files", []);
       } catch (err) {
-        toast.hide();
-        // The files before the one that failed are uploaded, so only the rest are left to send again.
-        if (uploaded.length) {
-          await Clipboard.copy(uploaded.map(handle).join("\n"));
-          setValue("files", paths.slice(uploaded.length));
-        }
-        await showError(
-          err,
-          uploaded.length ? `Uploaded ${uploaded.length} of ${paths.length}, then stopped` : "Upload failed",
-        );
+        failure = err;
       }
+      // First, so a file that is already uploaded is never sent again: only the ones after a failure stay picked.
+      if (uploaded.length) setValue("files", paths.slice(uploaded.length));
+      const copied = uploaded.length > 0 && (await copyHandles(uploaded));
+      if (failure) {
+        toast.hide();
+        const title = uploaded.length
+          ? `Uploaded ${uploaded.length} of ${paths.length}, then stopped`
+          : "Upload failed";
+        await showError(failure, title, uploaded.length ? copyAction(uploaded) : undefined);
+        return;
+      }
+      toast.style = Toast.Style.Success;
+      toast.title = `Uploaded ${plural(uploaded.length, "file")}`;
+      const until = fullDate(uploaded[0].expiresAt);
+      const works = until ? ` It works until ${until}.` : "";
+      toast.message = copied ? `Copied. Paste it into your AI tool.${works}` : `Couldn't copy.${works}`;
+      toast.primaryAction = copyAction(uploaded);
     },
   });
 
