@@ -197,7 +197,7 @@
       "description": "Which layout opens on start.",
       "type": "dropdown",
       "required": false,
-      "default": "list",
+      "default": "last",
       "data": [
         {
           "title": "All Chats",

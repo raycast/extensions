@@ -17,9 +17,7 @@ export function ModelDetail({ model, result, usage, configPath }: ModelDetailPro
     <List.Item.Detail
       metadata={
         <List.Item.Detail.Metadata>
-          {model.modelName !== model.modelId && (
-            <List.Item.Detail.Metadata.Label title="Display Name" text={model.modelName} />
-          )}
+          <List.Item.Detail.Metadata.Label title="Display Name" text={model.modelName} />
           <List.Item.Detail.Metadata.Label title="Model ID" text={model.modelId} />
           <List.Item.Detail.Metadata.Label title="Group" text={model.providerName} />
           <List.Item.Detail.Metadata.Label title="Base URL" text={model.baseUrl} />
