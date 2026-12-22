@@ -1,0 +1,68 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "minecraft-block-palettes",
+  "title": "Minecraft Block Palettes",
+  "description": "Browse and search Minecraft block palettes for building inspiration.",
+  "icon": "extension-icon.png",
+  "license": "MIT",
+  "preferences": [
+    {
+      "name": "primaryAction",
+      "title": "Primary Action",
+      "description": "The action to perform when selecting a palette.",
+      "type": "dropdown",
+      "default": "show-details",
+      "required": false,
+      "data": [
+        {
+          "title": "Show Details",
+          "value": "show-details"
+        },
+        {
+          "title": "Open in Browser",
+          "value": "open-in-browser"
+        }
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "name": "search-palettes",
+      "title": "Search Palettes",
+      "description": "Browse and search Minecraft block palettes by block name",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@chrismessina/raycast-kit": "^0.3.0",
+    "@muhammadrizo-y/raycast-toolkit": "^0.1.1",
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "build": "ray build",
+    "publish": "npx @raycast/api@latest publish",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1"
+  },
+  "author": "muhammadrizo",
+  "platforms": [
+    "Windows",
+    "macOS"
+  ],
+  "categories": [
+    "Fun",
+    "Web",
+    "Data"
+  ]
+}
