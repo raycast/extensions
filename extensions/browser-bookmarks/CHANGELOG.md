@@ -1,6 +1,6 @@
 # Browser Bookmarks Changelog
 
-## [Fix Missing Zen Bookmarks] - {PR_MERGE_DATE}
+## [Fix Missing Zen Bookmarks] - 2026-12-22
 
 - Fixed missing bookmarks when searching while Zen is open
 
