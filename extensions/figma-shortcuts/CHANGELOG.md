@@ -1,6 +1,6 @@
 # Changelog
 
-## [December 2026 Shortcuts Update] - {PR_MERGE_DATE}
+## [December 2026 Shortcuts Update] - 2026-12-22
 
 ### Fixed
 
