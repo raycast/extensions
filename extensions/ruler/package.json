@@ -5,11 +5,10 @@
   "description": "Measure the distance between two points on your screen in pixels, with a magnifier for precision, and copy the result.",
   "icon": "icon.png",
   "author": "anwarulislam",
-  "contributors": [
-    "yusifaliyevpro"
-  ],
+  "contributors": [],
   "pastContributors": [
-    "thomaslombart"
+    "thomaslombart",
+    "yusifaliyevpro"
   ],
   "categories": [
     "Applications",

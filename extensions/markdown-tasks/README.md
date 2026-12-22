@@ -21,6 +21,7 @@ Tasks are Markdown checkboxes with date markers, which are plain text and readab
 - **Deadline:** `📅`
 - **Inline fields:** set **Date Format** to Inline Fields to write `[scheduled:: 2026-12-12] [due:: 2026-12-15]` instead. Both formats are always read, and a task keeps the format it already uses. To rewrite existing tasks in either format, run **Convert Task Dates** (undoable).
 - **Waiting For:** a `#waiting` tag; the When date is the follow-up day
+- **Priority:** `🔺 ⏫ 🔼 🔽 ⏬` (highest to lowest, as in Obsidian Tasks), `[priority:: high]`, or todo.txt's `(A)` to `(E)` at the start of the task. All three are always read; **Priority Format** picks the one written for new priorities, and a task keeps the format it already uses. Set it from the Capture and Edit forms or with **Set Priority** (⌘⇧P). Tasks on the same day sort by priority.
 - **Task Tag (optional):** set one, like `#task`, and only checkboxes with it count as tasks. New tasks get it, and it can be hidden in titles.
 - **Projects:** notes whose frontmatter has `type: project` (both configurable). Create one from Capture Task's project menu with **New Project…** (saved in `Projects/` by default). Tasks with no project go to the inbox note (`Inbox.md` by default).
 
