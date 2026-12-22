@@ -313,7 +313,7 @@ export default function SearchLinks() {
                   title="Delete Link"
                   icon={Icon.Trash}
                   style={Action.Style.Destructive}
-                  shortcut={{ modifiers: ["ctrl"], key: "x" }}
+                  shortcut={{ modifiers: ["ctrl"], key: "d" }}
                   onAction={() => handleDelete(link)}
                 />
               </ActionPanel.Section>
