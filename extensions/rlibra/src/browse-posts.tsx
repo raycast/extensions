@@ -718,7 +718,7 @@ function AccountSection({ auth }: { auth: AuthState }) {
           <Action.Push
             title={UI.notifications.view}
             icon={Icon.Bell}
-            target={<NotificationsView auth={auth} />}
+            target={<NotificationsView auth={auth} showNavigationTitle />}
           />
           <Action.Push
             title={UI.browse.viewProfile}

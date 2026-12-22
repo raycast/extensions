@@ -175,11 +175,13 @@ function NotificationActions({
 export interface NotificationsViewProps {
   auth: AuthState;
   updateCommandSubtitle?: boolean;
+  showNavigationTitle?: boolean;
 }
 
 export function NotificationsView({
   auth,
   updateCommandSubtitle = false,
+  showNavigationTitle = false,
 }: NotificationsViewProps) {
   const [filter, setFilter] = useState<NotificationFilter>("all");
   const [searchText, setSearchText] = useState("");
@@ -203,9 +205,12 @@ export function NotificationsView({
   const selectedItemIdRef = useRef<string | undefined>(undefined);
   const itemsRef = useRef<NotificationItem[]>([]);
   const loadMorePromiseRef = useRef<Promise<void> | null>(null);
+  const viewKey = `${filter}\0${debouncedKeyword}`;
+  const viewKeyRef = useRef(viewKey);
 
   itemsRef.current = items;
   selectedItemIdRef.current = selectedItemId;
+  viewKeyRef.current = viewKey;
 
   const trimmedSearch = searchText.trim();
   const isKeywordTooLong = trimmedSearch.length > MAX_KEYWORD_LENGTH;
@@ -367,44 +372,48 @@ export function NotificationsView({
   const markAsRead = useCallback(
     async (item: NotificationItem) => {
       if (item.is_read === true) return;
+      const actionViewKey = viewKey;
       const wasUnreadFilter = filter === "unread";
-      latestRequest.current += 1;
-      unreadRequestId.current += 1;
-      loadMorePromiseRef.current = null;
-      setIsLoadingMore(false);
-      setItems((previous) =>
-        wasUnreadFilter
-          ? previous.filter((current) => current.id !== item.id)
-          : previous.map((current) =>
-              current.id === item.id ? { ...current, is_read: true } : current,
-            ),
-      );
-      setUnreadCount((previous) =>
-        previous === undefined ? previous : Math.max(0, previous - 1),
-      );
       try {
         await markNotificationsRead([item.id]);
-        if (wasUnreadFilter) {
+        if (viewKeyRef.current !== actionViewKey) {
           setReloadKey((value) => value + 1);
-        } else {
-          const requestId = ++unreadRequestId.current;
-          void getNotificationUnreadCount()
-            .then((result) => {
-              if (requestId === unreadRequestId.current) {
-                setUnreadCount(result.unread_count);
-              }
-            })
-            .catch(() => undefined);
+          return;
         }
+        if (wasUnreadFilter) {
+          setItems((previous) =>
+            previous.filter((current) => current.id !== item.id),
+          );
+          setUnreadCount((previous) =>
+            previous === undefined ? previous : Math.max(0, previous - 1),
+          );
+          setReloadKey((value) => value + 1);
+          return;
+        }
+        setItems((previous) =>
+          previous.map((current) =>
+            current.id === item.id ? { ...current, is_read: true } : current,
+          ),
+        );
+        setUnreadCount((previous) =>
+          previous === undefined ? previous : Math.max(0, previous - 1),
+        );
+        const requestId = ++unreadRequestId.current;
+        void getNotificationUnreadCount()
+          .then((result) => {
+            if (requestId === unreadRequestId.current) {
+              setUnreadCount(result.unread_count);
+            }
+          })
+          .catch(() => undefined);
       } catch (reason) {
-        setReloadKey((value) => value + 1);
         void showFailureToast(reason, {
           title: UI.notifications.markReadFailedTitle,
           message: describeActionError(reason),
         });
       }
     },
-    [filter],
+    [filter, viewKey],
   );
 
   const markAllAsRead = useCallback(async () => {
@@ -419,23 +428,10 @@ export function NotificationsView({
       style: Toast.Style.Animated,
       title: UI.notifications.markingAllRead,
     });
-    latestRequest.current += 1;
-    unreadRequestId.current += 1;
-    loadMorePromiseRef.current = null;
-    setIsLoadingMore(false);
     try {
       await markNotificationsRead();
       setUnreadCount(0);
-      if (filter === "unread") {
-        setItems([]);
-        setPage(1);
-        setSelectedItemId(undefined);
-        setTotalPages(1);
-      } else {
-        setItems((previous) =>
-          previous.map((item) => ({ ...item, is_read: true })),
-        );
-      }
+      setReloadKey((value) => value + 1);
       toast.style = Toast.Style.Success;
       toast.title = UI.notifications.allMarkedRead;
       toast.message = undefined;
@@ -444,7 +440,7 @@ export function NotificationsView({
       toast.title = UI.notifications.markReadFailedTitle;
       toast.message = describeActionError(reason);
     }
-  }, [filter, unreadCount]);
+  }, [unreadCount]);
 
   const loadMore = useCallback(async () => {
     if (
@@ -549,7 +545,9 @@ export function NotificationsView({
   if (auth.isChecking && !auth.user) {
     return (
       <FullscreenLoadingView
-        navigationTitle={UI.notifications.navigationTitle}
+        {...(showNavigationTitle
+          ? { navigationTitle: UI.notifications.navigationTitle }
+          : {})}
         title={UI.notifications.checkingSignIn}
       />
     );
@@ -557,7 +555,11 @@ export function NotificationsView({
 
   if (!auth.user) {
     return (
-      <List navigationTitle={UI.notifications.navigationTitle}>
+      <List
+        {...(showNavigationTitle
+          ? { navigationTitle: UI.notifications.navigationTitle }
+          : {})}
+      >
         <List.EmptyView
           icon={Icon.Bell}
           title={UI.notifications.signInRequired}
@@ -608,6 +610,7 @@ export function NotificationsView({
 
   return (
     <List
+      {...(showNavigationTitle ? { navigationTitle } : {})}
       isLoading={isLoading || isSearchPending}
       filtering={false}
       searchText={searchText}
@@ -646,7 +649,6 @@ export function NotificationsView({
           </List.Dropdown.Section>
         </List.Dropdown>
       }
-      navigationTitle={navigationTitle}
       selectedItemId={selectedItemId}
       onSelectionChange={handleSelectionChange}
     >

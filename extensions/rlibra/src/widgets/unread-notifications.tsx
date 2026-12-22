@@ -166,11 +166,11 @@ export default function UnreadNotificationsWidget() {
   const markAsRead = useCallback(
     async (item: NotificationItem) => {
       if (item.is_read === true) return;
-      setItems((previous) =>
-        previous.filter((current) => current.id !== item.id),
-      );
       try {
         await markNotificationsRead([item.id]);
+        setItems((previous) =>
+          previous.filter((current) => current.id !== item.id),
+        );
       } catch (reason) {
         await showFailureToast(reason, {
           title: UI.notifications.markReadFailedTitle,
@@ -287,79 +287,76 @@ export default function UnreadNotificationsWidget() {
         </ActionPanel>
       }
     >
-      {hasData ? (
-        items.map((item) => {
-          const target = notificationTarget(item);
-          const summary = notificationSummary(item, emojiLookup);
-          const heading = notificationTitle(item);
-          const itemPrimaryAction = target.shortId ? (
-            <Action
-              title={UI.notifications.openPost}
-              icon={Icon.Eye}
-              onAction={() => openNotification(item, target)}
-            />
-          ) : target.url ? (
-            <Action
-              title={targetActionTitle(target)}
-              icon={target.username ? Icon.Person : Icon.Globe}
-              onAction={() => openUrlNotification(item, target)}
-            />
-          ) : (
-            <Action
-              title={UI.notifications.markRead}
-              icon={Icon.CheckCircle}
-              onAction={() => markAsRead(item)}
-            />
-          );
+      {items.map((item) => {
+        const target = notificationTarget(item);
+        const summary = notificationSummary(item, emojiLookup);
+        const heading = notificationTitle(item);
+        const itemPrimaryAction = target.shortId ? (
+          <Action
+            title={UI.notifications.openPost}
+            icon={Icon.Eye}
+            onAction={() => openNotification(item, target)}
+          />
+        ) : target.url ? (
+          <Action
+            title={targetActionTitle(target)}
+            icon={target.username ? Icon.Person : Icon.Globe}
+            onAction={() => openUrlNotification(item, target)}
+          />
+        ) : (
+          <Action
+            title={UI.notifications.markRead}
+            icon={Icon.CheckCircle}
+            onAction={() => markAsRead(item)}
+          />
+        );
 
-          return (
-            <Widget.List.Item
-              key={item.id}
-              id={item.id}
-              icon={notificationIcon(item, avatarSources)}
-              title={summary ?? heading}
-              subtitle={summary ? heading : undefined}
-              accessories={[
-                {
-                  text: formatRelativeTime(item.created_at),
-                  tooltip: formatDateTime(item.created_at),
-                },
-              ]}
-              actions={
-                <ActionPanel>
-                  {itemPrimaryAction}
-                  {target.shortId && target.url ? (
-                    <Action
-                      title={UI.common.openOn2Libra}
-                      icon={Icon.Globe}
-                      onAction={() => openUrlNotification(item, target)}
-                    />
-                  ) : null}
-                  {target.shortId || target.url ? (
-                    <Action
-                      title={UI.notifications.markRead}
-                      icon={Icon.CheckCircle}
-                      onAction={() => markAsRead(item)}
-                    />
-                  ) : null}
+        return (
+          <Widget.List.Item
+            key={item.id}
+            id={item.id}
+            icon={notificationIcon(item, avatarSources)}
+            title={summary ?? heading}
+            subtitle={summary ? heading : undefined}
+            accessories={[
+              {
+                text: formatRelativeTime(item.created_at),
+                tooltip: formatDateTime(item.created_at),
+              },
+            ]}
+            actions={
+              <ActionPanel>
+                {itemPrimaryAction}
+                {target.shortId && target.url ? (
                   <Action
-                    title={UI.widgets.openNotifications}
-                    icon={Icon.Bell}
-                    onAction={openNotifications}
+                    title={UI.common.openOn2Libra}
+                    icon={Icon.Globe}
+                    onAction={() => openUrlNotification(item, target)}
                   />
+                ) : null}
+                {target.shortId || target.url ? (
                   <Action
-                    title={UI.common.refresh}
-                    icon={Icon.ArrowClockwise}
-                    onAction={refresh}
+                    title={UI.notifications.markRead}
+                    icon={Icon.CheckCircle}
+                    onAction={() => markAsRead(item)}
                   />
-                </ActionPanel>
-              }
-            />
-          );
-        })
-      ) : (
-        <Widget.EmptyState title={emptyTitle} subtitle={emptySubtitle} />
-      )}
+                ) : null}
+                <Action
+                  title={UI.widgets.openNotifications}
+                  icon={Icon.Bell}
+                  onAction={openNotifications}
+                />
+                <Action
+                  title={UI.common.refresh}
+                  icon={Icon.ArrowClockwise}
+                  onAction={refresh}
+                />
+              </ActionPanel>
+            }
+          />
+        );
+      })}
+      <Widget.EmptyState title={emptyTitle} subtitle={emptySubtitle} />
     </Widget.List>
   );
 }
