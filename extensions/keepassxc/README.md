@@ -78,7 +78,7 @@ As the KeePassXC CLI finds entries by their title, a title can't contain `/`, an
 Configure the following preferences in the extension settings:
 
 - `Database Locking after Inactivity`: Automatically locks the databases after a period of inactivity, or each time Search opens with `Immediately` (`Never` by default)
-- `Database Unlocking → Quick Unlock` (macOS only for now): Reopens with Touch ID the databases locked after inactivity, if their passwords were typed before, with the `Quick Unlock` action (`⌘U`) of the unlock form. Your passwords stay saved until then, even if you cancel. Requires Touch ID and a locking delay other than `Never` (enabled by default).
+- `Database Unlocking → Quick Unlock` (macOS only for now): Reopens with Touch ID the databases locked after inactivity, if their passwords were typed before, with the `Quick Unlock` action (`⌘⇧⏎`) of the unlock form. Your passwords stay saved until then, even if you cancel. Requires Touch ID and a locking delay other than `Never` (enabled by default).
 - `User Interface → Favicon`: Shows website favicons for entries (enabled by default)
 
 ## Security

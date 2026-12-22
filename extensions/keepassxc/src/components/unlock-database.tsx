@@ -92,7 +92,10 @@ function UnlockDatabase({ databases, onUnlock, onQuickUnlock, onShowUnlockForm }
             <Action
               title="Quick Unlock"
               icon={Icon.Fingerprint}
-              shortcut={{ macOS: { modifiers: ["cmd"], key: "u" }, Windows: { modifiers: ["ctrl"], key: "u" } }}
+              shortcut={{
+                macOS: { modifiers: ["cmd", "shift"], key: "enter" },
+                Windows: { modifiers: ["ctrl", "shift"], key: "enter" },
+              }}
               onAction={onQuickUnlock}
             />
           )}
@@ -130,7 +133,7 @@ function UnlockDatabase({ databases, onUnlock, onQuickUnlock, onShowUnlockForm }
         text={[
           databases.length > 1 &&
             "✦ Leave a field empty to keep its database locked. You can unlock it later from Search.",
-          onQuickUnlock && "✦ Quick Unlock (⌘U) reopens the previously unlocked database(s) with Touch ID.",
+          onQuickUnlock && "✦ Quick Unlock (⌘⇧⏎) reopens the previously unlocked database(s) with Touch ID.",
           "⛊ Passwords will be stored in Raycast's local encrypted storage.",
         ]
           .filter(Boolean)
