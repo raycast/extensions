@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "premier-letters",
+    title: "Premier Letters",
+    description:
+      "Write, price and preview pen-written letters, cards and postcards, then mail them by USPS to US addresses. A machine writes each piece with a real pen; nothing is ordered until you approve the preview and price. Official server run by Premier Letters. Hosted Streamable HTTP server at https://www.premierletters.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key in the configuration. A Premier Letters account is required; signing up is free.",
+    icon: "https://www.premierletters.com/logo-512.png",
+    homepage: "https://www.premierletters.com/developers",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.premierletters.com/api/mcp"],
+    },
+    remoteUrl: "https://www.premierletters.com/api/mcp",
+  },
+  {
     name: "sphere-vault",
     title: "Sphere Vault",
     description:
