@@ -28,7 +28,7 @@
 ### Added
 
 - Support for the KeePassXC search syntax to restrict the search to a field: `user:` (`u:`), `title:` (`t:`), `url:` and `group:` (`g:`), with `-` or `!` to exclude, `+` for an exact match, `*` for a regular expression, `*` and `?` wildcards, `|` for OR, and quotes for values with spaces (e.g. `g:"Shared Drive"`).
-- Icon on the `Unlock` action when unlocking the database.
+- Icon on the "Unlock" action when unlocking the database.
 
 ### Changed
 

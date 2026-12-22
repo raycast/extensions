@@ -5,6 +5,7 @@ import { useLocalStorage } from "@raycast/utils";
 import { NoDatabaseView } from "./components/add-database-form";
 import { SearchDatabase } from "./components/search-database";
 import { UnlockDatabase } from "./components/unlock-database";
+import { getKeepassxcCliErrorMessage } from "./keepassxc/cli-errors";
 import { launchInactivityTimer, lockIfInactive, recordActivity } from "./lock/inactivity-timer";
 import { quickUnlock } from "./lock/quick-unlock";
 import {
@@ -33,6 +34,8 @@ const lockAfterInactivity = Number(preferences.lockAfterInactivity);
 export default function Command() {
   const { push, pop } = useNavigation();
   const { value: databases = [], setValue: setDatabases, isLoading } = useLocalStorage<Database[]>(DATABASES_KEY, []);
+  // the databases found to have a password since Search opened: each save applies them all
+  const passwordPaths = useRef(new Set<string>());
   const [passwords, setPasswords] = useState<Record<string, string>>();
   // whether the databases are locked behind Quick Unlock, their passwords kept
   const [isQuickUnlockPending, setIsQuickUnlockPending] = useState(false);
@@ -91,9 +94,18 @@ export default function Command() {
     setPasswords((current) => ({ ...current, ...newPasswords }));
   };
 
-  const lock = (path: string) => {
+  const lock = (path: string, error: Error) => {
     deletePassword(path).catch(showStorageError);
     setPasswords((current = {}) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== path)));
+    // a database without a password that now has one (added in KeePassXC): asks it in the unlock form
+    if (getKeepassxcCliErrorMessage(error) === "Invalid Credentials") {
+      passwordPaths.current.add(path);
+      setDatabases(
+        databases.map((database) =>
+          passwordPaths.current.has(database.path) ? { ...database, hasPassword: true } : database,
+        ),
+      );
+    }
   };
 
   const isUnlocked = (database: Database) => !database.hasPassword || database.path in (passwords ?? {});

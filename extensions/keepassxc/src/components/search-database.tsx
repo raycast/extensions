@@ -28,8 +28,8 @@ interface SearchDatabaseProps {
   passwords: Record<string, string>;
   /** A function showing the unlock form of the locked databases */
   onShowUnlockForm: () => void;
-  /** A function locking a database */
-  onLock: (path: string) => void;
+  /** A function locking a database, with the error that prevented reading it */
+  onLock: (path: string, error: Error) => void;
 }
 
 /**
@@ -72,7 +72,7 @@ function SearchDatabase({
     )
       .catch((error) => {
         setEntriesByPath((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== path)));
-        onLock(path);
+        onLock(path, error);
         showToastKeepassxcCliErrors(error, database.name);
       })
       .finally(() => setLoadingCount((count) => count - 1));
