@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "firmowid",
+    title: "Firmowid",
+    description:
+      "Issue and read invoices in KSeF, the Polish national e-invoicing system, match bank transfers to invoices, log work time and request leave, for small companies in Poland. Official server run by Firmowid. Hosted Streamable HTTP server at https://firmowid.pl/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Firmowid account is required; the free plan is enough. An invoice is sent to KSeF only after you confirm a preview; other changes, such as logged time, are saved right away.",
+    icon: "https://firmowid.pl/images/favicon.png",
+    homepage: "https://firmowid.pl",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://firmowid.pl/mcp"],
+    },
+    remoteUrl: "https://firmowid.pl/mcp",
+  },
+  {
     name: "batch-banana",
     title: "Batch Banana",
     description:
