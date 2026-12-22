@@ -1,0 +1,63 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "hotel-prices",
+  "title": "Hotel Prices",
+  "description": "Search hotels for your dates and compare the price on every booking site, using a free Apify account and API token.",
+  "icon": "icon.png",
+  "author": "andrii2203",
+  "categories": [
+    "Web",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "search-hotels",
+      "title": "Search Hotel Prices",
+      "subtitle": "Hotel Prices",
+      "description": "Find hotels in a city or near a place for your dates, then compare the booking sites for the one you like.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "place",
+          "placeholder": "City or Place",
+          "type": "text",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apifyToken",
+      "title": "Apify API Token",
+      "description": "Free account: https://console.apify.com/sign-up (the free monthly credit covers about 2,000 hotel prices)",
+      "type": "password",
+      "required": true,
+      "placeholder": "Enter Apify API Token"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.100.0",
+    "@raycast/utils": "^1.19.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "22.13.10",
+    "@types/react": "19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
