@@ -2,6 +2,8 @@
 
 ASO Keywords is a Raycast extension for app developers. It provides keyword popularity estimates, App Store rank checks, and metadata checks.
 
+The extension and its data service are free within daily limits. Sextanta, the Mac app behind this service, also has paid plans: see [pricing](https://sextanta.com/pricing/). You don't need a plan or an account to use the extension, and a plan doesn't change its limits.
+
 ## Commands
 
 - **Check Keyword Popularity** — Estimates App Store search popularity on a 5–100 scale for up to 20 comma-separated keywords across 50 countries.
