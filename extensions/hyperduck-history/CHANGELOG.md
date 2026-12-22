@@ -1,6 +1,6 @@
 # Hyperduck History Changelog
 
-## [Turn on History] - {PR_MERGE_DATE}
+## [Turn on History] - 2026-12-22
 
 - Add a Turn on History action, shown when Hyperduck's history is off. It asks first, then changes only that Hyperduck setting.
 - Recent Links widget: when history is off, the first action now opens the command to turn it on. Open Hyperduck is no longer a widget action.
