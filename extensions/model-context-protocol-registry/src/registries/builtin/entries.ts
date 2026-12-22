@@ -8,6 +8,45 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "amply",
+    title: "Amply",
+    description:
+      "Create, target and launch in-app campaigns for your iOS and Android apps from your AI assistant: build the screens they show, start and stop them, read their statistics, and manage App Store and Google Play prices by country. Official server run by Amply. Hosted Streamable HTTP server at https://api.amply.tools/mcp with OAuth 2.1 sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. An Amply account is required. Granted permissions can launch live campaigns and submit irreversible store price changes. The assistant may also read or create SDK API keys that remain valid after disconnecting until separately revoked.",
+    icon: "https://amply.tools/favicon/android-chrome-512x512.png",
+    homepage: "https://amply.tools",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.amply.tools/mcp"],
+    },
+    remoteUrl: "https://api.amply.tools/mcp",
+  },
+  {
+    name: "appscend",
+    title: "AppScend",
+    description:
+      "Publish your iOS app: fix what Apple would reject, set up App Store Connect, submit. Before you submit, it checks the code, your App Store Connect setup and the running app for what Apple would reject (privacy manifest ITMS-91061, Sign in with Apple, account deletion, paywall 3.1.2, 4.3 spam), with the guideline and the fix, and your coding agent fixes each one. It sets up in-app purchases and subscriptions (Missing Metadata included), screenshots, review notes and a demo account, tests the app in the Simulator, uploads (Xcode or eas submit) and submits. Stuck in Waiting for Review, it drafts the expedite request; after a rejection it matches Apple's message to fixes and drafts your reply. For Expo, React Native, Flutter and Swift apps, including vibe-coded ones. Hosted Streamable HTTP server with OAuth sign-in, no API key to paste; work runs on your own Mac, and anything that publishes or spends asks you first. An AppScend account is required (scans are free; getting an app approved is a one-time pass per app). Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://appscend.ai/icon.svg",
+    homepage: "https://appscend.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.appscend.ai/mcp"],
+    },
+    remoteUrl: "https://api.appscend.ai/mcp",
+  },
+  {
+    name: "usenadia",
+    title: "UseNadia",
+    description:
+      "Schedule and publish posts on Instagram, TikTok, Facebook, Pinterest, YouTube, LinkedIn, X and Threads, read analytics, and reply to comments and DMs. Posting and replies can run without confirmation; post deletion requires confirmation by default. Official server run by UseNadia. Hosted Streamable HTTP server at https://app.usenadia.com/api/mcp-oauth with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration). A UseNadia account is required.",
+    icon: "usenadia.png",
+    homepage: "https://usenadia.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.usenadia.com/api/mcp-oauth"],
+    },
+    remoteUrl: "https://app.usenadia.com/api/mcp-oauth",
+  },
+  {
     name: "nodehelix",
     title: "NodeHelix",
     description:
@@ -3920,10 +3959,9 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "chime-scheduler",
     title: "Chime Scheduler",
     description:
-      'Free social media scheduler for your AI assistant: write a post in chat, say when it should go out in your own words ("Tuesday at 9am"), and Chime Scheduler publishes it to LinkedIn, X, YouTube, Pinterest (business accounts), Google Business Profile, Bluesky, Mastodon, WordPress, Hashnode, Dev.to, Slack, Discord, Telegram, Nostr or Lemmy at that time. Schedule one post to several networks, save drafts, publish now, add images or video, and list, reschedule, edit or cancel posts. Posts go out only when you ask; it never reads your feeds, messages or connections. Hosted Streamable HTTP server at https://schedule.getchime.co/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, no API key to paste. Free on every network except X (5 cents a post, 75 cents with a link).',
+      'Free social media scheduler for your AI assistant: write a post in chat, say when it should go out in your own words ("Tuesday at 9am"), and Chime Scheduler publishes it to LinkedIn, X, Facebook Pages, Instagram, Threads, YouTube, Pinterest (business accounts), Google Business Profile, Bluesky, Mastodon, WordPress, Hashnode, Dev.to, Slack, Discord, Telegram, Nostr or Lemmy at that time. Schedule one post to several networks, save drafts, publish now, add images or video, and list, reschedule, edit or cancel posts. Posts go out only when you ask; it never reads your feeds, messages or connections. Hosted Streamable HTTP server at https://schedule.getchime.co/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, no API key to paste. Free on every network except X (5 cents a post, 75 cents with a link).',
     icon: "https://raw.githubusercontent.com/wednesday-solutions/chime-scheduler/9ec3d18adc67a156a1c2d9f852eceed8514619f5/store-logo.png",
-    homepage:
-      "https://schedule.getchime.co/?utm_source=raycast_mcp&utm_medium=directory&utm_campaign=scheduler_listings",
+    homepage: "https://schedule.getchime.co/?utm_source=raycast&utm_medium=directory&utm_campaign=scheduler_listings",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://schedule.getchime.co/mcp"],

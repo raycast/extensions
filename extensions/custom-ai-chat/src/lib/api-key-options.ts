@@ -9,6 +9,8 @@ export interface KeyOption {
 }
 
 export const NO_KEY_VALUE = "__no_key__";
+/** A restored draft alias that no longer exists — distinct from an explicit "No API Key". */
+export const UNAVAILABLE_KEY_VALUE = "__unavailable_key__";
 const SEPARATOR = "::";
 
 export function makeKeyValue(providerId: string, alias: string): string {
