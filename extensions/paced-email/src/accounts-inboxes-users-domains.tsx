@@ -290,10 +290,14 @@ function CreateInbox({ account_id, onInboxCreated }: CreateInboxProps) {
       try {
         if (values.domain_id === "") delete values.domain_id;
         if (values.username_id === "") delete values.username_id;
-        const params = Object.entries(values)
-          .map(([key, val]) => `inbox[${key}]=${val}`)
-          .join("&");
-        const response = await fetch(API_URL + `inboxes?account_id=${account_id}&${params}`, {
+
+        const query = new URLSearchParams({ account_id: String(account_id) });
+        for (const [key, val] of Object.entries(values)) {
+          if (val === undefined || val === null) continue;
+          query.append(`inbox[${key}]`, String(val));
+        }
+
+        const response = await fetch(`${API_URL}inboxes?${query.toString()}`, {
           headers: API_HEADERS,
           method: "POST",
         });
