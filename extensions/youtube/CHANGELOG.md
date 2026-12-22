@@ -1,5 +1,10 @@
 # YouTube Changelog
 
+## [Browser Search Without an API Key] - {PR_MERGE_DATE}
+
+- Search YouTube in your browser with Quick Search, live suggestions and optional local search history.
+- Search selected text directly, with an optional clipboard fallback.
+
 ## [Add Ask AI Raycast Command] - 2026-10-28
 
 - Added Ask YouTube support for finding videos, channels, live streams, and popular videos through Raycast AI
