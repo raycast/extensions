@@ -1,0 +1,75 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "vorssaint",
+  "title": "Vorssaint",
+  "description": "Run Vorssaint tools, toggle Keep Awake, see which features are installed and export your settings.",
+  "icon": "vorssaint.png",
+  "author": "mattiacolombomc",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity",
+    "System"
+  ],
+  "commands": [
+    {
+      "name": "run-action",
+      "title": "Run Action",
+      "subtitle": "Vorssaint",
+      "description": "Run a Vorssaint tool such as the color picker, screenshot or clipboard history",
+      "mode": "view"
+    },
+    {
+      "name": "toggle-keep-awake",
+      "title": "Toggle Keep Awake",
+      "subtitle": "Vorssaint",
+      "description": "Turn Vorssaint's Keep Awake on or off",
+      "mode": "no-view"
+    },
+    {
+      "name": "show-features",
+      "title": "Show Features",
+      "subtitle": "Vorssaint",
+      "description": "See which Vorssaint features are installed, grouped as in the Features hub",
+      "mode": "view"
+    },
+    {
+      "name": "open-vorssaint",
+      "title": "Open Vorssaint",
+      "description": "Open the Vorssaint menu bar panel",
+      "mode": "no-view"
+    },
+    {
+      "name": "export-settings",
+      "title": "Export Settings",
+      "subtitle": "Vorssaint",
+      "description": "Save a backup of your Vorssaint settings to the Downloads folder",
+      "mode": "no-view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
+    "plist": "^5.2.2"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2",
+    "vitest": "^5.1.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

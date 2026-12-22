@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>featureAvailable.keepAwake</key>
+	<true/>
+	<key>featureAvailable.mixer</key>
+	<true/>
+	<key>featureAvailable.clipboardHistory</key>
+	<false/>
+	<key>featureAvailable.commandBar</key>
+	<false/>
+	<key>hasOnboarded</key>
+	<true/>
+	<key>notchSize</key>
+	<string>spacious</string>
+	<key>onboardingStep</key>
+	<integer>3</integer>
+	<key>keepAwakeSessionEnd</key>
+	<dict>
+		<key>end</key>
+		<real>820000000</real>
+		<key>minutes</key>
+		<integer>60</integer>
+	</dict>
+	<key>switcherPreviewExcludedApps</key>
+	<array/>
+	<key>exampleBlob</key>
+	<data>
+	aGVsbG8=
+	</data>
+</dict>
+</plist>
