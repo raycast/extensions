@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "seonix",
+    title: "Seonix",
+    description:
+      "SEO for your own website from your AI assistant: a Site Health audit with a fix plan, Google Search Console and Analytics data, keyword research, the content plan, and writing, scoring and publishing articles to WordPress, Shopify, Webflow, Ghost or Wix. 98 tools, 62 of them read-only. Official server run by Seonix. Hosted Streamable HTTP server at https://api.seonix.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in with a Seonix account. The free plan works with limits; 11 tools need a paid plan.",
+    icon: "https://seonix.ai/favicon-512.png",
+    homepage: "https://seonix.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.seonix.ai/mcp"],
+    },
+    remoteUrl: "https://api.seonix.ai/mcp",
+  },
+  {
     name: "nodehelix",
     title: "NodeHelix",
     description:
