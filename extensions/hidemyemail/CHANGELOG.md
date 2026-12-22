@@ -1,5 +1,9 @@
 # HideMyEmail Changelog
 
+## [Fix iCloud sign-in] - {PR_MERGE_DATE}
+
+- Fixed an iCloud sign-in failure that returned HTTP 503.
+
 ## [Fix stuck loading toast on email creation] - 2026-12-11
 
 - Hide the "Adding email..." toast after creating a new Hide My Email address and await copying it to the clipboard before showing the HUD
