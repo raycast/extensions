@@ -2,6 +2,10 @@
 
 Research keywords, analyze domains and check how often a brand shows up in ChatGPT and Google AI Overviews, all with [Conqueror](https://conquerorapp.com) data.
 
+## Pricing
+
+Conqueror is a paid service. A new workspace starts with a 7-day free trial (card required) that includes the commands in this extension, then it's $39/month per workspace. See [conquerorapp.com/pricing](https://conquerorapp.com/pricing).
+
 ## Setup
 
 1. Sign in to [Conqueror](https://winwith.conquerorapp.com) and create a project. Lookups use the project's market (country and language).

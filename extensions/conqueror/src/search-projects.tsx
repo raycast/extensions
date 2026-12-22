@@ -1,10 +1,10 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
-import { getFavicon, useCachedPromise } from "@raycast/utils";
-import { listProjects } from "./lib/api";
+import { getFavicon } from "@raycast/utils";
+import { useProjects } from "./lib/projects";
 import { ErrorEmptyView, NoProjectsEmptyView } from "./lib/views";
 
 export default function Command() {
-  const { data: projects = [], isLoading, error } = useCachedPromise(listProjects, []);
+  const { projects, isLoading, error } = useProjects();
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search projects">
