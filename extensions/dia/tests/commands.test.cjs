@@ -283,13 +283,82 @@ test("Windows explicit extension space requests fail before launching anything",
   }
 });
 
-test("macOS window commands retain AppleScript routing", async () => {
-  for (const name of ["new-window", "new-incognito-window"]) {
+test("macOS window and tab creation commands retain AppleScript routing", async () => {
+  for (const name of ["new-window", "new-incognito-window", "new-tab"]) {
     const h = harness("darwin");
     await h.load(name).default({ arguments: {} });
     assert.equal(h.calls.apple.length, 1);
+    assert.equal(h.calls.open.length, 0);
     assert.equal(h.calls.failures.length, 0);
   }
+});
+
+test("macOS new-tab maps Automation permission errors (-1743)", async () => {
+  const rootDir = path.resolve(__dirname, "..");
+  const fs = require("fs");
+  const vm = require("vm");
+  const ts = require("typescript");
+  const cache = new Map();
+  const failures = [];
+  const api = {
+    closeMainWindow: async () => {},
+  };
+  const utilsMock = {
+    runAppleScript: async () => {
+      throw new Error("execution error: Not authorized to send Apple events to Dia. (-1743)");
+    },
+    showFailureToast: async (error, options) => {
+      failures.push({ error, options });
+    },
+    executeSQL: async () => [],
+    useCachedPromise: () => ({}),
+    usePromise: () => ({}),
+  };
+  function loadWithDeniedAutomation(relative) {
+    let filename = path.isAbsolute(relative) ? relative : path.join(rootDir, "src", relative);
+    if (!path.extname(filename))
+      filename = [filename + ".ts", filename + ".tsx", path.join(filename, "index.ts")].find(fs.existsSync);
+    if (cache.has(filename)) return cache.get(filename).exports;
+    const mod = { exports: {} };
+    cache.set(filename, mod);
+    const code = ts.transpileModule(fs.readFileSync(filename, "utf8"), {
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2023,
+        jsx: ts.JsxEmit.ReactJSX,
+        esModuleInterop: true,
+      },
+    }).outputText;
+    const mocks = {
+      "@raycast/api": api,
+      "@raycast/utils": utilsMock,
+      react: { createElement: () => null },
+    };
+    vm.runInNewContext(
+      code,
+      {
+        module: mod,
+        exports: mod.exports,
+        Error,
+        URL,
+        console,
+        process: { platform: "darwin", env: {} },
+        setTimeout,
+        clearTimeout,
+        require: (name) =>
+          name.startsWith(".")
+            ? loadWithDeniedAutomation(path.resolve(path.dirname(filename), name))
+            : (mocks[name] ?? require(name)),
+      },
+      { filename },
+    );
+    return mod.exports;
+  }
+
+  await loadWithDeniedAutomation("new-tab").default();
+  assert.equal(failures.length, 1);
+  assert.match(failures[0].error.message, /Automation/);
+  assert.equal(failures[0].options.title, "Could not open a new Dia tab");
 });
 
 test("Windows unified search visits other spaces only in Open Tabs", async () => {
