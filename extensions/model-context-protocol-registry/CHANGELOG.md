@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add UseNadia MCP Server] - 2026-12-22
+
+- Add UseNadia to the official registry: schedule and publish posts on Instagram, TikTok, Facebook, Pinterest, YouTube, LinkedIn, X and Threads, read analytics, and reply to comments and DMs. Hosted Streamable HTTP server at https://app.usenadia.com/api/mcp-oauth with OAuth 2.1 sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Update Chime Scheduler entry] - 2026-12-22
 
 - Update the Chime Scheduler entry: it now also posts to Facebook Pages, Instagram and Threads.
