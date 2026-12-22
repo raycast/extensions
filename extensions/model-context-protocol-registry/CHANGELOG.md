@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add MyPropEdge MCP Server] - 2026-12-22
+## [Add MyPropEdge MCP Server] - {PR_MERGE_DATE}
 
 - Add MyPropEdge to the official registry: research prop-firm challenge rules, payout costs, drawdowns, refunds, consistency rules, reset times, minimum trading days and pass-risk scenarios before paying an evaluation fee. Hosted Streamable HTTP server at https://edge.mypropguard.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Public read-only research tools need no account or API key; private workspace features use OAuth or a Bearer API key, with 10 private studies a month on the free plan and paid plans from $19 monthly.
 
