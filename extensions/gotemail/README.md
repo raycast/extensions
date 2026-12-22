@@ -21,7 +21,7 @@ moving and deleting wait for you in GotEmail.
 
 ## Commands
 
-- **Search Mail**: words, `from:address`, `label:Name`; open, read, reply, archive, mark, star.
+- **Search Mail**: words, `from:address`, `label:Name`; open, read, reply, archive, mark, star, pin.
 - **Unread Mail**: the unread mail of all your inboxes, the newest 200 at most.
 - **New Message**: a message from any of your accounts, shown to you in GotEmail before it goes.
 - **Unread Mail in Menu Bar**: how much unread mail waits (200+ when there is more), and the newest ten.

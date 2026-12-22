@@ -21,6 +21,58 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://api.browser.lol/mcp",
   },
   {
+    name: "plunko",
+    title: "Plunko",
+    description:
+      "Covers every company in Norway with roles, annual accounts, and company events (new CEOs, address changes, bankruptcies) from public registers and company websites. Agents can search Norwegian companies by industry, municipality, size, and events; look up a company by organization number; save searches as tables in a Plunko workspace and add rows; follow company signals; and enrich table rows with company data after confirming credit cost. Answers are in Norwegian. Official server run by Plunko (Codebase AS). Hosted Streamable HTTP server at https://plunko.no/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with PKCE, no API key in the configuration. A Plunko account is required (https://plunko.no).",
+    icon: "https://plunko.no/plunko.png",
+    homepage: "https://plunko.no/integrasjoner/api",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://plunko.no/api/mcp"],
+    },
+    remoteUrl: "https://plunko.no/api/mcp",
+  },
+  {
+    name: "edge-signals",
+    title: "Edge Signals",
+    description:
+      "Remote MCP server for AI agents: live gas fees, token risk and graded token verdicts, wallet balances, token prices, crypto news brief, Polymarket odds, and DeFi funding signals. Hosted Streamable HTTP server at https://signals.edge.report/mcp. No API key or account required: connecting, listing tools, and calling the free edge_signals_market_pulse preview tool (live health, catalog, and coarse Base/Ethereum gas bands) are free; optional paid data tools return quotes and payment instructions, with payment requiring an external x402-capable client using USDC on Base ($0.001 to $0.16 per call). Official server run by its operator.",
+    icon: "https://signals.edge.report/icon.png",
+    homepage: "https://signals.edge.report",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://signals.edge.report/mcp"],
+    },
+    remoteUrl: "https://signals.edge.report/mcp",
+  },
+  {
+    name: "pathmint",
+    title: "Pathmint",
+    description:
+      "Remote MCP server that checks an x402 seller before an agent pays: live vs ghost ping, listing-check, seller-payments, x402 pay clearance, Messari gate, and token risk verdicts. Hosted Streamable HTTP server at https://pathmint.edge.report/mcp. No API key or account required: connecting, listing tools, and calling the free pathmint_probe_basic preview tool (HTTPS reachability, HTTP 402/PAYMENT-REQUIRED header, and /.well-known/x402 check) are free; optional paid audit tools return quotes and payment instructions, with payment requiring an external x402-capable client using USDC on Base ($0.01 to $0.55 per call). Official server run by its operator.",
+    icon: "https://pathmint.edge.report/icon.png",
+    homepage: "https://pathmint.edge.report",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://pathmint.edge.report/mcp"],
+    },
+    remoteUrl: "https://pathmint.edge.report/mcp",
+  },
+  {
+    name: "batch-banana",
+    title: "Batch Banana",
+    description:
+      "Make images, videos and 3D models with leading AI models (Nano Banana, GPT Image, Flux, Seedream, Recraft, Ideogram and more), edit images, and keep a project consistent with saved references and styles. Run batches of many prompts at once; results are saved to your Batch Banana library. Official server run by Batch Banana. Hosted Streamable HTTP server at https://mcp.batchbanana.com/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Batch Banana account is required; generations use credits, and new accounts start for free. By default, connections have no daily credit cap; workspace owners can set a daily limit per connection in Settings.",
+    icon: "https://batchbanana.com/icon-512.png",
+    homepage: "https://batchbanana.com/docs/connect/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.batchbanana.com/mcp"],
+    },
+    remoteUrl: "https://mcp.batchbanana.com/mcp",
+  },
+  {
     name: "amply",
     title: "Amply",
     description:
@@ -2872,7 +2924,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     title: "Fastero",
     description:
       "Query your own databases and build what your team opens with their own login: dashboards and charts, Streamlit apps, and notebooks and Python scripts that run on a schedule. Read-only SQL on your connections, your team's shared metric definitions, dashboard emails and alerts. Official server run by Fastero. Hosted Streamable HTTP server at https://api.fastero.com/api/v1/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Fastero account is required.",
-    icon: "https://raw.githubusercontent.com/fastero/fastero-mcp/main/logo.png",
+    icon: "https://raw.githubusercontent.com/fastero/fastero-mcp/main/.claude-plugin/icon.png",
     homepage: "https://fastero.com/product/mcp-server?utm_source=raycast&utm_medium=listing&utm_campaign=aud2-agents",
     configuration: {
       command: "npx",
@@ -10091,6 +10143,18 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
   {
+    name: "crawler",
+    title: "Crawler",
+    description:
+      "Code recon for AI agents: one call answers what usually takes a grep plus opening every matching file. Get a folder map of classes and functions with line numbers, one method with every place it is called, or an exact line range. Same answers with 9-14x less to read and 7x fewer calls ($12.51 to $1.60 per 100 lookups on Claude Opus 5.5). One read-only tool, crawl(path, queries); it refuses secret paths (.ssh, .env, keychains, private keys) and does not reach the network. Local stdio server, a native macOS binary for Apple Silicon (macOS 11+) installed with Homebrew; the install steps are in the homepage README. GPLv3.",
+    icon: "https://gitlab.com/YKupriyanov/Crawler/-/raw/main/assets/icon_crawler.png",
+    homepage: "https://gitlab.com/YKupriyanov/Crawler",
+    configuration: {
+      command: "crawler",
+      args: ["--mcp"],
+    },
+  },
+  {
     name: "500toolbox",
     title: "500Toolbox",
     description:
@@ -10719,7 +10783,7 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
     name: "search-fragments",
     title: "Search Fragments",
     description:
-      "Cross-check answers, documents, and research all in one place — every AI and source, one verdict. Tools: scan_document, verify_claim, resolve_fragment, gate_probe, submit_resolution_feedback. Remote Streamable HTTP server at https://searchfragments.com/api/mcp; no sign-in, no API key.",
+      "Cross-check answers and research all in one place. Ask a question or drop in a document: Search Fragments checks it against every AI and source, and tells you what's supported, what's worth chasing, and what can't be found. Tools: scan_document, verify_claim, resolve_fragment, gate_probe, submit_resolution_feedback. Remote Streamable HTTP server at https://searchfragments.com/api/mcp; no sign-in, no API key.",
     icon: "https://searchfragments.com/icon-512.png",
     homepage: "https://searchfragments.com",
     remoteUrl: "https://searchfragments.com/api/mcp",

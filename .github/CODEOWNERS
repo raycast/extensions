@@ -11,6 +11,7 @@
 /extensions/40-questions                                            @dnnsmnstrr
 /extensions/42-api                                                  @maujogue
 /extensions/4pda                                                    @ooodnakov
+/extensions/53-degrees                                              @IzakJackson
 /extensions/550w-media                                              @sunshinehu
 /extensions/5devs                                                   @gustavo-fior @guivictorr
 /extensions/8-divide                                                @pakliem
@@ -94,7 +95,7 @@
 /extensions/alter-actions                                           @itsdanielsultan
 /extensions/alter-ego-per-user-hotkeys                              @sedlacek-martin
 /extensions/alwaysdata                                              @xmok
-/extensions/amazon-aws                                              @victor-falcon @Hodglim @gebeto @momme-rtf @duboiss @hexpl0it @crisboarna @sidhant92 @DorukAkinci @frese @nagauta @vineus @jfkisafk @srikirank @b0lle @2357gi @davzoku @deleugpn @espenbye @bastor
+/extensions/amazon-aws                                              @victor-falcon @Hodglim @gebeto @momme-rtf @duboiss @hexpl0it @crisboarna @sidhant92 @DorukAkinci @frese @nagauta @vineus @jfkisafk @srikirank @b0lle @2357gi @davzoku @deleugpn @espenbye @bastor @ChinmayPalaye
 /extensions/amazon-search                                           @xilopaint @alexi-build
 /extensions/ambient-music                                           @edheltzel
 /extensions/amino-acid-lookup                                       @azankl
@@ -935,6 +936,7 @@
 /extensions/dungeons-and-dragons                                    @RobErskine @0xdhrv @effektsvk
 /extensions/dust-tt                                                 @vineus @vineus @fontanierh @stang @Fraggle @adrsimon @LeandreLeBizec
 /extensions/dutch-article                                           @ahmeed83
+/extensions/dygma-layer-lens                                        @danmartuszewski
 /extensions/dynamic-font-size                                       @nilshoenson @tavlean
 /extensions/e18e-module-replacements                                @tmwrnr
 /extensions/e2b                                                     @KELiON @thomaspaulmann
@@ -1317,7 +1319,7 @@
 /extensions/google-drive                                            @vishaltelangre @nametake @daniel-stoneuk
 /extensions/google-finance                                          @kylesamani @0xdhrv
 /extensions/google-find-hub                                         @JonahTweed
-/extensions/google-fonts                                            @GastroGeek @pernielsentikaer @xmok
+/extensions/google-fonts                                            @GastroGeek @pernielsentikaer @xmok @chrismessina
 /extensions/google-lens                                             @ridemountainpig
 /extensions/google-maps-search                                      @ratoru @aeither @chrismessina @klaussner @krsntn
 /extensions/google-maven-repository                                 @koinzhang
@@ -1804,6 +1806,7 @@
 /extensions/literal                                                 @OkanBilal
 /extensions/litterbox                                               @0xdhrv
 /extensions/little-chrome                                           @TomPenguin
+/extensions/little-monk                                             @sebinthomas92
 /extensions/liveblocks                                              @andreaselia
 /extensions/llm-stats                                               @Ernest0-Production
 /extensions/llms-txt                                                @thedaviddias @pernielsentikaer @xmok
@@ -2260,6 +2263,7 @@
 /extensions/odesli                                                  @anned20 @0xdhrv
 /extensions/odin                                                    @aamoussa97
 /extensions/odoo-companion                                          @Taewenn
+/extensions/odoo-explorer                                           @ajmalj
 /extensions/office-quotes                                           @braydoncoyer @sandypockets @xmok
 /extensions/office2pdf                                              @ARui-tw
 /extensions/oh-shoot                                                @Nico-Pergande
@@ -2888,6 +2892,7 @@
 /extensions/rollup-wtf                                              @0xOsprey
 /extensions/rom-launcher                                            @Glct26
 /extensions/romaji-to-kana                                          @vivi-0124
+/extensions/roman-date                                              @dytavan
 /extensions/roon-discord-presence                                   @alvinism
 /extensions/rotara                                                  @ry504
 /extensions/rounding-number                                         @HackettLai
@@ -3161,6 +3166,7 @@
 /extensions/sort-mentions                                           @YamenSharaf
 /extensions/soulver                                                 @BitForger
 /extensions/sound-search                                            @clins1994 @perfectbase @clins1994 @pernielsentikaer
+/extensions/soundbar                                                @attacomsian
 /extensions/soundboard                                              @pernielsentikaer @FrankreedX @jarntz @n0kovo @muhammadrizo-y
 /extensions/sourcegraph                                             @bobheadxi
 /extensions/sourcegraph-amp-dash-x                                  @jdorfman @pc-style
