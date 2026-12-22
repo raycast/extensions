@@ -1,6 +1,6 @@
 # 53° Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-22
 
 - Sign in with your 53° account once, for every organization you belong to.
 - My Day: today's planned tasks, your next meeting and what's unread, as a command and a widget.
