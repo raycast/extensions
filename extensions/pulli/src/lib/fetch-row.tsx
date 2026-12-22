@@ -108,8 +108,23 @@ function FetchRowActions({
 				<Action
 					title="Remove from Pulli"
 					icon={Icon.XMarkCircle}
+					style={Action.Style.Destructive}
 					shortcut={{ modifiers: ["ctrl"], key: "x" }}
-					onAction={() => runAction(() => removeFetch(item.id, "keep"), onChanged)}
+					onAction={async () => {
+						const ok = await confirmAlert({
+							title: "Remove from Pulli?",
+							message: item.detail.completed
+								? "Removes this fetch from Pulli. Your finished file stays on disk."
+								: "Removes this fetch from Pulli and discards any partial progress.",
+							primaryAction: {
+								title: "Remove from Pulli",
+								style: Alert.ActionStyle.Destructive,
+							},
+						});
+						if (ok) {
+							await runAction(() => removeFetch(item.id, "keep"), onChanged);
+						}
+					}}
 				/>
 				{canMoveFetchToTrash(item) && (
 					<Action

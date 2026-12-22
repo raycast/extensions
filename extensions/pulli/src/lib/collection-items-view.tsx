@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Alert, Icon, List, confirmAlert } from "@raycast/api";
 import type { CollectionSummary } from "./fetch-row-copy";
 import { CopySection, FileSection, canRevealFile } from "./file-actions";
 import { emptyCollectionDescription, fileListNavigationTitle } from "./file-list-copy";
@@ -58,8 +58,23 @@ function CollectionItemRow({
 						<Action
 							title="Remove from Pulli"
 							icon={Icon.XMarkCircle}
+							style={Action.Style.Destructive}
 							shortcut={{ modifiers: ["ctrl"], key: "x" }}
-							onAction={() => runAction(() => removeCollectionItem(fetchId, item.ordinal), onChanged)}
+							onAction={async () => {
+								const ok = await confirmAlert({
+									title: "Remove from Pulli?",
+									message: completed
+										? "Removes this file from Pulli. Your finished file stays on disk."
+										: "Removes this file from Pulli and discards any partial progress.",
+									primaryAction: {
+										title: "Remove from Pulli",
+										style: Alert.ActionStyle.Destructive,
+									},
+								});
+								if (ok) {
+									await runAction(() => removeCollectionItem(fetchId, item.ordinal), onChanged);
+								}
+							}}
 						/>
 					</ActionPanel.Section>
 				</ActionPanel>

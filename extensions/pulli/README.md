@@ -4,7 +4,7 @@ Add downloads to [Pulli](https://pulli.app), the native download manager for Mac
 
 ## Setup
 
-You need the Pulli app and a Pulli Pro license.
+You need the Pulli app and a paid Pulli Pro license (monthly, yearly, or lifetime — see [pulli.app/pricing](https://pulli.app/pricing)).
 
 1. Install Pulli from [pulli.app](https://pulli.app) and open it.
 2. In Pulli, open **Preferences → Connected apps**.
@@ -41,8 +41,8 @@ Raycast asks you to confirm before anything changes.
 | Open File | `⌘` `O` |
 | Reveal in Finder | `⌘` `⇧` `F` |
 | Quick Look | `⌘` `Y` |
-| Copy URL | `⌘` `C` |
-| Copy File Path | `⌘` `⇧` `C` |
+| Copy URL | `⌘` `⇧` `C` |
+| Copy File Path | `⌘` `⌃` `C` |
 | Open Pulli | `⌘` `⇧` `M` |
 | Remove from Pulli (keeps the files) | `⌃` `X` |
 | Move to Trash | `⌃` `⇧` `X` |

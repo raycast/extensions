@@ -10,11 +10,7 @@ import { wakePulli } from "./lib/wake";
 // Does NOT start the fetch — Pulli's scheduler picks it up from prefs.
 // Opens Pulli first when it isn't listening.
 
-interface Arguments {
-	source: string;
-}
-
-export default async function Command(props: LaunchProps<{ arguments: Arguments }>) {
+export default async function Command(props: LaunchProps<{ arguments: Arguments.AddFetch }>) {
 	const source = props.arguments.source.trim();
 	const kind = classifySource(source);
 	if (!kind) {

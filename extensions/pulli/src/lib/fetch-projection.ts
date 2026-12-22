@@ -1,6 +1,14 @@
 import { fetchName } from "./display-name";
 import { formatBytes } from "./format";
-import type { ContentsSummary, Lane, Lifecycle, PackFileState, Stage, WaitReason } from "./generated/v1.generated";
+import type {
+	CollectionItemStatus,
+	ContentsSummary,
+	Lane,
+	Lifecycle,
+	PackFileState,
+	Stage,
+	WaitReason,
+} from "./generated/v1.generated";
 import type { DetailedCollectionItem, DetailedFetch, PackFile } from "./types";
 import { match } from "ts-pattern";
 
@@ -44,6 +52,9 @@ export interface FetchProjection {
 	name: string;
 	host: string;
 	status: ProductFetchStatus;
+	phase: DetailedFetch["phase"];
+	startable: boolean;
+	stoppable: boolean;
 	lane: FetchLane;
 	progress: number;
 	size: string | null;
@@ -182,14 +193,14 @@ export function unreadableRowsNotice(unreadable: number): string {
 export type CollectionItemProjection = {
 	ordinal: number;
 	name: string;
-	status: ProductFetchStatus;
+	status: CollectionItemStatus;
 };
 
 export function projectCollectionItem(item: DetailedCollectionItem): CollectionItemProjection {
 	return {
 		ordinal: item.ordinal,
 		name: item.name,
-		status: productStatus(item.detail.lifecycle),
+		status: item.status,
 	};
 }
 
@@ -199,6 +210,9 @@ export function projectFetch(item: DetailedFetch): FetchProjection {
 		name: fetchName(item),
 		host: item.detail.host,
 		status: productStatus(item.detail.lifecycle),
+		phase: item.phase,
+		startable: item.detail.startable,
+		stoppable: item.detail.stoppable,
 		lane: item.detail.lane,
 		progress: progressPercent(item),
 		size: fetchSize(item),

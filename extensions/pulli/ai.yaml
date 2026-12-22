@@ -7,6 +7,7 @@ instructions: |
   Valid sources for add-fetch: http(s) URLs, magnet: links, and absolute .torrent paths.
   The scheduler gate controls whether fetches can run; force active/sleep is session-scoped.
   list-fetches placements are fetches (Fetch List), scheduled, and finished. Queued is occupancy wait-copy, not a lane. Pass active: true for live Fetch List rows.
+  Use `phase` (stopped, failed, downloading, queued, stored) and `startable`/`stoppable` to decide which fetches can be paused or resumed.
   If a tool says to open Pulli and turn on CLI & local integrations, tell the user exactly that. The switch is in Pulli's Preferences → Connected apps and needs Pulli Pro.
   If a tool says to update Pulli, pass that on and do not try another way.
 
@@ -18,6 +19,9 @@ evals:
           name: large-dataset.zip
           host: example.com
           status: fetching
+          phase: downloading
+          startable: false
+          stoppable: true
           lane: fetches
           progress: 42
           size: 1.2 GB
@@ -34,6 +38,9 @@ evals:
           name: large-dataset.zip
           host: example.com
           status: fetching
+          phase: downloading
+          startable: false
+          stoppable: true
           lane: fetches
           progress: 42
           size: 1.2 GB
@@ -42,6 +49,9 @@ evals:
           name: video.mkv
           host: cdn.example.com
           status: fetching
+          phase: downloading
+          startable: false
+          stoppable: true
           lane: fetches
           progress: 10
           size: 4.0 GB
@@ -59,6 +69,76 @@ evals:
                 - includes: "f_12"
                 - includes: "f_13"
     usedAsExample: true
+
+  - input: "@pulli resume paused fetches"
+    mocks:
+      list-fetches:
+        - id: "f_14"
+          name: ubuntu-26.04.iso
+          host: releases.ubuntu.com
+          status: ready
+          phase: stopped
+          startable: true
+          stoppable: false
+          lane: fetches
+          progress: 35
+          size: 4.2 GB
+          shape: single
+        - id: "f_15"
+          name: release-notes.pdf
+          host: example.com
+          status: ready
+          phase: queued
+          startable: true
+          stoppable: false
+          lane: fetches
+          progress: 0
+          size: 2.0 MB
+          shape: single
+      resume-fetches:
+        resumed: ["f_14"]
+        failed: []
+    expected:
+      - callsTool: list-fetches
+      - callsTool:
+          name: resume-fetches
+          arguments:
+            ids:
+              includes: "f_14"
+
+  - input: "@pulli what files are inside my torrent pack?"
+    mocks:
+      list-fetches:
+        - id: "f_20"
+          name: linux-images
+          host: tracker.example.org
+          status: fetching
+          phase: downloading
+          startable: false
+          stoppable: true
+          lane: fetches
+          progress: 50
+          size: 2.0 GB
+          shape: torrent_pack
+      list-contents:
+        files:
+          - index: 0
+            path: amd64/desktop.iso
+            size: 1.0 GB
+            state: fetched
+          - index: 1
+            path: arm64/desktop.iso
+            size: 1.0 GB
+            state: pending
+        unreadableRows: 0
+        notice: null
+    expected:
+      - callsTool: list-fetches
+      - callsTool:
+          name: list-contents
+          arguments:
+            fetchId: "f_20"
+      - includes: amd64/desktop.iso
 
   - input: "@pulli add this magnet magnet:?xt=urn:btih:deadbeef"
     mocks:
@@ -87,3 +167,13 @@ evals:
       - callsTool: get-scheduler
       - includes: sleep
     usedAsExample: true
+
+  - input: "@pulli force the scheduler to sleep"
+    mocks:
+      set-scheduler:
+        mode: sleep
+    expected:
+      - callsTool:
+          name: set-scheduler
+          arguments:
+            mode: sleep

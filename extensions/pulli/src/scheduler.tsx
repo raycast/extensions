@@ -75,7 +75,6 @@ export default function SchedulerCommand() {
 		return (
 			<Detail
 				isLoading={isLoading}
-				navigationTitle="Scheduler"
 				markdown={isLoading ? "" : "# No scheduler status\n\nPulli did not return a scheduler snapshot."}
 				actions={
 					isLoading ? undefined : (
@@ -90,7 +89,6 @@ export default function SchedulerCommand() {
 
 	return (
 		<Detail
-			navigationTitle="Scheduler"
 			markdown={markdown}
 			metadata={<SchedulerMetadata status={status} />}
 			actions={
