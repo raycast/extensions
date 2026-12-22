@@ -183,7 +183,10 @@ export class OdooClient {
     }
 
     const available = (field: string) => !meta || Boolean(meta[field]);
-    const searchFields = meta ? config.searchFields.filter(available) : config.searchFields;
+    const availableRelationPath = (path: string) => !meta || Boolean(meta[path.split(".")[0]]);
+    const searchFields = meta
+      ? [...config.searchFields.filter(available), ...(config.relationSearchFields ?? []).filter(availableRelationPath)]
+      : [...config.searchFields, ...(config.relationSearchFields ?? [])];
     if (query.trim().length > 0 && searchFields.length === 0) {
       return [];
     }
@@ -199,7 +202,11 @@ export class OdooClient {
     if (fields.length === 0) {
       fields.push("display_name");
     }
-    const searchConfig = meta ? { ...config, searchFields, filters: getAvailableFilters(config, meta) } : config;
+    const searchConfig = {
+      ...config,
+      searchFields,
+      filters: meta ? getAvailableFilters(config, meta) : config.filters,
+    };
     const domain = buildRecordDomain(searchConfig, query, filterKey);
     return this.withOptionalFieldFallback(config.model, fields, config.optionalFields, (requestFields) =>
       this.searchRead<T>(config.model, domain, { fields: requestFields, limit, order: config.orderBy }, signal),
