@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "rlibra",
   "title": "Rlibra",
-  "description": "Browse 2Libra posts and comments, manage notifications, search posts, and write comments or react and reward after signing in.",
+  "description": "Unofficial third-party client for 2Libra on Raycast. Browse posts and comments, search 2Libra, manage notifications, and write comments, react, or reward after signing in.",
   "icon": "icon.png",
   "author": "Aboceder",
   "platforms": ["macOS", "Windows"],
