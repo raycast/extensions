@@ -1,6 +1,6 @@
 import { Action, ActionPanel, getApplications, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { formatRate } from "../lib/format";
 import { sampleNetwork } from "../lib/monitor";
 import { combinedRate, QUIET_BYTES_PER_SECOND, sortApps, visibleApps } from "../lib/usage";
@@ -36,12 +36,10 @@ async function busiestApps(hideSystemDaemons: boolean) {
 export default function TopNetworkApps() {
   const prefs = preferences();
   const { data, error, isLoading, revalidate } = useCachedPromise(busiestApps, [prefs.hideSystemDaemons]);
-  const [hasSampled, setHasSampled] = useState(false);
 
   // Raycast stops the widget when its card is hidden, so this only repeats while the card is on screen.
   useEffect(() => {
     if (isLoading) return;
-    setHasSampled(true);
     const timer = setTimeout(revalidate, REFRESH_MS);
     return () => clearTimeout(timer);
   }, [isLoading, revalidate]);
@@ -49,7 +47,7 @@ export default function TopNetworkApps() {
   return (
     <Widget.List
       layout="rows"
-      isLoading={!hasSampled}
+      isLoading={isLoading}
       actions={
         <ActionPanel>
           <Action
