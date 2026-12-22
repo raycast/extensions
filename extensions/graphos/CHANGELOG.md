@@ -1,4 +1,10 @@
-# Apollo GraphOS Changelog
+# Graph Tools for Apollo GraphOS Changelog
+
+## [Read-only tools for Raycast AI] - 2026-12-22
+
+- Find variants, look up schema fields, and validate GraphQL documents without running them.
+- Ask about schema checks, launches, proposals, and traffic using your existing GraphOS sign-in.
+- Rename the extension to Graph Tools for Apollo GraphOS and clarify that it is a community project.
 
 ## [Favorites and clearer request results] - 2026-12-20
 
