@@ -126,3 +126,41 @@ test("fetchAntigravityUsage keeps probe error when OAuth credentials are unavail
   assert.equal(result.usage, null);
   assert.equal(result.error?.type, "not_running");
 });
+
+test("fetchAntigravityUsage falls back to OAuth when no local API port answers", async () => {
+  const { fetchAntigravityUsage } = await import("./fetcher.ts");
+  const { AntigravityProbeError } = await import("./probe.ts");
+
+  const flashModel = {
+    label: "gemini-2.5-flash",
+    modelId: "gemini-2.5-flash",
+    percentLeft: 61,
+    resetsIn: "1h",
+    resetAt: null,
+  };
+  let oauthCalled = false;
+
+  const result = await fetchAntigravityUsage(
+    async () => {
+      throw new AntigravityProbeError("port_detection_failed", "no working API port found");
+    },
+    async () => {
+      oauthCalled = true;
+      return {
+        usage: {
+          accountEmail: null,
+          accountPlan: null,
+          models: [flashModel],
+          primaryModel: flashModel,
+          secondaryModel: null,
+          tertiaryModel: null,
+        },
+        error: null,
+      };
+    },
+  );
+
+  assert.equal(oauthCalled, true);
+  assert.equal(result.error, null);
+  assert.equal(result.usage?.primaryModel?.percentLeft, 61);
+});

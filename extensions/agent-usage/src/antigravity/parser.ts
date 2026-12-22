@@ -12,6 +12,26 @@ interface ParseResult {
   error: AntigravityError | null;
 }
 
+interface AccountInfo {
+  email?: string | null;
+  plan?: string | null;
+}
+
+type PoolFamily = "gemini" | "thirdParty" | "other";
+
+/** Display order of the model-family pools. */
+const POOL_FAMILY_ORDER: readonly PoolFamily[] = ["gemini", "thirdParty", "other"];
+
+const POOL_FAMILY_NAMES: Record<PoolFamily, string> = {
+  gemini: "Gemini models",
+  thirdParty: "Claude and GPT models",
+  other: "Other models",
+};
+
+// Upper bounds on the time until reset, with slack over the nominal 5h / 7d windows.
+const FIVE_HOUR_MAX_HORIZON_MS = 6 * 60 * 60 * 1000;
+const WEEKLY_MAX_HORIZON_MS = 8 * 24 * 60 * 60 * 1000;
+
 export function parseAntigravityUserStatusResponse(raw: unknown, quotaSummaryRaw?: unknown): ParseResult {
   const body = asRecord(raw);
   if (!body) {
@@ -279,10 +299,7 @@ function parseError(message: string): ParseResult {
  * Parse Cloud Code / local RetrieveUserQuotaSummary payloads.
  * Accepts `{ groups }`, `{ response: { groups } }`, or `{ summary: { groups } }`.
  */
-export function parseAntigravityQuotaSummaryResponse(
-  raw: unknown,
-  account?: { email?: string | null; plan?: string | null },
-): ParseResult {
+export function parseAntigravityQuotaSummaryResponse(raw: unknown, account?: AccountInfo): ParseResult {
   const parsedQuotaGroups = parseQuotaGroups(raw);
   if (parsedQuotaGroups.length === 0) {
     return parseError("No quota groups available");
@@ -300,6 +317,212 @@ export function parseAntigravityQuotaSummaryResponse(
     },
     error: null,
   };
+}
+
+/**
+ * Parse the per-model RetrieveUserQuota payload (`{ buckets: [...] }`) served by
+ * cloudcode-pa / daily-cloudcode-pa. Unlike RetrieveUserQuotaSummary, these buckets
+ * carry real per-model remainingFraction/resetTime values for accounts whose quota
+ * summary only returns the "no window open" sentinel (full fraction, no reset time).
+ */
+export function parseAntigravityUserQuotaResponse(
+  raw: unknown,
+  account?: AccountInfo,
+  nowMs: number = Date.now(),
+): ParseResult {
+  const body = asRecord(raw);
+  if (!body) {
+    return parseError("Invalid API response format");
+  }
+
+  const models = asArray(body.buckets)
+    .map(quotaFromUserQuotaBucket)
+    .filter((model): model is AntigravityModelQuota => model !== null);
+
+  if (models.length === 0) {
+    return parseError("No quota models available");
+  }
+
+  const ordered = selectDisplayModels(models);
+
+  return {
+    usage: {
+      accountEmail: toNullableString(account?.email) ?? null,
+      accountPlan: toNullableString(account?.plan) ?? null,
+      models,
+      primaryModel: ordered[0] ?? null,
+      secondaryModel: ordered[1] ?? null,
+      tertiaryModel: ordered[2] ?? null,
+      quotaGroups: buildAntigravityPoolGroups(models, nowMs),
+    },
+    error: null,
+  };
+}
+
+/**
+ * Cluster per-model quotas into shared pools for the two-pool display
+ * (Gemini vs Claude/GPT). Models are partitioned by family first — distinct
+ * pools never merge even when they coincidentally share a remaining fraction
+ * and reset time (e.g. right after a reset, when every pool is full and reset
+ * times align) — then by fraction and reset time within each family, so
+ * distinct windows become separate buckets of the same group. Buckets are
+ * labeled by reset horizon: 5-hour windows always reset within ~5h, weekly
+ * windows within ~7 days.
+ */
+export function buildAntigravityPoolGroups(
+  models: AntigravityModelQuota[],
+  nowMs: number = Date.now(),
+): AntigravityQuotaGroup[] {
+  return POOL_FAMILY_ORDER.flatMap((family) => {
+    const members = models.filter((model) => classifyFamily(model.modelId) === family);
+    if (members.length === 0) return [];
+
+    // Models sharing a window report identical values, so the first one represents it.
+    const windows = new Map<string, AntigravityModelQuota>();
+    for (const model of members) {
+      const key = `${model.percentLeft}|${model.resetAt ?? "none"}`;
+      if (!windows.has(key)) windows.set(key, model);
+    }
+
+    const buckets = [...windows.values()]
+      .sort((a, b) => (a.resetAt ?? "9999").localeCompare(b.resetAt ?? "9999"))
+      .map((model, index) => {
+        // Full pool with reset anchored to request time + 5h: no window is open.
+        // Keep the 5h label but normalize the reset so the row renders the
+        // kickoff label instead of a stuck ~5h countdown.
+        const placeholder = model.percentLeft === 100 && isPlaceholderReset(model.resetAt, nowMs);
+        const label = placeholder
+          ? { window: "5h", displayName: "Five Hour Limit Remaining" }
+          : windowLabel(model.resetAt, nowMs);
+        return {
+          bucketId: `${family}-${index}`,
+          ...label,
+          percentLeft: model.percentLeft,
+          resetsIn: placeholder ? "unknown" : model.resetsIn,
+          resetAt: placeholder ? null : model.resetAt,
+        };
+      });
+
+    return [{ displayName: POOL_FAMILY_NAMES[family], buckets }];
+  });
+}
+
+function windowLabel(resetAt: string | null, nowMs: number): { window: string; displayName: string } {
+  if (!resetAt) return { window: "unknown", displayName: "Limit Remaining" };
+  const horizonMs = Date.parse(resetAt) - nowMs;
+  if (horizonMs <= FIVE_HOUR_MAX_HORIZON_MS) return { window: "5h", displayName: "Five Hour Limit Remaining" };
+  if (horizonMs <= WEEKLY_MAX_HORIZON_MS) return { window: "weekly", displayName: "Weekly Limit Remaining" };
+  return { window: "unknown", displayName: "Limit Remaining" };
+}
+
+const PLACEHOLDER_RESET_MS = 5 * 60 * 60 * 1000;
+const PLACEHOLDER_TOLERANCE_MS = 60_000;
+
+/**
+ * Whether a reset time is a placeholder: when no window is open, servers report a
+ * full fraction with reset = request time + 5h, re-anchored on every fetch — so the
+ * countdown never actually moves. Detect it so those rows render as unmetered
+ * ("Starts on first use") instead of a stuck ~5h countdown.
+ */
+export function isPlaceholderReset(resetAt: string | null, nowMs: number): boolean {
+  if (!resetAt) return false;
+  const reset = Date.parse(resetAt);
+  if (!Number.isFinite(reset)) return false;
+  return Math.abs(reset - (nowMs + PLACEHOLDER_RESET_MS)) <= PLACEHOLDER_TOLERANCE_MS;
+}
+
+/** Classify a model ID or group text into its quota pool; Gemini wins when several families are mentioned. */
+function classifyFamily(text: string): PoolFamily {
+  const lower = text.toLowerCase();
+  if (lower.includes("gemini")) return "gemini";
+  if (["claude", "anthropic", "gpt", "openai"].some((marker) => lower.includes(marker))) return "thirdParty";
+  return "other";
+}
+
+/**
+ * Merge summary groups with synthesized pool groups per model family, so a
+ * family never loses its pool when the summary only covers some families.
+ * Summary buckets fill windows the per-model rows don't cover; when both
+ * sources cover the same known window, the row with a real reset time wins
+ * over an unmetered/placeholder one.
+ */
+export function mergeAntigravityQuotaGroups(
+  summaryGroups: AntigravityQuotaGroup[],
+  poolGroups: AntigravityQuotaGroup[],
+): AntigravityQuotaGroup[] {
+  const summaryByFamily = indexByFamily(summaryGroups);
+  const poolByFamily = indexByFamily(poolGroups);
+
+  return POOL_FAMILY_ORDER.flatMap((family) => {
+    const summary = summaryByFamily.get(family);
+    const pool = poolByFamily.get(family);
+    const source = pool ?? summary;
+    if (!source) return [];
+
+    const poolBuckets = [...(pool?.buckets ?? [])];
+    for (const bucket of summary?.buckets ?? []) {
+      const index = poolBuckets.findIndex((b) => b.window === bucket.window && b.window !== "unknown");
+      if (index === -1) {
+        // Unknown-window rows only dedupe against other unknown-window rows.
+        if (bucket.window === "unknown" && poolBuckets.some((b) => b.window === "unknown")) continue;
+        poolBuckets.push(bucket);
+        continue;
+      }
+      // Same known window from both sources: prefer the row with a real reset
+      // time over an unmetered/placeholder one.
+      if (!poolBuckets[index].resetAt && bucket.resetAt) poolBuckets[index] = bucket;
+    }
+
+    return [
+      {
+        displayName: source.displayName,
+        description: summary?.description,
+        buckets: poolBuckets,
+      },
+    ];
+  });
+}
+
+/** Index groups by family; the last group of a family wins. */
+function indexByFamily(groups: AntigravityQuotaGroup[]): Map<PoolFamily, AntigravityQuotaGroup> {
+  return new Map(groups.map((group) => [classifyFamily(`${group.displayName} ${group.description ?? ""}`), group]));
+}
+
+/**
+ * Whether a bucket is a "no window open" sentinel: a full fraction without a
+ * reset time means the quota is not metered, not full. Rendering those as 100%
+ * remaining is what made accounts look permanently full.
+ */
+function isUnmeteredSentinel(remainingFraction: number, resetTimeRaw: string | null): boolean {
+  return remainingFraction === 1 && resetTimeRaw === null;
+}
+
+/** Convert a remaining fraction and raw reset time into display fields. */
+function toQuotaReading(
+  remainingFraction: number,
+  resetTimeRaw: string | null,
+): Pick<AntigravityQuotaBucket, "percentLeft" | "resetsIn" | "resetAt"> {
+  return {
+    percentLeft: clamp(Math.round(remainingFraction * 100), 0, 100),
+    resetsIn: formatResetTime(resetTimeRaw),
+    resetAt: parseDate(resetTimeRaw ?? "")?.toISOString() ?? null,
+  };
+}
+
+function quotaFromUserQuotaBucket(raw: unknown): AntigravityModelQuota | null {
+  const bucket = asRecord(raw);
+  if (!bucket) return null;
+
+  const modelId = toNullableString(bucket.modelId);
+  if (!modelId) return null;
+
+  const remainingFraction = toNumber(bucket.remainingFraction);
+  if (remainingFraction === null) return null;
+
+  const resetTimeRaw = toNullableString(bucket.resetTime);
+  if (isUnmeteredSentinel(remainingFraction, resetTimeRaw)) return null;
+
+  return { label: modelId, modelId, ...toQuotaReading(remainingFraction, resetTimeRaw) };
 }
 
 /** Prefer paid subscription name, then current tier, from loadCodeAssist. */
@@ -353,15 +576,29 @@ function parseQuotaBucket(raw: unknown): AntigravityQuotaBucket | null {
   const remainingFraction = toNumber(bucketRecord.remainingFraction);
   if (remainingFraction === null) return null;
 
+  const window = toStringOr(bucketRecord.window, "unknown");
   const resetTimeRaw = toNullableString(bucketRecord.resetTime);
+  const reading = toQuotaReading(remainingFraction, resetTimeRaw);
+
+  // Unmetered = no window open: either no reset time at all, or a placeholder
+  // reset anchored to request time + 5h (re-anchored on every fetch). Normalize
+  // both so the row renders the kickoff label instead of a stuck countdown.
+  const unmetered =
+    isUnmeteredSentinel(remainingFraction, resetTimeRaw) ||
+    (remainingFraction === 1 && isPlaceholderReset(reading.resetAt, Date.now()));
+
+  // Window-labeled buckets stay visible even when unmetered: the limit exists,
+  // it just has no open window right now.
+  const hasKnownWindow = window === "5h" || window === "weekly";
+  if (!hasKnownWindow && unmetered) return null;
 
   return {
     bucketId: toStringOr(bucketRecord.bucketId, "unknown"),
     displayName: toStringOr(bucketRecord.displayName, "Limit"),
     description: toNullableString(bucketRecord.description) ?? undefined,
-    window: toStringOr(bucketRecord.window, "unknown"),
-    percentLeft: clamp(Math.round(remainingFraction * 100), 0, 100),
-    resetsIn: formatResetTime(resetTimeRaw),
-    resetAt: parseDate(resetTimeRaw ?? "")?.toISOString() ?? null,
+    window,
+    percentLeft: reading.percentLeft,
+    resetsIn: unmetered ? "unknown" : reading.resetsIn,
+    resetAt: unmetered ? null : reading.resetAt,
   };
 }

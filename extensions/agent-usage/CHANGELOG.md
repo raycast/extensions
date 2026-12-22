@@ -1,5 +1,12 @@
 # Agent Usage Changelog
 
+## [Fix Antigravity quota stuck at 100%] - {PR_MERGE_DATE}
+
+- Load Antigravity quota from the local agy session when the CLI is running — authenticating with the session token from its daemon file — so both pools show real weekly and 5-hour limits with reset countdowns; fall back to the Google OAuth endpoints when the CLI is not running
+- Show quota as two pools, **Gemini models** and **Claude and GPT models**, each with **Weekly Limit Remaining** and **Five Hour Limit Remaining** rows and reset countdowns, with plain pool labels instead of long model lists
+- Detect "no window open" placeholder responses (full quota whose reset re-anchors to five hours out on every fetch) and label those limits **Starts on first use** instead of showing a stuck countdown or a permanent 100%
+- Base the accessory badge on the Gemini pool so a full Claude/GPT pool no longer pins it at 100%
+
 ## [Fix Claude "HTTP 429"] - 2026-12-21
 
 - Identify the Claude usage request as Claude Code, which the Anthropic usage endpoint now requires, so Claude quotas load again instead of failing with "HTTP 429"
