@@ -1,5 +1,10 @@
 # Slashtype Changelog
 
+## [Check a Raycast Export Before Importing] - 2026-12-20
+
+- Choose Check Export in Browser from Import Raycast Snippets to preview missing keywords, duplicates and unsupported placeholders locally. This works before connecting a library.
+- Choose Merge Two Exports in Browser to compare two Macs, resolve conflicting shortcuts and download the result locally.
+
 ## [Resume Browser Pairing] - 2026-12-17
 
 - Keep an in-progress browser connection across Raycast dismissals so signing up or signing in on slashtype.co finishes connecting automatically when you reopen Raycast, with no second code needed.

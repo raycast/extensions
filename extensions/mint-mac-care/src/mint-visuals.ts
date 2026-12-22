@@ -630,7 +630,11 @@ export function scanProgressSVG(input: {
     selectingCompression: "Checking idle files…",
     measuringCompression: "Checking idle files…",
   };
-  const location = copyPhases[phase] ?? phase.split("…", 1)[0].trim();
+  // Never Mint's own words: they follow the app's language and can name a person's folder ("正在搜索
+  // Mint-device-coverage" beside English, Yukun 2026-11-13). Mint's stage codes get the extension's English; any
+  // other phase is said by what is known: files read so far, or that Mint is scanning.
+  const location =
+    copyPhases[phase] ?? (input.files !== undefined || /\d/.test(phase) ? "Reading files…" : "Scanning…");
   // These counters are observations already supplied by Mint, not a new
   // traversal or a denominator. Keep them on the same small location row.
   const entryCount =
@@ -661,6 +665,39 @@ ${dotRow(0, 96, dots, p)}
   };
 }
 
+/**
+ * Another group's look, on top of the pane the person is reading (2026-11-23: Yukun pressed ↵ on Optimizable, moved
+ * to Safe to clean, and its 80-second scan was a small "Scanning…" in a row she was not on). One line: the working
+ * orb, the group and its estimated share, Mint's count of files read, then the bar.
+ */
+export function lookStripSVG(input: {
+  appearance: Appearance;
+  title: string;
+  estimate: number;
+  files?: number;
+  color: string;
+  turn?: number;
+}): { svg: string; height: number } {
+  const p = palette(input.appearance);
+  const w = PANE_WIDTH;
+  const fraction = Number.isFinite(input.estimate) ? Math.min(0.99, Math.max(0, input.estimate)) : 0;
+  const checked =
+    input.files !== undefined && Number.isSafeInteger(input.files) && input.files >= 0
+      ? `${input.files.toLocaleString("en-US")} checked`
+      : "estimated";
+  const line = `${input.title} · ${Math.floor(fraction * 100)}%`;
+  const height = 40;
+  return {
+    svg: `${svgOpen(w, height)}
+${orbSVG(7, 13, 14, 24, input.color, input.turn ?? 0.6)}
+${text(22, 18, fitText(line, w - 22 - monoWidth(checked, 10.5) - 12, 13, 500), p.secondary, 13, { weight: 500 })}
+${caption(w, 18, checked, p.tertiary, "end")}
+${dotMeter(0, 34, w, [{ bytes: Math.max(fraction, 0.005), color: input.color }], p, 1).svg}
+</svg>`,
+    height,
+  };
+}
+
 export type ListRow = {
   title: string;
   detail?: string;
@@ -685,17 +722,29 @@ export function listSVG(input: {
   rows: ListRow[];
   more?: string;
   whole?: WholePart[];
+  /**
+   * A run's share done, 0…1: the bar fills with it in place of the group's share of the whole (2026-11-23: the
+   * still bar under "Deleting · 0 of 104" read as a run that had stopped).
+   */
+  progress?: number;
 }): { svg: string; height: number } {
   const p = palette(input.appearance);
   const w = PANE_WIDTH;
   const color = input.color;
   let meter = "";
-  if (input.whole) {
+  const progress =
+    input.progress !== undefined && Number.isFinite(input.progress)
+      ? Math.min(1, Math.max(0, input.progress))
+      : undefined;
+  if (progress !== undefined) {
+    // At least one lit dot, so a run that has just started already shows where its bar is.
+    meter = dotMeter(0, 74, w, [{ bytes: Math.max(progress, 0.005), color }], p, 1).svg;
+  } else if (input.whole) {
     const lit = input.whole.filter((part) => part.lit).reduce((s, part) => s + Math.max(0, part.bytes), 0);
     const all = input.whole.reduce((s, part) => s + Math.max(0, part.bytes), 0);
     meter = dotMeter(0, 74, w, [{ bytes: lit, color }], p, all).svg;
   }
-  const top = input.whole ? 108 : 90;
+  const top = input.whole || progress !== undefined ? 108 : 90;
   const step = 26;
   const rows = input.rows
     .map((row, index) => {
@@ -745,9 +794,10 @@ export type TrendPoint = { at: number; bytes: number | null };
 
 /**
  * One thing's size over time: its size now, how much it moved in the window,
- * then the island's halftone as a line: one lit dot per moment at its size,
- * in full ink, the window's in the colour, on the unlit grid. A moment Mint
- * did not record is an empty column, never zero.
+ * then a line over every recorded moment with the window shaded, the way the
+ * 2026-09-30 Store picture drew it. Yukun, 2026-11-12, on the dot column that
+ * replaced it on 10-24: "非常牵强"; a line shows the trend at a glance. A moment
+ * Mint did not record is a gap in the line, never zero.
  */
 export function trendSVG(input: {
   appearance: Appearance;
@@ -763,52 +813,71 @@ export function trendSVG(input: {
 }): { svg: string; height: number } {
   const p = palette(input.appearance);
   const w = PANE_WIDTH;
-  const top = 80;
-  const chartHeight = 132;
+  const top = 84;
+  const chartHeight = 150;
   const bottom = top + chartHeight;
   const known = input.points.filter((point) => point.bytes !== null) as Array<{ at: number; bytes: number }>;
+  const first = input.points[0]?.at ?? 0;
+  const last = input.points[input.points.length - 1]?.at ?? first + 1;
+  const span = Math.max(1, last - first);
   const max = Math.max(1, ...known.map((point) => point.bytes));
   const min = Math.min(max, ...known.map((point) => point.bytes));
   // Start the axis a little under the smallest value so a change reads as a change.
   const floor = Math.max(0, min - (max - min) * 0.35);
-  const columns = 60;
-  const values = columnValues(
-    input.points.map((point) => ({ at: point.at, value: point.bytes })),
-    columns,
-  );
-  const first = input.points[0]?.at ?? 0;
-  const last = input.points[input.points.length - 1]?.at ?? first;
-  const columnAt = (column: number) => first + ((last - first) * column) / Math.max(1, columns - 1);
-  const inWindow = (column: number) => input.windowStart === undefined || columnAt(column) >= input.windowStart;
-  const chart = halftone(
-    0,
-    top,
-    w,
-    chartHeight,
-    values,
-    18,
-    p,
-    (column) => (inWindow(column) ? input.color : p.primary),
-    floor,
-    true,
-  );
-  const windowColumn = values.findIndex((_, column) => inWindow(column));
-  const windowMark =
-    input.windowStart !== undefined && input.windowStart > first && input.windowLabel && windowColumn > 0
-      ? caption(
-          Math.min((windowColumn * w) / columns + 2, w - monoWidth(input.windowLabel, 10.5)),
-          top - 8,
-          input.windowLabel,
-          p.tertiary,
-        )
+  // 5 pt in from each side, so the line's ends and the last moment's dot are never cut.
+  const x = (at: number) => ((at - first) / span) * (w - 10) + 5;
+  const y = (bytes: number) => bottom - ((bytes - floor) / Math.max(1, max - floor)) * (chartHeight - 14);
+  const at = (point: { at: number; bytes: number }) => `${x(point.at).toFixed(1)} ${y(point.bytes).toFixed(1)}`;
+
+  // Each unbroken run of recorded moments is one line; a missing moment ends it.
+  const runs: Array<Array<{ at: number; bytes: number }>> = [];
+  let run: Array<{ at: number; bytes: number }> = [];
+  for (const point of input.points) {
+    if (point.bytes === null) {
+      if (run.length) runs.push(run);
+      run = [];
+    } else run.push({ at: point.at, bytes: point.bytes });
+  }
+  if (run.length) runs.push(run);
+
+  const lines = runs
+    .map((segment) => {
+      if (segment.length === 1) {
+        return `<circle cx="${x(segment[0].at).toFixed(1)}" cy="${y(segment[0].bytes).toFixed(1)}" r="2.2" fill="${input.color}"/>`;
+      }
+      const d = segment.map((point, index) => `${index ? "L" : "M"}${at(point)}`).join(" ");
+      const left = x(segment[0].at).toFixed(1);
+      const right = x(segment[segment.length - 1].at).toFixed(1);
+      return `<path d="${d} L${right} ${bottom} L${left} ${bottom} Z" fill="${p.primary}" fill-opacity="0.06"/><path d="${d}" fill="none" stroke="${input.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    })
+    .join("");
+  const end = known[known.length - 1];
+  const endDot = end
+    ? `<circle cx="${x(end.at).toFixed(1)}" cy="${y(end.bytes).toFixed(1)}" r="4" fill="${input.color}"/>`
+    : "";
+  const shadeLeft = input.windowStart !== undefined ? x(input.windowStart) : undefined;
+  const shade =
+    shadeLeft !== undefined && input.windowStart! > first
+      ? `<rect x="${shadeLeft.toFixed(1)}" y="${top - 6}" width="${(w - shadeLeft).toFixed(1)}" height="${chartHeight + 6}" rx="4" fill="${p.surface}"/>${
+          input.windowLabel
+            ? caption(
+                Math.min(shadeLeft + 6, w - monoWidth(input.windowLabel, 10.5)),
+                top + 8,
+                input.windowLabel,
+                p.tertiary,
+              )
+            : ""
+        }`
       : "";
   const height = bottom + 24;
   const svg = `${svgOpen(w, height)}
 ${hero(0, 30, input.value, p, 30)}
 <circle cx="1.7" cy="50" r="1.7" fill="${input.color}"/>${text(10, 54, input.change, p.secondary, 13)}
-${windowMark}
-${caption(0, top - 8, input.format(max), p.tertiary)}
-${chart}
+${shade}
+<line x1="0" y1="${bottom}" x2="${w}" y2="${bottom}" stroke="${p.hairline}"/>
+${caption(w, top - 12, input.format(max), p.tertiary, "end")}
+${lines}
+${endDot}
 ${caption(0, bottom + 18, input.startLabel, p.tertiary)}
 ${caption(w, bottom + 18, input.endLabel, p.tertiary, "end")}
 </svg>`;
