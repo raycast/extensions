@@ -5,7 +5,7 @@ A Raycast extension for macOS and Windows for managing all your local Git reposi
 ## Features
 
 ### Repository Management
-- **Project Discovery**: Automatically finds and lists all Git repositories in your configured directories
+- **Project Discovery**: Finds Git repositories, linked worktrees, and initialized submodules within the configured scanning depth
 - **Project Details**: View comprehensive information about each repository
 - **Quick Actions**: Open projects in your preferred editor, terminal, or browser
 - **Favorites**: Mark frequently used repositories as favorites for quick access

@@ -1,5 +1,9 @@
 # Repository Manager Changelog
 
+## [Git Worktrees and Submodules] - {PR_MERGE_DATE}
+
+- List linked Git worktrees and initialized submodules with their Git status and remote actions.
+
 ## [Windows Support] - 2026-11-27
 - Add native Windows support with platform-specific defaults and keyboard shortcuts.
 - Open Windows Terminal, PowerShell, and Command Prompt in the repository directory.
