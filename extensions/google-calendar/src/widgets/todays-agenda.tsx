@@ -5,9 +5,12 @@ import { useEffect } from "react";
 import {
   AgendaEvent,
   MAX_AGENDA_ITEMS,
+  collectCalendarResults,
+  createDeadline,
   dedupeAgendaEvents,
   formatAgendaTime,
   getAgendaItemId,
+  getErrorStatus,
   getMeetingUrl,
   isHappeningNow,
   selectTodaysAgenda,
@@ -38,10 +41,12 @@ async function loadAgenda(): Promise<Agenda | null> {
   const token = await getWidgetAccessToken();
   if (!token) return null;
 
+  // Widget runs time out after 30 seconds, so every request shares one shorter deadline.
+  const deadline = createDeadline(20_000);
   const { calendar } = createGoogleClients(token);
   const { calendars: calendarScope, showDeclined } = getPreferenceValues<Preferences.Widgets.TodaysAgenda>();
 
-  const calendarList = (await calendar.calendarList.list()).data.items ?? [];
+  const calendarList = (await calendar.calendarList.list({}, { timeout: deadline.remaining() })).data.items ?? [];
   const visible = calendarList.filter(
     (entry) => entry.id && (calendarScope === "primary" ? entry.primary : entry.selected),
   );
@@ -56,23 +61,23 @@ async function loadAgenda(): Promise<Agenda | null> {
 
   const results = await Promise.allSettled(
     targets.map(async (entry) => {
-      const response = await calendar.events.list({
-        calendarId: entry.id ?? "primary",
-        timeMin,
-        timeMax,
-        singleEvents: true,
-        orderBy: "startTime",
-        maxResults: 250,
-        eventTypes: [...SCHEDULE_EVENT_TYPES],
-      });
+      const response = await calendar.events.list(
+        {
+          calendarId: entry.id ?? "primary",
+          timeMin,
+          timeMax,
+          singleEvents: true,
+          orderBy: "startTime",
+          maxResults: 250,
+          eventTypes: [...SCHEDULE_EVENT_TYPES],
+        },
+        { timeout: deadline.remaining() },
+      );
       return (response.data.items ?? []).map((event) => ({ ...event, calendarId: entry.id ?? "primary" }));
     }),
   );
 
-  const loaded = results.flatMap((result) => (result.status === "fulfilled" ? result.value : []));
-  const failure = results.find((result) => result.status === "rejected");
-  // Show an error only when no calendar could be read.
-  if (loaded.length === 0 && failure?.status === "rejected") throw failure.reason;
+  const loaded = collectCalendarResults(results);
 
   const events = selectTodaysAgenda(dedupeAgendaEvents(loaded), now, { showDeclined }).slice(0, MAX_AGENDA_ITEMS);
 
@@ -121,8 +126,7 @@ export default function TodaysAgenda() {
   });
 
   const signedOut = !error && data === null;
-  const status = (error as { status?: number; code?: number; response?: { status?: number } } | undefined) ?? {};
-  const unauthorized = [status.status, status.code, status.response?.status].includes(401);
+  const unauthorized = getErrorStatus(error) === 401;
   const needsSignIn = signedOut || unauthorized;
 
   // Raycast keeps the widget running while its card is visible, so keep the agenda current and drop finished events.

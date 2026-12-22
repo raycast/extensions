@@ -42,7 +42,7 @@ export function isDeclinedBySelf(event: calendar_v3.Schema$Event) {
 
 /**
  * Events for today's agenda: on today's calendar day, not cancelled, not declined by the user, and not finished yet.
- * All-day events stay for the whole day. The input order is kept, with all-day events moved to the top.
+ * All-day events stay for the whole day and come first.
  */
 export function selectTodaysAgenda<T extends calendar_v3.Schema$Event>(
   events: T[],
@@ -71,9 +71,53 @@ export function selectTodaysAgenda<T extends calendar_v3.Schema$Event>(
   });
 
   return [
-    ...selected.filter((event) => isAllDayEvent(event)),
-    ...selected.filter((event) => !isAllDayEvent(event)).sort((a, b) => getEventStartTime(a) - getEventStartTime(b)),
+    ...selected.filter((event) => isAllDayEvent(event)).sort(compareAgendaEvents),
+    ...selected.filter((event) => !isAllDayEvent(event)).sort(compareAgendaEvents),
   ];
+}
+
+/** Orders events by start, then end, then title and ID, so events from several calendars always merge the same way. */
+export function compareAgendaEvents(a: calendar_v3.Schema$Event, b: calendar_v3.Schema$Event) {
+  return (
+    getEventStartTime(a) - getEventStartTime(b) ||
+    getEventEndTime(a) - getEventEndTime(b) ||
+    (a.summary ?? "").localeCompare(b.summary ?? "") ||
+    (a.id ?? "").localeCompare(b.id ?? "")
+  );
+}
+
+/** The HTTP status of a Google API error, if it has one. */
+export function getErrorStatus(error: unknown): number | undefined {
+  if (!error || typeof error !== "object") return undefined;
+  const value = error as { status?: unknown; code?: unknown; response?: { status?: unknown } };
+  for (const status of [value.response?.status, value.status, value.code]) {
+    if (typeof status === "number") return status;
+  }
+  return undefined;
+}
+
+/**
+ * Combines the results of loading several calendars. A calendar that no longer exists (404) is skipped. Any other
+ * failure is thrown, so the widget shows an error with Retry instead of an agenda that silently misses events.
+ */
+export function collectCalendarResults<T>(results: PromiseSettledResult<T[]>[]): T[] {
+  const failure = results.find(
+    (result): result is PromiseRejectedResult => result.status === "rejected" && getErrorStatus(result.reason) !== 404,
+  );
+  if (failure) throw failure.reason;
+  return results.flatMap((result) => (result.status === "fulfilled" ? result.value : []));
+}
+
+/** A shared deadline for one load, so every request gets only the time that's left. */
+export function createDeadline(totalMs: number, now = () => Date.now()) {
+  const end = now() + totalMs;
+  return {
+    remaining() {
+      const left = end - now();
+      if (left <= 0) throw new Error("Loading events timed out.");
+      return left;
+    },
+  };
 }
 
 /**
