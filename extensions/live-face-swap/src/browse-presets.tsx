@@ -1,4 +1,16 @@
-import { Action, ActionPanel, Color, Grid, Icon, Keyboard, open, showToast, Toast } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Alert,
+  Color,
+  confirmAlert,
+  Grid,
+  Icon,
+  Keyboard,
+  open,
+  showToast,
+  Toast,
+} from "@raycast/api";
 import { showFailureToast, useLocalStorage } from "@raycast/utils";
 import { useState } from "react";
 import { byIds, effects, presets, remember, search, toggle, workspaceURL, type Preset } from "./catalog";
@@ -80,6 +92,12 @@ export default function BrowsePresets() {
                 style={Action.Style.Destructive}
                 onAction={async () => {
                   try {
+                    const confirmed = await confirmAlert({
+                      title: "Clear Recently Opened?",
+                      message: "This removes all presets from Recently Opened. Your favorites will stay saved.",
+                      primaryAction: { title: "Clear History", style: Alert.ActionStyle.Destructive },
+                    });
+                    if (!confirmed) return;
                     await saveRecent([]);
                     await showToast({ style: Toast.Style.Success, title: "Recently Opened Cleared" });
                   } catch (error) {
