@@ -1,7 +1,8 @@
 import { getPreferenceValues, updateCommandMetadata } from "@raycast/api";
 import { getDataplane, dataplaneSummary } from "./api/surge";
-import { backgroundTtlMs, getStoredActiveTailnet, resolveSelfDevice } from "./api/tscli";
+import { backgroundTtlMs, resolveSelfDevice, resolveTailnetScope } from "./api/tscli";
 import { deviceLabel, deviceStateLabel, primaryIp, relTime } from "./lib/format";
+import { syncStatusWidgetSnapshot } from "./lib/widgetSync";
 
 /**
  * COMPARISON #7 — Status (🟡 API-side online state with LastSeen honesty, no
@@ -13,9 +14,11 @@ export default async function StatusCommand() {
   try {
     // manifest re-runs every 1m (platform tick); the pref-driven TTL decides whether
     // this tick actually calls the API (cache hit otherwise) — docs/REQUIREMENTS.md NFR-1
+    // tailnet = effective scope (override > stored > active profile; local config only)
+    // — the exact value the status widget uses in its own refresh, so synced cards match
     const [{ device }, tailnet, dp] = await Promise.all([
       resolveSelfDevice({ ttlMs: backgroundTtlMs() }),
-      getStoredActiveTailnet(),
+      resolveTailnetScope(),
       getDataplane(), // FR-B9: null unless opted in (zero probe when off) / degraded
     ]);
     const parts: string[] = [];
@@ -35,6 +38,10 @@ export default async function StatusCommand() {
     if (p.statusShowTailnetName !== false && tailnet) parts.push(tailnet);
     const stale = device?.online ? "" : device?.lastSeen ? ` · seen ${relTime(device.lastSeen)}` : "";
     await updateCommandMetadata({ subtitle: `${parts.join(" · ")}${stale}`.slice(0, 90) });
+    // command run = status-widget freshness signal; reuses this tick's already-resolved
+    // data (no second probe round). AWAITED: Raycast tears the no-view process down once
+    // this promise resolves — a detached write could be lost (review #35673 P1).
+    await syncStatusWidgetSnapshot(device, tailnet, dp);
   } catch (e) {
     const msg = e instanceof Error ? e.message.split("\n")[0] : String(e);
     await updateCommandMetadata({ subtitle: `⚠️ ${msg.slice(0, 80)}` });
