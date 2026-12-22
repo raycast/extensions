@@ -188,6 +188,13 @@ function normalizeNames(values?: StructuredEntity[]): string[] | undefined {
   return names?.length ? names : undefined;
 }
 
+function youtubeTrailer(href?: string) {
+  const id = href?.match(
+    /^(?:https?:)?\/\/(?:www\.)?youtube(?:-nocookie)?\.com\/embed\/([\w-]{11})(?:[?#]|$)/i,
+  )?.[1];
+  return id ? `https://www.youtube.com/watch?v=${id}` : undefined;
+}
+
 export function extractMovieDetails(
   html: string,
   url: string,
@@ -201,10 +208,12 @@ export function extractMovieDetails(
     runtime,
     director,
     directorDetailsPageUrl,
+    trailer,
     genres,
     reviews,
     releases,
   } = parse(html, {
+    trailer: { selector: ".trailer-link a[href]", value: "href" },
     title: { selector: "h1.headline-1.primaryname .name" },
     description: { selector: ".review.body-text", value: "innerHTML" },
     released: { selector: 'a[href^="/films/year/"]' },
@@ -296,6 +305,7 @@ export function extractMovieDetails(
     reviews,
     releases,
     posterUrl: structuredData?.image,
+    trailerUrl: youtubeTrailer(trailer),
     ratingHistogram: getRatingFromStructuredData(structuredData),
     languages: array(structuredData?.inLanguage),
     countries: normalizeNames(structuredData?.countryOfOrigin),

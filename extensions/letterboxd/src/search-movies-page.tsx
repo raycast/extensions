@@ -4,6 +4,11 @@ import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
 import { useCachedPromise, useCachedState } from "@raycast/utils";
 import { fetchMoviesByTitle } from "./letterboxd-api";
 import type { Movie } from "./types";
+import {
+  moviePreview,
+  TrailerAction,
+  usePreview,
+} from "./components/movie-preview";
 import MovieDetails from "./movie-details";
 import { STRINGS } from "./strings";
 
@@ -33,6 +38,9 @@ export default function SearchMoviesPage(
     },
   );
 
+  const [preview, setPreview] = useCachedState("show-movie-preview", false);
+  const [selectedId, select] = useState<string | null>(null);
+  const selected = data?.find(({ id }) => id === selectedId) ?? data?.[0];
   const trimmedQuery = searchQuery.trim();
   const recordRecentSearch = () => {
     if (!trimmedQuery) return;
@@ -53,6 +61,8 @@ export default function SearchMoviesPage(
       throttle
       searchBarPlaceholder={STRINGS.searchMoviesPlaceholder}
       onSearchTextChange={setSearch}
+      onSelectionChange={select}
+      isShowingDetail={preview && !!trimmedQuery && !!selected && !error}
       pagination={trimmedQuery ? pagination : undefined}
     >
       {!trimmedQuery ? (
@@ -106,7 +116,14 @@ export default function SearchMoviesPage(
         />
       ) : (
         data?.map((movie) => (
-          <MovieItem key={movie.id} movie={movie} onOpen={recordRecentSearch} />
+          <MovieItem
+            key={movie.id}
+            movie={movie}
+            onOpen={recordRecentSearch}
+            preview={preview}
+            selected={selected === movie}
+            togglePreview={() => setPreview(!preview)}
+          />
         ))
       )}
     </List>
@@ -116,6 +133,9 @@ export default function SearchMoviesPage(
 interface MovieItemProps {
   movie: Movie;
   onOpen: () => void;
+  preview: boolean;
+  selected: boolean;
+  togglePreview: () => void;
 }
 
 function getAccessories(movie: Movie): List.Item.Accessory[] {
@@ -143,14 +163,22 @@ function getMarkdownLink(movie: Movie): string {
   return `[${movie.title}${year}](${movie.links.letterboxd})`;
 }
 
-function MovieItem({ movie, onOpen }: MovieItemProps) {
+function MovieItem({
+  movie,
+  onOpen,
+  preview,
+  selected,
+  togglePreview,
+}: MovieItemProps) {
+  const details = usePreview(movie.detailsPage, preview && selected);
   return (
     <List.Item
       title={movie.title}
       subtitle={movie.released}
       id={movie.id}
       keywords={movie.genres}
-      accessories={getAccessories(movie)}
+      detail={preview && selected ? moviePreview(movie, details) : undefined}
+      accessories={preview ? undefined : getAccessories(movie)}
       icon={movie.thumbnail ? { source: movie.thumbnail } : Icon.FilmStrip}
       actions={
         <ActionPanel>
@@ -160,6 +188,12 @@ function MovieItem({ movie, onOpen }: MovieItemProps) {
             target={<MovieDetails movie={movie} />}
             onPush={onOpen}
           />
+          <Action
+            title={preview ? "Hide Preview" : "Show Preview"}
+            icon={Icon.Sidebar}
+            onAction={togglePreview}
+          />
+          {preview && <TrailerAction url={details?.trailerUrl} />}
           <Action.OpenInBrowser
             title="Open in Letterboxd"
             url={movie.links.letterboxd}

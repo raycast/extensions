@@ -1,3 +1,4 @@
+import { TrailerAction } from "./components/movie-preview";
 import React from "react";
 import { useCachedPromise } from "@raycast/utils";
 import { fetchMovieDetails } from "./letterboxd-api";
@@ -53,6 +54,7 @@ export default function MovieDetails(props: MovieDetailsProps) {
             title="Open in Letterboxd"
             url={movie.links.letterboxd}
           />
+          <TrailerAction url={details?.trailerUrl} />
           {movie.links.imdb ? (
             <Action.OpenInBrowser title="Open in IMDb" url={movie.links.imdb} />
           ) : null}

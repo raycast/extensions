@@ -81,3 +81,33 @@ describe("Letterboxd movie details", () => {
     );
   });
 });
+
+describe("Movie trailers", () => {
+  function trailer(href: string) {
+    return extractMovieDetails(
+      `<a href="https://youtube.com/embed/AAAAAAAAAAA">Review</a><p class="trailer-link js-watch-panel-trailer"><a href="${href}">Trailer</a></p>`,
+      "https://letterboxd.com/film/dune-2021/",
+      "/film/dune-2021/",
+    ).trailerUrl;
+  }
+  it("opens the film's embedded trailer without tracking parameters", () => {
+    assert.equal(
+      trailer(
+        "//www.youtube-nocookie.com/embed/Cltyas8Lt2A?rel=0&amp;wmode=transparent",
+      ),
+      "https://www.youtube.com/watch?v=Cltyas8Lt2A",
+    );
+    assert.equal(
+      trailer("https://youtube.com/embed/a_b-C123456"),
+      "https://www.youtube.com/watch?v=a_b-C123456",
+    );
+  });
+  it("omits untrusted hosts and invalid IDs", () => {
+    for (const href of [
+      "https://youtube.com.example.org/embed/Cltyas8Lt2A",
+      "//youtube.com/embed/short",
+      "javascript:alert(1)",
+    ])
+      assert.equal(trailer(href), undefined);
+  });
+});

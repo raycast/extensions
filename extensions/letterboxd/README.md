@@ -18,7 +18,7 @@ Letterboxd is a Raycast extension that searches Letterboxd's public movie catalo
 - Open the film on Letterboxd, IMDb, or TMDB, or copy the title, URL, or Markdown link
 - Mention `@letterboxd` in Raycast AI to search or fetch public movie details
 
-No Letterboxd account is required. The extension only reads public pages and cannot access or change watchlists, diaries, ratings, reviews, or lists.
+Search works without an account. The extension reads public data only. To log a watch, choose **Open in Letterboxd** and then **Review or log** in your signed-in browser.
 
 ## Commands
 
@@ -33,6 +33,16 @@ An empty search shows your last 8 queries so you can run them again. Opening a r
 | Show Details                     | Opens the movie details view                               |
 | Open in Letterboxd / IMDb / TMDB | Opens the film on that site                                |
 | Copy Title / URL / Markdown Link | Copies the title, Letterboxd URL, or `[Title (Year)](url)` |
+
+Choose **Show Preview** in the actions menu to browse posters, ratings, cast and synopses alongside search results. **Hide Preview** returns to the compact list. Raycast remembers your choice. **Watch Trailer** opens YouTube when the selected preview or details page includes a supported trailer.
+
+### View Diary and Recent Watches
+
+1. Run **View Diary** and choose **Set Letterboxd Username**. Enter a public username or profile URL.
+2. Filter recent watches by title or year. Open an entry to read the review, or choose **Open Full Diary** for older watches.
+3. In **Manage Widgets**, add **Recent Watches** to Root Search. The widget shows up to ten watches and refreshes every 30 minutes in the background.
+
+The command and widget use the profile’s public RSS feed. It may lag behind the website and only includes recent activity. Ratings here are the member’s own. Anyone who sees your Root Search can see the displayed watches. Clear the username to stop loading the feed.
 
 ## Raycast AI
 
