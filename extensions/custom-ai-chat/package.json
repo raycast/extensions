@@ -48,7 +48,7 @@
         {
           "name": "language",
           "type": "text",
-          "placeholder": "Target language (optional, empty uses settings)",
+          "placeholder": "Target Language (Optional, Empty Uses Settings)",
           "required": false
         }
       ]
@@ -62,7 +62,7 @@
         {
           "name": "language",
           "type": "text",
-          "placeholder": "Target language (optional, empty uses settings)",
+          "placeholder": "Target Language (Optional, Empty Uses Settings)",
           "required": false
         }
       ]
