@@ -1,5 +1,10 @@
 # Model Context Protocol Registry Changelog
 
+## [Add FinQuest US Stock and FinQuest Korea Stock MCP Servers] - 2026-12-22
+
+- Add FinQuest US Stock to the official registry: US stock and ETF financial statements, segment revenue, valuation, dividends, daily closing prices and ETF holdings. Hosted Streamable HTTP server at https://mcp.finquest.space/public/us/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add FinQuest Korea Stock to the official registry: DART financial statements and disclosures, stated reasons for earnings changes, daily closing prices and corporate bonds for KOSPI and KOSDAQ companies. Hosted Streamable HTTP server at https://mcp.finquest.space/public/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Gradually AI Benchmarks MCP Server] - 2026-12-22
 
 - Add Gradually AI Benchmarks to the official registry: compare AI models in the Gradually Meta-Score and the GraduallyBench tests. Raycast connects directly over HTTP without an account or API key. Other clients use the `mcp-remote` fallback.
