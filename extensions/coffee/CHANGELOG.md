@@ -1,6 +1,6 @@
 # Coffee Changelog
 
-## [Battery Limit and start on power adapter] - {PR_MERGE_DATE}
+## [Battery Limit and start on power adapter] - 2026-12-22
 
 - Add the **Battery Limit** preference (macOS). Coffee stops its session when the battery falls below the chosen level and doesn't start one below it ([#16504](https://github.com/raycast/extensions/issues/16504)).
 - Add **Ignore Battery Limit on power adapter**, so the limit doesn't apply while the power adapter is connected.
