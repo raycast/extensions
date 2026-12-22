@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "posthuman",
+    title: "Posthuman",
+    description:
+      "A social media scheduler you share with your AI assistant: it checks a post against each network's rules, schedules, moves or cancels it, and reads how recent posts did on networks that share those numbers, on one calendar you can see and edit until a post goes out. Works with X, Bluesky, Mastodon, Threads, LinkedIn profiles, YouTube, Telegram, Discord, Slack, Tumblr, Nostr, Lemmy and Buttondown newsletters. You choose which accounts it may use, how many posts a day, and whether its posts wait for your OK. Official server run by Posthuman (Wilcodes LLC). Hosted Streamable HTTP server at https://justposthuman.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration), no API key in the configuration. A Posthuman account is required; the free plan has 2 accounts and 20 posts a month on every network except X.",
+    icon: "https://justposthuman.com/icon-512.png",
+    homepage: "https://justposthuman.com/with/raycast",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://justposthuman.com/api/mcp"],
+    },
+    remoteUrl: "https://justposthuman.com/api/mcp",
+  },
+  {
     name: "plunko",
     title: "Plunko",
     description:
