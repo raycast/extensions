@@ -1,5 +1,14 @@
-import { Clipboard, LaunchType, getPreferenceValues, launchCommand, showHUD, Toast } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import {
+  Clipboard,
+  LaunchType,
+  getPreferenceValues,
+  launchCommand,
+  open,
+  showHUD,
+  showInFinder,
+  Toast,
+} from "@raycast/api";
+import { runAppleScript, showFailureToast } from "@raycast/utils";
 import { formatDuration, intervalToDuration } from "date-fns";
 import { Format, Video } from "./types.js";
 import { existsSync } from "fs";
@@ -22,7 +31,10 @@ import { execa } from "execa";
 export const isWindows = process.platform === "win32";
 export const isMac = process.platform === "darwin";
 
-export async function launchVideoDownloaderCommand(name: "index", context?: { url: string }): Promise<void> {
+export async function launchVideoDownloaderCommand(
+  name: "index" | "download-batch" | "downloads",
+  context?: { url: string } | { batchId: string },
+): Promise<void> {
   try {
     await launchCommand({ name, type: LaunchType.UserInitiated, context });
   } catch (error) {
@@ -31,6 +43,32 @@ export async function launchVideoDownloaderCommand(name: "index", context?: { ur
       primaryAction: copyToClipboardAction("Copy Error", error instanceof Error ? error.message : String(error)),
     });
   }
+}
+
+const NS_EVENT_MODIFIER_FLAG_OPTION = 1 << 19;
+
+// A widget isn't told how it was clicked, so this asks macOS whether Option is
+// down. It answers in well under the time a key is held for a click.
+async function isOptionKeyDown(): Promise<boolean> {
+  if (!isMac) return false;
+  try {
+    const flags = await runAppleScript('ObjC.import("AppKit"); Number($.NSEvent.modifierFlags)', {
+      language: "JavaScript",
+      timeout: 1000,
+    });
+    return (Number(flags) & NS_EVENT_MODIFIER_FLAG_OPTION) !== 0;
+  } catch {
+    return false;
+  }
+}
+
+// Opens a finished download's file from a widget, or shows it in Finder on an
+// Option-click. The card can be older than a move or a delete; Download History
+// then says what happened to the file.
+export async function openDownloadedFile(file: string): Promise<void> {
+  if (!existsSync(file)) await launchVideoDownloaderCommand("downloads");
+  else if (await isOptionKeyDown()) await showInFinder(file);
+  else await open(file);
 }
 
 // A downloaded file path is reported by yt-dlp's `--print after_move:filepath`
