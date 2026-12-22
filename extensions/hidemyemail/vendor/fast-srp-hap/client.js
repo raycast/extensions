@@ -236,6 +236,11 @@ function equal(buf1, buf2) {
     return buf1.toString("hex") === buf2.toString("hex");
 }
 class SrpClient {
+    // Apple needs the public value before it returns the salt for the constructor.
+    static publicKey(params, secret) {
+        return getA(params, new BigInteger(secret));
+    }
+
     /**
      * Create an SRP client.
      *
