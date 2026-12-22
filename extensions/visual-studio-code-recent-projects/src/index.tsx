@@ -55,7 +55,7 @@ import {
 import { Shortcut } from "./lib/shortcuts";
 import { getEditorApplication, openUrlInEditor } from "./utils/editor";
 import { execFilePromise } from "./utils/exec";
-import { getGitBranch } from "./utils/git";
+import { getCachedGitBranch, getGitBranch } from "./utils/git";
 import { OpenInShell } from "./lib/actions";
 
 export default function Command() {
@@ -226,6 +226,7 @@ function LocalItem(
   const prettyPath = tildify(path);
   const subtitle = dirname(prettyPath);
   const keywords = path.split("/");
+  const branchDirectory = isFolderEntry(props.entry) ? path : dirname(path);
   const [gitBranch, setGitBranch] = useState<string | null>(null);
   // Stagger branch lookups down the list so dozens of git resolutions don't
   // land at once and stall the action panel until they all settle. Top items
@@ -238,32 +239,21 @@ function LocalItem(
   });
 
   useEffect(() => {
+    if (!showGitBranch) return;
+    const cached = getCachedGitBranch(branchDirectory);
+    setGitBranch(cached ?? null);
+    if (cached !== undefined) return;
+
     let mounted = true;
-
-    async function fetchGitBranch() {
-      try {
-        const branch = await getGitBranch(path);
-        if (mounted) {
-          setGitBranch(branch);
-        }
-      } catch {
-        // Silently handle errors - they're already handled in getGitBranch
-      }
-    }
-
-    if (showGitBranch) {
-      // Defer past first paint so the list (and Ctrl+K) stays responsive
-      // while git processes resolve.
-      const timer = setTimeout(fetchGitBranch, fetchDelay);
-      return () => {
-        mounted = false;
-        clearTimeout(timer);
-      };
-    }
+    const timer = setTimeout(async () => {
+      const branch = await getGitBranch(path);
+      if (mounted) setGitBranch(branch);
+    }, fetchDelay);
     return () => {
       mounted = false;
+      clearTimeout(timer);
     };
-  }, [path, name, fetchDelay]);
+  }, [path, branchDirectory, fetchDelay]);
 
   const getTitle = (revert = false) => {
     return `Open in ${build} ${closeOtherWindows !== revert ? "and Close Other" : ""}`;

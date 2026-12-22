@@ -25,7 +25,7 @@ The action menu also opens Activity Monitor and reveals an app in Finder. Activi
 
 ## Widget
 
-**Top Network Apps** lists the apps using more than 1 KB/s, busiest first, with their combined rate. It takes a fresh one-second sample every five minutes in the background and whenever the card is shown. Press **↵** to open Network Hogs, or use Reload for a new sample. It follows the rate units and system daemon preferences, and adds the upload rate when the menu-bar upload preference is on.
+**Top Network Apps** lists the apps using more than 1 KB/s, busiest first, with their combined rate. It takes a fresh one-second sample every five minutes in the background, and keeps sampling a few seconds apart while the card is on screen. Press **↵** to open Network Hogs, or use Reload for a new sample. Hover a rate to see download and upload separately. It follows the rate units and system daemon preferences.
 
 ## Preferences
 

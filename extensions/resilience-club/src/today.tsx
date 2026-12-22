@@ -46,7 +46,7 @@ function Today() {
   const todayTasks = tasks.filter((task) => task.deadline === dayKey);
   const ownTaskLists = data?.taskLists ?? [];
   const taskLists = new Map(ownTaskLists.map((taskList) => [taskList.id, taskList]));
-  const pendingHabitsCount = habits.length - completedHabitsCount;
+  const pendingHabitsCount = data?.isResting ? 0 : habits.length - completedHabitsCount;
   const pendingTasksCount = tasks.filter((task) => !task.completedAt).length;
 
   useEffect(() => {
