@@ -10,6 +10,7 @@ import {
   Toast,
 } from "@raycast/api";
 import { OAuthService, showFailureToast } from "@raycast/utils";
+import { useRef } from "react";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
@@ -186,6 +187,18 @@ export async function run(failure: string, work: () => Promise<string>, appOnly 
 export const day = (s: string) => new Date(`${s}T00:00`);
 
 /** Shows progress in a toast while a change runs, then refreshes the menu bar. Throws nothing. */
+/** Keeps a form from saving twice: a second submit is ignored unless the first one failed. */
+export function useOnce() {
+  const busy = useRef(false);
+  return async (work: () => Promise<boolean>) => {
+    if (busy.current) return false;
+    busy.current = true;
+    const ok = await work();
+    if (!ok) busy.current = false;
+    return ok;
+  };
+}
+
 export async function act(title: string, work: () => Promise<unknown>, done: string) {
   const toast = await showToast({ style: Toast.Style.Animated, title });
   try {

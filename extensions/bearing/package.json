@@ -107,7 +107,7 @@
         {
           "name": "title",
           "type": "text",
-          "placeholder": "One thing",
+          "placeholder": "One Thing",
           "required": true
         }
       ]
@@ -393,6 +393,43 @@
                 "id": "t1",
                 "minutes": 60
               }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@bearing what's my one thing today?",
+        "mocks": {
+          "get-rituals": {
+            "one_thing": {
+              "title": "Essay draft",
+              "done": false
+            }
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-rituals"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@bearing make the essay draft my one thing for today",
+        "mocks": {
+          "get-rituals": {
+            "one_thing": {
+              "title": "Essay draft",
+              "done": false
+            }
+          },
+          "set-one-thing": "One thing set: Essay draft"
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "set-one-thing"
             }
           }
         ]

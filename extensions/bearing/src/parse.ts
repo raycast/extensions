@@ -12,8 +12,11 @@ export type Parsed = {
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
-// Words that come before a date or a class and mean nothing without it.
-const LEAD = String.raw`(?:due|by|on|before|until|till|for|in|at|@|#)`;
+// Words right before a date that mean nothing without it: "essay due by", "report on the". They go only when the date does.
+const LEAD = /(?:\s(?:due|by|on|before|until|till|for|at|@))*(?:\s(?:due|by|on|before|until|till|for)\s+the)?\s*$/i;
+// A real repeat ("every Monday", "gym daily at 6"), not "every slide" or "weekly report".
+const REPEAT =
+  /\bevery\s+(?:(?:other|second|\d+(?:st|nd|rd|th)?)\s+)?(?:(?:day|weekday|week|month|year|morning|afternoon|evening|night|hour)s?|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:rs(?:day)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)\b|\brepeat(?:s|ing)?\s+(?:daily|weekly|monthly|yearly)\b|\b(?:daily|weekly|monthly|yearly|weekdays)(?=\s*(?:(?:at|on)\s.*|\d.*)?$)/i;
 // Month and day names that are also ordinary words. They count as dates only after a word like "on" or "due".
 const VAGUE = /^(may|march|sun|sat|wed|mon|second|now|today's)$/i;
 
@@ -22,6 +25,8 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
   let text = ` ${raw.trim()} `;
   const out: Parsed = { title: raw.trim() };
   const cut = (m: RegExpMatchArray) => (text = text.slice(0, m.index) + " " + text.slice(m.index! + m[0].length));
+  const cutDate = (at: number, length: number) =>
+    (text = text.slice(0, at).replace(LEAD, "") + " " + text.slice(at + length));
 
   // Priority, on Bearing's scale: 4 urgent … 1 normal. "p1" is the most urgent, as in Todoist.
   const prio: [RegExp, (m: RegExpMatchArray) => number][] = [
@@ -82,10 +87,15 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
   }
 
   // Dates. A repeat ("every Monday") is left in the title for the Mac app, which repeats tasks; the cloud keeps it as text.
-  if (!/\bevery\b|\b(?:daily|weekly|monthly|yearly|weekdays)\b/i.test(text)) {
+  if (!REPEAT.test(text)) {
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const plus = (d: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + d);
     const ahead = (wd: number) => plus((wd - today.getDay() + 7) % 7);
+    // The next month that has this day: "the 31st" in February is 31 March.
+    const nth = (day: number) =>
+      [0, 1, 2]
+        .map((i) => new Date(today.getFullYear(), today.getMonth() + i, day))
+        .find((d) => d.getDate() === day && d >= today)!;
     const own: [RegExp, (m: RegExpMatchArray) => Date][] = [
       [/\s(?:eod|end of (?:the )?day|tonight)(?=[\s,.;!?])/i, () => today],
       [/\s(?:eow|end of (?:the )?week)(?=[\s,.;!?])/i, () => ahead(5)],
@@ -96,18 +106,16 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
       [/\snext month(?=[\s,.;!?])/i, () => new Date(today.getFullYear(), today.getMonth() + 1, 1)],
       [/\s(?:tmrw|tmr|tmw|2moro)(?=[\s,.;!?])/i, () => plus(1)],
       [
-        /\s(?:on )?the (\d{1,2})(?:st|nd|rd|th)(?=[\s,.;!?])/i,
-        (m) => {
-          const d = new Date(today.getFullYear(), today.getMonth(), Number(m[1]));
-          return d < today ? new Date(today.getFullYear(), today.getMonth() + 1, Number(m[1])) : d;
-        },
+        // Only as a date: "due the 5th at 9am", not "the 2nd draft" or "the 15th of June", which chrono reads.
+        /\s(?:on|due|by|before|until|till)\s+the\s+(3[01]|[12]\d|[1-9])(?:st|nd|rd|th)(?=\s*(?:$|[,.;!?#@]|(?:at|by|for|in|with|from|before|after|and)\s|\d{1,2}(?::\d\d|\s*[ap]m)|noon\b))/i,
+        (m) => nth(Number(m[1])),
       ],
     ];
     for (const [re, date] of own) {
       const m = text.match(re);
       if (m) {
         out.due = date(m);
-        cut(m);
+        cutDate(m.index!, m[0].length);
         break;
       }
     }
@@ -134,15 +142,10 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
       out.due = new Date(d.getFullYear(), d.getMonth(), d.getDate());
     }
     for (const r of [...new Set([on, at])].filter((r) => r !== undefined).sort((x, y) => y.index - x.index))
-      text = text.slice(0, r.index) + " " + text.slice(r.index + r.text.length);
+      cutDate(r.index, r.text.length);
   }
 
-  // Connectors left dangling once their date or class is gone: "essay due" → "essay".
-  const title = text
-    .replace(new RegExp(String.raw`\s${LEAD}(?=\s*$)`, "i"), " ")
-    .replace(new RegExp(String.raw`\s${LEAD}\s+(?=${LEAD}\s)`, "gi"), " ")
-    .replace(/\s+/g, " ")
-    .replace(/^[\s,;:–—-]+|[\s,;:–—-]+$/g, "");
+  const title = text.replace(/\s+/g, " ").replace(/^[\s,;:–—-]+|[\s,;:–—-]+$/g, "");
   out.title = title || raw.trim();
   return out;
 }
@@ -150,7 +153,7 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
 /** add_task arguments for typed text, read against this account's classes and projects. */
 export async function addParsed(text: string): Promise<Record<string, unknown>> {
   const { read, key } = await import("./bearing");
-  const places = await read<Overview>("get_overview").catch(() => undefined);
+  const places = await read<Overview>("get_overview"); // if this fails, nothing is saved: "#bio" must not vanish unnoticed
   const p = parse(text, places);
   return {
     title: p.title,

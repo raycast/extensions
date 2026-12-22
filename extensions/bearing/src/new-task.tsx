@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Form, Icon, popToRoot, useNavigation } from "@raycast/api";
 import { useCachedPromise, useForm } from "@raycast/utils";
-import { act, call, dueAt, key, priorities, read, Task, timeOf } from "./bearing";
+import { act, call, dueAt, key, priorities, read, Task, timeOf, useOnce } from "./bearing";
 import { addParsed, Overview } from "./parse";
 
 type Values = { title: string; area: string; due: Date | null; priority: string; notes: string };
@@ -8,6 +8,7 @@ type Values = { title: string; area: string; due: Date | null; priority: string;
 /** Adds a task, or changes one when `task` is given. */
 export function TaskForm({ task, onSaved }: { task?: Task; onSaved?: () => void }) {
   const { pop } = useNavigation();
+  const once = useOnce();
   const { data, isLoading } = useCachedPromise(() => read<Overview>("get_overview"));
   const { handleSubmit, itemProps } = useForm<Values>({
     initialValues: {
@@ -28,11 +29,13 @@ export function TaskForm({ task, onSaved }: { task?: Task; onSaved?: () => void 
         ...((v.notes ?? "").trim() ? { notes: (v.notes ?? "").trim() } : {}), // the Notes field only shows for new tasks
       };
       const ok = task
-        ? await act("Saving", () => call("update_task", { id: task.id, ...args }), "Saved")
-        : await act(
-            "Adding",
-            async () => call("add_task", v.area || v.due ? args : { ...args, ...(await addParsed(args.title)) }),
-            `Added ${args.title}`,
+        ? await once(() => act("Saving", () => call("update_task", { id: task.id, ...args }), "Saved"))
+        : await once(() =>
+            act(
+              "Adding",
+              async () => call("add_task", v.area || v.due ? args : { ...args, ...(await addParsed(args.title)) }),
+              `Added ${args.title}`,
+            ),
           );
       if (!ok) return;
       onSaved?.();

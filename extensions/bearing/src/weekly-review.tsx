@@ -1,10 +1,11 @@
 import { Action, ActionPanel, Form, popToRoot, showToast, Toast } from "@raycast/api";
-import { act, call } from "./bearing";
+import { act, call, useOnce } from "./bearing";
 
 type Values = { wins: string; improve: string; one: string; two: string; three: string };
 const lines = (s: string) => s.split("\n").filter((x) => x.trim());
 
 export default function WeeklyReview() {
+  const once = useOnce();
   const save = async (v: Values) => {
     const args = {
       wins: lines(v.wins),
@@ -15,7 +16,7 @@ export default function WeeklyReview() {
       await showToast({ style: Toast.Style.Failure, title: "Write at least one line first" });
       return;
     }
-    if (await act("Saving", () => call("save_week_review", args), "Review saved")) await popToRoot();
+    if (await once(() => act("Saving", () => call("save_week_review", args), "Review saved"))) await popToRoot();
   };
   return (
     <Form
