@@ -1,26 +1,16 @@
-import { existsSync, readFileSync } from 'fs'
 import { Icon, Image } from '@raycast/api'
-import { getDisplayPath, resolveUserPath } from './platform'
 import path from 'path'
 import gitConfigParser from 'parse-git-config'
-// Removed parse-github-url to avoid deprecation warnings
-// import gh = require('parse-github-url')
 import { getColorForPrimaryDirectory, preferences } from './helpers'
 import { Directory } from './components/DirectoriesDropdown'
 import { DevelopmentCommandApp } from './components/StartDevelopment'
+import { ProjectKind, readFileIfExists } from './git-layout'
+import { getDisplayPath, resolveUserPath } from './platform'
+import { parseProjectConfig, ProjectConfig } from './project-config'
+import type { DiscoveredRepository } from './scanner'
 
-export interface ProjectConfig {
-    name?: string
-    description?: string
-    urls?: {
-        [key: string]: string
-    }
-    dynamicUrlElements?: { key: string; value: string }[]
-    developmentCommand?: {
-        apps?: DevelopmentCommandApp[]
-        urls?: string[]
-    }
-}
+export type { ProjectKind } from './git-layout'
+export type { ProjectConfig } from './project-config'
 
 export interface Repo {
     name: string
@@ -45,6 +35,12 @@ export interface GitHealth {
 
 interface Remote {
     url: string
+}
+
+export interface ParentRepository {
+    name: string
+    fullPath: string
+    displayPath: string
 }
 
 export type ProjectList = Project[]
@@ -80,67 +76,61 @@ export class Project {
     configPath = ''
     legacyConfigPath = ''
     hasLegacyConfig = false
-    hasConfig = false
+    hasConfigFile = false
     config: ProjectConfig = {}
     gitRemotes: Repo[] = []
-    gitHealth: GitHealth | null = null
     isFavorite = false
     tags: string[] = []
     lastOpenedAt: string | null = null
+    kind: ProjectKind = 'repository'
+    // The main repository of a worktree, or the superproject of a submodule.
+    parentRepository: ParentRepository | null = null
 
-    constructor(cachedProject?: Project, projectPath?: string) {
-        if (cachedProject) {
-            Object.assign(this, cachedProject)
-            return
-        }
-
-        if (!projectPath) {
-            throw new Error('Project path is required')
-        }
-
-        this.initializeProject(projectPath)
-    }
-
-    private initializeProject(projectPath: string): void {
-        this.fullPath = resolveUserPath(projectPath)
-        this.displayPath = getDisplayPath(this.fullPath)
-        this.pathParts = this.fullPath.split(path.sep).filter(Boolean)
-        this.name = this.pathParts.at(-1) || ''
-
-        this.setPrimaryDirectory()
-        this.setConfiguration()
-        this.gitRemotes = parseGitRemotes(this.fullPath)
-    }
-
-    private setPrimaryDirectory(): void {
-        const parentDirName = this.pathParts.at(-2) || ''
-        const color = getColorForPrimaryDirectory(parentDirName)
-
-        this.primaryDirectory = {
-            name: parentDirName,
-            icon: { source: Icon.HardDrive, tintColor: color },
-            color: color,
+    /**
+     * Hydrates a project from plain data (e.g. a cached or cloned project).
+     * Use `Project.fromRepository` to build a project by reading it from disk.
+     */
+    constructor(data?: Partial<Project>) {
+        if (data) {
+            Object.assign(this, data)
         }
     }
 
-    private setConfiguration(): void {
+    static async fromRepository({ fullPath, layout, groupPath }: DiscoveredRepository): Promise<Project> {
+        const project = new Project()
+        project.fullPath = resolveUserPath(fullPath)
+        project.displayPath = getDisplayPath(project.fullPath)
+        project.pathParts = project.fullPath.split(path.sep).filter(Boolean)
+        project.name = project.pathParts.at(-1) || ''
+        project.primaryDirectory = getPrimaryDirectory(groupPath)
+        project.kind = layout.kind
+
+        if (layout.parentPath) {
+            project.parentRepository = { name: path.basename(layout.parentPath), fullPath: layout.parentPath, displayPath: getDisplayPath(layout.parentPath) }
+        }
+
+        const [gitRemotes] = await Promise.all([parseGitRemotes(path.join(layout.commonDir, 'config')), project.loadConfiguration()])
+        project.gitRemotes = gitRemotes
+
+        return project
+    }
+
+    private async loadConfiguration(): Promise<void> {
         const configDir = path.join(this.fullPath, '.raycast')
         const preferredConfigPath = path.join(configDir, 'repository-manager.json')
         const legacyConfigPath = path.join(configDir, 'project-manager.json')
+        const [preferredContent, legacyContent] = await Promise.all([readFileIfExists(preferredConfigPath), readFileIfExists(legacyConfigPath)])
 
         this.configPath = preferredConfigPath
         this.legacyConfigPath = legacyConfigPath
+        this.hasLegacyConfig = preferredContent === null && legacyContent !== null
+        this.hasConfigFile = preferredContent !== null || legacyContent !== null
 
-        if (!existsSync(preferredConfigPath) && existsSync(legacyConfigPath)) {
+        if (this.hasLegacyConfig) {
             this.configPath = legacyConfigPath
-            this.hasLegacyConfig = true
         }
 
-        this.config = getProjectConfig(this.fullPath)
-
-        if (Object.keys(this.config).length > 0) {
-            this.hasConfig = true
-        }
+        this.config = parseProjectConfig(preferredContent ?? legacyContent, this.configPath)
 
         if (this.config.name) {
             this.name = this.config.name
@@ -150,12 +140,15 @@ export class Project {
             this.description = this.config.description
         }
 
-        if (!this.config.urls) {
-            this.config.urls = {}
-        }
-
         this.config.urls = getProjectCompiledUrls(this)
     }
+}
+
+function getPrimaryDirectory(repositoryPath: string): Directory {
+    const name = path.basename(path.dirname(repositoryPath))
+    const color = getColorForPrimaryDirectory(name)
+
+    return { name, icon: { source: Icon.HardDrive, tintColor: color }, color }
 }
 
 interface ParsedGitUrl {
@@ -240,21 +233,18 @@ function parseGitUrl(url: string): ParsedGitUrl {
     return { host: null, repo: null, protocol: null, path: null }
 }
 
-function parseGitRemotes(fullPath: string): Repo[] {
+async function parseGitRemotes(gitConfigPath: string): Promise<Repo[]> {
     try {
-        const gitConfigPath = path.join(fullPath, '.git', 'config')
-
-        if (!existsSync(gitConfigPath)) {
+        if ((await readFileIfExists(gitConfigPath)) === null) {
             return []
         }
 
-        const gitConfig = gitConfigParser.sync({
-            cwd: fullPath,
-            path: '.git/config',
+        const gitConfig = await gitConfigParser.promise({
+            path: gitConfigPath,
             expandKeys: true,
         })
 
-        if (!gitConfig.remote) {
+        if (!gitConfig?.remote) {
             return []
         }
 
@@ -290,7 +280,7 @@ function parseGitRemotes(fullPath: string): Repo[] {
 
         return repos
     } catch (error) {
-        console.error(`Failed to parse git remotes for ${fullPath}:`, error)
+        console.error(`Failed to parse git remotes from ${gitConfigPath}:`, error)
         return []
     }
 }
@@ -333,30 +323,6 @@ function buildRepositoryUrl(parsed: ParsedGitUrl): string {
 function getHostDisplayName(host: string): string {
     const hostPart = host.split('.')[0]
     return hostPart.charAt(0).toUpperCase() + hostPart.slice(1)
-}
-
-function getProjectConfig(fullPath: string): ProjectConfig {
-    const configDir = path.join(fullPath, '.raycast')
-    const configFile = path.join(configDir, 'repository-manager.json')
-    const legacyConfigFile = path.join(configDir, 'project-manager.json')
-
-    if (!existsSync(configDir)) {
-        return {}
-    }
-
-    const configPath = existsSync(configFile) ? configFile : legacyConfigFile
-
-    if (!existsSync(configPath)) {
-        return {}
-    }
-
-    try {
-        const configContent = JSON.parse(readFileSync(configPath, 'utf8'))
-        return configContent
-    } catch (error) {
-        console.error(`Failed to parse project config for ${fullPath}:`, error)
-        return {}
-    }
 }
 
 function getProjectCompiledUrls(project: Project): { [key: string]: string } {

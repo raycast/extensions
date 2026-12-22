@@ -9,6 +9,7 @@ import Git from './Git'
 import React, { useState } from 'react'
 import Config from './Config'
 import { GenerateAIRepoBriefAction } from './AIRepoBrief'
+import { getKindPresentation, getProjectIcon } from './ProjectKind'
 
 type ProjectDetailProps = {
     project: Project
@@ -52,7 +53,8 @@ ${JSON.stringify(project.config, null, 2)}
 
 function useCurrentBranch(project: Project): { isLoading: boolean; currentBranch: string | undefined } {
     const { isLoading, data: currentBranch } = useExec('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: project.fullPath, env: commandEnvironment })
-    return { isLoading, currentBranch }
+    // Git answers "HEAD" when no branch is checked out, as in most submodules.
+    return { isLoading, currentBranch: currentBranch?.trim() === 'HEAD' ? 'Detached HEAD' : currentBranch }
 }
 
 function useCurrentCommit(project: Project): { isLoading: boolean; currentCommit: Commit | undefined } {
@@ -120,6 +122,7 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
     const { isLoading: isCommitLoading, currentCommit } = useCurrentCommit(project)
 
     const [isShowingConfig, setIsShowingConfig] = useState(false)
+    const kind = getKindPresentation(project)
 
     const markdown = isShowingConfig ? getConfigMarkdown(project) : getDefaultMarkdown(project, currentCommit)
 
@@ -134,6 +137,17 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
                         title="Full Path"
                         text={project.displayPath}
                     />
+                    <Detail.Metadata.Label
+                        title="Type"
+                        text={kind?.label ?? 'Repository'}
+                        icon={getProjectIcon(project)}
+                    />
+                    {kind && project.parentRepository && (
+                        <Detail.Metadata.Label
+                            title={kind.parentLabel}
+                            text={project.parentRepository.displayPath}
+                        />
+                    )}
                     <Detail.Metadata.TagList title="Main Directory">
                         <Detail.Metadata.TagList.Item
                             text={project.primaryDirectory.name}
@@ -171,7 +185,7 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
                         shortcut={projectShortcut('f')}
                     />
                     <Action.OpenWith
-                        title="Open With"
+                        title="Open with"
                         path={project.fullPath}
                         shortcut={projectShortcut('o', ['opt'])}
                     />

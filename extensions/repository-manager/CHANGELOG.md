@@ -1,5 +1,20 @@
 # Repository Manager Changelog
 
+## [Faster and More Accurate Repository List] - {PR_MERGE_DATE}
+- **Accurate Dirty State**: Compute Git status with a single `git status` per repository; folders containing only ignored files or empty directories no longer mark a clean repository as changed
+- **Instant Git Status**: Remember Git status between launches and refresh it in the background without clearing the list indicators
+- **Always Up-to-Date List**: Show the last known repositories instantly and re-scan the projects folder in the background, so new repositories appear without clearing a cache
+- **Fewer Re-Renders**: Favorites, tags, and recent projects reload without re-scanning the disk or re-running Git, and list items only re-render when their own data changes
+- **Worktrees and Submodules**: Mark Git worktrees and submodules with their own icon and tag, show their main repository or superproject, and list them next to it, including worktrees kept inside their main repository
+- **Type Filter**: Filter by repositories, worktrees, or submodules, and leave worktrees or submodules out with the new "Include Git Worktrees" and "Include Git Submodules" preferences
+- **Detached HEAD**: Show when no branch is checked out, and don't report submodules and worktrees on a detached HEAD as missing an upstream
+- **Non-Blocking Scan**: Read project configs and Git remotes asynchronously
+- **No Index Lock Contention**: Read Git status without taking optional locks, so the extension never competes with your editor or terminal for `index.lock`
+- **Search Keywords**: Search repositories by folder, tag, or current branch
+- **Resilient Scan**: A mistake in the configuration file of one repository no longer affects the others, and a repository that does not respond no longer blocks Git status
+- **Git Pull Shortcut**: Move "Pull Latest Changes" to `⌘` + `⇧` + `P` (`Ctrl` + `Shift` + `P` on Windows), since `⌘` + `P` is reserved by Raycast for the list filter
+- **Dependencies**: Update to ESLint 10 with flat config and TypeScript 6
+
 ## [Windows Support] - 2026-11-27
 - Add native Windows support with platform-specific defaults and keyboard shortcuts.
 - Open Windows Terminal, PowerShell, and Command Prompt in the repository directory.
