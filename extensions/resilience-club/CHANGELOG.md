@@ -1,6 +1,6 @@
 # Resilience Club Changelog
 
-## [Task Performance Removed] - {PR_MERGE_DATE}
+## [Task Performance Removed] - 2026-12-23
 
 - Open Resilience Club no longer lists Task Performance, a page the app no longer has.
 
