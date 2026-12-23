@@ -1,6 +1,6 @@
 # Custom AI Chat Changelog
 
-## [Quick Commands and Unified Command Management] - {PR_MERGE_DATE}
+## [Quick Commands and Unified Command Management] - 2026-12-23
 
 - Added AI Translate to translate the selected text with your own model and view the result in a panel
 - Added AI Translate in Place to replace the selected text with its translation directly in the original app
