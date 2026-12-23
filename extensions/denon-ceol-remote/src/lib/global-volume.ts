@@ -9,14 +9,16 @@ import { VOLUME_PAUSE_MS } from "./volume-batch";
 export async function batchGlobalVolume(
   supportPath: string,
   receiver: string,
-  step: 1 | -1,
+  step: number,
   send: (steps: number) => Promise<void>,
 ) {
   const dir = join(supportPath, "volume-" + receiver);
   await mkdir(dir, { recursive: true });
   const direction = step > 0 ? "up" : "down";
   const started = Date.now();
-  const ticket = basename(await mkdtemp(join(dir, `${started}-${direction}-`)));
+  const ticket = basename(
+    await mkdtemp(join(dir, `${started}-${direction}-${Math.abs(step)}-`)),
+  );
   while (Date.now() - started < VOLUME_PAUSE_MS && Date.now() >= started) {
     await wait(VOLUME_PAUSE_MS - (Date.now() - started));
   }
@@ -30,13 +32,17 @@ export async function batchGlobalVolume(
   });
   try {
     const entries = (await readdir(dir)).filter((name) =>
-      /^\d+-(up|down)-\w{6}$/.test(name),
+      /^\d+-(up|down)-(?:(?:[1-9]|[1-5]\d|60)-)?\w{6}$/.test(name),
     );
     if (!entries.includes(ticket)) return;
     const now = Date.now();
     const presses = entries.map((name) => {
-      const [time, direction] = name.split("-");
-      return { age: now - Number(time), step: direction === "up" ? 1 : -1 };
+      const [time, direction, count, suffix] = name.split("-");
+      const magnitude = suffix ? Number(count) : 1;
+      return {
+        age: now - Number(time),
+        step: direction === "up" ? magnitude : -magnitude,
+      };
     });
     // The most recent launch will collect the batch after the quiet period.
     if (presses.some(({ age }) => age >= 0 && age < VOLUME_PAUSE_MS)) return;

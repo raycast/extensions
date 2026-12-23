@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "denon-ceol-remote",
   "title": "Denon CEOL Remote",
-  "description": "Control power, volume, mute, inputs and the sleep timer on Denon CEOL DRA-N5 and RCD-N8 receivers over your local network.",
+  "description": "Control your Denon CEOL DRA-N5 or RCD-N8 from Raycast over your local network.",
   "icon": "extension_icon.png",
   "author": "mwielondek",
   "license": "MIT",
@@ -18,42 +18,58 @@
       "name": "power-on",
       "title": "Power On",
       "subtitle": "Denon CEOL",
-      "description": "Turn on a supported Denon CEOL receiver.",
+      "description": "Turn on your receiver.",
       "mode": "no-view"
     },
     {
       "name": "standby",
       "title": "Standby",
       "subtitle": "Denon CEOL",
-      "description": "Put a supported Denon CEOL receiver into standby.",
+      "description": "Put your receiver in standby.",
       "mode": "no-view"
     },
     {
       "name": "volume-up",
       "title": "Volume Up",
       "subtitle": "Denon CEOL",
-      "description": "Increase the volume on a supported Denon CEOL receiver.",
-      "mode": "no-view"
+      "description": "Raise the volume by 1–60 steps.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "steps",
+          "type": "text",
+          "placeholder": "Steps 1–60 (default 1)",
+          "required": false
+        }
+      ]
     },
     {
       "name": "volume-down",
       "title": "Volume Down",
       "subtitle": "Denon CEOL",
-      "description": "Decrease the volume on a supported Denon CEOL receiver.",
-      "mode": "no-view"
+      "description": "Lower the volume by 1–60 steps.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "steps",
+          "type": "text",
+          "placeholder": "Steps 1–60 (default 1)",
+          "required": false
+        }
+      ]
     },
     {
       "name": "set-volume",
       "title": "Set Volume",
       "subtitle": "Denon CEOL",
-      "description": "Set a supported Denon CEOL receiver volume to a specific level.",
-      "mode": "no-view",
+      "description": "Enter a level (15) or a change (+4 or -4). Press Return with the field empty to see the current volume.",
+      "mode": "view",
       "arguments": [
         {
           "name": "level",
           "type": "text",
-          "placeholder": "Level (default limit 25)",
-          "required": true
+          "placeholder": "15, +4, -4 or ↵ to see volume",
+          "required": false
         }
       ]
     },
@@ -61,34 +77,34 @@
       "name": "mute-on",
       "title": "Mute On",
       "subtitle": "Denon CEOL",
-      "description": "Mute a supported Denon CEOL receiver.",
+      "description": "Mute your receiver.",
       "mode": "no-view"
     },
     {
       "name": "mute-off",
       "title": "Mute Off",
       "subtitle": "Denon CEOL",
-      "description": "Unmute a supported Denon CEOL receiver.",
+      "description": "Unmute your receiver.",
       "mode": "no-view"
     },
     {
       "name": "set-input",
       "title": "Set Input",
       "subtitle": "Denon CEOL",
-      "description": "Switch the input source on a supported Denon CEOL receiver.",
+      "description": "Switch inputs and manage favorites.",
       "mode": "view"
     },
     {
       "name": "set-sleep-timer",
       "title": "Set Sleep Timer",
       "subtitle": "Denon CEOL",
-      "description": "Set or turn off the sleep timer on a supported Denon CEOL receiver. Enter off or any whole-minute duration from 1 to 120.",
+      "description": "Enter 1–120 minutes, or enter off or 0 to cancel.",
       "mode": "view",
       "arguments": [
         {
           "name": "minutes",
           "type": "text",
-          "placeholder": "off or 1-120 minutes",
+          "placeholder": "1–120 minutes, off or 0",
           "required": false
         }
       ]
@@ -102,21 +118,21 @@
         "controls"
       ],
       "subtitle": "Denon CEOL",
-      "description": "Check status, switch inputs, adjust volume, mute, set a sleep timer, or control power.",
+      "description": "Check the volume, input and power status, and control your receiver.",
       "mode": "view"
     },
     {
       "name": "discover",
       "title": "Discover",
       "subtitle": "Denon CEOL",
-      "description": "Find Denon devices on the local network.",
+      "description": "Find Denon devices on your network.",
       "mode": "view"
     },
     {
       "name": "menu-bar",
       "title": "Menu Bar",
       "subtitle": "Denon CEOL",
-      "description": "Control a supported Denon CEOL receiver from the macOS menu bar.",
+      "description": "Control your receiver from the menu bar.",
       "mode": "menu-bar",
       "interval": "1m"
     }
@@ -125,15 +141,15 @@
     {
       "name": "host",
       "title": "Host",
-      "description": "Receiver IP address or hostname. Run Discover to find it. Set Host before using receiver controls.",
+      "description": "Enter your receiver’s IP address or hostname. Use Discover to find it.",
       "type": "textfield",
       "required": false,
-      "placeholder": "Run Discover if you do not know this"
+      "placeholder": "IP address or hostname"
     },
     {
       "name": "port",
       "title": "Port",
-      "description": "TCP control port. Supported Denon CEOL receivers use 23.",
+      "description": "Denon CEOL uses TCP port 23.",
       "type": "textfield",
       "required": false,
       "placeholder": "23",
@@ -151,7 +167,7 @@
     {
       "name": "maxSetVolume",
       "title": "Maximum Volume",
-      "description": "Limit for Set Volume and Volume Up. Volume Down always works. Supported Denon CEOL receivers use 0-60.",
+      "description": "Set a limit from 0 to 60.",
       "type": "textfield",
       "required": false,
       "placeholder": "25",

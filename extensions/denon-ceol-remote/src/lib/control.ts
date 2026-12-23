@@ -8,15 +8,46 @@ import {
 } from "./format";
 import { ControlPreferences } from "./preferences";
 
+// Some receivers refuse a new connection just after the previous one closes.
+function pauseBetweenVolumeRequests() {
+  return new Promise<void>((resolve) => setTimeout(resolve, 150));
+}
+
+async function writeVolume(
+  preferences: ControlPreferences,
+  command: DenonCommand,
+) {
+  await sendCommand(preferences, command);
+  await pauseBetweenVolumeRequests();
+}
+
 export async function sendControl(
   preferences: ControlPreferences,
   command: DenonCommand,
 ) {
-  if (command !== DENON_COMMANDS.volumeUp) {
-    return sendCommand(preferences, command);
+  if (command === DENON_COMMANDS.volumeUp) {
+    return sendVolumeSteps(preferences, 1);
   }
+  if (command.startsWith("MV")) return writeVolume(preferences, command);
+  return sendCommand(preferences, command);
+}
 
-  await sendVolumeSteps(preferences, 1);
+export async function readVolume(preferences: ControlPreferences) {
+  const [reply] = await sendCommands(preferences, [DENON_COMMANDS.queryVolume]);
+  return parseVolumeStatus(reply);
+}
+
+export function volumeTarget(
+  level: number,
+  steps: number,
+  limit: number,
+): number {
+  if (steps > 0 && level >= limit) {
+    throw new Error(`Volume limit reached (${limit})`);
+  }
+  return steps > 0
+    ? Math.min(level + steps, limit)
+    : Math.max(0, level + steps);
 }
 
 export async function sendVolumeSteps(
@@ -25,18 +56,12 @@ export async function sendVolumeSteps(
 ) {
   if (!steps) return;
   // An absolute target keeps concurrent increases within the configured limit.
-  const [reply] = await sendCommands(preferences, [DENON_COMMANDS.queryVolume]);
-  const level = parseVolumeStatus(reply);
+  const level = await readVolume(preferences);
   if (level === null) throw new Error("Could not read the current volume");
-  if (steps > 0 && level >= preferences.maxSetVolume) {
-    throw new Error(`Volume limit reached (${preferences.maxSetVolume})`);
-  }
-  const target =
-    steps > 0
-      ? Math.min(level + steps, preferences.maxSetVolume)
-      : Math.max(0, level + steps);
+  const target = volumeTarget(level, steps, preferences.maxSetVolume);
+  await pauseBetweenVolumeRequests();
   if (target === level) return;
-  await sendCommand(
+  await writeVolume(
     preferences,
     formatSetVolumeCommand(target, Math.max(level, preferences.maxSetVolume)),
   );

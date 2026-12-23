@@ -113,9 +113,7 @@ function exchange(
 
     // Bound the entire exchange, including a peer that never stops sending.
     const deadline = setTimeout(() => {
-      socket.destroy(
-        new Error("Timed out communicating with Denon CEOL receiver"),
-      );
+      socket.destroy(new Error("The receiver didn’t respond in time."));
     }, endpoint.timeoutMs);
 
     socket.on("error", (error: NodeJS.ErrnoException) => {
@@ -131,7 +129,7 @@ function exchange(
       if (closing) resolve(responses);
       else
         reject(
-          new Error("Connection closed before Denon CEOL receiver responded"),
+          new Error("The connection closed before the receiver responded."),
         );
     });
 
@@ -150,7 +148,7 @@ function exchange(
       if (closing || !("queries" in request)) return;
       buffer += data;
       if (buffer.length > 8192) {
-        socket.destroy(new Error("Oversized Denon CEOL response"));
+        socket.destroy(new Error("The receiver’s response was too large."));
         return;
       }
       const lines = buffer.split(/\r\n?|\n/);

@@ -1,3 +1,13 @@
+## [Volume Previews and Quick Adjustments] - {PR_MERGE_DATE}
+
+- In Set Volume, enter `15` for an exact level or `+4` or `-4` to adjust by four steps.
+- Preview changes in Remote or press Return in an empty Set Volume field. Press Return again after typing to apply.
+- Volume Up and Volume Down accept 1–60 steps. Leave the field blank for one step.
+- Standalone controls close Raycast on success. Remote stays open.
+- HUD confirmations now show the receiver’s reported volume when available and tell you when the level couldn’t be confirmed.
+- Simplified command descriptions, prompts and error messages for easier reading.
+- Enter `0` or `off` to cancel the sleep timer.
+
 ## [Initial Store Release] - 2026-12-21
 
 - Discover Denon CEOL receivers and control the DRA-N5 and RCD-N8 over the local network.
