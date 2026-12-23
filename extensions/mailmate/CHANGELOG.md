@@ -9,3 +9,4 @@
 - Compose Mail: write a message in Markdown, with attachments, and open it in MailMate to review and send.
 - Search in MailMate: show MailMate's main window searching for your text.
 - Recent Mail: the newest messages of your inboxes in a widget and in the menu bar.
+- Large or complex messages: a message whose HTML takes too long to convert shows its plain text, or a short note, and does not block the command.
