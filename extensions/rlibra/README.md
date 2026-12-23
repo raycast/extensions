@@ -84,8 +84,6 @@ Notifications are fetched only when you open the command, show the widget, or re
 
 Signed-in users can write top-level comments and threaded replies. The composer supports Raycast's Markdown shortcuts, 2Libra emoji shortcodes, and a read-only preview before posting. Replies follow 2Libra's reply levels, and comments closed by the post author cannot be replied to.
 
-Existing sign-in tokens need a new sign-in to grant the newly added scopes, including `read:me` and `write:comment`.
-
 ## Interactions and Coin Costs
 
 Reactions and fixed-amount rewards display the cost and require explicit confirmation before submission. In random reward mode, Rlibra picks a random amount from 100 to 500 coins when you submit and rewards immediately; the success toast shows the exact amount. Coin spending is irreversible.
@@ -121,7 +119,7 @@ Daily spending limits are 3,000 coins per user and 20,000 coins per app. Current
 - Keep Raycast and the browser window open until the callback page reports success.
 - The callback server runs only while sign-in is in progress and closes afterward.
 - If authorization times out or is canceled, retry from the Action Panel.
-- If notification, interaction, or comment actions are missing after an update, sign out and sign in again so 2Libra issues a token with the current scopes.
+- If notification, interaction, or comment actions are missing after signing in, sign out and sign in again so 2Libra issues a token with the current scopes.
 
 ### Network requests fail
 

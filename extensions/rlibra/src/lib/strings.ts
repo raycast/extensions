@@ -371,7 +371,7 @@ Reactions follow 2Libra's site rules: standard reactions cost 20 coins; thumbs-u
 
 Rewards range from 100 to 500 coins, with daily limits of 3,000 coins per user and 20,000 coins per app. You cannot reward your own content or reward the same post or comment more than once.
 
-Rlibra requests only the scopes required by its current features. Users with an existing sign-in token must sign out and sign in again to receive newly added scopes; the application also needs all listed scopes approved on 2Libra. You can revoke access at any time from 2Libra's authorized applications page. Rlibra does not perform any automatic coin operations; comments, reactions, rewards, and notifications are user-initiated.`,
+Rlibra requests only the scopes required by its current features. All listed scopes must be approved on 2Libra. You can revoke access at any time from 2Libra's authorized applications page. Rlibra does not perform any automatic coin operations; comments, reactions, rewards, and notifications are user-initiated.`,
   },
   auth: {
     expiredMessage: "Your sign-in has expired. Sign in to 2Libra again.",
