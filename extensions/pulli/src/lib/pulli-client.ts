@@ -10,6 +10,7 @@ import {
 	type SchedulerMode,
 	type SchedulerOverride,
 	type StartFetch,
+	type UpdateSchedulerConfig,
 } from "./generated/v1.generated";
 import { PulliError } from "./pulli-error";
 import { isTorrentPath } from "./source-kind";
@@ -42,6 +43,7 @@ const CAPABILITY_PURPOSE = {
 	remove_trash_files: "move a fetch's file to the Trash",
 	remove_collection_item: "remove an item from a collection",
 	scheduler: "show the scheduler",
+	scheduler_config: "change scheduler settings",
 	scheduler_override: "force the scheduler",
 } as const;
 
@@ -159,6 +161,11 @@ export async function setSchedulerMode(mode: SchedulerMode): Promise<void> {
 	await requireCapability("scheduler_override");
 	const body: SchedulerOverride = { mode };
 	await send({ method: "POST", path: "/v1/scheduler/override", body }, ignoreReply);
+}
+
+export async function updateSchedulerConfig(patch: UpdateSchedulerConfig): Promise<Scheduler> {
+	await requireCapability("scheduler_config");
+	return send({ method: "PATCH", path: "/v1/scheduler", body: patch }, SchedulerSchema);
 }
 
 /// Ids are opaque, so one must stay a single path segment. Encoding can't keep

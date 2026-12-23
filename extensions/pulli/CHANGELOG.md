@@ -5,5 +5,5 @@
 - Add URLs, magnet links, and `.torrent` files to Pulli
 - Browse fetches with live progress, then start, stop, open, or remove them
 - Browse finished fetches, newest first
-- See the scheduler's status and force it active or asleep
+- See the scheduler's status, force it active or asleep, and edit scheduled hours, days, prevent sleep, and retries
 - List, add, pause, and resume fetches, or control the scheduler with Raycast AI

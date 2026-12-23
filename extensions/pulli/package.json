@@ -63,7 +63,7 @@
       "name": "scheduler",
       "title": "Scheduler",
       "subtitle": "Pulli",
-      "description": "See whether Pulli may fetch right now and force the scheduler active or asleep.",
+      "description": "See whether Pulli may fetch right now, force it active or asleep, or edit your schedule.",
       "mode": "view",
       "keywords": [
         "schedule",
@@ -108,6 +108,11 @@
       "name": "set-scheduler",
       "title": "Set Scheduler",
       "description": "Force Pulli's fetch scheduler active or asleep."
+    },
+    {
+      "name": "update-scheduler",
+      "title": "Update Scheduler",
+      "description": "Change Pulli's scheduled hours, active days, prevent-sleep, or retry settings."
     }
   ],
   "dependencies": {

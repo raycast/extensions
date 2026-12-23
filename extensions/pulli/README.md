@@ -19,13 +19,13 @@ There is no account to connect and no token to paste. Pulli only accepts connect
 | Add Fetch | Adds a URL, a magnet link, or the full path of a `.torrent` file. |
 | Show Fetches | Lists your fetches. Start, stop, open, or remove them. |
 | Show Finished | Lists finished fetches, newest first. |
-| Scheduler | Shows whether Pulli may fetch right now, and lets you force it active or asleep. |
+| Scheduler | Shows whether Pulli may fetch right now, lets you force it active or asleep, and edits scheduled hours, active days, prevent sleep, and retry settings. |
 
 Add Fetch opens Pulli if it is closed and adds the fetch without starting it. Your scheduler settings in Pulli decide when it runs.
 
 ## Raycast AI
 
-Mention `@pulli` in Raycast AI to list, add, pause, and resume fetches, or to check and force the scheduler. For example:
+Mention `@pulli` in Raycast AI to list, add, pause, and resume fetches, or to check, force, and update the scheduler. For example:
 
 - `@pulli what's fetching right now?`
 - `@pulli pause everything`
@@ -47,7 +47,7 @@ Raycast asks you to confirm before anything changes.
 | Remove from Pulli (keeps the files) | `⌃` `X` |
 | Move to Trash | `⌃` `⇧` `X` |
 
-In Scheduler, `↵` switches between active and asleep, `⌘` `⇧` `F` returns to your schedule, and `⌘` `E` opens Scheduler preferences in Pulli.
+In Scheduler, `↵` on the status row switches between active and asleep, `↵` on a setting toggles or edits it, `⌘` `⇧` `F` returns to your schedule, `⌘` `E` edits your schedule, `⌘` `⇧` `H` toggles scheduled hours, `⌘` `⇧` `P` toggles prevent sleep, and `⌘` `⇧` `,` opens Scheduler preferences in Pulli.
 
 ## Troubleshooting
 

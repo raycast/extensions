@@ -5,7 +5,7 @@ instructions: |
   list-fetches lists fetches only. list-contents with a fetch's id returns what it holds: a torrent pack's files or a collection's items.
   A torrent pack's files come from list-contents with the pack's fetch id. Those files have no ids and cannot be paused or resumed one by one, so pause or resume the pack's fetch itself.
   Valid sources for add-fetch: http(s) URLs, magnet: links, and absolute .torrent paths.
-  The scheduler gate controls whether fetches can run; force active/sleep is session-scoped.
+  The scheduler gate controls whether fetches can run; set-scheduler forces active or sleep for this session, while update-scheduler changes saved schedule settings (scheduled hours, start/stop times, active days, prevent sleep, and retries).
   list-fetches placements are fetches (Fetch List), scheduled, and finished. Queued is occupancy wait-copy, not a lane. Pass active: true for live Fetch List rows.
   Use `phase` (stopped, failed, downloading, queued, stored) and `startable`/`stoppable` to decide which fetches can be paused or resumed.
   If a tool says to open Pulli and turn on CLI & local integrations, tell the user exactly that. The switch is in Pulli's Preferences → Connected apps and needs Pulli Pro.
@@ -177,3 +177,31 @@ evals:
           name: set-scheduler
           arguments:
             mode: sleep
+
+  - input: "@pulli schedule downloads from 11pm to 7am on weekdays"
+    mocks:
+      update-scheduler:
+        status: sleep
+        may_run_now: false
+        is_work_time: false
+        work_time_description: "Work time: weekdays during 23:00-07:00"
+        next_open_at: "2026-07-26T23:00:00Z"
+        next_close_at: null
+        config:
+          work_hours_enabled: true
+          start_time: "23:00"
+          end_time: "07:00"
+          work_days: ["mon", "tue", "wed", "thu", "fri"]
+          prevent_sleep: false
+          retry_failed: true
+          max_retry_cycles: 3
+    expected:
+      - callsTool:
+          name: update-scheduler
+          arguments:
+            startTime: "23:00"
+            endTime: "07:00"
+            workDays:
+              and:
+                - includes: mon
+                - includes: fri

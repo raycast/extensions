@@ -12,7 +12,7 @@ import { notListening, PulliError } from "./pulli-error";
 const CALL_TIMEOUT_MS = 10_000;
 
 export interface V1Call {
-	method: "GET" | "POST" | "DELETE";
+	method: "GET" | "POST" | "PATCH" | "DELETE";
 	path: string;
 	body?: object;
 	headers?: Record<string, string>;

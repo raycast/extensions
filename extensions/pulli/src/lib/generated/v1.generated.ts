@@ -176,3 +176,6 @@ export type SchedulerOverride = typeof SchedulerOverrideSchema.infer;
 
 export const StartFetchSchema = type({ "force?": type("boolean") });
 export type StartFetch = typeof StartFetchSchema.infer;
+
+export const UpdateSchedulerConfigSchema = type({ "work_hours_enabled?": type("boolean").or("null"), "start_time?": type("string").or("null"), "end_time?": type("string").or("null"), "work_days?": WeekdaySchema.array().or("null"), "prevent_sleep?": type("boolean").or("null"), "retry_failed?": type("boolean").or("null"), "max_retry_cycles?": type("number").or("null"), "timezone?": type("string").or("null").or("null") });
+export type UpdateSchedulerConfig = typeof UpdateSchedulerConfigSchema.infer;
