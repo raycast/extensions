@@ -11,6 +11,7 @@
 import { ActionPanel, Action } from "@raycast/api"
 import { ComponentPropertyLinkElementType, ComponentPropertyType } from "@supernovaio/supernova-sdk"
 import { ComponentDetailActionProps, ComponentCopyLinkActionProps } from "../../definitions/props"
+import { JSX } from "react"
 
 // --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- ---
 // MARK: - Definitions
