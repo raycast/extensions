@@ -1,68 +1,15 @@
 import { Action, ActionPanel, Icon, LocalStorage, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { launchRecoveryCommand } from "../components/ErrorList";
-import { dataplaneEnabled, dataplaneSummary, getDataplane } from "../api/surge";
-import { backgroundTtlMs, resolveSelfDevice, resolveTailnetScope, widgetContextKey } from "../api/tscli";
-import { deviceLabel, deviceStateLabel, primaryIp, relTime, statusIcon } from "../lib/format";
-
-interface StatusData {
-  title: string;
-  subtitle: string;
-  online: boolean;
-}
-interface StatusSnapshot extends StatusData {
-  /** epoch ms of the underlying fetch — cadence gate across widget runs (see `load`) */
-  at: number;
-  /** tailnet/self-binding/Surge/cadence fingerprint; a mismatch invalidates the snapshot */
-  ctx: string;
-  /** true when resolution failed; failed snapshots are never persisted */
-  errored: boolean;
-}
-
-const SNAPSHOT_KEY = "widget-status-snapshot";
-
-async function fetchStatus(): Promise<Omit<StatusSnapshot, "ctx">> {
-  try {
-    const [{ device }, tailnet, dp] = await Promise.all([
-      resolveSelfDevice({ ttlMs: backgroundTtlMs() }),
-      resolveTailnetScope(),
-      dataplaneEnabled() ? getDataplane() : Promise.resolve(null),
-    ]);
-    // FR-B9: local (Surge) path summary, opt-in only
-    const localBit = dp ? (dp.derpOnly ? "local: DERP-only" : dataplaneSummary(dp)) : undefined;
-    if (device) {
-      const online = device.online;
-      const ip = primaryIp(device);
-      const bits = [deviceStateLabel(device), ip, tailnet, localBit].filter(Boolean);
-      const subtitle =
-        bits.join(" · ") + (device.online ? "" : device.lastSeen ? ` · seen ${relTime(device.lastSeen)}` : "");
-      return {
-        at: Date.now(),
-        errored: false,
-        title: `${deviceLabel(device)}${online ? "" : " · offline"}`,
-        subtitle,
-        online,
-      };
-    }
-    return {
-      at: Date.now(),
-      errored: false,
-      title: "Tailscale · not bound",
-      subtitle: "Open My Devices and pick this machine",
-      online: false,
-    };
-  } catch (e: any) {
-    return {
-      at: Date.now(),
-      errored: true,
-      title: "Tailscale (tscli)",
-      subtitle: `⚠️ ${String(e?.message ?? e)
-        .split("\n")[0]
-        .slice(0, 60)}`,
-      online: false,
-    };
-  }
-}
+import { widgetContextKey } from "../api/tscli";
+import { statusIcon } from "../lib/format";
+import {
+  buildStatusData,
+  STATUS_SNAPSHOT_KEY as SNAPSHOT_KEY,
+  StatusData,
+  StatusSnapshot,
+  widgetPullTtlMs,
+} from "../lib/widgetSync";
 
 function parseSnapshot(raw?: string): StatusSnapshot | undefined {
   if (!raw) return undefined;
@@ -93,8 +40,8 @@ function parseSnapshot(raw?: string): StatusSnapshot | undefined {
 async function load(): Promise<StatusSnapshot> {
   const ctx = await widgetContextKey();
   const cached = parseSnapshot(await LocalStorage.getItem<string>(SNAPSHOT_KEY));
-  if (cached && cached.ctx === ctx && Date.now() - cached.at < backgroundTtlMs()) return cached;
-  const fresh: StatusSnapshot = { ctx, ...(await fetchStatus()) };
+  if (cached && cached.ctx === ctx && Date.now() - cached.at < widgetPullTtlMs()) return cached;
+  const fresh: StatusSnapshot = { ctx, ...(await buildStatusData()) };
   if (!fresh.errored) await LocalStorage.setItem(SNAPSHOT_KEY, JSON.stringify(fresh));
   return fresh;
 }

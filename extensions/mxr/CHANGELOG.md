@@ -1,5 +1,12 @@
 # mxr changelog
 
+## [Needs Attention in Now] - 2026-12-22
+
+- See urgent and important mail at the top of Now, with the reason it was flagged and the total count.
+- Dismiss a flagged message from its actions once you have dealt with it.
+- See how much unread mail sits outside Now and open the inbox from there.
+- See mail that arrived since the last digest in Notices.
+
 ## [Brand Icon Update] - 2026-12-21
 
 - Update the extension icon to the new Terminal Mail Primitive mxr logo used across the iOS, macOS, and web apps.

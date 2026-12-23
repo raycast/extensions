@@ -4,7 +4,7 @@
   "title": "Paneru",
   "description": "Control windows, workspaces, and macOS Desktops with an installed Paneru CLI, edit TOML settings, and migrate keybindings.",
   "icon": "icon.png",
-  "author": "volkmar_eich",
+  "author": "LagaV",
   "platforms": [
     "macOS"
   ],

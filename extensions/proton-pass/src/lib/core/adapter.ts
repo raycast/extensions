@@ -157,6 +157,30 @@ function parseShares(text: string): unknown[] {
   return rawShares;
 }
 
+/** What `item list` prints besides the items, each handed over apart. */
+export interface ItemListListeners {
+  /** Gets the otpauth URI of each login that has one, which `Item` never holds. */
+  onTotpUri?: (itemId: string, uri: string) => void;
+  /**
+   * Gets the vault's folders, empty ones included, which pass-cli prints with its items from 2.6.0. Not called when it
+   * doesn't, e.g. with pass-cli 2.5.1, or when it couldn't list them.
+   */
+  onFolders?: (folders: Folder[]) => void;
+}
+
+/**
+ * The folders `item list` printed, if any. One it can't read leaves them all to `folder list`, as a failure to list
+ * them does, rather than failing the items.
+ */
+function foldersListedWithItems(rawFolders: unknown): Folder[] | undefined {
+  if (!Array.isArray(rawFolders)) return undefined;
+  try {
+    return rawFolders.map(normalizeFolder);
+  } catch {
+    return undefined;
+  }
+}
+
 export interface PassCliAdapter {
   generatePassword(options: PasswordOptions): Promise<string>;
   checkAuth(): Promise<boolean>;
@@ -185,8 +209,7 @@ export interface PassCliAdapter {
   listItemShares(): Promise<string[]>;
   /** Number of people with access to a vault, the user included. */
   countVaultMembers(shareId: string): Promise<number>;
-  /** `onTotpUri` gets the otpauth URI of each login that has one, which `Item` never holds. */
-  listItems(shareId: string, vaultName: string, onTotpUri?: (itemId: string, uri: string) => void): Promise<Item[]>;
+  listItems(shareId: string, vaultName: string, listeners?: ItemListListeners): Promise<Item[]>;
   /** The folders of a vault, nested ones included. */
   listFolders(shareId: string): Promise<Folder[]>;
   getItem(shareId: string, itemId: string, vaultName?: string): Promise<ItemDetail>;
@@ -307,12 +330,14 @@ export function createPassCliAdapter(
       }
       return members.length;
     },
-    listItems: async (shareId, vaultName, onTotpUri) => {
+    listItems: async (shareId, vaultName, listeners = {}) => {
       const data = parseJson(await listItemsOutput(shareId), "item list");
       const rawItems = Array.isArray(data) ? data : isRecord(data) ? data.items : undefined;
       if (!Array.isArray(rawItems)) {
         throw new PassCliError("Unexpected item list output from pass-cli.", "invalid_output");
       }
+      const folders = isRecord(data) ? foldersListedWithItems(data.folders) : undefined;
+      if (folders) listeners.onFolders?.(folders);
       return rawItems
         .filter(
           (item): item is Record<string, unknown> =>
@@ -321,7 +346,7 @@ export function createPassCliAdapter(
         .map((raw) => {
           const item = normalizeItem(raw, vaultName, shareId);
           const totpUri = totpUriOf(raw);
-          if (totpUri) onTotpUri?.(item.itemId, totpUri);
+          if (totpUri) listeners.onTotpUri?.(item.itemId, totpUri);
           return item;
         });
     },

@@ -1,200 +1,514 @@
 [
-  { "id": "warm-001", "text": "You make people feel safe to be themselves", "tone": "warm" },
-  { "id": "warm-002", "text": "Being around you is a softer kind of day", "tone": "warm" },
-  { "id": "warm-003", "text": "You notice the small things and it matters more than you know", "tone": "warm" },
-  { "id": "warm-004", "text": "There's a quiet steadiness about you that's easy to lean on", "tone": "warm" },
-  { "id": "warm-005", "text": "You have a way of making rooms feel less heavy", "tone": "warm" },
-  { "id": "warm-006", "text": "The way you check in on people is one of the kindest things about you", "tone": "warm" },
-  { "id": "warm-007", "text": "You make ordinary moments feel a little less ordinary", "tone": "warm" },
-  { "id": "warm-008", "text": "You're easy to be honest with, and that's rare", "tone": "warm" },
-  { "id": "warm-009", "text": "You take care of people without making a thing of it", "tone": "warm" },
-  { "id": "warm-010", "text": "You listen like the person in front of you actually matters", "tone": "warm" },
-  { "id": "warm-011", "text": "Your patience is something I genuinely learn from", "tone": "warm" },
-  { "id": "warm-012", "text": "You hold space for people without trying to fill it", "tone": "warm" },
-  { "id": "warm-013", "text": "There's a generosity in how you assume the best of people", "tone": "warm" },
-  { "id": "warm-014", "text": "You make the people around you a little braver", "tone": "warm" },
-  { "id": "warm-015", "text": "You're the kind of person other people quietly count on", "tone": "warm" },
-  { "id": "warm-016", "text": "You bring a calm into rooms that didn't know they needed one", "tone": "warm" },
-  { "id": "warm-017", "text": "What you offer doesn't need an occasion, and that's lovely", "tone": "warm" },
-  { "id": "warm-018", "text": "You make hard conversations a little less hard", "tone": "warm" },
-  { "id": "warm-019", "text": "You're a soft landing for the people who need one", "tone": "warm" },
-
-  { "id": "playful-001", "text": "Your group-chat energy is genuinely unmatched", "tone": "playful" },
-  { "id": "playful-002", "text": "You are dangerously good at this and it's almost annoying", "tone": "playful" },
-  { "id": "playful-003", "text": "Honestly, the bar is wherever you set it", "tone": "playful" },
-  { "id": "playful-004", "text": "You have main-character energy and zero of the drama", "tone": "playful" },
-  { "id": "playful-005", "text": "If chaos had a mediator, it would be you", "tone": "playful" },
-  { "id": "playful-006", "text": "Your timing is suspiciously good, like you've been rehearsing", "tone": "playful" },
-  { "id": "playful-007", "text": "You're the reason this Slack channel is bearable", "tone": "playful" },
-  { "id": "playful-008", "text": "You make smart look casual, which is rude", "tone": "playful" },
   {
-    "id": "playful-009",
-    "text": "You showed up fully formed and the rest of us are still catching up",
-    "tone": "playful"
-  },
-  { "id": "playful-010", "text": "You're a vibe and a half, and the half is the dangerous part", "tone": "playful" },
-  { "id": "playful-011", "text": "You walk into meetings and they immediately get more useful", "tone": "playful" },
-  { "id": "playful-012", "text": "You absolutely had no business being this good at that", "tone": "playful" },
-  { "id": "playful-013", "text": "Your brain runs on premium fuel and I want the receipt", "tone": "playful" },
-  { "id": "playful-014", "text": "You're the human equivalent of a perfectly timed plot twist", "tone": "playful" },
-  { "id": "playful-015", "text": "You're funny in a way that makes other people funnier", "tone": "playful" },
-  { "id": "playful-016", "text": "You make the rest of us look like we're trying", "tone": "playful" },
-  { "id": "playful-017", "text": "You bring the snacks and the strategy, frankly an unfair combo", "tone": "playful" },
-  { "id": "playful-018", "text": "Your nonsense is curated, and I respect it", "tone": "playful" },
-  { "id": "playful-019", "text": "You're a delight, and that's a technical term", "tone": "playful" },
-
-  { "id": "sincere-001", "text": "The way you keep showing up is its own quiet kind of bravery", "tone": "sincere" },
-  {
-    "id": "sincere-002",
-    "text": "I've watched you carry hard things and still be kind, and I haven't forgotten it",
-    "tone": "sincere"
+    "id": "warm-work-001",
+    "text": "You make it easy to ask the questions I'm embarrassed to ask",
+    "tone": "warm",
+    "setting": "work"
   },
   {
-    "id": "sincere-003",
-    "text": "You changed how I think about that, and I don't say that lightly",
-    "tone": "sincere"
+    "id": "warm-work-002",
+    "text": "You explain things without making me feel slow",
+    "tone": "warm",
+    "setting": "work"
   },
-  { "id": "sincere-004", "text": "You give people the room to be wrong without making it small", "tone": "sincere" },
+  { "id": "warm-work-003", "text": "I like working with you", "tone": "warm", "setting": "work" },
+  { "id": "warm-work-004", "text": "You give people credit out loud", "tone": "warm", "setting": "work" },
   {
-    "id": "sincere-005",
-    "text": "You've been through more than people realize and you've stayed gentle anyway",
-    "tone": "sincere"
-  },
-  {
-    "id": "sincere-006",
-    "text": "The world is meaningfully better because you keep choosing to do the work",
-    "tone": "sincere"
+    "id": "warm-work-005",
+    "text": "You check in on new people after their first week",
+    "tone": "warm",
+    "setting": "work"
   },
   {
-    "id": "sincere-007",
-    "text": "You take responsibility in a way that's becoming rare, and I notice",
-    "tone": "sincere"
+    "id": "warm-work-006",
+    "text": "You remember what people told you last week and ask about it",
+    "tone": "warm",
+    "setting": "work"
   },
-  { "id": "sincere-008", "text": "You've earned the trust people give you, every bit of it", "tone": "sincere" },
+  { "id": "warm-work-007", "text": "You make time for questions even on busy days", "tone": "warm", "setting": "work" },
   {
-    "id": "sincere-009",
-    "text": "What you've built didn't come easy, and I respect every part of it",
-    "tone": "sincere"
-  },
-  { "id": "sincere-010", "text": "You ask the questions that make the rest of us braver to answer", "tone": "sincere" },
-  { "id": "sincere-011", "text": "You've become the kind of person you used to need", "tone": "sincere" },
-  {
-    "id": "sincere-012",
-    "text": "I've learned things from you that I'll carry into other relationships",
-    "tone": "sincere"
+    "id": "warm-work-008",
+    "text": "You listen to the whole question before you answer",
+    "tone": "warm",
+    "setting": "work"
   },
   {
-    "id": "sincere-013",
-    "text": "The standard you hold yourself to is something I genuinely admire",
-    "tone": "sincere"
+    "id": "warm-work-009",
+    "text": "You notice when someone hasn't had a chance to speak",
+    "tone": "warm",
+    "setting": "work"
+  },
+  { "id": "warm-work-010", "text": "Working with you makes my week easier", "tone": "warm", "setting": "work" },
+  { "id": "warm-work-011", "text": "You share your notes before anyone has to ask", "tone": "warm", "setting": "work" },
+  {
+    "id": "warm-work-012",
+    "text": "You give feedback I can tell you thought about",
+    "tone": "warm",
+    "setting": "work"
   },
   {
-    "id": "sincere-014",
-    "text": "The work you've done on yourself is visible, and it matters",
-    "tone": "sincere"
+    "id": "warm-work-013",
+    "text": "You take a concern seriously the first time someone raises it",
+    "tone": "warm",
+    "setting": "work"
+  },
+  { "id": "warm-work-014", "text": "I trust you with the hard parts of a project", "tone": "warm", "setting": "work" },
+  { "id": "warm-work-015", "text": "You're patient with my follow-up questions", "tone": "warm", "setting": "work" },
+  {
+    "id": "warm-work-016",
+    "text": "You bring new people into the conversation from their first day",
+    "tone": "warm",
+    "setting": "work"
   },
   {
-    "id": "sincere-015",
-    "text": "You take care without performing it, and that's the part that matters",
-    "tone": "sincere"
+    "id": "warm-work-017",
+    "text": "You thank people for the work that usually goes unthanked",
+    "tone": "warm",
+    "setting": "work"
   },
-  { "id": "sincere-016", "text": "You tell the truth in rooms where it costs something to tell", "tone": "sincere" },
+  { "id": "warm-work-018", "text": "I'm glad you're on this team", "tone": "warm", "setting": "work" },
+  { "id": "warm-work-019", "text": "You stay kind when the deadline gets close", "tone": "warm", "setting": "work" },
   {
-    "id": "sincere-017",
-    "text": "Your kindness isn't soft, it's deliberate, and that's the harder version",
-    "tone": "sincere"
-  },
-  { "id": "sincere-018", "text": "I trust your judgment in a way I don't extend to many people", "tone": "sincere" },
-  {
-    "id": "sincere-019",
-    "text": "You make the case for staying open, even when it would be easier not to",
-    "tone": "sincere"
-  },
-
-  {
-    "id": "specific-skill-001",
-    "text": "You ask the question that makes the meeting actually useful",
-    "tone": "specific-skill"
+    "id": "playful-work-001",
+    "text": "Your meeting notes save me from a meeting about the meeting",
+    "tone": "playful",
+    "setting": "work"
   },
   {
-    "id": "specific-skill-002",
-    "text": "Your facilitation turns a circling discussion into a decision",
-    "tone": "specific-skill"
+    "id": "playful-work-002",
+    "text": "Your file names mean I find things on the first try",
+    "tone": "playful",
+    "setting": "work"
   },
   {
-    "id": "specific-skill-003",
-    "text": "You explain hard things without making the listener feel small",
-    "tone": "specific-skill"
+    "id": "playful-work-003",
+    "text": "You put the answer at the top of the doc, where I can find it",
+    "tone": "playful",
+    "setting": "work"
   },
   {
-    "id": "specific-skill-004",
-    "text": "Your writing is clean in a way I can feel before I can name",
-    "tone": "specific-skill"
+    "id": "playful-work-004",
+    "text": "Your diagrams save me about twelve browser tabs",
+    "tone": "playful",
+    "setting": "work"
   },
   {
-    "id": "specific-skill-005",
-    "text": "You spot the assumption everyone else is quietly building on",
-    "tone": "specific-skill"
+    "id": "playful-work-005",
+    "text": "You explain acronyms before I have to pretend I know them",
+    "tone": "playful",
+    "setting": "work"
   },
   {
-    "id": "specific-skill-006",
-    "text": "Your taste is unusually reliable, and I trust your call on this",
-    "tone": "specific-skill"
+    "id": "playful-work-006",
+    "text": "Your calendar invites tell me why I'm invited",
+    "tone": "playful",
+    "setting": "work"
   },
   {
-    "id": "specific-skill-007",
-    "text": "You give feedback that makes the work better and the person stronger",
-    "tone": "specific-skill"
+    "id": "playful-work-007",
+    "text": "Your recaps catch me up before my coffee gets cold",
+    "tone": "playful",
+    "setting": "work"
   },
   {
-    "id": "specific-skill-008",
-    "text": "You read a room with the speed most people can't fake",
-    "tone": "specific-skill"
+    "id": "playful-work-008",
+    "text": "Your screenshots save me from clicking through every menu",
+    "tone": "playful",
+    "setting": "work"
   },
   {
-    "id": "specific-skill-009",
-    "text": "Your handwriting is genuinely beautiful, the kind people save",
-    "tone": "specific-skill"
+    "id": "playful-work-009",
+    "text": "You find the typo after my eyes have stopped seeing words",
+    "tone": "playful",
+    "setting": "work"
   },
   {
-    "id": "specific-skill-010",
-    "text": "You cook like someone who's actually paying attention",
-    "tone": "specific-skill"
-  },
-  { "id": "specific-skill-011", "text": "Your knife skills are quietly intimidating", "tone": "specific-skill" },
-  {
-    "id": "specific-skill-012",
-    "text": "You give the kind of directions that work the first time",
-    "tone": "specific-skill"
+    "id": "playful-work-020",
+    "text": "Your spreadsheets make sense before I open the second tab",
+    "tone": "playful",
+    "setting": "work"
   },
   {
-    "id": "specific-skill-013",
-    "text": "Your sense of timing in conversation is a real craft",
-    "tone": "specific-skill"
+    "id": "playful-work-011",
+    "text": "You get us to a decision before my laptop needs charging",
+    "tone": "playful",
+    "setting": "work"
   },
   {
-    "id": "specific-skill-014",
-    "text": "You name the dynamic in the room before anyone else can articulate it",
-    "tone": "specific-skill"
+    "id": "playful-work-012",
+    "text": "You answer my question before I finish typing the follow-up",
+    "tone": "playful",
+    "setting": "work"
   },
   {
-    "id": "specific-skill-015",
-    "text": "You write follow-ups people actually open and read",
-    "tone": "specific-skill"
+    "id": "playful-work-013",
+    "text": "Your instructions cover the exact button I was about to click wrong",
+    "tone": "playful",
+    "setting": "work"
   },
   {
-    "id": "specific-skill-016",
-    "text": "You translate vague asks into concrete next steps without losing the intent",
-    "tone": "specific-skill"
+    "id": "playful-work-014",
+    "text": "You remember the keyboard shortcuts so I don't have to",
+    "tone": "playful",
+    "setting": "work"
   },
   {
-    "id": "specific-skill-017",
-    "text": "Your memory for the small details people share with you is its own kind of skill",
-    "tone": "specific-skill"
+    "id": "playful-work-015",
+    "text": "You spot the missing attachment before anyone hits send",
+    "tone": "playful",
+    "setting": "work"
   },
   {
-    "id": "specific-skill-018",
-    "text": "You disagree without making the conversation harder, which is technically a craft",
-    "tone": "specific-skill"
+    "id": "playful-work-016",
+    "text": "Your code comments answer the question I was about to ask",
+    "tone": "playful",
+    "setting": "work"
+  },
+  {
+    "id": "playful-work-021",
+    "text": "Your standup updates tell me what changed and leave time for coffee",
+    "tone": "playful",
+    "setting": "work"
+  },
+  {
+    "id": "playful-work-018",
+    "text": "Your messages include the link I was about to ask for",
+    "tone": "playful",
+    "setting": "work"
+  },
+  {
+    "id": "playful-work-019",
+    "text": "Your bug reports are so clear the bug should be embarrassed",
+    "tone": "playful",
+    "setting": "work"
+  },
+  {
+    "id": "sincere-work-001",
+    "text": "You ask the question I was unsure how to ask",
+    "tone": "sincere",
+    "setting": "work"
+  },
+  {
+    "id": "sincere-work-002",
+    "text": "Your feedback is specific enough to act on",
+    "tone": "sincere",
+    "setting": "work"
+  },
+  {
+    "id": "sincere-work-003",
+    "text": "You change your mind when the evidence changes",
+    "tone": "sincere",
+    "setting": "work"
+  },
+  {
+    "id": "sincere-work-004",
+    "text": "You explain the tradeoff and let me make the call",
+    "tone": "sincere",
+    "setting": "work"
+  },
+  {
+    "id": "sincere-work-005",
+    "text": "You catch problems before they reach a customer",
+    "tone": "sincere",
+    "setting": "work"
+  },
+  {
+    "id": "sincere-work-006",
+    "text": "You tell me about a delay while I still have time to adjust",
+    "tone": "sincere",
+    "setting": "work"
+  },
+  {
+    "id": "sincere-work-021",
+    "text": "You ask for feedback and then use it",
+    "tone": "sincere",
+    "setting": "work"
+  },
+  {
+    "id": "sincere-work-008",
+    "text": "You disagree with me without dismissing me",
+    "tone": "sincere",
+    "setting": "work"
+  },
+  {
+    "id": "sincere-work-009",
+    "text": "You follow through on what you say you'll do",
+    "tone": "sincere",
+    "setting": "work"
+  },
+  {
+    "id": "sincere-work-010",
+    "text": "You keep the customer in the room when we decide what to cut",
+    "tone": "sincere",
+    "setting": "work"
+  },
+  {
+    "id": "sincere-work-011",
+    "text": "You ask who will maintain it after launch",
+    "tone": "sincere",
+    "setting": "work"
+  },
+  {
+    "id": "sincere-work-012",
+    "text": "You write decisions down so we can find them later",
+    "tone": "sincere",
+    "setting": "work"
+  },
+  {
+    "id": "sincere-work-013",
+    "text": "You give me enough context to make my own call",
+    "tone": "sincere",
+    "setting": "work"
+  },
+  {
+    "id": "sincere-work-014",
+    "text": "You point out risks while there's still time to fix them",
+    "tone": "sincere",
+    "setting": "work"
+  },
+  {
+    "id": "sincere-work-015",
+    "text": "You say \"let me check\" instead of guessing",
+    "tone": "sincere",
+    "setting": "work"
+  },
+  { "id": "sincere-work-016", "text": "You stay until the fix is verified", "tone": "sincere", "setting": "work" },
+  {
+    "id": "sincere-work-017",
+    "text": "You turn a vague request into a plan I can follow",
+    "tone": "sincere",
+    "setting": "work"
+  },
+  {
+    "id": "sincere-work-018",
+    "text": "You check that I understood before you move on",
+    "tone": "sincere",
+    "setting": "work"
+  },
+  {
+    "id": "sincere-work-019",
+    "text": "When something breaks, you look for the cause instead of someone to blame",
+    "tone": "sincere",
+    "setting": "work"
+  },
+  {
+    "id": "sincere-work-020",
+    "text": "I learn something every time I read your reviews",
+    "tone": "sincere",
+    "setting": "work"
+  },
+  { "id": "warm-anyone-001", "text": "You remember how I take my coffee", "tone": "warm", "setting": "anyone" },
+  { "id": "warm-anyone-002", "text": "You let me finish my stories", "tone": "warm", "setting": "anyone" },
+  {
+    "id": "warm-anyone-003",
+    "text": "You ask about things I mentioned weeks ago",
+    "tone": "warm",
+    "setting": "anyone"
+  },
+  {
+    "id": "warm-anyone-004",
+    "text": "You ask how my day went and wait for the answer",
+    "tone": "warm",
+    "setting": "anyone"
+  },
+  {
+    "id": "warm-anyone-005",
+    "text": "You introduce me to people when I don't know anyone",
+    "tone": "warm",
+    "setting": "anyone"
+  },
+  { "id": "warm-anyone-006", "text": "You ask before you give advice", "tone": "warm", "setting": "anyone" },
+  {
+    "id": "warm-anyone-007",
+    "text": "You send me things you think I'll like, and you're usually right",
+    "tone": "warm",
+    "setting": "anyone"
+  },
+  { "id": "warm-anyone-008", "text": "I feel welcome every time I come over", "tone": "warm", "setting": "close" },
+  {
+    "id": "warm-anyone-009",
+    "text": "You return things in better shape than when you borrowed them",
+    "tone": "warm",
+    "setting": "anyone"
+  },
+  { "id": "warm-anyone-010", "text": "I'm glad we're friends", "tone": "warm", "setting": "close" },
+  { "id": "warm-anyone-011", "text": "You're easy to talk to", "tone": "warm", "setting": "anyone" },
+  {
+    "id": "playful-anyone-001",
+    "text": "Your directions work without a second phone call",
+    "tone": "playful",
+    "setting": "anyone"
+  },
+  {
+    "id": "playful-anyone-002",
+    "text": "You know which snack lasts the whole movie",
+    "tone": "playful",
+    "setting": "anyone"
+  },
+  {
+    "id": "playful-anyone-003",
+    "text": "You pick restaurants worth putting on real shoes for",
+    "tone": "playful",
+    "setting": "anyone"
+  },
+  { "id": "playful-anyone-004", "text": "Your playlists make me miss my exit", "tone": "playful", "setting": "anyone" },
+  {
+    "id": "playful-anyone-005",
+    "text": "You can make me laugh in the middle of a complaint",
+    "tone": "playful",
+    "setting": "anyone"
+  },
+  {
+    "id": "playful-anyone-006",
+    "text": "You remember the punch line when I've lost it",
+    "tone": "playful",
+    "setting": "anyone"
+  },
+  {
+    "id": "playful-anyone-007",
+    "text": "You bring snacks for the ride home too",
+    "tone": "playful",
+    "setting": "anyone"
+  },
+  {
+    "id": "playful-anyone-008",
+    "text": "You explain the rules before I've already lost",
+    "tone": "playful",
+    "setting": "anyone"
+  },
+  {
+    "id": "playful-anyone-009",
+    "text": "Your book recommendations cost me sleep",
+    "tone": "playful",
+    "setting": "anyone"
+  },
+  { "id": "playful-anyone-010", "text": "You make waiting for the bus fun", "tone": "playful", "setting": "anyone" },
+  {
+    "id": "playful-anyone-011",
+    "text": "Your texts make me laugh out loud on the train",
+    "tone": "playful",
+    "setting": "anyone"
+  },
+  { "id": "sincere-anyone-001", "text": "You keep your promises", "tone": "sincere", "setting": "anyone" },
+  {
+    "id": "sincere-anyone-002",
+    "text": "You tell me the truth when I ask for your opinion",
+    "tone": "sincere",
+    "setting": "anyone"
+  },
+  {
+    "id": "sincere-anyone-003",
+    "text": "Your questions help me think things through",
+    "tone": "sincere",
+    "setting": "anyone"
+  },
+  {
+    "id": "sincere-anyone-004",
+    "text": "You listen to my side after we disagree",
+    "tone": "sincere",
+    "setting": "anyone"
+  },
+  {
+    "id": "sincere-anyone-005",
+    "text": "You help me finish things I can't manage alone",
+    "tone": "sincere",
+    "setting": "anyone"
+  },
+  {
+    "id": "sincere-anyone-006",
+    "text": "You give me room to make my own decisions",
+    "tone": "sincere",
+    "setting": "anyone"
+  },
+  {
+    "id": "sincere-anyone-007",
+    "text": "You let me know when plans change so I can adjust",
+    "tone": "sincere",
+    "setting": "anyone"
+  },
+  { "id": "sincere-anyone-008", "text": "I still use things you taught me", "tone": "sincere", "setting": "anyone" },
+  {
+    "id": "sincere-anyone-009",
+    "text": "You take the time to explain why you see it differently",
+    "tone": "sincere",
+    "setting": "anyone"
+  },
+  {
+    "id": "sincere-anyone-010",
+    "text": "You share the things you use yourself",
+    "tone": "sincere",
+    "setting": "anyone"
+  },
+  {
+    "id": "warm-close-001",
+    "text": "You listen when I need to talk through the same thing again",
+    "tone": "warm",
+    "setting": "close"
+  },
+  { "id": "warm-close-002", "text": "You bring dinner on the weeks I can't cook", "tone": "warm", "setting": "close" },
+  { "id": "warm-close-003", "text": "You remember the dates I worry about", "tone": "warm", "setting": "close" },
+  {
+    "id": "warm-close-004",
+    "text": "You stay on the phone until I'm ready to hang up",
+    "tone": "warm",
+    "setting": "close"
+  },
+  {
+    "id": "warm-close-005",
+    "text": "You check in the day after a hard conversation",
+    "tone": "warm",
+    "setting": "close"
+  },
+  { "id": "warm-close-006", "text": "I feel at home around you", "tone": "warm", "setting": "close" },
+  {
+    "id": "playful-close-001",
+    "text": "You know which mug I want before I open the cupboard",
+    "tone": "playful",
+    "setting": "close"
+  },
+  {
+    "id": "playful-close-002",
+    "text": "You order for me before I've found the menu",
+    "tone": "playful",
+    "setting": "close"
+  },
+  {
+    "id": "playful-close-003",
+    "text": "You still laugh at my stories the third time",
+    "tone": "playful",
+    "setting": "close"
+  },
+  {
+    "id": "playful-close-004",
+    "text": "You send the exact photo I need to laugh at",
+    "tone": "playful",
+    "setting": "close"
+  },
+  { "id": "playful-close-005", "text": "You buy the bread I can't stop eating", "tone": "playful", "setting": "close" },
+  {
+    "id": "sincere-close-001",
+    "text": "You apologize for your part, even when it's small",
+    "tone": "sincere",
+    "setting": "close"
+  },
+  { "id": "sincere-close-002", "text": "You check on me after appointments", "tone": "sincere", "setting": "close" },
+  {
+    "id": "sincere-close-003",
+    "text": "You pick up the chores when I'm stretched thin",
+    "tone": "sincere",
+    "setting": "close"
+  },
+  { "id": "sincere-close-004", "text": "You let me change my mind", "tone": "sincere", "setting": "close" },
+  {
+    "id": "sincere-close-005",
+    "text": "You ask what help I want instead of deciding for me",
+    "tone": "sincere",
+    "setting": "close"
+  },
+  {
+    "id": "sincere-close-006",
+    "text": "You come back to talk after we misunderstand each other",
+    "tone": "sincere",
+    "setting": "close"
   }
 ]

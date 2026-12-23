@@ -1,5 +1,9 @@
 # Summarize YouTube Video Changelog
 
+## [Fix] - 2026-12-23
+
+- Fix asking follow-up questions: the "Ask" and copy actions are available again
+
 ## [Chore] - 2026-12-17
 
 - Move `bl1nk` to past contributors.

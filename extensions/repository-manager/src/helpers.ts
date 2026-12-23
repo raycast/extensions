@@ -8,6 +8,7 @@ import { commandEnvironment, resolveUserPath, shouldResizeEditorWindow } from '.
 
 export { resolveUserPath } from './platform'
 
+import { gitConfigPath, nestedWorktrees, submodulePaths } from './repository'
 import { GitHealth, Project, ProjectList } from './project'
 import { Directory } from './components/DirectoriesDropdown'
 
@@ -23,7 +24,7 @@ const RECENT_PROJECTS_LIMIT = 20
 const GIT_HEALTH_CONCURRENCY = 4
 const PROJECT_SCAN_CONCURRENCY = 8
 const PROJECTS_CACHE_KEY = 'projects'
-const PROJECTS_CACHE_VERSION = 2
+const PROJECTS_CACHE_VERSION = 3
 const FAVORITES_STORAGE_KEY = 'favorites'
 const PROJECT_TAGS_STORAGE_KEY = 'projectTags'
 const IGNORED_DIRECTORY_NAMES = new Set(['.cache', '.next', '.nuxt', '.output', '.turbo', '.vercel', 'bower_components', 'coverage', 'node_modules'])
@@ -86,16 +87,6 @@ export const resizeEditorWindow = async (editorApp: Application): Promise<void> 
     }
 }
 
-const isGitRepository = async (dirPath: string): Promise<boolean> => {
-    try {
-        const gitPath = path.join(dirPath, '.git')
-        const stat = await fs.stat(gitPath)
-        return stat.isDirectory()
-    } catch {
-        return false
-    }
-}
-
 async function directoryExists(dirPath: string): Promise<boolean> {
     try {
         const stat = await fs.stat(dirPath)
@@ -110,6 +101,24 @@ const getDirectories = async (searchPath: string): Promise<ProjectList> => {
     const resolvedSearchPath = resolveUserPath(searchPath)
     const projects: ProjectList = []
     const queue = [{ dirPath: resolvedSearchPath, depth: 0 }]
+
+    const discovered = new Set<string>()
+    const addRepository = async (dirPath: string, depth: number): Promise<boolean> => {
+        const configPath = await gitConfigPath(dirPath, commandEnvironment)
+        if (!configPath) return false
+        if (discovered.has(dirPath)) return true
+        discovered.add(dirPath)
+        projects.push(new Project(undefined, dirPath, configPath))
+
+        if (depth < maxDepth) {
+            const [submodules, worktrees] = await Promise.all([submodulePaths(dirPath, commandEnvironment), nestedWorktrees(dirPath, configPath, commandEnvironment)])
+            for (const relative of [...submodules, ...worktrees]) {
+                const nestedDepth = depth + relative.split(path.sep).length
+                if (nestedDepth <= maxDepth) await addRepository(path.join(dirPath, relative), nestedDepth)
+            }
+        }
+        return true
+    }
 
     const scanNextDirectory = async () => {
         while (queue.length > 0) {
@@ -129,9 +138,7 @@ const getDirectories = async (searchPath: string): Promise<ProjectList> => {
 
                     const dirPath = path.join(current.dirPath, entry.name)
 
-                    if (await isGitRepository(dirPath)) {
-                        projects.push(new Project(undefined, dirPath))
-                    } else if (current.depth < maxDepth) {
+                    if (!(await addRepository(dirPath, current.depth)) && current.depth < maxDepth) {
                         queue.push({ dirPath, depth: current.depth + 1 })
                     }
                 }
