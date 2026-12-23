@@ -1,0 +1,113 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "raycast-todo",
+  "title": "Yandex Tracker Create Issue",
+  "description": "Create Yandex Tracker issues with components, optional sprint assignment, and a confirmation preview.",
+  "icon": "extension-icon.png",
+  "author": "aleksandr_koshelev",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "keywords": [
+    "yandex",
+    "tracker",
+    "issue",
+    "task",
+    "sprint"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "todo",
+      "title": "Create Issue",
+      "subtitle": "Yandex Tracker",
+      "description": "Create a new issue in the configured Yandex Tracker queue.",
+      "mode": "view",
+      "keywords": [
+        "yandex",
+        "tracker",
+        "todo",
+        "task",
+        "ticket"
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "yandexToken",
+      "title": "Yandex Tracker API Token",
+      "description": "OAuth token with tracker:write access for the Yandex Tracker API.",
+      "placeholder": "OAuth token",
+      "type": "password",
+      "required": true
+    },
+    {
+      "name": "yandexOrgId",
+      "title": "Yandex Tracker Organization ID",
+      "description": "Organization ID sent in the X-Org-ID header. Find it in Tracker under Administration, Organizations.",
+      "placeholder": "Organization ID",
+      "type": "textfield",
+      "required": true
+    },
+    {
+      "name": "yandexQueue",
+      "title": "Yandex Tracker Queue",
+      "description": "Queue key where new issues will be created, for example TODO.",
+      "placeholder": "TODO",
+      "type": "textfield",
+      "required": true
+    },
+    {
+      "name": "yandexBoardId",
+      "title": "Yandex Tracker Board ID",
+      "description": "Optional board ID used to load active sprints. Leave empty to hide sprint selection.",
+      "placeholder": "Board ID",
+      "type": "textfield",
+      "required": false
+    },
+    {
+      "name": "yandexApiUrl",
+      "title": "Yandex Tracker API URL",
+      "description": "Base URL for the Yandex Tracker API.",
+      "placeholder": "https://api.tracker.yandex.net",
+      "type": "textfield",
+      "required": true,
+      "default": "https://api.tracker.yandex.net"
+    },
+    {
+      "name": "yandexTrackerUrl",
+      "title": "Yandex Tracker Web URL",
+      "description": "Base URL for the Yandex Tracker web interface.",
+      "placeholder": "https://tracker.yandex.ru",
+      "type": "textfield",
+      "required": true,
+      "default": "https://tracker.yandex.ru"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "tsx": "^4.21.0",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "test": "tsx --test src/**/*.test.ts",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

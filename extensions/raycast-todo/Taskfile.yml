@@ -1,0 +1,32 @@
+version: '3'
+
+tasks:
+  dev:
+    desc: Run the development server locally
+    cmds:
+      - devenv shell -- npm run dev
+
+  build:
+    desc: Build the extension locally
+    cmds:
+      - devenv shell -- npm run build
+
+  lint:
+    desc: Run linter locally
+    cmds:
+      - devenv shell -- npm run lint
+
+  test:
+    desc: Run tests locally
+    cmds:
+      - devenv shell -- npm run test
+
+  fix-lint:
+    desc: Run linter with fix locally
+    cmds:
+      - devenv shell -- npm run fix-lint
+
+  publish:
+    desc: Publish the extension to the Raycast Store
+    cmds:
+      - devenv shell -- npm run publish
