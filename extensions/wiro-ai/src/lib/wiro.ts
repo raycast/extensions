@@ -451,11 +451,42 @@ export function formatCost(value: string | number | undefined): string | undefin
   return formatUsd(cost);
 }
 
+/** Reads of an ended run, a second apart, for a charge that is not booked yet, and how long one may take. */
+const MAX_CHARGE_READS = 5;
+const CHARGE_READ_TIMEOUT_MS = 3_000;
+
+/**
+ * Wiro books the charge a moment after a run ends: reads the run again until it carries the
+ * charge. Without one, or when the reads fail, the caller keeps the run it has.
+ */
+export async function readCharged<T>(
+  read: (signal: AbortSignal) => Promise<T>,
+  isCharged: (run: T) => boolean,
+  signal: AbortSignal,
+  pauseMs = 1_000,
+): Promise<T | undefined> {
+  for (let reads = 0; reads < MAX_CHARGE_READS; reads += 1) {
+    await new Promise((resolve) => setTimeout(resolve, pauseMs));
+    if (signal.aborted) return undefined;
+    try {
+      const run = await read(AbortSignal.any([signal, AbortSignal.timeout(CHARGE_READ_TIMEOUT_MS)]));
+      if (isCharged(run)) return run;
+    } catch {
+      // The next read may answer.
+    }
+  }
+  return undefined;
+}
+
+/** Whether a task or a workflow run carries its charge; "0" is one. */
+export function hasCharge(run: { chargedcost?: unknown }): boolean {
+  return (run.chargedcost ?? "") !== "";
+}
+
 /** What a task cost: the charge, or the list price until Wiro has booked it. A run that cost nothing is free. */
 export function taskCost(task: Pick<Task, "status" | "pexit" | "totalcost" | "chargedcost">): string | undefined {
-  const charged = task.chargedcost ?? "";
-  if (charged === "") return formatCost(task.totalcost);
-  return Number(charged) === 0 && isSuccessful(task) ? "Free" : formatCost(charged);
+  if (!hasCharge(task)) return formatCost(task.totalcost);
+  return Number(task.chargedcost) === 0 && isSuccessful(task) ? "Free" : formatCost(task.chargedcost ?? undefined);
 }
 
 export function formatSeconds(value: string | number | undefined): string | undefined {

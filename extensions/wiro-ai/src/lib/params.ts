@@ -323,6 +323,24 @@ export function hiddenDefaults(
   return values;
 }
 
+/**
+ * The settings a run is billed with: the ones it sends, and the default of each setting it leaves
+ * out, such as a number field that was emptied. Wiro AI fills those in before it prices the run.
+ * As there, inputs get no default, and neither do texts, whose defaults are samples.
+ */
+export function billedParams(
+  model: Pick<WiroModel, "parameters">,
+  params: Record<string, unknown>,
+): Record<string, unknown> {
+  const defaults: Record<string, unknown> = {};
+  for (const item of allParameters(model)) {
+    if (isFileParameter(item) || TEXT_TYPES.has(String(item.type).toLowerCase()) || item.id.includes("input")) continue;
+    const fallback = item.defaultvalue;
+    if (fallback !== undefined && fallback !== null && fallback !== "") defaults[item.id] = fallback;
+  }
+  return { ...defaults, ...params };
+}
+
 /** Checks one form value; returns an error message or undefined. */
 export function validateField(field: ModelField, value: unknown): string | undefined {
   if (field.kind === "number") {

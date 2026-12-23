@@ -8,10 +8,12 @@ import {
   formatSeconds,
   getModel,
   getTask,
+  hasCharge,
   isFinished,
   isSuccessful,
   modelPageUrl,
   pollInterval,
+  readCharged,
   SITE_URL,
   statusLabel,
   stopTask,
@@ -23,8 +25,6 @@ import { OutputListItem } from "./output-item";
 
 export const TASK_HISTORY_URL = `${SITE_URL}/panel/task-history`;
 const MAX_POLL_FAILURES = 5;
-/** Reads of a finished task, a second apart, for a charge that is not booked yet. */
-const MAX_CHARGE_READS = 5;
 
 interface TaskResultProps {
   slug: string;
@@ -77,9 +77,6 @@ export function TaskResult({ slug, taskId, taskToken, noun, prompt, discounted, 
     const startedAt = Date.now();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let failures = 0;
-    let finished: Task | undefined;
-    let waitsForCharge = discounted;
-    let chargeReads = 0;
     const ticker = setInterval(() => setElapsedMs(Date.now() - startedAt), 1000);
 
     const finish = (current: Task | undefined, error?: Error) => {
@@ -104,28 +101,22 @@ export function TaskResult({ slug, taskId, taskToken, noun, prompt, discounted, 
         failures = 0;
         setTask(current);
         if (isFinished(current)) {
-          finished = current;
-          // Wiro books the charge a moment after the task ends.
-          const booked = !isSuccessful(current) || (current.chargedcost ?? "") !== "";
-          if (!booked && chargeReads < MAX_CHARGE_READS) {
-            waitsForCharge ??= await hasDiscount(slug);
-            if (controller.signal.aborted) return;
-            if (waitsForCharge) {
-              chargeReads += 1;
-              timer = setTimeout(poll, 1000);
-              return;
-            }
+          let charged: Task | undefined;
+          if (isSuccessful(current) && !hasCharge(current) && (discounted ?? (await hasDiscount(slug)))) {
+            charged = await readCharged(
+              (signal) => getTask(taskToken, credentials(), signal),
+              hasCharge,
+              controller.signal,
+            );
           }
-          finish(current);
+          if (controller.signal.aborted) return;
+          if (charged) setTask(charged);
+          finish(charged ?? current);
           return;
         }
         if (toastRef.current) toastRef.current.message = statusLabel(current.status);
       } catch (error) {
         if (controller.signal.aborted) return;
-        if (finished) {
-          finish(finished);
-          return;
-        }
         failures += 1;
         if (isPermanent(error) || failures >= MAX_POLL_FAILURES) {
           const reason = error instanceof Error ? error : new Error(String(error));

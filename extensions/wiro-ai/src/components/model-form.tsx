@@ -3,6 +3,7 @@ import { showFailureToast, useCachedPromise, useCachedState, useForm } from "@ra
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Job } from "../lib/catalog";
 import {
+  billedParams,
   fieldParams,
   fileSlotError,
   fileSlots,
@@ -239,7 +240,9 @@ export function ModelForm({
     ? { ...hiddenDefaults(model, sentIds), ...fieldParams(sentFields, fieldValues) }
     : {};
   for (const slot of sentFileSlots) runParams[slot.param.id] = filesOf(slot);
-  const price = model ? priceLine(quote(model, runParams, { promptChars: prompt.trim().length })) : undefined;
+  const price = model
+    ? priceLine(quote(model, billedParams(model, runParams), { promptChars: prompt.trim().length }))
+    : undefined;
 
   // Each check takes the item's new value when the form passes one, else the value it shows.
   if (showPrompt)
