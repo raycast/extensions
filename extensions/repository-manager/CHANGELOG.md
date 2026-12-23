@@ -1,6 +1,6 @@
 # Repository Manager Changelog
 
-## [Faster and More Accurate Repository List] - {PR_MERGE_DATE}
+## [Faster and More Accurate Repository List] - 2026-12-23
 
 - **Always Up-to-Date List**: The last known repositories and Git status show instantly, then refresh in the background, so new repositories appear on their own. "Refresh Repositories" replaces "Clear Cache"
 - **Worktree and Submodule Types**: Worktrees and submodules have their own icon and tag, show the repository they belong to, and are listed next to it, even when they are deeper than the scanning depth
