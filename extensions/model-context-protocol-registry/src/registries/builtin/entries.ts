@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "rankprompt",
+    title: "Rank Prompt",
+    description:
+      "See how AI assistants mention and cite your brand, and fix what they miss. Read visibility reports across ChatGPT, Google AI Overviews, Perplexity, Gemini, Copilot, Meta AI, Grok, DeepSeek and Claude, see the competitors named instead and the pages the answers cite, run a new report, check a page for search and AI readiness, and create tasks. Official server run by Rank Prompt. Hosted Streamable HTTP server at https://mcp.rankprompt.com/directory/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in in the browser, no API key. A Rank Prompt account is required; some actions spend credits from that account.",
+    icon: "https://rankprompt.com/images/logos/logo-1200x1200.png",
+    homepage: "https://rankprompt.com/docs/v1/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.rankprompt.com/directory/mcp"],
+    },
+    remoteUrl: "https://mcp.rankprompt.com/directory/mcp",
+  },
+  {
     name: "plunko",
     title: "Plunko",
     description:
