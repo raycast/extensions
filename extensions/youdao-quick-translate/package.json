@@ -1,0 +1,66 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "youdao-quick-translate",
+  "version": "1.0.0",
+  "private": true,
+  "title": "Youdao Quick Translate",
+  "description": "Translate between Chinese and English with Youdao, copy individual definitions, and hear US and UK pronunciations using macOS voices.",
+  "icon": "icon.png",
+  "author": "quiserdev",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "name": "translate",
+      "title": "Youdao Translate",
+      "description": "Look up English and Chinese words or translate sentences as you type.",
+      "mode": "view",
+      "keywords": [
+        "yd",
+        "有道",
+        "翻译"
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "appKey",
+      "title": "AppKey",
+      "description": "Application ID from the Youdao AI console.",
+      "placeholder": "Youdao application ID",
+      "type": "textfield",
+      "required": true
+    },
+    {
+      "name": "appSecret",
+      "title": "AppSecret",
+      "description": "Application secret from the same Youdao application.",
+      "placeholder": "Youdao application secret",
+      "type": "password",
+      "required": true
+    }
+  ],
+  "scripts": {
+    "dev": "ray develop",
+    "lint": "ray lint --exit-on-error",
+    "publish": "ray publish",
+    "build": "ray build -e dist -o dist --exit-on-error",
+    "test": "node --test tests/*.mjs"
+  },
+  "dependencies": {
+    "@raycast/api": "2.18.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.3",
+    "typescript": "~5.9.3"
+  }
+}
