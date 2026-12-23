@@ -75,7 +75,7 @@ export interface WiroModel {
   approximatelycost?: number | string | null;
   /** Cost per second of run time, when the model has no price list. */
   cps?: number | string | null;
-  /** The caller's discount on this model, in percent; set when Tool/Detail is called with a key. */
+  /** The discount on this model, in percent: the caller's own with a key, else the one open to everyone. */
   discount?: number | string | null;
 }
 
@@ -223,6 +223,7 @@ export interface ListModelsOptions {
   categories?: string[];
   start?: number;
   limit?: number;
+  credentials?: Credentials;
   signal?: AbortSignal;
 }
 
@@ -231,7 +232,7 @@ export interface ModelPage {
   total: number;
 }
 
-/** Searches the public catalog. No API key is needed. */
+/** Searches the public catalog. No API key is needed; with one, a model's discount is the caller's own. */
 export async function listModels(options: ListModelsOptions = {}): Promise<ModelPage> {
   const body = await post<WiroEnvelope & { tool?: WiroModel[]; total?: number | string }>(
     "/Tool/List",
@@ -244,7 +245,7 @@ export async function listModels(options: ListModelsOptions = {}): Promise<Model
       hideworkflows: true,
       summary: true,
     },
-    undefined,
+    options.credentials,
     options.signal,
   );
   return { models: body.tool ?? [], total: Number(body.total ?? 0) || 0 };
@@ -448,6 +449,13 @@ export function formatCost(value: string | number | undefined): string | undefin
   const cost = Number(value);
   if (!Number.isFinite(cost) || cost <= 0) return undefined;
   return formatUsd(cost);
+}
+
+/** What a task cost: the charge, or the list price until Wiro has booked it. A run that cost nothing is free. */
+export function taskCost(task: Pick<Task, "status" | "pexit" | "totalcost" | "chargedcost">): string | undefined {
+  const charged = task.chargedcost ?? "";
+  if (charged === "") return formatCost(task.totalcost);
+  return Number(charged) === 0 && isSuccessful(task) ? "Free" : formatCost(charged);
 }
 
 export function formatSeconds(value: string | number | undefined): string | undefined {

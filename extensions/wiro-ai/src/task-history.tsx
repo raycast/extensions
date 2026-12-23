@@ -4,13 +4,13 @@ import { TASK_HISTORY_URL, TaskResult } from "./components/task-result";
 import { taskResults } from "./lib/outputs";
 import { credentials } from "./lib/preferences";
 import {
-  formatCost,
   formatSeconds,
   isFinished,
   isSuccessful,
   listTasks,
   modelPageUrl,
   statusLabel,
+  taskCost,
   type Task,
 } from "./lib/wiro";
 
@@ -48,7 +48,7 @@ function TaskDetail({ task }: { task: Task }) {
   const results = isSuccessful(task) ? taskResults(task) : [];
   const image = results.find((item) => item.kind === "image");
   const text = results.find((item) => item.kind === "text" && item.text);
-  const cost = formatCost(task.chargedcost ?? task.totalcost);
+  const cost = taskCost(task);
   const duration = formatSeconds(task.elapsedseconds);
   const when = createdAt(task);
   const markdown = [

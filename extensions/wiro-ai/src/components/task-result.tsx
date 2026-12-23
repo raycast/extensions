@@ -5,7 +5,6 @@ import { taskResults } from "../lib/outputs";
 import { credentials } from "../lib/preferences";
 import {
   failureReason,
-  formatCost,
   formatSeconds,
   getModel,
   getTask,
@@ -16,6 +15,7 @@ import {
   SITE_URL,
   statusLabel,
   stopTask,
+  taskCost,
   WiroError,
   type Task,
 } from "../lib/wiro";
@@ -89,7 +89,7 @@ export function TaskResult({ slug, taskId, taskToken, noun, prompt, discounted, 
       if (current && isSuccessful(current)) {
         toast.style = Toast.Style.Success;
         toast.title = `The ${noun} is ready`;
-        toast.message = formatCost(current.chargedcost ?? current.totalcost);
+        toast.message = taskCost(current);
       } else {
         toast.style = Toast.Style.Failure;
         toast.title = current?.status === "task_cancel" ? "Task cancelled" : `Could not make the ${noun}`;
@@ -158,7 +158,7 @@ export function TaskResult({ slug, taskId, taskToken, noun, prompt, discounted, 
   const finished = task !== undefined && isFinished(task);
   const succeeded = task !== undefined && isSuccessful(task);
   const items = succeeded ? taskResults(task) : [];
-  const cost = task ? formatCost(task.chargedcost ?? task.totalcost) : undefined;
+  const cost = task ? taskCost(task) : undefined;
   const duration = task ? formatSeconds(task.elapsedseconds) : undefined;
 
   const metadataRows = (

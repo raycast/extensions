@@ -15,6 +15,7 @@ import {
   type Job,
 } from "./lib/catalog";
 import { isListedModel } from "./lib/params";
+import { credentials } from "./lib/preferences";
 import { shortStartingPrice, startingPriceText } from "./lib/price";
 import { listModels, modelPageUrl, modelSlug, type WiroModel } from "./lib/wiro";
 
@@ -128,6 +129,7 @@ export default function SearchModels() {
           categories: filter ? [filter] : [],
           start: page * PAGE_SIZE,
           limit: PAGE_SIZE,
+          credentials: credentials(),
         });
         return {
           data: models.filter((model) => isListedModel(modelSlug(model), model.title, model.description)),
