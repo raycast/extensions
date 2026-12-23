@@ -1,6 +1,6 @@
 # Open Latest URL from Clipboard Changelog
 
-## [Open Selected URL] - {PR_MERGE_DATE}
+## [Open Selected URL] - 2026-12-23
 
 - Open a selected URL directly, with separate protocol settings for selected text and clipboard history.
 
