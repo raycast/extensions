@@ -144,7 +144,7 @@ function serializeInline(nodes: ProseMirrorNode[] = []): string {
         case "text":
           return serializeText(node);
         case "hardbreak":
-          return "\n";
+          return "  \n";
         case "image":
           return serializeImage(node);
         default:
@@ -185,7 +185,7 @@ function serializeBlock(node: ProseMirrorNode): string {
     case "blockquote":
       return serializeBlocks(node.content)
         .split("\n")
-        .map((line) => `> ${line}`.trimEnd())
+        .map((line) => (line ? `> ${line}` : ">"))
         .join("\n");
     case "codeblock": {
       const code = (node.content ?? []).map((child) => child.text ?? "").join("");
@@ -245,9 +245,9 @@ export function getCreateIssueValuesFromTemplate(
   return {
     title: getString(data.title) ?? defaults.title,
     description:
-      getString(data.description) ??
-      prosemirrorToMarkdown(data.descriptionData) ??
-      getString(template.description) ??
+      getString(data.description) ||
+      prosemirrorToMarkdown(data.descriptionData) ||
+      getString(template.description) ||
       defaults.description,
     stateId: getString(data.stateId) ?? getString(data.statusId) ?? defaults.stateId,
     priority: getStringFromNumber(data.priority) ?? defaults.priority,

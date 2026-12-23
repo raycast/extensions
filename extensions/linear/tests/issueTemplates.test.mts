@@ -121,3 +121,24 @@ test("ignores empty or malformed templateData.descriptionData", () => {
     assert.equal(values.description, "Fallback description");
   }
 });
+
+test("uses templateData.descriptionData when templateData.description is empty, and keeps line breaks", () => {
+  const lines = {
+    type: "paragraph",
+    content: [{ type: "text", text: "First" }, { type: "hard_break" }, { type: "text", text: "Second" }],
+  };
+  const values = getCreateIssueValuesFromTemplate({
+    id: "tpl_breaks",
+    name: "Line breaks",
+    type: "issue",
+    templateData: {
+      description: "",
+      descriptionData: { type: "doc", content: [lines, { type: "blockquote", content: [lines, lines] }] },
+    },
+  });
+
+  assert.equal(
+    values.description,
+    ["First  ", "Second", "", "> First  ", "> Second", ">", "> First  ", "> Second"].join("\n"),
+  );
+});
