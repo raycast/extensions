@@ -200,16 +200,19 @@ export default function Command() {
         />
       </MenuBarExtra.Section>
 
-      {(timeEntries ?? []).length > 0 && (
-        <MenuBarExtra.Section title="Recent Entries">
-          {(timeEntries ?? []).slice(-3).reverse().map(timeEntryItem)}
-          {(timeEntries ?? []).length > 3 && (
-            <MenuBarExtra.Submenu title="More Entries" icon={Icon.ChevronDown}>
-              {(timeEntries ?? []).slice(0, -3).reverse().map(timeEntryItem)}
-            </MenuBarExtra.Submenu>
-          )}
-        </MenuBarExtra.Section>
-      )}
+      <MenuBarExtra.Section title="Recent Entries">
+        {(timeEntries ?? []).length === 0 && (
+          <MenuBarExtra.Item
+            title={timeEntries ? "No entries yet" : "Loading…"}
+          />
+        )}
+        {(timeEntries ?? []).slice(-3).reverse().map(timeEntryItem)}
+        {(timeEntries ?? []).length > 3 && (
+          <MenuBarExtra.Submenu title="More Entries" icon={Icon.ChevronDown}>
+            {(timeEntries ?? []).slice(0, -3).reverse().map(timeEntryItem)}
+          </MenuBarExtra.Submenu>
+        )}
+      </MenuBarExtra.Section>
 
       <MenuBarExtra.Section title="Profile">
         <MenuBarExtra.Item
@@ -240,23 +243,24 @@ export default function Command() {
         />
       </MenuBarExtra.Section>
 
-      {todaysAbsences.length > 0 && (
-        <MenuBarExtra.Section title="Today's Absences">
-          {todaysAbsences.map((absence) => (
-            <MenuBarExtra.Item
-              key={absence.id}
-              title={absence.absence_type.name}
-              icon={absenceMenuIcon(absence)}
-              onAction={async () => {
-                await launchCommand({
-                  name: "absences",
-                  type: LaunchType.UserInitiated,
-                });
-              }}
-            />
-          ))}
-        </MenuBarExtra.Section>
-      )}
+      <MenuBarExtra.Section title="Today's Absences">
+        {todaysAbsences.length === 0 && (
+          <MenuBarExtra.Item title={absences ? "No absences" : "Loading…"} />
+        )}
+        {todaysAbsences.map((absence) => (
+          <MenuBarExtra.Item
+            key={absence.id}
+            title={absence.absence_type.name}
+            icon={absenceMenuIcon(absence)}
+            onAction={async () => {
+              await launchCommand({
+                name: "absences",
+                type: LaunchType.UserInitiated,
+              });
+            }}
+          />
+        ))}
+      </MenuBarExtra.Section>
 
       <MenuBarExtra.Section title="Website">
         <MenuBarExtra.Item
