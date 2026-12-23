@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "post-social",
+    title: "Post Social",
+    description:
+      "Schedule, publish and track social posts from your AI assistant on Instagram, Facebook Pages, Threads, TikTok, YouTube, LinkedIn, Bluesky and X. Check a post against each platform's rules, save drafts, move or cancel scheduled posts, get the live link once a post is out, and read post and account stats. Comments, DMs and comment-to-DM automations work with Instagram accounts and Facebook Pages. Tools can publish posts and send replies to real people; choose Read only when signing in to allow lookups only. Official server run by Post Social. Hosted Streamable HTTP server at https://www.postsocial.xyz/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key to paste. A Post Social account is required; posts to X are charged per post.",
+    icon: "https://www.postsocial.xyz/post-social-icon-1024.png",
+    homepage: "https://www.postsocial.xyz/docs/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.postsocial.xyz/mcp"],
+    },
+    remoteUrl: "https://www.postsocial.xyz/mcp",
+  },
+  {
     name: "plunko",
     title: "Plunko",
     description:
