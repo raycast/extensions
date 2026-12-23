@@ -1,6 +1,6 @@
 # Fuzzy File Search Changelog
 
-## [Open in Terminal] - {PR_MERGE_DATE}
+## [Open in Terminal] - 2026-12-23
 
 - Open a folder or a file’s containing folder in Terminal from the search results.
 
