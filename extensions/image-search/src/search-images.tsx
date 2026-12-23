@@ -40,6 +40,7 @@ interface GoogleSearchResponse {
 interface Preferences {
   apiKey: string;
   cxId: string;
+  searchOnEnter: boolean;
 }
 
 // Utility functions
@@ -87,13 +88,18 @@ const buildSearchUrl = (apiKey: string, cxId: string, query: string): string => 
   return `https://www.googleapis.com/customsearch/v1?${params.toString()}`;
 };
 
-const fetchSearchResults = async (apiKey: string, cxId: string, query: string): Promise<ImageResult[]> => {
+const fetchSearchResults = async (
+  apiKey: string,
+  cxId: string,
+  query: string,
+  signal: AbortSignal,
+): Promise<ImageResult[]> => {
   if (!query.trim()) {
     return [];
   }
 
   const url = buildSearchUrl(apiKey, cxId, query);
-  const response = await fetch(url);
+  const response = await fetch(url, { signal });
 
   if (!response.ok) {
     throw new Error(`HTTP ${response.status}: ${response.statusText}`);
@@ -125,25 +131,9 @@ export default function SearchImagesCommand() {
   const [searchText, setSearchText] = useState("");
   const [images, setImages] = useState<ImageResult[]>([]);
 
-  const { apiKey, cxId } = getPreferenceValues<Preferences>();
-
-  const searchImages = useCallback(
-    async (query: string) => {
-      setIsLoading(true);
-
-      try {
-        const results = await fetchSearchResults(apiKey, cxId, query);
-        setImages(results);
-      } catch (error) {
-        console.error("Error searching images:", error);
-        await showFailureToast(error, { title: "Failed to search images" });
-        setImages([]);
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    [apiKey, cxId],
-  );
+  const { apiKey, cxId, searchOnEnter } = getPreferenceValues<Preferences>();
+  const [submittedQuery, setSubmittedQuery] = useState("");
+  const query = searchOnEnter ? submittedQuery : searchText.trim();
 
   const handleCopyImageToClipboard = useCallback(async (imageUrl: string) => {
     await showToast({
@@ -172,26 +162,72 @@ export default function SearchImagesCommand() {
   }, []);
 
   useEffect(() => {
+    if (!query) {
+      setIsLoading(false);
+      setImages([]);
+      return;
+    }
+
+    const controller = new AbortController();
+    const { signal } = controller;
     setIsLoading(true);
-    const timeoutId = setTimeout(() => {
-      searchImages(searchText);
-    }, SEARCH_DEBOUNCE_MS);
+    const timeoutId = setTimeout(
+      async () => {
+        try {
+          const results = await fetchSearchResults(apiKey, cxId, query, signal);
+          if (!signal.aborted) setImages(results);
+        } catch (error) {
+          if (signal.aborted) return;
+          setImages([]);
+          setSubmittedQuery("");
+          await showFailureToast(error, { title: "Failed to search images" });
+        } finally {
+          if (!signal.aborted) setIsLoading(false);
+        }
+      },
+      searchOnEnter ? 0 : SEARCH_DEBOUNCE_MS,
+    );
 
     return () => {
       clearTimeout(timeoutId);
-      setIsLoading(false);
+      controller.abort();
     };
-  }, [searchText, searchImages]);
+  }, [apiKey, cxId, query, searchOnEnter]);
+
+  const readyToSubmit = searchOnEnter && !submittedQuery && !!searchText.trim();
 
   return (
     <Grid
       columns={GRID_COLUMNS}
       isLoading={isLoading}
       fit={Grid.Fit.Fill}
-      onSearchTextChange={setSearchText}
+      onSearchTextChange={(text) => {
+        setSearchText(text);
+        if (searchOnEnter) {
+          setSubmittedQuery("");
+          setImages([]);
+        }
+      }}
+      actions={
+        readyToSubmit ? (
+          <ActionPanel>
+            <Action title="Search Images" onAction={() => setSubmittedQuery(searchText.trim())} />
+          </ActionPanel>
+        ) : undefined
+      }
       searchBarPlaceholder="Search for images..."
     >
-      <Grid.EmptyView title={searchText && !isLoading ? "No images found" : "Start typing to search for images"} />
+      <Grid.EmptyView
+        title={
+          readyToSubmit
+            ? "Press Enter to search"
+            : isLoading
+              ? "Searching…"
+              : query
+                ? "No images found"
+                : "Type an image search"
+        }
+      />
       {images.map((image, index) => (
         <Grid.Item
           key={`${image.link}-${index}`}

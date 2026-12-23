@@ -43,6 +43,14 @@
       "description": "API Key for Google Image Search (https://console.cloud.google.com/apis/credentials)"
     },
     {
+      "name": "searchOnEnter",
+      "type": "checkbox",
+      "required": false,
+      "label": "Search only when I press Enter",
+      "description": "Wait for Enter before using a Google search request.",
+      "default": false
+    },
+    {
       "name": "cxId",
       "type": "password",
       "required": true,
