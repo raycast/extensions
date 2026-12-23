@@ -1,5 +1,8 @@
 # Notis Changelog
 
+## [New Icon] - {PR_MERGE_DATE}
+- Update the extension icon to the new Notis logo in light and dark mode
+
 ## [Pause audio playback] - 2025-04-23
 - Add a pause button to the audio playback to the menu bar command
 - Prevented multiple audio files from playing at once in the history view
