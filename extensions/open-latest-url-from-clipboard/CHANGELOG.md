@@ -1,5 +1,9 @@
 # Open Latest URL from Clipboard Changelog
 
+## [Open Selected URL] - 2026-12-23
+
+- Open a selected URL directly, with separate protocol settings for selected text and clipboard history.
+
 ## [Add custom URL schemes] - 2026-06-29
 
 - Added a "Custom URL Schemes" preference so app deep links (e.g. `obsidian://`, `slack://`, `vscode://`) can be opened from the clipboard

@@ -1,5 +1,9 @@
 # Fuzzy File Search Changelog
 
+## [Open in Terminal] - 2026-12-23
+
+- Open a folder or a file’s containing folder in Terminal from the search results.
+
 ## [Improvements] - 2026-11-09
 
 - Add ⇧⌘V path pasting ([Raycast convention](https://manual.raycast.com/keyboard-shortcuts#copy-paste)), inspired by [@juezhong’s PathSeek #32726](https://github.com/raycast/extensions/pull/32726).

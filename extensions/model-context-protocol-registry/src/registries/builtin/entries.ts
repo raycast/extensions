@@ -11,7 +11,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "finquest-us-stock",
     title: "FinQuest US Stock",
     description:
-      "Look up US stocks and ETFs: financial statements, segment revenue and filing links from SEC EDGAR, valuation, dividends, daily closing prices and ETF holdings. Read-only, no account or API key. Results are in Korean.",
+      "Look up US stocks and ETFs: financial statements, segment revenue and filing links from SEC EDGAR, valuation, dividends, daily closing prices and ETF holdings. Read-only, no account or API key. Results are in Korean. Official server run by FinQuest. Hosted Streamable HTTP server at https://mcp.finquest.space/public/us/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
     icon: "https://mcp.finquest.space/icon.png",
     homepage: "https://github.com/finquest-kr/us-stock-mcp",
     configuration: {
@@ -24,7 +24,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "finquest-korea-stock",
     title: "FinQuest Korea Stock",
     description:
-      "Look up companies listed on KOSPI and KOSDAQ: financial statements and disclosures from DART, the reasons companies give for earnings changes, daily closing prices and corporate bonds. Read-only, no account or API key. Results are in Korean.",
+      "Look up companies listed on KOSPI and KOSDAQ: financial statements and disclosures from DART, the reasons companies give for earnings changes, daily closing prices and corporate bonds. Read-only, no account or API key. Results are in Korean. Official server run by FinQuest. Hosted Streamable HTTP server at https://mcp.finquest.space/public/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
     icon: "https://mcp.finquest.space/icon.png",
     homepage: "https://github.com/finquest-kr/korea-stock-mcp",
     configuration: {
@@ -32,6 +32,97 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://mcp.finquest.space/public/mcp"],
     },
     remoteUrl: "https://mcp.finquest.space/public/mcp",
+  },
+  {
+    name: "plunko",
+    title: "Plunko",
+    description:
+      "Covers every company in Norway with roles, annual accounts, and company events (new CEOs, address changes, bankruptcies) from public registers and company websites. Agents can search Norwegian companies by industry, municipality, size, and events; look up a company by organization number; save searches as tables in a Plunko workspace and add rows; follow company signals; and enrich table rows with company data after confirming credit cost. Answers are in Norwegian. Official server run by Plunko (Codebase AS). Hosted Streamable HTTP server at https://plunko.no/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with PKCE, no API key in the configuration. A Plunko account is required (https://plunko.no).",
+    icon: "https://plunko.no/plunko.png",
+    homepage: "https://plunko.no/integrasjoner/api",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://plunko.no/api/mcp"],
+    },
+    remoteUrl: "https://plunko.no/api/mcp",
+  },
+  {
+    name: "edge-signals",
+    title: "Edge Signals",
+    description:
+      "Remote MCP server for AI agents: live gas fees, token risk and graded token verdicts, wallet balances, token prices, crypto news brief, Polymarket odds, and DeFi funding signals. Hosted Streamable HTTP server at https://signals.edge.report/mcp. No API key or account required: connecting, listing tools, and calling the free edge_signals_market_pulse preview tool (live health, catalog, and coarse Base/Ethereum gas bands) are free; optional paid data tools return quotes and payment instructions, with payment requiring an external x402-capable client using USDC on Base ($0.001 to $0.16 per call). Official server run by its operator.",
+    icon: "https://signals.edge.report/icon.png",
+    homepage: "https://signals.edge.report",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://signals.edge.report/mcp"],
+    },
+    remoteUrl: "https://signals.edge.report/mcp",
+  },
+  {
+    name: "pathmint",
+    title: "Pathmint",
+    description:
+      "Remote MCP server that checks an x402 seller before an agent pays: live vs ghost ping, listing-check, seller-payments, x402 pay clearance, Messari gate, and token risk verdicts. Hosted Streamable HTTP server at https://pathmint.edge.report/mcp. No API key or account required: connecting, listing tools, and calling the free pathmint_probe_basic preview tool (HTTPS reachability, HTTP 402/PAYMENT-REQUIRED header, and /.well-known/x402 check) are free; optional paid audit tools return quotes and payment instructions, with payment requiring an external x402-capable client using USDC on Base ($0.01 to $0.55 per call). Official server run by its operator.",
+    icon: "https://pathmint.edge.report/icon.png",
+    homepage: "https://pathmint.edge.report",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://pathmint.edge.report/mcp"],
+    },
+    remoteUrl: "https://pathmint.edge.report/mcp",
+  },
+  {
+    name: "batch-banana",
+    title: "Batch Banana",
+    description:
+      "Make images, videos and 3D models with leading AI models (Nano Banana, GPT Image, Flux, Seedream, Recraft, Ideogram and more), edit images, and keep a project consistent with saved references and styles. Run batches of many prompts at once; results are saved to your Batch Banana library. Official server run by Batch Banana. Hosted Streamable HTTP server at https://mcp.batchbanana.com/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Batch Banana account is required; generations use credits, and new accounts start for free. By default, connections have no daily credit cap; workspace owners can set a daily limit per connection in Settings.",
+    icon: "https://batchbanana.com/icon-512.png",
+    homepage: "https://batchbanana.com/docs/connect/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.batchbanana.com/mcp"],
+    },
+    remoteUrl: "https://mcp.batchbanana.com/mcp",
+  },
+  {
+    name: "amply",
+    title: "Amply",
+    description:
+      "Create, target and launch in-app campaigns for your iOS and Android apps from your AI assistant: build the screens they show, start and stop them, read their statistics, and manage App Store and Google Play prices by country. Official server run by Amply. Hosted Streamable HTTP server at https://api.amply.tools/mcp with OAuth 2.1 sign-in (dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. An Amply account is required. Granted permissions can launch live campaigns and submit irreversible store price changes. The assistant may also read or create SDK API keys that remain valid after disconnecting until separately revoked.",
+    icon: "https://amply.tools/favicon/android-chrome-512x512.png",
+    homepage: "https://amply.tools",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.amply.tools/mcp"],
+    },
+    remoteUrl: "https://api.amply.tools/mcp",
+  },
+  {
+    name: "appscend",
+    title: "AppScend",
+    description:
+      "Publish your iOS app: fix what Apple would reject, set up App Store Connect, submit. Before you submit, it checks the code, your App Store Connect setup and the running app for what Apple would reject (privacy manifest ITMS-91061, Sign in with Apple, account deletion, paywall 3.1.2, 4.3 spam), with the guideline and the fix, and your coding agent fixes each one. It sets up in-app purchases and subscriptions (Missing Metadata included), screenshots, review notes and a demo account, tests the app in the Simulator, uploads (Xcode or eas submit) and submits. Stuck in Waiting for Review, it drafts the expedite request; after a rejection it matches Apple's message to fixes and drafts your reply. For Expo, React Native, Flutter and Swift apps, including vibe-coded ones. Hosted Streamable HTTP server with OAuth sign-in, no API key to paste; work runs on your own Mac, and anything that publishes or spends asks you first. An AppScend account is required (scans are free; getting an app approved is a one-time pass per app). Raycast connects directly over HTTP; other clients use the local mcp-remote proxy, which requires Node.js.",
+    icon: "https://appscend.ai/icon.svg",
+    homepage: "https://appscend.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.appscend.ai/mcp"],
+    },
+    remoteUrl: "https://api.appscend.ai/mcp",
+  },
+  {
+    name: "usenadia",
+    title: "UseNadia",
+    description:
+      "Schedule and publish posts on Instagram, TikTok, Facebook, Pinterest, YouTube, LinkedIn, X and Threads, read analytics, and reply to comments and DMs. Posting and replies can run without confirmation; post deletion requires confirmation by default. Official server run by UseNadia. Hosted Streamable HTTP server at https://app.usenadia.com/api/mcp-oauth with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration). A UseNadia account is required.",
+    icon: "usenadia.png",
+    homepage: "https://usenadia.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.usenadia.com/api/mcp-oauth"],
+    },
+    remoteUrl: "https://app.usenadia.com/api/mcp-oauth",
   },
   {
     name: "nodehelix",
@@ -582,20 +673,20 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "darwin-income",
     title: "DARWIN Income MCP",
     description:
-      "Pay-per-call x402 MCP server (17 tools): scam and drainer fingerprint scans, EVM address risk digests, bug-bounty scope intel, exchange API-shape digests and weekly-refreshed fingerprint packs. Hosted Streamable HTTP at https://darwin-omega-wealth-swarm-grj8.onrender.com/income/mcp with HTTP402 billing in USDC on Base; no API key, anonymous calls work. Official registry io.github.ryder777777/darwin-income-mcp.",
-    icon: "https://darwin-omega-wealth-swarm-grj8.onrender.com/logo.png",
-    homepage: "https://darwin-omega-wealth-swarm-grj8.onrender.com",
+      "Pay-per-call x402 MCP server (17 tools): scam and drainer fingerprint scans, EVM address risk digests, bug-bounty scope intel, exchange API-shape digests and weekly-refreshed fingerprint packs. Hosted Streamable HTTP at https://darwin-omega-wealth-swarm-jfzg.onrender.com/income/mcp with HTTP402 billing in USDC on Base ($0.05-$5.00 per tool call; initialize and tools/list are free, tool execution is paid). Official registry io.github.ryder777777/darwin-income-mcp.",
+    icon: "https://darwin-omega-wealth-swarm-jfzg.onrender.com/logo.png",
+    homepage: "https://darwin-omega-wealth-swarm-jfzg.onrender.com/income",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://darwin-omega-wealth-swarm-grj8.onrender.com/income/mcp"],
+      args: ["-y", "mcp-remote", "https://darwin-omega-wealth-swarm-jfzg.onrender.com/income/mcp"],
     },
-    remoteUrl: "https://darwin-omega-wealth-swarm-grj8.onrender.com/income/mcp",
+    remoteUrl: "https://darwin-omega-wealth-swarm-jfzg.onrender.com/income/mcp",
   },
   {
     name: "searswilliam-healthcare-costs",
     title: "Sears William U.S. Healthcare Costs",
     description:
-      "Look up published U.S. healthcare cost data from your AI assistant: drug prices (CMS NADAC, Cost Plus Drugs, Medicare negotiated prices), Medicare procedure costs, hospital profiles, HealthCare.gov hospital networks and Medicare Advantage denial rates. 13 read-only tools; it never changes anything. Official server run by searswilliam.com. Hosted Streamable HTTP server at https://searswilliam.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free, no account or API key needed.",
+      "Look up published U.S. healthcare cost data from your AI assistant: drug prices (CMS NADAC, Cost Plus Drugs, Medicare negotiated prices), Medicare procedure costs, hospital profiles, HealthCare.gov hospital networks and Medicare Advantage denial rates. 20 read-only tools and 6 prompts (version 2.2.0); it never changes anything. Official server run by searswilliam.com. Hosted Streamable HTTP server at https://searswilliam.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free, no account or API key needed.",
     icon: "https://searswilliam.com/icons/searswilliam-logo-512.png",
     homepage: "https://github.com/searswilliam/healthcare-costs-mcp",
     configuration: {
@@ -2846,7 +2937,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     title: "Fastero",
     description:
       "Query your own databases and build what your team opens with their own login: dashboards and charts, Streamlit apps, and notebooks and Python scripts that run on a schedule. Read-only SQL on your connections, your team's shared metric definitions, dashboard emails and alerts. Official server run by Fastero. Hosted Streamable HTTP server at https://api.fastero.com/api/v1/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Fastero account is required.",
-    icon: "https://raw.githubusercontent.com/fastero/fastero-mcp/main/logo.png",
+    icon: "https://raw.githubusercontent.com/fastero/fastero-mcp/main/.claude-plugin/icon.png",
     homepage: "https://fastero.com/product/mcp-server?utm_source=raycast&utm_medium=listing&utm_campaign=aud2-agents",
     configuration: {
       command: "npx",
@@ -3946,10 +4037,9 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "chime-scheduler",
     title: "Chime Scheduler",
     description:
-      'Free social media scheduler for your AI assistant: write a post in chat, say when it should go out in your own words ("Tuesday at 9am"), and Chime Scheduler publishes it to LinkedIn, X, YouTube, Pinterest (business accounts), Google Business Profile, Bluesky, Mastodon, WordPress, Hashnode, Dev.to, Slack, Discord, Telegram, Nostr or Lemmy at that time. Schedule one post to several networks, save drafts, publish now, add images or video, and list, reschedule, edit or cancel posts. Posts go out only when you ask; it never reads your feeds, messages or connections. Hosted Streamable HTTP server at https://schedule.getchime.co/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, no API key to paste. Free on every network except X (5 cents a post, 75 cents with a link).',
+      'Free social media scheduler for your AI assistant: write a post in chat, say when it should go out in your own words ("Tuesday at 9am"), and Chime Scheduler publishes it to LinkedIn, X, Facebook Pages, Instagram, Threads, YouTube, Pinterest (business accounts), Google Business Profile, Bluesky, Mastodon, WordPress, Hashnode, Dev.to, Slack, Discord, Telegram, Nostr or Lemmy at that time. Schedule one post to several networks, save drafts, publish now, add images or video, and list, reschedule, edit or cancel posts. Posts go out only when you ask; it never reads your feeds, messages or connections. Hosted Streamable HTTP server at https://schedule.getchime.co/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, no API key to paste. Free on every network except X (5 cents a post, 75 cents with a link).',
     icon: "https://raw.githubusercontent.com/wednesday-solutions/chime-scheduler/9ec3d18adc67a156a1c2d9f852eceed8514619f5/store-logo.png",
-    homepage:
-      "https://schedule.getchime.co/?utm_source=raycast_mcp&utm_medium=directory&utm_campaign=scheduler_listings",
+    homepage: "https://schedule.getchime.co/?utm_source=raycast&utm_medium=directory&utm_campaign=scheduler_listings",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://schedule.getchime.co/mcp"],
@@ -7039,6 +7129,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "folio",
+    title: "Folio",
+    description:
+      "Look up companies in public registers: status, directors, filings, accounts, ownership links and sanctions list candidates. Deepest coverage for France (SIREN, SIRET); some countries only have GLEIF LEI records. 5 read-only tools. Server run by Ordalie. Hosted Streamable HTTP server at https://folio.ordalie.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key within usage limits.",
+    icon: "https://folio.ordalie.com/icon-512.png",
+    homepage: "https://folio.ordalie.com/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://folio.ordalie.com/mcp"],
+    },
+    remoteUrl: "https://folio.ordalie.com/mcp",
+  },
+  {
     name: "frantic",
     title: "Frantic",
     description:
@@ -10062,9 +10165,34 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://mcp.nodewright.com/mcp",
   },
+  {
+    name: "tickwire-metatrader",
+    title: "Tickwire for MetaTrader",
+    description:
+      "Connect AI assistants to hosted MetaTrader 4 and 5 accounts. Read account health, positions, orders, quotes, candles and history, and place or manage trades only within owner-granted scopes. Includes idempotency keys, truthful outcomes, audit logs, read-only keys, kill switches and pre-trade hooks. Official server run by Tickwire. Hosted Streamable HTTP server at https://api.tickwire.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration or a scoped agent key. A Tickwire account is required for live accounts after a 7-day free trial; live plans start at $12 per account/month, and a free sandbox is available.",
+    icon: "https://tickwire.io/apple-touch-icon.png",
+    homepage: "https://tickwire.io/metatrader-mcp-server/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.tickwire.io/mcp"],
+    },
+    remoteUrl: "https://api.tickwire.io/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
+  {
+    name: "crawler",
+    title: "Crawler",
+    description:
+      "Code recon for AI agents: one call answers what usually takes a grep plus opening every matching file. Get a folder map of classes and functions with line numbers, one method with every place it is called, or an exact line range. Same answers with 9-14x less to read and 7x fewer calls ($12.51 to $1.60 per 100 lookups on Claude Opus 5.5). One read-only tool, crawl(path, queries); it refuses secret paths (.ssh, .env, keychains, private keys) and does not reach the network. Local stdio server, a native macOS binary for Apple Silicon (macOS 11+) installed with Homebrew; the install steps are in the homepage README. GPLv3.",
+    icon: "https://gitlab.com/YKupriyanov/Crawler/-/raw/main/assets/icon_crawler.png",
+    homepage: "https://gitlab.com/YKupriyanov/Crawler",
+    configuration: {
+      command: "crawler",
+      args: ["--mcp"],
+    },
+  },
   {
     name: "500toolbox",
     title: "500Toolbox",
@@ -10694,7 +10822,7 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
     name: "search-fragments",
     title: "Search Fragments",
     description:
-      "Cross-check answers, documents, and research all in one place — every AI and source, one verdict. Tools: scan_document, verify_claim, resolve_fragment, gate_probe, submit_resolution_feedback. Remote Streamable HTTP server at https://searchfragments.com/api/mcp; no sign-in, no API key.",
+      "Cross-check answers and research all in one place. Ask a question or drop in a document: Search Fragments checks it against every AI and source, and tells you what's supported, what's worth chasing, and what can't be found. Tools: scan_document, verify_claim, resolve_fragment, gate_probe, submit_resolution_feedback. Remote Streamable HTTP server at https://searchfragments.com/api/mcp; no sign-in, no API key.",
     icon: "https://searchfragments.com/icon-512.png",
     homepage: "https://searchfragments.com",
     remoteUrl: "https://searchfragments.com/api/mcp",

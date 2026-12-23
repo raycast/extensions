@@ -1,6 +1,6 @@
 import * as changeCase from "change-case";
 import {
-  CaseFunction,
+  type CaseFunction,
   capitalCase,
   lowerCase,
   lowerFirst,
@@ -82,35 +82,24 @@ export function convert(input: string, c: string) {
     prefixCharacters: preferences.prefixCharacters,
     suffixCharacters: preferences.suffixCharacters,
   };
-  if (!READABLE_CASES.has(c)) return functions[c](input, options);
+  const readable = READABLE_CASES.has(c);
+  const exceptions = readable ? getExceptions(preferences.exceptions) : undefined;
 
-  const exceptions = getExceptions(preferences.exceptions);
-  // Sentence Case always lowercases first: title-case does not rewrite ALL CAPS
-  // or existing Title Case into sentence case without it (issue #34151).
-  if (!preferences.preserveReadableCase || c === "Sentence Case") {
-    input = input.toLowerCase();
-  } else if (exceptions && c === "Capital Case") {
-    // Keep change-case from splitting exception words like iPhone.
-    input = input.replace(exceptions.pattern, (match) => match.toLowerCase());
-  }
+  const normalize = readable && (!preferences.preserveReadableCase || c === "Sentence Case");
 
-  const modified = functions[c](input, options);
-  return exceptions
-    ? modified.replace(exceptions.pattern, (match) => exceptions.spellings.get(match.toLowerCase()) ?? match)
-    : modified;
+  return input.replace(/\S(?:.*\S)?/g, (text) => {
+    const modified = functions[c](normalize ? text.toLowerCase() : text, options);
+    return exceptions
+      ? modified.replace(exceptions.pattern, (match) => exceptions.spellings.get(match.toLowerCase()) ?? match)
+      : modified;
+  });
 }
 
 export function modifyCasesWrapper(input: string, c: string) {
-  const modifiedRawArr: string[] = [];
-  const modifiedMarkdownArr: string[] = [];
-  const lines = input.split("\n");
-
-  for (const line of lines) {
-    const modified = convert(line, c);
-
-    modifiedRawArr.push(modified);
-    modifiedMarkdownArr.push((modified.length === 0 ? "\u200B" : modified) + "\n");
+  const rawText = convert(input, c);
+  let fence = "```";
+  for (const [run] of rawText.matchAll(/`{3,}/g)) {
+    if (run.length >= fence.length) fence = run + "`";
   }
-
-  return { rawText: modifiedRawArr.join("\n"), markdown: modifiedMarkdownArr.join("\n") };
+  return { rawText, markdown: `${fence}\n${rawText}\n${fence}` };
 }

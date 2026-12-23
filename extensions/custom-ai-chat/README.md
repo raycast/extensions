@@ -13,6 +13,7 @@ Bring your own model, pay your own provider, and stay in control of your data.
 - **Chat with any OpenAI-compatible model** — cloud providers, local servers, or proxies you point it at
 - **Use an API key or not — your choice** — bring your own key for providers that need one, connect to a local server or proxy that doesn't, and reuse any key already configured for another model; each model can have its own key or share one
 - **Keep conversations separate** — each chat remembers its own context; pick up where you left off
+- **Switch between list and detail views** — browse all chats in a list or focus on a single conversation; toggle anytime with ⌘⇧V, and pick which view opens by default
 - **Switch models on the fly** — group models by provider and change them with one click
 - **Stream responses** — watch answers appear in real time, and stop generation anytime
 - **Test model connectivity** — run a quick connection test per model or across a whole group; results are cached (validity window is configurable) and shown next to each model
@@ -37,6 +38,8 @@ That's it. To add more models, open **Manage Models** and use **Add Model** (⌘
 ## Common Workflows
 
 **Keep multiple threads going.** Each conversation is independent. Use ↑/↓ to browse them; the one you used most recently stays at the top. Start a fresh one with ⌘N.
+
+**Browse all chats or focus on one.** The extension has two views: a list of all conversations and a detail view of a single chat. Press ⌘⇧V (Toggle View) to switch between them anytime. Set **Default Layout** in the extension preferences to All Chats, Single Chat, or Last used.
 
 **Connect to a local server or proxy.** Point the Base URL at any OpenAI-compatible local server or proxy. Leave the API Key empty if it needs no credentials, or fill it in if it does — either way, nothing leaves your machine unless you choose a remote endpoint.
 
