@@ -1,6 +1,6 @@
 # Lidnight Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-23
 
 - Add **View AI Limits** command showing remaining quota percentages, reset times, and staleness status for Claude, Codex, Antigravity, and Kiro
 - Add **Start Keep Awake** command with presets for 30 minutes, 1 hour, and until AI tasks finish
