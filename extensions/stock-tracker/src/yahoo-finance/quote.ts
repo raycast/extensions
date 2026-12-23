@@ -49,26 +49,36 @@ export interface PriceInfo {
 }
 
 export function currentPriceInfo(quote: Quote): PriceInfo {
+  const regular: PriceInfo = {
+    price: quote.regularMarketPrice,
+    change: quote.regularMarketChange,
+    changePercent: quote.regularMarketChangePercent,
+  };
+
   switch (quote.marketState) {
     case "POST":
-    case "POSTPOST":
-      return {
-        price: quote.postMarketPrice,
-        change: quote.postMarketChange,
-        changePercent: quote.postMarketChangePercent,
-      };
+    case "POSTPOST": {
+      // Yahoo's postMarketChange is relative to today's close, so compute the full day's change instead.
+      const price = quote.postMarketPrice;
+      const previousClose = quote.regularMarketPreviousClose;
+      if (price == null || !previousClose) {
+        return regular;
+      }
+      const change = price - previousClose;
+      return { price, change, changePercent: (change / previousClose) * 100 };
+    }
     case "PRE":
     case "PREPRE":
+      // Before the open, preMarketChange is already relative to the most recent close.
+      if (quote.preMarketPrice == null) {
+        return regular;
+      }
       return {
         price: quote.preMarketPrice,
         change: quote.preMarketChange,
         changePercent: quote.preMarketChangePercent,
       };
     default:
-      return {
-        price: quote.regularMarketPrice,
-        change: quote.regularMarketChange,
-        changePercent: quote.regularMarketChangePercent,
-      };
+      return regular;
   }
 }
