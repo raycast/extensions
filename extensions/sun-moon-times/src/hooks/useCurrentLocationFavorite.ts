@@ -3,7 +3,6 @@ import { usePromise } from "@raycast/utils"
 import { Dispatch, SetStateAction, useEffect } from "react"
 import { CityItem } from "../../types/CityItem"
 import { getCurrentLocation } from "../location-app"
-import { Preferences } from "../types/Preferences"
 import { CURRENT_LOCATION_ID } from "../utils/currentLocation"
 
 const LOCATION_REFRESH_INTERVAL_MS = 15 * 60 * 1000

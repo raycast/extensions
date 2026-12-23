@@ -1,11 +1,9 @@
 import { Action, ActionPanel, getPreferenceValues, launchCommand, LaunchType, Widget } from "@raycast/api"
 import sunCalc from "suncalc"
-import { getSunrise, getSunset } from "sunrise-sunset-js"
 import { CityItem } from "../../types/CityItem"
 import { useCurrentLocationFavorite } from "../hooks/useCurrentLocationFavorite"
 import { useFavoritesState } from "../hooks/useFavorites"
 import { countryList } from "../ressources/countryList"
-import { Preferences } from "../types/Preferences"
 import { convertDateToString } from "../utils/convertDateToString"
 import { CURRENT_LOCATION_ID } from "../utils/currentLocation"
 
