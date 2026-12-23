@@ -87,7 +87,7 @@
     {
       "name": "ranges",
       "title": "Adult Lab Ranges",
-      "description": "Quick reference for adult haemoglobin, sodium and blood counts.",
+      "description": "Browse adult reference ranges for a preset panel or a custom list of tests.",
       "preferences": [
         {
           "name": "panel",
@@ -98,7 +98,7 @@
           "data": [
             {
               "value": "core",
-              "title": "Haemoglobin and sodium"
+              "title": "Full Blood Count"
             },
             {
               "value": "renal",

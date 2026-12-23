@@ -29,7 +29,7 @@ function actions(test = "") {
   );
 }
 const presets = {
-  core: labs.slice(0, 6).map((lab) => lab.id),
+  core: ["fbc"],
   renal: ["Na", "K", "Urea", "Cr", "Cl"],
   liver: ["ALP", "Alb", "Bili", "ALT", "AST", "GGT"],
   thyroid: ["TSH", "FT4", "FT3"],

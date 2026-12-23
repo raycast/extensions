@@ -6,7 +6,7 @@ Look up UK laboratory reference intervals and compare fictional results directly
 
 ## Getting started
 
-Open **Search Lab Results** in Raycast. Try `hb=100 mcv=80`, `crp <5` or `na 140`. Set a hotkey or alias for quick access. Add **Adult Lab Ranges** from Manage Widgets and choose a core, renal, liver or thyroid panel.
+Open **Search Lab Results** in Raycast. Try `hb=100 mcv=80`, `crp <5` or `na 140`. Set a hotkey or alias for quick access. Add **Adult Lab Ranges** from Manage Widgets. It opens with **Full Blood Count** by default. Choose a renal, liver, thyroid or custom panel in Widget Settings.
 
 For local development, run `npm ci` and `npm run dev`.
 
