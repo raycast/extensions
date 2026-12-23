@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Action, ActionPanel, closeMainWindow, Form, Icon, List, showToast, Toast, useNavigation } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { activatePane, BloomPane, fetchPanes, openDirectory, OpenMode, setPaneDirectory } from "./lib/bloom";
 
 function NavigatePaneForm({ pane, onNavigated }: { pane: BloomPane; onNavigated: () => void }) {
@@ -19,11 +19,7 @@ function NavigatePaneForm({ pane, onNavigated }: { pane: BloomPane; onNavigated:
       onNavigated();
       pop();
     } catch (error) {
-      await showToast(
-        Toast.Style.Failure,
-        "Failed to navigate pane",
-        error instanceof Error ? error.message : String(error),
-      );
+      await showFailureToast(error, { title: "Failed to navigate pane" });
     }
   }
 
@@ -52,11 +48,10 @@ export default function Command() {
   const {
     data: panes,
     isLoading,
+    error,
     revalidate,
   } = usePromise(fetchPanes, [], {
-    onError: async (error) => {
-      await showToast(Toast.Style.Failure, "Failed to fetch directories", error.message);
-    },
+    failureToastOptions: { title: "Failed to fetch directories" },
   });
 
   const groupedByWindow = useMemo(() => {
@@ -80,12 +75,8 @@ export default function Command() {
     try {
       await activatePane(pane.windowIndex, pane.paneIndex);
       await closeMainWindow();
-    } catch (error) {
-      await showToast(
-        Toast.Style.Failure,
-        "Error activating pane",
-        error instanceof Error ? error.message : String(error),
-      );
+    } catch (err) {
+      await showFailureToast(err, { title: "Error activating pane" });
     }
   }
 
@@ -93,12 +84,8 @@ export default function Command() {
     try {
       await openDirectory(dirPath, mode);
       await closeMainWindow();
-    } catch (error) {
-      await showToast(
-        Toast.Style.Failure,
-        "Error opening directory",
-        error instanceof Error ? error.message : String(error),
-      );
+    } catch (err) {
+      await showFailureToast(err, { title: "Error opening directory" });
     }
   }
 
@@ -169,7 +156,20 @@ export default function Command() {
         </List.Section>
       ))}
 
-      {!isLoading && (panes ?? []).length === 0 && (
+      {!isLoading && error && (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Failed to load directories"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      )}
+
+      {!isLoading && !error && (panes ?? []).length === 0 && (
         <List.EmptyView
           icon={Icon.Folder}
           title="No opened directories found"

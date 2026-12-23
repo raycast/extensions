@@ -1,4 +1,5 @@
-import { Action, ActionPanel, closeMainWindow, Icon, List, showHUD, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, closeMainWindow, Icon, List, showHUD } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { adjustWindowLayout, BLOOM_LAYOUTS, BloomLayoutInfo, getLayoutIcon } from "./lib/bloom";
 
 export default function Command() {
@@ -8,11 +9,7 @@ export default function Command() {
       await closeMainWindow();
       await showHUD(`Bloom layout: ${layout.title}`);
     } catch (error) {
-      await showToast(
-        Toast.Style.Failure,
-        "Failed to adjust layout",
-        error instanceof Error ? error.message : String(error),
-      );
+      await showFailureToast(error, { title: "Failed to adjust layout" });
     }
   }
 

@@ -1,17 +1,16 @@
 import path from "node:path";
-import { Action, ActionPanel, closeMainWindow, Icon, List, showToast, Toast } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { Action, ActionPanel, closeMainWindow, Icon, List } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { fetchSelectedFiles, revealFiles } from "./lib/bloom";
 
 export default function Command() {
   const {
     data: files,
     isLoading,
+    error,
     revalidate,
   } = usePromise(fetchSelectedFiles, [], {
-    onError: async (error) => {
-      await showToast(Toast.Style.Failure, "Failed to fetch selected files", error.message);
-    },
+    failureToastOptions: { title: "Failed to fetch selected files" },
   });
 
   const allPaths = (files ?? []).join("\n");
@@ -20,12 +19,8 @@ export default function Command() {
     try {
       await revealFiles([targetPath]);
       await closeMainWindow();
-    } catch (error) {
-      await showToast(
-        Toast.Style.Failure,
-        "Failed to reveal in Bloom",
-        error instanceof Error ? error.message : String(error),
-      );
+    } catch (err) {
+      await showFailureToast(err, { title: "Failed to reveal in Bloom" });
     }
   }
 
@@ -76,7 +71,20 @@ export default function Command() {
         );
       })}
 
-      {!isLoading && (files ?? []).length === 0 && (
+      {!isLoading && error && (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Failed to load selected files"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      )}
+
+      {!isLoading && !error && (files ?? []).length === 0 && (
         <List.EmptyView
           icon={Icon.Document}
           title="No selected files"

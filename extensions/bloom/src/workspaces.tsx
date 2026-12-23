@@ -12,7 +12,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import {
   BloomWorkspace,
   duplicateWorkspace,
@@ -40,11 +40,7 @@ function DuplicateWorkspaceForm({ workspace, onDuplicated }: { workspace: BloomW
       onDuplicated();
       pop();
     } catch (error) {
-      await showToast(
-        Toast.Style.Failure,
-        "Failed to duplicate workspace",
-        error instanceof Error ? error.message : String(error),
-      );
+      await showFailureToast(error, { title: "Failed to duplicate workspace" });
     }
   }
 
@@ -75,23 +71,18 @@ export default function Command() {
   const {
     data: workspaces,
     isLoading,
+    error,
     revalidate,
   } = usePromise(fetchWorkspaces, [], {
-    onError: async (error) => {
-      await showToast(Toast.Style.Failure, "Failed to fetch workspaces", error.message);
-    },
+    failureToastOptions: { title: "Failed to fetch workspaces" },
   });
 
   async function handleOpen(workspace: BloomWorkspace, mode: OpenMode) {
     try {
       await openWorkspace(workspace.name, mode);
       await closeMainWindow();
-    } catch (error) {
-      await showToast(
-        Toast.Style.Failure,
-        "Failed to open workspace",
-        error instanceof Error ? error.message : String(error),
-      );
+    } catch (err) {
+      await showFailureToast(err, { title: "Failed to open workspace" });
     }
   }
 
@@ -110,12 +101,8 @@ export default function Command() {
       await removeWorkspace(workspace.name);
       await showToast(Toast.Style.Success, "Workspace Removed", workspace.name);
       revalidate();
-    } catch (error) {
-      await showToast(
-        Toast.Style.Failure,
-        "Failed to remove workspace",
-        error instanceof Error ? error.message : String(error),
-      );
+    } catch (err) {
+      await showFailureToast(err, { title: "Failed to remove workspace" });
     }
   }
 
@@ -175,7 +162,20 @@ export default function Command() {
         />
       ))}
 
-      {!isLoading && (workspaces ?? []).length === 0 && (
+      {!isLoading && error && (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Failed to load workspaces"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      )}
+
+      {!isLoading && !error && (workspaces ?? []).length === 0 && (
         <List.EmptyView
           icon={Icon.AppWindowGrid2x2}
           title="No workspaces found"

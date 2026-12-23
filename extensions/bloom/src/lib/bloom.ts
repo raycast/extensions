@@ -158,14 +158,6 @@ export type BloomPane = {
 
 export type OpenMode = "default" | "new-window" | "new-tab";
 
-export function escapeAppleScript(value: string): string {
-  return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-}
-
-function toAppleScriptPosixFileList(paths: string[]): string {
-  return `{${paths.map((p) => `POSIX file "${escapeAppleScript(p)}"`).join(", ")}}`;
-}
-
 function parseRecords(raw: string): string[][] {
   const trimmed = raw.trim();
   if (!trimmed) return [];
@@ -210,45 +202,54 @@ export async function fetchWorkspaces(): Promise<BloomWorkspace[]> {
 }
 
 export async function openWorkspace(name: string, mode: OpenMode = "default"): Promise<void> {
-  const escaped = escapeAppleScript(name);
   let actionLine: string;
   switch (mode) {
     case "new-window":
-      actionLine = `make new window with workspace "${escaped}"`;
+      actionLine = "make new window with workspace targetName";
       break;
     case "new-tab":
-      actionLine = `make new tab with workspace "${escaped}"`;
+      actionLine = "make new tab with workspace targetName";
       break;
     default:
-      actionLine = `open workspace "${escaped}"`;
+      actionLine = "open workspace targetName";
       break;
   }
 
   const script = `
-    tell application "Bloom"
-      ${actionLine}
-      ${ACTIVATE_BLOOM_APP}
-    end tell
+    on run argv
+      set targetName to item 1 of argv
+      tell application "Bloom"
+        ${actionLine}
+        ${ACTIVATE_BLOOM_APP}
+      end tell
+    end run
   `;
-  await runAppleScript(script);
+  await runAppleScript(script, [name]);
 }
 
 export async function duplicateWorkspace(name: string, newName: string): Promise<void> {
   const script = `
-    tell application "Bloom"
-      duplicate workspace "${escapeAppleScript(name)}" with name "${escapeAppleScript(newName)}"
-    end tell
+    on run argv
+      set sourceName to item 1 of argv
+      set targetName to item 2 of argv
+      tell application "Bloom"
+        duplicate workspace sourceName with name targetName
+      end tell
+    end run
   `;
-  await runAppleScript(script);
+  await runAppleScript(script, [name, newName]);
 }
 
 export async function removeWorkspace(name: string): Promise<void> {
   const script = `
-    tell application "Bloom"
-      remove workspace "${escapeAppleScript(name)}"
-    end tell
+    on run argv
+      set targetName to item 1 of argv
+      tell application "Bloom"
+        remove workspace targetName
+      end tell
+    end run
   `;
-  await runAppleScript(script);
+  await runAppleScript(script, [name]);
 }
 
 export async function fetchWindows(): Promise<BloomWindow[]> {
@@ -319,15 +320,18 @@ export async function activateWindow(windowIndex: number): Promise<void> {
 
 export async function adjustWindowLayout(windowIndex: number, layout: BloomLayoutId): Promise<void> {
   const script = `
-    if application "Bloom" is not running then error "Bloom is not running."
-    tell application "Bloom"
-      set wns to windows
-      if (count of wns) < ${windowIndex} then error "No Bloom window is open."
-      tell window ${windowIndex} to adjust layout "${escapeAppleScript(layout)}"
-      ${ACTIVATE_BLOOM_APP}
-    end tell
+    on run argv
+      set targetLayout to item 1 of argv
+      if application "Bloom" is not running then error "Bloom is not running."
+      tell application "Bloom"
+        set wns to windows
+        if (count of wns) < ${windowIndex} then error "No Bloom window is open."
+        tell window ${windowIndex} to adjust layout targetLayout
+        ${ACTIVATE_BLOOM_APP}
+      end tell
+    end run
   `;
-  await runAppleScript(script);
+  await runAppleScript(script, [layout]);
 }
 
 export async function fetchPanes(): Promise<BloomPane[]> {
@@ -396,48 +400,59 @@ export async function activatePane(windowIndex: number, paneIndex: number): Prom
 
 export async function setPaneDirectory(windowIndex: number, paneIndex: number, dirPath: string): Promise<void> {
   const script = `
-    tell application "Bloom"
-      set rootURL of pane ${paneIndex} of window ${windowIndex} to POSIX file "${escapeAppleScript(dirPath)}"
-      tell pane ${paneIndex} of window ${windowIndex} to activate
-      ${ACTIVATE_BLOOM_APP}
-    end tell
+    on run argv
+      set targetDir to POSIX file (item 1 of argv)
+      tell application "Bloom"
+        set rootURL of pane ${paneIndex} of window ${windowIndex} to targetDir
+        tell pane ${paneIndex} of window ${windowIndex} to activate
+        ${ACTIVATE_BLOOM_APP}
+      end tell
+    end run
   `;
-  await runAppleScript(script);
+  await runAppleScript(script, [dirPath]);
 }
 
 export async function openDirectory(dirPath: string, mode: OpenMode = "default"): Promise<void> {
-  const escaped = escapeAppleScript(dirPath);
   let actionLine: string;
   switch (mode) {
     case "new-window":
-      actionLine = `make new window with url "${escaped}"`;
+      actionLine = "make new window with url targetPath";
       break;
     case "new-tab":
-      actionLine = `make new tab with url "${escaped}"`;
+      actionLine = "make new tab with url targetPath";
       break;
     default:
-      actionLine = `open URL "${escaped}"`;
+      actionLine = "open URL targetPath";
       break;
   }
 
   const script = `
-    tell application "Bloom"
-      ${actionLine}
-      ${ACTIVATE_BLOOM_APP}
-    end tell
+    on run argv
+      set targetPath to item 1 of argv
+      tell application "Bloom"
+        ${actionLine}
+        ${ACTIVATE_BLOOM_APP}
+      end tell
+    end run
   `;
-  await runAppleScript(script);
+  await runAppleScript(script, [dirPath]);
 }
 
 export async function revealFiles(paths: string[]): Promise<void> {
   if (paths.length === 0) return;
   const script = `
-    tell application "Bloom"
-      reveal files ${toAppleScriptPosixFileList(paths)}
-      ${ACTIVATE_BLOOM_APP}
-    end tell
+    on run argv
+      set fileList to {}
+      repeat with p in argv
+        set end of fileList to POSIX file (p as text)
+      end repeat
+      tell application "Bloom"
+        reveal files fileList
+        ${ACTIVATE_BLOOM_APP}
+      end tell
+    end run
   `;
-  await runAppleScript(script);
+  await runAppleScript(script, paths);
 }
 
 export async function fetchSelectedFiles(): Promise<string[]> {

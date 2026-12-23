@@ -1,5 +1,5 @@
-import { Action, ActionPanel, closeMainWindow, Icon, List, showHUD, showToast, Toast } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { Action, ActionPanel, closeMainWindow, Icon, List, showHUD } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import {
   activateWindow,
   adjustWindowLayout,
@@ -15,23 +15,18 @@ export default function Command() {
   const {
     data: windows,
     isLoading,
+    error,
     revalidate,
   } = usePromise(fetchWindows, [], {
-    onError: async (error) => {
-      await showToast(Toast.Style.Failure, "Failed to fetch windows", error.message);
-    },
+    failureToastOptions: { title: "Failed to fetch windows" },
   });
 
   async function handleActivate(win: BloomWindow) {
     try {
       await activateWindow(win.windowIndex);
       await closeMainWindow();
-    } catch (error) {
-      await showToast(
-        Toast.Style.Failure,
-        "Error activating window",
-        error instanceof Error ? error.message : String(error),
-      );
+    } catch (err) {
+      await showFailureToast(err, { title: "Error activating window" });
     }
   }
 
@@ -40,12 +35,8 @@ export default function Command() {
       await adjustWindowLayout(win.windowIndex, layoutId);
       await showHUD(`Layout changed to ${layoutTitle}`);
       revalidate();
-    } catch (error) {
-      await showToast(
-        Toast.Style.Failure,
-        "Error adjusting layout",
-        error instanceof Error ? error.message : String(error),
-      );
+    } catch (err) {
+      await showFailureToast(err, { title: "Error adjusting layout" });
     }
   }
 
@@ -99,7 +90,20 @@ export default function Command() {
         />
       ))}
 
-      {!isLoading && (windows ?? []).length === 0 && (
+      {!isLoading && error && (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Failed to load windows"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      )}
+
+      {!isLoading && !error && (windows ?? []).length === 0 && (
         <List.EmptyView
           icon={Icon.Window}
           title="No windows found"
