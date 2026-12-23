@@ -24,6 +24,14 @@ function startLabel(minutes: number) {
   return `Start for ${minutes} Minutes`;
 }
 
+function formatEndTime(endsAt: number) {
+  const end = new Date(endsAt);
+  if (end.toDateString() === new Date().toDateString()) {
+    return end.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  }
+  return end.toLocaleString([], { dateStyle: "short", timeStyle: "short" });
+}
+
 type State = Session | { kind: "missing" | "denied" | "error" };
 
 export default function SessionWidget() {
@@ -130,10 +138,7 @@ export default function SessionWidget() {
     case "timed":
     case "untimed":
       title = "Keeping Awake";
-      subtitle =
-        state.kind === "timed"
-          ? `Until ${new Date(state.endsAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`
-          : state.label;
+      subtitle = state.kind === "timed" ? `Until ${formatEndTime(state.endsAt)}` : state.label;
       actions = <Action title="End Session" icon={Icon.Stop} onAction={() => refresh({ end: state })} />;
       break;
   }

@@ -6,7 +6,7 @@ Keep your Mac awake from the keyboard with [Amphetamine](https://apps.apple.com/
 
 - **Start New Session**: Starts a session with your default settings.
 - **Quick Start Session**: Type a duration inline. Leave every field empty for a session with no time limit.
-- **Configure New Session**: Start a session for a duration or until a specific time.
+- **Configure New Session**: Enter a positive whole number of minutes or hours, or choose an end time. Leave the duration blank to use Amphetamine’s default session.
 - **Get Remaining Time**: Shows how long the current session has left.
 - **End Current Session**: Ends the current session.
 

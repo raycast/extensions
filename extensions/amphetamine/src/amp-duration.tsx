@@ -121,15 +121,20 @@ export default function SessionWithDuration({
       return;
     }
 
-    const convertedDuration = fromWidget ? parseDuration(duration, interval) : Number(duration);
-    if (convertedDuration === undefined || Number.isNaN(convertedDuration)) {
+    if (!fromWidget && !duration.trim()) {
+      if (await ampStart()) popToRoot();
+      return;
+    }
+
+    const convertedDuration = parseDuration(duration, interval);
+    if (convertedDuration === undefined) {
       toast.title = "Failed to initialize a session.";
       toast.message = `Enter a positive whole number of ${interval}.`;
       toast.style = Toast.Style.Failure;
       return;
     }
 
-    const started = duration ? await ampStart({ duration: convertedDuration, interval }) : await ampStart();
+    const started = await ampStart({ duration: convertedDuration, interval });
     if (started) popToRoot();
   }
 

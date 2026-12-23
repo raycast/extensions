@@ -2,8 +2,9 @@
 
 ## [Amphetamine Session Widget] - {PR_MERGE_DATE}
 
-- Start and end sessions in Root Search and see the time left on a live countdown.
+- Start and end sessions in Root Search and see a live countdown. The widget includes the date when a session ends on another day.
 - Set a default duration for the widget or choose a preset, custom duration, or end time for one session.
+- Configure New Session now accepts only positive whole numbers of minutes or hours. Leave the duration blank to use Amphetamine’s default.
 
 ## [Improve README] - {PR_MERGE_DATE}
 
