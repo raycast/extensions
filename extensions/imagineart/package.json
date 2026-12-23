@@ -49,6 +49,7 @@
     {
       "description": "Create one in the ImagineArt API platform. The extension sends it as a Bearer token.",
       "name": "apiKey",
+      "placeholder": "Enter your ImagineArt API key",
       "required": true,
       "title": "ImagineArt API Key",
       "type": "password"
