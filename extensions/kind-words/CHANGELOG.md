@@ -1,6 +1,6 @@
 # Kind Words Changelog
 
-## [Plainer compliments] - {PR_MERGE_DATE}
+## [Plainer compliments] - 2026-12-23
 
 - Rewrote the compliments. They're short, and general enough to send to almost anyone.
 - Fixed: "You've" and similar openings kept their capital after a name, as in "Sam, You've".
