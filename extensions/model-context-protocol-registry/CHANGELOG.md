@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Folio MCP Server] - {PR_MERGE_DATE}
+## [Add Folio MCP Server] - 2026-12-23
 
 - Add Folio to the official registry: company lookup in public registers, with directors, filings, accounts, ownership links and sanctions list checks. Hosted Streamable HTTP server at https://folio.ordalie.com/mcp, no account or API key within usage limits, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
