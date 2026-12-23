@@ -1,6 +1,6 @@
 # Agent Usage Changelog
 
-## [Fix Kimi "No usage field in API response"] - {PR_MERGE_DATE}
+## [Fix Kimi "No usage field in API response"] - 2026-12-23
 
 - Read the Kimi monthly quota from the new `usages` response, so Kimi usage loads again (shown as a share out of 100, the only figure the API returns)
 
