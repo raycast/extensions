@@ -1,5 +1,17 @@
 # Agent Usage Changelog
 
+## [Fix Kimi "No usage field in API response"] - 2026-12-23
+
+- Read the Kimi monthly quota from the new `usages` response, so Kimi usage loads again (shown as a share out of 100, the only figure the API returns)
+
+## [Fix Antigravity quota stuck at 100%] - 2026-12-23
+
+- Show real Antigravity quota limits and reset countdowns when the agy CLI is running, with Google account quota information as a fallback
+- Show the quota pools and **Weekly Limit Remaining** / **Five Hour Limit Remaining** rows reported by the API, with plain pool labels instead of long model lists
+- Detect "no window open" placeholder responses (full quota whose reset re-anchors to five hours out on every fetch) and label those limits **Starts on first use** instead of showing a stuck countdown or a permanent 100%
+- Fix weekly quota limits being incorrectly shown as 5-hour limits when their reset is near
+- Base the accessory badge on the Gemini pool so a full Claude/GPT pool no longer pins it at 100%
+
 ## [Fix Claude "HTTP 429"] - 2026-12-21
 
 - Identify the Claude usage request as Claude Code, which the Anthropic usage endpoint now requires, so Claude quotas load again instead of failing with "HTTP 429"

@@ -369,3 +369,133 @@ test("parseAntigravityUserStatusResponse ignores quota groups without usable buc
   assert.equal(result.usage?.primaryModel?.label, "Gemini Pro High");
   assert.equal(result.usage?.quotaGroups, undefined);
 });
+
+test("parseAntigravityQuotaSummaryResponse keeps window-labeled unmetered buckets, drops unlabeled sentinels", async () => {
+  const { parseAntigravityQuotaSummaryResponse } = await import("./parser.ts");
+
+  // Live payload shape when no quota window is open: window-labeled buckets at
+  // full fraction with no resetTime. The limits exist, so their rows stay
+  // visible (resets render as "unknown").
+  const stub = {
+    groups: [
+      {
+        displayName: "Claude and GPT models",
+        buckets: [
+          { bucketId: "3p-weekly", displayName: "Weekly Limit Remaining", window: "weekly", remainingFraction: 1 },
+          { bucketId: "3p-5h", displayName: "Five Hour Limit Remaining", window: "5h", remainingFraction: 1 },
+        ],
+      },
+    ],
+  };
+
+  const stubResult = parseAntigravityQuotaSummaryResponse(stub);
+  assert.equal(stubResult.error, null);
+  assert.equal(stubResult.usage?.quotaGroups?.length, 1);
+  assert.equal(stubResult.usage?.quotaGroups?.[0].buckets.length, 2);
+  assert.equal(stubResult.usage?.quotaGroups?.[0].buckets[0].percentLeft, 100);
+  assert.equal(stubResult.usage?.quotaGroups?.[0].buckets[0].resetsIn, "unknown");
+
+  // Unlabeled sentinels (no window, no reset time) are still dropped.
+  const unlabeled = {
+    groups: [{ displayName: "Claude and GPT models", buckets: [{ bucketId: "3p-weekly", remainingFraction: 1 }] }],
+  };
+
+  const unlabeledResult = parseAntigravityQuotaSummaryResponse(unlabeled);
+  assert.equal(unlabeledResult.usage, null);
+  assert.equal(unlabeledResult.error?.type, "parse_error");
+
+  // A full bucket WITH a reset time is real data and must be kept.
+  const real = {
+    groups: [
+      {
+        displayName: "Gemini Models",
+        buckets: [
+          {
+            bucketId: "gemini-5h",
+            displayName: "Five Hour Limit Remaining",
+            window: "5h",
+            remainingFraction: 1,
+            resetTime: "2099-12-24T10:00:00Z",
+          },
+        ],
+      },
+    ],
+  };
+
+  const realResult = parseAntigravityQuotaSummaryResponse(real);
+  assert.equal(realResult.error, null);
+  assert.equal(realResult.usage?.quotaGroups?.[0].buckets[0].percentLeft, 100);
+});
+
+test("isPlaceholderReset detects resets anchored to request time + 5h", async () => {
+  const { isPlaceholderReset } = await import("./parser.ts");
+
+  const nowMs = Date.parse("2026-12-20T20:00:00.000Z");
+  const at = (iso: string) => iso;
+
+  assert.equal(isPlaceholderReset(null, nowMs), false);
+  assert.equal(isPlaceholderReset(at("2026-12-20T21:00:00.000Z"), nowMs), false); // +1h: real window
+  assert.equal(isPlaceholderReset(at("2026-12-21T01:00:00.000Z"), nowMs), true); // exactly +5h
+  assert.equal(isPlaceholderReset(at("2026-12-21T01:00:30.000Z"), nowMs), true); // +5h within tolerance
+  assert.equal(isPlaceholderReset(at("2026-12-21T01:02:00.000Z"), nowMs), false); // +5h2m: outside tolerance
+  assert.equal(isPlaceholderReset(at("2026-12-27T20:00:00.000Z"), nowMs), false); // weekly horizon
+  assert.equal(isPlaceholderReset(at("not-a-date"), nowMs), false);
+});
+
+test("parseAntigravityQuotaSummaryResponse normalizes placeholder resets to unmetered rows", async () => {
+  const { parseAntigravityQuotaSummaryResponse } = await import("./parser.ts");
+
+  // Full fraction with reset = now + 5h (dynamic so the parse-time check sees it).
+  const placeholderReset = new Date(Date.now() + 5 * 3600_000).toISOString();
+  const result = parseAntigravityQuotaSummaryResponse({
+    groups: [
+      {
+        displayName: "Gemini Models",
+        buckets: [
+          {
+            bucketId: "gemini-5h",
+            displayName: "Five Hour Limit Remaining",
+            window: "5h",
+            remainingFraction: 1,
+            resetTime: placeholderReset,
+          },
+        ],
+      },
+    ],
+  });
+
+  assert.equal(result.error, null);
+  const bucket = result.usage?.quotaGroups?.[0].buckets[0];
+  assert.equal(bucket?.displayName, "Five Hour Limit Remaining");
+  assert.equal(bucket?.percentLeft, 100);
+  assert.equal(bucket?.resetAt, null);
+  assert.equal(bucket?.resetsIn, "unknown");
+});
+
+test("parseAntigravityQuotaSummaryResponse keeps an explicit weekly reset near five hours", async () => {
+  const { parseAntigravityQuotaSummaryResponse } = await import("./parser.ts");
+
+  const resetTime = new Date(Date.now() + 5 * 3600_000).toISOString();
+  const result = parseAntigravityQuotaSummaryResponse({
+    groups: [
+      {
+        displayName: "Claude and GPT models",
+        buckets: [
+          {
+            bucketId: "3p-weekly",
+            displayName: "Weekly Limit Remaining",
+            window: "weekly",
+            remainingFraction: 1,
+            resetTime,
+          },
+        ],
+      },
+    ],
+  });
+
+  assert.equal(result.error, null);
+  const bucket = result.usage?.quotaGroups?.[0].buckets[0];
+  assert.equal(bucket?.window, "weekly");
+  assert.equal(bucket?.resetAt, resetTime);
+  assert.notEqual(bucket?.resetsIn, "unknown");
+});

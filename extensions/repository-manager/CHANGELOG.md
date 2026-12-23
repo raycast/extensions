@@ -1,5 +1,9 @@
 # Repository Manager Changelog
 
+## [Git Worktrees and Submodules] - 2026-12-23
+
+- List linked Git worktrees and initialized submodules with their Git status and remote actions.
+
 ## [Windows Support] - 2026-11-27
 - Add native Windows support with platform-specific defaults and keyboard shortcuts.
 - Open Windows Terminal, PowerShell, and Command Prompt in the repository directory.
