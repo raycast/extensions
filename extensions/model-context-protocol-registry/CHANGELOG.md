@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Update Sears William Healthcare Costs] - 2026-12-23
+
+- Update the Sears William U.S. Healthcare Costs listing for version 2.2.0 with 20 read-only tools and 6 prompts.
+
 ## [Fix DARWIN Income MCP endpoint] - 2026-12-23
 
 - Update DARWIN Income to the live endpoint at https://darwin-omega-wealth-swarm-jfzg.onrender.com/income/mcp and fix its icon and homepage links; the previously listed host is suspended. All 17 tools are paid per call in USDC on Base ($0.05-$5.00); initialize and tools/list are free, tool execution is paid.
