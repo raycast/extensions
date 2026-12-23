@@ -54,12 +54,7 @@ async function loadAddress(
 }
 
 export function usePublicIps() {
-  const preferences = getPreferenceValues<{
-    publicIpProvider: ProviderChoice;
-    directConnection: boolean;
-    customIPv4Url?: string;
-    customIPv6Url?: string;
-  }>();
+  const preferences = getPreferenceValues<Preferences>();
   const settings = usePromise(readSettings, []);
   const [selection, setSelection] = useState<{ provider?: ProviderChoice; direct?: boolean }>({});
   const providerChoice = chooseProvider(selection.provider ?? settings.data?.provider, preferences.publicIpProvider);
