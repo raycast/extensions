@@ -4,6 +4,7 @@ import {
   Color,
   Icon,
   List,
+  openExtensionPreferences,
   useNavigation,
 } from "@raycast/api";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -13,8 +14,15 @@ import type { useReceiver } from "../lib/use-receiver";
 
 type Receiver = ReturnType<typeof useReceiver>;
 
-export function volumeState({ status, limit, loading, error, run }: Receiver) {
-  return { volume: status?.volume, limit, loading, error, run };
+export function volumeState({
+  status,
+  limit,
+  loading,
+  error,
+  refresh,
+  run,
+}: Receiver) {
+  return { volume: status?.volume, limit, loading, error, refresh, run };
 }
 
 type VolumeState = ReturnType<typeof volumeState>;
@@ -40,10 +48,10 @@ export function createVolumeStore(initial: VolumeState) {
 export function useVolumeStore(receiver: Receiver) {
   const state = volumeState(receiver);
   const [store] = useState(() => createVolumeStore(state));
-  const { volume, limit, loading, error, run } = state;
+  const { volume, limit, loading, error, refresh, run } = state;
   useLayoutEffect(() => {
-    store.update({ volume, limit, loading, error, run });
-  }, [store, volume, limit, loading, error, run]);
+    store.update({ volume, limit, loading, error, refresh, run });
+  }, [store, volume, limit, loading, error, refresh, run]);
   return store;
 }
 
@@ -74,27 +82,48 @@ export function VolumePicker({
   const input = search.trim();
 
   function content() {
-    if (limit === undefined) {
+    const incomplete =
+      !input || input === "+" || input === "-" || input === "−";
+    if (limit === undefined || (current == null && incomplete)) {
+      if (loading) {
+        return (
+          <List.EmptyView icon={Icon.SpeakerHigh} title="Reading volume…" />
+        );
+      }
       return (
         <List.EmptyView
-          icon={Icon.SpeakerHigh}
-          title={loading ? "Reading volume…" : "Volume unavailable"}
-          description={receiver.error ?? undefined}
+          icon={Icon.ExclamationMark}
+          title={
+            limit === undefined
+              ? "Volume unavailable"
+              : "Current volume unavailable"
+          }
+          description={
+            receiver.error ?? "The receiver did not report a volume."
+          }
+          actions={
+            <ActionPanel>
+              <Action
+                title="Retry"
+                icon={Icon.ArrowClockwise}
+                onAction={receiver.refresh}
+              />
+              <Action
+                title="Open Extension Preferences"
+                icon={Icon.Gear}
+                onAction={openExtensionPreferences}
+              />
+            </ActionPanel>
+          }
         />
       );
     }
     const hint = `Enter a level from 0 to ${limit}, or adjust by steps with +4 or -4.`;
-    if (!input || input === "+" || input === "-" || input === "−") {
+    if (incomplete) {
       return (
         <List.EmptyView
           icon={Icon.SpeakerHigh}
-          title={
-            current == null
-              ? loading
-                ? "Reading volume…"
-                : "Current volume unavailable"
-              : `Volume ${current}`
-          }
+          title={`Volume ${current}`}
           description={hint}
         />
       );

@@ -39,7 +39,11 @@ function InlineVolume({ level }: { level: string }) {
       return showFailureToast(error, { title: "Could not set volume" });
     });
   }, [level]);
-  return failed ? <CurrentVolume /> : <List isLoading />;
+  return failed ? (
+    <CurrentVolume />
+  ) : (
+    <List isLoading searchBarPlaceholder="Setting volume…" />
+  );
 }
 
 async function setVolume(input: string) {
