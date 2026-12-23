@@ -1,5 +1,9 @@
 # Roman Date Changelog
 
+## [Remove from Menu Bar] - 2026-12-23
+
+- Remove the date from the menu bar from its own menu, and run the command again to show it.
+
 ## [Initial Release] - 2026-12-22
 
 - Convert civil dates to Latin and back, with optional macrons and grammar notes.
