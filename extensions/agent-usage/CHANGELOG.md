@@ -1,6 +1,6 @@
 # Agent Usage Changelog
 
-## [Fix Antigravity quota stuck at 100%] - {PR_MERGE_DATE}
+## [Fix Antigravity quota stuck at 100%] - 2026-12-23
 
 - Show real Antigravity quota limits and reset countdowns when the agy CLI is running, with Google account quota information as a fallback
 - Show the quota pools and **Weekly Limit Remaining** / **Five Hour Limit Remaining** rows reported by the API, with plain pool labels instead of long model lists
