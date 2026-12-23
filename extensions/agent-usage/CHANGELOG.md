@@ -1,5 +1,9 @@
 # Agent Usage Changelog
 
+## [Fix Kimi "No usage field in API response"] - {PR_MERGE_DATE}
+
+- Read the Kimi monthly quota from the new `usages` response, so Kimi usage loads again (shown as a share out of 100, the only figure the API returns)
+
 ## [Fix Claude "HTTP 429"] - 2026-12-21
 
 - Identify the Claude usage request as Claude Code, which the Anthropic usage endpoint now requires, so Claude quotas load again instead of failing with "HTTP 429"
