@@ -1,6 +1,6 @@
 # Repository Manager Changelog
 
-## [Git Worktrees and Submodules] - {PR_MERGE_DATE}
+## [Git Worktrees and Submodules] - 2026-12-23
 
 - List linked Git worktrees and initialized submodules with their Git status and remote actions.
 
