@@ -76,7 +76,7 @@
       "subtitle": "Nyxe Mail",
       "description": "Your unread count and newest mail in the menu bar.",
       "mode": "menu-bar",
-      "interval": "1m"
+      "interval": "5m"
     }
   ],
   "tools": [
@@ -245,7 +245,7 @@
     {
       "name": "apiToken",
       "title": "API Token",
-      "description": "Create one in Nyxe at https://nyxe.app under Settings → API tokens. It starts with nyxe_pat_.",
+      "description": "Create one in Nyxe at https://nyxe.app under Settings → Connected apps → API tokens. It starts with nyxe_pat_.",
       "type": "password",
       "required": true,
       "placeholder": "nyxe_pat_…"

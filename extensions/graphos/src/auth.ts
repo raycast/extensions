@@ -77,20 +77,30 @@ async function refresh(refreshToken: string, clientId: string): Promise<string |
 
 export class SignInCancelledError extends Error {}
 
-export async function authorize(): Promise<string> {
+export const SIGN_IN_REQUIRED = "Open Search Graphs in Raycast to sign in with GraphOS, then try again.";
+
+let refreshing: Promise<string | undefined> | undefined;
+
+export async function authorize(interactive = true): Promise<string> {
   const tokens = await client.getTokens();
   if (tokens?.accessToken && !tokens.isExpired()) {
     return tokens.accessToken;
   }
 
-  const clientId = await getClientId();
   if (tokens?.refreshToken) {
-    const accessToken = await refresh(tokens.refreshToken, clientId);
-    if (accessToken) {
-      return accessToken;
+    const registeredId = await LocalStorage.getItem<string>(CLIENT_ID_KEY);
+    if (registeredId) {
+      refreshing ??= refresh(tokens.refreshToken, registeredId).finally(() => {
+        refreshing = undefined;
+      });
+      const accessToken = await refreshing;
+      if (accessToken) return accessToken;
     }
   }
 
+  if (!interactive) throw new Error(SIGN_IN_REQUIRED);
+
+  const clientId = await getClientId();
   const request = await client.authorizationRequest({ endpoint: `${AUTH_SERVER}/authorize`, clientId, scope: SCOPE });
   const { authorizationCode } = await client.authorize(request).catch((error: unknown) => {
     if (error instanceof Error && (error.name === "AbortError" || /cancel|access_denied/i.test(error.message))) {
