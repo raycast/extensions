@@ -1,5 +1,9 @@
 # Wiro AI Changelog
 
+## [Input Images in the Price] - {PR_MERGE_DATE}
+
+- On models where each input image adds to the price of every output file, the price line now counts the images you picked and says how much they add
+
 ## [Model ID Example] - 2026-12-13
 
 - The model ID error now gives openai/gpt-image-2-6-sunburst as its example, since OpenAI ends GPT Image 2 on February 10, 2027

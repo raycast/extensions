@@ -8,7 +8,8 @@ import { formatUsd } from "./wiro";
 //   settings. When any row counts files (QUANTITY:n), it bills with the valid
 //   row that has the highest total count at or below what the run sends.
 // - The charge per method: per-run is the price, per-output-file the price per
-//   output file, per-input-character per prompt character,
+//   output file (each input image adds the row's priceInput to it),
+//   per-input-character per prompt character,
 //   per-input-audio-second and per-input-video-second per second of input audio
 //   or video (each input at most the row's maxSeconds), per-output-video-second
 //   per second of output video, per-output-megapixel per 1024 x 1024 block,
@@ -24,6 +25,8 @@ export interface PriceQuote {
   label: string;
   /** A longer sentence about how the run is billed. */
   note?: string;
+  /** What the input images add to the price, on models where they do. */
+  inputImages?: string;
   /** The caller's discount on this model, in percent. */
   discountPercent?: number;
 }
@@ -41,6 +44,7 @@ interface Row {
   inputs: Record<string, unknown>;
   note?: string;
   priceExtra?: number;
+  /** On a price per output file: what each input image adds to every output file. */
   priceInput?: number;
   /** On a price per second of input audio or video: the most seconds each input counts. */
   maxSeconds?: number;
@@ -126,10 +130,25 @@ export function matchingRow(rows: Row[], params: Record<string, unknown>): Row |
   return best;
 }
 
+// The fields that hold a run's input images. A mask or a markup shows where to edit one, so it is not counted.
+const IMAGE_FIELDS = ["inputImage", "inputImageUrl", "inputImageMultiple", "inputImageUrlMultiple"];
+
+const isBlank = (value: unknown): boolean => value === undefined || value === null || String(value).trim() === "";
+
+/** How many input images a field holds: each entry of a list, each http(s) address of a text with commas, else one. */
+function imagesIn(value: unknown): number {
+  if (Array.isArray(value)) return value.filter((entry) => !isBlank(entry)).length;
+  if (isBlank(value)) return 0;
+  const parts = String(value)
+    .split(",")
+    .filter((part) => !isBlank(part));
+  return parts.every((part) => /^\s*https?:\/\//i.test(part)) ? parts.length : 1;
+}
+
 function countParam(params: Record<string, unknown>): number {
   for (const key of [
-    "n",
     "samples",
+    "n",
     "maxImages",
     "max_images",
     "numberOfImages",
@@ -141,7 +160,7 @@ function countParam(params: Record<string, unknown>): number {
     "numberOfVideos",
   ]) {
     const value = Number(params[key]);
-    if (Number.isFinite(value) && value > 0) return value;
+    if (Number.isFinite(value) && value > 0) return Math.max(1, Math.floor(value));
   }
   return 1;
 }
@@ -185,14 +204,20 @@ function rowQuote(row: Row, params: Record<string, unknown>, context: QuoteConte
       if (price === 0) return { amount: 0, approximate: false, label: "Free", note: say("Free to run right now.") };
       return { amount: price, approximate: false, label: formatUsd(price), note: say(`${formatUsd(price)} per run.`) };
     case "per-output-file": {
-      if (price === 0) return { amount: 0, approximate: false, label: "Free", note: say("Free to run right now.") };
       const count = countParam(params);
-      const amount = price * count;
+      const images = IMAGE_FIELDS.reduce((total, field) => total + imagesIn(params[field]), 0);
+      const each = price + images * (row.priceInput ?? 0);
+      const inputImages = inputImageText(row.priceInput ?? 0, images, count);
+      if (each === 0) {
+        return { amount: 0, approximate: false, label: "Free", note: say("Free to run right now."), inputImages };
+      }
+      const amount = each * count;
       return {
         amount,
         approximate: false,
         label: count > 1 ? `${formatUsd(amount)} for ${count} output files` : formatUsd(amount),
-        note: say(`${formatUsd(price)} per output file.`),
+        note: say(`${formatUsd(each)} per output file.`),
+        inputImages,
       };
     }
     case "per-input-character": {
@@ -258,6 +283,17 @@ function rowQuote(row: Row, params: Record<string, unknown>, context: QuoteConte
   }
 }
 
+/** What a run's input images add to a price per output file; undefined when they add nothing. */
+function inputImageText(priceInput: number, images: number, count: number): string | undefined {
+  if (priceInput <= 0) return undefined;
+  const adds = `${formatUsd(priceInput)} to every output file.`;
+  if (images === 0) return `Each input image adds ${adds}`;
+  const included = `This includes ${formatUsd(priceInput * images * count)} for`;
+  return images === 1
+    ? `${included} 1 input image, which adds ${adds}`
+    : `${included} ${images} input images. Each adds ${adds}`;
+}
+
 // A price per second of input audio or video. A row's maxSeconds caps each
 // input: its runner keeps only that much of a longer one, so Wiro bills only
 // that much.
@@ -316,9 +352,10 @@ export function quote(
   return scale === 1 ? result : { ...result, discountPercent: percent };
 }
 
-/** The one-line price a form shows before a run. */
+/** The price a form shows before a run, with what the input images add to it. */
 export function priceLine(price: PriceQuote): string {
-  return price.discountPercent ? `${price.label} (${Math.round(price.discountPercent)}% off)` : price.label;
+  const line = price.discountPercent ? `${price.label} (${Math.round(price.discountPercent)}% off)` : price.label;
+  return price.inputImages ? `${line}. ${price.inputImages}` : line;
 }
 
 /** The lowest fixed price in a model's price list, for the search list. */
