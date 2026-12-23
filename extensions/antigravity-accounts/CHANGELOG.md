@@ -1,6 +1,6 @@
 # Antigravity Accounts Changelog
 
-## [Security, Reliability & Sign-in Improvements] - {PR_MERGE_DATE}
+## [Security, Reliability & Sign-in Improvements] - 2026-12-23
 
 - Verify cached `agy-auth` binary checksums, use absolute `curl` paths with HTTPS-only redirects, and pass proxy settings via environment variables instead of CLI arguments.
 - Refresh proxy configuration without restarting Raycast and preserve `socks5://` proxy schemes.
