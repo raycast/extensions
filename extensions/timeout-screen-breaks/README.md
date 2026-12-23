@@ -44,7 +44,7 @@ _Customize Break Screen_ lists every setting next to a preview of the break scre
 
 - **Theme**: ready-made color combinations
 - **Background**, **Gradient**, **Text Color**, **Progress Color**: pick a color, or type a hex code such as `#2F5D43` into the search bar
-- **Opacity**: how much of your screen stays visible behind the break screen
+- **Opacity**: how much of your screen stays visible behind the break screen; opens the extension preferences, where it is set
 - **Font**, **Text Size**, **Progress** (bar, ring or none)
 - **Timeout Name**, **Message**, **Countdown**: show or hide
 
@@ -60,6 +60,7 @@ _Show Full-Screen Preview_ (`⌘Y`) opens the real break screen for 10 seconds. 
 ## Preferences
 
 - Play a sound when a break ends
+- Break screen opacity
 - Count time away from the computer as a break, and how long that has to be
 - Pause duration for _Pause or Resume Timeouts_
 

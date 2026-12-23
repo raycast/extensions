@@ -2,7 +2,8 @@ import { BreakScreenFont, buildScreen, BreakScreenStyle, ScreenItem, ScreenSpec 
 import { formatClock } from "./duration";
 import { Timeout } from "./types";
 
-type Sample = Pick<Timeout, "name" | "message" | "breakSeconds">;
+/** What the preview shows: the texts and length of a break, and the opacity from the preferences. */
+export type PreviewSample = Pick<Timeout, "name" | "message" | "breakSeconds"> & { opacity: number };
 
 const WIDTH = 1280;
 const HEIGHT = 800;
@@ -52,7 +53,7 @@ function renderText(lines: string[], item: ScreenItem, top: number, color: strin
     .join("");
 }
 
-function renderItem(item: ScreenItem, spec: ScreenSpec, sample: Sample): string {
+function renderItem(item: ScreenItem, spec: ScreenSpec, sample: PreviewSample): string {
   const accent = spec.accent ?? SYSTEM_ACCENT;
   const left = (WIDTH - item.width) / 2;
   const top = HEIGHT / 2 - item.y - item.height;
@@ -104,12 +105,13 @@ const DESKTOP =
   `<rect x="600" y="270" width="580" height="430" rx="14" fill="#1E1E1E"/>`;
 
 /** Draws the break screen as an SVG image. */
-export function renderPreviewSvg(style: BreakScreenStyle, sample: Sample): string {
+export function renderPreviewSvg(style: BreakScreenStyle, sample: PreviewSample): string {
   const spec = buildScreen(style, {
     name: sample.name,
     message: sample.message,
     durationSeconds: sample.breakSeconds,
     hasButtons: true,
+    opacity: sample.opacity,
   });
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH / 2}" height="${HEIGHT / 2}" viewBox="0 0 ${WIDTH} ${HEIGHT}" ` +
@@ -126,7 +128,7 @@ export function renderPreviewSvg(style: BreakScreenStyle, sample: Sample): strin
 }
 
 /** The preview as Markdown for a detail view. */
-export function renderPreviewMarkdown(style: BreakScreenStyle, sample: Sample): string {
+export function renderPreviewMarkdown(style: BreakScreenStyle, sample: PreviewSample): string {
   const data = Buffer.from(renderPreviewSvg(style, sample)).toString("base64");
   return `![Break screen preview](data:image/svg+xml;base64,${data})`;
 }

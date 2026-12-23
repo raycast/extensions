@@ -3,7 +3,7 @@
 ## [Customize the Break Screen] - {PR_MERGE_DATE}
 
 - New command _Customize Break Screen_: themes, colors, gradient, font, text size, progress bar or ring, and which elements are shown, with a live preview
-- The break screen opacity moved from the preferences into this command and starts at 92% again
+- The editor can also be opened from the action panel of _Manage Timeouts_
 
 ## [Fix Breaks After Sleep] - 2026-12-18
 

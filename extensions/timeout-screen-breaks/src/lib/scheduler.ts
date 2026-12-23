@@ -221,6 +221,11 @@ function handleIdleTime(timeouts: Timeout[], state: RuntimeState, now: number, p
   }
 }
 
+/** The break screen opacity from the extension preferences, from 0 to 1. */
+export function breakScreenOpacity(prefs: Preferences): number {
+  return Number(prefs.overlayOpacity) || 0.92;
+}
+
 function startBreak(timeout: Timeout, state: RuntimeState, now: number, delayMs: number, prefs: Preferences) {
   const runtime = state.timeouts[timeout.id] ?? freshRuntime(timeout, now);
   state.timeouts[timeout.id] = runtime;
@@ -249,6 +254,7 @@ function startBreak(timeout: Timeout, state: RuntimeState, now: number, delayMs:
       message: timeout.message,
       durationSeconds: timeout.breakSeconds,
       hasButtons: snoozeLabel !== null || skipLabel !== null,
+      opacity: breakScreenOpacity(prefs),
     }),
   });
 

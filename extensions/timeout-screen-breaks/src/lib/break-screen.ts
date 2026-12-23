@@ -7,8 +7,6 @@ export interface BreakScreenStyle {
   text: string;
   /** Color of the progress bar or ring; null uses the accent color from System Settings. */
   accent: string | null;
-  /** How much the background covers what is behind it, from 0 to 1. */
-  opacity: number;
   font: BreakScreenFont;
   textSize: "small" | "medium" | "large";
   progress: "bar" | "ring" | "none";
@@ -24,7 +22,6 @@ export const DEFAULT_STYLE: BreakScreenStyle = {
   backgroundEnd: null,
   text: "#FFFFFF",
   accent: null,
-  opacity: 0.92,
   font: "system",
   textSize: "medium",
   progress: "bar",
@@ -64,6 +61,8 @@ export interface ScreenContent {
   message: string;
   durationSeconds: number;
   hasButtons: boolean;
+  /** How much the background covers what is behind it, from 0 to 1; set in the extension preferences. */
+  opacity: number;
 }
 
 const TEXT_SCALE = { small: 0.8, medium: 1, large: 1.25 };
@@ -124,7 +123,7 @@ export function buildScreen(style: BreakScreenStyle, content: ScreenContent): Sc
     backgroundEnd: style.backgroundEnd,
     text: style.text,
     accent: style.accent,
-    opacity: style.opacity,
+    opacity: content.opacity,
     font: style.font,
     dark: isDark(style.background),
     items,

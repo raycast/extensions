@@ -4,10 +4,12 @@ import {
   Alert,
   Color,
   confirmAlert,
+  getPreferenceValues,
   Icon,
   Image,
   Keyboard,
   List,
+  openExtensionPreferences,
   useNavigation,
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
@@ -25,11 +27,11 @@ import {
   TEXT_COLORS,
   THEMES,
 } from "../lib/break-screen";
-import { renderPreviewMarkdown } from "../lib/break-screen-preview";
+import { PreviewSample, renderPreviewMarkdown } from "../lib/break-screen-preview";
 import { launchOverlay } from "../lib/overlay";
-import { DEFAULT_TIMEOUT, TimeoutDraft } from "../lib/presets";
+import { DEFAULT_TIMEOUT } from "../lib/presets";
 import { refreshInBackground } from "../lib/refresh";
-import { updateBreakScreenStyle } from "../lib/scheduler";
+import { breakScreenOpacity, updateBreakScreenStyle } from "../lib/scheduler";
 import { loadBreakScreenStyle, loadTimeouts } from "../lib/storage";
 
 const FULL_SCREEN_PREVIEW_SECONDS = 10;
@@ -72,14 +74,6 @@ const COLOR_SETTINGS: Setting[] = [
     icon: Icon.EyeDropper,
     colorKey: "accent",
     options: [{ title: "macOS Accent Color", changes: { accent: null } }, ...colorOptions("accent", ACCENT_COLORS)],
-  },
-  {
-    title: "Opacity",
-    icon: Icon.CircleFilled,
-    options: [0.6, 0.7, 0.8, 0.92, 0.97, 1].map((opacity) => ({
-      title: `${Math.round(opacity * 100)}%`,
-      changes: { opacity },
-    })),
   },
 ];
 
@@ -136,7 +130,7 @@ function describeValue(setting: Setting, style: BreakScreenStyle): string {
 }
 
 /** Shows the real break screen for a few seconds. */
-async function showFullScreenPreview(style: BreakScreenStyle, sample: TimeoutDraft) {
+async function showFullScreenPreview(style: BreakScreenStyle, sample: PreviewSample) {
   try {
     launchOverlay({
       breakId: "preview",
@@ -151,6 +145,7 @@ async function showFullScreenPreview(style: BreakScreenStyle, sample: TimeoutDra
         message: sample.message,
         durationSeconds: FULL_SCREEN_PREVIEW_SECONDS,
         hasButtons: true,
+        opacity: sample.opacity,
       }),
     });
   } catch (error) {
@@ -158,7 +153,7 @@ async function showFullScreenPreview(style: BreakScreenStyle, sample: TimeoutDra
   }
 }
 
-function FullScreenPreviewAction({ style, sample }: { style: BreakScreenStyle; sample: TimeoutDraft }) {
+function FullScreenPreviewAction({ style, sample }: { style: BreakScreenStyle; sample: PreviewSample }) {
   return (
     <Action
       title="Show Full-Screen Preview"
@@ -169,19 +164,28 @@ function FullScreenPreviewAction({ style, sample }: { style: BreakScreenStyle; s
   );
 }
 
+interface EditorProps {
+  /** Set when the editor is the root of a command, where Raycast already shows the title. */
+  isRoot?: boolean;
+}
+
 /** Lists the settings of the break screen next to a preview of it. */
-export function BreakScreenEditor() {
+export function BreakScreenEditor({ isRoot }: EditorProps) {
   const [style, setStyle] = useState(loadBreakScreenStyle);
   // Preview with the texts of a real timeout when there is one.
-  const [sample] = useState<TimeoutDraft>(() => loadTimeouts()[0] ?? DEFAULT_TIMEOUT);
+  const [sampleTimeout] = useState(() => loadTimeouts()[0] ?? DEFAULT_TIMEOUT);
+  const sample = { ...sampleTimeout, opacity: breakScreenOpacity(getPreferenceValues<Preferences>()) };
 
-  const apply = async (changes: StyleChanges) => {
+  /** Saves changes and returns whether that worked. */
+  const apply = async (changes: StyleChanges): Promise<boolean> => {
     try {
       setStyle(await updateBreakScreenStyle(changes));
       // Queues a break again that was waiting to appear with the old look.
       refreshInBackground();
+      return true;
     } catch (error) {
       await showFailureToast(error, { title: "Could not save the break screen" });
+      return false;
     }
   };
 
@@ -229,8 +233,26 @@ export function BreakScreenEditor() {
   );
 
   return (
-    <List isShowingDetail navigationTitle="Customize Break Screen" searchBarPlaceholder="Search settings">
-      <List.Section title="Colors">{COLOR_SETTINGS.map(renderSetting)}</List.Section>
+    <List
+      isShowingDetail
+      navigationTitle={isRoot ? undefined : "Customize Break Screen"}
+      searchBarPlaceholder="Search settings"
+    >
+      <List.Section title="Colors">
+        {COLOR_SETTINGS.map(renderSetting)}
+        <List.Item
+          title="Opacity"
+          icon={Icon.CircleFilled}
+          accessories={[{ text: `${Math.round(sample.opacity * 100)}%` }]}
+          detail={detail}
+          actions={
+            <ActionPanel>
+              <Action title="Change in Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+              {commonActions}
+            </ActionPanel>
+          }
+        />
+      </List.Section>
       <List.Section title="Layout">
         {LAYOUT_SETTINGS.map(renderSetting)}
         {TOGGLES.map(({ title, key }) => (
@@ -261,8 +283,9 @@ export function BreakScreenEditor() {
 function OptionPicker(props: {
   setting: Setting;
   style: BreakScreenStyle;
-  sample: TimeoutDraft;
-  onApply: (changes: StyleChanges) => Promise<void>;
+  sample: PreviewSample;
+  /** Resolves to whether the changes were saved. */
+  onApply: (changes: StyleChanges) => Promise<boolean>;
 }) {
   const { setting, style, sample, onApply } = props;
   const { pop } = useNavigation();
@@ -298,8 +321,8 @@ function OptionPicker(props: {
                   title={`Use ${option.title}`}
                   icon={Icon.Check}
                   onAction={async () => {
-                    await onApply(option.changes);
-                    pop();
+                    // Stay here when saving failed, so a typed color isn't lost.
+                    if (await onApply(option.changes)) pop();
                   }}
                 />
                 <FullScreenPreviewAction style={optionStyle} sample={sample} />

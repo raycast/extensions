@@ -97,6 +97,32 @@
       "description": "Play a short sound when the countdown of a break reaches zero."
     },
     {
+      "name": "overlayOpacity",
+      "type": "dropdown",
+      "required": false,
+      "default": "0.92",
+      "title": "Break Screen Opacity",
+      "description": "How much of your screen stays visible behind the break screen.",
+      "data": [
+        {
+          "title": "Translucent (80%)",
+          "value": "0.8"
+        },
+        {
+          "title": "Dimmed (92%)",
+          "value": "0.92"
+        },
+        {
+          "title": "Almost Opaque (97%)",
+          "value": "0.97"
+        },
+        {
+          "title": "Opaque (100%)",
+          "value": "1"
+        }
+      ]
+    },
+    {
       "name": "resetWhenIdle",
       "type": "checkbox",
       "required": false,
