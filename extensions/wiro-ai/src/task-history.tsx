@@ -11,6 +11,7 @@ import {
   modelPageUrl,
   statusLabel,
   taskCost,
+  type Credentials,
   type Task,
 } from "./lib/wiro";
 
@@ -83,12 +84,12 @@ function TaskDetail({ task }: { task: Task }) {
 
 export default function TaskHistory() {
   const { data, isLoading, error, pagination, revalidate } = useCachedPromise(
-    () =>
+    (project: Credentials) =>
       async ({ page }: { page: number }) => {
-        const { tasks, total } = await listTasks(credentials(), { start: page * PAGE_SIZE, limit: PAGE_SIZE });
+        const { tasks, total } = await listTasks(project, { start: page * PAGE_SIZE, limit: PAGE_SIZE });
         return { data: tasks, hasMore: (page + 1) * PAGE_SIZE < total };
       },
-    [],
+    [credentials()],
     { keepPreviousData: true },
   );
   const tasks = data ?? [];

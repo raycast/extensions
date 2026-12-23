@@ -6,6 +6,7 @@
 - Models that make one file for each size, or for each file you pick, show the price of all of them: Smart Resize, Remove Background, the converters
 - Search Models takes a model's discount off its price, your own discounts too
 - The result of a model with a discount shows what you were charged, not the list price, or Free when it cost nothing
+- After you change the API key, prices, tasks, workflows, agents and the balance of the old project no longer show while the new ones load
 - Smart Resize has a field for its target sizes, so it runs from Run Any Model
 
 ## [Model ID Example] - 2026-12-13

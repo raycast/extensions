@@ -201,7 +201,7 @@ export function ModelForm({
   const slug = picked || (anyModel ? undefined : suggestedModel(choices, fits, Boolean(job.input)));
   if (slug && !choices.some((choice) => choice.slug === slug)) choices.unshift({ slug, title: slug });
 
-  const detail = useCachedPromise((id: string) => getModel(id, credentials()), [slug ?? ""], {
+  const detail = useCachedPromise(getModel, [slug ?? "", credentials()], {
     execute: Boolean(slug),
     failureToastOptions: { title: "Could not load the model settings" },
   });

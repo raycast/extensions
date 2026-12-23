@@ -17,7 +17,7 @@ import {
 import { isListedModel } from "./lib/params";
 import { credentials } from "./lib/preferences";
 import { shortStartingPrice, startingPriceText } from "./lib/price";
-import { listModels, modelPageUrl, modelSlug, type WiroModel } from "./lib/wiro";
+import { listModels, modelPageUrl, modelSlug, type Credentials, type WiroModel } from "./lib/wiro";
 
 const PAGE_SIZE = 30;
 
@@ -122,21 +122,21 @@ export default function SearchModels() {
   const [showingDetail, setShowingDetail] = useCachedState<boolean>("search-detail", true);
 
   const { data, isLoading, error, pagination, revalidate } = useCachedPromise(
-    (search: string, filter: string) =>
+    (search: string, filter: string, project: Credentials) =>
       async ({ page }: { page: number }) => {
         const { models, total } = await listModels({
           search: search.trim(),
           categories: filter ? [filter] : [],
           start: page * PAGE_SIZE,
           limit: PAGE_SIZE,
-          credentials: credentials(),
+          credentials: project,
         });
         return {
           data: models.filter((model) => isListedModel(modelSlug(model), model.title, model.description)),
           hasMore: (page + 1) * PAGE_SIZE < total,
         };
       },
-    [searchText, category],
+    [searchText, category, credentials()],
     { keepPreviousData: true },
   );
 
