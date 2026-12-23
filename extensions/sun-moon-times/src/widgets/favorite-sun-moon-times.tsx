@@ -70,7 +70,7 @@ function getTodayTimes(city: CityItem) {
 
 export default function FavoriteSunTimesWidget() {
     const { favorites, setFavorites, isLoaded, loadError } = useFavoritesState()
-    useCurrentLocationFavorite({ setFavorites, isLoaded })
+    const { error: locationError, revalidate: retryLocation } = useCurrentLocationFavorite({ setFavorites, isLoaded })
     const { useCurrentLocation = false } = getPreferenceValues<Preferences>()
     const visibleFavorites = useCurrentLocation
         ? favorites
@@ -82,6 +82,18 @@ export default function FavoriteSunTimesWidget() {
                 title={loadError ? "Couldn't load favorite cities" : "No favorite cities yet"}
                 subtitle={loadError ?? "Add cities your favorites to see their daily times here."}
             />
+            {locationError && (
+                <Widget.List.Item
+                    id="location-error"
+                    title="Couldn't update current location"
+                    subtitle={locationError.message}
+                    actions={
+                        <ActionPanel>
+                            <Action title="Retry Current Location" onAction={() => void retryLocation()} />
+                        </ActionPanel>
+                    }
+                />
+            )}
             {visibleFavorites.slice(0, 12).map((city) => {
                 const times = getTodayTimes(city)
                 const timezone = city.timezone

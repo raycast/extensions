@@ -19,7 +19,7 @@ export function useCurrentLocationFavorite({
     showErrorToast = false,
 }: CurrentLocationFavoriteOptions) {
     const { useCurrentLocation = false } = getPreferenceValues<Preferences>()
-    const { data, isLoading, revalidate } = usePromise(getCurrentLocation, [], {
+    const { data, error, isLoading, revalidate } = usePromise(getCurrentLocation, [], {
         execute: useCurrentLocation,
         onError: (error) => {
             if (showErrorToast) {
@@ -79,5 +79,5 @@ export function useCurrentLocationFavorite({
         return () => clearInterval(timer)
     }, [revalidate, useCurrentLocation])
 
-    return { isLoading: useCurrentLocation && isLoading }
+    return { isLoading: useCurrentLocation && isLoading, error: useCurrentLocation ? error : undefined, revalidate }
 }
