@@ -31,7 +31,7 @@ function DownloadRepository() {
       }
 
       // Auto-load URL from clipboard
-      const clipboardText = await Clipboard.readText();
+      const clipboardText = (await Clipboard.readText())?.trim();
       if (clipboardText && isValidGitHubUrl(clipboardText)) {
         setUrl(clipboardText);
       }
@@ -132,7 +132,7 @@ function DownloadRepository() {
         value={url}
         error={urlError}
         onChange={(value) => {
-          setUrl(value);
+          setUrl(value.trim());
           if (urlError) setUrlError(undefined);
         }}
       />
