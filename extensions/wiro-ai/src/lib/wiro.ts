@@ -483,9 +483,18 @@ export function hasCharge(run: { chargedcost?: unknown }): boolean {
   return (run.chargedcost ?? "") !== "";
 }
 
-/** What a task cost: the charge, or the list price until Wiro has booked it. A run that cost nothing is free. */
-export function taskCost(task: Pick<Task, "status" | "pexit" | "totalcost" | "chargedcost">): string | undefined {
-  if (!hasCharge(task)) return formatCost(task.totalcost);
+/**
+ * What a task cost: the charge, or the list price until Wiro has booked it, which `isListPrice` names
+ * for a model with a discount. A run that cost nothing is free.
+ */
+export function taskCost(
+  task: Pick<Task, "status" | "pexit" | "totalcost" | "chargedcost">,
+  isListPrice = false,
+): string | undefined {
+  if (!hasCharge(task)) {
+    const price = formatCost(task.totalcost);
+    return price && isListPrice ? `${price} (list price)` : price;
+  }
   return Number(task.chargedcost) === 0 && isSuccessful(task) ? "Free" : formatCost(task.chargedcost ?? undefined);
 }
 

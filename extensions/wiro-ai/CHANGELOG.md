@@ -5,8 +5,7 @@
 - On models where each input image adds to the price of every output file, the price line now counts the images you picked and says how much they add
 - Models that make one file for each size, or for each file you pick, show the price of all of them: Smart Resize, Remove Background, the converters
 - Search Models takes a model's discount off its price, your own discounts too
-- The result of a model with a discount shows what you were charged, not the list price, or Free when it cost nothing
-- The result of a workflow shows what you were charged a moment after it ends, or Free when it cost nothing. Until then, its cost is marked as the list price
+- The result of a workflow, or of a model with a discount, shows what you were charged a moment after it ends, or Free when it cost nothing. Until then, its cost is marked as the list price
 - A price setting you empty, such as the number of images, is priced at the model's default, which the run uses
 - After you change the API key, prices, tasks, workflows, agents and the balance of the old project no longer show while the new ones load
 - Smart Resize has a field for its target sizes, so it runs from Run Any Model

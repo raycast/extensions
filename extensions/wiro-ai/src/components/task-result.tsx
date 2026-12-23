@@ -66,6 +66,8 @@ async function hasDiscount(slug: string): Promise<boolean> {
 /** Follows a task until it ends, then lists what it produced. */
 export function TaskResult({ slug, taskId, taskToken, noun, prompt, discounted, initialTask }: TaskResultProps) {
   const [task, setTask] = useState<Task | undefined>(initialTask);
+  /** The charge of a model with a discount is not booked yet, so the cost shown is the list price. */
+  const [isListPrice, setIsListPrice] = useState(false);
   const [pollError, setPollError] = useState<Error>();
   const [elapsedMs, setElapsedMs] = useState(0);
   const toastRef = useRef<Toast | undefined>(undefined);
@@ -86,12 +88,18 @@ export function TaskResult({ slug, taskId, taskToken, noun, prompt, discounted, 
       if (current && isSuccessful(current)) {
         toast.style = Toast.Style.Success;
         toast.title = `The ${noun} is ready`;
-        toast.message = taskCost(current);
+        toast.message = undefined;
       } else {
         toast.style = Toast.Style.Failure;
         toast.title = current?.status === "task_cancel" ? "Task cancelled" : `Could not make the ${noun}`;
         toast.message = error?.message ?? (current ? failureReason(current) : undefined);
       }
+    };
+
+    const showCost = (current: Task, listPrice: boolean) => {
+      setTask(current);
+      setIsListPrice(listPrice);
+      if (toastRef.current) toastRef.current.message = taskCost(current, listPrice);
     };
 
     const poll = async () => {
@@ -101,17 +109,19 @@ export function TaskResult({ slug, taskId, taskToken, noun, prompt, discounted, 
         failures = 0;
         setTask(current);
         if (isFinished(current)) {
-          let charged: Task | undefined;
-          if (isSuccessful(current) && !hasCharge(current) && (discounted ?? (await hasDiscount(slug)))) {
-            charged = await readCharged(
-              (signal) => getTask(taskToken, credentials(), signal),
-              hasCharge,
-              controller.signal,
-            );
-          }
+          // The result is there, so the toast ends now; the cost follows when it is known.
+          finish(current);
+          if (!isSuccessful(current)) return;
+          const chargeIsDue = !hasCharge(current) && (discounted ?? (await hasDiscount(slug)));
           if (controller.signal.aborted) return;
-          if (charged) setTask(charged);
-          finish(charged ?? current);
+          showCost(current, chargeIsDue);
+          if (!chargeIsDue) return;
+          const charged = await readCharged(
+            (signal) => getTask(taskToken, credentials(), signal),
+            hasCharge,
+            controller.signal,
+          );
+          if (charged && !controller.signal.aborted) showCost(charged, false);
           return;
         }
         if (toastRef.current) toastRef.current.message = statusLabel(current.status);
@@ -149,7 +159,7 @@ export function TaskResult({ slug, taskId, taskToken, noun, prompt, discounted, 
   const finished = task !== undefined && isFinished(task);
   const succeeded = task !== undefined && isSuccessful(task);
   const items = succeeded ? taskResults(task) : [];
-  const cost = task ? taskCost(task) : undefined;
+  const cost = task ? taskCost(task, isListPrice) : undefined;
   const duration = task ? formatSeconds(task.elapsedseconds) : undefined;
 
   const metadataRows = (
