@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Graphify MCP Server] - {PR_MERGE_DATE}
+
+- Add Graphify to the official registry: shared codebase context for coding agents (find symbols, follow callers, check the impact of a change, recall team Memory, and read pull request review status across indexed repositories). Hosted Streamable HTTP server at https://api.graphify.com/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Graphify account is required; no API key is needed.
+
 ## [Update Sears William Healthcare Costs] - 2026-12-23
 
 - Update the Sears William U.S. Healthcare Costs listing for version 2.2.0 with 20 read-only tools and 6 prompts.
