@@ -8,6 +8,18 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "nest-scales",
+    title: "Nest by SCALES",
+    description:
+      "Keep your week in Nest, a personal organizer: see weekly goals and what is due, add, update and complete tasks, run focus sessions, and keep track of promises you made to people. It can also look up your contact notes before a call. It never sends messages. Official server run by SCALES, the maker of Nest. Hosted Streamable HTTP server at https://nest.scales.baby/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration) through mcp-remote, which requires Node.js. A free Nest account is required. Nest is in beta. Contact tools are not available on encrypted accounts. Not related to Google Nest.",
+    icon: "https://nest.scales.baby/icon.png",
+    homepage: "https://nest.scales.baby/docs/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://nest.scales.baby/mcp"],
+    },
+  },
+  {
     name: "finquest-us-stock",
     title: "FinQuest US Stock",
     description:
