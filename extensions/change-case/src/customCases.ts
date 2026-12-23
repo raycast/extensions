@@ -43,7 +43,8 @@ export const lowerFirst: CaseFunction = (input) => {
 };
 
 export const capitalCase: CaseFunction = (input) =>
-  input.replace(/(^|[\s_-])(\p{L})/gu, (_, sep, char) => sep + char.toUpperCase());
+  // Capitalize word starts after punctuation, without changing the punctuation or splitting contractions.
+  input.replace(/(?<![\p{L}\p{M}\p{N}])(?<![\p{L}\p{M}]['’])\p{L}/gu, (char) => char.toUpperCase());
 
 export const kebabUpperCase: CaseFunction = (input, options) => {
   return changeCase.kebabCase(input, options).toUpperCase();
