@@ -28,7 +28,7 @@ function execFailure(code: number, stdout: string, stderr: string): ExecError {
 const NEOVIM = `==> Would install 1 formula:
 neovim
 ==> Downloading https://ghcr.io/v2/homebrew/core/neovim/manifests/0.12.5_1
-Already downloaded: /Users/messina/Library/Caches/Homebrew/downloads/8759d67d40a205422a7f2e53d672eb7869561091ed5519077ddd4412d59b14c2--neovim-0.12.5_1.bottle_manifest.json
+Already downloaded: /Users/me/Library/Caches/Homebrew/downloads/8759d67d40a205422a7f2e53d672eb7869561091ed5519077ddd4412d59b14c2--neovim-0.12.5_1.bottle_manifest.json
 ==> Would install 5 dependencies for neovim:
 lpeg
 luajit
@@ -40,7 +40,7 @@ unibilium
 const GRAPHVIZ = `==> Would install 1 formula:
 graphviz
 ==> Downloading https://ghcr.io/v2/homebrew/core/graphviz/manifests/16.0.0
-Already downloaded: /Users/messina/Library/Caches/Homebrew/downloads/9bf7eefd08319247512c4c9beb2514902f607e233c220af91d429b28dd0e8811--graphviz-16.0.0.bottle_manifest.json
+Already downloaded: /Users/me/Library/Caches/Homebrew/downloads/9bf7eefd08319247512c4c9beb2514902f607e233c220af91d429b28dd0e8811--graphviz-16.0.0.bottle_manifest.json
 ==> Would install 4 dependencies for graphviz:
 gd
 jasper
@@ -59,7 +59,7 @@ const AOM = `aom 3.14.1 is already installed but outdated (so it will be upgrade
 ==> Would install 1 formula:
 aom
 ==> Downloading https://ghcr.io/v2/homebrew/core/aom/manifests/3.15.0
-Already downloaded: /Users/messina/Library/Caches/Homebrew/downloads/99aabe8f16faca2aee5e26f51724fd228291e4a18bca7a26f3d204803e6a524f--aom-3.15.0.bottle_manifest.json
+Already downloaded: /Users/me/Library/Caches/Homebrew/downloads/99aabe8f16faca2aee5e26f51724fd228291e4a18bca7a26f3d204803e6a524f--aom-3.15.0.bottle_manifest.json
 ==> Would upgrade 1 dependency for aom:
 libvmaf
 ==> Would upgrade 4 dependents of upgraded formula:
@@ -191,7 +191,7 @@ Warning: Not upgrading zed, the latest version is already installed
 
 /**
  * Joined the way the caller joins them:
- * `/Users/messina/Developer/GitHub/chrismessina/brew/src/components/installPreview.tsx:347`
+ * `src/components/installPreview.tsx:347`
  * — stdout first, then stderr.
  */
 const UPGRADE_ALL = [UPGRADE_ALL_STDOUT, UPGRADE_ALL_STDERR].join("\n");

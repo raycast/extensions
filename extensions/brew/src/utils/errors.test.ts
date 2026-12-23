@@ -47,6 +47,26 @@ describe("getErrorMessage", () => {
     });
     expect(getErrorMessage(error)).toBe("No repo found at github.com/jundot/homebrew-omlx");
   });
+
+  // `brew cleanup` (cmd/cleanup.rb) ends its error at a colon and lists the kegs indented below it.
+  it("keeps the kegs listed under an error that ends in a colon", () => {
+    const stderr = (...kegs: string[]) =>
+      [
+        "Warning: Permission denied @ apply2files - /opt/homebrew/Cellar/caddy/2.11.4/bin/caddy",
+        "Error: Could not cleanup old kegs! Fix your permissions on:",
+        ...kegs.map((keg) => `  ${keg}`),
+        "",
+      ].join("\n");
+    const message = (...kegs: string[]) =>
+      getErrorMessage(Object.assign(new Error("Command failed"), { code: 1, stderr: stderr(...kegs) }));
+
+    const prefix = "Error: Could not cleanup old kegs! Fix your permissions on:";
+    expect(message("/opt/homebrew/Cellar/caddy/2.11.4")).toBe(`${prefix} /opt/homebrew/Cellar/caddy/2.11.4`);
+    expect(message("/opt/homebrew/Cellar/caddy/2.11.4", "/opt/homebrew/Cellar/nginx/1.29.0")).toBe(
+      `${prefix} /opt/homebrew/Cellar/caddy/2.11.4 (and 1 more)`,
+    );
+    expect(message()).toBe(prefix);
+  });
 });
 
 // `brew uninstall` on a package that is already gone, as brew words it on 7.x.

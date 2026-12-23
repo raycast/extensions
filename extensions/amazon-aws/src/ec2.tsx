@@ -3,7 +3,8 @@ import { ActionPanel, List, Action, Icon } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import AWSProfileDropdown from "./components/searchbar/aws-profile-dropdown";
 import { isReadyToFetch, resourceToConsoleLink } from "./util";
-import { AwsAction } from "./components/common/action";
+import { AwsAction, createSsoLoginUri } from "./components/common/action";
+import { AWS_URL_BASE } from "./constants";
 
 export default function EC2() {
   const { data: instances, error, isLoading, revalidate } = useCachedPromise(fetchEC2Instances);
@@ -25,6 +26,7 @@ export default function EC2() {
 
 function EC2Instance({ instance }: { instance: Instance }) {
   const name = instance.Tags?.find((t) => t.Key === "Name")?.Value;
+  const { AWS_REGION } = process.env;
 
   return (
     <List.Item
@@ -34,6 +36,16 @@ function EC2Instance({ instance }: { instance: Instance }) {
       actions={
         <ActionPanel>
           <AwsAction.Console url={resourceToConsoleLink(instance.InstanceId, "AWS::EC2::Instance")} />
+          <Action.OpenInBrowser
+            title="Open in Session Manager"
+            url={createSsoLoginUri(
+              `${AWS_URL_BASE}/systems-manager/session-manager/${instance.InstanceId}?region=${AWS_REGION}#:`,
+            )}
+            shortcut={{
+              Windows: { modifiers: ["ctrl"], key: "r" },
+              macOS: { modifiers: ["cmd"], key: "r" },
+            }}
+          />
           <Action.CopyToClipboard title="Copy Instance ID" content={instance.InstanceId || ""} />
           {instance.PrivateIpAddress && (
             <Action.CopyToClipboard title="Copy Private IP" content={instance.PrivateIpAddress} />

@@ -1,5 +1,9 @@
 # Folder Search Changelog
 
+## [Exclude Folders per Search] - 2026-12-23
+
+- Use `-path:~/GitHub` to hide a folder and its subfolders for one search. Repeat the filter or quote paths with spaces.
+
 ## [Finder Open Behavior] - 2026-08-29
 
 - **enhanced** Added "Open Behavior" preference to open folders in a new Finder window, a new tab, or the current tab

@@ -42,7 +42,10 @@ export class AwsAction {
       <ActionPanel.Section>
         <ActionPanel.Submenu
           title="Switch Resource Type"
-          shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
+          shortcut={{
+            Windows: { modifiers: ["ctrl", "shift"], key: "r" },
+            macOS: { modifiers: ["cmd", "shift"], key: "r" },
+          }}
           filtering
           icon={Icon.Box}
         >
@@ -60,7 +63,7 @@ export class AwsAction {
   }
 }
 
-function createSsoLoginUri(uri: string): string {
+export function createSsoLoginUri(uri: string): string {
   // from AWS SSO start page, start_url is https://my-sso-portal.awsapps.com/start/#
   // but in sso documentation its "https://my-sso-portal.awsapps.com/start",
   // so we should support both variants
