@@ -8,13 +8,14 @@ type QueryVariant = { query: DocumentNode; localFilters: Set<string> };
 const variants = new Map<DocumentNode, QueryVariant>();
 
 function withField(node: SelectionSetNode, name: string): SelectionSetNode {
+  if (node.selections.some((selection) => selection.kind === Kind.FIELD && selection.name.value === name)) return node;
   return {
     ...node,
     selections: [...node.selections, { kind: Kind.FIELD, name: { kind: Kind.NAME, value: name } }],
   };
 }
 
-function compatibleQuery(query: DocumentNode, error: unknown): QueryVariant {
+function compatibleQuery({ query, localFilters: previousFilters }: QueryVariant, error: unknown): QueryVariant {
   if (!(error instanceof ApolloError) || error.networkError) throw error;
   const fields = new Set<string>();
   let omitStatusName = false;
@@ -71,7 +72,10 @@ function compatibleQuery(query: DocumentNode, error: unknown): QueryVariant {
       }
     },
   });
-  return { query: compatible, localFilters };
+  // GitLab can cap validation errors per response. Retry only if this pass removed
+  // another unsupported part of the query, keeping all earlier local filters.
+  if (compatible === query) throw error;
+  return { query: compatible, localFilters: new Set([...previousFilters, ...localFilters]) };
 }
 
 export async function queryMergeRequests(document: DocumentNode, variables: Record<string, unknown>) {
@@ -83,14 +87,14 @@ export async function queryMergeRequests(document: DocumentNode, variables: Reco
     return { data, localFilters };
   }
 
-  const known = variants.get(document);
-  if (known) return execute(known);
-  try {
-    return await execute({ query: document, localFilters: new Set() });
-  } catch (error) {
-    const variant = compatibleQuery(document, error);
-    const result = await execute(variant);
-    variants.set(document, variant);
-    return result;
+  let variant = variants.get(document) ?? { query: document, localFilters: new Set<string>() };
+  for (;;) {
+    try {
+      const result = await execute(variant);
+      if (variant.query !== document) variants.set(document, variant);
+      return result;
+    } catch (error) {
+      variant = compatibleQuery(variant, error);
+    }
   }
 }

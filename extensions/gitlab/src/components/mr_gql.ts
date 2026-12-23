@@ -810,13 +810,15 @@ async function queryMergeRequestConnection(
     if (!connection) throw new Error("Could not load merge requests");
     if (!localFilters.size) return connection;
 
+    // Match independent words in any order, keeping quoted phrases together.
+    const terms = localFilters.has("search")
+      ? variables.search
+          ?.toLowerCase()
+          .match(/"[^"]+"|\S+/g)
+          ?.map((term) => term.replace(/^"(.+)"$/, "$1"))
+      : undefined;
     const nodes = connection.nodes.filter((node) => {
-      if (
-        localFilters.has("search") &&
-        variables.search &&
-        !node.title.toLowerCase().includes(variables.search.toLowerCase())
-      )
-        return false;
+      if (terms && !terms.every((term) => node.title.toLowerCase().includes(term))) return false;
       if (
         localFilters.has("labelName") &&
         variables.labelName?.some((name) => !node.labels?.nodes.some((label) => label.title === name))
