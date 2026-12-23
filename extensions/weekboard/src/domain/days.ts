@@ -11,6 +11,9 @@ export const fromDayKey = (k: DayKey): Date => {
   return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1, 12);
 };
 
+/** Whether a well-formed day is on the calendar: 2026-02-31 is not. */
+export const isRealDay = (k: DayKey): boolean => toDayKey(fromDayKey(k)) === k;
+
 export const addDays = (k: DayKey, n: number): DayKey => {
   const d = fromDayKey(k);
   d.setDate(d.getDate() + n);
