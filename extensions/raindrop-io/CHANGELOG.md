@@ -1,6 +1,6 @@
 # Raindrop.io Extension Changelog
 
-## [Remember the Last Bookmark Destination] - {PR_MERGE_DATE}
+## [Remember the Last Bookmark Destination] - 2026-12-23
 
 - Enable “Use the last selected collection” to reuse the last successful save destination in Add Bookmarks and Save Browser Tab. Editing a bookmark keeps its own collection.
 
