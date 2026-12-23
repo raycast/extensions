@@ -7,7 +7,7 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { generate } from "./api";
 import { Result } from "./result";
 
@@ -27,8 +27,12 @@ type Values = {
 export default function GenerateVideo() {
   const { push } = useNavigation();
   const [isLoading, setIsLoading] = useState(false);
+  const inFlight = useRef(false);
 
   async function handleSubmit(values: Values) {
+    if (inFlight.current) {
+      return;
+    }
     const prompt = values.prompt.trim();
     if (!prompt) {
       await showToast({
@@ -38,6 +42,7 @@ export default function GenerateVideo() {
       return;
     }
 
+    inFlight.current = true;
     setIsLoading(true);
     const toast = await showToast({
       style: Toast.Style.Animated,
@@ -66,6 +71,7 @@ export default function GenerateVideo() {
       toast.title = "Generation failed";
       toast.message = error instanceof Error ? error.message : String(error);
     } finally {
+      inFlight.current = false;
       setIsLoading(false);
     }
   }

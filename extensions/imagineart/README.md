@@ -2,6 +2,8 @@
 
 Generate images and short videos with ImagineArt without leaving Raycast.
 
+> **Paid usage:** generating images and videos uses paid ImagineArt credits or a plan, charged to your ImagineArt account. See [ImagineArt pricing](https://platform.imagine.art/pricing) before you generate.
+
 ## Setup
 
 1. Create an API key in the ImagineArt API platform.
