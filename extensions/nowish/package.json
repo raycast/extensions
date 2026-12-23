@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "nowish",
   "title": "Nowish",
-  "description": "Tell Nowish what you're doing now, or stop timing, without opening its window. Requires the Nowish app.",
+  "description": "Start or switch activities and stop timing without opening Nowish's window (requires the Nowish app).",
   "icon": "icon.png",
   "author": "jielim36",
   "categories": [
