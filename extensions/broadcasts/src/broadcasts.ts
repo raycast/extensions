@@ -18,8 +18,7 @@ export type Status = { station: string; playing: boolean };
 const status = 'station: app.currentStation() || "", playing: app.playing()';
 
 export function getStatus(): Promise<Status> {
-  // Background status checks must not reopen Broadcasts after the user quits it.
-  return run(`app.running() ? { ${status} } : { station: "", playing: false }`);
+  return run(`{ ${status} }`);
 }
 
 export function getLibrary(): Promise<Status & { stations: string[] }> {

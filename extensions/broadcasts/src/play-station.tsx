@@ -2,12 +2,11 @@ import { Action, ActionPanel, List, Keyboard } from "@raycast/api";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { setTimeout as delay } from "node:timers/promises";
 import { useEffect, useRef, useState } from "react";
-import { getLibrary, getStatus, play, type Status } from "./broadcasts";
+import { getLibrary, getStatus, play } from "./broadcasts";
 
 export default function PlayStation() {
   const { data: library, isLoading: loading, error, revalidate } = useCachedPromise(getLibrary);
   const [starting, setStarting] = useState<string>();
-  const [liveStatus, setLiveStatus] = useState<Status>();
   const selection = useRef(0);
 
   useEffect(
@@ -16,32 +15,6 @@ export default function PlayStation() {
     },
     [],
   );
-
-  const trackPlayback = !loading && !error && starting === undefined && !!library?.stations.length;
-  useEffect(() => {
-    if (!trackPlayback) return;
-    let stopped = false;
-    let timer = setTimeout(refreshStatus, 1500);
-
-    async function refreshStatus() {
-      try {
-        const next = await getStatus();
-        if (stopped) return;
-        setLiveStatus((previous) =>
-          previous?.station === next.station && previous.playing === next.playing ? previous : next,
-        );
-      } catch {
-        // Keep the last known status and retry quietly after a transient automation error.
-      }
-      if (!stopped) timer = setTimeout(refreshStatus, 1500);
-    }
-
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-      setLiveStatus(undefined);
-    };
-  }, [trackPlayback]);
 
   async function playStation(name: string) {
     const id = ++selection.current;
@@ -66,9 +39,8 @@ export default function PlayStation() {
 
   function playbackAccessories(name: string) {
     if (starting !== undefined) return starting === name ? [{ text: "Connecting…" }] : [];
-    const status = liveStatus ?? library;
-    if (loading || error || status?.station !== name) return [];
-    return [{ text: status.playing ? "Playing" : "Paused" }];
+    if (loading || error || library?.station !== name) return [];
+    return [{ text: library.playing ? "Playing" : "Paused" }];
   }
 
   const reload = <Action title="Refresh Stations" shortcut={Keyboard.Shortcut.Common.Refresh} onAction={revalidate} />;
