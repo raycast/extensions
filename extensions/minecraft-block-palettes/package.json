@@ -35,7 +35,7 @@
   ],
   "dependencies": {
     "@chrismessina/raycast-kit": "^0.3.0",
-    "@muhammadrizo-y/raycast-toolkit": "^0.1.1",
+    "@muhammadrizo-y/raycast-toolkit": "^0.2.1",
     "@raycast/api": "^2.18.1",
     "@raycast/utils": "^2.3.3"
   },

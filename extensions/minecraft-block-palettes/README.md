@@ -1,5 +1,5 @@
 <div align="center">
-<img src="assets/extension-icon.png" alt="Minecraft Block Palettes" width="100">
+<img src="media/extension-icon.png" alt="Minecraft Block Palettes" width="100">
 
 # Minecraft Block Palettes
 
@@ -35,8 +35,8 @@
 | Show Details          | <kbd>↵</kbd>                           | <kbd>↵</kbd>                                  | Open the detail view with a large preview, the block list, likes and posting time. |
 | Open in Browser       | <kbd>⌘</kbd> <kbd>↵</kbd>              | <kbd>Ctrl</kbd> <kbd>↵</kbd>                  | Open the palette on [blockpalettes.com](https://www.blockpalettes.com).            |
 | Copy Palette Image    | <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>C</kbd> | <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>C</kbd> | Copy the composed 3×2 palette preview as a PNG file.                               |
-| Copy Block List       | <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>N</kbd> | <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>N</kbd> | Copy the palette's six blocks as a comma-separated list.                           |
-| Copy Palette Link     | <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>P</kbd> | <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>P</kbd> | Copy the palette's URL.                                                            |
+| Copy Block List       | <kbd>⌘</kbd> <kbd>⌥</kbd> <kbd>C</kbd> | <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>C</kbd>   | Copy the palette's six blocks as a comma-separated list.                           |
+| Copy Palette Link     | <kbd>⌘</kbd> <kbd>⌃</kbd> <kbd>C</kbd> | <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>C</kbd>  | Copy the palette's URL.                                                            |
 | Search "[Block Name]" | <kbd>⌘</kbd> <kbd>1</kbd>–<kbd>6</kbd> | <kbd>Ctrl</kbd> <kbd>1</kbd>–<kbd>6</kbd>     | Search palettes that use that block. One action per block, in palette order.       |
 | Refresh               | <kbd>⌘</kbd> <kbd>R</kbd>              | <kbd>Ctrl</kbd> <kbd>R</kbd>                  | Reload the palette feed.                                                           |
 | Actual Size           | <kbd>⌘</kbd> <kbd>0</kbd>              | <kbd>Ctrl</kbd> <kbd>0</kbd>                  | Reset the grid to the default 4 columns.                                           |
@@ -53,3 +53,8 @@
 | Preference     | Values                         | Default      |
 | -------------- | ------------------------------ | ------------ |
 | Primary Action | Show Details / Open in Browser | Show Details |
+
+## Credits
+
+Palette data and block textures belong to [Block Palettes](https://www.blockpalettes.com). This extension is an
+unofficial client and is not affiliated with Block Palettes or Mojang.

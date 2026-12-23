@@ -90,108 +90,211 @@ export async function fetchPalettes({
   throw new Error(data.message || "Unexpected response from the Block Palettes API");
 }
 
-export type FeedPage = {
-  palettes: Palette[];
-  hasMore: boolean;
-  totalResults: number;
+/** Palettes requested per block when a multi-block search is merged. */
+const BLOCK_PAGE_SIZE = PAGE_SIZE;
+
+export type BlockCursor = {
+  block: string;
+  /** Page of this block's own result list to request next. */
+  nextPage: number;
+  done: boolean;
+  /** Palettes fetched from this block that have not been returned yet. */
+  buffer: Palette[];
 };
 
-export type FetchFeedPageOptions = {
+/**
+ * Position in the feed, returned with every page and passed back to load the next one.
+ *
+ * A merged multi-block search keeps a cursor per block so its ranking stays correct across pages, and
+ * `seen` remembers the palette ids already returned so pages never repeat one.
+ */
+export type FeedCursor = {
+  /** Pages consumed so far by single-block, color and trending feeds. */
+  page: number;
+  /** Palette ids that have already been returned. */
+  seen: number[];
+  /** Per-block state of a merged multi-block search. */
+  blocks?: BlockCursor[];
+};
+
+export type FeedPage = {
+  data: Palette[];
+  hasMore: boolean;
+  /** Pass back into the next `fetchFeedPage` call to continue where this page left off. */
+  cursor: FeedCursor;
+};
+
+export type FeedOptions = {
   sort: SortOption;
   /** Resolved block filter. Empty means "all palettes". */
   blocks: string[];
   /** Color filter from the site ("purple", "blue", ...). Takes precedence over `blocks`. */
   color?: PaletteColor | null;
-  page: number;
   limit?: number;
 };
 
+/** Orders palettes the same way the API orders a single-block response for the given sort. */
+function paletteComparator(sort: SortOption): (a: Palette, b: Palette) => number {
+  switch (sort) {
+    case "recent":
+      return (a, b) => b.date.localeCompare(a.date) || b.id - a.id;
+    case "oldest":
+      return (a, b) => a.date.localeCompare(b.date) || a.id - b.id;
+    case "popular":
+      return (a, b) => b.likes - a.likes || b.date.localeCompare(a.date) || b.id - a.id;
+    default:
+      return () => 0;
+  }
+}
+
 /**
- * Loads one page of palettes for the feed.
+ * Loads one page of the feed and the cursor for the next one.
  *
- * With no block filter, a single block, or a color filter this is a single API request. A query that
- * maps to several blocks ("cherry" -> cherry_planks, cherry_log, ...) is split into one request per
- * block and the results are merged, because the API only supports AND-combining block filters.
+ * With no block filter, a single block, or a color filter this is one API request. A query that maps to
+ * several blocks ("cherry" -> cherry_planks, cherry_log, ...) is split into one request per block,
+ * because the API only supports AND-combining block filters.
+ *
+ * The function is pure with respect to `cursor`: the input is never modified, so if a request fails the
+ * same cursor can be passed again to retry the page.
  */
-export async function fetchFeedPage({
-  sort,
-  blocks,
-  color = null,
-  page,
-  limit = PAGE_SIZE,
-}: FetchFeedPageOptions): Promise<FeedPage> {
+export async function fetchFeedPage(
+  { sort, blocks, color = null, limit = PAGE_SIZE }: FeedOptions,
+  cursor?: FeedCursor,
+): Promise<FeedPage> {
   if (color || blocks.length <= 1) {
-    const data = await fetchPalettes({ sort, page, limit, blocks: color ? [] : blocks, color });
-    return {
-      palettes: data.palettes,
-      hasMore: data.palettes.length > 0 && page < data.total_pages,
-      totalResults: data.total_results,
-    };
+    return fetchSinglePage(sort, blocks, color, limit, cursor);
   }
-
-  const perBlockLimit = Math.max(1, Math.ceil(limit / blocks.length));
-  const results = await Promise.allSettled(
-    blocks.map((block) => fetchPalettes({ sort, page, limit: perBlockLimit, blocks: [block] })),
-  );
-  const pages = results
-    .filter((result): result is PromiseFulfilledResult<PalettesResponse> => result.status === "fulfilled")
-    .map((result) => result.value);
-
-  if (pages.length === 0) {
-    const rejection = results.find((result) => result.status === "rejected") as PromiseRejectedResult | undefined;
-    throw rejection?.reason instanceof Error ? rejection.reason : new Error("Failed to load palettes");
+  if (sort === "trending") {
+    return fetchTrendingPage(blocks, limit, cursor);
   }
+  return fetchMergedPage(sort, blocks, limit, cursor);
+}
 
+async function fetchSinglePage(
+  sort: SortOption,
+  blocks: string[],
+  color: PaletteColor | null,
+  limit: number,
+  cursor?: FeedCursor,
+): Promise<FeedPage> {
+  const page = (cursor?.page ?? 0) + 1;
+  const data = await fetchPalettes({ sort, page, limit, blocks: color ? [] : blocks, color });
+  const seen = new Set(cursor?.seen ?? []);
+  const palettes: Palette[] = [];
+  for (const palette of data.palettes) {
+    if (!seen.has(palette.id)) {
+      seen.add(palette.id);
+      palettes.push(palette);
+    }
+  }
   return {
-    palettes: mergePalettes(
-      pages.map((data) => data.palettes),
-      sort,
-    ).slice(0, limit),
-    hasMore: pages.some((data) => data.palettes.length > 0 && page * perBlockLimit < data.total_results),
-    totalResults: pages.reduce((total, data) => total + data.total_results, 0),
+    data: palettes,
+    hasMore: data.palettes.length > 0 && page < data.total_pages,
+    cursor: { page, seen: [...seen] },
   };
 }
 
 /**
- * Merges palette lists that were fetched separately for different blocks, removing duplicates.
- * Every input list is already ordered by the requested sort, so results can be re-sorted on the fields we have.
+ * Merges a multi-block search into one ranked list.
+ *
+ * Every block has its own cursor and buffer, and each page takes the best remaining palette across the
+ * buffers, refilling a buffer only when it runs dry. That way a page holds the highest-ranked unique
+ * palettes regardless of which block they come from. All positions live in the returned cursor, so a
+ * failed request leaves the input cursor untouched and the page can simply be retried.
  */
-export function mergePalettes(lists: Palette[][], sort: SortOption): Palette[] {
-  const seen = new Set<number>();
-  const merged: Palette[] = [];
+async function fetchMergedPage(
+  sort: SortOption,
+  blocks: string[],
+  limit: number,
+  cursor?: FeedCursor,
+): Promise<FeedPage> {
+  const cursors: BlockCursor[] =
+    cursor?.blocks?.length === blocks.length
+      ? cursor.blocks.map((blockCursor) => ({ ...blockCursor, buffer: [...blockCursor.buffer] }))
+      : blocks.map((block) => ({ block, nextPage: 1, done: false, buffer: [] }));
+  const compare = paletteComparator(sort);
+  const seen = new Set(cursor?.seen ?? []);
+  const palettes: Palette[] = [];
 
-  if (sort === "trending") {
-    // Trending has no numeric field to sort on; interleave the lists so each one keeps its own ranking.
-    const longest = lists.reduce((length, list) => Math.max(length, list.length), 0);
-    for (let index = 0; index < longest; index++) {
-      for (const list of lists) {
-        const palette = list[index];
-        if (palette && !seen.has(palette.id)) {
-          seen.add(palette.id);
-          merged.push(palette);
+  const refill = async (blockCursor: BlockCursor) => {
+    const page = blockCursor.nextPage;
+    const data = await fetchPalettes({ sort, page, limit: BLOCK_PAGE_SIZE, blocks: [blockCursor.block] });
+    blockCursor.buffer.push(...data.palettes);
+    blockCursor.nextPage = page + 1;
+    blockCursor.done = data.palettes.length === 0 || blockCursor.nextPage > data.total_pages;
+  };
+
+  while (palettes.length < limit) {
+    // Refill any buffer that ran dry. A failed request rejects the whole page so it can be retried.
+    await Promise.all(
+      cursors
+        .filter((blockCursor) => !blockCursor.done && blockCursor.buffer.length === 0)
+        .map((blockCursor) => refill(blockCursor)),
+    );
+
+    let best: BlockCursor | undefined;
+    for (const blockCursor of cursors) {
+      const candidate = blockCursor.buffer[0];
+      if (!candidate) {
+        continue;
+      }
+      if (!best || compare(candidate, best.buffer[0]) < 0) {
+        best = blockCursor;
+      }
+    }
+    if (!best) {
+      break;
+    }
+
+    const palette = best.buffer.shift();
+    if (!palette || seen.has(palette.id)) {
+      continue;
+    }
+    seen.add(palette.id);
+    palettes.push(palette);
+  }
+
+  return {
+    data: palettes,
+    hasMore: cursors.some(
+      (blockCursor) => !blockCursor.done || blockCursor.buffer.some((palette) => !seen.has(palette.id)),
+    ),
+    cursor: { page: 0, seen: [...seen], blocks: cursors },
+  };
+}
+
+/**
+ * Trending has no numeric rank to merge on, so each block's own order is kept and the lists are
+ * interleaved. A failed block request fails the page instead of dropping that block's palettes.
+ */
+async function fetchTrendingPage(blocks: string[], limit: number, cursor?: FeedCursor): Promise<FeedPage> {
+  const page = (cursor?.page ?? 0) + 1;
+  const perBlockLimit = Math.max(1, Math.ceil(limit / blocks.length));
+  const pages = await Promise.all(
+    blocks.map((block) => fetchPalettes({ sort: "trending", page, limit: perBlockLimit, blocks: [block] })),
+  );
+
+  const seen = new Set(cursor?.seen ?? []);
+  const palettes: Palette[] = [];
+  const longest = pages.reduce((length, data) => Math.max(length, data.palettes.length), 0);
+  for (let index = 0; index < longest && palettes.length < limit; index++) {
+    for (const data of pages) {
+      const palette = data.palettes[index];
+      if (palette && !seen.has(palette.id)) {
+        seen.add(palette.id);
+        palettes.push(palette);
+        if (palettes.length === limit) {
+          break;
         }
       }
     }
-    return merged;
   }
 
-  for (const list of lists) {
-    for (const palette of list) {
-      if (!seen.has(palette.id)) {
-        seen.add(palette.id);
-        merged.push(palette);
-      }
-    }
-  }
-
-  if (sort === "recent") {
-    merged.sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
-  } else if (sort === "oldest") {
-    merged.sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
-  } else if (sort === "popular") {
-    merged.sort((a, b) => b.likes - a.likes || b.date.localeCompare(a.date));
-  }
-  return merged;
+  return {
+    data: palettes,
+    hasMore: pages.some((data) => data.palettes.length > 0 && page * perBlockLimit < data.total_results),
+    cursor: { page, seen: [...seen] },
+  };
 }
 
 export type BlockCatalog = {

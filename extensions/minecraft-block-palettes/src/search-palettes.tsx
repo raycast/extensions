@@ -73,7 +73,7 @@ export default function SearchPalettesCommand() {
   const clearSearch = useCallback(() => setSearchText(""), []);
 
   const isTyping = searchText.trim() !== debouncedQuery;
-  const isLoading = feed.isLoading || feed.isLoadingMore || isResolving || isTyping;
+  const isLoading = feed.isLoading || isResolving || isTyping;
   const isFiltering = resolvedQuery.length > 0;
   const hasNoMatchingBlocks = isFiltering && !color && blocks.length === 0 && !resolveError;
 
@@ -147,7 +147,7 @@ export default function SearchPalettesCommand() {
       onSearchTextChange={setSearchText}
       pagination={{
         pageSize: PAGE_SIZE,
-        hasMore: feed.hasMore && !hasNoMatchingBlocks && !feed.error,
+        hasMore: feed.hasMore,
         onLoadMore: feed.loadMore,
       }}
     >

@@ -1,22 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { getErrorMessage, showError } from "@chrismessina/raycast-kit";
+import { useRef } from "react";
+import { useCachedPromise } from "@raycast/utils";
+import { showError } from "@chrismessina/raycast-kit";
 import type { Palette } from "../types";
-import { fetchFeedPage, type SortOption } from "../utils/api";
+import { fetchFeedPage, type FeedCursor, type FeedOptions, type FeedPage, type SortOption } from "../utils/api";
 import type { PaletteColor } from "../utils/colors";
 
 export type PaletteFeed = {
   palettes: Palette[];
-  /** True while the first page for the current filter is loading. */
+  /** True while a page is loading. */
   isLoading: boolean;
-  isLoadingMore: boolean;
   hasMore: boolean;
   error: Error | null;
-  totalResults: number;
   loadMore: () => void;
   reload: () => void;
 };
-
-type FeedState = Omit<PaletteFeed, "loadMore" | "reload"> & { nextPage: number };
 
 export type PaletteFeedOptions = {
   sort: SortOption;
@@ -28,148 +25,67 @@ export type PaletteFeedOptions = {
   color: PaletteColor | null;
 };
 
-const INITIAL_STATE: FeedState = {
-  palettes: [],
-  isLoading: true,
-  isLoadingMore: false,
-  hasMore: false,
-  error: null,
-  totalResults: 0,
-  nextPage: 2,
+type FeedPageRequest = {
+  page: number;
+  cursor?: FeedCursor;
 };
-
-function dedupePalettes(palettes: readonly Palette[]): Palette[] {
-  const seen = new Set<number>();
-  const unique: Palette[] = [];
-  for (const palette of palettes) {
-    if (!seen.has(palette.id)) {
-      seen.add(palette.id);
-      unique.push(palette);
-    }
-  }
-  return unique;
-}
 
 /**
  * Paginated palette feed for a sort order and a resolved block filter.
  *
- * When the filter changes, the previous palettes stay visible until the first page of the new filter
- * arrives so switching searches or sort orders doesn't flash an empty grid.
+ * `useCachedPromise` drives the pagination: it keeps the palettes of the previous filter visible while
+ * the next one loads and caches the first page between runs. The feed is fetched page by page with a
+ * cursor, so a failed page can be retried without skipping results.
  */
 export function usePaletteFeed({ sort, query, blocks, color }: PaletteFeedOptions): PaletteFeed {
-  const blocksKey = blocks.join(",");
-  const filterKey = `${sort}|${query}|${blocksKey}|${color ?? ""}`;
   const isFiltering = query.length > 0;
   const hasNoMatches = isFiltering && !color && blocks.length === 0;
+  const loadMoreRef = useRef<(() => void) | null>(null);
 
-  const [state, setState] = useState<FeedState>(INITIAL_STATE);
-  const [reloadToken, setReloadToken] = useState(0);
-
-  const generationRef = useRef(0);
-  const loadingMoreRef = useRef(false);
-  const stateRef = useRef(state);
-  stateRef.current = state;
-  const sortRef = useRef(sort);
-  sortRef.current = sort;
-  const blocksRef = useRef(blocks);
-  blocksRef.current = blocks;
-  const colorRef = useRef(color);
-  colorRef.current = color;
-  const hasNoMatchesRef = useRef(hasNoMatches);
-  hasNoMatchesRef.current = hasNoMatches;
-
-  useEffect(() => {
-    const generation = ++generationRef.current;
-    loadingMoreRef.current = false;
-
-    if (hasNoMatches) {
-      setState({ ...INITIAL_STATE, isLoading: false });
-      return;
-    }
-
-    let cancelled = false;
-    setState((previous) => ({
-      ...previous,
-      isLoading: true,
-      isLoadingMore: false,
-      error: null,
-    }));
-
-    fetchFeedPage({ sort: sortRef.current, blocks: blocksRef.current, color: colorRef.current, page: 1 })
-      .then((result) => {
-        if (cancelled || generation !== generationRef.current) {
-          return;
+  const { data, isLoading, error, pagination, revalidate } = useCachedPromise(
+    (options: FeedOptions) =>
+      async (request: FeedPageRequest): Promise<FeedPage> => {
+        try {
+          return await fetchFeedPage(options, request.cursor);
+        } catch (loadError) {
+          if (request.page === 0 || !request.cursor) {
+            throw loadError;
+          }
+          // Rejecting a later page makes the hook discard the pages it already holds, so report the
+          // failure with a retry instead. The cursor did not change, so trying again loads that same page.
+          void showError(loadError, {
+            title: "Couldn't Load More Palettes",
+            action: { title: "Try Again", onAction: () => loadMoreRef.current?.() },
+          });
+          return { data: [], hasMore: false, cursor: request.cursor };
         }
-        setState({
-          palettes: dedupePalettes(result.palettes),
-          isLoading: false,
-          isLoadingMore: false,
-          hasMore: result.hasMore,
-          error: null,
-          totalResults: result.totalResults,
-          nextPage: 2,
-        });
-      })
-      .catch((error: unknown) => {
-        if (cancelled || generation !== generationRef.current) {
-          return;
-        }
-        console.error("Failed to load palettes", error);
-        setState({
-          ...INITIAL_STATE,
-          isLoading: false,
-          error: error instanceof Error ? error : new Error(getErrorMessage(error)),
-        });
-      });
+      },
+    [{ sort, blocks, color }],
+    {
+      initialData: [] as Palette[],
+      keepPreviousData: true,
+      execute: !hasNoMatches,
+      // A failed first page is explained in the grid's empty view, so it needs no toast.
+      onError: (loadError) => console.error("Failed to load palettes", loadError),
+    },
+  );
 
-    return () => {
-      cancelled = true;
-    };
-  }, [filterKey, hasNoMatches, reloadToken]);
+  // Retry after a failed "load more" asks for the next page, whose cursor is still the failed page's.
+  loadMoreRef.current = pagination?.onLoadMore ?? null;
 
-  const loadMore = useCallback(() => {
-    const current = stateRef.current;
-    if (hasNoMatchesRef.current || current.isLoading || current.isLoadingMore || current.error || !current.hasMore) {
-      return;
-    }
-    if (loadingMoreRef.current) {
-      return;
-    }
+  const feedError = error ?? null;
 
-    loadingMoreRef.current = true;
-    const generation = generationRef.current;
-    const page = current.nextPage;
-    setState((previous) => ({ ...previous, isLoadingMore: true }));
-
-    fetchFeedPage({ sort: sortRef.current, blocks: blocksRef.current, color: colorRef.current, page })
-      .then((result) => {
-        if (generation !== generationRef.current) {
-          return;
-        }
-        setState((previous) => ({
-          ...previous,
-          palettes: dedupePalettes([...previous.palettes, ...result.palettes]),
-          nextPage: page + 1,
-          hasMore: result.hasMore,
-          isLoadingMore: false,
-        }));
-      })
-      .catch((error: unknown) => {
-        if (generation !== generationRef.current) {
-          return;
-        }
-        console.error("Failed to load more palettes", error);
-        setState((previous) => ({ ...previous, isLoadingMore: false }));
-        void showError(error, { title: "Failed to Load More Palettes" });
-      })
-      .finally(() => {
-        if (generation === generationRef.current) {
-          loadingMoreRef.current = false;
-        }
-      });
-  }, []);
-
-  const reload = useCallback(() => setReloadToken((value) => value + 1), []);
-
-  return { ...state, loadMore, reload };
+  return {
+    palettes: hasNoMatches || feedError ? [] : (data ?? []),
+    isLoading,
+    hasMore: !hasNoMatches && !isLoading && !feedError && Boolean(pagination?.hasMore),
+    error: feedError,
+    loadMore: () => {
+      if (isLoading || feedError || !pagination?.hasMore) {
+        return;
+      }
+      pagination.onLoadMore();
+    },
+    reload: revalidate,
+  };
 }

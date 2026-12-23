@@ -77,9 +77,18 @@ export function usePaletteImages(paletteBlocks: readonly (readonly string[])[]):
   return images;
 }
 
+export type PaletteImageState = {
+  imagePath: string | undefined;
+  /** Set when composing failed, so callers can stop showing a loading state. */
+  error: Error | null;
+};
+
 /** Composes (or reuses) the palette image for a single palette, e.g. for the detail view. */
-export function usePaletteImage(blocks: readonly string[]): string | undefined {
-  const [imagePath, setImagePath] = useState<string | undefined>(() => getCachedPaletteImage(blocks));
+export function usePaletteImage(blocks: readonly string[]): PaletteImageState {
+  const [state, setState] = useState<PaletteImageState>(() => ({
+    imagePath: getCachedPaletteImage(blocks),
+    error: null,
+  }));
   const key = getPaletteImageKey(blocks);
   const blocksRef = useRef(blocks);
   blocksRef.current = blocks;
@@ -88,24 +97,30 @@ export function usePaletteImage(blocks: readonly string[]): string | undefined {
     const currentBlocks = blocksRef.current;
     const cached = getCachedPaletteImage(currentBlocks);
     if (cached) {
-      setImagePath(cached);
+      setState({ imagePath: cached, error: null });
       return;
     }
 
-    setImagePath(undefined);
+    setState({ imagePath: undefined, error: null });
     let cancelled = false;
     composePaletteImage(currentBlocks)
       .then((filePath) => {
         if (!cancelled) {
-          setImagePath(filePath);
+          setState({ imagePath: filePath, error: null });
         }
       })
-      .catch((error: unknown) => console.error("Failed to compose palette image", error));
+      .catch((error: unknown) => {
+        if (cancelled) {
+          return;
+        }
+        console.error("Failed to compose palette image", error);
+        setState({ imagePath: undefined, error: error instanceof Error ? error : new Error(String(error)) });
+      });
 
     return () => {
       cancelled = true;
     };
   }, [key]);
 
-  return imagePath;
+  return state;
 }

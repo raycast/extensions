@@ -1,4 +1,5 @@
 import { Detail, Icon, useNavigation } from "@raycast/api";
+import { getErrorMessage } from "@chrismessina/raycast-kit";
 import { pathToFileURL } from "node:url";
 import { usePaletteImage } from "../hooks/use-palette-image";
 import type { Palette } from "../types";
@@ -27,12 +28,16 @@ function localImageUrl(filePath: string, width: number, height: number): string 
 export function PaletteDetail({ palette, onSearchBlock }: PaletteDetailProps) {
   const { pop } = useNavigation();
   const blocks = getPaletteBlocks(palette);
-  const imagePath = usePaletteImage(blocks);
+  const { imagePath, error: imageError } = usePaletteImage(blocks);
+
+  const preview = imagePath
+    ? `![Palette #${palette.id}](${localImageUrl(imagePath, PREVIEW_WIDTH, PREVIEW_HEIGHT)})`
+    : imageError
+      ? `#### Palette #${palette.id}\n\n_Preview unavailable: ${getErrorMessage(imageError)}_`
+      : `#### Palette #${palette.id}\n\n_Loading palette preview…_`;
 
   const markdown = [
-    imagePath
-      ? `![Palette #${palette.id}](${localImageUrl(imagePath, PREVIEW_WIDTH, PREVIEW_HEIGHT)})`
-      : `#### Palette #${palette.id}\n\n_Loading palette preview…_`,
+    preview,
     "",
     "### Blocks",
     "",
@@ -49,7 +54,7 @@ export function PaletteDetail({ palette, onSearchBlock }: PaletteDetailProps) {
   return (
     <Detail
       navigationTitle={`Palette #${palette.id}`}
-      isLoading={!imagePath}
+      isLoading={!imagePath && !imageError}
       markdown={markdown}
       actions={<PaletteActions palette={palette} imagePath={imagePath} onSearchBlock={searchBlock} />}
       metadata={
