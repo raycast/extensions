@@ -1,6 +1,6 @@
 # Anki Changelog
 
-## [Custom AnkiConnect Host] - {PR_MERGE_DATE}
+## [Custom AnkiConnect Host] - 2026-12-23
 
 - Connect to AnkiConnect on a custom hostname or IP address. The default remains 127.0.0.1 on port 8765.
 
