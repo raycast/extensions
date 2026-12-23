@@ -5,6 +5,7 @@
 - Show sessions as rows with the session icon when tabs are shown too, so session names look the same in both views, with their tabs indented beneath.
 - Show session details in both views, with each status's tab count, programs and folders, and show tab details as fields, adding App and Path.
 - Add Show Preview (⇧⌘P) to show a tab's latest output in the right panel; it and Show Details (⇧⌘I) each open their view from no panel or the other view, and close the panel when pressed again.
+- Use the extension icon for every command, replacing the separate Rex Doctor, New Session, New Tab, Add Remote Host and Change Theme icons.
 - Switch to the opened session or tab when Rex was running with no window open, instead of only reopening Rex.
 - Match projects to the session named exactly after them, and ignore loose name matches that more than one project could claim, so Rex Projects no longer opens another repo's session.
 - Keep a pane's last known status when Rex briefly fails to report it, so Needs You badges and filter counts don't disappear; Rex Sessions shows an Out of Date row for that host until it reads again.
