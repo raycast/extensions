@@ -647,14 +647,14 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "darwin-income",
     title: "DARWIN Income MCP",
     description:
-      "Pay-per-call x402 MCP server (17 tools): scam and drainer fingerprint scans, EVM address risk digests, bug-bounty scope intel, exchange API-shape digests and weekly-refreshed fingerprint packs. Hosted Streamable HTTP at https://darwin-omega-wealth-swarm-grj8.onrender.com/income/mcp with HTTP402 billing in USDC on Base; no API key, anonymous calls work. Official registry io.github.ryder777777/darwin-income-mcp.",
-    icon: "https://darwin-omega-wealth-swarm-grj8.onrender.com/logo.png",
-    homepage: "https://darwin-omega-wealth-swarm-grj8.onrender.com",
+      "Pay-per-call x402 MCP server (17 tools): scam and drainer fingerprint scans, EVM address risk digests, bug-bounty scope intel, exchange API-shape digests and weekly-refreshed fingerprint packs. Hosted Streamable HTTP at https://darwin-omega-wealth-swarm-jfzg.onrender.com/income/mcp with HTTP402 billing in USDC on Base ($0.05-$5.00 per tool call; initialize and tools/list are free, tool execution is paid). Official registry io.github.ryder777777/darwin-income-mcp.",
+    icon: "https://darwin-omega-wealth-swarm-jfzg.onrender.com/logo.png",
+    homepage: "https://darwin-omega-wealth-swarm-jfzg.onrender.com/income",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://darwin-omega-wealth-swarm-grj8.onrender.com/income/mcp"],
+      args: ["-y", "mcp-remote", "https://darwin-omega-wealth-swarm-jfzg.onrender.com/income/mcp"],
     },
-    remoteUrl: "https://darwin-omega-wealth-swarm-grj8.onrender.com/income/mcp",
+    remoteUrl: "https://darwin-omega-wealth-swarm-jfzg.onrender.com/income/mcp",
   },
   {
     name: "searswilliam-healthcare-costs",
