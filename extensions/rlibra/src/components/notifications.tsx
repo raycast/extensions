@@ -611,7 +611,7 @@ export function NotificationsView({
   return (
     <List
       {...(showNavigationTitle ? { navigationTitle } : {})}
-      isLoading={isLoading || isSearchPending}
+      isLoading={isLoading || isSearchPending || isLoadingMore}
       filtering={false}
       searchText={searchText}
       onSearchTextChange={setSearchText}

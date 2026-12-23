@@ -168,6 +168,8 @@ export default function UnreadNotificationsWidget() {
       if (item.is_read === true) return;
       try {
         await markNotificationsRead([item.id]);
+        requestIdRef.current += 1;
+        setIsLoading(false);
         setItems((previous) =>
           previous.filter((current) => current.id !== item.id),
         );
@@ -272,7 +274,7 @@ export default function UnreadNotificationsWidget() {
       actions={
         <ActionPanel>
           {primaryAction}
-          {!isSignedOut ? (
+          {!isSignedOut && error && !hasData ? (
             <Action
               title={UI.widgets.openNotifications}
               icon={Icon.Bell}

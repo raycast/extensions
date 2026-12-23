@@ -17,11 +17,9 @@ export const OAUTH_SCOPES = [
   "read",
   "read:me",
   "read:economy",
-  "write:topic",
   "write:comment",
   "interact",
   "write:economy",
-  "upload",
 ] as const;
 
 const LOGIN_TIMEOUT_MS = 5 * 60 * 1000;

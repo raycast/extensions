@@ -20,12 +20,14 @@
     {
       "name": "browse-posts",
       "title": "Browse Posts",
+      "subtitle": "Rlibra",
       "description": "Browse and search 2Libra posts, read comments, and write comments or interact after signing in.",
       "mode": "view"
     },
     {
       "name": "notifications",
       "title": "Notifications",
+      "subtitle": "Rlibra",
       "description": "View and manage your 2Libra notifications.",
       "mode": "view"
     }

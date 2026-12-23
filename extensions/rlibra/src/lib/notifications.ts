@@ -240,9 +240,18 @@ function absoluteUrl(value: string): string {
     : `${SITE_URL}${value.startsWith("/") ? value : `/${value}`}`;
 }
 
+function isSiteUrl(value: string): boolean {
+  try {
+    return new URL(value, SITE_URL).origin === SITE_URL;
+  } catch {
+    return false;
+  }
+}
+
 function parseShortId(path: string): string | undefined {
   try {
     const url = new URL(path, SITE_URL);
+    if (url.origin !== SITE_URL) return undefined;
     return url.pathname.match(/^\/post\/[^/]+\/([^/?#]+)/)?.[1];
   } catch {
     return undefined;
@@ -281,7 +290,7 @@ export function notificationTarget(item: NotificationItem): NotificationTarget {
       : undefined;
 
   let url = explicitPath ? absoluteUrl(explicitPath) : undefined;
-  if (url && commentId && !/[?&]commentId=/.test(url)) {
+  if (url && commentId && isSiteUrl(url) && !/[?&]commentId=/.test(url)) {
     url = `${url}${url.includes("?") ? "&" : "?"}commentId=${encodeURIComponent(commentId)}`;
   }
   if (!url && postShortId) {

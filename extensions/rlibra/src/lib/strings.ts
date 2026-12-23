@@ -363,17 +363,15 @@ Sign-in uses the serverless public-client PKCE flow without \`client_secret\`. T
 - \`read\`: Read public posts, comments, and user content with a token for higher quotas and personalized fields.
 - \`read:me\`: Read your notifications and other private account lists.
 - \`read:economy\`: Read your coin balance and related account data.
-- \`write:topic\`: Reserved for upcoming post creation and editing.
 - \`write:comment\`: Publish comments and replies when you submit them.
 - \`interact\`: React to, favorite, bookmark, and follow content.
 - \`write:economy\`: Submit rewards and other interactions that may change coin balance.
-- \`upload\`: Reserved for upcoming image uploads.
 
 Reactions follow 2Libra's site rules: standard reactions cost 20 coins; thumbs-up and heart reactions cost 45 coins on posts (24 to the author) and 35 coins on comments (16 to the author). Each reaction shows the cost and requires confirmation before submission. Rewards show the current balance; fixed amounts require confirmation before submission, while random rewards are submitted immediately and the success toast shows the exact amount.
 
 Rewards range from 100 to 500 coins, with daily limits of 3,000 coins per user and 20,000 coins per app. You cannot reward your own content or reward the same post or comment more than once.
 
-All scopes are requested upfront so future features do not require repeated authorization. Users with an existing sign-in token must sign out and sign in again to receive newly added scopes; the application also needs all listed scopes approved on 2Libra. You can revoke access at any time from 2Libra's authorized applications page. This version does not create posts, upload images, or perform any automatic coin operations. Comments, reactions, rewards, and notifications are user-initiated.`,
+Rlibra requests only the scopes required by its current features. Users with an existing sign-in token must sign out and sign in again to receive newly added scopes; the application also needs all listed scopes approved on 2Libra. You can revoke access at any time from 2Libra's authorized applications page. Rlibra does not perform any automatic coin operations; comments, reactions, rewards, and notifications are user-initiated.`,
   },
   auth: {
     expiredMessage: "Your sign-in has expired. Sign in to 2Libra again.",

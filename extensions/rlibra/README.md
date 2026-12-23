@@ -68,13 +68,11 @@ Rlibra uses a public OAuth 2.0 client with Authorization Code flow and PKCE:
 | `read`          | Read posts, comments, and user content with authenticated fields and quotas. |
 | `read:me`       | Read your notifications and other private account lists.                     |
 | `read:economy`  | Read your coin balance and related account data.                             |
-| `write:topic`   | Reserved for upcoming post creation and editing.                             |
 | `write:comment` | Publish comments and replies when you submit them.                           |
 | `interact`      | React to, favorite, bookmark, and follow content.                            |
 | `write:economy` | Submit rewards and other coin-spending interactions.                         |
-| `upload`        | Reserved for upcoming image uploads.                                         |
 
-All scopes are requested upfront so future features do not require repeated authorization. Rlibra does not create posts, upload images, or run background coin operations. Comments, reactions, rewards, and notifications are user-initiated.
+Rlibra requests only the scopes required by its current features and does not run background coin operations. Comments, reactions, rewards, and notifications are user-initiated.
 
 ## Notifications
 
