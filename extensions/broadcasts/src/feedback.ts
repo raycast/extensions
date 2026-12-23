@@ -1,17 +1,10 @@
-import { showHUD, showToast, Toast } from "@raycast/api";
-
-export async function reportError(error: unknown) {
-  await showToast({
-    style: Toast.Style.Failure,
-    title: "Broadcasts",
-    message: error instanceof Error ? error.message : String(error),
-  });
-}
+import { showHUD } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 
 export async function command(action: () => Promise<string>) {
   try {
     await showHUD(await action());
   } catch (error) {
-    await reportError(error);
+    await showFailureToast(error, { title: "Broadcasts" });
   }
 }
