@@ -69,6 +69,16 @@ describe("getActiveBrowserTab", () => {
     expect(mockedCanAccess).toHaveBeenCalledWith(BrowserExtension);
   });
 
+  it("refuses to guess when multiple windows each have an active tab", async () => {
+    mockedRunAppleScript.mockResolvedValueOnce("Firefox");
+    mockedGetTabs.mockResolvedValue([
+      { id: 1, active: true, url: "https://background.example/", title: "Background Window Tab" },
+      { id: 2, active: true, url: "https://focused.example/", title: "Focused Window Tab" },
+    ]);
+
+    await expect(getActiveBrowserTab()).rejects.toThrow(/multiple.*windows/i);
+  });
+
   it("throws UNSUPPORTED_BROWSER when the fallback finds no tab", async () => {
     mockedRunAppleScript.mockResolvedValueOnce("Notes");
     mockedGetTabs.mockResolvedValue([]);

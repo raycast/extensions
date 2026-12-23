@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Clipboard, getSelectedText, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { getActiveBrowserTab } from "../src/lib/browser";
 import { sendToLens } from "../src/lib/lens";
 import sendActiveTab from "../src/send-active-tab";
@@ -13,6 +14,7 @@ const mockedGetSelectedText = vi.mocked(getSelectedText);
 const mockedShowToast = vi.mocked(showToast);
 const mockedGetActiveBrowserTab = vi.mocked(getActiveBrowserTab);
 const mockedSendToLens = vi.mocked(sendToLens);
+const mockedShowFailureToast = vi.mocked(showFailureToast);
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -26,6 +28,15 @@ describe("send-selected-link command", () => {
 
     expect(mockedSendToLens).toHaveBeenCalledWith("https://selected.example/page");
     expect(mockedClipboardReadText).not.toHaveBeenCalled();
+  });
+
+  it("reports send failures instead of throwing", async () => {
+    mockedGetSelectedText.mockResolvedValue("Look at https://selected.example/page, thanks");
+    mockedSendToLens.mockRejectedValue(new Error("Lens is not installed"));
+
+    await expect(sendSelectedLink()).resolves.toBeUndefined();
+
+    expect(mockedShowFailureToast).toHaveBeenCalledWith(expect.any(Error), { title: "Could not send to Lens" });
   });
 
   it("fails when the selection has no URL instead of sending the clipboard", async () => {
@@ -134,10 +145,6 @@ describe("send-active-tab command", () => {
 
     await sendActiveTab();
 
-    expect(mockedShowToast).toHaveBeenCalledWith({
-      style: Toast.Style.Failure,
-      title: "Could not read active tab",
-      message: "boom",
-    });
+    expect(mockedShowFailureToast).toHaveBeenCalledWith(expect.any(Error), { title: "Could not read active tab" });
   });
 });

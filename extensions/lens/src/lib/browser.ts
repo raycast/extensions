@@ -69,7 +69,14 @@ async function getTabViaBrowserExtension(browserName: string): Promise<ActiveTab
   }
 
   const tabs = await BrowserExtension.getTabs();
-  const activeTab = tabs.find((tab) => tab.active && tab.url);
+  const activeTabs = tabs.filter((tab) => tab.active && tab.url);
+  // shortcut: Tab has no window/focus info, so multiple active tabs are ambiguous; revisit if Raycast exposes the focused window.
+  if (activeTabs.length > 1) {
+    throw new Error(
+      `Multiple ${browserName} windows are open, so the focused window's tab can't be identified. Close the other windows and try again.`,
+    );
+  }
+  const activeTab = activeTabs[0];
   if (!activeTab) {
     return null;
   }

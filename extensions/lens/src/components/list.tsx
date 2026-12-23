@@ -1,4 +1,5 @@
-import { Action, ActionPanel, Icon, Keyboard, List, open, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Icon, Keyboard, List, open } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { LENS_DATA_DIR } from "../lib/cache";
 import { openLens, sendToLens } from "../lib/lens";
 import { buildMarkdownLink } from "../lib/url";
@@ -7,11 +8,7 @@ async function openLensDataFolder(): Promise<void> {
   try {
     await open(LENS_DATA_DIR);
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not open Lens data folder",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Could not open Lens data folder" });
   }
 }
 

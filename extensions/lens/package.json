@@ -25,30 +25,35 @@
     {
       "name": "send-active-tab",
       "title": "Send Active Browser Tab to Lens",
+      "subtitle": "Lens",
       "description": "Send the frontmost browser tab's URL and title to Lens.",
       "mode": "no-view"
     },
     {
       "name": "send-selected-link",
       "title": "Send Selected Link to Lens",
+      "subtitle": "Lens",
       "description": "Extract a URL from the selected text or clipboard and send it to Lens.",
       "mode": "no-view"
     },
     {
       "name": "search-bookmarks",
       "title": "Search Lens Bookmarks",
+      "subtitle": "Lens",
       "description": "Search synced Lens bookmarks across your spaces and folders.",
       "mode": "view"
     },
     {
       "name": "search-iphone-tabs",
       "title": "Search iPhone Tabs",
+      "subtitle": "Lens",
       "description": "Browse and open tabs synced from Lens on your iPhone or iPad.",
       "mode": "view"
     },
     {
       "name": "links-from-iphone",
       "title": "Links from iPhone",
+      "subtitle": "Lens",
       "description": "View links sent from Lens on your iPhone waiting on your Mac.",
       "mode": "view",
       "preferences": [

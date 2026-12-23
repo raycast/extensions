@@ -36,21 +36,7 @@ Bookmarks and synced tabs are read from Lens's local iCloud files:
 - `bookmarks-icloud.json`
 - `cache.json`
 
+Lens offers no public API for these files, so they are read directly from Lens's local sync folder; if Lens changes its format, the search commands may need an update. The extension never writes to these files.
+
 You can open that folder from the **Open Lens Data Folder** action on any error screen.
 
-## Development
-
-```bash
-npm install
-npm run dev
-```
-
-Run the checks and tests:
-
-```bash
-npm test
-npm run lint
-npm run build
-```
-
-Store screenshots live in `metadata/` as 2000 × 1250 px (16:10) PNGs. To replace them, open a command with `npm run dev`, run Raycast's **Capture Window** command, and tick **Save to Metadata**. Then run `npm run publish`. This opens a pull request against the Raycast extensions repository; nothing is published until that pull request is merged.

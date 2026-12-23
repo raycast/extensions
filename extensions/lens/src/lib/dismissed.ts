@@ -2,10 +2,11 @@ import { LocalStorage } from "@raycast/api";
 
 const DISMISSED_IDS_KEY = "dismissedSentLinkIds";
 
-export interface DismissalPreferences {
-  dismissSentLinksOnOpen?: boolean;
-  dismissSentLinksAfterSendBack?: boolean;
-}
+// Derived from the manifest-generated type so renaming a preference in package.json is a compile error here.
+export type DismissalPreferences = Pick<
+  Preferences.LinksFromIphone,
+  "dismissSentLinksOnOpen" | "dismissSentLinksAfterSendBack"
+>;
 
 function parseDismissedIds(raw: string | null | undefined): string[] {
   if (!raw) {
@@ -34,6 +35,8 @@ function queueStorageOperation<T>(operation: () => Promise<T>): Promise<T> {
   return result;
 }
 
+// Custom queue instead of useLocalStorage: every operation re-reads storage inside a serialized
+// read-modify-write queue, so dismiss/undo/restore racing each other can't resurrect stale ids.
 export class DismissedLinks {
   private ids: string[] = [];
 

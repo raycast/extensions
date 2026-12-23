@@ -1,4 +1,5 @@
 import { showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { getActiveBrowserTab } from "./lib/browser";
 import { sendToLens } from "./lib/lens";
 
@@ -29,10 +30,6 @@ export default async function Command() {
       return;
     }
 
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not read active tab",
-      message,
-    });
+    await showFailureToast(error, { title: "Could not read active tab" });
   }
 }
