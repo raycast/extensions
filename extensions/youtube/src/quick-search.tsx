@@ -79,14 +79,7 @@ export default function QuickSearch(props: LaunchProps<{ arguments: Arguments.Qu
               }}
             />
             <Action.CopyToClipboard title="Copy URL" content={target} shortcut={Keyboard.Shortcut.Common.Copy} />
-            <Action.CopyToClipboard
-              title="Copy Text"
-              content={text}
-              shortcut={{
-                macOS: { modifiers: ["cmd", "shift"], key: "c" },
-                Windows: { modifiers: ["ctrl", "shift"], key: "c" },
-              }}
-            />
+            <Action.CopyToClipboard title="Copy Text" content={text} shortcut={Keyboard.Shortcut.Common.CopyName} />
             <Action
               title="Use as Search Text"
               icon={Icon.ArrowLeft}
