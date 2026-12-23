@@ -15,7 +15,7 @@ Show info for sun and moon for any city in the World.
 
 Add **Favorite Sun/Moon Times** to Root Search from Raycast's **Manage Widgets** command. Each city is a page, with sunrise and sunset as the primary line, the city name above it, and moonrise and moonset beneath. Use Raycast's widget paging shortcuts, `⌘ ⇧ ↓` and `⌘ ⇧ ↑`, to move between cities. Favorite changes update reactively while the widget is visible. The widget calculates locally when shown and has no scheduled hidden refresh, avoiding unnecessary background runs. Select a city to open it in the extension.
 
-![Favorite Sun/Moon Times widget showing Barcelona's local sun and moon events](./assets/favorite-sun-moon-times-widget.png)
+![Favorite Sun/Moon Times widget showing Barcelona's local sun and moon events](./media/favorite-sun-moon-times-widget.png)
 
 ### Favorites
 
