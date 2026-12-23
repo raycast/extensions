@@ -26,6 +26,12 @@
       "mode": "view"
     },
     {
+      "name": "customize-break-screen",
+      "title": "Customize Break Screen",
+      "description": "Change the colors, font and layout of the break screen with a live preview.",
+      "mode": "view"
+    },
+    {
       "name": "toggle-pause",
       "title": "Pause or Resume Timeouts",
       "description": "Pause all breaks for the configured duration, or resume them.",
@@ -89,32 +95,6 @@
       "title": "Break Screen",
       "label": "Play a sound when a break ends",
       "description": "Play a short sound when the countdown of a break reaches zero."
-    },
-    {
-      "name": "overlayOpacity",
-      "type": "dropdown",
-      "required": false,
-      "default": "0.92",
-      "title": "Break Screen Opacity",
-      "description": "How much of your screen stays visible behind the break screen.",
-      "data": [
-        {
-          "title": "Translucent (80%)",
-          "value": "0.8"
-        },
-        {
-          "title": "Dimmed (92%)",
-          "value": "0.92"
-        },
-        {
-          "title": "Almost Opaque (97%)",
-          "value": "0.97"
-        },
-        {
-          "title": "Opaque (100%)",
-          "value": "1"
-        }
-      ]
     },
     {
       "name": "resetWhenIdle",

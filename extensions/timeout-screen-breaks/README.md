@@ -12,6 +12,7 @@ Everything is configured in Raycast.
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Manage Timeouts**          | Lists all timeouts with a live countdown. Create, edit, duplicate, delete, enable / disable, take a break now, restart countdowns, pause and resume. |
 | **Create Timeout**           | Form for a new timeout. Presets (Eye Break 20-20-20, Stretch Break, Pomodoro) are in the action panel of _Manage Timeouts_ (`⌘⇧N`).                  |
+| **Customize Break Screen**   | Editor for the look of the break screen, with a live preview.                                                                                        |
 | **Pause or Resume Timeouts** | Pauses all timeouts for the duration set in the preferences, or resumes them. Give it a hotkey.                                                      |
 | **Timeout Menu Bar**         | Shows the time until the next break in the menu bar, with quick actions. Optional.                                                                   |
 | **Timeout Scheduler**        | Runs in the background every minute and shows the break screen when a break is due. **It must stay enabled.**                                        |
@@ -37,6 +38,18 @@ Both have actions to take a break now, end a running break, pause / resume, rest
 - **Notify about a minute before the break**
 - **Active Days** and **Active From / Until** (e.g. weekdays 09:00 to 18:00; windows over midnight work too)
 
+## Break screen editor
+
+_Customize Break Screen_ lists every setting next to a preview of the break screen. Press `↵` on a setting to see its options; the preview follows the selected option, and `↵` applies it. Changes are used from the next break on, for all timeouts.
+
+- **Theme**: ready-made color combinations
+- **Background**, **Gradient**, **Text Color**, **Progress Color**: pick a color, or type a hex code such as `#2F5D43` into the search bar
+- **Opacity**: how much of your screen stays visible behind the break screen
+- **Font**, **Text Size**, **Progress** (bar, ring or none)
+- **Timeout Name**, **Message**, **Countdown**: show or hide
+
+_Show Full-Screen Preview_ (`⌘Y`) opens the real break screen for 10 seconds. _Reset to Default_ restores the original look.
+
 ## How breaks are scheduled
 
 - When several breaks are due at once, the longest one is shown. A finished break also restarts the countdown of every timeout with an equal or shorter break, so a 5 minute stretch break counts as an eye break too.
@@ -47,7 +60,6 @@ Both have actions to take a break now, end a running break, pause / resume, rest
 ## Preferences
 
 - Play a sound when a break ends
-- Break screen opacity
 - Count time away from the computer as a break, and how long that has to be
 - Pause duration for _Pause or Resume Timeouts_
 
