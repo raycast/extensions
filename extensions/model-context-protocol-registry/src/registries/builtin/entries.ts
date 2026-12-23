@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "aimlapi",
+    title: "AI/ML API",
+    description:
+      "Search 10,000+ AI tools and models, compare pricing, transcribe audio, and generate media. Sign in with an AI/ML API (aimlapi) account. Tool and model calls may incur charges.",
+    icon: getFavicon("https://aimlapi.com"),
+    homepage: "https://docs.aimlapi.com/quickstart/mcp",
+    remoteUrl: "https://mcp.aimlapi.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.aimlapi.com/mcp"],
+    },
+  },
+  {
     name: "finquest-us-stock",
     title: "FinQuest US Stock",
     description:
