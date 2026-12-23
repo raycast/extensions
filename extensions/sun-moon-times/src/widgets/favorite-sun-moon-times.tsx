@@ -70,14 +70,14 @@ function getTodayTimes(city: CityItem) {
 
 export default function FavoriteSunTimesWidget() {
     const { favorites, setFavorites, isLoaded, loadError } = useFavoritesState()
-    const { isLoading: isLocationLoading } = useCurrentLocationFavorite({ setFavorites, isLoaded })
+    useCurrentLocationFavorite({ setFavorites, isLoaded })
     const { useCurrentLocation = false } = getPreferenceValues<Preferences>()
     const visibleFavorites = useCurrentLocation
         ? favorites
         : favorites.filter((city) => city.geonameId !== CURRENT_LOCATION_ID)
 
     return (
-        <Widget.List isLoading={!isLoaded || isLocationLoading} layout={Widget.List.Layout.Tiles}>
+        <Widget.List isLoading={!isLoaded} layout={Widget.List.Layout.Tiles}>
             <Widget.EmptyState
                 title={loadError ? "Couldn't load favorite cities" : "No favorite cities yet"}
                 subtitle={loadError ?? "Add cities your favorites to see their daily times here."}
