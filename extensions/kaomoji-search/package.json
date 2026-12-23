@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "kaomoji-search",
-  "title": "Kaomoji & Emoticons",
+  "title": "Kaomoji Search",
   "description": "Search thousands of kaomoji, dongers, Lenny faces and other text emoticons, then paste or copy them.",
   "icon": "command-icon.png",
   "author": "yalishanda",
@@ -15,7 +15,7 @@
   "commands": [
     {
       "name": "index",
-      "title": "Search Kaomoji & Emoticons",
+      "title": "Search Kaomoji",
       "description": "Search kaomoji and text emoticons by name, category or part of a face.",
       "mode": "view",
       "keywords": [

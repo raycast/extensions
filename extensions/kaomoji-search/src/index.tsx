@@ -79,7 +79,7 @@ export default function Command() {
         hasMore: items.length > pages * PAGE_SIZE,
         onLoadMore: () => setPages((p) => p + 1),
       }}
-      searchBarPlaceholder="Search kaomoji and emoticons..."
+      searchBarPlaceholder="Search by name, category or part of a face..."
       searchBarAccessory={
         <ListComponent.Dropdown
           tooltip="Select Category"
@@ -88,7 +88,7 @@ export default function Command() {
             setPages(1);
           }}
         >
-          <ListComponent.Dropdown.Item title="All Kaomoji & Emoticons" value="" />
+          <ListComponent.Dropdown.Item title="All Kaomoji" value="" />
           {categories.map((title) => (
             <ListComponent.Dropdown.Item key={title} title={title} value={title} />
           ))}
@@ -96,7 +96,7 @@ export default function Command() {
       }
       throttle
     >
-      <ListComponent.EmptyView icon={Icon.MagnifyingGlass} title="Nothing Found" description="¯\_(ツ)_/¯" />
+      <ListComponent.EmptyView icon={Icon.MagnifyingGlass} title="No Kaomoji Found" description="¯\_(ツ)_/¯" />
       {sections.map(([title, results]) => (
         <ListComponent.Section title={title} subtitle={sectionSizes.get(title) + ""} key={title}>
           {results.map((result) => (
