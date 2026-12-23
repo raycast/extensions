@@ -1,6 +1,6 @@
 # Mute microphone Changelog
 
-## [Remove Unused Microphone Helper] - {PR_MERGE_DATE}
+## [Remove Unused Microphone Helper] - 2026-12-23
 
 - Removed an unused macOS executable from the extension download.
 
