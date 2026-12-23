@@ -169,7 +169,7 @@ test("the wall sells One-Time alone while the website lists no other plan (Month
   assert.equal(planTiles(rent)[0].terms, "Every 1.x update · 30-day refund · plus tax");
 });
 
-test("the wall follows the website's list: its plans, order and prices, and never a plan it cannot sell", () => {
+test("the wall follows the website's list: its plans and prices, One-Time always on ↵, never a plan it cannot sell", () => {
   const plans = [
     { id: "monthly", price: "$5.49" },
     { id: "one_time", price: "$29.99" },
@@ -179,12 +179,18 @@ test("the wall follows the website's list: its plans, order and prices, and neve
   ];
   const tiles = planTiles({ oneTime: "$39.99", plans });
   assert.deepEqual(tileFacts(tiles), [
-    ["monthly", "$5.49", "/mo", "Monthly", "↵"],
-    ["one_time", "$29.99", undefined, "Pay once", "⌘ ↵"],
+    ["one_time", "$29.99", undefined, "Pay once", "↵"],
+    ["monthly", "$5.49", "/mo", "Monthly", "⌘ ↵"],
   ]);
-  assert.equal(tiles[0].terms, "Renews monthly · Cancel anytime · Plus tax");
+  // The keys are the same whichever plan the website lists first.
+  assert.deepEqual(planTiles({ oneTime: "$39.99", plans: [plans[1], plans[0]] }), tiles);
+  // Monthly alone is the page's one plan, so it takes ↵.
+  assert.deepEqual(tileFacts(planTiles({ oneTime: "$39.99", plans: [plans[0]] })), [
+    ["monthly", "$5.49", "/mo", "Monthly", "↵"],
+  ]);
+  assert.equal(tiles[1].terms, "Renews monthly · Cancel anytime · Plus tax");
   // Terms break only at their own separators, never inside a phrase.
-  for (const line of wrapTerms(tiles[0].terms, 138, 10.5)) assert.ok(tiles[0].terms.includes(line), line);
+  for (const line of wrapTerms(tiles[1].terms, 138, 10.5)) assert.ok(tiles[1].terms.includes(line), line);
   // Only plans this version does not know: One-Time, never an empty wall.
   assert.deepEqual(tileFacts(planTiles({ oneTime: "$39.99", plans: [plans[3]] })), ONE_TIME_ONLY);
 });

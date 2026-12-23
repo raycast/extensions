@@ -304,10 +304,13 @@ export type PlanTile = {
 /** Raycast's own keys for a page's first two actions. */
 const TILE_KEYS = ["↵", "⌘ ↵"];
 
+/** The plans the wall can sell, in the order it draws them: ↵ always buys One-Time while it is on sale. */
+const TILE_ORDER = ["one_time", "monthly"] as const;
+
 /**
- * The plans on sale, in the website's order. Only a listed plan is drawn: Monthly left the list on 2026-12-19
- * (DZG-1186), and a tile for it opened a page that no longer sells it. Without a list, or with none the wall can
- * sell, it is One-Time, which every Mint sells.
+ * The plans on sale. Only a listed plan is drawn: Monthly left the website's list on 2026-12-19 (DZG-1186), and a
+ * tile for it opened a page that no longer sells it. The website says which plans are on sale and at what price,
+ * never which key buys which. Without a list, or with none the wall can sell, it is One-Time, which every Mint sells.
  */
 export function planTiles(prices: PlanPrices): PlanTile[] {
   const price = (id: PlanTile["mode"]) => prices.plans?.find((plan) => plan.id === id)?.price;
@@ -326,10 +329,8 @@ export function planTiles(prices: PlanPrices): PlanTile[] {
       terms: WORDS.monthlyTerms,
     },
   };
-  const listed = [...new Set((prices.plans ?? []).map((plan) => plan.id))].filter((id): id is PlanTile["mode"] =>
-    Object.hasOwn(known, id),
-  );
-  return (listed.length ? listed : (["one_time"] as const)).map((id, index) => ({
+  const listed = TILE_ORDER.filter((id) => prices.plans?.some((plan) => plan.id === id));
+  return (listed.length ? listed : TILE_ORDER.slice(0, 1)).map((id, index) => ({
     ...known[id],
     key: TILE_KEYS[index],
   }));
