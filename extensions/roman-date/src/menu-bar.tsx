@@ -36,18 +36,18 @@ export default function Command() {
   if (hidden) return null;
 
   async function hide() {
+    // Background refreshes read this flag and render nothing, so the date stays hidden even if the redraw below fails.
     cache.set(HIDDEN_KEY, "true");
+    let message = "Roman date removed from the menu bar. Run “Roman Date in Menu Bar” to show it again.";
     try {
-      // Refresh the command in the background so Raycast drops the item right away.
-      await launchCommand({ name: "menu-bar", type: LaunchType.Background });
-    } catch (error) {
-      cache.remove(HIDDEN_KEY);
-      const reason = error instanceof Error ? error.message : String(error);
-      await showHUD(`Could not remove the Roman date from the menu bar: ${reason}`);
-      return;
+      // Raycast rejects a command launching itself, so ask Copy Today’s Roman Date to redraw the menu bar now.
+      await launchCommand({ name: "copy-today", type: LaunchType.Background, context: { refreshMenuBar: true } });
+    } catch {
+      message = "The Roman date will leave the menu bar at its next refresh, within 10 minutes.";
     }
+    await showHUD(message);
+    // Last, because rendering nothing can unload this command.
     setHidden(true);
-    await showHUD("Roman date removed from the menu bar. Run “Roman Date in Menu Bar” to show it again.");
   }
 
   const result = toRomanDate(today(), getRomanDateOptions());

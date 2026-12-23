@@ -1,8 +1,8 @@
 # Roman Date Changelog
 
-## [Report menu bar removal failures] - {PR_MERGE_DATE}
+## [Fix Remove from Menu Bar] - {PR_MERGE_DATE}
 
-- Show an error instead of a success message when the Roman date cannot be removed from the menu bar.
+- Fix Remove from Menu Bar: hide the Roman date reliably and redraw the menu bar right away.
 
 ## [Remove from Menu Bar] - 2026-12-23
 
