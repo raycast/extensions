@@ -4,6 +4,7 @@ import {
   Color,
   getPreferenceValues,
   Icon,
+  Keyboard,
   launchCommand,
   LaunchType,
   open,
@@ -156,7 +157,7 @@ export default function SessionWidget() {
           <Action
             title="Refresh Session"
             icon={Icon.ArrowClockwise}
-            shortcut={{ modifiers: ["cmd"], key: "r" }}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
             onAction={() => refresh()}
           />
         </ActionPanel>
