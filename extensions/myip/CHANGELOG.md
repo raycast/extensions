@@ -1,5 +1,14 @@
 # MyIP Changelog
 
+## [Configurable public IP providers and independent address caching] - {PR_MERGE_DATE}
+
+- Auto selects IPIP for system region CN and ipify elsewhere, with persistent explicit provider choices and optional proxy bypass.
+- Respect configured HTTP/SOCKS proxies and expose provider and route selection in both command menus.
+- Cache IPv4 and IPv6 separately across commands and refresh when the network changes.
+- Handle IPv6-only connections while preserving existing command IDs and copy actions.
+- Add configurable custom HTTPS endpoints, remove IPW from active choices, and use a supported one-minute background interval.
+- Restore the IP address list view and simplify the menu bar, with advanced interface diagnostics and explicit connection and address-family status.
+
 ## [Rewrite the IP view] - 2026-12-15
 
 - Replace the list view with a two-line Internal IP / External IP view.

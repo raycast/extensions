@@ -1,54 +1,11 @@
-import { MenuBarExtra, Icon, Clipboard, showHUD } from "@raycast/api";
-import { useCachedState, usePromise } from "@raycast/utils";
-import { isIP } from "node:net";
-import { networkInterfaces } from "os";
-import { getPublicIPv4 } from "./ip";
+import { MenuBarExtra, Icon, Clipboard, showHUD, openExtensionPreferences } from "@raycast/api";
+import { useCachedState } from "@raycast/utils";
+import { summarizeAdapters, selectMenuAdapter, chooseMenuDisplay } from "./ip";
+import { usePublicIps } from "./use-public-ips";
+import { PROVIDER_CHOICES, providerLabel } from "./provider-selection";
 
-const PUBLIC_IPS_MAX_AGE_MS = 15 * 60 * 1000;
-const PUBLIC_IPV6_URL = "https://api6.ipify.org";
-
-type Ips = { ipv4?: string; ipv6?: string };
-type Adapter = Ips & { name: string; internal: boolean };
 type OptionName = "Public IPv4" | "Public IPv6" | "Local IPv4" | "Local IPv6";
 type MenubarOption = { name: OptionName; ip?: string };
-type PublicIpsCache = { ips: Ips; fingerprint: string; fetchedAt: number };
-
-function readAdapters(): Adapter[] {
-  const adapters: Adapter[] = [];
-  for (const [name, ifaces] of Object.entries(networkInterfaces())) {
-    if (!ifaces) continue;
-    const adapter: Adapter = { name, internal: ifaces.some((i) => i.internal) };
-    for (const iface of ifaces) {
-      if (iface.family === "IPv4" && !adapter.ipv4) adapter.ipv4 = iface.address;
-      if (iface.family === "IPv6" && !adapter.ipv6) adapter.ipv6 = iface.address;
-    }
-    if (adapter.ipv4 || adapter.ipv6) adapters.push(adapter);
-  }
-  return adapters;
-}
-
-async function fetchPublicIPv6(): Promise<string | undefined> {
-  try {
-    const response = await fetch(PUBLIC_IPV6_URL, {
-      signal: AbortSignal.timeout(5_000),
-      headers: { "User-Agent": "raycast-myip/1.0" },
-    });
-    if (!response.ok) return undefined;
-
-    const address = (await response.text()).trim();
-    return isIP(address) === 6 ? address : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-async function fetchPublicIps(): Promise<Ips> {
-  const [ipv4, ipv6] = await Promise.allSettled([getPublicIPv4(), fetchPublicIPv6()]);
-  return {
-    ipv4: ipv4.status === "fulfilled" ? ipv4.value : undefined,
-    ipv6: ipv6.status === "fulfilled" ? ipv6.value : undefined,
-  };
-}
 
 async function copyIp(label: string, ip: string | undefined) {
   if (!ip) return showHUD("Not available");
@@ -60,112 +17,142 @@ function withAdapter(name: string, adapterName: string | undefined) {
   return name.startsWith("Local") && adapterName ? `${name} · ${adapterName}` : name;
 }
 
-function selectable<T extends { name: string }>(
-  items: T[],
-  selected: string | undefined,
-  onSelect: (name: T["name"]) => void,
-) {
-  return items.map((item) => (
-    <MenuBarExtra.Item
-      key={item.name}
-      title={item.name}
-      icon={selected === item.name ? Icon.CheckCircle : Icon.Circle}
-      onAction={() => onSelect(item.name)}
-    />
-  ));
-}
-
-function addressItem(option: MenubarOption, adapterName: string | undefined) {
-  const isLocal = option.name.startsWith("Local");
-  const label = withAdapter(option.name, adapterName);
-  return (
-    <MenuBarExtra.Item
-      key={option.name}
-      title={label}
-      subtitle={option.ip ?? "—"}
-      icon={isLocal ? Icon.Network : Icon.Globe}
-      onAction={() => copyIp(label, option.ip)}
-    />
-  );
-}
-
 export default function Command() {
   const [selectedMenubarOption, setMenubarOption] = useCachedState<OptionName | null>("menubarOption", null);
   const [selectedLocalAdapter, setLocalAdapter] = useCachedState<string | null>("localAdapter", null);
-  const [cache, setCache] = useCachedState<PublicIpsCache | null>("publicIpsCache", null);
-
-  const allAdapters = readAdapters();
-  const loopback = allAdapters.find((a: Adapter) => a.internal);
-  const external = allAdapters.filter((a: Adapter) => !a.internal);
-  const connected = external.filter((a: Adapter) => a.ipv4);
-  const disconnected = external.filter((a: Adapter) => !a.ipv4);
-  const pickerAdapters = connected.length > 0 ? connected : loopback ? [loopback] : [];
-  const activeAdapter = pickerAdapters.find((a: Adapter) => a.name === selectedLocalAdapter) ?? pickerAdapters[0];
-
-  const fingerprint = connected.map((a: Adapter) => `${a.name}|${a.ipv4 ?? ""}|${a.ipv6 ?? ""}`).join(",");
-  const isStale = !cache || Date.now() - cache.fetchedAt > PUBLIC_IPS_MAX_AGE_MS;
-  const shouldFetch = !cache?.ips.ipv4 || cache.fingerprint !== fingerprint || isStale;
-
-  const {
-    data: fetchedIps,
-    isLoading,
-    revalidate,
-  } = usePromise(fetchPublicIps, [], {
-    execute: shouldFetch,
-    onData: (ips) => {
-      if (ips.ipv4 || ips.ipv6) setCache({ ips, fingerprint, fetchedAt: Date.now() });
-    },
-  });
-
-  const publicIps = (fetchedIps?.ipv4 ? fetchedIps : cache?.ips) ?? {};
-  const menubarOptions: MenubarOption[] = [
+  const allAdapters = summarizeAdapters();
+  const activeAdapter = selectMenuAdapter(allAdapters, selectedLocalAdapter);
+  const physicalAdapters = allAdapters.filter(
+    (adapter) => !adapter.internal && !adapter.virtual && (adapter.ipv4 || adapter.ipv6),
+  );
+  const pickerAdapters = activeAdapter?.virtual ? [...physicalAdapters, activeAdapter] : physicalAdapters;
+  const publicIps = usePublicIps();
+  const { isLoading, refresh } = publicIps;
+  const options: MenubarOption[] = [
     { name: "Public IPv4", ip: publicIps.ipv4 },
     { name: "Public IPv6", ip: publicIps.ipv6 },
     { name: "Local IPv4", ip: activeAdapter?.ipv4 },
     { name: "Local IPv6", ip: activeAdapter?.ipv6 },
   ];
-  const activeMenubarOption = menubarOptions.find((o) => o.name === selectedMenubarOption) ?? menubarOptions[0];
-
-  const menuTitle = activeMenubarOption.ip ?? (isLoading ? "Loading…" : "—");
-  const menuTooltip = withAdapter(activeMenubarOption.name, activeAdapter?.name);
-  const adapterSubmenuTitle = activeAdapter?.name
-    ? `Local Network Adapter · ${activeAdapter.name}`
-    : "Local Network Adapter";
+  const available = options.filter((option) => option.ip);
+  const active = chooseMenuDisplay(options, selectedMenubarOption) ?? options[0];
+  const menuTitle = active.ip ?? (isLoading ? "Loading…" : "—");
+  const menuTooltip = withAdapter(active.name, activeAdapter?.name);
+  const provider =
+    publicIps.providerChoice === "auto"
+      ? `Auto (${publicIps.provider})`
+      : publicIps.provider === "ipw"
+        ? "IPW (Retired)"
+        : publicIps.provider;
+  const connection = publicIps.directConnection ? "Direct" : "Default";
 
   return (
     <MenuBarExtra title={menuTitle} tooltip={menuTooltip} isLoading={isLoading}>
       <MenuBarExtra.Section title="Addresses · click to copy">
-        {menubarOptions.map((option) => addressItem(option, activeAdapter?.name))}
-      </MenuBarExtra.Section>
-
-      <MenuBarExtra.Section>
-        <MenuBarExtra.Submenu title={adapterSubmenuTitle} icon={Icon.Plug}>
-          {pickerAdapters.length > 0 ? (
-            selectable(pickerAdapters, activeAdapter?.name, setLocalAdapter)
-          ) : (
-            <MenuBarExtra.Item title="No adapters found" />
-          )}
-        </MenuBarExtra.Submenu>
-        <MenuBarExtra.Item title="Refresh Public IP" icon={Icon.ArrowClockwise} onAction={() => revalidate()} />
-      </MenuBarExtra.Section>
-
-      {disconnected.length > 0 && (
-        <MenuBarExtra.Section title="Other Adapters">
-          {disconnected.map((adapter: Adapter) => (
+        {available.map((option) => {
+          const label = withAdapter(option.name, activeAdapter?.name);
+          return (
             <MenuBarExtra.Item
-              key={adapter.name}
-              title={adapter.name}
-              subtitle={adapter.ipv6 ?? "—"}
-              icon={Icon.Livestream}
-              onAction={() => copyIp(`${adapter.name} IPv6`, adapter.ipv6)}
+              key={option.name}
+              title={label}
+              subtitle={option.ip}
+              icon={option.name.startsWith("Local") ? Icon.Network : Icon.Globe}
+              onAction={() => copyIp(label, option.ip)}
+            />
+          );
+        })}
+        {!publicIps.ipv4 && !publicIps.ipv6 ? (
+          <MenuBarExtra.Item
+            title="Public IP"
+            subtitle={isLoading ? "Fetching…" : publicIps.ipv4Status}
+            icon={Icon.Globe}
+          />
+        ) : null}
+      </MenuBarExtra.Section>
+      <MenuBarExtra.Section>
+        <MenuBarExtra.Submenu title={`Provider · ${provider}`} icon={Icon.Globe}>
+          {PROVIDER_CHOICES.map((choice) => (
+            <MenuBarExtra.Item
+              key={choice.value}
+              title={choice.value === "auto" ? providerLabel(choice.value, publicIps.region) : choice.title}
+              icon={choice.value === publicIps.providerChoice ? Icon.CheckCircle : Icon.Circle}
+              onAction={async () => {
+                await publicIps.selectProvider(choice.value);
+                if (choice.value === "custom" && !publicIps.customConfigured) await openExtensionPreferences();
+              }}
             />
           ))}
-        </MenuBarExtra.Section>
-      )}
-
+          <MenuBarExtra.Item title="Configure Custom Endpoint" icon={Icon.Gear} onAction={openExtensionPreferences} />
+        </MenuBarExtra.Submenu>
+        <MenuBarExtra.Submenu title={`Connection · ${connection}`} icon={Icon.Network}>
+          <MenuBarExtra.Item
+            title="Default (Respect Proxy)"
+            icon={!publicIps.directConnection ? Icon.CheckCircle : Icon.Circle}
+            onAction={() => publicIps.setDirect(false)}
+          />
+          <MenuBarExtra.Item
+            title="Direct (Bypass HTTP/SOCKS Proxy)"
+            icon={publicIps.directConnection ? Icon.CheckCircle : Icon.Circle}
+            onAction={() => publicIps.setDirect(true)}
+          />
+        </MenuBarExtra.Submenu>
+        <MenuBarExtra.Submenu
+          title={`Network Adapter${activeAdapter ? ` · ${activeAdapter.name}` : ""}`}
+          icon={Icon.Plug}
+        >
+          {pickerAdapters.length ? (
+            pickerAdapters.map((adapter) => (
+              <MenuBarExtra.Item
+                key={adapter.name}
+                title={adapter.name}
+                icon={adapter.name === activeAdapter?.name ? Icon.CheckCircle : Icon.Circle}
+                onAction={() => setLocalAdapter(adapter.name)}
+              />
+            ))
+          ) : (
+            <MenuBarExtra.Item title="No physical adapter available" />
+          )}
+        </MenuBarExtra.Submenu>
+        <MenuBarExtra.Item title="Refresh Public IP" icon={Icon.ArrowClockwise} onAction={refresh} />
+        <MenuBarExtra.Submenu title={`Show in Menu Bar · ${active.name}`} icon={Icon.Cog}>
+          {(available.length ? available : options).map((option) => (
+            <MenuBarExtra.Item
+              key={option.name}
+              title={option.name}
+              icon={option.name === (selectedMenubarOption ?? active.name) ? Icon.CheckCircle : Icon.Circle}
+              onAction={() => setMenubarOption(option.name)}
+            />
+          ))}
+        </MenuBarExtra.Submenu>
+      </MenuBarExtra.Section>
       <MenuBarExtra.Section>
-        <MenuBarExtra.Submenu title={`Show in menu bar · ${activeMenubarOption.name}`} icon={Icon.Cog}>
-          {selectable(menubarOptions, activeMenubarOption.name, setMenubarOption)}
+        <MenuBarExtra.Submenu title="Advanced" icon={Icon.Gear}>
+          <MenuBarExtra.Item title="Public IPv4 status" subtitle={publicIps.ipv4Status} />
+          <MenuBarExtra.Item title="Public IPv6 status" subtitle={publicIps.ipv6Status} />
+          <MenuBarExtra.Submenu title="All Network Interfaces" icon={Icon.Plug}>
+            {allAdapters.flatMap((adapter) =>
+              adapter.addresses.map((entry, i) => (
+                <MenuBarExtra.Item
+                  key={`${adapter.name}-${i}`}
+                  title={`${adapter.name} · ${entry.family}${adapter.virtual ? " (Virtual)" : ""}`}
+                  subtitle={entry.address}
+                  onAction={() => copyIp(`${adapter.name} ${entry.family}`, entry.address)}
+                />
+              )),
+            )}
+          </MenuBarExtra.Submenu>
+          <MenuBarExtra.Submenu title="Select Any Usable Adapter" icon={Icon.Network}>
+            {allAdapters
+              .filter((adapter) => adapter.ipv4 || adapter.ipv6)
+              .map((adapter) => (
+                <MenuBarExtra.Item
+                  key={adapter.name}
+                  title={adapter.name}
+                  icon={adapter.name === activeAdapter?.name ? Icon.CheckCircle : Icon.Circle}
+                  onAction={() => setLocalAdapter(adapter.name)}
+                />
+              ))}
+          </MenuBarExtra.Submenu>
         </MenuBarExtra.Submenu>
       </MenuBarExtra.Section>
     </MenuBarExtra>
