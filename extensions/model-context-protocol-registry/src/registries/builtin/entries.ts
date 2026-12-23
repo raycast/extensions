@@ -11061,4 +11061,17 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://myjoyu.com/mcp",
   },
+  {
+    name: "hooktrack",
+    title: "HookTrack",
+    description:
+      "Grow your app on TikTok, Instagram and YouTube right from your AI: find viral formats, watch competitors, track your accounts, schedule posts, and see installs next to them. There is a free plan. Hosted Streamable HTTP server at https://hooktrack.app/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, no API key.",
+    icon: "https://hooktrack.app/apple-icon.png",
+    homepage: "https://hooktrack.app/docs/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://hooktrack.app/api/mcp"],
+    },
+    remoteUrl: "https://hooktrack.app/api/mcp",
+  },
 ];
