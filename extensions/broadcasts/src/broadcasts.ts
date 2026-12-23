@@ -1,7 +1,4 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-
-const execute = promisify(execFile);
+import { runAppleScript } from "@raycast/utils";
 
 // Pass station names as arguments, never as executable script text.
 async function run(expression: string, ...args: string[]) {
@@ -9,7 +6,9 @@ async function run(expression: string, ...args: string[]) {
     const app = Application("Broadcasts");
     return JSON.stringify(${expression});
   }`;
-  const { stdout } = await execute("/usr/bin/osascript", ["-l", "JavaScript", "-e", script, ...args], {
+  const stdout = await runAppleScript(script, args, {
+    language: "JavaScript",
+    humanReadableOutput: true,
     timeout: 15000,
   });
   return JSON.parse(stdout);
@@ -44,6 +43,5 @@ export async function setVolume(input: string) {
       return sound volume
     end tell
   end run`;
-  const { stdout } = await execute("/usr/bin/osascript", ["-e", script, value], { timeout: 15000 });
-  return stdout.trim();
+  return runAppleScript(script, [value], { timeout: 15000 });
 }
