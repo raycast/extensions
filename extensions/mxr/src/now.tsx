@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Color, Icon, type LaunchProps, List } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useMailList } from "./components/useMailList";
 import { useState } from "react";
 import { dismissBreakthrough, getNow, markDone, tickOffTodo } from "./bridge/modes";
@@ -141,8 +142,12 @@ function Now({ launchContext }: LaunchProps<{ launchContext: { itemId: string } 
                         title="Dismiss Alert"
                         icon={Icon.BellDisabled}
                         onAction={async () => {
-                          await dismissBreakthrough(item.message_id, item.thread_id);
-                          revalidate();
+                          try {
+                            await dismissBreakthrough(item.message_id, item.thread_id);
+                            revalidate();
+                          } catch (failure) {
+                            await showFailureToast(failure, { title: "Alert not dismissed" });
+                          }
                         }}
                       />
                       <ActionPanel.Section>

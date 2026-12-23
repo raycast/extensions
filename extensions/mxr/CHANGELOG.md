@@ -1,5 +1,10 @@
 # mxr changelog
 
+## [Clearer alert errors] - {PR_MERGE_DATE}
+
+- See an error message when a flagged message cannot be dismissed.
+- Connect to mxr through the published mxr SDK.
+
 ## [Needs Attention in Now] - 2026-12-22
 
 - See urgent and important mail at the top of Now, with the reason it was flagged and the total count.
