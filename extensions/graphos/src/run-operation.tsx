@@ -13,6 +13,7 @@ import {
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { validateOperation as validateDocument } from "./validate-operation";
+import { curlTemplate } from "./curl";
 import { publishedSchema } from "./variant";
 import { GraphQLError } from "graphql/error";
 import { useMemo, useRef, useState } from "react";
@@ -128,7 +129,7 @@ export function SavedOperationForm({ target, collectionId, operationId }: SavedO
 type RunFormProps = {
   target: RunTarget;
   savedOperation?: SavedOperation;
-  starter?: { query: string; variables: string };
+  starter?: { query: string; variables: string; templates?: ReadonlyMap<string, string> };
 };
 
 export function RunOperationForm(props: RunFormProps) {
@@ -153,7 +154,9 @@ function RunForm({
 }: RunFormProps & { settings: Awaited<ReturnType<typeof loadRunSettings>> }) {
   const revision = savedOperation?.currentOperationRevision;
   const [query, setQuery] = useState(revision?.body ?? starter?.query ?? "");
-  const [variables, setVariables] = useState(revision?.variables ?? starter?.variables ?? "");
+  const [editedVariables, setVariables] = useState(revision?.variables ?? undefined);
+  const [selection, setSelection] = useState("");
+  const variables = editedVariables ?? starter?.templates?.get(selection) ?? starter?.variables ?? "";
   const [endpoint, setEndpoint] = useState(target.endpoint);
   const [approvedEndpoint, setApprovedEndpoint] = useState<string>();
   const [variantHeaders, setVariantHeaders] = useState(settings.headers);
@@ -177,15 +180,18 @@ function RunForm({
   const busy = useRef(false);
   const { push } = useNavigation();
 
-  async function validateOperation() {
+  async function validateOperation({ operationName }: RunFormValues) {
     const toast = await showToast({ style: Toast.Style.Animated, title: "Loading published schema…" });
     try {
       const schema = await publishedSchema(target.graphRef);
       if (!schema) throw new Error("No published schema for this variant.");
-      const errors = validateDocument(schema.document, fillDocument(query, values));
+      const errors = validateDocument(schema.document, fillDocument(query, values), {
+        operationName,
+        variables: fillDocument(variables, values),
+      });
       if (errors.length) throw errors[0];
       toast.style = Toast.Style.Success;
-      toast.title = "Operation matches the published schema";
+      toast.title = "Operation and variables match the published schema";
     } catch (error) {
       toast.style = Toast.Style.Failure;
       toast.title = "Couldn't validate operation";
@@ -229,6 +235,24 @@ function RunForm({
       await showToast({ style: Toast.Style.Success, title });
     } catch (error) {
       await showFailureToast(error, { title: "Couldn't copy to clipboard" });
+    }
+  }
+
+  async function copyCurl({ endpoint, operationName }: RunFormValues) {
+    try {
+      const command = curlTemplate({ endpoint, operationName, query, variables, headers: headersFor(endpoint) });
+      if (
+        !(await confirmAlert({
+          title: "Copy cURL Template?",
+          message:
+            "This includes the endpoint path and literal values in the operation and variables. Check for secrets before sharing. Literal header values and URL parameters are removed. Placeholders stay unresolved.",
+          primaryAction: { title: "Copy Template" },
+        }))
+      )
+        return;
+      await copyTemplate(command, "Copied cURL template");
+    } catch (error) {
+      await showFailureToast(error, { title: "Couldn't copy cURL template" });
     }
   }
 
@@ -277,7 +301,12 @@ function RunForm({
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Run Operation" icon={Icon.Play} onSubmit={run} />
-          <Action title="Validate Against Published Schema" icon={Icon.CheckCircle} onAction={validateOperation} />
+          <Action.SubmitForm
+            title="Validate Against Published Schema"
+            icon={Icon.CheckCircle}
+            onSubmit={validateOperation}
+          />
+          <Action.SubmitForm title="Copy as Curl" icon={Icon.Terminal} onSubmit={copyCurl} />
           <Action
             title="Copy Operation"
             icon={Icon.Clipboard}
@@ -345,6 +374,7 @@ function RunForm({
           title="Operation Name"
           key={names.join(",")}
           defaultValue=""
+          onChange={setSelection}
           storeValue={false}
         >
           <Form.Dropdown.Item value="" title="Choose an operation…" />
@@ -353,8 +383,8 @@ function RunForm({
           ))}
         </Form.Dropdown>
       )}
-      {starter?.variables && (
-        <Form.Description text="Replace null with a value for each required argument before running." />
+      {starter && editedVariables === undefined && variables && (
+        <Form.Description text="Replace null with a value for each variable required by the selected operation." />
       )}
       <Form.TextArea id="variables" title="Variables" placeholder="{}" value={variables} onChange={setVariables} />
       {placeholders.length > 0 && (

@@ -123,7 +123,7 @@ function BranchFilter({ branch, onApply }: { branch: string; onApply: (branch: s
   );
 }
 
-export function SchemaChecks({ graphId, variantName }: Variant) {
+export function SchemaChecks({ graphId, variantName, navigationTitle }: Variant & { navigationTitle?: string }) {
   const [branch, setBranch] = useState("");
   const {
     data: result,
@@ -155,7 +155,7 @@ export function SchemaChecks({ graphId, variantName }: Variant) {
   return (
     <List
       key={branch}
-      navigationTitle={graphRef}
+      navigationTitle={navigationTitle}
       isLoading={isLoading}
       isShowingDetail={Boolean(data?.length)}
       searchBarPlaceholder="Search recent checks by status, subgraph, commit, or ID"
@@ -168,7 +168,10 @@ export function SchemaChecks({ graphId, variantName }: Variant) {
           actions={<ActionPanel>{actions}</ActionPanel>}
         />
       )}
-      <List.Section title={branch || "All branches"} subtitle={`Latest ${CHECK_LIMIT} checks`}>
+      <List.Section
+        title={branch || (navigationTitle ? "All branches" : graphRef)}
+        subtitle={`Latest ${CHECK_LIMIT} checks`}
+      >
         {data?.map((check) => (
           <CheckRow key={check.id} check={check} graphRef={graphRef} actions={actions} />
         ))}

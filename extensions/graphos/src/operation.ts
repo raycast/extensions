@@ -48,7 +48,20 @@ export function operationNames(query: string): string[] {
   }
 }
 
-function parseVariables(text: string): Record<string, unknown> {
+export function clipboardOperation(query: string) {
+  const operations = parseOperations(query);
+  function template(op: (typeof operations)[number]) {
+    const required = (op.variableDefinitions ?? [])
+      .filter((def) => def.type.kind === Kind.NON_NULL_TYPE && !def.defaultValue)
+      .map((def) => [def.variable.name.value, null]);
+    return required.length ? JSON.stringify(Object.fromEntries(required), null, 2) : "";
+  }
+  if (operations.length === 1) return { query, variables: template(operations[0]) };
+  const templates = new Map(operations.map((op) => [op.name?.value ?? "", template(op)]));
+  return { query, variables: "", templates };
+}
+
+export function parseVariables(text: string): Record<string, unknown> {
   if (!text.trim()) {
     return {};
   }
@@ -103,10 +116,9 @@ export function overrideOrigin(endpoint: string, variantEndpoint: string): strin
   return url && url.origin !== parseEndpoint(variantEndpoint)?.origin ? url.origin : undefined;
 }
 
-export async function sendOperation(request: OperationRequest): Promise<OperationResponse> {
-  const operations = parseOperations(request.query);
-  const selected =
-    operations.length === 1 ? operations[0] : operations.find((op) => op.name?.value === request.operationName);
+export function selectOperation(query: string, operationName?: string) {
+  const operations = parseOperations(query);
+  const selected = operations.length === 1 ? operations[0] : operations.find((op) => op.name?.value === operationName);
   if (!selected) {
     throw new Error("Choose an operation to run.");
   }
@@ -114,6 +126,11 @@ export async function sendOperation(request: OperationRequest): Promise<Operatio
     throw new UnsupportedOperationError();
   }
 
+  return selected;
+}
+
+export async function sendOperation(request: OperationRequest): Promise<OperationResponse> {
+  const selected = selectOperation(request.query, request.operationName);
   const endpoint = parseEndpoint(request.endpoint);
   if (!endpoint) {
     throw new Error("Enter an HTTP or HTTPS endpoint without embedded credentials.");

@@ -1,14 +1,16 @@
 import { Action, ActionPanel, Color, Icon, type LaunchProps, List, LocalStorage } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { useRef, useState } from "react";
+import { BrowseOperations } from "./browse-operations";
 import { BrowseSchema } from "./browse-schema";
-import { ExploreVariantActions } from "./explore-variant";
+import { ExploreVariantActions, LinkedVariant } from "./explore-variant";
 import { fetchOrganizations } from "./graphs";
 import { LaunchDetails } from "./launches";
 import { ProposalDetails } from "./proposals";
 import { parseResult } from "./result-link";
-import { CheckDetails } from "./schema-checks";
+import { CheckDetails, SchemaChecks } from "./schema-checks";
 import { usePlatformList } from "./use-platform-list";
+import { splitRef, studioUrl } from "./variant";
 
 const FAVORITES_KEY = "favorite-variants";
 
@@ -21,16 +23,24 @@ export default function SearchGraphs({ launchContext }: LaunchProps) {
   const result = parseResult(launchContext);
   if (!result) return <VariantList />;
 
-  const { graphRef, id, view } = result;
-  switch (view) {
+  const { graphRef } = result;
+  switch (result.view) {
+    case "variant":
+      return <LinkedVariant graphRef={graphRef} />;
+    case "checks": {
+      const { graphId, variant } = splitRef(graphRef);
+      return <SchemaChecks graphId={graphId} variantName={variant} />;
+    }
+    case "operations":
+      return <BrowseOperations graphRef={graphRef} explorerUrl={studioUrl(graphRef, "explorer")} />;
     case "check":
-      return <CheckDetails graphRef={graphRef} checkId={id} />;
+      return <CheckDetails graphRef={graphRef} checkId={result.id} />;
     case "launch":
-      return <LaunchDetails graphRef={graphRef} launchId={id} />;
+      return <LaunchDetails graphRef={graphRef} launchId={result.id} />;
     case "proposal":
-      return <ProposalDetails graphRef={graphRef} proposalId={id} />;
+      return <ProposalDetails graphRef={graphRef} proposalId={result.id} />;
     case "schema":
-      return <BrowseSchema graphRef={graphRef} coordinate={id} />;
+      return <BrowseSchema graphRef={graphRef} coordinate={result.id} />;
   }
 }
 

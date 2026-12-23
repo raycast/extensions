@@ -1,8 +1,12 @@
 # Graph Tools for Apollo GraphOS Changelog
 
-## [Links from Raycast AI answers] - {PR_MERGE_DATE}
+## [GraphOS shortcuts, operation tools, and traffic comparisons] - {PR_MERGE_DATE}
 
 - Follow links from Raycast AI answers to schema checks, launches, proposals, and published schema items.
+- Create Quicklinks to a variant, its operations, or its schema checks.
+- Import GraphQL from the clipboard, validate variables locally, and copy a cURL template.
+- Browse deprecated fields and check their usage.
+- Compare operation and subgraph traffic with the previous reporting window in Raycast and Raycast AI.
 
 ## [Read-only tools for Raycast AI] - 2026-12-22
 

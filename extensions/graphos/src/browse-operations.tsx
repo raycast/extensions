@@ -1,4 +1,7 @@
-import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
+import { Action, ActionPanel, Clipboard, Icon, Keyboard, List, useNavigation } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+import { GraphQLError } from "graphql/error";
+import { clipboardOperation } from "./operation";
 import { queryPlatformApi } from "./platform-api";
 import { RunOperationForm, SavedOperationForm, type RunTarget } from "./run-operation";
 import { usePlatformList } from "./use-platform-list";
@@ -101,17 +104,42 @@ async function fetchSavedOperations(collection: OperationCollection): Promise<Sa
 }
 
 function NewOperationAction({ target }: { target: RunTarget }) {
+  const { push } = useNavigation();
+  async function fromClipboard() {
+    try {
+      const text = await Clipboard.readText();
+      if (!text?.trim()) throw new Error("Copy a GraphQL operation first.");
+      const starter = clipboardOperation(text);
+      push(<RunOperationForm target={target} starter={starter} />);
+    } catch (error) {
+      await showFailureToast(
+        error instanceof GraphQLError ? new Error("Copy a valid GraphQL document without Markdown fences.") : error,
+        { title: "Couldn't import operation" },
+      );
+    }
+  }
   return (
-    <Action.Push
-      title="New Operation"
-      icon={Icon.Plus}
-      shortcut={Keyboard.Shortcut.Common.New}
-      target={<RunOperationForm target={target} />}
-    />
+    <>
+      <Action.Push
+        title="New Operation"
+        icon={Icon.Plus}
+        shortcut={Keyboard.Shortcut.Common.New}
+        target={<RunOperationForm target={target} />}
+      />
+      <Action title="New Operation from Clipboard" icon={Icon.Clipboard} onAction={fromClipboard} />
+    </>
   );
 }
 
-export function BrowseOperations({ graphRef, explorerUrl }: { graphRef: string; explorerUrl: string }) {
+export function BrowseOperations({
+  graphRef,
+  explorerUrl,
+  navigationTitle,
+}: {
+  graphRef: string;
+  explorerUrl: string;
+  navigationTitle?: string;
+}) {
   const { data, isLoading, errorView } = usePlatformList(
     fetchOperationCollections,
     [graphRef],
@@ -122,13 +150,16 @@ export function BrowseOperations({ graphRef, explorerUrl }: { graphRef: string; 
   }
 
   if (isLoading || !data) {
-    return <List navigationTitle={graphRef} isLoading />;
+    return <List navigationTitle={navigationTitle} isLoading />;
   }
 
   const target = { graphRef, endpoint: data.url ?? "", explorerUrl };
   const collections = data.operationCollections;
   return (
-    <List navigationTitle={graphRef} searchBarPlaceholder="Search operation collections">
+    <List
+      navigationTitle={navigationTitle}
+      searchBarPlaceholder={navigationTitle ? "Search operation collections" : `Search collections in ${graphRef}`}
+    >
       <List.EmptyView
         icon={Icon.Folder}
         title={collections.length ? "No matching operation collections" : "No operation collections"}

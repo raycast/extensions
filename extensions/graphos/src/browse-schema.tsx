@@ -4,7 +4,7 @@ import { Insights } from "./insights";
 import { FieldSources } from "./variant-overview";
 import { RunOperationForm, type RunTarget } from "./run-operation";
 import { publishedSchema, studioUrl } from "./variant";
-import { indexSchema, searchSchema, type SchemaIndex, type SchemaItem } from "./schema-reference";
+import { deprecatedFields, indexSchema, searchSchema, type SchemaIndex, type SchemaItem } from "./schema-reference";
 import { usePlatformList } from "./use-platform-list";
 
 function createSchemaLoader() {
@@ -21,10 +21,12 @@ function createSchemaLoader() {
 export function BrowseSchema({
   graphRef,
   coordinate,
+  deprecatedOnly,
   navigationTitle,
 }: {
   graphRef: string;
   coordinate?: string;
+  deprecatedOnly?: boolean;
   navigationTitle?: string;
 }) {
   const load = useMemo(createSchemaLoader, []);
@@ -53,7 +55,14 @@ export function BrowseSchema({
     );
   }
   return (
-    <SchemaList {...data} initialSearch={coordinate} title={navigationTitle} refresh={refresh} isLoading={isLoading} />
+    <SchemaList
+      {...data}
+      initialSearch={coordinate}
+      deprecatedOnly={deprecatedOnly}
+      title={navigationTitle}
+      refresh={refresh}
+      isLoading={isLoading}
+    />
   );
 }
 
@@ -65,19 +74,30 @@ type SchemaListProps = {
   title?: string;
   typeName?: string;
   initialSearch?: string;
+  deprecatedOnly?: boolean;
   refresh?: React.ReactNode;
   isLoading?: boolean;
 };
 
-function SchemaList({ index, runTarget, title, typeName, refresh, isLoading, initialSearch = "" }: SchemaListProps) {
+function SchemaList({
+  index,
+  runTarget,
+  title,
+  typeName,
+  refresh,
+  isLoading,
+  deprecatedOnly,
+  initialSearch = "",
+}: SchemaListProps) {
   const [search, setSearch] = useState(initialSearch);
   const [limit, setLimit] = useState(PAGE_SIZE);
   const sections = useMemo(() => {
+    if (deprecatedOnly) return [{ title: "Deprecated Fields", items: deprecatedFields(index, search) }];
     const matches = searchSchema(index, search, typeName);
     if (!initialSearch || search !== initialSearch) return matches;
     const items = matches.flatMap((section) => section.items.filter((item) => item.coordinate === initialSearch));
     return [{ title: "Exact Matches", items }];
-  }, [index, search, typeName, initialSearch]);
+  }, [index, search, typeName, initialSearch, deprecatedOnly]);
   const total = sections.reduce((count, section) => count + section.items.length, 0);
   let remaining = limit;
   return (
@@ -86,7 +106,13 @@ function SchemaList({ index, runTarget, title, typeName, refresh, isLoading, ini
       isLoading={isLoading}
       isShowingDetail={total > 0}
       searchText={search}
-      searchBarPlaceholder={typeName ? `Search ${typeName}` : "Search types or fields, e.g. Product.price"}
+      searchBarPlaceholder={
+        deprecatedOnly
+          ? "Search deprecated fields or reasons"
+          : typeName
+            ? `Search ${typeName}`
+            : "Search types or fields, e.g. Product.price"
+      }
       onSearchTextChange={(text) => {
         setSearch(text);
         setLimit(PAGE_SIZE);
@@ -94,7 +120,13 @@ function SchemaList({ index, runTarget, title, typeName, refresh, isLoading, ini
       pagination={{ pageSize: PAGE_SIZE, hasMore: limit < total, onLoadMore: () => setLimit((n) => n + PAGE_SIZE) }}
     >
       <List.EmptyView
-        title="No matching types or fields"
+        title={
+          deprecatedOnly
+            ? search
+              ? "No matching deprecated fields"
+              : "No deprecated fields"
+            : "No matching types or fields"
+        }
         description={
           initialSearch && search === initialSearch
             ? "This item is no longer in the published schema. Clear the search to browse it."

@@ -1,6 +1,15 @@
 import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
 import { useState } from "react";
-import { loadClients, loadReport, rowInfo, sorts, type Field, type Report } from "./insight-data";
+import {
+  loadClients,
+  loadPrevious,
+  loadReport,
+  rowInfo,
+  sorts,
+  type Field,
+  type Report,
+  type TrafficWindow,
+} from "./insight-data";
 import { metrics, type Row } from "./insight-metrics";
 import { usePlatformList } from "./use-platform-list";
 import { studioUrl } from "./variant";
@@ -22,6 +31,89 @@ function Statistics({ row, report }: { row: Row; report: Report }) {
         </>
       )}
     </>
+  );
+}
+
+function windowText({ from, to }: { from: string; to: string }) {
+  return [from, to]
+    .map((time) => new Date(time).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" }))
+    .join(" – ");
+}
+
+function change(value: number | undefined, unit = "") {
+  return value == null
+    ? "—"
+    : value.toLocaleString(undefined, { signDisplay: "exceptZero", maximumFractionDigits: 2 }) + unit;
+}
+
+function Comparison({ graphRef, report, current }: { graphRef: string; report: Report; current: TrafficWindow }) {
+  const { data, isLoading, errorView } = usePlatformList(
+    loadPrevious,
+    [graphRef, report, current],
+    "Couldn't load the previous window",
+  );
+  if (errorView) return errorView;
+  if (!data) return <List isLoading />;
+  const volume = report.type === "Operations" ? "Requests" : "Fetches";
+  return (
+    <List
+      navigationTitle={graphRef}
+      isLoading={isLoading}
+      isShowingDetail
+      searchBarPlaceholder="Search current results"
+    >
+      <List.Section title={report.type} subtitle={current.rows.length === 50 ? "Current top 50" : "Current window"}>
+        {current.rows.map((row, i) => {
+          const { id, title } = rowInfo(row, report);
+          const previous = data.match(row);
+          return (
+            <List.Item
+              key={i}
+              title={title}
+              keywords={id ? [id] : []}
+              detail={
+                <List.Item.Detail
+                  metadata={
+                    <List.Item.Detail.Metadata>
+                      {id && <List.Item.Detail.Metadata.Label title="Operation ID" text={id} />}
+                      {previous && (
+                        <>
+                          <List.Item.Detail.Metadata.Label
+                            title={volume + " change"}
+                            text={change(previous.changes.count)}
+                          />
+                          <List.Item.Detail.Metadata.Label
+                            title="Error rate change"
+                            text={change(previous.changes.errorRatePoints, " pp")}
+                          />
+                          <List.Item.Detail.Metadata.Label
+                            title="P90 change"
+                            text={change(previous.changes.p90Ms, " ms")}
+                          />
+                          <List.Item.Detail.Metadata.Separator />
+                        </>
+                      )}
+                      <List.Item.Detail.Metadata.Label title="Current" text={windowText(current)} />
+                      <Statistics row={row} report={report} />
+                      <List.Item.Detail.Metadata.Separator />
+                      <List.Item.Detail.Metadata.Label title="Previous" text={windowText(data)} />
+                      {previous ? (
+                        <Statistics row={previous.row} report={report} />
+                      ) : (
+                        <List.Item.Detail.Metadata.Label
+                          title="No matching data"
+                          text={data.limited ? "Previous report limited to 50 rows" : "No baseline reported"}
+                        />
+                      )}
+                    </List.Item.Detail.Metadata>
+                  }
+                />
+              }
+            />
+          );
+        })}
+      </List.Section>
+    </List>
   );
 }
 
@@ -55,6 +147,13 @@ export function Insights({ graphRef, report = operations, initialHours = "1", un
           target={<FieldClients graphRef={graphRef} field={report.field} since={data.from} />}
         />
       )}
+      {data && data.rows.length > 0 && (report.type === "Operations" || report.type === "Subgraphs") && (
+        <Action.Push
+          title="Compare with Previous Window"
+          icon={Icon.Switch}
+          target={<Comparison graphRef={graphRef} report={report} current={data} />}
+        />
+      )}
       {(report.type === "Operations" || report.type === "Clients") && (
         <ActionPanel.Submenu title="Sort by" icon={Icon.List}>
           {Object.entries(sorts).map(([key, label]) => (
@@ -72,11 +171,7 @@ export function Insights({ graphRef, report = operations, initialHours = "1", un
     </>
   );
   const rows = data?.rows ?? [];
-  const windowLabel = data
-    ? [data.from, data.to]
-        .map((time) => new Date(time).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" }))
-        .join(" – ")
-    : "";
+  const windowLabel = data ? windowText(data) : "";
   return (
     <List
       navigationTitle={graphRef}
