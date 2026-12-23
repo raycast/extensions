@@ -17,6 +17,10 @@ async function run(expression: string, ...args: string[]) {
 export type Status = { station: string; playing: boolean };
 const status = 'station: app.currentStation() || "", playing: app.playing()';
 
+export function getStatus(): Promise<Status> {
+  return run(`{ ${status} }`);
+}
+
 export function getLibrary(): Promise<Status & { stations: string[] }> {
   return run(`{ stations: app.stations() || [], ${status} }`);
 }
