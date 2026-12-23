@@ -1,18 +1,12 @@
-import type { ChunkGrid } from "./bitfield";
-
 export type Appearance = "light" | "dark";
 
 const DARK = {
-  background: "#11151C",
-  border: "#252B36",
   missing: "#2B313D",
   mid: "#F5B84B",
   complete: "#35D07F",
 };
 
 const LIGHT = {
-  background: "#FFFFFF",
-  border: "#E4E7EC",
   missing: "#E4E7EC",
   mid: "#E09A17",
   complete: "#2BB673",
@@ -52,38 +46,4 @@ export function colorForFraction(
   if (clamped >= 1) return palette.complete;
   if (clamped < 0.5) return mix(palette.missing, palette.mid, clamped / 0.5);
   return mix(palette.mid, palette.complete, (clamped - 0.5) / 0.5);
-}
-
-export function renderHeatmapSvg(
-  grid: ChunkGrid,
-  appearance: Appearance,
-): string {
-  const palette = appearance === "light" ? LIGHT : DARK;
-  const cell = 24;
-  const gap = 3;
-  const padding = 20;
-  const width = padding * 2 + grid.columns * cell + (grid.columns - 1) * gap;
-  const height = padding * 2 + grid.rows * cell + (grid.rows - 1) * gap;
-
-  const cells: string[] = [];
-  for (let row = 0; row < grid.rows; row += 1) {
-    for (let column = 0; column < grid.columns; column += 1) {
-      const fraction = grid.fractions[row]?.[column] ?? 0;
-      const x = padding + column * (cell + gap);
-      const y = padding + row * (cell + gap);
-      cells.push(
-        `<rect x="${x}" y="${y}" width="${cell}" height="${cell}" rx="4" fill="${colorForFraction(
-          fraction,
-          appearance,
-        )}" />`,
-      );
-    }
-  }
-
-  return [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
-    `<rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="14" fill="${palette.background}" stroke="${palette.border}" />`,
-    ...cells,
-    "</svg>",
-  ].join("");
 }
