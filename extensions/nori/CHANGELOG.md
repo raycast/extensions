@@ -1,6 +1,6 @@
 # nori Changelog
 
-## [Update Icon] - {PR_MERGE_DATE}
+## [Update Icon] - 2026-12-23
 
 - Update the nori extension icon to the new logo.
 
