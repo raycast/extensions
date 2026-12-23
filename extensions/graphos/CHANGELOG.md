@@ -1,6 +1,6 @@
 # Graph Tools for Apollo GraphOS Changelog
 
-## [GraphOS shortcuts, operation tools, and traffic comparisons] - {PR_MERGE_DATE}
+## [GraphOS shortcuts, operation tools, and traffic comparisons] - 2026-12-23
 
 - Follow links from Raycast AI answers to schema checks, launches, proposals, and published schema items.
 - Create Quicklinks to a variant, its operations, or its schema checks.
