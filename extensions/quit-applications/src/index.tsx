@@ -10,158 +10,19 @@ import {
   Icon,
   popToRoot,
 } from "@raycast/api";
-import { createDeeplink, DeeplinkType, runAppleScript } from "@raycast/utils";
-import { execSync } from "child_process";
-
-const APPLESCRIPT_TIMEOUT_MS = 5000;
-const RESTART_APPLESCRIPT_TIMEOUT_MS = 15000;
-const QUIT_POLL_INTERVAL_MS = 200;
+import { createDeeplink, DeeplinkType } from "@raycast/utils";
+import { listRunningApps, quitApp, restartApp } from "./apps";
 
 type RunningApp = {
   name: string;
   path?: string;
 };
 
-function escapeAppleScriptString(value: string): string {
-  return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-}
-
-function applicationNameFromPath(path: string): string {
-  /* Example:
-   * '/Applications/Visual Studio Code.app' -> 'Visual Studio Code'
-   */
-
-  const pathParts = path.split("/");
-  const appName = pathParts[pathParts.length - 1];
-  if (!appName) {
-    throw new Error("appName not found");
-  }
-  return appName.replace(/\.app$/, "");
-}
-
-async function getRunningAppsPaths(): Promise<string[]> {
-  const getRunningAppsPathsWithPs = () => {
-    const outputLines = execSync("/bin/ps -axo comm | /usr/bin/grep -E '.app/Contents/MacOS/' || true")
-      .toString()
-      .split("\n")
-      .filter(Boolean);
-
-    const appSet = new Set<string>();
-    for (const line of outputLines) {
-      const match = line.match(/(.+\.app)\/Contents\/MacOS\//);
-      if (match && match[1]) {
-        appSet.add(match[1]);
-      }
-    }
-
-    return Array.from(appSet);
-  };
-
-  try {
-    // Discover running apps via NSWorkspace (a local Cocoa API that needs no Automation
-    // permission). Unlike System Events' `background only is false`, this includes menu-bar /
-    // accessory apps (LSUIElement). We then filter to apps a user would want to quit:
-    //   - drop prohibited (background-only daemons / XPC / bare binaries)
-    //   - drop nested helper bundles (e.g. "Google Chrome Helper.app")
-    //   - regular apps: always keep (Dock apps, including /System/Applications/*)
-    //   - accessory apps: keep only those under /Applications or ~/Applications, so third-party
-    //     menu-bar utilities show up while Apple's UI agents (Dock, Spotlight, …) stay hidden
-    const result = await runAppleScript(
-      `ObjC.import('AppKit');
-      const home = ObjC.unwrap($.NSHomeDirectory());
-      const apps = $.NSWorkspace.sharedWorkspace.runningApplications;
-      const count = apps.count;
-      const out = [];
-      for (let i = 0; i < count; i++) {
-        const a = apps.objectAtIndex(i);
-        const policy = Number(a.activationPolicy); // 0 regular, 1 accessory, 2 prohibited
-        if (policy === 2) continue;
-        const url = a.bundleURL;
-        if (!url || url.isNil()) continue;
-        const path = ObjC.unwrap(url.path);
-        if (!path.endsWith('.app')) continue;
-        if (path.indexOf('.app/') !== -1) continue; // nested helper bundle
-        if (policy === 1 && !(path.startsWith('/Applications/') || path.startsWith(home + '/Applications/'))) continue;
-        out.push(path);
-      }
-      JSON.stringify(out);`,
-      { language: "JavaScript", timeout: APPLESCRIPT_TIMEOUT_MS },
-    );
-
-    const paths = JSON.parse(result) as string[];
-    if (paths.length > 0) {
-      return paths;
-    }
-    // Empty result is unexpected; fall back to ps before giving up.
-    return getRunningAppsPathsWithPs();
-  } catch (error: unknown) {
-    try {
-      const fallbackPaths = getRunningAppsPathsWithPs();
-      if (fallbackPaths.length > 0) {
-        return fallbackPaths;
-      }
-    } catch {
-      // ignore and fall-through to rethrow below
-    }
-    throw error;
-  }
-}
-
-function isAppRunning(appPath: string): Promise<boolean> {
-  return runAppleScript(
-    `ObjC.import('AppKit');
-    const targetPath = ${JSON.stringify(appPath)};
-    const apps = $.NSWorkspace.sharedWorkspace.runningApplications;
-    let running = false;
-    for (let i = 0; i < apps.count; i++) {
-      const url = apps.objectAtIndex(i).bundleURL;
-      if (url && !url.isNil() && ObjC.unwrap(url.path) === targetPath) {
-        running = true;
-        break;
-      }
-    }
-    JSON.stringify(running);`,
-    { language: "JavaScript", timeout: APPLESCRIPT_TIMEOUT_MS },
-  ).then((result) => JSON.parse(result) as boolean);
-}
-
-async function waitForAppToQuit(appPath: string): Promise<void> {
-  const deadline = Date.now() + APPLESCRIPT_TIMEOUT_MS;
-
-  while (await isAppRunning(appPath)) {
-    if (Date.now() >= deadline) {
-      throw new Error("Application did not quit before the timeout");
-    }
-    await new Promise((resolve) => setTimeout(resolve, QUIT_POLL_INTERVAL_MS));
-  }
-}
-
-async function quitApp(app: RunningApp) {
-  const target = escapeAppleScriptString(app.path ?? app.name);
-  await runAppleScript(`tell application "${target}" to quit`, { timeout: APPLESCRIPT_TIMEOUT_MS });
-
-  if (app.path) {
-    await waitForAppToQuit(app.path);
-  }
-}
-
-function restartApp(app: RunningApp) {
-  const target = escapeAppleScriptString(app.path ?? app.name);
-  return runAppleScript(
-    `tell application "${target}"
-                            repeat while its running
-                              quit
-                              delay 0.5
-	                          end repeat
-	                          activate
-                        end tell`,
-    { timeout: RESTART_APPLESCRIPT_TIMEOUT_MS },
-  );
-}
-
 async function quitAppWithToast(app: RunningApp): Promise<boolean> {
   try {
-    await quitApp(app);
+    if ((await quitApp(app)) === "timeout") {
+      throw new Error("Application did not quit before the timeout");
+    }
     showToast({
       style: Toast.Style.Success,
       title: `Quit ${app.name}`,
@@ -178,7 +39,9 @@ async function quitAppWithToast(app: RunningApp): Promise<boolean> {
 
 async function restartAppWithToast(app: RunningApp): Promise<boolean> {
   try {
-    await restartApp(app);
+    if ((await restartApp(app)) === "timeout") {
+      throw new Error("Application did not quit before the timeout");
+    }
     showToast({
       style: Toast.Style.Success,
       title: `Restarted ${app.name}`,
@@ -231,8 +94,7 @@ export default function Command({ launchContext }: CommandProps) {
 
     const loadApps = async () => {
       try {
-        const appCandidatePaths = await getRunningAppsPaths();
-        const mappedApps = appCandidatePaths.map((path) => ({ name: applicationNameFromPath(path), path }));
+        const mappedApps = await listRunningApps();
 
         const excludedNames = preferences.excludeApplications
           ? preferences.excludeApplications.split(",").map((name: string) => name.trim().toLowerCase())
