@@ -10,6 +10,12 @@ Open **Search Lab Results** in Raycast. Try `hb=100 mcv=80`, `crp <5` or `na 140
 
 For local development, run `npm ci` and `npm run dev`.
 
+## Custom widget
+
+In **Adult Lab Ranges → Widget Settings**, set **Visible tests** to **Custom**. In **Custom tests**, enter a comma-separated list such as `Hb, potassium, CRP, TSH`. You can also mix panels and individual tests, for example `FBC, ferritin, B12`.
+
+The widget keeps your order, removes duplicates and shows separate male and female intervals where applicable. Select a row to open the test. Context-specific and qualitative tests open their reference notes. If you see “Check item 3”, edit the third entry. Enter test names only, never patient details or measured values. Switching to a preset leaves your custom list saved.
+
 ## Quick input
 
 Both commands accept an optional query from Root Search. Select a command, enter a fictional example in the field and press Return. Leave the field empty to browse. Use Configure Command in Raycast to set your own aliases, for example `lab` and `calc`, or assign global hotkeys. Aliases followed by a space focus the input field. Do not enter real patient information, including in Root Search, clipboard actions or links.

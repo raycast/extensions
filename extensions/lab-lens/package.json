@@ -111,9 +111,21 @@
             {
               "value": "thyroid",
               "title": "Thyroid profile"
+            },
+            {
+              "value": "custom",
+              "title": "Custom"
             }
           ],
           "description": "Choose the reference panel shown in the Adult Lab Ranges widget."
+        },
+        {
+          "name": "customTests",
+          "type": "textfield",
+          "title": "Custom tests",
+          "required": false,
+          "placeholder": "Hb, Na, CRP, TSH",
+          "description": "Choose Custom above. Separate test names, abbreviations or panels with commas, in display order. Do not enter patient details or measured values."
         }
       ]
     }
