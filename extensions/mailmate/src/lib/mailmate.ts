@@ -44,6 +44,9 @@ export type Draft = {
   inReplyTo?: string;
 };
 
+/** One line: line breaks and other control characters would let a received message add headers to the reply. */
+const oneLine = (text: string) => text.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").trim();
+
 /**
  * Arguments for `emate mailto`. The message is never sent: there is no `--send-now`. Every value is joined to its
  * option with `=`, so that a value that starts with `-` (a subject such as "--send-now") stays a value, and "--" ends
@@ -52,11 +55,12 @@ export type Draft = {
 export function emateArguments(draft: Draft): string[] {
   const args = ["mailto", "--markup=markdown"];
   for (const key of ["to", "cc", "bcc"] as const) {
-    for (const address of draft[key] ?? []) if (address.trim()) args.push(`--${key}=${address.trim()}`);
+    for (const address of draft[key] ?? []) if (oneLine(address)) args.push(`--${key}=${oneLine(address)}`);
   }
-  if (draft.subject) args.push(`--subject=${draft.subject}`);
-  if (draft.inReplyTo) {
-    const id = `<${bareMessageId(draft.inReplyTo)}>`;
+  if (draft.subject) args.push(`--subject=${oneLine(draft.subject)}`);
+  const id = `<${bareMessageId(draft.inReplyTo ?? "")}>`;
+  // A Message-ID has no spaces. Without a usable one, the reply only loses its place in the thread.
+  if (/^<[^\s\p{Cc}<>]+>$/u.test(id)) {
     args.push(`--header=In-Reply-To: ${id}`, `--header=References: ${id}`);
   }
   const files = (draft.attachments ?? []).filter(Boolean);
