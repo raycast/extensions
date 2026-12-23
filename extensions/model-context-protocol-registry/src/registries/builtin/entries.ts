@@ -8,6 +8,32 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "finquest-us-stock",
+    title: "FinQuest US Stock",
+    description:
+      "Look up US stocks and ETFs: financial statements, segment revenue and filing links from SEC EDGAR, valuation, dividends, daily closing prices and ETF holdings. Read-only, no account or API key. Results are in Korean. Official server run by FinQuest. Hosted Streamable HTTP server at https://mcp.finquest.space/public/us/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://mcp.finquest.space/icon.png",
+    homepage: "https://github.com/finquest-kr/us-stock-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.finquest.space/public/us/mcp"],
+    },
+    remoteUrl: "https://mcp.finquest.space/public/us/mcp",
+  },
+  {
+    name: "finquest-korea-stock",
+    title: "FinQuest Korea Stock",
+    description:
+      "Look up companies listed on KOSPI and KOSDAQ: financial statements and disclosures from DART, the reasons companies give for earnings changes, daily closing prices and corporate bonds. Read-only, no account or API key. Results are in Korean. Official server run by FinQuest. Hosted Streamable HTTP server at https://mcp.finquest.space/public/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://mcp.finquest.space/icon.png",
+    homepage: "https://github.com/finquest-kr/korea-stock-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.finquest.space/public/mcp"],
+    },
+    remoteUrl: "https://mcp.finquest.space/public/mcp",
+  },
+  {
     name: "plunko",
     title: "Plunko",
     description:
