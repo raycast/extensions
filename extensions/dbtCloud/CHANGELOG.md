@@ -1,6 +1,6 @@
 # dbtCloud Changelog
 
-## [Fix Duration Labels] - {PR_MERGE_DATE}
+## [Fix Duration Labels] - 2026-12-23
 
 - Show Job Performance and Show Model Performance no longer show durations like "1m 60s" or "60s"; they read "2m 0s" and "1m 0s"
 
