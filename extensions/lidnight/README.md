@@ -11,8 +11,8 @@ See how much of your AI coding limits is left, and keep your Mac awake until you
 
 ## Requirements
 
-- [Lidnight](https://lidnight.app/en/?from=raycast) installed on macOS.
-- Lidnight is a separate Mac app. Keeping the Mac awake with the lid closed is part of the paid Pro version, which has a free trial.
+- [Lidnight](https://lidnight.app/en/?from=raycast) installed on macOS (separate Mac app).
+- **Free vs. Pro**: Viewing AI limits and keeping your Mac awake with the lid open (including AI Auto mode) are free. Keeping your Mac awake with the lid closed or on battery is part of Lidnight Pro, which includes a free Pro trial and is a one-time purchase with no subscription. See current pricing and details at [lidnight.app/en/buy](https://lidnight.app/en/buy/).
 - If Lidnight is not installed yet, each command explains what Lidnight does and provides a direct download button.
 
 ## Privacy

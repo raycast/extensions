@@ -39,7 +39,7 @@ export default function ViewAiLimitsCommand() {
 
   if (!installed && status.kind === "missing") {
     return (
-      <List>
+      <List searchBarPlaceholder="Install Lidnight to view AI limits...">
         <List.EmptyView
           icon={Icon.Moon}
           title="Lidnight Is Not Installed"
@@ -57,7 +57,7 @@ export default function ViewAiLimitsCommand() {
 
   if (status.kind === "missing") {
     return (
-      <List>
+      <List searchBarPlaceholder="Open Lidnight to load AI limits...">
         <List.EmptyView
           icon={Icon.Moon}
           title="Waiting for Lidnight Status"
@@ -76,7 +76,7 @@ export default function ViewAiLimitsCommand() {
 
   if (status.kind === "corrupt") {
     return (
-      <List>
+      <List searchBarPlaceholder="Reopen Lidnight to regenerate status...">
         <List.EmptyView
           icon={Icon.ExclamationMark}
           title="Could Not Read Lidnight Status"
@@ -98,7 +98,7 @@ export default function ViewAiLimitsCommand() {
 
   if (status.kind === "empty") {
     return (
-      <List>
+      <List searchBarPlaceholder="Run an AI agent to see remaining limits...">
         <List.EmptyView
           icon={Icon.Gauge}
           title="No AI Limits Recorded Yet"

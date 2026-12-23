@@ -23,7 +23,7 @@ export default function StartKeepAwakeCommand() {
 
   if (!installed) {
     return (
-      <List>
+      <List searchBarPlaceholder="Install Lidnight to start keep-awake...">
         <List.EmptyView
           icon={Icon.Moon}
           title="Lidnight Is Not Installed"
