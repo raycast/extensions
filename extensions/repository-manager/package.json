@@ -5,6 +5,9 @@
   "description": "Find and manage local Git repositories: open them in your editor, terminal or browser, mark favorites, and view commits, branches, contributors and status.",
   "icon": "extension-icon.png",
   "author": "francesco_mecchi",
+  "contributors": [
+    "0xdhrv"
+  ],
   "categories": [
     "Productivity",
     "Developer Tools"
