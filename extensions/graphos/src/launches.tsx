@@ -48,7 +48,7 @@ export function Launches({ graphRef }: { graphRef: string }) {
                 <Action.Push
                   title="View Launch"
                   icon={Icon.List}
-                  target={<LaunchDetails graphRef={graphRef} launchId={launch.id} />}
+                  target={<LaunchDetails graphRef={graphRef} launchId={launch.id} navigationTitle={graphRef} />}
                 />
                 <Action.CopyToClipboard title="Copy Launch ID" content={launch.id} />
                 {refresh}
@@ -61,7 +61,15 @@ export function Launches({ graphRef }: { graphRef: string }) {
   );
 }
 
-export function LaunchDetails({ graphRef, launchId }: { graphRef: string; launchId: string }) {
+export function LaunchDetails({
+  graphRef,
+  launchId,
+  navigationTitle,
+}: {
+  graphRef: string;
+  launchId: string;
+  navigationTitle?: string;
+}) {
   const { data, isLoading, errorView, revalidate } = usePlatformList(
     launchDetails,
     [graphRef, launchId],
@@ -75,6 +83,7 @@ export function LaunchDetails({ graphRef, launchId }: { graphRef: string; launch
       ? build.errorMessages.map(({ code, message }) => [code, message].filter(Boolean).join(": ")).filter(Boolean)
       : [];
   const sections = [`## ${states[data.status].title}`];
+  if (!navigationTitle) sections.push(codeBlock(graphRef));
   if (errors.length) {
     sections.push("### Build Errors", ...errors.slice(0, 5).map((message) => codeBlock(message)));
     if (errors.length > 5) {
@@ -100,7 +109,7 @@ export function LaunchDetails({ graphRef, launchId }: { graphRef: string; launch
     );
   return (
     <Detail
-      navigationTitle={graphRef}
+      navigationTitle={navigationTitle}
       markdown={sections.join("\n\n")}
       isLoading={isLoading}
       actions={

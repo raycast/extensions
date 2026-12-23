@@ -33,7 +33,7 @@ export function Proposals({ graphRef }: { graphRef: string }) {
                   <Action.Push
                     title="View Reviews and Revisions"
                     icon={Icon.List}
-                    target={<ProposalDetails graphRef={graphRef} proposalId={p.id} />}
+                    target={<ProposalDetails graphRef={graphRef} proposalId={p.id} navigationTitle={p.displayName} />}
                   />
                   {refresh}
                 </ActionPanel>
@@ -46,7 +46,15 @@ export function Proposals({ graphRef }: { graphRef: string }) {
   );
 }
 
-export function ProposalDetails({ graphRef, proposalId }: { graphRef: string; proposalId: string }) {
+export function ProposalDetails({
+  graphRef,
+  proposalId,
+  navigationTitle,
+}: {
+  graphRef: string;
+  proposalId: string;
+  navigationTitle?: string;
+}) {
   const { data, isLoading, errorView } = usePlatformList(loadDetails, [graphRef, proposalId], "Couldn't load proposal");
   if (errorView) return errorView;
   if (!data) return <Detail isLoading />;
@@ -59,6 +67,7 @@ export function ProposalDetails({ graphRef, proposalId }: { graphRef: string; pr
     codeBlock(data.description || "No description"),
     `### Revisions (${revisions.length} of ${totalCount})`,
   ];
+  if (!navigationTitle) sections.unshift(codeBlock(`${data.displayName} · ${graphRef}`));
   for (const r of revisions) {
     const decisions = reviews
       .filter((v) => v.revision?.id === r.id && !v.isDismissed)
@@ -74,7 +83,7 @@ export function ProposalDetails({ graphRef, proposalId }: { graphRef: string; pr
   }
   return (
     <Detail
-      navigationTitle={data.displayName}
+      navigationTitle={navigationTitle}
       isLoading={isLoading}
       markdown={sections.join("\n\n")}
       actions={

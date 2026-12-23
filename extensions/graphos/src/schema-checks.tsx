@@ -44,7 +44,15 @@ function taskStudioActions(tasks: Task[], graphRef: string) {
   return links.length > 0 ? links : <Action.OpenInBrowser title="Open Variant in Studio" url={studioUrl(graphRef)} />;
 }
 
-export function CheckDetails({ graphRef, checkId }: { graphRef: string; checkId: string }) {
+export function CheckDetails({
+  graphRef,
+  checkId,
+  navigationTitle,
+}: {
+  graphRef: string;
+  checkId: string;
+  navigationTitle?: string;
+}) {
   const { data, isLoading, errorView } = usePlatformList(
     fetchCheckDetails,
     [graphRef, checkId],
@@ -64,6 +72,7 @@ export function CheckDetails({ graphRef, checkId }: { graphRef: string; checkId:
     codeBlock(messages.slice(0, 5).join("\n\n")),
     ...(messages.length > 5 ? [`Showing 5 of ${messages.length} errors. Choose Copy Errors for the full list.`] : []),
   ]);
+  if (!navigationTitle) sections.unshift(codeBlock(graphRef));
   if (!failed.length) {
     sections.push(...data.tasks.map((task) => codeBlock(`${taskName(task)}: ${taskSummary(task)}`)));
   }
@@ -76,7 +85,7 @@ export function CheckDetails({ graphRef, checkId }: { graphRef: string; checkId:
   }
   return (
     <Detail
-      navigationTitle={graphRef}
+      navigationTitle={navigationTitle}
       isLoading={isLoading}
       markdown={[`## Schema check ${statuses[data.status].title.toLowerCase()}`, ...sections].join("\n\n")}
       actions={
@@ -213,7 +222,7 @@ function CheckRow({ check, graphRef, actions }: { check: Check; graphRef: string
             <Action.Push
               title="View Check Errors"
               icon={Icon.XMarkCircle}
-              target={<CheckDetails graphRef={graphRef} checkId={check.id} />}
+              target={<CheckDetails graphRef={graphRef} checkId={check.id} navigationTitle={graphRef} />}
             />
           )}
           {taskStudioActions(tasks, graphRef)}

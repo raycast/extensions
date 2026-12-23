@@ -12,6 +12,14 @@ async function loadFavorites(): Promise<string[]> {
   return stored ? JSON.parse(stored) : [];
 }
 
+async function openSearchGraphs() {
+  try {
+    await launchCommand({ name: "search-graphs", type: LaunchType.UserInitiated });
+  } catch (error) {
+    await showFailureToast(error, { title: "Couldn't open Search Graphs" });
+  }
+}
+
 export function VariantList({ favoritesOnly = false }: { favoritesOnly?: boolean }) {
   const [organizationId, setOrganizationId] = useState("");
   const updatingFavorites = useRef(false);
@@ -115,11 +123,7 @@ export function VariantList({ favoritesOnly = false }: { favoritesOnly?: boolean
                 {favorites.error && (
                   <Action title="Reload Favorites" icon={Icon.ArrowClockwise} onAction={() => favorites.revalidate()} />
                 )}
-                <Action
-                  title="Search Graphs"
-                  icon={Icon.MagnifyingGlass}
-                  onAction={() => launchCommand({ name: "search-graphs", type: LaunchType.UserInitiated })}
-                />
+                <Action title="Search Graphs" icon={Icon.MagnifyingGlass} onAction={openSearchGraphs} />
               </ActionPanel>
             }
           />

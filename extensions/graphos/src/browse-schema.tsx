@@ -18,7 +18,15 @@ function createSchemaLoader() {
   };
 }
 
-export function BrowseSchema({ graphRef, coordinate }: { graphRef: string; coordinate?: string }) {
+export function BrowseSchema({
+  graphRef,
+  coordinate,
+  navigationTitle,
+}: {
+  graphRef: string;
+  coordinate?: string;
+  navigationTitle?: string;
+}) {
   const load = useMemo(createSchemaLoader, []);
   const { data, isLoading, errorView, revalidate } = usePlatformList(load, [graphRef], "Couldn't load schema");
   if (errorView) return errorView;
@@ -32,7 +40,7 @@ export function BrowseSchema({ graphRef, coordinate }: { graphRef: string; coord
   );
   if (!data) {
     return (
-      <List navigationTitle={graphRef} isLoading={isLoading}>
+      <List navigationTitle={navigationTitle} isLoading={isLoading}>
         {data === null && (
           <List.EmptyView
             title="No published schema"
@@ -44,7 +52,9 @@ export function BrowseSchema({ graphRef, coordinate }: { graphRef: string; coord
       </List>
     );
   }
-  return <SchemaList {...data} initialSearch={coordinate} title={graphRef} refresh={refresh} isLoading={isLoading} />;
+  return (
+    <SchemaList {...data} initialSearch={coordinate} title={navigationTitle} refresh={refresh} isLoading={isLoading} />
+  );
 }
 
 const PAGE_SIZE = 50;
@@ -52,7 +62,7 @@ const PAGE_SIZE = 50;
 type SchemaListProps = {
   runTarget: RunTarget;
   index: SchemaIndex;
-  title: string;
+  title?: string;
   typeName?: string;
   initialSearch?: string;
   refresh?: React.ReactNode;
@@ -92,12 +102,12 @@ function SchemaList({ index, runTarget, title, typeName, refresh, isLoading, ini
         }
         actions={refresh ? <ActionPanel>{refresh}</ActionPanel> : undefined}
       />
-      {sections.map(({ title, items }) => {
+      {sections.map(({ title: sectionTitle, items }) => {
         const visible = items.slice(0, remaining);
         remaining -= visible.length;
         if (!visible.length) return null;
         return (
-          <List.Section key={title} title={title}>
+          <List.Section key={sectionTitle} title={sectionTitle} subtitle={title ? undefined : runTarget.graphRef}>
             {visible.map((item) => (
               <SchemaRow runTarget={runTarget} key={item.coordinate} item={item} index={index} refresh={refresh} />
             ))}

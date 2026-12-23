@@ -69,7 +69,7 @@ function ExploreVariant({ graphRef, variants }: VariantProps) {
           title: "Browse Schema",
           subtitle: "Types, fields, and arguments",
           icon: Icon.Book,
-          target: <BrowseSchema graphRef={graphRef} />,
+          target: <BrowseSchema graphRef={graphRef} navigationTitle={graphRef} />,
         },
         {
           title: "Browse Operations",
