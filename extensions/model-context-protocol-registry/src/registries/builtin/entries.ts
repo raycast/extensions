@@ -10091,7 +10091,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "tickwire-metatrader",
     title: "Tickwire for MetaTrader",
     description:
-      "Connect AI assistants to hosted MetaTrader 4 and 5 accounts. Read account health, positions, orders, quotes, candles and history, and place or manage trades only within owner-granted scopes. Includes idempotency keys, truthful outcomes, audit logs, read-only keys, kill switches and pre-trade hooks. Official server run by Tickwire. Hosted Streamable HTTP server at https://api.tickwire.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration or a scoped agent key. A Tickwire account is required; a free sandbox is available.",
+      "Connect AI assistants to hosted MetaTrader 4 and 5 accounts. Read account health, positions, orders, quotes, candles and history, and place or manage trades only within owner-granted scopes. Includes idempotency keys, truthful outcomes, audit logs, read-only keys, kill switches and pre-trade hooks. Official server run by Tickwire. Hosted Streamable HTTP server at https://api.tickwire.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration or a scoped agent key. A Tickwire account is required for live accounts after a 7-day free trial; live plans start at $12 per account/month, and a free sandbox is available.",
     icon: "https://tickwire.io/apple-touch-icon.png",
     homepage: "https://tickwire.io/metatrader-mcp-server/",
     configuration: {
