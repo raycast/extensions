@@ -2,6 +2,10 @@
 
 Search the company registers of Lithuania, Latvia and Estonia from Raycast. Find a company by name, registration code or VAT code and see its status, legal form, address, VAT codes, industry, employees, revenue and profit.
 
+## Pricing
+
+The Baltic Firms API is free for up to 100 requests a month with a free key, or 3 requests a day without a key. Paid monthly plans raise the limit: see [pricing](https://www.balticfirms.eu/en/pricing).
+
 ## Setup
 
 The extension works without setup for a few searches a day. For regular use, add a free API key (100 requests a month):

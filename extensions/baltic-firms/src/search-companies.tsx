@@ -28,13 +28,20 @@ export default function Command() {
   const [country, setCountry] = useState<CountryFilter>("all");
 
   // Searches run on Enter, not on every keystroke: the free API key has a monthly quota.
-  const { data, isLoading, error } = useCachedPromise(
+  const { data, isLoading, error, revalidate } = useCachedPromise(
     (query: string, where: CountryFilter) => searchCompanies(query, where, 20),
     [submitted, country],
     { execute: submitted.trim().length >= 2, keepPreviousData: true },
   );
 
-  const runSearch = () => setSubmitted(text);
+  const runSearch = () => {
+    if (text !== submitted) {
+      setSubmitted(text);
+    } else if (text.trim().length >= 2) {
+      // Same text again, e.g. after a failed search: the hook's arguments do not change, so rerun it.
+      revalidate();
+    }
+  };
   const searchAction = (
     <Action
       title="Search Registers"
