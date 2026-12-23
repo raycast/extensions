@@ -1,0 +1,83 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "formula-analyst",
+  "title": "Formula Analyst",
+  "description": "Race predictions, title chances, tire wear and strategy checks from backtested models, each with its measured error.",
+  "icon": "icon.png",
+  "author": "ohkazakh",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Data",
+    "Fun"
+  ],
+  "license": "MIT",
+  "preferences": [
+    {
+      "name": "baseUrl",
+      "title": "Data URL",
+      "description": "Where the Formula Analyst JSON files are served from",
+      "type": "textfield",
+      "required": false,
+      "default": "https://ohkazakh.github.io/formula-analyst/v1"
+    }
+  ],
+  "commands": [
+    {
+      "name": "race-prediction",
+      "title": "Race Prediction",
+      "subtitle": "Formula Analyst",
+      "description": "See the predicted finishing order of a race and the model's record this season",
+      "mode": "view"
+    },
+    {
+      "name": "title-chances",
+      "title": "Title Chances",
+      "subtitle": "Formula Analyst",
+      "description": "See each contender's simulated chance of the title and what they still need",
+      "mode": "view"
+    },
+    {
+      "name": "tire-loss",
+      "title": "Tire Loss",
+      "subtitle": "Formula Analyst",
+      "description": "See the seconds each compound loses to wear over a 10, 20 or 30 lap stint",
+      "mode": "view"
+    },
+    {
+      "name": "strategy-check",
+      "title": "Strategy Check",
+      "subtitle": "Formula Analyst",
+      "description": "Compare a driver's real tire strategy with the model's quickest plans",
+      "mode": "view"
+    },
+    {
+      "name": "next-race",
+      "title": "Next Race Prediction",
+      "subtitle": "Formula Analyst",
+      "description": "Show the next race and its predicted winner in the menu bar",
+      "mode": "menu-bar",
+      "interval": "6h"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
