@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "a1lane",
+    title: "A1 Lane",
+    description:
+      "Schedule, publish, and verify social posts and video across 12 platforms, plus 6 community connectors, with post-publish delivery receipts and workspace approval controls. Official server run by A1 Lane. Hosted Streamable HTTP server at https://a1lane.ai/mcp/v1 with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, no API key in the configuration. An A1 Lane account is required; included on every plan including Free.",
+    icon: "https://a1lane.ai/apple-touch-icon.png",
+    homepage: "https://a1lane.ai/mcp?ref=raycast",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://a1lane.ai/mcp/v1"],
+    },
+    remoteUrl: "https://a1lane.ai/mcp/v1",
+  },
+  {
     name: "finquest-us-stock",
     title: "FinQuest US Stock",
     description:
