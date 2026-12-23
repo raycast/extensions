@@ -1,6 +1,6 @@
 # Folder Search Changelog
 
-## [Exclude Folders per Search] - {PR_MERGE_DATE}
+## [Exclude Folders per Search] - 2026-12-23
 
 - Use `-path:~/GitHub` to hide a folder and its subfolders for one search. Repeat the filter or quote paths with spaces.
 
