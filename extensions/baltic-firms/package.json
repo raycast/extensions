@@ -58,6 +58,7 @@
     "evals": [
       {
         "input": "@baltic-firms find Latvian companies called Example Timber",
+        "usedAsExample": false,
         "mocks": {
           "search-companies": {
             "total": 1,
@@ -98,6 +99,7 @@
       },
       {
         "input": "@baltic-firms show the register record of the Estonian company with registration code 00000001",
+        "usedAsExample": false,
         "mocks": {
           "search-companies": {
             "total": 1,
@@ -152,6 +154,7 @@
       },
       {
         "input": "@baltic-firms look up Example Software in Estonia, then open its full record and tell me its share capital",
+        "usedAsExample": false,
         "mocks": {
           "search-companies": {
             "total": 1,
