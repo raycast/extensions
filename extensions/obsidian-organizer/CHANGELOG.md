@@ -1,6 +1,6 @@
 # Changelog
 
-## Initial Release - {PR_MERGE_DATE}
+## [Initial Release] - {PR_MERGE_DATE}
 
 - Browse tasks across an Obsidian vault with support for Tasks emoji metadata and configured status types.
 - Search, filter by status and date, and move through results in pages of 25.

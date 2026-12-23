@@ -223,6 +223,7 @@ export function EditForm({
       <Form.TextArea
         id="description"
         title="Description"
+        placeholder="Enter a task description, including Markdown links or tags."
         defaultValue={task.description}
         storeValue={false}
         error={error}

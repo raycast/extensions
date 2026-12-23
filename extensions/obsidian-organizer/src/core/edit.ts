@@ -15,6 +15,7 @@ import { promisify } from "node:util";
 import {
   dateMarks,
   marks,
+  outsideLinks,
   parseNote,
   validDate,
   type Task,
@@ -83,9 +84,12 @@ export function patchLine(
       const value = edit.description.trim();
       if (!value || /[\r\n\0]/.test(edit.description))
         throw new EditError("Enter a single line of text.");
+      const visible = outsideLinks(value);
+      if (visible === undefined) throw new EditError(unsupported);
       if (
-        /🔁|🏁|📅|📆|🗓|🛫|⏳|➕|✅|❌|🔺|⏫|🔼|🔽|⏬|🆔|⛔|(?:^|\s)\^[\w-]+$|\[\w+::/u.test(
-          value,
+        /\[\w+::/u.test(value) ||
+        /🔁|🏁|📅|📆|🗓|🛫|⏳|➕|✅|❌|🔺|⏫|🔼|🔽|⏬|🆔|⛔|(?:^|\s)\^[\w-]+$/u.test(
+          visible,
         )
       )
         throw new EditError(

@@ -41,9 +41,59 @@ export function validDate(s: string) {
   return Number.isFinite(+date) && date.toISOString().startsWith(s);
 }
 
-// Offsets are UTF-16 indices into the original line, including quote/list prefixes.
-const checkbox =
-  /^(?:\uFEFF)?(?:[ \t]*>[ \t]*)*[ \t]*(?:[-*+]|\d+[.)])[ \t]+\[([^\r\n])\][ \t]+/u;
+// Consume each prefix character once, even for deeply nested blockquotes.
+function contentStart(raw: string) {
+  let i = raw.startsWith("\uFEFF") ? 1 : 0;
+  while (raw[i] === " " || raw[i] === "\t" || raw[i] === ">") i++;
+  return i;
+}
+
+const listMarker = /^(?:[-*+]|\d+[.)])[ \t]+/;
+const checkbox = /^\[([^\r\n])\][ \t]+/u;
+
+// Mask link labels, wiki targets and parenthesized destinations with one
+// non-space per UTF-16 code unit. All offsets still point into the original.
+// An incomplete link is ambiguous: allow viewing, but refuse to patch it.
+export function outsideLinks(text: string) {
+  if (!text.includes("[")) return text;
+  let masked = "";
+  let start = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "\\") {
+      i++;
+      continue;
+    }
+    if (text[i] !== "[") continue;
+    const from = i;
+    for (const open of ["[", "("]) {
+      if (text[i] !== open) break;
+      const close = open === "[" ? "]" : ")";
+      let depth = 1;
+      let delimiter = "";
+      while (depth && ++i < text.length) {
+        const char = text[i];
+        if (char === "\\") i++;
+        else if (delimiter) {
+          if (char === delimiter) delimiter = "";
+        } else if (open === "(" && char === "<") delimiter = ">";
+        else if (
+          open === "(" &&
+          (char === '"' || char === "'") &&
+          /\s/.test(text[i - 1])
+        )
+          delimiter = char;
+        else if (char === open) depth++;
+        else if (char === close) depth--;
+      }
+      if (depth) return;
+      i++;
+    }
+    masked += text.slice(start, from) + "x".repeat(i - from);
+    start = i;
+    i--;
+  }
+  return masked + text.slice(start);
+}
 const fields = /(?:📅|📆|🗓|⏳|🛫|✅|❌|➕|🔺|⏫|🔼|🔽|⏬)\uFE0F?/gu;
 const labels = new Map(
   Object.entries(dateMarks).map(([k, v]) => [v, k as DateField]),
@@ -64,7 +114,9 @@ export function parseNote(
   const lines = text.split(/\r?\n/);
   for (let line = 0; line < lines.length; line++) {
     const raw = lines[line];
-    const trimmed = raw.replace(/^(?:\uFEFF)?(?:\s*>\s*)*\s*/, "").trimEnd();
+    const prefix = contentStart(raw);
+    const content = raw.slice(prefix);
+    const trimmed = content.trimEnd();
     if (!line && trimmed === "---") {
       header = true;
       continue;
@@ -81,8 +133,10 @@ export function parseNote(
         fence = "";
       continue;
     }
+    const list = listMarker.exec(content);
+    const item = list ? content.slice(list[0].length) : content;
     if (!comment) {
-      const marker = /^(`{3,}|~{3,})/.exec(trimmed);
+      const marker = /^(`{3,}|~{3,})/.exec(item);
       if (marker) {
         fence = marker[1];
         continue;
@@ -94,13 +148,16 @@ export function parseNote(
       else if (!comment && token[0] !== "-->")
         comment = token[0] === "%%" ? "%%" : "-->";
     }
-    if (hidden) continue;
-    const match = checkbox.exec(raw);
+    if (hidden || !list) continue;
+    const match = checkbox.exec(item);
     if (!match) continue;
     const symbol = match[1],
       status = config.statuses.get(symbol);
     if (!status || status === "NON_TASK") continue;
-    const offset = match[0].length;
+    const offset = prefix + list[0].length + match[0].length;
+    const description = raw.slice(offset);
+    const visible = outsideLinks(description);
+    const metadata = visible ?? "";
     const task: Task = {
       path,
       version,
@@ -117,13 +174,15 @@ export function parseNote(
       unsafe:
         config.unsafe ||
         config.ambiguous.has(symbol) ||
-        /🔁|🏁|%%|<!--|`|\[\w+::/u.test(raw),
+        visible === undefined ||
+        /🔁|🏁/u.test(metadata) ||
+        /%%|<!--|`|\[\w+::/u.test(raw),
     };
     let end = raw.length;
-    for (const m of raw.matchAll(fields)) {
+    for (const m of metadata.matchAll(fields)) {
       const mark = m[0].replace("\uFE0F", "");
       const key = labels.get(mark) ?? "priority";
-      const start = m.index;
+      const start = offset + m.index;
       let stop = start + m[0].length;
       if (task.spans[key] || !/\s/.test(raw[start - 1])) task.unsafe = true;
       if (key === "priority") task.priority = marks.indexOf(mark);
@@ -140,10 +199,9 @@ export function parseNote(
       task.spans[key] = { start, end: stop };
       end = Math.min(end, start);
     }
-    const body = raw.slice(offset, end);
-    task.description = body
-      .split(/(?:^|\s)(?=🆔|⛔|🔁|🏁|\^[\w-]+\s*$)/u)[0]
-      .trimEnd();
+    const tail = metadata.search(/(?:^|\s)(?=🆔|⛔|🔁|🏁|\^[\w-]+\s*$)/u);
+    if (tail >= 0) end = Math.min(end, offset + tail);
+    task.description = raw.slice(offset, end).trimEnd();
     if (
       !task.description ||
       task.description.includes("\0") ||

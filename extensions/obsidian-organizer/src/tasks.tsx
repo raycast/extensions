@@ -108,7 +108,6 @@ function taskDetail(row: Row, description: string, summary: string) {
     .join("\n\n");
 }
 
-type Preferences = { vault: string; keyboard?: "space" | "edit" | "toggle" };
 type ReturnState = {
   vault: string;
   filters: Filters;
