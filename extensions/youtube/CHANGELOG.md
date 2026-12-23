@@ -2,7 +2,7 @@
 
 ## [Browser Search Without an API Key] - {PR_MERGE_DATE}
 
-- Search YouTube in your browser with Quick Search, live suggestions and optional local search history.
+- Search YouTube in your browser with Quick Search. Enable live suggestions or local search history separately in preferences.
 - Search selected text directly, with an optional clipboard fallback.
 
 ## [Add Ask AI Raycast Command] - 2026-10-28

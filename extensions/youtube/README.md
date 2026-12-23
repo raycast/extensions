@@ -47,7 +47,7 @@ Raycast extension to search YouTube videos, channels, and more.
 
 **Quick Search** opens a YouTube search in your browser without an API key. Type a query or pass it as an argument or fallback. The first row always searches your text. You can also copy a result’s text or URL, or use its text to refine your search.
 
-As you type, Quick Search sends your query to Google for YouTube suggestions. If the service is unavailable, including on some Macs with Limit IP Address Tracking enabled, you can still open your own search.
+Enable **Show Google Suggestions** in Quick Search preferences to send your query to Google as you type. Suggestions are off by default and use an undocumented Google autocomplete endpoint. If the service is unavailable, including on some Macs with Limit IP Address Tracking enabled, you can still open your own search.
 
 **Search Selected Text** searches the selection in the active app. Enable **Use Clipboard Fallback** in that command’s preferences to use clipboard text when nothing is selected.
 

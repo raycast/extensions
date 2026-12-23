@@ -1,34 +1,49 @@
-import { Action, ActionPanel, Icon, LaunchProps, List, closeMainWindow, confirmAlert, Alert, open } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  getPreferenceValues,
+  Icon,
+  Keyboard,
+  LaunchProps,
+  List,
+  closeMainWindow,
+  confirmAlert,
+  Alert,
+  open,
+} from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
-import { useEffect, useState } from "react";
+import { useRef, useState } from "react";
+import { setTimeout as delay } from "node:timers/promises";
 import { Suggestion, openSearch, readHistory, removeHistory, searchUrl, suggestions } from "./lib/browser-search";
 
 export default function QuickSearch(props: LaunchProps<{ arguments: Arguments.QuickSearch }>) {
   const [text, setText] = useState(props.arguments.query?.trim() || props.fallbackText || "");
   const query = text.trim();
   const { data: history = [], revalidate } = usePromise(readHistory);
-  const [response, setResponse] = useState<{ query: string; items: Suggestion[] }>();
-
-  useEffect(() => {
-    if (!query) return;
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      const items = await suggestions(query, controller.signal).catch(() => []);
-      if (!controller.signal.aborted) setResponse({ query, items });
-    }, 180);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [query]);
+  const { showSuggestions } = getPreferenceValues<Preferences.QuickSearch>();
+  const abortable = useRef<AbortController | null>(null);
+  const { data: response, isLoading } = usePromise(
+    async (query: string) => {
+      const signal = abortable.current?.signal;
+      if (!query || !signal) return;
+      try {
+        await delay(180, undefined, { signal });
+        return { query, items: await suggestions(query, signal) };
+      } catch {
+        // The typed search and history remain available when autocomplete is offline.
+        return { query, items: [] };
+      }
+    },
+    [query],
+    { abortable, execute: showSuggestions },
+  );
 
   async function forget(item?: string) {
     if (
-      !item &&
       !(await confirmAlert({
-        title: "Clear Search History?",
-        message: "Remove all YouTube browser searches saved by this extension.",
-        primaryAction: { title: "Clear", style: Alert.ActionStyle.Destructive },
+        title: item ? "Remove from Search History?" : "Clear Search History?",
+        message: item ?? "Remove all YouTube browser searches saved by this extension.",
+        primaryAction: { title: item ? "Remove" : "Clear", style: Alert.ActionStyle.Destructive },
       }))
     )
       return;
@@ -63,17 +78,20 @@ export default function QuickSearch(props: LaunchProps<{ arguments: Arguments.Qu
                 }
               }}
             />
-            <Action.CopyToClipboard title="Copy URL" content={target} shortcut={{ modifiers: ["cmd"], key: "c" }} />
+            <Action.CopyToClipboard title="Copy URL" content={target} shortcut={Keyboard.Shortcut.Common.Copy} />
             <Action.CopyToClipboard
               title="Copy Text"
               content={text}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+              shortcut={{
+                macOS: { modifiers: ["cmd", "shift"], key: "c" },
+                Windows: { modifiers: ["ctrl", "shift"], key: "c" },
+              }}
             />
             <Action
               title="Use as Search Text"
               icon={Icon.ArrowLeft}
               onAction={() => setText(text)}
-              shortcut={{ modifiers: ["cmd"], key: "e" }}
+              shortcut={{ macOS: { modifiers: ["cmd"], key: "e" }, Windows: { modifiers: ["ctrl"], key: "e" } }}
             />
             {source === "history" && (
               <ActionPanel.Section>
@@ -98,9 +116,10 @@ export default function QuickSearch(props: LaunchProps<{ arguments: Arguments.Qu
   }
 
   const matches = history.filter((item) => item.toLowerCase().includes(query.toLowerCase()));
-  const items = response && response.query === query ? response.items : [];
+  const items = showSuggestions && response && response.query === query ? response.items : [];
   return (
     <List
+      isLoading={showSuggestions && isLoading}
       filtering={false}
       searchText={text}
       onSearchTextChange={setText}
