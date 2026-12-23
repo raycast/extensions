@@ -1,5 +1,5 @@
 import { parseFolderQuery } from "../folder-query";
-import { useState, useCallback, useRef, useEffect } from "react";
+import { useMemo, useState, useCallback, useRef, useEffect } from "react";
 import { showFailureToast } from "@raycast/utils";
 import { getPreferenceValues } from "@raycast/api";
 import { SpotlightSearchResult, SpotlightSearchPreferences } from "../types";
@@ -131,7 +131,7 @@ export function useSearchResults({
     };
   }, []);
 
-  const { term, excludes } = parseFolderQuery(searchText);
+  const { term, excludes } = useMemo(() => parseFolderQuery(searchText), [searchText]);
   return {
     searchText,
     setSearchText,
