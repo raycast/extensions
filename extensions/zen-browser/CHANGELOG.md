@@ -1,6 +1,6 @@
 # Zen Changelog
 
-## [Search Open Tabs on macOS] - {PR-MERGE-DATE}
+## [Search Open Tabs on macOS] - {PR_MERGE_DATE}
 
 - Search tabs by title or URL with Raycast Companion, switch to a matching tab, or search the web using your New Tab preferences.
 
