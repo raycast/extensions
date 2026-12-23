@@ -1,3 +1,4 @@
+import { parseFolderQuery } from "./folder-query";
 import { getPreferenceValues } from "@raycast/api";
 import * as React from "react";
 import spotlight from "./libs/node-spotlight";
@@ -19,10 +20,13 @@ const folderSpotlightSearchAttributes = [
 ];
 
 export async function searchSpotlight(
-  search: string,
+  input: string,
   searchScope: "pinned" | "user" | "all",
   abortable?: React.MutableRefObject<AbortController | null | undefined>,
 ): Promise<SpotlightSearchResult[]> {
+  const { term: search, excludes } = parseFolderQuery(input);
+  if (!search) return [];
+
   log("debug", "searchSpotlight", "Starting search with parameters", {
     search,
     searchScope,
@@ -58,6 +62,7 @@ export async function searchSpotlight(
       );
 
       searchStream.on("data", (result: SpotlightSearchResult) => {
+        if (excludes(result.path)) return;
         if (resultsCount >= maxResults) {
           log("debug", "searchSpotlight", "Max results reached, aborting", {
             maxResults,

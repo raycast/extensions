@@ -9,6 +9,7 @@ A powerful Raycast extension for searching, managing, and organizing folders on 
 - Sort results by last used date for quick access to frequently used folders
 - Filter results by pinned folders, user directory, or entire Mac
 - Support for exact matching using [term] syntax
+- Exclude folders for the current search with `project -path:~/GitHub -path:"~/Old Projects"`. This also excludes their subfolders. Clear the search to remove the filters.
 - Case-sensitive and case-insensitive search options
 - Uses Spotlight for fast search results
 
