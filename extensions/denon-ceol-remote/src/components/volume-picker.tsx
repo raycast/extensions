@@ -13,9 +13,15 @@ import type { useReceiver } from "../lib/use-receiver";
 
 type Receiver = ReturnType<typeof useReceiver>;
 
+export function volumeState({ status, limit, loading, error, run }: Receiver) {
+  return { volume: status?.volume, limit, loading, error, run };
+}
+
+type VolumeState = ReturnType<typeof volumeState>;
+
 // Action.Push keeps its original props. Share Remote's updates and command
 // queue with the pushed picker without starting another receiver connection.
-export function createVolumeStore(initial: Receiver) {
+export function createVolumeStore(initial: VolumeState) {
   let snapshot = initial;
   const listeners = new Set<() => void>();
   return {
@@ -24,16 +30,20 @@ export function createVolumeStore(initial: Receiver) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    update(receiver: Receiver) {
-      snapshot = receiver;
+    update(next: VolumeState) {
+      snapshot = next;
       for (const listener of listeners) listener();
     },
   };
 }
 
 export function useVolumeStore(receiver: Receiver) {
-  const [store] = useState(() => createVolumeStore(receiver));
-  useLayoutEffect(() => store.update(receiver), [store, receiver]);
+  const state = volumeState(receiver);
+  const [store] = useState(() => createVolumeStore(state));
+  const { volume, limit, loading, error, run } = state;
+  useLayoutEffect(() => {
+    store.update({ volume, limit, loading, error, run });
+  }, [store, volume, limit, loading, error, run]);
   return store;
 }
 
@@ -43,14 +53,16 @@ export function RemoteVolumePicker({
   store: ReturnType<typeof createVolumeStore>;
 }) {
   const receiver = useSyncExternalStore(store.subscribe, store.getSnapshot);
-  return <VolumePicker receiver={receiver} />;
+  return <VolumePicker receiver={receiver} navigationTitle="Set Volume" />;
 }
 
 export function VolumePicker({
   receiver,
+  navigationTitle,
   onSuccess,
 }: {
-  receiver: Receiver;
+  receiver: VolumeState;
+  navigationTitle?: string;
   onSuccess?: (volume: number | null) => Promise<void>;
 }) {
   const { pop } = useNavigation();
@@ -58,7 +70,7 @@ export function VolumePicker({
   const [sending, setSending] = useState(false);
   const pending = useRef(false);
   const { limit, loading } = receiver;
-  const current = receiver.status?.volume;
+  const current = receiver.volume;
   const input = search.trim();
 
   function content() {
@@ -154,7 +166,7 @@ export function VolumePicker({
   return (
     <List
       isLoading={sending || loading}
-      navigationTitle={onSuccess ? undefined : "Set Volume"}
+      navigationTitle={navigationTitle}
       filtering={false}
       searchText={search}
       onSearchTextChange={setSearch}

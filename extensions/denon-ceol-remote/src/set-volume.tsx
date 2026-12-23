@@ -8,7 +8,7 @@ import { parseSetVolumeInput } from "./lib/format";
 import { getControlPreferences } from "./lib/preferences";
 
 import { useEffect, useRef, useState } from "react";
-import { VolumePicker } from "./components/volume-picker";
+import { VolumePicker, volumeState } from "./components/volume-picker";
 import { useReceiver } from "./lib/use-receiver";
 
 export default function Command(
@@ -20,7 +20,7 @@ export default function Command(
 }
 
 function CurrentVolume() {
-  const receiver = useReceiver();
+  const receiver = volumeState(useReceiver());
   return <VolumePicker receiver={receiver} onSuccess={closeVolume} />;
 }
 
