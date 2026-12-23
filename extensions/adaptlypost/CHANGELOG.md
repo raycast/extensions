@@ -1,6 +1,6 @@
 # Changelog
 
-## [Show Discord channels] - {PR_MERGE_DATE}
+## [Show Discord channels] - 2026-12-23
 
 - Show Discord channels by name in Create Post and Search Posts.
 
