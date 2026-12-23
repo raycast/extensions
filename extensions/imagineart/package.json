@@ -22,9 +22,9 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.19"
+    "@raycast/api": "^2.18.1"
   },
-  "description": "Generate images and short videos with ImagineArt, then open or copy the finished result.",
+  "description": "Generate images and short videos with ImagineArt, then open or copy the finished result. Both commands require an ImagineArt API key with paid credits.",
   "devDependencies": {
     "@raycast/eslint-config": "2.0.4",
     "@types/node": "^22.13.10",
