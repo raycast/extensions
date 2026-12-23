@@ -1,62 +1,27 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  ActionPanel,
-  List,
   Action,
-  showToast,
-  Toast,
+  ActionPanel,
   clearSearchBar,
   getPreferenceValues,
   Icon,
+  List,
   popToRoot,
+  showToast,
+  Toast,
 } from "@raycast/api";
 import { createDeeplink, DeeplinkType } from "@raycast/utils";
-import { listRunningApps, quitApp, restartApp } from "./apps";
+import { listRunningApps, quitApp, QuitResult, restartApp, RunningApp } from "./apps";
 
-type RunningApp = {
-  name: string;
-  path?: string;
+const QUIT_ALL_ID = "quit-all";
+
+type LaunchContext = { appName: string; appPath?: string; action: string /* quit | restart */ };
+
+type CommandProps = {
+  launchContext?: LaunchContext;
 };
 
-async function quitAppWithToast(app: RunningApp): Promise<boolean> {
-  try {
-    if ((await quitApp(app)) === "timeout") {
-      throw new Error("Application did not quit before the timeout");
-    }
-    showToast({
-      style: Toast.Style.Success,
-      title: `Quit ${app.name}`,
-    });
-    return true;
-  } catch {
-    showToast({
-      style: Toast.Style.Failure,
-      title: `Unable to quit ${app.name}`,
-    });
-    return false;
-  }
-}
-
-async function restartAppWithToast(app: RunningApp): Promise<boolean> {
-  try {
-    if ((await restartApp(app)) === "timeout") {
-      throw new Error("Application did not quit before the timeout");
-    }
-    showToast({
-      style: Toast.Style.Success,
-      title: `Restarted ${app.name}`,
-    });
-    return true;
-  } catch {
-    showToast({
-      style: Toast.Style.Failure,
-      title: `Unable to restart ${app.name}`,
-    });
-    return false;
-  }
-}
-
-function getQuickLinkForApp(app: Required<RunningApp>, action: string): string {
+function getQuickLinkForApp(app: RunningApp, action: "quit" | "restart"): string {
   return createDeeplink({
     type: DeeplinkType.Extension,
     command: "index",
@@ -64,72 +29,207 @@ function getQuickLinkForApp(app: Required<RunningApp>, action: string): string {
   });
 }
 
-type CommandProps = {
-  launchContext?: { appName: string; appPath?: string; action: string /* quit | restart */ };
-};
+function failureMessage(result: QuitResult | undefined): string {
+  return result === "timeout"
+    ? "It is still running. It may be asking you to save or confirm."
+    : "Something went wrong. Try again.";
+}
 
 export default function Command({ launchContext }: CommandProps) {
-  const preferences = getPreferenceValues();
-  const [apps, setApps] = useState<
-    {
-      name: string;
-      path: string;
-    }[]
-  >([]);
+  if (launchContext?.appName && launchContext.action) {
+    return <QuicklinkAction context={launchContext} />;
+  }
+  return <AppList />;
+}
+
+/** Runs a quit or restart quicklink. */
+function QuicklinkAction({ context }: { context: LaunchContext }) {
+  useEffect(() => {
+    const app = { name: context.appName, path: context.appPath };
+    const run = async () => {
+      const action = context.action === "restart" ? restartApp : quitApp;
+      const result = await action(app).catch(() => undefined);
+      await showToast(
+        result === undefined || result === "timeout"
+          ? { style: Toast.Style.Failure, title: `Couldn't ${context.action} ${app.name}` }
+          : { style: Toast.Style.Success, title: `${context.action === "restart" ? "Restarted" : "Quit"} ${app.name}` },
+      );
+    };
+    void run();
+  }, []);
+
+  return <List isLoading />;
+}
+
+function AppList() {
+  const preferences = getPreferenceValues<Preferences.Index>();
+  const [apps, setApps] = useState<RunningApp[]>([]);
+  // Paths removed optimistically while their quit is in flight. Removing a path from this
+  // set puts the row back at its original position.
+  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
   const [isLoading, setIsLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [searchText, setSearchText] = useState("");
+  const selectedIdRef = useRef<string | null>(null);
+  selectedIdRef.current = selectedId;
+
+  const visibleApps = apps.filter((app) => !pending.has(app.path));
+
   useEffect(() => {
-    if (launchContext && launchContext.appName && launchContext.action) {
-      const { appName, appPath, action } = launchContext;
-      const app = { name: appName, path: appPath };
-
-      if (action === "quit") {
-        void quitAppWithToast(app);
-      } else if (action === "restart") {
-        void restartAppWithToast(app);
-      }
-      return;
-    }
-
-    const loadApps = async () => {
+    const load = async () => {
       try {
-        const mappedApps = await listRunningApps();
-
-        const excludedNames = preferences.excludeApplications
-          ? preferences.excludeApplications.split(",").map((name: string) => name.trim().toLowerCase())
-          : [];
-
-        const filteredApps = mappedApps.filter((app) => !excludedNames.includes(app.name.toLowerCase()));
-
-        const uniqueApps: { name: string; path: string }[] = [];
-        const seenPaths = new Set<string>();
-
-        for (const app of filteredApps) {
-          if (!seenPaths.has(app.path)) {
-            seenPaths.add(app.path);
-            uniqueApps.push(app);
-          }
-        }
-
-        setApps(uniqueApps);
-
-        if (uniqueApps && uniqueApps[0]) {
-          setSelectedId(uniqueApps[0].path);
+        const excluded = new Set(
+          (preferences.excludeApplications ?? "")
+            .split(",")
+            .map((name) => name.trim().toLowerCase())
+            .filter(Boolean),
+        );
+        const running = (await listRunningApps()).filter((app) => {
+          const fileName =
+            app.path
+              .split("/")
+              .pop()
+              ?.replace(/\.app$/, "") ?? "";
+          return !excluded.has(app.name.toLowerCase()) && !excluded.has(fileName.toLowerCase());
+        });
+        setApps(running);
+        if (running[0]) {
+          setSelectedId(running[0].path);
         }
       } catch (error) {
-        showToast({
+        await showToast({
           style: Toast.Style.Failure,
-          title: "Unable to load applications",
-          message: error instanceof Error ? error.message : "Unknown error",
+          title: "Couldn't load applications",
+          message: error instanceof Error ? error.message : undefined,
         });
       } finally {
         setIsLoading(false);
       }
     };
-
-    void loadApps();
+    void load();
   }, []);
+
+  /** Hides rows right away and moves the selection off them, to the next row that stays. */
+  function hide(paths: string[]) {
+    const hiding = new Set(paths);
+    const current = selectedIdRef.current;
+    if (current && hiding.has(current)) {
+      const index = visibleApps.findIndex((app) => app.path === current);
+      const remaining = visibleApps.filter((app) => !hiding.has(app.path));
+      const next = visibleApps.slice(index + 1).find((app) => !hiding.has(app.path)) ?? remaining[remaining.length - 1];
+      setSelectedId(next?.path ?? (preferences.showQuitAllApplications ? QUIT_ALL_ID : null));
+    }
+    setPending((prev) => new Set([...prev, ...paths]));
+  }
+
+  /** Ends the optimistic state: quit apps leave the list, failed apps come back. */
+  function settle(quitPaths: string[], failedPaths: string[]) {
+    const quit = new Set(quitPaths);
+    setApps((prev) => prev.filter((app) => !quit.has(app.path)));
+    setPending((prev) => {
+      const next = new Set(prev);
+      for (const path of [...quitPaths, ...failedPaths]) next.delete(path);
+      return next;
+    });
+  }
+
+  async function quit(app: RunningApp, options: { force?: boolean } = {}) {
+    hide([app.path]);
+    if (searchText) {
+      clearSearchBar();
+    }
+
+    let result: QuitResult | undefined;
+    try {
+      result = await quitApp(app, options);
+    } catch {
+      result = undefined;
+    }
+
+    if (result === "quit" || result === "not-running") {
+      settle([app.path], []);
+      await showToast({ style: Toast.Style.Success, title: `Quit ${app.name}` });
+      return;
+    }
+
+    settle([], [app.path]);
+    await showToast({
+      style: Toast.Style.Failure,
+      title: `Couldn't quit ${app.name}`,
+      message: failureMessage(result),
+      primaryAction: options.force
+        ? undefined
+        : {
+            title: "Force Quit",
+            onAction: (toast) => {
+              void toast.hide();
+              void quit(app, { force: true });
+            },
+          },
+    });
+  }
+
+  async function quitAll() {
+    const targets = visibleApps;
+    if (targets.length === 0) {
+      return;
+    }
+    hide(targets.map((app) => app.path));
+    if (searchText) {
+      clearSearchBar();
+    }
+
+    const toast = await showToast({ style: Toast.Style.Animated, title: `Quitting ${targets.length} applications` });
+    const results = await Promise.all(
+      targets.map((app) =>
+        quitApp(app).then(
+          (result) => ({ app, ok: result !== "timeout" }),
+          () => ({ app, ok: false }),
+        ),
+      ),
+    );
+
+    const quit = results.filter((r) => r.ok).map((r) => r.app);
+    const failed = results.filter((r) => !r.ok).map((r) => r.app);
+    settle(
+      quit.map((app) => app.path),
+      failed.map((app) => app.path),
+    );
+
+    if (failed.length === 0) {
+      toast.style = Toast.Style.Success;
+      toast.title = `Quit ${quit.length} applications`;
+      await popToRoot({ clearSearchBar: true });
+    } else {
+      toast.style = Toast.Style.Failure;
+      toast.title = `Couldn't quit ${failed.length} of ${targets.length} applications`;
+      toast.message = failed.map((app) => app.name).join(", ");
+    }
+  }
+
+  async function restart(app: RunningApp) {
+    const toast = await showToast({ style: Toast.Style.Animated, title: `Restarting ${app.name}` });
+    try {
+      const result = await restartApp(app);
+      if (result === "timeout") {
+        toast.style = Toast.Style.Failure;
+        toast.title = `Couldn't restart ${app.name}`;
+        toast.message = failureMessage(result);
+      } else {
+        toast.style = Toast.Style.Success;
+        toast.title = `Restarted ${app.name}`;
+      }
+    } catch {
+      toast.style = Toast.Style.Failure;
+      toast.title = `Couldn't restart ${app.name}`;
+      toast.message = failureMessage(undefined);
+    }
+  }
+
+  // Two running apps can share a name (e.g. a release and a beta build). Show the folder
+  // they run from so the user can tell them apart.
+  const nameCounts = new Map<string, number>();
+  for (const app of visibleApps) nameCounts.set(app.name, (nameCounts.get(app.name) ?? 0) + 1);
 
   return (
     <List
@@ -140,78 +240,46 @@ export default function Command({ launchContext }: CommandProps) {
       onSearchTextChange={setSearchText}
       onSelectionChange={(id) => setSelectedId(id)}
     >
-      {preferences.showQuitAllApplications && (
+      {preferences.showQuitAllApplications && visibleApps.length > 0 && (
         <List.Item
+          id={QUIT_ALL_ID}
           title="Quit All Applications"
           icon={Icon.XMarkCircle}
           actions={
             <ActionPanel>
-              <Action
-                title="Quit All"
-                onAction={async () => {
-                  let remainingApps = [...apps];
-
-                  // Excluded apps were already removed from `apps` at load time (loadApps),
-                  // so every entry here is safe to quit.
-                  for (const app of apps) {
-                    const success = await quitAppWithToast(app);
-
-                    if (success) {
-                      remainingApps = remainingApps.filter((a) => a.path !== app.path);
-                    }
-                  }
-
-                  setApps(remainingApps);
-
-                  if (searchText) {
-                    clearSearchBar();
-                  }
-
-                  if (remainingApps.length == 0) {
-                    popToRoot({ clearSearchBar: true });
-                  }
-                }}
-              />
+              <Action title="Quit All" icon={Icon.XMarkCircle} onAction={quitAll} />
             </ActionPanel>
           }
         />
       )}
-      {apps.map((app) => (
+      {visibleApps.map((app) => (
         <List.Item
-          title={app.name}
           key={app.path}
           id={app.path}
+          title={app.name}
+          subtitle={(nameCounts.get(app.name) ?? 0) > 1 ? app.path.replace(/\/[^/]+$/, "") : undefined}
           icon={{ fileIcon: app.path }}
           actions={
             <ActionPanel>
+              <Action title="Quit" icon={Icon.XMarkCircle} onAction={() => quit(app)} />
+              <Action title="Restart" icon={Icon.RotateClockwise} onAction={() => restart(app)} />
               <Action
-                title="Quit"
-                onAction={async () => {
-                  const success = await quitAppWithToast(app);
-
-                  if (success) {
-                    setApps((prev) => prev.filter((a) => a.path !== app.path));
-                  }
-
-                  if (searchText) {
-                    clearSearchBar();
-                  }
-                }}
+                title="Force Quit"
+                icon={Icon.ExclamationMark}
+                style={Action.Style.Destructive}
+                shortcut={{ modifiers: ["cmd", "opt"], key: "q" }}
+                onAction={() => quit(app, { force: true })}
               />
-              <Action
-                title="Restart"
-                onAction={async () => {
-                  await restartAppWithToast(app);
-                }}
-              />
-              <Action.CreateQuicklink
-                title="Create Quit Quicklink"
-                quicklink={{ link: getQuickLinkForApp(app, "quit"), name: `Quit ${app.name}` }}
-              />
-              <Action.CreateQuicklink
-                title="Create Restart Quicklink"
-                quicklink={{ link: getQuickLinkForApp(app, "restart"), name: `Restart ${app.name}` }}
-              />
+              <ActionPanel.Section>
+                <Action.CreateQuicklink
+                  title="Create Quit Quicklink"
+                  quicklink={{ link: getQuickLinkForApp(app, "quit"), name: `Quit ${app.name}` }}
+                />
+                <Action.CreateQuicklink
+                  title="Create Restart Quicklink"
+                  quicklink={{ link: getQuickLinkForApp(app, "restart"), name: `Restart ${app.name}` }}
+                />
+              </ActionPanel.Section>
             </ActionPanel>
           }
         />
