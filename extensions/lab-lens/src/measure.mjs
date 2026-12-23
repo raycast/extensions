@@ -1,0 +1,33 @@
+export function normalise(input) {
+  return input
+    .replace(/<=/g, "≤")
+    .replace(/>=/g, "≥")
+    .replace(/[ \t]*[:=][ \t]*/g, " ")
+    .replace(/([<>≤≥])\s+(?=[+-]?[\d.])/g, "$1")
+    .replace(/([a-z0-9])([<>≤≥])/gi, "$1 $2")
+    .replace(/\b(\d+)\s+(?:years?|yrs?|y)\b/gi, "$1y");
+}
+export function adultAge(input) {
+  const match = input.match(/(?:^|\s)(\d+)(?:years?|yrs?|y)\b/i);
+  if (!match || +match[1] < 18) return { input };
+  return { age: +match[1], input: input.replace(match[0], " ").trim() };
+}
+export function relation(value, op, cut, inclusive, low) {
+  if (cut == null || value === undefined) return "no";
+  const d = low ? value - cut : cut - value;
+  if (!op) return d < 0 || (d === 0 && inclusive) ? "yes" : "no";
+  const toward = low ? "<≤".includes(op) : ">≥".includes(op);
+  const open = "<>".includes(op);
+  if (toward)
+    return d < 0 || (d === 0 && (inclusive || open)) ? "yes" : "maybe";
+  return d > 0 || (d === 0 && (!inclusive || open)) ? "no" : "maybe";
+}
+export function classify([lo, hi], value, op = "") {
+  if (value === undefined) return null;
+  const below = relation(value, op, lo, false, true);
+  const above = relation(value, op, hi, lo === null, false);
+  if (below === "yes") return "Low";
+  if (above === "yes") return lo === null ? "At or above limit" : "High";
+  if (below === "maybe" || above === "maybe") return "Indeterminate";
+  return lo === null ? "Below limit" : "Within range";
+}
