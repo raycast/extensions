@@ -314,6 +314,7 @@ export function ModelForm({
           taskToken={started.tasktoken}
           noun={job.noun}
           prompt={prompt.trim()}
+          discounted={Number(model.discount) > 0}
         />,
       );
     } catch (error) {

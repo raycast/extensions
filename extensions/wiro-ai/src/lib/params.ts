@@ -9,6 +9,8 @@ export const FILE_TYPES = new Set(["fileinput", "multifileinput", "combinefilein
 const SELECT_TYPES = new Set(["select", "selectwithcover"]);
 const NUMBER_TYPES = new Set(["number", "float", "range"]);
 const TEXT_TYPES = new Set(["text", "textarea"]);
+/** Several values in one text, such as the sizes "1024x1024;1920x1080" of Smart Resize. */
+const LIST_TYPE = "multi-input";
 
 export type MediaKind = "image" | "video" | "audio" | "file";
 
@@ -234,7 +236,7 @@ function toField(item: ToolParameter, advanced: boolean): ModelField | undefined
     };
   }
 
-  if (TEXT_TYPES.has(type)) {
+  if (TEXT_TYPES.has(type) || type === LIST_TYPE) {
     return {
       id: item.id,
       kind: "text",
@@ -243,7 +245,8 @@ function toField(item: ToolParameter, advanced: boolean): ModelField | undefined
       placeholder: item.placeholder?.trim() || title,
       required,
       advanced,
-      defaultValue: "",
+      // A list's default is a setting; the default of a text is a sample.
+      defaultValue: type === LIST_TYPE ? String(item.defaultvalue ?? "") : "",
       options: [],
       integer: false,
       multiline: type === "textarea",

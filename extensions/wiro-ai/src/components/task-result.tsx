@@ -7,6 +7,7 @@ import {
   failureReason,
   formatCost,
   formatSeconds,
+  getModel,
   getTask,
   isFinished,
   isSuccessful,
@@ -22,6 +23,8 @@ import { OutputListItem } from "./output-item";
 
 export const TASK_HISTORY_URL = `${SITE_URL}/panel/task-history`;
 const MAX_POLL_FAILURES = 5;
+/** Reads of a finished task, a second apart, for a charge that is not booked yet. */
+const MAX_CHARGE_READS = 5;
 
 interface TaskResultProps {
   slug: string;
@@ -30,6 +33,8 @@ interface TaskResultProps {
   /** What the task makes, for messages: "image". */
   noun: string;
   prompt?: string;
+  /** Whether the model has a discount, so the charge differs from the list price; looked up when left out. */
+  discounted?: boolean;
   /** A task read earlier, such as a row of Task History. A finished one is not polled. */
   initialTask?: Task;
 }
@@ -53,8 +58,13 @@ function isPermanent(error: unknown): boolean {
   );
 }
 
+async function hasDiscount(slug: string): Promise<boolean> {
+  const model = await getModel(slug, credentials()).catch(() => undefined);
+  return Number(model?.discount) > 0;
+}
+
 /** Follows a task until it ends, then lists what it produced. */
-export function TaskResult({ slug, taskId, taskToken, noun, prompt, initialTask }: TaskResultProps) {
+export function TaskResult({ slug, taskId, taskToken, noun, prompt, discounted, initialTask }: TaskResultProps) {
   const [task, setTask] = useState<Task | undefined>(initialTask);
   const [pollError, setPollError] = useState<Error>();
   const [elapsedMs, setElapsedMs] = useState(0);
@@ -67,6 +77,9 @@ export function TaskResult({ slug, taskId, taskToken, noun, prompt, initialTask 
     const startedAt = Date.now();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let failures = 0;
+    let finished: Task | undefined;
+    let waitsForCharge = discounted;
+    let chargeReads = 0;
     const ticker = setInterval(() => setElapsedMs(Date.now() - startedAt), 1000);
 
     const finish = (current: Task | undefined, error?: Error) => {
@@ -76,7 +89,7 @@ export function TaskResult({ slug, taskId, taskToken, noun, prompt, initialTask 
       if (current && isSuccessful(current)) {
         toast.style = Toast.Style.Success;
         toast.title = `The ${noun} is ready`;
-        toast.message = formatCost(current.totalcost);
+        toast.message = formatCost(current.chargedcost ?? current.totalcost);
       } else {
         toast.style = Toast.Style.Failure;
         toast.title = current?.status === "task_cancel" ? "Task cancelled" : `Could not make the ${noun}`;
@@ -91,12 +104,28 @@ export function TaskResult({ slug, taskId, taskToken, noun, prompt, initialTask 
         failures = 0;
         setTask(current);
         if (isFinished(current)) {
+          finished = current;
+          // Wiro books the charge a moment after the task ends.
+          const booked = !isSuccessful(current) || (current.chargedcost ?? "") !== "";
+          if (!booked && chargeReads < MAX_CHARGE_READS) {
+            waitsForCharge ??= await hasDiscount(slug);
+            if (controller.signal.aborted) return;
+            if (waitsForCharge) {
+              chargeReads += 1;
+              timer = setTimeout(poll, 1000);
+              return;
+            }
+          }
           finish(current);
           return;
         }
         if (toastRef.current) toastRef.current.message = statusLabel(current.status);
       } catch (error) {
         if (controller.signal.aborted) return;
+        if (finished) {
+          finish(finished);
+          return;
+        }
         failures += 1;
         if (isPermanent(error) || failures >= MAX_POLL_FAILURES) {
           const reason = error instanceof Error ? error : new Error(String(error));
@@ -124,7 +153,7 @@ export function TaskResult({ slug, taskId, taskToken, noun, prompt, initialTask 
       clearInterval(ticker);
       if (toastRef.current?.style === Toast.Style.Animated) toastRef.current.hide();
     };
-  }, [taskToken, alreadyDone]);
+  }, [taskToken, alreadyDone, discounted, slug]);
 
   const finished = task !== undefined && isFinished(task);
   const succeeded = task !== undefined && isSuccessful(task);

@@ -1,8 +1,12 @@
 # Wiro AI Changelog
 
-## [Input Images in the Price] - {PR_MERGE_DATE}
+## [Prices That Match the Charge] - {PR_MERGE_DATE}
 
 - On models where each input image adds to the price of every output file, the price line now counts the images you picked and says how much they add
+- Models that make one file for each size, or for each file you pick, show the price of all of them: Smart Resize, Remove Background, the converters
+- Search Models takes a model's discount off its price
+- The result of a model with a discount shows what you were charged, not the list price
+- Smart Resize has a field for its target sizes, so it runs from Run Any Model
 
 ## [Model ID Example] - 2026-12-13
 

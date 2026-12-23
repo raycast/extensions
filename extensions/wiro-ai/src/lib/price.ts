@@ -1,3 +1,4 @@
+import { allParameters, isFileParameter } from "./params";
 import type { PriceEntry, WiroModel } from "./wiro";
 import { formatUsd } from "./wiro";
 
@@ -8,7 +9,7 @@ import { formatUsd } from "./wiro";
 //   settings. When any row counts files (QUANTITY:n), it bills with the valid
 //   row that has the highest total count at or below what the run sends.
 // - The charge per method: per-run is the price, per-output-file the price per
-//   output file (each input image adds the row's priceInput to it),
+//   output file a run makes (each input image adds the row's priceInput to it),
 //   per-input-character per prompt character,
 //   per-input-audio-second and per-input-video-second per second of input audio
 //   or video (each input at most the row's maxSeconds), per-output-video-second
@@ -135,8 +136,8 @@ const IMAGE_FIELDS = ["inputImage", "inputImageUrl", "inputImageMultiple", "inpu
 
 const isBlank = (value: unknown): boolean => value === undefined || value === null || String(value).trim() === "";
 
-/** How many input images a field holds: each entry of a list, each http(s) address of a text with commas, else one. */
-function imagesIn(value: unknown): number {
+/** How many input files a field holds: each entry of a list, each http(s) address of a text with commas, else one. */
+function filesIn(value: unknown): number {
   if (Array.isArray(value)) return value.filter((entry) => !isBlank(entry)).length;
   if (isBlank(value)) return 0;
   const parts = String(value)
@@ -145,7 +146,16 @@ function imagesIn(value: unknown): number {
   return parts.every((part) => /^\s*https?:\/\//i.test(part)) ? parts.length : 1;
 }
 
-function countParam(params: Record<string, unknown>): number {
+// What two models leave out of a run. Kandinsky ImageSR 2.0 takes this many images at each maximum size, and Wan 2.7
+// Image makes at most 4 images while enableSequential is off.
+const IMAGES_TAKEN: Record<string, number> = { "2K": 100, "4K": 40, "8K": 8 };
+const SEPARATE_IMAGES = 4;
+
+/**
+ * How many output files a run makes: the count setting, else one for each size in targetSizes, else one for each input
+ * file on a model without a prompt, such as a converter, else one.
+ */
+function outputCount(model: Pick<WiroModel, "parameters">, params: Record<string, unknown>): number {
   for (const key of [
     "samples",
     "n",
@@ -160,9 +170,17 @@ function countParam(params: Record<string, unknown>): number {
     "numberOfVideos",
   ]) {
     const value = Number(params[key]);
-    if (Number.isFinite(value) && value > 0) return Math.max(1, Math.floor(value));
+    if (!Number.isFinite(value) || value <= 0) continue;
+    const separate = !isBlank(params.enableSequential) && String(params.enableSequential) !== "true";
+    return Math.max(1, Math.min(Math.floor(value), separate ? SEPARATE_IMAGES : value));
   }
-  return 1;
+  const sizes = Array.isArray(params.targetSizes) ? params.targetSizes : String(params.targetSizes ?? "").split(/[;,]/);
+  const listed = sizes.filter((size) => !isBlank(size)).length;
+  if (listed > 0) return listed;
+  const items = allParameters(model);
+  if (items.some((item) => item.id === "prompt")) return 1;
+  const files = items.filter(isFileParameter).reduce((total, item) => total + filesIn(params[item.id]), 0);
+  return Math.max(1, Math.min(files, IMAGES_TAKEN[String(params.maxSize)] ?? files));
 }
 
 function durationParam(params: Record<string, unknown>): number | undefined {
@@ -195,7 +213,12 @@ function runTimeQuote(model: Pick<WiroModel, "approximatelycost" | "cps">, scale
   return { approximate: true, label: "by run time", note: RUN_TIME };
 }
 
-function rowQuote(row: Row, params: Record<string, unknown>, context: QuoteContext): PriceQuote {
+function rowQuote(
+  row: Row,
+  model: Pick<WiroModel, "parameters">,
+  params: Record<string, unknown>,
+  context: QuoteContext,
+): PriceQuote {
   const price = row.price;
   const say = (sentence: string): string => row.note ?? sentence;
 
@@ -204,8 +227,8 @@ function rowQuote(row: Row, params: Record<string, unknown>, context: QuoteConte
       if (price === 0) return { amount: 0, approximate: false, label: "Free", note: say("Free to run right now.") };
       return { amount: price, approximate: false, label: formatUsd(price), note: say(`${formatUsd(price)} per run.`) };
     case "per-output-file": {
-      const count = countParam(params);
-      const images = IMAGE_FIELDS.reduce((total, field) => total + imagesIn(params[field]), 0);
+      const count = outputCount(model, params);
+      const images = IMAGE_FIELDS.reduce((total, field) => total + filesIn(params[field]), 0);
       const each = price + images * (row.priceInput ?? 0);
       const inputImages = inputImageText(row.priceInput ?? 0, images, count);
       if (each === 0) {
@@ -333,46 +356,74 @@ function scaleRow(row: Row, scale: number): Row {
   };
 }
 
+/** The model's discount in percent, or undefined when it has none. */
+function discountOf(model: Pick<WiroModel, "discount">): number | undefined {
+  const percent = positive(model.discount);
+  return percent !== undefined && percent <= 100 ? percent : undefined;
+}
+
+const offText = (percent: number): string => `(${Math.round(percent)}% off)`;
+
 /** The price of a run with these parameters, after the caller's discount when Tool/Detail sent one. */
 export function quote(
-  model: Pick<WiroModel, "dynamicprice" | "approximatelycost" | "cps" | "discount">,
+  model: Pick<WiroModel, "dynamicprice" | "approximatelycost" | "cps" | "discount" | "parameters">,
   params: Record<string, unknown>,
   context: QuoteContext = {},
 ): PriceQuote {
-  const percent = positive(model.discount);
-  const scale = percent !== undefined && percent <= 100 ? 1 - percent / 100 : 1;
+  const percent = discountOf(model);
+  // Nothing is charged after a 100% discount, however the model is priced.
+  if (percent === 100) {
+    return { amount: 0, approximate: false, label: "Free", note: "Free to run right now.", discountPercent: percent };
+  }
+  const scale = 1 - (percent ?? 0) / 100;
   const rows = priceRows(model);
   let result: PriceQuote;
   if (rows.length === 0) {
     result = runTimeQuote(model, scale);
   } else {
     const row = matchingRow(rows, params);
-    result = row ? rowQuote(scaleRow(row, scale), params, context) : runTimeQuote(model, scale);
+    result = row ? rowQuote(scaleRow(row, scale), model, params, context) : runTimeQuote(model, scale);
   }
-  return scale === 1 ? result : { ...result, discountPercent: percent };
+  return percent === undefined ? result : { ...result, discountPercent: percent };
 }
 
 /** The price a form shows before a run, with what the input images add to it. */
 export function priceLine(price: PriceQuote): string {
-  const line = price.discountPercent ? `${price.label} (${Math.round(price.discountPercent)}% off)` : price.label;
+  const line = price.discountPercent ? `${price.label} ${offText(price.discountPercent)}` : price.label;
   return price.inputImages ? `${line}. ${price.inputImages}` : line;
 }
 
-/** The lowest fixed price in a model's price list, for the search list. */
-export function startingPrice(model: Pick<WiroModel, "dynamicprice">): { amount: number; method: string } | undefined {
+/** The lowest fixed price in a model's price list after its discount, for the search list. */
+export function startingPrice(
+  model: Pick<WiroModel, "dynamicprice" | "discount">,
+): { amount: number; method: string } | undefined {
+  const scale = 1 - (discountOf(model) ?? 0) / 100;
   let lowest: { amount: number; method: string } | undefined;
   for (const row of priceRows(model)) {
     if ((row.priceMethod !== "per-run" && row.priceMethod !== "per-output-file") || row.price <= 0) continue;
-    if (!lowest || row.price < lowest.amount) lowest = { amount: row.price, method: row.priceMethod };
+    const amount = row.price * scale;
+    if (!lowest || amount < lowest.amount) lowest = { amount, method: row.priceMethod };
   }
   return lowest;
 }
 
-/** "From $0.035 per output file", for model details. */
-export function startingPriceText(model: Pick<WiroModel, "dynamicprice" | "approximatelycost">): string | undefined {
+/** The search list's price, after the model's discount: "from $0.035", "Free". */
+export function shortStartingPrice(model: Pick<WiroModel, "dynamicprice" | "discount">): string | undefined {
+  if (discountOf(model) === 100) return "Free";
+  const lowest = startingPrice(model);
+  return lowest && `from ${formatUsd(lowest.amount)}`;
+}
+
+/** "From $0.035 per output file", "From $0.06 per run (60% off)", for model details. */
+export function startingPriceText(
+  model: Pick<WiroModel, "dynamicprice" | "approximatelycost" | "discount">,
+): string | undefined {
+  const percent = discountOf(model);
+  const off = percent === undefined ? "" : ` ${offText(percent)}`;
+  if (percent === 100) return `Free${off}`;
   const lowest = startingPrice(model);
   if (lowest)
-    return `From ${formatUsd(lowest.amount)} per ${lowest.method === "per-output-file" ? "output file" : "run"}`;
+    return `From ${formatUsd(lowest.amount)} per ${lowest.method === "per-output-file" ? "output file" : "run"}${off}`;
   const estimate = positive(model.approximatelycost);
-  return estimate !== undefined ? `About ${formatUsd(estimate)} per run` : undefined;
+  return estimate === undefined ? undefined : `About ${formatUsd(estimate * (1 - (percent ?? 0) / 100))} per run${off}`;
 }

@@ -15,8 +15,8 @@ import {
   type Job,
 } from "./lib/catalog";
 import { isListedModel } from "./lib/params";
-import { startingPrice, startingPriceText } from "./lib/price";
-import { formatUsd, listModels, modelPageUrl, modelSlug, type WiroModel } from "./lib/wiro";
+import { shortStartingPrice, startingPriceText } from "./lib/price";
+import { listModels, modelPageUrl, modelSlug, type WiroModel } from "./lib/wiro";
 
 const PAGE_SIZE = 30;
 
@@ -187,7 +187,7 @@ export default function SearchModels() {
         const categories = model.categories ?? [];
         const suggested = suggestedForm(categories);
         const onGateway = categories.includes("llm-tool-call");
-        const lowest = startingPrice(model)?.amount;
+        const price = shortStartingPrice(model);
         const firstLabel = categoryLabels(model)[0];
         return (
           <List.Item
@@ -200,10 +200,7 @@ export default function SearchModels() {
             accessories={
               showingDetail
                 ? undefined
-                : [
-                    ...(firstLabel ? [{ tag: firstLabel }] : []),
-                    ...(lowest !== undefined ? [{ text: `from ${formatUsd(lowest)}` }] : []),
-                  ]
+                : [...(firstLabel ? [{ tag: firstLabel }] : []), ...(price ? [{ text: price }] : [])]
             }
             detail={<ModelDetail model={model} />}
             actions={
