@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "formula-analyst",
   "title": "Formula Analyst",
-  "description": "Race predictions, title chances, tire wear and strategy checks from backtested models, each with its measured error.",
+  "description": "See Formula 1 race predictions, title chances, tire loss and strategy checks from backtested models, each with its measured error.",
   "icon": "icon.png",
   "author": "ohkazakh",
   "platforms": [
@@ -20,6 +20,7 @@
       "description": "Where the Formula Analyst JSON files are served from",
       "type": "textfield",
       "required": false,
+      "placeholder": "https://example.com/v1",
       "default": "https://ohkazakh.github.io/formula-analyst/v1"
     }
   ],

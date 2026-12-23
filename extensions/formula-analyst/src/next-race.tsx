@@ -1,6 +1,14 @@
-import { Icon, LaunchType, MenuBarExtra, launchCommand } from "@raycast/api";
+import { Icon, LaunchType, MenuBarExtra, launchCommand, showHUD } from "@raycast/api";
 import { Index, Prediction, useAnswer } from "./api";
 import { findNext, raceDay } from "./races";
+
+async function openRacePrediction() {
+  try {
+    await launchCommand({ name: "race-prediction", type: LaunchType.UserInitiated });
+  } catch {
+    await showHUD("Couldn't open Race Prediction. Check that it's enabled in Raycast's settings.");
+  }
+}
 
 export default function Command() {
   const index = useAnswer<Index>("index.json");
@@ -33,11 +41,7 @@ export default function Command() {
         <MenuBarExtra.Item title={error ? "Couldn't load the data" : "No upcoming race yet"} />
       )}
       <MenuBarExtra.Section>
-        <MenuBarExtra.Item
-          title="Open Race Prediction"
-          icon={Icon.List}
-          onAction={() => launchCommand({ name: "race-prediction", type: LaunchType.UserInitiated })}
-        />
+        <MenuBarExtra.Item title="Open Race Prediction" icon={Icon.List} onAction={openRacePrediction} />
       </MenuBarExtra.Section>
     </MenuBarExtra>
   );
