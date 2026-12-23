@@ -37,9 +37,16 @@ export default function Command() {
 
   async function hide() {
     cache.set(HIDDEN_KEY, "true");
+    try {
+      // Refresh the command in the background so Raycast drops the item right away.
+      await launchCommand({ name: "menu-bar", type: LaunchType.Background });
+    } catch (error) {
+      cache.remove(HIDDEN_KEY);
+      const reason = error instanceof Error ? error.message : String(error);
+      await showHUD(`Could not remove the Roman date from the menu bar: ${reason}`);
+      return;
+    }
     setHidden(true);
-    // Refresh the command in the background so Raycast drops the item right away.
-    await launchCommand({ name: "menu-bar", type: LaunchType.Background }).catch(() => undefined);
     await showHUD("Roman date removed from the menu bar. Run “Roman Date in Menu Bar” to show it again.");
   }
 
