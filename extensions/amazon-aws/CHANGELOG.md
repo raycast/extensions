@@ -1,12 +1,12 @@
 # Amazon AWS Changelog
 
-## [Add Windows Support] - {PR_MERGE_DATE}
+## [Add Windows Support] - 2026-12-22
 
 - Add Windows to supported platforms.
 - Update all shortcuts to be Windows compatible.
 - Add `Open in Session Manager` command to EC2 instance actions.
 
-## [Fix AWS command startup] - {PR_MERGE_DATE}
+## [Fix AWS command startup] - 2026-12-22
 
 - Rebuild with the updated Raycast CLI to fix AWS commands failing to start because of shared AWS SDK dependencies.
 
