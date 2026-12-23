@@ -1,13 +1,6 @@
 import type { Settings, Status } from "./vault.ts";
 
-export const priorities = [
-  "Highest",
-  "High",
-  "Medium",
-  "Normal",
-  "Low",
-  "Lowest",
-] as const;
+export const priorities = ["Highest", "High", "Medium", "Normal", "Low", "Lowest"] as const;
 export const marks = ["🔺", "⏫", "🔼", "", "🔽", "⏬"];
 export const dateMarks = {
   due: "📅",
@@ -76,12 +69,7 @@ export function outsideLinks(text: string) {
         else if (delimiter) {
           if (char === delimiter) delimiter = "";
         } else if (open === "(" && char === "<") delimiter = ">";
-        else if (
-          open === "(" &&
-          (char === '"' || char === "'") &&
-          /\s/.test(text[i - 1])
-        )
-          delimiter = char;
+        else if (open === "(" && (char === '"' || char === "'") && /\s/.test(text[i - 1])) delimiter = char;
         else if (char === open) depth++;
         else if (char === close) depth--;
       }
@@ -95,18 +83,11 @@ export function outsideLinks(text: string) {
   return masked + text.slice(start);
 }
 const fields = /(?:📅|📆|🗓|⏳|🛫|✅|❌|➕|🔺|⏫|🔼|🔽|⏬)\uFE0F?/gu;
-const labels = new Map(
-  Object.entries(dateMarks).map(([k, v]) => [v, k as DateField]),
-);
+const labels = new Map(Object.entries(dateMarks).map(([k, v]) => [v, k as DateField]));
 labels.set("📆", "due");
 labels.set("🗓", "due");
 
-export function parseNote(
-  path: string,
-  version: string,
-  text: string,
-  config: Settings,
-): Task[] {
+export function parseNote(path: string, version: string, text: string, config: Settings): Task[] {
   const tasks: Task[] = [];
   let fence = "",
     comment = "",
@@ -126,11 +107,7 @@ export function parseNote(
       continue;
     }
     if (fence) {
-      if (
-        trimmed.length >= fence.length &&
-        trimmed === fence[0].repeat(trimmed.length)
-      )
-        fence = "";
+      if (trimmed.length >= fence.length && trimmed === fence[0].repeat(trimmed.length)) fence = "";
       continue;
     }
     const list = listMarker.exec(content);
@@ -145,8 +122,7 @@ export function parseNote(
     const hidden = Boolean(comment);
     for (const token of raw.matchAll(/%%|<!--|-->/g)) {
       if (comment === token[0]) comment = "";
-      else if (!comment && token[0] !== "-->")
-        comment = token[0] === "%%" ? "%%" : "-->";
+      else if (!comment && token[0] !== "-->") comment = token[0] === "%%" ? "%%" : "-->";
     }
     if (hidden || !list) continue;
     const match = checkbox.exec(item);

@@ -109,8 +109,7 @@ export function startSession(
         if (event === "rename" && path && notePath(path)) {
           full = true;
           schedule(path);
-        } else if (event === "rename" || !path || path === settingsPath)
-          schedule();
+        } else if (event === "rename" || !path || path === settingsPath) schedule();
         else if (notePath(path)) schedule(path);
       });
       watcher.on("error", () => {
@@ -143,10 +142,7 @@ export function startSession(
         const tree = rebuild ? await scan(root, signal) : { paths, skipped };
         const result = await loadNotes(root, tree.paths, signal, {
           config,
-          reuse:
-            rebuild && !force && !changedSettings
-              ? { notes, stamps }
-              : undefined,
+          reuse: rebuild && !force && !changedSettings ? { notes, stamps } : undefined,
         });
         if (signal.aborted) return;
         revision = config.revision;

@@ -69,11 +69,8 @@ function accessories(row: Row): List.Item.Accessory[] {
       text: row.task.raw.includes("🔁") ? "Recurring" : "Obsidian",
       tooltip: "Edit this task in Obsidian",
     });
-  if (row.task.priority !== 3)
-    items.push({ text: priorities[row.task.priority], tooltip: "Priority" });
-  const date = row.date
-    ? `${row.overdue ? "Overdue" : row.label} · ${row.date}`
-    : "No date";
+  if (row.task.priority !== 3) items.push({ text: priorities[row.task.priority], tooltip: "Priority" });
+  const date = row.date ? `${row.overdue ? "Overdue" : row.label} · ${row.date}` : "No date";
   if (row.overdue) items.push({ tag: { value: date, color: Color.Red } });
   else items.push({ text: date });
   return items;
@@ -88,19 +85,14 @@ const statusIcons = {
 
 function taskDetail(row: Row, description: string, summary: string) {
   const { task } = row;
-  const date = row.date
-    ? `${row.overdue ? "Overdue" : row.label} · ${row.date}`
-    : "No date";
+  const date = row.date ? `${row.overdue ? "Overdue" : row.label} · ${row.date}` : "No date";
   const status = task.status === "IN_PROGRESS" ? "In progress" : row.state;
   return [
     description || "Untitled task",
     "---",
     `**${date}**`,
     `${status} · ${priorities[task.priority]} priority`,
-    task.unsafe &&
-      (task.raw.includes("🔁")
-        ? "Recurring · Edit in Obsidian"
-        : "Edit in Obsidian"),
+    task.unsafe && (task.raw.includes("🔁") ? "Recurring · Edit in Obsidian" : "Edit in Obsidian"),
     `**Note** · ${literal(task.path)} · Line ${task.line + 1}`,
     summary,
   ]
@@ -124,8 +116,7 @@ const ids = new WeakMap<Task, string>();
 function rowId(task: Task) {
   const known = ids.get(task);
   if (known) return known;
-  const hash = (parts: unknown[]) =>
-    createHash("sha256").update(JSON.stringify(parts)).digest("hex");
+  const hash = (parts: unknown[]) => createHash("sha256").update(JSON.stringify(parts)).digest("hex");
   const content = hash([task.path, task.raw]);
   const id = content + hash([content, task.line]);
   ids.set(task, id);
@@ -144,11 +135,7 @@ function locate(rows: Row[], selection?: string) {
   }
   return candidate;
 }
-function Browser({
-  vault: folder,
-  keyboard = "space",
-  resume,
-}: Preferences & { resume: ReturnState }) {
+function Browser({ vault: folder, keyboard = "space", resume }: Preferences & { resume: ReturnState }) {
   const { snapshot, today, session } = useVault(folder);
   const { push } = useNavigation();
   const [query, setQuery] = useState(resume.query);
@@ -183,16 +170,10 @@ function Browser({
   const [details, setDetails] = useState(resume.details ?? true);
   const selected = useRef<string | null>(null);
   const lastSpace = useRef(0);
-  const rows = useMemo(
-    () => results(snapshot?.tasks ?? [], filters, query, today),
-    [snapshot, filters, query, today],
-  );
+  const rows = useMemo(() => results(snapshot?.tasks ?? [], filters, query, today), [snapshot, filters, query, today]);
   const index = useMemo(() => locate(rows, focus), [rows, focus]);
   const focused = index >= 0 ? rowId(rows[index].task) : undefined;
-  const { items, page, pages, total } = paginate(
-    rows,
-    focused ? Math.floor(index / pageSize) + 1 : requested,
-  );
+  const { items, page, pages, total } = paginate(rows, focused ? Math.floor(index / pageSize) + 1 : requested);
   function clearFocus() {
     selected.current = null;
     resume.selection = undefined;
@@ -222,30 +203,13 @@ function Browser({
       resume.saved = false;
       void showToast({ style: Toast.Style.Success, title: "Task saved" });
     }
-  }, [
-    page,
-    requested,
-    snapshot,
-    resume,
-    ready,
-    folder,
-    filters,
-    focus,
-    focused,
-  ]);
-  const canWrite =
-    snapshot && !snapshot.unsafe && writable(folder, snapshot.root);
+  }, [page, requested, snapshot, resume, ready, folder, filters, focus, focused]);
+  const canWrite = snapshot && !snapshot.unsafe && writable(folder, snapshot.root);
   function editTask(task: Task) {
     const id = rowId(task);
     select(id);
     rememberList();
-    push(
-      <EditForm
-        task={task}
-        save={(edit) => save(task, edit)}
-        openNote={() => openNote(task)}
-      />,
-    );
+    push(<EditForm task={task} save={(edit) => save(task, edit)} openNote={() => openNote(task)} />);
   }
   const mode = canWrite ? "" : " · Read-only";
   const warning = snapshot?.skipped ? ` · ${snapshot.skipped} skipped` : "";
@@ -254,42 +218,23 @@ function Browser({
     if (text === currentSearch.current) return;
     currentSearch.current = text;
     resume.query = text;
-    if (resume.page !== 1 || resume.selection)
-      void saveView(folder, filters, 1);
+    if (resume.page !== 1 || resume.selection) void saveView(folder, filters, 1);
     clearFocus();
     resume.page = 1;
     setQuery(text);
     setPage((p) => pageForChange(p, "filter"));
   }
   async function toggleBySpace(task: Task) {
-    if (
-      currentSearch.current ||
-      keyboard !== "space" ||
-      saving ||
-      !canWrite ||
-      task.unsafe
-    )
-      return;
+    if (currentSearch.current || keyboard !== "space" || saving || !canWrite || task.unsafe) return;
     const now = Date.now();
     const repeated = now - lastSpace.current < 450;
     lastSpace.current = now;
-    if (!repeated)
-      await save(
-        task,
-        task.status === "DONE" || task.status === "CANCELLED"
-          ? "reopen"
-          : "complete",
-      );
+    if (!repeated) await save(task, task.status === "DONE" || task.status === "CANCELLED" ? "reopen" : "complete");
   }
   // Capture the selected row before clearing a Space sent to the search
   // field. Clearing the search can reset the selection.
   async function searchChanged(text: string) {
-    if (
-      keyboard !== "space" ||
-      text !== " " ||
-      currentSearch.current !== "" ||
-      !canWrite
-    ) {
+    if (keyboard !== "space" || text !== " " || currentSearch.current !== "" || !canWrite) {
       setSearch(text);
       return;
     }
@@ -355,17 +300,13 @@ function Browser({
   function changePeriod(value: string) {
     // Do not reset the page when the dropdown repeats its current value.
     if (value === filters.period) return;
-    if (value === "Custom Range")
-      filterForm({ ...filters, period: "Custom Range" });
+    if (value === "Custom Range") filterForm({ ...filters, period: "Custom Range" });
     else apply({ ...filters, period: value as Period });
   }
   async function openNote(task: Task) {
     try {
       const root = await vaultRoot(folder);
-      if (
-        root !== snapshot?.root ||
-        getPreferenceValues<Preferences>().vault !== folder
-      )
+      if (root !== snapshot?.root || getPreferenceValues<Preferences>().vault !== folder)
         throw new Error("Vault changed.");
       const file = await checkedPath(root, task.path);
       // File opening also works for a sample folder outside registered vaults.
@@ -407,10 +348,7 @@ function Browser({
       await session.current?.refresh();
       await showToast({
         style: Toast.Style.Failure,
-        title:
-          error instanceof EditError
-            ? error.message
-            : "Review the note before retrying.",
+        title: error instanceof EditError ? error.message : "Review the note before retrying.",
       });
       return false;
     } finally {
@@ -445,11 +383,7 @@ function Browser({
     return (
       <ActionPanel>
         {task && (
-          <ActionPanel.Section
-            title={
-              task.unsafe ? "Requires Obsidian · No changes applied" : undefined
-            }
-          >
+          <ActionPanel.Section title={task.unsafe ? "Requires Obsidian · No changes applied" : undefined}>
             {toggleFirst ? toggle : edit}
             {toggleFirst ? edit : toggle}
             {editable && keyboard === "space" && !query && (
@@ -514,11 +448,7 @@ function Browser({
             }
             onAction={() => session.current?.refresh()}
           />
-          <Action
-            title="Vault and Shortcut Preferences"
-            icon={Icon.Gear}
-            onAction={openExtensionPreferences}
-          />
+          <Action title="Vault and Shortcut Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
         </ActionPanel.Section>
       </ActionPanel>
     );
@@ -545,19 +475,12 @@ function Browser({
       searchBarPlaceholder="Search task content…"
       actions={actions()}
       searchBarAccessory={
-        <List.Dropdown
-          tooltip="Period"
-          storeValue={false}
-          value={filters.period}
-          onChange={changePeriod}
-        >
+        <List.Dropdown tooltip="Period" storeValue={false} value={filters.period} onChange={changePeriod}>
           {/* Raycast can emit the first item on mount even with a controlled
               value. Keep that event from resetting the restored period. */}
-          {[filters.period, ...periods.filter((p) => p !== filters.period)].map(
-            (p) => (
-              <List.Dropdown.Item key={p} value={p} title={p} />
-            ),
-          )}
+          {[filters.period, ...periods.filter((p) => p !== filters.period)].map((p) => (
+            <List.Dropdown.Item key={p} value={p} title={p} />
+          ))}
         </List.Dropdown>
       }
     >
@@ -573,13 +496,7 @@ function Browser({
                 id={id}
                 title={view.plain || "Untitled task"}
                 icon={statusIcons[task.status]}
-                detail={
-                  details ? (
-                    <List.Item.Detail
-                      markdown={taskDetail(r, view.markdown, summary)}
-                    />
-                  ) : undefined
-                }
+                detail={details ? <List.Item.Detail markdown={taskDetail(r, view.markdown, summary)} /> : undefined}
                 subtitle={
                   details
                     ? undefined
@@ -597,13 +514,7 @@ function Browser({
       ) : (
         <List.EmptyView
           icon={snapshot?.offline ? Icon.Warning : Icon.MagnifyingGlass}
-          title={
-            !snapshot
-              ? "Reading vault…"
-              : snapshot.offline
-                ? "Vault unavailable"
-                : "No matching tasks"
-          }
+          title={!snapshot ? "Reading vault…" : snapshot.offline ? "Vault unavailable" : "No matching tasks"}
           description={
             snapshot?.offline
               ? "Check permissions or reconnect the volume. Use Actions to refresh or choose a folder."
@@ -623,7 +534,5 @@ export default function Tasks(launch: object) {
     resume = { vault, query: "", filters: defaults, page: 1 };
     navigation.set(launch, resume);
   }
-  return (
-    <Browser key={vault} vault={vault} keyboard={keyboard} resume={resume} />
-  );
+  return <Browser key={vault} vault={vault} keyboard={keyboard} resume={resume} />;
 }

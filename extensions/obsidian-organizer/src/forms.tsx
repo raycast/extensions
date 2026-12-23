@@ -19,13 +19,7 @@ class CalendarDate extends Date {
     return super.toISOString().replace(/\.000Z$/, "Z");
   }
 }
-function calendar(
-  id: string,
-  title: string,
-  value?: string,
-  error?: string,
-  onChange?: (date: Date | null) => void,
-) {
+function calendar(id: string, title: string, value?: string, error?: string, onChange?: (date: Date | null) => void) {
   const date = asDate(value);
   const initial = date ? new CalendarDate(date.getTime()) : null;
   return (
@@ -46,13 +40,7 @@ type Values = {
   from?: Date;
   to?: Date;
 };
-export function FilterForm({
-  initial,
-  apply,
-}: {
-  initial: Filters;
-  apply: (f: Filters) => void;
-}) {
+export function FilterForm({ initial, apply }: { initial: Filters; apply: (f: Filters) => void }) {
   const { pop } = useNavigation();
   const [period, setPeriod] = useState(initial.period);
   const [status, setStatus] = useState(initial.status);
@@ -66,14 +54,8 @@ export function FilterForm({
     };
   }
   function submit(values: Values) {
-    const from =
-      values.from && Number.isFinite(+values.from)
-        ? localDate(values.from)
-        : undefined;
-    const to =
-      values.to && Number.isFinite(+values.to)
-        ? localDate(values.to)
-        : undefined;
+    const from = values.from && Number.isFinite(+values.from) ? localDate(values.from) : undefined;
+    const to = values.to && Number.isFinite(+values.to) ? localDate(values.to) : undefined;
     if (period === "Custom Range" && (!from || !to || from > to)) {
       setError("Select both dates, with From on or before To.");
       return;
@@ -113,10 +95,8 @@ export function FilterForm({
           <Form.Dropdown.Item key={s} value={s} title={s} />
         ))}
       </Form.Dropdown>
-      {period === "Custom Range" &&
-        calendar("from", "From", fromDate, undefined, changeDate(setFrom))}
-      {period === "Custom Range" &&
-        calendar("to", "To", toDate, error, changeDate(setTo))}
+      {period === "Custom Range" && calendar("from", "From", fromDate, undefined, changeDate(setFrom))}
+      {period === "Custom Range" && calendar("to", "To", toDate, error, changeDate(setTo))}
       <Form.Description text="Open tasks use due, scheduled or start dates. Closed and canceled tasks use their respective end dates. Note date is a fallback, never a deadline." />
     </Form>
   );
@@ -145,8 +125,7 @@ export function EditForm({
   const changes = useRef<Pick<Changes, CalendarKey>>({});
   const [dates, setDates] = useState(changes.current);
   function dateField(key: CalendarKey, title: string) {
-    const value =
-      dates[key] === undefined ? task.dates[key] : (dates[key] ?? undefined);
+    const value = dates[key] === undefined ? task.dates[key] : (dates[key] ?? undefined);
     const invalid = value !== undefined && !validDate(value);
     return calendar(
       key,
@@ -163,9 +142,7 @@ export function EditForm({
     );
   }
   function calendarDay(date: Date) {
-    return date instanceof Date && Number.isFinite(+date)
-      ? localDate(date)
-      : "";
+    return date instanceof Date && Number.isFinite(+date) ? localDate(date) : "";
   }
   async function submit(values: Fields) {
     if (submitting.current) return;
@@ -185,8 +162,7 @@ export function EditForm({
     for (const key of ["due", "scheduled", "start"] as const) {
       // A null submission alone is not evidence of an explicit clear.
       const submitted = values[key];
-      if (edit[key] === undefined && submitted != null)
-        edit[key] = calendarDay(submitted);
+      if (edit[key] === undefined && submitted != null) edit[key] = calendarDay(submitted);
       const day = edit[key];
       if (day != null && !validDate(day)) {
         changes.current = { ...changes.current, [key]: "" };
@@ -229,13 +205,7 @@ export function EditForm({
         error={error}
         onChange={error ? () => setError(undefined) : undefined}
       />
-      <Form.Dropdown
-        id="priority"
-        title="Priority"
-        storeValue={false}
-        value={priority}
-        onChange={setPriority}
-      >
+      <Form.Dropdown id="priority" title="Priority" storeValue={false} value={priority} onChange={setPriority}>
         {priorities.map((p, i) => (
           <Form.Dropdown.Item key={p} value={String(i)} title={p} />
         ))}

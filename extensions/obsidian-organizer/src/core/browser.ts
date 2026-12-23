@@ -37,8 +37,7 @@ export function periodRange(filters: Filters, today: string) {
   const { period, from, to } = filters;
   if (period === "All Dates" || period === "No Date") return null;
   if (period === "Custom Range") {
-    if (!from || !to || !validDate(from) || !validDate(to) || from > to)
-      throw new Error("Select a valid date range.");
+    if (!from || !to || !validDate(from) || !validDate(to) || from > to) throw new Error("Select a valid date range.");
     return [from, to];
   }
   if (period === "Today") return [today, today];
@@ -65,22 +64,14 @@ export function filterSummary(filters: Filters, today: string) {
   const formatter = new Intl.DateTimeFormat("en-US", {
     month: "short",
     day: "numeric",
-    year:
-      from.slice(0, 4) !== today.slice(0, 4) ||
-      to.slice(0, 4) !== today.slice(0, 4)
-        ? "numeric"
-        : undefined,
+    year: from.slice(0, 4) !== today.slice(0, 4) || to.slice(0, 4) !== today.slice(0, 4) ? "numeric" : undefined,
   });
-  const dates = formatter
-    .formatRange(asDate(from)!, asDate(to)!)
-    .replace(/\s*–\s*/g, "–");
+  const dates = formatter.formatRange(asDate(from)!, asDate(to)!).replace(/\s*–\s*/g, "–");
   return `${label} (${dates})`;
 }
 
 export function noteDate(path: string) {
-  const found = [
-    ...basename(path).matchAll(/(?<!\d)(\d{4})([-._]?)(\d{2})\2(\d{2})(?!\d)/g),
-  ];
+  const found = [...basename(path).matchAll(/(?<!\d)(\d{4})([-._]?)(\d{2})\2(\d{2})(?!\d)/g)];
   if (found.length !== 1) return;
   const [, year, , month, day] = found[0];
   const date = `${year}-${month}-${day}`;
@@ -89,8 +80,7 @@ export function noteDate(path: string) {
 
 export function row(task: Task, today: string) {
   const { dates, status } = task;
-  const state =
-    status === "DONE" ? "Closed" : status === "CANCELLED" ? "Canceled" : "Open";
+  const state = status === "DONE" ? "Closed" : status === "CANCELLED" ? "Canceled" : "Open";
   const field =
     state === "Closed"
       ? "done"
@@ -115,35 +105,19 @@ export function row(task: Task, today: string) {
       ? "Note date"
       : "No date";
   const overdue = field === "due" && !!date && date < today;
-  const rank = overdue
-    ? 0
-    : !date
-      ? 4
-      : state !== "Open"
-        ? 3
-        : explicit
-          ? 1
-          : 2;
+  const rank = overdue ? 0 : !date ? 4 : state !== "Open" ? 3 : explicit ? 1 : 2;
   return { task, state, date, label, overdue, rank };
 }
 export type Row = ReturnType<typeof row>;
 
-export function results(
-  tasks: Task[],
-  filters: Filters,
-  query: string,
-  today = localDate(),
-) {
+export function results(tasks: Task[], filters: Filters, query: string, today = localDate()) {
   const range = periodRange(filters, today);
   const needle = query.trim().normalize().toLowerCase();
   return tasks
     .filter(
       (t) =>
         t.raw.slice(t.offset).normalize().toLowerCase().includes(needle) ||
-        descriptionView(t.description)
-          .plain.normalize()
-          .toLowerCase()
-          .includes(needle),
+        descriptionView(t.description).plain.normalize().toLowerCase().includes(needle),
     )
     .map((t) => row(t, today))
     .filter(
@@ -157,11 +131,7 @@ export function results(
         a.rank - b.rank ||
         (a.date ?? "").localeCompare(b.date ?? "") * (a.rank >= 2 ? -1 : 1) ||
         a.task.priority - b.task.priority ||
-        (a.task.path === b.task.path
-          ? a.task.line - b.task.line
-          : a.task.path < b.task.path
-            ? -1
-            : 1),
+        (a.task.path === b.task.path ? a.task.line - b.task.line : a.task.path < b.task.path ? -1 : 1),
     );
 }
 
