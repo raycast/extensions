@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Folio MCP Server] - 2026-12-23
+
+- Add Folio to the official registry: company lookup in public registers, with directors, filings, accounts, ownership links and sanctions list checks. Hosted Streamable HTTP server at https://folio.ordalie.com/mcp, no account or API key within usage limits, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Update Sears William Healthcare Costs] - 2026-12-23
 
 - Update the Sears William U.S. Healthcare Costs listing for version 2.2.0 with 20 read-only tools and 6 prompts.
