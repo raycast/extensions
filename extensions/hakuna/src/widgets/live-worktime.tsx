@@ -17,9 +17,12 @@ export default function LiveWorktimeWidget() {
   const pausedAt = hasWorktime && !isTimerRunning ? nowMs : undefined;
 
   const timer = worktime.activeTimer;
+  const noTimerLabel = worktime.isTimerMissing
+    ? "Couldn't load the timer"
+    : "No timer running";
   const subtitle = timer
     ? `${timer.task?.name ?? "Timer"} ${isTimerRunning ? "since" : "starts at"} ${timer.start_time}`
-    : "No timer running";
+    : noTimerLabel;
 
   return (
     <Widget.Timer
