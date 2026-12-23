@@ -1,6 +1,6 @@
 # Summarize YouTube Video Changelog
 
-## [Fix] - {PR_MERGE_DATE}
+## [Fix] - 2026-12-23
 
 - Fix asking follow-up questions: the "Ask" and copy actions are available again
 
