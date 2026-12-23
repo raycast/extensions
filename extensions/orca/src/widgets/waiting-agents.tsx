@@ -23,6 +23,7 @@ import {
   SLOW_CALL,
   StatusFilter,
   attentionRows,
+  canMarkAsRead,
   execOrca,
   filterRows,
   loadAgents,
@@ -141,7 +142,7 @@ export default function WaitingAgents() {
                     icon={Icon.ArrowRight}
                     onAction={() => focusRow(orcaPath, row)}
                   />
-                  {row.unread ? (
+                  {canMarkAsRead(row) ? (
                     <Action
                       title="Mark as Read"
                       icon={Icon.Eye}

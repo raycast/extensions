@@ -43,7 +43,7 @@ Actions:
 | --- | --- |
 | Switch to terminal in Orca (focuses the app) | `↵` |
 | Show/hide details (last output + metadata) | `⌘D` |
-| Mark as read (clears Orca's unread dot for the whole worktree) | `⌘⇧R` |
+| Mark as read (clears Orca's unread dot for the whole worktree; not for chats, whose own dot only Orca clears) | `⌘⇧R` |
 | Show conversation (reads the agent's transcript) | `⌘⇧M` |
 | Copy terminal handle | `⌘C` |
 | Copy worktree path | `⌘⇧C` |

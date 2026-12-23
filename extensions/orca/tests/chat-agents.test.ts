@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import type { OrcaTerminal, OrcaWorktree } from "../src/orca.ts";
 import {
   buildSections,
+  canMarkAsRead,
   filterRows,
   isUnseen,
   mergeAgents,
@@ -138,4 +139,18 @@ test("Show Waiting Agents names a chat agent that waits", () => {
 
   assert.equal(summarize(rows, "sessions"), "❓ fix-vat: VAT rounding");
   assert.equal(summarize(rows, "counts"), "1 waiting · 1 done");
+});
+
+test("only a terminal row can be marked as read: a chat's dot is not the worktree's", () => {
+  const chat = mergeAgents(terminals, worktrees).find(
+    (row) => row.handle === CHECKS,
+  )!;
+
+  assert.equal(chat.unread, true);
+  assert.equal(canMarkAsRead(chat), false);
+  assert.equal(canMarkAsRead({ ...chat, chat: undefined }), true);
+  assert.equal(
+    canMarkAsRead({ ...chat, chat: undefined, unread: false }),
+    false,
+  );
 });

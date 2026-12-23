@@ -28,6 +28,7 @@ import {
   Section,
   StatusFilter,
   buildSections,
+  canMarkAsRead,
   execOrca,
   filterRows,
   loadAgents,
@@ -375,7 +376,7 @@ export default function Command(
                         shortcut={{ modifiers: ["cmd"], key: "d" }}
                         onAction={() => setShowDetail((shown) => !shown)}
                       />
-                      {row.unread ? (
+                      {canMarkAsRead(row) ? (
                         <Action
                           title="Mark as Read"
                           icon={Icon.Eye}
