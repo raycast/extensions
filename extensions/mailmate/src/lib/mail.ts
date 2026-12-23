@@ -42,7 +42,8 @@ const NOT_NESTED =
 function htmlDepth(html: string): number {
   let depth = 0;
   let deepest = 0;
-  for (const [, close, tag, rest] of html.matchAll(/<(\/?)([a-z][^\s/<>]*)([^<>]*)>/gi)) {
+  // `(?!…)` keeps the whole name together. Without it, a long tag that is never closed takes quadratic time.
+  for (const [, close, tag, rest] of html.matchAll(/<(\/?)([a-z][^\s/<>]*)(?![^\s/<>])([^<>]*)>/gi)) {
     if (rest.endsWith("/") || NOT_NESTED.test(tag)) continue;
     depth = close ? Math.max(0, depth - 1) : depth + 1;
     deepest = Math.max(deepest, depth);
