@@ -21,6 +21,12 @@ const QUIT_SCRIPT_TIMEOUT_MS = QUIT_WAIT_MS + 3000;
 
 const execFileAsync = promisify(execFile);
 
+// Raycast's own process shows up as a regular app while its Settings window is open.
+// Quitting it from inside Raycast is never what the user wants, so hide it (and any
+// other Raycast build, such as a beta, which share this bundle id prefix).
+const RAYCAST_BUNDLE_ID_PREFIX = "com.raycast";
+const RAYCAST_PATH_PATTERN = /\/Raycast[^/]*\.app$/i;
+
 function applicationNameFromPath(path: string): string {
   // '/Applications/Visual Studio Code.app' -> 'Visual Studio Code'
   return (path.split("/").pop() ?? path).replace(/\.app$/, "");
@@ -33,7 +39,7 @@ function listRunningAppsWithPs(): RunningApp[] {
     // Lazy match: take the outermost bundle, so helpers nested inside an app
     // (".../Google Chrome.app/Contents/Frameworks/.../Helper.app/...") map to the app itself.
     const match = line.match(/^(.+?\.app)\/Contents\/MacOS\//);
-    if (match?.[1]) {
+    if (match?.[1] && !RAYCAST_PATH_PATTERN.test(match[1])) {
       paths.add(match[1]);
     }
   }
@@ -46,6 +52,7 @@ async function listRunningAppsWithWorkspace(): Promise<RunningApp[]> {
   // apps a user would want to quit:
   //   - drop prohibited apps (background daemons, XPC services, bare binaries)
   //   - drop nested helper bundles (e.g. "Google Chrome Helper.app")
+  //   - drop Raycast itself
   //   - regular apps: always keep (Dock apps, including /System/Applications/*)
   //   - accessory apps: keep only those under /Applications or ~/Applications, so third-party
   //     menu bar utilities show up while Apple's UI agents (Dock, Spotlight, …) stay hidden
@@ -63,6 +70,8 @@ async function listRunningAppsWithWorkspace(): Promise<RunningApp[]> {
       const path = ObjC.unwrap(url.path);
       if (!path.endsWith('.app')) continue;
       if (path.indexOf('.app/') !== -1) continue;
+      const bundleId = ObjC.unwrap(a.bundleIdentifier) || '';
+      if (bundleId.startsWith(${JSON.stringify(RAYCAST_BUNDLE_ID_PREFIX)})) continue;
       if (policy === 1 && !(path.startsWith('/Applications/') || path.startsWith(home + '/Applications/'))) continue;
       out.push({ name: ObjC.unwrap(a.localizedName) || '', path });
     }
