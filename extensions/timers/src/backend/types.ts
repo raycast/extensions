@@ -53,6 +53,7 @@ export interface Preferences {
   closeWindowOnTimerStart: boolean;
   volumeSetting: string;
   showTitleInMenuBar: boolean;
+  hideTimerSeconds: boolean;
   newTimerInputOrder: string;
   customTimerFormBypass: boolean;
 }

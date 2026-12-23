@@ -1,5 +1,10 @@
 # Timers Changelog
 
+## [Menu Bar and Timer Selection] - {PR_MERGE_DATE}
+
+- Choose to show seconds in the menu bar only when less than a minute remains.
+- Manage Timers now selects the running timer closest to finishing so you can press Return to pause it.
+
 ## [Revert timer update] - {PR_MERGE_DATE}
 
 - Reverted the update from #32458 to restore the previous implementation while the extension author reviews and coordinates the larger changes.

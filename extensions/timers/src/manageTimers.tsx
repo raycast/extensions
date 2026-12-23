@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Icon, LaunchProps, List, Toast, popToRoot, showToast, useNavigation } from "@raycast/api";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import useTimers from "./hooks/useTimers";
 import CustomTimerView from "./startCustomTimer";
 import { CommandLinkParams } from "./backend/types";
@@ -27,6 +27,7 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLinkP
   }
 
   const { timers, customTimers, isLoading, refreshTimers } = useTimers();
+  const [selection, setSelection] = useState<string | null>(null);
   const { push } = useNavigation();
 
   useEffect(() => {
@@ -36,12 +37,15 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLinkP
     }, 1000);
   }, []);
 
+  if (isLoading) return <List isLoading />;
+
+  const running = timers?.find((timer) => timer.timeLeft > 0 && timer.lastPaused === "---");
   return (
-    <List isLoading={isLoading}>
+    <List selectedItemId={selection ?? running?.originalFile} onSelectionChange={setSelection}>
       <List.Section title={timers?.length !== 0 && timers != null ? "Currently Running" : "No Timers Running"}>
         {timers?.map((timer) => <RunningTimerListItem key={timer.originalFile} timer={timer} />)}
         <List.Item
-          key={0}
+          id="create-timer"
           icon={Icon.Clock}
           title={"Create a new timer"}
           subtitle={"Press Enter to start a timer"}
