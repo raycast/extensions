@@ -247,19 +247,28 @@ it("rejects a missing requested section instead of marking it fresh", async () =
   expect(mockCache.has("summary")).toBe(false);
 });
 
-it("runs ccusage through a shell on Windows, where npx is a .cmd shim, and quotes a path with spaces", () => {
+it("runs ccusage through cmd.exe on Windows, where npx is a .cmd shim, without Node's shell option", () => {
   setPlatform("win32");
   void getSummaryReport();
 
-  expect(exec.mock.calls[0].slice(0, 3)).toEqual([
-    '"/tmp/custom node/npx"',
-    ["--yes", "ccusage@latest", "daily", "--json", "--sections", "daily,weekly,monthly"],
-    expect.objectContaining({ shell: true, windowsHide: true }),
+  const [file, args, options] = exec.mock.calls[0];
+  expect(file).toMatch(/cmd(\.exe)?$/i);
+  expect(args).toEqual([
+    "/d",
+    "/s",
+    "/c",
+    '""/tmp/custom node/npx" --yes ccusage@latest daily --json --sections daily,weekly,monthly"',
   ]);
+  expect(options).toEqual(expect.objectContaining({ windowsVerbatimArguments: true, windowsHide: true }));
+  expect(options).not.toHaveProperty("shell");
 });
 
-it("does not use a shell on other platforms", () => {
+it("launches the command directly on other platforms", () => {
   void getSummaryReport();
 
-  expect(exec.mock.calls[0][2]).toEqual(expect.objectContaining({ shell: false }));
+  const [file, args, options] = exec.mock.calls[0];
+  expect(file).toBe("/tmp/custom node/npx");
+  expect(args).toEqual(["--yes", "ccusage@latest", "daily", "--json", "--sections", "daily,weekly,monthly"]);
+  expect(options).not.toHaveProperty("shell");
+  expect(options).not.toHaveProperty("windowsVerbatimArguments");
 });

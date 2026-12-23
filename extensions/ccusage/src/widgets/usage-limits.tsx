@@ -2,7 +2,7 @@ import { Action, ActionPanel, Color, Icon, launchCommand, LaunchType, Widget } f
 import { upperFirst } from "es-toolkit";
 import { useClaudeUsageLimits } from "../hooks/useClaudeUsageLimits";
 import { showRemainingUsage } from "../preferences";
-import { getLimitRows } from "../utils/limit-rows";
+import { getLimitRows, getRemainingPercent } from "../utils/limit-rows";
 import { formatRelativeTime, formatTimeRemaining } from "../utils/usage-limits-formatter";
 
 // the host draws every gauge in the text color, so only a limit running out gets one
@@ -40,7 +40,7 @@ export default function UsageLimits() {
       }
     >
       {getLimitRows(data).map((row) => {
-        const percent = remaining ? 100 - row.utilization : row.utilization;
+        const percent = remaining ? getRemainingPercent(row.utilization) : row.utilization;
         return (
           <Widget.Gauges.Item
             key={row.key}

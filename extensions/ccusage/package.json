@@ -18,7 +18,8 @@
     "bendrucker",
     "zeev",
     "Astatine-213",
-    "erics118"
+    "erics118",
+    "owendavidprice"
   ],
   "license": "MIT",
   "commands": [
@@ -672,6 +673,7 @@
     "test": "jest"
   },
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ]
 }

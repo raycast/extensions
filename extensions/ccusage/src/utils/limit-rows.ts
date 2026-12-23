@@ -71,6 +71,24 @@ const getScopedRows = (data: UsageLimitData): LimitRow[] => {
   return [...fromLimits, ...fromFlatFields];
 };
 
+const DEFAULT_DECIMAL_PLACES = 2;
+const MAX_DECIMAL_PLACES = 20;
+
+/**
+ * Keep the API's `decimal_places` inside what `Intl.NumberFormat` and `toFixed` accept. A negative,
+ * fractional or oversized value would otherwise throw a RangeError while rendering.
+ */
+const toDecimalPlaces = (value: number | null | undefined): number =>
+  typeof value === "number" && Number.isFinite(value)
+    ? Math.min(MAX_DECIMAL_PLACES, Math.max(0, Math.trunc(value)))
+    : DEFAULT_DECIMAL_PLACES;
+
+/**
+ * The share of a limit still available, for displays that show what is left rather than what is
+ * used. Spend can pass its cap, so utilization above 100 reads as 0% left, never a negative one.
+ */
+export const getRemainingPercent = (utilization: number): number => Math.max(0, 100 - utilization);
+
 const formatMinorUnits = (minorUnits: number, currency: string, decimalPlaces: number): string => {
   const amount = minorUnits / 10 ** decimalPlaces;
   try {
@@ -113,22 +131,32 @@ const getCreditRow = (data: UsageLimitData): LimitRow | null => {
   const extra = data.extra_usage;
   if (!extra?.is_enabled || extra.monthly_limit === null || extra.monthly_limit <= 0) return null;
 
-  const used = extra.used_credits ?? 0;
   const currency = extra.currency ?? "USD";
-  const decimalPlaces = extra.decimal_places ?? 2;
-
-  return {
+  const decimalPlaces = toDecimalPlaces(extra.decimal_places);
+  const row = {
     key: "extra_usage",
     label: "Usage Credits",
     period: "monthly",
-    utilization: Math.round((extra.utilization ?? (used / extra.monthly_limit) * 100) * 10) / 10,
     decimals: 1,
     resets_at: null,
     windowHours: null,
-    detail: `${formatMinorUnits(used, currency, decimalPlaces)} of ${formatMinorUnits(extra.monthly_limit, currency, decimalPlaces)}`,
+    limitLabel: formatMinorUnits(extra.monthly_limit, currency, decimalPlaces),
+  };
+
+  // Without a spend figure there is no amount to show. Show the API's percentage if it sent one
+  // and no dollar amounts, rather than presenting an unknown spend as $0.00.
+  if (extra.used_credits === null) {
+    if (extra.utilization === null || extra.utilization === undefined) return null;
+    return { ...row, utilization: Math.round(extra.utilization * 10) / 10 };
+  }
+
+  const used = extra.used_credits;
+  return {
+    ...row,
+    utilization: Math.round((extra.utilization ?? (used / extra.monthly_limit) * 100) * 10) / 10,
+    detail: `${formatMinorUnits(used, currency, decimalPlaces)} of ${row.limitLabel}`,
     valueLabel: formatCompactMinorUnits(used, currency, decimalPlaces),
     remainingLabel: formatCompactMinorUnits(Math.max(0, extra.monthly_limit - used), currency, decimalPlaces),
-    limitLabel: formatMinorUnits(extra.monthly_limit, currency, decimalPlaces),
   };
 };
 

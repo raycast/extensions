@@ -9,7 +9,7 @@ import {
   createProgressBar,
 } from "../utils/usage-limits-formatter";
 import { formatDuration } from "../utils/data-formatter";
-import { getLimitRows } from "../utils/limit-rows";
+import { getLimitRows, getRemainingPercent } from "../utils/limit-rows";
 import { showRemainingUsage } from "../preferences";
 import { ErrorMetadata } from "./ErrorMetadata";
 import { STANDARD_ACCESSORIES } from "./common/accessories";
@@ -61,7 +61,7 @@ export function UsageLimits() {
               : [
                   {
                     icon: Icon.Gauge,
-                    text: `${(preferRemaining ? 100 - primaryRow.utilization : primaryRow.utilization).toFixed(0)}%`,
+                    text: `${(preferRemaining ? getRemainingPercent(primaryRow.utilization) : primaryRow.utilization).toFixed(0)}%`,
                     tooltip: `${rowTitle(primaryRow.label, primaryRow.period)} · ${preferRemaining ? "Remaining" : "Consumed"} (higher priority)`,
                   },
                 ];

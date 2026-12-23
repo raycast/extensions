@@ -11,6 +11,13 @@
 
 - The Claude Usage command now runs ccusage on Windows. `npx` is a `.cmd` shim there, so launching it without a shell failed with `spawn npx ENOENT`.
 - The search path passed to ccusage now uses the platform's separator instead of always using a colon.
+- On Windows, ccusage is now started through `cmd.exe` with a validated, quoted command line instead of Node's `shell` option. A custom npx path that contains characters `cmd.exe` would interpret (`"`, `%`, `!`) is rejected with a clear message.
+- A usage-credits row with an out-of-range `decimal_places` no longer fails to render, and one with no reported spend no longer shows `$0.00`.
+- The remaining percentage in the Usage Limits list, widget and menu bar stops at 0% when spend passes the monthly cap, instead of going negative.
+
+### Changed
+
+- The extension now lists Windows as a supported platform.
 
 ## [Add Usage Limits widget] - 2026-12-11
 

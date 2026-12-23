@@ -11,7 +11,7 @@ import { formatCost, formatCostDelta, formatDuration, formatTokensAsMTok } from 
 import { formatTimeRemaining, createProgressBar } from "./utils/usage-limits-formatter";
 import { pieIcon } from "./utils/pie-icon";
 import { formatTimeRemainingCustom } from "./utils/time-remaining-formatter";
-import { getLimitRows } from "./utils/limit-rows";
+import { getLimitRows, getRemainingPercent } from "./utils/limit-rows";
 import {
   showRemainingUsage,
   getMenuBarTitle,
@@ -148,7 +148,8 @@ export default function MenuBarccusage() {
   const timeRemainingFormat = getMenuBarTimeRemainingFormat();
   const usePies = progressBarStyle === "pies";
 
-  const displayUtil = (utilization: number): number => (preferRemaining ? 100 - utilization : utilization);
+  const displayUtil = (utilization: number): number =>
+    preferRemaining ? getRemainingPercent(utilization) : utilization;
 
   const rateLimitsSectionTitle = `Rate Limits · ${preferRemaining ? "Remaining" : "Consumed"}`;
 
