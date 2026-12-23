@@ -4,6 +4,8 @@ Translate between English and Simplified Chinese as you type. Choose the transla
 
 ## Setup
 
+**A Youdao account and paid Text Translation API access are required.** Youdao currently offers new accounts a CNY 50 trial credit. After the credit is exhausted, standard Chinese–English translation costs CNY 48 per million characters at the pay-as-you-go rate. Prepaid plans and other rates may apply. Check [Youdao’s official pricing](https://ai.youdao.com/DOCSIRMA/html/trans/price/wbfy/index.html) before use. Pauses while typing can trigger billable requests for partial queries.
+
 1. Create an application in the [Youdao AI console](https://ai.youdao.com/console/) and enable the [Text Translation API](https://ai.youdao.com/DOCSIRMA/html/trans/api/wbfy/index.html).
 2. Open **Youdao Translate** and enter your application ID (应用 ID) as **AppKey** and application secret (应用密钥) as **AppSecret**.
 3. In Raycast Settings → Shortcuts, assign the [alias](https://manual.raycast.com/command-aliases-and-hotkeys) `yd` to **Youdao Translate**. An alias is optional and is not a global hotkey.

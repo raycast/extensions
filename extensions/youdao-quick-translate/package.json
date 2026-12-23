@@ -3,7 +3,7 @@
   "name": "youdao-quick-translate",
   "private": true,
   "title": "Youdao Quick Translate",
-  "description": "Translate between Chinese and English with Youdao, copy individual definitions, and hear US and UK pronunciations using macOS voices.",
+  "description": "Translate between Chinese and English, copy definitions, and hear US and UK pronunciations. Requires a Youdao account and paid API access.",
   "icon": "icon.png",
   "author": "quiserdev",
   "license": "MIT",
