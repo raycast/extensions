@@ -1,4 +1,5 @@
 import { Kind, parse, type TypeNode } from "graphql/language";
+import { maskUnquotedPlaceholders } from "./placeholders";
 
 export type OperationHeader = { name: string; value: string };
 
@@ -49,7 +50,7 @@ export function operationNames(query: string): string[] {
 }
 
 export function clipboardOperation(query: string) {
-  const { operations } = parseOperationDocument(query);
+  const { operations } = parseOperationDocument(maskUnquotedPlaceholders(query));
   function template(op: (typeof operations)[number]) {
     const required = (op.variableDefinitions ?? [])
       .filter((def) => def.type.kind === Kind.NON_NULL_TYPE && !def.defaultValue)

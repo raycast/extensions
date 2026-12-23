@@ -147,13 +147,6 @@ export function Insights({ graphRef, report = operations, initialHours = "1", un
           target={<FieldClients graphRef={graphRef} field={report.field} since={data.from} />}
         />
       )}
-      {data && data.rows.length > 0 && (report.type === "Operations" || report.type === "Subgraphs") && (
-        <Action.Push
-          title="Compare with Previous Window"
-          icon={Icon.Switch}
-          target={<Comparison graphRef={graphRef} report={report} current={data} />}
-        />
-      )}
       {(report.type === "Operations" || report.type === "Clients") && (
         <ActionPanel.Submenu title="Sort by" icon={Icon.List}>
           {Object.entries(sorts).map(([key, label]) => (
@@ -168,6 +161,13 @@ export function Insights({ graphRef, report = operations, initialHours = "1", un
         onAction={() => revalidate()}
       />
       <Action.OpenInBrowser title="Open in Studio" url={studioUrl(graphRef)} />
+      {data && data.rows.length > 0 && (report.type === "Operations" || report.type === "Subgraphs") && (
+        <Action.Push
+          title="Compare with Previous Window"
+          icon={Icon.Switch}
+          target={<Comparison graphRef={graphRef} report={report} current={data} />}
+        />
+      )}
     </>
   );
   const rows = data?.rows ?? [];

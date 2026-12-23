@@ -1,4 +1,5 @@
 import { Action, ActionPanel, confirmAlert, Form, Icon, List, showToast, Toast, useNavigation } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { GraphQLError } from "graphql/error";
 import { useRef, useState } from "react";
 import { fetchOperationCollections, type OperationCollection } from "./operation-collections";
@@ -57,16 +58,13 @@ export function SaveOperationForm(draft: OperationDraft) {
       setSaving(true);
       await saveOperation(collection, name, draft);
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Couldn't save operation",
-        message:
-          error instanceof GraphQLError
-            ? "Check the GraphQL syntax before saving."
-            : error instanceof Error
-              ? error.message
-              : "Check the collection before trying again.",
-      });
+      const message =
+        error instanceof GraphQLError
+          ? "Check the GraphQL syntax before saving."
+          : error instanceof Error
+            ? error.message
+            : "Check the collection before trying again.";
+      await showFailureToast(new Error(message), { title: "Couldn't save operation" });
       return;
     } finally {
       busy.current = false;
