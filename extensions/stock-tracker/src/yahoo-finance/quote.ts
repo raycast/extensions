@@ -43,6 +43,8 @@ export async function quote(symbols: string[], abortSignal: AbortSignal): Promis
 }
 
 export interface PriceInfo {
+  /** The trading session the price comes from, which can differ from the quote's market state. */
+  session: "pre" | "regular" | "post";
   price?: number;
   change?: number;
   changePercent?: number;
@@ -50,6 +52,7 @@ export interface PriceInfo {
 
 export function currentPriceInfo(quote: Quote): PriceInfo {
   const regular: PriceInfo = {
+    session: "regular",
     price: quote.regularMarketPrice,
     change: quote.regularMarketChange,
     changePercent: quote.regularMarketChangePercent,
@@ -65,7 +68,7 @@ export function currentPriceInfo(quote: Quote): PriceInfo {
         return regular;
       }
       const change = price - previousClose;
-      return { price, change, changePercent: (change / previousClose) * 100 };
+      return { session: "post", price, change, changePercent: (change / previousClose) * 100 };
     }
     case "PRE":
     case "PREPRE":
@@ -74,6 +77,7 @@ export function currentPriceInfo(quote: Quote): PriceInfo {
         return regular;
       }
       return {
+        session: "pre",
         price: quote.preMarketPrice,
         change: quote.preMarketChange,
         changePercent: quote.preMarketChangePercent,
