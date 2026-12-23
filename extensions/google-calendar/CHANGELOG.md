@@ -1,6 +1,6 @@
 # Google Calendar Changelog
 
-## [Search Event Details] - {PR_MERGE_DATE}
+## [Search Event Details] - 2026-12-23
 
 - In **List Events**, find meetings by attendee name, email address, domain, or text in the event description.
 
