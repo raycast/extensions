@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Update Sears William Healthcare Costs] - {PR_MERGE_DATE}
+## [Update Sears William Healthcare Costs] - 2026-12-23
 
 - Update the Sears William U.S. Healthcare Costs listing for version 2.2.0 with 20 read-only tools and 6 prompts.
 
