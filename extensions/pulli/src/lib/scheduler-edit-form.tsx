@@ -43,7 +43,9 @@ export function SchedulerEditForm({ config, onSaved }: SchedulerEditFormProps) {
 			},
 			maxRetryCycles: (raw) => {
 				if (!togglesRef.current.retryFailed) return undefined;
-				if (parseRetryCycles(raw ?? "") === null) {
+				const trimmed = (raw ?? "").trim();
+				if (trimmed === "" && config.max_retry_cycles == null) return undefined;
+				if (parseRetryCycles(trimmed) === null) {
 					return `Enter a whole number from ${SCHEDULER_RETRY_MIN} to ${SCHEDULER_RETRY_MAX}`;
 				}
 			},

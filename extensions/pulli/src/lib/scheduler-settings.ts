@@ -3,7 +3,6 @@ import { formatWorkDays, WEEKDAYS_ORDERED } from "./scheduler-copy";
 
 export const SCHEDULER_RETRY_MIN = 1;
 export const SCHEDULER_RETRY_MAX = 100;
-const DEFAULT_RETRY_CYCLES = 3;
 
 const CLOCK_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const INTEGER_PATTERN = /^\d+$/;
@@ -90,7 +89,7 @@ export function initialEditValues(config: SchedulerSettings): SchedulerEditValue
 		workDays: canonicalWorkDays(config.work_days),
 		preventSleep: config.prevent_sleep,
 		retryFailed: config.retry_failed,
-		maxRetryCycles: String(config.max_retry_cycles ?? DEFAULT_RETRY_CYCLES),
+		maxRetryCycles: config.max_retry_cycles != null ? String(config.max_retry_cycles) : "",
 		useLocalTimezone: false,
 	};
 }
@@ -121,7 +120,7 @@ export function buildSchedulerPatch(current: SchedulerSettings, values: Schedule
 	if (values.retryFailed !== current.retry_failed) {
 		patch.retry_failed = values.retryFailed;
 	}
-	if (values.retryFailed) {
+	if (values.retryFailed && values.maxRetryCycles.trim() !== "") {
 		const cycles = parseRetryCycles(values.maxRetryCycles);
 		if (cycles != null && cycles !== current.max_retry_cycles) {
 			patch.max_retry_cycles = cycles;

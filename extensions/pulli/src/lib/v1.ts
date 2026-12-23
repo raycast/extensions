@@ -10,6 +10,7 @@ import { ApiErrorSchema, ErrorCodeSchema, type ErrorCode } from "./generated/v1.
 import { notListening, PulliError } from "./pulli-error";
 
 const CALL_TIMEOUT_MS = 10_000;
+const LISTEN_PROBE_TIMEOUT_MS = 1_000;
 
 export interface V1Call {
 	method: "GET" | "POST" | "PATCH" | "DELETE";
@@ -44,21 +45,32 @@ export async function send<TReply>(call: V1Call, read: ReplyReader<TReply>): Pro
 }
 
 /// Whether a Pulli is accepting connections. A socket file left by a Pulli
-/// that has quit refuses them.
-export function isListening(): Promise<boolean> {
+/// that has quit refuses them; a stalled socket times out so startup waits stay bounded.
+export function isListening(timeoutMs = LISTEN_PROBE_TIMEOUT_MS): Promise<boolean> {
 	return new Promise((resolve, reject) => {
 		const socket = createConnection({ path: getSocketPath() });
-		socket.once("connect", () => {
+		let settled = false;
+		const finish = (cb: () => void) => {
+			if (settled) return;
+			settled = true;
+			socket.setTimeout(0);
 			socket.destroy();
-			resolve(true);
+			cb();
+		};
+		socket.setTimeout(timeoutMs, () => {
+			finish(() => resolve(false));
+		});
+		socket.once("connect", () => {
+			finish(() => resolve(true));
 		});
 		socket.once("error", (error: NodeJS.ErrnoException) => {
-			socket.destroy();
-			if (isNobodyListening(error)) {
-				resolve(false);
-				return;
-			}
-			reject(connectionFailure(error));
+			finish(() => {
+				if (isNobodyListening(error)) {
+					resolve(false);
+					return;
+				}
+				reject(connectionFailure(error));
+			});
 		});
 	});
 }
