@@ -10,13 +10,12 @@ import {
   openExtensionPreferences,
   popToRoot,
   showToast,
-  Keyboard,
 } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 import { execFile } from "node:child_process";
-import { useEffect, useState } from "react";
-import { Keys, spokenWord, translate } from "./youdao";
-
-type Result = Awaited<ReturnType<typeof translate>>;
+import { setTimeout as delay } from "node:timers/promises";
+import { useRef, useState } from "react";
+import { spokenWord, translate } from "./youdao";
 
 async function copy(text: string) {
   await Clipboard.copy(text);
@@ -35,33 +34,21 @@ function SettingsAction() {
 }
 
 export default function Command() {
-  const { appKey, appSecret } = getPreferenceValues<Preferences>();
-  return <TranslationList appKey={appKey} appSecret={appSecret} />;
-}
-
-function TranslationList({ appKey, appSecret }: Keys) {
   const [q, setQuery] = useState("");
-  const [attempt, retry] = useState(0);
-  const [response, setResponse] = useState<{ query: string; result?: Result; error?: string }>();
-  const { result, error } = response?.query === q ? response : {};
-
-  useEffect(() => {
-    if (!q) return;
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const value = await translate(q, { appKey, appSecret }, controller.signal);
-        if (!controller.signal.aborted) setResponse({ query: q, result: value });
-      } catch (e) {
-        if (!controller.signal.aborted)
-          setResponse({ query: q, error: e instanceof Error ? e.message : "Translation failed" });
-      }
-    }, 350);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [q, attempt, appKey, appSecret]);
+  const abortable = useRef<AbortController | null>(null);
+  const { data, isLoading, error, revalidate } = usePromise(
+    async (query: string) => {
+      // Clearing the field must cancel both an outstanding delay and a live request.
+      const signal = abortable.current?.signal;
+      if (!query || !signal) return;
+      await delay(350, undefined, { signal });
+      const result = await translate(query, getPreferenceValues<Preferences>(), signal);
+      return { query, result };
+    },
+    [q],
+    { abortable, onError: () => undefined }, // Errors are shown inline with a retry action.
+  );
+  const result = data?.query === q && !isLoading && !error ? data.result : undefined;
 
   const word = result && spokenWord(q, result.text);
   const expanded =
@@ -91,7 +78,7 @@ function TranslationList({ appKey, appSecret }: Keys) {
               <Action
                 title="Play US Pronunciation"
                 icon={Icon.SpeakerOn}
-                shortcut={Keyboard.Shortcut.Common.Save}
+                shortcut={{ modifiers: ["ctrl", "opt"], key: "u" }}
                 onAction={() => speak(word, "Samantha")}
               />
             )}
@@ -99,7 +86,7 @@ function TranslationList({ appKey, appSecret }: Keys) {
               <Action
                 title="Play UK Pronunciation"
                 icon={Icon.SpeakerOn}
-                shortcut={Keyboard.Shortcut.Common.Duplicate}
+                shortcut={{ modifiers: ["ctrl", "opt"], key: "b" }}
                 onAction={() => speak(word, "Daniel")}
               />
             )}
@@ -115,7 +102,7 @@ function TranslationList({ appKey, appSecret }: Keys) {
       filtering={false}
       searchBarPlaceholder="Enter English or Chinese text…"
       isShowingDetail={expanded}
-      isLoading={!!q && !result && !error}
+      isLoading={!!q && isLoading}
       onSearchTextChange={(value) => setQuery(value.trim())}
     >
       {!q ? (
@@ -124,20 +111,13 @@ function TranslationList({ appKey, appSecret }: Keys) {
           title="Youdao Quick Translate"
           description="Type to translate, then press Return to copy a result."
         />
-      ) : error ? (
+      ) : error && !isLoading ? (
         <List.Item
           icon={Icon.ExclamationMark}
-          title={error}
+          title={error.message}
           actions={
             <ActionPanel>
-              <Action
-                icon={Icon.ArrowClockwise}
-                title="Retry"
-                onAction={() => {
-                  setResponse(undefined);
-                  retry((n) => n + 1);
-                }}
-              />
+              <Action icon={Icon.ArrowClockwise} title="Retry" onAction={() => void revalidate()} />
               <SettingsAction />
             </ActionPanel>
           }

@@ -67,6 +67,7 @@ export async function translate(q: string, keys: Keys, signal: AbortSignal) {
     body: requestBody(q, keys),
     signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
   }).catch(() => {
+    signal.throwIfAborted();
     throw new Error("Could not connect to Youdao. Check your network.");
   });
   if (!response.ok) throw new Error(`Youdao error · HTTP ${response.status}`);

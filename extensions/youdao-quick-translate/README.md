@@ -16,7 +16,8 @@ From Root Search, type `yd`, press Space, and type `hello` or `今天天气怎�
 | --- | --- |
 | ↑ / ↓ | Select a result |
 | Return | Copy the selected text and close Raycast |
-| ⌘ S / ⌘ ⇧ S | Speak a single English word using the US (Samantha) or UK (Daniel) macOS voice |
+| ⌃ ⌥ U | Speak a single English word with the US voice (Samantha) |
+| ⌃ ⌥ B | Speak a single English word with the British voice (Daniel) |
 | ⌘ K | Open actions or change API preferences |
 
 ## Privacy and billing

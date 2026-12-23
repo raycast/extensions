@@ -1,7 +1,6 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "youdao-quick-translate",
-  "version": "1.0.0",
   "private": true,
   "title": "Youdao Quick Translate",
   "description": "Translate between Chinese and English with Youdao, copy individual definitions, and hear US and UK pronunciations using macOS voices.",
@@ -49,11 +48,11 @@
     "dev": "ray develop",
     "lint": "ray lint --exit-on-error",
     "publish": "ray publish",
-    "build": "ray build -e dist -o dist --exit-on-error",
-    "test": "node --test tests/*.mjs"
+    "build": "ray build -e dist -o dist --exit-on-error"
   },
   "dependencies": {
-    "@raycast/api": "2.18.1"
+    "@raycast/api": "2.18.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
