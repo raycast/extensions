@@ -22,7 +22,8 @@ Text you type that matches no other command then arrives in Start Activity as th
 
 ## Requirements
 
-- The Nowish app, installed on this computer.
+- The Nowish app, installed on this computer. Download it for macOS or Windows from [nowish.day/download](https://nowish.day/download).
+- A Nowish license. Nowish is a paid app with a one-time purchase and no free trial, and it needs a license key to start timing. Enter the key in Nowish, Settings, License.
 - In Nowish, Settings, turn on **Raycast & command line**. If it is off, the extension says so and can open Nowish's settings for you.
 
 ## Preferences
