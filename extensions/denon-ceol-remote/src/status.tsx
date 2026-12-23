@@ -14,7 +14,7 @@ import { useSleepTimer } from "./lib/use-sleep-timer";
 import { useReceiver } from "./lib/use-receiver";
 import { InputPicker } from "./set-input";
 import { SleepTimerPicker } from "./set-sleep-timer";
-import { VolumePicker } from "./components/volume-picker";
+import { RemoteVolumePicker, useVolumeStore } from "./components/volume-picker";
 
 export default function Command() {
   if (!hasHost()) return <ReceiverSetup />;
@@ -23,6 +23,7 @@ export default function Command() {
 
 function Remote() {
   const receiver = useReceiver();
+  const volumeStore = useVolumeStore(receiver);
   const { status, favorites, loading, error, limit, refresh, run } = receiver;
   const timer = useSleepTimer(status);
   const on = status?.power === "on";
@@ -100,7 +101,7 @@ function Remote() {
               <Action.Push
                 title="Set Volume"
                 icon={Icon.SpeakerHigh}
-                target={<VolumePicker receiver={receiver} />}
+                target={<RemoteVolumePicker store={volumeStore} />}
               />,
             )}
           />

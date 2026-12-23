@@ -6,12 +6,45 @@ import {
   List,
   useNavigation,
 } from "@raycast/api";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { volumeTarget } from "../lib/control";
 import { parseSetVolumeInput } from "../lib/format";
 import type { useReceiver } from "../lib/use-receiver";
 
 type Receiver = ReturnType<typeof useReceiver>;
+
+// Action.Push keeps its original props. Share Remote's updates and command
+// queue with the pushed picker without starting another receiver connection.
+export function createVolumeStore(initial: Receiver) {
+  let snapshot = initial;
+  const listeners = new Set<() => void>();
+  return {
+    getSnapshot: () => snapshot,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    update(receiver: Receiver) {
+      snapshot = receiver;
+      for (const listener of listeners) listener();
+    },
+  };
+}
+
+export function useVolumeStore(receiver: Receiver) {
+  const [store] = useState(() => createVolumeStore(receiver));
+  useLayoutEffect(() => store.update(receiver), [store, receiver]);
+  return store;
+}
+
+export function RemoteVolumePicker({
+  store,
+}: {
+  store: ReturnType<typeof createVolumeStore>;
+}) {
+  const receiver = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  return <VolumePicker receiver={receiver} />;
+}
 
 export function VolumePicker({
   receiver,
@@ -121,7 +154,7 @@ export function VolumePicker({
   return (
     <List
       isLoading={sending || loading}
-      navigationTitle="Set Volume"
+      navigationTitle={onSuccess ? undefined : "Set Volume"}
       filtering={false}
       searchText={search}
       onSearchTextChange={setSearch}
