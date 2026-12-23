@@ -52,7 +52,8 @@ export async function nestedWorktrees(directory: string, configPath: string, env
             const candidate = record.slice('worktree '.length)
             const relative = path.relative(root, candidate)
             if (!relative || relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) continue
-            if ((await fs.realpath(candidate).catch(() => null)) === candidate) paths.push(relative)
+            const resolved = await fs.realpath(candidate).catch(() => undefined)
+            if (resolved && path.relative(resolved, candidate) === '') paths.push(relative)
         }
         return paths
     } catch {
