@@ -240,15 +240,16 @@ export function getCreateIssueValuesFromTemplate(
 ): CreateIssueTemplateValues {
   const data = parseTemplateData(template.templateData);
   const defaults = getEmptyTemplateFieldValues(fallbackDefaults);
+  const description = getString(data.description);
   const labelIds = getStringArray(data.labelIds) ?? getStringArray(data.labels);
 
   return {
     title: getString(data.title) ?? defaults.title,
     description:
-      getString(data.description) ||
+      description ||
       prosemirrorToMarkdown(data.descriptionData) ||
-      getString(template.description) ||
-      defaults.description,
+      // An empty string means the template's body was left empty, so don't fill it with something else.
+      (description ?? getString(template.description) ?? defaults.description),
     stateId: getString(data.stateId) ?? getString(data.statusId) ?? defaults.stateId,
     priority: getStringFromNumber(data.priority) ?? defaults.priority,
     assigneeId: getString(data.assigneeId) ?? defaults.assigneeId,

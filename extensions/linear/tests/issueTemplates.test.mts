@@ -142,3 +142,15 @@ test("uses templateData.descriptionData when templateData.description is empty, 
     ["First  ", "Second", "", "> First  ", "> Second", ">", "> First  ", "> Second"].join("\n"),
   );
 });
+
+test("keeps an explicitly empty templateData.description empty when there is no rich text", () => {
+  const values = getCreateIssueValuesFromTemplate({
+    id: "tpl_blank",
+    name: "Blank",
+    description: "What this template is for",
+    type: "issue",
+    templateData: { description: "" },
+  });
+
+  assert.equal(values.description, "");
+});
