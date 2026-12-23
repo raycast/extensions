@@ -298,6 +298,9 @@ test("keywords fit the Store's limits: at most 12 a list, 25 characters each, no
 // 2026-12-20, after #35571 went live (`2026-12-20-store-search-after-update.md`): the extension's own 12 weigh most.
 // "ai agents" fell 3rd → 10th and "codex" 9th → 17th once they left the 12, so they are back in it. "system data"
 // and "node_modules" make room: Free Disk keeps both, and "system data" was 1st from command keywords alone.
+// 2026-12-22: "derived data" and "build cache" (3rd each until #35571) had left every list and stopped finding Mint;
+// a command's own keywords had been enough for both, so they are Free Disk's again, with "cursor" and "clean up".
+// The four words that made room ("cleaner", "cache", "disk cleanup", "junk") are still the extension's or Get Back Space's.
 test("keywords: the searches people make, and none the listing already wins is lost", () => {
   const all = [
     manifest.keywords,
@@ -336,6 +339,11 @@ test("keywords: the searches people make, and none the listing already wins is l
     "node_modules",
     "worktrees",
     "ai agents",
+    "derived data",
+    "build cache",
+    "cursor",
+    "clean up",
+    "large files",
   ])
     assert.ok(all.includes(kept), kept);
   for (const name of ["cleanmymac", "appcleaner", "daisydisk"]) assert.ok(!all.includes(name), name);
