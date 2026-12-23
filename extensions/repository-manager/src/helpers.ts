@@ -8,7 +8,7 @@ import { commandEnvironment, resolveUserPath, shouldResizeEditorWindow } from '.
 
 export { resolveUserPath } from './platform'
 
-import { gitConfigPath, submodulePaths } from './repository'
+import { gitConfigPath, nestedWorktrees, submodulePaths } from './repository'
 import { GitHealth, Project, ProjectList } from './project'
 import { Directory } from './components/DirectoriesDropdown'
 
@@ -102,15 +102,19 @@ const getDirectories = async (searchPath: string): Promise<ProjectList> => {
     const projects: ProjectList = []
     const queue = [{ dirPath: resolvedSearchPath, depth: 0 }]
 
+    const discovered = new Set<string>()
     const addRepository = async (dirPath: string, depth: number): Promise<boolean> => {
         const configPath = await gitConfigPath(dirPath, commandEnvironment)
         if (!configPath) return false
+        if (discovered.has(dirPath)) return true
+        discovered.add(dirPath)
         projects.push(new Project(undefined, dirPath, configPath))
 
         if (depth < maxDepth) {
-            for (const relative of await submodulePaths(dirPath, commandEnvironment)) {
-                const submoduleDepth = depth + relative.split(path.sep).length
-                if (submoduleDepth <= maxDepth) await addRepository(path.join(dirPath, relative), submoduleDepth)
+            const [submodules, worktrees] = await Promise.all([submodulePaths(dirPath, commandEnvironment), nestedWorktrees(dirPath, configPath, commandEnvironment)])
+            for (const relative of [...submodules, ...worktrees]) {
+                const nestedDepth = depth + relative.split(path.sep).length
+                if (nestedDepth <= maxDepth) await addRepository(path.join(dirPath, relative), nestedDepth)
             }
         }
         return true

@@ -21,7 +21,6 @@ export async function gitConfigPath(directory: string, env: NodeJS.ProcessEnv): 
     }
 }
 
-// Once a repository is found, only descend into its declared submodules.
 export async function submodulePaths(directory: string, env: NodeJS.ProcessEnv): Promise<string[]> {
     try {
         if (!(await fs.lstat(path.join(directory, '.gitmodules'))).isFile()) return []
@@ -36,6 +35,26 @@ export async function submodulePaths(directory: string, env: NodeJS.ProcessEnv):
             paths.add(path.relative(root, candidate))
         }
         return [...paths]
+    } catch {
+        return []
+    }
+}
+
+// Only ask Git for worktrees when it has a registry. Avoid walking every checkout's contents.
+export async function nestedWorktrees(directory: string, configPath: string, env: NodeJS.ProcessEnv): Promise<string[]> {
+    try {
+        await fs.access(path.join(path.dirname(configPath), 'worktrees'))
+        const root = await fs.realpath(directory)
+        const { stdout } = await execFileAsync('git', ['worktree', 'list', '--porcelain', '-z'], { cwd: directory, env })
+        const paths: string[] = []
+        for (const record of stdout.split('\0')) {
+            if (!record.startsWith('worktree ')) continue
+            const candidate = record.slice('worktree '.length)
+            const relative = path.relative(root, candidate)
+            if (!relative || relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)) continue
+            if ((await fs.realpath(candidate).catch(() => null)) === candidate) paths.push(relative)
+        }
+        return paths
     } catch {
         return []
     }
