@@ -8,7 +8,7 @@ import { convertDateToString } from "../utils/convertDateToString"
 import { CURRENT_LOCATION_ID } from "../utils/currentLocation"
 
 function formatEvent(date: Date | undefined, timezone: string): string {
-    return date ? convertDateToString(date, timezone) : "—"
+    return date && Number.isFinite(date.getTime()) ? convertDateToString(date, timezone) : "—"
 }
 
 function getTimezoneOffset(date: Date, timezone: string): string {
