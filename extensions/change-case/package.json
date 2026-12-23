@@ -21,7 +21,8 @@
     "alexi.build",
     "just_me",
     "0xdhrv",
-    "radouane-tamouss"
+    "radouane-tamouss",
+    "judash399"
   ],
   "keywords": [
     "text",
@@ -208,6 +209,19 @@
       "description": "Keep the original casing as input to Capital Case and Title Case.",
       "label": "Preserve Casing",
       "required": true
+    },
+    {
+      "name": "constantCaseName",
+      "type": "dropdown",
+      "title": "Constant Case Display Name",
+      "description": "Choose the name shown for this transformation in the Change Case menu.",
+      "data": [
+        { "title": "Constant Case", "value": "constant" },
+        { "title": "Screaming Snake Case", "value": "screaming-snake" },
+        { "title": "Uppercase Snake Case", "value": "uppercase-snake" }
+      ],
+      "default": "constant",
+      "required": false
     },
     {
       "name": "preservePunctuation",

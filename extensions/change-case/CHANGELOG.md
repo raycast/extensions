@@ -1,5 +1,10 @@
 # Change Case Changelog
 
+## [Add Screaming Snake Case] - 2026-12-15
+
+- Makes searching for Screaming Snake Case or Uppercase Snake Case show up as Constant Case.
+- Adds a setting for renaming Constant Case to Screaming Snake Case or Uppercase Snake Case.
+
 ## [Fix Sentence Case] - 2026-12-07
 
 - Make Sentence Case convert ALL CAPS and Title Case text (e.g. `OBSCENITY CHARGES OVER NEW PLAY` → `Obscenity charges over new play`), including when Preserve Casing is enabled

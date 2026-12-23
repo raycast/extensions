@@ -52,7 +52,16 @@ export const aliases: Record<CaseType, string[]> = {
   "Random Case": ["random"],
   "Swap Case": ["reverse"],
   "Alternating Case": ["alternating", "sponge"],
-  "Constant Case": ["macro"],
+  // Keep the original name searchable when Constant Case is shown under an alternate name.
+  "Constant Case": [
+    "constant case",
+    "constant_case",
+    "macro",
+    "screaming snake case",
+    "screaming_snake_case",
+    "uppercase snake case",
+    "uppercase_snake_case",
+  ],
 };
 
 const READABLE_CASES = new Set(["Capital Case", "Title Case", "Sentence Case"]);
