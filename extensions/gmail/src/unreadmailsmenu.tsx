@@ -1,4 +1,4 @@
-import { MenuBarExtra, Toast, showToast, open, showHUD, Icon, LaunchType, getPreferenceValues } from "@raycast/api";
+import { MenuBarExtra, open, showHUD, Icon, LaunchType, getPreferenceValues } from "@raycast/api";
 import { getAvatarIcon, useCachedPromise } from "@raycast/utils";
 import {
   getGMailCurrentProfile,
@@ -52,11 +52,7 @@ function UnreadMenuCommand() {
       if (!profile?.emailAddress) throw new Error("Could not identify the Gmail account");
       await open(unreadSearchUrl(profile.emailAddress));
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could not open unread mail",
-        message: getErrorMessage(error),
-      });
+      await showHUD(`Could not open unread mail: ${getErrorMessage(error)}`);
     }
   }
 
@@ -64,7 +60,7 @@ function UnreadMenuCommand() {
     const profile = await getGMailCurrentProfile(gmail);
     const threadUrlWeb = messageThreadUrl(profile, message);
     if (threadUrlWeb && threadUrlWeb.length > 0) {
-      open(threadUrlWeb);
+      await open(threadUrlWeb);
       await markMessageAsRead(message);
       showHUD("Open Mail in Browser");
     } else {
@@ -80,7 +76,7 @@ function UnreadMenuCommand() {
         },
       });
     } catch (error) {
-      showToast({ style: Toast.Style.Failure, title: getErrorMessage(error) });
+      await showHUD(getErrorMessage(error));
     }
   };
   const unreadCount = data?.length || 0;
