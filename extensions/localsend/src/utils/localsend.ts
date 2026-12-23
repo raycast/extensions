@@ -1,4 +1,5 @@
 import dgram from "node:dgram";
+import http from "node:http";
 import os from "node:os";
 import crypto from "node:crypto";
 import { getPreferenceValues } from "@raycast/api";
@@ -9,6 +10,7 @@ export const MULTICAST_ADDRESS = "224.0.0.167";
 export const MULTICAST_PORT = 53317;
 const DEFAULT_HTTP_PORT = 53318;
 const PROTOCOL_VERSION = "2.1";
+const MAX_REGISTER_BODY_LENGTH = 64 * 1024;
 
 export class DiscoveryError extends Error {
   constructor(
@@ -114,16 +116,78 @@ export const getDeviceInfo = (): DeviceInfo => {
   };
 };
 
-export const discoverDevicesMulticast = async (timeout = 5000): Promise<LocalSendDevice[]> =>
-  new Promise((resolve, reject) => {
-    const devices = new Map<string, LocalSendDevice>();
+// LocalSend peers answer an announcement by POSTing their info to the announced HTTP port. Replying over UDP is only a
+// fallback, so without this server they are never found.
+const startRegisterServer = async (
+  deviceInfo: DeviceInfo,
+  onRegister: (data: DeviceInfo, ip: string) => void,
+): Promise<http.Server | null> => {
+  const server = http.createServer((req, res) => {
+    if (req.method !== "POST" || req.url?.split("?")[0] !== "/api/localsend/v2/register") {
+      res.writeHead(404).end();
+      return;
+    }
+
+    let body = "";
+    req.setEncoding("utf8");
+    req.on("data", (chunk) => {
+      body += chunk;
+      if (body.length > MAX_REGISTER_BODY_LENGTH) req.destroy();
+    });
+    req.on("end", () => {
+      try {
+        const data = JSON.parse(body) as DeviceInfo;
+        const ip = req.socket.remoteAddress?.replace(/^::ffff:/, "");
+        if (ip) onRegister(data, ip);
+        res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(deviceInfo));
+      } catch {
+        res.writeHead(400).end();
+      }
+    });
+  });
+
+  // The configured port is taken while the Receive command is running, so fall back to any free port.
+  for (const port of [deviceInfo.port, 0]) {
+    try {
+      await new Promise<void>((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(port, () => {
+          server.off("error", reject);
+          resolve();
+        });
+      });
+      server.on("error", (err) => console.error("Register server error:", err));
+      return server;
+    } catch (error) {
+      console.error(`Could not listen for replies on port ${port}:`, error);
+    }
+  }
+
+  return null;
+};
+
+export const discoverDevicesMulticast = async (timeout = 5000): Promise<LocalSendDevice[]> => {
+  const devices = new Map<string, LocalSendDevice>();
+  const deviceInfo = getDeviceInfo();
+
+  const addDevice = (data: DeviceInfo, ip: string) => {
+    if (data.fingerprint === deviceInfo.fingerprint) return;
+    devices.set(ip, { ...data, ip, lastSeen: Date.now() });
+  };
+
+  const registerServer = await startRegisterServer(deviceInfo, addDevice);
+  const address = registerServer?.address();
+  if (address && typeof address === "object") deviceInfo.port = address.port;
+
+  return new Promise((resolve, reject) => {
     const socket = dgram.createSocket({ type: "udp4", reuseAddr: true });
-    const deviceInfo = getDeviceInfo();
     let closed = false;
     const closeOnce = (err?: Error) => {
       if (closed) return;
       closed = true;
       clearTimeout(timer);
+      registerServer?.close();
+      registerServer?.closeAllConnections();
       try {
         socket.close();
       } catch {
@@ -156,13 +220,7 @@ export const discoverDevicesMulticast = async (timeout = 5000): Promise<LocalSen
           return;
         }
 
-        const device: LocalSendDevice = {
-          ...data,
-          ip: rinfo.address,
-          lastSeen: Date.now(),
-        };
-
-        devices.set(rinfo.address, device);
+        addDevice(data, rinfo.address);
 
         if (data.announce && !closed) {
           const response = { ...deviceInfo, announce: false };
@@ -198,6 +256,7 @@ export const discoverDevicesMulticast = async (timeout = 5000): Promise<LocalSen
       }
     });
   });
+};
 
 export const discoverDevicesHTTP = async (): Promise<LocalSendDevice[]> => {
   const devices: LocalSendDevice[] = [];
