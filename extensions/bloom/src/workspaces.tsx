@@ -18,7 +18,6 @@ import {
   duplicateWorkspace,
   fetchWorkspaces,
   getLayoutIcon,
-  getLayoutLabel,
   OpenMode,
   openWorkspace,
   removeWorkspace,
@@ -127,7 +126,6 @@ export default function Command() {
           key={`${workspace.name}-${index}`}
           icon={getLayoutIcon(workspace.layout)}
           title={workspace.name || "(untitled)"}
-          accessories={workspace.layout ? [{ tag: getLayoutLabel(workspace.layout), tooltip: workspace.layout }] : []}
           actions={
             <ActionPanel>
               <ActionPanel.Section title="Open">

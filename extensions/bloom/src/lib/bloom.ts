@@ -3,6 +3,9 @@ import { runAppleScript } from "@raycast/utils";
 
 const RECORD_SEP = "\x1e";
 const UNIT_SEP = "\x1f";
+// Bloom.sdef defines a custom `activate` command (BlomActv) for windows/panes, which shadows
+// AppleScript's built-in app `activate` (miscactv) inside `tell application "Bloom"`.
+const ACTIVATE_BLOOM_APP = "«event miscactv»";
 
 export type BloomLayoutId =
   | "single"
@@ -118,10 +121,16 @@ export function getLayoutLabel(layoutId: string): string {
   return match ? match.title : layoutId;
 }
 
-export function getLayoutIcon(layoutId: string): Image.ImageLike {
+export function getLayoutIcon(layoutId: string, tintColor: Color.ColorLike = Color.SecondaryText): Image.ImageLike {
   const match = BLOOM_LAYOUTS.find((l) => l.id === layoutId);
-  if (!match) return Icon.AppWindowGrid2x2;
-  return { source: `layouts/${match.id}.svg`, tintColor: Color.PrimaryText };
+  if (!match) return { source: Icon.AppWindowGrid2x2, tintColor };
+  return { source: `layouts/${match.id}.svg`, tintColor };
+}
+
+export function getPaneCountIcon(paneCount: number, tintColor: Color.ColorLike = Color.SecondaryText): Image.ImageLike {
+  const layoutId: BloomLayoutId =
+    paneCount <= 1 ? "single" : paneCount === 2 ? "l1r1" : paneCount === 3 ? "l1m1r1" : "g2x2";
+  return { source: `layouts/${layoutId}.svg`, tintColor };
 }
 
 export type BloomWorkspace = {
@@ -218,7 +227,7 @@ export async function openWorkspace(name: string, mode: OpenMode = "default"): P
   const script = `
     tell application "Bloom"
       ${actionLine}
-      activate
+      ${ACTIVATE_BLOOM_APP}
     end tell
   `;
   await runAppleScript(script);
@@ -302,7 +311,7 @@ export async function activateWindow(windowIndex: number): Promise<void> {
   const script = `
     tell application "Bloom"
       tell window ${windowIndex} to activate
-      activate
+      ${ACTIVATE_BLOOM_APP}
     end tell
   `;
   await runAppleScript(script);
@@ -315,7 +324,7 @@ export async function adjustWindowLayout(windowIndex: number, layout: BloomLayou
       set wns to windows
       if (count of wns) < ${windowIndex} then error "No Bloom window is open."
       tell window ${windowIndex} to adjust layout "${escapeAppleScript(layout)}"
-      activate
+      ${ACTIVATE_BLOOM_APP}
     end tell
   `;
   await runAppleScript(script);
@@ -379,7 +388,7 @@ export async function activatePane(windowIndex: number, paneIndex: number): Prom
   const script = `
     tell application "Bloom"
       tell pane ${paneIndex} of window ${windowIndex} to activate
-      activate
+      ${ACTIVATE_BLOOM_APP}
     end tell
   `;
   await runAppleScript(script);
@@ -390,7 +399,7 @@ export async function setPaneDirectory(windowIndex: number, paneIndex: number, d
     tell application "Bloom"
       set rootURL of pane ${paneIndex} of window ${windowIndex} to POSIX file "${escapeAppleScript(dirPath)}"
       tell pane ${paneIndex} of window ${windowIndex} to activate
-      activate
+      ${ACTIVATE_BLOOM_APP}
     end tell
   `;
   await runAppleScript(script);
@@ -414,7 +423,7 @@ export async function openDirectory(dirPath: string, mode: OpenMode = "default")
   const script = `
     tell application "Bloom"
       ${actionLine}
-      activate
+      ${ACTIVATE_BLOOM_APP}
     end tell
   `;
   await runAppleScript(script);
@@ -425,7 +434,7 @@ export async function revealFiles(paths: string[]): Promise<void> {
   const script = `
     tell application "Bloom"
       reveal files ${toAppleScriptPosixFileList(paths)}
-      activate
+      ${ACTIVATE_BLOOM_APP}
     end tell
   `;
   await runAppleScript(script);

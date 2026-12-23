@@ -116,7 +116,7 @@ export default function Command() {
               icon={pane.path ? { fileIcon: pane.path } : Icon.Folder}
               title={pane.name || "(untitled)"}
               subtitle={pane.path}
-              accessories={[{ tag: `Pane ${pane.paneIndex}` }]}
+              accessories={[{ text: `Pane ${pane.paneIndex}` }]}
               actions={
                 <ActionPanel>
                   <ActionPanel.Section title="Pane">

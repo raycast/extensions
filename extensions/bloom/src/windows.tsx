@@ -8,6 +8,7 @@ import {
   BloomWindow,
   fetchWindows,
   getLayoutIcon,
+  getPaneCountIcon,
 } from "./lib/bloom";
 
 export default function Command() {
@@ -53,13 +54,9 @@ export default function Command() {
       {(windows ?? []).map((win) => (
         <List.Item
           key={`${win.id}-${win.windowIndex}`}
-          icon={Icon.Window}
+          icon={getPaneCountIcon(win.paneCount)}
           title={win.name || "(untitled)"}
           subtitle={win.rootPath}
-          accessories={[
-            { text: `${win.tabCount} ${win.tabCount === 1 ? "tab" : "tabs"}` },
-            { tag: `${win.paneCount} ${win.paneCount === 1 ? "pane" : "panes"}` },
-          ]}
           actions={
             <ActionPanel>
               <ActionPanel.Section>

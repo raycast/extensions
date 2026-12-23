@@ -23,9 +23,8 @@ export default function Command() {
           key={layout.id}
           icon={getLayoutIcon(layout.id)}
           title={layout.title}
-          subtitle={layout.description}
           keywords={layout.keywords}
-          accessories={[{ tag: `${layout.sectionCount} ${layout.sectionCount === 1 ? "pane" : "panes"}` }]}
+          accessories={[{ text: `${layout.sectionCount} ${layout.sectionCount === 1 ? "pane" : "panes"}` }]}
           actions={
             <ActionPanel>
               <Action
