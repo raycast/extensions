@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "graphify",
+    title: "Graphify",
+    description:
+      "Shared codebase context for coding agents: find symbols, follow callers, check the impact of a change, recall team Memory, and read pull request review status across your indexed repositories. Official server run by Graphify. Hosted Streamable HTTP server at https://api.graphify.com/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Graphify account is required; you can create one for free while connecting. No API key is needed.",
+    icon: "https://graphify.com/icon.png",
+    homepage: "https://docs.graphify.com/platform/graphify-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.graphify.com/mcp"],
+    },
+    remoteUrl: "https://api.graphify.com/mcp",
+  },
+  {
     name: "plunko",
     title: "Plunko",
     description:
