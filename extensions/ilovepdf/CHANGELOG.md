@@ -1,5 +1,9 @@
 # iLovePDF Changelog
 
+## [PDF to Image] - {PR_MERGE_DATE}
+
+- Name image archives after the source PDF when converting a single file and respect files selected in the file picker.
+
 ## [Security Maintenance] - 2026-05-21
 
 - Updated the extension to address security advisories.
