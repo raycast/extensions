@@ -23,6 +23,17 @@ There is no account to connect and no token to paste. Pulli only accepts connect
 
 Add Fetch opens Pulli if it is closed and adds the fetch without starting it. Your scheduler settings in Pulli decide when it runs.
 
+## Widgets
+
+Add Pulli widgets to Root Search with Raycast's **Manage Widgets** command.
+
+| Widget | What it shows |
+| --- | --- |
+| Active Fetches | Live progress, speed, and start or stop controls for active downloads. |
+| Recent Finished | Your newest completed files, ready to open or reveal in Finder. |
+| Scheduler | Live countdown to the next schedule boundary, with Force Sleep and Force Active on Enter. |
+| Fetches Overview | Active count, total download speed, scheduled count, and finished count. |
+
 ## Raycast AI
 
 Mention `@pulli` in Raycast AI to list, add, pause, and resume fetches, or to check, force, and update the scheduler. For example:

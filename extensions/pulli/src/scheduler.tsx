@@ -1,17 +1,21 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
 import { match } from "ts-pattern";
-import { getSchedulerSettingsURL } from "./lib/flavor";
 import type {
 	Scheduler,
-	SchedulerMode,
 	SchedulerSettings,
 	SchedulerStatus,
 	UpdateSchedulerConfig,
 } from "./lib/generated/v1.generated";
-import { OpenPulliAction, openPulliURL } from "./lib/open-pulli-action";
-import { schedulerStatus, setSchedulerMode, updateSchedulerConfig } from "./lib/pulli-client";
+import { OpenPulliAction } from "./lib/open-pulli-action";
+import { schedulerStatus, updateSchedulerConfig } from "./lib/pulli-client";
 import { pulliGate } from "./lib/pulli-gate";
 import { runAction } from "./lib/run-action";
+import {
+	FollowScheduleAction,
+	ForceSchedulerAction,
+	OpenSchedulerPreferencesAction,
+	schedulerStatusColor,
+} from "./lib/scheduler-actions";
 import {
 	cleanScheduleDescription,
 	formatBoundaryTime,
@@ -19,7 +23,6 @@ import {
 	formatRetry,
 	formatWorkDays,
 	gateOf,
-	hasClearableOverride,
 	labelForStatus,
 	nextBoundaryOf,
 	schedulerTimeZone,
@@ -272,12 +275,6 @@ function SchedulerActionPanel({
 }
 
 function buildActions(status: Scheduler, config: SchedulerSettings | null, onChanged: () => void) {
-	const { isActive } = gateOf(status.status);
-	const force = (mode: SchedulerMode, title: string) =>
-		runAction(async () => {
-			await setSchedulerMode(mode);
-			await showToast({ style: Toast.Style.Success, title });
-		}, onChanged);
 	const toggleSetting = (patch: UpdateSchedulerConfig, title: string) =>
 		runAction(async () => {
 			await updateSchedulerConfig(patch);
@@ -285,29 +282,20 @@ function buildActions(status: Scheduler, config: SchedulerSettings | null, onCha
 		}, onChanged);
 
 	return {
-		force: isActive ? (
-			<Action
-				title="Force Sleep"
-				icon={Icon.Moon}
+		force: (
+			<ForceSchedulerAction
+				status={status.status}
 				shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
-				onAction={() => force("sleep", "Scheduler forced to sleep")}
-			/>
-		) : (
-			<Action
-				title="Force Active"
-				icon={Icon.Play}
-				shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
-				onAction={() => force("active", "Scheduler forced active")}
+				onChanged={onChanged}
 			/>
 		),
-		followSchedule: hasClearableOverride(status) ? (
-			<Action
-				title="Follow Schedule"
-				icon={Icon.Calendar}
+		followSchedule: (
+			<FollowScheduleAction
+				status={status}
 				shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
-				onAction={() => force("auto", "Scheduler follows your schedule")}
+				onChanged={onChanged}
 			/>
-		) : null,
+		),
 		edit: config ? (
 			<Action.Push
 				title="Edit Schedule"
@@ -352,21 +340,16 @@ function buildActions(status: Scheduler, config: SchedulerSettings | null, onCha
 			/>
 		) : null,
 		preferences: (
-			<Action
-				title="Open Scheduler Preferences"
-				icon={Icon.Gear}
+			<OpenSchedulerPreferencesAction
 				shortcut={config == null ? Keyboard.Shortcut.Common.Edit : { modifiers: ["cmd", "shift"], key: "," }}
-				onAction={() => openPulliURL(getSchedulerSettingsURL())}
 			/>
 		),
 	};
 }
 
 function iconForStatus(status: SchedulerStatus): { source: Icon; tintColor: Color } {
-	return match(status)
-		.with("active", () => ({ source: Icon.Play, tintColor: Color.Green }))
-		.with("force_active", () => ({ source: Icon.Play, tintColor: Color.Blue }))
-		.with("sleep", () => ({ source: Icon.Moon, tintColor: Color.SecondaryText }))
-		.with("force_sleep", () => ({ source: Icon.Moon, tintColor: Color.Orange }))
-		.exhaustive();
+	return {
+		source: gateOf(status).isActive ? Icon.Play : Icon.Moon,
+		tintColor: schedulerStatusColor(status),
+	};
 }

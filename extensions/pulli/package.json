@@ -73,6 +73,32 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "active-fetches",
+      "title": "Active Fetches",
+      "description": "See active downloads in Root Search with live progress, speed, and quick start or stop actions.",
+      "interval": "30s"
+    },
+    {
+      "name": "recent-finished",
+      "title": "Recent Finished",
+      "description": "Open or reveal your latest finished downloads straight from Root Search.",
+      "interval": "1m"
+    },
+    {
+      "name": "scheduler",
+      "title": "Scheduler",
+      "description": "Live countdown for Pulli's fetch scheduler with quick Force Sleep and Force Active actions.",
+      "interval": "1m"
+    },
+    {
+      "name": "fetches-overview",
+      "title": "Fetches Overview",
+      "description": "Counts for active, scheduled, and finished fetches with live download speed.",
+      "interval": "30s"
+    }
+  ],
   "tools": [
     {
       "name": "list-fetches",

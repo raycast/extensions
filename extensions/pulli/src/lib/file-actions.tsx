@@ -1,9 +1,27 @@
 import { Action, ActionPanel, Icon, Keyboard, showInFinder } from "@raycast/api";
+import { showErrorToast } from "./error-toast";
 
 /// A file is on disk once Core marks it completed and names its path. Open,
 /// Reveal and Quick Look need that, so a line and a collection item share the rule.
 export function canRevealFile(file: { completed: boolean; path: string }): boolean {
 	return file.completed && file.path.length > 0;
+}
+
+export function RevealInFinderAction({ path, shortcut }: { path: string; shortcut?: Keyboard.Shortcut }) {
+	return (
+		<Action
+			title="Reveal in Finder"
+			icon={Icon.Finder}
+			shortcut={shortcut}
+			onAction={async () => {
+				try {
+					await showInFinder(path);
+				} catch (error) {
+					await showErrorToast(error);
+				}
+			}}
+		/>
+	);
 }
 
 /// Open, reveal and Quick Look for a file on disk. Nothing is listed for a file
@@ -13,12 +31,7 @@ export function FileSection({ path, completed }: { path: string; completed: bool
 	return (
 		<ActionPanel.Section title="File">
 			<Action.Open title="Open File" target={path} icon={Icon.Document} shortcut={Keyboard.Shortcut.Common.Open} />
-			<Action
-				title="Reveal in Finder"
-				icon={Icon.Finder}
-				shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
-				onAction={() => showInFinder(path)}
-			/>
+			<RevealInFinderAction path={path} shortcut={{ modifiers: ["cmd", "shift"], key: "f" }} />
 			<Action.ToggleQuickLook shortcut={Keyboard.Shortcut.Common.ToggleQuickLook} />
 		</ActionPanel.Section>
 	);

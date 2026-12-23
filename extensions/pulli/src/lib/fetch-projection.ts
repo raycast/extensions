@@ -83,6 +83,18 @@ export function isFetchListActive({ detail }: DetailedFetch): boolean {
 	return onFetchList && detail.lifecycle.is_active;
 }
 
+/// Finished lane sorted newest-completed first. Pre-parses timestamps once per
+/// item instead of inside the comparator.
+export function selectFinishedFetches(items: readonly DetailedFetch[]): DetailedFetch[] {
+	const stamped: { item: DetailedFetch; at: number }[] = [];
+	for (const item of items) {
+		if (item.detail.lane !== "finished") continue;
+		stamped.push({ item, at: Date.parse(item.detail.completed_at ?? item.updated_at) });
+	}
+	stamped.sort((left, right) => right.at - left.at);
+	return stamped.map((entry) => entry.item);
+}
+
 /// Whether a pack is moving bytes: some file is still pending and the files
 /// hold different bytes than the last read. With no earlier read there is
 /// nothing to compare, so it reads again soon rather than assume idle.

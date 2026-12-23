@@ -30,6 +30,11 @@ export function fileListCount({ detail }: RowDetail): number | null {
 		.exhaustive();
 }
 
+export function fileListCountLabel(item: RowDetail): string | null {
+	const total = fileListCount(item);
+	return total != null ? `${total} ${total === 1 ? "file" : "files"}` : null;
+}
+
 /// One pack file's state. Skipped is the selection's word, fetched is the
 /// dictionary's. A file still in flight shows its byte percent, as the shell's
 /// file row does: core reports no per-file activity, so "Fetching" would be a guess.

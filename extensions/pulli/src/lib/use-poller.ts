@@ -2,13 +2,22 @@ import { useEffect, useRef, useState } from "react";
 import { showFailureToast } from "@raycast/utils";
 import { PulliError, shouldStopPolling } from "./pulli-error";
 
-interface PollerOptions<T> {
+type PollerOptions<T> = {
 	activeMs: number;
 	idleMs: number;
 	/// `previous` is the last successful read, or null before the first.
 	isActive?: (value: T, previous: T | null) => boolean;
-	failureTitle: string;
-}
+} & (
+	| {
+			/// Suppresses unsolicited background toasts (required for Root Search widgets).
+			silent: true;
+			failureTitle?: never;
+	  }
+	| {
+			silent?: false;
+			failureTitle: string;
+	  }
+);
 
 /// Shared poll loop for list/scheduler: active values keep a short tick, idle
 /// values back off. Errors only the user can clear stop the loop, so the empty
@@ -85,11 +94,13 @@ export function usePoller<T>(load: () => Promise<T>, options: PollerOptions<T>) 
 				// armed before the toast so a toast that fails cannot end the loop.
 				hasActive = false;
 				scheduleNext();
-				if (!hasToasted) {
+				if (!options.silent && !hasToasted) {
 					hasToasted = true;
-					await showFailureToast(caught, { title: failureTitleRef.current }).catch((toastError: unknown) => {
-						console.error("Couldn't show the polling failure toast", toastError);
-					});
+					await showFailureToast(caught, { title: failureTitleRef.current ?? "Request failed" }).catch(
+						(toastError: unknown) => {
+							console.error("Couldn't show the polling failure toast", toastError);
+						},
+					);
 				}
 			} finally {
 				if (!cancelled && lastIsLoading) {
@@ -106,7 +117,7 @@ export function usePoller<T>(load: () => Promise<T>, options: PollerOptions<T>) 
 		};
 		// `refreshTick` reruns the effect → re-issues an immediate tick
 		// after Try Again or a row action mutates state.
-	}, [refreshTick, options.activeMs, options.idleMs]);
+	}, [refreshTick, options.activeMs, options.idleMs, options.silent]);
 
 	return {
 		data,

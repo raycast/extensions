@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Alert, Color, Icon, Keyboard, List, confirmAlert } from "@raycast/api";
+import { Action, ActionPanel, Alert, Color, Icon, type Image, Keyboard, List, confirmAlert } from "@raycast/api";
 import { getProgressIcon } from "@raycast/utils";
 import type { ReactNode } from "react";
 import { fetchName } from "./display-name";
@@ -8,7 +8,7 @@ import {
 	canFetchAgainFromScratch,
 	canMoveFetchToTrash,
 	fetchRowSubtitle,
-	fileListCount,
+	fileListCountLabel,
 	hasFileList,
 	hasPartialProgress,
 	needsPulliHandoff,
@@ -171,24 +171,24 @@ export function FetchRow({ item, onChanged, fileListView }: FetchRowProps) {
 	);
 }
 
-function iconForProgress(item: DetailedFetch): List.Item.Props["icon"] {
+function iconForProgress(item: DetailedFetch): Image.ImageLike {
 	return getProgressIcon(progressPercent(item) / 100, Color.Blue);
 }
 
-function iconForDone(): List.Item.Props["icon"] {
+function iconForDone(): Image.ImageLike {
 	return { source: Icon.Checkmark, tintColor: Color.Green };
 }
 
-function iconForConnecting(): List.Item.Props["icon"] {
+function iconForConnecting(): Image.ImageLike {
 	return { source: Icon.Globe, tintColor: Color.Blue };
 }
 
 /// The same ring in grey: how far it got, without reading as running.
-function iconForPartial(item: DetailedFetch): List.Item.Props["icon"] {
+function iconForPartial(item: DetailedFetch): Image.ImageLike {
 	return getProgressIcon(progressPercent(item) / 100, Color.SecondaryText);
 }
 
-function iconForVacant(item: DetailedFetch): List.Item.Props["icon"] {
+function iconForVacant(item: DetailedFetch): Image.ImageLike {
 	if (item.detail.remedy !== "none") return { source: Icon.ExclamationMark, tintColor: Color.Red };
 	if (hasPartialProgress(item)) return iconForPartial(item);
 	return { source: Icon.Document, tintColor: Color.SecondaryText };
@@ -211,18 +211,16 @@ const STATUS_ICON = {
 	unsealed: iconForVacant,
 	ready: iconForVacant,
 	fresh: iconForVacant,
-} as const satisfies Record<ProductFetchStatus, (item: DetailedFetch) => List.Item.Props["icon"]>;
+} as const satisfies Record<ProductFetchStatus, (item: DetailedFetch) => Image.ImageLike>;
 
 function formatAccessories(item: DetailedFetch): List.Item.Accessory[] {
-	if (hasFileList(item)) {
-		const total = fileListCount(item);
-		return total != null ? [{ text: `${total} ${total === 1 ? "file" : "files"}` }] : [];
-	}
+	const countLabel = fileListCountLabel(item);
+	if (countLabel !== null) return [{ text: countLabel }];
 	const size = fetchSize(item);
 	return size && item.detail.lifecycle.stage !== "done" ? [{ text: size }] : [];
 }
 
-function listIconFor(item: DetailedFetch): List.Item.Props["icon"] {
+export function listIconFor(item: DetailedFetch): Image.ImageLike {
 	// Finished files get the real Finder thumbnail / type icon.
 	if (!hasFileList(item) && canRevealFile(item.detail)) {
 		return { fileIcon: item.detail.path };
@@ -230,7 +228,7 @@ function listIconFor(item: DetailedFetch): List.Item.Props["icon"] {
 	return statusIconFor(item);
 }
 
-function statusIconFor(item: DetailedFetch): List.Item.Props["icon"] {
+function statusIconFor(item: DetailedFetch): Image.ImageLike {
 	if (item.detail.remedy === "self_healing") {
 		return { source: Icon.WifiDisabled, tintColor: Color.Orange };
 	}

@@ -24,9 +24,16 @@ export interface SchedulerEditValues {
 	useLocalTimezone: boolean;
 }
 
+/// Parses strict 24-hour `HH:MM` (`00:00`–`23:59`) into minutes since midnight.
+export function parseClockMinutes(value: string): number | null {
+	const matched = CLOCK_PATTERN.exec(value.trim());
+	if (!matched) return null;
+	return Number(matched[1]) * 60 + Number(matched[2]);
+}
+
 /// True for strict 24-hour `HH:MM` (`00:00`–`23:59`), matching Pulli's API parser.
 export function isValidClockTime(value: string): boolean {
-	return CLOCK_PATTERN.test(value.trim());
+	return parseClockMinutes(value) !== null;
 }
 
 /// Formats `HH:MM` with a 12-hour hint so Raycast's dropdown search matches
