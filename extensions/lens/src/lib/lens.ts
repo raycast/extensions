@@ -7,7 +7,7 @@ const MAX_HUD_LABEL_LENGTH = 48;
 
 async function findLensApp() {
   const apps = await getApplications();
-  return apps.find((app) => app.bundleId === LENS_BUNDLE_ID || app.name === "Lens");
+  return apps.find((app) => app.bundleId === LENS_BUNDLE_ID);
 }
 
 async function showLensMissingToast(): Promise<void> {
@@ -52,7 +52,7 @@ export async function sendToLens(
   }
 
   const lensUrl = buildLensUrl(normalizedUrl, title);
-  await open(lensUrl);
+  await open(lensUrl, lensApp);
 
   const rawLabel = title?.trim() || new URL(normalizedUrl).hostname;
   const label =

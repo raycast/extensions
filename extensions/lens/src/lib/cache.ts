@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { normalizeHttpUrl } from "./url";
 
 export const LENS_DATA_DIR = join(
   homedir(),
@@ -230,7 +231,7 @@ export function parseLensCache(content: string): { tabs: LensDeviceTab[]; sent: 
     const deviceId = device.id ?? deviceName;
     for (const [index, tab] of (device.tabs ?? []).entries()) {
       const url = tab.url?.trim();
-      if (!url) {
+      if (!url || !normalizeHttpUrl(url)) {
         continue;
       }
       tabs.push({
@@ -248,12 +249,19 @@ export function parseLensCache(content: string): { tabs: LensDeviceTab[]; sent: 
 
   tabs.sort((a, b) => (b.lastActive?.getTime() ?? 0) - (a.lastActive?.getTime() ?? 0));
 
+  const fallbackCounts = new Map<string, number>();
   const sent: LensSentLink[] = (parsed.sent ?? [])
-    .filter((item): item is RawSentLink & { url: string } => Boolean(item.url?.trim()))
+    .filter((item): item is RawSentLink & { url: string } => {
+      const url = item.url?.trim();
+      return Boolean(url) && normalizeHttpUrl(url as string) !== null;
+    })
     .map((item) => {
       const url = item.url.trim();
+      const fallbackId = `sent-${item.sentAt ?? ""}-${url}`;
+      const occurrence = (fallbackCounts.get(fallbackId) ?? 0) + 1;
+      fallbackCounts.set(fallbackId, occurrence);
       return {
-        id: item.id?.trim() || `sent-${item.sentAt ?? ""}-${url}`,
+        id: item.id?.trim() || (occurrence > 1 ? `${fallbackId}-${occurrence}` : fallbackId),
         title: item.title?.trim() || safeHostname(url) || "Untitled link",
         url,
         fromDevice: item.fromDevice?.trim() || "iPhone",

@@ -22,10 +22,14 @@ export function normalizeHttpUrl(raw: string): string | null {
  * Extracts the first valid HTTP(S) URL from arbitrary text.
  */
 export function extractUrlFromText(text: string): string | null {
-  // Strip sentence punctuation before parsing: "https://example.com." is itself a valid URL.
-  const direct = normalizeHttpUrl(text.trim().replace(/[.,;:!?]+$/, "")) || normalizeHttpUrl(text);
-  if (direct) {
-    return direct;
+  const trimmed = text.trim();
+  // Direct-URL path only when whitespace-free: new URL() strips line breaks and would merge following prose into the URL.
+  if (!/\s/.test(trimmed)) {
+    // Strip sentence punctuation before parsing: "https://example.com." is itself a valid URL.
+    const direct = normalizeHttpUrl(trimmed.replace(/[.,;:!?]+$/, ""));
+    if (direct) {
+      return direct;
+    }
   }
 
   const match = text.match(/https?:\/\/[^\s<>()"']+/i);

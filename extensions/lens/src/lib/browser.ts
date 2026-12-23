@@ -102,7 +102,8 @@ export async function getActiveBrowserTab(): Promise<ActiveTab> {
     return parseAppleScriptTab(browserName, output);
   }
 
-  const extensionTab = await getTabViaBrowserExtension(browserName);
+  // shortcut: Firefox is the only AppleScript-less browser we verify; widen this check as others (e.g. Zen) are confirmed.
+  const extensionTab = browserName === "Firefox" ? await getTabViaBrowserExtension(browserName) : null;
   if (extensionTab) {
     return extensionTab;
   }
