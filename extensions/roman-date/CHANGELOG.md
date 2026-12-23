@@ -1,6 +1,6 @@
 # Roman Date Changelog
 
-## [Fix menu bar removal] - {PR_MERGE_DATE}
+## [Fix menu bar removal] - 2026-12-23
 
 - Remove the Remove from Menu Bar item, which could report success while the date stayed. Use Raycast’s Deactivate Menu Bar Item action instead. A date hidden with it is shown again.
 
