@@ -1,6 +1,6 @@
 import { MenuBarExtra, Icon, Clipboard, showHUD, openExtensionPreferences } from "@raycast/api";
 import { useCachedState } from "@raycast/utils";
-import { summarizeAdapters, selectMenuAdapter, chooseMenuDisplay } from "./ip";
+import { summarizeAdapters, selectMenuAdapter, chooseMenuDisplay, getInterfaceMenuItems } from "./ip";
 import { usePublicIps } from "./use-public-ips";
 import { PROVIDER_CHOICES, providerLabel } from "./provider-selection";
 
@@ -130,16 +130,13 @@ export default function Command() {
           <MenuBarExtra.Item title="Public IPv4 status" subtitle={publicIps.ipv4Status} />
           <MenuBarExtra.Item title="Public IPv6 status" subtitle={publicIps.ipv6Status} />
           <MenuBarExtra.Submenu title="All Network Interfaces" icon={Icon.Plug}>
-            {allAdapters.flatMap((adapter) =>
-              adapter.addresses.map((entry, i) => (
-                <MenuBarExtra.Item
-                  key={`${adapter.name}-${i}`}
-                  title={`${adapter.name} · ${entry.family}${adapter.virtual ? " (Virtual)" : ""}`}
-                  subtitle={entry.address}
-                  onAction={() => copyIp(`${adapter.name} ${entry.family}`, entry.address)}
-                />
-              )),
-            )}
+            {getInterfaceMenuItems(allAdapters).map((item) => (
+              <MenuBarExtra.Item
+                key={item.title}
+                title={item.title}
+                onAction={() => copyIp(item.label, item.address)}
+              />
+            ))}
           </MenuBarExtra.Submenu>
           <MenuBarExtra.Submenu title="Select Any Usable Adapter" icon={Icon.Network}>
             {allAdapters

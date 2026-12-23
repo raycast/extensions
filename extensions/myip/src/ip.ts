@@ -96,6 +96,19 @@ export function summarizeAdapters(
     .sort((a, b) => interfaceRank(a.name) - interfaceRank(b.name) || a.name.localeCompare(b.name));
 }
 
+/** Raycast menu item titles must be distinct at the same level, including multiple addresses on one adapter. */
+export function getInterfaceMenuItems(adapters: MenuAdapter[]): { title: string; address: string; label: string }[] {
+  const items = new Map<string, { title: string; address: string; label: string }>();
+  for (const adapter of adapters) {
+    for (const entry of adapter.addresses) {
+      const label = `${adapter.name} · ${entry.family}${adapter.virtual ? " (Virtual)" : ""}`;
+      const title = `${label} · ${entry.address}`;
+      if (!items.has(title)) items.set(title, { title, address: entry.address, label });
+    }
+  }
+  return [...items.values()];
+}
+
 export function selectMenuAdapter(adapters: MenuAdapter[], preferred?: string | null): MenuAdapter | undefined {
   const usable = adapters.filter((adapter) => !adapter.internal && (adapter.ipv4 || adapter.ipv6));
   return (
