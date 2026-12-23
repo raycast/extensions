@@ -7,6 +7,7 @@ import {
   Icon,
   List,
   popToRoot,
+  showHUD,
   showToast,
   Toast,
 } from "@raycast/api";
@@ -42,23 +43,35 @@ export default function Command({ launchContext }: CommandProps) {
   return <AppList />;
 }
 
-/** Runs a quit or restart quicklink. */
+/** Runs a quit or restart quicklink, then closes Raycast with a HUD. */
 function QuicklinkAction({ context }: { context: LaunchContext }) {
+  const verb = context.action === "restart" ? "Restarting" : "Quitting";
+
   useEffect(() => {
     const app = { name: context.appName, path: context.appPath };
     const run = async () => {
-      const action = context.action === "restart" ? restartApp : quitApp;
-      const result = await action(app).catch(() => undefined);
-      await showToast(
-        result === undefined || result === "timeout"
-          ? { style: Toast.Style.Failure, title: `Couldn't ${context.action} ${app.name}` }
-          : { style: Toast.Style.Success, title: `${context.action === "restart" ? "Restarted" : "Quit"} ${app.name}` },
-      );
+      try {
+        if (context.action === "restart") {
+          const result = await restartApp(app);
+          await showHUD(result === "timeout" ? `Couldn't restart ${app.name}` : `Restarted ${app.name}`);
+        } else {
+          const result = await quitApp(app);
+          await showHUD(
+            result === "quit"
+              ? `Quit ${app.name}`
+              : result === "not-running"
+                ? `${app.name} isn't running`
+                : `Couldn't quit ${app.name}`,
+          );
+        }
+      } catch {
+        await showHUD(`Couldn't ${context.action} ${app.name}`);
+      }
     };
     void run();
   }, []);
 
-  return <List isLoading />;
+  return <List isLoading searchBarPlaceholder={`${verb} ${context.appName}…`} />;
 }
 
 function AppList() {
