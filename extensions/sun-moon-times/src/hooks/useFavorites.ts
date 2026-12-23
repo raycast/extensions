@@ -56,11 +56,12 @@ export function useFavoritesState({ persistToLocalStorage = false }: { persistTo
         async function loadFavorites() {
             try {
                 setLoadError(undefined)
-                // Cache is the live source of truth after initialization. Read LocalStorage only
-                // for the first run, while preserving any cache update that wins the race.
-                if (!favoritesCache.has(FAVORITES_CACHE_KEY)) {
+                // Cache is the live source of truth after initialization. Retry explicitly reloads
+                // LocalStorage because a failed first read may have allowed another hook to cache
+                // only the synthetic current-location favorite.
+                if (loadAttempt > 0 || !favoritesCache.has(FAVORITES_CACHE_KEY)) {
                     const storedFavorites = await LocalStorage.getItem<string>(FAVORITES_STORAGE_KEY)
-                    if (!cancelled && !favoritesCache.has(FAVORITES_CACHE_KEY)) {
+                    if (!cancelled && (loadAttempt > 0 || !favoritesCache.has(FAVORITES_CACHE_KEY))) {
                         setFavorites(parseFavorites(storedFavorites))
                     }
                 }
