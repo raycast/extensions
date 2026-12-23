@@ -89,7 +89,7 @@ export default function Command() {
         await client.deleteTimer();
         await showToast({
           style: Toast.Style.Success,
-          title: "Timer Cancelled",
+          title: "Timer Canceled",
         });
         refreshAll();
       } catch (error) {

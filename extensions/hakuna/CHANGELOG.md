@@ -10,7 +10,7 @@
 
 ### Enhancements
 
-- Stopping, cancelling or starting a timer now refreshes the cached timer and today's entries right away
+- Stopping, canceling or starting a timer now refreshes the cached timer and today's entries right away
 - The menu bar now always shows recent entries and today's absences, even when there are none
 
 ## [Menu Bar, Entries, Profiles, Absences, and More] - 2026-05-25
