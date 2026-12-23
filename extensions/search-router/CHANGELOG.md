@@ -1,5 +1,10 @@
 # Search Router Changelog
 
+## [Custom Shortcuts] - {PR_MERGE_DATE}
+
+- Add multiple triggers to a custom search engine and find them in Browse Search Engines.
+- Open fixed web links with a trigger alone, including multiple links in separate tabs.
+
 ## [Feature] - 2026-10-21
 
 - Browse Search Engines: Add primary action to search with selected search engine
