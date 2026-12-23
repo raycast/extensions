@@ -1,118 +1,104 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import {
   getPreferenceValues,
   Widget,
+  LocalStorage,
   Action,
   ActionPanel,
   launchCommand,
   LaunchType,
 } from "@raycast/api";
-import { labs, rows, search } from "../data.mjs";
-import { panelKey } from "../directory.mjs";
-import { references } from "../references.mjs";
-import { qualitative } from "../qualitative.mjs";
+import { widgetKey, widgetRows } from "../widgetData.mjs";
+
+function openLabs(context) {
+  return launchCommand({
+    name: "labs",
+    type: LaunchType.UserInitiated,
+    context,
+  });
+}
 
 function actions(test = "") {
   return (
     <ActionPanel>
-      <Action
-        title="Open Lab Results"
-        onAction={() =>
-          launchCommand({
-            name: "labs",
-            type: LaunchType.UserInitiated,
-            context: { test },
-          })
-        }
-      />
+      <Action title="Open Lab Results" onAction={() => openLabs({ test })} />
     </ActionPanel>
   );
-}
-const presets = {
-  core: ["fbc"],
-  renal: ["Na", "K", "Urea", "Cr", "Cl"],
-  liver: ["ALP", "Alb", "Bili", "ALT", "AST", "GGT"],
-  thyroid: ["TSH", "FT4", "FT3"],
-};
-
-function widgetRows(panel, customTests = "") {
-  const entries =
-    panel === "custom"
-      ? (customTests || "")
-          .split(/[,;\n]/)
-          .map((x) => x.trim().toLowerCase().replace(/\s+/g, " "))
-          .filter(Boolean)
-      : (presets[panel] || presets.core).map((id) => id.toLowerCase());
-  const items = new Map();
-  function addLab(lab) {
-    for (const row of rows(lab)) {
-      const title =
-        lab.id + (lab.f ? (row.label === "Adult male" ? " M" : " F") : "");
-      items.set(title, {
-        title,
-        subtitle: (lab.guide ? "Guide · " : "") + row.range,
-        test: lab.id,
-      });
-    }
-  }
-  for (const [index, key] of entries.entries()) {
-    const lab = labs.find((x) => x.keys.includes(key));
-    if (lab) {
-      addLab(lab);
-      continue;
-    }
-    const group = panelKey(key);
-    if (group) {
-      const members = search(group).items?.filter(Boolean);
-      if (members?.length) {
-        members.forEach(addLab);
-        continue;
-      }
-    }
-    const note =
-      references.find(([, name]) => name.toLowerCase() === key) ||
-      references.find(([, , , , aliases]) => aliases === key);
-    const topic = qualitative.find((x) => x.keys.includes(key));
-    const name = note?.[1] || topic?.name;
-    if (name) {
-      items.set(name, {
-        title: name,
-        subtitle: note ? "View reference" : "Qualitative · View guide",
-        test: name,
-      });
-    } else {
-      const title = "Check item " + (index + 1);
-      items.set(title, {
-        title,
-        subtitle: "Unknown test · Edit widget settings",
-      });
-    }
-  }
-  if (!items.size)
-    return [
-      {
-        title: "Add tests in Widget Settings",
-        subtitle: "Custom tests · Hb, Na, TSH",
-      },
-    ];
-  return [...items.values()];
 }
 
 export default function Ranges() {
   const { panel, customTests } = getPreferenceValues();
+  const custom = panel === "custom";
+  const [saved, setSaved] = useState(undefined);
+  const [page, setPage] = useState(0);
+  useEffect(() => {
+    if (!custom) return;
+    let active = true;
+    let timer;
+    async function load() {
+      const value = await LocalStorage.getItem(widgetKey).catch(
+        () => undefined,
+      );
+      if (!active) return;
+      setSaved(value ?? customTests ?? "");
+      timer = setTimeout(load, 2000);
+    }
+    load();
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [custom, customTests]);
+  const list = saved ?? customTests ?? "";
+  const items = widgetRows(panel, list);
+  const editing = custom && !list.trim();
+  const edit = (
+    <ActionPanel>
+      <Action
+        title="Edit Custom Tests"
+        onAction={() => openLabs({ editWidget: true, tests: list })}
+      />
+    </ActionPanel>
+  );
+  const capacity = custom && !editing ? 11 : 12;
+  const size = items.length > capacity ? capacity - 1 : capacity;
+  const pages = Math.ceil(items.length / size);
+  const current = page % pages;
+  const visible = items.slice(current * size, (current + 1) * size);
+  if (custom && !editing)
+    visible.unshift({ title: "Edit custom tests", edit: true });
+  if (pages > 1)
+    visible.push({
+      title: current === pages - 1 ? "First page" : "Next page",
+      subtitle: "Page " + (current + 1) + " of " + pages,
+      next: true,
+    });
   return (
     <Widget.List
-      isLoading={false}
+      isLoading={custom && saved === undefined && customTests === undefined}
       layout={Widget.List.Layout.Rows}
-      actions={actions()}
+      actions={custom ? edit : actions()}
     >
-      {widgetRows(panel, customTests).map(({ title, subtitle, test }) => (
+      {visible.map(({ title, subtitle, test, edit: editor, next }) => (
         <Widget.List.Item
           key={title}
           id={title}
           title={title}
           subtitle={subtitle}
-          actions={actions(test)}
+          actions={
+            next ? (
+              <ActionPanel>
+                <Action
+                  title="Change Page"
+                  onAction={() => setPage((current + 1) % pages)}
+                />
+              </ActionPanel>
+            ) : editor || (custom && !test) ? (
+              edit
+            ) : (
+              actions(test)
+            )
+          }
         />
       ))}
     </Widget.List>

@@ -12,9 +12,9 @@ For local development, run `npm ci` and `npm run dev`.
 
 ## Custom widget
 
-In **Adult Lab Ranges → Widget Settings**, set **Visible tests** to **Custom**. In **Custom tests**, enter a comma-separated list such as `Hb, potassium, CRP, TSH`. You can also mix panels and individual tests, for example `FBC, ferritin, B12`.
+In **Adult Lab Ranges → Widget Settings**, set **Visible tests** to **Custom**. On the widget, select **Add tests** or **Edit custom tests**, then enter a comma-separated list such as `Hb, potassium, CRP, TSH`. Press Return to save. You can also mix panels and individual tests, for example `FBC, ferritin, B12`.
 
-The widget keeps your order, removes duplicates and shows separate male and female intervals where applicable. Select a row to open the test. Context-specific and qualitative tests open their reference notes. If you see “Check item 3”, edit the third entry. Enter test names only, never patient details or measured values. Switching to a preset leaves your custom list saved.
+Select **Next page** on longer lists. The widget keeps your order, removes duplicates and shows separate male and female intervals where applicable. Select a row to open the test. Context-specific and qualitative tests open their reference notes. If you see “Check item 3”, edit the third entry. Enter test names only, never patient details or measured values. Switching to a preset leaves your custom list saved.
 
 ## Quick input
 
