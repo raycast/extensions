@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Form, getPreferenceValues, Icon } from "@raycast/api";
 import { FormValidation, useCachedState, useForm } from "@raycast/utils";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FormValues } from "../types";
+import { CollectionItem, FormValues } from "../types";
 
 import { bookmarkDestination, savedDestination } from "../helpers/bookmarkDestination";
 import { buildCollectionsOptions } from "../helpers/collections";
@@ -71,19 +71,28 @@ export const BookmarkForm = (props: BookmarkFormProps) => {
     cacheNamespace: "bookmark-form",
   });
   const [selection, setSelection] = useState<string>();
+  const [createdCollection, setCreatedCollection] = useState<CollectionItem>();
   const showCollectionCreation = selection === "-2";
   const linkRef = useRef<string>(props.defaultValues?.link ?? "");
   const collections = useMemo(() => {
-    return collectionsData?.result ? buildCollectionsOptions(collectionsData) : [];
-  }, [collectionsData]);
+    const options = collectionsData?.result ? buildCollectionsOptions(collectionsData) : [];
+    // An inline save can finish before the refreshed collection list includes its destination.
+    if (createdCollection && !options.some(({ value }) => value === createdCollection.value)) {
+      return [...options, createdCollection];
+    }
+    return options;
+  }, [collectionsData, createdCollection]);
   const remember = mode === "create" && preferences.useLastCollection;
   const dropdownValue =
     selection ??
-    bookmarkDestination(
-      collectionsError ? [] : collections,
-      remember ? lastDestination : undefined,
-      props.defaultValues?.collection,
-    );
+    bookmarkDestination(collections, remember ? lastDestination : undefined, props.defaultValues?.collection);
+  const waitingForDestination =
+    remember &&
+    !selection &&
+    !props.defaultValues?.collection &&
+    Number(lastDestination) > 0 &&
+    dropdownValue === "-1" &&
+    isLoadingCollections;
   const { handleSubmit, itemProps, setValue, reset, focus } = useForm<FormValues>({
     async onSubmit(values) {
       props.onWillSave?.();
@@ -107,7 +116,12 @@ export const BookmarkForm = (props: BookmarkFormProps) => {
         if (mode === "create") {
           const destination = await savedDestination(response, dropdownValue);
           if (remember && destination) setLastDestination(destination);
-          if (showCollectionCreation) void revalidate();
+          if (showCollectionCreation) {
+            if (destination && Number(destination) > 0 && values.newCollection) {
+              setCreatedCollection({ value: Number(destination), label: values.newCollection });
+            }
+            void revalidate();
+          }
           setSelection(undefined);
           reset({ link: "", collection: remember ? destination : "-1", tags: [] });
           focus("link");
@@ -123,6 +137,7 @@ export const BookmarkForm = (props: BookmarkFormProps) => {
     },
     validation: {
       link: FormValidation.Required,
+      collection: () => (waitingForDestination ? "Please wait for your saved collection to load" : undefined),
       newCollection: (value) => {
         if (showCollectionCreation && value === "") {
           return "This field is required";
@@ -162,7 +177,7 @@ export const BookmarkForm = (props: BookmarkFormProps) => {
 
   return (
     <Form
-      isLoading={props.isLoading}
+      isLoading={props.isLoading || waitingForDestination}
       actions={
         <ActionPanel>
           <Action.SubmitForm
@@ -202,7 +217,7 @@ export const BookmarkForm = (props: BookmarkFormProps) => {
         <Form.Dropdown.Item key="-2" value="-2" title="Create Collection" icon={Icon.Plus} />
         <Form.Dropdown.Item key="-1" value="-1" title="Unsorted" icon={Icon.Tray} />
         <Form.Dropdown.Section title="Collections">
-          {collectionsError ? (
+          {collectionsError && !collections.length ? (
             <Form.Dropdown.Item
               key="collections-error"
               value="-1"
