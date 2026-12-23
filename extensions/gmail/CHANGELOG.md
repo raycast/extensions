@@ -1,6 +1,6 @@
 # Gmail Changelog
 
-## [Unread Mail Across Labels] - {PR_MERGE_DATE}
+## [Unread Mail Across Labels] - 2026-12-23
 
 - List Unread and Unread Menu now include unread messages that skip the inbox.
 - Choose **Open Unread in Browser** from the menu bar to manage the full unread list in Gmail.
