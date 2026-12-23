@@ -68,13 +68,16 @@ export function useTodayWorktime() {
   return {
     client,
     overview: overview.data,
+    hasOverviewError: Boolean(overview.error),
     durationFormat: company.data?.duration_format ?? "hhmm",
     activeTimer: timer.data ?? undefined,
     timerStart: timerStartDate(timer.data),
     timeEntries: entries.data,
     entriesSeconds,
     isLoading,
-    isStale: hasError && hasData,
+    hasEntriesError: Boolean(entries.error),
+    hasTimerError: Boolean(timer.error),
+    isTimerMissing: Boolean(timer.error) && timer.data === undefined,
     loadFailed: hasError && !hasData && !isLoading,
     refresh,
   };
