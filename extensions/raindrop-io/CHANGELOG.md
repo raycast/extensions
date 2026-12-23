@@ -1,5 +1,9 @@
 # Raindrop.io Extension Changelog
 
+## [Remember the Last Bookmark Destination] - 2026-12-23
+
+- Enable “Use the last selected collection” to reuse the last successful save destination in Add Bookmarks and Save Browser Tab. Editing a bookmark keeps its own collection.
+
 ## [Browser Tab Title] - 2026-12-11
 
 - Save Browser Tab now uses the tab's own title instead of re-fetching the page to find one

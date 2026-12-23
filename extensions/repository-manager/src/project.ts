@@ -5,6 +5,7 @@ import { getColorForPrimaryDirectory, preferences } from './helpers'
 import { Directory } from './components/DirectoriesDropdown'
 import { DevelopmentCommandApp } from './components/StartDevelopment'
 import { ProjectKind, readFileIfExists } from './git-layout'
+import { isLocalGitUrl, ParsedGitUrl, parseGitUrl } from './git-url'
 import { getDisplayPath, resolveUserPath } from './platform'
 import { parseProjectConfig, ProjectConfig } from './project-config'
 import type { DiscoveredRepository } from './scanner'
@@ -115,6 +116,15 @@ export class Project {
         return project
     }
 
+    /**
+     * Returns a copy of the project with its configuration file read again, e.g. after it was saved or deleted.
+     */
+    async reloadConfiguration(): Promise<Project> {
+        const project = new Project({ ...this, name: this.pathParts.at(-1) || '', description: null })
+        await project.loadConfiguration()
+        return project
+    }
+
     private async loadConfiguration(): Promise<void> {
         const configDir = path.join(this.fullPath, '.raycast')
         const preferredConfigPath = path.join(configDir, 'repository-manager.json')
@@ -151,88 +161,6 @@ function getPrimaryDirectory(repositoryPath: string): Directory {
     return { name, icon: { source: Icon.HardDrive, tintColor: color }, color }
 }
 
-interface ParsedGitUrl {
-    host: string | null
-    repo: string | null
-    protocol: string | null
-    path: string | null
-}
-
-function parseGitUrl(url: string): ParsedGitUrl {
-    if (!url) {
-        return { host: null, repo: null, protocol: null, path: null }
-    }
-
-    // Normalize malformed URLs first
-    let normalizedUrl = url
-
-    // Handle malformed URLs that mix protocols
-    if (url.startsWith('http://git@') || url.startsWith('https://git@')) {
-        normalizedUrl = url.replace(/^https?:\/\//, '')
-    }
-
-    try {
-        // SSH format: git@github.com:owner/repo.git
-        if (normalizedUrl.includes('@') && normalizedUrl.includes(':') && !normalizedUrl.includes('://')) {
-            const sshMatch = normalizedUrl.match(/^(?:.*@)?([^:]+):(.+?)(?:\.git)?$/)
-            if (sshMatch) {
-                const [, host, path] = sshMatch
-                const pathParts = path.split('/')
-                const repo = pathParts.length >= 2 ? `${pathParts[0]}/${pathParts[1]}` : path
-
-                return {
-                    host,
-                    repo: pathParts.length >= 2 ? pathParts[1] : path,
-                    protocol: 'ssh',
-                    path: repo,
-                }
-            }
-        }
-
-        // HTTPS format: https://github.com/owner/repo.git
-        if (normalizedUrl.includes('://')) {
-            try {
-                const urlObj = new URL(normalizedUrl)
-                const pathParts = urlObj.pathname
-                    .replace(/^\/|\.git$/g, '')
-                    .split('/')
-                    .filter(Boolean)
-
-                if (pathParts.length >= 2) {
-                    return {
-                        host: urlObj.hostname,
-                        repo: pathParts[1],
-                        protocol: urlObj.protocol.replace(':', ''),
-                        path: pathParts.join('/'),
-                    }
-                }
-            } catch (urlError) {
-                console.warn(`Failed to parse HTTPS git URL: ${normalizedUrl}`, urlError)
-            }
-        }
-
-        // Fallback: try to extract basic info with regex
-        const fallbackMatch = normalizedUrl.match(/([^/]+)\/([^/]+?)(?:\.git)?$/)
-        if (fallbackMatch) {
-            const [, owner, repo] = fallbackMatch
-            // Try to extract host from earlier in the URL
-            const hostMatch = normalizedUrl.match(/(?:@|\/\/)([^/:]+)/)
-            const host = hostMatch ? hostMatch[1] : 'unknown'
-
-            return {
-                host,
-                repo,
-                protocol: normalizedUrl.includes('://') ? 'https' : 'ssh',
-                path: `${owner}/${repo}`,
-            }
-        }
-    } catch (error) {
-        console.warn(`Error parsing git URL "${normalizedUrl}":`, error)
-    }
-
-    return { host: null, repo: null, protocol: null, path: null }
-}
-
 async function parseGitRemotes(gitConfigPath: string): Promise<Repo[]> {
     try {
         if ((await readFileIfExists(gitConfigPath)) === null) {
@@ -252,6 +180,10 @@ async function parseGitRemotes(gitConfigPath: string): Promise<Repo[]> {
 
         for (const remoteName in gitConfig.remote) {
             const config = gitConfig.remote[remoteName] as Remote
+
+            if (config.url && isLocalGitUrl(config.url)) {
+                continue
+            }
 
             try {
                 // Use custom parser to avoid deprecation warnings

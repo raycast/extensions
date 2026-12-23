@@ -26,9 +26,9 @@ export async function readFileIfExists(filePath: string): Promise<string | null>
 
 export async function hasGitEntry(dirPath: string): Promise<boolean> {
     try {
-        // `.git` is a directory for regular clones and a file for worktrees and submodules.
-        await fs.stat(path.join(dirPath, '.git'))
-        return true
+        // `.git` is a directory for regular clones and a file pointing to it for worktrees and submodules.
+        const dotGitPath = path.join(dirPath, '.git')
+        return (await fs.stat(dotGitPath)).isDirectory() || /^gitdir:/m.test(await fs.readFile(dotGitPath, 'utf8'))
     } catch {
         return false
     }

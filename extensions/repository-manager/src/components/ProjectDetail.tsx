@@ -6,13 +6,14 @@ import { OpenUrl } from './Open'
 import OpenGitRemotes from './OpenGitRemotes'
 import { Copy } from './Copy'
 import Git from './Git'
-import React, { useState } from 'react'
+import React, { useCallback, useState } from 'react'
 import Config from './Config'
 import { GenerateAIRepoBriefAction } from './AIRepoBrief'
 import { getKindPresentation, getProjectIcon } from './ProjectKind'
 
 type ProjectDetailProps = {
     project: Project
+    onConfigChange?: () => void
 }
 
 type Commit = {
@@ -117,7 +118,16 @@ function MetadataGitRemotes({ project }: { project: Project }) {
     )
 }
 
-export default function ProjectDetail({ project }: ProjectDetailProps) {
+export default function ProjectDetail({ project: initialProject, onConfigChange }: ProjectDetailProps) {
+    // A pushed view keeps the props it was opened with, so configuration changes are read again here.
+    const [project, setProject] = useState(initialProject)
+    const handleConfigChange = useCallback(() => {
+        onConfigChange?.()
+        initialProject
+            .reloadConfiguration()
+            .then(setProject)
+            .catch((error) => console.error('Failed to reload config:', error))
+    }, [initialProject, onConfigChange])
     const { isLoading: isBranchLoading, currentBranch } = useCurrentBranch(project)
     const { isLoading: isCommitLoading, currentCommit } = useCurrentCommit(project)
 
@@ -173,7 +183,10 @@ export default function ProjectDetail({ project }: ProjectDetailProps) {
                         icon={Icon.Cog}
                         onAction={() => setIsShowingConfig(!isShowingConfig)}
                     />
-                    <Config project={project} />
+                    <Config
+                        project={project}
+                        onConfigChange={handleConfigChange}
+                    />
                     <GenerateAIRepoBriefAction project={project} />
                     <OpenUrl project={project} />
                     <OpenGitRemotes project={project} />

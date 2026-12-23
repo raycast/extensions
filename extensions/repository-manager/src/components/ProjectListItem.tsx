@@ -213,7 +213,12 @@ const ProjectListItem = React.memo(({ project, gitHealth, showGitInfo, available
                             title="Details"
                             icon={Icon.Info}
                             shortcut={projectShortcut('i')}
-                            target={<ProjectDetail project={project} />}
+                            target={
+                                <ProjectDetail
+                                    project={project}
+                                    onConfigChange={onProjectChange}
+                                />
+                            }
                         />
                     </ActionPanel.Section>
                     <ActionPanel.Section title="Extra Actions">
