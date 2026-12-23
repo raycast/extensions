@@ -90,9 +90,17 @@ function Rename({ tv, refresh }: { tv: TV; refresh: () => Promise<void> }) {
           <Action.SubmitForm
             title="Save Name"
             onSubmit={async ({ name }: { name: string }) => {
-              await rename(tv.ip, name.trim() || (await tvName(tv.ip)));
-              await refresh();
-              pop();
+              try {
+                const label = name.trim() || (await tvName(tv.ip));
+                // tvName returns the address when the TV cannot be reached.
+                if (!name.trim() && label === tv.ip)
+                  throw new Error("Turn on the TV and try again");
+                await rename(tv.ip, label);
+                await refresh();
+                pop();
+              } catch (e) {
+                await showFailureToast(e, { title: "Could not rename TV" });
+              }
             }}
           />
         </ActionPanel>
