@@ -144,7 +144,7 @@ export function RunOperationForm(props: RunFormProps) {
   return data ? <RunForm {...props} settings={data} /> : <Form isLoading />;
 }
 
-type RunFormValues = { endpoint: string; operationName?: string };
+type RunFormValues = { endpoint: string };
 
 function RunForm({
   target,
@@ -154,9 +154,8 @@ function RunForm({
 }: RunFormProps & { settings: Awaited<ReturnType<typeof loadRunSettings>> }) {
   const revision = savedOperation?.currentOperationRevision;
   const [query, setQuery] = useState(revision?.body ?? starter?.query ?? "");
-  const [editedVariables, setVariables] = useState(revision?.variables ?? undefined);
+  const [drafts, setDrafts] = useState(() => new Map<string, string>());
   const [selection, setSelection] = useState("");
-  const variables = editedVariables ?? starter?.templates?.get(selection) ?? starter?.variables ?? "";
   const [endpoint, setEndpoint] = useState(target.endpoint);
   const [approvedEndpoint, setApprovedEndpoint] = useState<string>();
   const [variantHeaders, setVariantHeaders] = useState(settings.headers);
@@ -169,7 +168,6 @@ function RunForm({
     return mergeHeaders(includeVariantHeaders ? variantHeaders : [], rows.headers);
   }
 
-  const placeholders = placeholderNames({ query, variables, headers: headersFor(endpoint) });
   const names = useMemo(() => {
     try {
       return operationNames(fillDocument(query, values));
@@ -177,10 +175,15 @@ function RunForm({
       return [];
     }
   }, [query, values]);
+  const operationName = names.length > 1 && names.includes(selection) ? selection : "";
+  const draftKey = names.length === 1 && starter?.templates ? names[0] : operationName;
+  const variables =
+    drafts.get(draftKey) ?? starter?.templates?.get(draftKey) ?? revision?.variables ?? starter?.variables ?? "";
+  const placeholders = placeholderNames({ query, variables, headers: headersFor(endpoint) });
   const busy = useRef(false);
   const { push } = useNavigation();
 
-  async function validateOperation({ operationName }: RunFormValues) {
+  async function validateOperation() {
     const toast = await showToast({ style: Toast.Style.Animated, title: "Loading published schema…" });
     try {
       const schema = await publishedSchema(target.graphRef);
@@ -238,7 +241,7 @@ function RunForm({
     }
   }
 
-  async function copyCurl({ endpoint, operationName }: RunFormValues) {
+  async function copyCurl({ endpoint }: RunFormValues) {
     try {
       const command = curlTemplate({ endpoint, operationName, query, variables, headers: headersFor(endpoint) });
       if (
@@ -256,7 +259,7 @@ function RunForm({
     }
   }
 
-  async function run({ endpoint, operationName }: RunFormValues) {
+  async function run({ endpoint }: RunFormValues) {
     if (busy.current) {
       return;
     }
@@ -372,8 +375,7 @@ function RunForm({
         <Form.Dropdown
           id="operationName"
           title="Operation Name"
-          key={names.join(",")}
-          defaultValue=""
+          value={operationName}
           onChange={setSelection}
           storeValue={false}
         >
@@ -383,10 +385,16 @@ function RunForm({
           ))}
         </Form.Dropdown>
       )}
-      {starter && editedVariables === undefined && variables && (
+      {starter && !drafts.has(draftKey) && variables && (
         <Form.Description text="Replace null with a value for each variable required by the selected operation." />
       )}
-      <Form.TextArea id="variables" title="Variables" placeholder="{}" value={variables} onChange={setVariables} />
+      <Form.TextArea
+        id="variables"
+        title="Variables"
+        placeholder="{}"
+        value={variables}
+        onChange={(text) => setDrafts((current) => new Map(current).set(draftKey, text))}
+      />
       {placeholders.length > 0 && (
         <>
           <Form.Separator />
