@@ -1,6 +1,6 @@
 import { Cache, LocalStorage } from "@raycast/api"
 import { useCachedState } from "@raycast/utils"
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { CityItem } from "../../types/CityItem"
 
 export const FAVORITES_STORAGE_KEY = "favorites"
@@ -43,6 +43,12 @@ export function useFavoritesState({ persistToLocalStorage = false }: { persistTo
         return !persistToLocalStorage || favoritesCache.has(FAVORITES_CACHE_KEY)
     })
     const [loadError, setLoadError] = useState<string>()
+    const [loadAttempt, setLoadAttempt] = useState(0)
+
+    const retryLoad = useCallback(() => {
+        setIsLoaded(false)
+        setLoadAttempt((attempt) => attempt + 1)
+    }, [])
 
     useEffect(() => {
         let cancelled = false
@@ -73,7 +79,7 @@ export function useFavoritesState({ persistToLocalStorage = false }: { persistTo
         return () => {
             cancelled = true
         }
-    }, [setFavorites])
+    }, [loadAttempt, setFavorites])
 
     useEffect(() => {
         if (!isLoaded || !canPersist || !persistToLocalStorage) return
@@ -99,5 +105,5 @@ export function useFavoritesState({ persistToLocalStorage = false }: { persistTo
         }
     }, [favorites, isLoaded, canPersist, persistToLocalStorage])
 
-    return { favorites, setFavorites, isLoaded, loadError }
+    return { favorites, setFavorites, isLoaded, loadError, retryLoad }
 }

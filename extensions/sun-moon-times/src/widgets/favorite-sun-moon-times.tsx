@@ -69,7 +69,7 @@ function getTodayTimes(city: CityItem) {
 }
 
 export default function FavoriteSunTimesWidget() {
-    const { favorites, setFavorites, isLoaded, loadError } = useFavoritesState()
+    const { favorites, setFavorites, isLoaded, loadError, retryLoad } = useFavoritesState()
     const { error: locationError, revalidate: retryLocation } = useCurrentLocationFavorite({ setFavorites, isLoaded })
     const { useCurrentLocation = false } = getPreferenceValues<Preferences>()
     const visibleFavorites = useCurrentLocation
@@ -78,10 +78,24 @@ export default function FavoriteSunTimesWidget() {
 
     return (
         <Widget.List isLoading={!isLoaded} layout={Widget.List.Layout.Tiles}>
-            <Widget.EmptyState
-                title={loadError ? "Couldn't load favorite cities" : "No favorite cities yet"}
-                subtitle={loadError ?? "Add cities your favorites to see their daily times here."}
-            />
+            {!loadError && (
+                <Widget.EmptyState
+                    title="No favorite cities yet"
+                    subtitle="Add cities to your favorites to see their daily times here."
+                />
+            )}
+            {loadError && (
+                <Widget.List.Item
+                    id="favorites-error"
+                    title="Couldn't load favorite cities"
+                    subtitle={loadError}
+                    actions={
+                        <ActionPanel>
+                            <Action title="Retry Loading Favorites" onAction={retryLoad} />
+                        </ActionPanel>
+                    }
+                />
+            )}
             {locationError && (
                 <Widget.List.Item
                     id="location-error"
