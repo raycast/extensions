@@ -33,13 +33,6 @@
         "insights",
         "subgraphs"
       ]
-    },
-    {
-      "name": "favorite-variants",
-      "title": "Favorite Variants",
-      "description": "Explore graph variants pinned in Search Graphs.",
-      "mode": "view",
-      "keywords": ["apollo", "graphql", "graphos", "pinned", "graphs"]
     }
   ],
   "tools": [

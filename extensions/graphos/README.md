@@ -38,8 +38,6 @@ If you belong to several organizations, use the menu beside the search field to 
 
 Choose Pin Variant from the Actions menu to move a variant to Favorites. Favorites stay on this device and respect the organization filter and search. Choose Unpin Variant to move it back.
 
-Open **Favorite Variants** from Raycast to search just your pinned variants. Press Enter to explore one. You can assign a hotkey to this command in Raycast Settings.
-
 Select a variant and press Enter to explore it in Raycast. Type a few letters to find a tool. For example, type `checks` and press Enter to see schema checks.
 
 In Search Graphs and Explore Variant, you can also use these shortcuts:
