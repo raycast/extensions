@@ -1,6 +1,6 @@
 # Simple Reminder Changelog
 
-## [Delete Reminder Shortcut] - {PR_MERGE_DATE}
+## [Delete Reminder Shortcut] - 2026-12-23
 
 - Press `⌃X` instead of `⇧⌘⌫` to delete a reminder after confirmation.
 
