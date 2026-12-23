@@ -1,6 +1,6 @@
 # Safari Changelog
 
-## [Add Clipboard URL to Reading List] - {PR_MERGE_DATE}
+## [Add Clipboard URL to Reading List] - 2026-12-23
 
 - Save a copied web address to Safari’s Reading List without opening a tab.
 - Preserve encoded characters in links saved through Raycast AI.
