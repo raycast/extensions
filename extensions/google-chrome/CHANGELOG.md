@@ -1,5 +1,10 @@
 # Google Chrome Changelog
 
+## [Copy Tab Links and Collapse Tabs] - 2026-12-23
+
+- Added four commands to copy the active tab or all tabs in the front Chrome window as plain URLs, Markdown links, or rich text links.
+- Added Collapse Tabs to toggle Chrome's vertical tab sidebar with a custom Raycast hotkey.
+
 ## [Faster Search Tabs] - 2026-12-16
 
 - Fetch open tabs from Chrome in bulk instead of one request per tab, so Search Tabs opens much faster with many tabs open.
