@@ -23,8 +23,7 @@ const execFileAsync = promisify(execFile);
 
 // Raycast's own process shows up as a regular app while its Settings window is open.
 // Quitting it from inside Raycast is never what the user wants, so hide it (and any
-// other Raycast build, such as a beta, which share this bundle id prefix).
-const RAYCAST_BUNDLE_ID_PREFIX = "com.raycast";
+// other Raycast build, such as a beta, which share the "com.raycast" bundle id prefix).
 const RAYCAST_PATH_PATTERN = /\/Raycast[^/]*\.app$/i;
 
 function applicationNameFromPath(path: string): string {
@@ -71,7 +70,7 @@ async function listRunningAppsWithWorkspace(): Promise<RunningApp[]> {
       if (!path.endsWith('.app')) continue;
       if (path.indexOf('.app/') !== -1) continue;
       const bundleId = ObjC.unwrap(a.bundleIdentifier) || '';
-      if (bundleId.startsWith(${JSON.stringify(RAYCAST_BUNDLE_ID_PREFIX)})) continue;
+      if (bundleId.startsWith('com.raycast')) continue;
       if (policy === 1 && !(path.startsWith('/Applications/') || path.startsWith(home + '/Applications/'))) continue;
       out.push({ name: ObjC.unwrap(a.localizedName) || '', path });
     }
@@ -113,33 +112,37 @@ export async function listRunningApps(): Promise<RunningApp[]> {
  * AppleScript quit event. That focus change closes the Raycast window.
  */
 export async function quitApp(app: { name: string; path?: string }, options: { force?: boolean } = {}) {
+  // The app name and path can come from a quicklink, so pass them as script arguments
+  // and never splice them into the script source.
   const result = await runAppleScript(
-    `ObjC.import('AppKit');
-    const targetPath = ${JSON.stringify(app.path ?? null)};
-    const targetName = ${JSON.stringify(app.name)};
-    const all = $.NSWorkspace.sharedWorkspace.runningApplications;
-    let alive = [];
-    for (let i = 0; i < all.count; i++) {
-      const a = all.objectAtIndex(i);
-      if (targetPath) {
-        const url = a.bundleURL;
-        if (url && !url.isNil() && ObjC.unwrap(url.path) === targetPath) alive.push(a);
-      } else if (ObjC.unwrap(a.localizedName) === targetName) {
-        alive.push(a);
+    `function run(argv) {
+      ObjC.import('AppKit');
+      const [targetPath, targetName, mode, waitMs] = argv;
+      const all = $.NSWorkspace.sharedWorkspace.runningApplications;
+      let alive = [];
+      for (let i = 0; i < all.count; i++) {
+        const a = all.objectAtIndex(i);
+        if (targetPath) {
+          const url = a.bundleURL;
+          if (url && !url.isNil() && ObjC.unwrap(url.path) === targetPath) alive.push(a);
+        } else if (ObjC.unwrap(a.localizedName) === targetName) {
+          alive.push(a);
+        }
       }
-    }
-    let status = 'not-running';
-    if (alive.length > 0) {
-      for (const a of alive) ${options.force ? "a.forceTerminate" : "a.terminate"};
-      const deadline = Date.now() + ${QUIT_WAIT_MS};
+      if (alive.length === 0) return 'not-running';
+      for (const a of alive) {
+        if (mode === 'force') a.forceTerminate;
+        else a.terminate;
+      }
+      const deadline = Date.now() + Number(waitMs);
       // NSRunningApplication updates 'terminated' on the run loop, so spin it while we wait.
       while (alive.length > 0 && Date.now() < deadline) {
         $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.05));
         alive = alive.filter((a) => !a.terminated);
       }
-      status = alive.length === 0 ? 'quit' : 'timeout';
-    }
-    status;`,
+      return alive.length === 0 ? 'quit' : 'timeout';
+    }`,
+    [app.path ?? "", app.name, options.force ? "force" : "normal", String(QUIT_WAIT_MS)],
     { language: "JavaScript", timeout: QUIT_SCRIPT_TIMEOUT_MS },
   );
 
