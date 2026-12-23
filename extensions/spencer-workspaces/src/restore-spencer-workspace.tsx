@@ -11,13 +11,12 @@ import {
   showInFinder,
   showToast,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { useRef } from "react";
-import { createShortcutCommands, listWorkspaces, restoreWorkspace } from "./spencer.ts";
-
-const helperPath = join(environment.assetsPath, "spencer.sh");
+import { createShortcutCommands } from "./shortcut-commands.ts";
+import { listWorkspaces, restoreWorkspace } from "./spencer.ts";
 
 export default function Command() {
   const {
@@ -25,7 +24,7 @@ export default function Command() {
     error,
     isLoading,
     revalidate,
-  } = usePromise(listWorkspaces, [helperPath], {
+  } = usePromise(listWorkspaces, [], {
     failureToastOptions: { title: "Couldn’t load Spencer workspaces" },
   });
   const restoring = useRef(false);
@@ -37,7 +36,7 @@ export default function Command() {
     restoring.current = true;
     try {
       await closeMainWindow();
-      await restoreWorkspace(helperPath, name);
+      await restoreWorkspace(name);
       await showHUD(`Restore requested for ${name}`);
     } catch (error) {
       await showHUD(error instanceof Error ? error.message : String(error));
@@ -48,14 +47,14 @@ export default function Command() {
 
   async function createCommands(names: string[]) {
     try {
-      await createShortcutCommands(helperPath, directory, names);
+      await createShortcutCommands(directory, names);
       await showToast({
         style: Toast.Style.Success,
         title: names.length === 1 ? "Hotkey command created" : "Hotkey commands created",
         message: "Assign hotkeys in Raycast Settings → Script Commands.",
       });
     } catch (error) {
-      await showToast({ style: Toast.Style.Failure, title: "Couldn’t create hotkey commands", message: String(error) });
+      await showFailureToast(error, { title: "Couldn’t create hotkey commands" });
     }
   }
 
@@ -83,8 +82,12 @@ export default function Command() {
                 title="Show Hotkey Commands in Finder"
                 icon={Icon.Finder}
                 onAction={async () => {
-                  await mkdir(directory, { recursive: true });
-                  await showInFinder(directory);
+                  try {
+                    await mkdir(directory, { recursive: true });
+                    await showInFinder(directory);
+                  } catch (error) {
+                    await showFailureToast(error, { title: "Couldn’t show hotkey commands" });
+                  }
                 }}
               />
               <Action.CopyToClipboard title="Copy Hotkey Commands Folder Path" content={directory} />

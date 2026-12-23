@@ -1,76 +1,92 @@
 import { execFile } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
-import { mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { access } from "node:fs/promises";
+import { homedir } from "node:os";
 import { join } from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { promisify } from "node:util";
 
 const exec = promisify(execFile);
+const cliLocation = "Contents/MacOS/SpencerCLI";
+const missingSpencer = "Install a version of Spencer that includes SpencerCLI in Applications.";
+const startingUp = /^Error: (Spencer is not running\.|Failed to get layouts list)/m;
 
-async function runSpencer(helperPath: string, args: string[]) {
+function spencerAppPaths() {
+  const override = process.env.SPENCER_APP_PATH;
+  return override ? [override] : ["/Applications/Spencer.app", join(homedir(), "Applications", "Spencer.app")];
+}
+
+async function findSpencer() {
+  for (const appPath of spencerAppPaths()) {
+    const cliPath = join(appPath, cliLocation);
+    try {
+      await access(cliPath, constants.X_OK);
+      return { appPath, cliPath };
+    } catch {
+      // Try the next application directory.
+    }
+  }
+  throw new Error(missingSpencer);
+}
+
+async function runCli(cliPath: string, args: string[]) {
+  let stdout: string;
+  let stderr: string;
   try {
-    const { stdout } = await exec("/bin/bash", [helperPath, ...args], { timeout: 60_000 });
-    return stdout;
+    ({ stdout, stderr } = await exec(cliPath, args, { timeout: 10_000 }));
   } catch (error) {
-    const stderr = (error as { stderr?: string }).stderr?.trim();
-    if (stderr) throw new Error(stderr);
-    throw error;
+    const output = error as { stdout?: string; stderr?: string };
+    const message = [output.stderr, output.stdout].filter(Boolean).join("\n").trim();
+    throw message ? new Error(message) : error;
+  }
+
+  const failure = [stderr, stdout].join("\n").match(/^Error:.*$/m);
+  if (failure) throw new Error(failure[0]);
+  return stdout;
+}
+
+async function readList({ appPath, cliPath }: Awaited<ReturnType<typeof findSpencer>>) {
+  try {
+    return await runCli(cliPath, ["--list"]);
+  } catch (error) {
+    if (!(error instanceof Error && startingUp.test(error.message))) throw error;
+    await exec("/usr/bin/open", ["-g", appPath], { timeout: 10_000 });
+  }
+
+  for (let attempt = 1; ; attempt += 1) {
+    await setTimeout(500);
+    try {
+      return await runCli(cliPath, ["--list"]);
+    } catch (error) {
+      if (attempt === 12 || !(error instanceof Error && startingUp.test(error.message))) throw error;
+    }
   }
 }
 
-export async function listWorkspaces(helperPath: string) {
-  const output = await runSpencer(helperPath, ["list"]);
+function parseWorkspaces(output: string) {
   const [header, ...lines] = output.split(/\r?\n/);
   if (/^No (?:saved |available )?layouts(?: found| available)?\.?$/.test(header)) return [];
   if (header !== "Available layouts:") throw new Error("Spencer returned an unexpected workspace list.");
   return [...new Set(lines.filter((line) => line.startsWith("  ") && line.length > 2).map((line) => line.slice(2)))];
 }
 
-export async function restoreWorkspace(helperPath: string, name: string) {
-  await runSpencer(helperPath, ["restore", name]);
+export async function listWorkspaces() {
+  return parseWorkspaces(await readList(await findSpencer()));
 }
 
-async function writeCommandFile(directory: string, filename: string, content: string) {
-  const temporary = join(directory, `.spencer-${randomUUID()}.tmp`);
-  try {
-    await writeFile(temporary, content, { mode: 0o755, flag: "wx" });
-    await rename(temporary, join(directory, filename));
-  } finally {
-    await rm(temporary, { force: true });
+export async function restoreWorkspace(name: string) {
+  const spencer = await findSpencer();
+  if (!parseWorkspaces(await readList(spencer)).includes(name)) {
+    throw new Error(`Workspace "${name}" is missing. Check its name in Spencer.`);
   }
+  await runCli(spencer.cliPath, ["--restore", name]);
 }
 
-function quoteShellArgument(value: string) {
-  return "'" + value.replaceAll("'", "'\"'\"'") + "'";
-}
-
-export async function createShortcutCommands(helperPath: string, directory: string, workspaceNames: string[]) {
-  await mkdir(directory, { recursive: true });
-  const quotedHelperPath = quoteShellArgument(helperPath);
-
-  for (const name of workspaceNames) {
-    const slug =
-      name
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "")
-        .slice(0, 40) || "workspace";
-    const id = createHash("sha256").update(name).digest("hex").slice(0, 16);
-    const quotedName = quoteShellArgument(name);
-    const command = [
-      "#!/bin/bash",
-      "# @raycast.schemaVersion 1",
-      `# @raycast.title Restore ${name}`,
-      "# @raycast.mode compact",
-      "# @raycast.packageName Spencer Workspaces",
-      "# @raycast.icon 🪟",
-      "",
-      `if [[ ! -f ${quotedHelperPath} ]]; then`,
-      '  printf "%s\\n" "Open the Spencer extension in Raycast and regenerate this hotkey command."',
-      "  exit 1",
-      "fi",
-      `exec /bin/bash ${quotedHelperPath} restore ${quotedName} 2>&1`,
-      "",
-    ].join("\n");
-    await writeCommandFile(directory, `restore-${slug}-${id}.sh`, command);
-  }
+export function getShortcutSettings() {
+  return {
+    appPaths: spencerAppPaths(),
+    cliLocation,
+    missingSpencer,
+    startingUpPattern: startingUp.source,
+  };
 }

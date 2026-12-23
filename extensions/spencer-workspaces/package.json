@@ -32,7 +32,7 @@
   "scripts": {
     "build": "ray build -e dist",
     "dev": "ray develop",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "npm run build",
     "lint": "ray lint",
     "publish": "ray publish"
   },
