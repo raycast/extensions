@@ -1,0 +1,103 @@
+import { Cache, LocalStorage } from "@raycast/api"
+import { useCachedState } from "@raycast/utils"
+import { useEffect, useState } from "react"
+import { CityItem } from "../../types/CityItem"
+
+export const FAVORITES_STORAGE_KEY = "favorites"
+const FAVORITES_CACHE_KEY = "sun-moon-times-favorites"
+const favoritesCache = new Cache()
+
+function isCityItem(value: unknown): value is CityItem {
+    if (typeof value !== "object" || value === null) return false
+
+    const city = value as Partial<CityItem>
+    return (
+        typeof city.geonameId === "number" &&
+        typeof city.name === "string" &&
+        typeof city.countryCode === "string" &&
+        typeof city.timezone === "string" &&
+        typeof city.coordinates?.lat === "number" &&
+        typeof city.coordinates?.lon === "number"
+    )
+}
+
+function parseFavorites(value: string | undefined): CityItem[] {
+    if (!value) return []
+
+    try {
+        const parsed: unknown = JSON.parse(value)
+        return Array.isArray(parsed) ? parsed.filter(isCityItem) : []
+    } catch {
+        return []
+    }
+}
+
+/**
+ * Keep favorites in Raycast's shared Cache for reactive updates across commands and widgets,
+ * and mirror them to LocalStorage so existing saved favorites remain available.
+ */
+export function useFavoritesState({ persistToLocalStorage = false }: { persistToLocalStorage?: boolean } = {}) {
+    const [favorites, setFavorites] = useCachedState<CityItem[]>(FAVORITES_CACHE_KEY, [])
+    const [isLoaded, setIsLoaded] = useState(false)
+    const [canPersist, setCanPersist] = useState(() => {
+        return !persistToLocalStorage || favoritesCache.has(FAVORITES_CACHE_KEY)
+    })
+    const [loadError, setLoadError] = useState<string>()
+
+    useEffect(() => {
+        let cancelled = false
+
+        async function loadFavorites() {
+            try {
+                setLoadError(undefined)
+                // Cache is the live source of truth after initialization. Read LocalStorage only
+                // for the first run, while preserving any cache update that wins the race.
+                if (!favoritesCache.has(FAVORITES_CACHE_KEY)) {
+                    const storedFavorites = await LocalStorage.getItem<string>(FAVORITES_STORAGE_KEY)
+                    if (!cancelled && !favoritesCache.has(FAVORITES_CACHE_KEY)) {
+                        setFavorites(parseFavorites(storedFavorites))
+                    }
+                }
+                if (!cancelled) setCanPersist(true)
+            } catch (error) {
+                if (!cancelled) {
+                    setLoadError(error instanceof Error ? error.message : String(error))
+                    setCanPersist(false)
+                }
+            } finally {
+                if (!cancelled) setIsLoaded(true)
+            }
+        }
+
+        void loadFavorites()
+        return () => {
+            cancelled = true
+        }
+    }, [setFavorites])
+
+    useEffect(() => {
+        if (!isLoaded || !canPersist || !persistToLocalStorage) return
+
+        let cancelled = false
+        async function persistFavorites() {
+            try {
+                if (!cancelled) {
+                    if (favorites.length === 0) {
+                        await LocalStorage.removeItem(FAVORITES_STORAGE_KEY)
+                    } else {
+                        await LocalStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(favorites))
+                    }
+                }
+            } catch {
+                // The shared Raycast Cache remains the live source of truth for this session.
+            }
+        }
+
+        void persistFavorites()
+        return () => {
+            cancelled = true
+        }
+    }, [favorites, isLoaded, canPersist, persistToLocalStorage])
+
+    return { favorites, setFavorites, isLoaded, loadError }
+}

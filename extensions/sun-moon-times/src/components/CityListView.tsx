@@ -7,14 +7,19 @@ import { CityListDropdownView } from "./CityListDropdownView"
 import { CityListItemView } from "./CityListItemView"
 import { useFavorites } from "./FavoritesProvider"
 
-export const CityListView = () => {
-    const [searchText, setSearchText] = useState<string>("")
+interface CityListViewProps {
+    initialSearchText?: string
+}
+
+export const CityListView = ({ initialSearchText = "" }: CityListViewProps) => {
+    const [searchText, setSearchText] = useState<string>(initialSearchText)
     const [currentDate, setCurrentDate] = useState<Date>(
         new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())
     )
     const { isLoading, data } = useFetch<ResponseData>(ressourceUrl(searchText))
 
     const { favorites } = useFavorites()
+    const favoriteIds = new Set(favorites.map((favorite) => favorite.geonameId))
 
     return (
         <List
@@ -55,6 +60,7 @@ export const CityListView = () => {
                             timezone={timezone}
                             currentDate={currentDate}
                             coordinates={coordinates}
+                            isFavorite={favoriteIds.has(geoname_id)}
                         />
                     )
                 })
