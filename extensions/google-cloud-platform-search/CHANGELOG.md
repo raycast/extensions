@@ -1,5 +1,9 @@
 # Google Cloud Platform Search Changelog
 
+## [Firebase Console Links] - {PR_MERGE_DATE}
+
+- Open the Firebase overview, Hosting and Firestore directly from the selected project.
+
 ## [Fix] - 2026-11-04
 
 - Render at most 100 projects to prevent the command from running out of memory.
