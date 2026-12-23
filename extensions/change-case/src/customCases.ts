@@ -1,4 +1,3 @@
-import { getPreferenceValues } from "@raycast/api";
 import { titleCase as titleCaseLib } from "title-case";
 import * as changeCase from "change-case";
 import { swapCase as swapCaseLib } from "swap-case";
@@ -35,13 +34,7 @@ export const randomCase = (input: string) => {
 
 export const swapCase: CaseFunction = (input) => swapCaseLib(input);
 
-export const lowerCase: CaseFunction = (input, options) => {
-  const preferences = getPreferenceValues<Preferences>();
-  if (preferences.preservePunctuation) {
-    return input.toLowerCase();
-  }
-  return changeCase.noCase(input, options).toLowerCase();
-};
+export const lowerCase: CaseFunction = (input) => input.toLowerCase();
 
 export const lowerFirst: CaseFunction = (input) => {
   const idx = input.search(ALPHABETIC_REGEX);
@@ -49,13 +42,9 @@ export const lowerFirst: CaseFunction = (input) => {
   return input.slice(0, idx) + input[idx].toLowerCase() + input.slice(idx + 1);
 };
 
-export const capitalCase: CaseFunction = (input, options) => {
-  const preferences = getPreferenceValues<Preferences>();
-  if (preferences.preservePunctuation) {
-    return input.replace(/(^|[\s_-])(\p{L})/gu, (_, sep, char) => sep + char.toUpperCase());
-  }
-  return changeCase.capitalCase(input, options);
-};
+export const capitalCase: CaseFunction = (input) =>
+  // Capitalize word starts after punctuation, without changing the punctuation or splitting contractions.
+  input.replace(/(?<![\p{L}\p{M}\p{N}])(?<![\p{L}\p{M}\p{N}]['’])\p{L}/gu, (char) => char.toUpperCase());
 
 export const kebabUpperCase: CaseFunction = (input, options) => {
   return changeCase.kebabCase(input, options).toUpperCase();
@@ -68,13 +57,7 @@ export const sentenceCase: CaseFunction = (input) =>
 
 export const titleCase: CaseFunction = (input) => titleCaseLib(input);
 
-export const upperCase: CaseFunction = (input, options) => {
-  const preferences = getPreferenceValues<Preferences>();
-  if (preferences.preservePunctuation) {
-    return input.toUpperCase();
-  }
-  return changeCase.noCase(input, options).toUpperCase();
-};
+export const upperCase: CaseFunction = (input) => input.toUpperCase();
 
 export const upperFirst: CaseFunction = (input) => {
   const idx = input.search(ALPHABETIC_REGEX);
