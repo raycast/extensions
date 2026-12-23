@@ -40,6 +40,13 @@ export interface Item {
   modifiedAt?: string;
   /** ISO 8601 date of the creation. */
   createdAt?: string;
+  /**
+   * ISO 8601 date of the last time Proton Pass filled the item in, which pass-cli prints from 2.7.1. Nothing when it
+   * never did, or with an older pass-cli. Uses in Raycast are kept apart: see LastUses.
+   */
+  lastUsedAt?: string;
+  /** Pinned in Proton Pass, which pass-cli prints from 2.8.1 for items listed with their contents. */
+  pinned?: boolean;
   /** Whether the item has a note. The note itself is never part of `Item`. */
   hasNote?: boolean;
   /** Shared with the user on its own: `shareId` is then that item's share, not a vault's. */

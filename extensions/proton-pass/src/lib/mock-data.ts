@@ -23,6 +23,8 @@ export const MOCK_ITEMS: Item[] = [
     hasNote: true,
     hasAttachments: true,
     modifiedAt: "2026-07-02T09:15:00.000Z",
+    lastUsedAt: "2026-11-28T08:10:00.000Z",
+    pinned: true,
   },
   {
     shareId: "vault-1",
@@ -38,6 +40,7 @@ export const MOCK_ITEMS: Item[] = [
     hasPassword: true,
     hasNote: false,
     modifiedAt: "2026-03-18T20:40:00.000Z",
+    lastUsedAt: "2026-11-20T21:00:00.000Z",
   },
   {
     shareId: "vault-1",
@@ -51,6 +54,7 @@ export const MOCK_ITEMS: Item[] = [
     hasPassword: true,
     hasNote: false,
     modifiedAt: "2026-09-12T14:05:00.000Z",
+    lastUsedAt: "2026-12-02T17:20:00.000Z",
   },
   {
     shareId: "vault-1",
@@ -72,6 +76,7 @@ export const MOCK_ITEMS: Item[] = [
     vaultName: "Personal",
     hasTotp: false,
     summary: "•••• 4242",
+    pinned: true,
   },
   {
     shareId: "vault-2",
@@ -85,6 +90,8 @@ export const MOCK_ITEMS: Item[] = [
     hasPassword: true,
     hasNote: false,
     modifiedAt: "2026-09-25T11:00:00.000Z",
+    lastUsedAt: "2026-12-01T09:00:00.000Z",
+    pinned: true,
   },
   {
     shareId: "vault-2",
@@ -107,6 +114,7 @@ export const MOCK_ITEMS: Item[] = [
     vaultName: "Work",
     email: "john@company.io",
     hasTotp: true,
+    pinned: true,
   },
   {
     shareId: "vault-2",

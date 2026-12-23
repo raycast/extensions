@@ -1,0 +1,66 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "lidnight",
+  "title": "Lidnight",
+  "description": "Keep your Mac awake until AI tasks finish and see remaining Claude, Codex, Antigravity, and Kiro limits with reset times. Requires the Lidnight app.",
+  "icon": "command-icon.png",
+  "author": "dawon_lee",
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "view-ai-limits",
+      "title": "View AI Limits",
+      "subtitle": "Lidnight",
+      "description": "View remaining Claude, Codex, Antigravity, and Kiro limits and reset times from Lidnight",
+      "mode": "view"
+    },
+    {
+      "name": "start-keep-awake",
+      "title": "Start Keep Awake",
+      "subtitle": "Lidnight",
+      "description": "Keep your Mac awake with Lidnight for 30 minutes, 1 hour, or until AI tasks finish",
+      "mode": "view"
+    },
+    {
+      "name": "stop-keep-awake",
+      "title": "Stop Keep Awake",
+      "subtitle": "Lidnight",
+      "description": "Stop Lidnight keep-awake and restore normal Mac sleep",
+      "mode": "no-view"
+    },
+    {
+      "name": "menu-bar-limits",
+      "title": "AI Limits Menu Bar",
+      "subtitle": "Lidnight",
+      "description": "Show your lowest remaining AI limit in the macOS menu bar",
+      "mode": "menu-bar",
+      "interval": "1m"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.3",
+    "typescript": "~5.9"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish",
+    "typecheck": "tsc --noEmit"
+  }
+}

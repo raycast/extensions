@@ -1,5 +1,5 @@
 import { Clipboard, getPreferenceValues, popToRoot, showHUD } from "@raycast/api";
-import { CaseType, modifyCasesWrapper } from "./cases.js";
+import { CaseType, convert } from "./cases.js";
 import { NoTextError, readContent } from "./utils.js";
 
 export async function applyCase(caseType: CaseType): Promise<void> {
@@ -15,7 +15,7 @@ export async function applyCase(caseType: CaseType): Promise<void> {
     return;
   }
 
-  const modified = modifyCasesWrapper(content, caseType).rawText;
+  const modified = convert(content, caseType);
   if (!modified) {
     await showHUD("Nothing to Convert");
     return;

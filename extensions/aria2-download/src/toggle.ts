@@ -44,6 +44,11 @@ export default async function Toggle() {
 
   const current = await getDaemonStatus();
   try {
+    if (current.state === "error") {
+      await showHUD(`aria2 RPC error: ${current.error ?? "unknown error"}`);
+      await updateSubtitle(current);
+      return;
+    }
     if (current.state === "stopped") {
       await startDaemon();
       await showHUD("aria2 started");
