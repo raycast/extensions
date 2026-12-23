@@ -1,0 +1,6 @@
+node_modules
+dist
+*.rayext
+raycast-env.d.ts
+.DS_Store
+.env*
