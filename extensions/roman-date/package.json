@@ -80,7 +80,7 @@
       "name": "menu-bar",
       "title": "Roman Date in Menu Bar",
       "subtitle": "Roman Date",
-      "description": "Show today’s Roman date in the menu bar.",
+      "description": "Show today’s Roman date in the menu bar. Choose Remove from Menu Bar in its menu to hide it, and run this command again to show it.",
       "mode": "menu-bar",
       "interval": "10m",
       "preferences": [

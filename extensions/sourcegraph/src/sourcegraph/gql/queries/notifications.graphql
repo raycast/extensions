@@ -1,0 +1,39 @@
+fragment Notification on Notification {
+  id
+  key
+  severity
+  title
+  message
+  href
+  lastOccurredAt
+}
+
+query GetNotifications($first: Int!, $includePersonal: Boolean!) {
+  currentUser {
+    id
+    permissions {
+      nodes {
+        displayName
+      }
+    }
+    notifications(includeDismissed: false, first: $first) @include(if: $includePersonal) {
+      totalCount
+      nodes {
+        ...Notification
+      }
+    }
+  }
+}
+
+# Only users with the NOTIFICATIONS#READ permission can query site notifications.
+query GetSiteNotifications($first: Int!) {
+  site {
+    id
+    notifications(includeDismissed: false, first: $first) {
+      totalCount
+      nodes {
+        ...Notification
+      }
+    }
+  }
+}

@@ -9,7 +9,7 @@
 // MARK: - Imports
 
 import { List } from "@raycast/api"
-import { useState, useEffect } from "react"
+import { useState, useEffect, JSX } from "react"
 import { SupernovaSDK } from "../../managers/supernova-sdk"
 import { ComponentDetailView } from "./component-detail-view"
 import { componentIcon } from "../../utilities/icons"

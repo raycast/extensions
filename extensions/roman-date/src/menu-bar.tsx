@@ -1,5 +1,7 @@
 import {
+  Cache,
   Clipboard,
+  environment,
   getPreferenceValues,
   Icon,
   launchCommand,
@@ -9,10 +11,38 @@ import {
   openExtensionPreferences,
 } from "@raycast/api";
 import { getRomanDateOptions, formatCivilDate } from "./lib/preferences";
+import { useState } from "react";
 import { toRomanDate, today } from "./lib/roman-calendar";
 
+const cache = new Cache();
+const HIDDEN_KEY = "menu-bar-hidden";
+
+/**
+ * Whether the user removed the Roman date from the menu bar. Running the command again from Root Search
+ * (a user-initiated launch) shows it again; background refreshes keep it hidden.
+ */
+function initiallyHidden(): boolean {
+  if (environment.launchType === LaunchType.UserInitiated) {
+    cache.remove(HIDDEN_KEY);
+    return false;
+  }
+  return cache.get(HIDDEN_KEY) === "true";
+}
+
 export default function Command() {
+  const [hidden, setHidden] = useState(initiallyHidden);
   const { menuBarFormat } = getPreferenceValues<Preferences.MenuBar>();
+
+  if (hidden) return null;
+
+  async function hide() {
+    cache.set(HIDDEN_KEY, "true");
+    setHidden(true);
+    // Refresh the command in the background so Raycast drops the item right away.
+    await launchCommand({ name: "menu-bar", type: LaunchType.Background }).catch(() => undefined);
+    await showHUD("Roman date removed from the menu bar. Run “Roman Date in Menu Bar” to show it again.");
+  }
+
   const result = toRomanDate(today(), getRomanDateOptions());
   const title =
     menuBarFormat === "icon"
@@ -64,6 +94,7 @@ export default function Command() {
           }
         />
         <MenuBarExtra.Item title="Preferences…" icon={Icon.Gear} onAction={openExtensionPreferences} />
+        <MenuBarExtra.Item title="Remove from Menu Bar" icon={Icon.EyeDisabled} onAction={hide} />
       </MenuBarExtra.Section>
     </MenuBarExtra>
   );

@@ -88,7 +88,7 @@ export class Project {
     tags: string[] = []
     lastOpenedAt: string | null = null
 
-    constructor(cachedProject?: Project, projectPath?: string) {
+    constructor(cachedProject?: Project, projectPath?: string, gitConfigPath?: string) {
         if (cachedProject) {
             Object.assign(this, cachedProject)
             return
@@ -98,10 +98,10 @@ export class Project {
             throw new Error('Project path is required')
         }
 
-        this.initializeProject(projectPath)
+        this.initializeProject(projectPath, gitConfigPath)
     }
 
-    private initializeProject(projectPath: string): void {
+    private initializeProject(projectPath: string, gitConfigPath?: string): void {
         this.fullPath = resolveUserPath(projectPath)
         this.displayPath = getDisplayPath(this.fullPath)
         this.pathParts = this.fullPath.split(path.sep).filter(Boolean)
@@ -109,7 +109,7 @@ export class Project {
 
         this.setPrimaryDirectory()
         this.setConfiguration()
-        this.gitRemotes = parseGitRemotes(this.fullPath)
+        this.gitRemotes = parseGitRemotes(gitConfigPath ?? path.join(this.fullPath, '.git', 'config'))
     }
 
     private setPrimaryDirectory(): void {
@@ -224,7 +224,7 @@ function parseGitUrl(url: string): ParsedGitUrl {
             const [, owner, repo] = fallbackMatch
             // Try to extract host from earlier in the URL
             const hostMatch = normalizedUrl.match(/(?:@|\/\/)([^/:]+)/)
-            const host = hostMatch ? hostMatch[1] : 'unknown'
+            const host = hostMatch?.[1] ?? null
 
             return {
                 host,
@@ -240,17 +240,14 @@ function parseGitUrl(url: string): ParsedGitUrl {
     return { host: null, repo: null, protocol: null, path: null }
 }
 
-function parseGitRemotes(fullPath: string): Repo[] {
+function parseGitRemotes(gitConfigPath: string): Repo[] {
     try {
-        const gitConfigPath = path.join(fullPath, '.git', 'config')
-
         if (!existsSync(gitConfigPath)) {
             return []
         }
 
         const gitConfig = gitConfigParser.sync({
-            cwd: fullPath,
-            path: '.git/config',
+            path: gitConfigPath,
             expandKeys: true,
         })
 
@@ -262,6 +259,9 @@ function parseGitRemotes(fullPath: string): Repo[] {
 
         for (const remoteName in gitConfig.remote) {
             const config = gitConfig.remote[remoteName] as Remote
+
+            // Local submodule remotes have no browser URL.
+            if (config.url && (path.isAbsolute(config.url) || config.url.startsWith('file:') || config.url.startsWith('./') || config.url.startsWith('../'))) continue
 
             try {
                 // Use custom parser to avoid deprecation warnings
@@ -290,7 +290,7 @@ function parseGitRemotes(fullPath: string): Repo[] {
 
         return repos
     } catch (error) {
-        console.error(`Failed to parse git remotes for ${fullPath}:`, error)
+        console.error(`Failed to parse git remotes for ${gitConfigPath}:`, error)
         return []
     }
 }

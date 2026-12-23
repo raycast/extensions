@@ -4,6 +4,35 @@
 
 - Add Pochi to the official registry: schedule and publish social posts to Instagram, Threads, Facebook, YouTube and TikTok (TikTok as drafts), write captions and read post insights. Hosted Streamable HTTP server at https://pochi.icery.tw/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
+## [Add FinQuest US Stock and FinQuest Korea Stock MCP Servers] - 2026-12-23
+
+- Add FinQuest US Stock to the official registry: US stock and ETF financial statements, segment revenue, valuation, dividends, daily closing prices and ETF holdings. Hosted Streamable HTTP server at https://mcp.finquest.space/public/us/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add FinQuest Korea Stock to the official registry: DART financial statements and disclosures, stated reasons for earnings changes, daily closing prices and corporate bonds for KOSPI and KOSDAQ companies. Hosted Streamable HTTP server at https://mcp.finquest.space/public/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Folio MCP Server] - 2026-12-23
+
+- Add Folio to the official registry: company lookup in public registers, with directors, filings, accounts, ownership links and sanctions list checks. Hosted Streamable HTTP server at https://folio.ordalie.com/mcp, no account or API key within usage limits, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Update Sears William Healthcare Costs] - 2026-12-23
+
+- Update the Sears William U.S. Healthcare Costs listing for version 2.2.0 with 20 read-only tools and 6 prompts.
+
+## [Fix DARWIN Income MCP endpoint] - 2026-12-23
+
+- Update DARWIN Income to the live endpoint at https://darwin-omega-wealth-swarm-jfzg.onrender.com/income/mcp and fix its icon and homepage links; the previously listed host is suspended. All 17 tools are paid per call in USDC on Base ($0.05-$5.00); initialize and tools/list are free, tool execution is paid.
+
+## [Add Plunko MCP Server] - 2026-12-22
+
+- Add Plunko to the official registry: covers every company in Norway with roles, annual accounts and company events. Agents search Norwegian companies, look up a company by organization number, save searches as tables, follow signals and enrich rows after confirming credit cost. Answers are in Norwegian. Hosted Streamable HTTP server at https://plunko.no/api/mcp with OAuth 2.1 sign-in with PKCE, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Edge Signals and Pathmint MCP servers] - 2026-12-22
+
+- Add Edge Signals (on-chain and market data for AI agents, with a free `edge_signals_market_pulse` preview tool and optional x402 paid tools from $0.001 USDC on Base) and Pathmint (checks x402 sellers before an agent pays, with a free `pathmint_probe_basic` preview tool and optional x402 paid tools from $0.01 USDC on Base) to the official registry.
+
+## [Fix Fastero Icon] - 2026-12-22
+
+- Point Fastero's icon at its new place in the fastero-mcp repository; the old address returns 404.
+
 ## [Search Fragments Homepage Copy] - 2026-12-22
 
 - Search Fragments' entry now matches its homepage: "Cross-check answers and research all in one place. Ask a question or drop in a document: Search Fragments checks it against every AI and source, and tells you what's supported, what's worth chasing, and what can't be found." The tool list is unchanged.
@@ -55,6 +84,10 @@
 ## [Add Digital Silk Route MCP Server] - 2026-12-22
 
 - Add Digital Silk Route to the official registry: academy courses, software marketplace, Solutions, blog and Problem Bazaar, with learning progress and seller listings when signed in. Hosted Streamable HTTP server at https://mcp.digitalsilkroute.com/mcp; public tools need no account, account tools use OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Tickwire for MetaTrader MCP Server] - 2026-12-23
+
+- Add Tickwire for MetaTrader to the official registry: connect AI assistants to hosted MetaTrader 4 and 5 accounts with scoped access, idempotent order controls, audit logs, kill switches and pre-trade hooks. Hosted Streamable HTTP server at https://api.tickwire.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
 ## [Add Sphere Vault MCP Server] - 2026-12-21
 

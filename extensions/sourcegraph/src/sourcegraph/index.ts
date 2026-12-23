@@ -75,6 +75,19 @@ export async function sourcegraphDotCom(): Promise<Sourcegraph> {
 }
 
 /**
+ * newOAuthClient returns the OAuth client that stores the tokens for the given instance.
+ */
+export function newOAuthClient(instance: string) {
+  return new OAuth.PKCEClient({
+    redirectMethod: OAuth.RedirectMethod.App,
+    providerName: "Sourcegraph",
+    providerIcon: "command-icon.png",
+    providerId: "sourcegraph",
+    description: `Connect your '${new URL(instance).host}' account.`,
+  });
+}
+
+/**
  * sourcegraphInstance returns the configured Sourcegraph instance.
  */
 export async function sourcegraphInstance(): Promise<Sourcegraph | null> {
@@ -91,14 +104,7 @@ export async function sourcegraphInstance(): Promise<Sourcegraph | null> {
     // Conditionally enable OAuth based on version
     const supportsBuiltInClient = await checkHasBuiltinOAuthClient(instance, prefs);
     if (supportsBuiltInClient) {
-      const instanceName = new URL(instance).host;
-      const client = new OAuth.PKCEClient({
-        redirectMethod: OAuth.RedirectMethod.App,
-        providerName: "Sourcegraph",
-        providerIcon: "command-icon.png",
-        providerId: "sourcegraph",
-        description: `Connect your '${instanceName}' account.`,
-      });
+      const client = newOAuthClient(instance);
       oauth = new OAuthService({
         client,
         clientId: BUILTIN_CLIENT_ID,
@@ -108,6 +114,16 @@ export async function sourcegraphInstance(): Promise<Sourcegraph | null> {
         refreshTokenUrl: `${instance}/.auth/idp/oauth/token`,
         bodyEncoding: "url-encoded",
       });
+
+      // The client stores one token set for every instance, so it must not be sent to another
+      // instance after the URL changes. Sessions from before the owner was recorded are kept.
+      const owner = await LocalStorage.getItem<string>("oauth-instance");
+      if (owner !== instance) {
+        if (owner !== undefined) {
+          await client.removeTokens();
+        }
+        await LocalStorage.setItem("oauth-instance", instance);
+      }
 
       // Determine if we can use our current token, or if we need to refresh our
       // token
@@ -153,7 +169,7 @@ export class LinkBuilder {
    * new sets up a URL to the given path for this Sourcegraph instance and command context,
    * and adds some UTM parameters.
    */
-  new(src: Sourcegraph, path: string, params?: URLSearchParams): string {
+  new(src: Pick<Sourcegraph, "instance">, path: string, params?: URLSearchParams): string {
     const parsed = new URL(`${src.instance}${path.startsWith("/") ? path : `/${path}`}`);
     parsed.searchParams.set("utm_source", "raycast-sourcegraph");
     parsed.searchParams.set("utm_campaign", this.command);

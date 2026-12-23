@@ -1,0 +1,436 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "53-degrees",
+  "title": "53°",
+  "description": "Plan your day, search and create tasks, deals and contacts, and join meetings in 53°, across every organization you belong to. Requires a 53° account.",
+  "icon": "icon.png",
+  "author": "izakjackson",
+  "license": "MIT",
+  "categories": [
+    "Productivity",
+    "Communication"
+  ],
+  "keywords": [
+    "53",
+    "crm",
+    "tasks",
+    "deals",
+    "meetings",
+    "missions"
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "my-day",
+      "title": "My Day",
+      "subtitle": "53°",
+      "description": "Today's planned tasks, your next meeting and what's unread, across your organizations.",
+      "mode": "view"
+    },
+    {
+      "name": "search",
+      "title": "Search 53°",
+      "subtitle": "53°",
+      "description": "Search tasks, projects, contacts, deals, proposals and docs across your organizations.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "query",
+          "placeholder": "Search",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "create-task",
+      "title": "Create Task",
+      "subtitle": "53°",
+      "description": "Create a task in one of your organizations.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "title",
+          "placeholder": "Title",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "due",
+          "placeholder": "Due",
+          "type": "dropdown",
+          "required": false,
+          "data": [
+            {
+              "title": "Today",
+              "value": "today"
+            },
+            {
+              "title": "Tomorrow",
+              "value": "tomorrow"
+            },
+            {
+              "title": "Next week",
+              "value": "next-week"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "brain-dump",
+      "title": "Brain Dump",
+      "subtitle": "53°",
+      "description": "Save an idea, with a description if you like, to Brain Space in the organization you pick.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "idea",
+          "placeholder": "Idea",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "save-contact",
+      "title": "Save Contact",
+      "subtitle": "53°",
+      "description": "Save a person as a contact, filled in from the current browser tab or the selected text.",
+      "mode": "view"
+    },
+    {
+      "name": "deals",
+      "title": "Deals",
+      "subtitle": "53°",
+      "description": "Your open deals across your organizations, with stage, value and close date.",
+      "mode": "view"
+    },
+    {
+      "name": "mission-control",
+      "title": "Mission Control",
+      "subtitle": "53°",
+      "description": "The Moonshot and its live Missions in each of your organizations.",
+      "mode": "view"
+    },
+    {
+      "name": "next-meeting",
+      "title": "Join Next Meeting",
+      "subtitle": "53°",
+      "description": "Open the link to your next meeting.",
+      "mode": "no-view"
+    },
+    {
+      "name": "meetings",
+      "title": "Upcoming Meetings",
+      "subtitle": "53°",
+      "description": "Your upcoming meetings across your organizations.",
+      "mode": "view"
+    },
+    {
+      "name": "notifications",
+      "title": "Notifications",
+      "subtitle": "53°",
+      "description": "Your unread notifications and chats, with mark as read.",
+      "mode": "view"
+    },
+    {
+      "name": "unread-menu-bar",
+      "title": "Unread",
+      "subtitle": "53°",
+      "description": "Your unread notifications and chats in the menu bar.",
+      "mode": "menu-bar",
+      "interval": "5m"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "my-day",
+      "title": "My Day",
+      "description": "Today's planned tasks, your next meeting and what's unread.",
+      "interval": "5m"
+    },
+    {
+      "name": "deals",
+      "title": "Deals",
+      "description": "Your open pipeline by stage, or the deals closing this week.",
+      "interval": "15m",
+      "preferences": [
+        {
+          "name": "dealsView",
+          "title": "Show",
+          "description": "What the card shows.",
+          "type": "dropdown",
+          "required": false,
+          "default": "stages",
+          "data": [
+            {
+              "title": "Pipeline value by stage",
+              "value": "stages"
+            },
+            {
+              "title": "Closing this week",
+              "value": "closing"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mission-control",
+      "title": "Mission Control",
+      "description": "The Moonshot and live Missions in each of your organizations, as gauges.",
+      "interval": "15m"
+    }
+  ],
+  "tools": [
+    {
+      "name": "search-records",
+      "title": "Search Records",
+      "description": "Search 53° records by name: tasks, projects, people, companies, deals, proposals and docs."
+    },
+    {
+      "name": "list-my-tasks",
+      "title": "List My Tasks",
+      "description": "List the open tasks assigned to me, and the tasks on my planner today."
+    },
+    {
+      "name": "create-task",
+      "title": "Create Task",
+      "description": "Create a task in one of my 53° organizations."
+    },
+    {
+      "name": "list-deals",
+      "title": "List Deals",
+      "description": "List open deals, mine by default, with stage, value and close date."
+    },
+    {
+      "name": "get-deal",
+      "title": "Get Deal",
+      "description": "Get one deal by its id, with its stage, value and close date."
+    },
+    {
+      "name": "mission-control-summary",
+      "title": "Mission Control Summary",
+      "description": "Summarize the Moonshot and its live Missions: progress, captain and state."
+    },
+    {
+      "name": "upcoming-meetings",
+      "title": "Upcoming Meetings",
+      "description": "List my upcoming meetings, soonest first, with their join links."
+    },
+    {
+      "name": "brain-dump",
+      "title": "Brain Dump",
+      "description": "Save an idea, with an optional description, to my Brain Space in 53°."
+    },
+    {
+      "name": "mention-search",
+      "title": "Mention Search",
+      "description": "Find contacts, deals and tasks in 53° to mention in Raycast AI.",
+      "functionalities": [
+        "AI mention search"
+      ]
+    }
+  ],
+  "ai": {
+    "evals": [
+      {
+        "input": "@53-degrees what's on my plate today?",
+        "mocks": {
+          "list-my-tasks": {
+            "organizations": [
+              {
+                "organization": "Demo",
+                "openTasks": [
+                  {
+                    "title": "Send the Ocean Collective proposal",
+                    "stage": "In Progress",
+                    "priority": "high",
+                    "dueDate": "2026-01-15",
+                    "url": "https://53degrees.app/go/demo/tasks/t1"
+                  }
+                ],
+                "plannedToday": [
+                  {
+                    "title": "Plan the January newsletter",
+                    "done": false,
+                    "plannedStart": "2026-01-14T09:00:00.000Z",
+                    "url": "https://53degrees.app/go/demo/tasks/t2"
+                  }
+                ]
+              }
+            ],
+            "notIncluded": []
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "list-my-tasks"
+          }
+        ]
+      },
+      {
+        "input": "@53-degrees which of my deals close soonest?",
+        "mocks": {
+          "list-deals": {
+            "deals": [
+              {
+                "id": "d1",
+                "name": "Ocean Collective",
+                "stage": "Proposal",
+                "value": 9850,
+                "expectedCloseDate": "2026-01-20",
+                "priority": "high",
+                "organization": "Demo",
+                "url": "https://53degrees.app/go/demo/deals/d1"
+              }
+            ],
+            "notIncluded": []
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "list-deals"
+          }
+        ]
+      },
+      {
+        "input": "@53-degrees add a task to send the Ocean Collective proposal, due tomorrow",
+        "mocks": {
+          "create-task": {
+            "organization": "Demo",
+            "title": "Send the Ocean Collective proposal",
+            "url": "https://53degrees.app/go/demo/tasks/t3"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "create-task"
+          }
+        ]
+      },
+      {
+        "input": "@53-degrees how is our Moonshot going?",
+        "mocks": {
+          "mission-control-summary": {
+            "organizations": [
+              {
+                "organization": "Demo",
+                "moonshot": {
+                  "title": "Reach 100 customers",
+                  "progress": 0.42,
+                  "current": 42,
+                  "target": 100,
+                  "unit": "customers",
+                  "targetDate": "2026-12-31"
+                },
+                "liveMissions": [
+                  {
+                    "title": "Launch the referral scheme",
+                    "outcome": "20 referred customers",
+                    "state": "On track",
+                    "captain": "Alex Demo",
+                    "progress": 0.5,
+                    "projectsClosed": 2,
+                    "projectsTotal": 4
+                  }
+                ]
+              }
+            ],
+            "notIncluded": []
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "mission-control-summary"
+          }
+        ]
+      },
+      {
+        "input": "@53-degrees when is my next meeting?",
+        "mocks": {
+          "upcoming-meetings": {
+            "meetings": [
+              {
+                "title": "Discovery call",
+                "start": "2026-01-14T10:00:00.000Z",
+                "end": "2026-01-14T10:30:00.000Z",
+                "guest": "Sam Example",
+                "location": "Google Meet",
+                "joinUrl": "https://meet.google.com/abc-defg-hij",
+                "organization": "Demo",
+                "url": "https://53degrees.app/go/demo/meetingBookings/m1"
+              }
+            ],
+            "notIncluded": []
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "upcoming-meetings"
+          }
+        ]
+      },
+      {
+        "input": "@53-degrees save an idea: a referral scheme for local bakeries",
+        "mocks": {
+          "brain-dump": {
+            "organization": "Demo",
+            "url": "https://53degrees.app/go/demo/brainSpace/demo"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "brain-dump"
+          }
+        ]
+      },
+      {
+        "input": "@53-degrees find Ada Lovelace",
+        "mocks": {
+          "search-records": {
+            "results": [
+              {
+                "title": "Ada Lovelace",
+                "kind": "Person",
+                "organization": "Demo",
+                "url": "https://53degrees.app/go/demo/people/p1"
+              }
+            ],
+            "notSearched": []
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "search-records"
+          }
+        ]
+      }
+    ]
+  },
+  "resourceProvider": "read-item",
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.2.16",
+    "eslint": "^9.39.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
