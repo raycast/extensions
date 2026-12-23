@@ -1,10 +1,13 @@
-import { Action, ActionPanel, launchCommand, LaunchType, Widget } from "@raycast/api"
+import { Action, ActionPanel, getPreferenceValues, launchCommand, LaunchType, Widget } from "@raycast/api"
 import sunCalc from "suncalc"
 import { getSunrise, getSunset } from "sunrise-sunset-js"
 import { CityItem } from "../../types/CityItem"
+import { useCurrentLocationFavorite } from "../hooks/useCurrentLocationFavorite"
 import { useFavoritesState } from "../hooks/useFavorites"
 import { countryList } from "../ressources/countryList"
+import { Preferences } from "../types/Preferences"
 import { convertDateToString } from "../utils/convertDateToString"
+import { CURRENT_LOCATION_ID } from "../utils/currentLocation"
 
 function formatEvent(date: Date | undefined, timezone: string): string {
     return date ? convertDateToString(date, timezone) : "—"
@@ -34,15 +37,20 @@ function getTodayTimes(city: CityItem) {
 }
 
 export default function FavoriteSunTimesWidget() {
-    const { favorites, isLoaded, loadError } = useFavoritesState()
+    const { favorites, setFavorites, isLoaded, loadError } = useFavoritesState()
+    const { isLoading: isLocationLoading } = useCurrentLocationFavorite({ setFavorites, isLoaded })
+    const { useCurrentLocation = false } = getPreferenceValues<Preferences>()
+    const visibleFavorites = useCurrentLocation
+        ? favorites
+        : favorites.filter((city) => city.geonameId !== CURRENT_LOCATION_ID)
 
     return (
-        <Widget.List isLoading={!isLoaded} layout={Widget.List.Layout.Tiles}>
+        <Widget.List isLoading={!isLoaded || isLocationLoading} layout={Widget.List.Layout.Tiles}>
             <Widget.EmptyState
                 title={loadError ? "Couldn't load favorite cities" : "No favorite cities yet"}
                 subtitle={loadError ?? "Add cities your favorites to see their daily times here."}
             />
-            {favorites.slice(0, 12).map((city) => {
+            {visibleFavorites.slice(0, 12).map((city) => {
                 const times = getTodayTimes(city)
                 const timezone = city.timezone
                 const timezoneOffset = getTimezoneOffset(new Date(), timezone)
@@ -56,7 +64,9 @@ export default function FavoriteSunTimesWidget() {
                         key={city.geonameId}
                         id={String(city.geonameId)}
                         title={title}
-                        subtitle={`${countryList[city.countryCode]?.flag ?? "🌍"} ${city.name} · ${timezoneOffset}`}
+                        subtitle={`${
+                            city.geonameId === CURRENT_LOCATION_ID ? "📍" : countryList[city.countryCode]?.flag ?? "🌍"
+                        } ${city.name} · ${timezoneOffset}`}
                         actions={
                             <ActionPanel>
                                 <Action
@@ -65,7 +75,8 @@ export default function FavoriteSunTimesWidget() {
                                         launchCommand({
                                             name: "index",
                                             type: LaunchType.UserInitiated,
-                                            context: { cityName: city.name },
+                                            context:
+                                                city.geonameId === CURRENT_LOCATION_ID ? {} : { cityName: city.name },
                                         })
                                     }
                                 />

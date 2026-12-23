@@ -21,5 +21,6 @@ Add **Favorite Sun Times** to Root Search from Raycast's **Manage Widgets** comm
 
 -   Add and remove cities from your favorites list
 -   Change the order of the cities in your favorites list
+-   Optionally enable **Use Current Location** in extension preferences to keep your approximate location as the first favorite; its coordinates and time zone refresh automatically while the command or widget is open. macOS Location Services permission is required.
 
 ![Actions](./assets/sun-moon-times-3.png)

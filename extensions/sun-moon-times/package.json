@@ -37,6 +37,20 @@
             "description": "Today's sunrise, sunset, moonrise and moonset for your favorite cities."
         }
     ],
+    "preferences": [
+        {
+            "name": "useCurrentLocation",
+            "type": "checkbox",
+            "label": "Use Current Location",
+            "title": "Location",
+            "description": "Use your approximate current macOS location as your first favorite. Requires Location Services.",
+            "required": false,
+            "default": false
+        }
+    ],
+    "platforms": [
+        "macOS"
+    ],
     "dependencies": {
         "@raycast/api": "^2.18.1",
         "@raycast/utils": "^1.5.2",
@@ -56,7 +70,7 @@
         "typescript": "^5.9.3"
     },
     "scripts": {
-        "build": "ray build -e dist",
+        "build": "ray build -e dist -o dist",
         "dev": "ray develop",
         "fix-lint": "ray lint --fix",
         "lint": "ray lint",

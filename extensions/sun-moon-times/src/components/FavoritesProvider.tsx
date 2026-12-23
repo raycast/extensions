@@ -1,8 +1,10 @@
 import { showToast, Toast } from "@raycast/api"
 import { createContext, ReactNode, useContext } from "react"
 import { CityItem } from "../../types/CityItem"
+import { useCurrentLocationFavorite } from "../hooks/useCurrentLocationFavorite"
 import { useFavoritesState } from "../hooks/useFavorites"
 import { countryList } from "../ressources/countryList"
+import { CURRENT_LOCATION_ID } from "../utils/currentLocation"
 
 interface FavoritesContextProps {
     favorites: CityItem[]
@@ -26,9 +28,12 @@ const FavoritesContext = createContext<FavoritesContextProps>(initialFavoritesCo
 
 export const FavoritesProvider = ({ children }: FavoritesProviderProps) => {
     const { favorites, setFavorites, isLoaded } = useFavoritesState({ persistToLocalStorage: true })
+    useCurrentLocationFavorite({ setFavorites, isLoaded })
 
     async function addToFavorites(cityInfo: CityItem): Promise<void> {
         if (!isLoaded) return
+
+        if (cityInfo.geonameId === CURRENT_LOCATION_ID) return
 
         if (favorites.some((favorite: CityItem) => favorite.geonameId === cityInfo.geonameId)) {
             await showToast({
@@ -47,6 +52,11 @@ export const FavoritesProvider = ({ children }: FavoritesProviderProps) => {
     async function removeFromFavorites(cityInfo: CityItem): Promise<void> {
         if (!isLoaded) return
 
+        if (cityInfo.geonameId === CURRENT_LOCATION_ID) {
+            await showToast({ style: Toast.Style.Failure, title: "Current location is managed by the setting" })
+            return
+        }
+
         if (favorites.some((favorite: CityItem) => favorite.geonameId === cityInfo.geonameId)) {
             setFavorites((current) => current.filter((favorite) => favorite.geonameId !== cityInfo.geonameId))
             await showToast({
@@ -58,8 +68,17 @@ export const FavoritesProvider = ({ children }: FavoritesProviderProps) => {
 
     async function moveFavorite(cityInfo: CityItem, direction: "up" | "down"): Promise<void> {
         if (!isLoaded) return
+        if (cityInfo.geonameId === CURRENT_LOCATION_ID) return
 
         const index = favorites.findIndex((favorite) => favorite.geonameId === cityInfo.geonameId)
+
+        if (favorites[0]?.geonameId === CURRENT_LOCATION_ID && direction === "up" && index === 1) {
+            await showToast({
+                style: Toast.Style.Failure,
+                title: "Current location stays at the top of your favorites",
+            })
+            return
+        }
 
         if (direction === "up") {
             if (index === 0) {

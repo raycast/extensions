@@ -1,5 +1,9 @@
 # Sun/Moon Times Changelog
 
+## [Unreleased]
+
+-   Add an optional current-location favorite that stays first in the list and widget and updates while either is open
+
 ## [v1.4.6] - 2026-12-23
 
 -   Remove the hourly hidden-widget refresh; calculate locally when the widget is shown to avoid unnecessary background runs

@@ -1,8 +1,10 @@
-import { List } from "@raycast/api"
+import { getPreferenceValues, List } from "@raycast/api"
 import { useFetch } from "@raycast/utils"
 import { useState } from "react"
 import { ResponseData } from "../../types/ResponseData"
 import { ressourceUrl } from "../ressources/ressourceUrl"
+import { Preferences } from "../types/Preferences"
+import { CURRENT_LOCATION_ID } from "../utils/currentLocation"
 import { CityListDropdownView } from "./CityListDropdownView"
 import { CityListItemView } from "./CityListItemView"
 import { useFavorites } from "./FavoritesProvider"
@@ -20,6 +22,10 @@ export const CityListView = ({ initialSearchText = "" }: CityListViewProps) => {
 
     const { favorites } = useFavorites()
     const favoriteIds = new Set(favorites.map((favorite) => favorite.geonameId))
+    const { useCurrentLocation = false } = getPreferenceValues<Preferences>()
+    const visibleFavorites = useCurrentLocation
+        ? favorites
+        : favorites.filter((favorite) => favorite.geonameId !== CURRENT_LOCATION_ID)
 
     return (
         <List
@@ -32,7 +38,7 @@ export const CityListView = ({ initialSearchText = "" }: CityListViewProps) => {
         >
             {searchText.length === 0 ? (
                 <List.Section title="Favorites">
-                    {favorites.map((city) => {
+                    {visibleFavorites.map((city) => {
                         const { geonameId, name, countryCode, timezone, coordinates } = city
                         return (
                             <CityListItemView
