@@ -1,0 +1,97 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "lens",
+  "title": "Lens",
+  "description": "Send links from your Mac to Lens on iPhone or iPad, and search your synced bookmarks, tabs, and links from iPhone.",
+  "icon": "icon.png",
+  "author": "anthogiuliano",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Web",
+    "Productivity"
+  ],
+  "keywords": [
+    "lens",
+    "iphone",
+    "ipad",
+    "browser tabs",
+    "bookmarks",
+    "handoff"
+  ],
+  "commands": [
+    {
+      "name": "send-active-tab",
+      "title": "Send Active Browser Tab to Lens",
+      "description": "Send the frontmost browser tab's URL and title to Lens.",
+      "mode": "no-view"
+    },
+    {
+      "name": "send-selected-link",
+      "title": "Send Selected Link to Lens",
+      "description": "Extract a URL from the selected text or clipboard and send it to Lens.",
+      "mode": "no-view"
+    },
+    {
+      "name": "search-bookmarks",
+      "title": "Search Lens Bookmarks",
+      "description": "Search synced Lens bookmarks across your spaces and folders.",
+      "mode": "view"
+    },
+    {
+      "name": "search-iphone-tabs",
+      "title": "Search iPhone Tabs",
+      "description": "Browse and open tabs synced from Lens on your iPhone or iPad.",
+      "mode": "view"
+    },
+    {
+      "name": "links-from-iphone",
+      "title": "Links from iPhone",
+      "description": "View links sent from Lens on your iPhone waiting on your Mac.",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "dismissSentLinksOnOpen",
+          "title": "Dismiss Links on Open",
+          "description": "Hide links from Links from iPhone in Raycast after opening them (does not modify Lens's own menu bar queue).",
+          "type": "checkbox",
+          "label": "Dismiss links in Raycast after opening",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "dismissSentLinksAfterSendBack",
+          "title": "Dismiss Links After Send Back",
+          "description": "Hide links from Links from iPhone in Raycast after sending them back to Lens.",
+          "type": "checkbox",
+          "label": "Dismiss links in Raycast after sending back to Lens",
+          "required": false,
+          "default": false
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^1.19.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.2",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.15.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2",
+    "vitest": "^5.1.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish",
+    "test": "vitest run"
+  }
+}
