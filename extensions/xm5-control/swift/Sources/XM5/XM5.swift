@@ -61,10 +61,21 @@ private let presets: [(String, UInt8)] = [
 @raycast func toggleNoiseCancelling() throws -> String {
     let link = try connect()
     defer { link.close() }
-    guard let r = link.get(0x66, 0x17, count: 7), r.count == 7 else { throw Failure("Could not read noise control") }
-    let mode = r[3] == 1 && r[4] == 0 ? "ambient" : "nc"
-    try apply(Change(mode: mode), link)
-    return mode
+    let target = try currentMode(link) == "nc" ? "ambient" : "nc"
+    try apply(Change(mode: target), link)
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2))
+    // Report what the headphones say, not what was asked for.
+    guard try currentMode(link) == target else { throw Failure("The headphones did not switch") }
+    return target
+}
+
+private func currentMode(_ link: Link) throws -> String {
+    guard let noise = link.get(0x66, 0x17, count: 7), noise.count == 7 else { throw Failure("Could not read noise control") }
+    return modeName(noise)
+}
+
+private func modeName(_ noise: [UInt8]) -> String {
+    noise[3] == 0 ? "off" : noise[4] == 1 ? "ambient" : "nc"
 }
 
 /// Everything is checked before anything is sent.
@@ -137,7 +148,7 @@ private func connect() throws -> Link {
         }
     }
     guard let link = opened else { throw Failure("Could not open the headphones' control channel") }
-    guard link.ask([0x00, 0x00], { $0[0] == 0x01 }) != nil else {
+    guard link.ask([0x00, 0x00], { !$0.isEmpty && $0[0] == 0x01 }) != nil else {
         link.close()
         throw Failure("The headphones did not answer")
     }
@@ -180,7 +191,7 @@ private func read(_ link: Link) throws -> Headphones {
     return Headphones(
         battery: Int(battery[2]), charging: battery[3] == 1,
         codec: [0x01: "SBC", 0x02: "AAC", 0x10: "LDAC"][codec[2]] ?? "Unknown codec",
-        mode: noise[3] == 0 ? "off" : noise[4] == 1 ? "ambient" : "nc", level: Int(noise[6]), voice: noise[5] == 1,
+        mode: modeName(noise), level: Int(noise[6]), voice: noise[5] == 1,
         chat: chat[2] == 0, dsee: dsee[2] == 1,
         preset: presets.first { $0.1 == eq[2] }?.0 ?? "unknown", eq: eq[4..<10].map { Int(min($0, 20)) - 10 })
 }
@@ -221,6 +232,8 @@ private final class Link: NSObject, IOBluetoothRFCOMMChannelDelegate {
         }
         guard b.count >= 7, let sum = b.popLast(), b.reduce(0, &+) == sum else { return }
         if b[0] == 0x01 {
+            // An ACK carries the other sequence number. Anything else is a late one for an earlier request.
+            guard b[1] == 1 &- seq else { return }
             seq = b[1]
             acked = true
         } else {

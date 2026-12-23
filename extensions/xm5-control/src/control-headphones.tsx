@@ -102,7 +102,7 @@ export default function Command() {
           />
         ))}
       </List.Section>
-      <List.Section title="Ambient Sound">
+      <List.Section title="Ambient Sound" subtitle={`Level ${data.level} of 20`}>
         {LEVELS.map(({ value, title }) => (
           <List.Item
             key={value}
