@@ -26,7 +26,7 @@ import {
   todayKey,
   toDayKey,
 } from "./domain";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { moveTo, taskFromLine } from "./lib/actions";
 import { api, capitalise, showError, tokenKey, weekboardUrl } from "./lib/weekboard";
 
@@ -115,13 +115,20 @@ export default function Tasks() {
       () => api((c) => c.tasks.remove({ params: { id: task.id } })),
       () => api((c) => c.archive.restoreTask({ params: { id: task.id } })),
     );
+  // The lines being added, so pressing Add again before the server answers does not create the task twice.
+  const adding = useRef(new Set<string>());
   const create = async () => {
-    if (!draft) return;
-    const added = await run(`Added: ${draft.title}`, () =>
-      api((c) => c.tasks.create({ payload: { ...draft, area: draft.area ?? (area === "all" ? undefined : area) } })),
-    );
-    // Keeps what was typed while the request was running.
-    if (added) setSearch((current) => (current === search ? "" : current));
+    if (!draft || adding.current.has(search)) return;
+    adding.current.add(search);
+    try {
+      const added = await run(`Added: ${draft.title}`, () =>
+        api((c) => c.tasks.create({ payload: { ...draft, area: draft.area ?? (area === "all" ? undefined : area) } })),
+      );
+      // Keeps what was typed while the request was running.
+      if (added) setSearch((current) => (current === search ? "" : current));
+    } finally {
+      adding.current.delete(search);
+    }
   };
 
   const general = (

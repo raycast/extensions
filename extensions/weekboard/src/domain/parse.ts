@@ -9,8 +9,9 @@ export const parseDay = (raw: string, today: DayKey): DayKey | null | undefined 
   if (t === "tom" || t === "tmr" || t === "tomorrow") return addDays(today, 1);
   if (t === "inbox" || t === "none" || t === "someday") return null;
   // "fri", "thurs", "monday": three letters or more of a weekday, but not a word that only starts like one ("money").
+  // "weds" is the one usual short form that is not the start of its name.
   if (t.length >= 3) {
-    const idx = WEEKDAY_NAMES.findIndex((name) => name.startsWith(t));
+    const idx = WEEKDAY_NAMES.findIndex((name) => name.startsWith(t === "weds" ? "wed" : t));
     if (idx >= 0) return addDays(today, (idx - weekday(today) + 7) % 7);
   }
   let m = t.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/);
