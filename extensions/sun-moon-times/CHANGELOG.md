@@ -1,8 +1,9 @@
 # Sun/Moon Times Changelog
 
-## [Unreleased]
+## [v1.5.0] - {PR_MERGE_DATE}
 
--   Add an optional current-location favorite that stays first in the list and widget and updates while either is open
+-   Add an optional approximate current-location favorite using macOS Location Services
+-   Keep the location favorite pinned first in the city list and widget, with coordinates and time zone refreshed while either is open
 
 ## [v1.4.6] - 2026-12-23
 
