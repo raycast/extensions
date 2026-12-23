@@ -2,6 +2,7 @@ import { Action, ActionPanel, Icon, Widget } from "@raycast/api";
 import { useEffect, useRef, useState } from "react";
 import { WiiMAPI } from "../wiim/api";
 import { resolveDevice } from "../wiim/discovery";
+import type { MetaInfo } from "../wiim/types";
 import { toWidgetMedia, type WidgetMedia } from "./to-media";
 
 // Raycast animates the playback progress from `position` and `observedAt`, so this loop only
@@ -29,6 +30,7 @@ export default function CurrentTrack() {
   const [emptyState, setEmptyState] = useState<EmptyState>(NOTHING_PLAYING);
   const [tick, setTick] = useState(0);
   const apiRef = useRef<WiiMAPI | undefined>(undefined);
+  const lastMetaRef = useRef<MetaInfo | undefined>(undefined);
 
   useEffect(() => {
     let cancelled = false;
@@ -41,8 +43,18 @@ export default function CurrentTrack() {
         const [meta, status] = await Promise.all([apiRef.current.getMetaInfo(), apiRef.current.getPlayerStatus()]);
         if (cancelled) return;
 
-        const nextMedia = toWidgetMedia(meta, status, Date.now());
-        setMedia(nextMedia);
+        const hasTrack = Boolean(meta.title || meta.subtitle);
+        if (hasTrack) {
+          lastMetaRef.current = meta;
+        } else if (status.status === "stop") {
+          // A complete stop clears the metadata. Some sources report pause as "stop" too,
+          // but keep the track metadata in that case.
+          lastMetaRef.current = undefined;
+        }
+
+        // Some sources clear metadata while paused, so keep the last known track visible.
+        const effectiveMeta = hasTrack ? meta : (lastMetaRef.current ?? meta);
+        setMedia(toWidgetMedia(effectiveMeta, status, Date.now()));
         setEmptyState(NOTHING_PLAYING);
       } catch {
         if (cancelled) return;

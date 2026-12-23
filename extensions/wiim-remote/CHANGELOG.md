@@ -1,5 +1,9 @@
 # WiiM Changelog
 
+## [Widget Pause] - {PR_MERGE_DATE}
+
+- Keep showing track metadata on pause
+
 ## [New Additions] - 2026-12-11
 
 - Add stop command
