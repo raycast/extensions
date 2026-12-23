@@ -1,7 +1,8 @@
-import { Action, ActionPanel, Icon, Keyboard, List, openExtensionPreferences } from "@raycast/api";
+import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
 import { describeSearchError, getErrorDetail, GoogleBooksError } from "../utils/api";
+import { openSettings } from "../utils/settings";
 
-const GOOGLE_CLOUD_CREDENTIALS_URL = "https://console.cloud.google.com/apis/credentials";
+export const GOOGLE_CLOUD_CREDENTIALS_URL = "https://console.cloud.google.com/apis/credentials";
 
 interface SearchState {
   searchText: string;
@@ -30,7 +31,7 @@ export function getEmptyViewProps({ searchText, isLoading, error, onRetry }: Sea
         <ActionPanel>
           {kind !== "unknown" && (
             <ActionPanel.Section>
-              <Action icon={Icon.Gear} title="Open Extension Settings" onAction={openExtensionPreferences} />
+              <Action icon={Icon.Gear} title="Open Extension Settings" onAction={openSettings} />
               <Action.OpenInBrowser icon={Icon.Key} title="Get a Free API Key" url={GOOGLE_CLOUD_CREDENTIALS_URL} />
             </ActionPanel.Section>
           )}

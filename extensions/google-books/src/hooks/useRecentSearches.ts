@@ -1,7 +1,7 @@
 import { LocalStorage } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useCallback } from "react";
-import { addRecent, RecentSearch } from "../utils/recents";
+import { useCallback, useEffect, useRef } from "react";
+import { addRecent, isShortened, RecentSearch } from "../utils/recents";
 import { showError } from "../utils/toast";
 
 const STORAGE_KEY = "recent-searches";
@@ -21,15 +21,26 @@ async function updateRecents(change: (recents: RecentSearch[]) => RecentSearch[]
   await LocalStorage.setItem(STORAGE_KEY, JSON.stringify(change(await readRecents())));
 }
 
-export function useRecentSearches(isVisible: boolean) {
+export function useRecentSearches(isSearchBoxEmpty: boolean) {
   const { data, isLoading, revalidate } = usePromise(readRecents, [], {
-    execute: isVisible,
+    execute: isSearchBoxEmpty,
     onError: (error) => showError(error, "Couldn't Load Recent Searches"),
   });
 
+  // An empty search box ends the typing session.
+  const savedThisTypingSession = useRef<string>(undefined);
+  const isBoxEmptyNow = useRef(isSearchBoxEmpty);
+  isBoxEmptyNow.current = isSearchBoxEmpty;
+  useEffect(() => {
+    if (isSearchBoxEmpty) savedThisTypingSession.current = undefined;
+  }, [isSearchBoxEmpty]);
+
   const add = useCallback(async (query: string) => {
+    const previous = savedThisTypingSession.current;
+    // A response can land after the box is cleared. It's saved, but belongs to no typing session.
+    if (!isBoxEmptyNow.current && (!previous || !isShortened(query, previous))) savedThisTypingSession.current = query;
     try {
-      await updateRecents((recents) => addRecent(recents, query));
+      await updateRecents((recents) => addRecent(recents, query, previous));
     } catch (error) {
       await showError(error, "Couldn't Save Recent Search");
     }
@@ -53,5 +64,5 @@ export function useRecentSearches(isVisible: boolean) {
     }
   };
 
-  return { recents: isVisible ? (data ?? []) : [], isLoading: isLoading && !data, add, remove, clear };
+  return { recents: isSearchBoxEmpty ? (data ?? []) : [], isLoading: isLoading && !data, add, remove, clear };
 }

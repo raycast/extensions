@@ -2,20 +2,26 @@ type GoogleErrorBody = {
   error?: { message?: string; details?: { reason?: string }[] };
 };
 
-export type SearchErrorKind = "key-rejected" | "rate-limited" | "unknown";
+type SearchErrorKind = "key-missing" | "key-rejected" | "rate-limited" | "unknown";
 
 export class GoogleBooksError extends Error {
   constructor(
     readonly kind: SearchErrorKind,
     readonly title: string,
     message: string,
-    /** Google's own explanation, kept for logs and Copy Error. */
     readonly detail: string,
   ) {
     super(message);
     this.name = "GoogleBooksError";
   }
 }
+
+export const MISSING_KEY_ERROR = new GoogleBooksError(
+  "key-missing",
+  "API Key Needed",
+  "Add your Google Books API key to search.",
+  "No API key is set in the extension settings.",
+);
 
 export function toSearchError(status: number, body: string): GoogleBooksError {
   let error: GoogleErrorBody["error"];

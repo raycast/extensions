@@ -42,7 +42,7 @@ export function BookCover({ item }: { item: VolumeItem }) {
                       message: `${basename(filePath)} in Downloads`,
                       primaryAction: {
                         title: "Show in Finder",
-                        shortcut: { modifiers: ["cmd"], key: "o" },
+                        shortcut: Keyboard.Shortcut.Common.Open,
                         onAction: () => showInFinder(filePath),
                       },
                       secondaryAction: {

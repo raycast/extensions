@@ -1,10 +1,12 @@
 import { Action, ActionPanel, Alert, confirmAlert, Icon, Keyboard } from "@raycast/api";
 
 export function RecentSearchActions({
+  query,
   onSearch,
   onRemove,
   onClear,
 }: {
+  query: string;
   onSearch: () => void;
   onRemove: () => void;
   onClear: () => void;
@@ -12,6 +14,8 @@ export function RecentSearchActions({
   return (
     <ActionPanel>
       <Action title="Search" icon={Icon.MagnifyingGlass} onAction={onSearch} />
+      {/* Second, so that ⌘↵ removes nothing. */}
+      <Action.CopyToClipboard title="Copy Search Text" shortcut={Keyboard.Shortcut.Common.Copy} content={query} />
       <Action
         title="Remove Recent Search"
         icon={Icon.Trash}

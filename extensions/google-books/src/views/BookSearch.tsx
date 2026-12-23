@@ -2,13 +2,14 @@ import { List } from "@raycast/api";
 import { useCachedState } from "@raycast/utils";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRecentSearches } from "../hooks/useRecentSearches";
-import { useSearch } from "../hooks/useSearch";
+import { getApiKey, useSearch } from "../hooks/useSearch";
 import { RecentSearchActions } from "../actions/RecentSearchActions";
 import { VolumeItem } from "../types/google-books.dt";
 import { bookCount, getCategory } from "../utils/books";
 import { describeQuery } from "../utils/facets";
 import { bookLogger, summarizeBook } from "../utils/log";
 import { showSearchError } from "../utils/toast";
+import { ApiKeySetup } from "./ApiKeySetup";
 import { BookListItem } from "./BookListItem";
 import { BookGrid } from "./BookGrid";
 import type { ViewMode } from "../types/view-mode";
@@ -89,6 +90,7 @@ export function BookSearch({
     ...describeQuery(query),
     actions: (
       <RecentSearchActions
+        query={query}
         onSearch={() => setSearchText(query)}
         onRemove={() => recent.remove(query)}
         onClear={recent.clear}
@@ -96,6 +98,9 @@ export function BookSearch({
     ),
   }));
   const renderSearch = (query: string) => <BookSearch initialQuery={query} navigationTitle="Find More Books" />;
+
+  // Raycast asks for the key only when a command starts, and the field can be emptied while one is open.
+  if (!getApiKey()) return <ApiKeySetup navigationTitle={navigationTitle} />;
 
   if (viewMode !== "list" && hasVisibleRows) {
     return (

@@ -3,7 +3,7 @@ import { logger } from "@chrismessina/raycast-logger";
 import { useCachedPromise } from "@raycast/utils";
 import { getPreferenceValues, List } from "@raycast/api";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getErrorDetail, toSearchError } from "../utils/api";
+import { getErrorDetail, MISSING_KEY_ERROR, toSearchError } from "../utils/api";
 import { showSearchError } from "../utils/toast";
 
 const searchLogger = logger.child("[Search]");
@@ -39,18 +39,23 @@ function useDebouncedValue<T>(value: T, delay = 300): T {
   return debounced;
 }
 
+export function getApiKey(): string {
+  return getPreferenceValues<Preferences>().apiKey?.trim() ?? "";
+}
+
 function buildSearchUrl(query: string, page: number): string {
-  const { apiKey } = getPreferenceValues<Preferences>();
   const url = new URL(GOOGLE_BOOKS_API_URL);
   url.searchParams.set("q", query);
   url.searchParams.set("maxResults", PAGE_SIZE.toString());
   url.searchParams.set("startIndex", (page * PAGE_SIZE).toString());
   url.searchParams.set("fields", FIELDS);
-  url.searchParams.set("key", apiKey);
+  url.searchParams.set("key", getApiKey());
   return url.toString();
 }
 
 async function fetchPage(query: string, page: number, signal?: AbortSignal) {
+  // Scrolling for more calls this without a render, so check the key here too.
+  if (!getApiKey()) throw MISSING_KEY_ERROR;
   const response = await fetch(buildSearchUrl(query, page), { signal });
   if (!response.ok) {
     throw toSearchError(response.status, await response.text());
@@ -86,7 +91,7 @@ function useSearch(query: string, onResults: (query: string) => void): UseSearch
       abortable,
       initialData: [] as VolumeItem[],
       keepPreviousData: true,
-      execute: !!debouncedQuery,
+      execute: !!debouncedQuery && !!getApiKey(),
       onWillExecute() {
         searchLogger.debug("Searching", { query: debouncedQuery });
       },
