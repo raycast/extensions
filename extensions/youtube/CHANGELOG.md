@@ -1,6 +1,6 @@
 # YouTube Changelog
 
-## [Browser Search Without an API Key] - {PR_MERGE_DATE}
+## [Browser Search Without an API Key] - 2026-12-23
 
 - Search YouTube in your browser with Quick Search. Enable live suggestions or local search history separately in preferences.
 - Search selected text directly, with an optional clipboard fallback.
