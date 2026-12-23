@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import {
   Action,
   ActionPanel,
+  Alert,
   clearSearchBar,
+  confirmAlert,
   getPreferenceValues,
   Icon,
   List,
@@ -176,10 +178,23 @@ function AppList() {
             title: "Force Quit",
             onAction: (toast) => {
               void toast.hide();
-              void quit(app, { force: true });
+              void forceQuit(app);
             },
           },
     });
+  }
+
+  /** Force quit discards unsaved changes, so ask first. */
+  async function forceQuit(app: RunningApp) {
+    const confirmed = await confirmAlert({
+      title: `Force quit ${app.name}?`,
+      message: "You will lose any unsaved changes.",
+      icon: { fileIcon: app.path },
+      primaryAction: { title: "Force Quit", style: Alert.ActionStyle.Destructive },
+    });
+    if (confirmed) {
+      await quit(app, { force: true });
+    }
   }
 
   async function quitAll() {
@@ -281,7 +296,7 @@ function AppList() {
                 icon={Icon.ExclamationMark}
                 style={Action.Style.Destructive}
                 shortcut={{ modifiers: ["cmd", "opt"], key: "q" }}
-                onAction={() => quit(app, { force: true })}
+                onAction={() => forceQuit(app)}
               />
               <ActionPanel.Section>
                 <Action.CreateQuicklink

@@ -7,7 +7,7 @@
 - Stop quitting an app that is not running from launching it first.
 - Hide Raycast from the list, so it no longer shows up while its Settings window is open.
 - Quit All quits apps in parallel and shows one summary toast.
-- Add a Force Quit action, also offered when a quit fails.
+- Add a Force Quit action, also offered when a quit fails. It asks before it discards unsaved changes.
 - Show progress while an app restarts.
 - Quit and restart quicklinks now close Raycast with a HUD instead of leaving an empty list that keeps loading.
 - Keep the selection on the next app after a quit.
