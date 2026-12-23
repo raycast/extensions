@@ -22,17 +22,51 @@ function getTimezoneOffset(date: Date, timezone: string): string {
     )
 }
 
+function getDateKey(date: Date, timezone: string): string {
+    const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone: timezone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+    }).formatToParts(date)
+    const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]))
+    return `${values.year}-${values.month}-${values.day}`
+}
+
 function getTodayTimes(city: CityItem) {
     const { lat, lon } = city.coordinates
     const now = new Date()
-    const adjustedDate = new Date(now.getTime() - now.getTimezoneOffset() * 60 * 1000)
-    const moon = sunCalc.getMoonTimes(now, lat, lon)
+    const dateParts = new Intl.DateTimeFormat("en-US", {
+        timeZone: city.timezone,
+        year: "numeric",
+        month: "numeric",
+        day: "numeric",
+    }).formatToParts(now)
+    const dateValues = Object.fromEntries(dateParts.map(({ type, value }) => [type, value]))
+    const localDate = new Date(
+        Date.UTC(Number(dateValues.year), Number(dateValues.month) - 1, Number(dateValues.day), 12)
+    )
+    const solarTimes = sunCalc.getTimes(localDate, lat, lon)
+    const targetDateKey = getDateKey(localDate, city.timezone)
+    const utcMidnight = Date.UTC(Number(dateValues.year), Number(dateValues.month) - 1, Number(dateValues.day))
+    const moonTimes: { rise?: Date; set?: Date } = {}
+
+    // Moon events can fall on a different UTC date than the city's local calendar date.
+    for (const dayOffset of [-1, 0, 1]) {
+        const events = sunCalc.getMoonTimes(new Date(utcMidnight + dayOffset * 24 * 60 * 60 * 1000), lat, lon, true)
+        for (const event of ["rise", "set"] as const) {
+            const eventDate = events[event]
+            if (eventDate && getDateKey(eventDate, city.timezone) === targetDateKey && !moonTimes[event]) {
+                moonTimes[event] = eventDate
+            }
+        }
+    }
 
     return {
-        sunrise: getSunrise(lat, lon, adjustedDate),
-        sunset: getSunset(lat, lon, adjustedDate),
-        moonrise: moon.rise,
-        moonset: moon.set,
+        sunrise: solarTimes.sunrise,
+        sunset: solarTimes.sunset,
+        moonrise: moonTimes.rise,
+        moonset: moonTimes.set,
     }
 }
 
