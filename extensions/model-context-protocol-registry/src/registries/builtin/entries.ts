@@ -11,7 +11,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "otobiz",
     title: "Otobiz",
     description:
-      "Agentic social media automation: auto DMs, scheduled posts and one inbox across 15+ platforms. Official server run by Otobiz. Hosted Streamable HTTP server at https://mcp.otobiz.ai with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with PKCE, no API key in the configuration. An Otobiz account is required (https://otobiz.ai).",
+      "Agentic social media automation: auto DMs, scheduled posts and one inbox across 15+ platforms. Official server run by Otobiz. Hosted Streamable HTTP server at https://mcp.otobiz.ai with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with PKCE, no API key in the configuration. An Otobiz account is required (https://otobiz.ai). Otobiz is a paid service.",
     icon: "https://mcp.otobiz.ai/icon-512.png",
     homepage: "https://otobiz.ai/docs/mcp",
     configuration: {

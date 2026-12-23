@@ -2,7 +2,7 @@
 
 ## [Add Otobiz MCP Server] - {PR_MERGE_DATE}
 
-- Add Otobiz to the official registry: auto DMs, scheduled posts and one inbox across 15+ platforms. Hosted Streamable HTTP server at https://mcp.otobiz.ai with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add Otobiz to the official registry: auto DMs, scheduled posts and one inbox across 15+ platforms. Hosted Streamable HTTP server at https://mcp.otobiz.ai with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Otobiz is a paid service.
 
 ## [Add FinQuest US Stock and FinQuest Korea Stock MCP Servers] - 2026-12-23
 
