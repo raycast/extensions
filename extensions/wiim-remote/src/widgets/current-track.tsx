@@ -44,16 +44,17 @@ export default function CurrentTrack() {
         if (cancelled) return;
 
         const hasTrack = Boolean(meta.title || meta.subtitle);
+        let effectiveMeta = meta;
         if (hasTrack) {
           lastMetaRef.current = meta;
-        } else if (status.status === "stop") {
-          // A complete stop clears the metadata. Some sources report pause as "stop" too,
-          // but keep the track metadata in that case.
+        } else if (status.status === "pause") {
+          // Some sources clear metadata while paused, so keep the last known track visible.
+          effectiveMeta = lastMetaRef.current ?? meta;
+        } else {
+          // Playing or stopped without metadata (e.g. line-in, or a complete stop) must not
+          // reuse the previously cached track.
           lastMetaRef.current = undefined;
         }
-
-        // Some sources clear metadata while paused, so keep the last known track visible.
-        const effectiveMeta = hasTrack ? meta : (lastMetaRef.current ?? meta);
         setMedia(toWidgetMedia(effectiveMeta, status, Date.now()));
         setEmptyState(NOTHING_PLAYING);
       } catch {
