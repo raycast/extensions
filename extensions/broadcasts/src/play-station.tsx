@@ -1,10 +1,20 @@
 import { Action, ActionPanel, List, Keyboard } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { getLibrary, play } from "./broadcasts";
-import { command } from "./feedback";
 
 export default function PlayStation() {
   const { data: library, isLoading: loading, error, revalidate } = useCachedPromise(getLibrary);
+
+  async function playStation(name: string) {
+    try {
+      await play(name);
+    } catch (error) {
+      await showFailureToast(error, { title: "Could Not Play Station" });
+      return;
+    }
+    await revalidate();
+  }
+
   const reload = <Action title="Refresh Stations" shortcut={Keyboard.Shortcut.Common.Refresh} onAction={revalidate} />;
   return (
     <List isLoading={loading} searchBarPlaceholder="Search stations…">
@@ -28,15 +38,7 @@ export default function PlayStation() {
           }
           actions={
             <ActionPanel>
-              <Action
-                title="Play Station"
-                onAction={() =>
-                  command(async () => {
-                    await play(name);
-                    return "Playing " + name;
-                  })
-                }
-              />
+              <Action title="Play Station" onAction={() => playStation(name)} />
               {reload}
             </ActionPanel>
           }

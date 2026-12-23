@@ -2,6 +2,8 @@
 
 Search saved radio stations and control playback in Broadcasts for Mac from Raycast.
 
+[Broadcasts for Mac](https://apps.apple.com/us/app/broadcasts/id1469995354?platform=mac) is free for a limited number of saved stations. An unlimited library requires a paid subscription.
+
 ## Setup
 
 Install Broadcasts on your Mac and save at least one station. Run **Play Station** in Raycast and allow Raycast to control Broadcasts when macOS asks. If you previously denied access, enable Broadcasts under Raycast in **System Settings → Privacy & Security → Automation**.
