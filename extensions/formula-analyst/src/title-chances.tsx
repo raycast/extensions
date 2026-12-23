@@ -1,7 +1,9 @@
-import { List } from "@raycast/api";
+import { Color, Icon, List } from "@raycast/api";
+import { getProgressIcon } from "@raycast/utils";
 import { useState } from "react";
 import { Index, Title, useAnswer } from "./api";
 import { Problem } from "./problem";
+import { teamColor } from "./teams";
 
 type Contender = Title["contenders"][number];
 
@@ -44,14 +46,25 @@ export default function Command() {
       {data?.contenders.map((row) => (
         <List.Item
           key={row.driver}
+          icon={contenderIcon(row)}
           title={row.name}
           keywords={[row.driver, row.team]}
-          accessories={[{ text: row.chance_percent === null ? row.status : `${row.chance_percent}%` }]}
+          accessories={[
+            {
+              text: row.chance_percent === null ? row.status : `${row.chance_percent}%`,
+            },
+          ]}
           detail={<ContenderDetail row={row} data={data} />}
         />
       ))}
     </List>
   );
+}
+
+function contenderIcon(row: Contender) {
+  if (row.status === "Champion") return { source: Icon.Trophy, tintColor: Color.Yellow };
+  if (row.chance_percent === null) return { source: Icon.CircleFilled, tintColor: teamColor(row.team) };
+  return getProgressIcon(row.chance_percent / 100, teamColor(row.team));
 }
 
 const points = (count: number) => `${count} ${count === 1 ? "point" : "points"}`;

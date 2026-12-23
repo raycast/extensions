@@ -9,6 +9,11 @@ export function findNext(index: Index): Race | undefined {
   return allRaces(index).find((race) => race.year === index.next?.year && race.round === index.next.round);
 }
 
+/** The newest race with a prediction. */
+export function findLatest(index: Index): Race | undefined {
+  return allRaces(index).find((race) => race.prediction);
+}
+
 /** Newest first. */
 function allRaces(index: Index): Race[] {
   return index.seasons.flatMap(({ year, rounds }) => rounds.map((round) => ({ ...round, year })).reverse());
@@ -51,7 +56,11 @@ export function useRace<T>(answer: Answer, options: { startAtNext?: boolean } = 
       description={race ? whyMissing(race, answer) : "No races are published yet."}
     />
   );
-  return { race, data: file.data, isLoading, picker, empty };
+  const season = races
+    .filter(({ year, prediction }) => year === race?.year && prediction)
+    .map(({ round, event }) => ({ round, event }))
+    .reverse();
+  return { race, season, data: file.data, isLoading, picker, empty };
 }
 
 function whyMissing(race: Race, answer: Answer): string {

@@ -1,7 +1,9 @@
-import { List } from "@raycast/api";
+import { Color, List } from "@raycast/api";
 import { Plan, Strategy } from "./api";
+import { planChart } from "./charts";
 import { useRace } from "./races";
-import { tireColor, tireName } from "./tires";
+import { positionIcon } from "./teams";
+import { tireName } from "./tires";
 
 type DriverPlan = Strategy["drivers"][number];
 
@@ -19,10 +21,11 @@ export default function Command() {
         data?.drivers.map((row) => (
           <List.Item
             key={row.driver}
-            title={`${row.finished}. ${row.name}`}
+            icon={positionIcon(row.finished)}
+            title={row.name}
             keywords={[row.driver]}
-            accessories={[{ text: gap(row) }]}
-            detail={<PlanDetail row={row} race={`${race.event} ${race.year}`} data={data} />}
+            accessories={[{ text: { value: gap(row), color: gapColor(row) }, tooltip: "Gap to the best plan" }]}
+            detail={<PlanDetail row={row} data={data} />}
           />
         ))}
     </List>
@@ -30,6 +33,10 @@ export default function Command() {
 }
 
 const gap = ({ gap_seconds: gap }: Plan) => (gap === null ? "Not timed" : `${gap < 0 ? "" : "+"}${gap.toFixed(1)} s`);
+
+function gapColor({ gap_seconds: gap }: Plan): Color {
+  return gap !== null && gap > 15 ? Color.Orange : Color.SecondaryText;
+}
 
 function verdict({ gap_seconds: gap }: Plan): string {
   if (gap === null) return "";
@@ -44,8 +51,8 @@ function describe(plan: Plan): string {
   return `${tires}, pit ${plan.pit_laps.length === 1 ? "lap" : "laps"} ${plan.pit_laps.join(", ")}`;
 }
 
-function PlanDetail({ row, race, data }: { row: DriverPlan; race: string; data: Strategy }) {
-  const { Label, Separator, TagList } = List.Item.Detail.Metadata;
+function PlanDetail({ row, data }: { row: DriverPlan; data: Strategy }) {
+  const { Label, Separator } = List.Item.Detail.Metadata;
   const best = [...data.one_stop_plans, ...data.two_stop_plans].find((plan) => plan.gap_seconds === 0);
   const plans = (title: string, options: Plan[]) =>
     options.length
@@ -55,9 +62,15 @@ function PlanDetail({ row, race, data }: { row: DriverPlan; race: string; data: 
   return (
     <List.Item.Detail
       markdown={[
-        `## ${row.name}, ${race}`,
-        "",
         verdict(row),
+        "",
+        planChart(
+          [
+            { label: "Real", plan: row, laps: row.laps_completed },
+            ...(best ? [{ label: "Best", plan: best, laps: data.laps }] : []),
+          ],
+          data.laps,
+        ),
         ...(row.note ? ["", row.note] : []),
         ...data.warnings.map((warning) => `\n> ${warning}`),
         ...plans("One-Stop Plans", data.one_stop_plans),
@@ -66,14 +79,8 @@ function PlanDetail({ row, race, data }: { row: DriverPlan; race: string; data: 
       ].join("\n")}
       metadata={
         <List.Item.Detail.Metadata>
-          <TagList title="Real Plan">
-            {row.tyres.map((compound, position) => (
-              <TagList.Item key={position} text={tireName(compound)} color={tireColor(compound)} />
-            ))}
-          </TagList>
-          <Label title="Pit Laps" text={row.pit_laps.join(", ") || "None"} />
+          <Label title="Real Plan" text={describe(row)} />
           {best && <Label title="Best Plan" text={describe(best)} />}
-          <Label title="Gap to Best Plan" text={gap(row)} />
           <Label title="Pit Stop Costs" text={`${data.pit_loss_seconds} s`} />
           <Separator />
           <Label title="Measured Error" text={`${data.model_error.mean_abs_error_seconds_per_lap} s per lap`} />

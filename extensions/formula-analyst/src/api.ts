@@ -1,5 +1,5 @@
 import { getPreferenceValues } from "@raycast/api";
-import { useFetch } from "@raycast/utils";
+import { useCachedPromise, useFetch } from "@raycast/utils";
 
 const SCHEMA_VERSION = 1;
 
@@ -96,13 +96,34 @@ async function parse<T>(response: Response): Promise<T> {
   return content;
 }
 
+const baseUrl = () => getPreferenceValues<Preferences>().baseUrl?.trim().replace(/\/+$/, "");
+const failureToastOptions = { title: "Couldn't load Formula Analyst data" };
+
+/** The predicted winner of one race and where they finished. */
+export type Call = { round: number; event: string; driver: string; name: string; finished: number | null };
+
+/** One call per race. Reads every race's file, so it waits for `execute`. */
+export function useCalls(year: number | undefined, races: Pick<Round, "round" | "event">[], execute: boolean) {
+  return useCachedPromise(
+    (base: string, year: number | undefined, races: Pick<Round, "round" | "event">[]): Promise<Call[]> =>
+      Promise.all(
+        races.map(async ({ round, event }) => {
+          const { order } = await parse<Prediction>(await fetch(`${base}/${year}/${round}/prediction.json`));
+          const { driver, name, finished } = order[0];
+          return { round, event, driver, name, finished };
+        }),
+      ),
+    [baseUrl(), year, races],
+    { execute: execute && year !== undefined, failureToastOptions },
+  );
+}
+
 /** Fetches a JSON file, or nothing while `path` is null. Shows the cached copy while it refreshes. */
 export function useAnswer<T>(path: string | null) {
-  const base = getPreferenceValues<Preferences>().baseUrl?.trim().replace(/\/+$/, "");
-  const { data, error, isLoading, revalidate } = useFetch<T>(`${base}/${path}`, {
+  const { data, error, isLoading, revalidate } = useFetch<T>(`${baseUrl()}/${path}`, {
     parseResponse: parse<T>,
     execute: path !== null,
-    failureToastOptions: { title: "Couldn't load Formula Analyst data" },
+    failureToastOptions,
   });
   return {
     data: path === null ? undefined : data,
