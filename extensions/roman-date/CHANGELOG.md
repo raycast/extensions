@@ -1,6 +1,6 @@
 # Roman Date Changelog
 
-## [Remove from Menu Bar] - {PR_MERGE_DATE}
+## [Remove from Menu Bar] - 2026-12-23
 
 - Remove the date from the menu bar from its own menu, and run the command again to show it.
 
