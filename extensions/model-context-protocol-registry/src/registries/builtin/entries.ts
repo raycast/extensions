@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "upload-post",
+    title: "Upload-Post",
+    description:
+      "Publish, schedule and analyze social media posts on TikTok, Instagram, YouTube, LinkedIn, Facebook, X, Threads, Pinterest, Bluesky, Google Business, Telegram, Discord and more. Agents can post videos, photos, carousels, text and LinkedIn documents with a different caption per platform, schedule posts or add them to a queue, read and reply to comments, send DMs, and read post and profile analytics. Tools that publish or message people return a preview first and act only after they are called again with the user's confirmation. Official server run by Upload-Post. Hosted Streamable HTTP server at https://mcp.upload-post.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration and PKCE, no API key in the configuration. An Upload-Post account is required; a free plan is available (TikTok needs a paid plan).",
+    icon: "https://www.upload-post.com/uploadpost-logo-512.png",
+    homepage: "https://docs.upload-post.com/guides/mcp-server-integration",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.upload-post.com/mcp"],
+    },
+    remoteUrl: "https://mcp.upload-post.com/mcp",
+  },
+  {
     name: "plunko",
     title: "Plunko",
     description:

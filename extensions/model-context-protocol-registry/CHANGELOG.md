@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Upload-Post MCP Server] - {PR_MERGE_DATE}
+
+- Add Upload-Post to the official registry: publish, schedule and analyze social media posts on TikTok, Instagram, YouTube, LinkedIn, Facebook, X, Threads, Pinterest, Bluesky and more. Hosted Streamable HTTP server at https://mcp.upload-post.com/mcp with OAuth 2.1 sign-in with PKCE, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Plunko MCP Server] - 2026-12-22
 
 - Add Plunko to the official registry: covers every company in Norway with roles, annual accounts and company events. Agents search Norwegian companies, look up a company by organization number, save searches as tables, follow signals and enrich rows after confirming credit cost. Answers are in Norwegian. Hosted Streamable HTTP server at https://plunko.no/api/mcp with OAuth 2.1 sign-in with PKCE, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
