@@ -1,8 +1,9 @@
-import { Alert, Form, Toast, confirmAlert, getPreferenceValues, showToast } from "@raycast/api";
+import { Alert, Form, Toast, confirmAlert, showToast } from "@raycast/api";
 import { showFailureToast, useLocalStorage, usePromise } from "@raycast/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { loadModelCatalog, loadModelCatalogSync } from "../config/providers";
 import { resetProvidersConfig } from "../config/providers-writer";
+import { loadCommandsSync, loadCommands } from "../storage/commands";
 import type { CatalogResult } from "../types";
 import { useChatStream } from "../hooks/useChatStream";
 import { useConnectionTests } from "../hooks/useConnectionTests";
@@ -13,10 +14,13 @@ import { ConversationList } from "./ConversationList";
 import { SetupView } from "./SetupView";
 
 export function MainView({ prompt, draftValues }: { prompt: string; draftValues?: Form.Values }) {
-  const { defaultView, normalLaunchMode, promptLaunchMode } = getPreferenceValues<Preferences>();
-  const defaultViewMode = defaultView ?? "list";
-  const launchMode = normalLaunchMode ?? "last";
-  const promptMode = promptLaunchMode ?? "new";
+  // Synchronous snapshot for first paint; usePromise revalidates in the background.
+  const [syncCommands] = useState(() => loadCommandsSync());
+  const { data: asyncCommands } = usePromise(loadCommands, []);
+  const askAiSettings = (asyncCommands ?? syncCommands).commands.find((c) => c.kind === "conversation");
+  const defaultViewMode = askAiSettings?.defaultView ?? "last";
+  const launchMode = askAiSettings?.launchMode ?? "last";
+  const promptMode = askAiSettings?.promptMode ?? "new";
   const isPromptLaunch = Boolean(prompt?.trim());
 
   // Synchronous snapshot for the first paint; usePromise revalidates in the background.

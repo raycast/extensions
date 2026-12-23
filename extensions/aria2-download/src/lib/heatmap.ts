@@ -19,40 +19,42 @@ export async function writeHeatmapFile(
   hash: string,
   appearance: Appearance,
 ): Promise<HeatmapFile> {
+  if (!/^[0-9a-f]{16}$/i.test(gid)) {
+    throw new Error("Invalid task gid");
+  }
+  const safeHash = hash.replace(/[^0-9a-f]/gi, "").slice(0, 16) || "empty";
   const supportPath = environment.supportPath;
   await fs.mkdir(supportPath, { recursive: true });
-  const filePath = path.join(supportPath, `chunk-${gid}-${hash}.png`);
+  const filePath = path.join(supportPath, `chunk-${gid}-${safeHash}.png`);
   await fs.writeFile(filePath, renderHeatmapPng(grid, appearance));
 
   try {
     const files = await fs.readdir(supportPath);
     const currentName = path.basename(filePath);
-    const mine = files
-      .filter(
-        (name) => name.startsWith(`chunk-${gid}-`) && name.endsWith(".png"),
-      )
-      .sort()
-      .reverse();
-    const keep = new Set([
-      currentName,
-      ...mine.filter((name) => name !== currentName).slice(0, 2),
-    ]);
-    for (const old of mine) {
-      if (!keep.has(old)) {
-        await fs.rm(path.join(supportPath, old), { force: true });
+    const pngs: Array<{ name: string; mtimeMs: number }> = [];
+    for (const name of files) {
+      if (name.startsWith("chunk-") && name.endsWith(".svg")) {
+        await fs.rm(path.join(supportPath, name), { force: true });
+        continue;
+      }
+      if (!name.startsWith("chunk-") || !name.endsWith(".png")) continue;
+      if (name === currentName) continue;
+      try {
+        const stat = await fs.stat(path.join(supportPath, name));
+        pngs.push({ name, mtimeMs: stat.mtimeMs });
+      } catch {
+        // Ignore vanished files.
       }
     }
-    const legacy = files.filter(
-      (name) => name.startsWith(`chunk-${gid}-`) && name.endsWith(".svg"),
-    );
-    for (const old of legacy) {
-      await fs.rm(path.join(supportPath, old), { force: true });
+    pngs.sort((a, b) => b.mtimeMs - a.mtimeMs);
+    for (const old of pngs.slice(29)) {
+      await fs.rm(path.join(supportPath, old.name), { force: true });
     }
   } catch {
     // Cleanup is best-effort; a stale image must never break the detail view.
   }
 
-  return { filePath, hash };
+  return { filePath, hash: safeHash };
 }
 
 export function heatmapMarkdown(filePath: string): string {

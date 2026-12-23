@@ -16,20 +16,37 @@ export function metricValues(row: Row) {
   return Object.fromEntries(row.metrics.map((m) => [m.type, m.value]));
 }
 
-export function metrics(row: Row) {
+function measures(row: Row) {
   const values = metricValues(row);
   const count = values.REQUEST_COUNT ?? values.FETCH_COUNT;
   const errors = values.REQUEST_WITH_ERROR_COUNT ?? values.FETCH_WITH_ERRORS_COUNT;
   const latency = values.REQUEST_LATENCY_P90_MS ?? values.FETCH_LATENCY_P90_MS;
   return {
+    count,
+    rate: count > 0 && errors != null ? errors / count : undefined,
+    latency: count > 0 ? latency : undefined,
+    errors: values.ERROR_COUNT,
+    executions: values.OBSERVED_EXECUTION_COUNT,
+  };
+}
+
+export function metricChanges(current: Row, previous: Row) {
+  const a = measures(current);
+  const b = measures(previous);
+  return {
+    count: a.count != null && b.count != null ? a.count - b.count : undefined,
+    errorRatePoints: a.rate != null && b.rate != null ? (a.rate - b.rate) * 100 : undefined,
+    p90Ms: a.latency != null && b.latency != null ? a.latency - b.latency : undefined,
+  };
+}
+
+export function metrics(row: Row) {
+  const { count, rate, latency, errors, executions } = measures(row);
+  return {
     count: count?.toLocaleString() ?? "—",
-    errorRate:
-      count > 0 && errors != null
-        ? (errors / count).toLocaleString(undefined, { style: "percent", maximumFractionDigits: 2 })
-        : "—",
-    latency:
-      latency != null && count > 0 ? latency.toLocaleString(undefined, { maximumFractionDigits: 1 }) + " ms" : "—",
-    errors: values.ERROR_COUNT?.toLocaleString() ?? "—",
-    executions: values.OBSERVED_EXECUTION_COUNT?.toLocaleString() ?? "—",
+    errorRate: rate?.toLocaleString(undefined, { style: "percent", maximumFractionDigits: 2 }) ?? "—",
+    latency: latency != null ? latency.toLocaleString(undefined, { maximumFractionDigits: 1 }) + " ms" : "—",
+    errors: errors?.toLocaleString() ?? "—",
+    executions: executions?.toLocaleString() ?? "—",
   };
 }
