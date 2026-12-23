@@ -90,6 +90,15 @@ commands can run on an `interval`, and `updateCommandMetadata` writes only its
 own command's subtitle. Folding it into **List All Agents** would mean a count
 that freezes at whatever it was the last time the list was opened.
 
+### Waiting Agents (widget)
+
+A card at the top of Root Search, added with Raycast's **Manage Widgets**. It
+lists the agents waiting for input, longest wait first, then the ones that
+finished unseen; with nobody waiting it shows the counts. `↵` opens **List All
+Agents**, and a click on a row or `⌘1`–`⌘9` shows that agent in Orca. It follows
+**Agent Types**, re-reads Orca every 5 seconds while visible and every minute
+while Raycast is hidden.
+
 ### Add Prompt
 
 A builder: pick a project, an agent and whether to branch off a worktree, write

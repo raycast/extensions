@@ -1,5 +1,9 @@
 # Orca Changelog
 
+## [Waiting Agents Widget] - {PR_MERGE_DATE}
+
+- New Waiting Agents widget: see which agents wait for your input at the top of Root Search, then the ones that finished unseen, and jump to any of them in Orca. Add it with Manage Widgets.
+
 ## [List Chat Agents] - 2026-12-19
 
 - List All Agents and Show Waiting Agents now include agents that run as Orca chats. Before, only agents in a terminal pane were listed, so with only chats the list was empty.

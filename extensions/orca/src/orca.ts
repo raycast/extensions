@@ -333,6 +333,13 @@ export function buildSections(
   return [...nonEmpty(sections), ...projects];
 }
 
+/** What needs you, in the list's order: blocked agents, then the ones that finished unseen. */
+export function attentionRows(rows: AgentRow[]): AgentRow[] {
+  return buildSections(rows)
+    .filter(({ kind }) => kind === "waiting" || kind === "unseen")
+    .flatMap(({ items }) => items);
+}
+
 /** Orca prefixes pane titles with a status glyph; it is noise outside the app. */
 export function cleanTitle(title?: string | null): string {
   return (title ?? "")
