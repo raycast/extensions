@@ -1,0 +1,10 @@
+node_modules/
+test-files/
+.build/
+.raycast-swift-build/
+compiled_raycast_swift/
+dist/
+.DS_Store
+.env*
+raycast-env.d.ts
+*.profraw
