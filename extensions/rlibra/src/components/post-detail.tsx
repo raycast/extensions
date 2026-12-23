@@ -69,6 +69,7 @@ interface PostDetailViewProps {
   onLoadMore?: (
     knownPostIds: ReadonlySet<string>,
   ) => Promise<PostLoadMoreResult | undefined>;
+  showNavigationTitle?: boolean;
 }
 
 function isAbortError(error: unknown): boolean {
@@ -163,6 +164,7 @@ export function PostDetailView({
   postIndex,
   hasMore,
   onLoadMore,
+  showNavigationTitle = false,
 }: PostDetailViewProps) {
   const [post, setPost] = useState<PostDetailData>();
   const [comments, setComments] = useState<CommentsState>({
@@ -603,7 +605,10 @@ export function PostDetailView({
 
   if (isPostLoading && !post && !error) {
     return (
-      <FullscreenLoadingView navigationTitle={title} title={UI.post.loading} />
+      <FullscreenLoadingView
+        {...(showNavigationTitle ? { navigationTitle: title } : {})}
+        title={UI.post.loading}
+      />
     );
   }
 
@@ -611,7 +616,7 @@ export function PostDetailView({
     <Detail
       key={currentShortId}
       isLoading={isPostLoading}
-      navigationTitle={title}
+      {...(showNavigationTitle ? { navigationTitle: title } : {})}
       markdown={markdown}
       actions={
         <ActionPanel>

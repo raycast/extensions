@@ -81,7 +81,13 @@ function NotificationActions({
       onPush={() => {
         if (isUnread) void onMarkAsRead(item);
       }}
-      target={<PostDetailView auth={auth} shortId={target.shortId} />}
+      target={
+        <PostDetailView
+          auth={auth}
+          shortId={target.shortId}
+          showNavigationTitle
+        />
+      }
     />
   ) : target.username && target.url ? (
     <Action.OpenInBrowser

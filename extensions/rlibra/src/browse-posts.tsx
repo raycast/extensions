@@ -667,6 +667,7 @@ function PostActions({
               postIndex={postIndex}
               hasMore={hasMore}
               onLoadMore={onLoadMore}
+              showNavigationTitle
             />
           }
         />
