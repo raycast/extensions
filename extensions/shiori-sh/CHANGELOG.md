@@ -1,6 +1,6 @@
 # shiori.sh Changelog
 
-## [Delete Link Shortcut] - {PR_MERGE_DATE}
+## [Delete Link Shortcut] - 2026-12-23
 
 - Press `⌃D` instead of `⌃X` to delete a link after confirmation.
 
