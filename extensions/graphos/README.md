@@ -119,6 +119,18 @@ The response view distinguishes HTTP errors, GraphQL errors, and partial data. I
 
 Raycast stops waiting for a response after 30 seconds and does not retry. The endpoint can still finish the operation. Before you run a mutation again, make sure that it did not already take effect.
 
+## Save a new operation
+
+1. In the run form, choose **Save as New Operation** (⌘ S on macOS or Ctrl S on Windows).
+2. Enter a new name and choose a personal or shared operation collection you can edit.
+3. Review the destination, document, and variables. Choose **Save New Operation** and confirm.
+
+This creates a copy in GraphOS. It does not run the operation or change the original. If the document contains several operations, the copy includes the entire document and the selected operation's variables. Raycast AI cannot save operations.
+
+Raycast keeps placeholders such as `{{token}}` intact. It does not include headers, the endpoint, or remembered placeholder values in the copy. **Replace any secrets you typed directly with placeholders before saving.** Raycast checks for common credential fields but cannot identify every secret. Other members can read operations in a shared collection.
+
+If GraphOS does not confirm the save, choose **Refresh Saved Operations** in the destination collection before trying again. Raycast does not retry the save automatically.
+
 ## Supply headers and placeholder values
 
 Raycast sends the request directly from your computer to the endpoint. It does not forward your GraphOS sign-in credentials or Personal API key. If the endpoint requires authentication, supply its credentials separately.

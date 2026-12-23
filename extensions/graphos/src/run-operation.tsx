@@ -6,6 +6,7 @@ import {
   confirmAlert,
   Form,
   Icon,
+  Keyboard,
   open,
   showToast,
   Toast,
@@ -25,9 +26,16 @@ import {
   UnsupportedOperationError,
   type OperationHeader,
 } from "./operation";
-import { fillDocument, mergeHeaders, placeholderNames, resolvePlaceholders } from "./placeholders";
+import {
+  fillDocument,
+  maskUnquotedPlaceholders,
+  mergeHeaders,
+  placeholderNames,
+  resolvePlaceholders,
+} from "./placeholders";
 import { clearPlaceholders, loadRunSettings, rememberPlaceholders } from "./variant-settings";
 import { queryPlatformApi } from "./platform-api";
+import { SaveOperationForm } from "./save-operation-form";
 import { ResponseView } from "./response-view";
 import { usePlatformList } from "./use-platform-list";
 
@@ -172,7 +180,7 @@ function RunForm({
     try {
       return operationNames(fillDocument(query, values));
     } catch {
-      return [];
+      return operationNames(maskUnquotedPlaceholders(query));
     }
   }, [query, values]);
   const operationName = names.length > 1 && names.includes(selection) ? selection : "";
@@ -308,6 +316,19 @@ function RunForm({
             title="Validate Against Published Schema"
             icon={Icon.CheckCircle}
             onSubmit={validateOperation}
+          />
+          <Action.Push
+            title="Save as New Operation"
+            icon={Icon.SaveDocument}
+            shortcut={Keyboard.Shortcut.Common.Save}
+            target={
+              <SaveOperationForm
+                graphRef={target.graphRef}
+                query={query}
+                variables={variables}
+                operationName={operationName}
+              />
+            }
           />
           <Action.SubmitForm title="Copy as Curl" icon={Icon.Terminal} onSubmit={copyCurl} />
           <Action

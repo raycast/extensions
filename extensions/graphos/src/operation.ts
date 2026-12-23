@@ -23,12 +23,12 @@ function isUpload(type: TypeNode): boolean {
   return type.name.value === "Upload" || type.name.value === "FileUpload";
 }
 
-function parseOperations(query: string) {
+export function parseOperationDocument(query: string) {
   if (!query.trim()) {
     throw new Error("Enter a GraphQL operation.");
   }
-  const { definitions } = parse(query, { noLocation: true });
-  const operations = definitions.filter((definition) => definition.kind === Kind.OPERATION_DEFINITION);
+  const document = parse(query, { noLocation: true });
+  const operations = document.definitions.filter((definition) => definition.kind === Kind.OPERATION_DEFINITION);
   if (operations.length === 0) {
     throw new Error("Include an operation, not just fragments.");
   }
@@ -36,12 +36,12 @@ function parseOperations(query: string) {
   if (operations.length > 1 && (names.includes(undefined) || new Set(names).size !== names.length)) {
     throw new Error("Give each operation a unique name.");
   }
-  return operations;
+  return { document, operations };
 }
 
 export function operationNames(query: string): string[] {
   try {
-    return parseOperations(query).flatMap(({ name }) => (name ? [name.value] : []));
+    return parseOperationDocument(query).operations.flatMap(({ name }) => (name ? [name.value] : []));
   } catch {
     // The document can be incomplete while typing. Report syntax errors on submission.
     return [];
@@ -49,7 +49,7 @@ export function operationNames(query: string): string[] {
 }
 
 export function clipboardOperation(query: string) {
-  const operations = parseOperations(query);
+  const { operations } = parseOperationDocument(query);
   function template(op: (typeof operations)[number]) {
     const required = (op.variableDefinitions ?? [])
       .filter((def) => def.type.kind === Kind.NON_NULL_TYPE && !def.defaultValue)
@@ -117,7 +117,7 @@ export function overrideOrigin(endpoint: string, variantEndpoint: string): strin
 }
 
 export function selectOperation(query: string, operationName?: string) {
-  const operations = parseOperations(query);
+  const { operations } = parseOperationDocument(query);
   const selected = operations.length === 1 ? operations[0] : operations.find((op) => op.name?.value === operationName);
   if (!selected) {
     throw new Error("Choose an operation to run.");

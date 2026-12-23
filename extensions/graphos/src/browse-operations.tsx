@@ -2,106 +2,9 @@ import { Action, ActionPanel, Clipboard, Icon, Keyboard, List, useNavigation } f
 import { showFailureToast } from "@raycast/utils";
 import { GraphQLError } from "graphql/error";
 import { clipboardOperation } from "./operation";
-import { queryPlatformApi } from "./platform-api";
+import { fetchCollection, fetchOperationCollections, type OperationCollection } from "./operation-collections";
 import { RunOperationForm, SavedOperationForm, type RunTarget } from "./run-operation";
 import { usePlatformList } from "./use-platform-list";
-
-const OPERATION_COLLECTIONS = /* GraphQL */ `
-  query OperationCollections($graphRef: ID!) {
-    me {
-      __typename
-    }
-    variant(ref: $graphRef) {
-      __typename
-      ... on InvalidRefFormat {
-        message
-      }
-      ... on GraphVariant {
-        url
-        operationCollections {
-          id
-          name
-          isShared
-          permissions {
-            canReadOperations
-          }
-        }
-      }
-    }
-  }
-`;
-
-const SAVED_OPERATIONS = /* GraphQL */ `
-  query SavedOperations($collectionId: ID!) {
-    me {
-      __typename
-    }
-    operationCollection(id: $collectionId) {
-      __typename
-      ... on OperationCollection {
-        operations {
-          id
-          name
-        }
-      }
-      ... on NotFoundError {
-        message
-      }
-      ... on ValidationError {
-        message
-      }
-    }
-  }
-`;
-
-type OperationCollection = {
-  id: string;
-  name: string;
-  isShared: boolean;
-  permissions: { canReadOperations: boolean };
-};
-
-type SavedOperation = { id: string; name: string };
-
-type VariantResult =
-  | { __typename: "GraphVariant"; url: string | null; operationCollections: OperationCollection[] }
-  | { __typename: "InvalidRefFormat"; message: string }
-  | null;
-
-type OperationCollectionResult =
-  | { __typename: "OperationCollection"; operations: SavedOperation[] }
-  | { __typename: "PermissionError" }
-  | { __typename: "NotFoundError" | "ValidationError"; message: string };
-
-async function fetchOperationCollections(graphRef: string) {
-  const { variant } = await queryPlatformApi<{ variant: VariantResult }>(OPERATION_COLLECTIONS, { graphRef });
-  if (!variant) {
-    throw new Error(`Can't find or access ${graphRef}.`);
-  }
-  if (variant.__typename === "InvalidRefFormat") {
-    throw new Error(variant.message);
-  }
-  return variant;
-}
-
-async function fetchSavedOperations(collection: OperationCollection): Promise<SavedOperation[] | null> {
-  if (!collection.permissions.canReadOperations) {
-    return null;
-  }
-
-  const { operationCollection } = await queryPlatformApi<{ operationCollection: OperationCollectionResult }>(
-    SAVED_OPERATIONS,
-    { collectionId: collection.id },
-  );
-  switch (operationCollection.__typename) {
-    case "OperationCollection":
-      return operationCollection.operations;
-    case "PermissionError":
-      return null;
-    default:
-      throw new Error(operationCollection.message);
-  }
-}
 
 function NewOperationAction({ target }: { target: RunTarget }) {
   const { push } = useNavigation();
@@ -207,8 +110,8 @@ function OperationCollectionItem({ collection, target }: CollectionProps) {
 }
 
 function SavedOperations({ collection, target }: CollectionProps) {
-  const { data, isLoading, errorView } = usePlatformList(
-    fetchSavedOperations,
+  const { data, isLoading, errorView, revalidate } = usePlatformList(
+    fetchCollection,
     [collection],
     "Couldn't load saved operations",
   );
@@ -216,6 +119,14 @@ function SavedOperations({ collection, target }: CollectionProps) {
     return errorView;
   }
 
+  const refresh = (
+    <Action
+      title="Refresh Saved Operations"
+      icon={Icon.ArrowClockwise}
+      shortcut={Keyboard.Shortcut.Common.Refresh}
+      onAction={() => revalidate()}
+    />
+  );
   return (
     <List navigationTitle={collection.name} isLoading={isLoading} searchBarPlaceholder="Search saved operations">
       {data === null ? (
@@ -227,15 +138,16 @@ function SavedOperations({ collection, target }: CollectionProps) {
       ) : (
         <List.EmptyView
           icon={Icon.Code}
-          title={data?.length ? "No matching saved operations" : "No saved operations"}
+          title={data?.operations.length ? "No matching saved operations" : "No saved operations"}
           actions={
             <ActionPanel>
               <NewOperationAction target={target} />
+              {refresh}
             </ActionPanel>
           }
         />
       )}
-      {data?.map((operation) => (
+      {data?.operations.map((operation) => (
         <List.Item
           key={operation.id}
           title={operation.name}
@@ -248,6 +160,7 @@ function SavedOperations({ collection, target }: CollectionProps) {
                 target={<SavedOperationForm target={target} collectionId={collection.id} operationId={operation.id} />}
               />
               <NewOperationAction target={target} />
+              {refresh}
             </ActionPanel>
           }
         />
