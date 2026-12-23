@@ -6,15 +6,11 @@ Look up UK laboratory reference intervals and compare fictional results directly
 
 ## Getting started
 
-Open **Search Lab Results** in Raycast. Try `hb=100 mcv=80`, `crp <5` or `na 140`. Set a hotkey or alias for quick access. Add **Adult Lab Ranges** from Manage Widgets. It opens with **Full Blood Count** by default. Choose a renal, liver, thyroid or custom panel in Widget Settings.
+Open **Search Lab Results** in Raycast. Try `hb=100 mcv=80`, `crp <5` or `na 140`. Set a hotkey or alias for quick access. Add **Adult Lab Ranges** from Manage Widgets. It opens with **Full Blood Count** by default. Choose a renal, liver or thyroid panel in Widget Settings.
 
 For local development, run `npm ci` and `npm run dev`.
 
-## Custom widget
-
-In **Adult Lab Ranges → Widget Settings**, set **Visible tests** to **Custom**. On the widget, select **Add tests** or **Edit custom tests**, then enter a comma-separated list such as `Hb, potassium, CRP, TSH`. Press Return to save. You can also mix panels and individual tests, for example `FBC, ferritin, B12`.
-
-Select **Next page** on longer lists. The widget keeps your order, removes duplicates and shows separate male and female intervals where applicable. Select a row to open the test. Context-specific and qualitative tests open their reference notes. If you see “Check item 3”, edit the third entry. Enter test names only, never patient details or measured values. Switching to a preset leaves your custom list saved.
+Select **Next page** on longer panels or select a test to open its details.
 
 ## Quick input
 

@@ -87,7 +87,7 @@
     {
       "name": "ranges",
       "title": "Adult Lab Ranges",
-      "description": "Browse adult reference ranges for a preset panel or a custom list of tests.",
+      "description": "Browse adult reference ranges by laboratory panel.",
       "preferences": [
         {
           "name": "panel",
@@ -111,13 +111,9 @@
             {
               "value": "thyroid",
               "title": "Thyroid profile"
-            },
-            {
-              "value": "custom",
-              "title": "Custom"
             }
           ],
-          "description": "Choose a panel. For Custom, select Add tests or Edit custom tests on the widget."
+          "description": "Choose the panel shown in Adult Lab Ranges."
         }
       ]
     }

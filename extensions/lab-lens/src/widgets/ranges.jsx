@@ -1,14 +1,20 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   getPreferenceValues,
   Widget,
-  LocalStorage,
   Action,
   ActionPanel,
   launchCommand,
   LaunchType,
 } from "@raycast/api";
-import { widgetKey, widgetRows } from "../widgetData.mjs";
+import { labs, rows, search } from "../data.mjs";
+
+const panels = {
+  core: search("fbc").items.map((lab) => lab.id),
+  renal: ["Na", "K", "Urea", "Cr", "Cl"],
+  liver: ["ALP", "Alb", "Bili", "ALT", "AST", "GGT"],
+  thyroid: ["TSH", "FT4", "FT3"],
+};
 
 function openLabs(context) {
   return launchCommand({
@@ -27,46 +33,21 @@ function actions(test = "") {
 }
 
 export default function Ranges() {
-  const { panel, customTests } = getPreferenceValues();
-  const custom = panel === "custom";
-  const [saved, setSaved] = useState(undefined);
+  const { panel } = getPreferenceValues();
   const [page, setPage] = useState(0);
-  useEffect(() => {
-    if (!custom) return;
-    let active = true;
-    let timer;
-    async function load() {
-      const value = await LocalStorage.getItem(widgetKey).catch(
-        () => undefined,
-      );
-      if (!active) return;
-      setSaved(value ?? customTests ?? "");
-      timer = setTimeout(load, 2000);
-    }
-    load();
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [custom, customTests]);
-  const list = saved ?? customTests ?? "";
-  const items = widgetRows(panel, list);
-  const editing = custom && !list.trim();
-  const edit = (
-    <ActionPanel>
-      <Action
-        title="Edit Custom Tests"
-        onAction={() => openLabs({ editWidget: true, tests: list })}
-      />
-    </ActionPanel>
-  );
-  const capacity = custom && !editing ? 11 : 12;
-  const size = items.length > capacity ? capacity - 1 : capacity;
+  const ids = Object.hasOwn(panels, panel) ? panels[panel] : panels.core;
+  const items = ids.flatMap((id) => {
+    const lab = labs.find((entry) => entry.id === id);
+    return rows(lab).map((row) => ({
+      title: id + (lab.f ? (row.label === "Adult male" ? " M" : " F") : ""),
+      subtitle: row.range,
+      test: id,
+    }));
+  });
+  const size = items.length > 12 ? 11 : 12;
   const pages = Math.ceil(items.length / size);
   const current = page % pages;
   const visible = items.slice(current * size, (current + 1) * size);
-  if (custom && !editing)
-    visible.unshift({ title: "Edit custom tests", edit: true });
   if (pages > 1)
     visible.push({
       title: current === pages - 1 ? "First page" : "Next page",
@@ -75,11 +56,11 @@ export default function Ranges() {
     });
   return (
     <Widget.List
-      isLoading={custom && saved === undefined && customTests === undefined}
+      isLoading={false}
       layout={Widget.List.Layout.Rows}
-      actions={custom ? edit : actions()}
+      actions={actions()}
     >
-      {visible.map(({ title, subtitle, test, edit: editor, next }) => (
+      {visible.map(({ title, subtitle, test, next }) => (
         <Widget.List.Item
           key={title}
           id={title}
@@ -93,8 +74,6 @@ export default function Ranges() {
                   onAction={() => setPage((current + 1) % pages)}
                 />
               </ActionPanel>
-            ) : editor || (custom && !test) ? (
-              edit
             ) : (
               actions(test)
             )

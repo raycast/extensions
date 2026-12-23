@@ -34,14 +34,7 @@ import { children, pregnancy } from "./extended.mjs";
 import { profile } from "./chem.mjs";
 const icon = () => ({ source: Icon.Heartbeat, tintColor: Color.Green });
 const tag = (value, color) => ({ tag: { value, color } });
-import WidgetEditor from "./WidgetEditor";
-export default function LabResults(props) {
-  if (props.launchContext?.editWidget === true)
-    return <WidgetEditor initial={props.launchContext.tests || ""} />;
-  return <LabSearch {...props} />;
-}
-
-function LabSearch({ launchContext, arguments: args }) {
+export default function LabResults({ launchContext, arguments: args }) {
   const prefs = getPreferenceValues();
   const initial = typeof args?.query === "string" ? args.query.trim() : "";
   const [text, set] = useState(initial || launchContext?.test || "");
