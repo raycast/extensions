@@ -97,7 +97,17 @@ export async function fetchFullTranscript(
     });
     const chunk = extractTranscript(result.json, result.text);
     if (chunk.text === undefined) {
-      return { text, complete: text.length > 0, note: chunk.note };
+      // No text came back. Anything loaded so far stopped at a continuation
+      // marker, so it is only part of the transcript.
+      return {
+        text,
+        complete: false,
+        note:
+          text.length > 0
+            ? (chunk.note ??
+              "Wispr Flow returned no text for the next range of this transcript.")
+            : chunk.note,
+      };
     }
     // Ranges are cut at character offsets, so join them without a separator.
     text += chunk.text;

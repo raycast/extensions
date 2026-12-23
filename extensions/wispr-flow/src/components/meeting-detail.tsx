@@ -75,19 +75,18 @@ async function loadTranscriptWithToast(
 }
 
 export function TranscriptView({ meeting }: { meeting: Meeting }) {
-  const { data, isLoading } = usePromise(
-    async (meetingId: string) => {
-      const result = await fetchFullTranscript(meetingId);
-      return result;
-    },
+  const { data, isLoading, error } = usePromise(
+    (meetingId: string) => fetchFullTranscript(meetingId),
     [meeting.id],
   );
 
-  const body = data?.text
-    ? data.text
-    : data
-      ? (data.note ?? "No transcript is available for this meeting.")
-      : "";
+  const body = error
+    ? `**Could not load the transcript.** ${error.message}`
+    : data?.text
+      ? data.text
+      : data
+        ? (data.note ?? "No transcript is available for this meeting.")
+        : "";
   const warning =
     data && data.text && !data.complete && data.note
       ? `\n\n> ${data.note}`
@@ -151,13 +150,16 @@ async function saveTranscriptToFile(meeting: Meeting): Promise<void> {
   const loaded = await loadTranscriptWithToast(meeting.id);
   if (!loaded) return;
 
-  const detailsResult = await callTool("get_meeting", {
-    meeting_id: meeting.id,
-  });
-  const details = normalizeMeetingDetails(
-    detailsResult.json,
-    detailsResult.text,
-  );
+  let details: ReturnType<typeof normalizeMeetingDetails>;
+  try {
+    const detailsResult = await callTool("get_meeting", {
+      meeting_id: meeting.id,
+    });
+    details = normalizeMeetingDetails(detailsResult.json, detailsResult.text);
+  } catch (error) {
+    await showFailureToast(error, { title: "Could not load meeting details" });
+    return;
+  }
   const lines = [
     `# ${meeting.title}`,
     "",

@@ -13,7 +13,7 @@ import {
 } from "./mcp/normalize";
 
 function NoteDetail({ note }: { note: ScratchpadNote }) {
-  const { data, isLoading } = usePromise(
+  const { data, isLoading, error } = usePromise(
     async (noteId: string) => {
       const result = await callTool("get_scratchpad_note", {
         note_id: noteId,
@@ -31,7 +31,9 @@ function NoteDetail({ note }: { note: ScratchpadNote }) {
     <Detail
       isLoading={isLoading}
       navigationTitle={note.title}
-      markdown={`# ${note.title}\n\n${data ?? ""}`}
+      markdown={`# ${note.title}\n\n${
+        error ? `**Could not load the note.** ${error.message}` : (data ?? "")
+      }`}
       actions={
         <ActionPanel>
           {data && <Action.CopyToClipboard title="Copy Note" content={data} />}
