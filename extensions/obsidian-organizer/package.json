@@ -1,0 +1,72 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "obsidian-organizer",
+  "title": "Obsidian Organizer",
+  "description": "Search, filter, and edit tasks across your Obsidian vault with support for the Tasks plugin’s emoji format and status settings.",
+  "icon": "organizer.png",
+  "author": "tecnocrata",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "name": "tasks",
+      "title": "Browse Obsidian Tasks",
+      "description": "Browse tasks in pages of 25, filter by status and date, and edit tasks in their original Markdown notes.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "vault",
+      "type": "directory",
+      "title": "Vault Folder",
+      "description": "Select the root folder of your Obsidian vault.",
+      "required": true
+    },
+    {
+      "name": "keyboard",
+      "title": "Task Shortcuts",
+      "description": "Space toggles the selected task only when search is empty. Use Command-Enter while searching.",
+      "type": "dropdown",
+      "required": false,
+      "default": "space",
+      "data": [
+        {
+          "title": "Space toggles · Enter edits",
+          "value": "space"
+        },
+        {
+          "title": "⌘Enter toggles · Enter edits",
+          "value": "edit"
+        },
+        {
+          "title": "Enter toggles · ⌘Enter edits",
+          "value": "toggle"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "2.18.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.4",
+    "prettier": "3.8.1",
+    "typescript": "5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
