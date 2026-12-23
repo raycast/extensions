@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import { Icon, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { copyJournalJson } from "./components/journal-actions.tsx";
-import { JournalDetails } from "./components/journal-details.tsx";
+import { JournalPreviewActions } from "./components/journal-preview-actions.tsx";
 import { JournalPreviewDetail } from "./components/journal-preview-detail.tsx";
 import { ErrorEmptyView, StateEmptyView } from "./components/state-empty-view.tsx";
 import { clearSearchCacheEntry } from "./lib/cache.ts";
-import { toHttpUrl } from "./lib/format.ts";
 import { parseIssnQuery } from "./lib/issn.ts";
 import { toOpenAlexError, type JournalSource } from "./lib/openalex.ts";
 import {
@@ -167,43 +165,17 @@ export default function SearchJournalsCommand() {
     }
 
     if (data?.status === "results") {
-      return data.results.map((journal) => {
-        const issn = journal.issnL ?? journal.issns[0];
-        const homepage = toHttpUrl(journal.homepageUrl);
-        const openAlexUrl = toHttpUrl(journal.id) ?? journal.id;
-
-        return (
-          <List.Item
-            key={journal.id}
-            id={journal.id}
-            title={journal.displayName}
-            subtitle={buildSearchRowSubtitle(journal)}
-            icon={Icon.Book}
-            detail={<JournalPreviewDetail source={journal} />}
-            actions={
-              <ActionPanel>
-                <Action.Push
-                  title="View Journal Details"
-                  icon={Icon.Eye}
-                  target={
-                    <JournalDetails journal={journal} apiKey={apiKey ?? ""} navigationTitle={journal.displayName} />
-                  }
-                />
-                <ActionPanel.Section>
-                  <Action.OpenInBrowser title="Open in OpenAlex" url={openAlexUrl} icon={Icon.Globe} />
-                  {homepage ? <Action.OpenInBrowser title="Open Homepage" url={homepage} icon={Icon.Link} /> : null}
-                  {issn ? <Action.CopyToClipboard title="Copy ISSN" content={issn} icon={Icon.Clipboard} /> : null}
-                  <Action
-                    title="Copy JSON"
-                    icon={Icon.Document}
-                    onAction={() => copyJournalJson(journal, apiKey ?? "")}
-                  />
-                </ActionPanel.Section>
-              </ActionPanel>
-            }
-          />
-        );
-      });
+      return data.results.map((journal) => (
+        <List.Item
+          key={journal.id}
+          id={journal.id}
+          title={journal.displayName}
+          subtitle={buildSearchRowSubtitle(journal)}
+          icon={Icon.Book}
+          detail={<JournalPreviewDetail source={journal} />}
+          actions={<JournalPreviewActions journal={journal} apiKey={apiKey ?? ""} />}
+        />
+      ));
     }
 
     return (

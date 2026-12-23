@@ -6,7 +6,7 @@ Look up scholarly journals with [OpenAlex](https://openalex.org) using your free
 
 - **Search Journals** — type a journal name or an ISSN in the search bar. Results come from OpenAlex, and the selected journal shows a compact preview with the three key metrics (2-year mean citedness, h-index, and i10-index) along with total works, citations, and DOAJ status, plus publisher, country, and type. Press Return or choose **View Journal Details** to open the full details screen. A complete ISSN goes straight to the free ISSN lookup, whether you enter the print ISSN, the electronic ISSN, or the ISSN-L.
 - **Journal details screen** — opened from a search result or directly by **Look up Selected ISSN**. Everything is laid out in a single column of compact tables: identity (alternate titles, all ISSNs, publisher, country, type, publication years, homepage, and OpenAlex, MAG, Wikidata, and NLM IDs), metrics (2-year mean citedness with its definition, h-index, i10-index, works, open access works, and citations), indexing signals (open access, DOAJ with the year it joined, SciELO, OJS, CWTS Core, high OA rate, suspected hijacked, and the OpenAlex `listed_in` tags), editorial data (APC, APC prices, OA flip year, and societies), top topics with their share and field, and a 10-year publication history table. Press Return to open the journal in OpenAlex, or Escape to go back to the search results.
-- **Look up Selected ISSN** — select text that contains an ISSN in any app, run the command, and the full details screen opens for the first valid ISSN in the selection.
+- **Look up Selected ISSN** — select text that contains an ISSN in any app, run the command, and the full details screen opens for the first valid ISSN in the selection. Escape returns to a single-row list with the journal summary, where you can read the selected text again or open the details screen again.
 - **Actions** — View Journal Details, Open in OpenAlex, Open Homepage, Copy ISSN, and Copy JSON.
 - **Local cache** — journal records are kept for 7 days and search results for 1 hour on your Mac, so repeated lookups do not spend OpenAlex budget.
 
@@ -48,7 +48,7 @@ Without a key, OpenAlex gives every request from the same network a shared budge
 | Retry / Try Again          | —                                 | Re-run the last lookup from an error or empty state.                                                              |
 | Open Extension Preferences | —                                 | Available from error states, such as an invalid API key.                                                          |
 
-Press ⌘ K to open the Action Panel. Escape on the details screen returns to the search results. In **Look up Selected ISSN**, the Action Panel also offers **Read Selected Text Again** and **Search Journals**.
+Press ⌘ K to open the Action Panel. Escape on the details screen returns to the previous list (the search results or the looked-up journal). In **Look up Selected ISSN**, the Action Panel also offers **Read Selected Text Again** and **Search Journals**.
 
 ## Permissions
 

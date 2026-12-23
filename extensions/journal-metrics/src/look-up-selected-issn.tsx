@@ -1,11 +1,18 @@
-import { useCallback, useRef } from "react";
-import { Action, getSelectedText, Icon, LaunchType, List, launchCommand } from "@raycast/api";
+import { useCallback, useEffect, useRef } from "react";
+import { Action, getSelectedText, Icon, LaunchType, List, launchCommand, useNavigation } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { JournalDetails } from "./components/journal-details.tsx";
+import { JournalPreviewActions } from "./components/journal-preview-actions.tsx";
+import { JournalPreviewDetail } from "./components/journal-preview-detail.tsx";
 import { ErrorEmptyView, StateEmptyView, type EmptyStateAction } from "./components/state-empty-view.tsx";
 import { extractIssn } from "./lib/issn.ts";
 import { isAbortError, toOpenAlexError, type JournalSource, type OpenAlexError } from "./lib/openalex.ts";
-import { describeApiKeyProblem, describeInvalidIssn, describeOpenAlexError } from "./lib/presentation.ts";
+import {
+  buildSearchRowSubtitle,
+  describeApiKeyProblem,
+  describeInvalidIssn,
+  describeOpenAlexError,
+} from "./lib/presentation.ts";
 import { getApiKeyResolution, getJournalByIssn } from "./lib/service.ts";
 
 type LookupOutcome =
@@ -19,6 +26,8 @@ export default function LookUpSelectedIssnCommand() {
   const apiKeyResolution = getApiKeyResolution();
   const apiKey = apiKeyResolution.ok ? apiKeyResolution.apiKey : "";
   const abortable = useRef<AbortController>(null);
+  const navigation = useNavigation();
+  const autoPushedOutcome = useRef<LookupOutcome | null>(null);
 
   const {
     data: outcome,
@@ -55,6 +64,11 @@ export default function LookUpSelectedIssnCommand() {
     await revalidate();
   }, [revalidate]);
 
+  const rereadSelectedText = useCallback(async () => {
+    navigation.pop();
+    await revalidate();
+  }, [navigation, revalidate]);
+
   const openSearchJournals = useCallback(async () => {
     try {
       await launchCommand({ name: "search-journals", type: LaunchType.UserInitiated });
@@ -63,27 +77,29 @@ export default function LookUpSelectedIssnCommand() {
     }
   }, []);
 
+  // Open the full details screen on the navigation stack so Escape returns to the single journal row.
+  useEffect(() => {
+    if (outcome?.status !== "success" || autoPushedOutcome.current === outcome) return;
+    autoPushedOutcome.current = outcome;
+    navigation.push(
+      <JournalDetails
+        journal={outcome.journal}
+        apiKey={apiKey}
+        extraActions={
+          <>
+            <Action title="Read Selected Text Again" icon={Icon.TextSelection} onAction={rereadSelectedText} />
+            <Action title="Search Journals" icon={Icon.MagnifyingGlass} onAction={openSearchJournals} />
+          </>
+        }
+      />,
+    );
+  }, [outcome, apiKey, navigation, rereadSelectedText, openSearchJournals]);
+
   if (!apiKeyResolution.ok) {
     return (
       <List filtering={false} searchBarPlaceholder="ISSN from selected text">
         <ErrorEmptyView presentation={describeApiKeyProblem(apiKeyResolution.problem)} />
       </List>
-    );
-  }
-
-  if (outcome?.status === "success") {
-    return (
-      <JournalDetails
-        journal={outcome.journal}
-        apiKey={apiKey}
-        isLoading={isFetching}
-        extraActions={
-          <>
-            <Action title="Read Selected Text Again" icon={Icon.TextSelection} onAction={retry} />
-            <Action title="Search Journals" icon={Icon.MagnifyingGlass} onAction={openSearchJournals} />
-          </>
-        }
-      />
     );
   }
 
@@ -104,6 +120,7 @@ export default function LookUpSelectedIssnCommand() {
         />
       );
     }
+
     switch (outcome.status) {
       case "no-selection":
         return (
@@ -147,11 +164,34 @@ export default function LookUpSelectedIssnCommand() {
             onSearchJournals={openSearchJournals}
           />
         );
+      case "success":
+        return (
+          <List.Item
+            id={outcome.journal.id}
+            title={outcome.journal.displayName}
+            subtitle={buildSearchRowSubtitle(outcome.journal)}
+            icon={Icon.Book}
+            detail={<JournalPreviewDetail source={outcome.journal} />}
+            actions={
+              <JournalPreviewActions
+                journal={outcome.journal}
+                apiKey={apiKey}
+                onReadAgain={retry}
+                onSearchJournals={openSearchJournals}
+              />
+            }
+          />
+        );
     }
   };
 
   return (
-    <List isLoading={isFetching} filtering={false} searchBarPlaceholder="ISSN from selected text">
+    <List
+      isLoading={apiKey.length > 0 && isFetching}
+      filtering={false}
+      isShowingDetail={outcome?.status === "success"}
+      searchBarPlaceholder="ISSN from selected text"
+    >
       {renderContent()}
     </List>
   );
