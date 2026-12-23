@@ -45,7 +45,8 @@
       "description": "Leave as it is unless Zinn support asks you to change it.",
       "type": "textfield",
       "required": false,
-      "default": "https://api.zinndigital.com"
+      "default": "https://api.zinndigital.com",
+      "placeholder": "https://api.zinndigital.com"
     }
   ],
   "dependencies": {
@@ -58,15 +59,13 @@
     "@types/react": "^19.0.0",
     "eslint": "^9.0.0",
     "prettier": "^3.0.0",
-    "typescript": "^5.6.0",
-    "vitest": "^4.0.0"
+    "typescript": "^5.6.0"
   },
   "scripts": {
     "build": "ray build",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "test": "vitest run",
     "publish": "npx @raycast/api@latest publish"
   }
 }

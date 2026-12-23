@@ -15,7 +15,8 @@ Your [Zinn Deploy](https://zinndeploy.com) apps and [Zinn Hosting](https://zinnd
 2. Create a key (it starts with `zdk_live_`).
 3. Paste it into the extension's **API Key** preference the first time you run a command.
 
-The key stays in Raycast's encrypted preferences and is only sent to `api.zinndigital.com`.
+The key stays in Raycast's encrypted preferences and is only sent to the **API Address** preference, which is
+`https://api.zinndigital.com` unless you change it. Change it only if Zinn support asks you to.
 
 ## Source
 

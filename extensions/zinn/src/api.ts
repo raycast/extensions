@@ -63,7 +63,7 @@ export class ApiFailure extends Error {
 export const DEFAULT_API_BASE = "https://api.zinndigital.com";
 export const DASHBOARD_BASE = "https://app.zinndigital.com";
 
-/** API keys are per organisation: `zdk_live_…` (or `zdk_test_…` for a sandbox key). */
+/** API keys are per organization: `zdk_live_…` (or `zdk_test_…` for a sandbox key). */
 export function looksLikeApiKey(value: string): boolean {
   return /^zdk_(live|test)_[A-Za-z0-9_-]{8,}$/.test(value.trim());
 }
@@ -95,11 +95,11 @@ export function failureHint(kind: ApiFailureKind): string {
     case "auth":
       return "The API key was refused. Create a new one in the Zinn dashboard under Developers, then paste it into this extension's preferences.";
     case "forbidden":
-      return "This API key cannot do that. Use a key with write access for this organisation.";
+      return "This API key cannot do that. Use a key with write access for this organization.";
     case "payment":
       return "The account needs attention in billing before this can run.";
     case "not_found":
-      return "Not found. It may have been deleted, or it belongs to another organisation.";
+      return "Not found. It may have been deleted, or it belongs to another organization.";
     case "network":
       return "Could not reach the Zinn API. Check your connection and try again.";
     case "invalid":
@@ -164,7 +164,7 @@ export class ZinnClient {
   }
 
   /**
-   * The organisation the key belongs to. A key also reaches every sub-account under its org, and
+   * The organization the key belongs to. A key also reaches every sub-account under its org, and
    * `/v1/containers` answers an EMPTY list when the request does not name one org of several, so
    * the app list always names the key's own org.
    */
@@ -172,7 +172,7 @@ export class ZinnClient {
     if (!this.org) {
       const body = await this.call<{ org_id?: string }>("GET", "/v1/api-keys/current");
       if (!body.org_id)
-        throw new ApiFailure("server", 200, "The API did not say which organisation this key belongs to");
+        throw new ApiFailure("server", 200, "The API did not say which organization this key belongs to");
       this.org = body.org_id;
     }
     return this.org;

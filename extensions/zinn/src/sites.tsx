@@ -2,11 +2,11 @@ import { Action, ActionPanel, Keyboard, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { siteDashboardUrl, siteUrl } from "./api";
-import { client, showFailure, toneColor } from "./ui";
+import { client, failureText, showFailure, toneColor } from "./ui";
 
 export default function Command() {
   const [search, setSearch] = useState("");
-  const { data, isLoading, revalidate } = useCachedPromise((q: string) => client().listSites(q), [search], {
+  const { data, error, isLoading, revalidate } = useCachedPromise((q: string) => client().listSites(q), [search], {
     keepPreviousData: true,
     onError: (err) => showFailure("Could not load your sites", err),
   });
@@ -18,8 +18,18 @@ export default function Command() {
       searchBarPlaceholder="Search Zinn Hosting sites by domain or name"
     >
       <List.EmptyView
-        title={search ? "No site matches" : "No sites yet"}
-        description="WordPress, WooCommerce, PHP and static sites on Zinn Hosting show here."
+        icon={error ? Icon.Warning : undefined}
+        title={error ? "Could not load your sites" : search ? "No site matches" : "No sites yet"}
+        description={
+          error ? failureText(error) : "WordPress, WooCommerce, PHP and static sites on Zinn Hosting show here."
+        }
+        actions={
+          error ? (
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          ) : undefined
+        }
       />
       {(data ?? []).map((site) => (
         <List.Item

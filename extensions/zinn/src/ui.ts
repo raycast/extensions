@@ -1,13 +1,9 @@
-import { Color, getPreferenceValues, showToast, Toast } from "@raycast/api";
+import { Color, getPreferenceValues } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { ApiFailure, failureHint, statusTone, ZinnClient } from "./api";
 
-interface Preferences {
-  apiKey: string;
-  apiBase?: string;
-}
-
 export function client(): ZinnClient {
-  const prefs = getPreferenceValues<Preferences>();
+  const prefs = getPreferenceValues<ExtensionPreferences>();
   return new ZinnClient({ apiKey: prefs.apiKey, baseUrl: prefs.apiBase });
 }
 
@@ -19,12 +15,15 @@ export function toneColor(status: string): Color {
   return Color.SecondaryText;
 }
 
+/** One sentence a person can act on: the API's message plus what to do about it. */
+export function failureText(err: unknown): string {
+  return err instanceof ApiFailure
+    ? `${err.message}. ${failureHint(err.kind)}`
+    : err instanceof Error
+      ? err.message
+      : String(err);
+}
+
 export async function showFailure(title: string, err: unknown): Promise<void> {
-  const message =
-    err instanceof ApiFailure
-      ? `${err.message}. ${failureHint(err.kind)}`
-      : err instanceof Error
-        ? err.message
-        : String(err);
-  await showToast({ style: Toast.Style.Failure, title, message });
+  await showFailureToast(err, { title, message: failureText(err) });
 }

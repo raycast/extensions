@@ -2,7 +2,7 @@ import { Action, ActionPanel, Keyboard, Alert, confirmAlert, Detail, Icon, List,
 import { useCachedPromise, usePromise } from "@raycast/utils";
 import { randomUUID } from "node:crypto";
 import { appDashboardUrl, ContainerApp, liveUrl, logsMarkdown, previousRelease } from "./api";
-import { client, showFailure, toneColor } from "./ui";
+import { client, failureText, showFailure, toneColor } from "./ui";
 
 function Logs({ app }: { app: ContainerApp }) {
   const { data, isLoading, revalidate } = usePromise(() => client().logs(app.id, 200), [], {
@@ -52,16 +52,20 @@ async function rollBack(app: ContainerApp, done: () => void): Promise<void> {
 }
 
 export default function Command() {
-  const { data, isLoading, revalidate } = useCachedPromise(() => client().listApps(), [], {
+  const { data, error, isLoading, revalidate } = useCachedPromise(() => client().listApps(), [], {
     onError: (err) => showFailure("Could not load your apps", err),
   });
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search Zinn Deploy apps">
       <List.EmptyView
-        title="No apps yet"
-        description="Deploy your first app from your AI coder, the zinn CLI or the dashboard."
+        icon={error ? Icon.Warning : undefined}
+        title={error ? "Could not load your apps" : "No apps yet"}
+        description={
+          error ? failureText(error) : "Deploy your first app from your AI coder, the zinn CLI or the dashboard."
+        }
         actions={
           <ActionPanel>
+            {error ? <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} /> : null}
             <Action.OpenInBrowser title="Open Zinn Deploy" url={appDashboardUrl()} />
           </ActionPanel>
         }
