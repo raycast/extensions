@@ -38,12 +38,12 @@ const TOO_COMPLEX = "*This message is too complex to show here. Open it in MailM
 const NOT_NESTED =
   /^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr|p|li|td|th|tr|dt|dd|option|html|head|body)$/i;
 
-/** Roughly how deep the tags are nested. Extra closing tags can hide a part: the time limit is for those. */
+/** Roughly how deep the tags are nested. A sender can hide a part, for example with extra closing tags: the time limit is for that. */
 function htmlDepth(html: string): number {
   let depth = 0;
   let deepest = 0;
-  for (const [, close, tag] of html.matchAll(/<(\/?)([a-z][^\s/>]*)/gi)) {
-    if (NOT_NESTED.test(tag)) continue;
+  for (const [, close, tag, rest] of html.matchAll(/<(\/?)([a-z][^\s/<>]*)([^<>]*)>/gi)) {
+    if (rest.endsWith("/") || NOT_NESTED.test(tag)) continue;
     depth = close ? Math.max(0, depth - 1) : depth + 1;
     deepest = Math.max(deepest, depth);
   }
@@ -74,7 +74,8 @@ function convertHtml(original: string): string | undefined {
 export function bodyToMarkdown(email: Pick<PostalMime.Email, "html" | "text">): string {
   const converted = email.html ? convertHtml(email.html) : undefined;
   const text = escapePlainText(email.text ?? "");
-  const markdown = converted !== undefined ? withoutImagesAndTags(converted) : text || (email.html ? TOO_COMPLEX : "");
+  const markdown =
+    converted !== undefined ? withoutImagesAndTags(converted) : text.trim() || (email.html ? TOO_COMPLEX : "");
   return markdown.trim().length > 60_000 ? `${markdown.trim().slice(0, 60_000)}\n\n…` : markdown.trim();
 }
 
