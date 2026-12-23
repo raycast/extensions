@@ -1,4 +1,5 @@
-import { ActionPanel, Action, Icon, Keyboard, List, LocalStorage, showToast, Toast } from "@raycast/api";
+import { ActionPanel, Action, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
+import { useLocalStorage } from "@raycast/utils";
 import { useState, useEffect, useCallback, ReactNode } from "react";
 import os from "os";
 import fs from "fs";
@@ -17,7 +18,11 @@ const RECENTS_LIST_PATH_SONOMA = path.join(
 
 export default function Command() {
   const { state } = useHosts();
-  const { preferences, isLoadingPreferences, updatePreferences } = usePreferences();
+  const {
+    value: preferences = emptyPreferences,
+    setValue: updatePreferences,
+    isLoading: isLoadingPreferences,
+  } = useLocalStorage<Preferences>("host-preferences", emptyPreferences);
   const [searchText, setSearchText] = useState("");
 
   const { pinned, others } = isLoadingPreferences
@@ -113,27 +118,6 @@ function SearchListItem({ searchResult, children }: { searchResult: Host; childr
       }
     />
   );
-}
-
-const PREFERENCES_KEY = "host-preferences";
-
-function usePreferences() {
-  const [preferences, setPreferences] = useState<Preferences>(emptyPreferences);
-  const [isLoadingPreferences, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    LocalStorage.getItem<string>(PREFERENCES_KEY)
-      .then((stored) => stored && setPreferences({ ...emptyPreferences, ...JSON.parse(stored) }))
-      .catch((error) => console.error("could not read pinned hosts", error))
-      .finally(() => setIsLoading(false));
-  }, []);
-
-  const updatePreferences = useCallback(async (next: Preferences) => {
-    setPreferences(next);
-    await LocalStorage.setItem(PREFERENCES_KEY, JSON.stringify(next));
-  }, []);
-
-  return { preferences, isLoadingPreferences, updatePreferences };
 }
 
 function useHosts() {
