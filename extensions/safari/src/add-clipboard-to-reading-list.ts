@@ -1,4 +1,5 @@
-import { Clipboard, showHUD, showToast, Toast } from "@raycast/api";
+import { Clipboard, showHUD } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { addToReadingList } from "./safari";
 import { readingListUrl } from "./url";
 
@@ -7,10 +8,6 @@ export default async function Command() {
     await addToReadingList(readingListUrl(await Clipboard.readText()));
     await showHUD("Added to Reading List");
   } catch (error) {
-    await showToast(
-      Toast.Style.Failure,
-      "Failed to add to Reading List",
-      error instanceof Error ? error.message : undefined,
-    );
+    await showFailureToast(error, { title: "Failed to add to Reading List" });
   }
 }
