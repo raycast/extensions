@@ -1,6 +1,6 @@
 # Supernova.io Changelog
 
-## [Maintenance Release] - {PR_MERGE_DATE}
+## [Maintenance Release] - 2026-12-23
 
 ## [Initial Release] - 2022-08-25
 
