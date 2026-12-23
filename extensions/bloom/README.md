@@ -12,7 +12,7 @@ Control and navigate [Bloom](https://bloomapp.club), the macOS file manager, dir
 
 ### Windows
 
-Search and manage open Bloom windows, displaying each window's root directory, tab count, and pane count.
+Search and manage open Bloom windows, displaying each window's title, root directory, and pane layout icon.
 
 - **Activate Window**: Bring the selected Bloom window to the front.
 - **Adjust Layout** (`⌘L`): Change the window's split-pane layout from a submenu of all 12 layouts.
@@ -38,7 +38,7 @@ List opened directories and panes grouped by Bloom window.
 
 View and act on files and folders currently selected in the frontmost Bloom window.
 
-- **Copy Path** / **Copy All Paths** (`⌘⇧C`): Copy a single item's path or all selected paths at once.
+- **Copy Path**: Copy the selected item's path, or **Copy All Paths** (`⌘⇧C`) when multiple items are selected.
 - **Open** / **Open With** (`⌘O`): Open the selected item in its default app or another app.
 - **Show in Finder** (`⌘⇧F`) / **Reveal in Bloom** (`⌘B`): Locate the item in Finder or Bloom.
 

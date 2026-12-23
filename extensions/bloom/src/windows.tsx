@@ -34,7 +34,6 @@ export default function Command() {
     try {
       await adjustWindowLayout(win.windowIndex, layoutId);
       await showHUD(`Layout changed to ${layoutTitle}`);
-      revalidate();
     } catch (err) {
       await showFailureToast(err, { title: "Error adjusting layout" });
     }
