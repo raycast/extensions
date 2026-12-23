@@ -1,6 +1,6 @@
 # GitLab Changelog
 
-## [Merge Requests on Older GitLab Servers] - {PR_MERGE_DATE}
+## [Merge Requests on Older GitLab Servers] - 2026-12-23
 
 - Load merge requests on older self-managed GitLab instances, including in the menu bar. Search and filters continue to work when the server lacks newer filter options.
 
