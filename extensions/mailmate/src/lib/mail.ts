@@ -56,15 +56,19 @@ function htmlDepth(html: string): number {
  * command while it works, and its time grows much faster than the depth: 18 KB of nested lists took 20 seconds.
  */
 function convertHtml(original: string): string | undefined {
-  // Images are not shown, so the data of an image inside the HTML does not count.
-  const html = original.replace(/data:image\/[^"'\s)>]+/gi, "");
+  // Images are not shown, so the data of an image inside the HTML does not count. Short data can be normal text.
+  const html = original.replace(/data:image\/[^"'\s)>]{1000,}/gi, "");
   if (html.length > MAX_HTML_LENGTH || htmlDepth(html) > MAX_HTML_DEPTH) return undefined;
   try {
     // `timeout` also stops the code outside the new context that `convert` runs. The context is no sandbox.
     const convert = () => converter.translate(html);
     return runInNewContext("convert()", { convert }, { timeout: CONVERSION_TIMEOUT }) as string;
   } catch {
-    return undefined; // Too slow, or too deep for the stack.
+    // Too slow, or too deep for the stack. The parser keeps its position in two global patterns, and the next message
+    // would start there. The first conversion resets the pattern for tags, the second the one for attributes.
+    converter.translate("<p>x</p>");
+    converter.translate("<p>x</p>");
+    return undefined;
   }
 }
 
