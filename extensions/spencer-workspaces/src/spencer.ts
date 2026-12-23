@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
@@ -39,10 +39,13 @@ async function writeCommandFile(directory: string, filename: string, content: st
   }
 }
 
+function quoteShellArgument(value: string) {
+  return "'" + value.replaceAll("'", "'\"'\"'") + "'";
+}
+
 export async function createShortcutCommands(helperPath: string, directory: string, workspaceNames: string[]) {
-  const helper = await readFile(helperPath, "utf8");
   await mkdir(directory, { recursive: true });
-  await writeCommandFile(directory, ".spencer-helper.sh", helper);
+  const quotedHelperPath = quoteShellArgument(helperPath);
 
   for (const name of workspaceNames) {
     const slug =
@@ -52,7 +55,7 @@ export async function createShortcutCommands(helperPath: string, directory: stri
         .replace(/^-|-$/g, "")
         .slice(0, 40) || "workspace";
     const id = createHash("sha256").update(name).digest("hex").slice(0, 16);
-    const quotedName = "'" + name.replaceAll("'", "'\"'\"'") + "'";
+    const quotedName = quoteShellArgument(name);
     const command = [
       "#!/bin/bash",
       "# @raycast.schemaVersion 1",
@@ -61,7 +64,11 @@ export async function createShortcutCommands(helperPath: string, directory: stri
       "# @raycast.packageName Spencer Workspaces",
       "# @raycast.icon 🪟",
       "",
-      `exec /bin/bash "$(/usr/bin/dirname "$0")/.spencer-helper.sh" restore ${quotedName} 2>&1`,
+      `if [[ ! -f ${quotedHelperPath} ]]; then`,
+      '  printf "%s\\n" "Open the Spencer extension in Raycast and regenerate this hotkey command."',
+      "  exit 1",
+      "fi",
+      `exec /bin/bash ${quotedHelperPath} restore ${quotedName} 2>&1`,
       "",
     ].join("\n");
     await writeCommandFile(directory, `restore-${slug}-${id}.sh`, command);

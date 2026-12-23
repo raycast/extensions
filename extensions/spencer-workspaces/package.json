@@ -33,12 +33,12 @@
     "build": "ray build -e dist",
     "dev": "ray develop",
     "typecheck": "tsc --noEmit",
-    "sync-shortcuts": "node --experimental-strip-types scripts/sync-shortcuts.ts",
     "lint": "ray lint",
     "publish": "ray publish"
   },
   "dependencies": {
-    "@raycast/api": "2.18.1"
+    "@raycast/api": "2.18.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",

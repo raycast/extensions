@@ -14,13 +14,4 @@ Use Raycast 2.18.1 or later and a copy of [Spencer](https://macspencer.app/) tha
 
 The extension saves scripts in its Raycast support folder. Use **Shortcut Commands Folder** in the extension preferences if you already have a Script Commands folder you want to keep using. Regenerating a command keeps the same filename so Raycast can keep its hotkey. After renaming a workspace in Spencer, generate its new command and assign a hotkey to it. You can disable the previous command in Raycast.
 
-## Develop locally
-
-```sh
-npm ci
-npm run dev
-```
-
-To generate scripts from the terminal, run `npm run sync-shortcuts -- /path/to/script-commands».
-
-[Raycast local extension setup](https://developers.raycast.com/basics/create-your-first-extension) · [Raycast Script Commands and hotkeys](https://manual.raycast.com/script-commands)
+[Raycast Script Commands and hotkeys](https://manual.raycast.com/script-commands)

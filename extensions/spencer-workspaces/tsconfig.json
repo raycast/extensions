@@ -7,7 +7,13 @@
     "strict": true,
     "allowImportingTsExtensions": true,
     "noEmit": true,
-    "types": ["node"]
+    "types": [
+      "node"
+    ],
+    "skipLibCheck": true
   },
-  "include": ["src", "scripts"]
+  "include": [
+    "src",
+    "raycast-env.d.ts"
+  ]
 }

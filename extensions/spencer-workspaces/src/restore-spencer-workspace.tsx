@@ -11,42 +11,26 @@ import {
   showInFinder,
   showToast,
 } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { createShortcutCommands, listWorkspaces, restoreWorkspace } from "./spencer.ts";
 
 const helperPath = join(environment.assetsPath, "spencer.sh");
 
-type WorkspaceState = { names?: string[]; error?: string };
-
 export default function Command() {
-  const [workspaces, setWorkspaces] = useState<WorkspaceState>({});
-  const [reload, setReload] = useState(0);
+  const {
+    data: names = [],
+    error,
+    isLoading,
+    revalidate,
+  } = usePromise(listWorkspaces, [helperPath], {
+    failureToastOptions: { title: "Couldn’t load Spencer workspaces" },
+  });
   const restoring = useRef(false);
   const directory =
-    getPreferenceValues<{ shortcutDirectory?: string }>().shortcutDirectory ||
-    join(environment.supportPath, "script-commands");
-
-  useEffect(() => {
-    let active = true;
-    listWorkspaces(helperPath).then(
-      (names) => {
-        if (active) setWorkspaces({ names });
-      },
-      (error: Error) => {
-        if (active) setWorkspaces({ error: error.message });
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [reload]);
-
-  function refresh() {
-    setWorkspaces({});
-    setReload((value) => value + 1);
-  }
+    getPreferenceValues<Preferences>().shortcutDirectory || join(environment.supportPath, "script-commands");
 
   async function restore(name: string) {
     if (restoring.current) return;
@@ -75,15 +59,14 @@ export default function Command() {
     }
   }
 
-  const names = workspaces.names ?? [];
-  const refreshAction = <Action title="Refresh Workspaces" icon={Icon.ArrowClockwise} onAction={refresh} />;
+  const refreshAction = <Action title="Refresh Workspaces" icon={Icon.ArrowClockwise} onAction={revalidate} />;
 
   return (
-    <List isLoading={!workspaces.names && !workspaces.error} searchBarPlaceholder="Search Spencer workspaces…">
+    <List isLoading={isLoading} searchBarPlaceholder="Search Spencer workspaces…">
       <List.EmptyView
-        icon={workspaces.error ? Icon.ExclamationMark : Icon.Window}
-        title={workspaces.error ? "Couldn’t Load Spencer Workspaces" : "No Spencer Workspaces Found"}
-        description={workspaces.error || "Save a workspace in Spencer, then refresh this list."}
+        icon={error ? Icon.ExclamationMark : Icon.Window}
+        title={error ? "Couldn’t Load Spencer Workspaces" : "No Spencer Workspaces Found"}
+        description={error?.message || "Save a workspace in Spencer, then refresh this list."}
         actions={<ActionPanel>{refreshAction}</ActionPanel>}
       />
       {names.map((name) => (
