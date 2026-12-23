@@ -1,0 +1,126 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "yapcam-teleprompter",
+  "title": "YapCam Teleprompter",
+  "description": "Send scripts to YapCam's voice-following teleprompter and iPhone camera via QR, calculate speaking time, and control OBS dock playback.",
+  "icon": "extension-icon.png",
+  "author": "yapcam",
+  "categories": [
+    "Productivity",
+    "Media"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "preferences": [
+    {
+      "name": "defaultWpm",
+      "type": "dropdown",
+      "required": false,
+      "title": "Default Speaking Pace",
+      "description": "Default words per minute used to estimate script duration.",
+      "default": "150",
+      "data": [
+        { "title": "115 WPM (Thoughtful)", "value": "115" },
+        { "title": "135 WPM (Natural)", "value": "135" },
+        { "title": "150 WPM (Conversational)", "value": "150" },
+        { "title": "170 WPM (Short-form)", "value": "170" }
+      ]
+    },
+    {
+      "name": "remoteUrl",
+      "type": "password",
+      "required": false,
+      "title": "YapCam Remote Link",
+      "description": "Optional encrypted link from Remote in yapcam.cc/dock or yapcam.cc/teleprompter for playback controls."
+    }
+  ],
+  "commands": [
+    {
+      "name": "send-script",
+      "title": "Send Script to Teleprompter",
+      "subtitle": "YapCam",
+      "description": "Open selected text, clipboard, or a pasted script in YapCam's web teleprompter, OBS dock, or iPhone camera via QR code.",
+      "mode": "view",
+      "keywords": [
+        "teleprompter",
+        "script",
+        "prompter",
+        "obs",
+        "iphone",
+        "camera",
+        "youtube",
+        "speech"
+      ]
+    },
+    {
+      "name": "speaking-time",
+      "title": "Calculate Speaking Time",
+      "subtitle": "YapCam",
+      "description": "Measure spoken duration across pacing presets, spot long sentences, and send your script straight to YapCam.",
+      "mode": "view",
+      "keywords": [
+        "speech",
+        "timer",
+        "wpm",
+        "words per minute",
+        "duration",
+        "teleprompter",
+        "script"
+      ]
+    },
+    {
+      "name": "teleprompter-remote",
+      "title": "Teleprompter Remote",
+      "subtitle": "YapCam",
+      "description": "Control YapCam's OBS Studio teleprompter dock or web teleprompter with end-to-end encrypted commands.",
+      "mode": "view",
+      "keywords": [
+        "teleprompter",
+        "remote",
+        "obs",
+        "play",
+        "pause",
+        "speed",
+        "mirror",
+        "record"
+      ]
+    },
+    {
+      "name": "toggle-play",
+      "title": "Toggle Teleprompter Play",
+      "subtitle": "YapCam",
+      "description": "Play or pause your paired YapCam OBS dock or web teleprompter with a single global hotkey.",
+      "mode": "no-view",
+      "keywords": [
+        "teleprompter",
+        "play",
+        "pause",
+        "hotkey",
+        "obs",
+        "remote"
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.20.5",
+    "@types/react": "^19.3.3",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.1",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
