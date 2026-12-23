@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ContentStudio MCP Server] - {PR_MERGE_DATE}
+
+- Add ContentStudio to the official registry: schedule and publish social media posts, send posts for approval, reply from one inbox, track analytics, and generate AI images and videos. Hosted Streamable HTTP server at https://mcp.contentstudio.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Fix DARWIN Income MCP endpoint] - 2026-12-23
 
 - Update DARWIN Income to the live endpoint at https://darwin-omega-wealth-swarm-jfzg.onrender.com/income/mcp and fix its icon and homepage links; the previously listed host is suspended. All 17 tools are paid per call in USDC on Base ($0.05-$5.00); initialize and tools/list are free, tool execution is paid.
