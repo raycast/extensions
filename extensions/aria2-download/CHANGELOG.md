@@ -1,6 +1,6 @@
 # Aria2 Download Changelog
 
-## [Security, Watcher & Heatmap Fixes] - {PR_MERGE_DATE}
+## [Security, Watcher & Heatmap Fixes] - 2026-12-23
 
 - Fix `autoStopWhenIdle` in `Watch-Aria2.ps1` on Windows PowerShell 5.1, poll newest stopped tasks, and guard `watch.pid` cleanup.
 - Parse HTTP 400 JSON-RPC error payloads in both TypeScript and PowerShell so unauthorized and RPC errors are surfaced accurately.
