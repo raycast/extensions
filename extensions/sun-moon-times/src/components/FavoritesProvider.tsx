@@ -28,7 +28,7 @@ const FavoritesContext = createContext<FavoritesContextProps>(initialFavoritesCo
 
 export const FavoritesProvider = ({ children }: FavoritesProviderProps) => {
     const { favorites, setFavorites, isLoaded } = useFavoritesState({ persistToLocalStorage: true })
-    useCurrentLocationFavorite({ setFavorites, isLoaded })
+    useCurrentLocationFavorite({ setFavorites, isLoaded, showErrorToast: true })
 
     async function addToFavorites(cityInfo: CityItem): Promise<void> {
         if (!isLoaded) return

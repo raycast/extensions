@@ -10,18 +10,25 @@ const LOCATION_REFRESH_INTERVAL_MS = 15 * 60 * 1000
 interface CurrentLocationFavoriteOptions {
     setFavorites: Dispatch<SetStateAction<CityItem[]>>
     isLoaded: boolean
+    showErrorToast?: boolean
 }
 
-export function useCurrentLocationFavorite({ setFavorites, isLoaded }: CurrentLocationFavoriteOptions) {
+export function useCurrentLocationFavorite({
+    setFavorites,
+    isLoaded,
+    showErrorToast = false,
+}: CurrentLocationFavoriteOptions) {
     const { useCurrentLocation = false } = getPreferenceValues<Preferences>()
     const { data, isLoading, revalidate } = usePromise(getCurrentLocation, [], {
         execute: useCurrentLocation,
         onError: (error) => {
-            void showToast({
-                style: Toast.Style.Failure,
-                title: "Unable to update current location",
-                message: error.message,
-            })
+            if (showErrorToast) {
+                void showToast({
+                    style: Toast.Style.Failure,
+                    title: "Unable to update current location",
+                    message: error.message,
+                })
+            }
         },
     })
 
