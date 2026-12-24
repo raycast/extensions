@@ -1313,7 +1313,7 @@
 /extensions/google-chat                                             @SMRehan
 /extensions/google-chrome                                           @rgomezcasas @bromanko @crisboarna @rtyke @karolre @Aiee @nagauta @a-laughlin @tleo19 @Tarocch1 @rsperezn @drewbabel @haydencbarnes @pernielsentikaer @0xdhrv @xmok @hayk94 @alexi-build @os-moussao @kirill-markin @dsem
 /extensions/google-chrome-profiles                                  @frouo @jschmidtcordeiro @NirRosh @joshcarty @smpeotn @radekcabaj @0xdhrv @masamallow @danlane @alexi-build
-/extensions/google-cloud-platform-search                            @klaa97 @edomora97 @hisomura @m-gentil
+/extensions/google-cloud-platform-search                            @klaa97 @edomora97 @hisomura @m-gentil @0xdhrv
 /extensions/google-cloud-run                                        @BhavyaMuni
 /extensions/google-contacts                                         @aicayzer
 /extensions/google-drive                                            @vishaltelangre @nametake @daniel-stoneuk
@@ -1419,7 +1419,7 @@
 /extensions/hestiacp-admin                                          @xmok
 /extensions/hetrixtools                                             @xmok
 /extensions/hetzner                                                 @alex-w0 @YONN2222
-/extensions/hevy                                                    @clins1994
+/extensions/hevy                                                    @clins1994 @0xdhrv
 /extensions/hex                                                     @artisticmedic
 /extensions/hexlify                                                 @gkpln3
 /extensions/heyclaude                                               @JSONbored
@@ -1441,7 +1441,7 @@
 /extensions/holodex                                                 @uetchy @hcy1251
 /extensions/holopin                                                 @timoransky @pernielsentikaer
 /extensions/holt                                                    @lucasnevespereira
-/extensions/homeassistant                                           @tonka3000 @altrdev @rspeicher @amuelli @xilopaint @krsntn @mikikiv @techmaved @05bmckay @mateusbadalotti @tioan
+/extensions/homeassistant                                           @tonka3000 @altrdev @rspeicher @amuelli @xilopaint @krsntn @mikikiv @techmaved @05bmckay @mateusbadalotti @tioan @0xdhrv
 /extensions/homebox                                                 @xmok
 /extensions/homepage                                                @bgiovand
 /extensions/homey                                                   @DominicVonk
@@ -1498,13 +1498,13 @@
 /extensions/ifanr                                                   @madcodelife
 /extensions/ihosts                                                  @404J @amarbunty
 /extensions/ikas                                                    @merttopuz
-/extensions/ilovepdf                                                @MohamedK1 @ridemountainpig
+/extensions/ilovepdf                                                @MohamedK1 @ridemountainpig @0xdhrv
 /extensions/image-base64                                            @vitorLostadaC
 /extensions/image-diff-checker                                      @yasuhiro-yamamoto
 /extensions/image-flow                                              @godruoyi
 /extensions/image-hash-rename                                       @saury
 /extensions/image-host                                              @SuleymanEfe
-/extensions/image-search                                            @talhabalaj
+/extensions/image-search                                            @talhabalaj @0xdhrv
 /extensions/image-shield                                            @tuki0918
 /extensions/image-to-ascii                                          @ridemountainpig @muhammadrizo-y
 /extensions/image-wallet                                            @ibll @hetommy
@@ -2363,7 +2363,7 @@
 /extensions/osaurus                                                 @chrismessina
 /extensions/osint-web-check                                         @gksander @jergensturdley
 /extensions/osquery                                                 @headmin
-/extensions/osrs-wiki                                               @luizkc
+/extensions/osrs-wiki                                               @luizkc @0xdhrv
 /extensions/oss-browser                                             @404J
 /extensions/ossinsight                                              @k8scat @pernielsentikaer
 /extensions/otp-auth                                                @neo773
@@ -3449,7 +3449,7 @@
 /extensions/timecrowd-tracker                                       @machamp0714
 /extensions/timely                                                  @jakedohm
 /extensions/timeout-screen-breaks                                   @ShortyPing
-/extensions/timers                                                  @ThatNerdSquared @GastroGeek @pernielsentikaer @lokot0k @ThatNerdSquared @a-laughlin @madeyexz
+/extensions/timers                                                  @ThatNerdSquared @GastroGeek @pernielsentikaer @lokot0k @ThatNerdSquared @a-laughlin @madeyexz @0xdhrv
 /extensions/timesheet                                               @FlorianRauscha
 /extensions/timesheetme                                             @solaiviainc
 /extensions/timeular                                                @kudrykv
