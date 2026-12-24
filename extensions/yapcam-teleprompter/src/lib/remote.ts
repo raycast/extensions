@@ -1,8 +1,5 @@
 import { LocalStorage } from "@raycast/api";
-import { webcrypto } from "node:crypto";
-
-const subtle = globalThis.crypto?.subtle ?? webcrypto.subtle;
-const getRandomValues = (arr: Uint8Array) => (globalThis.crypto ?? webcrypto).getRandomValues(arr);
+import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{8,64}$/;
 const DEFAULT_ORIGIN = "https://yapcam.cc";
@@ -43,18 +40,12 @@ export interface ParsedRemoteLink {
   key: string;
 }
 
-function toBase64Url(bytes: Uint8Array): string {
-  return Buffer.from(bytes).toString("base64url");
-}
-
-function fromBase64Url(text: string): Uint8Array {
-  return new Uint8Array(Buffer.from(text, "base64url"));
+function fromBase64Url(text: string): Buffer {
+  return Buffer.from(text, "base64url");
 }
 
 function randomToken(bytes = 8): string {
-  const buf = new Uint8Array(bytes);
-  getRandomValues(buf);
-  return toBase64Url(buf);
+  return randomBytes(bytes).toString("base64url");
 }
 
 export function parseRemoteLink(input: string): ParsedRemoteLink | null {
@@ -83,27 +74,25 @@ export function parseRemoteLink(input: string): ParsedRemoteLink | null {
   return { origin, id, key };
 }
 
-async function importAesKey(keyBase64Url: string): Promise<CryptoKey> {
-  return subtle.importKey("raw", fromBase64Url(keyBase64Url) as BufferSource, "AES-GCM", false, ["encrypt", "decrypt"]);
+function seal(rawKey: Buffer, value: unknown): string {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-128-gcm", rawKey, iv);
+  const encrypted = Buffer.concat([cipher.update(JSON.stringify(value), "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return Buffer.concat([iv, encrypted, tag]).toString("base64url");
 }
 
-async function seal(key: CryptoKey, value: unknown): Promise<string> {
-  const iv = new Uint8Array(12);
-  getRandomValues(iv);
-  const plain = new TextEncoder().encode(JSON.stringify(value));
-  const enc = new Uint8Array(await subtle.encrypt({ name: "AES-GCM", iv }, key, plain));
-  const combined = new Uint8Array(iv.length + enc.length);
-  combined.set(iv, 0);
-  combined.set(enc, iv.length);
-  return toBase64Url(combined);
-}
-
-async function unseal(key: CryptoKey, doc: string): Promise<unknown> {
+function unseal(rawKey: Buffer, doc: string): unknown {
   try {
     const all = fromBase64Url(doc);
     if (all.length < 28) return null;
-    const plain = await subtle.decrypt({ name: "AES-GCM", iv: all.subarray(0, 12) }, key, all.subarray(12));
-    return JSON.parse(new TextDecoder().decode(plain));
+    const iv = all.subarray(0, 12);
+    const tag = all.subarray(all.length - 16);
+    const ciphertext = all.subarray(12, all.length - 16);
+    const decipher = createDecipheriv("aes-128-gcm", rawKey, iv);
+    decipher.setAuthTag(tag);
+    const plain = Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString("utf8");
+    return JSON.parse(plain);
   } catch {
     return null;
   }
@@ -160,14 +149,14 @@ function isScreen(value: unknown): value is RemoteScreen {
 
 async function exchange(
   parsed: ParsedRemoteLink,
-  aesKey: CryptoKey,
+  rawKey: Buffer,
   state: StoredRemoteSession,
   presses: { n: number; act: RemoteAction }[],
   afterRev: number,
   sendDoc: boolean,
 ): Promise<{ rev: number; screen: RemoteScreen | null }> {
   const doc = sendDoc
-    ? await seal(aesKey, {
+    ? seal(rawKey, {
         s: state.session,
         v: ++state.version,
         b: { id: state.clientId, presses: presses.slice(-MAX_PRESSES) },
@@ -194,7 +183,7 @@ async function exchange(
   const got = (await response.json()) as { doc?: string; rev?: number };
   const rev = typeof got.rev === "number" ? got.rev : afterRev;
   if (!got.doc) return { rev, screen: null };
-  const env = (await unseal(aesKey, got.doc)) as { b?: unknown } | null;
+  const env = unseal(rawKey, got.doc) as { b?: unknown } | null;
   return { rev, screen: env && isScreen(env.b) ? env.b : null };
 }
 
@@ -205,9 +194,10 @@ function sleep(ms: number): Promise<void> {
 /** Reads the current live screen state from a paired YapCam OBS dock or web teleprompter. */
 export async function fetchRemoteScreen(remoteUrl: string): Promise<RemoteScreen | null> {
   const parsed = parseRemoteLink(remoteUrl);
-  if (!parsed)
+  if (!parsed) {
     throw new Error("Invalid YapCam Remote link. Copy it from Remote in yapcam.cc/dock or yapcam.cc/teleprompter.");
-  const aesKey = await importAesKey(parsed.key);
+  }
+  const rawKey = fromBase64Url(parsed.key);
   const state = await loadSession(parsed.id);
 
   let rev = 0;
@@ -215,7 +205,7 @@ export async function fetchRemoteScreen(remoteUrl: string): Promise<RemoteScreen
   const deadline = Date.now() + 3_000;
   let first = true;
   while (Date.now() < deadline) {
-    const res = await exchange(parsed, aesKey, state, [], rev, first);
+    const res = await exchange(parsed, rawKey, state, [], rev, first);
     first = false;
     rev = res.rev;
     if (res.screen) {
@@ -231,9 +221,10 @@ export async function fetchRemoteScreen(remoteUrl: string): Promise<RemoteScreen
 /** Sends one encrypted command to YapCam and waits briefly for confirmation from the dock/browser. */
 export async function sendRemoteAction(remoteUrl: string, action: RemoteAction): Promise<RemoteScreen | null> {
   const parsed = parseRemoteLink(remoteUrl);
-  if (!parsed)
+  if (!parsed) {
     throw new Error("Invalid YapCam Remote link. Copy it from Remote in yapcam.cc/dock or yapcam.cc/teleprompter.");
-  const aesKey = await importAesKey(parsed.key);
+  }
+  const rawKey = fromBase64Url(parsed.key);
   const state = await loadSession(parsed.id);
 
   // Step 1: Ensure the dock recognizes this Raycast client ID before dispatching the press.
@@ -242,7 +233,7 @@ export async function sendRemoteAction(remoteUrl: string, action: RemoteAction):
   const handshakeDeadline = Date.now() + 2_500;
   let sentHello = false;
   while (Date.now() < handshakeDeadline) {
-    const res = await exchange(parsed, aesKey, state, [], rev, !sentHello);
+    const res = await exchange(parsed, rawKey, state, [], rev, !sentHello);
     sentHello = true;
     rev = res.rev;
     if (res.screen) {
@@ -258,7 +249,7 @@ export async function sendRemoteAction(remoteUrl: string, action: RemoteAction):
   // Step 2: Send the command with the next sequence number.
   const nextSeq = ++state.lastSeq;
   const presses = [{ n: nextSeq, act: action }];
-  const sent = await exchange(parsed, aesKey, state, presses, rev, true);
+  const sent = await exchange(parsed, rawKey, state, presses, rev, true);
   rev = sent.rev;
   if (sent.screen) screen = sent.screen;
 
@@ -267,7 +258,7 @@ export async function sendRemoteAction(remoteUrl: string, action: RemoteAction):
   while (Date.now() < ackDeadline) {
     if (screen && screen.phone === state.clientId && screen.done >= nextSeq) break;
     await sleep(250);
-    const poll = await exchange(parsed, aesKey, state, presses, rev, false);
+    const poll = await exchange(parsed, rawKey, state, presses, rev, false);
     rev = poll.rev;
     if (poll.screen) screen = poll.screen;
   }
