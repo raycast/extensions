@@ -1,4 +1,6 @@
 import { getPreferenceValues } from "@raycast/api";
+import { homedir } from "node:os";
+import { join } from "node:path";
 
 import {
   isBridgeNetworkError,
@@ -67,6 +69,10 @@ function chosenDirectory(): string {
   return dataDirectory?.trim() || process.env.MXR_CONFIG_DIR?.trim() || "";
 }
 
+function currentDirectory(): string {
+  return chosenDirectory() || join(homedir(), "Library", "Application Support", "mxr");
+}
+
 async function awaitWithSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
   if (!signal) return await promise;
   signal.throwIfAborted();
@@ -87,11 +93,11 @@ async function awaitWithSignal<T>(promise: Promise<T>, signal?: AbortSignal): Pr
 }
 
 async function openSession(): Promise<Session> {
-  const dataDirectory = chosenDirectory();
+  const dataDirectory = currentDirectory();
   try {
     const connection = await connectMxr({
       ...CLIENT_OPTIONS,
-      configDir: dataDirectory || undefined,
+      configDir: dataDirectory,
       env: {},
       platform: "darwin",
     });
@@ -101,28 +107,29 @@ async function openSession(): Promise<Session> {
   }
 }
 
+function startSession(): Promise<Session> {
+  const opening = openSession();
+  pendingSession = opening;
+  opening.then(
+    (session) => {
+      if (pendingSession !== opening) return;
+      pinnedSession = session;
+      pendingSession = undefined;
+    },
+    () => {
+      if (pendingSession === opening) pendingSession = undefined;
+    },
+  );
+  return opening;
+}
+
 async function resolveSession(signal?: AbortSignal): Promise<Session> {
   signal?.throwIfAborted();
-  if (!pinnedSession) {
-    if (!pendingSession) {
-      const opening = openSession();
-      pendingSession = opening;
-      opening.then(
-        (session) => {
-          if (pendingSession !== opening) return;
-          pinnedSession = session;
-          pendingSession = undefined;
-        },
-        () => {
-          if (pendingSession === opening) pendingSession = undefined;
-        },
-      );
-    }
-    return await awaitWithSignal(pendingSession, signal);
+  const session = pinnedSession ?? (await awaitWithSignal(pendingSession ?? startSession(), signal));
+  if (session.dataDirectory !== currentDirectory()) {
+    throw selectionChanged(session.connection.kind === "remote");
   }
-  const { dataDirectory, connection } = pinnedSession;
-  if (dataDirectory !== chosenDirectory()) throw selectionChanged(connection.kind === "remote");
-  return pinnedSession;
+  return session;
 }
 
 function selectionChanged(remote: boolean, cause?: unknown): BridgeError {
@@ -173,6 +180,7 @@ function connectionFailure(error: MxrConnectionError): BridgeError {
     case "selection_changed":
       return selectionChanged(remote, error);
     case "bridge_port_not_found":
+      if (!chosenDirectory()) return fail(LOCAL_UNREACHABLE_MESSAGE, undefined, "local_unreachable");
       return fail(
         "Check the mxr data folder in Raycast settings or MXR_CONFIG_DIR and start mxr for that profile.",
         undefined,
