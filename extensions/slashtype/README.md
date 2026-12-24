@@ -6,11 +6,11 @@
 
 Run **Export Snippets** in Raycast. [Check the JSON in your browser](https://slashtype.co/raycast-snippets?utm_source=raycast&utm_medium=store#check-snippets) to see which keywords repeat, which snippets need a keyword, and which placeholders will appear as plain text. You can try the example without an account or a file.
 
-You can also open **Import Raycast Snippets**, press **⌘ K** and choose **Check Export in Browser**. Select the file in the browser to check it locally. The action opens the page without sending your file. Only submitting the import form in Raycast sends the file to your connected library.
+You can also open **Import Raycast Snippets**, press **⌘ K** (macOS) or **Ctrl + K** (Windows), and choose **Check Export in Browser**. Select the file in the browser to check it locally. The action opens the page without sending your file. Only submitting the import form in Raycast sends the file to your connected library.
 
-### Two Macs with different shortcuts
+### Two computers with different shortcuts
 
-Run **Export Snippets** on each Mac. In **Import Raycast Snippets**, press **⌘ K** and choose **Merge Two Exports in Browser** or [compare the two files here](https://slashtype.co/merge-snippets?utm_source=raycast&utm_medium=store&utm_campaign=two-macs). If the same keyword has different replies, choose one or give the second reply a new shortcut. Download the combined JSON for free, or review the selection in Slashtype to sync later edits. The comparison works before you connect and leaves both Raycast libraries unchanged.
+Run **Export Snippets** on each computer. In **Import Raycast Snippets**, press **⌘ K** (macOS) or **Ctrl + K** (Windows) and choose **Merge Two Exports in Browser** or [compare the two files here](https://slashtype.co/merge-snippets?utm_source=raycast&utm_medium=store&utm_campaign=two-macs). If the same keyword has different replies, choose one or give the second reply a new shortcut. Download the combined JSON for free, or review the selection in Slashtype to sync later edits. The comparison works before you connect and leaves both Raycast libraries unchanged.
 
 ## Commands
 
