@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.3.1] - {PR_MERGE_DATE}
+## [1.3.1] - 2026-12-24
 
 - New "Edit Machine Name" action on device rows and in device detail — the Admin Console rename, from Raycast: auto-generate the MagicDNS label from the device's OS hostname or set a custom name; input is trimmed and lowercased, then invalid names (spaces, dots, bad characters, too long) are rejected before anything is sent, with a live preview of the resulting MagicDNS address.
 - Device detail now shows the machine name, FQDN and OS hostname as separate identity rows.
