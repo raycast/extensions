@@ -1,6 +1,6 @@
 # Synology Download Station Changelog
 
-## [Fix Size Rounding] - {PR_MERGE_DATE}
+## [Fix Size Rounding] - 2026-12-24
 
 - Sizes and speeds just under a unit boundary now read "1 MB" or "1 MB/s" instead of "1024 KB" or "1024 KB/s"
 
