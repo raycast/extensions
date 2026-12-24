@@ -24,6 +24,20 @@
   ],
   "commands": [
     {
+      "name": "ask-coach",
+      "title": "Ask Coach",
+      "subtitle": "Bearing",
+      "description": "Message your Bearing coach. It knows your goals, tasks, schedule and focus history, and can draw charts and change your plan.",
+      "mode": "view"
+    },
+    {
+      "name": "morning-brief",
+      "title": "Morning Brief",
+      "subtitle": "Bearing",
+      "description": "Your coach's short brief for today.",
+      "mode": "view"
+    },
+    {
       "name": "today",
       "title": "Today",
       "subtitle": "Bearing",

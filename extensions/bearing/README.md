@@ -16,6 +16,8 @@ On a Mac without Bearing running, Raycast asks you to sign in with your Bearing 
 
 ## Commands
 
+- **Ask Coach**: message your coach, with charts and changes you can apply. With the Mac app, it needs a version newer than 2.10.0
+- **Morning Brief**: your coach's short brief for today
 - **Add Task**: type it in plain words, like "essay due Friday"
 - **Tasks**: search, complete, focus on a task, or block time for it
 - **Today**: time blocks and calendar events
