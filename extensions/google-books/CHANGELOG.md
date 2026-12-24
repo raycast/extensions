@@ -1,6 +1,6 @@
 # Google Books Changelog
 
-## [Recent Searches, Find More + Clearer Errors] - {PR_MERGE_DATE}
+## [Recent Searches, Find More + Clearer Errors] - 2026-12-24
 
 - Require a free Google Books API key, since Google now rejects most searches without one, with setup steps beside the key field
 - Explain why a search failed, such as a rejected key or a used-up quota
