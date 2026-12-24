@@ -38,6 +38,19 @@ function socketPath() {
 
 type Request = { mode?: Mode; micLock?: boolean; menuIcon?: boolean; openAtLogin?: boolean };
 
+/** Checks every field the commands read. Another version of the app may answer in a different shape. */
+function isStatus(value: unknown): value is Status {
+  if (typeof value !== "object" || value === null) return false;
+  const status = value as Record<string, unknown>;
+  return (
+    ["off", "calls", "always"].includes(status.mode as string) &&
+    ["micLock", "menuIcon", "openAtLogin", "protecting"].every((key) => typeof status[key] === "boolean") &&
+    typeof status.permission === "string" &&
+    Array.isArray(status.callApps) &&
+    status.callApps.every((id) => typeof id === "string")
+  );
+}
+
 /** Sends one request to the Quackless app. An empty request only reads the status. */
 export function send(request: Request = {}): Promise<Status> {
   return new Promise((resolve, reject) => {
@@ -53,8 +66,9 @@ export function send(request: Request = {}): Promise<Status> {
     socket.on("end", () => {
       try {
         const status = JSON.parse(reply);
-        if (status.invalid) reject(new Error(status.invalid));
-        else resolve(status);
+        if (status?.invalid) reject(new Error(status.invalid));
+        else if (isStatus(status)) resolve(status);
+        else reject(new Error("Quackless and this extension do not match. Update both to the latest version."));
       } catch {
         reject(new Error("Quackless sent an unreadable answer"));
       }
