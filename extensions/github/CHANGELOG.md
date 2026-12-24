@@ -1,6 +1,6 @@
 # GitHub Changelog
 
-## [Download URL Fixes] - {PR_MERGE_DATE}
+## [Download URL Fixes] - 2026-12-24
 
 - Download Repository as ZIP now rejects a GitHub URL whose path contains empty, `.` or `..` segments, including ones written with an encoded slash (`%2F`), instead of requesting a different GitHub API path.
 - Download Repository as ZIP now trims spaces and line breaks around a pasted or copied URL.
