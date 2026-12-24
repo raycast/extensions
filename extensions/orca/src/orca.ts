@@ -54,6 +54,8 @@ export type OrcaWorktree = {
   branch?: string;
   /** Orca's unread dot. It marks the whole worktree, not one pane in it. */
   unread?: boolean | null;
+  /** The name of the bot whose folder this is. */
+  bot?: string | null;
   agents?: OrcaAgent[];
 };
 
@@ -73,6 +75,8 @@ export type AgentRow = OrcaTerminal & {
    * `orca_session_id:` address, which `orca terminal switch` does not take.
    */
   chat?: true;
+  /** The bot a chat belongs to, by the name `orca bot` commands take. */
+  bot?: string;
 };
 
 /** An agent that finished and has not been looked at since. */
@@ -87,6 +91,36 @@ export function isUnseen(row: AgentRow): boolean {
  */
 export function canMarkAsRead(row: AgentRow): boolean {
   return row.unread === true && !row.chat;
+}
+
+/**
+ * The Orca command that shows a row's agent, or null when there is none. A
+ * chat has no pane to switch to, so its worktree is opened instead. A bot's
+ * chat lives in a folder workspace, which `worktree activate` refuses, but
+ * `bot chats open` shows the chat itself.
+ */
+export function focusArgs(row: AgentRow): string[] | null {
+  if (!row.chat)
+    return ["terminal", "switch", "--terminal", row.handle, "--json"];
+  if (row.bot && row.orcaSessionId)
+    return [
+      "bot",
+      "chats",
+      "open",
+      row.orcaSessionId,
+      "--bot",
+      row.bot,
+      "--focus",
+      "--json",
+    ];
+  if (row.worktreeId.startsWith("folder:")) return null;
+  return [
+    "worktree",
+    "activate",
+    "--worktree",
+    `id:${row.worktreeId}`,
+    "--json",
+  ];
 }
 
 /** Which agents the list shows. The dropdown in the list switches it. */
@@ -171,6 +205,7 @@ function chatRow(agent: OrcaAgent, worktree: OrcaWorktree): AgentRow {
     : {};
   return {
     chat: true,
+    ...(worktree.bot ? { bot: worktree.bot } : {}),
     handle: agent.address ?? agent.paneKey,
     worktreePath: worktree.path,
     worktreeId: worktree.worktreeId ?? "",
