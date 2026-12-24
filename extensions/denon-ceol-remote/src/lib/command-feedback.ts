@@ -1,10 +1,9 @@
 import { showFailureToast } from "@raycast/utils";
 import { hasHost } from "./setup";
 import { refreshMenu } from "./menu-refresh";
-import { openExtensionPreferences, environment } from "@raycast/api";
-import { batchGlobalVolume } from "./global-volume";
+import { openExtensionPreferences } from "@raycast/api";
 import { finishCommand, volumeMessage } from "./feedback";
-import { readVolume, sendVolumeSteps, sendControl } from "./control";
+import { readVolume, sendShortcutSteps, sendControl } from "./control";
 import { DenonCommand, parseVolumeSteps } from "./format";
 import { ControlPreferences, getControlPreferences } from "./preferences";
 
@@ -28,16 +27,8 @@ export async function runVolumeShortcut(direction: 1 | -1, input?: string) {
   try {
     const step = parseVolumeSteps(direction, input);
     const prefs = await getControlPreferences();
-    const receiver = encodeURIComponent(prefs.host) + "-" + prefs.port;
-    await batchGlobalVolume(
-      environment.supportPath,
-      receiver,
-      step,
-      async (steps) => {
-        await sendVolumeSteps(prefs, steps);
-        await finishVolumeCommand(prefs);
-      },
-    );
+    const sent = await sendShortcutSteps(prefs, step);
+    if (sent) await finishVolumeCommand(prefs);
   } catch (error) {
     await showFailureToast(error, { title: "Could not adjust volume" });
   }

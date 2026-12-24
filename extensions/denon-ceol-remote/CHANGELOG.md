@@ -3,6 +3,7 @@
 - In Set Volume, enter `15` for an exact level or `+4` or `-4` to adjust by four steps.
 - Preview changes in Remote or press Return in an empty Set Volume field. Press Return again after typing to apply.
 - Volume Up and Volume Down accept 1–60 steps. Leave the field blank for one step.
+- Rapid volume presses keep their full count. Overlapping adjustments take turns, and Volume Down uses the receiver’s latest level.
 - Standalone controls close Raycast on success. Remote stays open.
 - HUD confirmations now show the receiver’s reported volume when available and tell you when the level couldn’t be confirmed.
 - Simplified command descriptions, prompts and error messages for easier reading.

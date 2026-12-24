@@ -1,4 +1,9 @@
-import { queryStatus, sendCommand, sendCommands } from "./denon";
+import {
+  decreaseVolume,
+  queryStatus,
+  sendCommand,
+  sendCommands,
+} from "./denon";
 import {
   DENON_COMMANDS,
   DenonCommand,
@@ -6,6 +11,11 @@ import {
   parseVolumeStatus,
   parseMuteStatus,
 } from "./format";
+import {
+  batchGlobalVolume,
+  volumeDirectory,
+  withVolumeLock,
+} from "./global-volume";
 import { ControlPreferences } from "./preferences";
 
 // Some receivers refuse a new connection just after the previous one closes.
@@ -28,7 +38,11 @@ export async function sendControl(
   if (command === DENON_COMMANDS.volumeUp) {
     return sendVolumeSteps(preferences, 1);
   }
-  if (command.startsWith("MV")) return writeVolume(preferences, command);
+  if (command.startsWith("MV")) {
+    return withVolumeLock(volumeDirectory(preferences), () =>
+      writeVolume(preferences, command),
+    );
+  }
   return sendCommand(preferences, command);
 }
 
@@ -55,15 +69,38 @@ export async function sendVolumeSteps(
   steps: number,
 ) {
   if (!steps) return;
+  return withVolumeLock(volumeDirectory(preferences), () =>
+    applyVolumeSteps(preferences, steps),
+  );
+}
+
+export async function sendShortcutSteps(
+  preferences: ControlPreferences,
+  step: number,
+) {
+  return batchGlobalVolume(volumeDirectory(preferences), step, (steps) =>
+    applyVolumeSteps(preferences, steps),
+  );
+}
+
+// Both callers hold the same receiver lock across the read and write.
+async function applyVolumeSteps(
+  preferences: ControlPreferences,
+  steps: number,
+) {
+  if (steps === -1) return writeVolume(preferences, DENON_COMMANDS.volumeDown);
+  if (steps < 0) {
+    await decreaseVolume(preferences, -steps);
+    return pauseBetweenVolumeRequests();
+  }
   // An absolute target keeps concurrent increases within the configured limit.
   const level = await readVolume(preferences);
   if (level === null) throw new Error("Could not read the current volume");
   const target = volumeTarget(level, steps, preferences.maxSetVolume);
   await pauseBetweenVolumeRequests();
-  if (target === level) return;
   await writeVolume(
     preferences,
-    formatSetVolumeCommand(target, Math.max(level, preferences.maxSetVolume)),
+    formatSetVolumeCommand(target, preferences.maxSetVolume),
   );
 }
 

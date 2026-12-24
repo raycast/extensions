@@ -3,6 +3,7 @@ import {
   DENON_COMMANDS,
   DenonCommand,
   DenonStatus,
+  formatSetVolumeCommand,
   parseMuteStatus,
   parsePowerStatus,
   parseVolumeStatus,
@@ -22,13 +23,30 @@ export async function sendCommand(
   endpoint: DenonEndpoint,
   command: DenonCommand,
 ): Promise<void> {
+  await sendAction(endpoint, { action: command });
+}
+
+type ActionRequest =
+  | { action: DenonCommand }
+  | { queries: [typeof DENON_COMMANDS.queryVolume]; decreaseBy: number };
+
+export async function decreaseVolume(endpoint: DenonEndpoint, count: number) {
+  if (!Number.isSafeInteger(count) || count < 1)
+    throw new Error("Invalid volume decrease");
+  await sendAction(endpoint, {
+    queries: [DENON_COMMANDS.queryVolume],
+    decreaseBy: count,
+  });
+}
+
+async function sendAction(endpoint: DenonEndpoint, request: ActionRequest) {
   try {
-    await exchange(endpoint, { action: command });
+    await exchange(endpoint, request);
   } catch (error) {
     // A second volume step would be unsafe after a possible write.
     if (!(error instanceof RefusedBeforeWrite)) throw error;
     await delay(RETRY_DELAY_MS);
-    await exchange(endpoint, { action: command });
+    await exchange(endpoint, request);
   }
 }
 
@@ -98,7 +116,7 @@ function responseMatchesCommand(response: string, command: DenonCommand) {
 
 function exchange(
   endpoint: DenonEndpoint,
-  request: { action: DenonCommand } | { queries: DenonCommand[] },
+  request: ActionRequest | { queries: DenonCommand[] },
 ): Promise<string[]> {
   return new Promise((resolve, reject) => {
     const responses: string[] = [];
@@ -154,6 +172,22 @@ function exchange(
       const lines = buffer.split(/\r\n?|\n/);
       buffer = lines.pop() ?? "";
       const current = request.queries[responses.length];
+      if ("decreaseBy" in request) {
+        // Use the newest valid level and write on this connection, with no
+        // reconnect delay in which another remote could lower the volume.
+        const level = lines
+          .reverse()
+          .map(parseVolumeStatus)
+          .find((value) => value !== null);
+        if (level === undefined) return;
+        closing = true;
+        if (level === 0) socket.end();
+        else {
+          const target = Math.max(0, level - request.decreaseBy);
+          socket.end(withCarriageReturn(formatSetVolumeCommand(target, level)));
+        }
+        return;
+      }
       const reply = lines.find((line) => responseMatchesCommand(line, current));
       if (reply === undefined) return;
 

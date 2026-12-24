@@ -107,8 +107,8 @@ function parseStepCount(count: string): number {
 }
 
 export function parseVolumeSteps(direction: 1 | -1, input?: string): number {
-  if (!input?.trim()) return direction;
-  return direction * parseStepCount(input);
+  const count = input?.trim();
+  return count ? direction * parseStepCount(count) : direction;
 }
 
 // Receiver actions use signed numbers for steps and MV commands for exact levels.
