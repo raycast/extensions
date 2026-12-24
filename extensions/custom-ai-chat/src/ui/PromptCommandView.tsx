@@ -17,7 +17,6 @@ import { loadModelCatalog } from "../config/providers";
 import { isAbortError } from "../lib/chat-completions";
 import { replaceSelectedText, SELECT_TEXT_HINT, SELECT_TEXT_TITLE } from "../lib/command-in-place";
 import { generateCommandText } from "../lib/command-run";
-import { getErrorMessage } from "../lib/guards";
 import { loadCommands } from "../storage/commands";
 
 interface CaptureState {
@@ -169,11 +168,7 @@ export function PromptCommandView({
         successTitle: replaceSuccessTitle,
       });
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could not replace selected text",
-        message: getErrorMessage(error),
-      });
+      await showFailureToast(error, { title: "Could not replace selected text" });
     }
   }, [answer, capture, replaceSuccessTitle]);
 
