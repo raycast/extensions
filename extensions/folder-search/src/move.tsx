@@ -1,6 +1,12 @@
 import {
   Action,
   ActionPanel,
+  Alert,
+  confirmAlert,
+  getSelectedFinderItems,
+  showToast,
+  Toast,
+  trash,
   Icon,
   List,
   closeMainWindow,
@@ -15,10 +21,28 @@ import { folderName, log } from "./utils";
 import { SpotlightSearchResult, SpotlightSearchPreferences } from "./types";
 import { useFolderSearch } from "./hooks/useFolderSearch";
 import { moveFinderItems } from "./moveUtils";
+import { createTrashFinderSelection } from "./trashFinderSelection";
 import { FolderListSection, Directory } from "./components";
 import path from "path";
+import { realpath } from "node:fs/promises";
 import { userInfo } from "os";
 import { showFailureToast } from "@raycast/utils";
+
+const trashFinderSelection = createTrashFinderSelection({
+  getSelection: getSelectedFinderItems,
+  confirm: (paths) =>
+    confirmAlert({
+      title: "Move Finder Selection to Trash",
+      message:
+        paths.length === 1
+          ? `Move "${path.basename(paths[0])}" to the Trash?`
+          : `Move ${paths.length} selected Finder items to the Trash?`,
+      icon: Icon.Trash,
+      primaryAction: { title: "Move to Trash", style: Alert.ActionStyle.Destructive },
+    }),
+  trash: (source) => trash(source),
+  resolvePath: realpath,
+});
 
 function Command(props: LaunchProps) {
   const {
@@ -126,6 +150,44 @@ function Command(props: LaunchProps) {
             icon={Icon.ArrowDown}
             shortcut={{ modifiers: ["cmd", "opt"], key: "arrowDown" }}
             target={<Directory path={result.path} />}
+          />
+        </ActionPanel.Section>
+        <ActionPanel.Section>
+          <Action
+            title="Move Finder Selection to Trash"
+            style={Action.Style.Destructive}
+            icon={Icon.Trash}
+            shortcut={{ modifiers: ["ctrl"], key: "x" }}
+            onAction={async () => {
+              try {
+                const outcome = await trashFinderSelection(result.path);
+                if (outcome.kind === "empty") {
+                  await showToast({
+                    style: Toast.Style.Failure,
+                    title: "No items selected",
+                    message: "Select files in Finder first",
+                  });
+                } else if (outcome.kind === "protected") {
+                  await showToast({
+                    style: Toast.Style.Failure,
+                    title: "Cannot safely trash the selection",
+                    message: "The selected folder could contain the destination, or a path could not be verified.",
+                  });
+                } else if (outcome.kind === "done") {
+                  if (outcome.moved > 0) {
+                    await closeMainWindow();
+                    await popToRoot({ clearSearchBar: true });
+                  }
+                  await showToast({
+                    style: outcome.failed ? Toast.Style.Failure : Toast.Style.Success,
+                    title: outcome.failed ? "Some items could not be moved to Trash" : "Moved to Trash",
+                    message: `${outcome.moved} moved${outcome.failed ? `, ${outcome.failed} failed` : ""}`,
+                  });
+                }
+              } catch (error) {
+                await showFailureToast(error, { title: "Could not move Finder selection to Trash" });
+              }
+            }}
           />
         </ActionPanel.Section>
       </ActionPanel>

@@ -1,5 +1,9 @@
 # Folder Search Changelog
 
+## [Move Selection to Trash] - {PR_MERGE_DATE}
+
+- Move selected Finder items to the Trash from Move to a Folder after confirmation.
+
 ## [Exclude Folders per Search] - 2026-12-23
 
 - Use `-path:~/GitHub` to hide a folder and its subfolders for one search. Repeat the filter or quote paths with spaces.
