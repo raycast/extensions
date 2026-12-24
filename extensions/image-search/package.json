@@ -8,6 +8,10 @@
   "contributors": [
     "0xdhrv"
   ],
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
   "license": "MIT",
   "commands": [
     {

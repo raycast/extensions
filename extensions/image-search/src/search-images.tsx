@@ -136,7 +136,11 @@ export default function SearchImagesCommand() {
       return fetchSearchResults(apiKey, cxId, term, signal);
     },
     [query],
-    { abortable },
+    {
+      abortable,
+      // Keep retry in the grid so a toast cannot retry a different query.
+      onError: () => undefined,
+    },
   );
 
   const handleCopyImageToClipboard = useCallback(async (imageUrl: string) => {
@@ -165,13 +169,9 @@ export default function SearchImagesCommand() {
     }
   }, []);
 
-  if (query && error) {
+  if (query && error && !isLoading) {
     return (
-      <Grid
-        isLoading={isLoading}
-        onSearchTextChange={handleSearchTextChange}
-        searchBarPlaceholder="Search for images..."
-      >
+      <Grid onSearchTextChange={handleSearchTextChange} searchBarPlaceholder="Search for images...">
         <Grid.EmptyView
           icon={Icon.ExclamationMark}
           title="Couldn’t Search Images"
