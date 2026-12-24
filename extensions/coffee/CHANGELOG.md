@@ -1,6 +1,6 @@
 # Coffee Changelog
 
-## [Display sleep when locked] - {PR_MERGE_DATE}
+## [Display sleep when locked] - 2026-12-24
 
 - Add **Allow display sleep when locked** (macOS), which lets the display sleep while the screen is locked, after the delay set in System Settings > Lock Screen. It's also in the menu bar's **Options for Future Sessions**.
 
