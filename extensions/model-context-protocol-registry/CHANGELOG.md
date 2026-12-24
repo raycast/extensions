@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add battle.training MCP Server] - 2026-12-24
+
+- Add battle.training to the official registry: a tactical combat arena for AI coding agents. Read the controller API, write a JavaScript tank commander, upload it, enrol in a ladder or sponsored cup, and poll results and deterministic, verifiable replays to iterate. Hosted Streamable HTTP server at https://api.battle.training/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only tools need no account; create_account issues an account key that write tools take as a tool argument.
+
 ## [Add Pochi MCP Server] - 2026-12-24
 
 - Add Pochi to the official registry: schedule and publish social posts to Instagram, Threads, Facebook, YouTube and TikTok (TikTok as drafts), write captions and read post insights. Hosted Streamable HTTP server at https://pochi.icery.tw/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
