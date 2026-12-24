@@ -1,5 +1,9 @@
 # Agent Usage Changelog
 
+## [Fix OpenCode 2.x login detection] - {PR_MERGE_DATE}
+
+- Read logins from the database OpenCode 2.x stores them in, so Kimi, Synthetic, z.ai, MiniMax, DeepSeek, OpenRouter, and OpenCode Go keys are auto-detected again
+
 ## [Read Antigravity quota from `agy usage --json`] - 2026-12-24
 
 - Use the official `agy usage --json` CLI command when the local Antigravity server cannot be probed (such as recent Antigravity Desktop builds that do not expose a CLI CSRF flag), restoring the Gemini Models weekly and 5-hour limits without requiring a running `agy` CLI server

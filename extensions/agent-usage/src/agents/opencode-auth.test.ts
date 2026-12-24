@@ -1,0 +1,102 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import test, { type TestContext } from "node:test";
+
+import { readOpencodeAuthToken } from "./opencode-auth.ts";
+
+// Table definition from OpenCode 2.6.7
+const CREDENTIAL_TABLE = `CREATE TABLE credential (
+  id text PRIMARY KEY, integration_id text, label text NOT NULL, value text NOT NULL, connector_id text,
+  method_id text, active integer, time_created integer NOT NULL, time_updated integer NOT NULL
+);`;
+
+type Credential = { integration: string; key: string; active: number | null; created: number };
+
+function useOpencodeDir(
+  t: TestContext,
+  options: { authJson?: Record<string, string>; credentials?: Credential[]; running?: boolean },
+) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "opencode-auth-"));
+  const previous = process.env.TEST_OPENCODE_AUTH_PATH;
+  process.env.TEST_OPENCODE_AUTH_PATH = path.join(dir, "auth.json");
+  t.after(() => {
+    if (previous === undefined) delete process.env.TEST_OPENCODE_AUTH_PATH;
+    else process.env.TEST_OPENCODE_AUTH_PATH = previous;
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  if (options.authJson) {
+    const entries = Object.entries(options.authJson).map(([id, key]) => [id, { type: "api", key }]);
+    fs.writeFileSync(path.join(dir, "auth.json"), JSON.stringify(Object.fromEntries(entries)));
+  }
+
+  const database = new DatabaseSync(path.join(dir, "opencode.db"));
+  database.exec("PRAGMA journal_mode = WAL;");
+  if (options.credentials) {
+    database.exec(CREDENTIAL_TABLE);
+    const insert = database.prepare("INSERT INTO credential VALUES (?, ?, 'API key', ?, NULL, NULL, ?, ?, ?)");
+    options.credentials.forEach(({ integration, key, active, created }, index) =>
+      insert.run(`cred_${index}`, integration, JSON.stringify({ type: "key", key }), active, created, created),
+    );
+  }
+  // SQLite removes the -wal file when the last connection closes, as when OpenCode quits.
+  if (options.running) t.after(() => database.close());
+  else database.close();
+}
+
+test("reads a key saved by OpenCode 2.x when there is no auth.json", (t) => {
+  useOpencodeDir(t, { credentials: [{ integration: "synthetic", key: "syn-key", active: 1, created: 1 }] });
+  assert.equal(readOpencodeAuthToken("synthetic"), "syn-key");
+  assert.equal(readOpencodeAuthToken("deepseek"), null);
+});
+
+test("reads the database while OpenCode has it open", (t) => {
+  useOpencodeDir(t, {
+    running: true,
+    credentials: [{ integration: "synthetic", key: "syn-key", active: 1, created: 1 }],
+  });
+  assert.equal(readOpencodeAuthToken("synthetic"), "syn-key");
+});
+
+test("finds Kimi under its OpenCode 2.x name and under the name imported from auth.json", (t) => {
+  const imported = { integration: "kimi-for-coding", key: "sk-kimi-old", active: null, created: 1 };
+  useOpencodeDir(t, { credentials: [imported] });
+  assert.equal(readOpencodeAuthToken("kimi-for-coding"), "sk-kimi-old");
+
+  useOpencodeDir(t, {
+    credentials: [imported, { integration: "kimi-code-plan-cn", key: "sk-kimi-new", active: 1, created: 2 }],
+  });
+  assert.equal(readOpencodeAuthToken("kimi-for-coding"), "sk-kimi-new");
+});
+
+test("uses the credential selected in OpenCode, or the newest one when none is marked", (t) => {
+  useOpencodeDir(t, {
+    credentials: [
+      { integration: "synthetic", key: "selected", active: 1, created: 1 },
+      { integration: "synthetic", key: "newer", active: 0, created: 2 },
+      { integration: "deepseek", key: "older", active: null, created: 1 },
+      { integration: "deepseek", key: "newest", active: null, created: 2 },
+    ],
+  });
+  assert.equal(readOpencodeAuthToken("synthetic"), "selected");
+  assert.equal(readOpencodeAuthToken("deepseek"), "newest");
+});
+
+test("prefers the database over an outdated auth.json", (t) => {
+  useOpencodeDir(t, {
+    authJson: { synthetic: "outdated" },
+    credentials: [{ integration: "synthetic", key: "current", active: 1, created: 1 }],
+  });
+  assert.equal(readOpencodeAuthToken("synthetic"), "current");
+});
+
+test("still reads auth.json for OpenCode 1.x, whose credential table is missing or empty", (t) => {
+  useOpencodeDir(t, { authJson: { synthetic: "v1-key" } });
+  assert.equal(readOpencodeAuthToken("synthetic"), "v1-key");
+
+  useOpencodeDir(t, { authJson: { synthetic: "v1-key" }, credentials: [] });
+  assert.equal(readOpencodeAuthToken("synthetic"), "v1-key");
+});

@@ -82,7 +82,7 @@ visible.
 **Legend:**
 
 - **Manual Key** — Enter API key/token directly in Raycast extension preferences
-- **OpenCode** — Auto-detected from `~/.local/share/opencode/auth.json`
+- **OpenCode** — Auto-detected from `~/.local/share/opencode/opencode.db` (OpenCode 2.x) or `auth.json` in the same folder (1.x)
 - **Env Var** — Auto-detected from shell environment variables
 - **Multi-Account** — One row per account: auto-discovered from local logins and extra home directories, plus named accounts added via the "Manage Accounts" action (⌘M) where the provider takes a manual key
 
@@ -141,7 +141,7 @@ The indicator appears in:
 - **List View** — Green bolt icon in the accessory area with tooltip "Currently used in OpenCode"
 - **Menu Bar** — ⚡ prefix before the account name
 
-This works by comparing your stored account tokens with the keys configured in `~/.local/share/opencode/auth.json`.
+This works by comparing your stored account tokens with the keys stored by OpenCode in `~/.local/share/opencode`.
 
 ### Copilot Token
 

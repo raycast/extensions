@@ -1081,7 +1081,7 @@
       "name": "kimiAuthToken",
       "type": "password",
       "title": "Kimi Authorization Token (Optional)",
-      "description": "Auto-detected from OpenCode login (kimi-for-coding). Fallback: paste the Authorization header value from https://www.kimi.com/code/console DevTools. Format: 'Bearer eyJ...' or just 'eyJ...'",
+      "description": "Auto-detected from OpenCode login (Kimi For Coding). Fallback: paste a Kimi Code API key (sk-kimi-...) from https://www.kimi.com/code/console.",
       "required": false
     },
     {
