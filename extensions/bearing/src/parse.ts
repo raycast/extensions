@@ -13,10 +13,16 @@ export type Parsed = {
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 // Words right before a date that mean nothing without it: "essay due by", "report on the". They go only when the date does.
-const LEAD = /(?:\s(?:due|by|on|before|until|till|for|at|@))*(?:\s(?:due|by|on|before|until|till|for)\s+the)?\s*$/i;
+// The "by" of "stop by" or "drop by" belongs to the task and stays.
+const VISIT = String.raw`\b(?:stop|drop|swing|pop|pass|com)(?:e|s|es|p?ing|ped)?`;
+const BY = String.raw`(?<!${VISIT})\sby`;
+const LEAD = new RegExp(
+  String.raw`(?:${BY}|\s(?:due|on|before|until|till|for|at|@))*(?:(?:${BY}|\s(?:due|on|before|until|till|for)|(?<=${VISIT}\sby))\s+the)?\s*$`,
+  "i",
+);
 // A real repeat ("every Monday", "gym daily at 6"), not "every slide" or "weekly report".
 const REPEAT =
-  /\bevery\s+(?:(?:other|second|\d+(?:st|nd|rd|th)?)\s+)?(?:(?:day|weekday|week|month|year|morning|afternoon|evening|night|hour)s?|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:rs(?:day)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)\b|\brepeat(?:s|ing)?\s+(?:daily|weekly|monthly|yearly)\b|\b(?:daily|weekly|monthly|yearly|weekdays)(?=\s*(?:(?:at|on)\s.*|\d.*)?$)/i;
+  /\bevery\s+(?:(?:other|single|first|second|third|fourth|last|next|two|three|four|\d+(?:st|nd|rd|th)?)\s+)*(?:(?:day|weekday|weekend|week|month|year|morning|afternoon|evening|night|hour)s?|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:rs(?:day)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)\b|\brepeat(?:s|ing)?\s+(?:daily|weekly|monthly|yearly)\b|\b(?:daily|weekly|monthly|yearly|weekdays)(?=[\s,]*(?:(?:at|on)\s.*|\d.*)?$)/i;
 // Month and day names that are also ordinary words. They count as dates only after a word like "on" or "due".
 const VAGUE = /^(may|march|sun|sat|wed|mon|second|now|today's)$/i;
 
@@ -107,7 +113,10 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
       [/\s(?:tmrw|tmr|tmw|2moro)(?=[\s,.;!?])/i, () => plus(1)],
       [
         // Only as a date: "due the 5th at 9am", not "the 2nd draft" or "the 15th of June", which chrono reads.
-        /\s(?:on|due|by|before|until|till)\s+the\s+(3[01]|[12]\d|[1-9])(?:st|nd|rd|th)(?=\s*(?:$|[,.;!?#@]|(?:at|by|for|in|with|from|before|after|and)\s|\d{1,2}(?::\d\d|\s*[ap]m)|noon\b))/i,
+        new RegExp(
+          String.raw`(?:\s(?:on|due|before|until|till)|${BY}|(?<=${VISIT}\sby))\s+the\s+(3[01]|[12]\d|[1-9])(?:st|nd|rd|th)(?=\s*(?:$|[,.;!?#@]|(?:at|by|for|in|with|from|before|after|and)\s|\d{1,2}(?::\d\d|\s*[ap]m)|noon\b))`,
+          "i",
+        ),
         (m) => nth(Number(m[1])),
       ],
     ];
