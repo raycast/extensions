@@ -12,7 +12,7 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   APP_STORE_URL,
   createIphoneScriptLink,
@@ -76,6 +76,7 @@ export default function SendScriptCommand() {
   const [script, setScript] = useState("");
   const [wpm, setWpm] = useState<string>(prefs.defaultWpm || "150");
   const [sourceNote, setSourceNote] = useState("Paste a script or select text before opening this command.");
+  const sendingQrRef = useRef(false);
 
   const { isLoading } = usePromise(readInitialScript, [], {
     onData: (found) => {
@@ -111,10 +112,12 @@ export default function SendScriptCommand() {
   }
 
   async function handleSendIphoneQr() {
+    if (sendingQrRef.current) return;
     if (!script.trim()) {
       await showToast({ style: Toast.Style.Failure, title: "Enter or paste a script first" });
       return;
     }
+    sendingQrRef.current = true;
     const toast = await showToast({ style: Toast.Style.Animated, title: "Creating iPhone QR code..." });
     try {
       const result = await createIphoneScriptLink(script, title);
@@ -123,6 +126,8 @@ export default function SendScriptCommand() {
       push(<IphoneQrDetail result={result} title={title} script={script} />);
     } catch (error) {
       await showFailureToast(error, { title: "Could not create iPhone link" });
+    } finally {
+      sendingQrRef.current = false;
     }
   }
 
