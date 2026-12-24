@@ -117,9 +117,22 @@ function CollectionForm(props: FormProps) {
     >
       <Form.Description title="Variant" text={graphRef} />
       {existing && <Form.Description title="Collection" text={collectionLabel(existing)} />}
-      {mode !== "describe" && <Form.TextField id="name" title="Name" defaultValue={existing?.name ?? ""} autoFocus />}
+      {mode !== "describe" && (
+        <Form.TextField
+          id="name"
+          title="Name"
+          placeholder="Enter a collection name"
+          defaultValue={existing?.name ?? ""}
+          autoFocus
+        />
+      )}
       {mode !== "rename" && (
-        <Form.TextArea id="description" title="Description" defaultValue={existing?.description ?? ""} />
+        <Form.TextArea
+          id="description"
+          title="Description"
+          placeholder="Describe this collection (optional)"
+          defaultValue={existing?.description ?? ""}
+        />
       )}
       {props.mode === "create" && props.canShare && (
         <Form.Checkbox

@@ -1,4 +1,4 @@
-import { Action, ActionPanel, confirmAlert, Detail, Icon, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Alert, confirmAlert, Detail, Icon, useNavigation } from "@raycast/api";
 import { codeBlock } from "./markdown";
 import { collectionLabel, type SavedOperation } from "./operation-collections";
 import { checkDraft, updateOperation, type OperationDraft } from "./save-operation";
@@ -45,7 +45,7 @@ export function ReviewChanges({ saved, draft, onUpdated }: Props) {
           destination +
           "\n\nThis replaces the entire document and variables without running the operation." +
           (saved.collection.isShared ? " Other collection members will see these changes." : ""),
-        primaryAction: { title: "Update Saved Operation" },
+        primaryAction: { title: "Update Saved Operation", style: Alert.ActionStyle.Destructive },
       });
       if (!confirmed) return;
       const updated = await updateOperation(saved, draft);
@@ -62,7 +62,12 @@ export function ReviewChanges({ saved, draft, onUpdated }: Props) {
       markdown={markdown}
       actions={
         <ActionPanel>
-          <Action title="Update Saved Operation" icon={Icon.SaveDocument} onAction={update} />
+          <Action
+            title="Update Saved Operation"
+            icon={Icon.SaveDocument}
+            style={Action.Style.Destructive}
+            onAction={update}
+          />
         </ActionPanel>
       }
     />

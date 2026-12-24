@@ -60,7 +60,13 @@ function RenameOperation({ graphRef, collection, operation, refresh }: Props) {
       }
     >
       <Form.Description title="Collection" text={collectionLabel(collection)} />
-      <Form.TextField id="name" title="Name" defaultValue={operation.name} autoFocus />
+      <Form.TextField
+        id="name"
+        title="Name"
+        placeholder="Enter a new operation name"
+        defaultValue={operation.name}
+        autoFocus
+      />
     </Form>
   );
 }

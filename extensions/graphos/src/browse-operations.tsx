@@ -58,7 +58,7 @@ export function BrowseOperations({
     return <List navigationTitle={navigationTitle} isLoading />;
   }
 
-  const target = { graphRef, endpoint: data.url ?? "", explorerUrl };
+  const target = { graphRef, endpoint: data.url ?? "", explorerUrl, onCollectionCreated: revalidate };
   const collections = data.operationCollections.toSorted((a, b) => Number(b.isFavorite) - Number(a.isFavorite));
   const actions = (
     <>

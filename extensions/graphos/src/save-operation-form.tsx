@@ -5,9 +5,9 @@ import { useGraphOSWrite } from "./use-graphos-write";
 import { checkDraft, saveOperation, type OperationDraft } from "./save-operation";
 import { usePlatformList } from "./use-platform-list";
 
-type Props = OperationDraft & { duplicateName?: string; onSaved?: () => void };
+type Props = OperationDraft & { duplicateName?: string; onSaved?: () => void; onCollectionCreated?: () => void };
 
-export function SaveOperationForm({ duplicateName, onSaved, ...draft }: Props) {
+export function SaveOperationForm({ duplicateName, onSaved, onCollectionCreated, ...draft }: Props) {
   const title = duplicateName ? "Duplicate Operation" : "Save as New Operation";
   const { data, errorView, isLoading, revalidate } = usePlatformList(
     fetchOperationCollections,
@@ -25,7 +25,10 @@ export function SaveOperationForm({ duplicateName, onSaved, ...draft }: Props) {
     <CreateCollectionAction
       graphRef={draft.graphRef}
       canShare={data.permissions.canShareCollectionInVariant}
-      refresh={revalidate}
+      refresh={() => {
+        revalidate();
+        onCollectionCreated?.();
+      }}
     />
   );
   if (!collections.length)

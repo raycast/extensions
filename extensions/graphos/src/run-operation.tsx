@@ -34,7 +34,7 @@ import { SaveOperationForm } from "./save-operation-form";
 import { ResponseView } from "./response-view";
 import { usePlatformList } from "./use-platform-list";
 
-export type RunTarget = { graphRef: string; endpoint: string; explorerUrl: string };
+export type RunTarget = { graphRef: string; endpoint: string; explorerUrl: string; onCollectionCreated?: () => void };
 
 type SavedOperationProps = {
   target: RunTarget;
@@ -64,6 +64,7 @@ export function SavedOperationForm({ target, collectionId, operationId, duplicat
         variables={data.currentOperationRevision.variables ?? ""}
         operationName=""
         duplicateName={data.name}
+        onCollectionCreated={target.onCollectionCreated}
         onSaved={onChange}
       />
     );
@@ -261,7 +262,7 @@ function RunForm({
             title="Save as New Operation"
             icon={Icon.SaveDocument}
             shortcut={Keyboard.Shortcut.Common.Save}
-            target={<SaveOperationForm {...draft} onSaved={onSaved} />}
+            target={<SaveOperationForm {...draft} onSaved={onSaved} onCollectionCreated={target.onCollectionCreated} />}
           />
           {savedOperation?.canEdit && (query !== revision?.body || variables !== (revision?.variables ?? "")) && (
             <Action.Push
