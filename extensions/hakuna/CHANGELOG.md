@@ -1,6 +1,6 @@
 # Hakuna Timer Changelog
 
-## [Widgets] - {PR_MERGE_DATE}
+## [Widgets] - 2026-12-24
 
 ### New Widgets
 
