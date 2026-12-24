@@ -2,13 +2,12 @@ import { Action, closeMainWindow, getPreferenceValues, Icon, popToRoot } from "@
 import { showFailureToast } from "@raycast/utils";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { SpotlightSearchPreferences } from "../types";
 import { openInCurrentFinderTab, openNewFinderTab } from "../utils";
 
 const run = promisify(execFile);
 
 export function OpenFolderActions({ path, onOpen }: { path: string; onOpen?: () => void }) {
-  const { openBehaviour } = getPreferenceValues<SpotlightSearchPreferences>();
+  const { openBehaviour } = getPreferenceValues<Preferences>();
   const actions = [
     {
       id: "system",

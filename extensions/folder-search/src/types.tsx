@@ -10,7 +10,6 @@ type SpotlightSearchPreferences = {
   searchScope: string;
   isShowingDetail: boolean;
   openFolderAfterMove: boolean;
-  openBehaviour: "system" | "newWindow" | "newTab" | "currentTab";
 };
 
 type FolderSearchPlugin = {
