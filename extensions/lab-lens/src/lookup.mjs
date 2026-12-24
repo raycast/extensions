@@ -50,7 +50,8 @@ function criticalCards(q) {
           " Notification example only. Check current local policy, specimen validity and previous results.",
       }));
   const test = query ? search(query, contextual) : null;
-  const inr = query.match(/^inr(?: (\d+(?:\.\d+)?))?$/);
+  if (test?.error) return [failure("Check result and unit", test.error)];
+  const inr = query.replace(/=/g, "").match(/^inr(?: (\d+(?:\.\d+)?))?$/);
   const value = inr ? (inr[1] ? +inr[1] : undefined) : test?.value;
   const key = inr ? "INR" : test?.items.length === 1 ? test.items[0].id : null;
   const matching = limits.filter((t) => !query || t.id === key);
@@ -64,7 +65,7 @@ function criticalCards(q) {
   const menu = query
     ? []
     : ["child", "pregnancy"].map((k) => ({
-        title: k === "child" ? "Paediatric limits" : "Pregnancy limits",
+        title: k === "child" ? "Pediatric limits" : "Pregnancy limits",
         query: "critical " + k,
         detail: "North West London Pathology · Reference only",
       }));
@@ -133,7 +134,7 @@ function splitNames(q) {
   return pieces;
 }
 const modifier =
-  /\b(?:male|female|m|f|child|paeds|pediatric|paediatric|infant|newborn|baby|neonate|pregnant|pregnancy|trimester(?: [123])?|t[123]|\d+\s*(?:years?|yrs?|y|months?|mos?|weeks?|wks?|days?|d))\b/g;
+  /\b(?:male|female|m|f|child|paeds|pediatric|paediatric|infant|newborn|baby|neonate|pregnant|pregnancy(?!\s+test\b)|trimester(?: [123])?|t[123]|\d+\s*(?:years?|yrs?|y|months?|mos?|weeks?|wks?|days?|d))\b/g;
 function batch(parts, policy) {
   if (
     parts.some((x) =>
@@ -149,7 +150,17 @@ function batch(parts, policy) {
     )
   )
     return [failure("Check age", "Supported ages are up to 120 years.")];
-  const found = parts.flatMap((s) => s.match(modifier) || []);
+  const gestationalWeek = /\b\d+\s*(?:weeks?|wks?)\b/;
+  const entries = parts.map((part) => {
+    const gestationalContext =
+      /\b(?:hcg|bhcg|pregnant|pregnancy|trimester|t[123])\b/.test(part) &&
+      !/\burine hcg\b/.test(part);
+    const week = gestationalContext
+      ? part.match(gestationalWeek)?.[0]
+      : undefined;
+    return { text: week ? part.replace(gestationalWeek, " ") : part, week };
+  });
+  const found = entries.flatMap(({ text }) => text.match(modifier) || []);
   const sexes = new Set(
     found.filter((x) => /^(?:male|female|m|f)$/.test(x)).map((x) => x[0]),
   );
@@ -171,11 +182,19 @@ function batch(parts, policy) {
         "Use a whole number of years, months, weeks or days.",
       ),
     ];
-  return parts.flatMap((part) => {
+  return entries.flatMap(({ text: part, week }) => {
     const query = part.replace(modifier, " ").trim().replace(/\s+/g, " ");
     const qual = resolveQual(query);
     if (qual?.state) return qualCards(qual);
-    const input = (query + " " + shared).trim();
+    const modifiers = week
+      ? [
+          ...sexes,
+          ...context.filter(
+            (x) => !/^\d+\s*(?:years?|yrs?|y)$/.test(x) || parseInt(x, 10) < 18,
+          ),
+        ].join(" ")
+      : shared;
+    const input = [query, week, modifiers].filter(Boolean).join(" ");
     const special = specialist(input);
     if (special) {
       if (!special.rows)
@@ -201,7 +220,7 @@ function batch(parts, policy) {
         failure(
           query,
           result.error ||
-            "Enter one recognised test followed by a value and optional unit.",
+            "Enter one recognized test followed by a value and optional unit.",
         ),
       ];
     const l = result.items[0];
@@ -251,7 +270,8 @@ export function lookupLab(input, policy = "both") {
     ["hep b", "hepatitis b", "hbv", "hep c", "hepatitis c", "hcv", "ebv"].some(
       (k) => q === k || q.startsWith(k + " "),
     ) &&
-    !resolveQual(q)
+    !resolveQual(q) &&
+    splitNames(q).length === 1
   ) {
     const prefix = q.startsWith("ebv")
       ? "EBV"

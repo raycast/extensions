@@ -2,7 +2,13 @@ export function normalise(input) {
   return input
     .replace(/<=/g, "≤")
     .replace(/>=/g, "≥")
-    .replace(/[ \t]*[:=][ \t]*/g, " ")
+    .replace(/\bfree[ \t]+t3\b/gi, "ft3")
+    .replace(/\b(?:urine[ \t]+)?pregnancy[ \t]+test\b/gi, "upt")
+    .replace(/[ \t]*[:=][ \t]*/g, (separator, offset, text) =>
+      /^[+-]?(?:\d|\.\d)/.test(text.slice(offset + separator.length))
+        ? " ="
+        : " ",
+    )
     .replace(/([<>≤≥])\s+(?=[+-]?[\d.])/g, "$1")
     .replace(/([a-z0-9])([<>≤≥])/gi, "$1 $2")
     .replace(/\b(\d+)\s+(?:years?|yrs?|y)\b/gi, "$1y");

@@ -48,8 +48,8 @@ const topics = [
     "Sickle solubility screen",
     "sickle screen|sickledex|sickle cell screen",
     "sickle",
-    "A reactive screen cannot distinguish sickle trait from sickle cell disease. Review confirmatory haemoglobin analysis.",
-    "No sickling haemoglobin detected by this screen. Check test limitations and any recent transfusion.",
+    "A reactive screen cannot distinguish sickle trait from sickle cell disease. Review confirmatory hemoglobin analysis.",
+    "No sickling hemoglobin detected by this screen. Check test limitations and any recent transfusion.",
   ],
   [
     "Chlamydia NAAT",
@@ -239,7 +239,7 @@ const topics = [
     "C. difficile toxin",
     "c diff toxin|cdiff toxin|c difficile toxin",
     "c5",
-    "Free toxin detected. Interpret with diarrhoea and the laboratory testing algorithm.",
+    "Free toxin detected. Interpret with diarrhea and the laboratory testing algorithm.",
     "No toxin detected in this sample. Check the organism screen and laboratory interpretation.",
   ],
   [

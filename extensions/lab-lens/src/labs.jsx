@@ -68,7 +68,7 @@ export default function LabResults({ launchContext, arguments: args }) {
     ? [{ title: panelTitles.get(panel), items: matched, notes: [] }]
     : sections(matched, notes);
   const direct = [
-    ["child", "Paediatric References", Object.keys(children).length + " tests"],
+    ["child", "Pediatric References", Object.keys(children).length + " tests"],
     [
       "pregnancy",
       "Pregnancy References",
@@ -99,7 +99,6 @@ export default function LabResults({ launchContext, arguments: args }) {
   return (
     <List
       filtering={false}
-      navigationTitle="Lab Results"
       searchText={text}
       onSearchTextChange={set}
       searchBarPlaceholder="Try hb=100 mcv=80, na 140, fbc or ana positive"
@@ -182,7 +181,7 @@ export default function LabResults({ launchContext, arguments: args }) {
         </List.Section>
       )}
       {!q && favourites.length > 0 && (
-        <List.Section title="Favourites">
+        <List.Section title="Favorites">
           {favourites.map((p) => jump(p.k, p.id, p.title))}
         </List.Section>
       )}
@@ -390,7 +389,7 @@ export default function LabResults({ launchContext, arguments: args }) {
                       )}
                       {children[l.id] && (
                         <Action
-                          title="Show Paediatric Ranges"
+                          title="Show Pediatric Ranges"
                           onAction={() => set(l.id + " child")}
                         />
                       )}

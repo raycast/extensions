@@ -699,7 +699,7 @@ const pregnancyChem = {
 export const children = {},
   pregnancy = {
     Hb: {
-      source: "Wishaw · Anaemia thresholds (2023)",
+      source: "Wishaw · Anemia thresholds (2023)",
       url: pregnancyUrl,
       unit: "g/L",
       rows: [
@@ -734,7 +734,7 @@ children.Retic = {
 for (const [id, entry] of Object.entries(childChem))
   children[id] = {
     ...entry,
-    source: "Maidstone & Tunbridge Wells · Paediatrics",
+    source: "Maidstone & Tunbridge Wells · Pediatrics",
     url: "https://www.mtw.nhs.uk/wp-content/uploads/2025/07/Biochemistry-Paediatric-Reference-Ranges.pdf",
   };
 for (const [id, entry] of Object.entries(pregnancyChem))

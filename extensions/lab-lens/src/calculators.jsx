@@ -46,7 +46,6 @@ export default function Calculators({ arguments: args, launchContext }) {
   return (
     <List
       filtering={false}
-      navigationTitle="Clinical Calculators"
       searchText={text}
       onSearchTextChange={set}
       searchBarPlaceholder="Try bmi 80kg 180cm, egfr 60 m 90 or wells pe"
@@ -57,7 +56,7 @@ export default function Calculators({ arguments: args, launchContext }) {
         actions={<ActionPanel>{settings}</ActionPanel>}
       />
       {!q && favourites.length > 0 && (
-        <List.Section title="Favourites">
+        <List.Section title="Favorites">
           {favourites
             .filter((p) => calculators.some((c) => c.id === p.id))
             .map((p) => jump(p.k, p.id, p.title))}

@@ -75,7 +75,7 @@ export function useFavourites(category, set) {
       <ActionPanel.Section>
         {id && (
           <Action
-            title={pinned ? "Remove From Favourites" : "Add to Favourites"}
+            title={pinned ? "Remove From Favorites" : "Add to Favorites"}
             icon={Icon.Star}
             shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
             onAction={async () => {

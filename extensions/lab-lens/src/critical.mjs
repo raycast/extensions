@@ -33,7 +33,7 @@ add(
   "mmol/L",
   2.5,
   6.5,
-  "Non-haemolysed samples. The policy specifies a separate low limit below 2.0 for known dialysis patients.",
+  "Non-hemolyzed samples. The policy specifies a separate low limit below 2.0 for known dialysis patients.",
 );
 add(
   "Urea",
@@ -71,7 +71,7 @@ add(
   "µmol/L",
   null,
   100,
-  "Non-haemolysed sample no more than four hours old.",
+  "Non-hemolyzed sample no more than four hours old.",
 );
 add("ALT AST", "IU/L", null, 600);
 add("CK", "IU/L", null, 5000);

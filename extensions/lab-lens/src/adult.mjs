@@ -42,7 +42,12 @@ export const contextual = [
       [70, 79, 6.5],
     ],
   ],
-  ["INR", "ratio", ["international normalised ratio"], []],
+  [
+    "INR",
+    "ratio",
+    ["international normalised ratio", "international normalized ratio"],
+    [],
+  ],
 ].map(([id, unit, aliases, bands]) => ({
   id,
   unit,

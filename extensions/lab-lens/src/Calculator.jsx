@@ -15,7 +15,7 @@ export function Result({ calc: c, values }) {
     lines,
     "### Method",
     c.formula,
-    "Method source · " + new URL(c.url).hostname,
+    "Method source · " + new URL(c.url).hostname.replace(/^www\./i, ""),
     "---",
     "*" + calculatorDisclaimer + "*",
   ].join("\n\n");

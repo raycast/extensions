@@ -96,10 +96,10 @@ const wirral = source(
   "https://www.wuth.nhs.uk/media/33449/clinical-biochemistry-handbook-2025v24.pdf#page=58",
 );
 wirral("vpH", "Venous pH", "pH", [7.32, 7.43], null, "vbg ph", [
-  ["Paediatric", "7.31–7.41"],
+  ["Pediatric", "7.31–7.41"],
 ]);
 wirral("vHCO3", "Venous bicarbonate", "mmol/L", [22, 29], null, "vbg hco3", [
-  ["Paediatric", "19–28"],
+  ["Pediatric", "19–28"],
 ]);
 wirral("vBE", "Venous base excess", "mmol/L", [-3, 3], null, "vbg be");
 const lipid = source(
@@ -416,13 +416,13 @@ for (const [id, ...bands] of [
   };
 }
 children.CK = {
-  source: "South West London Pathology · Paediatric",
+  source: "South West London Pathology · Pediatric",
   url: swurl + "#page=57",
   unit: "U/L",
   rows: [["1–13 years", "15–130"]],
 };
 children.AST = {
-  source: "North Bristol · Paediatrics",
+  source: "North Bristol · Pediatrics",
   url: "https://www.nbt.nhs.uk/sites/default/files/Paediatric%20reference%20ranges%20-%20Biochemistry.pdf",
   unit: "IU/L",
   rows: [
@@ -467,7 +467,7 @@ for (const [id, path, unit, range] of [
   ["ALT", "alt", "IU/L", "10–35"],
 ]) {
   children[id] = {
-    source: "Oxford University Hospitals · Paediatric plasma",
+    source: "Oxford University Hospitals · Pediatric plasma",
     unit,
     url:
       "https://www.ouh.nhs.uk/biochemistry/tests/tests-catalogue/" + path + "/",
@@ -726,7 +726,7 @@ childTable(
 );
 const mft =
   "https://mft.nhs.uk/app/uploads/2023/08/Paediatric-Biochemistry-User-Guide-May-2022-v1.1.pdf#page=22";
-childTable("Urate", "Manchester NHS · Paediatric", mft, "µmol/L", [
+childTable("Urate", "Manchester NHS · Pediatric", mft, "µmol/L", [
   ["0–14 days", "158–748"],
   ["15 days–<1 year", "88–370"],
   ["1–<12 years", "100–282"],

@@ -293,7 +293,7 @@ for (const hospital of [true, false]) {
         s < 90 || d <= 60,
         hospital && u > 7,
       ].filter(Boolean).length,
-    "Adult community-acquired pneumonia only. Use alongside clinical judgement.",
+    "Adult community-acquired pneumonia only. Use alongside clinical judgment.",
     0,
   );
 }
@@ -303,7 +303,7 @@ const pe = [
   "Pulse >100/min",
   "Immobile >3 days or surgery in past 4 weeks",
   "Previous DVT or PE",
-  "Haemoptysis",
+  "Hemoptysis",
   "Cancer treated within 6 months, active treatment or palliation",
 ];
 const points = [3, 3, 1.5, 1.5, 1.5, 1, 1];

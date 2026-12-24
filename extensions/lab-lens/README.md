@@ -2,15 +2,13 @@
 
 Look up UK laboratory reference intervals and compare fictional results directly in Raycast for macOS. The extension works offline and has two commands, **Search Lab Results** and **Clinical Calculators**.
 
-**Educational preview.** The catalogue has not had independent clinical review. Do not use for patient care, triage, diagnosis or treatment. Use fictional examples only.
+**Educational preview.** The catalog has not had independent clinical review. Do not use for patient care, triage, diagnosis or treatment. Use fictional examples only.
 
 ## Getting started
 
-Open **Search Lab Results** in Raycast. Try `hb=100 mcv=80`, `crp <5` or `na 140`. Set a hotkey or alias for quick access. Add **Adult Lab Ranges** from Manage Widgets. It opens with **Full Blood Count** by default. Choose a renal, liver or thyroid panel in Widget Settings.
+Open **Search Lab Results** in Raycast. Try `hb=100 mcv=80`, `crp <5` or `na 140`. Set a hotkey or alias for quick access. Add **Adult Lab Ranges** from Manage Widgets and choose Full Blood Count (the default), Renal Profile, Liver Profile or Thyroid Profile.
 
-For local development, run `npm ci` and `npm run dev`.
-
-Select **Next page** on longer panels or select a test to open its details.
+Select **Next page** to see the rest of a long panel. Select a test to open its details.
 
 ## Quick input
 
@@ -34,7 +32,7 @@ The creatinine eGFR preference defaults to CKD-EPI 2009 without an ethnicity adj
 
 Browse by clinical group, starting with Full Blood Count, Urea & Electrolytes and Liver Function Tests. Type `panels` for the panel index, or search for a full panel name or abbreviation. Entered batches retain their original order.
 
-The local study catalogue contains 210 adult comparisons, 55 context-specific entries and 41 qualitative tests. Paediatric tables contain 536 rows covering 97 tests. Pregnancy references contain 109 rows covering 39 tests. These counts include different specimens and assay methods. Pregnancy data include historical teaching tables and anaemia thresholds. Specialist coverage is incomplete and source intervals vary.
+The local study catalog contains 210 adult comparisons, 55 context-specific entries and 41 qualitative tests. Pediatric tables contain 536 rows covering 97 tests. Pregnancy references contain 109 rows covering 39 tests. These counts include different specimens and assay methods. Pregnancy data include historical teaching tables and anaemia thresholds. Specialist coverage is incomplete and source intervals vary.
 
 - Type **qualitative**, **critical**, **panels**, **child** or **pregnancy** to browse. Try **fbc 5y**, **lipids**, **amino acids** or **csf**.
 - Test name, sex and value can be entered in any order. **hb m 100**, **hb 100 m** and **100 m hb** give the same comparison. Keep a multiword test name together. A bare number is a result. Use y, mo, wk or d for ages and t1, t2 or t3 for trimesters. The letter m alone means male.
@@ -59,7 +57,7 @@ Try **crp <5**, **mcv >100**, **hb ≤75 g/L** or **k >=6.5**. Use <, >, ≤, �
 
 ### Reporting thresholds
 
-Use **critical** to browse, **critical hb 74** or **critical na 125** to compare one adult result, and **critical child** or **critical pregnancy** for reference-only specialist limits. There are 23 adult test entries and 10 specialist rules. These are selected examples from South Tees haematology and North West London Pathology daytime chemistry. Each is a local communication policy with exceptions. Check the original report, local policy and clinical context. An unmatched cutoff never establishes safety. By default single and batch results show red Critical high or Critical low for numerical matches to South Tees new findings or NWL daytime chemistry v2.9 (November 2026), independent of the laboratory supplying the ordinary range. Preferences → Adult notification examples allows either source alone or Off. Assume adult non-antenatal community samples, first findings, no known diabetes or dialysis and valid specimens for these examples. Lab Results cannot verify those assumptions. Inspect the reference for exceptions. Other hospitals, inpatients and out-of-hours policies can differ. Paediatric and pregnancy limits remain reference only. No emergency alerting or clinical triage is performed.
+Use **critical** to browse, **critical hb 74** or **critical na 125** to compare one adult result, and **critical child** or **critical pregnancy** for reference-only specialist limits. There are 23 adult test entries and 10 specialist rules. These are selected examples from South Tees haematology and North West London Pathology daytime chemistry. Each is a local communication policy with exceptions. Check the original report, local policy and clinical context. An unmatched cutoff never establishes safety. By default single and batch results show red Critical high or Critical low for numerical matches to South Tees new findings or NWL daytime chemistry v2.9 (November 2026), independent of the laboratory supplying the ordinary range. Preferences → Adult notification examples allows either source alone or Off. Assume adult non-antenatal community samples, first findings, no known diabetes or dialysis and valid specimens for these examples. Lab Results cannot verify those assumptions. Inspect the reference for exceptions. Other hospitals, inpatients and out-of-hours policies can differ. Pediatric and pregnancy limits remain reference only. No emergency alerting or clinical triage is performed.
 
 ## Privacy
 

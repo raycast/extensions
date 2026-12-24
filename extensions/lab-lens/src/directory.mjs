@@ -33,7 +33,7 @@ const definitions = [
   ],
   ["Lipid Profile", "TC HDL nonHDL LDL TG NFTG ApoA1 ApoB", "Cholesterol"],
   [
-    "Iron Studies & Haematinics",
+    "Iron Studies & Hematinics",
     "Ferr Fe Tf TSAT TIBC B12",
     "Folate|Active B12",
   ],
@@ -42,7 +42,7 @@ const definitions = [
   ["Venous Blood Gases & Lactate", "vpH vHCO3 vBE Lac", "", "VBG"],
   ["Co-oximetry", panels["co-oximetry"]],
   ["Pancreatic Enzymes", "Amy Lip"],
-  ["Haemolysis & Red Cell Studies", "Retic LDH Hp HbA2 HbF EPO"],
+  ["Hemolysis & Red Cell Studies", "Retic LDH Hp HbA2 HbF EPO"],
   [
     "Clotting Factors & Thrombophilia",
     "F2 F5 F7 F8 F9 F10 F11 F12 F13 PC PS FPS AT DRVVT DRVratio",
@@ -50,7 +50,7 @@ const definitions = [
   [
     "Reproductive Hormones",
     "A4",
-    "FSH|LH|Oestradiol|Progesterone|Prolactin|Testosterone|SHBG|Beta hCG|Anti-Müllerian hormone",
+    "FSH|LH|Estradiol|Progesterone|Prolactin|Testosterone|SHBG|Beta hCG|Anti-Müllerian hormone",
   ],
   [
     "Adrenal & Endocrine Tests",
@@ -58,7 +58,7 @@ const definitions = [
     "Cortisol|Morning cortisol assessment|17-hydroxyprogesterone|Aldosterone and renin",
   ],
   ["Gut Hormones", "Gastrin Glucagon NTensin PPan SST VIP CgA CgB"],
-  ["Tumour Markers", "AFP CA125 CA153 CA199 CEA B2M", "PSA"],
+  ["Tumor Markers", "AFP CA125 CA153 CA199 CEA B2M", "PSA"],
   ["Rheumatology & Autoimmunity", "Urate RF CCP TTG GBM AChR ACE"],
   [
     "Immunoglobulins & Allergy",
@@ -126,11 +126,11 @@ export const panelGroups = [
     ],
   ],
   [
-    "Haematology",
+    "Hematology",
     [
-      ["anaemia", "Anaemia Screen"],
-      ["haemolysis", "Haemolysis Screen"],
-      ["haemoglobin fractions", "Haemoglobin Fractions"],
+      ["anaemia", "Anemia Screen"],
+      ["haemolysis", "Hemolysis Screen"],
+      ["haemoglobin fractions", "Hemoglobin Fractions"],
       ["coag", "Extended Coagulation & Factors"],
       ["thrombophilia", "Thrombophilia"],
     ],
@@ -150,7 +150,7 @@ export const panelGroups = [
       ["trace elements", "Trace Elements"],
       ["apolipoproteins", "Apolipoproteins"],
       ["thyroid antibodies", "Thyroid Antibodies"],
-      ["tumour markers", "Tumour Markers"],
+      ["tumour markers", "Tumor Markers"],
       ["immunoglobulins", "Immunoglobulins"],
       ["igg subclasses", "IgG Subclasses"],
       ["complement", "Complement"],
@@ -183,6 +183,14 @@ export const panelTitles = new Map();
 for (const [, list] of panelGroups)
   for (const [key, title, abbr] of list) {
     panelNames.set(title.toLowerCase(), key);
+    panelNames.set(
+      title.toLowerCase().replace(/^hem/, "haem").replace("anemia", "anaemia"),
+      key,
+    );
+    panelNames.set(
+      key.replace(/haem/g, "hem").replace("anaemia", "anemia"),
+      key,
+    );
     panelNames.set(key, key);
     panelTitles.set(key, abbr ? title + " (" + abbr + ")" : title);
   }

@@ -5,9 +5,9 @@ export const safeText = (value) =>
     .replace(/(?:https?:\/\/|www\.)[^\s]+/gi, "[web address omitted]")
     .replace(/[\\`*_{}[\]()<>#+!|~]/g, "\\$&");
 export const labDisclaimer =
-  "Reference ranges vary by laboratory. Check the original report and use clinical judgement.";
+  "Reference ranges vary by laboratory. Check the original report and use clinical judgment.";
 export const calculatorDisclaimer =
-  "Check the inputs, units and formula. Calculations cannot replace clinical judgement.";
+  "Check the inputs, units and formula. Calculations cannot replace clinical judgment.";
 export function Note({ title, body, source, disclaimer = labDisclaimer }) {
   return (
     <Detail
@@ -16,7 +16,8 @@ export function Note({ title, body, source, disclaimer = labDisclaimer }) {
         "# " + safeText(title),
         safeText(body),
         "---",
-        "**Source**  " + safeText(source),
+        "**Source**  " +
+          safeText(String(source).replace(/^www\.(?=[a-z0-9.-]+$)/i, "")),
         "*" + disclaimer + "*",
       ].join("\n\n")}
     />

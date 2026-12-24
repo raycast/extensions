@@ -1,3 +1,4 @@
+import { panelKey } from "./directory.mjs";
 import { normalise, adultAge, classify } from "./measure.mjs";
 import { gestational } from "./specialties.mjs";
 import { children, pregnancy } from "./extended.mjs";
@@ -25,7 +26,7 @@ function compare(a, b) {
   return a.days[1] < b.days[0] ? -1 : a.days[0] > b.days[1] ? 1 : 0;
 }
 export function matchesBand(label, a) {
-  if (!a || label === "All ages" || label === "Paediatric") return true;
+  if (!a || label === "All ages" || label === "Pediatric") return true;
   const s = label
     .replace("Under ", "<")
     .replace("Over ", ">")
@@ -96,23 +97,38 @@ export function specialist(input) {
       l.keys.filter((k) => q.startsWith(k + " ")).map((k) => [l, k]),
     )
     .sort((a, b) => b[1].length - a[1].length);
-  if (!choices.length && !(preg && minor)) {
-    const panel = q
-      .replace(agePattern, " ")
-      .replace(gest, " ")
-      .replace(child, " ")
-      .trim();
+  const panelSex = q.match(/\b(?:male|female|m|f)\b/g) || [];
+  const panel = q
+    .replace(agePattern, " ")
+    .replace(gest, " ")
+    .replace(child, " ")
+    .replace(/\b(?:male|female|m|f)\b/g, " ")
+    .trim()
+    .replace(/\s+/g, " ");
+  const keyForPanel = panelKey(panel);
+  if ((keyForPanel || !choices.length) && !(preg && minor)) {
+    if (
+      ages.length > 1 ||
+      gests.length > 1 ||
+      panelSex.length > 1 ||
+      (preg && panelSex[0]?.startsWith("m"))
+    )
+      return {};
     const table = preg ? pregnancyTables : children;
-    const included = panel ? search(panel).items : candidates;
+    const included = panel ? search(keyForPanel || panel).items : candidates;
     const items = included.filter((l) => table[l.id]);
+    const context = [
+      ...ages.map(([token]) => token),
+      ...(q.match(child) || []),
+      ...gests.map(([token]) => token),
+      ...panelSex,
+    ].join(" ");
     if (items.length)
       return {
-        browse: items.map((l) => ({
-          lab: l,
-          query: l.id + " " + q.replace(panel, "").trim(),
-        })),
+        browse: items.map((lab) => ({ lab, query: lab.id + " " + context })),
         omitted: included.length - items.length,
       };
+    if (keyForPanel) return {};
   }
   if (
     !choices.length ||
@@ -127,6 +143,7 @@ export function specialist(input) {
   if (!group) return {};
   let rest = q
     .slice(key.length)
+    .replace(/=/g, "")
     .replace(agePattern, " ")
     .replace(child, " ")
     .replace(gest, " ")

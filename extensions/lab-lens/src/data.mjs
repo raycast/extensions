@@ -46,6 +46,15 @@ export const labs = [
 }));
 
 labs.push(...chem, ...extended, ...additions);
+for (const lab of labs) {
+  lab.name = lab.name.replace(/haem/g, "hem").replace(/Haem/g, "Hem");
+  lab.keys = [
+    ...new Set([
+      ...lab.keys,
+      ...lab.keys.map((key) => key.replace(/haem/g, "hem")),
+    ]),
+  ];
+}
 const fbc = fbcOrder.split(" ").map((id) => labs.find((x) => x.id === id));
 const synonyms = {
   Na: "sodium serum",
@@ -145,6 +154,7 @@ export function search(input, extra = []) {
   let sex, value, unit;
   let op = "";
   for (let t of tokens) {
+    t = t.replace(/^=/, "");
     if (/^[<>≤≥]/.test(t)) {
       if (op || !/^[<>≤≥][+-]?(?:\d+\.?\d*|\.\d+)$/.test(t))
         return { items: [], error: "Check inequality." };
@@ -231,6 +241,10 @@ export function rows(lab, sex, value, op = "") {
 }
 
 export const conversions = {
+  ALT: { "iu/l": 1 },
+  AST: { "iu/l": 1 },
+  CK: { "u/l": 1 },
+  Amy: { "iu/l": 1 },
   Hb: { "g/dl": 10 },
   MCHC: { "g/dl": 10 },
   Alb: { "g/dl": 10 },

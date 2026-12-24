@@ -4,16 +4,16 @@ export const references = [
   [
     "lab",
     "HbA1c",
-    "Glycated haemoglobin · Diagnostic criteria and exclusions",
+    "Glycated hemoglobin · Diagnostic criteria and exclusions",
     "https://www.nice.org.uk/guidance/ph38/chapter/Recommendations",
-    "a1c glycated haemoglobin",
+    "a1c glycated haemoglobin glycated hemoglobin",
   ],
   [
     "lab",
     "INR",
     "Check indication-specific target",
     "https://nww.labmed.heartofengland.nhs.uk/images/files/HAN024__Haem_adult_reference_range.pdf#page=2",
-    "international normalised ratio",
+    "international normalised ratio international normalized ratio",
   ],
   [
     "lab",
@@ -63,7 +63,7 @@ const contextual = [
   [
     "PSA",
     "prostate specific antigen",
-    "Total PSA thresholds in µg/L. Age 40–49 above 2.5, 50–59 above 3.5, 60–69 above 4.5, 70–79 above 6.5. Outside these age groups use clinical judgement. These thresholds do not diagnose cancer.",
+    "Total PSA thresholds in µg/L. Age 40–49 above 2.5, 50–59 above 3.5, 60–69 above 4.5, 70–79 above 6.5. Outside these age groups use clinical judgment. These thresholds do not diagnose cancer.",
     "https://www.nwlpathology.nhs.uk/test/prostate-specific-antigen-psa-total/",
   ],
   [
@@ -123,8 +123,8 @@ const contextual = [
     "U/L. Male under 70 years 1.5–9.3, above 70 years 3.1–34.6. Follicular 1.9–12.5, mid-cycle 8.7–76.3, luteal 0.5–16.9, postmenopause 7.9–53.8.",
   ],
   [
-    "Oestradiol",
-    "e2 estradiol",
+    "Estradiol",
+    "e2 oestradiol",
     "pmol/L. Adult male below 146. Follicular 72–529, mid-cycle 235–1309, luteal 205–786, postmenopause below 118.",
   ],
   [

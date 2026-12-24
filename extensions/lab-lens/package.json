@@ -2,7 +2,6 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "lab-lens",
   "title": "Lab Results",
-  "version": "0.9.4",
   "description": "Compare example lab results with UK reference ranges and explore clinical calculators offline for study.",
   "icon": "lab.png",
   "author": "izz",
@@ -17,6 +16,7 @@
     {
       "name": "labs",
       "title": "Search Lab Results",
+      "subtitle": "UK Reference Ranges",
       "description": "Look up laboratory ranges and compare example results by age, sex, and unit.",
       "mode": "view",
       "keywords": [
@@ -36,7 +36,7 @@
         {
           "name": "query",
           "type": "text",
-          "placeholder": "Enter results",
+          "placeholder": "Enter Results",
           "required": false
         }
       ]
@@ -57,7 +57,7 @@
         {
           "name": "query",
           "type": "text",
-          "placeholder": "Calculator or example",
+          "placeholder": "Calculator or Example",
           "required": false
         }
       ],
@@ -66,7 +66,7 @@
           "name": "egfrEquation",
           "type": "dropdown",
           "required": false,
-          "title": "Default creatinine eGFR equation",
+          "title": "Default Creatinine eGFR Equation",
           "description": "Used for egfr searches. Enter egfr2009 or egfr2021 to override.",
           "default": "2009",
           "data": [
@@ -80,7 +80,8 @@
             }
           ]
         }
-      ]
+      ],
+      "subtitle": "Lab Results"
     }
   ],
   "widgets": [
@@ -92,7 +93,7 @@
         {
           "name": "panel",
           "type": "dropdown",
-          "title": "Visible tests",
+          "title": "Visible Tests",
           "required": false,
           "default": "core",
           "data": [
@@ -102,18 +103,18 @@
             },
             {
               "value": "renal",
-              "title": "Renal profile"
+              "title": "Renal Profile"
             },
             {
               "value": "liver",
-              "title": "Liver profile"
+              "title": "Liver Profile"
             },
             {
               "value": "thyroid",
-              "title": "Thyroid profile"
+              "title": "Thyroid Profile"
             }
           ],
-          "description": "Choose the panel shown in Adult Lab Ranges."
+          "description": "Choose the reference panel shown in the Adult Lab Ranges widget."
         }
       ]
     }
@@ -130,23 +131,23 @@
   "preferences": [
     {
       "name": "labPolicy",
-      "title": "Adult notification examples",
+      "title": "Adult Notification Examples",
       "type": "dropdown",
       "required": false,
       "default": "both",
-      "description": "Study only. Compares numerical limits for new findings and daytime community samples. Inspect exceptions and check local policy.",
+      "description": "Compares numerical limits for new findings and daytime community samples. Inspect exceptions and check local policy.",
       "data": [
         {
           "value": "both",
-          "title": "NWL daytime chemistry + South Tees haematology"
+          "title": "NWL Daytime Chemistry + South Tees Hematology"
         },
         {
           "value": "nwl",
-          "title": "North West London daytime chemistry"
+          "title": "North West London Daytime Chemistry"
         },
         {
           "value": "tees",
-          "title": "South Tees haematology"
+          "title": "South Tees Hematology"
         },
         {
           "value": "off",
