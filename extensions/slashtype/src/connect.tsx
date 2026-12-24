@@ -43,7 +43,7 @@ function markdown(step: Step): string {
       return [
         "# Connect in your browser",
         "",
-        "Your browser opened slashtype.co. Make a free library there or sign in, check that the page shows this code, and choose **Connect Raycast**:",
+        "Your browser opened slashtype.co. Make a free library there or sign in, type this code on the page, and choose **Connect Raycast**:",
         "",
         `## ${step.pairing.code}`,
         "",
