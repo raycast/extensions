@@ -77,6 +77,9 @@ async function startTimer({
   });
 }
 
+// Wraps a value in single quotes so the shell passes it on unchanged.
+const shellQuote = (value: string) => `'${value.replace(/'/g, `'\\''`)}'`;
+
 function buildTimerCommand(
   masterName: string,
   timerName: string,
@@ -84,16 +87,16 @@ function buildTimerCommand(
   selectedSound: string,
 ): string {
   const prefs = getPreferenceValues<Preferences>();
-  const selectedSoundPath = `${
-    environment.assetsPath + "/" + (selectedSound === "default" ? prefs.selectedSound : selectedSound)
-  }`;
+  const sound = selectedSound === "default" ? prefs.selectedSound : selectedSound;
+  const selectedSoundPath = `${environment.assetsPath + "/" + sound}`;
+  const quotedName = shellQuote(timerName);
   const cmdParts = [`sleep ${timeInSeconds}`];
   cmdParts.push(
-    `if [ -f "${masterName}" ]; then osascript -e 'display notification "Timer \\"${timerName}\\" complete" with title "Ding!"'`,
+    `if [ -f "${masterName}" ]; then osascript -e 'on run argv' -e 'display notification "Timer \\"" & item 1 of argv & "\\" complete" with title "Ding!"' -e 'end run' -- ${quotedName}`,
   );
   const alertSoundString =
-    prefs.selectedSound === "speak_timer_name"
-      ? `say ${timerName}`
+    sound === "speak_timer_name"
+      ? `say -- ${quotedName}`
       : `afplay "${selectedSoundPath}" --volume ${prefs.volumeSetting.replace(",", ".")}`;
   cmdParts.push(alertSoundString);
   if (prefs.ringContinuously) {
