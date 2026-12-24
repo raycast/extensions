@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "praxy-jobs",
+    title: "Praxy Jobs",
+    description:
+      "Search millions of open jobs: filter by title, company, place, remote work, experience and posting date, read the full description of any role, see what one company is hiring for, and get the direct apply link. 5 read-only tools; none applies to a job or contacts an employer. Listings come from employers' career sites and public job boards, and each result names its source. Official server run by Praxy. Hosted Streamable HTTP server at https://praxyjobs.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key, with a fair-use limit.",
+    icon: "https://praxy-product-hunt-kit.vercel.app/assets/praxy-jobs-icon-512.png",
+    homepage: "https://praxyjobs.com/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://praxyjobs.com/mcp"],
+    },
+    remoteUrl: "https://praxyjobs.com/mcp",
+  },
+  {
     name: "finquest-us-stock",
     title: "FinQuest US Stock",
     description:
