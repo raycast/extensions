@@ -1,4 +1,4 @@
-import { getPreferenceValues, showToast, Toast } from "@raycast/api"
+import { getPreferenceValues } from "@raycast/api"
 import { usePromise } from "@raycast/utils"
 import { Dispatch, SetStateAction, useEffect } from "react"
 import { CityItem } from "../../types/CityItem"
@@ -21,15 +21,7 @@ export function useCurrentLocationFavorite({
     const { useCurrentLocation = false } = getPreferenceValues<Preferences>()
     const { data, error, isLoading, revalidate } = usePromise(getCurrentLocation, [], {
         execute: useCurrentLocation,
-        onError: (error) => {
-            if (showErrorToast) {
-                void showToast({
-                    style: Toast.Style.Failure,
-                    title: "Unable to update current location",
-                    message: error.message,
-                })
-            }
-        },
+        onError: showErrorToast ? undefined : () => undefined,
     })
 
     useEffect(() => {
