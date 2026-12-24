@@ -8,6 +8,18 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "carbium",
+    title: "Carbium",
+    description:
+      "Read Solana from your AI assistant: JSON-RPC and DAS reads, token data, prices and router quotes, plus a search over Carbium's own docs. Docs search and token data work with no key. Quotes, prices and eight public RPC methods also work with no key, at 30 calls a minute per IP address. Set CARBIUM_KEY to a free key from carbium.sh for every RPC method and DAS. RPC and DAS calls use credits: a free key comes with 500,000, given once, and plans with monthly credits start at $20 a month. The quote tools return an unsigned transaction for your own wallet. A swap you sign and send pays a router fee of 0.05% on-chain, already counted in the quoted amount; asking for a quote does not. No tool holds a private key, signs or sends. Runs locally with npx and needs Node.js 22.12 or later. Official server run by Carbium.",
+    icon: "https://raw.githubusercontent.com/carbium-sh/.github/main/brand/carbium-mark-400.png",
+    homepage: "https://carbium.sh/sdk/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@carbium/mcp"],
+    },
+  },
+  {
     name: "finquest-us-stock",
     title: "FinQuest US Stock",
     description:
