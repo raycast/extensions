@@ -1,11 +1,9 @@
 import { Action, ActionPanel, getPreferenceValues, List } from "@raycast/api";
-import { getFavicon, useCachedPromise, useCachedState } from "@raycast/utils";
+import { getFavicon, useCachedPromise } from "@raycast/utils";
 import * as cheerio from "cheerio";
 
 export default function MyDomains() {
   const { username, password } = getPreferenceValues<Preferences>();
-
-  const [Cookie, setCookie] = useCachedState("Cookie", "");
 
   const { isLoading, data: domains } = useCachedPromise(
     async () => {
@@ -26,13 +24,11 @@ export default function MyDomains() {
         }
       } else if (!responseLogin.ok) throw new Error(responseLogin.statusText);
 
-      setCookie(
-        responseLogin.headers
-          .getSetCookie()
-          .slice(-3)
-          .map((c) => c.split(";")[0])
-          .join("; "),
-      );
+      const Cookie = responseLogin.headers
+        .getSetCookie()
+        .slice(-3)
+        .map((c) => c.split(";")[0])
+        .join("; ");
       const responseDomains = await fetch("https://pk6.pknic.net.pk/pk5/userDomains.PK", {
         headers: {
           Cookie,
@@ -40,6 +36,7 @@ export default function MyDomains() {
         redirect: "manual",
       });
       if (responseDomains.status === 302) throw new Error(responseDomains.statusText);
+      if (!responseDomains.ok) throw new Error(responseDomains.statusText);
       const resultDomains = await responseDomains.text();
       const $ = cheerio.load(resultDomains);
       const rows = $('#domainslist tr[id^="row_"]')
@@ -76,7 +73,7 @@ export default function MyDomains() {
   );
 
   return (
-    <List isLoading={isLoading} isShowingDetail>
+    <List isLoading={isLoading} isShowingDetail searchBarPlaceholder="Search domain">
       {domains.map((domain) => (
         <List.Item
           key={domain.seq}
