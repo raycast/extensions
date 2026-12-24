@@ -1,6 +1,6 @@
 # Google Cloud Platform Search Changelog
 
-## [Firebase Console Links] - {PR_MERGE_DATE}
+## [Firebase Console Links] - 2026-12-24
 
 - Open the Firebase overview, Hosting and Firestore directly from the selected project.
 
