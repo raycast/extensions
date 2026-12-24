@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Carbium MCP Server] - {PR_MERGE_DATE}
+
+- Add Carbium to the official registry: Solana RPC and DAS reads, token data, prices and router quotes. Local stdio server run with `npx -y @carbium/mcp`; it starts with no key.
+
 ## [Add MyPropEdge MCP Server] - 2026-12-28
 
 - Add MyPropEdge to the official registry: research prop-firm challenge rules, payout costs, drawdowns, refunds, consistency rules, reset times, minimum trading days and pass-risk scenarios before paying an evaluation fee. Hosted Streamable HTTP server at https://edge.mypropguard.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Public read-only research tools need no account or API key; private workspace features use OAuth or a Bearer API key, with 10 private studies a month on the free plan and paid plans from $19 monthly.
