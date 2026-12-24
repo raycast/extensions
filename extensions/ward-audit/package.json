@@ -17,7 +17,6 @@
     {
       "name": "audit",
       "title": "Audit AI Agents",
-      "subtitle": "ward",
       "description": "Run read-only ward audit against local Claude Code and Codex session logs",
       "mode": "view"
     }

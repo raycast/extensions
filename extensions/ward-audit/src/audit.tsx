@@ -22,6 +22,7 @@ interface AuditResult {
 function findWardBinary(): string {
   const candidates = [
     join(homedir(), ".local", "bin", "ward"),
+    join(homedir(), ".cargo", "bin", "ward"),
     "/opt/homebrew/bin/ward",
     "/usr/local/bin/ward",
     "ward",
@@ -35,9 +36,10 @@ function findWardBinary(): string {
 }
 
 function formatErrorMessage(error: Error): string {
+  const code = (error as NodeJS.ErrnoException).code;
   const message = error.message.trim();
-  if (message.includes("ENOENT")) {
-    return "ward CLI not found. Install via: brew install whereisdw/ward/ward";
+  if (code === "ENOENT" || message.includes("ENOENT")) {
+    return "ward CLI not found. Install via: brew install whereisdw/ward/ward or cargo install ward-audit";
   }
   return message || "Failed to run ward audit.";
 }
@@ -47,7 +49,15 @@ export default function AuditCommand() {
   const bin = useMemo(() => findWardBinary(), []);
 
   const { isLoading, data, error, revalidate } = useExec<AuditResult>(bin, ["audit", "--days", days, "--json"], {
-    parseOutput: ({ stdout }) => JSON.parse(stdout) as AuditResult,
+    parseOutput: ({ stdout, stderr, error: execError, exitCode }) => {
+      if (execError) {
+        throw execError;
+      }
+      if (exitCode && exitCode !== 0) {
+        throw new Error(stderr.trim() || `ward exited with code ${exitCode}`);
+      }
+      return JSON.parse(stdout) as AuditResult;
+    },
     execute: true,
     keepPreviousData: false,
   });
