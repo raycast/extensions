@@ -6,7 +6,14 @@ macOS turns your music and videos down when you join a call. Quackless keeps the
 
 ## Setup
 
-The sound is handled by the free [Quackless app](https://github.com/yosofbadr/quackless#install), because Raycast can't run in the background for a whole call. Install it once, then allow audio recording when macOS asks. After that, these commands open it for you if it isn't running.
+The sound is handled by the free [Quackless app](https://github.com/yosofbadr/quackless), because Raycast can't run in the background for a whole call. Install it once with [Homebrew](https://brew.sh):
+
+```sh
+brew install yosofbadr/tap/quackless
+quackless on
+```
+
+Allow audio recording when macOS asks. After that, these commands open the app for you if it isn't running.
 
 ## How to use it
 

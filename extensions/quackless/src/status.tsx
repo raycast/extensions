@@ -26,11 +26,24 @@ function appName(id: string, apps: Application[]) {
 export default function Command() {
   // Open the app once, so quitting it while this is on screen does not bring it straight back.
   const mayOpen = useRef(true);
+  const missing = useRef(false);
+  const busy = useRef(false);
   const { data, error, isLoading, revalidate, mutate } = usePromise(
-    () => {
+    async () => {
       const read = mayOpen.current ? sendOrOpen : send;
       mayOpen.current = false;
-      return read();
+      busy.current = true;
+      try {
+        const status = await read();
+        missing.current = false;
+        return status;
+      } catch (problem) {
+        if (problem instanceof NotInstalledError) missing.current = true;
+        // Only opening the app can tell "not installed" from "not running", so remember the answer.
+        throw missing.current && problem instanceof NotRunningError ? new NotInstalledError() : problem;
+      } finally {
+        busy.current = false;
+      }
     },
     [],
     { onError: () => undefined },
@@ -39,7 +52,10 @@ export default function Command() {
   const { data: apps = [] } = usePromise(getApplications);
 
   useEffect(() => {
-    const timer = setInterval(revalidate, 2000);
+    // Opening the app can outlast the interval. A second read would report it as stopped.
+    const timer = setInterval(() => {
+      if (!busy.current) revalidate();
+    }, 2000);
     return () => clearInterval(timer);
   }, [revalidate]);
 
@@ -52,23 +68,27 @@ export default function Command() {
   }
 
   if (error) {
-    const missing = error instanceof NotInstalledError;
+    const notInstalled = error instanceof NotInstalledError;
     const stopped = error instanceof NotRunningError;
     const retry = () => {
       mayOpen.current = true;
-      revalidate();
+      if (!busy.current) revalidate();
     };
     return (
       <List>
         <List.EmptyView
           icon={Icon.ExclamationMark}
-          title={missing || stopped ? error.message : "Quackless had a problem"}
+          title={notInstalled || stopped ? error.message : "Quackless had a problem"}
           description={
-            missing ? "Install the free app once, then come back." : stopped ? "Open it to continue." : error.message
+            notInstalled
+              ? "Install the free app once, then come back."
+              : stopped
+                ? "Open it to continue."
+                : error.message
           }
           actions={
             <ActionPanel>
-              {missing && <Action.OpenInBrowser title="Open Setup Guide" url={SETUP_GUIDE} />}
+              {notInstalled && <Action.OpenInBrowser title="Open Setup Guide" url={SETUP_GUIDE} />}
               <Action
                 title={stopped ? "Open Quackless" : "Try Again"}
                 icon={stopped ? Icon.AppWindow : Icon.ArrowClockwise}

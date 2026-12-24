@@ -1,4 +1,5 @@
-import { open, showHUD, showToast, Toast } from "@raycast/api";
+import { open, showHUD } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { NotInstalledError, type Status } from "./agent";
 import { summarize } from "./presentation";
 
@@ -7,10 +8,9 @@ export const SETUP_GUIDE = "https://github.com/yosofbadr/quackless#install";
 
 export async function reportProblem(error: unknown) {
   const missing = error instanceof NotInstalledError;
-  await showToast({
-    style: Toast.Style.Failure,
+  await showFailureToast(error, {
     title: missing ? "Quackless is not installed" : "Quackless had a problem",
-    message: missing ? "Install the free app first" : String(error instanceof Error ? error.message : error),
+    message: missing ? "Install the free app first" : undefined,
     primaryAction: missing ? { title: "Open Setup Guide", onAction: () => open(SETUP_GUIDE) } : undefined,
   });
 }
@@ -18,9 +18,9 @@ export async function reportProblem(error: unknown) {
 export async function reportStatus(status: Status) {
   const { title, tone } = summarize(status);
   if (tone !== "problem") return showHUD(title);
-  await showToast({
-    style: Toast.Style.Failure,
+  await showFailureToast(title, {
     title,
+    message: "",
     primaryAction: { title: "Open Privacy Settings", onAction: () => open(PRIVACY_SETTINGS) },
   });
 }

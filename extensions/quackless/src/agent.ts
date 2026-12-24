@@ -62,9 +62,18 @@ export function send(request: Request = {}): Promise<Status> {
   });
 }
 
-/** Opens the app without bringing it to the front. Fails if macOS cannot find it. */
+/** Opens the app in the background. macOS does not know a Homebrew copy until it has been opened once. */
 async function openApp() {
-  await promisify(execFile)("/usr/bin/open", ["-g", "-b", "io.github.yosofbadr.quackless"]);
+  const homebrew = ["/opt/homebrew", "/usr/local"].map((prefix) => `${prefix}/opt/quackless/Quackless.app`);
+  for (const target of [["-b", "io.github.yosofbadr.quackless"], ...homebrew.map((path) => [path])]) {
+    try {
+      await promisify(execFile)("/usr/bin/open", ["-g", ...target]);
+      return;
+    } catch {
+      // Try the next place.
+    }
+  }
+  throw new NotInstalledError();
 }
 
 /** Sends one request, opening the Quackless app first if it is not running. */
