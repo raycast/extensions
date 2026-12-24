@@ -1,41 +1,67 @@
 /**
- * Launch a `.cmd` shim (such as `npx`) on Windows without Node's `shell` option.
+ * Find what to run for a command on Windows, so it can be launched without a shell.
  *
- * `execFile` cannot start a `.cmd` shim directly (spawn ENOENT/EINVAL), so the shim has to go
- * through `cmd.exe`. Passing `shell: true` together with an argument array joins everything into
- * one unescaped string, which lets shell metacharacters in a user-supplied path run as commands,
- * and Node deprecates it (DEP0190). Instead this builds the `cmd.exe /d /s /c "..."` call that
- * Node itself would build, but quotes the executable, refuses anything `cmd.exe` would still
- * interpret inside quotes, and only accepts plain arguments.
+ * `npx` and globally installed CLIs are usually `.cmd` shims there, which `execFile` cannot start
+ * (spawn ENOENT/EINVAL). Instead of handing a command line to `cmd.exe`, this works out which
+ * program the shim would run, normally a Node script, and returns it with an argument array, so no
+ * path or argument is ever parsed by a shell.
  */
+import { existsSync, readFileSync } from "fs";
+import { win32 } from "path";
 
-// Inside double quotes `& | < > ^ ( )` are literal, but `"` closes the quote, `%` still expands
-// environment variables and `!` expands under delayed expansion. Control characters end the line.
-// eslint-disable-next-line no-control-regex
-const UNSAFE_IN_QUOTES = /["%!\u0000-\u001f]/;
+type WindowsCommand = { file: string; args: string[] };
 
-// ccusage's own arguments are fixed flags and section lists, so a strict allow-list is enough.
-const SAFE_ARGUMENT = /^[\w@.,:=+/\\-]+$/;
+const EXTENSIONS = [".exe", ".cmd", ".bat"];
 
-type WindowsInvocation = { file: string; args: string[] };
+// A bare name is looked up on the search path only, never in the current directory
+function findFile(command: string, searchPath: string): string | undefined {
+  const directories = /[\\/]/.test(command) ? [""] : searchPath.split(win32.delimiter).filter(Boolean);
+  const names = EXTENSIONS.includes(win32.extname(command).toLowerCase())
+    ? [command]
+    : EXTENSIONS.map((extension) => `${command}${extension}`);
 
-export function buildWindowsInvocation(command: string, args: string[]): WindowsInvocation {
-  if (command.length === 0 || UNSAFE_IN_QUOTES.test(command)) {
+  return directories
+    .flatMap((directory) => names.map((name) => (directory ? win32.join(directory.replace(/"/g, ""), name) : name)))
+    .find((file) => existsSync(file));
+}
+
+/** The program a `.cmd` shim runs, if it can be told from where it sits or what it says. */
+function findShimTarget(shim: string): string | undefined {
+  const directory = win32.dirname(shim);
+  const name = win32.basename(shim, win32.extname(shim)).toLowerCase();
+
+  // The npx and npm shims that ship with Node keep their scripts next to them
+  if (name === "npx" || name === "npm") {
+    const script = win32.join(directory, "node_modules", "npm", "bin", `${name}-cli.js`);
+    if (existsSync(script)) return script;
+  }
+
+  // Shims written by npm and pnpm for global installs end with `"%dp0%\path\to\script" %*`
+  const relative = readFileSync(shim, "utf8").match(/"%(?:~dp0|dp0%)\\?([^"%]+)"[ \t]+%\*/)?.[1];
+  const target = relative && win32.join(directory, relative);
+
+  return target && existsSync(target) ? target : undefined;
+}
+
+export function resolveWindowsCommand(command: string, args: string[], searchPath: string): WindowsCommand {
+  const found = findFile(command, searchPath);
+  if (!found) {
+    throw new Error(`Could not find "${command}". Check that it is installed, or set Custom npx Path in preferences.`);
+  }
+  if (win32.extname(found).toLowerCase() === ".exe") return { file: found, args };
+
+  const target = findShimTarget(found);
+  if (!target) {
     throw new Error(
-      `The command path "${command}" contains a character that cannot be passed safely to Windows (a quote, %, ! or a control character). Choose a path without it in the extension preferences.`,
+      `Could not work out what "${found}" runs. Set Custom npx Path in preferences to the npx.cmd of a Node.js installation.`,
     );
   }
+  if (win32.extname(target).toLowerCase() === ".exe") return { file: target, args };
 
-  const unsafeArgument = args.find((arg) => !SAFE_ARGUMENT.test(arg));
-  if (unsafeArgument !== undefined) {
-    throw new Error(`Refusing to run ccusage with the argument "${unsafeArgument}" on Windows.`);
-  }
+  const node =
+    findFile(win32.join(win32.dirname(found), "node.exe"), searchPath) ??
+    findFile("node.exe", searchPath) ??
+    process.execPath;
 
-  // `/s` strips only the outer pair of quotes, so the quoted executable keeps its own.
-  const commandLine = [`"${command}"`, ...args].join(" ");
-
-  return {
-    file: process.env.ComSpec || "cmd.exe",
-    args: ["/d", "/s", "/c", `"${commandLine}"`],
-  };
+  return { file: node, args: [target, ...args] };
 }

@@ -18,7 +18,7 @@ import { getCcusageVersionSync } from "./ccusage-version";
 import { stringToJSON } from "./string-to-json-schema";
 import { calculateModelUsage, getRecentSessions, getTopModels } from "./usage-calculator";
 import { SummarySection } from "./command-sections";
-import { buildWindowsInvocation } from "./windows-command";
+import { resolveWindowsCommand } from "./windows-command";
 
 export const REPORT_CACHE_NAMESPACE = "ccusage-reports-v1";
 export type ReportKind = "summary" | "sessions";
@@ -60,19 +60,21 @@ function runReport(args: string[], timeout = 120_000): Promise<unknown> {
   const commandArgs = direct ? args : ["--yes", "ccusage@latest", ...args];
 
   return new Promise((resolve, reject) => {
-    // On Windows `npx` and most global CLIs are `.cmd` shims, which execFile cannot launch directly
-    // (spawn ENOENT/EINVAL). They go through cmd.exe with a validated, quoted command line instead
-    // of Node's `shell` option, which would not escape a custom path. An unsafe path throws here
+    const options = getExecOptions();
+    // On Windows `npx` and most global CLIs are `.cmd` shims, which execFile cannot launch, so run
+    // what the shim points to. No shell is involved. A command that cannot be resolved throws here
     // and rejects the promise.
     const isWindows = process.platform === "win32";
-    const invocation = isWindows ? buildWindowsInvocation(command, commandArgs) : { file: command, args: commandArgs };
+    const invocation = isWindows
+      ? resolveWindowsCommand(command, commandArgs, options.env.PATH)
+      : { file: command, args: commandArgs };
 
     execFile(
       invocation.file,
       invocation.args,
       {
-        ...getExecOptions(),
-        ...(isWindows && { windowsVerbatimArguments: true, windowsHide: true }),
+        ...options,
+        ...(isWindows && { windowsHide: true }),
         // Large histories can take longer than 30 seconds even without contention.
         timeout,
         maxBuffer: 80 * 1024 * 1024,

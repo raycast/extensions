@@ -20,6 +20,9 @@ jest.mock(
 );
 
 jest.mock("child_process", () => ({ execFile: jest.fn() }));
+jest.mock("./windows-command", () => ({
+  resolveWindowsCommand: (command: string, args: string[]) => ({ file: "node.exe", args: [command, ...args] }),
+}));
 jest.mock("../preferences", () => ({
   preferences: { useDirectCcusageCommand: false },
   getCustomNpxPath: () => "/tmp/custom node/npx",
@@ -247,20 +250,24 @@ it("rejects a missing requested section instead of marking it fresh", async () =
   expect(mockCache.has("summary")).toBe(false);
 });
 
-it("runs ccusage through cmd.exe on Windows, where npx is a .cmd shim, without Node's shell option", () => {
+it("launches what the Windows shim points to, without a shell", () => {
   setPlatform("win32");
   void getSummaryReport();
 
   const [file, args, options] = exec.mock.calls[0];
-  expect(file).toMatch(/cmd(\.exe)?$/i);
+  expect(file).toBe("node.exe");
   expect(args).toEqual([
-    "/d",
-    "/s",
-    "/c",
-    '""/tmp/custom node/npx" --yes ccusage@latest daily --json --sections daily,weekly,monthly"',
+    "/tmp/custom node/npx",
+    "--yes",
+    "ccusage@latest",
+    "daily",
+    "--json",
+    "--sections",
+    "daily,weekly,monthly",
   ]);
-  expect(options).toEqual(expect.objectContaining({ windowsVerbatimArguments: true, windowsHide: true }));
+  expect(options).toEqual(expect.objectContaining({ windowsHide: true }));
   expect(options).not.toHaveProperty("shell");
+  expect(options).not.toHaveProperty("windowsVerbatimArguments");
 });
 
 it("launches the command directly on other platforms", () => {

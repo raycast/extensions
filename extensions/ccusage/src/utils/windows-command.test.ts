@@ -1,53 +1,75 @@
-import { afterEach, describe, expect, it } from "@jest/globals";
-import { buildWindowsInvocation } from "./windows-command";
+import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { resolveWindowsCommand } from "./windows-command";
 
-const args = ["--yes", "ccusage@latest", "daily", "--json", "--sections", "daily,weekly,monthly"];
+const mockFiles = new Map<string, string>();
+jest.mock("fs", () => ({
+  existsSync: (file: string) => mockFiles.has(file),
+  readFileSync: (file: string) => mockFiles.get(file),
+}));
 
-describe("buildWindowsInvocation", () => {
-  const realComSpec = process.env.ComSpec;
-  afterEach(() => {
-    if (realComSpec === undefined) delete process.env.ComSpec;
-    else process.env.ComSpec = realComSpec;
-  });
+const args = ["--yes", "ccusage@latest", "daily", "--json"];
+const nodeDir = "C:\\Program Files\\nodejs";
+const npmDir = "C:\\Users\\me\\AppData\\Roaming\\npm";
+const searchPath = `C:\\Windows;${nodeDir};${npmDir}`;
 
-  it("runs the command line through cmd.exe with the executable quoted", () => {
-    delete process.env.ComSpec;
+const install = (...files: string[]) => files.forEach((file) => mockFiles.set(file, ""));
 
-    expect(buildWindowsInvocation("npx", args)).toEqual({
-      file: "cmd.exe",
-      args: ["/d", "/s", "/c", '""npx" --yes ccusage@latest daily --json --sections daily,weekly,monthly"'],
+// The last line of the shim npm writes for a global install
+const shim = (script: string) => `@ECHO off\r\nendLocal & "%_prog%"  "%dp0%\\${script}" %*\r\n`;
+
+describe("resolveWindowsCommand", () => {
+  beforeEach(() => mockFiles.clear());
+
+  it("runs the npx script with Node, with each argument kept separate", () => {
+    install(`${nodeDir}\\npx.cmd`, `${nodeDir}\\node.exe`, `${nodeDir}\\node_modules\\npm\\bin\\npx-cli.js`);
+
+    expect(resolveWindowsCommand("npx", args, searchPath)).toEqual({
+      file: `${nodeDir}\\node.exe`,
+      args: [`${nodeDir}\\node_modules\\npm\\bin\\npx-cli.js`, ...args],
     });
   });
 
-  it("uses the system ComSpec when it is set", () => {
-    process.env.ComSpec = "C:\\Windows\\System32\\cmd.exe";
+  it.each(["C:\\tools & more", "C:\\a|b^c", "C:\\%PATH%!"])(
+    "passes a custom path under %s through untouched",
+    (directory) => {
+      install(`${directory}\\npx.cmd`, `${directory}\\node.exe`, `${directory}\\node_modules\\npm\\bin\\npx-cli.js`);
 
-    expect(buildWindowsInvocation("npx", []).file).toBe("C:\\Windows\\System32\\cmd.exe");
+      expect(resolveWindowsCommand(`${directory}\\npx.cmd`, [], searchPath)).toEqual({
+        file: `${directory}\\node.exe`,
+        args: [`${directory}\\node_modules\\npm\\bin\\npx-cli.js`],
+      });
+    },
+  );
+
+  it("accepts a custom path without an extension", () => {
+    install(`${nodeDir}\\npx.cmd`, `${nodeDir}\\node.exe`, `${nodeDir}\\node_modules\\npm\\bin\\npx-cli.js`);
+
+    expect(resolveWindowsCommand(`${nodeDir}\\npx`, [], "").file).toBe(`${nodeDir}\\node.exe`);
   });
 
-  it.each([
-    ["spaces and parentheses", "C:\\Program Files (x86)\\nodejs\\npx.cmd"],
-    ["an ampersand", "C:\\tools & more\\npx.cmd"],
-    ["a pipe", "C:\\a|b\\npx.cmd"],
-    ["a caret", "C:\\a^b\\npx.cmd"],
-    ["redirects", "C:\\a<b>c\\npx.cmd"],
-  ])("keeps a path with %s inside one pair of quotes", (_name, command) => {
-    const commandLine = buildWindowsInvocation(command, ["daily"]).args[3];
+  it("reads the script of a global install from its shim", () => {
+    mockFiles.set(`${npmDir}\\ccusage.cmd`, shim("node_modules\\ccusage\\src\\cli.js"));
+    install(`${npmDir}\\node_modules\\ccusage\\src\\cli.js`, `${nodeDir}\\node.exe`);
 
-    expect(commandLine).toBe(`""${command}" daily"`);
+    expect(resolveWindowsCommand("ccusage", ["daily"], searchPath)).toEqual({
+      file: `${nodeDir}\\node.exe`,
+      args: [`${npmDir}\\node_modules\\ccusage\\src\\cli.js`, "daily"],
+    });
   });
 
-  it.each([
-    ["a double quote", 'C:\\a"b\\npx.cmd'],
-    ["a percent sign", "C:\\%PATH%\\npx.cmd"],
-    ["an exclamation mark", "C:\\a!b\\npx.cmd"],
-    ["a newline", "C:\\a\nb\\npx.cmd"],
-    ["an empty path", ""],
-  ])("rejects a command path with %s", (_name, command) => {
-    expect(() => buildWindowsInvocation(command, args)).toThrow(/cannot be passed safely/);
+  it("runs an executable directly", () => {
+    install(`${nodeDir}\\npx.exe`);
+
+    expect(resolveWindowsCommand("npx", args, searchPath)).toEqual({ file: `${nodeDir}\\npx.exe`, args });
   });
 
-  it.each(["daily & calc", "--json|more", "$(x)", "a b", '"quoted"', "%PATH%"])("rejects the argument %j", (arg) => {
-    expect(() => buildWindowsInvocation("npx", [arg])).toThrow(/Refusing to run ccusage/);
+  it("reports a command that is not installed", () => {
+    expect(() => resolveWindowsCommand("npx", args, searchPath)).toThrow(/Could not find "npx"/);
+  });
+
+  it("refuses a shim whose target it cannot tell, rather than using a shell", () => {
+    mockFiles.set(`${npmDir}\\ccusage.cmd`, "@ECHO off\r\nstart something %*\r\n");
+
+    expect(() => resolveWindowsCommand("ccusage", [], searchPath)).toThrow(/Could not work out/);
   });
 });
