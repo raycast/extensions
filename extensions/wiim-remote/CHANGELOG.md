@@ -1,6 +1,6 @@
 # WiiM Changelog
 
-## [Widget Improvements] - {PR_MERGE_DATE}
+## [Widget Improvements] - 2026-12-24
 
 - Keep showing track metadata on pause
 - Add Play/Pause and Volume Up/Down actions
