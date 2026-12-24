@@ -167,7 +167,9 @@ export default function FavoriteSunTimesWidget() {
                                             name: "index",
                                             type: LaunchType.UserInitiated,
                                             context:
-                                                city.geonameId === CURRENT_LOCATION_ID ? {} : { cityName: city.name },
+                                                city.geonameId === CURRENT_LOCATION_ID
+                                                    ? {}
+                                                    : { geonameId: city.geonameId },
                                         })
                                     }
                                 />

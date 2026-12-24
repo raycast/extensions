@@ -27,6 +27,7 @@ export const CityListItemView = ({
 
     return (
         <List.Item
+            id={String(geonameId)}
             key={geonameId}
             icon={{ source: isCurrentLocation ? "📍" : countryList[countryCode]?.flag ?? "🌍" }}
             title={name}

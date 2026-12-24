@@ -9,11 +9,11 @@ import { CityListItemView } from "./CityListItemView"
 import { useFavorites } from "./FavoritesProvider"
 
 interface CityListViewProps {
-    initialSearchText?: string
+    selectedCityId?: number
 }
 
-export const CityListView = ({ initialSearchText = "" }: CityListViewProps) => {
-    const [searchText, setSearchText] = useState<string>(initialSearchText)
+export const CityListView = ({ selectedCityId }: CityListViewProps) => {
+    const [searchText, setSearchText] = useState<string>("")
     const [currentDate, setCurrentDate] = useState<Date>(
         new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())
     )
@@ -33,6 +33,7 @@ export const CityListView = ({ initialSearchText = "" }: CityListViewProps) => {
             searchBarPlaceholder="Search a city..."
             searchBarAccessory={<CityListDropdownView setCurrentDate={setCurrentDate} />}
             isShowingDetail
+            selectedItemId={selectedCityId === undefined ? undefined : String(selectedCityId)}
             throttle
         >
             {searchText.length === 0 ? (
