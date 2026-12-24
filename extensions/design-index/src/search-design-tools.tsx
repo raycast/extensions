@@ -22,12 +22,15 @@ export default function Command() {
   const [category, setCategory] = useState("");
   const query = text.trim() || CATEGORIES[category]?.search || "";
 
-  const { data, isLoading } = useFetch<SearchResponse>(searchUrl(query), {
+  const { data, isLoading, error, revalidate } = useFetch<SearchResponse>(searchUrl(query), {
     execute: query !== "",
     keepPreviousData: true,
     failureToastOptions: { title: "Could not search Design Index" },
   });
-  const results = query && data ? data.results.filter((tool) => !category || tool.category === category) : [];
+  // The last error stays set until a search succeeds, so a new search or a retry shows as loading, not as failed.
+  const failed = error && !isLoading;
+  const results =
+    query && data && !failed ? data.results.filter((tool) => !category || tool.category === category) : [];
 
   const note = data?.notes[0];
 
@@ -48,7 +51,18 @@ export default function Command() {
         </List.Dropdown>
       }
     >
-      {query ? (
+      {query && failed ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Could Not Search Design Index"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      ) : query ? (
         <List.EmptyView
           icon={Icon.MagnifyingGlass}
           title={isLoading ? "Searching…" : "No Matches"}
