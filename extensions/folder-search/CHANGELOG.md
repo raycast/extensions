@@ -1,5 +1,9 @@
 # Folder Search Changelog
 
+## [Cloud Folder Search Fix] - {PR_MERGE_DATE}
+
+- Preserve iCloud Drive and all File Provider folders with Filter Library Folders enabled, and count only eligible folders toward Maximum Results.
+
 ## [Exclude Folders per Search] - 2026-12-23
 
 - Use `-path:~/GitHub` to hide a folder and its subfolders for one search. Repeat the filter or quote paths with spaces.

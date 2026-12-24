@@ -4,7 +4,7 @@ import * as React from "react";
 import spotlight from "./libs/node-spotlight";
 import { SpotlightSearchResult, SpotlightSearchPreferences } from "./types";
 import path from "path";
-import { safeSearchScope, log } from "./utils";
+import { safeSearchScope, log, shouldShowPath } from "./utils";
 
 const folderSpotlightSearchAttributes = [
   "kMDItemDisplayName",
@@ -33,7 +33,7 @@ export async function searchSpotlight(
     abortable: !!abortable?.current,
   });
 
-  const { maxResults } = getPreferenceValues<SpotlightSearchPreferences>();
+  const { maxResults, filterLibraryFolders } = getPreferenceValues<SpotlightSearchPreferences>();
   const isExactSearch = search.startsWith("[") && search.endsWith("]");
 
   const searchFilter = isExactSearch
@@ -62,7 +62,16 @@ export async function searchSpotlight(
       );
 
       searchStream.on("data", (result: SpotlightSearchResult) => {
-        if (excludes(result.path)) return;
+        // Count only results that can actually be displayed; hidden Library
+        // folders and out-of-scope matches must not starve cloud folders.
+        if (
+          abortable?.current?.signal.aborted ||
+          excludes(result.path) ||
+          (searchScope === "user" && !result.path.startsWith("/Users/")) ||
+          !shouldShowPath(result.path, !filterLibraryFolders)
+        ) {
+          return;
+        }
         if (resultsCount >= maxResults) {
           log("debug", "searchSpotlight", "Max results reached, aborting", {
             maxResults,
@@ -105,34 +114,10 @@ export async function searchSpotlight(
       });
     });
 
-    const filteredResults = results
-      .filter((result: SpotlightSearchResult) => {
-        if (searchScope === "pinned") {
-          log("debug", "searchSpotlight", "Processing pinned scope result", {
-            path: result.path,
-            name: result.kMDItemFSName,
-          });
-          return true;
-        }
-        if (searchScope === "user") {
-          const isUserPath = result.path.startsWith("/Users/");
-          log("debug", "searchSpotlight", "Processing user scope result", {
-            path: result.path,
-            name: result.kMDItemFSName,
-            isUserPath,
-          });
-          return isUserPath;
-        }
-        log("debug", "searchSpotlight", "Processing all scope result", {
-          path: result.path,
-          name: result.kMDItemFSName,
-        });
-        return true;
-      })
-      .map((result: SpotlightSearchResult) => ({
-        ...result,
-        kMDItemFSName: result.kMDItemFSName || path.basename(result.path),
-      }));
+    const filteredResults = results.map((result: SpotlightSearchResult) => ({
+      ...result,
+      kMDItemFSName: result.kMDItemFSName || path.basename(result.path),
+    }));
 
     log("debug", "searchSpotlight", "Filtered results", {
       originalCount: results.length,
