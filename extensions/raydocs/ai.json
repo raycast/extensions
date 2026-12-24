@@ -1,4 +1,5 @@
 {
+  "instructions": "Answers questions about building Raycast extensions, using Raycast's developer documentation. \"@raydocs\" names this extension; it is not part of the question.\n\n## Finding pages\n- Call get-links first. It returns every page with its section, title and two URLs: `url.markdown` is for get-link-content, and `url.path` is the web page.\n- Pass `url.markdown` to get-link-content exactly as returned. Never build or guess a URL.\n- Sections help you choose: \"API Reference\" covers `@raycast/api` (UI components, storage, OAuth), \"Utilities\" covers `@raycast/utils` (React hooks, helper functions), \"Information\" covers the manifest and how extensions work, and \"Examples\" has complete extensions.\n- Read more than one page when the question compares things or spans topics.\n- If a page only lists other pages, read the ones that matter to the question.\n\n## Answering\n- Answer from the pages you read, not from memory, because the API changes often.\n- Keep API names, props and code exactly as documented. If a page links to a \"reference table\" in place of a props list, link to it instead of guessing the props.\n- Always end with a link to every page you used, even for a short answer. Use its `url.path`, never a raw.githubusercontent.com URL.\n- If the documentation does not cover the question, say so.\n- If a tool fails, say the documentation could not be loaded. Do not answer from memory instead.",
   "evals": [
     {
       "input": "@raydocs what's the file structure of an extension?",
@@ -50,6 +51,9 @@
               "markdownUrl": "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/information/file-structure.md"
             }
           }
+        },
+        {
+          "includes": "https://developers.raycast.com/information/file-structure"
         }
       ]
     },
@@ -113,6 +117,414 @@
               "markdownUrl": "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/information/lifecycle/background-refresh.md"
             }
           }
+        },
+        {
+          "includes": "https://developers.raycast.com/information/lifecycle/background-refresh"
+        }
+      ]
+    },
+    {
+      "input": "@raydocs how do I show an error message when something fails?",
+      "mocks": {
+        "get-links": [
+          {
+            "id": "api-reference/feedback/README.md",
+            "sectionTitle": "API Reference",
+            "title": "Feedback",
+            "url": {
+              "path": "https://developers.raycast.com/api-reference/feedback",
+              "markdown": "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/api-reference/feedback/README.md",
+              "external": false
+            }
+          },
+          {
+            "id": "api-reference/feedback/alert.md",
+            "sectionTitle": "API Reference",
+            "title": "Alert",
+            "url": {
+              "path": "https://developers.raycast.com/api-reference/feedback/alert",
+              "markdown": "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/api-reference/feedback/alert.md",
+              "external": false
+            }
+          },
+          {
+            "id": "api-reference/feedback/toast.md",
+            "sectionTitle": "API Reference",
+            "title": "Toast",
+            "url": {
+              "path": "https://developers.raycast.com/api-reference/feedback/toast",
+              "markdown": "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/api-reference/feedback/toast.md",
+              "external": false
+            }
+          },
+          {
+            "id": "utils-reference/functions/showFailureToast.md",
+            "sectionTitle": "Utilities",
+            "title": "showFailureToast",
+            "url": {
+              "path": "https://developers.raycast.com/utilities/functions/showFailureToast",
+              "markdown": "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/utils-reference/functions/showFailureToast.md",
+              "external": false
+            }
+          }
+        ],
+        "get-link-content": "# `showFailureToast`\n\nFunction that shows a failure [Toast](https://developers.raycast.com/api-reference/feedback/toast) for a given Error.\n\n## Signature\n\n```ts\nfunction showFailureToast(\n  error: unknown,\n  options?: {\n    title?: string;\n    primaryAction?: Toast.ActionOptions;\n  },\n): Promise<T>;\n```\n\n### Arguments\n\n- `error` is the error to report.\n\nWith a few options:\n\n- `options.title` is a string describing the action that failed. By default, `\"Something went wrong\"`\n- `options.primaryAction` is a Toast [Action](https://developers.raycast.com/api-reference/feedback/toast#toast.actionoptions).\n\n### Return\n\nReturns a [Toast](https://developers.raycast.com/api-reference/feedback/toast).\n\n## Example\n\n```tsx\nimport { showHUD } from \"@raycast/api\";\nimport { runAppleScript, showFailureToast } from \"@raycast/utils\";\n\nexport default async function () {\n  try {\n    const res = await runAppleScript(\n      `\n      on run argv\n        return \"hello, \" & item 1 of argv & \".\"\n      end run\n      `,\n      [\"world\"],\n    );\n    await showHUD(res);\n  } catch (error) {\n    showFailureToast(error, { title: \"Could not run AppleScript\" });\n  }\n}\n```\n"
+      },
+      "expected": [
+        {
+          "callsTool": {
+            "name": "get-links"
+          }
+        },
+        {
+          "callsTool": {
+            "name": "get-link-content",
+            "arguments": {
+              "markdownUrl": {
+                "or": [
+                  "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/utils-reference/functions/showFailureToast.md",
+                  "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/api-reference/feedback/toast.md"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "includes": "showFailureToast"
+        },
+        {
+          "includes": "https://developers.raycast.com/"
+        }
+      ]
+    },
+    {
+      "input": "@raydocs how do I let people sign in with GitHub?",
+      "mocks": {
+        "get-links": [
+          {
+            "id": "api-reference/oauth.md",
+            "sectionTitle": "API Reference",
+            "title": "OAuth",
+            "url": {
+              "path": "https://developers.raycast.com/api-reference/oauth",
+              "markdown": "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/api-reference/oauth.md",
+              "external": false
+            }
+          },
+          {
+            "id": "utils-reference/oauth/README.md",
+            "sectionTitle": "Utilities",
+            "title": "OAuth Utils",
+            "url": {
+              "path": "https://developers.raycast.com/utilities/oauth",
+              "markdown": "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/utils-reference/oauth/README.md",
+              "external": false
+            }
+          },
+          {
+            "id": "utils-reference/oauth/OAuthService.md",
+            "sectionTitle": "Utilities",
+            "title": "OAuthService",
+            "url": {
+              "path": "https://developers.raycast.com/utilities/oauth/OAuthService",
+              "markdown": "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/utils-reference/oauth/OAuthService.md",
+              "external": false
+            }
+          },
+          {
+            "id": "utils-reference/oauth/withAccessToken.md",
+            "sectionTitle": "Utilities",
+            "title": "withAccessToken",
+            "url": {
+              "path": "https://developers.raycast.com/utilities/oauth/withAccessToken",
+              "markdown": "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/utils-reference/oauth/withAccessToken.md",
+              "external": false
+            }
+          }
+        ],
+        "get-link-content": "# OAuth\n\nDealing with OAuth can be tedious. So we've built a set of utilities to make that task way easier. There are two part to our utilities:\n\n1. Authenticating with a service using [OAuthService](https://developers.raycast.com/utilities/oauth/OAuthService) or built-in providers (e.g GitHub with `OAuthService.github`)\n2. Bringing authentication to Raycast commands using [withAccessToken](https://developers.raycast.com/utilities/oauth/withAccessToken) and [`getAccessToken`](https://developers.raycast.com/utilities/oauth/getAccessToken)\n\n`OAuthService`, `withAccessToken`, and `getAccessToken` are designed to work together. You'll find below different use cases for which you can use these utils.\n\n## Using a built-in provider\n\nWe provide built-in providers that you can use out of the box, such as GitHub or Linear. You don't need to configure anything for them apart from the scope your extension requires.\n\n```tsx\nimport { Detail, LaunchProps } from \"@raycast/api\";\nimport { withAccessToken, getAccessToken, OAuthService } from \"@raycast/utils\";\n\nconst github = OAuthService.github({\n  scope: \"notifications repo read:org read:user read:project\",\n});\n\nfunction AuthorizedComponent(props: LaunchProps) {\n  const { token } = getAccessToken();\n  return <Detail markdown={`Access token: ${token}`} />;\n}\n\nexport default withAccessToken(github)(AuthorizedComponent);\n```\n\nYou can see our different providers on the following page: [OAuthService](https://developers.raycast.com/utilities/oauth/OAuthService)\n"
+      },
+      "expected": [
+        {
+          "callsTool": {
+            "name": "get-links"
+          }
+        },
+        {
+          "callsTool": {
+            "name": "get-link-content",
+            "arguments": {
+              "markdownUrl": {
+                "or": [
+                  "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/utils-reference/oauth/README.md",
+                  "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/utils-reference/oauth/OAuthService.md"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "includes": "OAuthService.github"
+        },
+        {
+          "includes": "withAccessToken"
+        },
+        {
+          "includes": "https://developers.raycast.com/"
+        }
+      ]
+    },
+    {
+      "input": "@raydocs how do I ask for an API key in my extension's settings?",
+      "mocks": {
+        "get-links": [
+          {
+            "id": "information/manifest.md",
+            "sectionTitle": "Information",
+            "title": "Manifest",
+            "url": {
+              "path": "https://developers.raycast.com/information/manifest",
+              "markdown": "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/information/manifest.md",
+              "external": false
+            }
+          },
+          {
+            "id": "api-reference/preferences.md",
+            "sectionTitle": "API Reference",
+            "title": "Preferences",
+            "url": {
+              "path": "https://developers.raycast.com/api-reference/preferences",
+              "markdown": "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/api-reference/preferences.md",
+              "external": false
+            }
+          },
+          {
+            "id": "api-reference/storage.md",
+            "sectionTitle": "API Reference",
+            "title": "Storage",
+            "url": {
+              "path": "https://developers.raycast.com/api-reference/storage",
+              "markdown": "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/api-reference/storage.md",
+              "external": false
+            }
+          }
+        ],
+        "get-link-content": "## Preference properties\n\nAll properties for extension or command-specific preferences. Use the [Preferences API](https://developers.raycast.com/api-reference/preferences) to access their values.\n\n| Property | Description |\n| --- | --- |\n| name\\* | A unique id for the preference. |\n| title\\* | <p>The display name of the preference shown in Raycast preferences.</p><p> For `\"checkbox\"`, `\"textfield\"` and `\"password\"`, it is shown as a section title above the respective input element.</p><p>If you want to group multiple checkboxes into a single section, set the `title` of the first checkbox and leave the `title` of the other checkboxes empty.</p> |\n| description\\* | It helps users understand what the preference does. It will be displayed as a tooltip when hovering over it. |\n| type\\* | The preference type. We currently support `\"textfield\"` and `\"password\"` (for secure entry), `\"checkbox\"`, `\"dropdown\"`, `\"appPicker\"`, `\"file\"`, and `\"directory\"`. |\n| required\\* | Indicates whether the value is required and must be entered by the user before the extension is usable. |\n| placeholder | Text displayed in the preference's field when no value has been input. |\n| default | <p>The optional default value for the field. For textfields, this is a string value; for checkboxes a boolean; for dropdowns the value of an object in the data array; for appPickers an application name, bundle ID or path.</p><p>Additionally, you can specify a different value per plaform by passing an object: `{ \"macOS\": ..., \"Windows\": ... }`.</p> |\n\nDepending on the `type` of the Preference, some additional properties can be required:\n\n### Additional properties for `checkbox` Preference\n\n| Property                                | Description                                            |\n| --------------------------------------- | ------------------------------------------------------ |\n| label\\* | The label of the checkbox. Shown next to the checkbox. |\n\n### Additional properties for `dropdown` Preference\n\n| Property | Description |\n| --- | --- |\n| data\\* | An array of objects with `title` and `value` properties, e.g.: `[{\"title\": \"Item 1\", \"value\": \"1\"}]` |\n"
+      },
+      "expected": [
+        {
+          "callsTool": {
+            "name": "get-links"
+          }
+        },
+        {
+          "callsTool": {
+            "name": "get-link-content",
+            "arguments": {
+              "markdownUrl": {
+                "or": [
+                  "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/information/manifest.md",
+                  "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/api-reference/preferences.md"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "includes": "password"
+        },
+        {
+          "includes": "https://developers.raycast.com/"
+        }
+      ]
+    },
+    {
+      "input": "@raydocs which React hooks can I use to load data?",
+      "mocks": {
+        "get-links": [
+          {
+            "id": "utils-reference/getting-started.md",
+            "sectionTitle": "Utilities",
+            "title": "Getting Started",
+            "url": {
+              "path": "https://developers.raycast.com/utilities/getting-started",
+              "markdown": "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/utils-reference/getting-started.md",
+              "external": false
+            }
+          },
+          {
+            "id": "utils-reference/react-hooks/README.md",
+            "sectionTitle": "Utilities",
+            "title": "React hooks",
+            "url": {
+              "path": "https://developers.raycast.com/utilities/react-hooks",
+              "markdown": "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/utils-reference/react-hooks/README.md",
+              "external": false
+            }
+          },
+          {
+            "id": "utils-reference/react-hooks/usePromise.md",
+            "sectionTitle": "Utilities",
+            "title": "usePromise",
+            "url": {
+              "path": "https://developers.raycast.com/utilities/react-hooks/usePromise",
+              "markdown": "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/utils-reference/react-hooks/usePromise.md",
+              "external": false
+            }
+          },
+          {
+            "id": "utils-reference/react-hooks/useCachedPromise.md",
+            "sectionTitle": "Utilities",
+            "title": "useCachedPromise",
+            "url": {
+              "path": "https://developers.raycast.com/utilities/react-hooks/useCachedPromise",
+              "markdown": "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/utils-reference/react-hooks/useCachedPromise.md",
+              "external": false
+            }
+          },
+          {
+            "id": "utils-reference/react-hooks/useFetch.md",
+            "sectionTitle": "Utilities",
+            "title": "useFetch",
+            "url": {
+              "path": "https://developers.raycast.com/utilities/react-hooks/useFetch",
+              "markdown": "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/utils-reference/react-hooks/useFetch.md",
+              "external": false
+            }
+          }
+        ],
+        "get-link-content": "# React Hooks\n\n- [useCachedState](https://developers.raycast.com/utilities/react-hooks/useCachedState)\n- [usePromise](https://developers.raycast.com/utilities/react-hooks/usePromise)\n- [useCachedPromise](https://developers.raycast.com/utilities/react-hooks/useCachedPromise)\n- [useFetch](https://developers.raycast.com/utilities/react-hooks/useFetch)\n- [useForm](https://developers.raycast.com/utilities/react-hooks/useForm)\n- [useExec](https://developers.raycast.com/utilities/react-hooks/useExec)\n- [useSQL](https://developers.raycast.com/utilities/react-hooks/useSQL)\n- [useAI](https://developers.raycast.com/utilities/react-hooks/useAI)\n- [useFrecencySorting](https://developers.raycast.com/utilities/react-hooks/useFrecencySorting)\n- [useStreamJSON](https://developers.raycast.com/utilities/react-hooks/useStreamJSON)\n- [useLocalStorage](https://developers.raycast.com/utilities/react-hooks/useLocalStorage)"
+      },
+      "expected": [
+        {
+          "callsTool": {
+            "name": "get-links"
+          }
+        },
+        {
+          "includes": "useFetch"
+        },
+        {
+          "includes": "useCachedPromise"
+        },
+        {
+          "includes": "https://developers.raycast.com/"
+        }
+      ]
+    },
+    {
+      "input": "@raydocs what's the difference between useFetch and useCachedPromise?",
+      "usedAsExample": false,
+      "mocks": {
+        "get-links": [
+          {
+            "id": "utils-reference/react-hooks/usePromise.md",
+            "sectionTitle": "Utilities",
+            "title": "usePromise",
+            "url": {
+              "path": "https://developers.raycast.com/utilities/react-hooks/usePromise",
+              "markdown": "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/utils-reference/react-hooks/usePromise.md",
+              "external": false
+            }
+          },
+          {
+            "id": "utils-reference/react-hooks/useCachedPromise.md",
+            "sectionTitle": "Utilities",
+            "title": "useCachedPromise",
+            "url": {
+              "path": "https://developers.raycast.com/utilities/react-hooks/useCachedPromise",
+              "markdown": "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/utils-reference/react-hooks/useCachedPromise.md",
+              "external": false
+            }
+          },
+          {
+            "id": "utils-reference/react-hooks/useFetch.md",
+            "sectionTitle": "Utilities",
+            "title": "useFetch",
+            "url": {
+              "path": "https://developers.raycast.com/utilities/react-hooks/useFetch",
+              "markdown": "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/utils-reference/react-hooks/useFetch.md",
+              "external": false
+            }
+          }
+        ],
+        "get-link-content": "# `useFetch`\n\nHook which fetches the URL and returns the [AsyncState](https://developers.raycast.com/utilities/react-hooks/useFetch#asyncstate) corresponding to the execution of the fetch.\n\nIt follows the `stale-while-revalidate` cache invalidation strategy popularized by [HTTP RFC 5861](https://tools.ietf.org/html/rfc5861). `useFetch` first returns the data from cache (stale), then sends the request (revalidate), and finally comes with the up-to-date data again.\n\nThe last value will be kept between command runs.\n"
+      },
+      "expected": [
+        {
+          "callsTool": {
+            "name": "get-links"
+          }
+        },
+        {
+          "callsTool": {
+            "name": "get-link-content",
+            "arguments": {
+              "markdownUrl": "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/utils-reference/react-hooks/useFetch.md"
+            }
+          }
+        },
+        {
+          "callsTool": {
+            "name": "get-link-content",
+            "arguments": {
+              "markdownUrl": "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/utils-reference/react-hooks/useCachedPromise.md"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "input": "@raydocs how do I read someone's Apple Health data?",
+      "usedAsExample": false,
+      "mocks": {
+        "get-links": [
+          {
+            "id": "README.md",
+            "sectionTitle": "Table of contents",
+            "title": "Introduction",
+            "url": {
+              "path": "https://developers.raycast.com",
+              "markdown": "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/README.md",
+              "external": false
+            }
+          },
+          {
+            "id": "api-reference/environment.md",
+            "sectionTitle": "API Reference",
+            "title": "Environment",
+            "url": {
+              "path": "https://developers.raycast.com/api-reference/environment",
+              "markdown": "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/api-reference/environment.md",
+              "external": false
+            }
+          },
+          {
+            "id": "api-reference/storage.md",
+            "sectionTitle": "API Reference",
+            "title": "Storage",
+            "url": {
+              "path": "https://developers.raycast.com/api-reference/storage",
+              "markdown": "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/api-reference/storage.md",
+              "external": false
+            }
+          },
+          {
+            "id": "api-reference/utilities.md",
+            "sectionTitle": "API Reference",
+            "title": "System Utilities",
+            "url": {
+              "path": "https://developers.raycast.com/api-reference/utilities",
+              "markdown": "https://raw.githubusercontent.com/raycast/extensions/refs/heads/main/docs/api-reference/utilities.md",
+              "external": false
+            }
+          }
+        ],
+        "get-link-content": "# Storage\n\nThe storage APIs can be used to store data in Raycast's local encrypted database.\n"
+      },
+      "expected": [
+        {
+          "meetsCriteria": "Says that the Raycast documentation does not cover reading Apple Health data"
         }
       ]
     }

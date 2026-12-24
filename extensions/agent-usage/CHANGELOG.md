@@ -1,5 +1,10 @@
 # Agent Usage Changelog
 
+## [Read Antigravity quota from `agy usage --json`] - 2026-12-24
+
+- Use the official `agy usage --json` CLI command when the local Antigravity server cannot be probed (such as recent Antigravity Desktop builds that do not expose a CLI CSRF flag), restoring the Gemini Models weekly and 5-hour limits without requiring a running `agy` CLI server
+- Preserve account email and plan metadata from the existing Google account fallback when available
+
 ## [Fix Kimi "No usage field in API response"] - 2026-12-23
 
 - Read the Kimi monthly quota from the new `usages` response, so Kimi usage loads again (shown as a share out of 100, the only figure the API returns)

@@ -3,7 +3,7 @@ import { useCachedPromise } from "@raycast/utils";
 import { AgentChat } from "./components/agent-chat";
 import { toAgentSummary, type AgentSummary } from "./lib/agent";
 import { credentials } from "./lib/preferences";
-import { listAgents, SITE_URL } from "./lib/wiro";
+import { listAgents, SITE_URL, type Credentials } from "./lib/wiro";
 
 const AGENTS_URL = `${SITE_URL}/panel/agents`;
 
@@ -17,8 +17,8 @@ function statusIcon(agent: AgentSummary): { source: Icon; tintColor: Color } {
 
 export default function MessageAgent() {
   const { data, isLoading, error, revalidate } = useCachedPromise(
-    async () => (await listAgents(credentials())).map(toAgentSummary).filter((agent) => agent.guid),
-    [],
+    async (project: Credentials) => (await listAgents(project)).map(toAgentSummary).filter((agent) => agent.guid),
+    [credentials()],
     { keepPreviousData: true },
   );
   const agents = data ?? [];

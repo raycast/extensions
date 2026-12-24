@@ -2,7 +2,11 @@
 
 ## [Add Claude-Mem MCP Server] - {PR_MERGE_DATE}
 
-- Add Claude-Mem to the community registry: persistent local SQLite memory for AI coding agents across sessions with search, timeline, observation, and code-structure MCP tools. Local stdio server via `npx -y claude-mem@17.18.1 mcp` (requires Node.js 20.19+ or 22.12+; no account or API key for local MCP reads; automatic capture via `npx claude-mem install` uses an observer that requires a Claude Code login or LLM API key by default, with an optional paid hosted plan upstream).
+- Added Claude-Mem (`claude-mem@17.18.1`) as a built-in local stdio MCP server (`npx -y claude-mem@17.18.1 mcp`, no credentials required for local SQLite/FTS5 MCP reads).
+
+## [Add Pochi MCP Server] - 2026-12-24
+
+- Add Pochi to the official registry: schedule and publish social posts to Instagram, Threads, Facebook, YouTube and TikTok (TikTok as drafts), write captions and read post insights. Hosted Streamable HTTP server at https://pochi.icery.tw/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
 ## [Add FinQuest US Stock and FinQuest Korea Stock MCP Servers] - 2026-12-23
 

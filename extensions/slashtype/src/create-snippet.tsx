@@ -26,7 +26,7 @@ function CreateSnippetForm(props: { onCreated?: () => void }) {
         });
         toast.style = Toast.Style.Success;
         toast.title = `Added ${keyword}`;
-        toast.message = "Every Mac you connected types it after its next sync.";
+        toast.message = "Every computer you connected types it after its next sync.";
         reset({ keyword: "", name: "", text: "" });
         props.onCreated?.();
       } catch (error) {
