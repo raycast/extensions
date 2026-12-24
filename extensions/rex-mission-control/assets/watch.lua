@@ -2,19 +2,42 @@
 -- Prints the server's sessions as one line of JSON, then again each time something in them
 -- changes, until it is stopped. Each session has its view and, for every terminal in it, what the
 -- terminal's process, title and program_status methods return. The line also has the labels of
--- the server's hosts.
+-- the server's hosts, and how many terminal reads failed: those keep the last value read, and are
+-- tried again shortly.
 
 local TERMINAL = "com.superlogical.terminal"
 
 local order, sessions, hosts = {}, {}, {}
 local stale = { list = true, hosts = true, sessions = {}, blocks = {} }
-local timer
+local timer, retry_timer
+-- Reads that failed, by block and method, still showing what was read before
+local unread = {}
+local RETRY_SECONDS = 5
+local soon
 
-local function read(session_id, block_id, method)
-  return rex.call("block.method", { session_id = session_id, block_id = block_id, method = method }) or {}
+-- A failed read keeps what was read before, rather than making a status look gone, and is tried again
+local function read(session_id, block_id, method, previous)
+  local result, err = rex.call("block.method", { session_id = session_id, block_id = block_id, method = method })
+  local key = block_id .. " " .. method
+  if result == nil and err ~= nil then
+    unread[key] = { session_id = session_id, block_id = block_id, method = method }
+    return previous
+  end
+  unread[key] = nil
+  return result or {}
 end
 
-local function read_session(id)
+local function read_block(session_id, block_id, previous)
+  previous = previous or {}
+  return {
+    process = read(session_id, block_id, "process", previous.process),
+    title = read(session_id, block_id, "title", previous.title),
+    program_status = read(session_id, block_id, "program_status", previous.program_status),
+  }
+end
+
+-- again: re-read every terminal, keeping what was read before for any read that fails
+local function read_session(id, again)
   -- A script may only call into the sessions it is attached to, and attaching returns the view
   local view
   if sessions[id] then
@@ -32,16 +55,17 @@ local function read_session(id)
     for _, layer in ipairs(window.layers or {}) do
       for _, b in ipairs(layer.blocks or {}) do
         if b.creator_name == TERMINAL then
-          blocks[b.block_id] = known[b.block_id] or {
-            process = read(id, b.block_id, "process"),
-            title = read(id, b.block_id, "title"),
-            program_status = read(id, b.block_id, "program_status"),
-          }
+          local previous = known[b.block_id]
+          blocks[b.block_id] = (previous and not again) and previous or read_block(id, b.block_id, previous)
         end
       end
     end
   end
   sessions[id] = { view = view, blocks = blocks }
+  -- Terminals that are gone have nothing left to read
+  for key, r in pairs(unread) do
+    if r.session_id == id and not blocks[r.block_id] then unread[key] = nil end
+  end
 end
 
 local function read_list()
@@ -66,9 +90,16 @@ local function flush()
     return
   end
   if changed.all then
-    for id, session in pairs(sessions) do
-      session.blocks = {}
-      changed.sessions[id] = true
+    for id in pairs(sessions) do changed.sessions[id] = true end
+  end
+  -- Failed reads are tried again, for sessions that are still there
+  for key, r in pairs(unread) do
+    if not sessions[r.session_id] then
+      unread[key] = nil
+    elseif changed.retry then
+      local block = changed.blocks[r.block_id] or { session_id = r.session_id, methods = {} }
+      block.methods[r.method] = true
+      changed.blocks[r.block_id] = block
     end
   end
   if changed.hosts then
@@ -76,21 +107,28 @@ local function flush()
     for _, host in ipairs((rex.call("hosts.list") or {}).hosts or {}) do table.insert(hosts, host.label) end
   end
   for id in pairs(changed.sessions) do
-    if sessions[id] then read_session(id) end
+    if sessions[id] then read_session(id, changed.all) end
   end
   for block_id, b in pairs(changed.blocks) do
     local block = sessions[b.session_id] and sessions[b.session_id].blocks[block_id]
     for method in pairs(block and b.methods or {}) do
-      block[method] = read(b.session_id, block_id, method)
+      block[method] = read(b.session_id, block_id, method, block[method])
     end
   end
-  local out = {}
+  local out, failed = {}, 0
   for _, id in ipairs(order) do table.insert(out, sessions[id]) end
-  print(rex.json.encode({ sessions = out, hosts = hosts }))
+  for _ in pairs(unread) do failed = failed + 1 end
+  print(rex.json.encode({ sessions = out, hosts = hosts, unread = failed }))
+  if failed > 0 and not (retry_timer and retry_timer:active()) then
+    retry_timer = rex.after(RETRY_SECONDS, function()
+      stale.retry = true
+      soon()
+    end)
+  end
 end
 
 -- A burst of events is read once, shortly after its first event
-local function soon()
+function soon()
   if not (timer and timer:active()) then timer = rex.after(0.1, flush) end
 end
 

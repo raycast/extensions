@@ -75,7 +75,7 @@ export interface WiroModel {
   approximatelycost?: number | string | null;
   /** Cost per second of run time, when the model has no price list. */
   cps?: number | string | null;
-  /** The caller's discount on this model, in percent; set when Tool/Detail is called with a key. */
+  /** The discount on this model, in percent: the caller's own with a key, else the one open to everyone. */
   discount?: number | string | null;
 }
 
@@ -223,6 +223,7 @@ export interface ListModelsOptions {
   categories?: string[];
   start?: number;
   limit?: number;
+  credentials?: Credentials;
   signal?: AbortSignal;
 }
 
@@ -231,7 +232,7 @@ export interface ModelPage {
   total: number;
 }
 
-/** Searches the public catalog. No API key is needed. */
+/** Searches the public catalog. No API key is needed; with one, a model's discount is the caller's own. */
 export async function listModels(options: ListModelsOptions = {}): Promise<ModelPage> {
   const body = await post<WiroEnvelope & { tool?: WiroModel[]; total?: number | string }>(
     "/Tool/List",
@@ -244,7 +245,7 @@ export async function listModels(options: ListModelsOptions = {}): Promise<Model
       hideworkflows: true,
       summary: true,
     },
-    undefined,
+    options.credentials,
     options.signal,
   );
   return { models: body.tool ?? [], total: Number(body.total ?? 0) || 0 };
@@ -448,6 +449,53 @@ export function formatCost(value: string | number | undefined): string | undefin
   const cost = Number(value);
   if (!Number.isFinite(cost) || cost <= 0) return undefined;
   return formatUsd(cost);
+}
+
+/** Reads of an ended run, a second apart, for a charge that is not booked yet, and how long one may take. */
+const MAX_CHARGE_READS = 5;
+const CHARGE_READ_TIMEOUT_MS = 3_000;
+
+/**
+ * Wiro books the charge a moment after a run ends: reads the run again until it carries the
+ * charge. Without one, or when the reads fail, the caller keeps the run it has.
+ */
+export async function readCharged<T>(
+  read: (signal: AbortSignal) => Promise<T>,
+  isCharged: (run: T) => boolean,
+  signal: AbortSignal,
+  pauseMs = 1_000,
+): Promise<T | undefined> {
+  for (let reads = 0; reads < MAX_CHARGE_READS; reads += 1) {
+    await new Promise((resolve) => setTimeout(resolve, pauseMs));
+    if (signal.aborted) return undefined;
+    try {
+      const run = await read(AbortSignal.any([signal, AbortSignal.timeout(CHARGE_READ_TIMEOUT_MS)]));
+      if (isCharged(run)) return run;
+    } catch {
+      // The next read may answer.
+    }
+  }
+  return undefined;
+}
+
+/** Whether a task or a workflow run carries its charge; "0" is one. */
+export function hasCharge(run: { chargedcost?: unknown }): boolean {
+  return (run.chargedcost ?? "") !== "";
+}
+
+/**
+ * What a task cost: the charge, or the list price until Wiro has booked it, which `isListPrice` names
+ * for a model with a discount. A run that cost nothing is free.
+ */
+export function taskCost(
+  task: Pick<Task, "status" | "pexit" | "totalcost" | "chargedcost">,
+  isListPrice = false,
+): string | undefined {
+  if (!hasCharge(task)) {
+    const price = formatCost(task.totalcost);
+    return price && isListPrice ? `${price} (list price)` : price;
+  }
+  return Number(task.chargedcost) === 0 && isSuccessful(task) ? "Free" : formatCost(task.chargedcost ?? undefined);
 }
 
 export function formatSeconds(value: string | number | undefined): string | undefined {
