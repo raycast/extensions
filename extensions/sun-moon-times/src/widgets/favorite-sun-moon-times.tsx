@@ -31,6 +31,38 @@ function getDateKey(date: Date, timezone: string): string {
     return `${values.year}-${values.month}-${values.day}`
 }
 
+function getLocalNoonDate(year: number, month: number, day: number, timezone: string): Date {
+    const targetLocalNoon = Date.UTC(year, month - 1, day, 12)
+    let timestamp = targetLocalNoon
+    const formatter = new Intl.DateTimeFormat("en-US", {
+        timeZone: timezone,
+        year: "numeric",
+        month: "numeric",
+        day: "numeric",
+        hour: "numeric",
+        minute: "numeric",
+        second: "numeric",
+        hourCycle: "h23",
+    })
+
+    // Convert the desired wall-clock noon in the city's time zone into a UTC instant.
+    for (let attempt = 0; attempt < 2; attempt++) {
+        const parts = formatter.formatToParts(new Date(timestamp))
+        const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]))
+        const formattedAsUtc = Date.UTC(
+            Number(values.year),
+            Number(values.month) - 1,
+            Number(values.day),
+            Number(values.hour),
+            Number(values.minute),
+            Number(values.second)
+        )
+        timestamp += targetLocalNoon - formattedAsUtc
+    }
+
+    return new Date(timestamp)
+}
+
 function getTodayTimes(city: CityItem) {
     const { lat, lon } = city.coordinates
     const now = new Date()
@@ -41,12 +73,13 @@ function getTodayTimes(city: CityItem) {
         day: "numeric",
     }).formatToParts(now)
     const dateValues = Object.fromEntries(dateParts.map(({ type, value }) => [type, value]))
-    const localDate = new Date(
-        Date.UTC(Number(dateValues.year), Number(dateValues.month) - 1, Number(dateValues.day), 12)
-    )
+    const year = Number(dateValues.year)
+    const month = Number(dateValues.month)
+    const day = Number(dateValues.day)
+    const localDate = getLocalNoonDate(year, month, day, city.timezone)
     const solarTimes = sunCalc.getTimes(localDate, lat, lon)
     const targetDateKey = getDateKey(localDate, city.timezone)
-    const utcMidnight = Date.UTC(Number(dateValues.year), Number(dateValues.month) - 1, Number(dateValues.day))
+    const utcMidnight = Date.UTC(year, month - 1, day)
     const moonTimes: { rise?: Date; set?: Date } = {}
 
     // Moon events can fall on a different UTC date than the city's local calendar date.
