@@ -1,6 +1,6 @@
 # OWL Changelog
 
-## [Fix Duplicated Text] - {PR_MERGE_DATE}
+## [Fix Duplicated Text] - 2026-12-24
 
 - Fixed converted text being pasted twice when only one OWL is configured for the current language.
 
