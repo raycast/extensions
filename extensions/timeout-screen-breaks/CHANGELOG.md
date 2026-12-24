@@ -1,6 +1,6 @@
 # Timeout - Screen Breaks Changelog
 
-## [Customize the Break Screen] - {PR_MERGE_DATE}
+## [Customize the Break Screen] - 2026-12-24
 
 - New command _Customize Break Screen_: themes, colors, gradient, font, text size, progress bar or ring, and which elements are shown, with a live preview
 - The editor can also be opened from the action panel of _Manage Timeouts_
