@@ -10,7 +10,8 @@
     "pernielsentikaer",
     "lokot0k",
     "mitchwu",
-    "a-laughlin"
+    "a-laughlin",
+    "madeyexz"
   ],
   "pastContributors": [
     "marcjulian"
@@ -346,7 +347,7 @@
   "devDependencies": {
     "@raycast/eslint-config": "^2.1.1",
     "@types/node": "~20.14.10",
-    "@types/react": "^18.3.3",
+    "@types/react": "19.0.10",
     "eslint": "^8.56.0",
     "typescript": "^5.5.3"
   },
@@ -500,5 +501,8 @@
         ]
       }
     ]
-  }
+  },
+  "platforms": [
+    "macOS"
+  ]
 }

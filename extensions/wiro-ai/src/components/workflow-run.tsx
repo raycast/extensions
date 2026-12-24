@@ -1,8 +1,8 @@
 import { Action, ActionPanel, Icon, List, showToast, Toast } from "@raycast/api";
 import { useEffect, useRef, useState } from "react";
 import { credentials } from "../lib/preferences";
-import { formatCost, getWorkflowRun, WiroError } from "../lib/wiro";
-import { isRunFinished, runOutputs, runProgress, type WorkflowInfo } from "../lib/workflow";
+import { getWorkflowRun, hasCharge, readCharged, WiroError } from "../lib/wiro";
+import { isRunFinished, runCost, runOutputs, runProgress, type WorkflowInfo } from "../lib/workflow";
 import { OutputListItem } from "./output-item";
 
 const MAX_POLL_FAILURES = 5;
@@ -50,6 +50,13 @@ export function WorkflowRun({ workflow, token }: { workflow: WorkflowInfo; token
         setState(current);
         if (isRunFinished(current.run.status)) {
           finish(String(current.run.status));
+          if (hasCharge(current.run)) return;
+          const charged = await readCharged(
+            (signal) => getWorkflowRun(token, credentials(), signal),
+            ({ run }) => hasCharge(run),
+            controller.signal,
+          );
+          if (charged && !controller.signal.aborted) setState(charged);
           return;
         }
         const progress = runProgress(current.run, current.nodes);
@@ -91,8 +98,7 @@ export function WorkflowRun({ workflow, token }: { workflow: WorkflowInfo; token
   const outputs = finished && state ? runOutputs(state.run.contents ?? workflow.contents, state.nodes) : [];
   const anyOutput = outputs.some((output) => output.items.length > 0);
   const group = `workflow-${token.slice(0, 16)}`;
-  const cost =
-    finished && state ? formatCost((state.run.chargedcost ?? state.run.totalcost) as string | undefined) : undefined;
+  const cost = finished && state ? runCost(state.run) : undefined;
 
   const metadataRows = (
     <>

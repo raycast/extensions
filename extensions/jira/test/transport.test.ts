@@ -22,6 +22,22 @@ const credentials = {
   authorizationHeader: "Bearer test-token",
 };
 
+test("image data URIs use the response image type or fall back to the requested type", async () => {
+  const headers = new Headers({ "Content-Type": "image/png; charset=utf-8" });
+  const api = loadModule<RequestModule>("src/api/request.ts", {
+    "./fetch": async () => new Response(Buffer.from("image"), { headers }),
+    "../api/jiraCredentials": { getJiraCredentials: () => credentials },
+    "./response": { parseJiraResponse },
+  });
+
+  const getImage = () => api.getAuthenticatedUri("/attachment/1", "image/jpeg");
+  assert.equal(await getImage(), "data:image/png;base64,aW1hZ2U=");
+  headers.delete("Content-Type");
+  assert.equal(await getImage(), "data:image/jpeg;base64,aW1hZ2U=");
+  headers.set("Content-Type", "application/octet-stream");
+  assert.equal(await getImage(), "data:image/jpeg;base64,aW1hZ2U=");
+});
+
 test("image requests send credentials only to the selected HTTPS Jira site or gateway", async () => {
   const calls: Array<{ url: string; headers: RequestInit["headers"] }> = [];
   const fakeFetch = async (url: string, options: RequestInit) => {

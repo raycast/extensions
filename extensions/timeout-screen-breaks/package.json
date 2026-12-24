@@ -26,6 +26,12 @@
       "mode": "view"
     },
     {
+      "name": "customize-break-screen",
+      "title": "Customize Break Screen",
+      "description": "Change the colors, font and layout of the break screen with a live preview.",
+      "mode": "view"
+    },
+    {
       "name": "toggle-pause",
       "title": "Pause or Resume Timeouts",
       "description": "Pause all breaks for the configured duration, or resume them.",

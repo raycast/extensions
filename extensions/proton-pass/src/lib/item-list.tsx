@@ -302,6 +302,7 @@ export function ItemList({
         keywords={getKeywords(item)}
         accessories={[
           ...(item.hasNote ? [{ icon: Icon.Document, tooltip: "Has a note" }] : []),
+          ...(item.hasAttachments ? [{ icon: Icon.Paperclip, tooltip: "Has attachments" }] : []),
           ...(item.hasTotp
             ? [{ icon: totpProgressIcon(totpSeconds, 30, totpTimerColor(totpSeconds)), tooltip: "Has a TOTP code" }]
             : []),

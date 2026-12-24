@@ -27,8 +27,12 @@ export const GRAPH_API_KEY_ERROR = "Graph API keys aren't supported. Use a Perso
 
 const AUTH_ERRORS = new Set(["AUTH_ERROR", "UNAUTHENTICATED", "INVALID_API_KEY", "API_KEY_MISSING_OR_INVALID"]);
 
-async function request<T>(body: string): Promise<T | undefined> {
+export const UNCONFIRMED_WRITE = "GraphOS didn't confirm the save. Check the collection before trying again.";
+
+async function request<T>(body: string, mode: "read" | "write"): Promise<T | undefined> {
+  const write = mode === "write";
   const background = backgroundRequest.getStore() === true;
+  if (write && background) throw new Error("Raycast AI cannot save operations.");
   const response = await fetch(ENDPOINT, {
     method: "POST",
     headers: {
@@ -36,11 +40,12 @@ async function request<T>(body: string): Promise<T | undefined> {
       ...CLIENT_HEADERS,
       ...(personalApiKey
         ? { "x-api-key": personalApiKey }
-        : { authorization: `Bearer ${await authorize(!background)}` }),
+        : { authorization: `Bearer ${await authorize(!background && !write)}` }),
     },
     body,
-    ...(background ? { redirect: "error", signal: AbortSignal.timeout(12_000) } : {}),
+    ...(background || write ? { redirect: "error", signal: AbortSignal.timeout(12_000) } : {}),
   }).catch((error: unknown) => {
+    if (write) throw new Error(UNCONFIRMED_WRITE);
     if (background) throw new Error("Could not reach the GraphOS Platform API.");
     throw error;
   });
@@ -54,6 +59,7 @@ async function request<T>(body: string): Promise<T | undefined> {
   if (errors?.some(({ extensions }) => extensions?.code && AUTH_ERRORS.has(extensions.code))) {
     return undefined;
   }
+  if (write && (errors?.length || !response.ok || !data)) throw new Error(UNCONFIRMED_WRITE);
   if (background && (errors?.length || !response.ok)) {
     const denied =
       response.status === 403 ||
@@ -78,7 +84,7 @@ async function request<T>(body: string): Promise<T | undefined> {
   return data.me === null ? undefined : data;
 }
 
-export async function queryPlatformApi<T>(query: string, variables?: Record<string, unknown>): Promise<T> {
+function checkApiKey() {
   if (personalApiKey?.startsWith("service:")) {
     throw new PreferenceError(GRAPH_API_KEY_ERROR);
   }
@@ -87,9 +93,19 @@ export async function queryPlatformApi<T>(query: string, variables?: Record<stri
   if (personalApiKey && /[^\x21-\x7e]/.test(personalApiKey)) {
     throw new PreferenceError("In extension preferences, paste only your Personal API key.");
   }
+}
 
+export async function mutatePlatformApi<T>(mutation: string, variables: Record<string, unknown>): Promise<T> {
+  checkApiKey();
+  const data = await request<T>(JSON.stringify({ query: mutation, variables }), "write");
+  if (data === undefined) throw new Error("GraphOS rejected the save. Check your sign-in before trying again.");
+  return data;
+}
+
+export async function queryPlatformApi<T>(query: string, variables?: Record<string, unknown>): Promise<T> {
+  checkApiKey();
   const body = JSON.stringify({ query, variables });
-  const data = await request<T>(body);
+  const data = await request<T>(body, "read");
   if (data !== undefined) {
     return data;
   }
@@ -100,7 +116,7 @@ export async function queryPlatformApi<T>(query: string, variables?: Record<stri
   if (backgroundRequest.getStore()) throw new Error(SIGN_IN_REQUIRED);
 
   await client.removeTokens();
-  const retry = await request<T>(body);
+  const retry = await request<T>(body, "read");
   if (retry === undefined) {
     throw new Error("GraphOS didn't accept your credentials after signing in again.");
   }
