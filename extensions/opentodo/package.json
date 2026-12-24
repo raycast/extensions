@@ -120,7 +120,7 @@
       "arguments": [
         {
           "name": "text",
-          "placeholder": "e.g. Call mum tomorrow 6pm p2 #Family @phone +15m",
+          "placeholder": "e.g. Call Mom tomorrow 6pm p2 #Family @phone +15m",
           "type": "text",
           "required": true
         },
