@@ -108,6 +108,8 @@ export default function FavoriteSunTimesWidget() {
     const visibleFavorites = useCurrentLocation
         ? favorites
         : favorites.filter((city) => city.geonameId !== CURRENT_LOCATION_ID)
+    const errorItemCount = Number(Boolean(loadError)) + Number(Boolean(locationError))
+    const favoriteLimit = Math.max(0, 12 - errorItemCount)
 
     return (
         <Widget.List isLoading={!isLoaded && !loadError} layout={Widget.List.Layout.Tiles}>
@@ -141,7 +143,7 @@ export default function FavoriteSunTimesWidget() {
                     }
                 />
             )}
-            {visibleFavorites.slice(0, 12).map((city) => {
+            {visibleFavorites.slice(0, favoriteLimit).map((city) => {
                 const times = getTodayTimes(city)
                 const timezone = city.timezone
                 const timezoneOffset = getTimezoneOffset(new Date(), timezone)

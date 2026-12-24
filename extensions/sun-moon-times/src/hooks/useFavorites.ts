@@ -22,14 +22,20 @@ function isCityItem(value: unknown): value is CityItem {
 }
 
 function parseFavorites(value: string | undefined): CityItem[] {
-    if (!value) return []
+    if (value === undefined) return []
 
+    let parsed: unknown
     try {
-        const parsed: unknown = JSON.parse(value)
-        return Array.isArray(parsed) ? parsed.filter(isCityItem) : []
+        parsed = JSON.parse(value)
     } catch {
-        return []
+        throw new Error("Saved favorites are not valid JSON. The stored data was left untouched.")
     }
+
+    if (!Array.isArray(parsed) || !parsed.every(isCityItem)) {
+        throw new Error("Saved favorites have an invalid format. The stored data was left untouched.")
+    }
+
+    return parsed as CityItem[]
 }
 
 /**
@@ -74,6 +80,7 @@ export function useFavoritesState({ persistToLocalStorage = false }: { persistTo
                 if (!cancelled) {
                     setLoadError(error instanceof Error ? error.message : String(error))
                     setCanPersist(false)
+                    setIsLoaded(false)
                 }
             }
         }
