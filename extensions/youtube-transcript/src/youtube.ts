@@ -45,6 +45,8 @@ const PANEL_ID = "PAmodern_transcript_view";
 const WEB_CLIENT = { clientName: "WEB", clientVersion: "2.20261222.00.00" };
 // Site languages of YouTube that few videos have captions in.
 const RARE_LANGUAGES = ["zu", "is", "sw", "af", "eu"];
+// Enough languages to recognize a wrong one, without sending a request for each of a video's 50.
+const MAX_COMPARED = 5;
 const CONTEXT = { client: { clientName: "ANDROID", clientVersion: "20.10.38", hl: "en" } };
 const VIDEO_ID = /^[\w-]{11}$/;
 
@@ -75,14 +77,7 @@ export function videoIdFromInput(text: string): string | undefined {
 }
 
 export async function fetchVideo(id: string): Promise<Video> {
-  let player: PlayerResponse;
-  try {
-    player = await requestPlayer(id);
-    if (player.playabilityStatus?.status === "LOGIN_REQUIRED") throw new Error("YouTube asked for a sign-in");
-  } catch {
-    player = await requestPlayerWithPageKey(id);
-  }
-
+  const player = await requestPlayer(id);
   const { status, reason } = player.playabilityStatus ?? {};
   if (/not a bot/i.test(reason ?? "")) throw new BlockedError("YouTube is asking this IP address to sign in");
   if (status && status !== "OK") throw new Error(reason || `YouTube refused this video (${status})`);
@@ -140,9 +135,10 @@ export function pickTrack(video: Video, languages: string[]): Track {
  */
 export async function fetchSegments(video: Video, track: Track): Promise<Segment[]> {
   // The default captions are what YouTube falls back to, so they need no check. The exception is captions
-  // the uploader named, with an ID like ".en.nP7-2PuUl7o", because YouTube can miss those.
+  // the uploader named, with an ID like ".en.nP7-2PuUl7o", because YouTube sometimes falls back to others.
+  const isDefault = track === video.defaultTrack;
   const named = /\..+\./.test(track.id);
-  const trusted = track === video.defaultTrack && !(named && video.tracks.length > 1);
+  const trusted = isDefault && !(named && video.tracks.length > 1);
 
   // For a language it cannot match, YouTube returns other captions instead of an error.
   // Asking for one the video lacks shows what those captions are.
@@ -151,10 +147,34 @@ export async function fetchSegments(video: Video, track: Track): Promise<Segment
     requestTranscript(video.id, track.language),
     !trusted && missing ? requestTranscript(video.id, missing) : undefined,
   ]);
-  if (substitute && toText(substitute) === toText(segments)) {
-    throw new Error("YouTube did not return this language");
+  if (!substitute || toText(substitute) !== toText(segments)) return segments;
+
+  // The substitute is usually the default captions, so it is only wrong if it reads like another language's.
+  if (isDefault) {
+    const others = video.tracks.filter((other) => other !== track).slice(0, MAX_COMPARED);
+    const texts = await Promise.all(
+      others.map((other) =>
+        requestTranscript(video.id, other.language).catch((error: Error): Segment[] => {
+          if (error instanceof BlockedError) throw error;
+          return [];
+        }),
+      ),
+    );
+    if (!texts.some((text) => sharesMostWords(text, segments))) return segments;
   }
-  return segments;
+  throw new Error("YouTube did not return this language");
+}
+
+function sharesMostWords(a: Segment[], b: Segment[]): boolean {
+  const words = (segments: Segment[]) =>
+    new Set(
+      toText(segments)
+        .toLowerCase()
+        .match(/[\p{L}\p{M}]+/gu),
+    );
+  const [first, second] = [words(a), words(b)];
+  const shared = [...first].filter((word) => second.has(word)).length;
+  return shared * 2 > Math.min(first.size, second.size);
 }
 
 function baseLanguage(language: string): string {
@@ -272,24 +292,11 @@ async function request(url: string | URL, init?: RequestInit): Promise<Response>
   return response;
 }
 
-async function requestPlayer(id: string, key?: string): Promise<PlayerResponse> {
-  const response = await request(key ? `${PLAYER_URL}?key=${key}` : PLAYER_URL, {
+async function requestPlayer(id: string): Promise<PlayerResponse> {
+  const response = await request(PLAYER_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ context: CONTEXT, videoId: id }),
   });
   return (await response.json()) as PlayerResponse;
-}
-
-/** Slower route: reads the API key from the video page first, as youtube-transcript-api does. */
-async function requestPlayerWithPageKey(id: string): Promise<PlayerResponse> {
-  const pageUrl = `https://www.youtube.com/watch?v=${id}`;
-  let html = await (await request(pageUrl)).text();
-  if (html.includes('action="https://consent.youtube.com/s"')) {
-    const value = html.match(/name="v" value="(.*?)"/)?.[1];
-    html = await (await request(pageUrl, { headers: { Cookie: `CONSENT=YES+${value}` } })).text();
-  }
-  const key = html.match(/"INNERTUBE_API_KEY":\s*"([\w-]+)"/)?.[1];
-  if (!key) throw new BlockedError("YouTube blocked the request or changed its page");
-  return requestPlayer(id, key);
 }
