@@ -1,10 +1,10 @@
 # Timers Changelog
 
-## [Stop refreshing closed views] - {PR_MERGE_DATE}
+## [Stop refreshing closed views] - 2026-12-24
 
 - Stop timer and stopwatch refreshes when each view closes. Remove duplicate reads when menu bar commands start.
 
-## [Revert timer update] - {PR_MERGE_DATE}
+## [Revert timer update] - 2026-12-24
 
 - Reverted the update from #32458 to restore the previous implementation while the extension author reviews and coordinates the larger changes.
 
