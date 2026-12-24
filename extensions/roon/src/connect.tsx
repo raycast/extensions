@@ -1,6 +1,6 @@
 import { showHUD, showToast, Toast } from "@raycast/api";
 import { connectRoon, type Roon } from "./roon";
-import { refreshMenuBar } from "./run";
+import { refreshMenuBar, showFailure } from "./run";
 import { saveLast, store, turn } from "./store";
 
 // Roon only lists an extension for approval while it is connected. A widget is stopped seconds after
@@ -11,7 +11,18 @@ export default async function Connect() {
     title: "Waiting for Roon",
     message: "Roon Settings > Extensions > Enable",
   });
-  const connected = await new Promise<boolean>((resolve) => {
+  try {
+    const connected = await waitForRoon();
+    await toast.hide();
+    await showHUD(connected ? "Connected to Roon" : "Roon did not respond. Run Connect to Roon again.");
+    if (connected) await refreshMenuBar();
+  } catch (error) {
+    await showFailure(error);
+  }
+}
+
+function waitForRoon() {
+  return new Promise<boolean>((resolve, reject) => {
     let disconnect: (() => void) | undefined;
     const finish = (result: boolean) => {
       clearTimeout(timeout);
@@ -27,9 +38,12 @@ export default async function Connect() {
       saveLast({ zones: roon.zones, at: Date.now() });
       finish(true);
     };
-    connectRoon({ store, turn, onChange }).then((stop) => (disconnect = stop));
+    connectRoon({ store, turn, onChange }).then(
+      (stop) => (disconnect = stop),
+      (error) => {
+        clearTimeout(timeout);
+        reject(error);
+      },
+    );
   });
-  await toast.hide();
-  await showHUD(connected ? "Connected to Roon" : "Roon did not respond. Run Connect to Roon again.");
-  if (connected) await refreshMenuBar();
 }

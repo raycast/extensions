@@ -1,4 +1,5 @@
-import { launchCommand, LaunchType, showHUD, showToast, Toast } from "@raycast/api";
+import { launchCommand, LaunchType, showHUD } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { connectRoon, type Roon } from "./roon";
 import { loadZone, saveLast, store, turn } from "./store";
 import { pickZone, type Zone } from "./view";
@@ -61,8 +62,7 @@ export const explain = (error: unknown) => {
 
 export const showFailure = (error: unknown) => {
   const message = explain(error);
-  return showToast({
-    style: Toast.Style.Failure,
+  return showFailureToast(error, {
     title: "Roon",
     message,
     primaryAction: message.startsWith("Not connected")

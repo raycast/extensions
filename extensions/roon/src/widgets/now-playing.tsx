@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Icon, Widget } from "@raycast/api";
 import type { Control } from "../roon";
+import { open } from "../run";
 import { connect, useRoon } from "../use-roon";
 import { splitTitle } from "../view";
 
@@ -32,7 +33,11 @@ export default function NowPlaying() {
       <ActionPanel>
         <Action title="Connect to Roon" icon={Icon.Link} onAction={connect} />
       </ActionPanel>
-    ) : undefined;
+    ) : (
+      <ActionPanel>
+        <Action title="Select Zone" icon={Icon.Speaker} onAction={() => open("select-zone")} />
+      </ActionPanel>
+    );
 
   return (
     <Widget.List layout="rows" isLoading={isLoading} actions={actions}>
