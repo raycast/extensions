@@ -46,19 +46,20 @@ export interface WidgetTicket {
  *
  * Widgets can't push views, so every failure keeps the widget template and its
  * actions: the "Open Tickets Command" action lets the user configure a server or
- * sign in again from the "Tickets" command. `auth-required` and `error` also carry
- * the configured servers, so the card still offers "Refresh" and "Change Selected
- * Server..." when no ticket rows exist to hold them.
+ * sign in again from the "Tickets" command. When the servers were resolved before the
+ * fetch threw, `auth-required` and `error` also carry them, so the card still offers
+ * "Refresh" and "Change Selected Server..." when no ticket rows exist to hold them.
  *
  * - `no-server`: no GLPI server is configured.
  * - `auth-required`: stored session expired or missing. Re-authentication must happen
  *   from the "Tickets" command (widgets can't push the `AuthForm`).
- * - `error`: any other error (server unreachable, unexpected response, ...).
+ * - `error`: any other error: server unreachable, unexpected response, storage read
+ *   failed, endpoint not a valid URL, ...
  */
 export type WidgetFailure =
   | { type: "no-server" }
-  | { type: "auth-required"; servers: WidgetServerRef[]; selectedServer: string }
-  | { type: "error"; message: string; servers: WidgetServerRef[]; selectedServer: string };
+  | { type: "auth-required"; servers?: WidgetServerRef[]; selectedServer?: string }
+  | { type: "error"; message: string; servers?: WidgetServerRef[]; selectedServer?: string };
 
 /**
  * Successful payload of the "Tickets" widget.
@@ -81,14 +82,15 @@ export type TicketsWidgetData = WidgetFailure | TicketsWidgetSuccess;
  * Classify an unexpected error into a `WidgetFailure`.
  *
  * @param e - Caught error.
- * @param serversInfo - Configured servers and selected UUID, carried by the failure so
- *   the card can still offer "Refresh" and "Change Selected Server..." without ticket rows.
+ * @param serversInfo - Configured servers and selected UUID when they were resolved before
+ *   the throw: carried by the failure so the card can still offer "Refresh" and
+ *   "Change Selected Server..." without ticket rows. Missing when resolution itself failed.
  *
  * @returns `WidgetFailure` to render as `Widget.EmptyState`.
  */
 function classifyWidgetError(
   e: unknown,
-  serversInfo: { servers: WidgetServerRef[]; selectedServer: string },
+  serversInfo?: { servers: WidgetServerRef[]; selectedServer: string },
 ): WidgetFailure {
   /* Session expired or missing: re-authentication is only possible from the "Tickets" command. */
   if (e instanceof GlpiApiError && e.code === "GLPI_API_SERVER_AUTH_EXPIRED")
@@ -100,6 +102,10 @@ function classifyWidgetError(
 
 /**
  * Resolve the selected GLPI server and init the GLPI API client.
+ *
+ * Can reject: reading the server config from storage throws on malformed data or storage
+ * failures, and `initClientGlpi` fails on a non-URL endpoint. `fetchTicketsWidgetData`
+ * catches those into an `error` failure.
  *
  * @returns `ResolvedGlpiServer` with the server config and the full config list,
  * or a `WidgetFailure` when no server is configured.
@@ -125,20 +131,27 @@ async function resolveSelectedGlpiServer(): Promise<
  * Uses the same ordering and filter of the "Tickets" command:
  * `WIDGET_TICKETS_FILTER` ordered by `WIDGET_TICKETS_ORDER`.
  *
+ * Never rejects: every rejection is classified into a failure payload so the card shows an
+ * error empty state instead of looking like it has zero tickets. A rejection would leave
+ * `data` undefined for the widget anyway (the hooks' fallback toast skips Background runs).
+ *
  * @returns `TicketsWidgetData`.
  */
 export async function fetchTicketsWidgetData(): Promise<TicketsWidgetData> {
-  const resolved = await resolveSelectedGlpiServer();
-  if (!resolved.ok) return resolved.failure;
-  const { server, config } = resolved;
-
-  /* Servers reference for the card actions: carried by failures too, so switching and retrying stay possible without ticket rows. */
-  const serversInfo = {
-    servers: config.map((v) => ({ uuid: v.uuid, name: v.name })),
-    selectedServer: server.uuid,
-  };
+  /* Kept outside the try: when resolution succeeds, failures also carry the servers so switching stays possible without ticket rows. */
+  let serversInfo: { servers: WidgetServerRef[]; selectedServer: string } | undefined;
 
   try {
+    const resolved = await resolveSelectedGlpiServer();
+    if (!resolved.ok) return resolved.failure;
+    const { server, config } = resolved;
+
+    /* Servers reference for the card actions: carried by failures too. */
+    serversInfo = {
+      servers: config.map((v) => ({ uuid: v.uuid, name: v.name })),
+      selectedServer: server.uuid,
+    };
+
     const tickets = await getAssistanceTickets(
       server.uuid,
       WIDGET_TICKETS_FILTER,

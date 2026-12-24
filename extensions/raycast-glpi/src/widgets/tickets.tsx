@@ -18,6 +18,11 @@ import { fetchTicketsWidgetData, WidgetTicket } from "@widgets/data";
  * - Section "Tickets": "Open in Browser", "Refresh", "Change Status..."
  * - Section "Glpi Server": "Change Selected Server..."
  *
+ * A load that fails never looks like zero tickets: failures keep the template with an
+ * error empty state (`WidgetFailureEmptyState`) and the card actions below. The payload is
+ * hardened to not reject (`fetchTicketsWidgetData`), but a hook-level rejection with nothing
+ * cached is still rendered as an error; when cached data exists, Raycast keeps showing it.
+ *
  * The card keeps its own actions when it renders `Widget.EmptyState` (no tickets,
  * server unreachable, sign-in required), so the user can always retry or switch:
  * - "Open Tickets Command" is the primary action
@@ -25,7 +30,7 @@ import { fetchTicketsWidgetData, WidgetTicket } from "@widgets/data";
  * - Section "Glpi Server": "Change Selected Server...", when servers are configured
  */
 export default function TicketsWidget(): React.ReactElement {
-  const { data, isLoading, revalidate } = useCachedPromise(fetchTicketsWidgetData, []);
+  const { data, error, isLoading, revalidate } = useCachedPromise(fetchTicketsWidgetData, []);
 
   /* Selected GLPI server data, available only on success */
   const endpoint = data?.type === "ok" ? data.endpoint : undefined;
@@ -82,7 +87,11 @@ export default function TicketsWidget(): React.ReactElement {
       }
     >
       {data && data.type !== "ok" ? (
+        /* Failure payload: storage read, sign-in required, server unreachable, ... */
         <WidgetFailureEmptyState failure={data} />
+      ) : !data && error ? (
+        /* Hook-level rejection with nothing cached (safety net): an error state, not zero tickets. */
+        <WidgetFailureEmptyState failure={{ type: "error", message: error.message }} />
       ) : (
         <Widget.EmptyState title="Current Tickets: 0" subtitle="Enjoy the peace and quiet while it lasts! 🤫" />
       )}
