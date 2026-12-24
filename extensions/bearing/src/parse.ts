@@ -8,6 +8,7 @@ export type Parsed = {
   priority?: number;
   area?: string;
   sub_project?: string;
+  once?: boolean; // the title holds an "every …" that is not a repeat
 };
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -23,6 +24,11 @@ const LEAD = new RegExp(
 // A real repeat ("every Monday", "gym daily at 6"), not "every slide" or "weekly report".
 const REPEAT =
   /\bevery\s+(?:(?:other|single|first|second|third|fourth|last|next|two|three|four|\d+(?:st|nd|rd|th)?)\s+)*(?:(?:day|weekday|weekend|week|month|year|morning|afternoon|evening|night|hour)s?|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:rs(?:day)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)\b|\brepeat(?:s|ing)?\s+(?:daily|weekly|monthly|yearly)\b|\b(?:daily|weekly|monthly|yearly|weekdays)(?=[\s,]*(?:(?:at|on)\s.*|\d.*)?$)/i;
+// Words that carry a repeat on, so what follows is not the thing being repeated.
+const GOES_ON =
+  /^\s*(?:$|[^\sa-z]|(?:at|on|by|from|in|for|with|to|until|till|before|after|due|and|or|except|starting|start|beginning|this|next|the|noon|midnight|today|tonight|tomorrow|eod|eow|eom|eoy|urgent|asap|critical|important|(?:top|high|medium|low)\s+priority|mornings?|afternoons?|evenings?|nights?|(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:days?)?|jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)\b)/i;
+// Stands in for "every weekend" in "confirm every weekend shift by eod" while the dates are read.
+const HELD = "\uE000";
 // Month and day names that are also ordinary words. They count as dates only after a word like "on" or "due".
 const VAGUE = /^(may|march|sun|sat|wed|mon|second|now|today's)$/i;
 
@@ -93,7 +99,19 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
   }
 
   // Dates. A repeat ("every Monday") is left in the title for the Mac app, which repeats tasks; the cloud keeps it as text.
-  if (!REPEAT.test(text)) {
+  // Mid-sentence and right before a noun it says which ones ("confirm every weekend shift by eod"), so the rest is still read.
+  let repeat = text.match(REPEAT);
+  let held = "";
+  if (repeat && /^every/i.test(repeat[0]) && text.slice(0, repeat.index).trim()) {
+    const after = text.slice(repeat.index! + repeat[0].length);
+    if (!GOES_ON.test(after) && !REPEAT.test(after)) {
+      held = repeat[0];
+      out.once = true;
+      text = text.slice(0, repeat.index) + HELD + after;
+      repeat = null;
+    }
+  }
+  if (!repeat) {
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const plus = (d: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + d);
     const ahead = (wd: number) => plus((wd - today.getDay() + 7) % 7);
@@ -154,7 +172,10 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
       cutDate(r.index, r.text.length);
   }
 
-  const title = text.replace(/\s+/g, " ").replace(/^[\s,;:–—-]+|[\s,;:–—-]+$/g, "");
+  const title = text
+    .replace(HELD, () => held)
+    .replace(/\s+/g, " ")
+    .replace(/^[\s,;:–—-]+|[\s,;:–—-]+$/g, "");
   out.title = title || raw.trim();
   return out;
 }
@@ -166,7 +187,7 @@ export async function addParsed(text: string): Promise<Record<string, unknown>> 
   const p = parse(text, places);
   return {
     title: p.title,
-    typed: true, // the Mac app also reads repeats ("every Monday") left in the title
+    typed: !p.once, // the Mac app also reads repeats ("every Monday") left in the title
     ...(p.due && { due: key(p.due) }),
     ...(p.time && { time: p.time }),
     ...(p.priority && { priority: p.priority }),
