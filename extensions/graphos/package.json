@@ -69,12 +69,12 @@
     {
       "name": "read-operation-insights",
       "title": "Read Operation and Client Insights",
-      "description": "Read operation traffic by volume, errors or p90 latency, or see which client versions sent a specific operation."
+      "description": "Read or compare operation traffic by volume, errors or p90 latency, or see which clients sent an operation."
     },
     {
       "name": "read-subgraph-insights",
       "title": "Read Subgraph Insights",
-      "description": "Read subgraph fetch volume, errors, and p90 latency for a federated variant."
+      "description": "Read subgraph fetch volume, errors, and p90 latency or compare with the previous window."
     },
     {
       "name": "read-field-usage",

@@ -1,9 +1,12 @@
 import { Link } from "@/types";
-import { getLinkMarkdown } from "@/utils/content";
+import { getLinkMarkdown, withBuiltInIcons } from "@/utils/content";
 import { writeCachedMarkdown } from "@/utils/markdown-cache";
-import { useEffect } from "react";
+import { COPY_AS_MARKDOWN_SHORTCUT } from "@/utils/shortcuts";
+import { showErrorToast } from "@/utils/toasts";
+import { logger } from "@chrismessina/raycast-logger";
+import { useEffect, useMemo } from "react";
 import { Action, ActionPanel, Detail, Icon, Keyboard } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { useCachedPromise } from "@raycast/utils";
 
 type Props = {
   link: Link;
@@ -22,16 +25,24 @@ export default function LinkContent({ link, onVisit }: Props) {
     onData: (markdown) => writeCachedMarkdown(link.url.markdown, markdown),
   });
 
+  useEffect(() => {
+    logger.log(`[Page] Opened ${link.title}`, {
+      showing: data ? "saved copy while refreshing" : "nothing until loaded",
+    });
+  }, []);
+
+  const displayed = useMemo(() => data && withBuiltInIcons(data), [data]);
+
   // Fires once per distinct `error` reference, never on a re-render where `error` is unchanged,
   // so it can't double-fire for one failure. `data` is read from this render's closure rather
   // than listed as a dependency, so it reflects whatever was current when this error appeared.
   useEffect(() => {
     if (error && data) {
-      showFailureToast(error, { title: "Failed to Refresh Content" });
+      showErrorToast(error, "Failed to Refresh Content");
     }
   }, [error]);
 
-  const markdown = data ?? (error ? `# Error\n\nFailed to load content: ${error.message}` : "**Loading...**");
+  const markdown = displayed ?? (error ? `# Error\n\nFailed to load content: ${error.message}` : "**Loading...**");
 
   return (
     <Detail
@@ -61,11 +72,10 @@ export default function LinkContent({ link, onVisit }: Props) {
               title="Copy as Markdown"
               icon={Icon.Document}
               content={data}
-              shortcut={{
-                macOS: { modifiers: ["cmd", "shift"], key: "m" },
-                Windows: { modifiers: ["ctrl", "shift"], key: "m" },
-              }}
+              shortcut={COPY_AS_MARKDOWN_SHORTCUT}
             />
+          ) : error ? (
+            <Action.CopyToClipboard title="Copy Error" content={error.message} />
           ) : null}
         </ActionPanel>
       }

@@ -1,4 +1,5 @@
 import { environment, getPreferenceValues, open, showToast, Toast } from "@raycast/api";
+import { writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import {
@@ -22,12 +23,30 @@ import {
   savedDetachedLogin,
   startDetachedLogin,
 } from "./core/login";
-import { MOCK_FOLDERS, MOCK_ITEM_DETAILS, MOCK_ITEMS, MOCK_TOTP_CODES, MOCK_VAULTS } from "./mock-data";
+import { saveDownload } from "./download";
+import {
+  MOCK_ATTACHMENT_TEXT,
+  MOCK_FOLDERS,
+  MOCK_ITEM_DETAILS,
+  MOCK_ITEMS,
+  MOCK_TOTP_CODES,
+  MOCK_VAULTS,
+} from "./mock-data";
 import { isSharedWithMe, listedUnder, SHARED_WITH_ME, withoutDuplicates } from "./shared-items";
 import { itemKey } from "./format";
 import { ListedFolders, VaultFolder, vaultFolders, withFolderPaths } from "./folders";
 import { generateTotp, parseOtpauthUri } from "./totp";
-import { Folder, Item, ItemDetail, PassCliError, PasswordOptions, PasswordScore, Vault, VaultSharing } from "./types";
+import {
+  Attachment,
+  Folder,
+  Item,
+  ItemDetail,
+  PassCliError,
+  PasswordOptions,
+  PasswordScore,
+  Vault,
+  VaultSharing,
+} from "./types";
 
 export type { SessionLock };
 
@@ -675,6 +694,20 @@ export async function getItem(shareId: string, itemId: string, vaultName?: strin
     throw new PassCliError("Item not found", "invalid_output");
   }
   return (await getAdapter()).getItem(shareId, itemId, vaultName);
+}
+
+/**
+ * Downloads an attachment into the Downloads folder and returns the file's path. The file is the attachment decrypted:
+ * from then on it's a file like any other, outside Proton Pass, which nothing removes.
+ */
+export async function downloadAttachment(shareId: string, itemId: string, attachment: Attachment): Promise<string> {
+  return saveDownload(join(homedir(), "Downloads"), attachment.name, async (path) => {
+    if (USE_MOCK_DATA) {
+      await writeFile(path, MOCK_ATTACHMENT_TEXT);
+      return;
+    }
+    await (await getAdapter()).downloadAttachment(shareId, itemId, attachment.id, path);
+  });
 }
 
 export async function getTotpCodes(shareId: string, itemId: string): Promise<Record<string, string>> {
