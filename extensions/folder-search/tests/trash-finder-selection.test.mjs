@@ -192,3 +192,80 @@ test("replacement after first trash stops remainder and preserves honest partial
   assert.deepEqual(await run(destination), { kind: "done", moved: 1, failed: 2 });
   assert.deepEqual(trashed, [paths[0]]);
 });
+
+test("authoritative outcome is reported before UI cleanup and a cleanup rejection never becomes a trash failure", async () => {
+  const { presentTrashResult } = await import("../src/trashFinderSelection.ts");
+  const calls = [];
+  const receipt = await presentTrashResult(
+    { moved: 1, failed: 1 },
+    {
+      showReport: async (report) => {
+        calls.push(["report", report]);
+      },
+      showFallback: async () => assert.fail("fallback"),
+      cleanup: async () => {
+        calls.push(["cleanup"]);
+        throw Error("Raycast unavailable");
+      },
+    },
+  );
+  assert.deepEqual(calls, [
+    ["report", { title: "Some items could not be moved to Trash", message: "1 moved, 1 failed", failed: true }],
+    ["cleanup"],
+  ]);
+  assert.deepEqual(receipt, { reported: true, cleanedUp: false });
+});
+test("all-failed result is explicit and does not close the window", async () => {
+  const { presentTrashResult } = await import("../src/trashFinderSelection.ts");
+  const receipt = await presentTrashResult(
+    { moved: 0, failed: 2 },
+    {
+      showReport: async (report) =>
+        assert.deepEqual(report, {
+          title: "No items could be moved to Trash",
+          message: "0 moved, 2 failed",
+          failed: true,
+        }),
+      showFallback: async () => assert.fail("fallback"),
+      cleanup: async () => assert.fail("cleanup"),
+    },
+  );
+  assert.deepEqual(receipt, { reported: true, cleanedUp: true });
+});
+test("notification failure falls back to the same outcome, never a claim that trash failed", async () => {
+  const { presentTrashResult } = await import("../src/trashFinderSelection.ts");
+  const calls = [];
+  const receipt = await presentTrashResult(
+    { moved: 2, failed: 0 },
+    {
+      showReport: async () => {
+        throw Error("toast transport unavailable");
+      },
+      showFallback: async (report) => {
+        calls.push(report);
+      },
+      cleanup: async () => {
+        calls.push("cleanup");
+      },
+    },
+  );
+  assert.deepEqual(calls, [{ title: "Moved to Trash", message: "2 moved", failed: false }, "cleanup"]);
+  assert.deepEqual(receipt, { reported: true, cleanedUp: true });
+});
+
+test("unavailable receipt transports leave the window open instead of hiding the outcome", async () => {
+  const { presentTrashResult } = await import("../src/trashFinderSelection.ts");
+  const receipt = await presentTrashResult(
+    { moved: 1, failed: 0 },
+    {
+      showReport: async () => {
+        throw Error("toast unavailable");
+      },
+      showFallback: async () => {
+        throw Error("HUD unavailable");
+      },
+      cleanup: async () => assert.fail("cleanup"),
+    },
+  );
+  assert.deepEqual(receipt, { reported: false, cleanedUp: false });
+});

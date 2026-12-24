@@ -121,3 +121,50 @@ export function createTrashFinderSelection(deps: Dependencies) {
     }
   };
 }
+
+type TrashReport = { title: string; message: string; failed: boolean };
+
+// The mutation has already completed. Report its actual counts before any window/navigation
+// operations; a presentation failure must never be reported as a failed or retryable mutation.
+export async function presentTrashResult(
+  outcome: { moved: number; failed: number },
+  deps: {
+    showReport: (report: TrashReport) => Promise<void>;
+    showFallback: (report: TrashReport) => Promise<void>;
+    cleanup: () => Promise<void>;
+  },
+): Promise<{ reported: boolean; cleanedUp: boolean }> {
+  const report: TrashReport = {
+    title:
+      outcome.moved === 0
+        ? "No items could be moved to Trash"
+        : outcome.failed
+          ? "Some items could not be moved to Trash"
+          : "Moved to Trash",
+    message: `${outcome.moved} moved${outcome.failed ? `, ${outcome.failed} failed` : ""}`,
+    failed: outcome.failed > 0,
+  };
+
+  let reported = false;
+  let cleanedUp = true;
+  try {
+    await deps.showReport(report);
+    reported = true;
+  } catch {
+    try {
+      await deps.showFallback(report);
+      reported = true;
+    } catch {
+      // No trustworthy UI transport is available; never emit a contradictory failure receipt.
+    }
+  }
+  if (outcome.moved > 0 && !reported) return { reported, cleanedUp: false };
+  if (outcome.moved > 0) {
+    try {
+      await deps.cleanup();
+    } catch {
+      cleanedUp = false;
+    }
+  }
+  return { reported, cleanedUp };
+}

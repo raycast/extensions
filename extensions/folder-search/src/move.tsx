@@ -5,6 +5,7 @@ import {
   confirmAlert,
   getSelectedFinderItems,
   showToast,
+  showHUD,
   Toast,
   trash,
   Icon,
@@ -21,7 +22,7 @@ import { folderName, log } from "./utils";
 import { SpotlightSearchResult, SpotlightSearchPreferences } from "./types";
 import { useFolderSearch } from "./hooks/useFolderSearch";
 import { moveFinderItems } from "./moveUtils";
-import { createTrashFinderSelection, inspectTrashPath } from "./trashFinderSelection";
+import { createTrashFinderSelection, inspectTrashPath, presentTrashResult } from "./trashFinderSelection";
 import { FolderListSection, Directory } from "./components";
 import path from "path";
 import { userInfo } from "os";
@@ -176,14 +177,19 @@ function Command(props: LaunchProps) {
                       "The selection or destination changed, contains the destination, or could not be verified.",
                   });
                 } else if (outcome.kind === "done") {
-                  if (outcome.moved > 0) {
-                    await closeMainWindow();
-                    await popToRoot({ clearSearchBar: true });
-                  }
-                  await showToast({
-                    style: outcome.failed ? Toast.Style.Failure : Toast.Style.Success,
-                    title: outcome.failed ? "Some items could not be moved to Trash" : "Moved to Trash",
-                    message: `${outcome.moved} moved${outcome.failed ? `, ${outcome.failed} failed` : ""}`,
+                  await presentTrashResult(outcome, {
+                    showReport: async (report) => {
+                      await showToast({
+                        style: report.failed ? Toast.Style.Failure : Toast.Style.Success,
+                        title: report.title,
+                        message: report.message,
+                      });
+                    },
+                    showFallback: (report) => showHUD(`${report.title}: ${report.message}`),
+                    cleanup: async () => {
+                      await closeMainWindow();
+                      await popToRoot({ clearSearchBar: true });
+                    },
                   });
                 }
               } catch (error) {
