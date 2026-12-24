@@ -1,0 +1,138 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "jamf-pro-lookup",
+  "title": "Jamf Pro Lookup",
+  "description": "Search Jamf Pro computers, mobile devices, users, groups, policies, and configuration profiles.",
+  "icon": "command-icon.png",
+  "author": "daleyvdg",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Developer Tools",
+    "System"
+  ],
+  "keywords": [
+    "jamf",
+    "jamf pro",
+    "mdm",
+    "mac",
+    "apple",
+    "device management",
+    "inventory"
+  ],
+  "commands": [
+    {
+      "name": "search-computers",
+      "title": "Search Computers",
+      "subtitle": "Jamf Pro",
+      "description": "Search Macs by name, serial, asset tag, or username and view read-only inventory.",
+      "mode": "view"
+    },
+    {
+      "name": "search-mobile-devices",
+      "title": "Search Mobile Devices",
+      "subtitle": "Jamf Pro",
+      "description": "Search iPhones, iPads, and Apple TVs by name, serial, or username and view read-only inventory.",
+      "mode": "view"
+    },
+    {
+      "name": "browse-computer-groups",
+      "title": "Browse Computer Groups",
+      "subtitle": "Jamf Pro",
+      "description": "Browse smart and static computer groups and view their member Macs.",
+      "mode": "view"
+    },
+    {
+      "name": "browse-mobile-device-groups",
+      "title": "Browse Mobile Device Groups",
+      "subtitle": "Jamf Pro",
+      "description": "Browse smart and static mobile device groups and view their member devices.",
+      "mode": "view"
+    },
+    {
+      "name": "search-policies",
+      "title": "Search Policies",
+      "subtitle": "Jamf Pro",
+      "description": "Search policies and view their triggers, scope, packages, and scripts (read-only).",
+      "mode": "view"
+    },
+    {
+      "name": "search-configuration-profiles",
+      "title": "Search Configuration Profiles",
+      "subtitle": "Jamf Pro",
+      "description": "Search macOS configuration profiles and view their level, distribution, and scope (read-only).",
+      "mode": "view"
+    },
+    {
+      "name": "search-users",
+      "title": "Search Users",
+      "subtitle": "Jamf Pro",
+      "description": "Search Jamf users and view the computers and mobile devices assigned to them.",
+      "mode": "view"
+    },
+    {
+      "name": "jamf-server-info",
+      "title": "Jamf Server Info",
+      "subtitle": "Jamf Pro",
+      "description": "View Jamf Pro version, organization, device and catalog counts, and enabled features.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "jamfUrl",
+      "type": "textfield",
+      "required": true,
+      "title": "Jamf Pro URL",
+      "description": "Base URL of your Jamf Pro tenant, no trailing slash. e.g. https://your-tenant.jamfcloud.com",
+      "placeholder": "https://your-tenant.jamfcloud.com"
+    },
+    {
+      "name": "clientId",
+      "type": "password",
+      "required": true,
+      "title": "API Client ID",
+      "description": "OAuth client_id for a read-only API Role. Stored securely by Raycast.",
+      "placeholder": "Client ID from Jamf Pro API Clients"
+    },
+    {
+      "name": "clientSecret",
+      "type": "password",
+      "required": true,
+      "title": "API Client Secret",
+      "description": "OAuth client_secret. Stored securely by Raycast.",
+      "placeholder": "Client secret from Jamf Pro API Clients"
+    },
+    {
+      "name": "hideNamePrefix",
+      "type": "textfield",
+      "required": false,
+      "title": "Hide Name Prefix",
+      "description": "Optional. Hide this leading text from device names in list rows (e.g. an org prefix like \"corp-\") so the distinguishing part is visible. Full name still shown in the detail view and remains searchable.",
+      "placeholder": "e.g. corp-"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "npm run guard && ray develop",
+    "lint": "npm run guard && ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npm run guard && npx @raycast/api@latest publish",
+    "guard": "node scripts/check-no-write-verbs.mjs",
+    "prebuild": "npm run guard"
+  }
+}

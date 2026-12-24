@@ -1,0 +1,21 @@
+# dependencies
+node_modules/
+
+# raycast / build output
+.raycast/
+dist/
+build/
+raycast-env.d.ts
+*.tsbuildinfo
+.eslintcache
+
+# logs / os
+*.log
+.DS_Store
+
+# editor
+.vscode/
+.idea/
+
+# local dev-only mock server (never shipped)
+dev/
