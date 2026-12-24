@@ -1,7 +1,6 @@
-import { execFile } from "node:child_process";
-import { stat } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
-import { promisify } from "node:util";
+import { randomUUID } from "node:crypto";
+import { realpath, stat } from "node:fs/promises";
+import { basename, dirname, resolve } from "node:path";
 import {
   Toast,
   closeMainWindow,
@@ -9,204 +8,159 @@ import {
   showHUD,
   showToast,
 } from "@raycast/api";
+import { runAppleScript } from "@raycast/utils";
 import {
-  PaletteThread,
   T3Error,
-  createEmptyThread,
-  createProject,
+  activeThreads,
+  dispatch,
   errorMessage,
-  findProjectForPath,
   focusThread,
   getProtocolVersion,
   getShell,
   inheritedSettings,
   launchApp,
-  latestActiveThread,
   modelChoices,
-  unarchiveProject,
-  withServerRpc,
+  openServerRpc,
+  threadTimestamp,
 } from "./t3";
-import { RpcConnection } from "./rpc";
 
-const run = promisify(execFile);
+async function finderTarget() {
+  const [item] = await getSelectedFinderItems().catch(() => []);
+  const path =
+    item?.path ??
+    (await runAppleScript(`
+    tell application "Finder"
+      if (count of Finder windows) > 0 then return POSIX path of (target of front Finder window as alias)
+    end tell
+  `));
+  if (!path) throw new Error("Select a file or open a folder in Finder.");
+  const directory = (await stat(path)).isDirectory();
+  return {
+    folder: await realpath(directory ? path : dirname(path)),
+    directory,
+  };
+}
 
-const FRONT_FINDER_FOLDER = `
-tell application "Finder"
-  if (count of Finder windows) > 0 then
-    return POSIX path of (target of front Finder window as alias)
-  end if
-end tell`;
-
-type FinderTarget = {
-  folder: string;
-  /** True when the path came from a selected file, so an enclosing project can match. */
-  fromFile: boolean;
-};
-
-/** Reads the selected Finder folder (or a selected file's parent folder), falling back
- * to the frontmost Finder window's open directory when nothing is highlighted. */
-async function resolveFinderTarget(): Promise<FinderTarget | undefined> {
+async function threadForFolder() {
+  const { folder, directory } = await finderTarget();
+  const snapshot = await getShell();
+  const projects = await Promise.all(
+    snapshot.projects
+      .filter((p) => !p.deletedAt)
+      .map(async (project) => ({
+        project,
+        root: await realpath(project.workspaceRoot).catch(() =>
+          resolve(project.workspaceRoot),
+        ),
+      })),
+  );
+  // Only files can match a parent project. A selected subfolder is its own workspace.
+  const project = projects
+    .filter(
+      ({ root }) =>
+        root === folder ||
+        (!directory && folder.startsWith(root === "/" ? "/" : root + "/")),
+    )
+    .sort(
+      (a, b) =>
+        b.root.length - a.root.length ||
+        Number(!!a.project.archivedAt) - Number(!!b.project.archivedAt),
+    )[0]?.project;
+  const latest = activeThreads(snapshot)
+    .filter((thread) => thread.projectId === project?.id)
+    .sort((a, b) => threadTimestamp(b) - threadTimestamp(a))[0];
+  const projectTitle = project?.title ?? (basename(folder) || folder);
+  const rpc =
+    (!latest || project?.archivedAt) && (await getProtocolVersion()) >= 2
+      ? await openServerRpc()
+      : undefined;
   try {
-    const items = await getSelectedFinderItems();
-    for (const item of items) {
-      try {
-        const info = await stat(item.path);
-        return info.isDirectory()
-          ? { folder: resolve(item.path), fromFile: false }
-          : { folder: resolve(dirname(item.path)), fromFile: true };
-      } catch {
-        // skip vanished or unreadable selection entries
+    let projectId = project?.id ?? randomUUID();
+    if (!project) {
+      const create = {
+        type: "project.create",
+        commandId: randomUUID(),
+        projectId,
+        title: projectTitle,
+        workspaceRoot: folder,
+      };
+      if (rpc) {
+        projectId = (await rpc.call<{ id: string }>("projects.mutate", create))
+          .id;
+      } else {
+        await dispatch({ ...create, createdAt: new Date().toISOString() });
       }
+    } else if (project.archivedAt && rpc) {
+      await rpc.call("projects.mutate", {
+        type: "project.update",
+        commandId: randomUUID(),
+        projectId,
+        archived: false,
+      });
     }
-    if (items.length) return undefined;
-  } catch {
-    // Finder may not be frontmost or have no selection; fall back to its front window.
-  }
+    if (latest) return { ...latest, projectTitle };
 
-  try {
-    const { stdout } = await run("/usr/bin/osascript", [
-      "-e",
-      FRONT_FINDER_FOLDER,
-    ]);
-    const folder = stdout.replace(/\n$/, "");
-    if (folder) {
-      const info = await stat(folder);
-      if (info.isDirectory()) {
-        return { folder: resolve(folder), fromFile: false };
-      }
+    const settings = inheritedSettings(snapshot, projectId);
+    const modelSelection =
+      settings.modelSelection ?? (await modelChoices(snapshot))[0]?.selection;
+    if (!modelSelection)
+      throw new Error("Enable a T3 Code provider to start a thread.");
+    const hasHistory = snapshot.threads.some(
+      (t) => t.projectId === projectId && !t.deletedAt && t.modelSelection,
+    );
+    const thread = {
+      type: "thread.create",
+      commandId: randomUUID(),
+      threadId: randomUUID(),
+      projectId,
+      title: "New thread",
+      modelSelection,
+      runtimeMode: hasHistory ? settings.runtimeMode : "approval-required",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+    };
+    if (rpc) {
+      await rpc.call("orchestration.dispatchCommand", {
+        ...thread,
+        createdBy: "user",
+        creationSource: "web",
+      });
+    } else {
+      await dispatch({ ...thread, createdAt: new Date().toISOString() });
     }
-  } catch {
-    // No Finder window open, or the window is on a virtual location like Recents.
+    return {
+      id: thread.threadId,
+      title: thread.title,
+      branch: null,
+      projectTitle,
+    };
+  } finally {
+    rpc?.close();
   }
-
-  return undefined;
 }
 
 export default async function Command() {
-  const target = await resolveFinderTarget();
-  if (!target) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "No folder found in Finder",
-      message:
-        "Select a folder or file in Finder, or open a Finder window first.",
-    });
-    return;
-  }
-
   const toast = await showToast({
     style: Toast.Style.Animated,
     title: "Opening in T3 Code",
   });
-
-  let threadToOpen: PaletteThread;
   try {
-    const snapshot = await getShell();
-    let project = await findProjectForPath(snapshot.projects, target.folder, {
-      matchEnclosing: target.fromFile,
-    });
-    const existingThread = project
-      ? latestActiveThread(snapshot, project.id)
-      : undefined;
-
-    const needsMutation = !project || project.archivedAt || !existingThread;
-
-    const runMutations = async (rpc?: RpcConnection) => {
-      if (!project) {
-        toast.title = "Adding project to T3 Code";
-        project = await createProject({ workspaceRoot: target.folder }, rpc);
-      } else if (project.archivedAt) {
-        await unarchiveProject(project.id, rpc);
-      }
-
-      if (existingThread) {
-        return {
-          id: existingThread.id,
-          title: existingThread.title,
-          projectTitle: project.title,
-          branch: existingThread.branch,
-        } satisfies PaletteThread;
-      }
-
-      const fallbackModel = (await modelChoices(snapshot))[0]?.selection;
-      const inherited = inheritedSettings(snapshot, project.id, fallbackModel);
-      if (!inherited.modelSelection) {
-        return undefined;
-      }
-
-      const projectId = project.id;
-      const hasPriorSettings = snapshot.threads.some(
-        (thread) =>
-          thread.projectId === projectId &&
-          !thread.deletedAt &&
-          thread.modelSelection,
-      );
-
-      toast.title = "Creating thread";
-      const created = await createEmptyThread(
-        {
-          projectId: project.id,
-          modelSelection: inherited.modelSelection,
-          runtimeMode: hasPriorSettings
-            ? inherited.runtimeMode
-            : "approval-required",
-        },
-        rpc,
-      );
-      return {
-        id: created.id,
-        title: created.title,
-        projectTitle: project.title,
-        branch: null,
-      } satisfies PaletteThread;
-    };
-
-    const resolved =
-      needsMutation && (await getProtocolVersion()) >= 2
-        ? await withServerRpc((rpc) => runMutations(rpc))
-        : await runMutations();
-
-    if (!resolved) {
-      await toast.hide();
-      await closeMainWindow();
-      await launchApp();
-      await showHUD("Enable a T3 Code provider to start a thread");
-      return;
+    const thread = await threadForFolder();
+    await toast.hide();
+    await closeMainWindow();
+    if ((await focusThread(thread)) !== "opened") {
+      await showHUD("Select the thread in the T3 Code palette");
     }
-    threadToOpen = resolved;
   } catch (error) {
-    toast.style = Toast.Style.Failure;
-    if (error instanceof T3Error && error.kind === "unreachable") {
-      toast.title = "T3 Code is not running";
-      toast.message = error.message;
-      toast.primaryAction = {
-        title: "Launch T3 Code",
-        onAction: async (activeToast) => {
-          await launchApp();
-          await activeToast.hide();
-        },
-      };
-    } else {
-      toast.title = "Could not open folder in T3 Code";
-      toast.message = errorMessage(error);
-    }
-    return;
-  }
-
-  await toast.hide();
-  await closeMainWindow();
-  try {
-    const outcome = await focusThread(threadToOpen);
-    if (outcome === "ambiguous") {
-      await showHUD(
-        "Opened in T3 Code - several threads match, pick it in the palette",
-      );
-    } else if (outcome === "unfocused") {
-      await showHUD(
-        "Opened in T3 Code - app lost focus, pick the thread in its palette",
-      );
-    }
-  } catch (focusError) {
-    await showHUD(`Could not focus T3 Code: ${errorMessage(focusError)}`);
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "Could not open folder in T3 Code",
+      message: errorMessage(error),
+      primaryAction:
+        error instanceof T3Error && error.kind === "unreachable"
+          ? { title: "Launch T3 Code", onAction: launchApp }
+          : undefined,
+    });
   }
 }
