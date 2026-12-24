@@ -1,5 +1,4 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { runAppleScript } from "@raycast/utils";
 import type { CursorMove } from "./expansion";
 
 const KEY = { left: 123, right: 124, up: 126 };
@@ -27,5 +26,6 @@ export function buildScript({ up, left, select }: CursorMove): string {
 }
 
 export async function moveCursor(move: CursorMove) {
-  await promisify(execFile)("/usr/bin/osascript", ["-e", buildScript(move)]);
+  // Long HTML needs many key presses, so allow more than the default 10 seconds.
+  await runAppleScript(buildScript(move), { timeout: 30_000 });
 }

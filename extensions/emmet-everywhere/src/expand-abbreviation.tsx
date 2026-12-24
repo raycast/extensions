@@ -9,9 +9,8 @@ import {
   popToRoot,
   PopToRootType,
   showHUD,
-  showToast,
-  Toast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useState } from "react";
 import { expandAbbreviation, type Expansion } from "./expansion";
 import { moveCursor } from "./move-cursor";
@@ -39,8 +38,7 @@ export default function Command() {
     try {
       setExpansion(expandAbbreviation(abbreviation.trim(), getIndent()));
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
+      await showFailureToast(error, {
         title: "Invalid Emmet abbreviation",
         message: error instanceof Error ? error.message.split("\n")[0] : String(error),
       });
