@@ -32,6 +32,7 @@ export function useRoon({ polite = false } = {}) {
       if (!seen && !unmounted) lost(saved);
     }, 8000);
     const start = async () => {
+      // Not useLocalStorage: the zone has to be known before the connection opens, or a control could go to another zone.
       const name = await loadZone();
       if (unmounted) return () => undefined;
       setPreferred(name);

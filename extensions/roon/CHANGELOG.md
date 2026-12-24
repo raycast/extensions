@@ -4,7 +4,7 @@
 
 - See the current track with its cover, full title and progress
 - Search Roon, browse the library, and play playlists and live radio
-- Play next, add to the queue or start radio straight from any list
+- Play an album or track next, add it to the queue or start radio from it, straight from the list
 - Show the queue and play from any track in it
 - Choose a zone, or move the music to another zone
 - Control playback, shuffle, repeat and volume with single commands

@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "roon",
   "title": "Roon",
-  "description": "Search and play music from your Roon Server, manage the queue, volume and zones, and see the current track in a widget and the menu bar.",
+  "description": "Play music from your Roon Server, manage the queue, volume and zones, and see the current track in a widget and the menu bar (requires a paid Roon plan).",
   "icon": "extension-icon.png",
   "author": "haminchoi",
   "platforms": [
@@ -15,7 +15,7 @@
   "widgets": [
     {
       "name": "now-playing",
-      "title": "Roon",
+      "title": "Now Playing",
       "description": "Shows the title, artists and album of the current track, with playback controls.",
       "interval": "1m"
     }
@@ -161,17 +161,23 @@
     },
     {
       "name": "volume-up",
-      "title": "Volume up",
+      "title": "Increase Volume",
       "subtitle": "Roon",
       "description": "Turn the volume up by one step.",
-      "mode": "no-view"
+      "mode": "no-view",
+      "keywords": [
+        "volume up"
+      ]
     },
     {
       "name": "volume-down",
-      "title": "Volume Down",
+      "title": "Decrease Volume",
       "subtitle": "Roon",
       "description": "Turn the volume down by one step.",
-      "mode": "no-view"
+      "mode": "no-view",
+      "keywords": [
+        "volume down"
+      ]
     },
     {
       "name": "toggle-mute",

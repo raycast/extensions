@@ -55,7 +55,7 @@ This is an unofficial extension, not affiliated with or endorsed by Roon Labs. R
 | Toggle Play or Pause, Next Track, Previous Track | Playback |
 | Rewind, Fast Forward | Move by 15 seconds |
 | Toggle Shuffle, Toggle Repeat | Repeat switches between off, queue and track |
-| Volume up, Volume Down, Toggle Mute, Set Volume | Applies to every output in the zone |
+| Increase Volume, Decrease Volume, Toggle Mute, Set Volume | Applies to every output in the zone |
 | Connect to Roon | Authorize the extension, once |
 
 - In a list, `Enter` opens an artist or album and plays a track. `⌘K` shows the rest.
@@ -112,7 +112,7 @@ After installing, authorize the extension once so it can control your Roon Serve
    ![The Extensions page in Roon settings, with an Enable button next to Raycast](media/roon-enable.png)
 
 4. When Raycast shows `Connected to Roon`, you are done.
-5. Add the `Roon` widget in Raycast's `Manage Widgets` and make it as wide as it goes.
+5. Add Roon's `Now Playing` widget in Raycast's `Manage Widgets` and make it as wide as it goes.
 
 ### If it is not listed
 

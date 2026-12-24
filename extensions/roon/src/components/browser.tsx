@@ -136,13 +136,18 @@ function LevelView(props: {
   const failedFilter = useRef<string>(undefined);
   const [failure, setFailure] = useState<string>();
   const [attempt, setAttempt] = useState(0);
-  const retry = () => setAttempt((count) => count + 1);
+  const retry = () => {
+    failedFilter.current = undefined;
+    setAttempt((count) => count + 1);
+  };
 
   // A list that could not load while Roon was away loads as soon as it is back.
   useEffect(() => {
     if (isConnected && failure) retry();
   }, [isConnected]);
 
+  // Not usePromise: a filter appends the whole rest of the list, and when loading more fails, the hook would drop what is
+  // already shown. Nothing is cached, because Roon's item keys only work while this list is open.
   useEffect(() => {
     if (!shared) return;
     let stale = false;
@@ -213,8 +218,11 @@ function LevelView(props: {
     try {
       const more = await fetch(list);
       setLevel((current) => (current.list === list ? { list, items: [...current.items, ...more] } : current));
+      setFailure(undefined);
     } catch (error) {
       failedFilter.current = filter;
+      // The rest was not searched, so "Nothing Found" would be wrong.
+      if (filter.trim()) setFailure(explain(error));
       await showFailure(error);
     } finally {
       setIsLoading(false);

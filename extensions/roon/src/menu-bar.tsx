@@ -143,13 +143,13 @@ export default function MenuBar() {
                 icon={isMuted(zone) ? Icon.SpeakerOff : Icon.SpeakerHigh}
               >
                 <MenuBarExtra.Item
-                  title="Volume up"
+                  title="Increase Volume"
                   icon={Icon.SpeakerUp}
                   shortcut={{ modifiers: ["cmd"], key: "arrowUp" }}
                   onAction={run(() => Promise.all(adjustable(zone).map((output) => roon.stepVolume(output, 1))))}
                 />
                 <MenuBarExtra.Item
-                  title="Volume Down"
+                  title="Decrease Volume"
                   icon={Icon.SpeakerDown}
                   shortcut={{ modifiers: ["cmd"], key: "arrowDown" }}
                   onAction={run(() => Promise.all(adjustable(zone).map((output) => roon.stepVolume(output, -1))))}

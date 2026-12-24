@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Detail, Icon } from "@raycast/api";
+import { Action, ActionPanel, Detail, Icon, Keyboard } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { open, showFailure } from "./run";
 import { connect, useRoon } from "./use-roon";
@@ -116,13 +116,13 @@ export default function NowPlaying() {
                 {outputs.some((output) => output.volume) ? (
                   <>
                     <Action
-                      title="Volume up"
+                      title="Increase Volume"
                       icon={Icon.SpeakerUp}
                       shortcut={{ modifiers: ["opt"], key: "arrowUp" }}
                       onAction={run(() => Promise.all(adjustable(zone).map((output) => roon.stepVolume(output, 1))))}
                     />
                     <Action
-                      title="Volume Down"
+                      title="Decrease Volume"
                       icon={Icon.SpeakerDown}
                       shortcut={{ modifiers: ["opt"], key: "arrowDown" }}
                       onAction={run(() => Promise.all(adjustable(zone).map((output) => roon.stepVolume(output, -1))))}
@@ -156,8 +156,9 @@ export default function NowPlaying() {
           <ActionPanel.Section>
             <Action.CopyToClipboard
               title="Copy Track Information"
+              icon={Icon.CopyClipboard}
               content={[line1, artists, album].filter(Boolean).join("\n")}
-              shortcut={{ modifiers: ["cmd"], key: "c" }}
+              shortcut={Keyboard.Shortcut.Common.Copy}
             />
             <Action
               title="Show Queue"

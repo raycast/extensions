@@ -1,4 +1,4 @@
-import { launchCommand, LaunchType, showHUD } from "@raycast/api";
+import { environment, launchCommand, LaunchType, showHUD } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { connectRoon, type Roon } from "./roon";
 import { loadZone, saveLast, store, turn } from "./store";
@@ -60,9 +60,11 @@ export const explain = (error: unknown) => {
   return EXPLANATIONS[reason] ?? reason;
 };
 
-export const showFailure = (error: unknown) => {
+export const showFailure = async (error: unknown): Promise<void> => {
   const message = explain(error);
-  return showFailureToast(error, {
+  // The menu bar has no window that could show a toast.
+  if (environment.entryPointMode === "menu-bar") return showHUD(message);
+  await showFailureToast(error, {
     title: "Roon",
     message,
     primaryAction: message.startsWith("Not connected")

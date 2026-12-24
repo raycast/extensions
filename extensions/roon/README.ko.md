@@ -55,7 +55,7 @@ Roon Labs와 관계없는 비공식 확장입니다. Roon은 Roon Labs LLC의 �
 | Toggle Play or Pause, Next Track, Previous Track | 재생 조작 |
 | Rewind, Fast Forward | 15초씩 이동 |
 | Toggle Shuffle, Toggle Repeat | 반복은 끔, 대기열, 한 곡 순서로 전환 |
-| Volume up, Volume Down, Toggle Mute, Set Volume | 존에 속한 모든 출력에 적용 |
+| Increase Volume, Decrease Volume, Toggle Mute, Set Volume | 존에 속한 모든 출력에 적용 |
 | Connect to Roon | 최초 한 번 승인 |
 
 - 목록에서 `Enter`를 누르면 아티스트와 앨범은 열리고 곡은 재생됩니다. 대기열에 추가, 라디오 시작 같은 나머지 동작은 `⌘K`에 있습니다.
@@ -112,7 +112,7 @@ Roon Labs와 관계없는 비공식 확장입니다. Roon은 Roon Labs LLC의 �
    ![Roon 설정의 Extensions 화면. Raycast 옆에 Enable 버튼이 있다](media/roon-enable.png)
 
 4. Raycast에 `Connected to Roon`이 뜨면 연결이 끝난 것입니다.
-5. Raycast의 `Manage Widgets`에서 `Roon` 위젯을 추가하고 가장 넓게 늘립니다.
+5. Raycast의 `Manage Widgets`에서 Roon의 `Now Playing` 위젯을 추가하고 가장 넓게 늘립니다.
 
 ### 목록에 안 보일 때
 
