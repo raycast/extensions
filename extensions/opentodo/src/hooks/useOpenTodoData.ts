@@ -1,6 +1,6 @@
 import { useCachedPromise } from "@raycast/utils";
 import { useCallback, useMemo } from "react";
-import { isOpenTodoApiError } from "../api/errors";
+import { isOpenTodoApiError, ServerUpdateRequiredError } from "../api/errors";
 import { getOpenTodoClient } from "../api/instance";
 import {
   applyOptimisticCachedSnapshot,
@@ -9,8 +9,12 @@ import {
   scopePrefix,
   writeCachedSnapshot,
 } from "../lib/cache";
-import { computeTaskAvailability, TaskAvailabilityMap } from "../lib/urgency";
-import { WorkspacePartitioner } from "../lib/workspaces";
+import {
+  ALL_WORKSPACES_ID,
+  resolveWorkspaceSelection,
+  WorkspacePartitioner,
+  type WorkspaceSelection,
+} from "../lib/workspaces";
 
 export type { OpenTodoCoreSnapshot };
 
@@ -20,7 +24,7 @@ async function safeCall<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
   } catch (err) {
     if (
       isOpenTodoApiError(err) &&
-      (err.isTokenRestricted() || err.isInsufficientScope() || err.isNotFound())
+      (err.isTokenRestricted() || err.isInsufficientScope())
     ) {
       return fallback;
     }
@@ -28,11 +32,30 @@ async function safeCall<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
   }
 }
 
-export async function fetchOpenTodoSnapshot(
+function snapshotScope(scope: string, selection?: WorkspaceSelection) {
+  return selection
+    ? JSON.stringify([scope, selection.id, selection.preferred])
+    : scope;
+}
+
+async function fetchOpenTodoSnapshot(
   includeDeleted = false,
   scope = scopePrefix(),
+  selection?: WorkspaceSelection,
 ): Promise<OpenTodoCoreSnapshot> {
   const client = getOpenTodoClient(scope);
+  const workspaceList = client.listWorkspaces();
+  const taskParams = { include_deleted: includeDeleted || undefined };
+  // Only a workspace-scoped request excludes dependencies in other workspaces.
+  // Aggregate screens like the menu bar need the token's full reach.
+  const taskList = selection
+    ? workspaceList.then((items) => {
+        const { selectedId } = resolveWorkspaceSelection(items, selection);
+        return selectedId
+          ? client.listTasks({ ...taskParams, workspace_id: selectedId })
+          : [];
+      })
+    : client.listTasks(taskParams);
   const [
     me,
     workspaces,
@@ -46,11 +69,11 @@ export async function fetchOpenTodoSnapshot(
     runningRes,
   ] = await Promise.all([
     client.getMe(),
-    client.listWorkspaces(),
+    workspaceList,
     client.listProjects({ include_deleted: includeDeleted || undefined }),
     client.listSections(),
     client.listLabels(),
-    client.listTasks({ include_deleted: includeDeleted || undefined }),
+    taskList,
     safeCall(() => client.listViews(), []),
     safeCall(() => client.listFields(), []),
     safeCall(
@@ -72,7 +95,12 @@ export async function fetchOpenTodoSnapshot(
     notes,
     runningEntry: runningRes.entry ?? null,
   };
-  writeCachedSnapshot(snapshot, includeDeleted, scope);
+  writeCachedSnapshot(
+    snapshot,
+    includeDeleted,
+    scope,
+    snapshotScope(scope, selection),
+  );
   return snapshot;
 }
 
@@ -94,17 +122,29 @@ export type OptimisticMutator = <R>(
 export function useOpenTodoData(options?: {
   includeDeleted?: boolean;
   silentError?: boolean;
+  workspace?: WorkspaceSelection;
 }) {
   const includeDeleted = options?.includeDeleted ?? false;
   const scope = scopePrefix();
+  const selection =
+    options?.workspace?.id === ALL_WORKSPACES_ID
+      ? undefined
+      : options?.workspace;
+  const cacheScope = snapshotScope(scope, selection);
   const initialData = useMemo(
-    () => readCachedSnapshot(includeDeleted, scope),
-    [includeDeleted, scope],
+    () => readCachedSnapshot(includeDeleted, cacheScope),
+    [includeDeleted, cacheScope],
   );
 
-  const { data, isLoading, error, revalidate, mutate } = useCachedPromise(
+  const {
+    data: snapshot,
+    isLoading,
+    error,
+    revalidate,
+    mutate,
+  } = useCachedPromise(
     fetchOpenTodoSnapshot,
-    [includeDeleted, scope],
+    [includeDeleted, scope, selection],
     {
       initialData,
       ...(options?.silentError
@@ -113,7 +153,8 @@ export function useOpenTodoData(options?: {
     },
   );
 
-  const hasTaskState = data?.tasks.some((t) => t.task_state) ?? false;
+  const data =
+    error instanceof ServerUpdateRequiredError ? undefined : snapshot;
 
   /**
    * Applies an instant 0ms optimistic update to the UI + synchronous cache, runs the API call
@@ -132,13 +173,16 @@ export function useOpenTodoData(options?: {
         ) => OpenTodoCoreSnapshot;
       },
     ): Promise<R> => {
-      const { commit, rollback } = applyOptimisticCachedSnapshot(updater);
+      const { commit, rollback } = applyOptimisticCachedSnapshot(
+        updater,
+        cacheScope,
+      );
       try {
         const result = await mutate(apiPromise, {
           optimisticUpdate: (prev) => (prev ? updater(prev) : prev),
           rollbackOnError: true,
           // One completion can release dependencies and the next step in a sequence.
-          shouldRevalidateAfter: opts?.revalidateAfter || hasTaskState,
+          shouldRevalidateAfter: opts?.revalidateAfter ?? true,
         });
         commit(
           opts?.commitUpdater
@@ -151,17 +195,12 @@ export function useOpenTodoData(options?: {
         throw err;
       }
     },
-    [mutate, hasTaskState],
+    [mutate, cacheScope],
   );
 
   const partitioner = useMemo(() => {
     if (!data) return null;
     return new WorkspacePartitioner(data.workspaces, data.projects, data.tasks);
-  }, [data]);
-
-  const availability: TaskAvailabilityMap | null = useMemo(() => {
-    if (!data) return null;
-    return computeTaskAvailability(data.tasks, data.projects, data.sections);
   }, [data]);
 
   return {
@@ -174,6 +213,5 @@ export function useOpenTodoData(options?: {
     mutate,
     optimisticMutate,
     partitioner,
-    availability,
   };
 }

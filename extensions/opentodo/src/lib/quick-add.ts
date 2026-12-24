@@ -103,6 +103,8 @@ export async function executeQuickAdd(
   if (parsed.fields.due) createPayload.due = parsed.fields.due;
   if (parsed.fields.deadline) createPayload.deadline = parsed.fields.deadline;
   if (parsed.fields.start) createPayload.start = parsed.fields.start;
+  if (parsed.fields.start_time)
+    createPayload.start_time = parsed.fields.start_time;
   if (parsed.fields.evening) {
     createPayload.evening = true;
   } else if (parsed.fields.day_part) {

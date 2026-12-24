@@ -22,6 +22,8 @@ type Input = {
   deadline?: string;
   /** Start date in YYYY-MM-DD format, "someday", or empty string "" to clear */
   start?: string;
+  /** Start time in 24-hour HH:MM for a dated start. Pass an empty string to clear the time. */
+  startTime?: string;
   /** Priority from 1 (P1 highest) to 4 (P4 none/default) */
   priority?: number;
   /** Day part: "morning", "afternoon", "evening", or "clear" to remove */
@@ -43,35 +45,32 @@ export default async function updateTaskTool(input: Input) {
   const patch: TaskPatchInput = {};
   if (input.title !== undefined) patch.title = input.title;
   if (input.description !== undefined) patch.description = input.description;
-  if (input.dueDate !== undefined || input.dueTime !== undefined) {
-    if (input.dueDate === "") {
-      patch.due = null;
-    } else if (input.dueDate !== undefined) {
-      let existingTz: string | undefined;
-      try {
-        const current = await client.getTask(input.taskId);
-        existingTz = current.due?.tz ?? undefined;
-      } catch {
-        // Ignore if existing task lookup fails; proceed with supplied date
-      }
-      patch.due = {
-        date: input.dueDate,
-        ...(input.dueTime ? { time: input.dueTime } : {}),
-        ...(existingTz ? { tz: existingTz } : {}),
-      };
-    } else if (input.dueTime !== undefined) {
-      const current = await client.getTask(input.taskId);
-      if (!current.due?.date) {
-        throw new Error(
-          "Cannot set dueTime on a task without an existing dueDate. Provide dueDate along with dueTime.",
-        );
-      }
-      patch.due = {
-        date: current.due.date,
-        ...(input.dueTime ? { time: input.dueTime } : {}),
-        ...(current.due.tz ? { tz: current.due.tz } : {}),
-      };
+  const editDue =
+    input.dueDate !== "" &&
+    (input.dueDate !== undefined || input.dueTime !== undefined);
+  const current =
+    editDue || (input.startTime && input.start === undefined)
+      ? await client.getTask(input.taskId)
+      : undefined;
+  if (input.dueDate === "") {
+    patch.due = null;
+  } else if (editDue) {
+    const date = input.dueDate ?? current?.due?.date;
+    if (!date) throw new Error("Provide a due date when setting a due time.");
+    const time = input.dueTime ?? current?.due?.time;
+    const tz = current?.due?.tz;
+    patch.due = {
+      date,
+      ...(time ? { time } : {}),
+      ...(time && tz ? { tz } : {}),
+    };
+  }
+  if (input.startTime !== undefined) {
+    const start = input.start ?? current?.start;
+    if (input.startTime && (!start || start === "someday")) {
+      throw new Error("Provide a start date when setting a start time.");
     }
+    patch.start_time = input.startTime || null;
   }
   if (input.deadline !== undefined) patch.deadline = input.deadline || null;
   if (input.start !== undefined) patch.start = input.start || null;
@@ -107,5 +106,7 @@ export default async function updateTaskTool(input: Input) {
     priority: updated.priority,
     due: updated.due,
     deadline: updated.deadline,
+    start: updated.start,
+    start_time: updated.start_time,
   };
 }

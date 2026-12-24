@@ -4,7 +4,7 @@ import {
   habitTargetProgress,
   isHabitDueToday,
 } from "../lib/habits";
-import { getLocalToday, getLocalTimeZone } from "../lib/dates";
+import { getLocalTimeZone } from "../lib/dates";
 import { safeText } from "../lib/e2ee";
 import {
   WorkspacePartitioner,
@@ -22,20 +22,17 @@ type Input = {
 export default async function getHabitsTool(input: Input = {}) {
   const client = getOpenTodoClient();
   const tz = getLocalTimeZone();
-  const [workspaces, projects, tasks, { habits, today = getLocalToday() }] =
-    await Promise.all([
-      client.listWorkspaces(),
-      client.listProjects(),
-      client.listTasks(),
-      client.listHabits({ graduated: input.includeGraduated, timezone: tz }),
-    ]);
-
+  const workspaces = await client.listWorkspaces();
   const targetWs = await resolveToolWorkspace(workspaces, input.workspace);
   if (targetWs && !isWorkspaceFeatureEnabled(targetWs, "habits")) {
     return { workspace: safeText(targetWs.name), disabled: true, habits: [] };
   }
 
-  const partitioner = new WorkspacePartitioner(workspaces, projects, tasks);
+  const [tasks, { habits, today }] = await Promise.all([
+    client.listTasks({ workspace_id: targetWs?.id }),
+    client.listHabits({ graduated: input.includeGraduated, timezone: tz }),
+  ]);
+  const partitioner = new WorkspacePartitioner(workspaces, [], tasks);
   const wsId = targetWs?.id ?? partitioner.defaultWorkspaceId;
   const records = habitCheckIns(tasks, today);
   const scoped = partitioner.filterHabits(habits, wsId);

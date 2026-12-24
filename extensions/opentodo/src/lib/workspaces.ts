@@ -77,6 +77,34 @@ export function findWorkspaceByNameOrId(
   );
 }
 
+export interface WorkspaceSelection {
+  id?: string;
+  preferred?: string;
+}
+
+// Resolve a stored selection against the workspaces this token can actually see.
+// "All" still has a single active workspace for creating new items.
+export function resolveWorkspaceSelection(
+  workspaces: Workspace[],
+  selection: WorkspaceSelection,
+) {
+  const defaultWorkspace = resolveDefaultWorkspace(workspaces);
+  const isAllWorkspaces = selection.id === ALL_WORKSPACES_ID;
+  const activeWorkspace = isAllWorkspaces
+    ? defaultWorkspace
+    : (workspaces.find((ws) => ws.id === selection.id) ??
+      findWorkspaceByNameOrId(workspaces, selection.preferred) ??
+      defaultWorkspace);
+  return {
+    activeWorkspace,
+    defaultWorkspace,
+    isAllWorkspaces,
+    selectedId: isAllWorkspaces
+      ? ALL_WORKSPACES_ID
+      : (activeWorkspace?.id ?? ""),
+  };
+}
+
 /**
  * Checks OpenTodo's per-workspace feature flag.
  * Per OpenTodo docs: missing key or `{}` means enabled; explicit `false` means disabled.
@@ -105,11 +133,10 @@ export function getWriteWorkspaceId(
 }
 
 /**
- * Use the server's effective workspace for tasks. Resolve other collections,
- * older servers and optimistic rows with the same inheritance rules:
- *   1. `own(wsId)`: null, empty, or unknown foreign workspace ID -> default workspace ID.
+ * Task placement comes from OpenTodo. The other collections do not include task state.
+ *   1. `own(wsId)`: default workspace for missing or unknown collection owners.
  *   2. Project: follows its root ancestor project's `workspace_id`.
- *   3. Task: follows `project_id` -> `parent_id` chain -> `own(task.workspace_id)`.
+ *   3. Task: the effective workspace returned by include_state.
  *   4. Note: follows `project_id` -> `own(note.workspace_id)`.
  *   5. Label / SavedView: `own(entity.workspace_id)`.
  *   6. RoutineRule: follows `project_id`, or `workspace_id` (`null` means "Every workspace").
@@ -122,7 +149,6 @@ export class WorkspacePartitioner {
   private readonly projectById: Map<string, Project>;
   private readonly taskById: Map<string, Task>;
   private readonly projectWorkspaceCache = new Map<string, string>();
-  private readonly taskWorkspaceCache = new Map<string, string>();
 
   constructor(workspaces: Workspace[], projects: Project[], tasks: Task[]) {
     this.workspaces = workspaces;
@@ -170,43 +196,19 @@ export class WorkspacePartitioner {
     return wsId;
   }
 
-  getTaskWorkspaceId(taskOrId: Task | string): string {
-    const task =
-      typeof taskOrId === "string" ? this.taskById.get(taskOrId) : taskOrId;
-    if (!task) return this.defaultWorkspaceId;
+  // Saved lists and live queries return ordinary tasks. Join them to the
+  // same snapshot by ID without changing the server's membership or order.
+  getTaskState(id: string) {
+    return this.taskById.get(id)?.task_state;
+  }
 
-    const effective =
-      task.task_state?.workspace_id ??
-      this.taskById.get(task.id)?.task_state?.workspace_id;
-    if (effective) return effective;
-
-    const cached = this.taskWorkspaceCache.get(task.id);
-    if (cached !== undefined) return cached;
-
-    if (task.project_id && this.projectById.has(task.project_id)) {
-      const wsId = this.getProjectWorkspaceId(task.project_id);
-      this.taskWorkspaceCache.set(task.id, wsId);
-      return wsId;
-    }
-
-    // Follow parent task chain if subtask has no explicit project_id
-    let current: Task | undefined = task;
-    const visited = new Set<string>();
-    while (current?.parent_id && !visited.has(current.id)) {
-      visited.add(current.id);
-      const parent = this.taskById.get(current.parent_id);
-      if (!parent) break;
-      if (parent.project_id && this.projectById.has(parent.project_id)) {
-        const wsId = this.getProjectWorkspaceId(parent.project_id);
-        this.taskWorkspaceCache.set(task.id, wsId);
-        return wsId;
-      }
-      current = parent;
-    }
-
-    const wsId = this.own(current?.workspace_id ?? task.workspace_id);
-    this.taskWorkspaceCache.set(task.id, wsId);
-    return wsId;
+  getTaskWorkspaceId(task: Task | string): string {
+    const state =
+      typeof task === "string"
+        ? this.getTaskState(task)
+        : (task.task_state ?? this.getTaskState(task.id));
+    // A row that arrived after this snapshot has no known workspace yet.
+    return state?.workspace_id ?? "";
   }
 
   getNoteWorkspaceId(note: Note): string {
@@ -222,17 +224,6 @@ export class WorkspacePartitioner {
 
   getViewWorkspaceId(view: SavedView): string {
     return this.own(view.workspace_id);
-  }
-
-  getHabitWorkspaceId(habit: HabitSummary): string {
-    const backingTask = this.taskById.get(habit.id);
-    if (backingTask) {
-      return this.getTaskWorkspaceId(backingTask);
-    }
-    if (habit.project_id && this.projectById.has(habit.project_id)) {
-      return this.getProjectWorkspaceId(habit.project_id);
-    }
-    return this.defaultWorkspaceId;
   }
 
   isRuleInWorkspace(rule: RoutineRule, workspaceId: string): boolean {
@@ -302,7 +293,8 @@ export class WorkspacePartitioner {
 
   filterHabits(habits: HabitSummary[], workspaceId: string): HabitSummary[] {
     return habits.filter((h) => {
-      const owner = this.getHabitWorkspaceId(h);
+      const owner = this.getTaskState(h.id)?.workspace_id;
+      if (!owner) return false;
       return (
         (workspaceId === ALL_WORKSPACES_ID || owner === workspaceId) &&
         isWorkspaceFeatureEnabled(this.getWorkspaceById(owner), "habits")

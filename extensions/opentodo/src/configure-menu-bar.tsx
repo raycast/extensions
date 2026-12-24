@@ -13,6 +13,7 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { useMemo, useState } from "react";
+import { OpenTodoErrorView } from "./components/OpenTodoErrorView";
 import {
   triggerMenuBarRefresh,
   useMenuBarConfig,
@@ -190,7 +191,7 @@ function AddSectionPicker({
   ) => Promise<void>;
 }) {
   const { pop } = useNavigation();
-  const { data, isLoading, partitioner } = useOpenTodoData();
+  const { data, isLoading, partitioner, error, revalidate } = useOpenTodoData();
   const workspaces = data?.workspaces ?? [];
   const wsState = useActiveWorkspace(workspaces, { allowAll: true });
 
@@ -219,6 +220,14 @@ function AddSectionPicker({
       .filter((l) => !l.deleted_at)
       .sort((a, b) => safeText(a.name).localeCompare(safeText(b.name)));
   }, [data]);
+
+  if (error && !data) {
+    return (
+      <List>
+        <OpenTodoErrorView error={error} onRetry={revalidate} />
+      </List>
+    );
+  }
 
   async function pick(section: Omit<MenuBarSectionConfig, "enabled">) {
     await onAddSection(section);

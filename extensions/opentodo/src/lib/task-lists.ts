@@ -1,6 +1,6 @@
 import type { OpenTodoClient } from "../api/client";
 import { formatErrorMessage, isOpenTodoApiError } from "../api/errors";
-import type { Task } from "../api/types";
+import type { Section, Task } from "../api/types";
 
 export interface TaskListResult {
   tasks: Task[];
@@ -41,7 +41,7 @@ export async function loadTaskLists(
             typeof request === "string" &&
             isOpenTodoApiError(error) &&
             error.isNotFound()
-              ? "This saved view is missing or the server needs an update."
+              ? "This saved view was deleted or is unavailable to this token."
               : formatErrorMessage(error);
           return [id, { tasks: [], warnings: [], error: message }];
         }
@@ -49,4 +49,15 @@ export async function loadTaskLists(
     ),
   );
   return Object.fromEntries(entries);
+}
+
+// Archiving a section removes its rows from project lists only. The same
+// tasks still belong in Today, search and server-evaluated saved views.
+export function projectListTasks(tasks: Task[], sections: Section[]): Task[] {
+  const archived = new Set(
+    sections.filter((s) => s.archived_at != null).map((s) => s.id),
+  );
+  return archived.size
+    ? tasks.filter((task) => !task.section_id || !archived.has(task.section_id))
+    : tasks;
 }

@@ -10,22 +10,21 @@ import {
   Keyboard,
   LaunchProps,
   List,
-  openExtensionPreferences,
   showToast,
   Toast,
   useNavigation,
 } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
-import { formatErrorMessage } from "./api/errors";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
 import type { Task } from "./api/types";
+import { OpenTodoErrorView } from "./components/OpenTodoErrorView";
 import { TaskForm } from "./components/TaskForm";
 import { TaskListItem } from "./components/TaskListItem";
 import { WorkspaceSwitcherAction } from "./components/WorkspaceSwitcherAction";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
 import { useTaskLists } from "./hooks/useTaskLists";
-import { getFocusedTaskId, useActiveWorkspace } from "./hooks/useWorkspace";
+import { getFocusedTaskId, useWorkspaceSelection } from "./hooks/useWorkspace";
 import { clearLegacyCaches } from "./lib/cache";
 import {
   formatDueLabel,
@@ -41,8 +40,13 @@ import {
   isTaskUpcoming,
 } from "./lib/dates";
 import { safeText } from "./lib/e2ee";
+import { projectListTasks } from "./lib/task-lists";
 import { getProjectIcon, resolveColor } from "./lib/ui";
-import { computeUrgencyScore, isTaskAvailable } from "./lib/urgency";
+import {
+  computeUrgencyScore,
+  isTaskAvailable,
+  isTaskBlocked,
+} from "./lib/urgency";
 import {
   getBuiltInViewWebUrl,
   getProjectWebUrl,
@@ -329,13 +333,9 @@ export default function MyTasksCommand({
   };
 
   const includeDeleted = view === "trash";
-  const core = useOpenTodoData({ includeDeleted });
-  const { data, isLoading, error, partitioner, availability } = core;
-
   const widget = launchContext?.widget;
   const allowAll = view === "today" || view === "upcoming" || view === "widget";
-  const workspaces = data?.workspaces ?? [];
-  const wsState = useActiveWorkspace(workspaces, {
+  const workspace = useWorkspaceSelection({
     allowAll,
     overrideWorkspaceId:
       view === "widget"
@@ -344,6 +344,13 @@ export default function MyTasksCommand({
           ? launchContext.workspaceId
           : undefined,
   });
+  const core = useOpenTodoData({
+    includeDeleted,
+    workspace: workspace.selection,
+  });
+  const { data, isLoading, error, partitioner } = core;
+  const workspaces = data?.workspaces ?? [];
+  const wsState = workspace.resolve(workspaces);
   async function switchWorkspace(id: string) {
     await wsState.setActiveWorkspace(id);
     if (view === "widget" || view.startsWith("view_")) setView("today");
@@ -398,18 +405,16 @@ export default function MyTasksCommand({
   const sortTasks = useMemo(() => {
     return (list: Task[]): Task[] => {
       const copy = [...list];
-      if (sortMode === "urgency" && availability) {
+      if (sortMode === "urgency") {
         return copy.sort((a, b) => {
           const sa =
             computeUrgencyScore(a, {
               today,
-              availability,
               runningTimerTaskId: data?.runningEntry?.taskId,
             })?.score ?? -999;
           const sb =
             computeUrgencyScore(b, {
               today,
-              availability,
               runningTimerTaskId: data?.runningEntry?.taskId,
             })?.score ?? -999;
           return sb - sa;
@@ -447,7 +452,7 @@ export default function MyTasksCommand({
           (a.position ?? a.created_at ?? 0) - (b.position ?? b.created_at ?? 0),
       );
     };
-  }, [sortMode, availability, today, data?.runningEntry?.taskId]);
+  }, [sortMode, today, data?.runningEntry?.taskId]);
 
   interface TaskGroup {
     title: string;
@@ -460,7 +465,7 @@ export default function MyTasksCommand({
     viewTitle: string;
     webUrl: string;
   }>(() => {
-    if (!data || !partitioner || !availability) {
+    if (!data || !partitioner) {
       return {
         groups: [],
         viewTitle: "My Tasks",
@@ -552,9 +557,7 @@ export default function MyTasksCommand({
       const useDayParts = Boolean(data.me?.day_parts);
 
       for (const t of todayOpen) {
-        const isBlocked =
-          availability.blockedByDepIds.has(t.id) ||
-          availability.waitingInSequenceIds.has(t.id);
+        const isBlocked = isTaskBlocked(t);
         if (focusIds.has(t.id) && !isBlocked) {
           focusTasks.push(t);
         } else if (isBlocked) {
@@ -667,9 +670,7 @@ export default function MyTasksCommand({
     }
 
     if (view === "anytime") {
-      const available = nonSubtaskOpen.filter((t) =>
-        isTaskAvailable(t, availability, today),
-      );
+      const available = nonSubtaskOpen.filter(isTaskAvailable);
       return {
         groups:
           available.length > 0
@@ -747,11 +748,16 @@ export default function MyTasksCommand({
     if (view.startsWith("project_")) {
       const projectId = view.slice("project_".length);
       const proj = data.projects.find((p) => p.id === projectId);
-      const projTasks = openTasks.filter(
+      const projTasks = projectListTasks(openTasks, data.sections).filter(
         (t) => t.project_id === projectId && !t.parent_id,
       );
       const projSections = data.sections
-        .filter((s) => s.project_id === projectId && !s.deleted_at)
+        .filter(
+          (s) =>
+            s.project_id === projectId &&
+            !s.deleted_at &&
+            s.archived_at == null,
+        )
         .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
 
       const result: TaskGroup[] = [];
@@ -775,7 +781,7 @@ export default function MyTasksCommand({
         }
       }
       if (proj?.reusable) {
-        const doneReusable = scopedTasks
+        const doneReusable = projectListTasks(scopedTasks, data.sections)
           .filter(
             (t) =>
               !t.deleted_at &&
@@ -822,7 +828,6 @@ export default function MyTasksCommand({
   }, [
     data,
     partitioner,
-    availability,
     allowAll,
     activeWsId,
     strictWsId,
@@ -1076,25 +1081,7 @@ export default function MyTasksCommand({
       }
     >
       {error && !data ? (
-        <List.EmptyView
-          icon={Icon.ExclamationMark}
-          title="Could not connect to OpenTodo"
-          description={formatErrorMessage(error)}
-          actions={
-            <ActionPanel>
-              <Action
-                title="Open Extension Preferences"
-                icon={Icon.Gear}
-                onAction={openExtensionPreferences}
-              />
-              <Action
-                title="Retry"
-                icon={Icon.ArrowClockwise}
-                onAction={() => revalidate()}
-              />
-            </ActionPanel>
-          }
-        />
+        <OpenTodoErrorView error={error} onRetry={revalidate} />
       ) : viewError ? (
         <List.EmptyView
           icon={Icon.ExclamationMark}
@@ -1189,7 +1176,6 @@ export default function MyTasksCommand({
                 runningEntry={data!.runningEntry}
                 focusedTaskId={focusedTaskId}
                 partitioner={partitioner!}
-                availability={availability!}
                 onSelectWorkspace={switchWorkspace}
                 onRefresh={async () => {
                   await revalidate();

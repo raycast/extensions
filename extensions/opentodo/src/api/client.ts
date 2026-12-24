@@ -1,6 +1,15 @@
 import { createHash, randomUUID } from "node:crypto";
 import { ALL_WORKSPACES_ID, sortWorkspaces } from "../lib/workspaces";
-import { OpenTodoApiError, OpenTodoErrorBody } from "./errors";
+import {
+  requireCurrentApi,
+  requireTaskState,
+  type ApiDescription,
+} from "./compatibility";
+import {
+  OpenTodoApiError,
+  OpenTodoErrorBody,
+  ServerUpdateRequiredError,
+} from "./errors";
 import type {
   ActivityEvent,
   Attachment,
@@ -12,7 +21,6 @@ import type {
   HabitLogInput,
   HabitListResponse,
   HealthResponse,
-  HistoryEntry,
   Label,
   LabelCreateInput,
   LabelPatchInput,
@@ -125,6 +133,7 @@ export class OpenTodoClient {
   private readonly apiToken: string;
   private readonly timeoutMs: number;
   private readonly fetchImpl: typeof fetch;
+  private serverCheck?: Promise<void>;
 
   constructor(config: OpenTodoClientConfig) {
     this.baseUrl = normalizeServerUrl(config.serverUrl);
@@ -165,6 +174,13 @@ export class OpenTodoClient {
           message: "OpenTodo API Token is not configured.",
         });
       }
+      // All the concurrent reads on launch share one check. Retry failures on
+      // refresh so an upgraded server can be used without restarting Raycast.
+      this.serverCheck ??= this.checkServer().catch((error) => {
+        this.serverCheck = undefined;
+        throw error;
+      });
+      await this.serverCheck;
       headers["Authorization"] = `Bearer ${this.apiToken}`;
     }
 
@@ -239,6 +255,16 @@ export class OpenTodoClient {
         retryAfterSeconds,
       });
 
+      if (
+        response.status === 405 ||
+        (response.status === 404 &&
+          (path === "/api/v1/openapi.json" ||
+            apiError.message.startsWith("unknown API route:")))
+      ) {
+        this.serverCheck = undefined;
+        throw new ServerUpdateRequiredError();
+      }
+
       if (apiError.isRateLimited() && attempt < maxAttempts) {
         const delayMs =
           retryAfterSeconds !== undefined
@@ -267,15 +293,15 @@ export class OpenTodoClient {
     return this.request<HealthResponse>("/api/v1/health", { skipAuth: true });
   }
 
-  async getMe(): Promise<MeResponse | null> {
-    try {
-      return await this.request<MeResponse>("/api/v1/me");
-    } catch (error) {
-      // Account preferences are optional for workspace-scoped reads.
-      if (error instanceof OpenTodoApiError && error.isTokenRestricted())
-        return null;
-      throw error;
-    }
+  private async checkServer(): Promise<void> {
+    const api = await this.request<ApiDescription>("/api/v1/openapi.json", {
+      skipAuth: true,
+    });
+    requireCurrentApi(api);
+  }
+
+  async getMe(): Promise<MeResponse> {
+    return this.request<MeResponse>("/api/v1/me");
   }
 
   // ---- Workspaces ----
@@ -338,15 +364,30 @@ export class OpenTodoClient {
     completed_after?: string | number;
     completed_before?: string | number;
     timezone?: string;
-  }): Promise<Task[]> {
-    const { tasks, task_state } = await this.request<{
+  }) {
+    const workspace_id =
+      params?.workspace_id === ALL_WORKSPACES_ID
+        ? undefined
+        : params?.workspace_id;
+    const result = await this.request<{
       tasks: Task[];
       task_state?: Record<string, TaskState>;
-    }>("/api/v1/tasks", { query: { ...params, include_state: true } });
-    if (!Array.isArray(tasks))
-      throw new Error("OpenTodo did not return a task list.");
-    if (!task_state) return tasks;
-    return tasks.map((task) => ({ ...task, task_state: task_state[task.id] }));
+    }>("/api/v1/tasks", {
+      query: { ...params, workspace_id, include_state: true },
+    });
+    const states = result?.task_state;
+    if (
+      !Array.isArray(result?.tasks) ||
+      !states ||
+      typeof states !== "object" ||
+      Array.isArray(states)
+    ) {
+      throw new ServerUpdateRequiredError();
+    }
+    return result.tasks.map((task) => ({
+      ...task,
+      task_state: requireTaskState(states[task.id], workspace_id),
+    }));
   }
 
   async getTask(id: string): Promise<Task> {
@@ -372,7 +413,12 @@ export class OpenTodoClient {
   ): Promise<Task> {
     return this.request<Task>(`/api/v1/tasks/${encodeURIComponent(id)}`, {
       method: "PATCH",
-      body: patch,
+      // OpenTodo stores these separately. A time must not reappear when a
+      // previously cleared start date is set again.
+      body:
+        patch.start === null || patch.start === "someday"
+          ? { ...patch, start_time: null }
+          : patch,
       query: opts?.defaultReminder ? { default_reminder: true } : undefined,
       headers: opts?.ifMatch ? { "If-Match": `"${opts.ifMatch}"` } : undefined,
     });
@@ -435,14 +481,6 @@ export class OpenTodoClient {
         body: {},
       },
     );
-  }
-
-  async getTaskHistory(id: string, limit = 50): Promise<HistoryEntry[]> {
-    const res = await this.request<{
-      history?: HistoryEntry[];
-      entries?: HistoryEntry[];
-    }>(`/api/v1/tasks/${encodeURIComponent(id)}/history`, { query: { limit } });
-    return res.history ?? res.entries ?? [];
   }
 
   async getTaskActivity(id: string, limit = 50): Promise<ActivityEvent[]> {
@@ -607,18 +645,10 @@ export class OpenTodoClient {
 
   async queryTasks(query: string, workspaceId: string) {
     if (!workspaceId) throw new Error("Select a workspace first.");
-    try {
-      return await this.taskResults("/api/v1/tasks/query", {
-        query,
-        workspace_id:
-          workspaceId === ALL_WORKSPACES_ID ? undefined : workspaceId,
-      });
-    } catch (error) {
-      if (error instanceof OpenTodoApiError && error.status === 405) {
-        throw new Error("Update OpenTodo to use live filters.");
-      }
-      throw error;
-    }
+    return this.taskResults("/api/v1/tasks/query", {
+      query,
+      workspace_id: workspaceId === ALL_WORKSPACES_ID ? undefined : workspaceId,
+    });
   }
 
   private async taskResults(
@@ -630,9 +660,7 @@ export class OpenTodoClient {
       warnings?: string[] | null;
     }>(path, body ? { method: "POST", body } : {});
     if (!Array.isArray(result?.tasks)) {
-      throw new Error(
-        "This OpenTodo server did not return a filtered task list.",
-      );
+      throw new ServerUpdateRequiredError();
     }
     return { tasks: result.tasks, warnings: result.warnings ?? [] };
   }
@@ -729,7 +757,10 @@ export class OpenTodoClient {
     const res = await this.request<HabitListResponse>("/api/v1/habits", {
       query: params,
     });
-    return { habits: res.habits ?? [], today: res.today };
+    if (!res?.today || !Array.isArray(res.habits)) {
+      throw new ServerUpdateRequiredError();
+    }
+    return res;
   }
 
   async getHabit(

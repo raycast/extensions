@@ -7,14 +7,12 @@ import {
   Keyboard,
   LaunchProps,
   List,
-  openExtensionPreferences,
   showToast,
   Toast,
   useNavigation,
 } from "@raycast/api";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
-import { formatErrorMessage } from "./api/errors";
 import { scopePrefix } from "./lib/cache";
 import {
   celebrateIfEnabled,
@@ -29,6 +27,7 @@ import type {
   TaskCreateInput,
   Workspace,
 } from "./api/types";
+import { OpenTodoErrorView } from "./components/OpenTodoErrorView";
 import { WorkspaceFeatureDisabledView } from "./components/WorkspaceFeatureDisabledView";
 import { WorkspaceSwitcherAction } from "./components/WorkspaceSwitcherAction";
 import { useHabits } from "./hooks/useHabits";
@@ -370,6 +369,7 @@ export default function HabitsCommand({
 
   const {
     data: coreData,
+    error: coreError,
     isLoading: coreLoading,
     revalidate: revalidateCore,
     partitioner,
@@ -517,25 +517,11 @@ export default function HabitsCommand({
         </List.Dropdown>
       }
     >
-      {error && habits.length === 0 ? (
-        <List.EmptyView
-          icon={Icon.ExclamationMark}
+      {(coreError && !coreData) || (error && habits.length === 0) ? (
+        <OpenTodoErrorView
+          error={coreError ?? error}
           title="Could not load habits"
-          description={formatErrorMessage(error)}
-          actions={
-            <ActionPanel>
-              <Action
-                title="Retry"
-                icon={Icon.ArrowClockwise}
-                onAction={refreshAll}
-              />
-              <Action
-                title="Open Extension Preferences"
-                icon={Icon.Gear}
-                onAction={openExtensionPreferences}
-              />
-            </ActionPanel>
-          }
+          onRetry={refreshAll}
         />
       ) : activeWs && !habitsEnabled ? (
         <WorkspaceFeatureDisabledView

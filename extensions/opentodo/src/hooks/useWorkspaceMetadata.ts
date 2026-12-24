@@ -51,7 +51,7 @@ export function useWorkspaceMetadata() {
   const initialData = useMemo(() => readCachedMetadata(scope), [scope]);
   const hasCache = Boolean(initialData);
 
-  const { data, isLoading, error } = useCachedPromise(
+  const { data, isLoading, error, revalidate } = useCachedPromise(
     fetchWorkspaceMetadata,
     [scope],
     {
@@ -77,5 +77,6 @@ export function useWorkspaceMetadata() {
     hasCache,
     isRefreshing: isLoading,
     error,
+    revalidate,
   };
 }

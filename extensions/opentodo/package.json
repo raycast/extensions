@@ -152,7 +152,7 @@
       "name": "create-task",
       "title": "Create Task",
       "subtitle": "OpenTodo",
-      "description": "Create a task with full OpenTodo fields: workspace, project, section, due, hard deadline, start/someday, day part, time sector, energy, estimate, recurrence, and labels.",
+      "description": "Create a task with a workspace, project, section, due date and time, hard deadline, start date and time or Someday, day part, time sector, energy, estimate, recurrence, and labels.",
       "mode": "view",
       "preferences": [
         {
@@ -560,12 +560,12 @@
     {
       "name": "create-task",
       "title": "Create Task",
-      "description": "Create a new OpenTodo task using natural language parsing (Quick Add) or explicit structured fields in a specific or active workspace."
+      "description": "Create a new OpenTodo task in the selected workspace using Quick Add or structured fields, including a start date and time."
     },
     {
       "name": "update-task",
       "title": "Update Task",
-      "description": "Update an existing OpenTodo task's title, description, due date/time, hard deadline, start/someday, priority, day part, energy, time sector, or estimate."
+      "description": "Update an existing OpenTodo task's title, description, due date and time, hard deadline, start date and time or Someday, priority, day part, energy, time sector, or estimate."
     },
     {
       "name": "complete-task",

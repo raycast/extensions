@@ -5,7 +5,6 @@ import {
   Form,
   Icon,
   List,
-  openExtensionPreferences,
   showToast,
   Toast,
   useNavigation,
@@ -13,13 +12,13 @@ import {
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useState } from "react";
-import { formatErrorMessage } from "./api/errors";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
 import {
   ALL_WORKSPACE_FEATURES,
   type Workspace,
   type WorkspaceFeatureKey,
 } from "./api/types";
+import { OpenTodoErrorView } from "./components/OpenTodoErrorView";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
 import { useActiveWorkspace } from "./hooks/useWorkspace";
 import { getBuiltInViewWebUrl, getWorkspaceActivityWebUrl } from "./lib/urls";
@@ -214,25 +213,7 @@ export default function SwitchWorkspaceCommand() {
       isShowingDetail={workspaces.length > 0}
     >
       {error && workspaces.length === 0 ? (
-        <List.EmptyView
-          icon={Icon.ExclamationMark}
-          title="Could not connect to OpenTodo"
-          description={formatErrorMessage(error)}
-          actions={
-            <ActionPanel>
-              <Action
-                title="Open Extension Preferences"
-                icon={Icon.Gear}
-                onAction={openExtensionPreferences}
-              />
-              <Action
-                title="Retry"
-                icon={Icon.ArrowClockwise}
-                onAction={() => revalidate()}
-              />
-            </ActionPanel>
-          }
-        />
+        <OpenTodoErrorView error={error} onRetry={revalidate} />
       ) : (
         <>
           {workspaces.length > 1 && (

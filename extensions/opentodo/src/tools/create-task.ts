@@ -16,6 +16,10 @@ type Input = {
   dueDate?: string;
   /** Optional hard deadline YYYY-MM-DD */
   deadline?: string;
+  /** Optional start date in YYYY-MM-DD or "someday". */
+  start?: string;
+  /** Start time in 24-hour HH:MM for a dated start. */
+  startTime?: string;
   /** Optional priority 1 (highest) to 4 (lowest) */
   priority?: number;
   /** Optional energy level: deep, medium, low */
@@ -33,6 +37,9 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => ({
 });
 
 export default async function createTaskTool(input: Input) {
+  if (input.startTime && (!input.start || input.start === "someday")) {
+    throw new Error("Provide a start date when setting a start time.");
+  }
   const client = getOpenTodoClient();
   const [me, workspaces, projects, labels] = await Promise.all([
     client.getMe(),
@@ -49,6 +56,7 @@ export default async function createTaskTool(input: Input) {
     !input.rawTitle &&
     !input.dueDate &&
     !input.deadline &&
+    !input.start &&
     !input.priority &&
     !input.energy &&
     !input.sector &&
@@ -83,6 +91,8 @@ export default async function createTaskTool(input: Input) {
     ...(writeWsId ? { workspace_id: writeWsId } : {}),
     ...(input.dueDate ? { due: { date: input.dueDate } } : {}),
     ...(input.deadline ? { deadline: input.deadline } : {}),
+    ...(input.start ? { start: input.start } : {}),
+    ...(input.startTime ? { start_time: input.startTime } : {}),
     ...(input.priority && input.priority >= 1 && input.priority <= 4
       ? { priority: Math.round(input.priority) as TaskPriority }
       : {}),

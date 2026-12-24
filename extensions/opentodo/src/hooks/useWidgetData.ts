@@ -1,51 +1,69 @@
 import { useCachedPromise } from "@raycast/utils";
 import { getOpenTodoClient } from "../api/instance";
 import { scopePrefix } from "../lib/cache";
-import { WorkspacePartitioner } from "../lib/workspaces";
+import {
+  resolveWorkspaceSelection,
+  WorkspacePartitioner,
+  type WorkspaceSelection,
+} from "../lib/workspaces";
 import { widgetScope } from "../lib/widgets";
-import { getFocusedTaskId, useActiveWorkspace } from "./useWorkspace";
+import { getFocusedTaskId, useWorkspaceSelection } from "./useWorkspace";
+
+type WidgetFilters = { workspace?: string; project?: string };
+
+async function fetchWidgetData(
+  connection: string,
+  selection: WorkspaceSelection,
+  filters: WidgetFilters,
+  focus: boolean,
+) {
+  const client = getOpenTodoClient(connection);
+  const [workspaces, projects, me, pinnedId] = await Promise.all([
+    client.listWorkspaces(),
+    client.listProjects(),
+    focus ? client.getMe() : undefined,
+    focus ? getFocusedTaskId() : undefined,
+  ]);
+  const scope = widgetScope(
+    new WorkspacePartitioner(workspaces, projects, []),
+    projects,
+    resolveWorkspaceSelection(workspaces, selection).selectedId,
+    filters,
+  );
+  const tasks = scope.workspaceId
+    ? await client.listTasks({
+        workspace_id: scope.workspaceId,
+        project_id: scope.projectId,
+      })
+    : [];
+  return {
+    workspaces,
+    projects,
+    tasks,
+    focusList: me?.closed_list,
+    pinnedId,
+    scope,
+  };
+}
 
 export function useWidgetData(
-  preferences: { workspace?: string; project?: string },
+  { workspace, project }: WidgetFilters,
   focus = false,
 ) {
+  const active = useWorkspaceSelection({ allowAll: true });
   const result = useCachedPromise(
-    async ({ loadFocus, scope }: { loadFocus: boolean; scope: string }) => {
-      const client = getOpenTodoClient(scope);
-      const [workspaces, projects, tasks, sections, me, pinnedId] =
-        await Promise.all([
-          client.listWorkspaces(),
-          client.listProjects(),
-          client.listTasks(),
-          loadFocus ? client.listSections() : [],
-          loadFocus ? client.getMe() : undefined,
-          loadFocus ? getFocusedTaskId() : undefined,
-        ]);
-      return {
-        workspaces,
-        projects,
-        tasks,
-        sections,
-        focusList: me?.closed_list,
-        pinnedId,
-      };
-    },
-    [{ loadFocus: focus, scope: scopePrefix() }],
-    { onError: () => {} },
+    fetchWidgetData,
+    [scopePrefix(), active.selection, { workspace, project }, focus],
+    { execute: active.isLoaded, onError: () => {} },
   );
   const data = result.data;
-  const active = useActiveWorkspace(data?.workspaces ?? [], { allowAll: true });
   const partitioner =
     data &&
     new WorkspacePartitioner(data.workspaces, data.projects, data.tasks);
-  const scope =
-    data &&
-    partitioner &&
-    widgetScope(partitioner, data.projects, active.selectedId, preferences);
   return {
     ...result,
     isLoading: result.isLoading || !active.isLoaded,
     partitioner,
-    scope,
+    scope: data?.scope,
   };
 }

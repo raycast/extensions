@@ -7,6 +7,7 @@ import {
   LaunchType,
   Widget,
 } from "@raycast/api";
+import { SERVER_UPDATE_TITLE, ServerUpdateRequiredError } from "../api/errors";
 import { getOpenTodoClient } from "../api/instance";
 import { triggerMenuBarRefresh } from "../hooks/useMenuBarConfig";
 import { getFocusedTaskId, setFocusedTaskId } from "../hooks/useWorkspace";
@@ -67,10 +68,16 @@ export default function OpenTasks() {
     >
       <Widget.EmptyState
         title={
-          error ? "Could not load tasks" : (scope?.error ?? "No open tasks")
+          error instanceof ServerUpdateRequiredError
+            ? SERVER_UPDATE_TITLE
+            : error
+              ? "Could not load tasks"
+              : (scope?.error ?? "No open tasks")
         }
         subtitle={
-          scope?.error ? "Configure Widget to change the filter" : undefined
+          !error && scope?.error
+            ? "Configure Widget to change the filter"
+            : undefined
         }
       />
       {items.map((task) => {

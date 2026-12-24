@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useCachedPromise } from "@raycast/utils";
 import { getOpenTodoClient } from "../api/instance";
 import { scopePrefix } from "../lib/cache";
@@ -8,7 +9,7 @@ export function useTaskLists(
   core: ReturnType<typeof useOpenTodoData>,
   requests: TaskListRequest[],
 ) {
-  const { data: snapshot } = core;
+  const { data: snapshot, partitioner } = core;
   const enabled = requests.length > 0;
   const {
     data,
@@ -30,6 +31,22 @@ export function useTaskLists(
         typeof requests[0] === "object" && Boolean(requests[0].liveSearchScope),
     },
   );
+
+  const views = useMemo(() => {
+    if (!enabled || !data || !partitioner) return;
+    return Object.fromEntries(
+      Object.entries(data).map(([id, view]) => [
+        id,
+        {
+          ...view,
+          tasks: view.tasks.map((task) => ({
+            ...task,
+            task_state: partitioner.getTaskState(task.id),
+          })),
+        },
+      ]),
+    );
+  }, [enabled, data, partitioner]);
 
   // Apply the same optimistic changes as My Tasks. Only the server determines
   // which rows still match the query and how they should be ordered.
@@ -60,7 +77,7 @@ export function useTaskLists(
   }
 
   return {
-    views: enabled ? data : undefined,
+    views,
     isLoading: enabled && isLoading,
     optimisticMutate,
     revalidate,

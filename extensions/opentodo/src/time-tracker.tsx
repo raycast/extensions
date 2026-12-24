@@ -8,7 +8,6 @@ import {
   Icon,
   Keyboard,
   List,
-  openExtensionPreferences,
   showToast,
   Toast,
   useNavigation,
@@ -16,10 +15,10 @@ import {
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { format } from "date-fns";
 import { useMemo, useState } from "react";
-import { formatErrorMessage } from "./api/errors";
 import { scopePrefix } from "./lib/cache";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
 import type { Task, TimeEntry } from "./api/types";
+import { OpenTodoErrorView } from "./components/OpenTodoErrorView";
 import { WorkspaceFeatureDisabledView } from "./components/WorkspaceFeatureDisabledView";
 import { WorkspaceSwitcherAction } from "./components/WorkspaceSwitcherAction";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
@@ -185,6 +184,7 @@ export default function TimeTrackerCommand() {
 
   const {
     data: coreData,
+    error: coreError,
     isLoading: coreLoading,
     revalidate: revalidateCore,
     optimisticMutate,
@@ -312,25 +312,11 @@ export default function TimeTrackerCommand() {
         </List.Dropdown>
       }
     >
-      {error && !entriesData ? (
-        <List.EmptyView
-          icon={Icon.ExclamationMark}
+      {(coreError && !coreData) || (error && !entriesData) ? (
+        <OpenTodoErrorView
+          error={coreError ?? error}
           title="Could not load time entries"
-          description={formatErrorMessage(error)}
-          actions={
-            <ActionPanel>
-              <Action
-                title="Retry"
-                icon={Icon.ArrowClockwise}
-                onAction={refreshAll}
-              />
-              <Action
-                title="Open Extension Preferences"
-                icon={Icon.Gear}
-                onAction={openExtensionPreferences}
-              />
-            </ActionPanel>
-          }
+          onRetry={refreshAll}
         />
       ) : activeWs && !timeEnabled ? (
         <WorkspaceFeatureDisabledView

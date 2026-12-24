@@ -48,7 +48,7 @@ import {
   getTaskCheckboxIcon,
   resolveColor,
 } from "../lib/ui";
-import { computeUrgencyScore, TaskAvailabilityMap } from "../lib/urgency";
+import { computeUrgencyScore, isTaskBlocked } from "../lib/urgency";
 import { getFocusWebUrl, getTaskWebUrl } from "../lib/urls";
 import {
   WorkspacePartitioner,
@@ -66,7 +66,6 @@ interface TaskDetailProps {
   fields: CustomFieldDef[];
   runningEntry: TimeEntry | null;
   partitioner: WorkspacePartitioner;
-  availability: TaskAvailabilityMap;
   onRefresh: () => Promise<void>;
 }
 
@@ -704,7 +703,6 @@ export function TaskDetail({
   fields,
   runningEntry,
   partitioner,
-  availability,
   onRefresh,
 }: TaskDetailProps) {
   const { pop } = useNavigation();
@@ -741,7 +739,6 @@ export function TaskDetail({
   const doneSubtasks = subtasks.filter((s) => Boolean(s.completed_at)).length;
   const customFields = partitioner.getCustomFieldsForTask(task, fields);
   const urgency = computeUrgencyScore(task, {
-    availability,
     runningTimerTaskId: runningEntry?.taskId ?? null,
   });
 
@@ -908,10 +905,7 @@ export function TaskDetail({
                 ? `Completed (${formatRelativeTimestamp(task.completed_at)})`
                 : "Open"
             }
-            icon={getTaskCheckboxIcon(
-              task,
-              availability.blockedByDepIds.has(task.id),
-            )}
+            icon={getTaskCheckboxIcon(task, isTaskBlocked(task))}
           />
           <Detail.Metadata.Label
             title="Priority"
@@ -945,7 +939,9 @@ export function TaskDetail({
             <Detail.Metadata.Label
               title="Start / Defer"
               text={
-                task.start === "someday" ? "Someday" : `Starts ${task.start}`
+                task.start === "someday"
+                  ? "Someday"
+                  : `Starts ${task.start}${task.start_time ? " " + task.start_time : ""}`
               }
             />
           )}

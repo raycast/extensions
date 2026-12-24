@@ -9,6 +9,7 @@ import {
   openCommandPreferences,
   Widget,
 } from "@raycast/api";
+import { SERVER_UPDATE_TITLE, ServerUpdateRequiredError } from "../api/errors";
 import { useEffect, useReducer } from "react";
 import { useFocusTimer } from "../hooks/useFocusTimer";
 import { useWidgetData } from "../hooks/useWidgetData";
@@ -126,7 +127,9 @@ export default function Focus() {
       />
     ) : undefined;
   const primary = error ? (
-    tracker
+    error instanceof ServerUpdateRequiredError ? null : (
+      tracker
+    )
   ) : filterError ? (
     <Action
       title="Configure Focus"
@@ -159,19 +162,22 @@ export default function Focus() {
     ))
   );
 
-  const empty = error
-    ? ["Could not load focus", "Refresh to try again"]
-    : filterError
-      ? [filterError, "Configure Focus"]
-      : entry && !active
-        ? ["Timer unavailable", "Open Time Tracking"]
-        : paused
-          ? [title, "Paused · Resume focus"]
-          : selected
-            ? [title, `▶ ${label}`]
-            : choose
-              ? ["Choose a task", label]
-              : ["Create a task", "Start focusing on your next task"];
+  const empty =
+    error instanceof ServerUpdateRequiredError
+      ? [SERVER_UPDATE_TITLE, "Refresh after updating"]
+      : error
+        ? ["Could not load focus", "Refresh to try again"]
+        : filterError
+          ? [filterError, "Configure Focus"]
+          : entry && !active
+            ? ["Timer unavailable", "Open Time Tracking"]
+            : paused
+              ? [title, "Paused · Resume focus"]
+              : selected
+                ? [title, `▶ ${label}`]
+                : choose
+                  ? ["Choose a task", label]
+                  : ["Create a task", "Start focusing on your next task"];
 
   return (
     <Widget.Timer
@@ -248,7 +254,7 @@ export default function Focus() {
               {choose}
             </>
           )}
-          {primary !== tracker && tracker}
+          {primary && primary !== tracker && tracker}
         </ActionPanel>
       }
     >

@@ -7,6 +7,7 @@ import {
   LaunchType,
   Widget,
 } from "@raycast/api";
+import { SERVER_UPDATE_TITLE, ServerUpdateRequiredError } from "../api/errors";
 import { useHabits } from "../hooks/useHabits";
 import { triggerMenuBarRefresh } from "../hooks/useMenuBarConfig";
 import { useWidgetData } from "../hooks/useWidgetData";
@@ -77,15 +78,19 @@ export default function HabitList() {
     >
       <Widget.EmptyState
         title={
-          failed
-            ? "Could not load habits"
-            : (scope?.error ??
-              (prefs.filter === "active"
-                ? "No active habits"
-                : "No pending habits"))
+          failed instanceof ServerUpdateRequiredError
+            ? SERVER_UPDATE_TITLE
+            : failed
+              ? "Could not load habits"
+              : (scope?.error ??
+                (prefs.filter === "active"
+                  ? "No active habits"
+                  : "No pending habits"))
         }
         subtitle={
-          scope?.error ? "Configure Widget to change the filter" : undefined
+          !failed && scope?.error
+            ? "Configure Widget to change the filter"
+            : undefined
         }
       />
       {items.map(({ h, state, due }) => (
