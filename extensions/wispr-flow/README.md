@@ -13,26 +13,26 @@ The all-in-one [Wispr Flow](https://wisprflow.ai) companion for Raycast. Search 
 
 ## Commands
 
-| Command | Description |
-|---------|-------------|
-| **Search Transcripts** | Browse and search your full voice transcription history |
-| **Add Word to Dictionary** | Teach Wispr Flow new words, names, or technical terms |
-| **Manage Dictionary** | View, edit, search, and delete dictionary entries |
-| **Toggle Recording** | Toggle voice dictation on/off with a single hotkey |
-| **Start Recording** | Begin voice dictation instantly |
-| **Stop Recording** | End voice dictation |
-| **Toggle Notetaker** | Start a Notetaker recording, or stop the one in progress |
-| **Start Notetaker** | Start a new Notetaker recording |
-| **Stop Notetaker** | Stop the Notetaker recording in progress |
-| **Open Notetaker** | Open the Notetaker page in Wispr Flow |
-| **Paste Last Transcript** | Paste your latest unarchived transcript into the active app |
-| **Open Wispr Flow** | Launch the Wispr Flow app |
-| **Search Meetings** | Search Notetaker meetings, read summaries and notes, show, copy or save full transcripts |
-| **Upcoming Meetings** | See upcoming calendar events and the pre-reads Wispr Flow made for them |
-| **Search Scratchpad Notes** | Search and read your Scratchpad notes |
-| **Wispr Flow MCP Tools** | Browse every tool the Wispr Flow MCP server offers to your account, and call any of them |
-| **Connect Wispr Flow Account** | Sign in to the Wispr Flow MCP server and check who is connected |
-| **Disconnect Wispr Flow Account** | Remove the stored sign-in from Raycast |
+| Command                           | Description                                                                              |
+| --------------------------------- | ---------------------------------------------------------------------------------------- |
+| **Search Transcripts**            | Browse and search your full voice transcription history                                  |
+| **Add Word to Dictionary**        | Teach Wispr Flow new words, names, or technical terms                                    |
+| **Manage Dictionary**             | View, edit, search, and delete dictionary entries                                        |
+| **Toggle Recording**              | Toggle voice dictation on/off with a single hotkey                                       |
+| **Start Recording**               | Begin voice dictation instantly                                                          |
+| **Stop Recording**                | End voice dictation                                                                      |
+| **Toggle Notetaker**              | Start a Notetaker recording, or stop the one in progress                                 |
+| **Start Notetaker**               | Start a new Notetaker recording                                                          |
+| **Stop Notetaker**                | Stop the Notetaker recording in progress                                                 |
+| **Open Notetaker**                | Open the Notetaker page in Wispr Flow                                                    |
+| **Paste Last Transcript**         | Paste your latest unarchived transcript into the active app                              |
+| **Open Wispr Flow**               | Launch the Wispr Flow app                                                                |
+| **Search Meetings**               | Search Notetaker meetings, read summaries and notes, show, copy or save full transcripts |
+| **Upcoming Meetings**             | See upcoming calendar events and the pre-reads Wispr Flow made for them                  |
+| **Search Scratchpad Notes**       | Search and read your Scratchpad notes                                                    |
+| **Wispr Flow MCP Tools**          | Browse every tool the Wispr Flow MCP server offers to your account, and call any of them |
+| **Connect Wispr Flow Account**    | Sign in to the Wispr Flow MCP server and check that the connection works                 |
+| **Disconnect Wispr Flow Account** | Remove the stored sign-in from Raycast                                                   |
 
 ## Transcription History
 
@@ -83,7 +83,7 @@ On Windows, these commands open the Notetaker page. Press Ctrl+N to start a reco
 These features use the official [Wispr Flow MCP server](https://docs.wisprflow.ai/articles/9551372685-connect-an-mcp-client-to-wispr-flow-remote-mcp-server) at `https://api.wisprflow.ai/connect/mcp`. You sign in once with your Wispr Flow account in the browser (OAuth). There is no API key. Raycast stores the tokens in its encrypted OAuth storage.
 
 - **Search Meetings** lists your Notetaker meetings, most recently changed first, and loads older ones as you scroll. Search matches titles, summaries, your notes and speaker names. It does not match words spoken in the transcript, which is a limit of the Wispr Flow server.
-- **Transcripts** load in full by following the server's continuation offsets. You can show, copy, paste or save them. **Save Transcript to File** writes a markdown file named `YYYY-MM-DD_Wispr_<title>_<meeting id>.md` into the Transcript Export Folder. It asks before replacing a file that already exists, and it marks a transcript that loaded only in part.
+- **Transcripts** load in full by following the server's continuation offsets. You can show, copy, paste or save them. **Save Transcript to File** writes a markdown file into the Transcript Export Folder. The name has the meeting date, a shortened title and the first 8 characters of the meeting id, such as `2026-03-10_Wispr_Quarterly-planning_1a2b3c4d.md`. It asks before replacing a file that already exists, and it marks a transcript that loaded only in part.
 - **Upcoming Meetings** shows calendar events for the next 24 hours, 48 hours or 7 days, with any pre-read.
 - **Wispr Flow MCP Tools** lists whatever tools the server offers to your account at that moment, with descriptions and input schemas, and lets you call one with JSON arguments. New server tools show up here without an extension update.
 - Wispr Flow limits what the server returns. It does not return dictations. Transcripts need ownership or an email invitation, and the owner's organization must allow transcript sharing. Plans that keep 30 days of history hide older content.

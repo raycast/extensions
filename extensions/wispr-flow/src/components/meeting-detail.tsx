@@ -14,7 +14,7 @@ import {
   showToast,
 } from "@raycast/api";
 import { usePromise, showFailureToast } from "@raycast/utils";
-import { access, mkdir, writeFile } from "fs/promises";
+import { mkdir, writeFile } from "fs/promises";
 import { join } from "path";
 import { callTool } from "../mcp/client";
 import {
@@ -136,22 +136,6 @@ async function saveTranscriptToFile(meeting: Meeting): Promise<void> {
   const date = (meeting.start ?? new Date()).toISOString().slice(0, 10);
   const filename = `${date}_Wispr_${slugify(meeting.title)}_${meeting.id.slice(0, 8)}.md`;
   const path = join(transcriptExportFolder, filename);
-  const exists = await access(path).then(
-    () => true,
-    () => false,
-  );
-  if (exists) {
-    const replace = await confirmAlert({
-      title: "Replace the existing file?",
-      message: `${filename} already exists in the transcript folder. Saving replaces it, including any edits you made.`,
-      primaryAction: {
-        title: "Replace",
-        style: Alert.ActionStyle.Destructive,
-      },
-    });
-    if (!replace) return;
-  }
-
   const loaded = await loadTranscriptWithToast(meeting.id);
   if (!loaded) return;
 
@@ -184,7 +168,23 @@ async function saveTranscriptToFile(meeting: Meeting): Promise<void> {
 
   try {
     await mkdir(transcriptExportFolder, { recursive: true });
-    await writeFile(path, lines.join("\n"), "utf8");
+    const content = lines.join("\n");
+    try {
+      // "wx" fails when the file exists, so nothing is replaced unasked.
+      await writeFile(path, content, { encoding: "utf8", flag: "wx" });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      const replace = await confirmAlert({
+        title: "Replace the existing file?",
+        message: `${filename} already exists in the transcript folder. Saving replaces it, including any edits you made.`,
+        primaryAction: {
+          title: "Replace",
+          style: Alert.ActionStyle.Destructive,
+        },
+      });
+      if (!replace) return;
+      await writeFile(path, content, "utf8");
+    }
     await showToast({
       style: Toast.Style.Success,
       title: loaded.complete ? "Transcript saved" : "Partial transcript saved",

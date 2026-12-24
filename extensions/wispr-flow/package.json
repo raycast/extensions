@@ -312,6 +312,7 @@
       },
       {
         "input": "@wispr-flow read me the transcript of my Quarterly planning meeting",
+        "usedAsExample": false,
         "mocks": {
           "find-meetings": {
             "count": 1,
@@ -450,6 +451,7 @@
       },
       {
         "input": "@wispr-flow read me my Scratchpad note called Budget ideas",
+        "usedAsExample": false,
         "mocks": {
           "find-notes": {
             "notes": [
@@ -487,6 +489,7 @@
       },
       {
         "input": "@wispr-flow summarize this shared meeting: https://notes.wisprflow.ai/shared/example-slug",
+        "usedAsExample": false,
         "mocks": {
           "read-shared-meeting": {
             "title": "Launch planning",
