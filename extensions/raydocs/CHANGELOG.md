@@ -1,6 +1,6 @@
 # RayDocs Changelog
 
-## [Working Links in Tables] - {PR_MERGE_DATE}
+## [Working Links in Tables] - 2026-12-24
 
 - Fixed links in API tables showing as raw Markdown, so types and methods such as `AuthorizationRequest` are now clickable
 - Fixed types such as `Promise<void>` showing HTML codes in tables, and links to section overview pages opening a page that doesn't exist
