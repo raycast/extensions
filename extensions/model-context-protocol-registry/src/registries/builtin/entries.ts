@@ -8384,6 +8384,18 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "supermailos",
+    title: "SuperMailOS",
+    description:
+      "Business email for people with several domains: every domain in one inbox, with AI agent inboxes on your own domains. Search, read and file conversations, save draft replies for you to send, and send email; sending and creating addresses are separate permissions you tick when you sign in, and every send needs an idempotency key. Also manage AI agent inboxes and the emails they are waiting to send, add a domain and check its DNS records, and set up aliases and mailboxes (a new paid seat is confirmed by a person in the app). Official server run by SuperMailOS. Hosted Streamable HTTP server at https://supermailos.com/mcp through `mcp-remote`; OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key in the configuration. A SuperMailOS account is required: plans from $3 a mailbox a month, with a 14-day free trial and no card needed.",
+    icon: "https://supermailos.com/icons/app-512.png",
+    homepage: "https://supermailos.com/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://supermailos.com/mcp"],
+    },
+  },
+  {
     name: "suprsend",
     title: "SuprSend",
     description:
