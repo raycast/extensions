@@ -57,6 +57,31 @@ describe("Testing matching logic", () => {
     expect(extractCode("O seu codigo: 87654321")).toBe("87654321");
   });
 
+  test.each<[string, string | null]>([
+    [
+      "Enter this code on the challenge page to continue:\n\n7261834\nLogin details\nSan Francisco, CA 94107",
+      "7261834",
+    ],
+    ["Order 12345. Enter your verification code to sign in: 09271834.", "09271834"],
+    ["Type this code to verify your account:7261834", "7261834"],
+    ["Enter the code to sign in: 0071", "0071"],
+    ["Your code is 7261834.", "7261834"],
+    ["Enter the code 7261834 to continue.", "7261834"],
+    ["Your code is 94107. Mountain View, CA 94043, USA", "94107"],
+    ["San Francisco, CA 94107\nLogin PIN 012345", "012345"],
+    ["Security alert. Mountain View, CA 94043, USA", null],
+    ["Access granted. San Francisco, CA 94107-1234", null],
+    ["Didn't request a code? Call support: 555-0199.", null],
+    ["Your code is valid for 5 minutes. Use this code to log in: 7261834", "7261834"],
+    ["Your code is expired. Call support: 7261834", null],
+    ["Enter this code later. Call us: 7261834", null],
+    ["Enter this code to continue: 123-456", "123456"],
+    ["Enter this code to continue: 555-555-1234", null],
+    ["Enter this code to continue: 7261834A", "7261834A"],
+  ])("Code detection in %s", (message, expected) => {
+    expect(extractCode(message)).toBe(expected);
+  });
+
   test("Codes with dash", () => {
     expect(extractCode("123-456")).toBe("123456");
     expect(extractCode("Your Stripe verification code is: 719-839.")).toBe("719839");

@@ -1,5 +1,14 @@
 import { LookBackUnitType } from "./types";
 
+// Allow a short instruction between "enter this code" and a colon, without
+// crossing a sentence boundary or skipping over another number.
+const enterCode = /(?:enter|type|use)\s+(?:(?:this|the|your)\s+)?(?:verification\s+)?code/;
+const instruction = /\s+(?:on|to|in|for)\s+[a-z '-]{1,60}[:：]\s*/;
+const promptedCode = new RegExp(
+  `\\b(?:code\\s+is\\s+|${enterCode.source}(?:${instruction.source}|\\s+))(?=[a-z]*\\d)([a-z0-9]{4,8})\\b(?!-\\d)`,
+  "i"
+);
+
 /**
  * try to extract iMessage 2FA Code, empty result if not found any code
  *
@@ -57,7 +66,13 @@ export function extractCode(original: string): string | null {
       /(code\s*[:：]|is\s*[:：]|码|use code|passcode\s*[:：]|autoriza(?:ca|çã)o\s*[:：]|c(?:o|ó)digo\s*[:：])\s*([A-Z0-9]{4,8})($|\s|\\R|\t|\b|\.|,)/i
     );
   } else {
-    // more generic, brute force patterns
+    // Check prompted codes before the phone filter removes seven-digit numbers.
+    const candidate = promptedCode.exec(message);
+    if (candidate) return candidate[1];
+
+    // Only exclude ZIP codes in a city, state ZIP address during the fallback search.
+    message = message.replace(/,\s+[A-Z]{2}\s+\d{5}(?:-\d{4})?\b/g, "");
+
     const phoneRegex = new RegExp(
       /(?:(?:\+?1\s*(?:[.-]\s*)?)?(?:\(\s*([2-9]1[02-9]|[2-9][02-8]1|[2-9][02-8][02-9])\s*\)|([2-9]1[02-9]|[2-9][02-8]1|[2-9][02-8][02-9]))\s*(?:[.-]\s*)?)?([2-9]1[02-9]|[2-9][02-9]1|[2-9][02-9]{2})\s*(?:[.-]\s*)?([0-9]{4})(?:\s*(?:#|x\.?|ext\.?|extension)\s*(\d+))?/,
       "ig"
