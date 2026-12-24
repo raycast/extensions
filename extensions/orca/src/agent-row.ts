@@ -1,7 +1,7 @@
 import { Color, Icon, closeMainWindow } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 
-import { AgentRow, execOrca, isUnseen, openOrca } from "./orca.ts";
+import { AgentRow, execOrca, focusArgs, isUnseen, openOrca } from "./orca.ts";
 
 /**
  * The icon is the row's state, whatever agent runs it: the agent has its own
@@ -49,32 +49,25 @@ export function waitedFor(since?: number): string | undefined {
     : `${Math.floor(hours / 24)}d`;
 }
 
-/** Orca has no command to focus a chat, so a chat row opens the worktree it is in. */
+/** Says what `focusArgs` will do for the row. */
 export function focusTitle(row: AgentRow): string {
-  return row.chat ? "Open Worktree in Orca" : "Switch to Terminal in Orca";
+  if (!row.chat) return "Switch to Terminal in Orca";
+  const args = focusArgs(row);
+  if (!args) return "Open Orca";
+  return args[0] === "bot" ? "Open Chat in Orca" : "Open Worktree in Orca";
 }
 
 /** Shows the agent in Orca, brings the app to the front and closes Raycast. */
 export async function focusRow(orcaPath: string, row: AgentRow) {
   try {
-    await execOrca(
-      orcaPath,
-      row.chat
-        ? [
-            "worktree",
-            "activate",
-            "--worktree",
-            `id:${row.worktreeId}`,
-            "--json",
-          ]
-        : ["terminal", "switch", "--terminal", row.handle, "--json"],
-    );
+    const args = focusArgs(row);
+    if (args) await execOrca(orcaPath, args);
     await openOrca();
     await closeMainWindow();
   } catch (error) {
     await showFailureToast(error, {
       title: row.chat
-        ? "Could not open that worktree"
+        ? "Could not open that chat"
         : "Could not switch to that terminal",
     });
   }
