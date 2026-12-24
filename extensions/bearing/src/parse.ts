@@ -24,9 +24,23 @@ const LEAD = new RegExp(
 // A real repeat ("every Monday", "gym daily at 6"), not "every slide" or "weekly report".
 const REPEAT =
   /\bevery\s+(?:(?:other|single|first|second|third|fourth|last|next|two|three|four|\d+(?:st|nd|rd|th)?)\s+)*(?:(?:day|weekday|weekend|week|month|year|morning|afternoon|evening|night|hour)s?|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:rs(?:day)?)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)\b|\brepeat(?:s|ing)?\s+(?:daily|weekly|monthly|yearly)\b|\b(?:daily|weekly|monthly|yearly|weekdays)(?=[\s,]*(?:(?:at|on)\s.*|\d.*)?$)/i;
-// Words that carry a repeat on, so what follows is not the thing being repeated.
-const GOES_ON =
-  /^\s*(?:$|[^\sa-z]|(?:at|on|by|from|in|for|with|to|until|till|before|after|due|and|or|except|starting|start|beginning|this|next|the|noon|midnight|today|tonight|tomorrow|eod|eow|eom|eoy|urgent|asap|critical|important|(?:top|high|medium|low)\s+priority|mornings?|afternoons?|evenings?|nights?|(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:days?)?|jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)\b)/i;
+// Words that carry a repeat on, so what follows is not the thing being repeated. Nouns are endless but these are not:
+// prepositions, conjunctions, adverbs, determiners and time words. Anything else after "every weekend" is a noun ("shift").
+const GOES_ON = new RegExp(
+  String.raw`^\s*(?:$|[^\sa-z]|(?:${[
+    "about above across after against ahead along alongside among amid around as at because before behind below beneath beside besides between beyond but by circa despite down during except excluding for from given if in including inside into less like minus near nor of off on onto opposite or out outside over past per plus regarding round since so than though through throughout till to toward towards under unless until unto up upon using versus via vs when whenever where wherever whether while with within without yet and",
+    "again all almost already also always anytime approx approximately away back both each early either else even ever every exactly except first forever here immediately instead just last late later latest maybe max maximum min minimum more most never no non not now once only online perhaps please precisely promptly quite rather remotely right roughly sharp sometime sometimes somewhere soon sooner still straight then there thrice together too twice usually very",
+    "a an the this that these those my our your his her their its some any next due starting start starts beginning ending ends end ideally",
+    "noon midnight midday lunchtime bedtime sunrise sunset dawn dusk today tonight tomorrow tmrw eod eow eom eoy urgent asap critical important mornings? afternoons? evenings? nights?",
+    "(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:days?)? jan(?:uary)? feb(?:ruary)? mar(?:ch)? apr(?:il)? may june? july? aug(?:ust)? sept?(?:ember)? oct(?:ober)? nov(?:ember)? dec(?:ember)?",
+  ]
+    .join(" ")
+    .split(" ")
+    .join(
+      "|",
+    )}|(?:top|high|medium|low)\s+priority|(?!(?:family|assembly|reply|supply|rally|daily|weekly|monthly)\b)[a-z]+ly)\b)`,
+  "i",
+);
 // Stands in for "every weekend" in "confirm every weekend shift by eod" while the dates are read.
 const HELD = "\uE000";
 // Month and day names that are also ordinary words. They count as dates only after a word like "on" or "due".
