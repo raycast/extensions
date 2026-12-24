@@ -26,7 +26,6 @@ import type {
   TaskPriority,
   Workspace,
 } from "../api/types";
-import { patchCachedSnapshot } from "../lib/cache";
 import {
   getCurrentMonthSector,
   getCurrentQuarterSector,
@@ -151,6 +150,7 @@ export function TaskForm({
       ? new Date(`${task.start}T12:00:00`)
       : null,
   );
+  const [startTime, setStartTime] = useState(task?.start_time ?? "");
   const [dayPart, setDayPart] = useState<string>(
     task?.evening ? "evening" : task?.day_part ? task.day_part : "",
   );
@@ -196,10 +196,15 @@ export function TaskForm({
     () =>
       projectId
         ? sections
-            .filter((s) => s.project_id === projectId && !s.deleted_at)
+            .filter(
+              (s) =>
+                s.project_id === projectId &&
+                !s.deleted_at &&
+                (s.archived_at == null || s.id === task?.section_id),
+            )
             .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
         : [],
-    [sections, projectId],
+    [sections, projectId, task?.section_id],
   );
 
   const wsLabels = useMemo(
@@ -281,7 +286,12 @@ export function TaskForm({
     }
 
     const trimmedTime = dueTime.trim();
-    if (trimmedTime && !/^\d{2}:\d{2}$/.test(trimmedTime)) {
+    const startAt = startMode === "date" && startDate ? startTime.trim() : "";
+    if (
+      [trimmedTime, startAt].some(
+        (time) => time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time),
+      )
+    ) {
       await showToast({
         style: Toast.Style.Failure,
         title: "Invalid time format",
@@ -353,6 +363,7 @@ export function TaskForm({
         ...(due ? { due } : {}),
         ...(deadline ? { deadline } : {}),
         ...(start ? { start } : {}),
+        ...(startAt ? { start_time: startAt } : {}),
         ...(evening
           ? { evening: true }
           : resolvedDayPart
@@ -373,10 +384,6 @@ export function TaskForm({
         const created = await client.createTask(payload, {
           defaultReminder: Boolean(due),
         });
-        patchCachedSnapshot((prev) => ({
-          ...prev,
-          tasks: prev.tasks.filter((t) => t.id !== created.id).concat(created),
-        }));
         const msg =
           created.reused === "reopened"
             ? "Reopened existing item on reusable list"
@@ -423,6 +430,7 @@ export function TaskForm({
         due,
         deadline,
         start,
+        start_time: startAt || null,
         evening,
         day_part: resolvedDayPart,
         energy: (energy || null) as EnergyLevel | null,
@@ -437,10 +445,6 @@ export function TaskForm({
         const updated = await client.updateTask(task.id, patch, {
           ifMatch: task.body_version ?? undefined,
         });
-        patchCachedSnapshot((prev) => ({
-          ...prev,
-          tasks: prev.tasks.map((t) => (t.id === updated.id ? updated : t)),
-        }));
         await showToast({ style: Toast.Style.Success, title: "Task Updated" });
         await onSaved?.(updated);
         pop();
@@ -621,13 +625,24 @@ export function TaskForm({
       </Form.Dropdown>
 
       {startMode === "date" && (
-        <Form.DatePicker
-          id="startDate"
-          title="Start Date"
-          type={Form.DatePicker.Type.Date}
-          value={startDate}
-          onChange={setStartDate}
-        />
+        <>
+          <Form.DatePicker
+            id="startDate"
+            title="Start Date"
+            type={Form.DatePicker.Type.Date}
+            value={startDate}
+            onChange={setStartDate}
+          />
+          {startDate && (
+            <Form.TextField
+              id="startTime"
+              title="Start Time (24h)"
+              placeholder="HH:MM"
+              value={startTime}
+              onChange={setStartTime}
+            />
+          )}
+        </>
       )}
 
       <Form.Dropdown

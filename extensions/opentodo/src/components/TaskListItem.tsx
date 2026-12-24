@@ -54,7 +54,7 @@ import {
   getTaskCheckboxIcon,
   resolveColor,
 } from "../lib/ui";
-import { computeUrgencyScore, TaskAvailabilityMap } from "../lib/urgency";
+import { computeUrgencyScore, isTaskBlocked } from "../lib/urgency";
 import { getFocusWebUrl, getTaskWebUrl } from "../lib/urls";
 import {
   WorkspacePartitioner,
@@ -79,7 +79,6 @@ interface TaskListItemProps {
   runningEntry: TimeEntry | null;
   focusedTaskId?: string;
   partitioner: WorkspacePartitioner;
-  availability: TaskAvailabilityMap;
   onSelectWorkspace: (workspaceId: string) => Promise<void>;
   onRefresh: () => Promise<void>;
   optimisticMutate?: OptimisticMutator;
@@ -101,7 +100,6 @@ export function TaskListItem({
   runningEntry,
   focusedTaskId,
   partitioner,
-  availability,
   onSelectWorkspace,
   onRefresh,
   optimisticMutate,
@@ -117,9 +115,7 @@ export function TaskListItem({
   const project = task.project_id
     ? projects.find((p) => p.id === task.project_id)
     : undefined;
-  const isBlocked =
-    availability.blockedByDepIds.has(task.id) ||
-    availability.waitingInSequenceIds.has(task.id);
+  const isBlocked = isTaskBlocked(task);
   const isRunning = runningEntry?.taskId === task.id;
   const isFocused = focusedTaskId === task.id;
   const timeTrackingEnabled = isWorkspaceFeatureEnabled(
@@ -141,11 +137,10 @@ export function TaskListItem({
       prefs.showUrgencyScores
         ? computeUrgencyScore(task, {
             today,
-            availability,
             runningTimerTaskId: runningEntry?.taskId ?? null,
           })
         : null,
-    [prefs.showUrgencyScores, task, today, availability, runningEntry?.taskId],
+    [prefs.showUrgencyScores, task, today, runningEntry?.taskId],
   );
 
   const accessories = useMemo<List.Item.Accessory[]>(() => {
@@ -300,21 +295,16 @@ export function TaskListItem({
         onFocusChanged?.(null);
       }
       if (optimisticMutate) {
-        await optimisticMutate(
-          apiPromise,
-          (prev) => ({
-            ...prev,
-            tasks: prev.tasks.map((t) =>
-              t.id === task.id ? { ...t, completed_at: completedAt } : t,
-            ),
-            runningEntry:
-              completing && prev.runningEntry?.taskId === task.id
-                ? null
-                : prev.runningEntry,
-          }),
-          // Recurring tasks advance their due date server-side, so refresh silently afterward
-          { revalidateAfter: Boolean(task.recurrence) },
-        );
+        await optimisticMutate(apiPromise, (prev) => ({
+          ...prev,
+          tasks: prev.tasks.map((t) =>
+            t.id === task.id ? { ...t, completed_at: completedAt } : t,
+          ),
+          runningEntry:
+            completing && prev.runningEntry?.taskId === task.id
+              ? null
+              : prev.runningEntry,
+        }));
       } else {
         await apiPromise;
         void onRefresh();
@@ -419,7 +409,6 @@ export function TaskListItem({
                   fields={fields}
                   runningEntry={runningEntry}
                   partitioner={partitioner}
-                  availability={availability}
                   onRefresh={onRefresh}
                 />
               }

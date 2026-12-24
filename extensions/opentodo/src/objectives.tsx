@@ -8,7 +8,6 @@ import {
   Icon,
   Keyboard,
   List,
-  openExtensionPreferences,
   showToast,
   Toast,
   useNavigation,
@@ -16,7 +15,7 @@ import {
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { format } from "date-fns";
 import { useMemo, useState } from "react";
-import { formatErrorMessage, isOpenTodoApiError } from "./api/errors";
+import { isOpenTodoApiError } from "./api/errors";
 import { scopePrefix } from "./lib/cache";
 import {
   celebrateIfEnabled,
@@ -24,6 +23,7 @@ import {
   getOpenTodoClient,
 } from "./api/instance";
 import type { Objective } from "./api/types";
+import { OpenTodoErrorView } from "./components/OpenTodoErrorView";
 import { WorkspaceFeatureDisabledView } from "./components/WorkspaceFeatureDisabledView";
 import { WorkspaceSwitcherAction } from "./components/WorkspaceSwitcherAction";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
@@ -201,6 +201,7 @@ export default function ObjectivesReviewCommand() {
 
   const {
     data: coreData,
+    error: coreError,
     isLoading: coreLoading,
     revalidate: revalidateCore,
     partitioner,
@@ -250,9 +251,7 @@ export default function ObjectivesReviewCommand() {
       } catch (err) {
         if (
           isOpenTodoApiError(err) &&
-          (err.isTokenRestricted() ||
-            err.isInsufficientScope() ||
-            err.isNotFound())
+          (err.isTokenRestricted() || err.isInsufficientScope())
         ) {
           return [];
         }
@@ -379,7 +378,9 @@ export default function ObjectivesReviewCommand() {
         </List.Dropdown>
       }
     >
-      {activeWs && !reviewsEnabled ? (
+      {coreError && !coreData ? (
+        <OpenTodoErrorView error={coreError} onRetry={refreshAll} />
+      ) : activeWs && !reviewsEnabled ? (
         <WorkspaceFeatureDisabledView
           workspace={activeWs}
           workspaces={workspaces}
@@ -389,24 +390,10 @@ export default function ObjectivesReviewCommand() {
         />
       ) : section === "quarter" || section === "week" ? (
         objError && !objectivesData ? (
-          <List.EmptyView
-            icon={Icon.ExclamationMark}
+          <OpenTodoErrorView
+            error={objError}
             title="Could not load objectives"
-            description={formatErrorMessage(objError)}
-            actions={
-              <ActionPanel>
-                <Action
-                  title="Retry"
-                  icon={Icon.ArrowClockwise}
-                  onAction={refreshAll}
-                />
-                <Action
-                  title="Open Extension Preferences"
-                  icon={Icon.Gear}
-                  onAction={openExtensionPreferences}
-                />
-              </ActionPanel>
-            }
+            onRetry={refreshAll}
           />
         ) : objectivesData?.restricted ? (
           <List.EmptyView
@@ -580,24 +567,10 @@ export default function ObjectivesReviewCommand() {
         )
       ) : section === "activity" ? (
         actError && !activityData ? (
-          <List.EmptyView
-            icon={Icon.ExclamationMark}
+          <OpenTodoErrorView
+            error={actError}
             title="Could not load workspace activity"
-            description={formatErrorMessage(actError)}
-            actions={
-              <ActionPanel>
-                <Action
-                  title="Retry"
-                  icon={Icon.ArrowClockwise}
-                  onAction={refreshAll}
-                />
-                <Action
-                  title="Open Extension Preferences"
-                  icon={Icon.Gear}
-                  onAction={openExtensionPreferences}
-                />
-              </ActionPanel>
-            }
+            onRetry={refreshAll}
           />
         ) : (activityData ?? []).length === 0 ? (
           <List.EmptyView

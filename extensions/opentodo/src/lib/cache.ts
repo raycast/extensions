@@ -63,7 +63,7 @@ function metaKey(scope: string): string {
 }
 
 function snapshotKey(includeDeleted: boolean, scope = scopePrefix()): string {
-  return `snap::${includeDeleted ? "all" : "live"}::${scope}`;
+  return `snap-with-state::${includeDeleted ? "all" : "live"}::${scope}`;
 }
 
 const ACTIVE_WS_CACHE_KEY = "active-workspace-id";
@@ -161,8 +161,9 @@ export function writeCachedSnapshot(
   snapshot: OpenTodoCoreSnapshot,
   includeDeleted = false,
   scope = scopePrefix(),
+  snapshotScope = scope,
 ): void {
-  const key = snapshotKey(includeDeleted, scope);
+  const key = snapshotKey(includeDeleted, snapshotScope);
   baseSnapshots.set(key, snapshot);
   persistEffectiveSnapshot(key, snapshot);
   writeCachedMetadata(
@@ -198,7 +199,10 @@ export function patchCachedSnapshot(updater: SnapshotUpdater): void {
  * - `rollback()` removes ONLY this overlay and recomputes from the latest base snapshot +
  *   all other active overlays, so rolling back a failed write never erases newer changes.
  */
-export function applyOptimisticCachedSnapshot(updater: SnapshotUpdater): {
+export function applyOptimisticCachedSnapshot(
+  updater: SnapshotUpdater,
+  scope: string,
+): {
   commit: (commitUpdater?: SnapshotUpdater) => void;
   rollback: () => void;
 } {
@@ -206,10 +210,10 @@ export function applyOptimisticCachedSnapshot(updater: SnapshotUpdater): {
   const touchedKeys: string[] = [];
 
   for (const includeDeleted of [false, true]) {
-    const key = snapshotKey(includeDeleted);
+    const key = snapshotKey(includeDeleted, scope);
     let base = baseSnapshots.get(key);
     if (!base) {
-      const stored = readCachedSnapshot(includeDeleted);
+      const stored = readCachedSnapshot(includeDeleted, scope);
       if (!stored) continue;
       base = stored;
       baseSnapshots.set(key, base);

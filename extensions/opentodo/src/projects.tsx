@@ -9,14 +9,12 @@ import {
   Icon,
   Keyboard,
   List,
-  openExtensionPreferences,
   showToast,
   Toast,
   useNavigation,
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useMemo, useState } from "react";
-import { formatErrorMessage } from "./api/errors";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
 import type {
   FlowMode,
@@ -24,12 +22,14 @@ import type {
   ProjectCreateInput,
   Workspace,
 } from "./api/types";
+import { OpenTodoErrorView } from "./components/OpenTodoErrorView";
 import { TaskForm } from "./components/TaskForm";
 import { TaskListItem } from "./components/TaskListItem";
 import { WorkspaceSwitcherAction } from "./components/WorkspaceSwitcherAction";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
 import { useActiveWorkspace } from "./hooks/useWorkspace";
 import { safeText } from "./lib/e2ee";
+import { projectListTasks } from "./lib/task-lists";
 import { getProjectIcon } from "./lib/ui";
 import { getProjectWebUrl } from "./lib/urls";
 import { WorkspacePartitioner, getWriteWorkspaceId } from "./lib/workspaces";
@@ -397,26 +397,30 @@ function ProjectTasksScreen({
   partitioner: WorkspacePartitioner;
   onRefresh: () => Promise<void>;
 }) {
-  const { data, isLoading, revalidate, optimisticMutate, availability } =
-    useOpenTodoData();
+  const { data, isLoading, revalidate, optimisticMutate } = useOpenTodoData();
   const workspaces = data?.workspaces ?? [];
   const wsState = useActiveWorkspace(workspaces);
 
   const projectTasks = useMemo(
     () =>
-      (data?.tasks ?? []).filter(
+      projectListTasks(data?.tasks ?? [], data?.sections ?? []).filter(
         (t) =>
           t.project_id === project.id &&
           !t.deleted_at &&
           !t.completed_at &&
           !t.parent_id,
       ),
-    [data?.tasks, project.id],
+    [data?.tasks, data?.sections, project.id],
   );
   const projectSections = useMemo(
     () =>
       (data?.sections ?? [])
-        .filter((s) => s.project_id === project.id && !s.deleted_at)
+        .filter(
+          (s) =>
+            s.project_id === project.id &&
+            !s.deleted_at &&
+            s.archived_at == null,
+        )
         .sort((a, b) => (a.position ?? 0) - (b.position ?? 0)),
     [data?.sections, project.id],
   );
@@ -497,7 +501,6 @@ function ProjectTasksScreen({
                     fields={data!.fields}
                     runningEntry={data!.runningEntry}
                     partitioner={partitioner}
-                    availability={availability!}
                     onSelectWorkspace={wsState.setActiveWorkspace}
                     onRefresh={refreshAll}
                     optimisticMutate={optimisticMutate}
@@ -525,7 +528,6 @@ function ProjectTasksScreen({
                     fields={data!.fields}
                     runningEntry={data!.runningEntry}
                     partitioner={partitioner}
-                    availability={availability!}
                     onSelectWorkspace={wsState.setActiveWorkspace}
                     onRefresh={refreshAll}
                     optimisticMutate={optimisticMutate}
@@ -574,13 +576,13 @@ export default function ProjectsCommand() {
 
   const openTaskCountByProject = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const t of data?.tasks ?? []) {
+    for (const t of projectListTasks(data?.tasks ?? [], data?.sections ?? [])) {
       if (!t.deleted_at && !t.completed_at && t.project_id) {
         counts.set(t.project_id, (counts.get(t.project_id) ?? 0) + 1);
       }
     }
     return counts;
-  }, [data?.tasks]);
+  }, [data?.tasks, data?.sections]);
 
   return (
     <List
@@ -611,24 +613,10 @@ export default function ProjectsCommand() {
       }
     >
       {error && !data ? (
-        <List.EmptyView
-          icon={Icon.ExclamationMark}
+        <OpenTodoErrorView
+          error={error}
           title="Could not load projects"
-          description={formatErrorMessage(error)}
-          actions={
-            <ActionPanel>
-              <Action
-                title="Retry"
-                icon={Icon.ArrowClockwise}
-                onAction={revalidate}
-              />
-              <Action
-                title="Open Extension Preferences"
-                icon={Icon.Gear}
-                onAction={openExtensionPreferences}
-              />
-            </ActionPanel>
-          }
+          onRetry={revalidate}
         />
       ) : wsProjects.length === 0 ? (
         <List.EmptyView

@@ -9,12 +9,12 @@ import {
   openExtensionPreferences,
 } from "@raycast/api";
 import { useMemo, useState } from "react";
-import { formatErrorMessage } from "./api/errors";
 import { getExtensionPreferences } from "./api/instance";
+import { OpenTodoErrorView } from "./components/OpenTodoErrorView";
 import { TaskListItem } from "./components/TaskListItem";
 import { WorkspaceSwitcherAction } from "./components/WorkspaceSwitcherAction";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
-import { useActiveWorkspace } from "./hooks/useWorkspace";
+import { useWorkspaceSelection } from "./hooks/useWorkspace";
 import { useTaskLists } from "./hooks/useTaskLists";
 import { scopePrefix } from "./lib/cache";
 import { safeText } from "./lib/e2ee";
@@ -36,11 +36,12 @@ export default function SearchCommand() {
   const prefs = getExtensionPreferences();
   const [scope, setScope] = useState<SearchScope>("all");
   const [query, setQuery] = useState("");
-  const core = useOpenTodoData();
-  const { data, isLoading, error, partitioner, availability } = core;
+  const workspace = useWorkspaceSelection({ allowAll: true });
+  const core = useOpenTodoData({ workspace: workspace.selection });
+  const { data, isLoading, error, partitioner } = core;
 
   const workspaces = data?.workspaces ?? [];
-  const wsState = useActiveWorkspace(workspaces, { allowAll: true });
+  const wsState = workspace.resolve(workspaces);
   const selectedWsId = wsState.selectedId;
   const showWsBadge = selectedWsId === ALL_WORKSPACES_ID;
 
@@ -151,8 +152,7 @@ export default function SearchCommand() {
       .slice(0, 30);
   }, [data, partitioner, scope, qLower, selectedWsId]);
 
-  const failure =
-    result?.error || (error && !data ? formatErrorMessage(error) : undefined);
+  const failure = result?.error;
   const emptyFilter = result && !matchedTasks.length && !filterLoading;
 
   return (
@@ -206,16 +206,20 @@ export default function SearchCommand() {
         </List.Dropdown>
       }
     >
-      {failure || emptyFilter ? (
+      {error && !data ? (
+        <OpenTodoErrorView
+          error={error}
+          title="Search unavailable"
+          onRetry={revalidate}
+        />
+      ) : failure || emptyFilter ? (
         <List.EmptyView
           icon={
             failure || warnings ? Icon.ExclamationMark : Icon.MagnifyingGlass
           }
           title={
             failure
-              ? result?.error
-                ? "Filter unavailable"
-                : "Search unavailable"
+              ? "Filter unavailable"
               : warnings
                 ? "Check your filter"
                 : "No matching tasks"
@@ -248,7 +252,7 @@ export default function SearchCommand() {
         />
       ) : (
         <>
-          {matchedTasks.length > 0 && data && partitioner && availability && (
+          {matchedTasks.length > 0 && data && partitioner && (
             <List.Section
               subtitle={warnings}
               title={
@@ -272,7 +276,6 @@ export default function SearchCommand() {
                   fields={data.fields}
                   runningEntry={data.runningEntry}
                   partitioner={partitioner}
-                  availability={availability}
                   onSelectWorkspace={wsState.setActiveWorkspace}
                   onRefresh={async () => {
                     await revalidate();

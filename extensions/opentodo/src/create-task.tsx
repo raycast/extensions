@@ -1,5 +1,12 @@
-import { Clipboard, getPreferenceValues, getSelectedText } from "@raycast/api";
+import {
+  Clipboard,
+  List,
+  getPreferenceValues,
+  getSelectedText,
+} from "@raycast/api";
 import { usePromise } from "@raycast/utils";
+import { ServerUpdateRequiredError } from "./api/errors";
+import { OpenTodoErrorView } from "./components/OpenTodoErrorView";
 import { TaskForm } from "./components/TaskForm";
 import { useActiveWorkspace } from "./hooks/useWorkspace";
 import { useWorkspaceMetadata } from "./hooks/useWorkspaceMetadata";
@@ -31,6 +38,8 @@ export default function CreateTaskCommand() {
     labels,
     partitioner,
     hasCache,
+    error,
+    revalidate,
     isRefreshing,
   } = useWorkspaceMetadata();
   const wsState = useActiveWorkspace(workspaces, { allowAll: false });
@@ -43,6 +52,14 @@ export default function CreateTaskCommand() {
       ),
     },
   );
+
+  if (error instanceof ServerUpdateRequiredError) {
+    return (
+      <List>
+        <OpenTodoErrorView error={error} onRetry={revalidate} />
+      </List>
+    );
+  }
 
   return (
     <TaskForm

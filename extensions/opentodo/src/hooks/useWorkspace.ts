@@ -11,8 +11,7 @@ import {
 } from "../lib/cache";
 import {
   ALL_WORKSPACES_ID,
-  findWorkspaceByNameOrId,
-  resolveDefaultWorkspace,
+  resolveWorkspaceSelection,
 } from "../lib/workspaces";
 
 const ACTIVE_WORKSPACE_KEY = "opentodo:active-workspace-id";
@@ -72,11 +71,12 @@ async function loadStoredWorkspaceId(): Promise<string | undefined> {
   return val;
 }
 
-export function useActiveWorkspace(
-  workspaces: Workspace[],
-  options?: { allowAll?: boolean; overrideWorkspaceId?: string },
-): ActiveWorkspaceState {
-  const allowAll = options?.allowAll ?? false;
+interface WorkspaceOptions {
+  allowAll?: boolean;
+  overrideWorkspaceId?: string;
+}
+
+export function useWorkspaceSelection(options?: WorkspaceOptions) {
   // Hydrate synchronously on frame 0 from Raycast Cache to prevent flicker
   const cachedId = useMemo(() => readCachedActiveWorkspaceId(), []);
   const {
@@ -87,78 +87,13 @@ export function useActiveWorkspace(
   const storedId = loadedId ?? cachedId;
   const isLoaded = Boolean(cachedId) || !isLoading;
 
-  const defaultWorkspace = useMemo(
-    () => resolveDefaultWorkspace(workspaces),
-    [workspaces],
-  );
-
-  const resolved = useMemo(() => {
-    if (workspaces.length === 0) {
-      return {
-        selectedId: storedId ?? "",
-        isAllWorkspaces: false,
-        activeWorkspace: undefined,
-      };
-    }
-
-    const candidate = options?.overrideWorkspaceId ?? storedId;
-
-    if (candidate === ALL_WORKSPACES_ID) {
-      if (allowAll) {
-        return {
-          selectedId: ALL_WORKSPACES_ID,
-          isAllWorkspaces: true,
-          activeWorkspace: defaultWorkspace,
-        };
-      }
-      const prefWs = findWorkspaceByNameOrId(
-        workspaces,
-        getExtensionPreferences().defaultWorkspace,
-      );
-      const fallbackWs = prefWs ?? defaultWorkspace ?? workspaces[0];
-      return {
-        selectedId: fallbackWs.id,
-        isAllWorkspaces: false,
-        activeWorkspace: fallbackWs,
-      };
-    }
-
-    if (candidate) {
-      const exact = workspaces.find((w) => w.id === candidate);
-      if (exact) {
-        return {
-          selectedId: exact.id,
-          isAllWorkspaces: false,
-          activeWorkspace: exact,
-        };
-      }
-    }
-
-    const prefWs = findWorkspaceByNameOrId(
-      workspaces,
-      getExtensionPreferences().defaultWorkspace,
-    );
-    if (prefWs) {
-      return {
-        selectedId: prefWs.id,
-        isAllWorkspaces: false,
-        activeWorkspace: prefWs,
-      };
-    }
-
-    const fallback = defaultWorkspace ?? workspaces[0];
-    return {
-      selectedId: fallback.id,
-      isAllWorkspaces: false,
-      activeWorkspace: fallback,
-    };
-  }, [
-    workspaces,
-    storedId,
-    options?.overrideWorkspaceId,
-    allowAll,
-    defaultWorkspace,
-  ]);
+  const candidate = options?.overrideWorkspaceId ?? storedId;
+  const id =
+    candidate === ALL_WORKSPACES_ID && !options?.allowAll
+      ? undefined
+      : candidate;
+  const preferred = getExtensionPreferences().defaultWorkspace;
+  const selection = useMemo(() => ({ id, preferred }), [id, preferred]);
 
   const setActiveWorkspace = useCallback(
     async (workspaceId: string) => {
@@ -172,9 +107,21 @@ export function useActiveWorkspace(
   );
 
   return {
-    ...resolved,
-    defaultWorkspace,
-    setActiveWorkspace,
+    selection,
     isLoaded,
+    resolve(workspaces: Workspace[]): ActiveWorkspaceState {
+      return {
+        ...resolveWorkspaceSelection(workspaces, selection),
+        setActiveWorkspace,
+        isLoaded,
+      };
+    },
   };
+}
+
+export function useActiveWorkspace(
+  workspaces: Workspace[],
+  options?: WorkspaceOptions,
+) {
+  return useWorkspaceSelection(options).resolve(workspaces);
 }

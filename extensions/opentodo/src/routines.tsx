@@ -7,7 +7,6 @@ import {
   Icon,
   Keyboard,
   List,
-  openExtensionPreferences,
   showToast,
   Toast,
 } from "@raycast/api";
@@ -17,6 +16,7 @@ import { formatErrorMessage, isOpenTodoApiError } from "./api/errors";
 import { scopePrefix } from "./lib/cache";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
 import type { RoutineProposal, RoutineRule, RoutineRun } from "./api/types";
+import { OpenTodoErrorView } from "./components/OpenTodoErrorView";
 import { WorkspaceFeatureDisabledView } from "./components/WorkspaceFeatureDisabledView";
 import { WorkspaceSwitcherAction } from "./components/WorkspaceSwitcherAction";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
@@ -35,7 +35,7 @@ async function safeRoutineCall<T>(
   } catch (err) {
     if (
       isOpenTodoApiError(err) &&
-      (err.isTokenRestricted() || err.isInsufficientScope() || err.isNotFound())
+      (err.isTokenRestricted() || err.isInsufficientScope())
     ) {
       return fallback;
     }
@@ -49,6 +49,7 @@ export default function RoutinesCommand() {
 
   const {
     data: coreData,
+    error: coreError,
     isLoading: coreLoading,
     revalidate: revalidateCore,
     partitioner,
@@ -133,25 +134,11 @@ export default function RoutinesCommand() {
         </List.Dropdown>
       }
     >
-      {error && !routinesData ? (
-        <List.EmptyView
-          icon={Icon.ExclamationMark}
+      {(coreError && !coreData) || (error && !routinesData) ? (
+        <OpenTodoErrorView
+          error={coreError ?? error}
           title="Could not load routines"
-          description={formatErrorMessage(error)}
-          actions={
-            <ActionPanel>
-              <Action
-                title="Retry"
-                icon={Icon.ArrowClockwise}
-                onAction={refreshAll}
-              />
-              <Action
-                title="Open Extension Preferences"
-                icon={Icon.Gear}
-                onAction={openExtensionPreferences}
-              />
-            </ActionPanel>
-          }
+          onRetry={refreshAll}
         />
       ) : activeWs && !routinesEnabled ? (
         <WorkspaceFeatureDisabledView

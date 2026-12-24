@@ -1,3 +1,12 @@
+export const SERVER_UPDATE_TITLE = "Update your OpenTodo server";
+
+export class ServerUpdateRequiredError extends Error {
+  constructor() {
+    super(`${SERVER_UPDATE_TITLE} to the latest version, then refresh.`);
+    this.name = "ServerUpdateRequiredError";
+  }
+}
+
 export interface OpenTodoErrorBody {
   error?: {
     code?: string;

@@ -8,14 +8,12 @@ import {
   Icon,
   Keyboard,
   List,
-  openExtensionPreferences,
   showToast,
   Toast,
   useNavigation,
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useMemo, useState } from "react";
-import { formatErrorMessage } from "./api/errors";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
 import type {
   Label,
@@ -24,6 +22,7 @@ import type {
   Project,
   Workspace,
 } from "./api/types";
+import { OpenTodoErrorView } from "./components/OpenTodoErrorView";
 import { WorkspaceFeatureDisabledView } from "./components/WorkspaceFeatureDisabledView";
 import { WorkspaceSwitcherAction } from "./components/WorkspaceSwitcherAction";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
@@ -432,24 +431,10 @@ export default function NotesCommand() {
       }
     >
       {error && !data ? (
-        <List.EmptyView
-          icon={Icon.ExclamationMark}
+        <OpenTodoErrorView
+          error={error}
           title="Could not load notes"
-          description={formatErrorMessage(error)}
-          actions={
-            <ActionPanel>
-              <Action
-                title="Retry"
-                icon={Icon.ArrowClockwise}
-                onAction={refreshAll}
-              />
-              <Action
-                title="Open Extension Preferences"
-                icon={Icon.Gear}
-                onAction={openExtensionPreferences}
-              />
-            </ActionPanel>
-          }
+          onRetry={refreshAll}
         />
       ) : activeWs && !notesEnabled ? (
         <WorkspaceFeatureDisabledView

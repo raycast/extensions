@@ -12,7 +12,7 @@ import { formatErrorMessage } from "./api/errors";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
 import { getStoredWorkspaceId } from "./hooks/useWorkspace";
 import { fetchWorkspaceMetadata } from "./hooks/useWorkspaceMetadata";
-import { patchCachedSnapshot, readCachedMetadata } from "./lib/cache";
+import { readCachedMetadata } from "./lib/cache";
 import { executeQuickAdd } from "./lib/quick-add";
 import { getTaskWebUrl } from "./lib/urls";
 import {
@@ -102,14 +102,6 @@ export default async function QuickAddCommand(
       dayPartsEnabled: Boolean(meta.me?.day_parts),
       defaultReminder: true,
     });
-
-    // Update local snapshot cache immediately so opening My Tasks shows the new task on frame 0
-    patchCachedSnapshot((prev) => ({
-      ...prev,
-      tasks: prev.tasks
-        .filter((t) => t.id !== result.task.id)
-        .concat(result.task),
-    }));
 
     // Refresh metadata cache silently in background if stale
     if (cachedMeta && Date.now() - cachedMeta.updatedAt > METADATA_STALE_MS) {

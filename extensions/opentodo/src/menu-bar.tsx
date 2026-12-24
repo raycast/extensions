@@ -10,6 +10,7 @@ import {
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useMemo } from "react";
+import { SERVER_UPDATE_TITLE, ServerUpdateRequiredError } from "./api/errors";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
 import { useHabits } from "./hooks/useHabits";
 import type { Task } from "./api/types";
@@ -32,7 +33,11 @@ import {
 } from "./lib/dates";
 import { safeText } from "./lib/e2ee";
 import { isHabitDueToday } from "./lib/habits";
-import { taskListKey, type TaskListRequest } from "./lib/task-lists";
+import {
+  projectListTasks,
+  taskListKey,
+  type TaskListRequest,
+} from "./lib/task-lists";
 import {
   isCountableSection,
   MenuBarSectionConfig,
@@ -80,7 +85,7 @@ export default function MenuBarCommand() {
   };
 
   const core = useOpenTodoData({ silentError: true });
-  const { data, isRefreshing: isLoading, partitioner, availability } = core;
+  const { data, isRefreshing: isLoading, partitioner } = core;
   const hasHabitsSection = config.sections.some(
     (s) => s.type === "habits" && s.enabled,
   );
@@ -185,7 +190,7 @@ export default function MenuBarCommand() {
 
   const tasksBySectionId = useMemo(() => {
     const map = new Map<string, Task[]>();
-    if (!data || !partitioner || !availability) return map;
+    if (!data || !partitioner) return map;
 
     const sortDefault = (list: Task[]) =>
       [...list].sort((a, b) => {
@@ -253,7 +258,7 @@ export default function MenuBarCommand() {
               !t.completed_at &&
               !t.habit &&
               !t.parent_id &&
-              isTaskAvailable(t, availability, today),
+              isTaskAvailable(t),
           );
         map.set(sec.id, sortDefault(list));
       } else if (sec.type === "someday") {
@@ -277,7 +282,7 @@ export default function MenuBarCommand() {
           );
         map.set(sec.id, sortDefault(list));
       } else if (sec.type === "project" && sec.targetId) {
-        const list = data.tasks.filter(
+        const list = projectListTasks(data.tasks, data.sections).filter(
           (t) =>
             !t.deleted_at &&
             !t.completed_at &&
@@ -306,7 +311,6 @@ export default function MenuBarCommand() {
   }, [
     data,
     partitioner,
-    availability,
     viewSections,
     views,
     config.sections,
@@ -394,7 +398,6 @@ export default function MenuBarCommand() {
           t.id === task.id ? { ...t, completed_at: completedAt } : t,
         ),
       }),
-      { revalidateAfter: Boolean(task.recurrence) },
     );
     await showHUD(`Completed: ${safeText(task.title)}`);
   }
@@ -774,6 +777,23 @@ export default function MenuBarCommand() {
           </>
         )}
       </MenuBarExtra.Section>
+    );
+  }
+
+  if (core.error instanceof ServerUpdateRequiredError) {
+    return (
+      <MenuBarExtra
+        icon={Icon.ExclamationMark}
+        tooltip={SERVER_UPDATE_TITLE}
+        isLoading={isLoading}
+      >
+        <MenuBarExtra.Item title={SERVER_UPDATE_TITLE} />
+        <MenuBarExtra.Item
+          title="Refresh"
+          icon={Icon.ArrowClockwise}
+          onAction={() => core.revalidate()}
+        />
+      </MenuBarExtra>
     );
   }
 

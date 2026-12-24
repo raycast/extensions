@@ -1,12 +1,6 @@
-import type {
-  ClosedListConfig,
-  Project,
-  Section,
-  Task,
-  TimeEntry,
-} from "../api/types";
+import type { ClosedListConfig, Project, Task, TimeEntry } from "../api/types";
 import { isTaskInToday } from "./dates";
-import { computeTaskAvailability, isTaskAvailable } from "./urgency";
+import { isTaskAvailable } from "./urgency";
 import {
   ALL_WORKSPACES_ID,
   isWorkspaceFeatureEnabled,
@@ -18,7 +12,6 @@ export function focusChoices(
   data: {
     tasks: Task[];
     projects: Project[];
-    sections: Section[];
     pinnedId?: string;
     focusList?: ClosedListConfig | null;
   },
@@ -36,11 +29,6 @@ export function focusChoices(
           isWorkspaceFeatureEnabled(ws, "focus"),
       )
       .map((ws) => ws.id),
-  );
-  const availability = computeTaskAvailability(
-    data.tasks,
-    data.projects,
-    data.sections,
   );
   const inactive = new Set(
     data.projects.filter((p) => p.archived || p.deleted_at).map((p) => p.id),
@@ -63,9 +51,7 @@ export function focusChoices(
         (a.priority ?? 4) - (b.priority ?? 4) ||
         (a.due?.date ?? "9999").localeCompare(b.due?.date ?? "9999"),
     );
-  const available = tasks.filter((t) =>
-    isTaskAvailable(t, availability, today),
-  );
+  const available = tasks.filter(isTaskAvailable);
   const pinned = available.find((t) => t.id === data.pinnedId);
   const list = data.focusList;
   const picked =

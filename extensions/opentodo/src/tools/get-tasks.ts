@@ -6,8 +6,8 @@ import {
   isTaskUpcoming,
 } from "../lib/dates";
 import { safeText } from "../lib/e2ee";
-import { computeTaskAvailability, isTaskAvailable } from "../lib/urgency";
-import { ALL_WORKSPACES_ID, WorkspacePartitioner } from "../lib/workspaces";
+import { isTaskAvailable } from "../lib/urgency";
+import { ALL_WORKSPACES_ID } from "../lib/workspaces";
 import { resolveToolWorkspace } from "./get-workspaces";
 
 type Input = {
@@ -39,10 +39,9 @@ export default async function getTasksTool(input: Input = {}) {
   const targetWsId = useAll ? ALL_WORKSPACES_ID : resolvedWs?.id;
   if (!targetWsId) throw new Error("No workspace available.");
   const view = input.view ?? "today";
-  const [projects, labels, sections, { tasks, warnings }] = await Promise.all([
+  const [projects, labels, { tasks, warnings }] = await Promise.all([
     client.listProjects(),
     client.listLabels(),
-    !input.filterQuery && view === "anytime" ? client.listSections() : [],
     input.filterQuery
       ? client.queryTasks(input.filterQuery, targetWsId)
       : client
@@ -52,11 +51,7 @@ export default async function getTasksTool(input: Input = {}) {
   let result = tasks;
   if (!input.filterQuery) {
     const today = getLocalToday();
-    // Older servers ignore workspace_id. Keep filtering their raw rows.
-    const partitioner = new WorkspacePartitioner(workspaces, projects, tasks);
-    result = partitioner
-      .filterTasks(tasks, targetWsId)
-      .filter((t) => !t.deleted_at && !t.habit);
+    result = tasks.filter((t) => !t.deleted_at && !t.habit);
     if (view === "today") {
       result = result.filter((t) => isTaskInToday(t, today));
     } else if (view === "inbox") {
@@ -67,8 +62,7 @@ export default async function getTasksTool(input: Input = {}) {
     } else if (view === "upcoming") {
       result = result.filter((t) => isTaskUpcoming(t, today, 14));
     } else if (view === "anytime") {
-      const availability = computeTaskAvailability(tasks, projects, sections);
-      result = result.filter((t) => isTaskAvailable(t, availability, today));
+      result = result.filter(isTaskAvailable);
     } else if (view === "someday") {
       result = result.filter((t) => !t.completed_at && isTaskSomeday(t));
     } else if (view === "sectors") {
@@ -108,6 +102,7 @@ export default async function getTasksTool(input: Input = {}) {
       due: t.due ?? null,
       deadline: t.deadline ?? null,
       start: t.start ?? null,
+      start_time: t.start_time ?? null,
       sector: t.sector ?? null,
       energy: t.energy ?? null,
       estimate_minutes: t.estimate_minutes ?? null,

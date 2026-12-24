@@ -215,9 +215,16 @@ export function isTaskOverdue(
 export function isTaskInToday(
   task: Task,
   today: string = getLocalToday(),
+  now?: string,
 ): boolean {
   if (task.completed_at || task.deleted_at) return false;
   if (isTaskSomeday(task) || isTaskDeferred(task, today)) return false;
+  if (
+    task.start === today &&
+    task.start_time &&
+    task.start_time > (now ?? getLocalNowHHMM())
+  )
+    return false;
   if (task.due?.date && task.due.date <= today) return true;
   if (task.deadline && task.deadline <= today) return true;
   if (task.start && task.start === today) return true;

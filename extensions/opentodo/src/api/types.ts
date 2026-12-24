@@ -171,6 +171,7 @@ export interface Task {
   due?: TaskDue | null;
   deadline?: string | null; // YYYY-MM-DD
   start?: string | null; // YYYY-MM-DD or "someday"
+  start_time?: string | null;
   span?: boolean;
   evening?: boolean;
   day_part?: DayPart | null;
@@ -225,6 +226,7 @@ export interface TaskCreateInput {
   due?: TaskDue | null;
   deadline?: string | null;
   start?: string | null;
+  start_time?: string | null;
   span?: boolean;
   evening?: boolean;
   day_part?: DayPart | null;
@@ -325,6 +327,7 @@ export interface Section {
   icon?: string | null;
   flow_mode?: "" | "parallel" | "sequential";
   aisle?: AisleKey | null;
+  archived_at?: number | null;
   deleted_at?: number | null;
 }
 
@@ -529,7 +532,7 @@ export interface HabitSummary {
 
 export interface HabitListResponse {
   habits: HabitSummary[];
-  today?: string;
+  today: string;
 }
 
 export interface HabitDayEntry {
@@ -623,6 +626,7 @@ export interface QuickAddParseResponse {
     due?: TaskDue | null;
     deadline?: string | null;
     start?: string | null;
+    start_time?: string | null;
     evening?: boolean;
     day_part?: DayPart | null;
     energy?: EnergyLevel | null;
@@ -697,16 +701,6 @@ export interface ActivityEvent {
   summary?: string;
   created_at?: number;
   ts?: number;
-}
-
-export interface HistoryEntry {
-  id?: string;
-  field?: string;
-  value?: unknown;
-  ts?: number;
-  created_at?: number;
-  actor?: string;
-  actor_name?: string;
 }
 
 export interface AwayPeriod {
