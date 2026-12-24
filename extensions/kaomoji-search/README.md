@@ -2,7 +2,7 @@
 
 # Kaomoji Search
 
-A [Raycast](https://www.raycast.com/) extension that allows you to search for [kaomoji](https://en.wiktionary.org/wiki/kaomoji), dongers, Lenny faces and other text emoticons, then paste or copy them. ( ͡° ͜ʖ ͡°)
+A [Raycast](https://www.raycast.com/) extension that allows you to search for [kaomoji](https://en.wiktionary.org/wiki/kaomoji), dongers, Lenny faces and other text emoticons, then paste or copy them. ¯\\\_(ツ)\_/¯
 
 ## Features
 

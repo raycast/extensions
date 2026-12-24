@@ -4,6 +4,10 @@
   "title": "Kaomoji Search",
   "description": "Search thousands of kaomoji, dongers, Lenny faces and other text emoticons, then paste or copy them.",
   "icon": "command-icon.png",
+  "categories": [
+    "Fun",
+    "Productivity"
+  ],
   "author": "yalishanda",
   "contributors": [
     "xmok",
