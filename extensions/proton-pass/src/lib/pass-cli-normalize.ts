@@ -201,6 +201,7 @@ export function normalizeItem(raw: unknown, vaultNameOverride?: string, vaultSha
   const hasPassword = loginData ? exactOrUndefined(loginData.password) !== undefined : undefined;
   const modifiedAt = normalizeTimestamp(raw.modify_time ?? raw.modifyTime ?? raw.modified_at);
   const createdAt = normalizeTimestamp(raw.create_time ?? raw.createTime ?? raw.created_at);
+  const lastUsedAt = normalizeTimestamp(raw.last_use_time);
   const hasNote = trimOrUndefined(outerContent.note ?? raw.note) !== undefined;
   const folderId = trimOrUndefined(raw.folder_id ?? raw.folderId);
   const summary = summaryOf(type, raw);
@@ -227,6 +228,8 @@ export function normalizeItem(raw: unknown, vaultNameOverride?: string, vaultSha
     hasNote,
     folderId,
     ...(summary ? { summary } : {}),
+    ...(lastUsedAt ? { lastUsedAt } : {}),
+    ...(raw.pinned === true ? { pinned: true } : {}),
   };
 }
 

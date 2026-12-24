@@ -1,5 +1,10 @@
 # Safari Changelog
 
+## [Add Clipboard URL to Reading List] - 2026-12-23
+
+- Save a copied web address to Safari’s Reading List without opening a tab.
+- Preserve encoded characters in links saved through Raycast AI.
+
 ## [Copy All Tab URLs] - 2026-12-11
 
 - Add a `Copy All Tab URLs to Clipboard` command that copies the URLs of all tabs in the current window, one per line.

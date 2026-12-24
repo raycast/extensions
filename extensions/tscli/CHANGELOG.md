@@ -1,0 +1,30 @@
+# Changelog
+
+## [1.3.1] - 2026-12-24
+
+- New "Edit Machine Name" action on device rows and in device detail — the Admin Console rename, from Raycast: auto-generate the MagicDNS label from the device's OS hostname or set a custom name; input is trimmed and lowercased, then invalid names (spaces, dots, bad characters, too long) are rejected before anything is sent, with a live preview of the resulting MagicDNS address.
+- Device detail now shows the machine name, FQDN and OS hostname as separate identity rows.
+- New extension icon: cobalt rounded tile with a bold white shield and a device grid — instantly recognizable as tailnet management.
+- Listing screenshots refreshed for the current UI.
+
+## [1.2.3] - 2026-12-22
+
+- The "This machine" marker now uses a dedicated icon that keeps the same connected-state language as other devices (filled green disc = online, hollow grey ring = offline, monitor silhouette = this machine) across the device lists, device detail and the widget.
+- Opening All Devices / My Devices / Device Detail, or a Status refresh, now also updates the widgets on the next 1-minute render tick instead of waiting a full background cycle; widgets keep their regular self-refresh (at most every 2 minutes at the default cadence) either way.
+- Raycast API and toolchain updates; clearer Setup steps in the listing docs.
+
+## [1.2.0] - 2026-12-21
+
+- New "Copy SSH" and "Copy Mosh" actions on device rows — copies `ssh <host>` / `mosh <host>` for the device's Tailscale IPv4. The optional "SSH User" preference prepends a username (`ssh user@<ip>`).
+- The current host is now visually marked as "This machine" in the device lists, device detail and the devices widget, with an "Unbind This Machine" action to undo the binding.
+
+## [Initial Version] - 2026-12-20
+
+- Device list/search (all or my devices), device detail with subnet routes and posture attributes, copy IP / MagicDNS name.
+- Device writes: enable advertised routes, expire device keys, bulk cleanup of disconnected devices (dry-run preview + typed confirmation).
+- Tailnet management: DNS, access keys, policy/ACL edit with pre-edit archive and rollback, settings, contacts, users, webhooks, OAuth apps.
+- Multi-tailnet switching; menu bar status; Tailscale Status and Tailnet Devices widgets.
+- Optional read-only Surge data-plane badges (P2P / relay / latency) from this machine's perspective.
+- Write Protection: write-type API calls blocked by default, runtime toggle, destructive confirmations.
+- Report Issue / Feedback: privacy-safe, copy-only diagnostic context for GitHub issues/PRs.
+- Run Doctor: binary, credentials, scope and self-device diagnostics.

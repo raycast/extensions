@@ -67,6 +67,50 @@
           "type": "text"
         }
       ]
+    },
+    {
+      "name": "quick-search",
+      "title": "Quick Search",
+      "subtitle": "YouTube",
+      "description": "Search YouTube in your browser with suggestions and no API key",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "query",
+          "placeholder": "Search Query",
+          "required": false,
+          "type": "text"
+        }
+      ],
+      "preferences": [
+        {
+          "name": "showSuggestions",
+          "title": "Search Suggestions",
+          "label": "Show Google Suggestions",
+          "type": "checkbox",
+          "required": false,
+          "default": false,
+          "description": "Send the text you type to Google for YouTube suggestions. Browser searches work without suggestions."
+        }
+      ]
+    },
+    {
+      "name": "search-selected-text",
+      "title": "Search Selected Text",
+      "subtitle": "YouTube",
+      "description": "Search YouTube in your browser using the selected text",
+      "mode": "no-view",
+      "preferences": [
+        {
+          "name": "useClipboardFallback",
+          "type": "checkbox",
+          "required": false,
+          "default": false,
+          "title": "Search Input",
+          "label": "Use Clipboard Fallback",
+          "description": "Read the clipboard only when no text is selected."
+        }
+      ]
     }
   ],
   "tools": [
@@ -97,8 +141,8 @@
       "type": "password",
       "title": "API Key",
       "placeholder": "Your YouTube enabled Google API key",
-      "required": true,
-      "description": "YouTube enabled Google API key"
+      "required": false,
+      "description": "Required for video, channel, live stream and popular video commands and AI tools. Browser searches work without a key."
     },
     {
       "name": "view",
@@ -174,6 +218,15 @@
       "required": false,
       "default": true,
       "description": "Show recent channels in the channel search."
+    },
+    {
+      "name": "rememberSearchHistory",
+      "type": "checkbox",
+      "required": false,
+      "default": false,
+      "title": "Browser Search",
+      "label": "Remember Search History",
+      "description": "Save opened browser searches locally and show them in Quick Search."
     }
   ],
   "dependencies": {

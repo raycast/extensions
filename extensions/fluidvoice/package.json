@@ -3,7 +3,7 @@
   "title": "FluidVoice",
   "description": "Transcribe audio and video files or web media with the FluidVoice Local API",
   "icon": "fluidvoice-icon.png",
-  "author": "volkmar_eich",
+  "author": "LagaV",
   "license": "MIT",
   "platforms": [
     "macOS"

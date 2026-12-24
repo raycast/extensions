@@ -1,0 +1,373 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "bearing",
+  "title": "Bearing",
+  "description": "View your day, add, complete and schedule tasks with a Bearing account, and run focus sessions in the Bearing app.",
+  "icon": "icon.png",
+  "author": "purv_taparia",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "preferences": [
+    {
+      "name": "remoteKey",
+      "type": "password",
+      "required": false,
+      "title": "Remote Key",
+      "description": "Optional, only for Bearing accounts without Google sign-in. From Bearing › Settings › Agents › Remote. Without the app running, Raycast otherwise asks you to sign in with your Bearing account.",
+      "placeholder": "Paste Your Remote Key"
+    }
+  ],
+  "commands": [
+    {
+      "name": "today",
+      "title": "Today",
+      "subtitle": "Bearing",
+      "description": "Your schedule, focus session and tasks due, with free time left.",
+      "mode": "view"
+    },
+    {
+      "name": "overview",
+      "title": "Day Overview",
+      "subtitle": "Bearing",
+      "description": "What's now and next, your focus timer and tasks due, in the menu bar.",
+      "mode": "menu-bar",
+      "interval": "1m"
+    },
+    {
+      "name": "tasks",
+      "title": "Search Tasks",
+      "subtitle": "Bearing",
+      "description": "Open tasks by due date. Complete, focus on, schedule, reschedule or edit them.",
+      "mode": "view"
+    },
+    {
+      "name": "new-task",
+      "title": "New Task",
+      "subtitle": "Bearing",
+      "description": "Add a task with a class, due date and priority.",
+      "mode": "view"
+    },
+    {
+      "name": "add-task",
+      "title": "Quick Add Task",
+      "subtitle": "Bearing",
+      "description": "Add a task in plain words, like \"essay due Friday\".",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "text",
+          "type": "text",
+          "placeholder": "essay due Friday",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "start-focus",
+      "title": "Start Focus",
+      "subtitle": "Bearing",
+      "description": "Start a focus session.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "title",
+          "type": "text",
+          "placeholder": "Working on",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "complete-task",
+      "title": "Complete Task",
+      "subtitle": "Bearing",
+      "description": "Complete the open task whose title matches what you type.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "task",
+          "type": "text",
+          "placeholder": "Task title",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "stop-focus",
+      "title": "Stop Focus",
+      "subtitle": "Bearing",
+      "description": "End the current focus session.",
+      "mode": "no-view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.9.0"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint"
+  },
+  "tools": [
+    {
+      "name": "get-today",
+      "title": "Get Today",
+      "description": "Today's focus session, schedule and tasks due or overdue."
+    },
+    {
+      "name": "find-tasks",
+      "title": "Find Tasks",
+      "description": "Search open tasks by words, class or due date."
+    },
+    {
+      "name": "add-task",
+      "title": "Add Task",
+      "description": "Add a task in plain words."
+    },
+    {
+      "name": "complete-task",
+      "title": "Complete Task",
+      "description": "Mark a task done."
+    },
+    {
+      "name": "schedule-task",
+      "title": "Schedule Task",
+      "description": "Block calendar time for a task."
+    }
+  ],
+  "ai": {
+    "instructions": "Bearing is the user's planner. Call get-today before answering questions about their day. Find a task's id with find-tasks before completing or scheduling it. Dates are local.",
+    "evals": [
+      {
+        "input": "@bearing what's on my plate today?",
+        "mocks": {
+          "get-today": {
+            "today": "2026-12-20",
+            "focus": {
+              "active": false,
+              "title": "",
+              "paused": false,
+              "rest": false,
+              "focused_minutes": 0,
+              "phase_left_minutes": 0
+            },
+            "schedule": [
+              {
+                "id": "b1",
+                "title": "Physics problem set",
+                "start": "2026-12-20 15:00",
+                "end": "2026-12-20 16:00",
+                "kind": "block"
+              }
+            ],
+            "due": [
+              {
+                "id": "t1",
+                "title": "Essay draft",
+                "done": false,
+                "priority": 3,
+                "due": "2026-12-21",
+                "area": "English"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-today"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@bearing add a task: lab report due Thursday",
+        "mocks": {
+          "add-task": "Added Lab report, due Thursday"
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "add-task"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@bearing find my English tasks",
+        "mocks": {
+          "find-tasks": [
+            {
+              "id": "t1",
+              "title": "Essay draft",
+              "done": false,
+              "priority": 3,
+              "due": "2026-12-21",
+              "area": "English"
+            }
+          ]
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "find-tasks"
+            }
+          }
+        ]
+      },
+      {
+        "input": "@bearing mark the essay draft as done",
+        "mocks": {
+          "find-tasks": [
+            {
+              "id": "t1",
+              "title": "Essay draft",
+              "done": false,
+              "priority": 3,
+              "due": "2026-12-21",
+              "area": "English"
+            }
+          ],
+          "get-today": {
+            "today": "2026-12-20",
+            "focus": {
+              "active": false,
+              "title": "",
+              "paused": false,
+              "rest": false,
+              "focused_minutes": 0,
+              "phase_left_minutes": 0
+            },
+            "schedule": [
+              {
+                "id": "b1",
+                "title": "Physics problem set",
+                "start": "2026-12-20 15:00",
+                "end": "2026-12-20 16:00",
+                "kind": "block"
+              }
+            ],
+            "due": [
+              {
+                "id": "t1",
+                "title": "Essay draft",
+                "done": false,
+                "priority": 3,
+                "due": "2026-12-21",
+                "area": "English"
+              }
+            ]
+          },
+          "complete-task": "Completed Essay draft"
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "complete-task",
+              "arguments": {
+                "id": "t1"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@bearing block an hour tomorrow at 10 for the essay draft",
+        "mocks": {
+          "find-tasks": [
+            {
+              "id": "t1",
+              "title": "Essay draft",
+              "done": false,
+              "priority": 3,
+              "due": "2026-12-21",
+              "area": "English"
+            }
+          ],
+          "get-today": {
+            "today": "2026-12-20",
+            "focus": {
+              "active": false,
+              "title": "",
+              "paused": false,
+              "rest": false,
+              "focused_minutes": 0,
+              "phase_left_minutes": 0
+            },
+            "schedule": [
+              {
+                "id": "b1",
+                "title": "Physics problem set",
+                "start": "2026-12-20 15:00",
+                "end": "2026-12-20 16:00",
+                "kind": "block"
+              }
+            ],
+            "due": [
+              {
+                "id": "t1",
+                "title": "Essay draft",
+                "done": false,
+                "priority": 3,
+                "due": "2026-12-21",
+                "area": "English"
+              }
+            ]
+          },
+          "schedule-task": "Blocked Essay draft, 10:00-11:00"
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "schedule-task",
+              "arguments": {
+                "id": "t1",
+                "minutes": 60
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "widgets": [
+    {
+      "name": "up-next",
+      "title": "Up Next",
+      "description": "A countdown to your next block, or to the end of the one you're in",
+      "interval": "1m"
+    },
+    {
+      "name": "today-schedule",
+      "title": "Today's Schedule",
+      "description": "The rest of today's blocks and events",
+      "interval": "5m"
+    },
+    {
+      "name": "due-tasks",
+      "title": "Due Tasks",
+      "description": "Tasks due today or overdue; click one to complete it",
+      "interval": "5m"
+    },
+    {
+      "name": "day-stats",
+      "title": "Day at a Glance",
+      "description": "Free time left, tasks due and blocks done",
+      "interval": "5m"
+    }
+  ]
+}

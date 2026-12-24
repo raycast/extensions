@@ -31,7 +31,7 @@ export default async function (input: Input) {
   }
 
   const windowArg = target.windowHandle ? ` -wh ${target.windowHandle}` : "";
-  const { prevention } = await startCaffeinate(
+  const { prevention, batteryRefusal } = await startCaffeinate(
     { menubar: true, status: true },
     undefined,
     `-w ${target.id}${windowArg}`,
@@ -40,6 +40,7 @@ export default async function (input: Input) {
       appName: application,
     },
   );
+  if (batteryRefusal) return batteryRefusal;
 
   return caffeinationReply(`while ${application} is running`, prevention);
 }

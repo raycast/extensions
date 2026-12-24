@@ -23,6 +23,7 @@ export const DEFAULT_AGENT_ORDER = [
   "openrouter",
   "raycast",
   "synthetic",
+  "vercel-token-pass",
   "zai",
 ] as const satisfies readonly AgentId[];
 

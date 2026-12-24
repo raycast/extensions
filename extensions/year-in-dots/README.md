@@ -1,10 +1,16 @@
 # Year in Dots
 
-Search for **Year in Dots** in Raycast and open **View Calendar** to see one dot for every day of the year. The orange dot marks today. The sidebar shows the day of the year and days left, the week number, and how far you are into the month and quarter.
+Search for **Year in Dots** in Raycast and open **View Calendar** to see one dot for every day of the year. The orange dot marks today.
+
+Press **Return** or **⌘G** to switch views. The calendar remembers your last view. Press **⌘Return** to copy the year summary.
+
+**Daily Grid** shows the year as a continuous grid with day, week, month, and quarter details on the right.
 
 ![Daily grid with today in orange and calendar details in the sidebar](media/daily.jpg)
 
-Press **Return** to copy the year summary.
+**Monthly Grid** puts each month on its own row, with the first day in the first column. The current month is orange, and the same details appear below the grid.
+
+![Monthly grid with one row per month and calendar details below](media/monthly.jpg)
 
 ## Widget
 
