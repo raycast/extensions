@@ -27,7 +27,7 @@ export function OpenTodoErrorView({
       title={updateRequired ? SERVER_UPDATE_TITLE : title}
       description={
         updateRequired
-          ? "This extension needs a newer OpenTodo API. Retry after updating the server."
+          ? "Install a newer server build, then retry."
           : formatErrorMessage(error)
       }
       actions={
