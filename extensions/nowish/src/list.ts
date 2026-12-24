@@ -85,6 +85,7 @@ function rowOf(s: Suggestion, current: Current | null): Row {
  * The sections of the list. Typing: "Start" with what is typed, then the suggestions in
  * the order Nowish sent them, and no "Now" row. Empty: "Now", then "Note" and "Recent",
  * with the first note or recent row selected so Enter never stops the timer by accident.
+ * With neither, "Now" is selected (`selectedId` is NOW_ID) and must not stop on Enter.
  */
 export function buildView(
   input: string,

@@ -104,17 +104,27 @@ export default function StartActivity(props: LaunchProps<{ arguments: Arguments.
   const [starting, setStarting] = useState(!!argument);
   const now = useNow();
 
-  const status = usePromise(async (path: string) => ({ status: await getStatus(path), at: Date.now() }), [cli]);
+  // The Problem view explains errors; usePromise's default would add a toast on every refresh.
+  const status = usePromise(async (path: string) => ({ status: await getStatus(path), at: Date.now() }), [cli], {
+    onError: () => {},
+  });
   // Keep the Now row honest if the activity is stopped or switched elsewhere.
   const revalidateStatus = status.revalidate;
+  // Timed from the end of the last refresh, so a slow one is never overlapped.
   useEffect(() => {
-    const timer = setInterval(revalidateStatus, 5000);
-    return () => clearInterval(timer);
-  }, [revalidateStatus]);
-  const suggestions = usePromise((path: string, input: string) => getSuggestions(path, input), [cli, text], {
-    // Wait for status so a cold start launches Nowish once, not from two processes at once.
-    execute: !!status.data,
-  });
+    if (status.isLoading) return;
+    const timer = setTimeout(revalidateStatus, 5000);
+    return () => clearTimeout(timer);
+  }, [status.isLoading, revalidateStatus]);
+  const suggestions = usePromise(
+    async (path: string, input: string) => ({ input, list: await getSuggestions(path, input) }),
+    [cli, text],
+    {
+      // Wait for status so a cold start launches Nowish once, not from two processes at once.
+      execute: !!status.data,
+      onError: () => {},
+    },
+  );
 
   async function start(input: string) {
     const value = input.trim();
@@ -137,10 +147,13 @@ export default function StartActivity(props: LaunchProps<{ arguments: Arguments.
 
   const launched = useRef(false);
   useEffect(() => {
-    if (launched.current || !argument) return;
+    // Wait for the first status, so a cold start launches Nowish once.
+    if (launched.current || !argument || (!status.data && !status.error)) return;
     launched.current = true;
-    void start(argument);
-  }, []);
+    if (status.data) void start(argument);
+    // Show the Problem view. The text stays in the search bar; nothing starts on its own later.
+    else setStarting(false);
+  }, [argument, status.data, status.error]);
 
   async function stop() {
     try {
@@ -154,7 +167,9 @@ export default function StartActivity(props: LaunchProps<{ arguments: Arguments.
   const error = starting ? undefined : (status.error ?? suggestions.error);
   const current = status.data?.status.current ?? null;
   const ran = status.data ? elapsed(status.data.status, status.data.at, now) : null;
-  const view = buildView(text, current, suggestions.data ?? [], suggestions.data !== undefined);
+  const view = buildView(text, current, suggestions.data?.list ?? [], suggestions.data !== undefined);
+  // The rows still answer earlier text. Compared, not isLoading, which lags one render.
+  const stale = suggestions.data !== undefined && suggestions.data.input !== text;
 
   const stopAction = () =>
     current && <Action title="Stop Timing" icon={Icon.Stop} shortcut={STOP_SHORTCUT} onAction={stop} />;
@@ -162,9 +177,10 @@ export default function StartActivity(props: LaunchProps<{ arguments: Arguments.
   function actions(row: Row) {
     if (row.kind === "tag") {
       // The value already ends with a space; it completes the input and starts nothing.
+      // While stale it does nothing, but stays so Stop Timing doesn't become the default.
       return (
         <ActionPanel>
-          <Action title="Use Tag" icon={Icon.Tag} onAction={() => setText(row.value)} />
+          <Action title="Use Tag" icon={Icon.Tag} onAction={() => !stale && setText(row.value)} />
           {stopAction()}
         </ActionPanel>
       );
@@ -216,8 +232,9 @@ export default function StartActivity(props: LaunchProps<{ arguments: Arguments.
           error={error}
           cli={cli}
           onRetry={() => {
-            status.revalidate();
-            suggestions.revalidate();
+            // Never both: a cold start would launch Nowish twice. Suggestions follow the status by themselves.
+            if (status.data) suggestions.revalidate();
+            else status.revalidate();
           }}
         />
       ) : (
@@ -229,7 +246,19 @@ export default function StartActivity(props: LaunchProps<{ arguments: Arguments.
                 icon={Icon.Clock}
                 title={label(current)}
                 accessories={ran !== null ? [{ text: clock(ran) }] : []}
-                actions={<ActionPanel>{stopAction()}</ActionPanel>}
+                actions={
+                  <ActionPanel>
+                    {/* Selected without the user moving here, so Enter must not stop the timer. */}
+                    {view.selectedId === NOW_ID && (
+                      <Action
+                        title="Edit Before Starting"
+                        icon={Icon.Pencil}
+                        onAction={() => setText(label(current))}
+                      />
+                    )}
+                    {stopAction()}
+                  </ActionPanel>
+                }
               />
             </List.Section>
           )}
