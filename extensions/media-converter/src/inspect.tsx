@@ -174,7 +174,7 @@ function InspectionList({ files, onChooseFiles }: { files: string[]; onChooseFil
                   <Action
                     title={showDetails ? "Show Diagnosis" : "Show Technical Details"}
                     icon={Icon.Info}
-                    shortcut={{ modifiers: ["cmd"], key: "i" }}
+                    shortcut={{ modifiers: [process.platform === "win32" ? "ctrl" : "cmd"], key: "i" }}
                     onAction={() => setDetails(showDetails ? undefined : file)}
                   />
                 )}

@@ -1012,10 +1012,10 @@
     },
     {
       "name": "exifToolPath",
-      "type": "textfield",
+      "type": "file",
       "title": "Custom ExifTool Path",
       "required": false,
-      "description": "Optional absolute path to ExifTool for image metadata. Otherwise use Homebrew or PATH."
+      "description": "Choose the ExifTool executable (e.g. /opt/homebrew/bin/exiftool or exiftool.exe on Windows). Leave empty for automatic detection."
     },
     {
       "name": "defaultStripMetadata",

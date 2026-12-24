@@ -64,7 +64,9 @@ type Input = {
   outputDir?: string;
   /** Remove EXIF/GPS/tags from output. */
   stripMetadata?: boolean;
+  /** Remove image location tags using ExifTool. Strip Metadata takes precedence. */
   removeLocation?: boolean;
+  /** Keep the source modification date independently of metadata. Defaults to the preset, then preferences. */
   preserveFileDates?: boolean;
   /** Trim start time, e.g. "0:10" or "10.5" (seconds). */
   trimStart?: string;
