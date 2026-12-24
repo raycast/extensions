@@ -2,14 +2,18 @@ import { Action, ActionPanel, Keyboard, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { siteDashboardUrl, siteUrl } from "./api";
-import { client, failureText, showFailure, toneColor } from "./ui";
+import { accountKey, client, failureText, showFailure, toneColor } from "./ui";
 
 export default function Command() {
   const [search, setSearch] = useState("");
-  const { data, error, isLoading, revalidate } = useCachedPromise((q: string) => client().listSites(q), [search], {
-    keepPreviousData: true,
-    onError: (err) => showFailure("Could not load your sites", err),
-  });
+  const { data, error, isLoading, revalidate } = useCachedPromise(
+    (_account: string, q: string) => client().listSites(q),
+    [accountKey(), search],
+    {
+      keepPreviousData: true,
+      onError: (err) => showFailure("Could not load your sites", err),
+    },
+  );
   return (
     <List
       isLoading={isLoading}
@@ -31,7 +35,7 @@ export default function Command() {
           ) : undefined
         }
       />
-      {(data ?? []).map((site) => (
+      {(error ? [] : (data ?? [])).map((site) => (
         <List.Item
           key={site.id}
           title={site.primary_domain}

@@ -6,6 +6,8 @@
  * unit tests drive it directly with a fake `fetch`.
  */
 
+import { createHash } from "node:crypto";
+
 export type AppStatus =
   "created" | "deploying" | "running" | "failed" | "suspended" | "sleeping" | "deleting" | "deleted";
 
@@ -62,6 +64,20 @@ export class ApiFailure extends Error {
 
 export const DEFAULT_API_BASE = "https://api.zinndigital.com";
 export const DASHBOARD_BASE = "https://app.zinndigital.com";
+
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
+
+function normalBase(baseUrl: string | undefined): string {
+  return (baseUrl?.trim() || DEFAULT_API_BASE).replace(/\/+$/, "");
+}
+
+/**
+ * A cache key per account: a short hash of the key plus the API address. Cached lists of one
+ * organization are never shown after switching to another key; the secret never enters the cache.
+ */
+export function accountCacheKey(apiKey: string, baseUrl?: string): string {
+  return `${createHash("sha256").update(apiKey.trim()).digest("hex").slice(0, 16)}@${normalBase(baseUrl)}`;
+}
 
 /** API keys are per organization: `zdk_live_…` (or `zdk_test_…` for a sandbox key). */
 export function looksLikeApiKey(value: string): boolean {
@@ -127,7 +143,17 @@ export class ZinnClient {
   private org: string | undefined;
 
   constructor(opts: ClientOptions) {
-    this.base = (opts.baseUrl?.trim() || DEFAULT_API_BASE).replace(/\/+$/, "");
+    this.base = normalBase(opts.baseUrl);
+    let url: URL;
+    try {
+      url = new URL(this.base);
+    } catch {
+      throw new ApiFailure("invalid", 0, `The API Address "${this.base}" is not a web address`);
+    }
+    // The key travels as a bearer token: never in clear text, except to this machine.
+    if (url.protocol !== "https:" && !(url.protocol === "http:" && LOCAL_HOSTS.has(url.hostname))) {
+      throw new ApiFailure("invalid", 0, "The API Address must start with https:// (plain http only for localhost)");
+    }
     this.key = opts.apiKey.trim();
     this.fetchImpl = opts.fetch ?? globalThis.fetch;
   }
@@ -187,6 +213,11 @@ export class ZinnClient {
     return body.results ?? [];
   }
 
+  /** One app, read now (never from the list cache): its `current_release` is the live one. */
+  async getApp(appId: string): Promise<ContainerApp> {
+    return this.call<ContainerApp>("GET", `/v1/containers/${encodeURIComponent(appId)}`);
+  }
+
   async releases(appId: string): Promise<ContainerRelease[]> {
     const body = await this.call<{ results?: ContainerRelease[] }>(
       "GET",
@@ -240,20 +271,33 @@ export function siteDashboardUrl(site: Pick<Site, "id">): string {
   return `${DASHBOARD_BASE}/sites/${encodeURIComponent(site.id)}`;
 }
 
-export function appDashboardUrl(): string {
-  return `${DASHBOARD_BASE}/deploy`;
+/** The app's own page in the dashboard (route `deploy/:appId`); the list page when there is no app. */
+export function appDashboardUrl(app?: Pick<ContainerApp, "id">): string {
+  return app ? `${DASHBOARD_BASE}/deploy/${encodeURIComponent(app.id)}` : `${DASHBOARD_BASE}/deploy`;
+}
+
+/**
+ * The `detail` the API gives a release that a newer deploy replaced before it ever ran. Its status
+ * still reads "superseded", but it was never applied, so it is no rollback target.
+ */
+export const SUPERSEDED_UNRUN_DETAIL = "superseded before it ran";
+
+/** A release that actually went live: it is live now, or it was live and a newer one replaced it. */
+export function wentLive(r: Pick<ContainerRelease, "status" | "detail">): boolean {
+  if (r.status === "live") return true;
+  return r.status === "superseded" && r.detail?.trim() !== SUPERSEDED_UNRUN_DETAIL;
 }
 
 /**
  * The release a one-click rollback goes back to: the newest release older than the current one
- * that did not fail. `null` when there is nothing safe to go back to.
+ * that went live (never a pending, failed or never-applied one). `null` when there is none.
  */
 export function previousRelease(
   releases: ContainerRelease[],
   current: number | null | undefined,
 ): ContainerRelease | null {
   if (!current) return null;
-  const older = releases.filter((r) => r.number < current && r.status !== "failed").sort((a, b) => b.number - a.number);
+  const older = releases.filter((r) => r.number < current && wentLive(r)).sort((a, b) => b.number - a.number);
   return older[0] ?? null;
 }
 

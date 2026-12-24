@@ -1,10 +1,16 @@
 import { Color, getPreferenceValues } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { ApiFailure, failureHint, statusTone, ZinnClient } from "./api";
+import { accountCacheKey, ApiFailure, failureHint, statusTone, ZinnClient } from "./api";
 
 export function client(): ZinnClient {
   const prefs = getPreferenceValues<ExtensionPreferences>();
   return new ZinnClient({ apiKey: prefs.apiKey, baseUrl: prefs.apiBase });
+}
+
+/** The non-secret account id that keys every cached list (a new key never shows the old org's data). */
+export function accountKey(): string {
+  const prefs = getPreferenceValues<ExtensionPreferences>();
+  return accountCacheKey(prefs.apiKey, prefs.apiBase);
 }
 
 export function toneColor(status: string): Color {
