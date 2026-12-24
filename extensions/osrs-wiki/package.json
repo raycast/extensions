@@ -5,6 +5,9 @@
   "description": "Search the Old School RuneScape (OSRS) Wiki and open relevant articles.",
   "icon": "extension-icon.png",
   "author": "luizkc",
+  "contributors": [
+    "0xdhrv"
+  ],
   "platforms": [
     "macOS",
     "Windows"
