@@ -1,6 +1,6 @@
 import { Action, ActionPanel, getPreferenceValues, Icon, openCommandPreferences } from "@raycast/api";
 import { openNewTab } from "../actions";
-import { HistoryEntry, Preferences, SupportedBrowsers } from "../interfaces";
+import { HistoryEntry, SupportedBrowsers } from "../interfaces";
 
 export class BrowserHistoryActions {
   public static HistoryItem = HistoryItemAction;
@@ -8,7 +8,7 @@ export class BrowserHistoryActions {
 }
 
 function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry }) {
-  const { defaultBrowser } = getPreferenceValues<Preferences>();
+  const { defaultBrowser } = getPreferenceValues<Preferences.SearchHistory>();
   const actions = {
     [SupportedBrowsers.Chrome]: (
       <Action

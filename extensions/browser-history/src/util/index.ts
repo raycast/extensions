@@ -1,7 +1,7 @@
 import fs, { readFileSync } from "fs";
 import path, { resolve } from "path";
 import { homedir } from "os";
-import { ChatGPTAtlasLocalState, Preferences, SupportedBrowsers } from "../interfaces";
+import { ChatGPTAtlasLocalState, SupportedBrowsers } from "../interfaces";
 import { getPreferenceValues } from "@raycast/api";
 import {
   defaultProfilePathArc,
@@ -100,7 +100,7 @@ export const getHistoryDbPath = (browser: SupportedBrowsers) => {
     profilePathComet,
     profilePathChatGPTAtlas,
     profilePathZen,
-  } = getPreferenceValues<Preferences>();
+  } = getPreferenceValues<Preferences.SearchHistory>();
   const userDataDirectory = userLibraryDirectoryPath();
   let profilePath, profileName;
 

@@ -440,11 +440,10 @@
         },
         {
           "name": "profilePathZen",
-          "type": "textfield",
+          "type": "directory",
           "required": false,
           "title": "Zen Profile Path",
-          "description": "Path to Zen profile folder. Leave empty to use the most recently updated default profile. Located in /Users/username/Library/Application Support/zen/Profiles",
-          "placeholder": "/Users/username/Library/Application Support/zen/Profiles/xxxxxxxx.Default (release)"
+          "description": "Path to Zen profile folder. Leave empty to use the most recently updated default profile. Located in /Users/username/Library/Application Support/zen/Profiles"
         }
       ]
     }
