@@ -47,6 +47,7 @@ export function useFavoritesState({ persistToLocalStorage = false }: { persistTo
 
     const retryLoad = useCallback(() => {
         setIsLoaded(false)
+        setLoadError(undefined)
         setLoadAttempt((attempt) => attempt + 1)
     }, [])
 
@@ -65,14 +66,15 @@ export function useFavoritesState({ persistToLocalStorage = false }: { persistTo
                         setFavorites(parseFavorites(storedFavorites))
                     }
                 }
-                if (!cancelled) setCanPersist(true)
+                if (!cancelled) {
+                    setCanPersist(true)
+                    setIsLoaded(true)
+                }
             } catch (error) {
                 if (!cancelled) {
                     setLoadError(error instanceof Error ? error.message : String(error))
                     setCanPersist(false)
                 }
-            } finally {
-                if (!cancelled) setIsLoaded(true)
             }
         }
 

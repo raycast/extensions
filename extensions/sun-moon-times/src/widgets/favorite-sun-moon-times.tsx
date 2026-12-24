@@ -77,7 +77,7 @@ export default function FavoriteSunTimesWidget() {
         : favorites.filter((city) => city.geonameId !== CURRENT_LOCATION_ID)
 
     return (
-        <Widget.List isLoading={!isLoaded} layout={Widget.List.Layout.Tiles}>
+        <Widget.List isLoading={!isLoaded && !loadError} layout={Widget.List.Layout.Tiles}>
             {!loadError && (
                 <Widget.EmptyState
                     title="No favorite cities yet"
