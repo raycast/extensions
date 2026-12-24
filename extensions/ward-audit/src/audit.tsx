@@ -1,9 +1,12 @@
 import { Action, ActionPanel, Color, Icon, List, Keyboard } from "@raycast/api";
 import { useExec } from "@raycast/utils";
-import { existsSync } from "node:fs";
+import { accessSync, constants, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { useMemo, useState } from "react";
+import { useCallback, useState } from "react";
+
+const AUDIT_TIMEOUT_MS = 120_000;
+const UNEXPECTED_OUTPUT_ERROR = "ward returned output this extension does not understand. Update ward and retry.";
 
 interface AuditResult {
   version: string;
@@ -19,6 +22,51 @@ interface AuditResult {
   hosts: number;
 }
 
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isAuditResult(value: unknown): value is AuditResult {
+  if (!isRecord(value)) {
+    return false;
+  }
+  const { version, days, sessions, actions, counts, hosts } = value;
+  if (
+    typeof version !== "string" ||
+    !isFiniteNumber(days) ||
+    !isFiniteNumber(sessions) ||
+    !isFiniteNumber(hosts) ||
+    !isRecord(actions) ||
+    !isRecord(counts)
+  ) {
+    return false;
+  }
+  return (
+    isFiniteNumber(actions.claude_code) &&
+    isFiniteNumber(actions.codex) &&
+    isFiniteNumber(counts.secret_files) &&
+    isFiniteNumber(counts.secrets_in_context) &&
+    isFiniteNumber(counts.destructive) &&
+    isFiniteNumber(counts.network)
+  );
+}
+
+function isExecutableFile(path: string): boolean {
+  try {
+    if (!statSync(path).isFile()) {
+      return false;
+    }
+    accessSync(path, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function findWardBinary(): string {
   const candidates = [
     join(homedir(), ".local", "bin", "ward"),
@@ -28,7 +76,7 @@ function findWardBinary(): string {
     "ward",
   ];
   for (const candidate of candidates) {
-    if (candidate === "ward" || existsSync(candidate)) {
+    if (candidate === "ward" || isExecutableFile(candidate)) {
       return candidate;
     }
   }
@@ -65,9 +113,10 @@ function ItemActions({ days, onRefresh }: { days: string; onRefresh: () => void 
 
 export default function AuditCommand() {
   const [days, setDays] = useState<string>("7");
-  const bin = useMemo(() => findWardBinary(), []);
+  const [bin, setBin] = useState<string>(() => findWardBinary());
 
   const { isLoading, data, error, revalidate } = useExec<AuditResult>(bin, ["audit", "--days", days, "--json"], {
+    timeout: AUDIT_TIMEOUT_MS,
     parseOutput: ({ stdout, stderr, error: execError, exitCode }) => {
       if (execError) {
         throw execError;
@@ -75,11 +124,29 @@ export default function AuditCommand() {
       if (exitCode && exitCode !== 0) {
         throw new Error(stderr.trim() || `ward exited with code ${exitCode}`);
       }
-      return JSON.parse(stdout) as AuditResult;
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(stdout);
+      } catch {
+        throw new Error(UNEXPECTED_OUTPUT_ERROR);
+      }
+      if (!isAuditResult(parsed)) {
+        throw new Error(UNEXPECTED_OUTPUT_ERROR);
+      }
+      return parsed;
     },
     execute: true,
     keepPreviousData: false,
   });
+
+  const handleRefresh = useCallback(() => {
+    const nextBin = findWardBinary();
+    if (nextBin !== bin) {
+      setBin(nextBin);
+    } else {
+      revalidate();
+    }
+  }, [bin, revalidate]);
 
   const totalActions = data ? data.actions.claude_code + data.actions.codex : 0;
 
@@ -102,7 +169,7 @@ export default function AuditCommand() {
           description={formatErrorMessage(error)}
           actions={
             <ActionPanel>
-              <Action title="Retry Audit" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <Action title="Retry Audit" icon={Icon.ArrowClockwise} onAction={handleRefresh} />
               <Action.CopyToClipboard
                 title="Copy Homebrew Install Command"
                 icon={Icon.Clipboard}
@@ -129,7 +196,7 @@ export default function AuditCommand() {
             title="Secret File References"
             subtitle="SSH keys, .env, cloud credentials, keychain"
             accessories={[{ text: data.counts.secret_files.toLocaleString() }]}
-            actions={<ItemActions days={days} onRefresh={revalidate} />}
+            actions={<ItemActions days={days} onRefresh={handleRefresh} />}
           />
           <List.Item
             icon={{
@@ -139,7 +206,7 @@ export default function AuditCommand() {
             title="Live-Looking Secrets Sent to Model"
             subtitle="API keys / private keys in tool input or output"
             accessories={[{ text: data.counts.secrets_in_context.toLocaleString() }]}
-            actions={<ItemActions days={days} onRefresh={revalidate} />}
+            actions={<ItemActions days={days} onRefresh={handleRefresh} />}
           />
           <List.Item
             icon={{
@@ -149,7 +216,7 @@ export default function AuditCommand() {
             title="Destructive Commands"
             subtitle="rm -rf, git reset --hard, force push, DROP TABLE"
             accessories={[{ text: data.counts.destructive.toLocaleString() }]}
-            actions={<ItemActions days={days} onRefresh={revalidate} />}
+            actions={<ItemActions days={days} onRefresh={handleRefresh} />}
           />
           <List.Item
             icon={{
@@ -159,7 +226,7 @@ export default function AuditCommand() {
             title="Network Commands"
             subtitle={`curl, ssh, git push, publish, web fetch (${data.hosts.toLocaleString()} hosts)`}
             accessories={[{ text: data.counts.network.toLocaleString() }]}
-            actions={<ItemActions days={days} onRefresh={revalidate} />}
+            actions={<ItemActions days={days} onRefresh={handleRefresh} />}
           />
         </List.Section>
       ) : null}
