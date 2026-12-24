@@ -9,6 +9,9 @@ import { useFavorites } from "./FavoritesProvider"
 interface CityListItemViewProps extends CityItem {
     currentDate: Date
     isFavorite?: boolean
+    areFavoritesLoaded: boolean
+    favoritesLoadError?: string
+    retryLoadFavorites: () => void
 }
 
 export const CityListItemView = ({
@@ -19,6 +22,9 @@ export const CityListItemView = ({
     coordinates,
     currentDate,
     isFavorite,
+    areFavoritesLoaded,
+    favoritesLoadError,
+    retryLoadFavorites,
 }: CityListItemViewProps) => {
     const city = { geonameId, name, countryCode, timezone, coordinates }
 
@@ -50,7 +56,14 @@ export const CityListItemView = ({
                             url={getTimeAndDataUrl(countryCode, city.name)}
                         />
                     )}
-                    {isCurrentLocation ? null : isFavorite ? (
+                    {favoritesLoadError && (
+                        <Action
+                            title="Retry Loading Favorites"
+                            icon={Icon.RotateClockwise}
+                            onAction={retryLoadFavorites}
+                        />
+                    )}
+                    {favoritesLoadError || !areFavoritesLoaded ? null : isCurrentLocation ? null : isFavorite ? (
                         <>
                             <Action
                                 title="Remove From Favorites"

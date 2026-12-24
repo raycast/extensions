@@ -8,6 +8,9 @@ import { CURRENT_LOCATION_ID } from "../utils/currentLocation"
 
 interface FavoritesContextProps {
     favorites: CityItem[]
+    isLoaded: boolean
+    loadError?: string
+    retryLoad: () => void
     addToFavorites: (cityInfo: CityItem) => Promise<void>
     removeFromFavorites: (cityInfo: CityItem) => Promise<void>
     moveFavorite: (cityInfo: CityItem, direction: "up" | "down") => Promise<void>
@@ -19,6 +22,8 @@ interface FavoritesProviderProps {
 
 const initialFavoritesContext: FavoritesContextProps = {
     favorites: [],
+    isLoaded: false,
+    retryLoad: () => undefined,
     addToFavorites: async () => undefined,
     removeFromFavorites: async () => undefined,
     moveFavorite: async () => undefined,
@@ -27,7 +32,9 @@ const initialFavoritesContext: FavoritesContextProps = {
 const FavoritesContext = createContext<FavoritesContextProps>(initialFavoritesContext)
 
 export const FavoritesProvider = ({ children }: FavoritesProviderProps) => {
-    const { favorites, setFavorites, isLoaded } = useFavoritesState({ persistToLocalStorage: true })
+    const { favorites, setFavorites, isLoaded, loadError, retryLoad } = useFavoritesState({
+        persistToLocalStorage: true,
+    })
     useCurrentLocationFavorite({ setFavorites, isLoaded, showErrorToast: true })
 
     async function addToFavorites(cityInfo: CityItem): Promise<void> {
@@ -116,7 +123,9 @@ export const FavoritesProvider = ({ children }: FavoritesProviderProps) => {
     }
 
     return (
-        <FavoritesContext.Provider value={{ favorites, addToFavorites, removeFromFavorites, moveFavorite }}>
+        <FavoritesContext.Provider
+            value={{ favorites, isLoaded, loadError, retryLoad, addToFavorites, removeFromFavorites, moveFavorite }}
+        >
             {children}
         </FavoritesContext.Provider>
     )
