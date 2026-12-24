@@ -63,16 +63,32 @@ function getDefinitions(term: string) {
 }
 
 function ItemDetails({ term }: { term: string }) {
-  const { isLoading, data, pagination } = usePromise(getDefinitions, [term]);
+  const { isLoading, data, pagination, error, revalidate } = usePromise(getDefinitions, [term]);
+  const retry = (
+    <ActionPanel>
+      <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+    </ActionPanel>
+  );
   return (
     <List
       isLoading={isLoading}
-      pagination={pagination}
+      pagination={error ? undefined : pagination}
       searchBarPlaceholder={`Definitions for "${term}"`}
       isShowingDetail
       filtering={true}
       navigationTitle="Show Definitions"
     >
+      {error && !data?.length && (
+        <List.EmptyView
+          title="Could Not Load Definitions"
+          description={error.message}
+          icon={Icon.ExclamationMark}
+          actions={retry}
+        />
+      )}
+      {error && !!data?.length && (
+        <List.Item title="Could Not Load More Definitions" icon={Icon.ExclamationMark} actions={retry} />
+      )}
       <List.Section title="Results" subtitle={`${data?.length ?? 0}`}>
         {data?.map((result) => (
           <List.Item
