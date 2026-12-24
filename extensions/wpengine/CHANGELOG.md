@@ -1,6 +1,6 @@
 # WP Engine Sites Changelog
 
-## [Purge Cache] - {PR_MERGE_DATE}
+## [Purge Cache] - 2026-12-24
 
 - Request a purge of all caches for a selected WP Engine environment from its action menu.
 
