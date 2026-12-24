@@ -70,6 +70,7 @@ function Browse({ demo, onDisconnect }: { demo: boolean; onDisconnect?: () => vo
   const { data, error, isLoading, revalidate } = usePromise(
     async (kind: Kind, query: string, limit: number) => ({
       kind,
+      query,
       items: demo
         ? samples(kind, query)
         : parseResults(await call(lookup(kind, query, limit), abortable.current!.signal), kind, !!query.trim()),
@@ -82,9 +83,10 @@ function Browse({ demo, onDisconnect }: { demo: boolean; onDisconnect?: () => vo
       },
     },
   );
-  // Results from the previous source stay in `data` until the new ones arrive.
-  const items = data?.kind === kind ? data.items : [];
-  const loading = isLoading || (!!data && data.kind !== kind);
+  // Results from the previous source or search stay in `data` until the new ones arrive.
+  const outdated = !!data && (data.kind !== kind || data.query !== query);
+  const items = data && !outdated ? data.items : [];
+  const loading = isLoading || outdated;
   const message = !error
     ? ""
     : error instanceof PlanError
