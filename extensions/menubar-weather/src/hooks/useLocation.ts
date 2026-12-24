@@ -1,6 +1,5 @@
 import { getPreferenceValues } from "@raycast/api";
 import { useCachedPromise, usePromise } from "@raycast/utils";
-import { Preferences } from "../types/preferences";
 import { getGeoLocation } from "../utils/weather-utils";
 
 export function useLocation() {
@@ -20,7 +19,8 @@ export function useLocation() {
   );
 
   const configuredLocation = useCachedPromise(
-    (address: string, lat: string, lon: string) => getGeoLocation({ cityName: address, latitude: lat, longitude: lon }),
+    (address: string, lat: string, lon: string) =>
+      getGeoLocation({ cityName: address, latitude: lat, longitude: lon, useCurrentLocation: false }),
     [cityName, latitude, longitude],
     {
       execute: !useCurrentLocation,

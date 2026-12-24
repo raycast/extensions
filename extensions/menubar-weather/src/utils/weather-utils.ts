@@ -1,5 +1,4 @@
 import { getPreferenceValues } from "@raycast/api";
-import { Preferences } from "../types/preferences";
 import { Daily, KLocation } from "../types/types";
 import { weatherDescriptions } from "./icon-utils";
 import { getCurrentLocation, getLocationFromAddress } from "../location-app";
@@ -30,7 +29,9 @@ export async function getGeoLocation({
   latitude,
   longitude,
   useCurrentLocation = false,
-}: Pick<Preferences, "cityName" | "latitude" | "longitude" | "useCurrentLocation">): Promise<KLocation> {
+}: Pick<Preferences, "cityName" | "latitude" | "longitude"> & {
+  useCurrentLocation?: Preferences["useCurrentLocation"];
+}): Promise<KLocation> {
   if (useCurrentLocation) {
     return getCurrentLocation().catch((error: unknown) => {
       throw new Error(error instanceof Error ? error.message : "Unable to get the current location.");
@@ -43,7 +44,7 @@ export async function getGeoLocation({
     return { latitude: parsedLatitude, longitude: parsedLongitude };
   }
 
-  const address = cityName.trim();
+  const address = cityName?.trim() ?? "";
   if (!address) {
     throw new Error("Enter an address in Menubar Weather preferences, or enable Use Current Location.");
   }
