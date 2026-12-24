@@ -1,5 +1,9 @@
 # Emoji Changelog
 
+## [Search from Deep Links] - {PR_MERGE_DATE}
+
+- Start Search Emoji with an optional search term from Raycast or a deep link.
+
 ## [Improve README] - {PR_MERGE_DATE}
 
 - Rewrite the README to explain what each command does.

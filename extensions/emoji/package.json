@@ -23,7 +23,10 @@
       "name": "emoji",
       "title": "Search Emoji",
       "description": "Finds emojis and inserts or copies them.",
-      "mode": "view"
+      "mode": "view",
+      "arguments": [
+        { "name": "query", "type": "text", "placeholder": "Search emoji", "required": false }
+      ]
     }
   ],
   "preferences": [
