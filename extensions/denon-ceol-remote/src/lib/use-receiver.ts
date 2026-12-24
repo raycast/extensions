@@ -22,7 +22,11 @@ import { createReceiverQueue, createVolumeBatch } from "./volume-batch";
 
 type Action = DenonCommand | "toggleMute" | number;
 
-export function useReceiver({ menu = false, snapshot = false } = {}) {
+export function useReceiver({
+  menu = false,
+  snapshot = false,
+  callerConfirmsWrite = false,
+} = {}) {
   const [status, setStatus] = useState<DenonStatus | null>(() =>
     menu ? loadMenuStatus() : null,
   );
@@ -95,7 +99,8 @@ export function useReceiver({ menu = false, snapshot = false } = {}) {
           setStatus(null);
           setError(message);
         }
-        if (menu && !action) return { sent, status: null };
+        if ((menu && !action) || (sent && callerConfirmsWrite))
+          return { sent, status: null };
         await reportFailure(
           sent
             ? "Sent, but status unavailable"
@@ -109,7 +114,7 @@ export function useReceiver({ menu = false, snapshot = false } = {}) {
       // A failed status refresh does not undo a successful write.
       return { sent, status: null };
     },
-    [menu, reportFailure],
+    [menu, reportFailure, callerConfirmsWrite],
   );
 
   const pending = useRef(0);

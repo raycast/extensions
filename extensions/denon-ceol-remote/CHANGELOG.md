@@ -5,7 +5,8 @@
 - Volume Up and Volume Down accept 1–60 steps. Leave the field blank for one step.
 - Rapid volume presses keep their full count. Overlapping adjustments take turns, and Volume Down uses the receiver’s latest level.
 - Standalone controls close Raycast on success. Remote stays open.
-- HUD confirmations now show the receiver’s reported volume when available and tell you when the level couldn’t be confirmed.
+- Set Volume hides the preview while applying a change and gives one confirmation, even when the receiver can’t report the new level.
+- Volume shortcuts skip outdated confirmations after a newer adjustment.
 - Simplified command descriptions, prompts and error messages for easier reading.
 - Enter `0` or `off` to cancel the sleep timer.
 

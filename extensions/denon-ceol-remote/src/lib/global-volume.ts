@@ -1,5 +1,13 @@
 import { environment } from "@raycast/api";
-import { mkdir, mkdtemp, readdir, rmdir } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  rmdir,
+  writeFile,
+} from "node:fs/promises";
 import { join, basename } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { lock } from "proper-lockfile";
@@ -27,6 +35,8 @@ export async function withVolumeLock<T>(
     throw error;
   });
   try {
+    // A direct picker, inline or menu change supersedes pending shortcut feedback.
+    if (!ticket) await rm(join(dir, "latest-shortcut"), { force: true });
     return await work();
   } finally {
     await release();
@@ -83,8 +93,13 @@ export async function batchGlobalVolume(
         previous = time;
       }
       if (!steps) return false;
+      // Reuse the batch owner's ticket across independent Raycast launches.
+      // Check it after readback and menu refresh, outside the write lock.
+      const latest = join(dir, "latest-shortcut");
+      await writeFile(latest, ticket);
       await send(steps);
-      return true;
+      return async () =>
+        (await readFile(latest, "utf8").catch(() => null)) === ticket;
     },
     ticket,
   );

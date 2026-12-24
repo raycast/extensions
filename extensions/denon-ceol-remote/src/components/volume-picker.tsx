@@ -82,6 +82,9 @@ export function VolumePicker({
   const input = search.trim();
 
   function content() {
+    if (sending) {
+      return <List.EmptyView icon={Icon.SpeakerHigh} title="Setting volume…" />;
+    }
     const incomplete =
       !input || input === "+" || input === "-" || input === "−";
     if (limit === undefined || (current == null && incomplete)) {
@@ -152,6 +155,7 @@ export function VolumePicker({
           // Re-read the live level for relative changes instead of sending the preview.
           const { sent, status } = await receiver.run(action);
           if (!sent) return;
+          setSearch("");
           if (onSuccess) await onSuccess(status?.volume ?? null);
           else pop();
         } finally {
@@ -169,7 +173,7 @@ export function VolumePicker({
             preview ? [{ tag: { value: preview, color: Color.Blue } }] : []
           }
           actions={
-            sending || loading ? undefined : (
+            loading ? undefined : (
               <ActionPanel>
                 <Action
                   title="Set Volume"

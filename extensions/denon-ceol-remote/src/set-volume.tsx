@@ -20,7 +20,7 @@ export default function Command(
 }
 
 function CurrentVolume() {
-  const receiver = volumeState(useReceiver());
+  const receiver = volumeState(useReceiver({ callerConfirmsWrite: true }));
   return <VolumePicker receiver={receiver} onSuccess={closeVolume} />;
 }
 
