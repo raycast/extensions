@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Detail, Icon, getPreferenceValues } from "@raycast/api";
+import { Action, ActionPanel, Detail, Icon, LaunchProps, getPreferenceValues } from "@raycast/api";
 import { useState } from "react";
 import { AddSubscriptionForm } from "./add-subscription";
 import { SubscriptionDetail } from "./subscription-detail";
@@ -16,7 +16,15 @@ import {
   getSubscriptionIcon,
 } from "./utils";
 
-export default function ManageSubscription() {
+// Widgets open a specific subscription by launching this command with its id
+export default function ManageSubscription({
+  launchContext,
+}: LaunchProps<{ launchContext?: { subscriptionId?: string } }>) {
+  if (launchContext?.subscriptionId) return <SubscriptionDetail id={launchContext.subscriptionId} />;
+  return <CalendarView />;
+}
+
+function CalendarView() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const { subscriptions, isLoading } = useSubscriptions();
   const { primaryCurrency } = getPreferenceValues<Preferences>();
