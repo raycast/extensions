@@ -33,6 +33,7 @@ interface OpencodeCredentialRow {
   value: string;
 }
 
+// Not executeSQL from @raycast/utils: it imports @raycast/api, which auth modules can't load in the Node tests.
 function queryCredentialRows(dbPath: string): OpencodeCredentialRow[] {
   if (process.platform === "win32") {
     const { DatabaseSync } = createRequire(process.execPath)("node:sqlite") as typeof import("node:sqlite");

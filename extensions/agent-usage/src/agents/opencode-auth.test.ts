@@ -13,6 +13,8 @@ const CREDENTIAL_TABLE = `CREATE TABLE credential (
   method_id text, active integer, time_created integer NOT NULL, time_updated integer NOT NULL
 );`;
 
+const originalAuthPath = process.env.TEST_OPENCODE_AUTH_PATH;
+
 type Credential = { integration: string; key: string; active: number | null; created: number };
 
 function useOpencodeDir(
@@ -20,13 +22,7 @@ function useOpencodeDir(
   options: { authJson?: Record<string, string>; credentials?: Credential[]; running?: boolean },
 ) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "opencode-auth-"));
-  const previous = process.env.TEST_OPENCODE_AUTH_PATH;
   process.env.TEST_OPENCODE_AUTH_PATH = path.join(dir, "auth.json");
-  t.after(() => {
-    if (previous === undefined) delete process.env.TEST_OPENCODE_AUTH_PATH;
-    else process.env.TEST_OPENCODE_AUTH_PATH = previous;
-    fs.rmSync(dir, { recursive: true, force: true });
-  });
 
   if (options.authJson) {
     const entries = Object.entries(options.authJson).map(([id, key]) => [id, { type: "api", key }]);
@@ -43,8 +39,14 @@ function useOpencodeDir(
     );
   }
   // SQLite removes the -wal file when the last connection closes, as when OpenCode quits.
-  if (options.running) t.after(() => database.close());
-  else database.close();
+  if (!options.running) database.close();
+
+  t.after(() => {
+    if (options.running) database.close();
+    if (originalAuthPath === undefined) delete process.env.TEST_OPENCODE_AUTH_PATH;
+    else process.env.TEST_OPENCODE_AUTH_PATH = originalAuthPath;
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
 }
 
 test("reads a key saved by OpenCode 2.x when there is no auth.json", (t) => {
