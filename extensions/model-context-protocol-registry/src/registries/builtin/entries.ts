@@ -10182,6 +10182,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
   {
+    name: "enverge",
+    title: "Enverge",
+    description:
+      "Rent and manage Enverge GPU machines from your AI assistant: list your SSH keys and instances, check an instance's live status, and create or delete an NVIDIA DGX Spark, RTX Pro 6000 or Mac Studio M5 Ultra instance, reached over SSH. Create and delete are marked destructive, so the assistant asks first. Hosted Streamable HTTP server at https://api.enverge.ai/api/mcp with OAuth 2.1 sign-in (dynamic client registration) or an API key as a Bearer token. An Enverge account with a payment method and an SSH key is required; instances are billed by the minute. MIT.",
+    icon: "https://enverge.ai/apple-touch-icon.png",
+    homepage: "https://github.com/Enverge-Labs/enverge-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.enverge.ai/api/mcp"],
+    },
+    remoteUrl: "https://api.enverge.ai/api/mcp",
+  },
+  {
     name: "crawler",
     title: "Crawler",
     description:
