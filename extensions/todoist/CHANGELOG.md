@@ -1,6 +1,6 @@
 # Todoist Changelog
 
-## [Menu Bar Task Count] - {PR_MERGE_DATE}
+## [Menu Bar Task Count] - 2026-12-24
 
 - Add an option to show 0 instead of 🎉 when there are no tasks in the menu bar view.
 
