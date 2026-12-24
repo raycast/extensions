@@ -34,23 +34,25 @@ export function validDate(s: string) {
   return Number.isFinite(+date) && date.toISOString().startsWith(s);
 }
 
-// Consume each prefix character once, even for deeply nested blockquotes.
-function linePrefix(raw: string) {
+// Tab stops belong to the line, while indentation is relative to the quote.
+function linePrefix(raw: string, base = 0) {
   let i = raw.startsWith("\uFEFF") ? 1 : 0;
   const columns: number[] = [];
-  let indent = 0;
+  let column = base;
   while (i < raw.length) {
     if (raw[i] === ">") {
-      columns.push(indent);
-      indent = 0;
-      if (raw[i + 1] === " " || raw[i + 1] === "\t") i++;
-    } else if (raw[i] === " ") indent++;
-    else if (raw[i] === "\t") indent += 4 - (indent % 4);
+      columns.push(column - base);
+      column++;
+      // A quote consumes at most one column of following whitespace.
+      // Expand the actual space or tab on the next iteration.
+      base = column + (raw[i + 1] === " " || raw[i + 1] === "\t" ? 1 : 0);
+    } else if (raw[i] === " ") column++;
+    else if (raw[i] === "\t") column += 4 - (column % 4);
     else break;
     i++;
   }
-  columns.push(indent);
-  return { offset: i, columns };
+  columns.push(column - base);
+  return { offset: i, columns, base };
 }
 
 const listMarker = /^([-*+]|\d{1,9}[.)])([ \t]+|$)/;
@@ -107,7 +109,7 @@ function continuation(indent: number, marker: string) {
 
 // A list item can immediately open another list or quote, e.g. "- > ~~~".
 // Consume the entire prefix before looking for either a fence or a checkbox.
-function itemContent(content: string, lists: number[][], columns: number[]) {
+function itemContent(content: string, lists: number[][], columns: number[], base: number) {
   let stack = listContext(lists, columns);
   if (!stack) return;
   let indent = columns[columns.length - 1];
@@ -119,7 +121,7 @@ function itemContent(content: string, lists: number[][], columns: number[]) {
     const marker = listMarker.exec(item);
     if (!marker) return { item, list };
     const end = indent + marker[1].length;
-    indent = continuation(end, marker[2]);
+    indent = continuation(base + end, marker[2]) - base;
     // Only one to four columns of padding belong to the marker. With
     // more, one column opens the list and the rest starts indented code.
     if (indent - end > 4 || marker[0].length === item.length) {
@@ -130,7 +132,8 @@ function itemContent(content: string, lists: number[][], columns: number[]) {
     list = true;
     item = item.slice(marker[0].length);
     if (item.startsWith(">")) {
-      const nested = linePrefix(item);
+      const nested = linePrefix(item, base + indent);
+      base = nested.base;
       if (nested.columns.some((column) => column >= 4)) return;
       for (let i = 1; i < nested.columns.length; i++) {
         stack = [];
@@ -169,29 +172,29 @@ function flatExampleEnd(lines: string[], first: number, marker: string) {
   }
 }
 
-// Only matched, same-length backtick runs delimit inline code. A literal
-// comment marker inside such a span must not hide subsequent lines.
-function outsideCode(raw: string) {
-  if (!raw.includes("`")) return raw;
-  const runs = [...raw.matchAll(/`+/g)];
+// Whichever opens first wins. Backticks inside a comment are literal, and
+// comment delimiters inside a matched code span are literal. Index possible
+// closers once so unmatched runs never trigger repeated suffix scans.
+function commentAfter(raw: string, comment: string) {
+  if (!comment && !raw.includes("%%") && !raw.includes("<!--")) return "";
+  const tokens = [...raw.matchAll(/`+|%%|<!--|-->/g)];
   const next = new Map<number, number>();
-  const pairs = new Map<number, number>();
-  for (let i = runs.length - 1; i >= 0; i--) {
-    const size = runs[i][0].length;
-    const end = next.get(size);
-    if (end !== undefined) pairs.set(i, end);
+  const pairs: (number | undefined)[] = [];
+  for (let i = tokens.length - 1; i >= 0; i--) {
+    if (tokens[i][0][0] !== "`") continue;
+    const size = tokens[i][0].length;
+    pairs[i] = next.get(size);
     next.set(size, i);
   }
-  let start = 0,
-    text = "";
-  for (let i = 0; i < runs.length; i++) {
-    const end = pairs.get(i);
-    if (end === undefined) continue;
-    text += raw.slice(start, runs[i].index) + " ";
-    start = runs[end].index + runs[end][0].length;
-    i = end;
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i][0];
+    if (comment) {
+      if (token === comment) comment = "";
+    } else if (token === "<!--") comment = "-->";
+    else if (token === "%%") comment = "%%";
+    else i = pairs[i] ?? i;
   }
-  return text + raw.slice(start);
+  return comment;
 }
 
 // Only the original text can identify a trailing block ID. A link mask
@@ -273,7 +276,7 @@ export function parseNote(path: string, version: string, text: string, config: S
   const lines = text.split(/\r?\n/);
   for (let line = 0; line < lines.length; line++) {
     const raw = lines[line];
-    const { offset: prefix, columns } = linePrefix(raw);
+    const { offset: prefix, columns, base } = linePrefix(raw);
     const indent = columns[columns.length - 1];
     const content = raw.slice(prefix);
     const trimmed = content.trimEnd();
@@ -312,7 +315,7 @@ export function parseNote(path: string, version: string, text: string, config: S
       if (lists.length > columns.length) lists.length = columns.length;
       continue;
     }
-    const current = comment ? undefined : itemContent(content, lists, columns);
+    const current = comment ? undefined : itemContent(content, lists, columns, base);
     if (!comment && !current) continue;
     if (current) {
       const { item, list } = current;
@@ -327,10 +330,7 @@ export function parseNote(path: string, version: string, text: string, config: S
         continue;
       }
     }
-    for (const token of (comment ? raw : outsideCode(raw)).matchAll(/%%|<!--|-->/g)) {
-      if (comment === token[0]) comment = "";
-      else if (!comment && token[0] !== "-->") comment = token[0] === "%%" ? "%%" : "-->";
-    }
+    comment = commentAfter(raw, comment);
     if (!current?.list) continue;
     const { item } = current;
     const match = checkbox.exec(item);
