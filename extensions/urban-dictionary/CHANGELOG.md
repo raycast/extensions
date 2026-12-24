@@ -1,5 +1,9 @@
 # Urban Dictionary Changelog
 
+## [More Definitions] - {PR_MERGE_DATE}
+
+- Scroll through additional pages of definitions without seeing duplicates.
+
 ## [Windows support] - 2026-01-01
 
 - Added Windows support
