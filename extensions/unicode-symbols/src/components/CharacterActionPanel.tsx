@@ -38,6 +38,7 @@ function KeywordForm({
       <Form.TextField
         id="words"
         title="Keywords"
+        placeholder="Enter comma-separated keywords"
         defaultValue={initial}
         info="Separate keywords with commas. Clear the field to remove them."
       />

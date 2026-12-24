@@ -1,8 +1,8 @@
 import fs from "fs";
 import type { FC, ReactNode } from "react";
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
-import { environment } from "@raycast/api";
-import { useLocalStorage } from "@raycast/utils";
+import { LocalStorage, environment } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 import type { CharAlias, Character, CharacterSection } from "@/types";
 import { getFilteredDataset } from "@/lib/dataset-manager";
 import { buildList } from "@/lib/list";
@@ -43,13 +43,22 @@ export const useListContext = () => useContext(ListContext);
 export const ListContextProvider: FC<{ children: ReactNode }> = ({ children }) => {
   const [datasetFilter, setDatasetFilter] = useState<string | null>(null);
   const [searchText, onSearchTextChange] = useState("");
-  const { value: keywords = {}, setValue, isLoading: loadingKeywords } = useLocalStorage<CharAlias>("keywords", {});
+  const [keywords, setKeywords] = useState<CharAlias>({});
+  const { isLoading: loadingKeywords, error: keywordError } = usePromise(
+    async () => {
+      const stored = await LocalStorage.getItem<string>("keywords");
+      return stored ? (JSON.parse(stored) as CharAlias) : {};
+    },
+    [],
+    { onData: setKeywords },
+  );
   const dataset = useMemo(
     () => getFilteredDataset(searchText, datasetFilter, keywords),
     [searchText, datasetFilter, keywords],
   );
 
   async function saveKeywords(code: number, value: string) {
+    if (keywordError) throw keywordError;
     const next = { ...keywords };
     const words = [
       ...new Set(
@@ -61,7 +70,8 @@ export const ListContextProvider: FC<{ children: ReactNode }> = ({ children }) =
     ];
     if (words.length) next[code] = words;
     else delete next[code];
-    await setValue(next);
+    await LocalStorage.setItem("keywords", JSON.stringify(next));
+    setKeywords(next);
   }
 
   const {
