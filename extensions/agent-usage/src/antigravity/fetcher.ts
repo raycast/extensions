@@ -1,3 +1,4 @@
+import { fetchAntigravityCliUsage } from "./cli.ts";
 import { fetchAntigravityOauthUsage } from "./oauth.ts";
 import { parseAntigravityCommandModelConfigsResponse, parseAntigravityUserStatusResponse } from "./parser.ts";
 import {
@@ -9,11 +10,12 @@ import {
 import type { AntigravityError, AntigravityUsage } from "./types.ts";
 
 type ProbeFetcher = (preferredSource?: AntigravityProbeSource) => Promise<AntigravityProbeResult>;
-type OauthUsageFetcher = () => Promise<{ usage: AntigravityUsage | null; error: AntigravityError | null } | null>;
+type FallbackUsageFetcher = () => Promise<{ usage: AntigravityUsage | null; error: AntigravityError | null } | null>;
 
 export async function fetchAntigravityUsage(
   fetchRawStatus: ProbeFetcher = fetchAntigravityRawStatus,
-  fetchOauthUsage: OauthUsageFetcher = fetchAntigravityOauthUsage,
+  fetchOauthUsage: FallbackUsageFetcher = fetchAntigravityOauthUsage,
+  fetchCliUsage: FallbackUsageFetcher = fetchAntigravityCliUsage,
 ): Promise<{
   usage: AntigravityUsage | null;
   error: AntigravityError | null;
@@ -45,14 +47,24 @@ export async function fetchAntigravityUsage(
 
     return parseAntigravityCommandModelConfigsResponse(probeResult.payload);
   } catch (error) {
-    if (shouldFallbackToOauth(error)) {
-      try {
-        const oauthResult = await fetchOauthUsage();
-        if (oauthResult) {
-          return oauthResult;
-        }
-      } catch {
-        // Keep the original probe error when OAuth itself throws.
+    if (shouldFallbackFromProbe(error)) {
+      const [cliSettled, oauthSettled] = await Promise.allSettled([fetchCliUsage(), fetchOauthUsage()]);
+      const cliResult = cliSettled.status === "fulfilled" ? cliSettled.value : null;
+      const oauthResult = oauthSettled.status === "fulfilled" ? oauthSettled.value : null;
+
+      if (cliResult?.usage && !cliResult.error) {
+        return {
+          usage: {
+            ...cliResult.usage,
+            accountEmail: cliResult.usage.accountEmail ?? oauthResult?.usage?.accountEmail ?? null,
+            accountPlan: cliResult.usage.accountPlan ?? oauthResult?.usage?.accountPlan ?? null,
+          },
+          error: null,
+        };
+      }
+
+      if (oauthResult) {
+        return oauthResult;
       }
     }
 
@@ -63,10 +75,10 @@ export async function fetchAntigravityUsage(
   }
 }
 
-function shouldFallbackToOauth(error: unknown): boolean {
+function shouldFallbackFromProbe(error: unknown): boolean {
   // port_detection_failed: a running server whose API port never answers (e.g. the
   // agy CLI rejects the dummy CSRF token when no daemon file supplies the real one).
-  // The OAuth store is the CLI's own credential store, so it is the best source there.
+  // Fall back to `agy usage --json` and/or the CLI's OAuth store.
   return (
     error instanceof AntigravityProbeError &&
     (error.code === "not_running" || error.code === "missing_csrf" || error.code === "port_detection_failed")

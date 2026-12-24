@@ -48,7 +48,7 @@
 /extensions/agent-client-protocol                                   @Yukaii
 /extensions/agent-ecosystem-map                                     @spyrae
 /extensions/agent-inbox                                             @0xFANGO
-/extensions/agent-usage                                             @natsustan @alexi-build @AdrianBonpin @GarrickZ2 @EDM115 @chingweih @natsustan @jakoss @Laughing0900 @ridemountainpig @BallerJay @daviccarneiro @DimiM99
+/extensions/agent-usage                                             @natsustan @alexi-build @AdrianBonpin @GarrickZ2 @EDM115 @chingweih @natsustan @jakoss @Laughing0900 @ridemountainpig @BallerJay @daviccarneiro @DimiM99 @madamak
 /extensions/agentcfg                                                @jorgenosberg
 /extensions/ai-agency                                               @Marcin-91
 /extensions/ai-buddy-english-at-work                                @hoangtran2
@@ -100,7 +100,7 @@
 /extensions/ambient-music                                           @edheltzel
 /extensions/amino-acid-lookup                                       @azankl
 /extensions/amp-runner-manager                                      @khangkontum
-/extensions/amphetamine                                             @gstvds @mikedloss @ceyhuncicek
+/extensions/amphetamine                                             @gstvds @mikedloss @ceyhuncicek @hugomarfani
 /extensions/amplenote                                               @omares
 /extensions/analog-film-library                                     @samuelkraft
 /extensions/android                                                 @MohamedISoliman @3llomi
@@ -473,7 +473,7 @@
 /extensions/chhoto                                                  @paranoidPhantom
 /extensions/chiikawa-character                                      @0xdhrv @0xdhrv
 /extensions/china-ip-address                                        @ErlichLiu
-/extensions/chinese-character                                       @koinzhang
+/extensions/chinese-character                                       @koinzhang @madeyexz
 /extensions/chinese-character-converter                             @f88083
 /extensions/chinese-converter                                       @tofrankie
 /extensions/chinese-lottery                                         @elonwoo @pernielsentikaer
@@ -1428,7 +1428,7 @@
 /extensions/hide-details                                            @0xdhrv @0xdhrv
 /extensions/hide-files                                              @koinzhang
 /extensions/hide-mail                                               @Flatroy @xmok
-/extensions/hidemyemail                                             @svenhofman @pernielsentikaer @dcastil @radouane-tamouss
+/extensions/hidemyemail                                             @svenhofman @pernielsentikaer @dcastil @radouane-tamouss @ostiums
 /extensions/highlight                                               @itsdanielsultan
 /extensions/highseat                                                @piotrkulpinski
 /extensions/hiit                                                    @pernielsentikaer
@@ -2099,7 +2099,7 @@
 /extensions/multiviewer                                             @secustor
 /extensions/muse-ai                                                 @alhassanaraouf
 /extensions/music                                                   @Rawnly @peterdev22 @danpalmer @octoxan @Shpigford @urwrstkn8mare @michalzuch @validatedev @hrishabhn @bogdanrbucur @xmok @byheaven @christianmagill @0xdhrv @delicodes @shanto462 @nilsingwersen
-/extensions/music-assistant-controls                                @YoeriVD
+/extensions/music-assistant-controls                                @YoeriVD @tonygauderman
 /extensions/music-link-converter                                    @quentin23soleil @ridemountainpig @clins1994
 /extensions/music-news                                              @agilek
 /extensions/music-recognition                                       @lemikeone
@@ -2507,6 +2507,7 @@
 /extensions/pixabay                                                 @tonka3000 @mjherich
 /extensions/pixtuoid                                                @IvanWng97
 /extensions/pkg-swap                                                @neversitdull
+/extensions/pknic                                                   @xmok
 /extensions/placeholder                                             @koinzhang @xmok
 /extensions/plane                                                   @Saurabhkmr98 @xmok @VipinDevelops
 /extensions/planetscale                                             @vimtor
@@ -3448,7 +3449,7 @@
 /extensions/timecrowd-tracker                                       @machamp0714
 /extensions/timely                                                  @jakedohm
 /extensions/timeout-screen-breaks                                   @ShortyPing
-/extensions/timers                                                  @ThatNerdSquared @GastroGeek @pernielsentikaer @lokot0k @ThatNerdSquared @a-laughlin
+/extensions/timers                                                  @ThatNerdSquared @GastroGeek @pernielsentikaer @lokot0k @ThatNerdSquared @a-laughlin @madeyexz
 /extensions/timesheet                                               @FlorianRauscha
 /extensions/timesheetme                                             @solaiviainc
 /extensions/timeular                                                @kudrykv
@@ -3831,7 +3832,7 @@
 /extensions/worth-your-time                                         @bhekanik
 /extensions/wp-bones                                                @gfazioli
 /extensions/wp-cli-command-explorer                                 @aslamdoctor
-/extensions/wpengine                                                @DahirWarsame
+/extensions/wpengine                                                @DahirWarsame @olafvanmidden
 /extensions/wppb                                                    @pernielsentikaer
 /extensions/wrap-text                                               @candemet
 /extensions/wrap-unwrap                                             @chrismessina

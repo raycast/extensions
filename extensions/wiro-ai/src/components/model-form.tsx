@@ -3,6 +3,7 @@ import { showFailureToast, useCachedPromise, useCachedState, useForm } from "@ra
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Job } from "../lib/catalog";
 import {
+  billedParams,
   fieldParams,
   fileSlotError,
   fileSlots,
@@ -201,7 +202,7 @@ export function ModelForm({
   const slug = picked || (anyModel ? undefined : suggestedModel(choices, fits, Boolean(job.input)));
   if (slug && !choices.some((choice) => choice.slug === slug)) choices.unshift({ slug, title: slug });
 
-  const detail = useCachedPromise((id: string) => getModel(id, credentials()), [slug ?? ""], {
+  const detail = useCachedPromise(getModel, [slug ?? "", credentials()], {
     execute: Boolean(slug),
     failureToastOptions: { title: "Could not load the model settings" },
   });
@@ -239,7 +240,9 @@ export function ModelForm({
     ? { ...hiddenDefaults(model, sentIds), ...fieldParams(sentFields, fieldValues) }
     : {};
   for (const slot of sentFileSlots) runParams[slot.param.id] = filesOf(slot);
-  const price = model ? priceLine(quote(model, runParams, { promptChars: prompt.trim().length })) : undefined;
+  const price = model
+    ? priceLine(quote(model, billedParams(model, runParams), { promptChars: prompt.trim().length }))
+    : undefined;
 
   // Each check takes the item's new value when the form passes one, else the value it shows.
   if (showPrompt)
@@ -314,6 +317,7 @@ export function ModelForm({
           taskToken={started.tasktoken}
           noun={job.noun}
           prompt={prompt.trim()}
+          discounted={Number(model.discount) > 0}
         />,
       );
     } catch (error) {

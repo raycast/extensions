@@ -80,6 +80,15 @@ export function isUnseen(row: AgentRow): boolean {
   return row.state === "done" && row.unread === true;
 }
 
+/**
+ * Orca's CLI marks a whole worktree as read, which is where a terminal row's
+ * dot comes from. A chat has a dot of its own that no command clears: marking
+ * its worktree would leave the chat unread and clear its neighbours instead.
+ */
+export function canMarkAsRead(row: AgentRow): boolean {
+  return row.unread === true && !row.chat;
+}
+
 /** Which agents the list shows. The dropdown in the list switches it. */
 export type StatusFilter = "waiting" | "stopped" | "all";
 
@@ -331,6 +340,13 @@ export function buildSections(
     .sort((a, b) => recency(b.items[0]) - recency(a.items[0]));
 
   return [...nonEmpty(sections), ...projects];
+}
+
+/** What needs you, in the list's order: blocked agents, then the ones that finished unseen. */
+export function attentionRows(rows: AgentRow[]): AgentRow[] {
+  return buildSections(rows)
+    .filter(({ kind }) => kind === "waiting" || kind === "unseen")
+    .flatMap(({ items }) => items);
 }
 
 /** Orca prefixes pane titles with a status glyph; it is noise outside the app. */

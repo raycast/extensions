@@ -1,1 +1,1 @@
-GET https://www.googleapis.com/books/v1/volumes?q=daniel+priestly&maxResults=40
+GET https://www.googleapis.com/books/v1/volumes?q=daniel+priestly&maxResults=40&key={{$processEnv GOOGLE_BOOKS_API_KEY}}

@@ -281,8 +281,9 @@ function parseError(message: string): ParseResult {
 }
 
 /**
- * Parse Cloud Code / local RetrieveUserQuotaSummary payloads.
- * Accepts `{ groups }`, `{ response: { groups } }`, or `{ summary: { groups } }`.
+ * Parse Cloud Code / local RetrieveUserQuotaSummary / `agy usage --json` payloads.
+ * Accepts `{ groups }`, `{ response: { groups } }`, `{ summary: { groups } }`,
+ * or `{ command: { data: { groups } } }`.
  */
 export function parseAntigravityQuotaSummaryResponse(raw: unknown, account?: AccountInfo): ParseResult {
   const parsedQuotaGroups = parseQuotaGroups(raw);
@@ -359,7 +360,8 @@ function parseQuotaGroups(raw: unknown): AntigravityQuotaGroup[] {
   const body = asRecord(raw);
   if (!body) return [];
 
-  const nested = asRecord(body.response) ?? asRecord(body.summary);
+  const commandData = asRecord(asRecord(body.command)?.data);
+  const nested = commandData ?? asRecord(body.response) ?? asRecord(body.summary);
   const container = nested ?? body;
   const groups = asArray(container.groups);
 
@@ -368,9 +370,9 @@ function parseQuotaGroups(raw: unknown): AntigravityQuotaGroup[] {
       const groupRecord = asRecord(g);
       if (!groupRecord) return null;
 
-      const displayName = toStringOr(groupRecord?.displayName, "Unknown group");
-      const description = toNullableString(groupRecord?.description) ?? undefined;
-      const buckets = asArray(groupRecord?.buckets)
+      const displayName = toStringOr(groupRecord.displayName ?? groupRecord.name, "Unknown group");
+      const description = toNullableString(groupRecord.description) ?? undefined;
+      const buckets = asArray(groupRecord.buckets)
         .map(parseQuotaBucket)
         .filter((bucket): bucket is AntigravityQuotaBucket => bucket !== null);
 
@@ -389,11 +391,11 @@ function parseQuotaBucket(raw: unknown): AntigravityQuotaBucket | null {
   const bucketRecord = asRecord(raw);
   if (!bucketRecord) return null;
 
-  const remainingFraction = toNumber(bucketRecord.remainingFraction);
+  const remainingFraction = toNumber(bucketRecord.remainingFraction ?? bucketRecord.remaining_fraction);
   if (remainingFraction === null) return null;
 
   const window = toStringOr(bucketRecord.window, "unknown");
-  const resetTimeRaw = toNullableString(bucketRecord.resetTime);
+  const resetTimeRaw = toNullableString(bucketRecord.resetTime ?? bucketRecord.reset_time);
   const reading = toQuotaReading(remainingFraction, resetTimeRaw);
 
   // Unmetered = no window open: either no reset time at all, or a placeholder
@@ -410,8 +412,8 @@ function parseQuotaBucket(raw: unknown): AntigravityQuotaBucket | null {
   if (!hasKnownWindow && unmetered) return null;
 
   return {
-    bucketId: toStringOr(bucketRecord.bucketId, "unknown"),
-    displayName: toStringOr(bucketRecord.displayName, "Limit"),
+    bucketId: toStringOr(bucketRecord.bucketId ?? bucketRecord.id, "unknown"),
+    displayName: toStringOr(bucketRecord.displayName ?? bucketRecord.name, "Limit"),
     description: toNullableString(bucketRecord.description) ?? undefined,
     window,
     percentLeft: reading.percentLeft,

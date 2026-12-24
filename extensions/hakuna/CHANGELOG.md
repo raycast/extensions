@@ -1,5 +1,18 @@
 # Hakuna Timer Changelog
 
+## [Widgets] - 2026-12-24
+
+### New Widgets
+
+- **Today's Worktime**: Today's total and the running timer.
+  Wider cards also show overtime and remaining vacation days.
+- **Live Worktime**: Today's total as a live stopwatch while a timer runs.
+
+### Enhancements
+
+- Stopping, canceling or starting a timer now refreshes the cached timer and today's entries right away
+- The menu bar now always shows recent entries and today's absences, even when there are none
+
 ## [Menu Bar, Entries, Profiles, Absences, and More] - 2026-05-25
 
 ### New Commands
