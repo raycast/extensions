@@ -1,6 +1,6 @@
 # OSRS Wiki Changelog
 
-## [Windows Support] - {PR_MERGE_DATE}
+## [Windows Support] - 2026-12-24
 
 - Search the OSRS Wiki and open articles on Windows as well as macOS.
 
