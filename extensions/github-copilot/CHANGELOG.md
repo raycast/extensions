@@ -1,5 +1,9 @@
 # GitHub Copilot Changelog
 
+## [Add Copilot usage widget] - 2026-12-24
+
+- Add a Copilot Usage widget showing how much of your completions, chat, and AI credits you've used, along with when your allowance resets. Choose which panes to show in the widget's settings.
+
 ## [Improve GitHub Copilot AI model error reporting and refresh] - 2026-11-27
 
 - Surface structured HTTP errors (such as `401`, `403`, `429`, and integrator/endpoint rejections) as `APICallError` instead of hiding them behind opaque retries
