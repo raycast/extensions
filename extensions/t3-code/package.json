@@ -2,11 +2,12 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "t3-code",
   "title": "T3 Code",
-  "description": "Start T3 Code coding agent sessions with a prompt, search threads, and jump to threads waiting on your input.",
+  "description": "Open Finder folders in T3 Code, start sessions with a prompt, search threads, and find threads waiting for your input.",
   "icon": "icon.png",
   "author": "skilux",
   "contributors": [
-    "yoshiki_ozaki"
+    "yoshiki_ozaki",
+    "Hadi04"
   ],
   "categories": [
     "Developer Tools"
@@ -19,6 +20,13 @@
       "subtitle": "T3 Code",
       "description": "Start a new T3 Code session with a prompt.",
       "mode": "view"
+    },
+    {
+      "name": "open-in-t3",
+      "title": "Open in T3 Code",
+      "description": "Open a Finder folder in its latest active T3 Code thread or start a new one.",
+      "keywords": ["finder", "folder", "project"],
+      "mode": "no-view"
     },
     {
       "name": "waiting-threads",
@@ -72,7 +80,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.0",
+    "@raycast/api": "^2.18.1",
     "@raycast/utils": "^2.2.1"
   },
   "devDependencies": {
@@ -91,7 +99,7 @@
     "publish": "npx @raycast/api@latest publish"
   },
   "allowScripts": {
-    "esbuild@0.27.7": true
+    "esbuild@0.28.2": true
   },
   "platforms": [
     "macOS"

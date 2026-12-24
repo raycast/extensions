@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
-import { access, readFile, stat } from "node:fs/promises";
+import { access, readFile, realpath, stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { extname, basename, isAbsolute, join } from "node:path";
+import { extname, basename, isAbsolute, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { randomUUID } from "node:crypto";
 import { getPreferenceValues, open } from "@raycast/api";
@@ -35,6 +35,7 @@ export type Project = {
   workspaceRoot: string;
   defaultModelSelection: ModelSelection | null;
   defaultThreadEnvMode: ThreadEnvMode | null;
+  archivedAt?: string | null;
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
@@ -374,6 +375,78 @@ export function waitingThreads(snapshot: ShellSnapshot): Thread[] {
   return activeThreads(snapshot).filter(
     (thread) => thread.latestTurn?.state !== "running",
   );
+}
+
+/** Most recently updated active thread in a project, if one exists. */
+export function latestActiveThread(
+  snapshot: ShellSnapshot,
+  projectId: string,
+): Thread | undefined {
+  return activeThreads(snapshot)
+    .filter((thread) => thread.projectId === projectId)
+    .sort((a, b) => threadTimestamp(b) - threadTimestamp(a))[0];
+}
+
+async function canonicalPath(path: string): Promise<string> {
+  const resolved = resolve(path);
+  try {
+    return await realpath(resolved);
+  } catch {
+    return resolved;
+  }
+}
+
+const isSameOrInside = (path: string, root: string) =>
+  path === root || path.startsWith(root === "/" ? "/" : `${root}/`);
+
+/** Finds a live project whose workspaceRoot matches `folder`. When `matchEnclosing`
+ * is set (for a selected file), falls back to the deepest project containing `folder`. */
+export async function findProjectForPath(
+  projects: Project[],
+  folder: string,
+  options: { matchEnclosing?: boolean } = {},
+): Promise<Project | undefined> {
+  const resolvedTarget = resolve(folder);
+  const canonicalTarget = await canonicalPath(resolvedTarget);
+  const live = projects.filter((project) => !project.deletedAt);
+  const candidates = await Promise.all(
+    live.map(async (project) => ({
+      project,
+      resolvedRoot: resolve(project.workspaceRoot),
+      canonicalRoot: await canonicalPath(project.workspaceRoot),
+    })),
+  );
+  const preferActive = (
+    a: (typeof candidates)[number],
+    b: (typeof candidates)[number],
+  ) =>
+    Number(Boolean(a.project.archivedAt)) -
+    Number(Boolean(b.project.archivedAt));
+
+  const exact = candidates
+    .filter(
+      ({ resolvedRoot, canonicalRoot }) =>
+        resolvedRoot === resolvedTarget || canonicalRoot === canonicalTarget,
+    )
+    .sort(preferActive);
+  if (exact[0]) {
+    return exact[0].project;
+  }
+  if (!options.matchEnclosing) {
+    return undefined;
+  }
+
+  const enclosing = candidates
+    .filter(
+      ({ resolvedRoot, canonicalRoot }) =>
+        isSameOrInside(resolvedTarget, resolvedRoot) ||
+        isSameOrInside(canonicalTarget, canonicalRoot),
+    )
+    .sort(
+      (a, b) =>
+        b.canonicalRoot.length - a.canonicalRoot.length || preferActive(a, b),
+    );
+  return enclosing[0]?.project;
 }
 
 export function liveThreads(snapshot: ShellSnapshot): Thread[] {
@@ -1244,6 +1317,120 @@ export async function launchThread(input: {
   } finally {
     rpc.close();
   }
+}
+
+export async function withServerRpc<T>(
+  fn: (rpc: RpcConnection) => Promise<T>,
+): Promise<T> {
+  const rpc = await openServerRpc();
+  try {
+    return await fn(rpc);
+  } finally {
+    rpc.close();
+  }
+}
+
+/** Registers a local folder as a T3 Code project on either protocol version. */
+export async function createProject(
+  input: { workspaceRoot: string; title?: string },
+  rpc: RpcConnection | undefined,
+): Promise<Project> {
+  const workspaceRoot = resolve(input.workspaceRoot);
+  const title = input.title?.trim() || basename(workspaceRoot) || workspaceRoot;
+  const projectId = randomUUID();
+
+  if (rpc) {
+    return rpc.call<Project>("projects.mutate", {
+      type: "project.create",
+      commandId: randomUUID(),
+      projectId,
+      title,
+      workspaceRoot,
+    });
+  }
+
+  const createdAt = new Date().toISOString();
+  await dispatch({
+    type: "project.create",
+    commandId: randomUUID(),
+    projectId,
+    title,
+    workspaceRoot,
+    createdAt,
+  });
+  return {
+    id: projectId,
+    title,
+    workspaceRoot,
+    defaultModelSelection: null,
+    defaultThreadEnvMode: null,
+    createdAt,
+    updatedAt: createdAt,
+    deletedAt: null,
+  };
+}
+
+/** Restores an archived project on protocol v2 so it reappears in the sidebar. */
+export async function unarchiveProject(
+  projectId: string,
+  rpc: RpcConnection | undefined,
+): Promise<void> {
+  if (!rpc) {
+    return;
+  }
+  await rpc.call("projects.mutate", {
+    type: "project.update",
+    commandId: randomUUID(),
+    projectId,
+    archived: false,
+  });
+}
+
+/** Creates an idle thread in a project without sending an initial message. */
+export async function createEmptyThread(
+  input: {
+    projectId: string;
+    title?: string;
+    modelSelection: ModelSelection;
+    runtimeMode: RuntimeMode;
+  },
+  rpc: RpcConnection | undefined,
+): Promise<{ id: string; title: string }> {
+  const threadId = randomUUID();
+  const title = input.title?.trim() || "New thread";
+
+  if (rpc) {
+    await rpc.call("orchestration.dispatchCommand", {
+      type: "thread.create",
+      commandId: randomUUID(),
+      threadId,
+      projectId: input.projectId,
+      title,
+      createdBy: "user",
+      creationSource: "web",
+      modelSelection: input.modelSelection,
+      runtimeMode: input.runtimeMode,
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+    });
+    return { id: threadId, title };
+  }
+
+  await dispatch({
+    type: "thread.create",
+    commandId: randomUUID(),
+    threadId,
+    projectId: input.projectId,
+    title,
+    modelSelection: input.modelSelection,
+    runtimeMode: input.runtimeMode,
+    interactionMode: "default",
+    branch: null,
+    worktreePath: null,
+    createdAt: new Date().toISOString(),
+  });
+  return { id: threadId, title };
 }
 
 export async function hasOriginRemote(workspaceRoot: string): Promise<boolean> {

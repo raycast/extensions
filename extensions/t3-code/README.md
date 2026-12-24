@@ -1,10 +1,17 @@
 # T3 Code for Raycast
 
-Three commands against the T3 Code server running on this Mac.
+Four commands against the T3 Code server running on this Mac.
 
 - **Prompt T3 Code** — write a prompt, attach files, pick a preset (project, model, permissions and workspace), optionally branch into a git worktree. Creates the thread, sends the prompt, opens the thread in T3 Code.
+- **Open in T3 Code** — open the folder selected in Finder (or the front Finder window's folder) in T3 Code, adding it as a project if needed, and jump to its latest active thread or a new thread.
 - **Waiting T3 Threads** — active threads (not settled, snoozed or archived) whose agent has stopped.
 - **Search T3 Threads** — every live thread, by title, project or branch.
+
+## Open in T3 Code
+
+Select a folder in Finder and run **Open in T3 Code**. With nothing selected, the command uses the front Finder window. If you select a file, it looks for the nearest enclosing T3 Code project and falls back to the file's parent folder.
+
+The command uses your primary T3 Code server. It adds missing projects and restores archived projects on protocol v2. If there’s no active thread, it creates a blank one without sending a prompt. New projects start with approval required. macOS may ask you to let Raycast control Finder.
 
 ## Prompt T3 Code
 
@@ -71,8 +78,8 @@ Everything runs against the T3 Code server on this machine, over loopback:
 
 - `GET /api/orchestration/shell` for projects and threads.
 - `GET /.well-known/t3/environment` for the server's orchestration protocol version.
-- `GET /api/auth/websocket-ticket`, then a WebSocket to `/ws`, for creating threads on protocol v2.
-- `POST /api/orchestration/dispatch` for `thread.create` and `thread.turn.start` on protocol v1.
+- `GET /api/auth/websocket-ticket`, then a WebSocket to `/ws`, for creating projects and threads on protocol v2.
+- `POST /api/orchestration/dispatch` for `project.create`, `thread.create` and `thread.turn.start` on protocol v1.
 
 On protocol v2 the extension sends the `x-t3-orchestration-protocol` header and maps the
 v2 thread fields onto the v1 shape. v2 removed thread creation over HTTP, so Prompt T3 Code
