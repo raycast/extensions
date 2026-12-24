@@ -14,8 +14,8 @@ export type Parsed = {
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 // Words right before a date that mean nothing without it: "essay due by", "report on the". They go only when the date does.
-// The "by" of "stop by" or "drop by" belongs to the task and stays.
-const VISIT = String.raw`\b(?:stop|drop|swing|pop|pass|com)(?:e|s|es|p?ing|ped)?`;
+// The "by" of "stop by" or "drop by" belongs to the task and stays, but not that of "every day pass by Friday" (\uE000 is HELD, below).
+const VISIT = String.raw`(?<!\uE000\s*)\b(?:stop|drop|swing|pop|pass|com)(?:e|s|es|p?ing|ped)?`;
 const BY = String.raw`(?<!${VISIT})\sby`;
 const LEAD = new RegExp(
   String.raw`(?:${BY}|\s(?:due|on|before|until|till|for|at|@))*(?:(?:${BY}|\s(?:due|on|before|until|till|for)|(?<=${VISIT}\sby))\s+the)?\s*$`,
@@ -38,9 +38,13 @@ const GOES_ON = new RegExp(
     .split(" ")
     .join(
       "|",
-    )}|(?:top|high|medium|low)\s+priority|(?!(?:family|assembly|reply|supply|rally|daily|weekly|monthly)\b)[a-z]+ly)\b)`,
+    )}|(?:top|high|medium|low)\s+priority|(?!(?:family|assembly|reply|supply|rally|hourly|daily|nightly|weekly|monthly|quarterly|yearly|early|friendly|elderly)\b)[a-z]+ly)\b)`,
   "i",
 );
+// Some of those also describe a noun: "every weekend late shift" is a shift, "every weekend late at night" a repeat.
+// They are skipped when a word follows, and that word decides.
+const DESCRIBES =
+  /^(?:\s+(?:early|late|latest|online|urgent|critical|important|max(?:imum)?|min(?:imum)?|due|end|back|right|straight|noon|midnight|midday|lunchtime|bedtime|sunrise|sunset|dawn|dusk|mornings?|afternoons?|evenings?|nights?|(?:mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|may|june|july|august|september|october|november|december)(?=\s+[a-z]))+/i;
 // Stands in for "every weekend" in "confirm every weekend shift by eod" while the dates are read.
 const HELD = "\uE000";
 // Month and day names that are also ordinary words. They count as dates only after a word like "on" or "due".
@@ -118,7 +122,7 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
   let held = "";
   if (repeat && /^every/i.test(repeat[0]) && text.slice(0, repeat.index).trim()) {
     const after = text.slice(repeat.index! + repeat[0].length);
-    if (!GOES_ON.test(after) && !REPEAT.test(after)) {
+    if (!GOES_ON.test(after.replace(DESCRIBES, "")) && !REPEAT.test(after)) {
       held = repeat[0];
       out.once = true;
       text = text.slice(0, repeat.index) + HELD + after;
