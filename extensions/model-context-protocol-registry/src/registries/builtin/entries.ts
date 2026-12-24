@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "agent-pay-plugin",
+    title: "Clink",
+    description:
+      "Clink is the Agentic Commerce Layer for AI agents: discover products from supported merchants, check out with your Clink wallet, read orders, and manage wallet cards and purchase instructions. Hosted Streamable HTTP server at https://api.clink.ai/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no API key in the configuration. Every purchase requires an active, user-approved purchase authorization and is limited by the spending limits the user pre-approved; Clink checks the purchase against them before issuing a payment credential. A Clink account is required.",
+    icon: "https://raw.githubusercontent.com/clinkbillcom/agent-pay-plugin/697b194e55ef004880279983a08a1fd72d81b3ee/assets/clink.png",
+    homepage: "https://clinkbill.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.clink.ai/mcp"],
+    },
+    remoteUrl: "https://api.clink.ai/mcp",
+  },
+  {
     name: "finquest-us-stock",
     title: "FinQuest US Stock",
     description:
