@@ -1,5 +1,9 @@
 # Folder Search Changelog
 
+## [Default File Manager] - {PR_MERGE_DATE}
+
+- Open folders with the default macOS file manager, including in the background, or choose a Finder window or tab in Open Behavior.
+
 ## [Exclude Folders per Search] - 2026-12-23
 
 - Use `-path:~/GitHub` to hide a folder and its subfolders for one search. Repeat the filter or quote paths with spaces.
