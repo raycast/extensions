@@ -1,6 +1,6 @@
 # Music Assistant Controls Changelog
 
-## [Fix crash with Music Assistant Server 2.11+] - {PR_MERGE_DATE}
+## [Fix crash with Music Assistant Server 2.11+] - 2026-12-24
 
 ### 🐛 Bug Fixes
 
