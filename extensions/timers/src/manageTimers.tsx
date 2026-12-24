@@ -27,21 +27,20 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLinkP
   }
 
   const { timers, customTimers, isLoading, refreshTimers } = useTimers();
-  const [selection, setSelection] = useState<string | null>(null);
+  const [initialTimerId, setInitialTimerId] = useState<string>();
   const { push } = useNavigation();
 
   useEffect(() => {
-    refreshTimers();
-    setInterval(() => {
-      refreshTimers();
-    }, 1000);
+    const running = refreshTimers().find((timer) => timer.timeLeft > 0 && timer.lastPaused === "---");
+    setInitialTimerId(running?.originalFile);
+    const interval = setInterval(refreshTimers, 1000);
+    return () => clearInterval(interval);
   }, []);
 
   if (isLoading) return <List isLoading />;
 
-  const running = timers?.find((timer) => timer.timeLeft > 0 && timer.lastPaused === "---");
   return (
-    <List selectedItemId={selection ?? running?.originalFile} onSelectionChange={setSelection}>
+    <List selectedItemId={initialTimerId}>
       <List.Section title={timers?.length !== 0 && timers != null ? "Currently Running" : "No Timers Running"}>
         {timers?.map((timer) => <RunningTimerListItem key={timer.originalFile} timer={timer} />)}
         <List.Item

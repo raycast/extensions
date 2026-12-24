@@ -27,6 +27,7 @@ export default function useTimers() {
     const setOfCustomTimers: Record<string, CustomTimer> = readCustomTimers();
     setCustomTimers(setOfCustomTimers);
     setIsLoading(false);
+    return setOfTimers;
   };
 
   const handleStartTimer = (launchConf: TimerLaunchConfig) => {
