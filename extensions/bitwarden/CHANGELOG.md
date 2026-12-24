@@ -1,6 +1,6 @@
 # Bitwarden Changelog
 
-## [Faster Create, Edit and Authenticator] - {PR_MERGE_DATE}
+## [Faster Create, Edit and Authenticator] - 2026-12-24
 
 - Creating logins and folders, editing items, and creating or editing Sends start fewer Bitwarden CLI processes, so they finish sooner
 - Authenticator loads its items in batches, so large lists of codes no longer refresh all at once every second
