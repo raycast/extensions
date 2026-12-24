@@ -1,8 +1,9 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useRef, useCallback } from "react";
 import {
   ActionPanel,
   Action,
   Grid,
+  Icon,
   Clipboard,
   Toast,
   showToast,
@@ -13,7 +14,8 @@ import { writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { showFailureToast } from "@raycast/utils";
+import { setTimeout as delay } from "node:timers/promises";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { fileTypeFromBuffer } from "file-type";
 
 // Constants
@@ -35,12 +37,6 @@ interface GoogleSearchResponse {
     message: string;
     code: number;
   };
-}
-
-interface Preferences {
-  apiKey: string;
-  cxId: string;
-  searchOnEnter: boolean;
 }
 
 // Utility functions
@@ -92,7 +88,7 @@ const fetchSearchResults = async (
   apiKey: string,
   cxId: string,
   query: string,
-  signal: AbortSignal,
+  signal?: AbortSignal,
 ): Promise<ImageResult[]> => {
   if (!query.trim()) {
     return [];
@@ -127,13 +123,21 @@ const downloadImageBuffer = async (imageUrl: string): Promise<Buffer> => {
 
 // Main component
 export default function SearchImagesCommand() {
-  const [isLoading, setIsLoading] = useState(false);
   const [searchText, setSearchText] = useState("");
-  const [images, setImages] = useState<ImageResult[]>([]);
-
-  const { apiKey, cxId, searchOnEnter } = getPreferenceValues<Preferences>();
   const [submittedQuery, setSubmittedQuery] = useState("");
+  const { apiKey, cxId, searchOnEnter } = getPreferenceValues<Preferences.SearchImages>();
   const query = searchOnEnter ? submittedQuery : searchText.trim();
+  const abortable = useRef<AbortController | null>(null);
+  const { data, isLoading, error, revalidate } = usePromise(
+    async (term: string) => {
+      if (!term) return [];
+      const signal = abortable.current?.signal;
+      if (!searchOnEnter) await delay(SEARCH_DEBOUNCE_MS, undefined, { signal });
+      return fetchSearchResults(apiKey, cxId, term, signal);
+    },
+    [query],
+    { abortable },
+  );
 
   const handleCopyImageToClipboard = useCallback(async (imageUrl: string) => {
     await showToast({
@@ -161,39 +165,33 @@ export default function SearchImagesCommand() {
     }
   }, []);
 
-  useEffect(() => {
-    if (!query) {
-      setIsLoading(false);
-      setImages([]);
-      return;
-    }
-
-    const controller = new AbortController();
-    const { signal } = controller;
-    setIsLoading(true);
-    const timeoutId = setTimeout(
-      async () => {
-        try {
-          const results = await fetchSearchResults(apiKey, cxId, query, signal);
-          if (!signal.aborted) setImages(results);
-        } catch (error) {
-          if (signal.aborted) return;
-          setImages([]);
-          setSubmittedQuery("");
-          await showFailureToast(error, { title: "Failed to search images" });
-        } finally {
-          if (!signal.aborted) setIsLoading(false);
-        }
-      },
-      searchOnEnter ? 0 : SEARCH_DEBOUNCE_MS,
+  if (query && error) {
+    return (
+      <Grid
+        isLoading={isLoading}
+        onSearchTextChange={handleSearchTextChange}
+        searchBarPlaceholder="Search for images..."
+      >
+        <Grid.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Couldn’t Search Images"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      </Grid>
     );
+  }
 
-    return () => {
-      clearTimeout(timeoutId);
-      controller.abort();
-    };
-  }, [apiKey, cxId, query, searchOnEnter]);
+  function handleSearchTextChange(text: string) {
+    setSearchText(text);
+    setSubmittedQuery("");
+  }
 
+  const images = query && !isLoading ? (data ?? []) : [];
   const readyToSubmit = searchOnEnter && !submittedQuery && !!searchText.trim();
 
   return (
@@ -201,13 +199,7 @@ export default function SearchImagesCommand() {
       columns={GRID_COLUMNS}
       isLoading={isLoading}
       fit={Grid.Fit.Fill}
-      onSearchTextChange={(text) => {
-        setSearchText(text);
-        if (searchOnEnter) {
-          setSubmittedQuery("");
-          setImages([]);
-        }
-      }}
+      onSearchTextChange={handleSearchTextChange}
       actions={
         readyToSubmit ? (
           <ActionPanel>

@@ -5,6 +5,9 @@
   "description": "Search images on the web with the Google Custom Search API and preview, open or copy image results.",
   "icon": "extension-icon.png",
   "author": "talha_balaj",
+  "contributors": [
+    "0xdhrv"
+  ],
   "license": "MIT",
   "commands": [
     {
