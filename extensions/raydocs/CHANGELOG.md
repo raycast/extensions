@@ -1,5 +1,20 @@
 # RayDocs Changelog
 
+## [Working Links in Tables] - 2026-12-24
+
+- Fixed links in API tables showing as raw Markdown, so types and methods such as `AuthorizationRequest` are now clickable
+- Fixed types such as `Promise<void>` showing HTML codes in tables, and links to section overview pages opening a page that doesn't exist
+- The icon table in Icons & Images now shows the icons, and Utilities pages open at their current address instead of a missing page
+- Search ranks page titles first, then headings inside pages, and no longer matches on the URL
+- Type a search term next to the command in Raycast root search to open straight to the results
+- Functions, Icons and React hooks now list the pages in that section instead of showing only a title
+- Raycast AI now links to the pages it used and says when the docs don't cover a question, with more suggested prompts to try
+- Updated the extension icon
+- The section filter now remembers your choice the next time you open the command
+- Failure messages now offer Copy Error
+- Added a Debug Logging preference that shows each page request and cache lookup in the console
+- Updated dependencies
+
 ## [Section Filtering, Offline Cache, and Markdown Actions] - 2026-09-17
 
 - Filter the list by documentation section with a new dropdown, and tell sections apart at a glance — each one now has its own icon and colour

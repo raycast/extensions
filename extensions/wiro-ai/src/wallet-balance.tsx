@@ -29,7 +29,7 @@ async function openCommand(name: string) {
 }
 
 export default function WalletBalance() {
-  const { data, isLoading, error, revalidate } = useCachedPromise(() => getWallet(credentials()), [], {
+  const { data, isLoading, error, revalidate } = useCachedPromise(getWallet, [credentials()], {
     keepPreviousData: true,
     // A background refresh that fails shows its reason in the menu instead of a toast.
     onError: () => undefined,
