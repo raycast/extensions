@@ -15,6 +15,7 @@ export function SendMessage(props: { agent: Agent; draft: string; client: OpenBo
   const cancelled = useRef(false);
 
   useEffect(() => {
+    cancelled.current = false;
     return () => {
       cancelled.current = true;
     };
