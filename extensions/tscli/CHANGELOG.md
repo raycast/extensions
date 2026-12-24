@@ -2,12 +2,9 @@
 
 ## [1.3.1] - {PR_MERGE_DATE}
 
-- New extension icon: cobalt rounded tile with a bold white shield and a device grid — instantly recognizable as tailnet management.
-
-## [1.3.0] - {PR_MERGE_DATE}
-
-- New "Edit Machine Name" action on device rows and in device detail — the Admin Console rename, from Raycast: auto-generate the MagicDNS label from the device's OS hostname or set a custom name; invalid names (spaces, dots, uppercase, bad characters, too long) are rejected before anything is sent, with a live preview of the resulting MagicDNS address.
+- New "Edit Machine Name" action on device rows and in device detail — the Admin Console rename, from Raycast: auto-generate the MagicDNS label from the device's OS hostname or set a custom name; input is trimmed and lowercased, then invalid names (spaces, dots, bad characters, too long) are rejected before anything is sent, with a live preview of the resulting MagicDNS address.
 - Device detail now shows the machine name, FQDN and OS hostname as separate identity rows.
+- New extension icon: cobalt rounded tile with a bold white shield and a device grid — instantly recognizable as tailnet management.
 - Listing screenshots refreshed for the current UI.
 
 ## [1.2.3] - 2026-12-22
