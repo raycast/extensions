@@ -1,0 +1,186 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "roon",
+  "title": "Roon",
+  "description": "Search and play music from your Roon Server, manage the queue, volume and zones, and see the current track in a widget and the menu bar.",
+  "icon": "extension-icon.png",
+  "author": "haminchoi",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Media"
+  ],
+  "license": "MIT",
+  "widgets": [
+    {
+      "name": "now-playing",
+      "title": "Roon",
+      "description": "Shows the title, artists and album of the current track, with playback controls.",
+      "interval": "1m"
+    }
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "node-roon-api": "github:RoonLabs/node-roon-api#055dae6c2ac45b6c738aa3b9e5ac1fd722ed60e8",
+    "node-roon-api-browse": "github:RoonLabs/node-roon-api-browse#98adcbaba3a30fd6ce109c1f04cd361536143222",
+    "node-roon-api-transport": "github:RoonLabs/node-roon-api-transport#2ee60008a4cdb90c34ff3de58bb4b949067f1d20"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  },
+  "commands": [
+    {
+      "name": "now-playing",
+      "title": "Now Playing",
+      "description": "See the current track with its cover, full title and progress, and control it.",
+      "mode": "view"
+    },
+    {
+      "name": "search",
+      "title": "Search Roon",
+      "description": "Search your library and streaming services, and play what you find.",
+      "mode": "view"
+    },
+    {
+      "name": "browse-library",
+      "title": "Browse Library",
+      "description": "Browse everything in Roon: albums, artists, genres, composers and more.",
+      "mode": "view"
+    },
+    {
+      "name": "playlists",
+      "title": "Play Playlist",
+      "description": "Find and play one of your Roon playlists.",
+      "mode": "view"
+    },
+    {
+      "name": "live-radio",
+      "title": "Play Live Radio",
+      "description": "Play one of your Roon live radio stations.",
+      "mode": "view"
+    },
+    {
+      "name": "queue",
+      "title": "Show Queue",
+      "description": "See what plays next, and jump to any track in the queue.",
+      "mode": "view"
+    },
+    {
+      "name": "select-zone",
+      "title": "Select Zone",
+      "description": "Choose the zone to control, or move the music to another zone.",
+      "mode": "view"
+    },
+    {
+      "name": "menu-bar",
+      "title": "Menu Bar Player",
+      "description": "Shows the current track in the menu bar, with playback, volume, zone and queue controls.",
+      "mode": "menu-bar",
+      "interval": "30s",
+      "preferences": [
+        {
+          "name": "showTitle",
+          "type": "checkbox",
+          "required": false,
+          "default": true,
+          "title": "Menu Bar",
+          "label": "Show the track title",
+          "description": "Turn off to show only the icon."
+        }
+      ]
+    },
+    {
+      "name": "toggle-play-pause",
+      "title": "Toggle Play or Pause",
+      "description": "Play or pause the current zone.",
+      "mode": "no-view"
+    },
+    {
+      "name": "next-track",
+      "title": "Next Track",
+      "description": "Skip to the next track.",
+      "mode": "no-view"
+    },
+    {
+      "name": "previous-track",
+      "title": "Previous Track",
+      "description": "Go back to the previous track.",
+      "mode": "no-view"
+    },
+    {
+      "name": "rewind",
+      "title": "Rewind",
+      "description": "Rewind the current track by 15 seconds.",
+      "mode": "no-view"
+    },
+    {
+      "name": "fast-forward",
+      "title": "Fast Forward",
+      "description": "Fast forward the current track by 15 seconds.",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-shuffle",
+      "title": "Toggle Shuffle",
+      "description": "Turn shuffle on or off.",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-repeat",
+      "title": "Toggle Repeat",
+      "description": "Switch between repeat off, repeat queue and repeat track.",
+      "mode": "no-view"
+    },
+    {
+      "name": "volume-up",
+      "title": "Volume up",
+      "description": "Turn the volume up by one step.",
+      "mode": "no-view"
+    },
+    {
+      "name": "volume-down",
+      "title": "Volume Down",
+      "description": "Turn the volume down by one step.",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-mute",
+      "title": "Toggle Mute",
+      "description": "Mute or unmute the current zone.",
+      "mode": "no-view"
+    },
+    {
+      "name": "set-volume",
+      "title": "Set Volume",
+      "description": "Set the volume to a level on the scale Roon shows for the zone, such as 40 or -20.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "level",
+          "type": "text",
+          "placeholder": "Level",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "connect",
+      "title": "Connect to Roon",
+      "description": "Authorize this extension in your Roon settings. You only need to do this once.",
+      "mode": "no-view"
+    }
+  ]
+}
