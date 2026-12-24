@@ -1,4 +1,4 @@
-import { Toast, showToast } from "@raycast/api";
+import { Clipboard, Toast, showToast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useCallback, useEffect, useRef } from "react";
 import { isAbortError, streamChatCompletion } from "../lib/chat-completions";
@@ -26,6 +26,8 @@ interface UseChatStreamParams {
   models: ModelRef[];
   modelKey: string | null;
   isModelReady: boolean;
+  /** Auto-copy generated answers to the clipboard (Ask AI setting). */
+  autoCopyResult: boolean;
   onSearchTextClear: () => void;
 }
 
@@ -110,6 +112,7 @@ export function useChatStream({
   models,
   modelKey,
   isModelReady,
+  autoCopyResult,
   onSearchTextClear,
 }: UseChatStreamParams) {
   const abortRef = useRef<AbortController | null>(null);
@@ -222,11 +225,18 @@ export function useChatStream({
         }
       }
       if (responseCompleted && saved) {
+        if (autoCopyResult && received.trim()) {
+          try {
+            await Clipboard.copy(received.trim());
+          } catch (error) {
+            await showFailureToast(error, { title: "Failed to copy response" });
+          }
+        }
         await showToast({ style: Toast.Style.Success, title: successTitle });
       }
       return responseCompleted;
     },
-    [appendToMessage, persistNow, setMessageResult],
+    [appendToMessage, autoCopyResult, persistNow, setMessageResult],
   );
 
   const send = useCallback(

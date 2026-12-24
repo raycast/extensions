@@ -9,7 +9,12 @@ interface CommandBase {
   modelMode: "auto" | "specific";
   /** Model key to use when modelMode is "specific". */
   modelKey?: string;
+  /** Copy generated answers/results to the clipboard automatically (conversation and panel commands only). */
+  autoCopyResult?: boolean;
 }
+
+/** How long Ask AI keeps conversations before pruning them on launch. */
+export type ConversationRetention = "7d" | "30d" | "90d" | "never";
 
 /** Ask AI: a multi-turn conversation whose launch/layout settings live with the commands. */
 export interface ConversationCommand extends CommandBase {
@@ -17,6 +22,10 @@ export interface ConversationCommand extends CommandBase {
   defaultView: "list" | "detail" | "last";
   launchMode: "last" | "new";
   promptMode: "new" | "last";
+  /** Opt-in: read the current selection when Ask AI starts (off by default, F6). */
+  includeSelection?: boolean;
+  /** Delete conversations not updated within this period on launch; undefined/"never" keeps all. */
+  retention?: ConversationRetention;
 }
 
 /** A command with a single editable prompt run on selected text (panel or in-place). */

@@ -3,11 +3,11 @@ import { streamChatCompletion, isAbortError } from "./chat-completions";
 import { buildPromptMessages } from "./command-prompt";
 import { addTokens, markUsage } from "../storage/model-usage";
 
-export interface GenerateTranslationOptions {
+export interface GenerateCommandOptions {
   command: ManagedCommand;
   catalog: CatalogResult;
   selectedText: string;
-  /** Explicit target language from the command argument; overrides configured language rules. */
+  /** Explicit target language from the command argument; overrides configured language rules (Translate only). */
   language?: string;
   signal?: AbortSignal;
   /** Receives the full accumulated text of the current attempt (not a delta). */
@@ -27,13 +27,13 @@ export function resolveModelCandidates(command: ManagedCommand, catalog: Catalog
 }
 
 /**
- * Shared generation core: resolve model candidates, build messages, stream the translation.
+ * Shared generation core: resolve model candidates, build messages, stream the result.
  * Auto mode tries candidates in order until one succeeds (fallback); a cancelled request never falls back.
  */
-export async function generateTranslation(options: GenerateTranslationOptions): Promise<string> {
+export async function generateCommandText(options: GenerateCommandOptions): Promise<string> {
   const { command, catalog, selectedText, language, signal, onText, onReset } = options;
   if (command.kind === "conversation") {
-    throw new Error("Conversation commands do not support translation");
+    throw new Error("Conversation commands do not support selected-text generation");
   }
   const candidates = resolveModelCandidates(command, catalog);
   if (candidates.length === 0) {
@@ -41,6 +41,9 @@ export async function generateTranslation(options: GenerateTranslationOptions): 
   }
 
   const messages = buildPromptMessages(command, selectedText, language);
+  if (!messages[0]?.content.trim()) {
+    throw new Error("No prompt configured for this command. Set one in Manage Commands.");
+  }
   let lastError: unknown = new Error("No model available");
   for (const model of candidates) {
     let received = "";
