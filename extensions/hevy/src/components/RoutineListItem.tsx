@@ -38,6 +38,7 @@ export default function RoutineListItem({ routine }: RoutineListItemProps) {
       actions={
         <ActionPanel title={routine.title}>
           <Action.Push title="Show Details" icon={Icon.Sidebar} target={<RoutineDetail routine={routine} />} />
+          {/* Hevy accepts the API UUID here as well as the 11-character ID used in shared links. */}
           <Action.OpenInBrowser url={`https://hevy.com/routine/${encodeURIComponent(routine.id)}`} />
         </ActionPanel>
       }
