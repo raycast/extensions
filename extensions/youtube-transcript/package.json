@@ -58,14 +58,14 @@
         "input": "@youtube-transcript summarize https://www.youtube.com/watch?v=aircAruvnKk",
         "mocks": {
           "get-transcript": {
-            "title": "Three Ways to Speed Up Your Morning",
-            "channel": "Example Channel",
+            "title": "But what is a neural network? | Deep learning chapter 1",
+            "channel": "3Blue1Brown",
             "captions": "English",
             "availableLanguages": [
               "en",
               "de"
             ],
-            "transcript": "Welcome back. Today we look at three ways to speed up your morning: lay out your clothes, prepare breakfast the night before, and leave your phone in another room."
+            "transcript": "This is a 3. It's sloppily written and rendered at an extremely low resolution of 28x28 pixels, but your brain has no trouble recognizing it as a 3. The weights tell you what pixel pattern this neuron in the second layer is picking up on, and the bias tells you how high the weighted sum needs to be before the neuron starts getting meaningfully active."
           }
         },
         "expected": [
@@ -85,14 +85,14 @@
         "input": "@youtube-transcript give me the German transcript of https://youtu.be/aircAruvnKk",
         "mocks": {
           "get-transcript": {
-            "title": "Three Ways to Speed Up Your Morning",
-            "channel": "Example Channel",
+            "title": "But what is a neural network? | Deep learning chapter 1",
+            "channel": "3Blue1Brown",
             "captions": "German",
             "availableLanguages": [
               "en",
               "de"
             ],
-            "transcript": "Willkommen zurück. Heute geht es um drei Wege, morgens schneller zu sein: Kleidung bereitlegen, Frühstück vorbereiten und das Handy in einem anderen Zimmer lassen."
+            "transcript": "Das ist eine Drei. Sie ist schlampig geschrieben und mit einer extrem niedrigen Auflösung von 28x28 Pixeln gerendert, aber dein Gehirn hat keine Probleme, sie als eine 3 zu erkennen."
           }
         },
         "expected": [
@@ -110,17 +110,17 @@
         ]
       },
       {
-        "input": "@youtube-transcript at what time does https://www.youtube.com/watch?v=aircAruvnKk talk about breakfast?",
+        "input": "@youtube-transcript at what time does https://www.youtube.com/watch?v=aircAruvnKk introduce the sigmoid function?",
         "mocks": {
           "get-transcript": {
-            "title": "Three Ways to Speed Up Your Morning",
-            "channel": "Example Channel",
+            "title": "But what is a neural network? | Deep learning chapter 1",
+            "channel": "3Blue1Brown",
             "captions": "English",
             "availableLanguages": [
               "en",
               "de"
             ],
-            "transcript": "[0:00] Welcome back.\n[0:04] First, lay out your clothes.\n[0:31] Second, prepare breakfast the night before.\n[1:12] Third, leave your phone in another room."
+            "transcript": "[0:04] This is a 3. It's sloppily written and rendered at an extremely low resolution of 28x28 pixels, but your brain has no trouble recognizing it as a 3.\n[10:32] And a common function that does this is called the sigmoid function, also known as a logistic curve.\n[11:20] That additional number is called the bias."
           }
         },
         "expected": [
@@ -136,7 +136,7 @@
             }
           },
           {
-            "includes": "0:31"
+            "includes": "10:32"
           }
         ]
       }
