@@ -1,0 +1,188 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "ai-usage-resets",
+  "title": "AI Usage & Resets",
+  "description": "Track Claude and ChatGPT usage, automatic quota resets, and one-time full reset deadlines from signed-in Claude Code and Codex tools.",
+  "icon": "clock.png",
+  "author": "OliverLe",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "reset-times",
+      "title": "View Reset Times",
+      "description": "View usage, last successful checks and full reset availability by provider.",
+      "mode": "view",
+      "subtitle": "AI Usage & Resets"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "auto-usage",
+      "title": "Usage & Resets",
+      "description": "Check usage and reset times together. Click to switch between countdowns and dates.",
+      "icon": "clock.png"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "2.18.1"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@raycast/eslint-config": "^2.2.0",
+    "eslint": "^9.39.1",
+    "prettier": "^3.6.0"
+  },
+  "scripts": {
+    "build": "ray build -e dist -o dist",
+    "test": "node --experimental-strip-types --test test/*.test.mts",
+    "dev": "ray develop",
+    "typecheck": "tsc --noEmit",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "preferences": [
+    {
+      "name": "timeFormat",
+      "title": "Time remaining",
+      "description": "Choose how the widget and detailed schedule show intervals of a day or more.",
+      "type": "dropdown",
+      "required": false,
+      "default": "days",
+      "data": [
+        {
+          "title": "Days and hours",
+          "value": "days"
+        },
+        {
+          "title": "Total hours",
+          "value": "hours"
+        }
+      ]
+    },
+    {
+      "name": "timeZone",
+      "type": "dropdown",
+      "title": "Display time zone",
+      "description": "Time zone for end dates. Remaining time is always absolute.",
+      "required": false,
+      "default": "local",
+      "data": [
+        {
+          "title": "Mac time zone",
+          "value": "local"
+        },
+        {
+          "title": "GMT+8",
+          "value": "plus8"
+        }
+      ]
+    },
+    {
+      "name": "claude",
+      "title": "Claude",
+      "label": "Show Claude",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "description": "Turn off to stop all Claude checks."
+    },
+    {
+      "name": "short",
+      "title": "Claude 5-hour",
+      "label": "Show 5-hour usage",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "description": "Show the current Claude session when reported."
+    },
+    {
+      "name": "weekly",
+      "title": "Claude weekly",
+      "label": "Show weekly usage",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "description": "Show all-model Claude usage for the week."
+    },
+    {
+      "name": "fable",
+      "title": "Fable weekly",
+      "label": "Show Fable",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "description": "Show this separate window only when Claude reports it."
+    },
+    {
+      "name": "claudeFull",
+      "title": "Claude full reset",
+      "label": "Show a saved full reset",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "description": "Turn off after using the reset. Claude Code does not confirm availability."
+    },
+    {
+      "name": "claudeExpiry",
+      "type": "textfield",
+      "title": "Claude expiry",
+      "required": false,
+      "placeholder": "YYYY-MM-DDTHH:mm:ss+08:00",
+      "description": "Optional full reset deadline. Include a UTC offset or Z. Clear after use."
+    },
+    {
+      "name": "codex",
+      "title": "ChatGPT / Codex",
+      "label": "Show ChatGPT / Codex",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "description": "Turn off to stop all Codex checks."
+    },
+    {
+      "name": "gptShort",
+      "title": "ChatGPT 5-hour",
+      "label": "Show 5-hour usage",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "description": "Only appears for plans that report a five-hour window."
+    },
+    {
+      "name": "gpt",
+      "title": "ChatGPT weekly",
+      "label": "Show weekly usage",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "description": "Only appears for plans that report a weekly window."
+    },
+    {
+      "name": "codexFull",
+      "title": "Codex full reset",
+      "label": "Show available full resets",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "description": "Hide the countdown when the signed-in account has no resets left."
+    },
+    {
+      "name": "codexExpiry",
+      "type": "textfield",
+      "title": "Codex expiry",
+      "required": false,
+      "placeholder": "YYYY-MM-DDTHH:mm:ss+08:00",
+      "description": "Optional earlier deadline for this credit. A confirmed zero count takes priority."
+    }
+  ],
+  "engines": {
+    "node": ">=22.22.2"
+  }
+}

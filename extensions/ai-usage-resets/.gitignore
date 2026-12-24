@@ -1,0 +1,9 @@
+node_modules/
+dist/
+raycast-env.d.ts
+.DS_Store
+.env
+.env.*
+*.log
+*.local.*
+coverage/
