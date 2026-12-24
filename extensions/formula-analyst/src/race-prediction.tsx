@@ -29,7 +29,15 @@ export default function Command() {
             id={SCORECARD}
             icon={Icon.BullsEye}
             title="Season Scorecard"
-            detail={<ScorecardDetail year={race.year} data={data} calls={calls.data} failed={Boolean(calls.error)} />}
+            detail={
+              <ScorecardDetail
+                year={race.year}
+                data={data}
+                calls={calls.data}
+                races={season.length}
+                failed={Boolean(calls.error)}
+              />
+            }
           />
         </List.Section>
       )}
@@ -81,26 +89,30 @@ function RaceDetail({ data }: { data: Prediction }) {
   return <List.Item.Detail markdown={`${summary}\n\n${chart}`} />;
 }
 
-function ScorecardDetail(props: { year: number; data: Prediction; calls?: Call[]; failed: boolean }) {
-  const { year, data, calls, failed } = props;
+function outcome({ raced, finished }: Call): string {
+  if (!raced) return "Not run";
+  return finished === null ? "Didn't start" : `P${finished}`;
+}
+
+function ScorecardDetail(props: { year: number; data: Prediction; calls?: Call[]; races: number; failed: boolean }) {
+  const { year, data, calls, races, failed } = props;
   const { model, qualifying_order: grid } = data.model_error;
   if (!calls) {
     return <List.Item.Detail isLoading={!failed} markdown={failed ? "Couldn't load this season's races." : ""} />;
   }
-  const run = calls.filter((call) => call.finished !== null);
+  const run = calls.filter((call) => call.raced);
   const won = run.filter((call) => call.finished === 1);
   return (
     <List.Item.Detail
       markdown={[
         `**${won.length} of ${run.length}** winners called in ${year}. Across the backtest it calls ${percent(model.winner)}; picking the pole-sitter gets ${percent(grid.winner)}.`,
+        ...(calls.length < races ? ["", `Couldn't load ${races - calls.length} of ${races} races.`] : []),
         "",
         scorecardChart(calls),
         "",
         "| Race | Predicted winner | Finished |",
         "| --- | --- | --- |",
-        ...calls.map(
-          (call) => `| ${call.event} | ${call.name} | ${call.finished === null ? "Not run" : `P${call.finished}`} |`,
-        ),
+        ...calls.map((call) => `| ${call.event} | ${call.name} | ${outcome(call)} |`),
       ].join("\n")}
     />
   );

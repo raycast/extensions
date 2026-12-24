@@ -58,7 +58,7 @@ export function useRace<T>(answer: Answer, options: { startAtNext?: boolean } = 
   );
   const season = races
     .filter(({ year, prediction }) => year === race?.year && prediction)
-    .map(({ round, event }) => ({ round, event }))
+    .map(({ round, event, raced }) => ({ round, event, raced }))
     .reverse();
   return { race, season, data: file.data, isLoading, picker, empty };
 }

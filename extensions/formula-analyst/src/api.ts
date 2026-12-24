@@ -87,11 +87,24 @@ export type Title = {
   model_error: { favorite_average_chance: number; favorite_won_title: number; method: string };
 };
 
-async function parse<T>(response: Response): Promise<T> {
+/** The field each file can't be shown without. */
+const REQUIRED: Record<string, string> = {
+  "index.json": "seasons",
+  "prediction.json": "order",
+  "tyres.json": "seconds_lost",
+  "strategy.json": "drivers",
+  "title.json": "contenders",
+};
+
+async function parse<T>(response: Response, path: string): Promise<T> {
   if (!response.ok) throw new Error(`The data server answered ${response.status}`);
   const content = (await response.json()) as T & { schema_version?: number };
   if (content.schema_version !== SCHEMA_VERSION) {
     throw new Error("The data format has changed. Update the extension.");
+  }
+  const required = REQUIRED[path.split("/").pop() ?? ""];
+  if (!(content as Record<string, unknown>)[required]) {
+    throw new Error(`The data server's ${path} has no "${required}". Check the Data URL.`);
   }
   return content;
 }
@@ -99,20 +112,28 @@ async function parse<T>(response: Response): Promise<T> {
 const baseUrl = () => getPreferenceValues<Preferences>().baseUrl?.trim().replace(/\/+$/, "");
 const failureToastOptions = { title: "Couldn't load Formula Analyst data" };
 
-/** The predicted winner of one race and where they finished. */
-export type Call = { round: number; event: string; driver: string; name: string; finished: number | null };
+type SeasonRace = Pick<Round, "round" | "event" | "raced">;
 
-/** One call per race. Reads every race's file, so it waits for `execute`. */
-export function useCalls(year: number | undefined, races: Pick<Round, "round" | "event">[], execute: boolean) {
+/** The predicted winner of one race and where they finished. */
+export type Call = SeasonRace & { driver: string; name: string; finished: number | null };
+
+/** One call per race that loads; fails only if none do. Reads every race's file, so it waits for `execute`. */
+export function useCalls(year: number | undefined, races: SeasonRace[], execute: boolean) {
   return useCachedPromise(
-    (base: string, year: number | undefined, races: Pick<Round, "round" | "event">[]): Promise<Call[]> =>
-      Promise.all(
-        races.map(async ({ round, event }) => {
-          const { order } = await parse<Prediction>(await fetch(`${base}/${year}/${round}/prediction.json`));
+    async (base: string, year: number | undefined, races: SeasonRace[]): Promise<Call[]> => {
+      const results = await Promise.allSettled(
+        races.map(async (race) => {
+          const path = `${year}/${race.round}/prediction.json`;
+          const { order } = await parse<Prediction>(await fetch(`${base}/${path}`), path);
           const { driver, name, finished } = order[0];
-          return { round, event, driver, name, finished };
+          return { ...race, driver, name, finished };
         }),
-      ),
+      );
+      const calls = results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
+      const failure = results.find((result) => result.status === "rejected");
+      if (failure && !calls.length) throw failure.reason;
+      return calls;
+    },
     [baseUrl(), year, races],
     { execute: execute && year !== undefined, failureToastOptions },
   );
@@ -121,13 +142,14 @@ export function useCalls(year: number | undefined, races: Pick<Round, "round" | 
 /** Fetches a JSON file, or nothing while `path` is null. Shows the cached copy while it refreshes. */
 export function useAnswer<T>(path: string | null) {
   const { data, error, isLoading, revalidate } = useFetch<T>(`${baseUrl()}/${path}`, {
-    parseResponse: parse<T>,
+    parseResponse: (response) => parse<T>(response, path ?? ""),
     execute: path !== null,
     failureToastOptions,
   });
   return {
     data: path === null ? undefined : data,
-    error,
+    // The hook keeps the last request's error after `path` turns null.
+    error: path === null ? undefined : error,
     // The hook starts loading one render late, which would flash the empty view.
     isLoading: path !== null && (isLoading || (!data && !error)),
     revalidate,

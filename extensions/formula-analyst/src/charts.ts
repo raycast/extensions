@@ -25,8 +25,10 @@ const tireFill = (compound: string) => TIRE_FILLS[compound] ?? "#8A8A8A";
 
 const middle = (row: number) => row * ROW + ROW / 2;
 
+const escape = (content: string) => content.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
 function label(x: number, y: number, content: string, color = TEXT, anchor = "start") {
-  return `<text x="${x}" y="${y}" fill="${color}" text-anchor="${anchor}">${content}</text>`;
+  return `<text x="${x}" y="${y}" fill="${color}" text-anchor="${anchor}">${escape(content)}</text>`;
 }
 
 const text = (x: number, row: number, content: string, color = TEXT, anchor = "start") =>
@@ -161,7 +163,7 @@ export function scorecardChart(calls: Call[]): string {
   return image(
     "Predicted winners, race by race",
     Math.ceil(calls.length / columns) * (height + 4),
-    calls.map(({ round, driver, finished }, i) => {
+    calls.map(({ round, driver, raced, finished }, i) => {
       const x = (i % columns) * (width + 4);
       const y = Math.floor(i / columns) * (height + 4);
       const won = finished === 1;
@@ -172,12 +174,12 @@ export function scorecardChart(calls: Call[]): string {
         label(
           x + width - 6,
           y + 16,
-          finished === null ? "" : won ? "✓" : `P${finished}`,
+          !raced ? "" : won ? "✓" : finished === null ? "DNS" : `P${finished}`,
           won ? "#FFFFFF" : MISS,
           "end",
         ) +
         "</g>" +
-        label(x + 6, y + 35, driver, won ? "#FFFFFF" : finished === null ? MUTED : TEXT)
+        label(x + 6, y + 35, driver, won ? "#FFFFFF" : raced ? TEXT : MUTED)
       );
     }),
   );
