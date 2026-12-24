@@ -15,8 +15,9 @@ export const OVERLAY_SCRIPT = `// Fullscreen break overlay for the Timeout Rayca
 // extension's scheduler picks up, then quits.
 //
 // Config (JSON, first argument):
-//   breakId, title, message, durationSeconds, startDelaySeconds, resultPath,
-//   snoozeLabel (string or null), skipLabel (string or null), playSound (bool), opacity (0..1)
+//   breakId, durationSeconds, startDelaySeconds, resultPath (or null),
+//   snoozeLabel (string or null), skipLabel (string or null), playSound (bool),
+//   screen: colors, opacity, font and the elements to draw (ScreenSpec in break-screen.ts)
 
 ObjC.import("Cocoa");
 
@@ -35,6 +36,13 @@ var NS_COLLECTION_BEHAVIOR = 1 | 16 | 256 | 64;
 var FONT_WEIGHT_LIGHT = -0.4;
 var FONT_WEIGHT_REGULAR = 0;
 var FONT_WEIGHT_SEMIBOLD = 0.3;
+var NS_BOX_CUSTOM = 4;
+var NS_LINE_CAP_STYLE_ROUND = 1;
+var FONT_DESIGNS = {
+  rounded: "NSCTFontUIFontDesignRounded",
+  serif: "NSCTFontUIFontDesignSerif",
+  monospaced: "NSCTFontUIFontDesignMonospaced",
+};
 
 function pad(n) {
   return n < 10 ? "0" + n : "" + n;
@@ -48,22 +56,76 @@ function formatClock(totalSeconds) {
   return h > 0 ? h + ":" + pad(m) + ":" + pad(sec) : m + ":" + pad(sec);
 }
 
-function white(alpha) {
-  return $.NSColor.colorWithSRGBRedGreenBlueAlpha(1, 1, 1, alpha);
+function hexColor(hex, alpha) {
+  var part = function (start) {
+    return parseInt(hex.substr(start, 2), 16) / 255;
+  };
+  return $.NSColor.colorWithSRGBRedGreenBlueAlpha(part(1), part(3), part(5), alpha);
 }
 
-function makeLabel(text, rect, size, weight, alpha, options) {
-  options = options || {};
-  var label = options.wrapping ? $.NSTextField.wrappingLabelWithString(text) : $.NSTextField.labelWithString(text);
+function makeFont(size, weight, design, monospacedDigits) {
+  var font = monospacedDigits
+    ? $.NSFont.monospacedDigitSystemFontOfSizeWeight(size, weight)
+    : $.NSFont.systemFontOfSizeWeight(size, weight);
+  if (!FONT_DESIGNS[design]) return font;
+  var descriptor = font.fontDescriptor.fontDescriptorWithDesign(FONT_DESIGNS[design]);
+  if (!descriptor || descriptor.isNil()) return font;
+  var designed = $.NSFont.fontWithDescriptorSize(descriptor, size);
+  return designed && !designed.isNil() ? designed : font;
+}
+
+function makeLabel(text, rect, font, color, wrapping) {
+  var label = wrapping ? $.NSTextField.wrappingLabelWithString(text) : $.NSTextField.labelWithString(text);
   label.setFrame(rect);
   label.setAlignment(NS_TEXT_ALIGNMENT_CENTER);
-  label.setTextColor(white(alpha));
-  label.setFont(
-    options.monospaced
-      ? $.NSFont.monospacedDigitSystemFontOfSizeWeight(size, weight)
-      : $.NSFont.systemFontOfSizeWeight(size, weight),
-  );
+  label.setTextColor(color);
+  label.setFont(font);
   return label;
+}
+
+function makeRoundedBox(rect, color) {
+  var box = $.NSBox.alloc.initWithFrame(rect);
+  box.setBoxType(NS_BOX_CUSTOM);
+  box.setBorderWidth(0);
+  box.setCornerRadius(rect.size.height / 2);
+  box.setFillColor(color);
+  return box;
+}
+
+function strokeArc(size, lineWidth, fraction, color) {
+  var path = $.NSBezierPath.bezierPath;
+  var center = $.NSMakePoint(size / 2, size / 2);
+  path.appendBezierPathWithArcWithCenterRadiusStartAngleEndAngleClockwise(
+    center,
+    (size - lineWidth) / 2,
+    90,
+    90 - 360 * fraction,
+    true,
+  );
+  path.setLineWidth(lineWidth);
+  path.setLineCapStyle(NS_LINE_CAP_STYLE_ROUND);
+  color.setStroke;
+  path.stroke;
+}
+
+function drawRing(size, fraction, trackColor, color) {
+  var lineWidth = size * 0.04;
+  var image = $.NSImage.alloc.initWithSize($.NSMakeSize(size, size));
+  image.lockFocus;
+  strokeArc(size, lineWidth, 1, trackColor);
+  if (fraction > 0) strokeArc(size, lineWidth, Math.min(1, fraction), color);
+  image.unlockFocus;
+  return image;
+}
+
+function drawGradient(size, topColor, bottomColor) {
+  var image = $.NSImage.alloc.initWithSize(size);
+  image.lockFocus;
+  $.NSGradient.alloc
+    .initWithStartingColorEndingColor(topColor, bottomColor)
+    .drawInRectAngle($.NSMakeRect(0, 0, size.width, size.height), -90);
+  image.unlockFocus;
+  return image;
 }
 
 function run(argv) {
@@ -81,7 +143,8 @@ function run(argv) {
   var finished = false;
   var windows = [];
   var countdowns = [];
-  var progressBars = [];
+  // Functions that show how much of the break has passed (0..1).
+  var progressUpdaters = [];
 
   function writeResult(action) {
     if (!cfg.resultPath) return;
@@ -113,7 +176,8 @@ function run(argv) {
     var remaining = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
     var text = formatClock(remaining);
     for (var i = 0; i < countdowns.length; i++) countdowns[i].setStringValue(text);
-    for (var j = 0; j < progressBars.length; j++) progressBars[j].setDoubleValue(duration - remaining);
+    var fraction = Math.min(1, Math.max(0, 1 - (endAt - Date.now()) / 1000 / duration));
+    for (var j = 0; j < progressUpdaters.length; j++) progressUpdaters[j](fraction);
     if (remaining <= 0) finish("completed");
   }
 
@@ -174,7 +238,73 @@ function run(argv) {
     WindowClass = $.NSWindow;
   }
 
-  var background = $.NSColor.colorWithSRGBRedGreenBlueAlpha(0.05, 0.06, 0.08, Number(cfg.opacity) || 0.92);
+  var screen = cfg.screen;
+  var background = hexColor(screen.background, screen.opacity);
+  var trackColor = hexColor(screen.text, 0.2);
+  var accentColor = screen.accent ? hexColor(screen.accent, 1) : $.NSColor.controlAccentColor;
+  var appearance = $.NSAppearance.appearanceNamed(
+    screen.dark ? "NSAppearanceNameDarkAqua" : "NSAppearanceNameAqua",
+  );
+
+  function addProgressBar(content, rect) {
+    content.addSubview(makeRoundedBox(rect, trackColor));
+    var fill = makeRoundedBox(rect, accentColor);
+    content.addSubview(fill);
+    progressUpdaters.push(function (fraction) {
+      fill.setHidden(fraction <= 0);
+      fill.setFrameSize($.NSMakeSize(Math.max(rect.size.height, rect.size.width * fraction), rect.size.height));
+    });
+  }
+
+  function addProgressRing(content, rect) {
+    var ring = $.NSImageView.alloc.initWithFrame(rect);
+    content.addSubview(ring);
+    progressUpdaters.push(function (fraction) {
+      ring.setImage(drawRing(rect.size.width, fraction, trackColor, accentColor));
+    });
+  }
+
+  function addButtons(content, centerX, y, height) {
+    var buttons = [];
+    if (cfg.snoozeLabel) buttons.push([cfg.snoozeLabel, "snooze:"]);
+    if (cfg.skipLabel) buttons.push([cfg.skipLabel, "skip:"]);
+    var buttonWidth = 200;
+    var gap = 20;
+    var totalWidth = buttons.length * buttonWidth + Math.max(0, buttons.length - 1) * gap;
+    for (var b = 0; b < buttons.length; b++) {
+      var button = $.NSButton.buttonWithTitleTargetAction(buttons[b][0], controller, buttons[b][1]);
+      button.setBezelStyle(NS_BEZEL_STYLE_ROUNDED);
+      button.setFont($.NSFont.systemFontOfSizeWeight(15, FONT_WEIGHT_REGULAR));
+      button.setFrame($.NSMakeRect(centerX - totalWidth / 2 + b * (buttonWidth + gap), y, buttonWidth, height));
+      content.addSubview(button);
+    }
+  }
+
+  function addItem(content, item, w, h) {
+    var width = Math.min(item.width, w - 80);
+    var y = h / 2 + item.y;
+    var rect = $.NSMakeRect((w - width) / 2, y, width, item.height);
+    var font;
+    if (item.kind === "name") {
+      font = makeFont(item.fontSize, FONT_WEIGHT_SEMIBOLD, screen.font, false);
+      content.addSubview(makeLabel(item.text, rect, font, hexColor(screen.text, 0.95), false));
+    } else if (item.kind === "message") {
+      font = makeFont(item.fontSize, FONT_WEIGHT_REGULAR, screen.font, false);
+      content.addSubview(makeLabel(item.text, rect, font, hexColor(screen.text, 0.7), true));
+    } else if (item.kind === "countdown") {
+      font = makeFont(item.fontSize, FONT_WEIGHT_LIGHT, screen.font, true);
+      var countdown = makeLabel(formatClock(duration), rect, font, hexColor(screen.text, 1), false);
+      content.addSubview(countdown);
+      countdowns.push(countdown);
+    } else if (item.kind === "bar") {
+      addProgressBar(content, rect);
+    } else if (item.kind === "ring") {
+      addProgressRing(content, rect);
+    } else if (item.kind === "buttons") {
+      addButtons(content, w / 2, y, item.height);
+    }
+  }
+
   var screens = $.NSScreen.screens;
   var screenCount = screens.count;
 
@@ -182,8 +312,6 @@ function run(argv) {
     var frame = screens.objectAtIndex(i).frame;
     var w = frame.size.width;
     var h = frame.size.height;
-    var cx = w / 2;
-    var cy = h / 2;
 
     var win = WindowClass.alloc.initWithContentRectStyleMaskBackingDefer(
       frame,
@@ -195,65 +323,18 @@ function run(argv) {
     win.setLevel(NS_SCREEN_SAVER_WINDOW_LEVEL);
     win.setOpaque(false);
     win.setHasShadow(false);
-    win.setBackgroundColor(background);
+    win.setAppearance(appearance);
+    win.setBackgroundColor(screen.backgroundEnd ? $.NSColor.clearColor : background);
     win.setCollectionBehavior(NS_COLLECTION_BEHAVIOR);
     win.setFrameDisplay(frame, true);
 
     var content = win.contentView;
-    var textWidth = Math.min(900, w - 80);
-
-    content.addSubview(
-      makeLabel(
-        cfg.title || "Time for a break",
-        $.NSMakeRect(cx - textWidth / 2, cy + 150, textWidth, 50),
-        36,
-        FONT_WEIGHT_SEMIBOLD,
-        0.95,
-      ),
-    );
-
-    if (cfg.message) {
-      content.addSubview(
-        makeLabel(cfg.message, $.NSMakeRect(cx - textWidth / 2, cy + 80, textWidth, 64), 20, FONT_WEIGHT_REGULAR, 0.7, {
-          wrapping: true,
-        }),
-      );
+    if (screen.backgroundEnd) {
+      var gradient = $.NSImageView.alloc.initWithFrame($.NSMakeRect(0, 0, w, h));
+      gradient.setImage(drawGradient(frame.size, background, hexColor(screen.backgroundEnd, screen.opacity)));
+      content.addSubview(gradient);
     }
-
-    var countdown = makeLabel(
-      formatClock(duration),
-      $.NSMakeRect(cx - 300, cy - 70, 600, 150),
-      120,
-      FONT_WEIGHT_LIGHT,
-      1,
-      {
-        monospaced: true,
-      },
-    );
-    content.addSubview(countdown);
-    countdowns.push(countdown);
-
-    var bar = $.NSProgressIndicator.alloc.initWithFrame($.NSMakeRect(cx - 220, cy - 100, 440, 20));
-    bar.setIndeterminate(false);
-    bar.setMinValue(0);
-    bar.setMaxValue(duration);
-    bar.setDoubleValue(0);
-    content.addSubview(bar);
-    progressBars.push(bar);
-
-    var buttons = [];
-    if (cfg.snoozeLabel) buttons.push([cfg.snoozeLabel, "snooze:"]);
-    if (cfg.skipLabel) buttons.push([cfg.skipLabel, "skip:"]);
-    var buttonWidth = 200;
-    var gap = 20;
-    var totalWidth = buttons.length * buttonWidth + Math.max(0, buttons.length - 1) * gap;
-    for (var b = 0; b < buttons.length; b++) {
-      var button = $.NSButton.buttonWithTitleTargetAction(buttons[b][0], controller, buttons[b][1]);
-      button.setBezelStyle(NS_BEZEL_STYLE_ROUNDED);
-      button.setFont($.NSFont.systemFontOfSizeWeight(15, FONT_WEIGHT_REGULAR));
-      button.setFrame($.NSMakeRect(cx - totalWidth / 2 + b * (buttonWidth + gap), cy - 170, buttonWidth, 36));
-      content.addSubview(button);
-    }
+    for (var n = 0; n < screen.items.length; n++) addItem(content, screen.items[n], w, h);
 
     windows.push(win);
   }
