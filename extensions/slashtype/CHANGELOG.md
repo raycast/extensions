@@ -1,6 +1,6 @@
 # Slashtype Changelog
 
-## [Windows Support] - {PR_MERGE_DATE}
+## [Windows Support] - 2026-12-24
 
 - Add Raycast for Windows support alongside macOS, with cross-platform keyboard shortcuts and platform-aware download links for Slashtype for Mac and Slashtype for Windows.
 
