@@ -42,7 +42,13 @@ const CURRENCIES = [
   "PLN",
   "SEK",
 ];
-const DAY = 24 * 60 * 60 * 1000;
+
+// Calendar days, not 24-hour steps: stays right across daylight saving changes.
+function inDays(n: number): Date {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return d;
+}
 
 function Sites({ hotel, search }: { hotel: Hotel; search: Search }) {
   const { apifyToken } = getPreferenceValues<Preferences>();
@@ -218,7 +224,7 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
           }}
         />,
       ),
-    initialValues: { place: props.arguments.place, checkIn: new Date(Date.now() + 14 * DAY), nights: "2", adults: "2" },
+    initialValues: { place: props.arguments.place, checkIn: inDays(14), nights: "2", adults: "2" },
     validation: {
       place: (v) => (v?.trim() ? undefined : "Type a city or a place"),
       checkIn: FormValidation.Required,

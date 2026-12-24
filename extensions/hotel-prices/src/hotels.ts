@@ -51,14 +51,15 @@ async function run(input: Record<string, unknown>, token: string, signal?: Abort
   if (r.ok) return JSON.parse(text) as Hotel[];
   if (r.status === 401)
     throw new Error("Apify did not accept the API token. Check it in the preferences of this extension.");
-  if (r.status === 402)
-    throw new Error("Your Apify credit is used up. It renews every month, or you can add more in Apify Console.");
   let message = text.slice(0, 200);
   try {
     message = JSON.parse(text).error.message;
   } catch {
     // not JSON: the text itself is shown
   }
+  // 402 is not only used-up credit: Apify also returns it for plan limits (memory, concurrent runs)
+  // and locked datasets, so its own message is shown.
+  if (r.status === 402) throw new Error(`Apify could not run the search (HTTP 402): ${message}`);
   throw new Error(`Apify HTTP ${r.status}: ${message}`);
 }
 

@@ -8,9 +8,11 @@ Search hotels for your dates in Raycast and compare what every booking site asks
 
 Prices are the ones Google Hotels shows. This extension is not made by Google.
 
-## Setup (requires a free Apify account)
+**Paid service:** searches run through the Apify Actor [Google Hotels Scraper](https://apify.com/clearcaption/google-hotels-scraper), which charges per result ($2.53 per 1,000 hotels with a price on the Apify Free plan). The cost is paid from your Apify credit. The free plan's $5 monthly credit covers a limited number of searches (about 200 searches for 10 hotels); after that you need a paid Apify plan or extra usage. See the [Actor pricing](https://apify.com/clearcaption/google-hotels-scraper) and [Apify pricing](https://apify.com/pricing).
 
-1. Create a free Apify account: https://console.apify.com/sign-up (the free plan includes $5 of credit every month).
+## Setup (requires an Apify account)
+
+1. Create an Apify account: https://console.apify.com/sign-up (the free plan includes $5 of credit every month).
 2. Copy your API token from https://console.apify.com/settings/integrations and paste it into the extension preferences.
 
 ## What it costs
