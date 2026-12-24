@@ -106,6 +106,7 @@ function History({ initialSearch = "" }: { initialSearch?: string }) {
                   />
                   <Action.OpenInBrowser
                     title="Open in YouTube"
+                    icon={Icon.Video}
                     url={videoUrl(id)}
                     shortcut={Keyboard.Shortcut.Common.Open}
                   />
@@ -226,19 +227,22 @@ function Transcript({ id, pushed = false }: { id: string; pushed?: boolean }) {
           )}
           {segments && (
             <ActionPanel.Section>
-              <Action.CopyToClipboard title="Copy Transcript" content={text} />
+              <Action.CopyToClipboard title="Copy Transcript" icon={Icon.Clipboard} content={text} />
               <Action.Paste
                 title="Paste Transcript"
+                icon={Icon.TextCursor}
                 content={text}
                 shortcut={{ modifiers: ["cmd", "shift"], key: "v" }}
               />
               <Action.CopyToClipboard
                 title="Copy with Timestamps"
+                icon={Icon.Clipboard}
                 content={toTimestampedText(segments)}
                 shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
               />
               <Action.CopyToClipboard
                 title="Copy as SRT"
+                icon={Icon.Clipboard}
                 content={toSrt(segments)}
                 shortcut={Keyboard.Shortcut.Common.Duplicate}
               />
@@ -277,7 +281,12 @@ function Transcript({ id, pushed = false }: { id: string; pushed?: boolean }) {
                 ))}
               </ActionPanel.Submenu>
             )}
-            <Action.OpenInBrowser title="Open in YouTube" url={url} shortcut={Keyboard.Shortcut.Common.Open} />
+            <Action.OpenInBrowser
+              title="Open in YouTube"
+              icon={Icon.Video}
+              url={url}
+              shortcut={Keyboard.Shortcut.Common.Open}
+            />
             <Action.Push
               title="Show History"
               icon={Icon.List}
