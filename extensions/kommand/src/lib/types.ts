@@ -9,6 +9,10 @@
 export interface ShortcutStep {
   /** Key code (undefined for modifier-only steps like ⇧⇧) */
   keyCode?: number;
+  mouse?: {
+    button: "left" | "middle" | "right" | "button4" | "button5";
+    action: "click" | "doubleClick" | "drag";
+  };
   /** NSEvent.ModifierFlags rawValue */
   modifierFlags: number;
 }
@@ -30,7 +34,7 @@ export interface ShortcutRow {
   title: string;
   isFavorite: number; // SQLite boolean: 0 or 1
   isGlobal: number; // SQLite boolean: 0 or 1
-  sequenceData: Buffer | null;
+  sequenceData: Buffer | string | null;
   legacyKeyCode: number;
   legacyModifierFlags: number;
   categoryName: string;

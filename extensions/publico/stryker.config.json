@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "vitest",
+  "coverageAnalysis": "perTest",
+  "reporters": ["clear-text", "progress", "html"],
+  "mutate": [
+    "src/api/client.ts",
+    "src/utils/**/*.ts",
+    "src/preferences.ts",
+    "src/constants.ts",
+    "src/sections.ts",
+    "src/widgetFeeds.ts",
+    "src/widgetActions.ts"
+  ],
+  "thresholds": {
+    "high": 80,
+    "low": 60
+  }
+}

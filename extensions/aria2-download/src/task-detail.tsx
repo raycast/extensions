@@ -80,6 +80,10 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function escapeMarkdown(value: string): string {
+  return value.replace(/[\\`*_{}[\]()#+\-.!|>]/g, "\\$&");
+}
+
 function useTaskStatus(
   gid: string,
   refreshSeconds: number,
@@ -225,7 +229,11 @@ function taskActions(
         <Action
           title="Open Download Folder"
           icon={Icon.Folder}
-          onAction={() => open(task.dir)}
+          onAction={() =>
+            void open(task.dir).catch((error) =>
+              showFailureToast(error, { title: "Could not open folder" }),
+            )
+          }
         />
       )}
       {uri && <Action.CopyToClipboard title="Copy Source URL" content={uri} />}
@@ -339,7 +347,7 @@ function TaskMetadataDetail({ gid }: { gid: string }) {
       isLoading={isLoading}
       navigationTitle={getTaskName(task)}
       markdown={[
-        `# ${getTaskName(task)}`,
+        `# ${escapeMarkdown(getTaskName(task))}`,
         "",
         isMetadataTask(task)
           ? `Waiting for metadata · ${task.connections || "0"} peers`
@@ -349,7 +357,7 @@ function TaskMetadataDetail({ gid }: { gid: string }) {
               task.downloadSpeed,
             )}`,
         "",
-        getTaskError(task) ? `> ${getTaskError(task)}` : "",
+        getTaskError(task) ? `> ${escapeMarkdown(getTaskError(task))}` : "",
       ]
         .filter(Boolean)
         .join("\n")}
@@ -391,7 +399,7 @@ function MosaicDetail({
         isLoading={false}
         navigationTitle={getTaskName(task)}
         markdown={[
-          `# ${getTaskName(task)}`,
+          `# ${escapeMarkdown(getTaskName(task))}`,
           "",
           task.status === "complete"
             ? "Completed."
@@ -454,7 +462,7 @@ function MosaicDetail({
           actions={taskActions(
             task,
             refresh,
-            undefined,
+            pop,
             () => push(<TaskMetadataDetail gid={task.gid} />),
             chunkViz,
             onToggleChunkView,
@@ -494,10 +502,13 @@ export default function TaskDetail({ gid }: TaskDetailProps) {
     [bitfield, numPieces, columns],
   );
 
+  const taskGid = task?.gid;
+  const appearance = environment.appearance;
   useEffect(() => {
-    if (!task || chunkViz === "mosaic" || !grid) {
+    if (!taskGid || chunkViz === "mosaic" || !grid) {
       setHeatmapPath(null);
       setHeatmapError(false);
+      lastHash.current = null;
       return;
     }
     if (numPieces > MAX_RENDERABLE_PIECES) {
@@ -505,13 +516,13 @@ export default function TaskDetail({ gid }: TaskDetailProps) {
       setHeatmapError(true);
       return;
     }
-    const hash = hashBitfield(task.bitfield, grid);
-    if (lastHash.current === hash && heatmapPath) return;
-    lastHash.current = hash;
+    const hash = hashBitfield(bitfield, grid, appearance);
+    if (lastHash.current === hash) return;
     let cancelled = false;
-    void writeHeatmapFile(task.gid, grid, hash, environment.appearance)
+    void writeHeatmapFile(taskGid, grid, hash, appearance)
       .then((file) => {
         if (!cancelled) {
+          lastHash.current = hash;
           setHeatmapPath(file.filePath);
           setHeatmapError(false);
         }
@@ -525,7 +536,7 @@ export default function TaskDetail({ gid }: TaskDetailProps) {
     return () => {
       cancelled = true;
     };
-  }, [task, grid, heatmapPath, numPieces, chunkViz]);
+  }, [taskGid, bitfield, grid, numPieces, chunkViz, appearance]);
 
   if (chunkViz === "mosaic" && task) {
     return (
@@ -577,13 +588,13 @@ export default function TaskDetail({ gid }: TaskDetailProps) {
               file.completedLength,
               file.length,
             );
-            return `- ${file.path || "(unnamed)"} · ${fileProgress.toFixed(0)}%`;
+            return `- ${escapeMarkdown(file.path || "(unnamed)")} · ${fileProgress.toFixed(0)}%`;
           })
           .join("\n")
       : "";
 
   const markdown = [
-    `# ${getTaskName(task)}`,
+    `# ${escapeMarkdown(getTaskName(task))}`,
     "",
     isMetadataTask(task)
       ? `Waiting for metadata · ${task.connections || "0"} peers`
@@ -603,7 +614,7 @@ export default function TaskDetail({ gid }: TaskDetailProps) {
             ? "Waiting for aria2 piece information…"
             : "No chunk information yet. This is normal before the download starts.",
     "",
-    errorText ? `> ${errorText}` : "",
+    errorText ? `> ${escapeMarkdown(errorText)}` : "",
     fileLines ? `### Files\n\n${fileLines}` : "",
   ]
     .filter((line) => line !== undefined)

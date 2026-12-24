@@ -362,12 +362,12 @@ describe("UsageLimitDataSchema extra_usage.decimal_places", () => {
       },
     });
 
-  it.each([-1, 2.5, 21])("drops %p so the default applies", (value) => {
+  it.each([-1, 2.5, 5, 21])("drops %p so the default applies", (value) => {
     expect(parse(value).extra_usage?.decimal_places).toBeNull();
     expect(getLimitRows(parse(value))[0].detail).toBe("$300.72 of $1,500.00");
   });
 
-  it.each([0, 2, 20])("keeps %p", (value) => {
+  it.each([0, 2, 4])("keeps %p", (value) => {
     expect(parse(value).extra_usage?.decimal_places).toBe(value);
   });
 });

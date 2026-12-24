@@ -117,6 +117,21 @@ test("GIPHY GIFs and Clips keep their provider names", async () => {
   );
 });
 
+test("GIPHY Clips preview the 200 px rendition and keep the original for copying", async () => {
+  const clip = giphyFixture("video", "clip");
+  clip.images.fixed_width = { ...clip.images.original, url: "https://media.giphy.com/media/clip/200w.gif" };
+  const bare = giphyFixture("video", "bare");
+  const { stub } = withFetch(() => ({ data: [clip, bare] }));
+  const { default: giphy } = load("models/giphy", { "@raycast/api": raycastApi(), "lib/fetchProviderJson": stub });
+
+  const [withRendition, without] = (await (await giphy("videos")).search("otter")).results;
+
+  assert.equal(withRendition.small_preview_gif_url, "https://media.giphy.com/media/clip/200w.gif");
+  assert.equal(withRendition.large_preview_gif_url, "https://media.giphy.com/media/clip/200w.gif");
+  assert.equal(withRendition.gif_url, "https://media.giphy.com/media/clip/giphy.gif");
+  assert.equal(without.small_preview_gif_url, "https://media.giphy.com/media/bare/giphy.gif");
+});
+
 test("sticker page URLs resolve to the GIPHY Stickers service", () => {
   const { getServiceFromUrl } = load("lib/getServiceFromUrl");
   const gif = (url) => ({ url, download_url: "" });

@@ -1,40 +1,67 @@
-import { callTool, CorsairError, NeedsRepoError } from "./mcp";
+import { basename } from "node:path";
+import { openAsBlob, statSync } from "node:fs";
+
+import { callTool, CorsairError } from "./mcp";
 
 export const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 // ---- search ----
 
+/** One result. Corsair names the app and the kind of record only inside `open.id` (`gmail:messages:123`). */
 export type SearchHit = {
-  pointer: { plugin: string; entityType: string; entityId: string };
+  id: string;
+  app: string;
+  kind: string;
   title?: string;
-  occurredAt?: string;
   what?: string;
   who?: { from?: string; to?: string[] };
+  where?: string;
+  state?: string;
   when?: { at?: string };
-  excerpt?: { text?: string };
-  open?: { id: string; url?: string };
-  relevance?: number;
-  why?: { by?: string; strength?: "strong" | "possible" | string };
-  thread?: { key?: string; count?: number; latest?: { who?: string; at?: string } };
+  /** The record's own words, or a summary of it. */
+  text: string;
+  possible: boolean;
+  thread?: { count?: number; latest?: { who?: string; at?: string } };
   account?: { email?: string; name?: string };
-  summary?: string;
 };
 
-export type CoverageApp = {
-  app: string;
-  source?: string;
-  syncedAt?: string;
-  note?: string;
-  failed?: boolean;
+type RawHit = Omit<SearchHit, "id" | "app" | "kind" | "text" | "possible"> & {
+  open?: { id?: string };
+  answer?: string;
+  text?: string;
+  summary?: string;
+  strength?: string;
+};
+
+type RawReply = {
+  hits?: RawHit[];
+  near_misses?: RawHit[];
+  coverage?: { apps?: { app: string; note?: string; failed?: boolean }[] };
 };
 
 export type SearchReply = {
-  query?: string;
-  hits?: SearchHit[];
-  near_misses?: SearchHit[];
-  coverage?: { apps?: CoverageApp[]; notConnected?: string[]; answerable?: boolean };
-  live_failed?: { app: string; reason: string; code?: string; skipped?: boolean }[];
+  hits: SearchHit[];
+  nearMisses: SearchHit[];
+  /** Apps whose live read failed, with Corsair's reason. */
+  failed: { app: string; reason: string }[];
 };
+
+/** A result with no id can't be opened or named, so it is left out. */
+export function toHit(raw: RawHit): SearchHit | undefined {
+  const { open, answer, text, summary, strength, ...rest } = raw;
+  if (!open?.id) return undefined;
+  const [app = "", kind = ""] = open.id.split(":");
+  return {
+    ...rest,
+    id: open.id,
+    app,
+    kind,
+    text: answer || text || summary || "",
+    possible: strength === "possible",
+  };
+}
+
+const toHits = (raw: RawHit[] | undefined) => (raw ?? []).flatMap((h) => toHit(h) ?? []);
 
 export type FullRecord = {
   id: string;
@@ -57,9 +84,9 @@ export type SearchOptions = {
   limit?: number;
 };
 
-export function search({ query, sort, apps, limit }: SearchOptions) {
+export async function search({ query, sort, apps, limit }: SearchOptions): Promise<SearchReply> {
   const recent = sort === "recent" || !query.trim();
-  return callTool<SearchReply>(
+  const reply = await callTool<RawReply>(
     "search",
     {
       ...(query.trim() ? { query: query.trim() } : {}),
@@ -70,6 +97,11 @@ export function search({ query, sort, apps, limit }: SearchOptions) {
     },
     query.trim() ? "search from Raycast" : "recent activity in Raycast",
   );
+  return {
+    hits: toHits(reply.hits),
+    nearMisses: toHits(reply.near_misses),
+    failed: (reply.coverage?.apps ?? []).flatMap((a) => (a.failed ? [{ app: a.app, reason: a.note ?? "" }] : [])),
+  };
 }
 
 export async function openRecord(id: string, page?: number): Promise<FullRecord | undefined> {
@@ -78,75 +110,24 @@ export async function openRecord(id: string, page?: number): Promise<FullRecord 
     { ids: [id], ...(page ? { page } : {}), timeZone: timeZone() },
     "open a record in Raycast",
   );
-  return reply.records?.[0] ?? reply.record;
+  const record = reply.records?.[0] ?? reply.record;
+  return record && { ...record, url: record.url ?? linkIn(record.fields) ?? gmailLink(record.id) };
 }
 
-// ---- items ----
-
-export type ItemChild = {
-  id: string;
-  app: string;
-  title?: string;
-  line?: string;
-  url?: string;
-  state?: string | null;
-  done?: boolean;
-  entityType?: string;
-  entityId?: string;
-  quote?: string | null;
-  at?: string | null;
+/** Gmail gives no link, but opens a message by its id. */
+const gmailLink = (id: string) => {
+  const message = id.match(/^gmail:messages:([0-9a-f]+)$/)?.[1];
+  return message && `https://mail.google.com/mail/#all/${message}`;
 };
 
-export type Item = {
-  id: string;
-  title: string | null;
-  unread?: boolean;
-  kind?: string;
-  queuedFor?: string | null;
-  latestAt?: string;
-  done?: boolean;
-  needsYou?: boolean;
-  createdAt?: string;
-  updatedAt?: string;
-  apps?: string[];
-  claimedBy?: string | null;
-  resultUrl?: string | null;
-  children?: ItemChild[];
-  context?: { at?: string; source?: string; text: string }[];
-  status?: { kind?: string; who?: string; at?: string; text?: string } | null;
-};
+// A record's web page is one of its fields, under the name its app gives it.
+const LINK_FIELD = /^(url|permalink|link|html_?url|html_?link|web_?url|web_?link|webViewLink)$/i;
 
-// Without a connected repo these tools refuse in their own words; the person needs the one thing that fixes it.
-const NO_REPO = /no such open-source plugin|live in the person's repo/i;
-
-async function callRepoTool<T>(name: string, args: Record<string, unknown>, turn: string): Promise<T> {
-  try {
-    return await callTool<T>(name, args, turn);
-  } catch (err) {
-    if (err instanceof CorsairError && NO_REPO.test(err.message)) throw new NeedsRepoError();
-    throw err;
-  }
-}
-
-export const listItems = async () =>
-  (await callRepoTool<{ items: Item[] }>("my_items", {}, "my items in Raycast")).items;
-
-export const createItem = (title: string, records?: string[]) =>
-  callRepoTool<{ id: string; title: string | null }>(
-    "create_item",
-    { title, ...(records?.length ? { records } : {}) },
-    "add an item from Raycast",
+export function linkIn(fields: Record<string, unknown> | undefined): string | undefined {
+  const link = Object.entries(fields ?? {}).find(
+    ([key, value]) => LINK_FIELD.test(key) && typeof value === "string" && /^https?:\/\//.test(value),
   );
-
-// Corsair closes an item on a "done" report only from the agent holding its claim, so Raycast claims it first.
-// An item another agent is working on refuses the claim, and that refusal is what the person sees.
-export async function completeItem(id: string) {
-  await callRepoTool<{ id: string }>("claim_item", { id, agent: "raycast" }, "complete an item in Raycast");
-  return callTool<{ id: string }>(
-    "report_result",
-    { id, agent: "raycast", status: "done" },
-    "complete an item in Raycast",
-  );
+  return link?.[1] as string | undefined;
 }
 
 // ---- apps ----
@@ -200,124 +181,42 @@ export const listOperations = (integration: string, search?: string) =>
     "browse what an app can do in Raycast",
   );
 
-// ---- routines ----
-
-/** A routine as view_routines lists it: an event trigger, a schedule, or a build still in progress. */
-export type Routine = {
-  id: string;
-  kind?: "pending_build" | "schedule" | string;
-  object?: string;
-  workflow?: string;
-  workflow_id?: string;
-  workflow_name?: string;
-  condition?: { integration?: string; event?: string; equals?: Record<string, unknown>; judge?: unknown } | null;
-  schedule?: string;
-  timezone?: string;
-  at?: string;
-  next_run_at?: string | null;
-  status?: string;
-  suspended_reason?: string | null;
-  created?: string;
-  delivery?: string;
-  // Builds:
-  prompt?: string;
-  question?: string;
-  needs?: string[];
-  error?: string;
-  result?: string;
-};
-
-export type RoutineRun = {
-  id: string;
-  status?: string;
-  createdAt?: string;
-  triggerType?: string;
-  error?: string;
-};
-
-export const listRoutines = async () =>
-  (await callTool<{ routines?: Routine[] }>("view_routines", {}, "routines in Raycast")).routines ?? [];
-
-export const routineRuns = async (routine: string) =>
-  (await callTool<{ runs?: RoutineRun[] }>("view_routines", { routine, runs: 15 }, "routine runs in Raycast")).runs ??
-  [];
-
-export const runDetail = async (run: string) =>
-  (await callTool<{ run?: Record<string, unknown> }>("view_routines", { run }, "a routine run in Raycast")).run;
-
-export type RoutineReply = {
-  status?: string;
-  trigger?: string;
-  workflow?: string;
-  job?: string;
-  message?: string;
-  question?: string;
-  [key: string]: unknown;
-};
-
-export const createRoutine = (intent: string) =>
-  callRepoTool<RoutineReply>(
-    "update_routine",
-    { intent: `${intent.trim()} (My time zone is ${timeZone()}.)` },
-    "create a routine from Raycast",
-  );
-
-export const answerRoutine = (routine: string, answer: string) =>
-  callTool<RoutineReply>("update_routine", { routine, answer }, "answer a routine question in Raycast");
-
-export const changeRoutine = (routine: string, action: "pause" | "resume" | "remove") =>
-  callTool<RoutineReply>("update_routine", { routine, action }, `${action} a routine from Raycast`);
-
-// ---- memories ----
-
-export type Memory = { id: string; name: string; text: string; updated_at?: string };
-
-export const searchMemories = async (query?: string) =>
-  (
-    await callTool<{ memories: Memory[] }>(
-      "memory_search",
-      query?.trim() ? { query: query.trim() } : {},
-      "memories in Raycast",
-    )
-  ).memories;
-
-export const createMemory = (text: string, name?: string) =>
-  callTool<Memory>("memory_create", { text, ...(name ? { name } : {}) }, "save a memory from Raycast");
-
-export const updateMemory = (id: string, text: string) =>
-  callTool<Memory>("memory_update", { id, text }, "edit a memory in Raycast");
-
-export const deleteMemory = (id: string) =>
-  callTool<{ id: string; deleted: boolean }>("memory_delete", { id }, "delete a memory in Raycast");
-
 // ---- files ----
 
-/** Where an upload landed: in the person's repo when they have one (`path`), in Corsair Files otherwise (`id`). */
-export type SavedFile = { name: string; id?: string; path?: string };
+export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
-// upload_file with no file returns a short-lived link that takes a multipart POST of any size,
-// so files go straight from disk to Corsair instead of through a tool call.
-export async function uploadFiles(paths: string[], folder?: string): Promise<SavedFile[]> {
-  const { url } = await callTool<{ url?: string }>(
-    "upload_file",
-    folder ? { folder } : {},
-    "upload files from Raycast",
-  );
-  if (!url) throw new Error("Corsair didn't return an upload link.");
-  const { openAsBlob } = await import("node:fs");
-  const { basename } = await import("node:path");
+/** A file Corsair took. It holds it for a day under `fileId`; a link with a Corsair repo keeps it there, at `path`. */
+export type UploadedFile = { name: string; fileId?: string; path?: string; expiresAt?: string };
+
+type UploadReply = {
+  files?: { name: string; fileId: string; expiresAt?: string | null }[];
+  repo?: { name: string; path: string }[];
+  error?: { message?: string };
+};
+
+/** A link that takes files straight from disk for ten minutes, so their bytes stay out of the tool call. */
+export async function uploadLink(): Promise<string> {
+  const { url } = await callTool<{ url?: string }>("upload_file", {}, "upload files from Raycast");
+  if (!url) throw new CorsairError("Corsair didn't return an upload link. Try again in a moment.");
+  return url;
+}
+
+/** Sends one file. One at a time, because Corsair caps a whole request at about the size of one large file. */
+export async function uploadFile(url: string, path: string): Promise<UploadedFile> {
+  const name = basename(path);
+  if (statSync(path).size > MAX_FILE_BYTES) {
+    throw new CorsairError(`${name} is over ${MAX_FILE_BYTES / (1024 * 1024)} MB, the most Corsair takes.`);
+  }
   const form = new FormData();
-  for (const path of paths) form.append("file", await openAsBlob(path), basename(path));
+  form.append("file", await openAsBlob(path), name);
   const res = await fetch(url, { method: "POST", headers: { accept: "application/json" }, body: form });
-  const body = (await res.json().catch(() => ({}))) as {
-    files?: { id: string; name: string }[];
-    repo?: { name: string; path: string }[];
-    error?: string;
-    message?: string;
-  };
-  if (!res.ok || !body.files) throw new Error(body.message ?? body.error ?? `Upload failed (${res.status}).`);
-  return [
-    ...(body.repo ?? []).map(({ name, path }) => ({ name, path })),
-    ...body.files.map(({ name, id }) => ({ name, id })),
-  ];
+  const body = (await res.json().catch(() => ({}))) as UploadReply;
+  const held = body.files?.[0];
+  const kept = body.repo?.[0];
+  if (!res.ok || !(held || kept)) {
+    throw new CorsairError(body.error?.message ?? `Corsair didn't take ${name} (${res.status}).`);
+  }
+  return kept
+    ? { name: kept.name, path: kept.path }
+    : { name: held!.name, fileId: held!.fileId, expiresAt: held!.expiresAt ?? undefined };
 }

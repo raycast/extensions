@@ -16,7 +16,7 @@ interface EntityRegistryEntry {
   hidden_by?: string | null;
 }
 
-class EntityRegistry {
+export class EntityRegistry {
   constructor(private readonly entries: EntityRegistryEntry[] | null | undefined) {}
 
   isUserVisible(entity_id: string): boolean {
@@ -33,7 +33,7 @@ class EntityRegistry {
   }
 }
 
-async function getEntityRegistryEntries(con: Connection): Promise<EntityRegistryEntry[]> {
+export async function getEntityRegistryEntries(con: Connection): Promise<EntityRegistryEntry[]> {
   console.log("fetch entity registry");
   const entries: EntityRegistryEntry[] | null | undefined = await con.sendMessagePromise({
     type: "config/entity_registry/list",

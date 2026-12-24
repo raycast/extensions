@@ -1,25 +1,38 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import { ApplicationActions } from "./application-actions";
 import { AppWindowsView, AXWindowsView } from "./app-windows";
 import { getAppRow, type AppRowData, type AppRowTarget } from "./app-row";
+import type { AppWindowEvidence } from "./app-window-evidence";
 import { BrowserWindowsView } from "./browser-windows";
+import { SearchIntegrationAction } from "./search-integration";
 import { FirefoxIntegrationAction } from "./firefox-integration";
 import { remainingSearch } from "./helpers/search";
-import { RemoveBrowserIntegrationsAction } from "./manage-zen-integration";
+import { ManageBrowserIntegrationsAction } from "./manage-zen-integration";
 import { RefreshWindowsAction, type WindowActions } from "./window-actions";
 import type { AppGroup } from "./windows";
 
 interface PrimaryActionProps {
   app: AppGroup;
   target: AppRowTarget;
+  data: AppRowData;
   actions: WindowActions;
   searchText: string;
 }
 
-function AppPrimaryAction({ app, target, actions, searchText }: PrimaryActionProps) {
+export function AppTargetAction({ app, target, data, actions, searchText }: PrimaryActionProps) {
+  const carriedSearch = searchText
+    ? remainingSearch(searchText, [app.name, ...app.windows.map((window) => window.app)])
+    : "";
   switch (target.kind) {
     case "application":
       return <Action icon={Icon.AppWindow} title={target.title} onAction={() => actions.activateApp(app)} />;
-    case "browser":
+    case "browser": {
+      const preview =
+        target.snapshot.browser.engine === "search" && !target.snapshot.windows
+          ? data.searchPreview?.filter((cached) =>
+              app.windows.some((win) => win.pid === cached.pid && String(win.id) === cached.id),
+            )
+          : undefined;
       return (
         <Action.Push
           icon={Icon.Globe}
@@ -28,11 +41,16 @@ function AppPrimaryAction({ app, target, actions, searchText }: PrimaryActionPro
             <BrowserWindowsView
               browser={target.snapshot.browser}
               initialSnapshot={target.snapshot}
-              initialSearchText={searchText}
+              initialPreview={preview}
+              searchOwner={
+                target.snapshot.browser.engine === "search" && app.windows.length === 1 ? app.windows[0] : undefined
+              }
+              initialSearchText={carriedSearch}
             />
           }
         />
       );
+    }
     case "ax-window":
       return (
         <Action icon={Icon.AppWindow} title="Focus Window" onAction={() => actions.focusAXWindow(target.window)} />
@@ -44,11 +62,12 @@ function AppPrimaryAction({ app, target, actions, searchText }: PrimaryActionPro
           title="Show Windows"
           target={
             <AXWindowsView
+              revalidateOnMount={data.isFromCache || data.isLoading}
               app={app}
               windows={target.windows}
               onFocus={actions.focusAXWindow}
               onRefresh={actions.refresh}
-              initialSearchText={searchText}
+              initialSearchText={carriedSearch}
             />
           }
         />
@@ -60,10 +79,11 @@ function AppPrimaryAction({ app, target, actions, searchText }: PrimaryActionPro
           title="Show Windows"
           target={
             <AppWindowsView
+              revalidateOnMount={data.isFromCache}
               app={app}
               onFocus={actions.focusWindow}
               onRefresh={actions.refresh}
-              initialSearchText={searchText}
+              initialSearchText={carriedSearch}
             />
           }
         />
@@ -74,18 +94,19 @@ function AppPrimaryAction({ app, target, actions, searchText }: PrimaryActionPro
 export function AppListItem({
   app,
   data,
+  evidence,
   actions,
   searchText,
   actionsEnabled,
 }: {
   app: AppGroup;
   data: AppRowData;
+  evidence?: AppWindowEvidence;
   actions: WindowActions;
   searchText: string;
   actionsEnabled: boolean;
 }) {
-  const row = getAppRow(app, data);
-  const carriedSearch = remainingSearch(searchText, [app.name, ...app.windows.map((window) => window.app)]);
+  const row = getAppRow(app, data, evidence);
   return (
     <List.Item
       id={app.id}
@@ -96,15 +117,19 @@ export function AppListItem({
       actions={
         actionsEnabled ? (
           <ActionPanel>
-            <AppPrimaryAction app={app} target={row.target} actions={actions} searchText={carriedSearch} />
+            <AppTargetAction app={app} target={row.target} data={data} actions={actions} searchText={searchText} />
             <RefreshWindowsAction onRefresh={actions.refresh} />
+            {!data.isFromCache && app.instances?.length ? (
+              <ApplicationActions name={app.name} instances={app.instances} onRefresh={actions.refresh} />
+            ) : null}
             {row.browser?.engine === "firefox" && (
               <FirefoxIntegrationAction
                 browserId={row.browser.id === "zen" ? "zen" : "firefox"}
                 appPath={row.browser.appPath}
               />
             )}
-            <RemoveBrowserIntegrationsAction />
+            {row.browser?.engine === "search" && <SearchIntegrationAction />}
+            <ManageBrowserIntegrationsAction />
           </ActionPanel>
         ) : undefined
       }

@@ -19,6 +19,25 @@ export interface GoalState {
   lastError?: string;
 }
 
+/** What a continuation run picks up: the session it resumes, and the run it continues when there is one. */
+export interface RunLink {
+  sessionId: string;
+  /** The run continued, when the continuation started from a run rather than a saved session. */
+  runId?: string;
+  /** Started by Auto-Continue rather than by the user. */
+  auto: boolean;
+  /** How many automatic continuations in a row this one makes; 0 when the user started it. */
+  attempt: number;
+}
+
+/** Written by the extension in a run's folder when another run continues it. */
+export interface ContinuedMarker {
+  at: string;
+  auto: boolean;
+  /** Missing while the continuation is being started. */
+  runId?: string;
+}
+
 /** Written once by the extension when the run starts. */
 export interface RunMeta {
   version: 1;
@@ -39,6 +58,10 @@ export interface RunMeta {
   /** Guards against pid reuse when checking or stopping the process. */
   identity?: ProcessIdentity;
   supervised: boolean;
+  /** Set when this run continues a stopped run or a saved session. */
+  continues?: RunLink;
+  /** The goal as the continuation found it, shown until the run reports its own. */
+  startGoal?: GoalState;
 }
 
 /** Written by the supervisor (or rebuilt from events.jsonl for an unsupervised run). */
@@ -84,6 +107,13 @@ export interface RunView {
   /** Goal state as reported, or synthesized from the launch while no goal_update has arrived yet. */
   goal: GoalState | null;
   stderrTail: string;
+  /** The run that continues this one, if any. */
+  continuedBy: ContinuedMarker | null;
+  /**
+   * When the run stopped short but its goal was completed afterwards in the same session (resumed in a
+   * terminal, for example): the time the goal completed. The run then reads as complete.
+   */
+  completedLater: Date | null;
   startedAt: Date;
   endedAt: Date | null;
   dir: string;

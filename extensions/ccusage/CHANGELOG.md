@@ -6,6 +6,7 @@
 
 - Usage Limits now shows the monthly usage-credit spend (for example "$346 of $1,500.00") for Enterprise and other credit-billed accounts that have no 5-hour or 7-day window, in the Usage Limits section, the widget, the menu bar and the AI tool. Accounts with windows are unchanged.
 - The Usage Limits widget shows the amount spent inside its ring and uses the Claude logo as its icon.
+- The Usage Limits (Compact) widget shows a credit-billed account's spend as a single `Usage Credits` line.
 
 ### Fixed
 
@@ -18,6 +19,12 @@
 ### Changed
 
 - The extension now lists Windows as a supported platform.
+
+## [Add Usage Limits (Compact) widget] - 2026-12-21
+
+### Added
+
+- Usage Limits (Compact) widget that lists each limit as one line with a pie, the time until reset, and the percent, so even the smallest card shows the 5-hour and 7-day limits together. It follows the Usage Display Mode preference and uses the same yellow and red as the Usage Limits widget. A Click Action setting picks what clicking a row opens: the Claude Usage command (the default), your usage page in the Claude app or on Claude.ai, the Claude app, or a refresh of the limits. While extra usage is turned on, its spend against the monthly limit takes the title row's place as the last line.
 
 ## [Add Usage Limits widget] - 2026-12-11
 

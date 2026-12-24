@@ -72,6 +72,48 @@ func findBrowserPIDs(appName: String, nativeWindows: [NativeWindowInput]) -> [In
   return result
 }
 
+// Both discovery paths check direct candidates first. Probe only the missing
+// IDs, or enumerate the bounded range if the caller has no expected IDs.
+func probeAXWindows(
+  pid: Int32, maxElementId: UInt64, remaining: Set<CGWindowID>, found: inout [CGWindowID: AXUIElement]
+) {
+  guard maxElementId > 0 else { return }
+  let restrictToExpected = !remaining.isEmpty
+  var remaining = remaining
+  var remoteToken = Data(count: 20)
+  remoteToken.withUnsafeMutableBytes { bytes in
+    bytes.storeBytes(of: pid, toByteOffset: 0, as: Int32.self)
+    bytes.storeBytes(of: Int32(0), toByteOffset: 4, as: Int32.self)
+    bytes.storeBytes(of: Int32(0x636f636f), toByteOffset: 8, as: Int32.self)
+  }
+
+  let probeDeadline = ProcessInfo.processInfo.systemUptime + 1.0
+  for elementId: UInt64 in 1...maxElementId {
+    guard ProcessInfo.processInfo.systemUptime < probeDeadline else { break }
+    remoteToken.withUnsafeMutableBytes { bytes in
+      bytes.storeBytes(of: elementId, toByteOffset: 12, as: UInt64.self)
+    }
+    guard let element = _AXUIElementCreateWithRemoteToken(remoteToken as CFData)?.takeRetainedValue() else {
+      continue
+    }
+    let wid = windowId(of: element)
+    guard wid > 0, found[wid] == nil else { continue }
+    if restrictToExpected && !remaining.contains(wid) {
+      continue
+    }
+    guard stringAttr(element, kAXRoleAttribute) == "AXWindow" else {
+      continue
+    }
+    found[wid] = element
+    if restrictToExpected {
+      remaining.remove(wid)
+      if remaining.isEmpty {
+        break
+      }
+    }
+  }
+}
+
 func discoverAXWindows(
   pid: Int32,
   expectedWindowIds: Set<CGWindowID>,
@@ -95,7 +137,8 @@ func discoverAXWindows(
     }
   }
 
-  if !expectedWindowIds.isEmpty && expectedWindowIds.isSubset(of: Set(found.keys)) {
+  var remaining = expectedWindowIds.subtracting(found.keys)
+  if !expectedWindowIds.isEmpty && remaining.isEmpty {
     return found
   }
 
@@ -106,40 +149,60 @@ func discoverAXWindows(
       guard wid > 0, found[wid] == nil else { continue }
       if stringAttr(win, kAXRoleAttribute) == "AXWindow" {
         found[wid] = win
+        remaining.remove(wid)
       }
     }
   }
 
-  if !expectedWindowIds.isEmpty && expectedWindowIds.isSubset(of: Set(found.keys)) {
+  if !expectedWindowIds.isEmpty && remaining.isEmpty {
     return found
   }
 
-  var remoteToken = Data(count: 20)
-  remoteToken.replaceSubrange(0..<4, with: withUnsafeBytes(of: pid) { Data($0) })
-  remoteToken.replaceSubrange(4..<8, with: withUnsafeBytes(of: Int32(0)) { Data($0) })
-  remoteToken.replaceSubrange(8..<12, with: withUnsafeBytes(of: Int32(0x636f636f)) { Data($0) })
+  probeAXWindows(pid: pid, maxElementId: maxElementId, remaining: remaining, found: &found)
+  return found
+}
 
-  let probeDeadline = ProcessInfo.processInfo.systemUptime + 1.0
-  for elementId: UInt64 in 1...maxElementId {
-    guard ProcessInfo.processInfo.systemUptime < probeDeadline else { break }
-    remoteToken.replaceSubrange(12..<20, with: withUnsafeBytes(of: elementId) { Data($0) })
-    guard let element = _AXUIElementCreateWithRemoteToken(remoteToken as CFData)?.takeRetainedValue() else {
-      continue
-    }
-    let wid = windowId(of: element)
-    guard wid > 0, found[wid] == nil else { continue }
-    if !expectedWindowIds.isEmpty && !expectedWindowIds.contains(wid) {
-      continue
-    }
-    AXUIElementSetMessagingTimeout(element, 0.15)
-    guard stringAttr(element, kAXRoleAttribute) == "AXWindow" else {
-      continue
-    }
-    found[wid] = element
-    if !expectedWindowIds.isEmpty && expectedWindowIds.isSubset(of: Set(found.keys)) {
-      break
+/// Focus commands share their arguments: app name, window ID, tab ID, expected title and an optional PID.
+/// Finds the target window among the browser's live processes before any tab is selected.
+func resolveBrowserFocusTarget(
+  args: [String],
+  domain: String,
+  browser: String,
+  maxElementId: UInt64,
+  enhancedUI: Bool = false,
+  isValidTabId: (String) -> Bool = { _ in true }
+) throws -> (appName: String, windowId: CGWindowID, tabId: String, expectedTitle: String, window: AXUIElement, pid: Int32) {
+  func failure(_ code: Int, _ message: String) -> NSError {
+    NSError(domain: domain, code: code, userInfo: [NSLocalizedDescriptionKey: message])
+  }
+  guard AXIsProcessTrusted() else {
+    throw failure(1, "Accessibility permission is required to switch \(browser) tabs.")
+  }
+  guard args.count >= 4 else { throw failure(2, "Missing arguments for focus command.") }
+
+  let appName = args[0]
+  let tabId = args[2]
+  guard isValidTabId(tabId) else { throw failure(3, "Invalid tab ID.") }
+  guard let rawWindowId = UInt32(args[1]), rawWindowId > 0 else {
+    throw failure(3, "Invalid \(browser) window ID.")
+  }
+  let windowId = CGWindowID(rawWindowId)
+
+  let pids: [Int32]
+  if args.count > 4, let pid = Int32(args[4]), pid > 0 {
+    pids = [pid]
+  } else {
+    pids = findBrowserPIDs(appName: appName, nativeWindows: [])
+  }
+  guard !pids.isEmpty else { throw failure(4, "Browser is not running") }
+
+  for pid in pids {
+    let discovered = discoverAXWindows(
+      pid: pid, expectedWindowIds: [windowId], maxElementId: maxElementId, enhancedUI: enhancedUI
+    )
+    if let window = discovered[windowId] {
+      return (appName, windowId, tabId, args[3], window, pid)
     }
   }
-
-  return found
+  throw failure(5, "Browser window no longer exists")
 }

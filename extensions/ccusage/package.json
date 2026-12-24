@@ -19,6 +19,7 @@
     "zeev",
     "Astatine-213",
     "erics118",
+    "dimik",
     "owendavidprice"
   ],
   "license": "MIT",
@@ -322,6 +323,44 @@
       "interval": "5m"
     },
     {
+      "name": "usage-limits-compact",
+      "title": "Usage Limits (Compact)",
+      "description": "Show Claude's 5-hour and 7-day limits as one line each, so even the smallest card shows both",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "rowAction",
+          "type": "dropdown",
+          "required": false,
+          "title": "Click Action",
+          "description": "What clicking a row of the widget opens",
+          "default": "command",
+          "data": [
+            {
+              "title": "Claude Usage Command",
+              "value": "command"
+            },
+            {
+              "title": "Usage in the Claude App",
+              "value": "app"
+            },
+            {
+              "title": "Usage on Claude.ai",
+              "value": "web"
+            },
+            {
+              "title": "Claude App",
+              "value": "claude"
+            },
+            {
+              "title": "Refresh",
+              "value": "refresh"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "token-usage",
       "title": "Token Usage",
       "description": "Graph Claude Code tokens and cost over a chosen time period",
@@ -335,10 +374,22 @@
           "description": "How many days the charts cover",
           "default": "7",
           "data": [
-            { "title": "7 Days", "value": "7" },
-            { "title": "14 Days", "value": "14" },
-            { "title": "30 Days", "value": "30" },
-            { "title": "90 Days", "value": "90" }
+            {
+              "title": "7 Days",
+              "value": "7"
+            },
+            {
+              "title": "14 Days",
+              "value": "14"
+            },
+            {
+              "title": "30 Days",
+              "value": "30"
+            },
+            {
+              "title": "90 Days",
+              "value": "90"
+            }
           ]
         }
       ]

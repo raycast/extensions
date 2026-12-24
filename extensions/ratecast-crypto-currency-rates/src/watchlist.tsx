@@ -45,6 +45,7 @@ import {
   loadQuoteCurrency,
   loadWatchlist,
   resetWatchlist,
+  sameWatchlistAsset,
   saveCryptoProvider,
   saveFiatProvider,
   saveQuoteCurrency,
@@ -146,7 +147,10 @@ export default function ManageWatchlistCommand() {
     return () => clearTimeout(timer);
   }, [searchText]);
 
-  const watchlistIds = useMemo(() => new Set(watchlist.map((item) => item.id)), [watchlist]);
+  const inWatchlist = useMemo(
+    () => (asset: WatchlistAsset) => watchlist.some((item) => sameWatchlistAsset(item, asset)),
+    [watchlist],
+  );
   const watchlistKey = useMemo(() => watchlist.map((item) => item.id).join(","), [watchlist]);
 
   const {
@@ -193,10 +197,10 @@ export default function ManageWatchlistCommand() {
   const cryptoResults = useMemo(() => {
     if (filter === "fiat") return [];
     if (!debouncedQuery) {
-      return POPULAR_CRYPTOS.filter((coin) => !watchlistIds.has(coin.id));
+      return POPULAR_CRYPTOS.filter((coin) => !inWatchlist(coin));
     }
     return remoteCryptos ?? [];
-  }, [filter, debouncedQuery, remoteCryptos, watchlistIds]);
+  }, [filter, debouncedQuery, remoteCryptos, inWatchlist]);
 
   const fiatPickerCurrencies = useMemo(
     () => FIAT_CURRENCIES.map((currency): ConversionCurrency => ({ ...currency, kind: "fiat" })),
@@ -250,7 +254,7 @@ export default function ManageWatchlistCommand() {
   }
 
   async function addAsset(asset: WatchlistAsset) {
-    if (watchlistIds.has(asset.id)) {
+    if (inWatchlist(asset)) {
       await showToast({ style: Toast.Style.Animated, title: `${assetLabel(asset)} is already in your watchlist` });
       return;
     }
@@ -267,7 +271,7 @@ export default function ManageWatchlistCommand() {
 
   async function removeAsset(asset: WatchlistAsset) {
     await persistWatchlist(
-      watchlist.filter((item) => item.id !== asset.id),
+      watchlist.filter((item) => !sameWatchlistAsset(item, asset)),
       `Removed ${assetLabel(asset)}`,
     );
   }
@@ -543,7 +547,7 @@ export default function ManageWatchlistCommand() {
           }
         >
           {cryptoResults.map((coin) => {
-            const added = watchlistIds.has(coin.id);
+            const added = inWatchlist(coin);
             return (
               <List.Item
                 key={coin.id}
@@ -581,9 +585,9 @@ export default function ManageWatchlistCommand() {
       {filter !== "crypto" && (
         <List.Section title={isSearching ? "Fiat Currency Pairs" : "Popular Fiat Currencies"}>
           {fiatResults
-            .filter((pair) => isSearching || !watchlistIds.has(pair.id))
+            .filter((pair) => isSearching || !inWatchlist(pair))
             .map((pair) => {
-              const added = watchlistIds.has(pair.id);
+              const added = inWatchlist(pair);
               return (
                 <List.Item
                   key={pair.id}

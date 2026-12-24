@@ -1,5 +1,14 @@
 # Kill Process Changelog
 
+## [macOS Physical Footprint and Responsibility Grouping] - 2026-12-20
+
+- Report macOS physical memory footprint (`ri_phys_footprint`) via native Swift `proc_pid_rusage` (with fallback to `ps rss` for protected system processes)
+- Group external helper processes and multi-process binaries under their responsible owner via macOS `responsibility_get_pid_responsible_for_pid`
+
+## [Widgets] - 2026-12-13
+
+- Add Top CPU Processes, Top Memory Processes Root Search widgets.
+
 ## [Crash Fix and Windows Improvements] - 2026-12-03
 
 - Fixed the command ending in "Something went wrong" (`Request timeout after 5000ms`) when Raycast answers a render late, which happens on a busy machine or while the Raycast window is hidden: a late answer no longer ends the command, the list simply updates on the next refresh

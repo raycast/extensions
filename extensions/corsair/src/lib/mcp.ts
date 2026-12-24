@@ -18,16 +18,6 @@ export class CorsairError extends Error {
   }
 }
 
-/** The link has no GitHub repo connected, which is where Corsair keeps to-dos and routines. */
-export class NeedsRepoError extends CorsairError {
-  constructor() {
-    super(
-      "Corsair keeps your to-dos and routines in your GitHub repo. Connect one on your Corsair Home page, then try again.",
-    );
-    this.name = "NeedsRepoError";
-  }
-}
-
 const textOf = (content: { type: string; text?: string }[] | undefined) =>
   (content ?? [])
     .filter((c) => c.type === "text" && c.text)
@@ -46,7 +36,7 @@ async function chatArgs(): Promise<Record<string, string>> {
     const [day, id] = saved.split(" ");
     if (day === today && id) return { chat_id: id };
   }
-  return { chat_title: "Raycast" };
+  return {};
 }
 
 async function rememberChat(structured: Record<string, unknown> | undefined) {
@@ -56,7 +46,7 @@ async function rememberChat(structured: Record<string, unknown> | undefined) {
   }
 }
 
-async function post(token: string, name: string, args: Record<string, unknown>, id: string) {
+async function post(token: string, body: { id: string; method: string; params: Record<string, unknown> }) {
   return fetch(MCP_URL, {
     method: "POST",
     headers: {
@@ -65,8 +55,24 @@ async function post(token: string, name: string, args: Record<string, unknown>, 
       accept: "application/json, text/event-stream",
       "mcp-protocol-version": "2025-06-18",
     },
-    body: JSON.stringify({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } }),
+    body: JSON.stringify({ jsonrpc: "2.0", ...body }),
   });
+}
+
+/** One JSON-RPC request, refreshing a token Corsair stopped accepting once before asking to sign in again. */
+async function request(body: { id: string; method: string; params: Record<string, unknown> }) {
+  let res = await post(await authorize(), body);
+  if (res.status === 401) {
+    await expireAccessToken();
+    res = await post(await authorize(), body);
+    if (res.status === 401) throw new SignInRequiredError("Corsair signed you out. Sign in again to continue.");
+  }
+  if (!res.ok && !(res.headers.get("content-type") ?? "").includes("json")) {
+    throw new CorsairError(`Corsair didn't answer (${res.status}). Try again in a moment.`, String(res.status));
+  }
+  const message = await readReply(res, body.id);
+  if (message.error) throw new CorsairError(message.error.message, String(message.error.code));
+  return message;
 }
 
 /**
@@ -74,20 +80,8 @@ async function post(token: string, name: string, args: Record<string, unknown>, 
  * `turn` names what the person asked, in a few words, for Corsair's records.
  */
 export async function callTool<T>(name: string, args: Record<string, unknown> = {}, turn?: string): Promise<T> {
-  const id = randomUUID();
   const fullArgs = { ...args, ...(await chatArgs()), ...(turn ? { turn } : {}) };
-  let res = await post(await authorize(), name, fullArgs, id);
-  if (res.status === 401) {
-    // An access token Corsair stopped accepting: refresh once, then ask to sign in.
-    await expireAccessToken();
-    res = await post(await authorize(), name, fullArgs, id);
-    if (res.status === 401) throw new SignInRequiredError("Corsair signed you out. Sign in again to continue.");
-  }
-  if (!res.ok && !(res.headers.get("content-type") ?? "").includes("json")) {
-    throw new CorsairError(`Corsair didn't answer (${res.status}). Try again in a moment.`, String(res.status));
-  }
-  const message = await readReply(res, id);
-  if (message.error) throw new CorsairError(message.error.message, String(message.error.code));
+  const message = await request({ id: randomUUID(), method: "tools/call", params: { name, arguments: fullArgs } });
   const result = message.result ?? {};
   const structured = result.structuredContent;
   await rememberChat(structured);

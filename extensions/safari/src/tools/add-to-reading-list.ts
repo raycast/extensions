@@ -1,3 +1,4 @@
+import { readingListUrl } from "../url";
 import { addToReadingList } from "../safari";
 
 type Input = {
@@ -8,5 +9,5 @@ type Input = {
 };
 
 export default async function tool(input: Input) {
-  await addToReadingList(input.url);
+  await addToReadingList(readingListUrl(input.url));
 }

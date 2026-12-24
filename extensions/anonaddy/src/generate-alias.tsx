@@ -11,7 +11,7 @@ import {
 
 import { alias, domains } from "./api";
 import * as context from "./context";
-import { formatAPIError } from "./error-handler";
+import { showAPIErrorToast } from "./error-handler";
 
 import type { Options } from "./api";
 import type { LaunchProps } from "@raycast/api";
@@ -56,18 +56,16 @@ const GenerateAlias = async ({ launchContext: options }: LaunchProps) => {
 
       await Clipboard.copy(response.email);
       await closeMainWindow();
-      await showHUD("Alias copied to clipboard", { popToRootType: PopToRootType.Immediate });
+      await showHUD(response.email, { popToRootType: PopToRootType.Immediate });
     } else {
       throw new Error(`Unknown error`);
     }
   } catch (error) {
     captureException(error);
 
-    const formattedError = formatAPIError(error, "Error generating alias");
-
-    toast.style = Toast.Style.Failure;
-    toast.title = formattedError.title;
-    toast.message = formattedError.message;
+    // The animated toast would otherwise stay on screen next to the failure one
+    await toast.hide();
+    await showAPIErrorToast(error, "Error generating alias");
   }
 };
 

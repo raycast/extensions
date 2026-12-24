@@ -1,5 +1,9 @@
 # Zed Recent Projects Changelog
 
+## [Zed Nightly Build] - 2026-12-14
+
+- Add Zed Nightly to the Build preference, so recent projects can be searched and opened in Zed Nightly.
+
 ## [Fix Open with Zed for Paths with Spaces] - 2026-11-18
 
 - Fix Open with Zed doing nothing on macOS when the selected Finder item's path contains a space. The path is no longer URL-encoded before it is handed to Zed.

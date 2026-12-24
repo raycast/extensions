@@ -1,5 +1,9 @@
 # GIF Search Changelog
 
+## [Lighter GIPHY Clips Previews] - 2026-12-13
+
+- GIPHY Clips previews use about 5x less memory and download about 5x less data, so long sessions no longer slow Raycast down. Searching a word again fills the grid about twice as fast. Copying and downloading a clip still gives the full-size file.
+
 ## [Trending GIFs Widget] - 2026-12-11
 
 - Add a Root Search widget with trending GIF previews from GIPHY or Klipy.

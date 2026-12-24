@@ -22,7 +22,8 @@
     "muhammadrizo",
     "aaronjensen",
     "dmitri_moscoglo",
-    "ryan_el_ghoul"
+    "ryan_el_ghoul",
+    "danulqua"
   ],
   "pastContributors": [
     "Visual-Studio-Coder"
@@ -141,6 +142,41 @@
       "description": "Show the current caffeination status",
       "mode": "no-view",
       "interval": "1m"
+    },
+    {
+      "name": "showSleepBlockers",
+      "title": "Show Sleep Blockers",
+      "subtitle": "Coffee",
+      "description": "See which processes keep your Mac or its display awake, and what started them. macOS only",
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "caffeination-status",
+      "title": "Caffeination Status",
+      "description": "Shows whether Coffee is keeping your computer awake, or another caffeinate process is.",
+      "interval": "1m",
+      "preferences": [
+        {
+          "name": "style",
+          "type": "dropdown",
+          "required": false,
+          "default": "status",
+          "title": "Style",
+          "description": "Status shows text only. Timer adds a live countdown for timed sessions.",
+          "data": [
+            {
+              "title": "Status",
+              "value": "status"
+            },
+            {
+              "title": "Timer",
+              "value": "timer"
+            }
+          ]
+        }
+      ]
     }
   ],
   "tools": [
@@ -233,6 +269,104 @@
       "label": "Prevent system sleep on AC power"
     },
     {
+      "name": "batteryLimit",
+      "type": "dropdown",
+      "required": false,
+      "title": "Battery Limit",
+      "description": "Stop caffeination when the battery falls below this level. Needs Caffeinate Status or Caffeinate Status Menu Bar enabled. macOS only",
+      "default": "off",
+      "data": [
+        {
+          "title": "Off",
+          "value": "off"
+        },
+        {
+          "title": "5%",
+          "value": "5"
+        },
+        {
+          "title": "10%",
+          "value": "10"
+        },
+        {
+          "title": "15%",
+          "value": "15"
+        },
+        {
+          "title": "20%",
+          "value": "20"
+        },
+        {
+          "title": "25%",
+          "value": "25"
+        },
+        {
+          "title": "30%",
+          "value": "30"
+        },
+        {
+          "title": "35%",
+          "value": "35"
+        },
+        {
+          "title": "40%",
+          "value": "40"
+        },
+        {
+          "title": "45%",
+          "value": "45"
+        },
+        {
+          "title": "50%",
+          "value": "50"
+        },
+        {
+          "title": "55%",
+          "value": "55"
+        },
+        {
+          "title": "60%",
+          "value": "60"
+        },
+        {
+          "title": "65%",
+          "value": "65"
+        },
+        {
+          "title": "70%",
+          "value": "70"
+        },
+        {
+          "title": "75%",
+          "value": "75"
+        },
+        {
+          "title": "80%",
+          "value": "80"
+        },
+        {
+          "title": "85%",
+          "value": "85"
+        },
+        {
+          "title": "90%",
+          "value": "90"
+        },
+        {
+          "title": "95%",
+          "value": "95"
+        }
+      ]
+    },
+    {
+      "name": "ignoreBatteryLimitOnPower",
+      "type": "checkbox",
+      "required": false,
+      "label": "Ignore Battery Limit on power adapter",
+      "description": "The Battery Limit doesn't apply while the power adapter is connected. macOS only",
+      "default": false
+    },
+    {
       "name": "icon",
       "description": "Select icon set for Menu Bar. macOS only",
       "type": "dropdown",
@@ -267,6 +401,14 @@
       "label": "Start caffeination when Raycast starts"
     },
     {
+      "name": "startOnPowerConnected",
+      "type": "checkbox",
+      "required": false,
+      "label": "Start caffeination when power adapter is connected",
+      "description": "Start an indefinite session when you connect the power adapter, if Coffee is off. Needs Caffeinate Status or Caffeinate Status Menu Bar enabled. macOS only",
+      "default": false
+    },
+    {
       "name": "decaffeinatePausesSchedules",
       "description": "When enabled, decaffeinating while a schedule is running will automatically pause the schedule instead of asking you to pause it first",
       "type": "checkbox",
@@ -276,7 +418,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.1.2",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.3.0"
   },
   "devDependencies": {

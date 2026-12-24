@@ -11,7 +11,7 @@ import {
   launchCommand,
   Toast,
 } from "@raycast/api";
-import { useCachedPromise, useCachedState } from "@raycast/utils";
+import { useCachedPromise, useCachedState, usePromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import {
   formatDuration,
@@ -23,24 +23,38 @@ import {
   getCaffeinationState,
   stopLegacyCaffeinate,
   CaffeinationState,
+  DURATION_PRESETS,
+  EMPTY_STATE,
 } from "./utils";
-import { maybeAutoCaffeinate } from "./status";
+import { checkBatteryLimit, checkPowerConnected, maybeAutoCaffeinate } from "./status";
+import { getBatteryBlock } from "./battery";
 import { useMenuVisibility } from "./hooks/useMenuVisibility";
+import { getSleepOptions, setSleepOption, SleepOption } from "./sleepOptions";
 
-const DURATION_PRESETS: { label: string; seconds: number }[] = [
-  { label: "10 Minutes", seconds: 10 * 60 },
-  { label: "30 Minutes", seconds: 30 * 60 },
-  { label: "1 Hour", seconds: 1 * 3600 },
-  { label: "2 Hours", seconds: 2 * 3600 },
-  { label: "4 Hours", seconds: 4 * 3600 },
-  { label: "8 Hours", seconds: 8 * 3600 },
-  { label: "12 Hours", seconds: 12 * 3600 },
-];
+const menuSleepOptions = (
+  [
+    { key: "preventDisplay", title: "Prevent Display Sleep" },
+    { key: "allowScreenSaver", title: "Allow Screen Saver", macOnly: true },
+    { key: "preventSystem", title: "Prevent System Sleep" },
+    { key: "preventDisk", title: "Prevent Disk Sleep", macOnly: true },
+  ] satisfies { key: SleepOption; title: string; macOnly?: boolean }[]
+).filter((option) => !option.macOnly || process.platform !== "win32");
+
+// Apply the Battery Limit first, so the menu doesn't show a session it is about to end. The automatic starts run
+// here too, because Raycast can unload a background menu bar command as soon as it stops loading.
+async function loadMenuState(): Promise<CaffeinationState> {
+  await checkBatteryLimit({ menubar: false, status: true }).catch((error) =>
+    console.error("Cannot apply the Battery Limit:", error),
+  );
+  await maybeAutoCaffeinate().catch((error) => console.error("Cannot start caffeination on launch:", error));
+  await checkPowerConnected().catch((error) => console.error("Cannot start caffeination on power:", error));
+  return getCaffeinationState();
+}
 
 function useCaffeinateInfo() {
   // Raycast relaunches the menu bar command on every click; the cached result
   // keeps the menu populated while the fresh process scan runs.
-  const result = useCachedPromise(getCaffeinationState, [], { onError: () => {} });
+  const result = useCachedPromise(loadMenuState, [], { onError: () => {} });
   const { revalidate } = result;
   useEffect(() => {
     const interval = setInterval(() => revalidate(), process.platform === "win32" ? 5000 : 60000);
@@ -48,15 +62,6 @@ function useCaffeinateInfo() {
   }, [revalidate]);
   return result;
 }
-
-const EMPTY_STATE: CaffeinationState = {
-  isRunning: false,
-  isManaged: false,
-  sessionId: null,
-  externalCount: process.platform === "win32" ? null : 0,
-  totalSeconds: null,
-  startTime: null,
-};
 
 // A stop whose follow-up read failed reports no count, but the processes it didn't stop still run.
 function withUntouched(stopped: CaffeinationState, untouched: number | null): CaffeinationState {
@@ -67,6 +72,7 @@ function withUntouched(stopped: CaffeinationState, untouched: number | null): Ca
 export default function Command(props: LaunchProps) {
   const [cachedCaffeinated, setCachedCaffeinated] = useCachedState<boolean>("caffeinateStatus");
   const { isLoading, data: state, mutate, error } = useCaffeinateInfo();
+  const sleepOptions = usePromise(getSleepOptions, [], { onError: (error) => console.error(error) });
   const data = state ?? EMPTY_STATE;
   // While loading, `state` may be the snapshot saved by an earlier launch. Rows can
   // show it, but the icon and caffeinateStatus follow only this launch's own scan,
@@ -91,11 +97,6 @@ export default function Command(props: LaunchProps) {
     isLoading,
     hasError: Boolean(error),
   });
-
-  useEffect(() => {
-    if (isLoading || error) return;
-    void maybeAutoCaffeinate().catch(console.error);
-  }, [isLoading, error]);
 
   useEffect(() => {
     if (!data.isManaged || data.totalSeconds === null || data.startTime === null) return;
@@ -127,7 +128,9 @@ export default function Command(props: LaunchProps) {
   })();
 
   const handleStartFor = async (seconds: number | null, durationLabel: string) => {
-    setCachedCaffeinated(true);
+    // Below the Battery Limit the start is refused, so the icon must not show it running.
+    const refused = (await getBatteryBlock()) !== undefined;
+    if (!refused) setCachedCaffeinated(true);
     const additionalArgs = seconds === null ? undefined : `-t ${seconds}`;
     const reason =
       seconds === null
@@ -138,17 +141,25 @@ export default function Command(props: LaunchProps) {
         ? `Caffeinating your ${deviceName()} ${durationLabel}`
         : `Caffeinating your ${deviceName()} for ${durationLabel}`;
     try {
-      await mutate(startCaffeinate({ menubar: true, status: true }, hudMessage, additionalArgs, reason), {
-        optimisticUpdate: () => ({
-          ...data,
-          isRunning: true,
-          isManaged: true,
-          sessionId: null,
-          totalSeconds: seconds,
-          startTime: Date.now(),
-          reason,
-        }),
-      });
+      const start = startCaffeinate({ menubar: true, status: true }, hudMessage, additionalArgs, reason);
+      await mutate(
+        start,
+        refused
+          ? undefined
+          : {
+              optimisticUpdate: () => ({
+                ...data,
+                isRunning: true,
+                isManaged: true,
+                sessionId: null,
+                totalSeconds: seconds,
+                startTime: Date.now(),
+                reason,
+              }),
+            },
+      );
+      // The refused start may have ended a running session, or the limit applied only after the check above.
+      if ((await start).batteryRefusal) setCachedCaffeinated(Boolean(data.externalCount));
     } catch (error) {
       setCachedCaffeinated(data.isRunning);
       await showFailure({ style: Toast.Style.Failure, title: "Failed to caffeinate", message: String(error) });
@@ -232,6 +243,27 @@ export default function Command(props: LaunchProps) {
     }
   };
 
+  const handleShowBlockers = async () => {
+    try {
+      await launchCommand({ name: "showSleepBlockers", type: LaunchType.UserInitiated });
+    } catch (error) {
+      await showFailure({
+        style: Toast.Style.Failure,
+        title: "Failed to open Show Sleep Blockers",
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
+
+  const changeSleepOption = async (key: SleepOption, enabled: boolean) => {
+    try {
+      await setSleepOption(key, enabled);
+      await sleepOptions.revalidate();
+    } catch (error) {
+      await showFailure({ style: Toast.Style.Failure, title: "Couldn't change sleep option", message: String(error) });
+    }
+  };
+
   if (!isVisible) {
     return null;
   }
@@ -239,7 +271,7 @@ export default function Command(props: LaunchProps) {
   return (
     <MenuBarExtra
       // Keep Raycast from unloading the command before its own scan has landed.
-      isLoading={isLoading}
+      isLoading={isLoading || sleepOptions.isLoading}
       icon={
         displayCaffeinateStatus
           ? { source: `${preferences.icon}-filled.svg`, tintColor: Color.PrimaryText }
@@ -265,12 +297,29 @@ export default function Command(props: LaunchProps) {
               <MenuBarExtra.Item
                 title="External caffeination"
                 subtitle={externalCount > 0 ? externalSummary : "None"}
+                onAction={handleShowBlockers}
               />
             ))}
-          <MenuBarExtra.Item
-            title="Stop Coffee Caffeination"
-            onAction={data.isManaged ? handleDeactivate : undefined}
-          />
+          <MenuBarExtra.Submenu
+            title={sleepOptions.error ? "Sleep Options Unavailable" : "Options for Future Sessions"}
+          >
+            {menuSleepOptions.map(({ key, title }) => {
+              const options = sleepOptions.error ? undefined : sleepOptions.data;
+              if (!options) return <MenuBarExtra.Item key={key} title={title} />;
+              const needsDisplay = key === "allowScreenSaver" && !options.preventDisplay;
+              const enabled = !needsDisplay && options[key];
+              return (
+                <MenuBarExtra.Item
+                  key={key}
+                  title={title}
+                  icon={enabled ? "switch-on.svg" : "switch-off.svg"}
+                  tooltip={needsDisplay ? undefined : `Turn ${title} ${enabled ? "Off" : "On"}`}
+                  subtitle={needsDisplay ? "Requires Prevent Display Sleep" : undefined}
+                  onAction={needsDisplay ? undefined : () => changeSleepOption(key, !enabled)}
+                />
+              );
+            })}
+          </MenuBarExtra.Submenu>
           <MenuBarExtra.Section title="Caffeinate">
             <MenuBarExtra.Item
               title="Indefinitely"
@@ -300,6 +349,10 @@ export default function Command(props: LaunchProps) {
                   ? handleDeactivate
                   : () => launchCommand({ name: "caffeinateUntil", type: LaunchType.UserInitiated })
               }
+            />
+            <MenuBarExtra.Item
+              title="Stop Coffee Caffeination"
+              onAction={data.isManaged ? handleDeactivate : undefined}
             />
           </MenuBarExtra.Section>
         </>

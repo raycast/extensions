@@ -1,0 +1,144 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "dygma-layer-lens",
+  "title": "Dygma Layer Lens",
+  "description": "Show your Dygma keyboard layout with Bazecor’s Layer Lens, pin it on screen, or preview it for a few seconds when you switch layers.",
+  "icon": "icon.png",
+  "author": "danmartuszewski",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity",
+    "Applications"
+  ],
+  "keywords": [
+    "dygma",
+    "bazecor",
+    "defy",
+    "raise",
+    "sonsei",
+    "keyboard",
+    "overlay"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "toggle-layer-lens",
+      "title": "Toggle Layer Lens",
+      "subtitle": "Bazecor",
+      "description": "Show or hide the current keyboard layer.",
+      "mode": "no-view",
+      "keywords": [
+        "overlay",
+        "toggle",
+        "keyboard"
+      ]
+    },
+    {
+      "name": "show-layer-lens",
+      "title": "Show Layer Lens",
+      "subtitle": "Bazecor",
+      "description": "Keep the current layer visible until you hide it.",
+      "mode": "no-view",
+      "keywords": [
+        "overlay",
+        "pin",
+        "on"
+      ]
+    },
+    {
+      "name": "hide-layer-lens",
+      "title": "Hide Layer Lens",
+      "subtitle": "Bazecor",
+      "description": "Hide the pinned overlay and cancel any timed preview.",
+      "mode": "no-view",
+      "keywords": [
+        "overlay",
+        "unpin",
+        "off"
+      ]
+    },
+    {
+      "name": "show-layer-lens-temporarily",
+      "title": "Show Layer Lens Temporarily",
+      "subtitle": "Bazecor",
+      "description": "Preview the current layer for 10 seconds or enter a custom duration.",
+      "mode": "no-view",
+      "keywords": [
+        "preview",
+        "timer",
+        "peek"
+      ],
+      "arguments": [
+        {
+          "name": "seconds",
+          "type": "text",
+          "placeholder": "Seconds (default 10)",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "enable-layer-lens-auto-show",
+      "title": "Enable Layer Lens Auto-Show",
+      "subtitle": "Bazecor",
+      "description": "Show the overlay when you change layers. Leave the duration blank to keep your saved setting.",
+      "mode": "no-view",
+      "keywords": [
+        "automatic",
+        "layer change"
+      ],
+      "arguments": [
+        {
+          "name": "seconds",
+          "type": "text",
+          "placeholder": "Seconds (1–10, optional)",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "disable-layer-lens-auto-show",
+      "title": "Disable Layer Lens Auto-Show",
+      "subtitle": "Bazecor",
+      "description": "Stop showing the overlay automatically when you change layers.",
+      "mode": "no-view",
+      "keywords": [
+        "manual",
+        "layer change"
+      ]
+    },
+    {
+      "name": "check-layer-lens-status",
+      "title": "Check Layer Lens Status",
+      "subtitle": "Bazecor",
+      "description": "Check overlay status, start a timed preview, or adjust how long Layer Lens appears when you switch layers.",
+      "mode": "view",
+      "keywords": [
+        "settings",
+        "overlay",
+        "state"
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "2.17.1",
+    "@raycast/utils": "2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint && eslint assets/*.mts && prettier --check assets/*.mts",
+    "publish": "npx @raycast/api@latest publish",
+    "fix-lint": "ray lint --fix"
+  }
+}

@@ -74,6 +74,20 @@ export interface IncidentItemAttributes {
   push: boolean;
 }
 
+// What happened to an incident: comments, payloads from integrations, escalations, and state changes
+export interface IncidentTimelineItem {
+  id: string;
+  attributes: {
+    item_type: string;
+    at: string;
+    data?: {
+      title?: string | null;
+      // A comment's content is an object, and other items have text or something that isn't meant to be read
+      content?: string | { text?: string; user?: { name?: string | null } | null } | null;
+    } | null;
+  };
+}
+
 export interface IncidentsState {
   data: IncidentItem[];
 }

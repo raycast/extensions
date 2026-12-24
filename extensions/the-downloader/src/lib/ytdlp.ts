@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import { execa } from "execa";
 import { Video } from "../types.js";
 import { withAudioLanguage } from "./audio-language.js";
 import { Clip, clipSuffix, sectionArg } from "./clip.js";
 import { PROGRESS_TEMPLATE, YtdlpEvent, parseYtdlpLine } from "./progress.js";
+import { compressNumbers } from "./video-numbers.js";
 import { SubtitlePick, isSubtitleFile, subtitleArgs } from "./subtitles.js";
 import {
   AbortError,
@@ -18,6 +20,7 @@ import {
 } from "./run.js";
 import { SponsorCut, sponsorCategories } from "./sponsorblock.js";
 import { PLAYLIST_PICK_LIMIT } from "./limits.js";
+import { isSiteBlock, isSiteBlockError } from "./site-block.js";
 import { ytdlpTarget } from "./url.js";
 
 export { PLAYLIST_PICK_LIMIT };
@@ -85,14 +88,27 @@ export function playlistTemplateIn(folder: string): string {
 /** What a probe fails with when yt-dlp answers without any video; `isNoMediaError` knows it. */
 export const NO_MEDIA_FOUND = "No media found at this link.";
 
-type ProbeOptions = { signal?: AbortSignal; timeoutMs?: number; knownSitesOnly?: boolean; cookiesFromBrowser?: string };
+type ProbeOptions = {
+  signal?: AbortSignal;
+  timeoutMs?: number;
+  knownSitesOnly?: boolean;
+  /** Only these yt-dlp extractors (see `extractorArgs`). */
+  extractors?: string;
+  cookiesFromBrowser?: string;
+};
 
 /**
  * Run yt-dlp for a JSON answer and return its stdout. `opts.signal` cancels the
  * run (so a stale probe is killed when the URL changes or the form unmounts),
  * and `opts.timeoutMs` caps total runtime so a wedged extractor can't hang forever.
+ * A stderr line `stopOn` accepts ends the run too, failing with that line.
  */
-async function runForJson(ytdlPath: string, args: string[], opts?: ProbeOptions): Promise<string> {
+async function runForJson(
+  ytdlPath: string,
+  args: string[],
+  opts?: ProbeOptions,
+  stopOn?: (line: string) => boolean,
+): Promise<string> {
   if (opts?.signal?.aborted) throw new AbortError();
   // Cancel and time out by ending the whole process tree: execa's own
   // cancelSignal and timeout kill only yt-dlp itself, which leaves its deno
@@ -122,10 +138,26 @@ async function runForJson(ytdlPath: string, args: string[], opts?: ProbeOptions)
         )
       : undefined;
   opts?.signal?.addEventListener("abort", stop, { once: true });
+  let refused: string | undefined;
+  if (stopOn) {
+    let pending = "";
+    // A character can arrive in two chunks (the ’ of "you’re not a bot").
+    const decoder = new StringDecoder("utf8");
+    subprocess.stderr?.on("data", (chunk: Buffer | string) => {
+      const lines = (pending + (typeof chunk === "string" ? chunk : decoder.write(chunk))).split(/\r?\n/);
+      pending = lines.pop() ?? "";
+      const hit = lines.find(stopOn);
+      if (hit && !refused) {
+        refused = hit.trim();
+        stop();
+      }
+    });
+  }
   try {
     return (await subprocess).stdout;
   } catch (error) {
     if (opts?.signal?.aborted) throw new AbortError();
+    if (refused) throw new Error(refused);
     if (timedOut)
       throw new Error(`yt-dlp didn't answer within ${Math.max(1, Math.round((opts?.timeoutMs ?? 0) / 1000))}s.`);
     throw error;
@@ -134,6 +166,13 @@ async function runForJson(ytdlPath: string, args: string[], opts?: ProbeOptions)
     if (killTimer) clearTimeout(killTimer);
     opts?.signal?.removeEventListener("abort", stop);
   }
+}
+
+/** How many of a playlist's first entries the metadata probe may try before one reads (private ones fail fast). */
+const PROBE_ENTRIES = 25;
+
+export function ytDlpEncoding(platform = process.platform): string[] {
+  return platform === "win32" ? ["--encoding", "utf-8"] : [];
 }
 
 /**
@@ -149,21 +188,45 @@ export async function fetchVideoInfo(
 ): Promise<Video> {
   const target = ytdlpTarget(url, opts?.cookiesFromBrowser);
   const args = [
+    ...ytDlpEncoding(),
     forceIpv4 ? "--force-ipv4" : "",
     denoPath ? "--js-runtimes" : "",
     denoPath ? `deno:${denoPath}` : "",
     "--no-playlist",
-    // A playlist or channel link would otherwise be read entry by entry before answering.
+    // A playlist or channel link would otherwise be read entry by entry before
+    // answering: the first video that reads is enough. Not just the first one:
+    // a private or removed first video would hide that the link is a playlist,
+    // and the form would download it as one video, loose and unnumbered.
     "--playlist-items",
+    `1:${PROBE_ENTRIES}`,
+    "--ignore-errors",
+    "--max-downloads",
     "1",
-    ...(opts?.knownSitesOnly ? KNOWN_SITES_ONLY : []),
+    ...extractorArgs(opts),
     ...cookieArgs(opts?.cookiesFromBrowser),
     "--no-warnings",
     "--quiet",
     "--dump-json",
     target,
   ].filter(Boolean);
-  const stdout = await runForJson(ytdlPath, args, opts);
+  let stdout: string;
+  try {
+    // A site refusing every request (429, YouTube's bot check) would refuse the
+    // next entries too: one request each, all failing, deepening the block.
+    stdout = await runForJson(ytdlPath, args, opts, isSiteBlockError);
+  } catch (error) {
+    // `--max-downloads` ends yt-dlp with code 101 once a video is read, and an
+    // unreadable entry before it leaves code 1: the JSON printed is the answer.
+    const printed = (error as { stdout?: unknown }).stdout;
+    if (typeof printed !== "string") throw error;
+    try {
+      extractDumpJson(printed);
+    } catch {
+      // Nothing was read (stdout may still hold yt-dlp's debug lines): the failure is the answer.
+      throw error;
+    }
+    stdout = printed;
+  }
   // Success with nothing printed: yt-dlp knows the site and found no video on
   // this page of it (an article of a publisher whose player it supports).
   if (!stdout.trim()) throw new Error(NO_MEDIA_FOUND);
@@ -204,6 +267,7 @@ export function buildPlaylistArgs(o: {
 }): string[] {
   const limit = o.limit ?? PLAYLIST_PICK_LIMIT;
   return [
+    ...ytDlpEncoding(),
     "--flat-playlist",
     // One more than is listed, to know whether there are more.
     "--playlist-end",
@@ -286,6 +350,16 @@ export class LiveStreamError extends Error {
  */
 const KNOWN_SITES_ONLY = ["--use-extractors", "default,-generic"];
 
+/**
+ * `--use-extractors` for a run: the named `extractors` alone, or every site
+ * extractor without the generic one (`knownSitesOnly`). `extractors` is for a
+ * video on a gallery site (see `galleryVideoExtractors`).
+ */
+function extractorArgs(o: { extractors?: string; knownSitesOnly?: boolean } | undefined): string[] {
+  if (o?.extractors) return ["--use-extractors", o.extractors];
+  return o?.knownSitesOnly ? KNOWN_SITES_ONLY : [];
+}
+
 /** `--cookies-from-browser <spec>` for a resolved browser spec; nothing when none is set. */
 function cookieArgs(spec: string | undefined): string[] {
   return spec ? ["--cookies-from-browser", spec] : [];
@@ -306,6 +380,8 @@ export type VideoDownloadArgs = {
   abortSignal?: AbortSignal;
   /** Leave out yt-dlp's generic page reader (see `KNOWN_SITES_ONLY`). */
   knownSitesOnly?: boolean;
+  /** Only these yt-dlp extractors (see `extractorArgs`). */
+  extractors?: string;
   /** A browser spec whose logins yt-dlp uses for videos that need a login. */
   cookiesFromBrowser?: string;
   /** Write the title, artist, date and chapters into the file, and the thumbnail as its cover where the format has one. */
@@ -326,6 +402,12 @@ export type VideoDownloadArgs = {
    * when empty or missing).
    */
   playlist?: { items?: number[]; maxItems?: number };
+  /**
+   * yt-dlp's download archive for this playlist (see `playlist-archive.ts`):
+   * finished videos are recorded there, and skipped when the playlist is
+   * downloaded again. Only used with `playlist`.
+   */
+  downloadArchive?: string;
   /** Polite yt-dlp delays (seconds) between playlist items and metadata requests. */
   sleep?: { requests?: number; interval?: number; maxInterval?: number };
   /** Polite yt-dlp delay (seconds) before fetching subtitles. */
@@ -383,8 +465,30 @@ const FILEPATH_LINE_RE = new RegExp(`^${FILEPATH_TAG}(.+)$`);
  * `[download] Destination` and `[Merger]` lines the view uses to tell streams
  * and the merge step apart; `--no-quiet` (yt-dlp 2023.07+) brings them back.
  */
+function playlistMax(a: VideoDownloadArgs): number | undefined {
+  const max = a.playlist?.maxItems;
+  return max && Number.isInteger(max) && max > 0 ? max : undefined;
+}
+
+function pickedItems(a: VideoDownloadArgs): number[] {
+  return (a.playlist?.items ?? []).filter((n) => Number.isInteger(n) && n > 0);
+}
+
+/**
+ * The most new videos this run may save (`--max-downloads`), when the list is
+ * downloaded by itself with a per-run limit and has its archive. yt-dlp then
+ * ends with `MAX_DOWNLOADS_EXIT` once that many are saved.
+ */
+function downloadCap(a: VideoDownloadArgs): number | undefined {
+  return a.playlist && a.downloadArchive && pickedItems(a).length === 0 ? playlistMax(a) : undefined;
+}
+
+/** yt-dlp's exit code when `--max-downloads` ended the run: it did as asked. */
+const MAX_DOWNLOADS_EXIT = 101;
+
 export function buildVideoDownloadArgs(a: VideoDownloadArgs): string[] {
   const args = [
+    ...ytDlpEncoding(),
     "-o",
     a.outputTemplate,
     "--ffmpeg-location",
@@ -392,7 +496,7 @@ export function buildVideoDownloadArgs(a: VideoDownloadArgs): string[] {
     "--no-playlist",
     "--match-filter",
     "!is_live",
-    ...(a.knownSitesOnly ? KNOWN_SITES_ONLY : []),
+    ...extractorArgs(a),
     ...cookieArgs(a.cookiesFromBrowser),
     ...(a.forceIpv4 ? ["--force-ipv4"] : []),
   ];
@@ -412,17 +516,22 @@ export function buildVideoDownloadArgs(a: VideoDownloadArgs): string[] {
   const removed = a.clip ? [] : sponsorCategories(a.sponsorCut);
   if (removed.length > 0) args.push("--sponsorblock-remove", removed.join(","));
   if (a.clip) args.push("--download-sections", sectionArg(a.clip), "--force-keyframes-at-cuts");
+  if (a.playlist && a.downloadArchive) args.push("--download-archive", a.downloadArchive);
   if (a.playlist) {
-    const max =
-      a.playlist.maxItems && Number.isInteger(a.playlist.maxItems) && a.playlist.maxItems > 0
-        ? a.playlist.maxItems
-        : undefined;
-    const picked = (a.playlist.items ?? []).filter((n) => Number.isInteger(n) && n > 0);
+    const max = playlistMax(a);
+    const picked = pickedItems(a);
     if (picked.length > 0) {
       const unique = [...new Set(picked)].sort((x, y) => x - y);
       const capped = max ? unique.slice(0, max) : unique;
-      args.push("--playlist-items", capped.join(","));
+      // A long pick (Video Numbers like 1-20000) goes as ranges: one by one it
+      // could pass Windows' 32,767-character command line. Same videos either way.
+      args.push("--playlist-items", capped.length > 50 ? compressNumbers(capped) : capped.join(","));
+    } else if (downloadCap(a)) {
+      // With the archive the limit counts the videos this run saves: the saved ones are
+      // skipped without a request, so each run goes on with the next ones.
+      args.push("--max-downloads", String(max));
     } else if (max) {
+      // Without it, the list's first videos: a count would only meet the same files again.
       args.push("--playlist-items", `1-${max}`);
     }
   }
@@ -474,7 +583,37 @@ export type VideoDownloadResult = {
   total?: number;
   /** yt-dlp's error output when a playlist saved some videos and failed others. */
   failure?: string;
+  /** A playlist's videos skipped because the download archive says they are saved already. */
+  alreadySaved?: number;
+  /**
+   * The site refused further downloads (HTTP 429, YouTube's bot check), so the
+   * playlist was stopped there instead of failing each of the remaining videos.
+   */
+  blocked?: boolean;
+  /** The per-run limit ended the run: the list may have more videos, which the next run takes. */
+  more?: boolean;
 };
+
+/** `[download] … has already been recorded in the archive` — a saved video `--download-archive` skipped. */
+const ARCHIVED_RE = /has already been recorded in the archive/;
+
+/** A video no one can download: private, removed, members-only, blocked in this country. */
+const GONE_RE =
+  /private|video unavailable|no longer available|been removed|been deleted|been terminated|members[- ]only|join this channel|not available in your country|copyright/i;
+/** …but not one that only failed for now: a site block (see `isSiteBlock`), or the connection. */
+const FOR_NOW_RE = /try again later|timed? ?out|connection/i;
+
+/**
+ * How many of a playlist's videos failed because they are private or removed,
+ * when that's every error in `failure`; undefined when any other error is
+ * there. Downloading the playlist again won't bring those videos.
+ */
+export function unavailableVideos(failure: string): number | undefined {
+  const errors = failure.split(/\r?\n/).filter((line) => /^ERROR:/.test(line.trim()));
+  if (errors.length === 0) return undefined;
+  const gone = (line: string) => GONE_RE.test(line) && !FOR_NOW_RE.test(line) && !isSiteBlock(line);
+  return errors.every(gone) ? errors.length : undefined;
+}
 
 /** How much longer than a download ffmpeg's silent merge, conversion or cut may take. */
 const POSTPROCESS_IDLE_SCALE = 10;
@@ -621,6 +760,7 @@ export function removePartialDownloads(
  *
  * A playlist that saved some of its videos resolves too, with yt-dlp's errors
  * in `failure`: one private or deleted video is common, and the rest are there.
+ * So does a link yt-dlp found to be a list although it wasn't asked for as one.
  */
 export async function runVideoDownload(
   binaryPath: string,
@@ -634,6 +774,13 @@ export async function runVideoDownload(
   // A channel's tabs are lists of their own, each counted from 1: no one total then.
   let severalLists = false;
   let skippedLive = false;
+  // yt-dlp counted the link's videos: a list, even one the form took for a single video.
+  let listed = false;
+  let alreadySaved = 0;
+  // The line yt-dlp refused further downloads with (a playlist stops there; see `isSiteBlockError`).
+  let blockedLine: string | undefined;
+  const blockStop = new AbortController();
+  let stderrBuffer = "";
   // A caption track is being written: its progress isn't the video's.
   let writingSubtitles = false;
   const destinations: string[] = [];
@@ -652,6 +799,7 @@ export async function runVideoDownload(
   // stream chunks is still matched whole.
   const handleLine = (line: string) => {
     if (/does not pass filter \(!is_live\)/.test(line)) skippedLive = true;
+    if (ARCHIVED_RE.test(line)) alreadySaved++;
     const destination = DESTINATION_RE.exec(line.trim());
     if (destination) {
       destinations.push(destination[1].trim());
@@ -680,6 +828,7 @@ export async function runVideoDownload(
       if (writingSubtitles && event.type === "progress") return;
       if (event.type === "stream-skipped") writingSubtitles = false;
       if (event.type === "item") {
+        listed = true;
         if (event.index === 1 && total !== undefined) severalLists = true;
         total = event.total;
       }
@@ -712,22 +861,56 @@ export async function runVideoDownload(
       idleScale: () => (postProcessing || options.clip ? POSTPROCESS_IDLE_SCALE : 1),
       env: { ...process.env, PYTHONUNBUFFERED: "1" },
       onStdoutLine: handleLine,
-      abortSignal: options.abortSignal,
+      // A list the site has stopped serving: every video left would only fail, one request
+      // each. A single video just fails with the error.
+      onStderrChunk: (chunk) => {
+        stderrBuffer += chunk;
+        const lines = stderrBuffer.split(/\r?\n/);
+        stderrBuffer = lines.pop() ?? "";
+        if (!options.playlist && !listed) return;
+        const blocked = lines.find(isSiteBlockError);
+        if (blocked && !blockedLine) {
+          blockedLine = blocked.trim();
+          blockStop.abort();
+        }
+      },
+      abortSignal: options.abortSignal ? AbortSignal.any([options.abortSignal, blockStop.signal]) : blockStop.signal,
     });
   } catch (error) {
     // The whole process tree has exited by now, so nothing holds the files open.
     if (error instanceof AbortError) removePartialDownloads(destinations, mergeTargets, [...thumbnails, ...captions]);
+    // Stopped because the site refused, not by the person: say so, with what was saved.
+    if (error instanceof AbortError && blockedLine && !options.abortSignal?.aborted) {
+      if (files.length > 0 || alreadySaved > 0) {
+        return {
+          filePath,
+          files,
+          total: severalLists ? undefined : total,
+          failure: blockedLine,
+          alreadySaved: alreadySaved || undefined,
+          blocked: true,
+        };
+      }
+      throw new Error(blockedLine);
+    }
     throw error;
   } finally {
     // Only what yt-dlp itself took: a picture someone else changed meanwhile is theirs.
     restoreImages?.([...deleted, ...thumbnails]);
   }
   const { code, stderr } = result;
-  if (code === 0 && skippedLive && !filePath) throw new LiveStreamError();
+  // Not when the list's other videos are there from an earlier run: that is "already downloaded".
+  if (code === 0 && skippedLive && !filePath && alreadySaved === 0) throw new LiveStreamError();
   if (severalLists) total = undefined;
-  if (code === 0) return { filePath, files, total };
+  if (code === 0) return { filePath, files, total, alreadySaved: alreadySaved || undefined };
+  // The per-run limit was reached. Videos that failed on the way are still reported.
+  const more = code === MAX_DOWNLOADS_EXIT && downloadCap(options) !== undefined;
+  if (more && !/^ERROR:/m.test(stderr)) {
+    return { filePath, files, total, alreadySaved: alreadySaved || undefined, more };
+  }
   const failure = stderr.trim() || `yt-dlp exited with code ${code}`;
-  if (options.playlist && files.length > 0) return { filePath, files, total, failure };
+  if ((options.playlist || listed) && (files.length > 0 || alreadySaved > 0))
+    return { filePath, files, total, failure, alreadySaved: alreadySaved || undefined, more: more || undefined };
   throw new Error(failure);
 }
 
@@ -748,6 +931,7 @@ export type ThumbnailDownloadArgs = {
 /** Build yt-dlp CLI args to fetch only a URL's thumbnail image; the video itself is skipped. */
 export function buildThumbnailArgs(a: ThumbnailDownloadArgs): string[] {
   return [
+    ...ytDlpEncoding(),
     "--write-thumbnail",
     "--skip-download",
     "--no-playlist",
