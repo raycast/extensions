@@ -1,6 +1,6 @@
 # proton-pass Changelog
 
-## [Attachments] - {PR_MERGE_DATE}
+## [Attachments] - 2026-12-24
 
 - The item details list an item's attachments under its note, each with its name and size
 - Each attachment has a Download action, in the item's actions once its details are loaded. It saves the file in your Downloads folder and shows it in Finder, without opening it. A file that's already there is never replaced: the new one gets a number, e.g. "passport 2.pdf"
