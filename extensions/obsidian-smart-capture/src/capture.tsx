@@ -52,14 +52,16 @@ export default function Capture() {
         LocalStorage.getItem<string>("vault"),
         LocalStorage.getItem<string>("path"),
       ]);
-      // Older versions saved a name. Only migrate it when exactly one eligible vault matches.
-      const matches = vaults.filter((v) => v.name === savedVault);
-      const saved = vaults.find((v) => v.path === savedVault) ?? (matches.length === 1 ? matches[0] : undefined);
+      // A previously selected vault may no longer have Advanced URI enabled.
+      // Resolve legacy names across all registered vaults before checking eligibility.
+      const matches = allVaults.filter((v) => v.name === savedVault);
+      const savedPathOrName = matches.length === 1 ? matches[0].path : savedVault;
+      const saved = vaults.find((v) => v.path === savedPathOrName);
       setVaultPath(savedVault ? saved?.path : vaults[0]?.path);
       setFolder(saved ? savedPath ?? "inbox" : "inbox");
     }
     if (ready) restoreDestination().catch(() => setFolder("inbox"));
-  }, [ready, vaults]);
+  }, [ready, allVaults, vaults]);
 
   const formatData = (
     content?: string,
