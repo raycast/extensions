@@ -75,7 +75,7 @@ export default function Command() {
       if (!busy.current) revalidate();
     };
     return (
-      <List>
+      <List searchBarPlaceholder="Search settings">
         <List.EmptyView
           icon={Icon.ExclamationMark}
           title={notInstalled || stopped ? error.message : "Quackless had a problem"}
