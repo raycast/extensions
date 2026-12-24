@@ -78,7 +78,7 @@ export function analyzeScript(script: string): ScriptAnalysis {
   const paragraphs = trimmed.split(/\n\s*\n/).filter((p) => p.trim().length > 0).length;
   const rawSentences = trimmed
     .replace(/\n+/g, " ")
-    .split(/(?<=[.!?。！？])\s+/)
+    .split(/(?<=[.!?])\s+|(?<=[。！？])\s*/)
     .map((s) => s.trim())
     .filter((s) => countWords(s) > 0);
   const sentences = rawSentences.length || (words > 0 ? 1 : 0);

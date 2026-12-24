@@ -219,7 +219,7 @@ export async function fetchRemoteScreen(remoteUrl: string): Promise<RemoteScreen
 }
 
 /** Sends one encrypted command to YapCam and waits briefly for confirmation from the dock/browser. */
-export async function sendRemoteAction(remoteUrl: string, action: RemoteAction): Promise<RemoteScreen | null> {
+export async function sendRemoteAction(remoteUrl: string, action: RemoteAction): Promise<RemoteScreen> {
   const parsed = parseRemoteLink(remoteUrl);
   if (!parsed) {
     throw new Error("Invalid YapCam Remote link. Copy it from Remote in yapcam.cc/dock or yapcam.cc/teleprompter.");
@@ -253,10 +253,14 @@ export async function sendRemoteAction(remoteUrl: string, action: RemoteAction):
   rev = sent.rev;
   if (sent.screen) screen = sent.screen;
 
-  // Step 3: Poll briefly for updated live screen state showing the command took effect.
+  // Step 3: Poll briefly for updated live screen state confirming the command took effect.
+  let acknowledged = false;
   const ackDeadline = Date.now() + 2_500;
   while (Date.now() < ackDeadline) {
-    if (screen && screen.phone === state.clientId && screen.done >= nextSeq) break;
+    if (screen && screen.phone === state.clientId && screen.done >= nextSeq) {
+      acknowledged = true;
+      break;
+    }
     await sleep(250);
     const poll = await exchange(parsed, rawKey, state, presses, rev, false);
     rev = poll.rev;
@@ -264,5 +268,8 @@ export async function sendRemoteAction(remoteUrl: string, action: RemoteAction):
   }
 
   await saveSession(parsed.id, state);
+  if (!acknowledged || !screen) {
+    throw new Error("YapCam did not respond. Keep yapcam.cc/dock or yapcam.cc/teleprompter open with Remote active.");
+  }
   return screen;
 }

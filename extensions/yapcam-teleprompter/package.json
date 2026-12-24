@@ -34,6 +34,7 @@
       "type": "password",
       "required": false,
       "title": "YapCam Remote Link",
+      "placeholder": "https://yapcam.cc/remote#...",
       "description": "Optional encrypted link from Remote in yapcam.cc/dock or yapcam.cc/teleprompter for playback controls."
     }
   ],

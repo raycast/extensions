@@ -11,7 +11,8 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useState } from "react";
 import {
   APP_STORE_URL,
   createIphoneScriptLink,
@@ -26,10 +27,6 @@ import {
   speakingSeconds,
   webTeleprompterUrl,
 } from "./lib/script";
-
-interface Preferences {
-  defaultWpm?: string;
-}
 
 function IphoneQrDetail({ result, title, script }: { result: IphoneScriptResult; title: string; script: string }) {
   const qrMarkdown = result.qr ? `![Scan with your iPhone or iPad camera](${qrSvgDataUri(result.qr)})\n\n` : "";
@@ -62,7 +59,7 @@ function IphoneQrDetail({ result, title, script }: { result: IphoneScriptResult;
       actions={
         <ActionPanel>
           <Action.OpenInBrowser title="Open Handoff Page" url={result.url} icon={Icon.Globe} />
-          <Action.CopyToClipboard title="Copy iPhone Link" content={result.url} />
+          <Action.CopyToClipboard title="Copy iPhone Link" content={result.url} icon={Icon.Clipboard} />
           <Action.OpenInBrowser title="Open in Web Teleprompter" url={webTeleprompterUrl(script)} icon={Icon.Video} />
           <Action.OpenInBrowser title="Open in OBS Dock" url={obsDockUrl(script)} icon={Icon.Monitor} />
           <Action.OpenInBrowser title="Get YapCam on App Store" url={APP_STORE_URL} icon={Icon.Mobile} />
@@ -73,30 +70,23 @@ function IphoneQrDetail({ result, title, script }: { result: IphoneScriptResult;
 }
 
 export default function SendScriptCommand() {
-  const prefs = getPreferenceValues<Preferences>();
+  const prefs = getPreferenceValues<ExtensionPreferences>();
   const { push } = useNavigation();
   const [title, setTitle] = useState("");
   const [script, setScript] = useState("");
-  const [wpm, setWpm] = useState(prefs.defaultWpm || "150");
+  const [wpm, setWpm] = useState<string>(prefs.defaultWpm || "150");
   const [sourceNote, setSourceNote] = useState("Paste a script or select text before opening this command.");
-  const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
-    let active = true;
-    void readInitialScript().then((found) => {
-      if (!active) return;
+  const { isLoading } = usePromise(readInitialScript, [], {
+    onData: (found) => {
       if (found.text) {
         setScript(found.text);
         setSourceNote(
           found.from === "selection" ? "Loaded from your current text selection." : "Loaded from your clipboard.",
         );
       }
-      setIsLoading(false);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
+    },
+  });
 
   const words = effectiveWordCount(script);
   const numericWpm = Number(wpm) || 150;
@@ -132,9 +122,7 @@ export default function SendScriptCommand() {
       toast.title = "QR code ready to scan";
       push(<IphoneQrDetail result={result} title={title} script={script} />);
     } catch (error) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Could not create iPhone link";
-      toast.message = error instanceof Error ? error.message : String(error);
+      await showFailureToast(error, { title: "Could not create iPhone link" });
     }
   }
 

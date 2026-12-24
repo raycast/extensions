@@ -11,7 +11,8 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useState } from "react";
 import {
   analyzeScript,
   APP_STORE_URL,
@@ -28,10 +29,6 @@ import {
   webTeleprompterUrl,
   wordsForSeconds,
 } from "./lib/script";
-
-interface Preferences {
-  defaultWpm?: string;
-}
 
 function EditScriptForm({ initial, onSave }: { initial: string; onSave: (text: string) => void }) {
   const { pop } = useNavigation();
@@ -65,27 +62,20 @@ function EditScriptForm({ initial, onSave }: { initial: string; onSave: (text: s
 }
 
 export default function SpeakingTimeCommand() {
-  const prefs = getPreferenceValues<Preferences>();
+  const prefs = getPreferenceValues<ExtensionPreferences>();
   const defaultWpm = Number(prefs.defaultWpm) || 150;
   const { push } = useNavigation();
   const [script, setScript] = useState("");
   const [sourceLabel, setSourceLabel] = useState("Empty");
-  const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
-    let active = true;
-    void readInitialScript().then((found) => {
-      if (!active) return;
+  const { isLoading } = usePromise(readInitialScript, [], {
+    onData: (found) => {
       if (found.text) {
         setScript(found.text);
         setSourceLabel(found.from === "selection" ? "Selected text" : "Clipboard");
       }
-      setIsLoading(false);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
+    },
+  });
 
   const stats = analyzeScript(script);
   const mainSeconds = speakingSeconds(script, defaultWpm);
@@ -107,17 +97,15 @@ export default function SpeakingTimeCommand() {
           markdown={`# Scan to Film on iPhone\n\n${qrBlock}Open with your iPhone or iPad camera to load this script into **YapCam**.`}
           actions={
             <ActionPanel>
-              <Action.OpenInBrowser title="Open Handoff Page" url={result.url} />
-              <Action.CopyToClipboard title="Copy iPhone Link" content={result.url} />
-              <Action.OpenInBrowser title="Get YapCam on App Store" url={APP_STORE_URL} />
+              <Action.OpenInBrowser title="Open Handoff Page" url={result.url} icon={Icon.Globe} />
+              <Action.CopyToClipboard title="Copy iPhone Link" content={result.url} icon={Icon.Clipboard} />
+              <Action.OpenInBrowser title="Get YapCam on App Store" url={APP_STORE_URL} icon={Icon.Mobile} />
             </ActionPanel>
           }
         />,
       );
     } catch (error) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Could not create iPhone link";
-      toast.message = error instanceof Error ? error.message : String(error);
+      await showFailureToast(error, { title: "Could not create iPhone link" });
     }
   }
 
@@ -240,7 +228,7 @@ export default function SpeakingTimeCommand() {
                   await open(obsDockUrl(script));
                 }}
               />
-              <Action.CopyToClipboard title="Copy Timing Summary" content={summary} />
+              <Action.CopyToClipboard title="Copy Timing Summary" content={summary} icon={Icon.Clipboard} />
             </>
           ) : (
             <Action

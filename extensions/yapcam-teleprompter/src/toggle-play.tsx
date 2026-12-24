@@ -1,12 +1,9 @@
 import { getPreferenceValues, openExtensionPreferences, showHUD, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { fetchRemoteScreen, parseRemoteLink, sendRemoteAction } from "./lib/remote";
 
-interface Preferences {
-  remoteUrl?: string;
-}
-
 export default async function TogglePlayCommand() {
-  const { remoteUrl = "" } = getPreferenceValues<Preferences>();
+  const { remoteUrl = "" } = getPreferenceValues<ExtensionPreferences>();
   if (!parseRemoteLink(remoteUrl)) {
     await showToast({
       style: Toast.Style.Failure,
@@ -24,18 +21,13 @@ export default async function TogglePlayCommand() {
 
   try {
     const current = await fetchRemoteScreen(remoteUrl);
-    const nextAction = current && !current.open ? "open" : current?.going ? "pause" : "play";
-    const after = await sendRemoteAction(remoteUrl, nextAction);
-    if (after) {
-      await showHUD(`YapCam: ${after.going ? "Playing" : "Paused"}`);
-    } else {
-      await showHUD(nextAction === "pause" ? "YapCam: Pause sent" : "YapCam: Play sent");
+    if (!current) {
+      throw new Error("YapCam did not respond. Keep yapcam.cc/dock or yapcam.cc/teleprompter open with Remote active.");
     }
+    const nextAction = !current.open ? "open" : current.going ? "pause" : "play";
+    const after = await sendRemoteAction(remoteUrl, nextAction);
+    await showHUD(`YapCam: ${after.going ? "Playing" : "Paused"}`);
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not reach YapCam",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Could not toggle YapCam teleprompter" });
   }
 }

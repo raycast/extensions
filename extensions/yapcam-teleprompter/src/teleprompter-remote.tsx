@@ -10,60 +10,32 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { useCallback, useEffect, useState } from "react";
-import {
-  fetchRemoteScreen,
-  parseRemoteLink,
-  type RemoteAction,
-  type RemoteScreen,
-  sendRemoteAction,
-} from "./lib/remote";
-
-interface Preferences {
-  remoteUrl?: string;
-}
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useMemo } from "react";
+import { fetchRemoteScreen, parseRemoteLink, type RemoteAction, sendRemoteAction } from "./lib/remote";
 
 export default function TeleprompterRemoteCommand() {
-  const { remoteUrl = "" } = getPreferenceValues<Preferences>();
-  const parsed = parseRemoteLink(remoteUrl);
-  const [screen, setScreen] = useState<RemoteScreen | null>(null);
-  const [isLoading, setIsLoading] = useState(Boolean(parsed));
-  const [statusError, setStatusError] = useState<string | null>(null);
+  const { remoteUrl = "" } = getPreferenceValues<ExtensionPreferences>();
+  const parsed = useMemo(() => parseRemoteLink(remoteUrl), [remoteUrl]);
 
-  const refresh = useCallback(async () => {
-    if (!parsed) {
-      setIsLoading(false);
-      return;
-    }
-    setIsLoading(true);
-    setStatusError(null);
-    try {
-      const live = await fetchRemoteScreen(remoteUrl);
-      setScreen(live);
-    } catch (error) {
-      setStatusError(error instanceof Error ? error.message : String(error));
-    } finally {
-      setIsLoading(false);
-    }
-  }, [parsed, remoteUrl]);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
+  const {
+    data: screen,
+    error,
+    isLoading,
+    revalidate,
+    mutate,
+  } = usePromise(fetchRemoteScreen, [remoteUrl], {
+    execute: Boolean(parsed),
+  });
 
   async function trigger(action: RemoteAction, label: string) {
     const toast = await showToast({ style: Toast.Style.Animated, title: `Sending: ${label}` });
     try {
-      const updated = await sendRemoteAction(remoteUrl, action);
-      if (updated) setScreen(updated);
+      const updated = await mutate(sendRemoteAction(remoteUrl, action), { shouldRevalidateAfter: false });
       toast.style = Toast.Style.Success;
-      toast.title = updated
-        ? `${label} (${updated.going ? "Scrolling" : "Paused"} · ${updated.voice ? "Follow voice" : `${updated.wpm} WPM`})`
-        : `Sent: ${label}`;
-    } catch (error) {
-      toast.style = Toast.Style.Failure;
-      toast.title = `Could not send ${label}`;
-      toast.message = error instanceof Error ? error.message : String(error);
+      toast.title = `${label} (${updated.going ? "Scrolling" : "Paused"} · ${updated.voice ? "Follow voice" : `${updated.wpm} WPM`})`;
+    } catch (err) {
+      await showFailureToast(err, { title: `Could not send ${label}` });
     }
   }
 
@@ -94,16 +66,19 @@ export default function TeleprompterRemoteCommand() {
     );
   }
 
-  const liveSubtitle = screen
-    ? [
-        screen.going ? "Scrolling" : screen.open ? "Paused" : "Ready",
-        screen.voice ? "Follow voice" : `${screen.wpm} WPM`,
-        typeof screen.recording === "boolean" ? (screen.recording ? "OBS REC" : "OBS linked") : null,
-        screen.mirror ? "Mirrored" : null,
-      ]
-        .filter(Boolean)
-        .join(" · ")
-    : statusError || "Waiting for YapCam tab or OBS dock to answer...";
+  const liveScreen = error ? null : screen;
+  const liveSubtitle = error
+    ? `Connection error: ${error.message}`
+    : liveScreen
+      ? [
+          liveScreen.going ? "Scrolling" : liveScreen.open ? "Paused" : "Ready",
+          liveScreen.voice ? "Follow voice" : `${liveScreen.wpm} WPM`,
+          typeof liveScreen.recording === "boolean" ? (liveScreen.recording ? "OBS REC" : "OBS linked") : null,
+          liveScreen.mirror ? "Mirrored" : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : "Waiting for YapCam tab or OBS dock to answer...";
 
   const controls: {
     id: string;
@@ -116,21 +91,21 @@ export default function TeleprompterRemoteCommand() {
   }[] = [
     {
       id: "play-pause",
-      title: screen?.going ? "Pause Teleprompter" : "Play Teleprompter",
+      title: liveScreen?.going ? "Pause Teleprompter" : "Play Teleprompter",
       subtitle: "Toggle scrolling in YapCam",
-      icon: screen?.going ? Icon.Pause : Icon.Play,
-      tint: screen?.going ? Color.Blue : Color.Green,
-      action: screen && !screen.open ? "open" : screen?.going ? "pause" : "play",
-      tag: screen?.going ? "Scrolling" : "Paused",
+      icon: liveScreen?.going ? Icon.Pause : Icon.Play,
+      tint: liveScreen?.going ? Color.Blue : Color.Green,
+      action: liveScreen && !liveScreen.open ? "open" : liveScreen?.going ? "pause" : "play",
+      tag: liveScreen ? (liveScreen.going ? "Scrolling" : "Paused") : undefined,
     },
     {
       id: "obs-record",
-      title: screen?.recording ? "Stop OBS Recording" : "Start OBS Recording",
+      title: liveScreen?.recording ? "Stop OBS Recording" : "Start OBS Recording",
       subtitle: "Control OBS Studio recording via the connected YapCam OBS dock",
       icon: Icon.CircleFilled,
-      tint: screen?.recording ? Color.Red : Color.SecondaryText,
-      action: screen?.recording ? "unrecord" : "record",
-      tag: screen?.recording ? "REC" : "OBS",
+      tint: liveScreen?.recording ? Color.Red : Color.SecondaryText,
+      action: liveScreen?.recording ? "unrecord" : "record",
+      tag: liveScreen?.recording ? "REC" : "OBS",
     },
     {
       id: "faster",
@@ -138,7 +113,7 @@ export default function TeleprompterRemoteCommand() {
       subtitle: "Increase fixed scroll speed",
       icon: Icon.PlusCircle,
       action: "faster",
-      tag: screen ? `${screen.wpm} WPM` : undefined,
+      tag: liveScreen ? `${liveScreen.wpm} WPM` : undefined,
     },
     {
       id: "slower",
@@ -184,12 +159,12 @@ export default function TeleprompterRemoteCommand() {
     },
     {
       id: "mirror",
-      title: screen?.mirror ? "Disable Mirror Text" : "Mirror Text",
+      title: liveScreen?.mirror ? "Disable Mirror Text" : "Mirror Text",
       subtitle: "Flip text horizontally for beam-splitter teleprompter glass",
       icon: Icon.Switch,
-      tint: screen?.mirror ? Color.Blue : undefined,
+      tint: liveScreen?.mirror ? Color.Blue : undefined,
       action: "mirror",
-      tag: screen?.mirror ? "Mirrored" : "Normal",
+      tag: liveScreen ? (liveScreen.mirror ? "Mirrored" : "Normal") : undefined,
     },
   ];
 
@@ -210,7 +185,7 @@ export default function TeleprompterRemoteCommand() {
                   title="Refresh Live Status"
                   icon={Icon.ArrowClockwise}
                   shortcut={Keyboard.Shortcut.Common.Refresh}
-                  onAction={refresh}
+                  onAction={revalidate}
                 />
                 <Action title="Change Remote Link" icon={Icon.Gear} onAction={openExtensionPreferences} />
               </ActionPanel>
