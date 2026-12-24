@@ -5426,6 +5426,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.gradually.ai/mcp",
   },
   {
+    name: "whichprogram",
+    title: "whichprogram",
+    description:
+      "Find affiliate programs by country or network and compare commissions, cookie windows and payout conditions for two to four offers. Read-only, no account or API key required.",
+    icon: "https://www.whichprogram.com/apple-icon.png",
+    homepage: "https://www.whichprogram.com/en",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.whichprogram.com/mcp"],
+    },
+    remoteUrl: "https://www.whichprogram.com/mcp",
+  },
+  {
     name: "paper-plane-post",
     title: "Paper Plane Post",
     description: "Create and send an AI-illustrated postcard anywhere in the world",
