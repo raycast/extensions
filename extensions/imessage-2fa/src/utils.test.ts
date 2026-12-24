@@ -464,4 +464,30 @@ describe("Testing HTML stripping", () => {
   test("keeps body text and line breaks", () => {
     expect(stripHtmlTags("<p>Hello&nbsp;there<br/>Code: 1234</p>")).toBe("Hello there\nCode: 1234");
   });
+
+  test("separates adjacent block elements so codes are not concatenated with following text (eero)", () => {
+    const html =
+      "<html><head><style>a{color:#4a4a4a;}</style></head><body>" +
+      "<table><tr><td>Please verify your account.</td></tr>" +
+      "<tr><td><span>Log into your eero account with your verification code.</span> <span>Do not share this code with anyone.</span></td></tr>" +
+      '<tr><td><p style="font: 300 16px/26px &#039;Helvetica Neue&#039;;">Your verification code:</p>' +
+      '<p style="color: rgb(75, 100, 249);">718058</p></td></tr></table>' +
+      '<table><tr><td>Questions?</td></tr><tr><td><a href="https://support.eero.com/hc/articles/207376426">Contact support</a></td></tr></table>' +
+      "<table><tr><td><p>©2019 eero LLC</p><p>660 3rd St, San Francisco, CA 94107</p></td></tr></table>" +
+      "</body></html>";
+    const text = stripHtmlTags(html);
+    expect(text).not.toContain("718058Questions");
+    expect(extractCode(`Verify your eero account\n${text}`)).toBe("718058");
+  });
+
+  test("separates table cells while preserving inline tags inside codes", () => {
+    const tableHtml = "<table><tr><td>Your code:</td><td>718058</td><td>Questions?</td></tr></table>";
+    expect(extractCode(stripHtmlTags(tableHtml))).toBe("718058");
+
+    const inlineHtml = "<p>Your verification code: <span>718</span><b>058</b></p><p>Do not share.</p>";
+    expect(extractCode(stripHtmlTags(inlineHtml))).toBe("718058");
+
+    const escapedAnglesHtml = "<p>Your verification code: &lt;718058&gt;</p>";
+    expect(extractCode(stripHtmlTags(escapedAnglesHtml))).toBe("718058");
+  });
 });

@@ -88,21 +88,34 @@ export function extractCode(original: string): string | null {
  * @returns String with HTML tags removed
  */
 export function stripHtmlTags(html: string): string {
-  // Decode common HTML entities first
-  let text = html
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'");
-
   // Drop style, script and head blocks and comments whole, so CSS such as `color: #999999` is not read as a code
-  text = text.replace(/<(style|script|head)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "").replace(/<!--[\s\S]*?-->/g, "");
-  // Replace <br> tags with newlines for better readability
-  text = text.replace(/<br\s*\/?>/gi, "\n");
-  // Remove all other HTML tags
+  let text = html.replace(/<(style|script|head)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "").replace(/<!--[\s\S]*?-->/g, "");
+  // Replace line breaks and block-level tags with newlines/spaces so adjacent elements don't concatenate
+  // (e.g. `<p>718058</p>...<td>Questions?</td>` should not become `718058Questions?`)
+  text = text
+    .replace(/<(?:br|hr)\b[^>]*\/?>/gi, "\n")
+    .replace(
+      /<\/?(?:p|div|tr|li|h[1-6]|blockquote|pre|section|article|header|footer|table|ul|ol|dl|dt|dd|address|main|nav|aside)\b[^>]*>/gi,
+      "\n"
+    )
+    .replace(/<\/?(?:td|th)\b[^>]*>/gi, " ");
+  // Remove all other HTML tags (leaving inline tags like <span> or <b> without added spaces)
   text = text.replace(/<[^>]*>/g, "");
+  // Decode common HTML entities after stripping tags so literal `<...>` text isn't removed as a tag
+  text = text
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&apos;|&#0?39;|&#x27;/gi, "'");
+  // Normalize line endings and collapse excessive whitespace while preserving line breaks
+  text = text
+    .replace(/\r\n?/g, "\n")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n[ \t]+/g, "\n")
+    .replace(/\n{3,}/g, "\n\n");
   // Trim whitespace
   return text.trim();
 }
