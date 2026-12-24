@@ -2,7 +2,7 @@ import { Action, ActionPanel, Color, Icon, LaunchType, Widget, getPreferenceValu
 import { useRates } from "../rates";
 import { useSubscriptions } from "../storage";
 import { Subscription } from "../types";
-import { formatCurrency, getMonthSubscriptions, getMonthlyEquivalent, getSubscriptionsForDay } from "../utils";
+import { formatCurrency, getMonthlyEquivalent, getSubscriptionsForDay } from "../utils";
 
 const UPCOMING_DAYS = 7;
 
@@ -55,12 +55,8 @@ export default function MonthlySpend() {
 
   // This month: same total as the calendar and menu bar
   const monthConversion = newConversion();
-  const monthTotal = getMonthSubscriptions(month, year, subscriptions).reduce(
-    (sum, sub) => sum + toPrimary(getMonthlyEquivalent(sub.amount, sub.billingCycle), sub, monthConversion),
-    0,
-  );
-
-  // The ring follows actual charges, so it respects start dates and counts annual bills in full
+  // Headline and ring both use this month's actual charges, so they respect start dates, count
+  // annual bills in full and count each weekly occurrence
   let billedThisMonth = 0;
   let billedSoFar = 0;
   for (let day = 1; day <= daysInMonth; day++) {
@@ -116,12 +112,12 @@ export default function MonthlySpend() {
           <Widget.Stats.Item
             id="this-month"
             title={monthTitle}
-            value={formatCurrency(monthTotal, primaryCurrency)}
+            value={formatCurrency(billedThisMonth, primaryCurrency)}
             fraction={paidFraction}
             color={Color.Green}
             isStale={monthStale.isStale}
             tooltip={[
-              `${formatCurrency(billedSoFar, primaryCurrency)} of ${formatCurrency(billedThisMonth, primaryCurrency)} billed so far this month`,
+              `${formatCurrency(billedSoFar, primaryCurrency)} billed so far, ${formatCurrency(billedThisMonth - billedSoFar, primaryCurrency)} still due`,
               ...monthStale.notes,
             ].join("\n")}
             actions={

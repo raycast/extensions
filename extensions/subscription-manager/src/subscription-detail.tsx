@@ -26,15 +26,7 @@ import {
   getServiceUrl,
 } from "./utils";
 
-function EditForm({
-  sub,
-  onSave,
-  isRoot = false,
-}: {
-  sub: Subscription;
-  onSave: (updates: Partial<Subscription>) => Promise<void>;
-  isRoot?: boolean;
-}) {
+function EditForm({ sub, onSave }: { sub: Subscription; onSave: (updates: Partial<Subscription>) => Promise<void> }) {
   const { pop } = useNavigation();
   const { subscriptions } = useSubscriptions();
   const customServices = getCustomServices(subscriptions, PRESET_SERVICES);
@@ -91,7 +83,7 @@ function EditForm({
 
   return (
     <Form
-      navigationTitle={isRoot ? undefined : `Edit ${sub.name}`}
+      navigationTitle={`Edit ${sub.name}`}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Save Changes" icon={Icon.CheckCircle} onSubmit={handleSubmit} />
@@ -166,7 +158,6 @@ export function SubscriptionDetail({
     return (
       <EditForm
         sub={sub}
-        isRoot={isRoot}
         onSave={async (updates) => {
           await updateSubscription(id, updates);
           setEditing(false);
@@ -211,7 +202,12 @@ ${sub.notes ? `---\n\n${sub.notes}` : ""}
           <Action
             title="Edit"
             icon={Icon.Pencil}
-            onAction={() => setEditing(true)}
+            // As a root view, push the form so Esc returns here instead of closing the command
+            onAction={() =>
+              isRoot
+                ? push(<EditForm sub={sub} onSave={(updates) => updateSubscription(id, updates)} />)
+                : setEditing(true)
+            }
             shortcut={{ modifiers: ["cmd"], key: "e" }}
           />
           <Action
