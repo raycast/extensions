@@ -199,3 +199,20 @@ test("built-in searches find product titles and the providers named in descripti
   assert.ok(!matchesRegistrySearch(suno, "no-such-provider-query"));
   assert.ok(matchesRegistrySearch({ title: "Test", description: undefined }));
 });
+
+test("battle.training installs directly over HTTP with an mcp-remote fallback", () => {
+  const entry = OFFICIAL_ENTRIES.find((item) => item.name === "battle-training");
+  assert.ok(entry);
+  assert.equal(entry.remoteUrl, "https://api.battle.training/mcp");
+  assert.equal(entry.homepage, "https://battle.training");
+  const server = getRaycastServer(entry);
+  assert.equal(server.transport, "sse");
+  assert.equal(server.url, "https://api.battle.training/mcp");
+  assert.equal(server.name, "battle.training");
+  assert.ok(!("command" in server));
+  assert.deepEqual(entry.configuration, {
+    command: "npx",
+    args: ["-y", "mcp-remote", "https://api.battle.training/mcp"],
+  });
+  assert.ok(matchesRegistrySearch(entry, "tank"));
+});
