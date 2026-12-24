@@ -141,6 +141,41 @@ test("no Scan, a broken file, a Scan with nothing left, one from last month: not
   assert.equal(pick({ saved: { ...scan, at: NOW + DAY } }), undefined, "a clock that went back");
 });
 
+test("a broken or older kept entry is let go when Free Disk or Mac Status opens, never read into a throw", () => {
+  // raycast/extensions #35803, 0xdhrv's review: `{ at, data: { copies } }` threw "reading 'sections'" in both commands.
+  const at = NOW - 3 * 60 * MINUTE;
+  mintSaved(NOW - 3 * DAY);
+  store.keepSaved("another file", { available: false });
+  const without = older.readOlderScan("free-disk:2", NOW);
+  assert.ok(without, "Mint's own last Scan");
+  const broken = [
+    { copies: { files: [] } },
+    { disk: null },
+    { disk: {} },
+    { disk: { sections: {} } },
+    { disk: { sessionID: "S", sections: [null] } },
+    { disk: { sessionID: "S", sections: [{ id: "recommended", title: "Safe to clean" }] } },
+  ];
+  for (const data of broken) {
+    store.keepRecent("free-disk:2", { at, data });
+    assert.deepEqual(older.readOlderScan("free-disk:2", NOW), without, `${JSON.stringify(data)}: the next Scan known`);
+    assert.equal(older.readListedBefore("free-disk:2", NOW), undefined);
+    // An Optimize that ends over such an entry leaves nothing that throws either.
+    store.dropKeptCopies();
+    assert.deepEqual(older.readOlderScan("free-disk:2", NOW), without);
+  }
+  store.forgetRecent("free-disk:2");
+  // The answer kept of Mint's own last Scan, the same.
+  store.keepSaved(lastScanStamp(), {
+    available: true,
+    savedAt: new Date(NOW - 3 * DAY).toISOString(),
+    sections: [{ id: "recommended" }],
+  });
+  assert.doesNotThrow(() => older.readOlderScan("free-disk:2", NOW));
+  assert.equal(older.readListedBefore("free-disk:2", NOW), undefined);
+  store.keepSaved("another file", { available: false });
+});
+
 test("Mint's answer that a Scan is past its day never empties what was kept of that Scan: every opening lists the same", () => {
   mintSaved(NOW - 2 * DAY);
   const stamp = lastScanStamp();

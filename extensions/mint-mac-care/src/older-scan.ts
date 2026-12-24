@@ -58,6 +58,11 @@ export function safeRowsFromFile(json: unknown): { at: number; disk: DiskScan } 
   return { at, disk: { sessionID: "", sections: [{ id: "recommended", title: "Safe to clean", items }] } as DiskScan };
 }
 
+/** Whether a kept entry holds a Scan to list: a broken or older entry is let go, never read into a throw. */
+function listable(disk: Partial<DiskScan> | undefined): boolean {
+  return Array.isArray(disk?.sections) && disk.sections.every((section) => Array.isArray(section?.items));
+}
+
 /** The Scan without its review (nothing may be sent with it) and without the rows whose file has gone since. */
 function shownOnly(disk: DiskScan, stillThere: (path: string) => boolean): DiskScan {
   const there = (item: { path: string }) => stillThere(item.path);
@@ -87,7 +92,7 @@ export function pickOlder(input: {
     ...(kept ? [{ at: kept.at, disk: kept.data.disk, safeOnly: false }] : []),
     ...(mint ? [mint] : []),
     ...(read ? [{ ...read, safeOnly: true }] : []),
-  ].filter((scan) => scan.at <= now && now - scan.at < OLDER_MOST_MS && Array.isArray(scan.disk.sections));
+  ].filter((scan) => scan.at <= now && now - scan.at < OLDER_MOST_MS && listable(scan.disk));
   known.sort((a, b) => b.at - a.at);
   for (const scan of known) {
     const disk = shownOnly(scan.disk, input.stillThere);
