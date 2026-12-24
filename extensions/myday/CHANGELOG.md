@@ -1,6 +1,6 @@
 # MyDay Changelog
 
-## [Sample day] - {PR_MERGE_DATE}
+## [Sample day] - 2026-12-24
 
 - Without MyDay on your Mac, the widgets show a sample day, marked "Sample", instead of an empty card.
 - "Get MyDay" and the README links open the download page.
