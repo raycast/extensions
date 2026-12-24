@@ -8,6 +8,8 @@ Local servers require the runtime shown in their details. Install [Node.js with 
 
 Linear connects directly to its [hosted MCP endpoint](https://linear.app/docs/mcp) in Raycast and prompts you to sign in. It does not require Node.js in Raycast. Installation into other clients retains the `mcp-remote` proxy and requires Node.js.
 
+whichprogram connects directly over Streamable HTTP in Raycast. Other clients use `mcp-remote` with Node.js. The server reads a filtered catalog of terms collected from affiliate network directories, providers’ websites and other listings. It makes no requests to those networks during a search. See [data sources and updates](https://www.whichprogram.com/en/methodology) and the [connection guide](https://www.whichprogram.com/mcp/help).
+
 Paper Plane Post connects directly over HTTP in Raycast, with an `mcp-remote` fallback for other clients. It requires no account or API key. Its tools create unpaid postcard drafts; open the returned link to review the card, complete its note and recipient address, and pay on the website. Tool calls never charge money or mail a card.
 
 Ace Data Cloud servers require an account with access to the selected service. For GPT Image, create an [application key](https://platform.acedata.cloud/console/applications?utm_source=opensource&utm_medium=referral&utm_campaign=evergreen) with image API access and set `ACEDATACLOUD_API_TOKEN` when you install the server. The hosted Ace Data Cloud entries prompt you to sign in.
