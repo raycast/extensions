@@ -8,7 +8,7 @@ Answers from the [Formula Analyst](https://github.com/OhKazakh/formula-analyst) 
 - **Title Chances**: each contender's chance of the drivers' title, from 10,000 simulated ends of the season, and what they still need.
 - **Tire Loss**: the seconds each compound loses to wear over 10, 20 or 30 laps of a race.
 - **Strategy Check**: a driver's real tire strategy against the model's quickest one-stop and two-stop plans.
-- **Next Race Prediction**: the next race and its predicted winner in the menu bar.
+- **Next Race Prediction**: the next race and its predicted winner in the menu bar (macOS only).
 
 ## Where the Data Comes From
 
