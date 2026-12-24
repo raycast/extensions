@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ExhibitView Legaltech Intelligence MCP Server] - 2026-12-24
+
+- Add ExhibitView Legaltech Intelligence to the official registry: sourced legaltech funding rounds, acquisitions and legal and legaltech conferences. Hosted Streamable HTTP server at https://mcp.exhibitview.net/public/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add FinQuest US Stock and FinQuest Korea Stock MCP Servers] - 2026-12-23
 
 - Add FinQuest US Stock to the official registry: US stock and ETF financial statements, segment revenue, valuation, dividends, daily closing prices and ETF holdings. Hosted Streamable HTTP server at https://mcp.finquest.space/public/us/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

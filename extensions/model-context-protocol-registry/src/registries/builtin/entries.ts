@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "exhibitview-legaltech-intelligence",
+    title: "ExhibitView Legaltech Intelligence",
+    description:
+      "Search a sourced collection of legaltech funding rounds and acquisitions from 2026 onward, follow a company's deal history, and find legal and legaltech conferences through 2027. Every record links to its sources. Free, read-only, no account or API key. Research is updated every two weeks. Official server run by ExhibitView. Hosted Streamable HTTP server at https://mcp.exhibitview.net/public/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://mcp.exhibitview.net/assets/exhibitview-icon.png",
+    homepage: "https://mcp.exhibitview.net/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.exhibitview.net/public/mcp"],
+    },
+    remoteUrl: "https://mcp.exhibitview.net/public/mcp",
+  },
+  {
     name: "finquest-us-stock",
     title: "FinQuest US Stock",
     description:
