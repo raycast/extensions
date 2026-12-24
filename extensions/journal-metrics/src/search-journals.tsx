@@ -88,8 +88,12 @@ export default function SearchJournalsCommand() {
     await revalidate();
   }, [shouldExecute, isIssnLookup, debouncedQuery, revalidate]);
 
-  const searching = shouldExecute && isFetching;
-  const showDetail = queryKind === "search" && data?.status === "results" && !searching && error === undefined;
+  // While a new query waits for the debounce, never show or act on the previous query's results.
+  const settled = shouldExecute;
+  const currentData = settled && data?.query === trimmedQuery ? data : undefined;
+  const currentError = settled ? error : undefined;
+  const searching = settled && isFetching;
+  const showDetail = queryKind === "search" && currentData?.status === "results" && !searching;
 
   const renderContent = () => {
     if (!apiKeyResolution.ok) {
@@ -138,10 +142,10 @@ export default function SearchJournalsCommand() {
       );
     }
 
-    if (error) {
+    if (currentError) {
       return (
         <ErrorEmptyView
-          presentation={describeOpenAlexError(toOpenAlexError(error), {
+          presentation={describeOpenAlexError(toOpenAlexError(currentError), {
             issn: issnCandidate.kind === "valid" ? issnCandidate.issn : null,
           })}
           onRetry={retrySearch}
@@ -149,13 +153,13 @@ export default function SearchJournalsCommand() {
       );
     }
 
-    if (data?.status === "empty") {
+    if (currentData?.status === "empty") {
       return (
         <ErrorEmptyView
           presentation={{
             icon: "search",
             title: "No Journals Found",
-            description: `OpenAlex has no journal matching “${data.query}”. Try a different title or an ISSN.`,
+            description: `OpenAlex has no journal matching “${currentData.query}”. Try a different title or an ISSN.`,
             showRetry: true,
             showPreferences: false,
           }}
@@ -164,8 +168,8 @@ export default function SearchJournalsCommand() {
       );
     }
 
-    if (data?.status === "results") {
-      return data.results.map((journal) => (
+    if (currentData?.status === "results") {
+      return currentData.results.map((journal) => (
         <List.Item
           key={journal.id}
           id={journal.id}

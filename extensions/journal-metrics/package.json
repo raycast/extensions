@@ -55,7 +55,7 @@
     },
     {
       "name": "look-up-selected-issn",
-      "title": "Look up Selected ISSN",
+      "title": "Look Up Selected ISSN",
       "subtitle": "Journal Metrics",
       "description": "Read the selected text in the frontmost app, extract an ISSN, and view its journal metrics.",
       "mode": "view",

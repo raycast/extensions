@@ -135,13 +135,26 @@ async function pruneExpiredEntries(prefix: string, ttlMs: number, now: number): 
   }
 }
 
+const PRUNE_INTERVAL_MS = 10 * 60 * 1000;
+let lastPruneAt = 0;
+
+/** Prunes expired entries in the background, at most once per interval, without slowing down writes. */
+function schedulePrune(now: number): void {
+  if (now - lastPruneAt < PRUNE_INTERVAL_MS) return;
+  lastPruneAt = now;
+  void Promise.all([
+    pruneExpiredEntries(JOURNAL_PREFIX, JOURNAL_CACHE_TTL_MS, now),
+    pruneExpiredEntries(SEARCH_PREFIX, SEARCH_CACHE_TTL_MS, now),
+  ]).catch(() => undefined);
+}
+
 export async function writeJournalCache(source: JournalSource): Promise<void> {
   const primary = source.issnL ?? source.issns[0];
   if (!primary) return;
   const key = journalCacheKey(primary);
   if (!key) return;
   await writeEnvelope(`${JOURNAL_PREFIX}${key}`, source.raw);
-  await pruneExpiredEntries(JOURNAL_PREFIX, JOURNAL_CACHE_TTL_MS, Date.now());
+  schedulePrune(Date.now());
 }
 
 export function normalizeSearchQuery(query: string): string {
@@ -173,7 +186,7 @@ export async function writeSearchCache(query: string, result: JournalSearchResul
     total: result.total,
     results: result.results.map((journal) => journal.raw),
   });
-  await pruneExpiredEntries(SEARCH_PREFIX, SEARCH_CACHE_TTL_MS, Date.now());
+  schedulePrune(Date.now());
 }
 
 /** Drops a cached search result so an explicit retry asks OpenAlex again. */
