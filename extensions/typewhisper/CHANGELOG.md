@@ -1,6 +1,6 @@
 # TypeWhisper Changelog
 
-## [Fix Duration Rounding] - {PR_MERGE_DATE}
+## [Fix Duration Rounding] - 2026-12-24
 
 - Search History no longer shows durations such as "60.0s" or "1m 60s"; they read "1m 0s" and "2m 0s"
 
