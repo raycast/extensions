@@ -1,8 +1,8 @@
 import dgram from "node:dgram";
 import { LocalStorage } from "@raycast/api";
-import { getDeviceInfo, getLocalIPs, MULTICAST_ADDRESS, MULTICAST_PORT } from "./localsend";
+import { getDeviceInfo, getLocalIPs, isDeviceInfo, MULTICAST_ADDRESS, MULTICAST_PORT } from "./localsend";
 import { setCachedDevices } from "./device-cache";
-import { LocalSendDevice } from "../types";
+import { DeviceInfo, LocalSendDevice } from "../types";
 
 const ANNOUNCE_INTERVAL = 5000; // Announce every 5 seconds (reduced frequency to avoid UI interruption)
 const RESTART_DELAY = 5000; // Restart faster on errors
@@ -17,6 +17,12 @@ let shouldBeRunning = false;
 
 const setRunningStatus = async (running: boolean) => {
   await LocalStorage.setItem(STATUS_KEY, running);
+};
+
+export const addDiscoveredDevice = async (data: DeviceInfo, ip: string): Promise<void> => {
+  if (data.fingerprint === getDeviceInfo().fingerprint) return;
+  discoveredDevices.set(data.fingerprint, { ...data, ip, lastSeen: Date.now() });
+  await setCachedDevices(Array.from(discoveredDevices.values()));
 };
 
 export const startDiscoveryService = (): void => {
@@ -51,22 +57,13 @@ export const startDiscoveryService = (): void => {
 
     discoverySocket.on("message", async (msg, rinfo) => {
       try {
-        const data = JSON.parse(msg.toString());
+        const data: unknown = JSON.parse(msg.toString());
 
-        if (data.fingerprint === deviceInfo.fingerprint) {
+        if (!isDeviceInfo(data) || data.fingerprint === deviceInfo.fingerprint) {
           return;
         }
 
-        // Cache discovered device
-        const device: LocalSendDevice = {
-          ...data,
-          ip: rinfo.address,
-          lastSeen: Date.now(),
-        };
-        discoveredDevices.set(data.fingerprint, device);
-
-        // Update cache in storage
-        await setCachedDevices(Array.from(discoveredDevices.values()));
+        await addDiscoveredDevice(data, rinfo.address);
 
         if (data.announce) {
           const response = { ...deviceInfo, announce: false };
