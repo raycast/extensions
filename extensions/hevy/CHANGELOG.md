@@ -1,6 +1,6 @@
 # Hevy Changelog
 
-## [Search Routines] - {PR_MERGE_DATE}
+## [Search Routines] - 2026-12-24
 
 - Browse routines from all pages in alphabetical order.
 - Open the selected routine in Hevy’s web editor from the Actions menu.
