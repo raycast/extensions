@@ -345,6 +345,8 @@ function Command() {
                   <Action
                     title={MERGE_STEPS[mergeStep].title}
                     icon={MERGE_STEPS[mergeStep].icon}
+                    // Only a merge can't be undone; a queued PR can still be taken out of the queue.
+                    style={mergeStep === "merge" ? Action.Style.Destructive : Action.Style.Regular}
                     shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
                     onAction={() => onMergeStep(pr, mergeStep)}
                   />
@@ -486,7 +488,7 @@ async function runMergeStep(repo: string, pr: PullRequest, shown: MergeStep): Pr
       title: `${title}?`,
       message: `#${pr.number} ${pr.title}${unstable}`,
       icon: MERGE_STEPS[step].icon,
-      primaryAction: { title, style: Alert.ActionStyle.Default },
+      primaryAction: { title, style: step === "merge" ? Alert.ActionStyle.Destructive : Alert.ActionStyle.Default },
     });
     if (!confirmed) {
       await toast.hide();
