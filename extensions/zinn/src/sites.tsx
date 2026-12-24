@@ -46,9 +46,10 @@ export default function Command() {
           ]}
           actions={
             <ActionPanel>
-              <Action.OpenInBrowser title="Open Site" url={siteUrl(site)} />
+              <Action.OpenInBrowser title="Open Site" icon={Icon.Globe} url={siteUrl(site)} />
               <Action.OpenInBrowser
                 title="Manage in Dashboard"
+                icon={Icon.AppWindow}
                 url={siteDashboardUrl(site)}
                 shortcut={Keyboard.Shortcut.Common.Open}
               />
@@ -63,7 +64,7 @@ export default function Command() {
                   }}
                 />
               ) : null}
-              <Action.CopyToClipboard title="Copy Domain" content={site.primary_domain} />
+              <Action.CopyToClipboard title="Copy Domain" icon={Icon.Clipboard} content={site.primary_domain} />
               <Action
                 title="Reload"
                 icon={Icon.ArrowClockwise}

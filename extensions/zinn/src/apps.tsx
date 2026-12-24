@@ -17,7 +17,7 @@ function Logs({ app }: { app: ContainerApp }) {
       actions={
         <ActionPanel>
           <Action title="Reload Logs" icon={Icon.ArrowClockwise} onAction={revalidate} />
-          <Action.CopyToClipboard title="Copy Logs" content={data ? logsMarkdown(data) : ""} />
+          <Action.CopyToClipboard title="Copy Logs" icon={Icon.Clipboard} content={data ? logsMarkdown(data) : ""} />
         </ActionPanel>
       }
     />
@@ -78,7 +78,7 @@ export default function Command() {
         actions={
           <ActionPanel>
             {error ? <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} /> : null}
-            <Action.OpenInBrowser title="Open Zinn Deploy" url={appDashboardUrl()} />
+            <Action.OpenInBrowser title="Open Zinn Deploy" icon={Icon.AppWindow} url={appDashboardUrl()} />
           </ActionPanel>
         }
       />
@@ -94,15 +94,17 @@ export default function Command() {
           ]}
           actions={
             <ActionPanel>
-              <Action.OpenInBrowser title="Open Live App" url={liveUrl(app)} />
+              <Action.OpenInBrowser title="Open Live App" icon={Icon.Globe} url={liveUrl(app)} />
               <Action.Push title="Show Logs" icon={Icon.Terminal} target={<Logs app={app} />} />
               <Action.OpenInBrowser
                 title="Open in Dashboard"
+                icon={Icon.AppWindow}
                 url={appDashboardUrl(app)}
                 shortcut={Keyboard.Shortcut.Common.Open}
               />
               <Action.CopyToClipboard
                 title="Copy Live URL"
+                icon={Icon.Clipboard}
                 content={liveUrl(app)}
                 shortcut={Keyboard.Shortcut.Common.Copy}
               />
