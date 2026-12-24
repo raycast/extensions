@@ -1,6 +1,6 @@
 # Lidnight Changelog
 
-## [Remove Kiro Limits] - {PR_MERGE_DATE}
+## [Remove Kiro Limits] - 2026-12-24
 
 - Remove Kiro from **View AI Limits** and **AI Limits Menu Bar**. Claude, Codex, and Antigravity limits work as before.
 
