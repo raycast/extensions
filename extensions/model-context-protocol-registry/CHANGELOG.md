@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Air Radar MCP Server] - {PR_MERGE_DATE}
+
+- Add Air Radar to the official registry: US company filings, financials and insider trades, plus Treasury yields, exchange rates, futures positioning and economic data from official public sources. Hosted Streamable HTTP server at https://airradar.pro/api/developer/mcp/public with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add FinQuest US Stock and FinQuest Korea Stock MCP Servers] - 2026-12-23
 
 - Add FinQuest US Stock to the official registry: US stock and ETF financial statements, segment revenue, valuation, dividends, daily closing prices and ETF holdings. Hosted Streamable HTTP server at https://mcp.finquest.space/public/us/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
