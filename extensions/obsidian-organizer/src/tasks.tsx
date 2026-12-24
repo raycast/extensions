@@ -42,7 +42,7 @@ import {
 } from "./core/index.ts";
 import { EditForm, FilterForm } from "./forms";
 import { writable } from "./access";
-import { loadView, saveView } from "./view";
+import { loadView, saveView, warn } from "./view";
 
 function useVault(folder: string) {
   const [snapshot, setSnapshot] = useState<Snapshot>();
@@ -312,15 +312,13 @@ function Browser({ vault: folder, keyboard = "space", resume }: Preferences & { 
       // File opening also works for a sample folder outside registered vaults.
       await open(file, "md.obsidian");
     } catch {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could not open the note. Refresh the list.",
-      });
+      await warn("Could not open the note. Refresh the list.");
     }
   }
   async function save(task: Task, edit: Edit) {
     if (saving) return false;
     setSaving(true);
+    let confirmed = false;
     try {
       const root = await vaultRoot(folder);
       if (
@@ -331,6 +329,7 @@ function Browser({ vault: folder, keyboard = "space", resume }: Preferences & { 
       )
         throw new EditError("This vault is read-only.");
       const raw = await saveTask(root, task, edit);
+      confirmed = true;
       await session.current?.refresh();
       if (typeof edit !== "string") {
         const id = rowId({ ...task, raw });
@@ -339,17 +338,20 @@ function Browser({ vault: folder, keyboard = "space", resume }: Preferences & { 
         void saveView(folder, filters, page, false, id);
       }
       if (session.current) {
-        await showToast({ style: Toast.Style.Success, title: "Task saved" });
+        if (session.current.hasNote(task.path)) await showToast({ style: Toast.Style.Success, title: "Task saved" });
+        else await warn("Task saved. Refresh to reload the note.");
       } else {
         resume.saved = true;
       }
       return true;
     } catch (error) {
+      if (confirmed) {
+        // A failed refresh or notification must not invite a duplicate edit.
+        await warn("Task saved. Refresh to reload the note.");
+        return true;
+      }
       await session.current?.refresh();
-      await showToast({
-        style: Toast.Style.Failure,
-        title: error instanceof EditError ? error.message : "Review the note before retrying.",
-      });
+      await warn(error instanceof EditError ? error.message : "Review the note before retrying.");
       return false;
     } finally {
       setSaving(false);
@@ -359,31 +361,23 @@ function Browser({ vault: folder, keyboard = "space", resume }: Preferences & { 
     const editable = task && canWrite && !task.unsafe;
     const terminal = task?.status === "DONE" || task?.status === "CANCELLED";
     const toggleFirst = keyboard === "toggle";
-    const secondary = { modifiers: ["cmd" as const], key: "return" as const };
     const toggle = editable && (
       <Action
         key="toggle"
         title={terminal ? "Reopen" : "Complete"}
         icon={terminal ? Icon.Undo : "completed.png"}
-        shortcut={toggleFirst ? undefined : secondary}
         onAction={async () => {
           await save(task, terminal ? "reopen" : "complete");
         }}
       />
     );
-    const edit = editable && (
-      <Action
-        key="edit"
-        title="Edit Task"
-        icon={Icon.Pencil}
-        shortcut={toggleFirst ? secondary : undefined}
-        onAction={() => editTask(task)}
-      />
-    );
+    const edit = editable && <Action key="edit" title="Edit Task" icon={Icon.Pencil} onAction={() => editTask(task)} />;
     return (
       <ActionPanel>
         {task && (
           <ActionPanel.Section title={task.unsafe ? "Requires Obsidian · No changes applied" : undefined}>
+            {/* Raycast assigns Return and Command-Return in this order.
+                Keep the user's chosen edit and completion layout while searching. */}
             {toggleFirst ? toggle : edit}
             {toggleFirst ? edit : toggle}
             {editable && keyboard === "space" && !query && (

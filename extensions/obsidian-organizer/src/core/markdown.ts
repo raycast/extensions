@@ -35,14 +35,170 @@ export function validDate(s: string) {
 }
 
 // Consume each prefix character once, even for deeply nested blockquotes.
-function contentStart(raw: string) {
+function linePrefix(raw: string) {
   let i = raw.startsWith("\uFEFF") ? 1 : 0;
-  while (raw[i] === " " || raw[i] === "\t" || raw[i] === ">") i++;
-  return i;
+  const columns: number[] = [];
+  let indent = 0;
+  while (i < raw.length) {
+    if (raw[i] === ">") {
+      columns.push(indent);
+      indent = 0;
+      if (raw[i + 1] === " " || raw[i + 1] === "\t") i++;
+    } else if (raw[i] === " ") indent++;
+    else if (raw[i] === "\t") indent += 4 - (indent % 4);
+    else break;
+    i++;
+  }
+  columns.push(indent);
+  return { offset: i, columns };
 }
 
-const listMarker = /^(?:[-*+]|\d+[.)])[ \t]+/;
+const listMarker = /^([-*+]|\d{1,9}[.)])([ \t]+|$)/;
 const checkbox = /^\[([^\r\n])\][ \t]+/u;
+const fenceMarker = /^(`{3,}|~{3,})/;
+type Fence = { marker: string; margins: number[]; end?: number };
+
+// A thematic break takes precedence over a list. Scan its possible suffix
+// once, including when it occurs after a different container marker.
+function ruleLength(text: string) {
+  const end = text.trimEnd();
+  const mark = end.at(-1);
+  if (mark !== "-" && mark !== "*" && mark !== "_") return 0;
+  let count = 0,
+    i = end.length;
+  while (i > 0) {
+    const ch = text[i - 1];
+    if (ch === mark) count++;
+    else if (ch !== " " && ch !== "\t") break;
+    i--;
+  }
+  return count >= 3 ? text.length - i : 0;
+}
+
+export function hardBreak(text: string) {
+  let i = text.length;
+  while (i && text[i - 1] === "\\") i--;
+  return (text.length - i) % 2 === 1;
+}
+
+// Track list indentation separately at each quote depth. Entering a nested
+// quote must not discard its parent list. Dedenting out of a list does end
+// the quotes inside it, even if another quote begins on the same line.
+function listContext(lists: number[][], columns: number[]) {
+  for (const [depth, column] of columns.entries()) {
+    const stack = (lists[depth] ??= []);
+    while (stack.length && column < stack[stack.length - 1]) {
+      stack.pop();
+      lists.length = depth + 1;
+    }
+    if (column >= (stack.at(-1) ?? 0) + 4) return;
+  }
+  lists.length = columns.length;
+  return lists[columns.length - 1];
+}
+
+// List continuation columns are measured from the containing quote. A tab
+// advances to the next four-column stop, not just one character.
+function continuation(indent: number, marker: string) {
+  let column = indent;
+  for (const char of marker) column += char === "\t" ? 4 - (column % 4) : 1;
+  return column;
+}
+
+// A list item can immediately open another list or quote, e.g. "- > ~~~".
+// Consume the entire prefix before looking for either a fence or a checkbox.
+function itemContent(content: string, lists: number[][], columns: number[]) {
+  let stack = listContext(lists, columns);
+  if (!stack) return;
+  let indent = columns[columns.length - 1];
+  let item = content;
+  let list = false;
+  const rule = ruleLength(content);
+  while (true) {
+    if (item.length <= rule) return;
+    const marker = listMarker.exec(item);
+    if (!marker) return { item, list };
+    const end = indent + marker[1].length;
+    indent = continuation(end, marker[2]);
+    // Only one to four columns of padding belong to the marker. With
+    // more, one column opens the list and the rest starts indented code.
+    if (indent - end > 4 || marker[0].length === item.length) {
+      stack.push(end + 1);
+      return;
+    }
+    stack.push(indent);
+    list = true;
+    item = item.slice(marker[0].length);
+    if (item.startsWith(">")) {
+      const nested = linePrefix(item);
+      if (nested.columns.some((column) => column >= 4)) return;
+      for (let i = 1; i < nested.columns.length; i++) {
+        stack = [];
+        lists.push(stack);
+      }
+      indent = nested.columns[nested.columns.length - 1];
+      list = false;
+      item = item.slice(nested.offset);
+    }
+  }
+}
+
+function closes(text: string, marker: string) {
+  return text.length >= marker.length && text === marker[0].repeat(text.length);
+}
+
+// Some notes place an unindented example directly between a list opener
+// and a bare closing fence. Only accept a contiguous example with a matching
+// end. A pair of independent fences following a sibling belongs to that sibling's context.
+function flatExampleEnd(lines: string[], first: number, marker: string) {
+  if (!/^[-+*] \[.\] /u.test(lines[first] ?? "")) return;
+  for (let i = first + 1; i < lines.length; i++) {
+    const text = lines[i].trimEnd();
+    if (closes(text, marker)) {
+      for (let j = i + 1; j < lines.length; j++) {
+        const next = lines[j].trimEnd();
+        if (fenceMarker.test(next)) {
+          if (closes(next, text)) return;
+          break;
+        }
+        if (listMarker.test(next) && fenceMarker.test(next.replace(listMarker, ""))) break;
+      }
+      return i;
+    }
+    if (!/^[-+*] \[.\] /u.test(text) && !/^(?:`+|~+)$/.test(text)) return;
+  }
+}
+
+// Only matched, same-length backtick runs delimit inline code. A literal
+// comment marker inside such a span must not hide subsequent lines.
+function outsideCode(raw: string) {
+  if (!raw.includes("`")) return raw;
+  const runs = [...raw.matchAll(/`+/g)];
+  const next = new Map<number, number>();
+  const pairs = new Map<number, number>();
+  for (let i = runs.length - 1; i >= 0; i--) {
+    const size = runs[i][0].length;
+    const end = next.get(size);
+    if (end !== undefined) pairs.set(i, end);
+    next.set(size, i);
+  }
+  let start = 0,
+    text = "";
+  for (let i = 0; i < runs.length; i++) {
+    const end = pairs.get(i);
+    if (end === undefined) continue;
+    text += raw.slice(start, runs[i].index) + " ";
+    start = runs[end].index + runs[end][0].length;
+    i = end;
+  }
+  return text + raw.slice(start);
+}
+
+// Only the original text can identify a trailing block ID. A link mask
+// must never turn a footnote such as ^[1] into an identifier.
+export function blockIdStart(text: string) {
+  return text.search(/(?:^|[ \t])\^[\w-]+[ \t]*$/);
+}
 
 // Mask link labels, wiki targets and parenthesized destinations with one
 // non-space per UTF-16 code unit. All offsets still point into the original.
@@ -76,7 +232,7 @@ export function outsideLinks(text: string) {
       if (depth) return;
       i++;
     }
-    masked += text.slice(start, from) + "x".repeat(i - from);
+    masked += text.slice(start, from) + ".".repeat(i - from);
     start = i;
     i--;
   }
@@ -87,50 +243,102 @@ const labels = new Map(Object.entries(dateMarks).map(([k, v]) => [v, k as DateFi
 labels.set("📆", "due");
 labels.set("🗓", "due");
 
+// Only split off a suffix if every token is accounted for. Otherwise a
+// description edit would leave invisible prose or tags behind in the note.
+function metadataOnly(task: Task, start: number, stop: number) {
+  const spans = Object.values(task.spans).sort((a, b) => a.start - b.start);
+  function idsOnly(text: string) {
+    return text
+      .trim()
+      .split(/\s+/u)
+      .every((token, i, tokens) => {
+        if (!token) return true;
+        if (i % 2 === 0) return (token === "🆔" || token === "⛔") && i + 1 < tokens.length;
+        return tokens[i - 1] === "🆔" ? /^[\w-]+$/.test(token) : /^[\w-]+(?:,[\w-]+)*$/.test(token);
+      });
+  }
+  for (const span of spans) {
+    if (!idsOnly(task.raw.slice(start, span.start))) return false;
+    start = span.end;
+  }
+  return idsOnly(task.raw.slice(start, stop));
+}
+
 export function parseNote(path: string, version: string, text: string, config: Settings): Task[] {
   const tasks: Task[] = [];
-  let fence = "",
-    comment = "",
+  let fence: Fence | undefined;
+  const lists: number[][] = [];
+  let comment = "",
     header = false;
   const lines = text.split(/\r?\n/);
   for (let line = 0; line < lines.length; line++) {
     const raw = lines[line];
-    const prefix = contentStart(raw);
+    const { offset: prefix, columns } = linePrefix(raw);
+    const indent = columns[columns.length - 1];
     const content = raw.slice(prefix);
     const trimmed = content.trimEnd();
-    if (!line && trimmed === "---") {
+    if (
+      !line &&
+      raw.replace(/^\uFEFF/, "").trimEnd() === "---" &&
+      lines.some((value, i) => i > 0 && /^(---|\.\.\.)[ \t]*$/.test(value))
+    ) {
       header = true;
       continue;
     }
     if (header) {
-      if (/^(---|\.\.\.)$/.test(trimmed)) header = false;
+      if (/^(---|\.\.\.)[ \t]*$/.test(raw)) header = false;
       continue;
     }
     if (fence) {
-      if (trimmed.length >= fence.length && trimmed === fence[0].repeat(trimmed.length)) fence = "";
+      if (fence.end !== undefined) {
+        if (line === fence.end) fence = undefined;
+        continue;
+      }
+      const { margins } = fence;
+      const depth = margins.length - 1;
+      if (
+        columns.length >= margins.length &&
+        margins.every(
+          (margin, i) => columns[i] >= margin || (i === depth && columns.length === margins.length && !trimmed),
+        )
+      ) {
+        if (columns.length === margins.length && indent <= margins[depth] + 3 && closes(trimmed, fence.marker))
+          fence = undefined;
+        continue;
+      }
+      fence = undefined;
+    }
+    if (!trimmed) {
+      if (lists.length > columns.length) lists.length = columns.length;
       continue;
     }
-    const list = listMarker.exec(content);
-    const item = list ? content.slice(list[0].length) : content;
-    if (!comment) {
-      const marker = /^(`{3,}|~{3,})/.exec(item);
-      if (marker) {
-        fence = marker[1];
+    const current = comment ? undefined : itemContent(content, lists, columns);
+    if (!comment && !current) continue;
+    if (current) {
+      const { item, list } = current;
+      const marker = fenceMarker.exec(item)?.[1];
+      if (marker && !(marker.startsWith("`") && item.includes("`", marker.length))) {
+        fence = {
+          marker,
+          // Fences can shift up to three columns within their container.
+          margins: lists.map((stack) => stack.at(-1) ?? 0),
+          end: list ? flatExampleEnd(lines, line + 1, marker) : undefined,
+        };
         continue;
       }
     }
-    const hidden = Boolean(comment);
-    for (const token of raw.matchAll(/%%|<!--|-->/g)) {
+    for (const token of (comment ? raw : outsideCode(raw)).matchAll(/%%|<!--|-->/g)) {
       if (comment === token[0]) comment = "";
       else if (!comment && token[0] !== "-->") comment = token[0] === "%%" ? "%%" : "-->";
     }
-    if (hidden || !list) continue;
+    if (!current?.list) continue;
+    const { item } = current;
     const match = checkbox.exec(item);
     if (!match) continue;
     const symbol = match[1],
       status = config.statuses.get(symbol);
     if (!status || status === "NON_TASK") continue;
-    const offset = prefix + list[0].length + match[0].length;
+    const offset = raw.length - item.length + match[0].length;
     const description = raw.slice(offset);
     const visible = outsideLinks(description);
     const metadata = visible ?? "";
@@ -150,6 +358,7 @@ export function parseNote(path: string, version: string, text: string, config: S
       unsafe:
         config.unsafe ||
         config.ambiguous.has(symbol) ||
+        hardBreak(raw) ||
         visible === undefined ||
         /🔁|🏁/u.test(metadata) ||
         /%%|<!--|`|\[\w+::/u.test(raw),
@@ -175,9 +384,15 @@ export function parseNote(path: string, version: string, text: string, config: S
       task.spans[key] = { start, end: stop };
       end = Math.min(end, start);
     }
-    const tail = metadata.search(/(?:^|\s)(?=🆔|⛔|🔁|🏁|\^[\w-]+\s*$)/u);
+    const tail = metadata.search(/(?:^|\s)(?=🆔|⛔|🔁|🏁)/u);
     if (tail >= 0) end = Math.min(end, offset + tail);
-    task.description = raw.slice(offset, end).trimEnd();
+    const block = blockIdStart(description);
+    if (block >= 0) end = Math.min(end, offset + block);
+    const stop = block >= 0 ? offset + block : raw.length;
+    if (end < stop && !metadataOnly(task, end, stop)) {
+      task.description = description.trimEnd();
+      task.unsafe = true;
+    } else task.description = raw.slice(offset, end).trimEnd();
     if (
       !task.description ||
       task.description.includes("\0") ||

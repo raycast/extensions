@@ -215,6 +215,7 @@ export function startSession(
   return {
     ready,
     refresh,
+    hasNote: (path: string) => notes.has(path),
     close() {
       controller.abort();
       clearTimeout(timer);

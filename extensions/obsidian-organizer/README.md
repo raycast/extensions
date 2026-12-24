@@ -23,6 +23,8 @@ Organizer scans saved checkboxes independently. It does not run Tasks queries, a
 
 Custom symbols such as `[>]` can appear in the list with their configured status. Use **Open in Obsidian** to edit those tasks, recurrences, completion actions or ambiguous metadata. Organizer does not create the next instance of a recurring task.
 
+Keep dates and priorities at the end of a task, after the description and tags. If text follows a field, as in `Buy milk ⏫ for the team`, Organizer shows the full text and offers **Open in Obsidian** to edit it.
+
 ## Browse and edit
 
 | Action                                                  | Default shortcut |

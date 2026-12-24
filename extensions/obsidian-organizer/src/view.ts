@@ -1,4 +1,5 @@
-import { LocalStorage, showToast, Toast } from "@raycast/api";
+import { LocalStorage } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { periods, states, validDate, type Filters } from "./core/index.ts";
@@ -28,9 +29,11 @@ function validate({ status, period, from, to }: Filters, page: number, selection
 // A fast sequence of page changes must not let a slower write undo a reset.
 let pending = Promise.resolve();
 
-async function warn(title: string) {
+// The helper can offer Copy Logs or Report Error. Only pass a user-facing
+// string, never an exception, stack trace, vault path or note content.
+export async function warn(title: string) {
   try {
-    await showToast({ style: Toast.Style.Failure, title });
+    await showFailureToast(title, { title, message: "" });
   } catch {
     // The command may already have closed.
   }

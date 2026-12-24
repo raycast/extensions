@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Form, Icon, useNavigation } from "@raycast/api";
+import { FormValidation, useForm } from "@raycast/utils";
 import { useRef, useState } from "react";
 import {
   asDate,
@@ -46,22 +47,33 @@ export function FilterForm({ initial, apply }: { initial: Filters; apply: (f: Fi
   const [status, setStatus] = useState(initial.status);
   const [fromDate, setFrom] = useState(initial.from);
   const [toDate, setTo] = useState(initial.to);
-  const [error, setError] = useState<string>();
+  const { handleSubmit, itemProps, setValidationError } = useForm<Values>({
+    validation: {
+      status: FormValidation.Required,
+      period: FormValidation.Required,
+    },
+    onSubmit: submit,
+  });
   function changeDate(set: (date?: string) => void) {
     return (date: Date | null) => {
       set(date && Number.isFinite(+date) ? localDate(date) : undefined);
-      setError(undefined);
+      setValidationError("to", undefined);
     };
   }
   function submit(values: Values) {
     const from = values.from && Number.isFinite(+values.from) ? localDate(values.from) : undefined;
     const to = values.to && Number.isFinite(+values.to) ? localDate(values.to) : undefined;
-    if (period === "Custom Range" && (!from || !to || from > to)) {
-      setError("Select both dates, with From on or before To.");
-      return;
+    if (values.period === "Custom Range" && (!from || !to || from > to)) {
+      setValidationError("to", "Select both dates, with From on or before To.");
+      return false;
     }
-    apply({ period, status: values.status, from, to });
+    apply(
+      values.period === "Custom Range"
+        ? { period: values.period, status: values.status, from, to }
+        : { period: values.period, status: values.status },
+    );
     pop();
+    return true;
   }
   return (
     <Form
@@ -69,13 +81,17 @@ export function FilterForm({ initial, apply }: { initial: Filters; apply: (f: Fi
       enableDrafts={false}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Apply Filters" onSubmit={submit} />
+          <Action.SubmitForm
+            title="Apply Filters"
+            onSubmit={(values: Values) => handleSubmit({ ...values, period: values.period ?? period })}
+          />
         </ActionPanel>
       }
     >
       <Form.Dropdown
         id="status"
         title="Status"
+        error={itemProps.status.error}
         value={status}
         onChange={(v) => setStatus(v as Filters["status"])}
         storeValue={false}
@@ -87,8 +103,12 @@ export function FilterForm({ initial, apply }: { initial: Filters; apply: (f: Fi
       <Form.Dropdown
         id="period"
         title="Period"
+        error={itemProps.period.error}
         value={period}
-        onChange={(v) => setPeriod(v as Filters["period"])}
+        onChange={(v) => {
+          setValidationError("to", undefined);
+          setPeriod(v as Filters["period"]);
+        }}
         storeValue={false}
       >
         {periods.map((s) => (
@@ -96,7 +116,7 @@ export function FilterForm({ initial, apply }: { initial: Filters; apply: (f: Fi
         ))}
       </Form.Dropdown>
       {period === "Custom Range" && calendar("from", "From", fromDate, undefined, changeDate(setFrom))}
-      {period === "Custom Range" && calendar("to", "To", toDate, error, changeDate(setTo))}
+      {period === "Custom Range" && calendar("to", "To", toDate, itemProps.to.error, changeDate(setTo))}
       <Form.Description text="Open tasks use due, scheduled or start dates. Closed and canceled tasks use their respective end dates. Note date is a fallback, never a deadline." />
     </Form>
   );
@@ -117,9 +137,20 @@ export function EditForm({
   openNote: () => Promise<void>;
 }) {
   const { pop } = useNavigation();
-  const [error, setError] = useState<string>();
+  const { handleSubmit, itemProps, setValidationError } = useForm<Fields>({
+    validation: {
+      description: (value) => {
+        if (!value?.trim()) return "Enter a description.";
+        if (/[\r\n]/.test(value)) return "Remove line breaks. Long text wraps automatically.";
+      },
+    },
+    onSubmit: submit,
+  });
   const [saving, setSaving] = useState(false);
   const submitting = useRef(false);
+  // Raycast can reapply the default after a rejected submit. Keep the last
+  // attempt in this form only, without controlling the cursor as the user types.
+  const [submittedText, setSubmittedText] = useState(task.description);
   const [priority, setPriority] = useState(String(task.priority));
   // A picker change and Submit can arrive before the next React render.
   const changes = useRef<Pick<Changes, CalendarKey>>({});
@@ -127,33 +158,20 @@ export function EditForm({
   function dateField(key: CalendarKey, title: string) {
     const value = dates[key] === undefined ? task.dates[key] : (dates[key] ?? undefined);
     const invalid = value !== undefined && !validDate(value);
-    return calendar(
-      key,
-      title,
-      invalid ? task.dates[key] : value,
-      invalid ? "Choose a valid date." : undefined,
-      (date) => {
-        changes.current = {
-          ...changes.current,
-          [key]: date === null ? null : calendarDay(date),
-        };
-        setDates(changes.current);
-      },
-    );
+    return calendar(key, title, invalid ? task.dates[key] : value, itemProps[key].error, (date) => {
+      setValidationError(key, undefined);
+      changes.current = {
+        ...changes.current,
+        [key]: date === null ? null : calendarDay(date),
+      };
+      setDates(changes.current);
+    });
   }
   function calendarDay(date: Date) {
     return date instanceof Date && Number.isFinite(+date) ? localDate(date) : "";
   }
   async function submit(values: Fields) {
-    if (submitting.current) return;
-    if (!values.description?.trim()) {
-      setError("Enter a description.");
-      return;
-    }
-    if (/[\r\n]/.test(values.description)) {
-      setError("Remove line breaks. Long text wraps automatically.");
-      return;
-    }
+    if (submitting.current) return false;
     const edit: Changes = {
       description: values.description,
       priority: Number(values.priority || priority),
@@ -167,13 +185,16 @@ export function EditForm({
       if (day != null && !validDate(day)) {
         changes.current = { ...changes.current, [key]: "" };
         setDates(changes.current);
-        return;
+        setValidationError(key, "Choose a valid date.");
+        return false;
       }
     }
     submitting.current = true;
     setSaving(true);
     try {
-      if (await save(edit)) pop();
+      const saved = await save(edit);
+      if (saved) pop();
+      return saved;
     } finally {
       submitting.current = false;
       setSaving(false);
@@ -186,7 +207,14 @@ export function EditForm({
       isLoading={saving}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Save Task" onSubmit={submit} />
+          <Action.SubmitForm
+            title="Save Task"
+            onSubmit={(values: Fields) => {
+              if (submitting.current) return false;
+              setSubmittedText(values.description ?? "");
+              return handleSubmit(values);
+            }}
+          />
           <Action
             title="Open in Obsidian"
             icon={Icon.Document}
@@ -196,14 +224,16 @@ export function EditForm({
         </ActionPanel>
       }
     >
+      {/* Preserve native selection and cursor position by leaving the Markdown
+          input uncontrolled. useForm validates the submitted text. */}
       <Form.TextArea
         id="description"
         title="Description"
         placeholder="Enter a task description, including Markdown links or tags."
-        defaultValue={task.description}
+        defaultValue={submittedText}
         storeValue={false}
-        error={error}
-        onChange={error ? () => setError(undefined) : undefined}
+        error={itemProps.description.error}
+        onChange={itemProps.description.error ? () => setValidationError("description", undefined) : undefined}
       />
       <Form.Dropdown id="priority" title="Priority" storeValue={false} value={priority} onChange={setPriority}>
         {priorities.map((p, i) => (

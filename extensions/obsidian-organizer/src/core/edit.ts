@@ -3,7 +3,17 @@ import { access, chmod, copyFile, lstat, mkdtemp, open, rename, rm } from "node:
 import { constants } from "node:fs";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
-import { dateMarks, marks, outsideLinks, parseNote, validDate, type Task, type DateField } from "./markdown.ts";
+import {
+  blockIdStart,
+  dateMarks,
+  hardBreak,
+  marks,
+  outsideLinks,
+  parseNote,
+  validDate,
+  type Task,
+  type DateField,
+} from "./markdown.ts";
 import { checkedPath, notePath, readSettings, readSource, type Settings } from "./vault.ts";
 import { localDate } from "./browser.ts";
 
@@ -47,10 +57,11 @@ export function patchLine(task: Task, edit: Edit, config: Settings, today = loca
       const value = edit.description.trim();
       if (!value || /[\r\n\0]/.test(edit.description)) throw new EditError("Enter a single line of text.");
       const visible = outsideLinks(value);
-      if (visible === undefined) throw new EditError(unsupported);
+      if (visible === undefined || hardBreak(value)) throw new EditError(unsupported);
       if (
         /\[\w+::/u.test(value) ||
-        /🔁|🏁|📅|📆|🗓|🛫|⏳|➕|✅|❌|🔺|⏫|🔼|🔽|⏬|🆔|⛔|(?:^|\s)\^[\w-]+$/u.test(visible)
+        blockIdStart(value) >= 0 ||
+        /🔁|🏁|📅|📆|🗓|🛫|⏳|➕|✅|❌|🔺|⏫|🔼|🔽|⏬|🆔|⛔/u.test(visible)
       )
         throw new EditError("Use the date and priority fields. Edit task IDs and other metadata in Obsidian.");
       patches.push({
@@ -74,8 +85,15 @@ export function patchLine(task: Task, edit: Edit, config: Settings, today = loca
   let output = task.raw;
   for (const { start, end, value } of patches.sort((a, b) => b.start - a.start))
     output = output.slice(0, start) + value + output.slice(end);
-  if (appended) output = output.replace(/(?:[ \t]+\^[\w-]+)?[ \t]*$/, (tail) => appended + tail);
-  const parsed = parseNote(task.path, task.version, output, config)[0];
+  if (appended) {
+    const block = blockIdStart(output);
+    let at = block < 0 ? output.length : block;
+    while (at && (output[at - 1] === " " || output[at - 1] === "\t")) at--;
+    output = output.slice(0, at) + appended + output.slice(at);
+  }
+  // The full note established the container. Check just the edited item here;
+  // without its parent a nested item could look like indented code.
+  const parsed = parseNote(task.path, task.version, output.replace(/^[\uFEFF \t>]+/, ""), config)[0];
   if (!parsed || parsed.unsafe) throw new EditError(unsupported);
   return output;
 }
