@@ -51,6 +51,13 @@ export async function setFocusedTaskId(taskId: string | null): Promise<void> {
   }
 }
 
+// A different task may have been pinned while the request was in flight.
+export async function clearCompletedFocus(taskId: string): Promise<boolean> {
+  if ((await getFocusedTaskId()) !== taskId) return false;
+  await setFocusedTaskId(null);
+  return true;
+}
+
 export interface ActiveWorkspaceState {
   /** Selected ID (may be ALL_WORKSPACES_ID if `allowAll` is true) */
   selectedId: string;

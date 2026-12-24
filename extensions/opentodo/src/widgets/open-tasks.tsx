@@ -10,7 +10,7 @@ import {
 import { SERVER_UPDATE_TITLE, ServerUpdateRequiredError } from "../api/errors";
 import { getOpenTodoClient } from "../api/instance";
 import { triggerMenuBarRefresh } from "../hooks/useMenuBarConfig";
-import { getFocusedTaskId, setFocusedTaskId } from "../hooks/useWorkspace";
+import { clearCompletedFocus } from "../hooks/useWorkspace";
 import { useWidgetData } from "../hooks/useWidgetData";
 import { getLocalToday, isTaskOverdue } from "../lib/dates";
 import { safeText } from "../lib/e2ee";
@@ -126,8 +126,7 @@ export default function OpenTasks() {
                         rollbackOnError: true,
                       },
                     );
-                    if ((await getFocusedTaskId()) === task.id)
-                      await setFocusedTaskId(null);
+                    await clearCompletedFocus(task.id);
                     triggerMenuBarRefresh();
                   }}
                 />

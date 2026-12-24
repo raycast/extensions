@@ -13,6 +13,8 @@ An **unofficial OpenTodo client** for Raycast — a fast, workspace-isolated Typ
 
 ## Setup
 
+The extension supports macOS and Windows. The menu bar and its configuration are available on macOS only. For the shortcuts below, use `Ctrl` for `⌘`, `Shift` for `⇧` and `Alt` for `⌥` on Windows.
+
 Use an OpenTodo server build that includes [OpenTodo #2962](https://github.com/OpenTodoApp/OpenTodo/pull/2962). The change is on `main` and is newer than v1.28.0. If Raycast asks you to update, install a build containing that change and choose **Retry**.
 
 1. In OpenTodo, open **Settings → Integrations → API tokens → New token**. Start with a **workspace-scoped token** (`otw_…`). Choose **Workspaces → Only these** and select the workspaces Raycast needs. Use **Read** if you only browse.
@@ -45,7 +47,7 @@ At one-third width, each list page shows three rows. Use **⌘⇧↓** and **⌘
 
 ### Starting a focus block
 
-Focus first looks for a task pinned with **Pin as Menu Bar Focus Task** in My Tasks. With suggestions enabled, it then checks today’s OpenTodo focus list and finally picks the highest-priority available task in Today. You can turn off suggestions in **Configure Widget** and set a default of 15, 25, 45 or 60 minutes, or choose an open-ended timer. The initial setting is 25 minutes.
+Focus first looks for a task pinned with **Pin as Focus Task** in My Tasks. With suggestions enabled, it then checks today’s OpenTodo focus list and finally picks the highest-priority available task in Today. You can turn off suggestions in **Configure Widget** and set a default of 15, 25, 45 or 60 minutes, or choose an open-ended timer. The initial setting is 25 minutes.
 
 Raycast manages the countdown. OpenTodo syncs each work period as a time entry on the task. Pausing closes the entry and resuming starts a new one, so breaks are excluded. **Choose Finish Focus when the countdown reaches zero.** The server timer keeps running until you finish. Finishing in the widget caps the entry at the planned end, including any five-minute extensions.
 
@@ -68,7 +70,7 @@ OpenTodo’s API exposes native Focus sessions as read-only. The widget shows th
 | **Routines & Automations** | View | Run workspace/global routines, dry-run tests, apply/dismiss AI Proposals, and Undo recent runs |
 | **Search Everywhere** | View | Search across Tasks, Notes, Projects, Labels, and Saved Views — plus **Live Filter Query** mode (`p1 & !blocked & energy: deep`) |
 | **Menu Bar Tasks & Timer** | Menu Bar | Live running timer, pinned Focus task, customizable task/project/saved-view/filter sections, pending Habits, inline Quick Switch View, and Workspace Switcher |
-| **Customize Menu Bar Sections** | View | Enable/disable (`Enter`), reorder (`⌘⇧↑` / `⌘⇧↓`), set title-count source (`⌘T`), set max items (`⌘E`), and add any Project, Saved View, Label, or Custom Filter (`⌘N`) to the Menu Bar |
+| **Customize Menu Bar Sections** | View | Enable/disable (`Enter`), reorder with Move Up and Move Down, set title-count source (`⌘T`), set max items (`⌘E`), and add any Project, Saved View, Label, or Custom Filter (`⌘N`) to the Menu Bar |
 | **Switch Workspace** | View | Switch active workspace (or **All Workspaces** for Today/Upcoming/Search/Menu Bar), inspect per-workspace stats, toggle the 8 workspace feature flags, or create a workspace |
 
 ## Raycast AI Tools (12)
@@ -83,7 +85,6 @@ Mention `@opentodo` in Raycast AI with full workspace awareness:
 - `⌘D` — Quick Reschedule (in Tasks) / Today's Daily Note (in Notes)
 - `⌘T` — Start / Stop Time Tracker (in Tasks) / Log Tiny Version (in Habits) / Set Menu Bar Count Source (in Customize Menu Bar)
 - `⌘⌥S` — Change Sort Order (in Tasks) / Skip Today (in Habits)
-- `⌘⇧↑` / `⌘⇧↓` — Reorder sections in Customize Menu Bar Sections
 
 ## License & Brand Attribution
 

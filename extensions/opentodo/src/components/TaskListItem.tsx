@@ -31,7 +31,7 @@ import type {
   Workspace,
 } from "../api/types";
 import type { OptimisticMutator } from "../hooks/useOpenTodoData";
-import { setFocusedTaskId } from "../hooks/useWorkspace";
+import { clearCompletedFocus, setFocusedTaskId } from "../hooks/useWorkspace";
 import {
   addDaysYmd,
   addMonthsYmd,
@@ -49,6 +49,7 @@ import {
 } from "../lib/dates";
 import { safeText } from "../lib/e2ee";
 import {
+  commandShortcut,
   ENERGY_META,
   PRIORITY_META,
   getTaskCheckboxIcon,
@@ -290,10 +291,6 @@ export function TaskListItem({
       const apiPromise = client.updateTask(task.id, {
         completed_at: completedAt,
       });
-      if (completing && isFocused) {
-        void setFocusedTaskId(null);
-        onFocusChanged?.(null);
-      }
       if (optimisticMutate) {
         await optimisticMutate(apiPromise, (prev) => ({
           ...prev,
@@ -309,7 +306,10 @@ export function TaskListItem({
         await apiPromise;
         void onRefresh();
       }
-      if (completing) void celebrateIfEnabled();
+      if (completing) {
+        if (await clearCompletedFocus(task.id)) onFocusChanged?.(null);
+        void celebrateIfEnabled();
+      }
       await showToast({
         style: Toast.Style.Success,
         title: completing
@@ -425,7 +425,7 @@ export function TaskListItem({
               <Action
                 title={task.completed_at ? "Reopen Task" : "Complete Task"}
                 icon={task.completed_at ? Icon.Circle : Icon.CheckCircle}
-                shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
+                shortcut={commandShortcut("e", "shift")}
                 onAction={toggleComplete}
               />
             )}
@@ -471,7 +471,7 @@ export function TaskListItem({
               <Action
                 title={isRunning ? "Stop Running Timer" : "Start Time Tracker"}
                 icon={isRunning ? Icon.Stop : Icon.Play}
-                shortcut={{ modifiers: ["cmd"], key: "t" }}
+                shortcut={commandShortcut("t")}
                 onAction={async () => {
                   try {
                     if (isRunning) {
@@ -530,20 +530,16 @@ export function TaskListItem({
             )}
             {!task.deleted_at && !task.completed_at && (
               <Action
-                title={
-                  isFocused ? "Unpin Focus Task" : "Pin as Menu Bar Focus Task"
-                }
+                title={isFocused ? "Unpin Focus Task" : "Pin as Focus Task"}
                 icon={isFocused ? Icon.StarDisabled : Icon.Star}
-                shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
+                shortcut={commandShortcut("f", "shift")}
                 onAction={async () => {
                   const next = isFocused ? null : task.id;
                   await setFocusedTaskId(next);
                   onFocusChanged?.(next);
                   await showToast({
                     style: Toast.Style.Success,
-                    title: next
-                      ? "Pinned to Menu Bar Focus"
-                      : "Unpinned Focus Task",
+                    title: next ? "Pinned Focus Task" : "Unpinned Focus Task",
                   });
                 }}
               />
@@ -555,7 +551,7 @@ export function TaskListItem({
               <ActionPanel.Submenu
                 title="Schedule / Reschedule"
                 icon={Icon.Calendar}
-                shortcut={{ modifiers: ["cmd"], key: "d" }}
+                shortcut={commandShortcut("d")}
               >
                 <Action
                   title="Today"
@@ -654,7 +650,7 @@ export function TaskListItem({
               <ActionPanel.Submenu
                 title="Set Priority"
                 icon={Icon.Flag}
-                shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
+                shortcut={commandShortcut("p", "shift")}
               >
                 {([1, 2, 3, 4] as TaskPriority[]).map((p) => (
                   <Action

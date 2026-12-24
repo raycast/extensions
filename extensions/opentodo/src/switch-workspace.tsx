@@ -22,7 +22,7 @@ import { OpenTodoErrorView } from "./components/OpenTodoErrorView";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
 import { useActiveWorkspace } from "./hooks/useWorkspace";
 import { getBuiltInViewWebUrl, getWorkspaceActivityWebUrl } from "./lib/urls";
-import { getWorkspaceIcon } from "./lib/ui";
+import { commandShortcut, getWorkspaceIcon } from "./lib/ui";
 import {
   ALL_WORKSPACES_ID,
   WORKSPACE_FEATURE_LABELS,
@@ -397,7 +397,7 @@ export default function SwitchWorkspaceCommand() {
                       <Action.Push
                         title="Manage Workspace Features"
                         icon={Icon.AppWindowGrid2x2}
-                        shortcut={{ modifiers: ["cmd"], key: "f" }}
+                        shortcut={commandShortcut("f")}
                         target={
                           <WorkspaceFeaturesManager
                             workspace={ws}

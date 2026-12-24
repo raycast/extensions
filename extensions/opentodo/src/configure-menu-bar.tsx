@@ -33,7 +33,7 @@ import {
   setMenuBarSectionLimit,
   toggleMenuBarSection,
 } from "./lib/menu-bar-config";
-import { getProjectIcon, resolveColor } from "./lib/ui";
+import { commandShortcut, getProjectIcon, resolveColor } from "./lib/ui";
 
 function getSectionIcon(section: MenuBarSectionConfig) {
   const tintColor = section.enabled ? Color.Green : Color.SecondaryText;
@@ -422,8 +422,16 @@ export default function ConfigureMenuBarCommand() {
   );
   const enabledCount = config.sections.filter((s) => s.enabled).length;
 
+  if (process.platform !== "darwin") {
+    return (
+      <List>
+        <List.EmptyView title="The OpenTodo menu bar is available on macOS" />
+      </List>
+    );
+  }
+
   return (
-    <List searchBarPlaceholder="Toggle (Enter), Move (⌘⇧↑ / ⌘⇧↓), Add Project/View (⌘N)…">
+    <List searchBarPlaceholder="Search menu bar sections…">
       <List.Section
         title="Menu Bar Layout (Top to Bottom)"
         subtitle={`${enabledCount} of ${config.sections.length} visible`}
@@ -509,7 +517,7 @@ export default function ConfigureMenuBarCommand() {
                             : "Use for Menu Bar Title / Count"
                         }
                         icon={Icon.Gauge}
-                        shortcut={{ modifiers: ["cmd"], key: "t" }}
+                        shortcut={commandShortcut("t")}
                         onAction={() =>
                           applyConfig(
                             setMenuBarCountSection(

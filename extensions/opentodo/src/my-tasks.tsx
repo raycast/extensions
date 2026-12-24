@@ -41,7 +41,12 @@ import {
 } from "./lib/dates";
 import { safeText } from "./lib/e2ee";
 import { projectListTasks } from "./lib/task-lists";
-import { getProjectIcon, resolveColor } from "./lib/ui";
+import {
+  commandShortcut,
+  shortcutLabels,
+  getProjectIcon,
+  resolveColor,
+} from "./lib/ui";
 import {
   computeUrgencyScore,
   isTaskAvailable,
@@ -848,7 +853,7 @@ export default function MyTasksCommand({
     <ActionPanel.Submenu
       title={`Sort: ${sortMode.charAt(0).toUpperCase() + sortMode.slice(1)}`}
       icon={Icon.ArrowUpCircle}
-      shortcut={{ modifiers: ["cmd", "opt"], key: "s" }}
+      shortcut={commandShortcut("s", "opt")}
     >
       {(
         [
@@ -908,7 +913,7 @@ export default function MyTasksCommand({
     <Action.Push
       title="Log a Win (Completed Today)"
       icon={Icon.Trophy}
-      shortcut={{ modifiers: ["cmd", "shift"], key: "l" }}
+      shortcut={commandShortcut("l", "shift")}
       target={
         <LogWinForm
           workspaceId={strictWsId}
@@ -963,7 +968,9 @@ export default function MyTasksCommand({
     <List
       isLoading={isLoading || viewsLoading}
       searchBarPlaceholder={
-        data ? `Filter ${viewTitle} (⌘⇧W to switch workspaces)` : "Filter tasks"
+        data
+          ? `Filter ${viewTitle} (${shortcutLabels.switchWorkspace} to switch workspaces)`
+          : "Filter tasks"
       }
       searchBarAccessory={
         <List.Dropdown
@@ -1123,8 +1130,8 @@ export default function MyTasksCommand({
           description={
             warnings ||
             (wsState.activeWorkspace
-              ? `Workspace: ${allowAll && wsState.isAllWorkspaces ? "All Workspaces" : safeText(wsState.activeWorkspace.name)}. Press ⌘N to create a task or ⌘⇧W to switch workspace.`
-              : "Press ⌘N to create a task.")
+              ? `Workspace: ${allowAll && wsState.isAllWorkspaces ? "All Workspaces" : safeText(wsState.activeWorkspace.name)}. Press ${shortcutLabels.create} to create a task or ${shortcutLabels.switchWorkspace} to switch workspace.`
+              : `Press ${shortcutLabels.create} to create a task.`)
           }
           actions={
             <ActionPanel>

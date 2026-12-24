@@ -43,6 +43,8 @@ import {
 } from "../lib/dates";
 import { safeText } from "../lib/e2ee";
 import {
+  commandShortcut,
+  shortcutLabels,
   ENERGY_META,
   PRIORITY_META,
   getTaskCheckboxIcon,
@@ -214,7 +216,7 @@ function TaskCommentsView({ task }: { task: Task }) {
         <List.EmptyView
           icon={Icon.SpeechBubble}
           title="No comments yet"
-          description="Press ⌘N to add a comment to this task."
+          description={`Press ${shortcutLabels.create} to add a comment to this task.`}
           actions={
             <ActionPanel>
               <Action.Push
@@ -456,7 +458,7 @@ function TaskRemindersView({ task }: { task: Task }) {
         <List.EmptyView
           icon={Icon.Bell}
           title="No reminders for this task"
-          description="Press ⌘N to add a personal reminder."
+          description={`Press ${shortcutLabels.create} to add a personal reminder.`}
           actions={
             <ActionPanel>
               <Action.Push
@@ -590,7 +592,7 @@ function TaskSubtasksView({
         <List.EmptyView
           icon={Icon.CheckList}
           title="No subtasks"
-          description="Press ⌘N to add a subtask."
+          description={`Press ${shortcutLabels.create} to add a subtask.`}
           actions={
             <ActionPanel>
               <Action.Push
@@ -1077,14 +1079,14 @@ export function TaskDetail({
                     : "Start Time Tracker"
                 }
                 icon={isRunningThisTask ? Icon.Stop : Icon.Play}
-                shortcut={{ modifiers: ["cmd"], key: "t" }}
+                shortcut={commandShortcut("t")}
                 onAction={toggleTimer}
               />
             )}
             <Action.Push
               title="Append to Task Note"
               icon={Icon.Document}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
+              shortcut={commandShortcut("a", "shift")}
               target={
                 <AppendTaskNoteForm taskId={task.id} onAppended={onRefresh} />
               }
@@ -1095,7 +1097,7 @@ export function TaskDetail({
             <Action.Push
               title={`Subtasks (${doneSubtasks}/${subtasks.length})`}
               icon={Icon.CheckList}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "b" }}
+              shortcut={commandShortcut("b", "shift")}
               target={
                 <TaskSubtasksView
                   parentTask={task}
@@ -1112,13 +1114,13 @@ export function TaskDetail({
             <Action.Push
               title={`Comments (${extra?.comments?.length ?? 0})`}
               icon={Icon.SpeechBubble}
-              shortcut={{ modifiers: ["cmd"], key: "m" }}
+              shortcut={commandShortcut("m")}
               target={<TaskCommentsView task={task} />}
             />
             <Action.Push
               title="Reminders"
               icon={Icon.Bell}
-              shortcut={{ modifiers: ["cmd"], key: "b" }}
+              shortcut={commandShortcut("b")}
               target={<TaskRemindersView task={task} />}
             />
           </ActionPanel.Section>

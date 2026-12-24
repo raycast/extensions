@@ -7,7 +7,7 @@ import {
   Toast,
 } from "@raycast/api";
 import type { Workspace } from "../api/types";
-import { getWorkspaceIcon } from "../lib/ui";
+import { commandShortcut, getWorkspaceIcon } from "../lib/ui";
 import { ALL_WORKSPACES_ID } from "../lib/workspaces";
 
 interface WorkspaceSwitcherActionProps {
@@ -29,7 +29,7 @@ export function WorkspaceSwitcherAction({
     <ActionPanel.Submenu
       title="Switch Workspace"
       icon={Icon.Switch}
-      shortcut={{ modifiers: ["cmd", "shift"], key: "w" }}
+      shortcut={commandShortcut("w", "shift")}
     >
       {allowAll && workspaces.length > 1 && (
         <Action

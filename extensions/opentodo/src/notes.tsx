@@ -35,7 +35,7 @@ import {
   findBacklinksForNote,
   renderNoteMarkdownForPreview,
 } from "./lib/notes";
-import { resolveColor } from "./lib/ui";
+import { commandShortcut, shortcutLabels, resolveColor } from "./lib/ui";
 import { getDailyNoteWebUrl, getNoteWebUrl } from "./lib/urls";
 import {
   getWriteWorkspaceId,
@@ -366,7 +366,7 @@ export default function NotesCommand() {
           : `Create Today's Daily Note (${today})`
       }
       icon={Icon.Calendar}
-      shortcut={{ modifiers: ["cmd"], key: "d" }}
+      shortcut={commandShortcut("d")}
       target={
         <NoteForm
           mode={todayDailyNote ? "edit" : "create"}
@@ -403,7 +403,7 @@ export default function NotesCommand() {
   return (
     <List
       isLoading={isLoading}
-      searchBarPlaceholder="Search standalone notes, daily notes & templates… (⌘⇧W switch workspace)"
+      searchBarPlaceholder={`Search standalone notes, daily notes & templates… (${shortcutLabels.switchWorkspace} switch workspace)`}
       isShowingDetail={notesEnabled && visibleNotes.length > 0}
       searchBarAccessory={
         <List.Dropdown
@@ -452,7 +452,7 @@ export default function NotesCommand() {
               ? "Notes trash is empty"
               : "No notes in this workspace yet"
           }
-          description="Press ⌘N to create a note, ⌘D for Today's Daily Note, or ⌘⇧W to switch workspace."
+          description={`Press ${shortcutLabels.create} to create a note, ${shortcutLabels.dailyNote} for Today's Daily Note, or ${shortcutLabels.switchWorkspace} to switch workspace.`}
           actions={
             <ActionPanel>
               {createNoteAction}
@@ -624,7 +624,7 @@ export default function NotesCommand() {
                         <Action.Push
                           title="Append to Note"
                           icon={Icon.PlusCircle}
-                          shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
+                          shortcut={commandShortcut("a", "shift")}
                           target={
                             <AppendNoteForm
                               note={note}
