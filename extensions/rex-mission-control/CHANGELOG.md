@@ -1,6 +1,6 @@
 # Rex Mission Control Changelog
 
-## [Session Rows, Details Preview, and Fixes] - {PR_MERGE_DATE}
+## [Session Rows, Details Preview, and Fixes] - 2026-12-24
 
 - Show sessions as rows with the session icon when tabs are shown too, so session names look the same in both views, with their tabs indented beneath.
 - Show session details in both views, with each status's tab count, programs and folders, and show tab details as fields, adding App and Path.
