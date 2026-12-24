@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { getFavicon, useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { Launch, productUrl, SearchResult, searchLaunches, Sort, totalVotes } from "./api";
 
@@ -16,7 +16,6 @@ export default function Command() {
     [search, sort],
     {
       keepPreviousData: true,
-      onError: (err) => void showFailureToast(err, { title: "Could not search launches" }),
     },
   );
   const items: Launch[] = data?.items ?? [];
@@ -72,9 +71,7 @@ function LaunchItem({ launch }: { launch: Launch }) {
   return (
     <List.Item
       title={launch.name}
-      icon={
-        launch.domain ? { source: `https://www.google.com/s2/favicons?sz=64&domain=${launch.domain}` } : Icon.Rocket
-      }
+      icon={launch.domain ? getFavicon(`https://${launch.domain}`, { fallback: Icon.Rocket }) : Icon.Rocket}
       keywords={[launch.domain ?? "", launch.tagline ?? ""]}
       accessories={[{ text: `${launch.found_on.length}`, icon: Icon.Globe, tooltip: "Sites it is live on" }]}
       detail={

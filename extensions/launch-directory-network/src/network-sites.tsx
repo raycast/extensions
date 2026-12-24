@@ -1,11 +1,10 @@
 import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { getFavicon, useCachedPromise } from "@raycast/utils";
 import { listSites } from "./api";
 
 export default function Command() {
   const { data, error, isLoading, revalidate } = useCachedPromise(listSites, [], {
     keepPreviousData: true,
-    onError: (err) => void showFailureToast(err, { title: "Could not load the sites" }),
   });
   const sites = data ?? [];
   return (
@@ -30,7 +29,7 @@ export default function Command() {
               key={site.key}
               title={site.name}
               subtitle={site.tagline ?? undefined}
-              icon={{ source: `https://www.google.com/s2/favicons?sz=64&domain=${domain}` }}
+              icon={getFavicon(site.url, { fallback: Icon.Globe })}
               keywords={[domain, site.key]}
               accessories={[{ text: `${site.live_listings.toLocaleString()} live`, tooltip: "Live listings" }]}
               actions={

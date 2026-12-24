@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Form, Icon, List, showToast, Toast, useNavigation } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { listSites, normalizeProductUrl, Plan, planLaunch } from "./api";
 
@@ -7,9 +7,7 @@ import { listSites, normalizeProductUrl, Plan, planLaunch } from "./api";
 // the maker signs in and submits on each site itself.
 export default function Command() {
   const { push } = useNavigation();
-  const { data: sites, isLoading } = useCachedPromise(listSites, [], {
-    onError: (err) => void showFailureToast(err, { title: "Could not load the sites" }),
-  });
+  const { data: sites, isLoading } = useCachedPromise(listSites, []);
   const [urlError, setUrlError] = useState<string | undefined>();
 
   async function onSubmit(values: { url: string; sites: string[] }) {
