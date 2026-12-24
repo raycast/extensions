@@ -4,6 +4,8 @@
 
 ## Requirements
 
+Spencer is a paid app with a 7-day free trial and a one-time purchase. [See Spencer pricing](https://macspencer.app/#buynow).
+
 Use Raycast 2.18.1 or later and a copy of [Spencer](https://macspencer.app/) that ships with `SpencerCLI` (verified with Spencer 1.8.2). The integration looks in `/Applications` and `~/Applications` and opens Spencer in the background if needed.
 
 ## Assign a workspace hotkey

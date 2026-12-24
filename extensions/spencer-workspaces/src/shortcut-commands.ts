@@ -18,7 +18,7 @@ function quote(value: string) {
 }
 
 function renderShortcut(name: string) {
-  const { appPaths, cliLocation, missingSpencer, startingUpPattern } = getShortcutSettings();
+  const { appPaths, cliLocation, cliTimeoutSeconds, missingSpencer, startingUpPattern } = getShortcutSettings();
   return String.raw`#!/bin/bash
 # @raycast.schemaVersion 1
 # @raycast.title Restore ${name}
@@ -28,6 +28,7 @@ function renderShortcut(name: string) {
 
 set -eu
 workspace=${quote(name)}
+timeout_seconds=${cliTimeoutSeconds}
 for app in ${appPaths.map(quote).join(" ")}; do
   cli="$app/${cliLocation}"
   [[ ! -x "$cli" ]] || break
@@ -38,8 +39,17 @@ if [[ ! -x "$cli" ]]; then
 fi
 
 run_cli() {
-  local output
-  output=$("$cli" "$@" 2>&1) || { printf '%s\n' "$output"; return 1; }
+  local output status
+  # The alarm survives exec and limits the CLI process itself.
+  output=$(/usr/bin/perl -e 'alarm shift; exec @ARGV or die "$!\n";' "$timeout_seconds" "$cli" "$@" 2>&1) || {
+    status=$?
+    if [[ "$status" == 142 ]]; then
+      printf 'SpencerCLI timed out after %s seconds.\n' "$timeout_seconds"
+    else
+      printf '%s\n' "$output"
+    fi
+    return 1
+  }
   printf '%s\n' "$output"
   ! /usr/bin/grep -q '^Error:' <<< "$output"
 }

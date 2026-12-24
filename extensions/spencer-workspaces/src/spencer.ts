@@ -8,6 +8,7 @@ import { promisify } from "node:util";
 
 const exec = promisify(execFile);
 const cliLocation = "Contents/MacOS/SpencerCLI";
+const cliTimeoutMs = 10_000;
 const missingSpencer = "Install a version of Spencer that includes SpencerCLI in Applications.";
 const startingUp = /^Error: (Spencer is not running\.|Failed to get layouts list)/m;
 
@@ -33,7 +34,7 @@ async function runCli(cliPath: string, args: string[]) {
   let stdout: string;
   let stderr: string;
   try {
-    ({ stdout, stderr } = await exec(cliPath, args, { timeout: 10_000 }));
+    ({ stdout, stderr } = await exec(cliPath, args, { timeout: cliTimeoutMs }));
   } catch (error) {
     const output = error as { stdout?: string; stderr?: string };
     const message = [output.stderr, output.stdout].filter(Boolean).join("\n").trim();
@@ -86,6 +87,7 @@ export function getShortcutSettings() {
   return {
     appPaths: spencerAppPaths(),
     cliLocation,
+    cliTimeoutSeconds: cliTimeoutMs / 1_000,
     missingSpencer,
     startingUpPattern: startingUp.source,
   };

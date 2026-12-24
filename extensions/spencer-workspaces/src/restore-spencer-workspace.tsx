@@ -59,13 +59,23 @@ export default function Command() {
   }
 
   const refreshAction = <Action title="Refresh Workspaces" icon={Icon.ArrowClockwise} onAction={revalidate} />;
+  const hasWorkspaces = names.length > 0;
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search Spencer workspaces…">
       <List.EmptyView
         icon={error ? Icon.ExclamationMark : Icon.Window}
-        title={error ? "Couldn’t Load Spencer Workspaces" : "No Spencer Workspaces Found"}
-        description={error?.message || "Save a workspace in Spencer, then refresh this list."}
+        title={
+          error
+            ? "Couldn’t Load Spencer Workspaces"
+            : hasWorkspaces
+              ? "No Matching Workspaces"
+              : "No Spencer Workspaces Found"
+        }
+        description={
+          error?.message ||
+          (hasWorkspaces ? "Try a different search." : "Save a workspace in Spencer, then refresh this list.")
+        }
         actions={<ActionPanel>{refreshAction}</ActionPanel>}
       />
       {names.map((name) => (
