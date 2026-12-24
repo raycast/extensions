@@ -35,7 +35,7 @@ import { writeCapture } from "./utils/writeCapture";
 export default function Capture() {
   const canAccessAI = environment.canAccess(AI);
   const { ready, vaults: allVaults } = useObsidianVaults();
-  const { openObsidian = true } = getPreferenceValues<{ openObsidian: boolean }>();
+  const { openObsidian = true } = getPreferenceValues<Preferences.Capture>();
   const vaults = useMemo(
     () => (openObsidian ? vaultPluginCheck(allVaults, "obsidian-advanced-uri")[0] : allVaults),
     [allVaults, openObsidian]
@@ -43,6 +43,7 @@ export default function Capture() {
   const [vaultPath, setVaultPath] = useState<string>();
   const [folder, setFolder] = useState<string>();
   const [title, setTitle] = useState("");
+  const hasDuplicateName = (name: string) => allVaults.filter((v) => v.name === name).length > 1;
   const activeVault = vaults.find((v) => v.path === vaultPath) ?? vaults[0];
 
   useEffect(() => {
@@ -51,7 +52,7 @@ export default function Capture() {
         LocalStorage.getItem<string>("vault"),
         LocalStorage.getItem<string>("path"),
       ]);
-      const saved = vaults.find((v) => v.path === savedVault || v.name === savedVault);
+      const saved = vaults.find((v) => v.path === savedVault || (v.name === savedVault && !hasDuplicateName(v.name)));
       setVaultPath(saved?.path);
       setFolder(saved ? savedPath ?? "inbox" : "inbox");
     }
@@ -89,9 +90,12 @@ export default function Capture() {
       if (!fileName.trim()) throw new Error("Enter a note title.");
       const data = formatData(content, link, highlight, includePageContents, includeSummary);
       if (openObsidian) {
+        if (!activeVault.id && hasDuplicateName(activeVault.name)) {
+          throw new Error("Cannot identify this vault. Disable Open Obsidian After Capture to save by path.");
+        }
         const destination = [path, fileName].filter(Boolean).map(encodeURIComponent).join("/");
         const target = `obsidian://advanced-uri?vault=${encodeURIComponent(
-          activeVault.name
+          activeVault.id ?? activeVault.name
         )}&filepath=${destination}&data=${encodeURIComponent(data)}&mode=append`;
         await open(target);
       } else {
@@ -229,7 +233,7 @@ export default function Capture() {
       <Form
         actions={
           <ActionPanel>
-            <Action.SubmitForm title="Capture" onSubmit={createNewNote} />
+            <Action.SubmitForm title="Capture" icon={Icon.Checkmark} onSubmit={createNewNote} />
             <Action.Push
               title="Choose Note or Folder"
               icon={Icon.Folder}
@@ -245,6 +249,7 @@ export default function Capture() {
             />
             <Action
               title="Clear Capture"
+              icon={Icon.Trash}
               shortcut={{ modifiers: ["opt"], key: "backspace" }}
               onAction={() => {
                 setResourceInfo("");
@@ -272,12 +277,18 @@ export default function Capture() {
           }}
         >
           {vaults.map((vault) => (
-            <Form.Dropdown.Item key={vault.key} value={vault.path} title={vault.name} icon="🧳" />
+            <Form.Dropdown.Item
+              key={vault.key}
+              value={vault.path}
+              title={hasDuplicateName(vault.name) ? vault.path : vault.name}
+              icon="🧳"
+            />
           ))}
         </Form.Dropdown>
         <Form.TextField
           id="path"
           title="Storage Path"
+          placeholder="Vault root"
           value={folder}
           onChange={setFolder}
           info="Leave empty for the vault root or use Choose Note or Folder in Actions."

@@ -1,8 +1,8 @@
 import { Action, ActionPanel, Icon, List, useNavigation } from "@raycast/api";
-import { Dirent } from "fs";
+import { usePromise } from "@raycast/utils";
 import { readdir, realpath } from "fs/promises";
 import path from "path";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 async function readFolder(vaultPath: string, folder: string) {
   const root = await realpath(vaultPath);
@@ -26,22 +26,11 @@ export function DestinationPicker({
 }) {
   const { pop } = useNavigation();
   const [folder, setFolder] = useState("");
-  const [entries, setEntries] = useState<Dirent[] | null>();
   const [search, setSearch] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    readFolder(vaultPath, folder).then(
-      (items) => active && setEntries(items),
-      () => active && setEntries(null)
-    );
-    return () => {
-      active = false;
-    };
-  }, [vaultPath, folder]);
+  const { data, isLoading, error, revalidate } = usePromise(readFolder, [vaultPath, folder]);
+  const entries = isLoading || error ? undefined : data;
 
   function navigate(next: string) {
-    setEntries(undefined);
     setSearch("");
     setFolder(next);
   }
@@ -53,7 +42,7 @@ export function DestinationPicker({
 
   return (
     <List
-      isLoading={entries === undefined}
+      isLoading={isLoading}
       navigationTitle={folder || "Vault Root"}
       searchBarPlaceholder="Filter notes and folders…"
       searchText={search}
@@ -71,7 +60,18 @@ export function DestinationPicker({
           }
         />
       )}
-      {entries === null && <List.Item title="Could not read this folder" icon={Icon.ExclamationMark} />}
+      {error && !isLoading && (
+        <List.Item
+          title="Could not read this folder"
+          subtitle={error.message}
+          icon={Icon.ExclamationMark}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      )}
       {entries && (
         <List.Item
           title="Use This Folder"
