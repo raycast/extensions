@@ -1,6 +1,6 @@
 # HideMyEmail Changelog
 
-## [Fix iCloud sign-in] - {PR_MERGE_DATE}
+## [Fix iCloud sign-in] - 2026-12-24
 
 - Fixed an iCloud sign-in failure that returned HTTP 503.
 - Retry the first sign-in step once if Apple returns error `-900007`.
