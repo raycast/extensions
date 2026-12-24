@@ -44,7 +44,7 @@ export default function Capture() {
   const [folder, setFolder] = useState<string>();
   const [title, setTitle] = useState("");
   const hasDuplicateName = (name: string) => allVaults.filter((v) => v.name === name).length > 1;
-  const activeVault = vaults.find((v) => v.path === vaultPath) ?? vaults[0];
+  const activeVault = vaults.find((v) => v.path === vaultPath);
 
   useEffect(() => {
     async function restoreDestination() {
@@ -52,8 +52,10 @@ export default function Capture() {
         LocalStorage.getItem<string>("vault"),
         LocalStorage.getItem<string>("path"),
       ]);
-      const saved = vaults.find((v) => v.path === savedVault || (v.name === savedVault && !hasDuplicateName(v.name)));
-      setVaultPath(saved?.path);
+      // Older versions saved a name. Only migrate it when exactly one eligible vault matches.
+      const matches = vaults.filter((v) => v.name === savedVault);
+      const saved = vaults.find((v) => v.path === savedVault) ?? (matches.length === 1 ? matches[0] : undefined);
+      setVaultPath(savedVault ? saved?.path : vaults[0]?.path);
       setFolder(saved ? savedPath ?? "inbox" : "inbox");
     }
     if (ready) restoreDestination().catch(() => setFolder("inbox"));
@@ -87,6 +89,7 @@ export default function Capture() {
 
   async function createNewNote({ fileName, content, link, path, highlight }: Form.Values) {
     try {
+      if (!activeVault) throw new Error("Choose a vault before capturing.");
       if (!fileName.trim()) throw new Error("Enter a note title.");
       const data = formatData(content, link, highlight, includePageContents, includeSummary);
       if (openObsidian) {
@@ -234,19 +237,6 @@ export default function Capture() {
         actions={
           <ActionPanel>
             <Action.SubmitForm title="Capture" icon={Icon.Checkmark} onSubmit={createNewNote} />
-            <Action.Push
-              title="Choose Note or Folder"
-              icon={Icon.Folder}
-              target={
-                <DestinationPicker
-                  vaultPath={activeVault.path}
-                  onSelect={(path, note) => {
-                    setFolder(path);
-                    if (note !== undefined) setTitle(note);
-                  }}
-                />
-              }
-            />
             <Action
               title="Clear Capture"
               icon={Icon.Trash}
@@ -261,21 +251,37 @@ export default function Capture() {
                 });
               }}
             />
+            {activeVault && (
+              <Action.Push
+                title="Choose Note or Folder"
+                icon={Icon.Folder}
+                target={
+                  <DestinationPicker
+                    vaultPath={activeVault.path}
+                    onSelect={(path, note) => {
+                      setFolder(path);
+                      if (note !== undefined) setTitle(note);
+                    }}
+                  />
+                }
+              />
+            )}
           </ActionPanel>
         }
       >
         <Form.Dropdown
           id="vault"
           title="Vault"
-          value={activeVault.path}
+          value={activeVault?.path ?? ""}
           onChange={(value) => {
-            if (value !== activeVault.path) {
+            if (value && value !== activeVault?.path) {
               setVaultPath(value);
               setFolder("");
               setTitle("");
             }
           }}
         >
+          {!activeVault && <Form.Dropdown.Item value="" title="Choose a vault…" />}
           {vaults.map((vault) => (
             <Form.Dropdown.Item
               key={vault.key}
