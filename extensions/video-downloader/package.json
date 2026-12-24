@@ -304,7 +304,7 @@
     "leandro.maia/media-converter"
   ],
   "dependencies": {
-    "@chrismessina/raycast-downloader": "^0.5.0",
+    "@chrismessina/raycast-downloader": "^0.5.1",
     "@chrismessina/raycast-logger": "^2.0.0",
     "@raycast/api": "^2.18.1",
     "@raycast/utils": "^2.3.3",

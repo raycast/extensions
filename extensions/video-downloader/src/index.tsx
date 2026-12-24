@@ -32,6 +32,7 @@ import {
   getFormatTitles,
   getFormatValue,
   formatKind,
+  downloadFailure,
   getytdlPath,
   getYtdlpEnv,
   getCommonArgs,
@@ -49,6 +50,8 @@ import {
   parseHHMM,
   sanitizeVideoTitle,
 } from "./utils.js";
+import { codecName } from "./lib/codec-names.js";
+import { probeVideo, variantSuffix } from "./lib/variant-suffix.js";
 import Downloads from "./downloads.js";
 import { Video } from "./types.js";
 import { MP3_FORMAT_ID } from "./utils.js";
@@ -91,7 +94,7 @@ import {
 } from "./lib/subtitles.js";
 import { UPDATE_LIBRARIES_SHORTCUT } from "./lib/shortcuts.js";
 import { givenLink } from "./lib/tool-url.js";
-import { downloadSubtitles, useSavedSubtitleCodes } from "./subtitles.js";
+import { downloadSubtitles, savedSubtitleCodes, useSavedSubtitleCodes } from "./subtitles.js";
 import { DOWNLOAD_SUBTITLES_TITLE, SubtitleTrackItems, trackItemProps } from "./subtitle-actions.js";
 import { downloadPath as downloadFolder } from "./utils.js";
 
@@ -174,10 +177,48 @@ export default function DownloadVideo({ launchContext }: LaunchProps<{ launchCon
         setValidationError("url", "Formats for this URL are still loading");
         return;
       }
+      if (isLiveStream(video)) {
+        setValidationError("url", "Live streams are not supported");
+        return;
+      }
       setValidationError("url", undefined);
-      const outputTemplate = `${fileStem("%(id)s")}.%(ext)s`;
-      const options = [...PATHS_HERE, "-o", outputTemplate];
       const [downloadFormat, recodeFormat] = values.format.split("#");
+      const hasWebmAudio = video?.formats.some((f) => f.acodec?.includes("opus") || f.acodec?.includes("vorbis"));
+      const canRemux = fastRemux && (recodeFormat !== "webm" || hasWebmAudio);
+
+      // Shown before the probes below, which can take a few seconds.
+      const toast = await showToast({
+        title: `Downloading ${medium}`,
+        style: Toast.Style.Animated,
+        message: "Starting in background…",
+      });
+      // Taken before the start is awaited, so opening Download History while the
+      // helper starts still counts as a navigation.
+      let shownAtNavigation = navigationRef.current;
+
+      // A video already saved under this one's plain name may be another
+      // format of it. Unless it has the picked codec and height, the new file
+      // gets its own name rather than yt-dlp skipping the download.
+      let variant = "";
+      if (video && selectedFormat && subtitleFileBase && medium === "Video" && values.format !== MP3_FORMAT_ID) {
+        const plainPath = `${subtitleFileBase}.${recodeFormat}`;
+        // A file ffprobe can't read counts as another format ({}).
+        const saved = fs.existsSync(plainPath) ? ((await probeVideo(ffprobePath, plainPath)) ?? {}) : undefined;
+        let height = Number(/x(\d+)$/.exec(selectedFormat.resolution ?? "")?.[1]) || undefined;
+        // Recoding may re-encode the video (a merge can land in another
+        // container first), so only a remux keeps the source codec.
+        let codec = canRemux ? codecName(selectedFormat.vcodec, selectedFormat.ext) : undefined;
+        // A ready-made file yt-dlp lists without codecs (Instagram's H.264
+        // MP4) or a height: ffprobe reads them from the start of the download.
+        if (saved && canRemux && (!codec || !height) && selectedFormat.url) {
+          const probed = await probeVideo(ffprobePath, selectedFormat.url, true);
+          codec ??= probed?.codec;
+          height ??= probed?.height;
+        }
+        variant = variantSuffix({ codec, height, formatId: selectedFormat.format_id }, saved);
+      }
+      const outputTemplate = `${fileStem("%(id)s")}${variant}.%(ext)s`;
+      const options = [...PATHS_HERE, "-o", outputTemplate];
 
       // `medium` ("Audio"/"Video") is derived at component scope from the selected
       // format and reused here for the progress toasts below.
@@ -195,26 +236,21 @@ export default function DownloadVideo({ launchContext }: LaunchProps<{ launchCon
         options.push("--audio-quality", "0");
       } else {
         options.push("--format", languageSelector ?? downloadFormat);
-        const hasWebmAudio = video?.formats.some((f) => f.acodec?.includes("opus") || f.acodec?.includes("vorbis"));
-        const canRemux = fastRemux && (recodeFormat !== "webm" || hasWebmAudio);
         options.push(canRemux ? "--remux-video" : "--recode-video", recodeFormat);
       }
 
       // A saved language is kept; Download Subtitles is how it is replaced.
       // --no-overwrites alone isn't enough, since converting to .srt ignores it.
-      const alreadySaved = subtitleChoice && savedSubtitles.includes(subtitleChoice.code);
+      // A renamed download's subtitles sit beside it, under its own name.
+      const savedHere =
+        variant && subtitleFileBase
+          ? savedSubtitleCodes(subtitleFileBase + variant.replaceAll("%%", "%"))
+          : savedSubtitles;
+      const alreadySaved = subtitleChoice && savedHere.includes(subtitleChoice.code);
       if (saveSubtitles && subtitleChoice && !alreadySaved) {
         options.push(...subtitleArgs(subtitleChoice), "--no-overwrites");
       }
 
-      const toast = await showToast({
-        title: `Downloading ${medium}`,
-        style: Toast.Style.Animated,
-        message: "Starting in background…",
-      });
-      // Taken before the start is awaited, so opening Download History while the
-      // helper starts still counts as a navigation.
-      let shownAtNavigation = navigationRef.current;
       const reshowAfterNavigation = () => {
         if (shownAtNavigation === navigationRef.current) return;
         shownAtNavigation = navigationRef.current;
@@ -351,17 +387,14 @@ export default function DownloadVideo({ launchContext }: LaunchProps<{ launchCon
         const copyLogs = copyToClipboardAction("Copy Logs", logs.trim(), "Copied Logs to Clipboard");
         toast.style = Toast.Style.Failure;
 
-        const friendly = describeYtdlpError({ stderr: logs });
-        if (friendly.needsUpdate) {
-          toast.title = friendly.title;
-          toast.message = friendly.message;
+        const failure = downloadFailure(logs, message, status.error?.code);
+        toast.title = failure.title;
+        toast.message = failure.message;
+        if (failure.needsUpdate) {
           toast.primaryAction = updateLibrariesToastAction();
           toast.secondaryAction = copyLogs;
           return;
         }
-
-        toast.title = "Download Failed";
-        toast.message = message;
         toast.primaryAction = copyLogs;
         // If a file landed on disk before the failure (e.g. a non-fatal
         // postprocessor error), still let the user find it.
