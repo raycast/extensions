@@ -74,11 +74,10 @@ export function specialist(input) {
     weekMatch && /\b(pregnancy|pregnant|hcg|bhcg|beta-hcg)\b/.test(q)
       ? Number(weekMatch[1])
       : null;
-  if (gestWeek !== null)
-    q = (q.replace(weekMatch[0], " ").trim() + " pregnancy").replace(
-      /\s+/g,
-      " ",
-    );
+  if (gestWeek !== null) {
+    q = q.replace(weekMatch[0], " ").trim().replace(/\s+/g, " ");
+    if (!/\b(?:pregnant|pregnancy)\b/.test(q)) q += " pregnancy";
+  }
   const pregnancyTables = {
     ...pregnancy,
     ...Object.fromEntries(gestational.map((g) => [g.id, g])),
@@ -91,6 +90,8 @@ export function specialist(input) {
   const preg = gests.length > 0,
     minor = !!ages.length || !!q.match(child);
   if (!preg && !minor) return null;
+  const stage = gests.map((g) => g[0].match(/\d/)?.[0]).filter(Boolean);
+  if (stage.length > 1 || (stage.length && gestWeek !== null)) return {};
   const candidates = preg ? [...labs, ...gestational] : labs;
   const choices = candidates
     .flatMap((l) =>
@@ -109,7 +110,6 @@ export function specialist(input) {
   if ((keyForPanel || !choices.length) && !(preg && minor)) {
     if (
       ages.length > 1 ||
-      gests.length > 1 ||
       panelSex.length > 1 ||
       (preg && panelSex[0]?.startsWith("m"))
     )
@@ -121,6 +121,7 @@ export function specialist(input) {
       ...ages.map(([token]) => token),
       ...(q.match(child) || []),
       ...gests.map(([token]) => token),
+      ...(gestWeek !== null ? [gestWeek + "wk"] : []),
       ...panelSex,
     ].join(" ");
     if (items.length)
@@ -151,8 +152,6 @@ export function specialist(input) {
   const sex = rest.match(/\b(male|female|m|f)\b/g) || [];
   if (sex.length > 1 || (preg && sex[0]?.startsWith("m"))) return {};
   rest = rest.replace(/\b(male|female|m|f)\b/, " ").trim();
-  const stage = gests.map((g) => g[0].match(/\d/)?.[0]).filter(Boolean);
-  if (stage.length > 1 || (stage.length && gestWeek !== null)) return {};
   const a = ages.length ? age(ages[0][1], ages[0][2]) : null;
   if (a && compare(a, age(18, "years")) >= 0)
     return {
@@ -189,6 +188,8 @@ export function specialist(input) {
     rows.length > 1 && a
       ? "Several bands may apply · Check the original report"
       : "Reference only · Check local guidance";
+  if (gestWeek !== null && rows.some(([s]) => s.startsWith("Trimester ")))
+    message = "Trimester ranges only · Select t1, t2 or t3";
   if (stage.length && rows.some(([s]) => s.startsWith("Week")))
     message = "Week-specific values only · No trimester interpolation";
   if (
