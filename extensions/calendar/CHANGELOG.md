@@ -1,5 +1,9 @@
 # Calendar Changelog
 
+## [Highlight Today] - {PR_MERGE_DATE}
+
+- Spot today more easily with brackets around the date in both calendar layouts.
+
 ## [Windows Support] - 2025-11-26
 
 - Add Windows support
