@@ -25,6 +25,10 @@ const PROPOSAL_DETAILS = /* GraphQL */ `
       __typename
     }
     proposal(id: $id) {
+      displayName
+      sourceVariant {
+        id
+      }
       description
       reviews {
         decision
@@ -54,8 +58,10 @@ const PROPOSAL_DETAILS = /* GraphQL */ `
   }
 `;
 
-export type Proposal = { id: string; displayName: string; status: string; updatedAt: string };
+type Proposal = { id: string; displayName: string; status: string; updatedAt: string };
 type Details = {
+  displayName: string;
+  sourceVariant: { id: string };
   description: string;
   latestRevision: { id: string };
   reviews: {
@@ -78,8 +84,10 @@ export async function loadProposals(graphRef: string) {
   return graph.proposals;
 }
 
-export async function loadDetails(id: string) {
+export async function loadDetails(graphRef: string, id: string) {
   const { proposal } = await queryPlatformApi<{ proposal: Details | null }>(PROPOSAL_DETAILS, { id });
-  if (!proposal) throw new Error("Proposal not found or access denied.");
+  if (proposal?.sourceVariant.id !== graphRef) {
+    throw new Error("Proposal not found for this variant or access denied.");
+  }
   return proposal;
 }

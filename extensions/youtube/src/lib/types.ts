@@ -11,7 +11,7 @@ export enum PrimaryAction {
 }
 
 export type Preferences = {
-  apikey: string;
+  apikey?: string;
   view: ViewLayout;
   primaryaction: PrimaryAction;
   griditemsize: number;
