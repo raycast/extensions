@@ -8,7 +8,8 @@
   "contributors": [
     "maxdavid",
     "sinasab",
-    "pernielsentikaer"
+    "pernielsentikaer",
+    "0xdhrv"
   ],
   "pastContributors": [
     "sxn"
@@ -25,7 +26,7 @@
       "description": "Finds emojis and inserts or copies them.",
       "mode": "view",
       "arguments": [
-        { "name": "query", "type": "text", "placeholder": "Search emoji", "required": false }
+        { "name": "query", "type": "text", "placeholder": "Search Emoji", "required": false }
       ]
     }
   ],
