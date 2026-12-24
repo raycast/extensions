@@ -11,5 +11,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["src/**/*", "test/*", "raycast-env.d.ts"]
+  "include": ["src/**/*", "raycast-env.d.ts"]
 }

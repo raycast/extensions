@@ -27,7 +27,7 @@ function findTool(name: string) {
     }
   }
 }
-async function fetchSource(provider: Provider, p: Options, assets: string, old?: Source): Promise<Source> {
+async function fetchSource(provider: Provider, p: Options, old?: Source): Promise<Source> {
   const binary = findTool(provider);
   if (!binary) return reconcile(old, undefined, Date.now(), "CLI not installed");
   try {
@@ -38,7 +38,7 @@ async function fetchSource(provider: Provider, p: Options, assets: string, old?:
     const cwd = join(homedir(), "Library/Application Support/Reset Countdown/Claude Usage");
     if (!existsSync(cwd)) return reconcile(old, undefined, Date.now(), "Set up Claude usage folder");
     let reason = "Usage unavailable";
-    const readings = await readClaude(assets, binary, (code) => {
+    const readings = await readClaude(binary, (code) => {
       if (code === "CLI 3") reason = "Check Claude sign-in or setup";
       if (code === "CLI 2") reason = "Claude usage folder must be empty";
     });
@@ -49,14 +49,13 @@ async function fetchSource(provider: Provider, p: Options, assets: string, old?:
   }
 }
 
-export async function refreshSources(p: Options, assets: string, old: State, force: boolean, read = fetchSource) {
+export async function refreshSources(p: Options, old: State, force: boolean, read = fetchSource) {
   const next: State = {};
   await Promise.all(
     providers.map(async (provider) => {
       if (!shouldQuery(p, provider)) return;
       const previous = old[provider];
-      next[provider] =
-        force || shouldRefresh(previous, Date.now()) ? await read(provider, p, assets, previous) : previous;
+      next[provider] = force || shouldRefresh(previous, Date.now()) ? await read(provider, p, previous) : previous;
     }),
   );
   return next;

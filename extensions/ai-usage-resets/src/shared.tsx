@@ -1,14 +1,11 @@
-import { Action, Icon, LocalStorage, environment, getPreferenceValues, Toast, showToast, Keyboard } from "@raycast/api";
+import { Action, Icon, LocalStorage, Toast, showToast, Keyboard } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { homedir } from "node:os";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { makeZone, providers, shouldQuery, shouldRefresh, type Options, type State } from "./model.mts";
-import { refreshSources } from "./reader.mts";
+import { makeZone, type State } from "./model.mts";
+import { loadReadings, modeKey } from "./checks.mts";
 
-const modeKey = "show-end-times.v1";
-const cacheKey = "provider-windows.v2";
-const busyKey = "read-start.v2";
 const desktop = join(homedir(), "Desktop", "Reset Countdown.app");
 export function desktopAction() {
   return existsSync(desktop) ? (
@@ -20,97 +17,88 @@ export function desktopAction() {
     />
   ) : null;
 }
-function stateFrom(raw?: string): State {
-  if (raw)
-    try {
-      const s = JSON.parse(raw);
-      if (s && typeof s === "object") return s;
-    } catch {
-      /* Recover by reloading from the tools. */
-    }
-  return {};
-}
-let reading: Promise<State> | undefined;
-async function poll(p: Options, force: boolean) {
-  const items = await LocalStorage.allItems();
-  const old = stateFrom(items[cacheKey] as string);
-  const now = Date.now();
-  const work = providers.some((k) => (shouldQuery(p, k) ? shouldRefresh(old[k], now) : Boolean(old[k])));
-  if ((!force && !work) || now - Number(items[busyKey] || 0) < 24000) return old;
-  await LocalStorage.setItem(busyKey, now);
-  try {
-    const next = await refreshSources(p, environment.assetsPath, old, force);
-    await LocalStorage.setItem(cacheKey, JSON.stringify(next));
-    return next;
-  } finally {
-    await LocalStorage.removeItem(busyKey);
-  }
-}
-function refresh(p: Options, force = false) {
-  if (!reading)
-    reading = poll(p, force).finally(() => {
-      reading = undefined;
-    });
-  return reading;
-}
 
-export function useClocks() {
-  const p = getPreferenceValues<Options>();
+export function useClocks(p: ExtensionPreferences) {
   const signature = JSON.stringify(p);
   const [now, setNow] = useState(Date.now);
   const [data, setData] = useState<State>({});
   const [ends, setEnds] = useState(false);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
+    const prefs: ExtensionPreferences = JSON.parse(signature);
     let closed = false;
-    let timer: ReturnType<typeof setTimeout>;
-    function tick() {
-      const t = Date.now();
-      setNow(t);
-      timer = setTimeout(tick, 1010 - (t % 1000));
-    }
-    async function check() {
+    let running = false;
+    async function check(initial = false) {
+      if (running) return;
+      running = true;
       try {
-        const update = await refresh(p);
-        if (!closed) setData(update);
+        const result = await loadReadings(
+          prefs,
+          LocalStorage,
+          false,
+          initial
+            ? (cached, mode) => {
+                if (closed) return;
+                setData(cached);
+                setEnds(mode);
+              }
+            : undefined,
+        );
+        if (!closed) setData(result.state);
+      } catch {
+        if (!closed)
+          setData((previous) =>
+            Object.fromEntries(
+              Object.entries(previous).map(([key, source]) => [key, { ...source, issue: "Refresh unavailable" }]),
+            ),
+          );
       } finally {
-        if (!closed) setLoading(false);
+        running = false;
+        if (!closed) {
+          setNow(Date.now());
+          // Raycast may stop a background run on its first non-loading render.
+          if (initial) setLoading(false);
+        }
       }
     }
-    async function start() {
-      const items = await LocalStorage.allItems();
-      if (closed) return;
-      setEnds(items[modeKey] === true);
-      const previous = stateFrom(items[cacheKey] as string);
-      if (Object.keys(previous).length) {
-        setData(previous);
-        setLoading(false);
-      }
-      await check();
-    }
-    tick();
-    void start().catch(() => setLoading(false));
-    const poller = setInterval(() => void check().catch(() => {}), 30000);
+    setLoading(true);
+    void check(true);
+    const poller = setInterval(() => void check(), 30_000);
     return () => {
       closed = true;
-      clearTimeout(timer);
       clearInterval(poller);
     };
   }, [signature]);
 
   async function switchMode() {
     await LocalStorage.setItem(modeKey, !ends);
+    setNow(Date.now());
     setEnds(!ends);
   }
+
   async function manualRefresh() {
     const toast = await showToast({ style: Toast.Style.Animated, title: "Checking usage" });
     try {
-      const next = await refresh(p, true);
-      setData(next);
-      const unavailable = Object.values(next).some((s) => s.issue);
-      toast.style = unavailable ? Toast.Style.Failure : Toast.Style.Success;
-      toast.title = unavailable ? "Some readings unavailable" : "Usage updated";
-      toast.message = unavailable ? "Check View Reset Times for the last readings." : "";
+      const { state, outcome } = await loadReadings(p, LocalStorage, true);
+      if (outcome === "busy" || outcome === "cached") {
+        toast.style = Toast.Style.Failure;
+        toast.title = "Usage check already in progress";
+        toast.message = "Try again in a few seconds.";
+        return;
+      }
+      setData(state);
+      setNow(Date.now());
+      if (outcome === "updated") {
+        toast.style = Toast.Style.Success;
+        toast.title = "Usage updated";
+      } else {
+        toast.style = Toast.Style.Failure;
+        toast.title = outcome === "disabled" ? "No enabled providers" : "Some readings unavailable";
+        toast.message =
+          outcome === "disabled"
+            ? "Enable a provider in extension settings."
+            : "Check View Reset Times for the last readings.";
+      }
     } catch {
       toast.style = Toast.Style.Failure;
       toast.title = "Could not check usage";

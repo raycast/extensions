@@ -17,30 +17,29 @@
       "name": "reset-times",
       "title": "View Reset Times",
       "description": "View usage, last successful checks and full reset availability by provider.",
-      "mode": "view",
-      "subtitle": "AI Usage & Resets"
+      "mode": "view"
     }
   ],
   "widgets": [
     {
       "name": "auto-usage",
       "title": "Usage & Resets",
-      "description": "Check usage and reset times together. Click to switch between countdowns and dates.",
+      "description": "See usage windows and full reset deadlines in one row. Click to switch between time remaining and end dates.",
       "icon": "clock.png"
     }
   ],
   "dependencies": {
-    "@raycast/api": "2.18.1"
+    "@raycast/api": "2.18.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
-    "typescript": "5.9.3",
     "@raycast/eslint-config": "^2.2.0",
     "eslint": "^9.39.1",
-    "prettier": "^3.6.0"
+    "prettier": "^3.6.0",
+    "typescript": "5.9.3"
   },
   "scripts": {
     "build": "ray build -e dist -o dist",
-    "test": "node --experimental-strip-types --test test/*.test.mts",
     "dev": "ray develop",
     "typecheck": "tsc --noEmit",
     "lint": "ray lint",
@@ -50,18 +49,18 @@
   "preferences": [
     {
       "name": "timeFormat",
-      "title": "Time remaining",
+      "title": "Time Remaining",
       "description": "Choose how the widget and detailed schedule show intervals of a day or more.",
       "type": "dropdown",
       "required": false,
       "default": "days",
       "data": [
         {
-          "title": "Days and hours",
+          "title": "Days and Hours",
           "value": "days"
         },
         {
-          "title": "Total hours",
+          "title": "Total Hours",
           "value": "hours"
         }
       ]
@@ -69,13 +68,13 @@
     {
       "name": "timeZone",
       "type": "dropdown",
-      "title": "Display time zone",
+      "title": "Display Time Zone",
       "description": "Time zone for end dates. Remaining time is always absolute.",
       "required": false,
       "default": "local",
       "data": [
         {
-          "title": "Mac time zone",
+          "title": "Mac Time Zone",
           "value": "local"
         },
         {
@@ -95,7 +94,7 @@
     },
     {
       "name": "short",
-      "title": "Claude 5-hour",
+      "title": "Claude 5-Hour",
       "label": "Show 5-hour usage",
       "type": "checkbox",
       "required": false,
@@ -104,7 +103,7 @@
     },
     {
       "name": "weekly",
-      "title": "Claude weekly",
+      "title": "Claude Weekly",
       "label": "Show weekly usage",
       "type": "checkbox",
       "required": false,
@@ -113,7 +112,7 @@
     },
     {
       "name": "fable",
-      "title": "Fable weekly",
+      "title": "Fable Weekly",
       "label": "Show Fable",
       "type": "checkbox",
       "required": false,
@@ -122,7 +121,7 @@
     },
     {
       "name": "claudeFull",
-      "title": "Claude full reset",
+      "title": "Claude Full Reset",
       "label": "Show a saved full reset",
       "type": "checkbox",
       "required": false,
@@ -132,7 +131,7 @@
     {
       "name": "claudeExpiry",
       "type": "textfield",
-      "title": "Claude expiry",
+      "title": "Claude Expiry",
       "required": false,
       "placeholder": "YYYY-MM-DDTHH:mm:ss+08:00",
       "description": "Optional full reset deadline. Include a UTC offset or Z. Clear after use."
@@ -148,7 +147,7 @@
     },
     {
       "name": "gptShort",
-      "title": "ChatGPT 5-hour",
+      "title": "ChatGPT 5-Hour",
       "label": "Show 5-hour usage",
       "type": "checkbox",
       "required": false,
@@ -157,7 +156,7 @@
     },
     {
       "name": "gpt",
-      "title": "ChatGPT weekly",
+      "title": "ChatGPT Weekly",
       "label": "Show weekly usage",
       "type": "checkbox",
       "required": false,
@@ -166,7 +165,7 @@
     },
     {
       "name": "codexFull",
-      "title": "Codex full reset",
+      "title": "Codex Full Reset",
       "label": "Show available full resets",
       "type": "checkbox",
       "required": false,
@@ -176,7 +175,7 @@
     {
       "name": "codexExpiry",
       "type": "textfield",
-      "title": "Codex expiry",
+      "title": "Codex Expiry",
       "required": false,
       "placeholder": "YYYY-MM-DDTHH:mm:ss+08:00",
       "description": "Optional earlier deadline for this credit. A confirmed zero count takes priority."

@@ -1,4 +1,4 @@
-import { Widget, Color, Icon } from "@raycast/api";
+import { Widget, Color, Icon, getPreferenceValues } from "@raycast/api";
 import { useClocks, type Clock } from "../shared";
 import { layout, type Block } from "../layout.mts";
 import { describe, hue, label, mark, meterLabel, ring } from "../presentation";
@@ -99,7 +99,7 @@ function render(b: Block, c: Clock, compact: boolean): Widget.List.Item.Props {
 }
 
 export default function UsageAndResets() {
-  const clock = useClocks();
+  const clock = useClocks(getPreferenceValues<Preferences.Widgets.AutoUsage>());
   const groups = layout(clock.p, clock.data, clock.now);
   const rows = groups.flatMap((g) => g.map((b) => render(b, clock, g[0].type === "meter")));
   return (

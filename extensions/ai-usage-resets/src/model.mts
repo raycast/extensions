@@ -16,12 +16,7 @@ export type Credits = { count: number; end?: number };
 export type Snapshot = { at: number; readings: Readings; credits?: Credits; plan?: string };
 export type Source = { snapshot?: Snapshot; attempted: number; issue?: string };
 export type State = Partial<Record<Provider, Source>>;
-export type Options = Partial<Record<Provider | Key | "claudeFull" | "codexFull", boolean>> & {
-  claudeExpiry?: string;
-  codexExpiry?: string;
-  timeFormat?: "days" | "hours";
-  timeZone?: "local" | "plus8";
-};
+export type Options = Partial<ExtensionPreferences>;
 export const interval = 180000;
 export const retry = 60000;
 export const hour = 3600000;

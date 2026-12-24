@@ -1,4 +1,5 @@
-# Reads only the built-in /usage screen. Never answer setup, trust or login prompts.
+// Bundled as source by ray build. All executable paths are passed separately via the environment.
+export const usageScript = String.raw`# Reads only the built-in /usage screen. Never answer setup, trust or login prompts.
 log_user 0
 set timeout 6
 set env(DISABLE_AUTOUPDATER) 1
@@ -10,7 +11,7 @@ set env(TERM) xterm-256color
 set stty_init "rows 68 columns 140"
 set base [file join $env(HOME) "Library" "Application Support" "Reset Countdown" "Claude Usage"]
 if {[pwd] ne $base || [exec /bin/ls -A] ne ""} { exit 2 }
-spawn -noecho [lindex $argv 0] --safe-mode --ax-screen-reader --tools ""
+spawn -noecho $env(USAGE_CLAUDE_BINARY) --safe-mode --ax-screen-reader --tools ""
 match_max 160000
 set ready 0
 expect {
@@ -45,7 +46,16 @@ regsub -all {\x1b\[[0-9;?:>]*[a-zA-Z@~]} $capture "" clean
 regsub -all {[^\x20-\x7e\n]} $clean " " clean
 regsub -all {[ \t]+} $clean " " clean
 foreach line [split $clean "\n"] {
-  if {[regexp -nocase {Current (session|week \((all models|Fable)\))|[0-9]{1,3}% used|Resets [A-Za-z0-9:, ]+\(Asia/Shanghai\)} $line item]} {
+  # Every plan heading is a boundary, including unrecognized models. Never
+  # attribute their following percentages to the previous supported window.
+  if {[regexp -nocase {Current (session|week[^\r\n]*|month[^\r\n]*)} $line heading]} {
+    set heading [string trim $heading]
+    if {[regexp -nocase {^Current (session|week \((all models|Fable)\))$} $heading]} {
+      puts $heading
+    } else {
+      puts "Current other"
+    }
+  } elseif {[regexp -nocase {[0-9]{1,3}% used|Resets [A-Za-z0-9:, ]+\(Asia/Shanghai\)} $line item]} {
     puts $item
   }
 }
@@ -60,3 +70,5 @@ if {![regexp {Current session|Current week} $clean]} {
   exit 4
 }
 if {![regexp {Resets } $clean]} {exit 5}
+exit 0
+`;

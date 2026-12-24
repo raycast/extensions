@@ -1,14 +1,14 @@
 import { execFile } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { usageScript } from "./usage-script.mts";
 import type { Readings, Key } from "./model.mts";
 
 const hour = 3600000,
   day = 24 * hour;
 export function parseReset(text: string, at: number, short: boolean) {
-  const m = /^Resets (?:(?:([A-Za-z]{3}) (\d{1,2}) at )?)(\d{1,2})(?::(\d\d))?\s*(am|pm) \(Asia\/Shanghai\)$/i.exec(
-    text,
-  );
+  const m =
+    /^Resets (?:([A-Za-z]{3}) (\d{1,2})(?: at |,\s*))?(\d{1,2})(?::(\d\d))?\s*(am|pm) \(Asia\/Shanghai\)$/i.exec(text);
   if (!m || short === Boolean(m[1]) || +m[3] < 1 || +m[3] > 12 || +(m[4] ?? 0) > 59) return;
   const local = new Date(at + 8 * hour);
   const month = m[1]
@@ -28,20 +28,21 @@ export function parseReset(text: string, at: number, short: boolean) {
 export function parseClaude(output: string, at: number) {
   const values: Readings = {};
   let key: Key | undefined, used: number | undefined;
-  for (const row of output.trim().split(/\r?\n/)) {
-    if (/^Current /.test(row)) {
+  for (const line of output.split(/\r?\n/)) {
+    const row = line.trim().toLowerCase();
+    if (/^current /.test(row)) {
       key =
-        row === "Current session"
+        row === "current session"
           ? "short"
-          : row === "Current week (all models)"
+          : row === "current week (all models)"
             ? "weekly"
-            : row === "Current week (Fable)"
+            : row === "current week (fable)"
               ? "fable"
               : undefined;
       used = undefined;
     } else if (/^\d{1,3}% used$/.test(row)) {
       used = parseInt(row, 10);
-    } else if (key && used !== undefined && used <= 100 && /^Resets /.test(row)) {
+    } else if (key && used !== undefined && used <= 100 && /^resets /.test(row)) {
       const end = parseReset(row, at, key === "short");
       // Screen-reader mode sometimes prints a cached number before a refreshed one.
       if (end) values[key] = { at, used, end };
@@ -51,16 +52,17 @@ export function parseClaude(output: string, at: number) {
   return values;
 }
 
-export function readClaude(assets: string, binary: string, onFailure?: (note: string) => void): Promise<Readings> {
+export function readClaude(binary: string, onFailure?: (note: string) => void): Promise<Readings> {
   return new Promise((resolve) => {
     const cwd = join(homedir(), "Library/Application Support/Reset Countdown/Claude Usage");
     execFile(
       "/usr/bin/expect",
-      ["-f", join(assets, "check-claude.exp"), binary],
+      ["-c", usageScript],
       {
         cwd,
         env: {
           HOME: homedir(),
+          USAGE_CLAUDE_BINARY: binary,
           PWD: cwd,
           SHELL: "/bin/zsh",
           USER: process.env.USER || homedir().split("/").pop(),

@@ -2,6 +2,6 @@
 
 ## [Initial Release] - {PR_MERGE_DATE}
 
-- View Claude and ChatGPT usage windows alongside one-time full reset deadlines in Root Search.
-- Switch between remaining time and end dates, and check when each provider last reported usage.
-- Choose the subscriptions, windows, time format, and time zone to display.
+- Add the **Usage & Resets** widget to Root Search. See Claude and ChatGPT usage, automatic resets, and one-time reset deadlines side by side.
+- Open **View Reset Times** for individual limits, last successful checks, and full reset availability.
+- Switch between time remaining and end dates. Choose which providers and windows to show, the time format, and the display time zone.

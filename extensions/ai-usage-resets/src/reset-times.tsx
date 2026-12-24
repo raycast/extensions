@@ -1,10 +1,27 @@
-import { Action, ActionPanel, Color, Icon, List, openExtensionPreferences, Keyboard } from "@raycast/api";
+import { useEffect, useState } from "react";
+import {
+  getPreferenceValues,
+  Action,
+  ActionPanel,
+  Color,
+  Icon,
+  List,
+  openExtensionPreferences,
+  Keyboard,
+} from "@raycast/api";
 import { useClocks, desktopAction } from "./shared";
 import { active, creditFor, providers, visibleKeys, shouldQuery, names } from "./model.mts";
 import { describe, label, mark, meterLabel, ring } from "./presentation";
 
 export default function ResetTimes() {
-  const clock = useClocks();
+  // Only this foreground command shows a live second-level clock.
+  const state = useClocks(getPreferenceValues<Preferences.ResetTimes>());
+  const [time, setTime] = useState(Date.now);
+  useEffect(() => {
+    const interval = setInterval(() => setTime(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, []);
+  const clock = { ...state, now: Math.max(time, state.now) };
   const { now, data, p, zone, manualRefresh, loading } = clock;
   const actions = (
     <ActionPanel>
@@ -78,7 +95,7 @@ export default function ResetTimes() {
       {!!credits.length && (
         <List.Section title="Full resets" subtitle={zone.label(now)}>
           {credits.map((item) => {
-            const d = describe(item, clock);
+            const d = describe(item, clock, true);
             const saved = item.provider === "claude";
             return (
               <List.Item
