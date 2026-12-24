@@ -3,7 +3,7 @@
 ## [Search Routines] - {PR_MERGE_DATE}
 
 - Browse routines from all pages in alphabetical order.
-- Open the selected routine on Hevy from the Actions menu.
+- Open the selected routine in Hevy’s web editor from the Actions menu.
 
 ## [Initial Version] - 2026-01-09
 

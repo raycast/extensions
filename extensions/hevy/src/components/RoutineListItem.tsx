@@ -1,6 +1,4 @@
-import { List, ActionPanel, Action, Icon, open, showToast, Toast } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
-import { getRoutineUrl } from "../lib/helpers/routineUrl";
+import { List, ActionPanel, Action, Icon } from "@raycast/api";
 import { Routine } from "../lib/types";
 import { getRoutineIcon } from "../lib/helpers/icons";
 import RoutineDetail from "./RoutineDetail";
@@ -40,20 +38,7 @@ export default function RoutineListItem({ routine }: RoutineListItemProps) {
       actions={
         <ActionPanel title={routine.title}>
           <Action.Push title="Show Details" icon={Icon.Sidebar} target={<RoutineDetail routine={routine} />} />
-          <Action
-            title="Open in Browser"
-            icon={Icon.Globe}
-            onAction={async () => {
-              const toast = await showToast({ style: Toast.Style.Animated, title: "Opening routine…" });
-              try {
-                const url = await getRoutineUrl(routine.id);
-                await open(url);
-                await toast.hide();
-              } catch (error) {
-                await showFailureToast(error, { title: "Couldn’t Open Routine" });
-              }
-            }}
-          />
+          <Action.OpenInBrowser url={`https://hevy.com/edit-routine/${encodeURIComponent(routine.id)}`} />
         </ActionPanel>
       }
     />
