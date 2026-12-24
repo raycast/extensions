@@ -1,6 +1,6 @@
 # Jira Changelog
 
-## [Fix inline image rendering] - {PR_MERGE_DATE}
+## [Fix inline image rendering] - 2026-12-24
 
 - Use the image type returned by Jira instead of treating every image as a JPEG.
 
