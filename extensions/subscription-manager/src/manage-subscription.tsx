@@ -20,7 +20,7 @@ import {
 export default function ManageSubscription({
   launchContext,
 }: LaunchProps<{ launchContext?: { subscriptionId?: string } }>) {
-  if (launchContext?.subscriptionId) return <SubscriptionDetail id={launchContext.subscriptionId} />;
+  if (launchContext?.subscriptionId) return <SubscriptionDetail id={launchContext.subscriptionId} isRoot />;
   return <CalendarView />;
 }
 

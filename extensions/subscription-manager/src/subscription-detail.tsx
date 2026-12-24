@@ -26,7 +26,15 @@ import {
   getServiceUrl,
 } from "./utils";
 
-function EditForm({ sub, onSave }: { sub: Subscription; onSave: (updates: Partial<Subscription>) => Promise<void> }) {
+function EditForm({
+  sub,
+  onSave,
+  isRoot = false,
+}: {
+  sub: Subscription;
+  onSave: (updates: Partial<Subscription>) => Promise<void>;
+  isRoot?: boolean;
+}) {
   const { pop } = useNavigation();
   const { subscriptions } = useSubscriptions();
   const customServices = getCustomServices(subscriptions, PRESET_SERVICES);
@@ -83,7 +91,7 @@ function EditForm({ sub, onSave }: { sub: Subscription; onSave: (updates: Partia
 
   return (
     <Form
-      navigationTitle={`Edit ${sub.name}`}
+      navigationTitle={isRoot ? undefined : `Edit ${sub.name}`}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Save Changes" icon={Icon.CheckCircle} onSubmit={handleSubmit} />
@@ -136,10 +144,13 @@ export function SubscriptionDetail({
   id,
   startEditing = false,
   allIds = [],
+  isRoot = false,
 }: {
   id: string;
   startEditing?: boolean;
   allIds?: string[];
+  // True when a command renders this as its root view (opened from a widget): Raycast supplies the title there
+  isRoot?: boolean;
 }) {
   const [editing, setEditing] = useState(startEditing);
   const { subscriptions, updateSubscription, deleteSubscription } = useSubscriptions();
@@ -155,6 +166,7 @@ export function SubscriptionDetail({
     return (
       <EditForm
         sub={sub}
+        isRoot={isRoot}
         onSave={async (updates) => {
           await updateSubscription(id, updates);
           setEditing(false);
@@ -192,7 +204,7 @@ ${sub.notes ? `---\n\n${sub.notes}` : ""}
 
   return (
     <Detail
-      navigationTitle={sub.name}
+      navigationTitle={isRoot ? undefined : sub.name}
       markdown={markdown}
       actions={
         <ActionPanel>
