@@ -1,4 +1,5 @@
 import { Clipboard, closeMainWindow, getFrontmostApplication, getSelectedText, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { loadModelCatalog } from "../config/providers";
 import { loadCommands } from "../storage/commands";
 import { isAbortError } from "./chat-completions";
@@ -88,8 +89,8 @@ export async function runInPlaceCommand(options: InPlaceCommandOptions): Promise
     let appName: string;
     try {
       [original, appName] = await Promise.all([getSelectedText(), getFrontmostApplication().then((app) => app.name)]);
-    } catch {
-      await showToast({ style: Toast.Style.Failure, title: SELECT_TEXT_TITLE, message: SELECT_TEXT_HINT });
+    } catch (error) {
+      await showFailureToast(error, { title: SELECT_TEXT_TITLE, message: SELECT_TEXT_HINT });
       return;
     }
     if (!original.trim() || !appName || appName === "Raycast") {
@@ -132,15 +133,14 @@ export async function runInPlaceCommand(options: InPlaceCommandOptions): Promise
     // 4. Guarded write-back: re-check app and selection before pasting.
     await replaceSelectedText({ original, originalApp: appName, replacement: output, successTitle, toast });
   } catch (error) {
-    const message = getErrorMessage(error);
     if (toast) {
       // Reuse the existing HUD/toast so we never stack two failure notices.
       toast.style = Toast.Style.Failure;
       toast.title = `${commandTitle} failed`;
-      toast.message = message;
+      toast.message = getErrorMessage(error);
     } else {
       // Failure happened before the animated toast was created (window may still be open).
-      await showToast({ style: Toast.Style.Failure, title: `${commandTitle} failed`, message });
+      await showFailureToast(error, { title: `${commandTitle} failed` });
     }
   }
 }
