@@ -1,5 +1,9 @@
 # Cloudinary Changelog
 
+## [Copy Uploaded URLs] - {PR_MERGE_DATE}
+
+- Enable Copy URL After Upload to copy the original secure URL after uploading from the clipboard or a URL.
+
 ## [Cache Enhancements] - 2025-01-15
 
 - View more than 30 results at a time in "Search" via `Pagination`
