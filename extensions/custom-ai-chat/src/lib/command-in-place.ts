@@ -25,8 +25,8 @@ export interface InPlaceCommandOptions {
 export interface GuardedReplaceOptions {
   /** Selection captured before the command started. */
   original: string;
-  /** App name captured before the command started; "Raycast" is ignored as a view-mode artifact. */
-  originalApp?: string;
+  /** App name captured before the command started; must be an identifiable non-Raycast app. */
+  originalApp: string;
   /** Text to paste over the original selection. */
   replacement: string;
   /** Success notice title. */
@@ -51,10 +51,7 @@ export async function replaceSelectedText(options: GuardedReplaceOptions): Promi
     // Ignore: handled by the checks below.
   }
 
-  const appMatches =
-    originalApp && originalApp !== "Raycast"
-      ? currentApp === originalApp
-      : Boolean(currentApp && currentApp !== "Raycast");
+  const appMatches = Boolean(originalApp && originalApp !== "Raycast" && currentApp === originalApp);
 
   const fail = async (title: string, message?: string) => {
     if (toast) {
@@ -95,7 +92,7 @@ export async function runInPlaceCommand(options: InPlaceCommandOptions): Promise
       await showToast({ style: Toast.Style.Failure, title: SELECT_TEXT_TITLE, message: SELECT_TEXT_HINT });
       return;
     }
-    if (!original.trim()) {
+    if (!original.trim() || !appName || appName === "Raycast") {
       await showToast({ style: Toast.Style.Failure, title: SELECT_TEXT_TITLE, message: SELECT_TEXT_HINT });
       return;
     }

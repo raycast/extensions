@@ -17,6 +17,7 @@ import { loadModelCatalog } from "../config/providers";
 import { isAbortError } from "../lib/chat-completions";
 import { replaceSelectedText, SELECT_TEXT_HINT, SELECT_TEXT_TITLE } from "../lib/command-in-place";
 import { generateCommandText } from "../lib/command-run";
+import { getErrorMessage } from "../lib/guards";
 import { loadCommands } from "../storage/commands";
 
 interface CaptureState {
@@ -152,16 +153,28 @@ export function PromptCommandView({
     return () => abortRef.current?.abort();
   }, []);
 
+  const canReplace = Boolean(
+    answer && !isGenerating && capture.status === "captured" && capture.appName && capture.appName !== "Raycast",
+  );
+
   const handleReplace = useCallback(async () => {
-    if (!answer || capture.status !== "captured") return;
-    // Return focus to the source app before guarded write-back can re-read its selection.
-    await closeMainWindow();
-    await replaceSelectedText({
-      original: capture.text,
-      originalApp: capture.appName,
-      replacement: answer,
-      successTitle: replaceSuccessTitle,
-    });
+    if (!answer || capture.status !== "captured" || !capture.appName || capture.appName === "Raycast") return;
+    try {
+      // Return focus to the source app before guarded write-back can re-read its selection.
+      await closeMainWindow();
+      await replaceSelectedText({
+        original: capture.text,
+        originalApp: capture.appName,
+        replacement: answer,
+        successTitle: replaceSuccessTitle,
+      });
+    } catch (error) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Could not replace selected text",
+        message: getErrorMessage(error),
+      });
+    }
   }, [answer, capture, replaceSuccessTitle]);
 
   let markdown = "";
@@ -182,10 +195,10 @@ export function PromptCommandView({
           {answer ? (
             <Action.CopyToClipboard title={`Copy ${resultHeading}`} content={answer} icon={Icon.Clipboard} />
           ) : null}
-          {answer && !isGenerating ? (
+          {!isGenerating ? <Action title="Regenerate" icon={Icon.ArrowClockwise} onAction={() => void run()} /> : null}
+          {canReplace ? (
             <Action title="Replace Selected Text" icon={Icon.Replace} onAction={() => void handleReplace()} />
           ) : null}
-          {!isGenerating ? <Action title="Regenerate" icon={Icon.ArrowClockwise} onAction={() => void run()} /> : null}
           {isGenerating ? (
             <Action title="Cancel" icon={Icon.XMarkCircle} onAction={() => abortRef.current?.abort()} />
           ) : null}

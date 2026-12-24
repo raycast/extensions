@@ -30,7 +30,7 @@ Bring your own model, pay your own provider, and stay in control of your data.
 
 ### Selected Text
 
-Select text in any app, then run one of these commands. Panel commands show the result in a detail view with **Copy \<Result\>** (e.g. `Copy Translation`, default action), **Replace Selected Text**, **Regenerate**, and **Cancel**. In-place commands have no panel and replace the selection directly; all replacements re-check the original app and selected text before writing.
+Select text in any app, then run one of these commands. Panel commands show the result in a detail view with **Copy \<Result\>** (e.g. `Copy Translation`, default action), **Regenerate**, **Replace Selected Text**, and **Cancel**. In-place commands have no panel and replace the selection directly; all replacements re-check the original app and selected text before writing.
 
 | Command | What it does | Configurable in Manage Commands |
 | --- | --- | --- |
