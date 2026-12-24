@@ -1,5 +1,11 @@
 # Graph Tools for Apollo GraphOS Changelog
 
+## [Explore Graphs and manage saved operations] - {PR_MERGE_DATE}
+
+- Search Graphs is now Explore Graphs. Existing Quicklinks and links from Raycast AI still work.
+- Create personal or shared operation collections, rename them, edit descriptions, and sync favorites with GraphOS Studio.
+- Review changes before updating a saved operation, or duplicate, rename, or delete it from the collection.
+
 ## [GraphOS shortcuts, operation tools, and traffic comparisons] - 2026-12-23
 
 - Follow links from Raycast AI answers to schema checks, launches, proposals, and published schema items.

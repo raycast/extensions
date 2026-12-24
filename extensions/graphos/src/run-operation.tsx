@@ -19,13 +19,7 @@ import { publishedSchema } from "./variant";
 import { GraphQLError } from "graphql/error";
 import { useMemo, useRef, useState } from "react";
 import { useHeaderRows, VariantHeadersAction } from "./headers";
-import {
-  operationNames,
-  overrideOrigin,
-  sendOperation,
-  UnsupportedOperationError,
-  type OperationHeader,
-} from "./operation";
+import { operationNames, overrideOrigin, sendOperation, UnsupportedOperationError } from "./operation";
 import {
   fillDocument,
   maskUnquotedPlaceholders,
@@ -34,92 +28,23 @@ import {
   resolvePlaceholders,
 } from "./placeholders";
 import { clearPlaceholders, loadRunSettings, rememberPlaceholders } from "./variant-settings";
-import { queryPlatformApi } from "./platform-api";
+import { fetchSavedOperation, type SavedOperation } from "./operation-collections";
+import { ReviewChanges } from "./review-changes";
 import { SaveOperationForm } from "./save-operation-form";
 import { ResponseView } from "./response-view";
 import { usePlatformList } from "./use-platform-list";
 
-const SAVED_OPERATION = /* GraphQL */ `
-  query SavedOperation($collectionId: ID!, $operationId: ID!) {
-    me {
-      __typename
-    }
-    operationCollection(id: $collectionId) {
-      __typename
-      ... on OperationCollection {
-        operation(id: $operationId) {
-          __typename
-          ... on OperationCollectionEntry {
-            name
-            currentOperationRevision {
-              body
-              variables
-              headers {
-                name
-                value
-              }
-            }
-          }
-          ... on NotFoundError {
-            message
-          }
-        }
-      }
-      ... on PermissionError {
-        message
-      }
-      ... on NotFoundError {
-        message
-      }
-      ... on ValidationError {
-        message
-      }
-    }
-  }
-`;
-
 export type RunTarget = { graphRef: string; endpoint: string; explorerUrl: string };
 
-type SavedOperation = {
-  __typename: "OperationCollectionEntry";
-  name: string;
-  currentOperationRevision: {
-    body: string;
-    variables: string | null;
-    headers: OperationHeader[] | null;
-  };
+type SavedOperationProps = {
+  target: RunTarget;
+  collectionId: string;
+  operationId: string;
+  duplicate?: boolean;
+  onChange: () => void;
 };
 
-type SavedOperationData = {
-  operationCollection:
-    | {
-        __typename: "OperationCollection";
-        operation: SavedOperation | { __typename: "NotFoundError"; message: string } | null;
-      }
-    | { __typename: "NotFoundError" | "PermissionError" | "ValidationError"; message: string };
-};
-
-async function fetchSavedOperation(collectionId: string, operationId: string): Promise<SavedOperation> {
-  const { operationCollection } = await queryPlatformApi<SavedOperationData>(SAVED_OPERATION, {
-    collectionId,
-    operationId,
-  });
-  if (operationCollection.__typename !== "OperationCollection") {
-    throw new Error(operationCollection.message);
-  }
-  const { operation } = operationCollection;
-  if (!operation) {
-    throw new Error("This saved operation is no longer available.");
-  }
-  if (operation.__typename === "NotFoundError") {
-    throw new Error(operation.message);
-  }
-  return operation;
-}
-
-type SavedOperationProps = { target: RunTarget; collectionId: string; operationId: string };
-
-export function SavedOperationForm({ target, collectionId, operationId }: SavedOperationProps) {
+export function SavedOperationForm({ target, collectionId, operationId, duplicate, onChange }: SavedOperationProps) {
   const { data, errorView } = usePlatformList(
     fetchSavedOperation,
     [collectionId, operationId],
@@ -131,12 +56,24 @@ export function SavedOperationForm({ target, collectionId, operationId }: SavedO
   if (!data) {
     return <Form isLoading />;
   }
-  return <RunOperationForm target={target} savedOperation={data} />;
+  if (duplicate)
+    return (
+      <SaveOperationForm
+        graphRef={target.graphRef}
+        query={data.currentOperationRevision.body}
+        variables={data.currentOperationRevision.variables ?? ""}
+        operationName=""
+        duplicateName={data.name}
+        onSaved={onChange}
+      />
+    );
+  return <RunOperationForm target={target} savedOperation={data} onSaved={onChange} />;
 }
 
 type RunFormProps = {
   target: RunTarget;
   savedOperation?: SavedOperation;
+  onSaved?: () => void;
   starter?: { query: string; variables: string; templates?: ReadonlyMap<string, string> };
 };
 
@@ -156,10 +93,12 @@ type RunFormValues = { endpoint: string };
 
 function RunForm({
   target,
-  savedOperation,
+  savedOperation: initialOperation,
+  onSaved,
   starter,
   settings,
 }: RunFormProps & { settings: Awaited<ReturnType<typeof loadRunSettings>> }) {
+  const [savedOperation, setSavedOperation] = useState(initialOperation);
   const revision = savedOperation?.currentOperationRevision;
   const [query, setQuery] = useState(revision?.body ?? starter?.query ?? "");
   const [drafts, setDrafts] = useState(() => new Map<string, string>());
@@ -187,6 +126,7 @@ function RunForm({
   const draftKey = names.length === 1 && starter?.templates ? names[0] : operationName;
   const variables =
     drafts.get(draftKey) ?? starter?.templates?.get(draftKey) ?? revision?.variables ?? starter?.variables ?? "";
+  const draft = { graphRef: target.graphRef, query, variables, operationName };
   const placeholders = placeholderNames({ query, variables, headers: headersFor(endpoint) });
   const busy = useRef(false);
   const { push } = useNavigation();
@@ -321,15 +261,24 @@ function RunForm({
             title="Save as New Operation"
             icon={Icon.SaveDocument}
             shortcut={Keyboard.Shortcut.Common.Save}
-            target={
-              <SaveOperationForm
-                graphRef={target.graphRef}
-                query={query}
-                variables={variables}
-                operationName={operationName}
-              />
-            }
+            target={<SaveOperationForm {...draft} onSaved={onSaved} />}
           />
+          {savedOperation?.canEdit && (query !== revision?.body || variables !== (revision?.variables ?? "")) && (
+            <Action.Push
+              title="Review Changes"
+              icon={Icon.Document}
+              target={
+                <ReviewChanges
+                  saved={savedOperation}
+                  draft={draft}
+                  onUpdated={(updated) => {
+                    setSavedOperation(updated);
+                    onSaved?.();
+                  }}
+                />
+              }
+            />
+          )}
           <Action.SubmitForm title="Copy as Curl" icon={Icon.Terminal} onSubmit={copyCurl} />
           <Action
             title="Copy Operation"
