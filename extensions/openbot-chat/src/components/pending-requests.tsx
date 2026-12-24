@@ -27,7 +27,11 @@ export function PendingRequests(props: { agent: Agent; client: OpenBotClient }) 
       actions={
         <ActionPanel>
           <Action title="Open in OpenBot" icon={Icon.Window} onAction={() => void openInOpenBot()} />
-          <Action title="Reload Pending Requests" icon={Icon.ArrowClockwise} onAction={() => void pending.revalidate()} />
+          <Action
+            title="Reload Pending Requests"
+            icon={Icon.ArrowClockwise}
+            onAction={() => void pending.revalidate()}
+          />
         </ActionPanel>
       }
     />
