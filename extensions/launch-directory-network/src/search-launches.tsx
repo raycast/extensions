@@ -91,7 +91,9 @@ function LaunchItem({ launch }: { launch: Launch }) {
       }
       actions={
         <ActionPanel>
-          {first ? <Action.OpenInBrowser title={`Open on ${first.site_name}`} url={first.url} /> : null}
+          {first ? (
+            <Action.OpenInBrowser title={`Open on ${first.site_name}`} icon={Icon.Rocket} url={first.url} />
+          ) : null}
           {site ? (
             <Action.OpenInBrowser
               title="Open Product Website"
@@ -103,13 +105,14 @@ function LaunchItem({ launch }: { launch: Launch }) {
           {launch.found_on.length > 1 ? (
             <ActionPanel.Submenu title="Open on Another Site" icon={Icon.Globe}>
               {launch.found_on.slice(1).map((f) => (
-                <Action.OpenInBrowser key={f.site} title={f.site_name} url={f.url} />
+                <Action.OpenInBrowser key={f.site} title={f.site_name} icon={Icon.Globe} url={f.url} />
               ))}
             </ActionPanel.Submenu>
           ) : null}
           {first ? (
             <Action.CopyToClipboard
               title="Copy Launch Page URL"
+              icon={Icon.Clipboard}
               content={first.url}
               shortcut={Keyboard.Shortcut.Common.Copy}
             />

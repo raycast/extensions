@@ -34,7 +34,7 @@ export default function Command() {
               accessories={[{ text: `${site.live_listings.toLocaleString()} live`, tooltip: "Live listings" }]}
               actions={
                 <ActionPanel>
-                  <Action.OpenInBrowser title="Open Site" url={site.url} />
+                  <Action.OpenInBrowser title="Open Site" icon={Icon.Globe} url={site.url} />
                   <Action.OpenInBrowser
                     title="Submit a Product"
                     icon={Icon.Upload}
@@ -46,6 +46,7 @@ export default function Command() {
                   ) : null}
                   <Action.CopyToClipboard
                     title="Copy Site URL"
+                    icon={Icon.Clipboard}
                     content={site.url}
                     shortcut={Keyboard.Shortcut.Common.Copy}
                   />

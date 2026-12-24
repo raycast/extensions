@@ -74,11 +74,11 @@ function PlanList({ plan }: { plan: Plan }) {
             icon={Icon.Upload}
             actions={
               <ActionPanel>
-                <Action.OpenInBrowser title="Open Submit Page" url={s.submit_page} />
+                <Action.OpenInBrowser title="Open Submit Page" icon={Icon.Upload} url={s.submit_page} />
                 {s.pricing ? (
                   <Action.OpenInBrowser title="See Launch Options" icon={Icon.List} url={s.pricing} />
                 ) : null}
-                <Action.CopyToClipboard title="Copy Submit Page URL" content={s.submit_page} />
+                <Action.CopyToClipboard title="Copy Submit Page URL" icon={Icon.Clipboard} content={s.submit_page} />
               </ActionPanel>
             }
           />
