@@ -1,6 +1,7 @@
 import { Action, ActionPanel, Detail, Icon, launchCommand, LaunchType } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { coach, markdown } from "./coach";
+import { safely } from "./day";
 
 export default function MorningBrief() {
   const { data, isLoading, error } = usePromise(() => coach({ brief: true }));
@@ -16,7 +17,10 @@ export default function MorningBrief() {
           <Action
             title="Ask Coach"
             icon={Icon.SpeechBubble}
-            onAction={() => launchCommand({ name: "ask-coach", type: LaunchType.UserInitiated })}
+            onAction={safely(
+              () => launchCommand({ name: "ask-coach", type: LaunchType.UserInitiated }),
+              "Couldn't open Ask Coach",
+            )}
           />
           {brief && <Action.CopyToClipboard title="Copy Brief" content={brief.text} />}
         </ActionPanel>
