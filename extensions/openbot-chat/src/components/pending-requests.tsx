@@ -1,37 +1,33 @@
 import { Action, ActionPanel, Detail, Icon } from "@raycast/api";
-import { useCallback, useEffect, useState } from "react";
-import { describeIssue } from "../lib/messages";
-import { renderPending } from "../lib/markdown";
-import { openInOpenBot } from "../lib/open-target";
+import { usePromise } from "@raycast/utils";
 import type { OpenBotClient } from "../lib/client";
+import { renderPending } from "../lib/markdown";
+import { describeIssue } from "../lib/messages";
+import { openInOpenBot } from "../lib/open-target";
 import type { Agent } from "../lib/types";
 
+async function loadPendingMarkdown(agent: Agent, client: OpenBotClient): Promise<string> {
+  try {
+    const result = await client.pending(agent.id);
+    if (!result.ok) return describeIssue(result.issue).markdown;
+    return renderPending(agent.name, result.value);
+  } catch {
+    return describeIssue("invalid-response").markdown;
+  }
+}
+
 export function PendingRequests(props: { agent: Agent; client: OpenBotClient }) {
-  const [markdown, setMarkdown] = useState("Loading pending requests…");
-
-  const load = useCallback(async () => {
-    const result = await props.client.pending(props.agent.id);
-    if (!result.ok) {
-      const copy = describeIssue(result.issue);
-      setMarkdown(copy.markdown);
-      return;
-    }
-    setMarkdown(renderPending(props.agent.name, result.value));
-  }, [props.agent, props.client]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const pending = usePromise(loadPendingMarkdown, [props.agent, props.client]);
 
   return (
     <Detail
-      isLoading={markdown === "Loading pending requests…"}
+      isLoading={pending.isLoading && pending.data === undefined}
       navigationTitle="Pending Requests"
-      markdown={markdown}
+      markdown={pending.data ?? "Loading pending requests…"}
       actions={
         <ActionPanel>
           <Action title="Open in OpenBot" icon={Icon.Window} onAction={() => void openInOpenBot()} />
-          <Action title="Reload Pending Requests" icon={Icon.ArrowClockwise} onAction={() => void load()} />
+          <Action title="Reload Pending Requests" icon={Icon.ArrowClockwise} onAction={() => void pending.revalidate()} />
         </ActionPanel>
       }
     />

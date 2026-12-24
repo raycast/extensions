@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, LaunchProps, List, useNavigation } from "@raycast/api";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePromise } from "@raycast/utils";
+import { useMemo, useRef, useState } from "react";
 import { PendingRequests } from "./components/pending-requests";
 import { SendMessage, sendAndPresent } from "./components/send-message";
 import { SentMessages } from "./components/sent-messages";
@@ -20,10 +21,22 @@ type AgentRow = {
 type LoadState =
   { phase: "loading" } | { phase: "unavailable"; issue: UserIssue } | { phase: "ready"; rows: AgentRow[] };
 
-type ChatArguments = {
-  message?: string;
-  agent?: string;
-};
+async function loadAgentRows(client: OpenBotClient): Promise<Exclude<LoadState, { phase: "loading" }>> {
+  try {
+    const agentsResult = await client.listAgents();
+    if (!agentsResult.ok) return { phase: "unavailable", issue: agentsResult.issue };
+
+    const rows = await Promise.all(
+      agentsResult.value.map(async (agent) => {
+        const pendingResult = await client.pending(agent.id);
+        return { agent, pending: pendingResult.ok ? pendingResult.value : null };
+      })
+    );
+    return { phase: "ready", rows };
+  } catch {
+    return { phase: "unavailable", issue: "invalid-response" };
+  }
+}
 
 function AgentActions(props: {
   agent: Agent;
@@ -98,53 +111,32 @@ function AgentActions(props: {
         shortcut={Keyboard.Shortcut.Common.Refresh}
         onAction={props.onReload}
       />
-      <Action.CopyToClipboard title="Copy Agent ID" content={props.agent.id} />
+      <Action.CopyToClipboard title="Copy Agent ID" content={props.agent.id} icon={Icon.Clipboard} />
     </ActionPanel>
   );
 }
 
-export default function Command(props: LaunchProps<{ arguments: ChatArguments }>) {
-  const draft = (props.arguments.message ?? "").trim();
+export default function Command(props: LaunchProps<{ arguments: Arguments.Chat }>) {
+  const draft = props.arguments.message.trim();
   const preferences = useMemo(() => readExtensionPreferences(), []);
   const client = useMemo(() => createProductionClient(preferences.automationFolder), [preferences.automationFolder]);
-  const [searchText, setSearchText] = useState(props.arguments.agent ?? "");
-  const [state, setState] = useState<LoadState>({ phase: "loading" });
+  const [searchText, setSearchText] = useState(props.arguments.agent);
   const sendInFlight = useRef(false);
-
-  const load = useCallback(async () => {
-    setState({ phase: "loading" });
-    try {
-      const agentsResult = await client.listAgents();
-      if (!agentsResult.ok) {
-        setState({ phase: "unavailable", issue: agentsResult.issue });
-        return;
-      }
-
-      const rows = await Promise.all(
-        agentsResult.value.map(async (agent) => {
-          const pendingResult = await client.pending(agent.id);
-          return { agent, pending: pendingResult.ok ? pendingResult.value : null };
-        })
-      );
-      setState({ phase: "ready", rows });
-    } catch {
-      setState({ phase: "unavailable", issue: "invalid-response" });
-    }
-  }, [client]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const agents = usePromise(loadAgentRows, [client]);
+  const state: LoadState = agents.data ?? { phase: "loading" };
+  const reload = () => {
+    void agents.revalidate();
+  };
 
   if (state.phase === "unavailable") {
-    return <Unavailable issue={state.issue} onReload={() => void load()} />;
+    return <Unavailable issue={state.issue} onReload={reload} />;
   }
 
   const rows = state.phase === "ready" ? state.rows : [];
 
   return (
     <List
-      isLoading={state.phase === "loading"}
+      isLoading={agents.isLoading}
       searchBarPlaceholder="Search agents"
       searchText={searchText}
       onSearchTextChange={setSearchText}
@@ -162,7 +154,7 @@ export default function Command(props: LaunchProps<{ arguments: ChatArguments }>
                 title="Reload Agents"
                 icon={Icon.ArrowClockwise}
                 shortcut={Keyboard.Shortcut.Common.Refresh}
-                onAction={() => void load()}
+                onAction={reload}
               />
             </ActionPanel>
           }
@@ -192,7 +184,7 @@ export default function Command(props: LaunchProps<{ arguments: ChatArguments }>
                   client={client}
                   waitForReply={preferences.waitForReply}
                   draft={draft}
-                  onReload={() => void load()}
+                  onReload={reload}
                   sendInFlight={sendInFlight}
                 />
               }

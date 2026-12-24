@@ -5,15 +5,11 @@ import { sentMessageHud } from "./lib/messages";
 import { performQuickMessage } from "./lib/quick-message-flow";
 import { createProductionClient, raycastHistoryStore, readExtensionPreferences } from "./lib/runtime";
 
-type QuickMessageArguments = {
-  message?: string;
-};
-
-export default async function Command(props: LaunchProps<{ arguments: QuickMessageArguments }>) {
+export default async function Command(props: LaunchProps<{ arguments: Arguments.QuickMessage }>) {
   try {
     const preferences = readExtensionPreferences();
     const result = await performQuickMessage({
-      message: props.arguments?.message ?? "",
+      message: props.arguments.message,
       defaultAgent: preferences.defaultAgent,
       client: createProductionClient(preferences.automationFolder),
       store: raycastHistoryStore(),

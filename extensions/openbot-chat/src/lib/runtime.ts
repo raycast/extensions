@@ -5,20 +5,15 @@ import { OPENBOT_APP_PATH, nodeAutomationFs, readAutomationFiles, resolveAutomat
 import { createOpenBotClient, type OpenBotClient } from "./client";
 import type { HistoryStore } from "./history";
 
-export type ExtensionPreferences = {
+/** Preference values after empty text and the home-folder shortcut are resolved. */
+export type ResolvedPreferences = {
   automationFolder: string;
   defaultAgent: string;
   waitForReply: boolean;
 };
 
-type RawPreferences = {
-  automationFolder?: string;
-  defaultAgent?: string;
-  waitForReply?: boolean;
-};
-
-export function readExtensionPreferences(): ExtensionPreferences {
-  const values = getPreferenceValues<RawPreferences>();
+export function readExtensionPreferences(): ResolvedPreferences {
+  const values = getPreferenceValues<Preferences>();
   return {
     automationFolder: resolveAutomationDirectory(values.automationFolder, homedir()),
     defaultAgent: values.defaultAgent?.trim() ?? "",
