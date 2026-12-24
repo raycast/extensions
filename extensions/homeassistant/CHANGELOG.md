@@ -1,6 +1,6 @@
 # Home Assistant Changelog
 
-## [Calendar Events] - {PR_MERGE_DATE}
+## [Calendar Events] - 2026-12-24
 
 - Prevent repeated Home Assistant errors when no calendar entities are available.
 
