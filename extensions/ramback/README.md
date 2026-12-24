@@ -2,6 +2,10 @@
 
 See your Mac's dev stack with its RAM (simulators, emulators, Gradle and Kotlin daemons, Docker containers, bundlers, databases, dev servers and AI agents) and stop what you don't need.
 
+The extension needs the Ramback Mac app, and both commands work with its free version. The free app covers the process list, stopping and pinning, the dev server and agent rules, the disk scan, and the command line tool.
+
+Ramback Pro is a paid upgrade: $19, one time ([pricing](https://ramback.app/#pricing)). It adds low-memory warnings, rules for simulators, emulators and daemons, undo for what a rule stopped, disk cleanup, and an activity log.
+
 ## Setup
 
 The extension runs the `ramback` command line tool that comes with the [Ramback](https://ramback.app) app. Install the app first, from [ramback.app](https://ramback.app) or with Homebrew:
@@ -10,7 +14,7 @@ The extension runs the `ramback` command line tool that comes with the [Ramback]
 brew install --cask heykadirhan/tap/ramback
 ```
 
-The extension finds the tool inside `/Applications/Ramback.app`, or on your PATH in `/opt/homebrew/bin` or `/usr/local/bin`. Both commands work with the free version of the app.
+The extension finds the tool inside `/Applications/Ramback.app`, or on your PATH in `/opt/homebrew/bin` or `/usr/local/bin`.
 
 ## Commands
 
