@@ -1,6 +1,6 @@
 # Linear Changelog
 
-## [Fix Issue Template Descriptions] - {PR_MERGE_DATE}
+## [Fix Issue Template Descriptions] - 2026-12-24
 
 - Fix the description not being filled in when selecting an issue template whose content is stored as rich text.
 
