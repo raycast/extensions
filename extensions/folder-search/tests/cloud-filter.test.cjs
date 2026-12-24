@@ -38,8 +38,13 @@ const utils = load("src/utils.tsx", {
 });
 const parse = load("src/folder-query.ts", { "node:os": { homedir: () => home } });
 
-function makeSearch(paths, { maxResults = 2, filterLibraryFolders = true, signal } = {}) {
+function makeSearch(
+  paths,
+  { maxResults = 2, filterLibraryFolders = true, signal, stallAfterRows = false, replaceRef = false } = {},
+) {
   const controller = new AbortController();
+  const replacement = new AbortController();
+  const ref = { current: controller };
   const search = load("src/search-spotlight.tsx", {
     "@raycast/api": { getPreferenceValues: () => ({ maxResults, filterLibraryFolders }) },
     "./utils": utils,
@@ -53,16 +58,18 @@ function makeSearch(paths, { maxResults = 2, filterLibraryFolders = true, signal
             return;
           }
           events.emit("data", { path });
+          if (replaceRef) ref.current = replacement;
         }
-        events.emit("end");
+        if (!stallAfterRows) events.emit("end");
       });
       return events;
     },
   });
   if (signal) controller.abort();
   return {
-    run: (query = "test", scope = "user") => search.searchSpotlight(query, scope, { current: controller }),
+    run: (query = "test", scope = "user") => search.searchSpotlight(query, scope, ref),
     controller,
+    replacement,
   };
 }
 
@@ -142,4 +149,32 @@ test("Pinned scope remains independent of Library filter and Maximum Results", (
     result.results.map((x) => x.path),
     [path("Library/Caches/test"), path("Documents/test"), path("Other/test")],
   );
+});
+
+test(
+  "Exactly Maximum Results resolves and aborts even with hidden rows or a stalled stream",
+  { timeout: 250 },
+  async () => {
+    const visible = [path("Documents/test"), path("Library/CloudStorage/NewProvider/test")];
+    const { run, controller } = makeSearch([...visible, path("Library/Caches/test")], { stallAfterRows: true });
+    const result = await run();
+    assert.deepEqual(
+      result.map((x) => x.path),
+      visible,
+    );
+    assert.equal(controller.signal.aborted, true);
+  },
+);
+test("Zero Maximum Results returns no entries even when the stream would stall", { timeout: 250 }, async () => {
+  const { run } = makeSearch([path("Library/Caches/test")], { maxResults: 0, stallAfterRows: true });
+  assert.deepEqual(await run(), []);
+});
+
+test("Result cap aborts only the controller for the original search", async () => {
+  const { run, controller, replacement } = makeSearch([path("Documents/test"), path("Other/test")], {
+    replaceRef: true,
+  });
+  assert.equal((await run()).length, 2);
+  assert.equal(controller.signal.aborted, true);
+  assert.equal(replacement.signal.aborted, false);
 });

@@ -34,6 +34,10 @@ export async function searchSpotlight(
   });
 
   const { maxResults, filterLibraryFolders } = getPreferenceValues<SpotlightSearchPreferences>();
+  // Keep the controller for this specific search, even if a caller later
+  // replaces its ref with a controller for another search.
+  const controller = abortable?.current ?? new AbortController();
+  if (maxResults <= 0 || controller.signal.aborted) return [];
   const isExactSearch = search.startsWith("[") && search.endsWith("]");
 
   const searchFilter = isExactSearch
@@ -52,41 +56,42 @@ export async function searchSpotlight(
     const results = await new Promise<SpotlightSearchResult[]>((resolve, reject) => {
       const searchResults: SpotlightSearchResult[] = [];
       let resultsCount = 0;
+      let reachedLimit = false;
 
       const searchStream = spotlight(
         search,
         safeSearchScope(searchScope),
         searchFilter,
         folderSpotlightSearchAttributes as string[],
-        abortable,
+        { current: controller },
       );
 
       searchStream.on("data", (result: SpotlightSearchResult) => {
         // Count only results that can actually be displayed; hidden Library
         // folders and out-of-scope matches must not starve cloud folders.
         if (
-          abortable?.current?.signal.aborted ||
+          reachedLimit ||
+          controller.signal.aborted ||
           excludes(result.path) ||
           (searchScope === "user" && !result.path.startsWith("/Users/")) ||
           !shouldShowPath(result.path, !filterLibraryFolders)
         ) {
           return;
         }
-        if (resultsCount >= maxResults) {
-          log("debug", "searchSpotlight", "Max results reached, aborting", {
-            maxResults,
-          });
-          abortable?.current?.abort();
-          resolve(searchResults);
-          return;
-        }
-
         resultsCount++;
         searchResults.push(result);
         log("debug", "searchSpotlight", "Received result", {
           resultCount: resultsCount,
           path: result.path,
         });
+        if (resultsCount >= maxResults) {
+          // The stream may stall or contain only hidden rows after this.
+          // Settle before aborting so no later child error changes the result.
+          reachedLimit = true;
+          log("debug", "searchSpotlight", "Max results reached, aborting", { maxResults });
+          resolve(searchResults);
+          controller.abort();
+        }
       });
 
       searchStream.on("end", () => {
