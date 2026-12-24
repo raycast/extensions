@@ -10,7 +10,7 @@ import {
   LaunchProps,
   List,
 } from "@raycast/api";
-import { showFailureToast, useCachedState, usePromise } from "@raycast/utils";
+import { useCachedState, usePromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { searchEntries } from "./history";
 import {
@@ -154,10 +154,8 @@ function Transcript({ id, pushed = false }: { id: string; pushed?: boolean }) {
   const [trackId, setTrackId] = useState<string>();
   // Remembered, so the next transcript opens the same way.
   const [showTimestamps, setShowTimestamps] = useCachedState("showTimestamps", false);
-  const onError = async (error: Error) => {
-    await showFailureToast(error, { title: "Could not get transcript" });
-  };
-  const video = usePromise(fetchVideo, [id], { onError });
+  const failureToastOptions = { title: "Could not get transcript" };
+  const video = usePromise(fetchVideo, [id], { failureToastOptions });
   const track =
     video.data && (video.data.tracks.find((t) => t.id === trackId) ?? pickTrack(video.data, preferredLanguages()));
   const transcript = usePromise(
@@ -169,7 +167,7 @@ function Transcript({ id, pushed = false }: { id: string; pushed?: boolean }) {
       return segments;
     },
     [id, track?.id],
-    { execute: Boolean(track), onError },
+    { execute: Boolean(track), failureToastOptions },
   );
 
   const segments = transcript.data;
