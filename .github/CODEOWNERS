@@ -100,7 +100,7 @@
 /extensions/ambient-music                                           @edheltzel
 /extensions/amino-acid-lookup                                       @azankl
 /extensions/amp-runner-manager                                      @khangkontum
-/extensions/amphetamine                                             @gstvds @mikedloss @ceyhuncicek
+/extensions/amphetamine                                             @gstvds @mikedloss @ceyhuncicek @hugomarfani
 /extensions/amplenote                                               @omares
 /extensions/analog-film-library                                     @samuelkraft
 /extensions/android                                                 @MohamedISoliman @3llomi
@@ -1727,6 +1727,7 @@
 /extensions/large-type                                              @gon250 @FezVrasta @garrill @kalaschnik
 /extensions/lark                                                    @tmkx @tofrankie
 /extensions/lark-applink                                            @chyroc
+/extensions/last-look                                               @tapariapurv
 /extensions/lastfm                                                  @eggsy
 /extensions/lastpass                                                @alex-popov-tech
 /extensions/later                                                   @Ross249
@@ -1768,6 +1769,7 @@
 /extensions/libraries-io                                            @djpowers
 /extensions/library-genesis                                         @yz3440 @xmok @ivanbeldad
 /extensions/lichess-org                                             @ftonato
+/extensions/lidnight                                                @whereisdw
 /extensions/life-progress                                           @koinzhang
 /extensions/lift-calculator                                         @marianbreitmeyer
 /extensions/lifx                                                    @felixb1010
@@ -3864,6 +3866,7 @@
 /extensions/yandex-telemost                                         @egorchuzhin
 /extensions/yap                                                     @bytechase
 /extensions/yap-dictation                                           @founden-bot
+/extensions/yapkin                                                  @constantinginga
 /extensions/yaps                                                    @richawo
 /extensions/yasb                                                    @deviljin112
 /extensions/yatt                                                    @alexbartok
