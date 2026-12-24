@@ -3,12 +3,6 @@ import { showFailureToast, usePromise } from "@raycast/utils";
 import { client, provider } from "../lib/oauth";
 import { CopilotUsage, fetchCopilotUsage } from "../services/copilot";
 
-type CopilotUsageWidgetPreferences = {
-  showCompletions: boolean;
-  showChat: boolean;
-  showAiCredits: boolean;
-};
-
 type Quota = CopilotUsage["chatMessages"];
 
 async function fetchWidgetUsage(): Promise<CopilotUsage | null> {
@@ -72,7 +66,7 @@ function UsageGaugeItem(props: { id: string; title: string; icon: string; quota:
 }
 
 export default function CopilotUsageWidget() {
-  const preferences = getPreferenceValues<CopilotUsageWidgetPreferences>();
+  const preferences = getPreferenceValues<Preferences.Widgets.CopilotUsage>();
   const { data: usage, isLoading, error, revalidate } = usePromise(fetchWidgetUsage);
 
   async function connectGitHub() {
