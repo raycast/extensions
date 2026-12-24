@@ -21,10 +21,9 @@ import { folderName, log } from "./utils";
 import { SpotlightSearchResult, SpotlightSearchPreferences } from "./types";
 import { useFolderSearch } from "./hooks/useFolderSearch";
 import { moveFinderItems } from "./moveUtils";
-import { createTrashFinderSelection } from "./trashFinderSelection";
+import { createTrashFinderSelection, inspectTrashPath } from "./trashFinderSelection";
 import { FolderListSection, Directory } from "./components";
 import path from "path";
-import { realpath } from "node:fs/promises";
 import { userInfo } from "os";
 import { showFailureToast } from "@raycast/utils";
 
@@ -41,7 +40,7 @@ const trashFinderSelection = createTrashFinderSelection({
       primaryAction: { title: "Move to Trash", style: Alert.ActionStyle.Destructive },
     }),
   trash: (source) => trash(source),
-  resolvePath: realpath,
+  inspectPath: inspectTrashPath,
 });
 
 function Command(props: LaunchProps) {
@@ -167,11 +166,14 @@ function Command(props: LaunchProps) {
                     title: "No items selected",
                     message: "Select files in Finder first",
                   });
+                } else if (outcome.kind === "selectionError") {
+                  await showFailureToast(outcome.error, { title: "Could not read Finder selection" });
                 } else if (outcome.kind === "protected") {
                   await showToast({
                     style: Toast.Style.Failure,
                     title: "Cannot safely trash the selection",
-                    message: "The selected folder could contain the destination, or a path could not be verified.",
+                    message:
+                      "The selection or destination changed, contains the destination, or could not be verified.",
                   });
                 } else if (outcome.kind === "done") {
                   if (outcome.moved > 0) {

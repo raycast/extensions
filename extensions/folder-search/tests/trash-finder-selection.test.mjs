@@ -1,10 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createTrashFinderSelection } from "../src/trashFinderSelection.ts";
+import { createTrashFinderSelection, inspectTrashPath } from "../src/trashFinderSelection.ts";
+
+const identity = (resolved, ino = 1n) => ({ resolved, entryDev: 1n, entryIno: ino, targetDev: 1n, targetIno: ino });
+const inspectPath = async (p) => identity(p);
 
 function fixture(selection, confirm = true, fail = []) {
   const calls = [];
   const run = createTrashFinderSelection({
+    inspectPath,
     getSelection: async () => {
       calls.push("selection");
       return selection.map((path) => ({ path }));
@@ -57,6 +61,7 @@ test("deduplicates exact selected paths and reports partial failures honestly", 
 });
 test("selection failure performs no destructive action", async () => {
   const run = createTrashFinderSelection({
+    inspectPath,
     getSelection: async () => {
       throw Error("Finder unavailable");
     },
@@ -67,7 +72,9 @@ test("selection failure performs no destructive action", async () => {
       assert.fail("trash");
     },
   });
-  assert.equal((await run(destination)).kind, "empty");
+  const result = await run(destination);
+  assert.equal(result.kind, "selectionError");
+  assert.equal(result.error.message, "Finder unavailable");
 });
 test("double invocation only reads and confirms once", async () => {
   let resolve;
@@ -77,6 +84,7 @@ test("double invocation only reads and confirms once", async () => {
   let selections = 0,
     trashes = 0;
   const run = createTrashFinderSelection({
+    inspectPath,
     getSelection: async () => {
       selections++;
       return [{ path: "/tmp/folder-search-test/a" }];
@@ -103,7 +111,7 @@ test("resolved aliases cannot bypass destination protection", async () => {
     trash: async () => {
       assert.fail("trash");
     },
-    resolvePath: async (p) => (p.endsWith("/alias") ? "/tmp/actual" : "/tmp/actual/destination"),
+    inspectPath: async (p) => identity(p.endsWith("/alias") ? "/tmp/actual" : "/tmp/actual/destination"),
   });
   assert.equal((await run(destination)).kind, "protected");
 });
@@ -116,7 +124,7 @@ test("unverifiable paths fail closed", async () => {
     trash: async () => {
       assert.fail("trash");
     },
-    resolvePath: async () => {
+    inspectPath: async () => {
       throw Error("unavailable");
     },
   });
@@ -124,7 +132,7 @@ test("unverifiable paths fail closed", async () => {
 });
 
 test("real temporary directory symlink resolves to protected destination without touching files", async () => {
-  const { mkdtemp, mkdir, symlink, realpath, stat, rm } = await import("node:fs/promises");
+  const { mkdtemp, mkdir, symlink, stat, rm } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
   const root = await mkdtemp(join(tmpdir(), "folder-search-trash-test-"));
@@ -138,11 +146,49 @@ test("real temporary directory symlink resolves to protected destination without
       getSelection: async () => [{ path: alias }],
       confirm: async () => assert.fail("confirmation"),
       trash: async () => assert.fail("trash"),
-      resolvePath: realpath,
+      inspectPath: inspectTrashPath,
     });
     assert.equal((await run(target)).kind, "protected");
     assert.equal((await stat(target)).isDirectory(), true);
   } finally {
     await rm(root, { recursive: true });
   }
+});
+
+test("destination or source replacement during confirmation prevents all trash calls", async () => {
+  for (const change of ["destination", "source", "ancestor"]) {
+    let confirmed = false;
+    const source = "/tmp/folder-search-test/a";
+    const run = createTrashFinderSelection({
+      getSelection: async () => [{ path: source }],
+      confirm: async () => {
+        confirmed = true;
+        return true;
+      },
+      trash: async () => assert.fail("trash"),
+      inspectPath: async (p) => {
+        if (!confirmed) return identity(p);
+        if (change === "destination" && p === destination) return identity(p, 2n);
+        if (change === "source" && p === source) return identity(p, 2n);
+        if (change === "ancestor" && p === source) return identity("/tmp/folder-search-test");
+        return identity(p);
+      },
+    });
+    assert.equal((await run(destination)).kind, "protected");
+  }
+});
+
+test("replacement after first trash stops remainder and preserves honest partial receipt", async () => {
+  const paths = ["/tmp/folder-search-test/a", "/tmp/folder-search-test/b", "/tmp/folder-search-test/c"];
+  const trashed = [];
+  const run = createTrashFinderSelection({
+    getSelection: async () => paths.map((path) => ({ path })),
+    confirm: async () => true,
+    trash: async (p) => {
+      trashed.push(p);
+    },
+    inspectPath: async (p) => identity(p, trashed.length && p === paths[1] ? 2n : 1n),
+  });
+  assert.deepEqual(await run(destination), { kind: "done", moved: 1, failed: 2 });
+  assert.deepEqual(trashed, [paths[0]]);
 });
