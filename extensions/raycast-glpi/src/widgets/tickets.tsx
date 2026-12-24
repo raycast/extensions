@@ -18,15 +18,20 @@ import { fetchTicketsWidgetData, WidgetTicket } from "@widgets/data";
  * - Section "Tickets": "Open in Browser", "Refresh", "Change Status..."
  * - Section "Glpi Server": "Change Selected Server..."
  *
- * The card's primary action is "Open Tickets Command".
+ * The card keeps its own actions when it renders `Widget.EmptyState` (no tickets,
+ * server unreachable, sign-in required), so the user can always retry or switch:
+ * - "Open Tickets Command" is the primary action
+ * - "Refresh" retries loading the data
+ * - Section "Glpi Server": "Change Selected Server...", when servers are configured
  */
 export default function TicketsWidget(): React.ReactElement {
   const { data, isLoading, revalidate } = useCachedPromise(fetchTicketsWidgetData, []);
 
   /* Selected GLPI server data, available only on success */
   const endpoint = data?.type === "ok" ? data.endpoint : undefined;
-  const servers = data?.type === "ok" ? data.servers : undefined;
-  const selectedServer = data?.type === "ok" ? data.selectedServer : undefined;
+  /* Also carried by `auth-required` and `error` failures: switching stays possible without ticket rows. */
+  const servers = data && data.type !== "no-server" ? data.servers : undefined;
+  const selectedServer = data && data.type !== "no-server" ? data.selectedServer : undefined;
   const tickets = data?.type === "ok" ? data.tickets : undefined;
 
   /* Item actions: same grouping of the "Tickets" command. "Open Tickets Command" is always the first entry, above the sections. */
@@ -63,6 +68,16 @@ export default function TicketsWidget(): React.ReactElement {
       actions={
         <ActionPanel>
           <ActionOpenTicketsCommand />
+          <ActionRefresh
+            onAction={() => {
+              revalidate();
+            }}
+          />
+          {servers && (
+            <ActionPanel.Section title="Glpi Server">
+              <ActionChangeSelectedServer servers={servers} selectedServer={selectedServer} onDone={revalidate} />
+            </ActionPanel.Section>
+          )}
         </ActionPanel>
       }
     >

@@ -46,14 +46,19 @@ export interface WidgetTicket {
  *
  * Widgets can't push views, so every failure keeps the widget template and its
  * actions: the "Open Tickets Command" action lets the user configure a server or
- * sign in again from the "Tickets" command.
+ * sign in again from the "Tickets" command. `auth-required` and `error` also carry
+ * the configured servers, so the card still offers "Refresh" and "Change Selected
+ * Server..." when no ticket rows exist to hold them.
  *
  * - `no-server`: no GLPI server is configured.
  * - `auth-required`: stored session expired or missing. Re-authentication must happen
  *   from the "Tickets" command (widgets can't push the `AuthForm`).
  * - `error`: any other error (server unreachable, unexpected response, ...).
  */
-export type WidgetFailure = { type: "no-server" } | { type: "auth-required" } | { type: "error"; message: string };
+export type WidgetFailure =
+  | { type: "no-server" }
+  | { type: "auth-required"; servers: WidgetServerRef[]; selectedServer: string }
+  | { type: "error"; message: string; servers: WidgetServerRef[]; selectedServer: string };
 
 /**
  * Successful payload of the "Tickets" widget.
@@ -76,15 +81,21 @@ export type TicketsWidgetData = WidgetFailure | TicketsWidgetSuccess;
  * Classify an unexpected error into a `WidgetFailure`.
  *
  * @param e - Caught error.
+ * @param serversInfo - Configured servers and selected UUID, carried by the failure so
+ *   the card can still offer "Refresh" and "Change Selected Server..." without ticket rows.
  *
  * @returns `WidgetFailure` to render as `Widget.EmptyState`.
  */
-function classifyWidgetError(e: unknown): WidgetFailure {
+function classifyWidgetError(
+  e: unknown,
+  serversInfo: { servers: WidgetServerRef[]; selectedServer: string },
+): WidgetFailure {
   /* Session expired or missing: re-authentication is only possible from the "Tickets" command. */
-  if (e instanceof GlpiApiError && e.code === "GLPI_API_SERVER_AUTH_EXPIRED") return { type: "auth-required" };
+  if (e instanceof GlpiApiError && e.code === "GLPI_API_SERVER_AUTH_EXPIRED")
+    return { type: "auth-required", ...serversInfo };
 
   const message = e instanceof Error ? e.message : "Unexpected error.";
-  return { type: "error", message };
+  return { type: "error", message, ...serversInfo };
 }
 
 /**
@@ -117,11 +128,17 @@ async function resolveSelectedGlpiServer(): Promise<
  * @returns `TicketsWidgetData`.
  */
 export async function fetchTicketsWidgetData(): Promise<TicketsWidgetData> {
-  try {
-    const resolved = await resolveSelectedGlpiServer();
-    if (!resolved.ok) return resolved.failure;
-    const { server, config } = resolved;
+  const resolved = await resolveSelectedGlpiServer();
+  if (!resolved.ok) return resolved.failure;
+  const { server, config } = resolved;
 
+  /* Servers reference for the card actions: carried by failures too, so switching and retrying stay possible without ticket rows. */
+  const serversInfo = {
+    servers: config.map((v) => ({ uuid: v.uuid, name: v.name })),
+    selectedServer: server.uuid,
+  };
+
+  try {
     const tickets = await getAssistanceTickets(
       server.uuid,
       WIDGET_TICKETS_FILTER,
@@ -133,11 +150,11 @@ export async function fetchTicketsWidgetData(): Promise<TicketsWidgetData> {
     return {
       type: "ok",
       endpoint: server.endpoint,
-      servers: config.map((v) => ({ uuid: v.uuid, name: v.name })),
-      selectedServer: server.uuid,
+      servers: serversInfo.servers,
+      selectedServer: serversInfo.selectedServer,
       tickets: tickets.slice(0, WIDGET_MAX_ITEMS).map((t) => ({ id: t.id, name: t.name, statusId: t.status.id })),
     };
   } catch (e) {
-    return classifyWidgetError(e);
+    return classifyWidgetError(e, serversInfo);
   }
 }
