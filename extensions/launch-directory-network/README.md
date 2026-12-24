@@ -8,7 +8,7 @@ Search new product launches across all 52 launch and discovery sites of
 - **Search Launches**: type to search every site at once (typo tolerant). Each company shows once, with every site it
   is live on and its votes. Clear the search to browse the newest or most voted launches.
 - **Browse Launch Sites**: all sites in the network with their live listings, submit page and developer docs.
-- **Plan a Launch**: enter your product's website and pick sites (or none for all). You get each site's submit page with
+- **Plan Launch**: enter your product's website and pick sites (or none for all). You get each site's submit page with
   your URL already filled in. You sign in and submit on each site yourself; nothing is submitted or paid from Raycast.
 
 ## Privacy

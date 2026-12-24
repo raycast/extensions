@@ -38,7 +38,7 @@
     },
     {
       "name": "plan-launch",
-      "title": "Plan a Launch",
+      "title": "Plan Launch",
       "subtitle": "Launch Directory",
       "description": "Get a pre-filled submit page for your product on one site or all of them.",
       "mode": "view"
