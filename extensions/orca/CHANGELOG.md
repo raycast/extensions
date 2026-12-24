@@ -1,6 +1,6 @@
 # Orca Changelog
 
-## [Waiting Agents Widget] - {PR_MERGE_DATE}
+## [Waiting Agents Widget] - 2026-12-24
 
 - New Waiting Agents widget: see which agents wait for your input at the top of Root Search, then the ones that finished unseen, and jump to any of them in Orca. Add it with Manage Widgets.
 - Mark as Read is no longer offered for chat agents: it left the chat unread and cleared the dot of the other agents in its worktree.
