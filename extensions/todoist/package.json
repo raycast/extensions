@@ -248,6 +248,14 @@
           "required": false
         },
         {
+          "name": "showZeroCount",
+          "type": "checkbox",
+          "label": "Show zero instead of confetti",
+          "description": "Show 0 instead of 🎉 when the menu bar task count is visible and there are no tasks.",
+          "default": false,
+          "required": false
+        },
+        {
           "name": "showNextTask",
           "type": "checkbox",
           "label": "Show next task as title",
