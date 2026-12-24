@@ -11,7 +11,8 @@
     "yonn",
     "traviscooksfdc",
     "tim_gailey",
-    "andy_slezak"
+    "andy_slezak",
+    "owendavidprice"
   ],
   "categories": [
     "Productivity",
@@ -418,6 +419,127 @@
             "not": {
               "callsTool": "call-wispr-mcp-tool"
             }
+          }
+        ]
+      },
+      {
+        "input": "@wispr-flow search my calendar for events about the budget",
+        "mocks": {
+          "find-calendar-events": {
+            "count": 1,
+            "has_more": false,
+            "events": [
+              {
+                "id": "event-1",
+                "title": "Budget review",
+                "start": "2026-03-11T14:00:00Z",
+                "end": "2026-03-11T15:00:00Z",
+                "attendees": []
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "find-calendar-events"
+          },
+          {
+            "includes": "Budget review"
+          }
+        ]
+      },
+      {
+        "input": "@wispr-flow read me my Scratchpad note called Budget ideas",
+        "mocks": {
+          "find-notes": {
+            "notes": [
+              {
+                "id": "note-1",
+                "title": "Budget ideas",
+                "content_excerpt": "Ideas for the budget.",
+                "modified_at": "2026-03-09T10:00:00Z"
+              }
+            ],
+            "has_more": false
+          },
+          "read-note": {
+            "id": "note-1",
+            "title": "Budget ideas",
+            "content": "Review the travel costs first."
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "find-notes"
+          },
+          {
+            "callsTool": {
+              "name": "read-note",
+              "arguments": {
+                "noteId": "note-1"
+              }
+            }
+          },
+          {
+            "includes": "travel costs"
+          }
+        ]
+      },
+      {
+        "input": "@wispr-flow summarize this shared meeting: https://notes.wisprflow.ai/shared/example-slug",
+        "mocks": {
+          "read-shared-meeting": {
+            "title": "Launch planning",
+            "summary": "The team set the launch date for April."
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "read-shared-meeting",
+              "arguments": {
+                "url": "https://notes.wisprflow.ai/shared/example-slug"
+              }
+            }
+          },
+          {
+            "includes": "April"
+          }
+        ]
+      },
+      {
+        "input": "@wispr-flow list my Wispr Flow meeting folders",
+        "mocks": {
+          "list-wispr-mcp-tools": [
+            {
+              "name": "list_folders",
+              "description": "List meeting folders",
+              "inputSchema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ],
+          "call-wispr-mcp-tool": {
+            "folders": [
+              {
+                "id": "folder-1",
+                "name": "Customer calls"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "call-wispr-mcp-tool",
+              "arguments": {
+                "toolName": "list_folders"
+              }
+            }
+          },
+          {
+            "includes": "Customer calls"
           }
         ]
       }

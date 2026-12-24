@@ -37,12 +37,14 @@ function EventDetail({ event }: { event: CalendarEvent }) {
           {event.preread && (
             <Action.CopyToClipboard
               title="Copy Pre-Read"
+              icon={Icon.CopyClipboard}
               content={event.preread}
             />
           )}
           {event.conferenceUrl && (
             <Action.OpenInBrowser
               title="Join Meeting"
+              icon={Icon.Globe}
               url={event.conferenceUrl}
             />
           )}
@@ -125,6 +127,7 @@ export default function Command() {
               {event.conferenceUrl && (
                 <Action.OpenInBrowser
                   title="Join Meeting"
+                  icon={Icon.Globe}
                   url={event.conferenceUrl}
                 />
               )}

@@ -9,7 +9,12 @@ import {
   confirmAlert,
   useNavigation,
 } from "@raycast/api";
-import { useCachedPromise, useForm, usePromise } from "@raycast/utils";
+import {
+  showFailureToast,
+  useCachedPromise,
+  useForm,
+  usePromise,
+} from "@raycast/utils";
 import { LoadFailedEmptyView } from "./components/load-failed-view";
 import { McpTool, callTool, isReadOnlyTool, listTools } from "./mcp/client";
 
@@ -47,8 +52,22 @@ function ToolResult({ tool, args }: { tool: McpTool; args: string }) {
         : result.text;
     },
     [tool.name, args],
+    {
+      // The default failure toast has a Retry action that would run the tool
+      // again without the confirmation, so show a toast without one.
+      onError: async (failure) => {
+        await showFailureToast(failure, {
+          title: `Could not call ${tool.name}`,
+        });
+      },
+    },
   );
-  const body = error ? `**Error:** ${error.message}` : (data ?? "");
+  const retryWarning = isReadOnlyTool(tool)
+    ? ""
+    : "\n\nThe change may still have been made. Check Wispr Flow before you call this tool again.";
+  const body = error
+    ? `**Error:** ${error.message}${retryWarning}`
+    : (data ?? "");
   return (
     <Detail
       isLoading={isLoading}
@@ -57,7 +76,11 @@ function ToolResult({ tool, args }: { tool: McpTool; args: string }) {
       actions={
         <ActionPanel>
           {data && (
-            <Action.CopyToClipboard title="Copy Result" content={data} />
+            <Action.CopyToClipboard
+              title="Copy Result"
+              icon={Icon.CopyClipboard}
+              content={data}
+            />
           )}
         </ActionPanel>
       }
@@ -175,6 +198,7 @@ export default function Command() {
               />
               <Action.CopyToClipboard
                 title="Copy Tool Name"
+                icon={Icon.CopyClipboard}
                 content={tool.name}
               />
             </ActionPanel>

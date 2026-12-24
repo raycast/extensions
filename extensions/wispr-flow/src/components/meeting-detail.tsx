@@ -102,11 +102,16 @@ export function TranscriptView({ meeting }: { meeting: Meeting }) {
           {data?.text && (
             <Action.CopyToClipboard
               title="Copy Transcript"
+              icon={Icon.CopyClipboard}
               content={data.text}
             />
           )}
           {data?.text && (
-            <Action.Paste title="Paste Transcript" content={data.text} />
+            <Action.Paste
+              title="Paste Transcript"
+              icon={Icon.Clipboard}
+              content={data.text}
+            />
           )}
         </ActionPanel>
       }
@@ -279,17 +284,30 @@ export default function MeetingDetail({ meeting }: { meeting: Meeting }) {
             {(data?.summary ?? meeting.summary) && (
               <Action.CopyToClipboard
                 title="Copy Summary"
+                icon={Icon.CopyClipboard}
                 content={(data?.summary ?? meeting.summary) as string}
               />
             )}
             {data?.notes && (
-              <Action.CopyToClipboard title="Copy Notes" content={data.notes} />
+              <Action.CopyToClipboard
+                title="Copy Notes"
+                icon={Icon.CopyClipboard}
+                content={data.notes}
+              />
             )}
             {link && (
-              <Action.OpenInBrowser title="Open in Wispr Flow" url={link} />
+              <Action.OpenInBrowser
+                title="Open in Wispr Flow"
+                icon={Icon.Globe}
+                url={link}
+              />
             )}
             {link && (
-              <Action.CopyToClipboard title="Copy Share Link" content={link} />
+              <Action.CopyToClipboard
+                title="Copy Share Link"
+                icon={Icon.CopyClipboard}
+                content={link}
+              />
             )}
           </ActionPanel.Section>
         </ActionPanel>

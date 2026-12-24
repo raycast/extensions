@@ -1,4 +1,4 @@
-import { Tool } from "@raycast/api";
+import { Action, Tool } from "@raycast/api";
 import { callToolForAI, isReadOnlyTool } from "../mcp/client";
 
 type Input = {
@@ -29,6 +29,9 @@ export default async function tool(input: Input) {
 export const confirmation: Tool.Confirmation<Input> = async (input) => {
   if (isReadOnlyTool({ name: input.toolName })) return undefined;
   return {
+    style: /^(delete|remove)_/.test(input.toolName)
+      ? Action.Style.Destructive
+      : Action.Style.Regular,
     message: `Call the Wispr Flow tool "${input.toolName}"? It may add or change data in your Wispr Flow account.`,
     info: [
       { name: "Tool", value: input.toolName },

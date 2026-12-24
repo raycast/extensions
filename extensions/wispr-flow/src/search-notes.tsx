@@ -36,8 +36,20 @@ function NoteDetail({ note }: { note: ScratchpadNote }) {
       }`}
       actions={
         <ActionPanel>
-          {data && <Action.CopyToClipboard title="Copy Note" content={data} />}
-          {data && <Action.Paste title="Paste Note" content={data} />}
+          {data && (
+            <Action.CopyToClipboard
+              title="Copy Note"
+              icon={Icon.CopyClipboard}
+              content={data}
+            />
+          )}
+          {data && (
+            <Action.Paste
+              title="Paste Note"
+              icon={Icon.Clipboard}
+              content={data}
+            />
+          )}
         </ActionPanel>
       }
     />

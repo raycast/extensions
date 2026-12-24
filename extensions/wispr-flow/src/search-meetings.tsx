@@ -102,18 +102,21 @@ export default function Command() {
                   {meeting.summary && (
                     <Action.CopyToClipboard
                       title="Copy Summary"
+                      icon={Icon.CopyClipboard}
                       content={meeting.summary}
                     />
                   )}
                   {meeting.shareLink && (
                     <Action.OpenInBrowser
                       title="Open in Wispr Flow"
+                      icon={Icon.Globe}
                       url={meeting.shareLink}
                     />
                   )}
                   {meeting.shareLink && (
                     <Action.CopyToClipboard
                       title="Copy Share Link"
+                      icon={Icon.CopyClipboard}
                       content={meeting.shareLink}
                     />
                   )}
