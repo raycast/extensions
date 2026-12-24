@@ -1,4 +1,5 @@
 import {
+  getPreferenceValues,
   ActionPanel,
   Form,
   showToast,
@@ -40,6 +41,7 @@ type AddNewTodoProps = {
 };
 
 export function AddNewTodo({ title, commandListName, draftValues }: AddNewTodoProps) {
+  const defaultWhen = getPreferenceValues<Preferences.AddNewTodo>().defaultToday ? 'today' : '';
   const { push } = useNavigation();
   const { data, isLoading, error } = useCachedPromise(() => getCollections('tags', 'lists'));
   const tags = data?.tags;
@@ -88,7 +90,7 @@ export function AddNewTodo({ title, commandListName, draftValues }: AddNewTodoPr
         title: '',
         notes: '',
         tags: [],
-        when: '',
+        when: commandListName ?? defaultWhen,
         listId: '',
         'checklist-items': '',
         deadline: null,
@@ -100,7 +102,7 @@ export function AddNewTodo({ title, commandListName, draftValues }: AddNewTodoPr
       title: title ?? draftValues?.title ?? '',
       notes: draftValues?.notes ?? '',
       tags: draftValues?.tags ?? [],
-      when: commandListName ?? draftValues?.when ?? null,
+      when: commandListName ?? draftValues?.when ?? defaultWhen,
       'checklist-items': draftValues?.['checklist-items'] ?? '',
       deadline: draftValues?.deadline ?? null,
     },
