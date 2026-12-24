@@ -174,6 +174,17 @@ async function request<T>(method: string, params?: unknown): Promise<T> {
   }
 }
 
+const READ_ONLY_NAME = /^(get|list|search|resolve)_/;
+
+/** True only for tools that are clearly a read. Everything else needs the user's confirmation. */
+export function isReadOnlyTool(
+  tool: Pick<McpTool, "name" | "annotations">,
+): boolean {
+  return (
+    tool.annotations?.readOnlyHint !== false && READ_ONLY_NAME.test(tool.name)
+  );
+}
+
 /** Lists every tool the Wispr Flow MCP server offers to this account. */
 export async function listTools(): Promise<McpTool[]> {
   const tools: McpTool[] = [];

@@ -1,5 +1,5 @@
 import { Tool } from "@raycast/api";
-import { callToolForAI } from "../mcp/client";
+import { callToolForAI, isReadOnlyTool } from "../mcp/client";
 
 type Input = {
   /**
@@ -11,8 +11,6 @@ type Input = {
   /** The tool's arguments as a JSON object string, for example {"folder_id":"abc"}. Use {} for none. */
   argumentsJson?: string;
 };
-
-const READ_ONLY_NAME = /^(get|list|search|resolve)_/;
 
 function parseArguments(argumentsJson: string | undefined) {
   if (!argumentsJson?.trim()) return {};
@@ -29,7 +27,7 @@ export default async function tool(input: Input) {
 
 /** Asks first for any tool that is not clearly a read, such as add_ or update_ tools. */
 export const confirmation: Tool.Confirmation<Input> = async (input) => {
-  if (READ_ONLY_NAME.test(input.toolName)) return undefined;
+  if (isReadOnlyTool({ name: input.toolName })) return undefined;
   return {
     message: `Call the Wispr Flow tool "${input.toolName}"? It may add or change data in your Wispr Flow account.`,
     info: [

@@ -90,7 +90,7 @@ These features use the official [Wispr Flow MCP server](https://docs.wisprflow.a
 
 ### Raycast AI tools
 
-Raycast AI can use these tools in chat or with `@wispr-flow`: Find Meetings, Read Meeting, List Upcoming Meetings, Find Calendar Events, Find Scratchpad Notes, Read Scratchpad Note, Read Shared Meeting, List Wispr MCP Tools and Call Wispr MCP Tool. The last two reach every other server tool, such as folders, recurring meeting series, meeting participants, Wispr Memory and adding to meeting notes. Call Wispr MCP Tool asks you to confirm before it calls any tool whose name is not a plain get, list, search or resolve.
+Raycast AI can use these tools in chat or with `@wispr-flow`: Find Meetings, Read Meeting, List Upcoming Meetings, Find Calendar Events, Find Scratchpad Notes, Read Scratchpad Note, Read Shared Meeting, List Wispr MCP Tools and Call Wispr MCP Tool. The last two reach every other server tool, such as folders, recurring meeting series, meeting participants, Wispr Memory and adding to meeting notes. Both Call Wispr MCP Tool and the Wispr Flow MCP Tools command ask you to confirm before calling a tool that is not a plain get, list, search or resolve.
 
 ## Preferences
 

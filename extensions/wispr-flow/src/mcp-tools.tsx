@@ -1,15 +1,17 @@
 import {
   Action,
   ActionPanel,
+  Alert,
   Detail,
   Form,
   Icon,
   List,
+  confirmAlert,
   useNavigation,
 } from "@raycast/api";
 import { useCachedPromise, useForm, usePromise } from "@raycast/utils";
 import { LoadFailedEmptyView } from "./components/load-failed-view";
-import { McpTool, callTool, listTools } from "./mcp/client";
+import { McpTool, callTool, isReadOnlyTool, listTools } from "./mcp/client";
 
 /** Builds a starting JSON object from the required fields of a tool's input schema. */
 function skeletonArguments(tool: McpTool): string {
@@ -67,7 +69,18 @@ function CallToolForm({ tool }: { tool: McpTool }) {
   const { push } = useNavigation();
   const { handleSubmit, itemProps } = useForm<{ args: string }>({
     initialValues: { args: skeletonArguments(tool) },
-    onSubmit(values) {
+    async onSubmit(values) {
+      if (!isReadOnlyTool(tool)) {
+        const confirmed = await confirmAlert({
+          title: `Call ${tool.name}?`,
+          message: "It may add or change data in your Wispr Flow account.",
+          primaryAction: {
+            title: "Call Tool",
+            style: Alert.ActionStyle.Destructive,
+          },
+        });
+        if (!confirmed) return;
+      }
       push(<ToolResult tool={tool} args={values.args} />);
     },
     validation: {
@@ -102,7 +115,7 @@ function CallToolForm({ tool }: { tool: McpTool }) {
     >
       <Form.Description
         title="Warning"
-        text="This calls the tool on your Wispr Flow account straight away. Tools that add or change data will do so."
+        text="This calls the tool on your Wispr Flow account. You are asked to confirm before any tool that may add or change data."
       />
       <Form.TextArea
         title="Arguments (JSON)"
@@ -151,12 +164,7 @@ export default function Command() {
         <List.Item
           key={tool.name}
           title={tool.name}
-          icon={
-            tool.annotations?.readOnlyHint === false ||
-            !/^(get|list|search|resolve)_/.test(tool.name)
-              ? Icon.Pencil
-              : Icon.Eye
-          }
+          icon={isReadOnlyTool(tool) ? Icon.Eye : Icon.Pencil}
           detail={<List.Item.Detail markdown={toolMarkdown(tool)} />}
           actions={
             <ActionPanel>
