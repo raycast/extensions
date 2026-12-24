@@ -6,6 +6,7 @@ import {
   Detail,
   getPreferenceValues,
   Icon,
+  Keyboard,
   List,
   popToRoot,
   showHUD,
@@ -650,7 +651,7 @@ export default function Command(props: { arguments?: ShellArguments; fallbackTex
                     <Action
                       title={pins.has(command) ? "Unpin Command" : "Pin Command"}
                       icon={pins.has(command) ? Icon.PinDisabled : Icon.Pin}
-                      shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
+                      shortcut={Keyboard.Shortcut.Common.Pin}
                       onAction={() =>
                         setPinned((items) =>
                           items.includes(command) ? items.filter((item) => item !== command) : [command, ...items]
