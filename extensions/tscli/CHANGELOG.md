@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.3.2] - {PR_MERGE_DATE}
+## [1.3.2] - 2026-12-24
 
 - Fixed extension icon: the listing shipped an earlier render of the new design; this update delivers the final version with the bolder shield outline and larger device-grid dots.
 
