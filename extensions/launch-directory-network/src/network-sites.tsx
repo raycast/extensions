@@ -6,7 +6,7 @@ export default function Command() {
   const { data, error, isLoading, revalidate } = useCachedPromise(listSites, [], {
     keepPreviousData: true,
   });
-  const sites = data ?? [];
+  const sites = error ? [] : (data ?? []);
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Filter launch sites by name, tagline or domain">
       <List.EmptyView
@@ -30,7 +30,7 @@ export default function Command() {
               title={site.name}
               subtitle={site.tagline ?? undefined}
               icon={getFavicon(site.url, { fallback: Icon.Globe })}
-              keywords={[domain, site.key]}
+              keywords={[domain, site.key, ...(site.tagline ? site.tagline.split(/\s+/) : [])]}
               accessories={[{ text: `${site.live_listings.toLocaleString()} live`, tooltip: "Live listings" }]}
               actions={
                 <ActionPanel>

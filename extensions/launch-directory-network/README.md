@@ -3,6 +3,10 @@
 Search new product launches across all 52 launch and discovery sites of
 [The Launch Directory](https://thelaunchdirectory.com) network from the Raycast launcher.
 
+> **Listings can be free or paid.** There is a free listing, and a paid launch ($5 one-off) is also
+> offered. See [the submit page](https://thelaunchdirectory.com/submit) for the options. Raycast never takes a payment:
+> you choose and pay on the site itself.
+
 ## Commands
 
 - **Search Launches**: type to search every site at once (typo tolerant). Each company shows once, with every site it
@@ -14,6 +18,8 @@ Search new product launches across all 52 launch and discovery sites of
 ## Privacy
 
 No account or API key. The extension calls the network's public read-only endpoint
-`https://thelaunchdirectory.com/mcp/network` and sends only your search words or the product URL you type.
+`https://thelaunchdirectory.com/mcp/network` and sends what each command needs: your search words and sort order
+(Search Launches), or your product URL and the site keys you picked (Plan Launch). To show icons, Raycast loads
+each result's favicon by its domain (`getFavicon`). Nothing else is sent.
 
 Made by [Zinn Digital](https://zinndigital.com).

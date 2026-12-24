@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
 import { getFavicon, useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
-import { Launch, productUrl, SearchResult, searchLaunches, Sort, totalVotes } from "./api";
+import { escapeMarkdown, Launch, productUrl, SearchResult, searchLaunches, Sort, totalVotes } from "./api";
 
 // An empty search has no relevance order, so it browses the newest launches instead.
 async function runSearch(q: string, s: Sort): Promise<SearchResult> {
@@ -18,7 +18,8 @@ export default function Command() {
       keepPreviousData: true,
     },
   );
-  const items: Launch[] = data?.items ?? [];
+  // A failed search shows its error and Try Again, never the previous query's results.
+  const items: Launch[] = error ? [] : (data?.items ?? []);
   return (
     <List
       isLoading={isLoading}
@@ -48,7 +49,7 @@ export default function Command() {
       />
       <List.Section
         title={search.trim() ? "Results" : sort === "votes" ? "Most Voted Launches" : "Newest Launches"}
-        subtitle={data ? `${items.length} from ${data.sites_searched} sites` : undefined}
+        subtitle={data && !error ? `${items.length} from ${data.sites_searched} sites` : undefined}
       >
         {items.map((launch, i) => (
           <LaunchItem key={`${launch.domain ?? launch.name}-${i}`} launch={launch} />
@@ -62,11 +63,13 @@ function LaunchItem({ launch }: { launch: Launch }) {
   const site = productUrl(launch);
   const first = launch.found_on[0];
   const markdown = [
-    `## ${launch.name}`,
-    launch.tagline ?? "",
+    `## ${escapeMarkdown(launch.name)}`,
+    escapeMarkdown(launch.tagline ?? ""),
     "",
     "**Live on**",
-    ...launch.found_on.map((f) => `- [${f.site_name}](${f.url}) · ${f.votes} vote${f.votes === 1 ? "" : "s"}`),
+    ...launch.found_on.map(
+      (f) => `- [${escapeMarkdown(f.site_name)}](<${encodeURI(f.url)}>) · ${f.votes} vote${f.votes === 1 ? "" : "s"}`,
+    ),
   ].join("\n");
   return (
     <List.Item

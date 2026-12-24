@@ -3,6 +3,9 @@
 
 export const ENDPOINT = "https://thelaunchdirectory.com/mcp/network";
 
+/** A stalled connection ends here, so no loading state or toast spins forever. */
+export const TIMEOUT_MS = 20_000;
+
 export type Sort = "relevance" | "newest" | "votes";
 
 export interface FoundOn {
@@ -47,7 +50,7 @@ export class NetworkError extends Error {}
 
 export type Fetcher = (
   input: string,
-  init: { method: string; headers: Record<string, string>; body: string },
+  init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal },
 ) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
 let nextId = 1;
@@ -59,8 +62,12 @@ export async function callTool<T>(name: string, args: Record<string, unknown>, f
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id: nextId++, method: "tools/call", params: { name, arguments: args } }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
+      throw new NetworkError("The Launch Directory took too long to answer. Try again in a minute.");
+    }
     throw new NetworkError("The Launch Directory could not be reached. Check your connection and try again.");
   }
   if (!res.ok) {
@@ -101,6 +108,11 @@ export async function listSites(fetcher?: Fetcher) {
 
 export async function planLaunch(url: string, sites: string[], fetcher?: Fetcher) {
   return callTool<Plan>("plan_network_submission", { url: url.trim(), sites: sites.length ? sites : ["all"] }, fetcher);
+}
+
+/** Listing text is written by makers: escape it so it renders as text, never as a link or image. */
+export function escapeMarkdown(text: string): string {
+  return text.replace(/[\\`*_[\]()#!<>]/g, (c) => `\\${c}`);
 }
 
 export function totalVotes(launch: Launch): number {
