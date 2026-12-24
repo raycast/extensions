@@ -1,0 +1,66 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "launch-directory-network",
+  "title": "Launch Directory Network",
+  "description": "Search new product launches on all 52 sites of The Launch Directory network at once, browse the sites and plan a launch on one or many of them.",
+  "icon": "icon.png",
+  "author": "zinndigital",
+  "categories": [
+    "Web",
+    "Productivity"
+  ],
+  "keywords": [
+    "product launch",
+    "startup",
+    "directory",
+    "product hunt",
+    "saas"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "search-launches",
+      "title": "Search Launches",
+      "subtitle": "Launch Directory",
+      "description": "Search new product launches on every network site at once, or browse the newest and most voted.",
+      "mode": "view"
+    },
+    {
+      "name": "network-sites",
+      "title": "Browse Launch Sites",
+      "subtitle": "Launch Directory",
+      "description": "Every launch and discovery site in the network with its live listings and submit page.",
+      "mode": "view"
+    },
+    {
+      "name": "plan-launch",
+      "title": "Plan a Launch",
+      "subtitle": "Launch Directory",
+      "description": "Get a pre-filled submit page for your product on one site or all of them.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.6.0"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
