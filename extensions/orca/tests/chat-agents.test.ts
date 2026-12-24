@@ -176,9 +176,12 @@ test("a bot's chat opens by its session: Orca cannot activate a folder", () => {
     worktreeId: "folder:f01de400-0000-4000-8000-000000000001",
     path: "/Users/you/.orca/bots/ranger",
     bot: "ranger",
+    botHome: true,
   };
   const [botChat] = mergeAgents([], [folder]);
-  const [plainChat] = mergeAgents([], [{ ...folder, bot: undefined }]);
+  const [plainChat] = mergeAgents([], [
+    { ...folder, bot: undefined, botHome: undefined },
+  ]);
 
   assert.deepEqual(focusArgs(botChat), [
     "bot",
@@ -191,4 +194,10 @@ test("a bot's chat opens by its session: Orca cannot activate a folder", () => {
     "--json",
   ]);
   assert.equal(focusArgs(plainChat), null);
+});
+
+test("a chat in a git worktree a bot owns still opens the worktree", () => {
+  const [chat] = mergeAgents([], [{ ...worktrees[0], bot: "ranger" }]);
+
+  assert.deepEqual(focusArgs(chat)?.slice(0, 2), ["worktree", "activate"]);
 });
