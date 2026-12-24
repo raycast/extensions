@@ -103,6 +103,18 @@ export const consoleProducts: ConsoleProduct[] = [
   { name: "Endpoints", toUrl: (projectId) => `https://console.cloud.google.com/endpoints?project=${projectId}` },
   { name: "SQL", toUrl: (projectId) => `https://console.cloud.google.com/sql?project=${projectId}` },
   { name: "Datastore", toUrl: (projectId) => `https://console.cloud.google.com/datastore?project=${projectId}` },
+  {
+    name: "Firebase Console",
+    toUrl: (projectId) => `https://console.firebase.google.com/project/${projectId}/overview`,
+  },
+  {
+    name: "Firebase Hosting",
+    toUrl: (projectId) => `https://console.firebase.google.com/project/${projectId}/hosting/`,
+  },
+  {
+    name: "Firebase Firestore",
+    toUrl: (projectId) => `https://console.firebase.google.com/project/${projectId}/firestore`,
+  },
   { name: "Firestore", toUrl: (projectId) => `https://console.cloud.google.com/firestore?project=${projectId}` },
   { name: "Spanner", toUrl: (projectId) => `https://console.cloud.google.com/spanner?project=${projectId}` },
   { name: "Bigtable", toUrl: (projectId) => `https://console.cloud.google.com/bigtable?project=${projectId}` },

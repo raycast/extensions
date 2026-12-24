@@ -55,7 +55,9 @@ View and manage all available search engines with filtering options. You can:
 
 ### Add Custom Search Engine ➕
 
-Quickly add a new custom search engine with a personalized trigger and URL.
+Add a primary trigger and optional **Additional Triggers** separated by commas or spaces. For example, `!ratings` and `!movies` can open the same set of sites.
+
+Use `{{{s}}}` for the search query or enter a fixed HTTP or HTTPS URL. A trigger alone opens all fixed links, including paths and query parameters. If all URLs are search templates, it opens the first site’s home page. With a query, both fixed links and search results open.
 
 Existing built-in triggers and aliases can be overridden, including those with non-ASCII characters. Deleting a custom default that used an alias restores the Google fallback rather than selecting the alias's built-in engine.
 

@@ -5,8 +5,9 @@ import {
   CHECK_EXPORT_PAGE,
   checkPairing,
   clearPendingPairing,
+  DESKTOP_DOWNLOAD,
+  DESKTOP_DOWNLOAD_TITLE,
   loadPendingPairing,
-  MAC_DOWNLOAD,
   MERGE_EXPORTS_PAGE,
   saveKey,
   savePendingPairing,
@@ -23,7 +24,7 @@ type Step =
   | { name: "failed"; message: string };
 
 const ABOUT =
-  "Slashtype keeps your snippets in one library in the cloud and types them on every Mac you use. Connect this extension to your library to search, paste and add snippets from Raycast.";
+  "Slashtype keeps your snippets in one library in the cloud and types them on every Mac and Windows PC you use. Connect this extension to your library to search, paste and add snippets from Raycast.";
 
 function markdown(step: Step): string {
   switch (step.name) {
@@ -173,7 +174,7 @@ export function Connect(props: { onConnected: () => void; importing?: boolean })
           )}
           {waiting && <Action title="Get a Fresh Code" icon={Icon.ArrowClockwise} onAction={begin} />}
           {props.importing && <ExportActions />}
-          <Action.OpenInBrowser title="Download Slashtype for Mac" icon={Icon.Download} url={MAC_DOWNLOAD} />
+          <Action.OpenInBrowser title={DESKTOP_DOWNLOAD_TITLE} icon={Icon.Download} url={DESKTOP_DOWNLOAD} />
           <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
         </ActionPanel>
       }
