@@ -63,7 +63,8 @@ export default function MonthlySpend() {
     for (const sub of getSubscriptionsForDay(day, month, year, active)) {
       const amount = toPrimary(sub.amount, sub, monthConversion);
       billedThisMonth += amount;
-      if (day <= today.getDate()) billedSoFar += amount;
+      // Today's bills count as still due, matching Next 7 Days and the Upcoming Bills widget
+      if (day < today.getDate()) billedSoFar += amount;
     }
   }
 
