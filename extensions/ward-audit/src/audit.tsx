@@ -44,6 +44,25 @@ function formatErrorMessage(error: Error): string {
   return message || "Failed to run ward audit.";
 }
 
+function ItemActions({ days, onRefresh }: { days: string; onRefresh: () => void }) {
+  return (
+    <ActionPanel>
+      <Action.CopyToClipboard
+        title="Copy Full CLI Command"
+        icon={Icon.Clipboard}
+        content={`ward audit --days ${days}`}
+      />
+      <Action
+        title="Refresh Audit"
+        icon={Icon.ArrowClockwise}
+        shortcut={Keyboard.Shortcut.Common.Refresh}
+        onAction={onRefresh}
+      />
+      <Action.OpenInBrowser title="Open Ward on GitHub" icon={Icon.Globe} url="https://github.com/whereisdw/ward" />
+    </ActionPanel>
+  );
+}
+
 export default function AuditCommand() {
   const [days, setDays] = useState<string>("7");
   const bin = useMemo(() => findWardBinary(), []);
@@ -86,9 +105,14 @@ export default function AuditCommand() {
               <Action title="Retry Audit" icon={Icon.ArrowClockwise} onAction={revalidate} />
               <Action.CopyToClipboard
                 title="Copy Homebrew Install Command"
+                icon={Icon.Clipboard}
                 content="brew install whereisdw/ward/ward"
               />
-              <Action.OpenInBrowser title="Open Ward on GitHub" url="https://github.com/whereisdw/ward" />
+              <Action.OpenInBrowser
+                title="Open Ward on GitHub"
+                icon={Icon.Globe}
+                url="https://github.com/whereisdw/ward"
+              />
             </ActionPanel>
           }
         />
@@ -105,18 +129,7 @@ export default function AuditCommand() {
             title="Secret File References"
             subtitle="SSH keys, .env, cloud credentials, keychain"
             accessories={[{ text: data.counts.secret_files.toLocaleString() }]}
-            actions={
-              <ActionPanel>
-                <Action.CopyToClipboard title="Copy Full CLI Command" content={`ward audit --days ${days}`} />
-                <Action
-                  title="Refresh Audit"
-                  icon={Icon.ArrowClockwise}
-                  shortcut={Keyboard.Shortcut.Common.Refresh}
-                  onAction={revalidate}
-                />
-                <Action.OpenInBrowser title="Open Ward on GitHub" url="https://github.com/whereisdw/ward" />
-              </ActionPanel>
-            }
+            actions={<ItemActions days={days} onRefresh={revalidate} />}
           />
           <List.Item
             icon={{
@@ -126,18 +139,7 @@ export default function AuditCommand() {
             title="Live-Looking Secrets Sent to Model"
             subtitle="API keys / private keys in tool input or output"
             accessories={[{ text: data.counts.secrets_in_context.toLocaleString() }]}
-            actions={
-              <ActionPanel>
-                <Action.CopyToClipboard title="Copy Full CLI Command" content={`ward audit --days ${days}`} />
-                <Action
-                  title="Refresh Audit"
-                  icon={Icon.ArrowClockwise}
-                  shortcut={Keyboard.Shortcut.Common.Refresh}
-                  onAction={revalidate}
-                />
-                <Action.OpenInBrowser title="Open Ward on GitHub" url="https://github.com/whereisdw/ward" />
-              </ActionPanel>
-            }
+            actions={<ItemActions days={days} onRefresh={revalidate} />}
           />
           <List.Item
             icon={{
@@ -147,18 +149,7 @@ export default function AuditCommand() {
             title="Destructive Commands"
             subtitle="rm -rf, git reset --hard, force push, DROP TABLE"
             accessories={[{ text: data.counts.destructive.toLocaleString() }]}
-            actions={
-              <ActionPanel>
-                <Action.CopyToClipboard title="Copy Full CLI Command" content={`ward audit --days ${days}`} />
-                <Action
-                  title="Refresh Audit"
-                  icon={Icon.ArrowClockwise}
-                  shortcut={Keyboard.Shortcut.Common.Refresh}
-                  onAction={revalidate}
-                />
-                <Action.OpenInBrowser title="Open Ward on GitHub" url="https://github.com/whereisdw/ward" />
-              </ActionPanel>
-            }
+            actions={<ItemActions days={days} onRefresh={revalidate} />}
           />
           <List.Item
             icon={{
@@ -168,18 +159,7 @@ export default function AuditCommand() {
             title="Network Commands"
             subtitle={`curl, ssh, git push, publish, web fetch (${data.hosts.toLocaleString()} hosts)`}
             accessories={[{ text: data.counts.network.toLocaleString() }]}
-            actions={
-              <ActionPanel>
-                <Action.CopyToClipboard title="Copy Full CLI Command" content={`ward audit --days ${days}`} />
-                <Action
-                  title="Refresh Audit"
-                  icon={Icon.ArrowClockwise}
-                  shortcut={Keyboard.Shortcut.Common.Refresh}
-                  onAction={revalidate}
-                />
-                <Action.OpenInBrowser title="Open Ward on GitHub" url="https://github.com/whereisdw/ward" />
-              </ActionPanel>
-            }
+            actions={<ItemActions days={days} onRefresh={revalidate} />}
           />
         </List.Section>
       ) : null}
