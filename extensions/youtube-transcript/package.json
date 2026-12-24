@@ -1,0 +1,86 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "youtube-transcript",
+  "title": "YouTube Transcript",
+  "description": "Read or copy the transcript of a YouTube video, with no account or API key.",
+  "icon": "icon.png",
+  "author": "yosofb",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity",
+    "Media"
+  ],
+  "commands": [
+    {
+      "name": "copy-transcript",
+      "title": "Copy YouTube Transcript",
+      "description": "Copy the transcript of the video link in your clipboard or active browser tab.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "url",
+          "type": "text",
+          "placeholder": "Link (optional)",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "view-transcript",
+      "title": "View YouTube Transcript",
+      "description": "Read a transcript, switch language, and copy it as text, timestamped text or SRT.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "url",
+          "type": "text",
+          "placeholder": "Link (optional)",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "get-transcript",
+      "title": "Get Transcript",
+      "description": "Get the transcript of a YouTube video, to summarize it, quote it or answer questions about it."
+    }
+  ],
+  "preferences": [
+    {
+      "name": "languages",
+      "title": "Preferred Languages",
+      "description": "Language codes in order of preference, separated by commas. If a video has none of them, its default captions are used.",
+      "type": "textfield",
+      "required": false,
+      "default": "en",
+      "placeholder": "en, de"
+    }
+  ],
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/*.test.ts",
+    "test:live": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/youtube.live.ts",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  }
+}
