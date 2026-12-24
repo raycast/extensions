@@ -962,7 +962,9 @@ export default function MyTasksCommand({
   return (
     <List
       isLoading={isLoading || viewsLoading}
-      searchBarPlaceholder={`Filter ${viewTitle.toLowerCase()} tasks… (⌘⇧W switch workspace)`}
+      searchBarPlaceholder={
+        data ? `Filter ${viewTitle} (⌘⇧W to switch workspaces)` : "Filter tasks"
+      }
       searchBarAccessory={
         <List.Dropdown
           tooltip="Select View"
