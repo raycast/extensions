@@ -1034,6 +1034,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://polycoolapp.com/mcp",
   },
   {
+    name: "dextrading",
+    title: "DexTrading",
+    description:
+      "Find on-chain traders to copy and check any wallet before copying it: ranked traders on Solana, BNB Chain, Base and Robinhood Chain, a report card for one wallet (profit with unsold coins counted, win rate, hold time, coins gone to zero, red flags), wallets compared side by side, copy groups that buy a coin only when several traders agree, the coins proven wallets are buying, and the meme coin narratives leading a chain with why each coin trends. 7 read-only tools; it places no orders and needs no wallet. General information, not investment advice. Official server run by DexTrading. Hosted Streamable HTTP server at https://dextrading.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in or API key required.",
+    icon: "https://dextrading.com/dextrading-logo.png",
+    homepage: "https://dextrading.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://dextrading.com/api/mcp"],
+    },
+    remoteUrl: "https://dextrading.com/api/mcp",
+  },
+  {
     name: "a7s-analytics",
     title: "A7s Analytics",
     description:
