@@ -11,6 +11,7 @@
     "lokot0k",
     "mitchwu",
     "a-laughlin",
+    "madeyexz",
     "0xdhrv"
   ],
   "pastContributors": [
@@ -358,7 +359,6 @@
     "@types/node": "~20.14.10",
     "@types/react": "19.0.10",
     "eslint": "^8.56.0",
-    "prettier": "3.5.3",
     "typescript": "^5.5.3"
   },
   "scripts": {
@@ -511,5 +511,8 @@
         ]
       }
     ]
-  }
+  },
+  "platforms": [
+    "macOS"
+  ]
 }

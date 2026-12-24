@@ -6,7 +6,7 @@ import {
   formatWifiSecurity,
   lastDigitsOf,
 } from "./item-fields";
-import { Folder, Item, ItemDetail, ItemType, PassCliError, Vault, VaultRole } from "./types";
+import { Attachment, Folder, Item, ItemDetail, ItemType, PassCliError, Vault, VaultRole } from "./types";
 
 function trimOrUndefined(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
@@ -205,6 +205,7 @@ export function normalizeItem(raw: unknown, vaultNameOverride?: string, vaultSha
   const hasNote = trimOrUndefined(outerContent.note ?? raw.note) !== undefined;
   const folderId = trimOrUndefined(raw.folder_id ?? raw.folderId);
   const summary = summaryOf(type, raw);
+  const hasAttachments = hasAttachmentsFlag(raw.flags);
 
   const vaultName = vaultNameOverride ?? trimOrUndefined(raw.vaultName ?? raw.vault_name) ?? "Unknown Vault";
 
@@ -230,7 +231,37 @@ export function normalizeItem(raw: unknown, vaultNameOverride?: string, vaultSha
     ...(summary ? { summary } : {}),
     ...(lastUsedAt ? { lastUsedAt } : {}),
     ...(raw.pinned === true ? { pinned: true } : {}),
+    ...(hasAttachments ? { hasAttachments } : {}),
   };
+}
+
+/**
+ * Whether an item's `flags` hold ItemHasFiles, which Proton sets on an item that has attachments: pass-cli lists it
+ * with every item, so the list knows without asking for each item. ItemHasHadFiles, for attachments since removed,
+ * doesn't count.
+ */
+function hasAttachmentsFlag(flags: unknown): boolean {
+  if (!Array.isArray(flags)) return false;
+  return flags.some(
+    (flag) => typeof flag === "string" && flag.replace(/[^a-z]/gi, "").toLowerCase() === "itemhasfiles",
+  );
+}
+
+/**
+ * An item's attachments, which `pass-cli item view --output json` prints beside the item: each one's ID, its size in
+ * bytes, and its name in `content`. What decrypts them isn't kept.
+ */
+export function normalizeAttachments(raw: unknown): Attachment[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((entry) => {
+    if (!isRecord(entry)) return [];
+    const id = trimOrUndefined(entry.id);
+    const name = trimOrUndefined(isRecord(entry.content) ? entry.content.name : entry.name);
+    if (!id || !name) return [];
+    const size =
+      typeof entry.size === "number" && Number.isFinite(entry.size) && entry.size >= 0 ? entry.size : undefined;
+    return [{ id, name, ...(size === undefined ? {} : { size }) }];
+  });
 }
 
 /** A folder from `pass-cli folder list --output json`: its ID, its name in `content`, and its parent folder's ID. */

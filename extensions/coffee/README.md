@@ -77,9 +77,9 @@ Get the current state of caffeination.
 
 Get the status of current caffeination in your menu bar.
 
-Open **Options for Future Sessions** above the durations and click a row to toggle **Prevent Display Sleep**, **Allow Screen Saver**, **Prevent System Sleep**, or **Prevent Disk Sleep**. Your choices apply the next time Coffee starts a session, from the menu, a command, or a schedule; they never change a running session. The menu uses your Raycast settings until you override an option. Toggle it back to its value in Raycast Settings to follow that setting again.
+Open **Options for Future Sessions** above the durations and click a row to toggle **Prevent Display Sleep**, **Allow Screen Saver**, **Allow Display Sleep When Locked**, **Prevent System Sleep**, or **Prevent Disk Sleep**. Your choices apply the next time Coffee starts a session, from the menu, a command, or a schedule; they never change a running session. The menu uses your Raycast settings until you override an option. Toggle it back to its value in Raycast Settings to follow that setting again.
 
-**Allow Screen Saver** is available only when **Prevent Display Sleep** is on. The menu bar and its sleep toggles are macOS-only. On Windows, use Raycast Settings to change display and system sleep.
+**Allow Screen Saver** and **Allow Display Sleep When Locked** are available only when **Prevent Display Sleep** is on. The menu bar and its sleep toggles are macOS-only. On Windows, use Raycast Settings to change display and system sleep.
 
 On macOS, Coffee distinguishes its own session from **External caffeination** started by another application or a terminal. The menu's **External caffeination** row shows how many external processes are running (or **None**) and opens [Show Sleep Blockers](#11-show-sleep-blockers), and external activity keeps the icon visible when **Hide the icon** is enabled. **Stop Coffee Caffeination** is only available while Coffee's own session is running, and only a Coffee-managed session selects a Coffee action or shows its countdown. Starting, replacing, toggling, or stopping Coffee leaves external processes running.
 
@@ -150,6 +150,10 @@ Coffee checks the battery about once a minute while the _Caffeinate Status_ or _
 ### 13. **Start on Power Adapter**
 
 Turn on **Start caffeination when power adapter is connected** to start an indefinite session whenever you plug in your Mac and Coffee is off. A running session stays as it is. Nothing starts if the adapter was already connected when Raycast started or your Mac went to sleep, or while the Battery Limit applies. Like the Battery Limit, this needs _Caffeinate Status_ or _Caffeinate Status Menu Bar_ enabled and can take about a minute to react. macOS only.
+
+### 14. **Allow Display Sleep When Locked**
+
+On macOS, **Prevent display sleep** also keeps the display on while the screen is locked. Enable **Allow display sleep when locked** to let it sleep after the delay set in **System Settings > Lock Screen**, unless another app keeps the display awake. Coffee checks about every 15 seconds, using a small `sh` process named `coffee-display-sleep` that runs alongside its session. The preference applies to sessions started after you change it and is not supported on Windows.
 
 ## Development
 

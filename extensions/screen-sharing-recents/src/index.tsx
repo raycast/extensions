@@ -1,9 +1,11 @@
-import { ActionPanel, Action, List, showToast, Toast } from "@raycast/api";
-import { useState, useEffect, useCallback } from "react";
+import { ActionPanel, Action, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
+import { useLocalStorage } from "@raycast/utils";
+import { useState, useEffect, useCallback, ReactNode } from "react";
 import os from "os";
 import fs from "fs";
 import path from "path";
 import plist from "plist";
+import { arrangeHosts, emptyPreferences, Host, pin, Preferences, remove, swapPinned, unpin } from "./hosts";
 
 const RECENTS_LIST_PATH = path.join(
   os.homedir(),
@@ -15,25 +17,94 @@ const RECENTS_LIST_PATH_SONOMA = path.join(
 );
 
 export default function Command() {
-  const { state, search } = useSearch();
+  const { state } = useHosts();
+  const {
+    value: preferences = emptyPreferences,
+    setValue: updatePreferences,
+    isLoading: isLoadingPreferences,
+  } = useLocalStorage<Preferences>("host-preferences", emptyPreferences);
+  const [searchText, setSearchText] = useState("");
+
+  const { pinned, others } = isLoadingPreferences
+    ? { pinned: [], others: [] }
+    : arrangeHosts(state.results, preferences, searchText);
+
+  const restoreAction = preferences.removed.length > 0 && (
+    <Action
+      title="Restore Removed Hosts"
+      icon={Icon.ArrowCounterClockwise}
+      onAction={() => updatePreferences({ ...preferences, removed: [] })}
+    />
+  );
 
   return (
     <List
-      isLoading={state.isLoading}
-      onSearchTextChange={search}
+      isLoading={state.isLoading || isLoadingPreferences}
+      onSearchTextChange={setSearchText}
       searchBarPlaceholder="Search recent screen shares..."
-      throttle
     >
-      <List.Section title="Results" subtitle={state.results.length + ""}>
-        {state.results.map((searchResult) => (
-          <SearchListItem key={searchResult.name} searchResult={searchResult} />
+      <List.EmptyView title="No Hosts Found" actions={<ActionPanel>{restoreAction}</ActionPanel>} />
+      <List.Section title="Pinned" subtitle={pinned.length + ""}>
+        {pinned.map((host, index) => (
+          <SearchListItem key={host.path} searchResult={host}>
+            <Action
+              title="Unpin Host"
+              icon={Icon.PinDisabled}
+              shortcut={Keyboard.Shortcut.Common.Pin}
+              onAction={() => updatePreferences(unpin(preferences, host.path))}
+            />
+            {index > 0 && (
+              <Action
+                title="Move up in Pinned"
+                icon={Icon.ArrowUp}
+                shortcut={Keyboard.Shortcut.Common.MoveUp}
+                onAction={() => updatePreferences(swapPinned(preferences, host.path, pinned[index - 1].path))}
+              />
+            )}
+            {index < pinned.length - 1 && (
+              <Action
+                title="Move Down in Pinned"
+                icon={Icon.ArrowDown}
+                shortcut={Keyboard.Shortcut.Common.MoveDown}
+                onAction={() => updatePreferences(swapPinned(preferences, host.path, pinned[index + 1].path))}
+              />
+            )}
+            <Action
+              title="Remove from List"
+              icon={Icon.Trash}
+              style={Action.Style.Destructive}
+              shortcut={Keyboard.Shortcut.Common.Remove}
+              onAction={() => updatePreferences(remove(preferences, host.path))}
+            />
+            {restoreAction}
+          </SearchListItem>
+        ))}
+      </List.Section>
+      <List.Section title="Results" subtitle={others.length + ""}>
+        {others.map((host) => (
+          <SearchListItem key={host.path} searchResult={host}>
+            <Action
+              title="Pin Host"
+              icon={Icon.Pin}
+              shortcut={Keyboard.Shortcut.Common.Pin}
+              onAction={() => updatePreferences(pin(preferences, host.path))}
+            />
+            <Action
+              title="Remove from List"
+              icon={Icon.Trash}
+              style={Action.Style.Destructive}
+              shortcut={Keyboard.Shortcut.Common.Remove}
+              onAction={() => updatePreferences(remove(preferences, host.path))}
+            />
+            {restoreAction}
+          </SearchListItem>
         ))}
       </List.Section>
     </List>
   );
 }
 
-function SearchListItem({ searchResult }: { searchResult: SearchResult }) {
+function SearchListItem({ searchResult, children }: { searchResult: Host; children: ReactNode }) {
   return (
     <List.Item
       title={searchResult.name}
@@ -42,24 +113,25 @@ function SearchListItem({ searchResult }: { searchResult: SearchResult }) {
           <ActionPanel.Section>
             <Action.Open title="Open Screen Sharing" target={searchResult.path} application="com.apple.ScreenSharing" />
           </ActionPanel.Section>
+          <ActionPanel.Section>{children}</ActionPanel.Section>
         </ActionPanel>
       }
     />
   );
 }
 
-function useSearch() {
+function useHosts() {
   const [state, setState] = useState<SearchState>({ results: [], isLoading: true });
 
-  const search = useCallback(
-    async function search(searchText: string) {
+  const load = useCallback(
+    async function load() {
       setState((oldState) => ({
         ...oldState,
         isLoading: true,
       }));
 
       try {
-        const results = await performSearch(searchText);
+        const results = await getLocations();
         setState((oldState) => ({
           ...oldState,
           results: results,
@@ -88,22 +160,19 @@ function useSearch() {
   );
 
   useEffect(() => {
-    search("");
+    load();
   }, []);
 
-  return {
-    state: state,
-    search: search,
-  };
+  return { state };
 }
 
-let locationsCache: SearchResult[];
+let locationsCache: Host[];
 
 async function getLocations() {
   if (locationsCache) {
     return locationsCache;
   }
-  const hosts: SearchResult[] = [];
+  const hosts: Host[] = [];
 
   try {
     const files = await fs.promises.readdir(RECENTS_LIST_PATH);
@@ -150,19 +219,7 @@ async function getLocations() {
   return locationsCache;
 }
 
-async function performSearch(searchText: string): Promise<SearchResult[]> {
-  const locations = await getLocations();
-  const searchLower = searchText.toLocaleLowerCase();
-
-  return locations.filter((location) => location.name.toLocaleLowerCase().includes(searchLower));
-}
-
 interface SearchState {
-  results: SearchResult[];
+  results: Host[];
   isLoading: boolean;
-}
-
-interface SearchResult {
-  name: string;
-  path: string;
 }

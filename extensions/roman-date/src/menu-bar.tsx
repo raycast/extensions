@@ -1,4 +1,5 @@
 import {
+  Cache,
   Clipboard,
   getPreferenceValues,
   Icon,
@@ -10,6 +11,10 @@ import {
 } from "@raycast/api";
 import { getRomanDateOptions, formatCivilDate } from "./lib/preferences";
 import { toRomanDate, today } from "./lib/roman-calendar";
+
+// An earlier version had a "Remove from Menu Bar" item that stored this flag. It could report success while the date stayed,
+// so it was removed in favor of Raycast's own "Deactivate Menu Bar Item". Clear the flag so nobody stays hidden.
+new Cache().remove("menu-bar-hidden");
 
 export default function Command() {
   const { menuBarFormat } = getPreferenceValues<Preferences.MenuBar>();

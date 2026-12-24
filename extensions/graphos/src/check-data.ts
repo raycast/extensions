@@ -1,4 +1,5 @@
 import { queryPlatformApi } from "./platform-api";
+import { splitRef } from "./variant";
 
 const SCHEMA_CHECKS = /* GraphQL */ `
   query SchemaChecks($graphId: ID!, $filter: CheckFilterInput!, $limit: Int!) {
@@ -39,15 +40,22 @@ const SCHEMA_CHECKS = /* GraphQL */ `
   }
 `;
 
-const CHECK_ERRORS = /* GraphQL */ `
-  query SchemaCheckErrors($graphId: ID!, $checkId: ID!) {
+const CHECK_DETAILS = /* GraphQL */ `
+  query SchemaCheckDetails($graphId: ID!, $checkId: ID!) {
     me {
       __typename
     }
     graph(id: $graphId) {
       checkWorkflow(id: $checkId) {
-        tasks {
+        status
+        baseVariant {
           id
+        }
+        tasks {
+          __typename
+          id
+          status
+          targetURL
           ... on CompositionCheckTask {
             composition: result {
               errors {
@@ -58,6 +66,10 @@ const CHECK_ERRORS = /* GraphQL */ `
           }
           ... on LintCheckTask {
             lint: result {
+              stats {
+                errorsCount
+                warningsCount
+              }
               diagnostics {
                 coordinate
                 level
@@ -67,6 +79,8 @@ const CHECK_ERRORS = /* GraphQL */ `
           }
           ... on OperationsCheckTask {
             operations: result {
+              numberOfCheckedOperations
+              totalNumberOfAffectedOperations
               changes {
                 code
                 severity
@@ -131,13 +145,18 @@ type TaskErrors = {
   custom?: { violations: { rule: string; level: string; message: string }[] } | null;
 };
 
-export async function fetchCheckErrors(graphId: string, checkId: string) {
-  const { graph } = await queryPlatformApi<{ graph: { checkWorkflow: { tasks: TaskErrors[] } | null } | null }>(
-    CHECK_ERRORS,
-    { graphId, checkId },
-  );
-  if (!graph?.checkWorkflow) throw new Error("This check is no longer available.");
-  return graph.checkWorkflow.tasks;
+export async function fetchCheckDetails(graphRef: string, checkId: string) {
+  const { graphId } = splitRef(graphRef);
+  type Details = { status: Check["status"]; baseVariant: { id: string } | null; tasks: (Task & TaskErrors)[] };
+  const { graph } = await queryPlatformApi<{ graph: { checkWorkflow: Details | null } | null }>(CHECK_DETAILS, {
+    graphId,
+    checkId,
+  });
+  const check = graph?.checkWorkflow;
+  if (!check || (check.baseVariant && check.baseVariant.id !== graphRef)) {
+    throw new Error("This check is no longer available for this variant.");
+  }
+  return check;
 }
 
 export function errorMessages(result: TaskErrors) {

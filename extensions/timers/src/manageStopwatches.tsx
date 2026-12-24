@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
-import { useEffect } from "react";
+import useRefresh from "./hooks/useRefresh";
 import useStopwatches from "./hooks/useStopwatches";
 import { formatTime, formatDateTime } from "./backend/formatUtils";
 import { Stopwatch } from "./backend/types";
@@ -17,12 +17,7 @@ export default function Command() {
     handleUnpauseSW,
   } = useStopwatches();
 
-  useEffect(() => {
-    refreshSWes();
-    setInterval(() => {
-      refreshSWes();
-    }, 1000);
-  }, []);
+  useRefresh(refreshSWes);
 
   const pausedTag = { tag: { value: "Paused", color: Color.Red } };
   const unpausedTag = { tag: { value: "Running", color: Color.Green } };

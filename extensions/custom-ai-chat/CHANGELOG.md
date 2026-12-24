@@ -1,5 +1,14 @@
 # Custom AI Chat Changelog
 
+## [Quick Commands and Unified Command Management] - 2026-12-23
+
+- Added AI Translate to translate the selected text with your own model and view the result in a panel
+- Added AI Translate in Place to replace the selected text with its translation directly in the original app
+- Added an optional target language argument to both Translate commands, with shared settings for languages, prompt, and model
+- Added a safety check before in-place replacement so the original text is never overwritten if the selection changes
+- Added Manage Commands to configure all commands in one place
+- Moved Ask AI's Default Layout, Launch Behavior, and Question Launch Behavior from extension preferences into Manage Commands; set them again after updating
+
 ## [View and Model Detail Polish] - 2026-12-22
 
 - Fixed launching Ask AI from Search with a question showing the previous conversation instead of the new one

@@ -9,9 +9,10 @@
 // MARK: - Imports
 
 import { Icon, List } from "@raycast/api"
-import { ComponentPropertyLinkElementType, ComponentPropertyType } from "@supernovaio/supernova-sdk"
+import { ComponentPropertyLinkElementType, ComponentPropertyType } from "@supernovaio/supernova-sdk/"
 import { ComponentDetailViewProps, ComponentLabelProps } from "../../definitions/props"
 import { booleanIcon, colorIconUsingHex, figmaIcon } from "../../utilities/icons"
+import { JSX } from "react/jsx-runtime"
 const parseUrl = require("parse-url")
 
 // --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- ---

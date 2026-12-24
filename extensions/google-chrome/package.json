@@ -98,6 +98,41 @@
       "mode": "no-view"
     },
     {
+      "name": "copy-to-clipboard",
+      "title": "Copy URL to Clipboard",
+      "subtitle": "Google Chrome",
+      "description": "Copy the URL of the active Chrome tab.",
+      "mode": "no-view"
+    },
+    {
+      "name": "copy-title-as-link-to-clipboard",
+      "title": "Copy Title as Link to Clipboard",
+      "subtitle": "Google Chrome",
+      "description": "Copy the active Chrome tab as a Markdown and rich text link.",
+      "mode": "no-view"
+    },
+    {
+      "name": "copy-all-tab-urls",
+      "title": "Copy All Tab URLs to Clipboard",
+      "subtitle": "Google Chrome",
+      "description": "Copy all URLs in the front Chrome window, one per line.",
+      "mode": "no-view"
+    },
+    {
+      "name": "copy-all-tabs-as-links",
+      "title": "Copy All Tabs as Links to Clipboard",
+      "subtitle": "Google Chrome",
+      "description": "Copy all tabs in the front Chrome window as a list of Markdown and rich text links.",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-vertical-tab-sidebar",
+      "title": "Collapse Tabs",
+      "subtitle": "Google Chrome",
+      "description": "Collapse or expand the vertical tab sidebar in the front Chrome window.",
+      "mode": "no-view"
+    },
+    {
       "name": "name-window",
       "title": "Name Window",
       "subtitle": "Google Chrome",
