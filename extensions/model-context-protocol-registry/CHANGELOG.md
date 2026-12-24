@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Clink MCP Server] - 2026-12-24
+
+- Add Clink to the official registry: the Agentic Commerce Layer for AI agents. Discover products from supported merchants, check out with your Clink wallet, read orders, and manage wallet cards and purchase instructions. Hosted Streamable HTTP server at https://api.clink.ai/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Every purchase requires an active, user-approved purchase authorization and is limited by the spending limits the user pre-approved; Clink checks the purchase against them before issuing a payment credential. A Clink account is required.
+
 ## [Add FinQuest US Stock and FinQuest Korea Stock MCP Servers] - 2026-12-23
 
 - Add FinQuest US Stock to the official registry: US stock and ETF financial statements, segment revenue, valuation, dividends, daily closing prices and ETF holdings. Hosted Streamable HTTP server at https://mcp.finquest.space/public/us/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
