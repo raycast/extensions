@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
 import { ALL_WORKSPACES_ID, sortWorkspaces } from "../lib/workspaces";
 import {
   requireCurrentApi,
@@ -115,10 +116,6 @@ function parseRetryAfter(header: string | null): number | undefined {
   return undefined;
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 export interface RequestOptions {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
@@ -126,6 +123,7 @@ export interface RequestOptions {
   headers?: Record<string, string>;
   idempotent?: boolean;
   skipAuth?: boolean;
+  signal?: AbortSignal;
 }
 
 export class OpenTodoClient {
@@ -159,6 +157,8 @@ export class OpenTodoClient {
   }
 
   async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+    // Discovery, retries and backoff all count against the same deadline.
+    const signal = options.signal ?? AbortSignal.timeout(this.timeoutMs);
     const method = options.method ?? "GET";
     const url = this.buildUrl(path, options.query);
     const headers: Record<string, string> = {
@@ -209,7 +209,7 @@ export class OpenTodoClient {
         // Critical security rule from OpenTodo API docs:
         // Never follow redirects when sending Authorization: Bearer headers.
         redirect: "manual",
-        signal: AbortSignal.timeout(this.timeoutMs),
+        signal,
       });
 
       if (response.status >= 300 && response.status < 400) {
@@ -273,7 +273,7 @@ export class OpenTodoClient {
                 400 * 2 ** (attempt - 1) + Math.floor(Math.random() * 150),
                 3_000,
               );
-        await sleep(delayMs);
+        await sleep(delayMs, undefined, { signal });
         continue;
       }
 
@@ -300,15 +300,16 @@ export class OpenTodoClient {
     requireCurrentApi(api);
   }
 
-  async getMe(): Promise<MeResponse> {
-    return this.request<MeResponse>("/api/v1/me");
+  async getMe(signal?: AbortSignal): Promise<MeResponse> {
+    return this.request<MeResponse>("/api/v1/me", { signal });
   }
 
   // ---- Workspaces ----
 
-  async listWorkspaces(): Promise<Workspace[]> {
+  async listWorkspaces(signal?: AbortSignal): Promise<Workspace[]> {
     const res = await this.request<{ workspaces: Workspace[] }>(
       "/api/v1/workspaces",
+      { signal },
     );
     return sortWorkspaces(res.workspaces ?? []);
   }
@@ -357,14 +358,17 @@ export class OpenTodoClient {
 
   // ---- Tasks ----
 
-  async listTasks(params?: {
-    workspace_id?: string;
-    project_id?: string;
-    include_deleted?: boolean;
-    completed_after?: string | number;
-    completed_before?: string | number;
-    timezone?: string;
-  }) {
+  async listTasks(
+    params?: {
+      workspace_id?: string;
+      project_id?: string;
+      include_deleted?: boolean;
+      completed_after?: string | number;
+      completed_before?: string | number;
+      timezone?: string;
+    },
+    signal?: AbortSignal,
+  ) {
     const workspace_id =
       params?.workspace_id === ALL_WORKSPACES_ID
         ? undefined
@@ -374,6 +378,7 @@ export class OpenTodoClient {
       task_state?: Record<string, TaskState>;
     }>("/api/v1/tasks", {
       query: { ...params, workspace_id, include_state: true },
+      signal,
     });
     const states = result?.task_state;
     if (
@@ -510,13 +515,17 @@ export class OpenTodoClient {
 
   // ---- Projects ----
 
-  async listProjects(params?: {
-    include_deleted?: boolean;
-  }): Promise<Project[]> {
+  async listProjects(
+    params?: {
+      include_deleted?: boolean;
+    },
+    signal?: AbortSignal,
+  ): Promise<Project[]> {
     const res = await this.request<{ projects: Project[] }>(
       "/api/v1/projects",
       {
         query: params,
+        signal,
       },
     );
     return res.projects ?? [];

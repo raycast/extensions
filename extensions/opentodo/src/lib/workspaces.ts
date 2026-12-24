@@ -7,6 +7,7 @@ import type {
   RoutineRule,
   SavedView,
   Task,
+  TaskPatchInput,
   Workspace,
   WorkspaceFeatureKey,
 } from "../api/types";
@@ -130,6 +131,40 @@ export function getWriteWorkspaceId(
   if (options?.explicitForRule) return workspace.id;
   if (workspace.default && !options?.isScopedToken) return undefined;
   return workspace.id;
+}
+
+// A saved list can refresh before its task-state snapshot. Never turn an
+// unknown owner or an unrelated edit into a move to the default Inbox.
+export function taskPlacementPatch(
+  task: Task,
+  {
+    originalWorkspaceId,
+    workspace,
+    projectId,
+    sectionId,
+    isScopedToken,
+  }: {
+    originalWorkspaceId: string;
+    workspace?: Workspace;
+    projectId: string;
+    sectionId: string;
+    isScopedToken: boolean;
+  },
+): TaskPatchInput {
+  if (!originalWorkspaceId || !workspace) return {};
+  const moved =
+    workspace.id !== originalWorkspaceId ||
+    projectId !== (task.project_id ?? "");
+  const patch: TaskPatchInput = {};
+  if (moved) {
+    patch.project_id = projectId || null;
+    patch.workspace_id = projectId
+      ? null
+      : (getWriteWorkspaceId(workspace, { isScopedToken }) ?? null);
+  }
+  if (moved || sectionId !== (task.section_id ?? ""))
+    patch.section_id = sectionId || null;
+  return patch;
 }
 
 /**

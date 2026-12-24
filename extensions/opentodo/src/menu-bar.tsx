@@ -19,6 +19,7 @@ import { useOpenTodoData } from "./hooks/useOpenTodoData";
 import { useTaskLists } from "./hooks/useTaskLists";
 import {
   getCachedFocusedTaskIdSync,
+  clearCompletedFocus,
   getFocusedTaskId,
   setFocusedTaskId,
   useActiveWorkspace,
@@ -386,10 +387,6 @@ export default function MenuBarCommand() {
 
   async function completeTask(task: Task) {
     const completedAt = Date.now();
-    if (focusedTaskId === task.id) {
-      void setFocusedTaskId(null);
-      setFocusedId(null);
-    }
     await optimisticMutate(
       getOpenTodoClient().updateTask(task.id, { completed_at: completedAt }),
       (prev) => ({
@@ -399,6 +396,7 @@ export default function MenuBarCommand() {
         ),
       }),
     );
+    if (await clearCompletedFocus(task.id)) setFocusedId(null);
     await showHUD(`Completed: ${safeText(task.title)}`);
   }
 

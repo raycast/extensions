@@ -20,7 +20,7 @@ import { scopePrefix } from "./lib/cache";
 import { safeText } from "./lib/e2ee";
 import { taskListKey } from "./lib/task-lists";
 import { renderNoteMarkdownForPreview } from "./lib/notes";
-import { getProjectIcon, resolveColor } from "./lib/ui";
+import { shortcutLabels, getProjectIcon, resolveColor } from "./lib/ui";
 import {
   getLabelWebUrl,
   getNoteWebUrl,
@@ -164,7 +164,7 @@ export default function SearchCommand() {
       searchBarPlaceholder={
         scope === "filter"
           ? "OpenTodo filter query (e.g. p1 & !blocked & energy: deep, overdue | @urgent)…"
-          : "Search tasks, notes, projects, labels & saved views… (⌘⇧W switch workspace)"
+          : `Search tasks, notes, projects, labels & saved views… (${shortcutLabels.switchWorkspace} switch workspace)`
       }
       searchBarAccessory={
         <List.Dropdown

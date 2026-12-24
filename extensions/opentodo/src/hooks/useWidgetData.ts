@@ -17,11 +17,13 @@ async function fetchWidgetData(
   filters: WidgetFilters,
   focus: boolean,
 ) {
+  // Raycast ends a refresh after 30 seconds. Reserve time to render errors.
+  const deadline = AbortSignal.timeout(24_000);
   const client = getOpenTodoClient(connection);
   const [workspaces, projects, me, pinnedId] = await Promise.all([
-    client.listWorkspaces(),
-    client.listProjects(),
-    focus ? client.getMe() : undefined,
+    client.listWorkspaces(deadline),
+    client.listProjects(undefined, deadline),
+    focus ? client.getMe(deadline) : undefined,
     focus ? getFocusedTaskId() : undefined,
   ]);
   const scope = widgetScope(
@@ -31,10 +33,13 @@ async function fetchWidgetData(
     filters,
   );
   const tasks = scope.workspaceId
-    ? await client.listTasks({
-        workspace_id: scope.workspaceId,
-        project_id: scope.projectId,
-      })
+    ? await client.listTasks(
+        {
+          workspace_id: scope.workspaceId,
+          project_id: scope.projectId,
+        },
+        deadline,
+      )
     : [];
   return {
     workspaces,

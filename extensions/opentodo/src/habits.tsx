@@ -41,7 +41,12 @@ import { useOpenTodoData } from "./hooks/useOpenTodoData";
 import { useActiveWorkspace } from "./hooks/useWorkspace";
 import { addDaysYmd, getLocalTimeZone, getLocalToday } from "./lib/dates";
 import { safeText } from "./lib/e2ee";
-import { getHabitStateIcon, habitStateGlyph } from "./lib/ui";
+import {
+  commandShortcut,
+  shortcutLabels,
+  getHabitStateIcon,
+  habitStateGlyph,
+} from "./lib/ui";
 import { getHabitWebUrl } from "./lib/urls";
 import {
   ALL_WORKSPACES_ID,
@@ -539,7 +544,7 @@ export default function HabitsCommand({
               ? "All habits handled for today!"
               : "No habits match this filter"
           }
-          description="Press ⌘N to create a habit or ⌘⇧W to switch workspace."
+          description={`Press ${shortcutLabels.create} to create a habit or ${shortcutLabels.switchWorkspace} to switch workspace.`}
           actions={
             <ActionPanel>
               <Action.Push
@@ -725,7 +730,7 @@ export default function HabitsCommand({
                         source: Icon.CheckCircle,
                         tintColor: Color.Yellow,
                       }}
-                      shortcut={{ modifiers: ["cmd"], key: "t" }}
+                      shortcut={commandShortcut("t")}
                       onAction={() =>
                         quickLog(
                           habit,
@@ -737,7 +742,7 @@ export default function HabitsCommand({
                     <Action
                       title="Skip Today (Preserves Streak)"
                       icon={Icon.Forward}
-                      shortcut={{ modifiers: ["cmd", "opt"], key: "s" }}
+                      shortcut={commandShortcut("s", "opt")}
                       onAction={() =>
                         quickLog(
                           habit,
@@ -749,7 +754,7 @@ export default function HabitsCommand({
                     <Action.Push
                       title="Log with Check-In Note / Past Day"
                       icon={Icon.Pencil}
-                      shortcut={{ modifiers: ["cmd"], key: "l" }}
+                      shortcut={commandShortcut("l")}
                       target={
                         <HabitCheckInForm
                           today={today}
@@ -761,10 +766,7 @@ export default function HabitsCommand({
                     <Action
                       title="Clear Today's Log"
                       icon={Icon.XMarkCircle}
-                      shortcut={{
-                        modifiers: ["cmd", "shift"],
-                        key: "backspace",
-                      }}
+                      shortcut={commandShortcut("backspace", "shift")}
                       onAction={() =>
                         quickLog(
                           habit,

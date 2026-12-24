@@ -1,4 +1,4 @@
-import { Color, Icon, Image } from "@raycast/api";
+import { Color, Icon, Image, type Keyboard } from "@raycast/api";
 import type {
   EnergyLevel,
   HabitDayState,
@@ -7,6 +7,26 @@ import type {
   TaskPriority,
   Workspace,
 } from "../api/types";
+
+export function commandShortcut(
+  key: Keyboard.KeyEquivalent,
+  modifier?: "shift" | "opt",
+): Keyboard.Shortcut {
+  return {
+    macOS: { key, modifiers: modifier ? ["cmd", modifier] : ["cmd"] },
+    Windows: {
+      key,
+      modifiers: modifier
+        ? ["ctrl", modifier === "opt" ? "alt" : "shift"]
+        : ["ctrl"],
+    },
+  };
+}
+
+export const shortcutLabels =
+  process.platform === "win32"
+    ? { create: "Ctrl+N", dailyNote: "Ctrl+D", switchWorkspace: "Ctrl+Shift+W" }
+    : { create: "⌘N", dailyNote: "⌘D", switchWorkspace: "⌘⇧W" };
 
 export const PRIORITY_META: Record<
   TaskPriority,

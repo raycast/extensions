@@ -62,6 +62,7 @@ export function useMenuBarConfig() {
 }
 
 export function triggerMenuBarRefresh(): void {
+  if (process.platform !== "darwin") return;
   void launchCommand({ name: "menu-bar", type: LaunchType.Background }).catch(
     () => {},
   );

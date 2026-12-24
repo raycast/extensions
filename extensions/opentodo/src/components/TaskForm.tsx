@@ -39,6 +39,7 @@ import {
   getWriteWorkspaceId,
   resolveDefaultWorkspace,
   sortWorkspaces,
+  taskPlacementPatch,
 } from "../lib/workspaces";
 
 interface TaskFormProps {
@@ -266,6 +267,7 @@ export function TaskForm({
   }
 
   function handleProjectChange(nextProjectId: string) {
+    if (nextProjectId === projectId) return;
     setProjectId(nextProjectId);
     setSectionId("");
     // Inherit project.billable default from OpenTodo API when creating a task
@@ -331,7 +333,9 @@ export function TaskForm({
       ? {
           date: format(dueDate, "yyyy-MM-dd"),
           ...(trimmedTime ? { time: trimmedTime } : {}),
-          ...(mode === "edit" && task?.due?.tz ? { tz: task.due.tz } : {}),
+          ...(trimmedTime && mode === "edit" && task?.due?.tz
+            ? { tz: task.due.tz }
+            : {}),
         }
       : null;
 
@@ -423,9 +427,13 @@ export function TaskForm({
       const patch: TaskPatchInput = {
         title: cleanTitle,
         description,
-        project_id: projectId || null,
-        section_id: sectionId || null,
-        workspace_id: projectId ? null : (writeWsId ?? null),
+        ...taskPlacementPatch(task, {
+          originalWorkspaceId: resolvedDefaultWsId,
+          workspace: activeWorkspace,
+          projectId,
+          sectionId,
+          isScopedToken: client.isWorkspaceScopedToken,
+        }),
         priority: Number(priority) as TaskPriority,
         due,
         deadline,
@@ -522,7 +530,7 @@ export function TaskForm({
         </Form.Dropdown>
       )}
 
-      {!initialParentId && (
+      {!initialParentId && (mode === "create" || activeWorkspace) && (
         <Form.Dropdown
           id="project"
           title="Project"
@@ -542,7 +550,7 @@ export function TaskForm({
         </Form.Dropdown>
       )}
 
-      {projectSections.length > 0 && (
+      {projectSections.length > 0 && (mode === "create" || activeWorkspace) && (
         <Form.Dropdown
           id="section"
           title="Section"

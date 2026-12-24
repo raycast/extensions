@@ -2,7 +2,7 @@
 
 ## [Initial Version] - {PR_MERGE_DATE}
 
-- Initial release of this unofficial Raycast client for self-hosted OpenTodo.
+- Initial release of this unofficial Raycast client for self-hosted OpenTodo on macOS and Windows. Menu bar features require macOS.
 - Requires the [OpenTodo task query API](https://github.com/OpenTodoApp/OpenTodo/pull/2962). Saved lists, live filters, task placement and availability come from the server. Older servers show an update prompt.
 - Quick Add and the task form preserve start times. Archived sections stay out of project lists.
 - Added workspace-isolated OpenTodo integration supporting `ot_…` and workspace-scoped `otw_…` API tokens, all 8 per-workspace feature flags, and instant workspace switching (`⌘⇧W`).

@@ -2,6 +2,7 @@ import {
   Clipboard,
   closeMainWindow,
   getPreferenceValues,
+  Keyboard,
   LaunchProps,
   open,
   popToRoot,
@@ -15,6 +16,7 @@ import { fetchWorkspaceMetadata } from "./hooks/useWorkspaceMetadata";
 import { readCachedMetadata } from "./lib/cache";
 import { executeQuickAdd } from "./lib/quick-add";
 import { getTaskWebUrl } from "./lib/urls";
+import { commandShortcut } from "./lib/ui";
 import {
   ALL_WORKSPACES_ID,
   WorkspacePartitioner,
@@ -128,12 +130,12 @@ export default async function QuickAddCommand(
     toast.message = details.join(" · ") || undefined;
     toast.primaryAction = {
       title: "Open in OpenTodo",
-      shortcut: { modifiers: ["cmd", "shift"], key: "o" },
+      shortcut: commandShortcut("o", "shift"),
       onAction: () => open(taskUrl),
     };
     toast.secondaryAction = {
       title: "Copy Task URL",
-      shortcut: { modifiers: ["cmd", "shift"], key: "c" },
+      shortcut: Keyboard.Shortcut.Common.Copy,
       onAction: () => Clipboard.copy(taskUrl),
     };
   } catch (err) {

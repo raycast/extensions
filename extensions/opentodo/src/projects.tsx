@@ -30,7 +30,7 @@ import { useOpenTodoData } from "./hooks/useOpenTodoData";
 import { useActiveWorkspace } from "./hooks/useWorkspace";
 import { safeText } from "./lib/e2ee";
 import { projectListTasks } from "./lib/task-lists";
-import { getProjectIcon } from "./lib/ui";
+import { commandShortcut, shortcutLabels, getProjectIcon } from "./lib/ui";
 import { getProjectWebUrl } from "./lib/urls";
 import { WorkspacePartitioner, getWriteWorkspaceId } from "./lib/workspaces";
 
@@ -439,7 +439,7 @@ function ProjectTasksScreen({
         <List.EmptyView
           icon={getProjectIcon(project)}
           title={`No open tasks in ${safeText(project.name)}`}
-          description="Press ⌘N to add a task."
+          description={`Press ${shortcutLabels.create} to add a task.`}
           actions={
             <ActionPanel>
               {data && (
@@ -587,7 +587,7 @@ export default function ProjectsCommand() {
   return (
     <List
       isLoading={isLoading}
-      searchBarPlaceholder="Search projects & reusable lists… (⌘⇧W switch workspace)"
+      searchBarPlaceholder={`Search projects & reusable lists… (${shortcutLabels.switchWorkspace} switch workspace)`}
       searchBarAccessory={
         <List.Dropdown
           tooltip="Filter Projects"
@@ -622,7 +622,7 @@ export default function ProjectsCommand() {
         <List.EmptyView
           icon={Icon.Folder}
           title={`No ${filterMode} projects in ${wsState.activeWorkspace?.name ?? "workspace"}`}
-          description="Press ⌘N to create a project or ⌘⇧W to switch workspace."
+          description={`Press ${shortcutLabels.create} to create a project or ${shortcutLabels.switchWorkspace} to switch workspace.`}
           actions={
             <ActionPanel>
               <Action.Push
@@ -702,7 +702,7 @@ export default function ProjectsCommand() {
                       <Action.Push
                         title="Quick Add Reusable Items"
                         icon={Icon.Cart}
-                        shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
+                        shortcut={commandShortcut("a", "shift")}
                         target={
                           <QuickAddReusableForm
                             project={project}

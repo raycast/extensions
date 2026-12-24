@@ -10,6 +10,7 @@ import { showFailureToast } from "@raycast/utils";
 import { getExtensionPreferences, getOpenTodoClient } from "../api/instance";
 import type { Workspace, WorkspaceFeatureKey } from "../api/types";
 import { getBuiltInViewWebUrl } from "../lib/urls";
+import { shortcutLabels } from "../lib/ui";
 import { WORKSPACE_FEATURE_LABELS } from "../lib/workspaces";
 import { WorkspaceSwitcherAction } from "./WorkspaceSwitcherAction";
 
@@ -39,7 +40,7 @@ export function WorkspaceFeatureDisabledView({
     <List.EmptyView
       icon={Icon.EyeDisabled}
       title={`${meta.title} is disabled in "${workspace.name}"`}
-      description={`${meta.description}. Switch to another workspace (⌘⇧W) or re-enable ${meta.title} for this workspace.`}
+      description={`${meta.description}. Switch to another workspace (${shortcutLabels.switchWorkspace}) or re-enable ${meta.title} for this workspace.`}
       actions={
         <ActionPanel>
           <WorkspaceSwitcherAction

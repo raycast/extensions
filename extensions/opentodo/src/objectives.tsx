@@ -41,6 +41,7 @@ import {
 } from "./lib/dates";
 import { safeText } from "./lib/e2ee";
 import { getBuiltInViewWebUrl, getWorkspaceActivityWebUrl } from "./lib/urls";
+import { commandShortcut, shortcutLabels } from "./lib/ui";
 import { isWorkspaceFeatureEnabled } from "./lib/workspaces";
 
 function CreateObjectiveForm({
@@ -319,7 +320,7 @@ export default function ObjectivesReviewCommand() {
       <Action.Push
         title="Set Away Period (Vacation / Sick)"
         icon={Icon.Airplane}
-        shortcut={{ modifiers: ["cmd", "shift"], key: "v" }}
+        shortcut={commandShortcut("v", "shift")}
         target={<SetAwayForm onSaved={refreshAll} />}
       />
       <Action
@@ -405,7 +406,7 @@ export default function ObjectivesReviewCommand() {
           <List.EmptyView
             icon={Icon.BullsEye}
             title={`No objectives for ${targetPeriod}`}
-            description="OpenTodo supports up to 5 open objectives per quarter or week. Press ⌘N to add one."
+            description={`OpenTodo supports up to 5 open objectives per quarter or week. Press ${shortcutLabels.create} to add one.`}
             actions={
               <ActionPanel>
                 <Action.Push

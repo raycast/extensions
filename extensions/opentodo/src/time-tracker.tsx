@@ -32,6 +32,7 @@ import {
 } from "./lib/dates";
 import { safeText } from "./lib/e2ee";
 import { getFocusWebUrl, getTaskWebUrl } from "./lib/urls";
+import { shortcutLabels } from "./lib/ui";
 import { isWorkspaceFeatureEnabled } from "./lib/workspaces";
 
 function LogManualTimeForm({
@@ -299,7 +300,7 @@ export default function TimeTrackerCommand() {
   return (
     <List
       isLoading={(coreLoading || entriesLoading) && !entriesData && !coreData}
-      searchBarPlaceholder="Search time entries or start a timer… (⌘⇧W switch workspace)"
+      searchBarPlaceholder={`Search time entries or start a timer… (${shortcutLabels.switchWorkspace} switch workspace)`}
       searchBarAccessory={
         <List.Dropdown
           tooltip="Date Range"
@@ -399,7 +400,7 @@ export default function TimeTrackerCommand() {
             ) : (
               <List.Item
                 title="No timer currently running"
-                subtitle="Press Enter to start tracking a task or ⌘N to log manual time"
+                subtitle={`Press Enter to start tracking a task or ${shortcutLabels.create} to log manual time`}
                 icon={{ source: Icon.Play, tintColor: Color.Blue }}
                 actions={
                   <ActionPanel>
