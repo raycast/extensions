@@ -1,6 +1,6 @@
 # iLovePDF Changelog
 
-## [PDF to Image] - {PR_MERGE_DATE}
+## [PDF to Image] - 2026-12-24
 
 - Name image archives after the source PDF when converting a single file and respect files selected in the file picker.
 
