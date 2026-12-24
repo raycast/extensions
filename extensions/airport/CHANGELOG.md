@@ -1,6 +1,6 @@
 # Airport Changelog
 
-## [Fix Search Apps crash] - {PR_MERGE_DATE}
+## [Fix Search Apps crash] - 2026-12-24
 
 - Fixed a crash when Airport couldn't load the app list.
 
