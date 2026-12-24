@@ -1,0 +1,59 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "quackless",
+  "title": "Quackless",
+  "description": "Keep music and videos at full volume during calls, and stop Bluetooth headphones switching to muffled call sound.",
+  "icon": "icon.png",
+  "author": "yosofb",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Media",
+    "System"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "toggle-protection",
+      "title": "Toggle Call Volume Protection",
+      "subtitle": "Quackless",
+      "description": "Keep other apps at full volume during calls, or stop doing so.",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-mic-lock",
+      "title": "Toggle Mac Microphone Lock",
+      "subtitle": "Quackless",
+      "description": "Keep the Mac's own microphone selected so Bluetooth headphones stay in high quality.",
+      "mode": "no-view"
+    },
+    {
+      "name": "status",
+      "title": "Call Audio Status",
+      "subtitle": "Quackless",
+      "description": "See whether protection is working and change its settings.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "^25.2.1",
+    "@types/react": "^19.2.13",
+    "eslint": "^9.39.2",
+    "prettier": "^3.8.1",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build -e dist",
+    "lint": "ray lint",
+    "test": "node --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
