@@ -1,6 +1,6 @@
 # Chinese Character Changelog
 
-## [Keep the clipboard intact on empty input] - {PR_MERGE_DATE}
+## [Keep the clipboard intact on empty input] - 2026-12-24
 
 - Ask for text instead of copying or pasting an empty conversion in all three commands.
 
