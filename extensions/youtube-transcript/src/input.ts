@@ -64,7 +64,7 @@ export async function findVideoId(typed?: string): Promise<string | undefined> {
 }
 
 export function preferredLanguages(): string[] {
-  const { languages } = getPreferenceValues<{ languages?: string }>();
+  const { languages } = getPreferenceValues<Preferences>();
   return (languages ?? "")
     .split(",")
     .map((language) => language.trim())

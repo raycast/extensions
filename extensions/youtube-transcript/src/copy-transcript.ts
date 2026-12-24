@@ -3,7 +3,7 @@ import { showFailureToast } from "@raycast/utils";
 import { addToHistory, findVideoId, getSegments, preferredLanguages } from "./input";
 import { fetchVideo, pickTrack, toText } from "./youtube";
 
-export default async function Command(props: LaunchProps<{ arguments: { url?: string } }>) {
+export default async function Command(props: LaunchProps<{ arguments: Arguments.CopyTranscript }>) {
   try {
     await showToast({ style: Toast.Style.Animated, title: "Getting transcript" });
     const id = await findVideoId(props.arguments.url);

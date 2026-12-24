@@ -120,13 +120,18 @@ export async function fetchVideo(id: string): Promise<Video> {
   };
 }
 
-/** Uses the first language the video has. Regions are ignored, so "en" also matches "en-GB". */
-export function pickTrack(video: Video, languages: string[]): Track {
+/** Finds the first language the video has. Regions are ignored, so "en" also matches "en-GB". */
+export function findTrack(video: Video, languages: string[]): Track | undefined {
   for (const wanted of languages.map(baseLanguage)) {
     const match = video.tracks.find((track) => baseLanguage(track.language) === wanted);
     if (match) return match;
   }
-  return video.defaultTrack;
+  return undefined;
+}
+
+/** Uses the first language the video has, or its default captions if it has none of them. */
+export function pickTrack(video: Video, languages: string[]): Track {
+  return findTrack(video, languages) ?? video.defaultTrack;
 }
 
 /**

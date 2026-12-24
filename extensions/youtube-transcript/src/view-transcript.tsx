@@ -40,7 +40,7 @@ import {
 /** A search for a common word in a long video can match thousands of lines. */
 const MAX_MATCHES = 200;
 
-export default function Command(props: LaunchProps<{ arguments: { url?: string } }>) {
+export default function Command(props: LaunchProps<{ arguments: Arguments.ViewTranscript }>) {
   const typed = props.arguments.url;
   // Typed text that is not a link becomes a history search, so it needs no error message.
   const { data: id, isLoading } = usePromise(findVideoId, [typed], { onError: () => undefined });
@@ -78,7 +78,7 @@ function History({ initialSearch = "" }: { initialSearch?: string }) {
               <Action.Push
                 title="Get Transcript"
                 icon={Icon.Text}
-                target={<Transcript id={linkedId} />}
+                target={<Transcript id={linkedId} pushed />}
                 onPop={() => {
                   setSearch("");
                   revalidate();
@@ -101,7 +101,7 @@ function History({ initialSearch = "" }: { initialSearch?: string }) {
                   <Action.Push
                     title="View Transcript"
                     icon={Icon.Text}
-                    target={<Transcript id={id} />}
+                    target={<Transcript id={id} pushed />}
                     onPop={revalidate}
                   />
                   <Action.OpenInBrowser
@@ -148,7 +148,8 @@ function History({ initialSearch = "" }: { initialSearch?: string }) {
   );
 }
 
-function Transcript({ id }: { id: string }) {
+/** Raycast shows the command title on the first screen, so only a pushed transcript sets its own. */
+function Transcript({ id, pushed = false }: { id: string; pushed?: boolean }) {
   const [trackId, setTrackId] = useState<string>();
   // Remembered, so the next transcript opens the same way.
   const [showTimestamps, setShowTimestamps] = useCachedState("showTimestamps", false);
@@ -192,7 +193,7 @@ function Transcript({ id }: { id: string }) {
   return (
     <Detail
       isLoading={video.isLoading || transcript.isLoading}
-      navigationTitle={video.data?.title}
+      navigationTitle={pushed ? video.data?.title : undefined}
       markdown={markdown}
       metadata={
         video.data &&

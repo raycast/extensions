@@ -17,6 +17,7 @@
     {
       "name": "copy-transcript",
       "title": "Copy YouTube Transcript",
+      "subtitle": "YouTube",
       "description": "Copy the transcript of the video link in your clipboard or active browser tab.",
       "mode": "no-view",
       "arguments": [
@@ -31,6 +32,7 @@
     {
       "name": "view-transcript",
       "title": "View YouTube Transcript",
+      "subtitle": "YouTube",
       "description": "Read a transcript, switch language, and copy it as text, timestamped text or SRT.",
       "mode": "view",
       "arguments": [
@@ -50,6 +52,96 @@
       "description": "Get the transcript of a YouTube video, to summarize it, quote it or answer questions about it."
     }
   ],
+  "ai": {
+    "evals": [
+      {
+        "input": "@youtube-transcript summarize https://www.youtube.com/watch?v=aircAruvnKk",
+        "mocks": {
+          "get-transcript": {
+            "title": "Three Ways to Speed Up Your Morning",
+            "channel": "Example Channel",
+            "captions": "English",
+            "availableLanguages": [
+              "en",
+              "de"
+            ],
+            "transcript": "Welcome back. Today we look at three ways to speed up your morning: lay out your clothes, prepare breakfast the night before, and leave your phone in another room."
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-transcript",
+              "arguments": {
+                "video": {
+                  "includes": "aircAruvnKk"
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@youtube-transcript give me the German transcript of https://youtu.be/aircAruvnKk",
+        "mocks": {
+          "get-transcript": {
+            "title": "Three Ways to Speed Up Your Morning",
+            "channel": "Example Channel",
+            "captions": "German",
+            "availableLanguages": [
+              "en",
+              "de"
+            ],
+            "transcript": "Willkommen zurück. Heute geht es um drei Wege, morgens schneller zu sein: Kleidung bereitlegen, Frühstück vorbereiten und das Handy in einem anderen Zimmer lassen."
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-transcript",
+              "arguments": {
+                "video": {
+                  "includes": "aircAruvnKk"
+                },
+                "language": "de"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@youtube-transcript at what time does https://www.youtube.com/watch?v=aircAruvnKk talk about breakfast?",
+        "mocks": {
+          "get-transcript": {
+            "title": "Three Ways to Speed Up Your Morning",
+            "channel": "Example Channel",
+            "captions": "English",
+            "availableLanguages": [
+              "en",
+              "de"
+            ],
+            "transcript": "[0:00] Welcome back.\n[0:04] First, lay out your clothes.\n[0:31] Second, prepare breakfast the night before.\n[1:12] Third, leave your phone in another room."
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-transcript",
+              "arguments": {
+                "video": {
+                  "includes": "aircAruvnKk"
+                },
+                "timestamps": true
+              }
+            }
+          },
+          {
+            "includes": "0:31"
+          }
+        ]
+      }
+    ]
+  },
   "preferences": [
     {
       "name": "languages",
@@ -67,8 +159,6 @@
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
     "typecheck": "tsc --noEmit",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/*.test.ts",
-    "test:live": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/youtube.live.ts",
     "publish": "npx @raycast/api@latest publish"
   },
   "dependencies": {
