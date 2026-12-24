@@ -1,5 +1,5 @@
 import { environment, getPreferenceValues } from "@raycast/api";
-import { exec } from "child_process";
+import { execFile } from "child_process";
 import { randomUUID } from "crypto";
 import { existsSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "fs";
 import { extname } from "path";
@@ -49,9 +49,9 @@ async function startTimer({
     writeFileSync(dismissFile, ".dismiss file for Timers");
   }
 
-  const cmd = buildTimerCommand(masterName, timerName, timeInSeconds, selectedSound);
+  const args = buildTimerArgs(masterName, timerName, timeInSeconds, selectedSound);
 
-  const process = exec(cmd, (error, stderr) => {
+  const process = execFile("/bin/sh", args, (error, stderr) => {
     if (error) {
       console.log(`error: ${error.message}`);
       return;
@@ -77,34 +77,39 @@ async function startTimer({
   });
 }
 
-// Wraps a value in single quotes so the shell passes it on unchanged.
-const shellQuote = (value: string) => `'${value.replace(/'/g, `'\\''`)}'`;
+// The script never changes: all values are passed as arguments, so their characters have no special meaning.
+const TIMER_SCRIPT = `
+seconds=$1; timer_file=$2; name=$3; sound_file=$4; volume=$5; dismiss_file=$6
+alert() {
+  if [ -n "$sound_file" ]; then afplay "$sound_file" --volume "$volume"; else say -- "$name"; fi
+}
+sleep "$seconds"
+if [ -f "$timer_file" ]; then
+  osascript -e 'on run argv' -e 'display notification "Timer \\"" & item 1 of argv & "\\" complete" with title "Ding!"' -e 'end run' -- "$name"
+  alert
+  while [ -f "$dismiss_file" ]; do alert; done
+  rm "$timer_file"
+else
+  echo "Timer deleted"
+fi
+`;
 
-function buildTimerCommand(
-  masterName: string,
-  timerName: string,
-  timeInSeconds: number,
-  selectedSound: string,
-): string {
+function buildTimerArgs(masterName: string, timerName: string, timeInSeconds: number, selectedSound: string): string[] {
   const prefs = getPreferenceValues<Preferences>();
   const sound = selectedSound === "default" ? prefs.selectedSound : selectedSound;
-  const selectedSoundPath = `${environment.assetsPath + "/" + sound}`;
-  const quotedName = shellQuote(timerName);
-  const cmdParts = [`sleep ${timeInSeconds}`];
-  cmdParts.push(
-    `if [ -f "${masterName}" ]; then osascript -e 'on run argv' -e 'display notification "Timer \\"" & item 1 of argv & "\\" complete" with title "Ding!"' -e 'end run' -- ${quotedName}`,
-  );
-  const alertSoundString =
-    sound === "speak_timer_name"
-      ? `say -- ${quotedName}`
-      : `afplay "${selectedSoundPath}" --volume ${prefs.volumeSetting.replace(",", ".")}`;
-  cmdParts.push(alertSoundString);
-  if (prefs.ringContinuously) {
-    const dismissFile = `${masterName}`.replace(".timer", ".dismiss");
-    cmdParts.push(`while [ -f "${dismissFile}" ]; do ${alertSoundString}; done`);
-  }
-  cmdParts.push(`rm "${masterName}"; else echo "Timer deleted"; fi`);
-  return cmdParts.join(" ; ");
+  const soundFile = sound === "speak_timer_name" ? "" : `${environment.assetsPath}/${sound}`;
+  const dismissFile = prefs.ringContinuously ? masterName.replace(".timer", ".dismiss") : "";
+  return [
+    "-c",
+    TIMER_SCRIPT,
+    "timers",
+    String(timeInSeconds),
+    masterName,
+    timerName,
+    soundFile,
+    prefs.volumeSetting.replace(",", "."),
+    dismissFile,
+  ];
 }
 
 function stopTimer(timerFile: string) {
@@ -128,8 +133,8 @@ function pauseTimer(timerFile: string, timerPid: number) {
 function unpauseTimer(timer: Timer) {
   const timerFilePath = environment.supportPath + "/" + timer.originalFile;
 
-  const cmd = buildTimerCommand(timerFilePath, timer.name, timer.timeLeft, timer.selectedSound);
-  const process = exec(cmd);
+  const args = buildTimerArgs(timerFilePath, timer.name, timer.timeLeft, timer.selectedSound);
+  const process = execFile("/bin/sh", args);
 
   const rawFileContents = readFileSync(timerFilePath).toString();
   const fileContents: RawTimer = JSON.parse(rawFileContents);
