@@ -1,6 +1,6 @@
 # Quit Applications Changelog
 
-## [Faster quitting] - {PR_MERGE_DATE}
+## [Faster quitting] - 2026-12-24
 
 - Remove an app from the list as soon as you quit it, and put it back if the quit fails.
 - Quit apps through macOS instead of AppleScript, so apps such as VLC no longer take focus and close Raycast.
@@ -13,7 +13,7 @@
 - Keep the selection on the next app after a quit.
 - Show the folder of apps that share a name.
 
-## [Improve README] - {PR_MERGE_DATE}
+## [Improve README] - 2026-12-24
 
 - Rewrite the README to explain what each command does.
 
