@@ -31,7 +31,11 @@ export default function TeleprompterRemoteCommand() {
   async function trigger(action: RemoteAction, label: string) {
     const toast = await showToast({ style: Toast.Style.Animated, title: `Sending: ${label}` });
     try {
-      const updated = await mutate(sendRemoteAction(remoteUrl, action), { shouldRevalidateAfter: false });
+      const updated = await sendRemoteAction(remoteUrl, action);
+      await mutate(Promise.resolve(updated), {
+        optimisticUpdate: () => updated,
+        shouldRevalidateAfter: false,
+      });
       toast.style = Toast.Style.Success;
       toast.title = `${label} (${updated.going ? "Scrolling" : "Paused"} · ${updated.voice ? "Follow voice" : `${updated.wpm} WPM`})`;
     } catch (err) {
@@ -41,7 +45,7 @@ export default function TeleprompterRemoteCommand() {
 
   if (!parsed) {
     return (
-      <List>
+      <List searchBarPlaceholder="Connect YapCam Remote...">
         <List.EmptyView
           icon={Icon.Link}
           title="Connect Your YapCam Remote Link"
