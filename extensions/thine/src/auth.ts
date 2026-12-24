@@ -14,6 +14,8 @@ export const client = new OAuth.PKCEClient({
   description: "Search your Thine meeting notes and conversations. Requires a Thine account with MCP access.",
 });
 
+export class SignInError extends Error {}
+
 const tokenSchema = z.object({
   access_token: z.string().min(1),
   refresh_token: z.string().optional(),
@@ -31,7 +33,10 @@ async function exchange(params: Record<string, string>) {
   if (!response.ok) {
     if (params.refresh_token && response.status === 400) {
       const error = await response.json().catch(() => null);
-      if (z.object({ error: z.literal("invalid_grant") }).safeParse(error).success) await client.removeTokens();
+      if (z.object({ error: z.literal("invalid_grant") }).safeParse(error).success) {
+        await client.removeTokens();
+        throw new SignInError("Reconnect Thine to continue.");
+      }
     }
     throw new Error("Couldn't sign in to Thine.");
   }
@@ -64,11 +69,11 @@ export async function connect() {
 let refreshing: Promise<string> | undefined;
 export async function accessToken(rejected?: string): Promise<string> {
   const tokens = await client.getTokens();
-  if (!tokens) throw new Error("Connect Thine to continue.");
+  if (!tokens) throw new SignInError("Connect Thine to continue.");
   if (tokens.accessToken !== rejected && !tokens.isExpired()) return tokens.accessToken;
   if (!tokens.refreshToken) {
     await client.removeTokens();
-    throw new Error("Reconnect Thine to continue.");
+    throw new SignInError("Reconnect Thine to continue.");
   }
   refreshing ??= exchange({ grant_type: "refresh_token", refresh_token: tokens.refreshToken }).finally(() => {
     refreshing = undefined;

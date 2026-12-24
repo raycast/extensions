@@ -1,55 +1,56 @@
-import { Action, ActionPanel, Detail, Icon, List, Toast, showToast, Keyboard, useNavigation } from "@raycast/api";
-import { useEffect, useState } from "react";
-import { client, connect } from "./auth";
-import { Entry, Kind, literal, lookup, parseDetail, parseResults } from "./data";
+import { Action, ActionPanel, Detail, Icon, List, Keyboard, useNavigation } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useEffect, useRef, useState } from "react";
+import { client, connect, SignInError } from "./auth";
+import { Entry, formatWhen, Kind, literal, lookup, parseDetail, parseResults } from "./data";
 import { samples } from "./samples";
 import { call, PlanError } from "./service";
 
 const setup = "https://www.thine.com/mcp";
-function dateOf(item: Entry) {
-  const date = new Date(item.when);
-  return Number.isNaN(+date)
-    ? ""
-    : date.toLocaleString(undefined, {
-        weekday: "short",
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-      });
+async function tryConnect() {
+  try {
+    await connect();
+    return true;
+  } catch (error) {
+    await showFailureToast(error, { title: "Thine didn't connect" });
+    return false;
+  }
 }
 function SetupAction() {
   return <Action.OpenInBrowser title="Open Thine Setup Guide" url={setup} />;
 }
 function ReadEntry({ item, demo }: { item: Entry; demo: boolean }) {
-  const [body, setBody] = useState(demo ? item.excerpt : "");
-  const [failed, setFailed] = useState(false);
-  const [version, retry] = useState(0);
-  useEffect(() => {
-    if (demo) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    setFailed(false);
-    call({ name: "fetch", arguments: { id: item.id } }, signal)
-      .then((value) => {
-        if (!signal.aborted) setBody(parseDetail(value) || item.excerpt || "No text available.");
-      })
-      .catch(() => {
-        if (!signal.aborted) setFailed(true);
-      });
-    return () => controller.abort();
-  }, [item, demo, version]);
-  const display = failed ? "Could not open this result. Check your connection and try again." : body;
+  const abortable = useRef<AbortController>(null);
+  const { data, error, isLoading, revalidate } = usePromise(
+    async (id: string) =>
+      parseDetail(await call({ name: "fetch", arguments: { id } }, abortable.current!.signal)) ||
+      item.excerpt ||
+      "No text available.",
+    [item.id],
+    // The view shows the error itself.
+    { abortable, execute: !demo, onError: () => undefined },
+  );
+  const signedOut = error instanceof SignInError;
+  const body = demo ? item.excerpt : data;
+  const display = signedOut
+    ? "Your Thine sign-in has expired. Connect Thine again to read this result."
+    : error
+      ? "Could not open this result. Check your connection and try again."
+      : (body ?? "");
+  async function reconnect() {
+    if (await tryConnect()) revalidate();
+  }
   return (
     <Detail
       navigationTitle={demo ? "Sample • Thine" : "Thine"}
-      isLoading={!body && !failed}
-      markdown={"# " + literal(item.title) + "\n\n" + literal(dateOf(item)) + "\n\n" + literal(display)}
+      isLoading={isLoading}
+      markdown={"# " + literal(item.title) + "\n\n" + literal(formatWhen(item.when)) + "\n\n" + literal(display)}
       actions={
         <ActionPanel>
-          {failed ? (
-            <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={() => retry((v) => v + 1)} />
+          {signedOut ? (
+            <Action title="Connect Thine" icon={Icon.Link} onAction={reconnect} />
+          ) : error ? (
+            <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
           ) : body ? (
             <Action.CopyToClipboard title="Copy Text" concealed content={body} />
           ) : null}
@@ -64,52 +65,36 @@ function Browse({ demo, onDisconnect }: { demo: boolean; onDisconnect?: () => vo
   const [kind, setKind] = useState<Kind>("summary");
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(20);
-  const [items, setItems] = useState<Entry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [message, setMessage] = useState("");
-  const [version, retry] = useState(0);
   const { pop } = useNavigation();
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    setMessage("");
-    setLoading(true);
-    setItems([]);
-    const timer = setTimeout(
-      async () => {
-        try {
-          const results = demo
-            ? samples(kind, query)
-            : parseResults(await call(lookup(kind, query, limit), signal), kind, !!query.trim());
-          if (!signal.aborted) setItems(results);
-        } catch (e) {
-          if (signal.aborted) return;
-          if (!(await client.getTokens().catch(() => undefined))) {
-            onDisconnect?.();
-            return;
-          }
-          if (!signal.aborted)
-            setMessage(
-              e instanceof PlanError
-                ? "This account needs Thine MCP access."
-                : "Check your connection or reconnect Thine in Raycast preferences.",
-            );
-        } finally {
-          if (!signal.aborted) setLoading(false);
-        }
+  const abortable = useRef<AbortController>(null);
+  const { data, error, isLoading, revalidate } = usePromise(
+    async (kind: Kind, query: string, limit: number) => ({
+      kind,
+      items: demo
+        ? samples(kind, query)
+        : parseResults(await call(lookup(kind, query, limit), abortable.current!.signal), kind, !!query.trim()),
+    }),
+    [kind, query, limit],
+    {
+      abortable,
+      onError: (e) => {
+        if (e instanceof SignInError) onDisconnect?.();
       },
-      demo ? 0 : query ? 350 : 0,
-    );
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [query, kind, limit, version, demo, onDisconnect]);
+    },
+  );
+  // Results from the previous source stay in `data` until the new ones arrive.
+  const items = data?.kind === kind ? data.items : [];
+  const loading = isLoading || (!!data && data.kind !== kind);
+  const message = !error
+    ? ""
+    : error instanceof PlanError
+      ? "This account needs Thine MCP access."
+      : "Check your connection or reconnect Thine in Raycast preferences.";
   const refresh = (
     <Action
       title="Refresh"
       icon={Icon.ArrowClockwise}
-      onAction={() => retry((v) => v + 1)}
+      onAction={revalidate}
       shortcut={Keyboard.Shortcut.Common.Refresh}
     />
   );
@@ -117,10 +102,10 @@ function Browse({ demo, onDisconnect }: { demo: boolean; onDisconnect?: () => vo
   const subject = kind === "note" ? "Meeting Notes" : "Conversations";
   return (
     <List
-      navigationTitle={demo ? "Thine • Sample Data" : "Thine"}
+      navigationTitle={demo ? "Thine • Sample Data" : undefined}
       filtering={false}
       isLoading={loading}
-      searchText={query}
+      throttle={!demo}
       searchBarPlaceholder={kind === "note" ? "Search meeting notes by topic…" : "Search conversation summaries…"}
       onSearchTextChange={(q) => {
         setQuery(q);
@@ -163,7 +148,7 @@ function Browse({ demo, onDisconnect }: { demo: boolean; onDisconnect?: () => vo
             title={item.title}
             subtitle={item.excerpt.replace(/\s+/g, " ").slice(0, 110)}
             icon={kind === "note" ? Icon.Document : Icon.SpeechBubble}
-            accessories={[...(item.provisional ? [{ tag: "Preliminary" }] : []), { text: dateOf(item) }]}
+            accessories={[...(item.provisional ? [{ tag: "Preliminary" }] : []), { text: formatWhen(item.when) }]}
             actions={
               <ActionPanel>
                 <Action.Push
@@ -212,17 +197,7 @@ export default function Command() {
   async function signIn() {
     if (state !== "loggedOut") return;
     change("connecting");
-    try {
-      await connect();
-      change("connected");
-    } catch {
-      change("loggedOut");
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Thine didn't connect",
-        message: "Try again and finish signing in through your browser.",
-      });
-    }
+    change((await tryConnect()) ? "connected" : "loggedOut");
   }
   if (state === "connected") return <Browse demo={false} onDisconnect={disconnect} />;
   function disconnect() {
