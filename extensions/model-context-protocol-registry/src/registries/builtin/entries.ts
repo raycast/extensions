@@ -1376,7 +1376,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "onefeedapi",
     title: "OneFeedAPI",
     description:
-      "Find public posts and comments on Xiaohongshu, Douyin and WeChat. Inspect parameters and pricing for free. Live queries need a OneFeedAPI key and an explicit USD cap.",
+      "Search Xiaohongshu, Douyin and WeChat. Pricing previews and failed calls are free. Successful empty pages may cost credits. Live queries require a OneFeedAPI key and a USD cap.",
     icon: "https://github.com/onefeedapi.png",
     homepage: "https://onefeedapi.com/docs/mcp/",
     apiKeyUrl: "https://onefeedapi.com/en/console/",
