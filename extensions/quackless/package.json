@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "quackless",
   "title": "Quackless",
-  "description": "Keep music and videos at full volume during calls, and stop Bluetooth headphones switching to muffled call sound. Needs the free Quackless app.",
+  "description": "Keep music and videos at full volume during calls and stop Bluetooth headphones switching to muffled call sound, with the free Quackless app.",
   "icon": "icon.png",
   "author": "yosofb",
   "platforms": [
