@@ -1,5 +1,10 @@
 # Linear Changelog
 
+## [Keep Issue Template Text As Written] - {PR_MERGE_DATE}
+
+- Keep characters such as `*` and `#`, and code that contains backticks, as they are when a rich text issue template fills in the description.
+- Skip malformed parts of an issue template instead of failing to select it.
+
 ## [Fix Issue Template Descriptions] - 2026-12-24
 
 - Fix the description not being filled in when selecting an issue template whose content is stored as rich text.
