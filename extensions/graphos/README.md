@@ -23,6 +23,9 @@ Try these prompts with a graph ref you can access:
 - “Why did the latest failed schema check for `storefront@staging` fail?”
 - “What changed in the latest launch? What schema proposals are open?”
 - “Which operations had the most errors last hour? Which clients use `Product.price`?”
+- “Compare p90 latency for the busiest subgraphs on `storefront@staging` in the last complete hour with the previous hour.”
+
+When an answer includes **Open in Raycast**, follow the link to see the check, launch, proposal, or published schema item. Raycast loads the details from GraphOS when you open the link. A schema link shows the current publication, not a saved copy.
 
 Raycast AI receives the GraphOS data returned by these tools. It does not receive your GraphOS credentials. Use Search Graphs instead if you do not want to share graph data with Raycast AI.
 
@@ -35,6 +38,8 @@ A variant is a named environment for a graph, such as `staging` or `prod`. Searc
 If you belong to several organizations, use the menu beside the search field to filter by organization. You can also search for a graph ref such as `storefront@staging`.
 
 Choose Pin Variant from the Actions menu to move a variant to Favorites. Favorites stay on this device and respect the organization filter and search. Choose Unpin Variant to move it back.
+
+To skip the graph list next time, select a variant and choose **Create Quicklink** from Actions. You can also create a Quicklink from the Browse Operations or Schema Checks row in Explore Variant. Each link opens that view for the selected variant. It does not run an operation or start a check.
 
 Select a variant and press Enter to explore it in Raycast. Type a few letters to find a tool. For example, type `checks` and press Enter to see schema checks.
 
@@ -53,6 +58,8 @@ In Search Graphs and Explore Variant, you can also use these shortcuts:
 3. Select a field to see its arguments, return type, description, and any deprecation reason.
 
 If a field returns an object, press Enter to browse its fields. Choose Copy Field Coordinate to copy a name such as `Product.price`.
+
+Choose **Browse Deprecated Fields** in Explore Variant to search by field name or deprecation reason. Select a field and choose View Field Usage to check traffic and recent clients. For output fields you can also choose View Contributing Subgraphs.
 
 Raycast reads the latest published schema from GraphOS without contacting the endpoint. If someone publishes a new schema, choose Refresh Schema from the main schema list.
 
@@ -76,6 +83,8 @@ In Explore Variant, choose Operation Insights or Subgraph Insights to see reques
 
 The default window covers the last complete hour. GraphOS requires the 24-hour and 7-day reports to end at least a day ago. Check the Window row for the exact times.
 
+In Operation Insights or Subgraph Insights, choose **Compare with Previous Window** to compare the current results with the preceding window of the same length. Changes show the difference in counts, error rates in percentage points (pp), and p90 latency in milliseconds. Each report covers up to 50 rows. A missing match does not mean zero traffic.
+
 In Browse Schema, select a field and choose View Field Usage to see requests and errors. View Recent Field Clients covers the start of the selected window through the present. Raycast flags partial results when the report reaches 1,000 rows across fields. Missing data does not mean a field is unused. For federated graphs, choose View Contributing Subgraphs to see which subgraphs supply the field.
 
 ## Run an operation
@@ -86,7 +95,13 @@ In Browse Schema, select a field and choose View Field Usage to see requests and
 4. Review the endpoint, operation, JSON variables, and headers. If the document contains several operations, choose one by name.
 5. Choose Run Operation.
 
-Choose Validate Against Published Schema to check the document locally without contacting the endpoint. This does not validate the values in Variables. Copy Operation and Copy Variables keep placeholders such as `{{token}}` intact. They also copy any literal values you typed.
+If you already have a GraphQL document on the clipboard, choose **New Operation from Clipboard** in Browse Operations. Raycast opens the form without sending a request. Replace the `null` entries for variables required by the selected operation.
+
+Choose **Validate Against Published Schema** to check the document and the selected operation's JSON variables locally without contacting the endpoint. Only the server can enforce custom scalar rules. Raycast AI validates documents only.
+
+Copy Operation and Copy Variables keep placeholders such as `{{token}}` intact. They also copy any literal values you typed.
+
+**Copy as Curl** creates a template for a POSIX shell. It strips URL parameters and fragments, redacts literal header values, and never inserts remembered values. Review the endpoint path, operation, and variables for secrets before copying or sharing. Replace placeholders and redacted headers before running it.
 
 To try a query without knowing the schema, choose New Operation and enter:
 
@@ -103,6 +118,18 @@ The endpoint is the URL that receives the request. Raycast uses the URL from Stu
 The response view distinguishes HTTP errors, GraphQL errors, and partial data. It also shows the HTTP status and elapsed time. Choose Copy Response to copy the full body, even if the preview cuts it off. Open Response in Editor writes the full body to a temporary file on your computer.
 
 Raycast stops waiting for a response after 30 seconds and does not retry. The endpoint can still finish the operation. Before you run a mutation again, make sure that it did not already take effect.
+
+## Save a new operation
+
+1. In the run form, choose **Save as New Operation** (⌘ S on macOS or Ctrl S on Windows).
+2. Enter a new name and choose a personal or shared operation collection you can edit.
+3. Review the destination, document, and variables. Choose **Save New Operation** and confirm.
+
+This creates a copy in GraphOS. It does not run the operation or change the original. If the document contains several operations, the copy includes the entire document and the selected operation's variables. Raycast AI cannot save operations.
+
+Raycast keeps placeholders such as `{{token}}` intact. It does not include headers, the endpoint, or remembered placeholder values in the copy. **Replace any secrets you typed directly with placeholders before saving.** Raycast checks for common credential fields but cannot identify every secret. Other members can read operations in a shared collection.
+
+If GraphOS does not confirm the save, choose **Refresh Saved Operations** in the destination collection before trying again. Raycast does not retry the save automatically.
 
 ## Supply headers and placeholder values
 

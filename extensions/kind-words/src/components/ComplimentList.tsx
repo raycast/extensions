@@ -70,14 +70,19 @@ export function ComplimentList({ name, initialFilter = "all" }: { name?: string;
     });
     const saved = filtered.filter((c) => state.savedIds.has(c.id));
     const rest = filtered.filter((c) => !state.savedIds.has(c.id));
+    const retired = ["all", "saved", "hidden"].includes(filter)
+      ? state.retired.filter((s) => hidden.has(s.sourceId ?? "") === (filter === "hidden"))
+      : [];
     return [
-      { title: "Saved", items: saved },
+      { title: "Saved", items: saved, retired },
       { title: "Yours", items: rest.filter((c) => c.custom) },
       { title: "Work", items: rest.filter((c) => !c.custom && c.setting === "work") },
       { title: "General", items: rest.filter((c) => !c.custom && c.setting === "anyone") },
       { title: "Close", items: rest.filter((c) => !c.custom && c.setting === "close") },
-    ].filter((s) => s.items.length > 0);
-  }, [state.isLoading, state.error, state.all, state.savedIds, state.hidden, filter]);
+    ]
+      .map((s) => ({ retired: [], ...s }))
+      .filter((s) => s.items.length + s.retired.length > 0);
+  }, [state.isLoading, state.error, state.all, state.savedIds, state.retired, state.hidden, filter]);
 
   if (state.isLoading) return <List isLoading navigationTitle="All Compliments" />;
   if (state.error) {
@@ -147,7 +152,11 @@ export function ComplimentList({ name, initialFilter = "all" }: { name?: string;
         actions={<ActionPanel>{addAction}</ActionPanel>}
       />
       {sections.map((section) => (
-        <List.Section key={section.title} title={section.title} subtitle={String(section.items.length)}>
+        <List.Section
+          key={section.title}
+          title={section.title}
+          subtitle={String(section.items.length + section.retired.length)}
+        >
           {section.items.map((c) => {
             const text = addressTo(name, c.text);
             return (
@@ -167,6 +176,43 @@ export function ComplimentList({ name, initialFilter = "all" }: { name?: string;
                     </ActionPanel.Section>
                     <ActionPanel.Section>
                       <ComplimentActionsExtra item={c} state={state} />
+                      {addAction}
+                    </ActionPanel.Section>
+                  </ActionPanel>
+                }
+              />
+            );
+          })}
+          {section.retired.map((item) => {
+            const { sourceId } = item;
+            const text = addressTo(name, item.text);
+            return (
+              <List.Item
+                key={item.id}
+                id={item.id}
+                title={text}
+                accessories={[{ icon: Icon.Bookmark, tooltip: "Saved" }]}
+                actions={
+                  <ActionPanel>
+                    <ActionPanel.Section>
+                      <SendActions text={text} />
+                    </ActionPanel.Section>
+                    <ActionPanel.Section>
+                      <Action
+                        title="Remove from Saved"
+                        icon={Icon.Trash}
+                        style={Action.Style.Destructive}
+                        shortcut={Keyboard.Shortcut.Common.Remove}
+                        onAction={() => state.removeSaved(item)}
+                      />
+                      {filter === "hidden" && sourceId && (
+                        <Action
+                          title="Unhide Compliment"
+                          icon={Icon.Eye}
+                          shortcut={SHORTCUT.hide}
+                          onAction={() => state.setHidden(sourceId, false)}
+                        />
+                      )}
                       {addAction}
                     </ActionPanel.Section>
                   </ActionPanel>

@@ -4,19 +4,43 @@ import { homedir } from "os";
 import { getFavicon, showFailureToast } from "@raycast/utils";
 import { getApplications, getPreferenceValues, open, showToast, Toast } from "@raycast/api";
 
-function bin(): string {
-  const custom = (getPreferenceValues<Preferences>().ardiaPath ?? "").trim();
-  if (custom) return custom;
-  return (
-    [`${homedir()}/.local/bin/ardia`, "/opt/homebrew/bin/ardia", "/usr/local/bin/ardia"].find((p) => existsSync(p)) ??
-    "ardia"
-  );
+const CLI_NOT_FOUND =
+  "The ardia CLI was not found. Install Ardia's command line tool, or set its path in the extension preferences (Ardia CLI Path). Run `which ardia` in a terminal to find it.";
+
+const KNOWN_CLI_PATHS = [
+  `${homedir()}/.local/bin/ardia`,
+  "/opt/homebrew/bin/ardia",
+  "/usr/local/bin/ardia",
+  // Where Ardia keeps its own copy of the CLI, which is found even without a symlink in a bin folder.
+  `${homedir()}/Library/Application Support/Ardia/ProgramsV3/cli/current/bin/ardia`,
+];
+
+/** Asks the user's login shell, which knows the PATH that Raycast commands don't get. */
+function findInShell(): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    execFile(process.env.SHELL || "/bin/zsh", ["-lic", "command -v ardia"], { timeout: 5000 }, (err, stdout) => {
+      const path = err ? undefined : stdout.trim().split("\n").pop()?.trim();
+      resolve(path && path.startsWith("/") && existsSync(path) ? path : undefined);
+    });
+  });
 }
 
-export function ardia(args: string[], timeout = 60000, extraEnv: Record<string, string> = {}): Promise<string> {
+let cachedBin: string | undefined;
+
+async function bin(): Promise<string> {
+  const custom = (getPreferenceValues<Preferences>().ardiaPath ?? "").trim();
+  if (custom) return custom.replace(/^~(?=\/|$)/, homedir());
+  if (cachedBin && existsSync(cachedBin)) return cachedBin;
+  cachedBin = KNOWN_CLI_PATHS.find((p) => existsSync(p)) ?? (await findInShell());
+  if (!cachedBin) throw new Error(CLI_NOT_FOUND);
+  return cachedBin;
+}
+
+export async function ardia(args: string[], timeout = 60000, extraEnv: Record<string, string> = {}): Promise<string> {
+  const file = await bin();
   return new Promise((resolve, reject) => {
     execFile(
-      bin(),
+      file,
       args,
       {
         timeout,
@@ -28,12 +52,7 @@ export function ardia(args: string[], timeout = 60000, extraEnv: Record<string, 
         },
       },
       (err, stdout, stderr) => {
-        if (err && (err as NodeJS.ErrnoException).code === "ENOENT")
-          reject(
-            new Error(
-              "The ardia CLI was not found. Install Ardia's command line tool or set its path in the extension preferences.",
-            ),
-          );
+        if (err && (err as NodeJS.ErrnoException).code === "ENOENT") reject(new Error(CLI_NOT_FOUND));
         else if (err) reject(new Error((stderr || stdout || err.message).trim()));
         else resolve(stdout);
       },

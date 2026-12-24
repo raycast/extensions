@@ -64,7 +64,13 @@ export async function fetchAntigravityUsage(
 }
 
 function shouldFallbackToOauth(error: unknown): boolean {
-  return error instanceof AntigravityProbeError && (error.code === "not_running" || error.code === "missing_csrf");
+  // port_detection_failed: a running server whose API port never answers (e.g. the
+  // agy CLI rejects the dummy CSRF token when no daemon file supplies the real one).
+  // The OAuth store is the CLI's own credential store, so it is the best source there.
+  return (
+    error instanceof AntigravityProbeError &&
+    (error.code === "not_running" || error.code === "missing_csrf" || error.code === "port_detection_failed")
+  );
 }
 
 export function mapAntigravityError(error: unknown): AntigravityError {

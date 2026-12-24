@@ -1,10 +1,14 @@
 import React from 'react'
 import { Color, Icon, Image, List } from '@raycast/api'
 import { useCachedState } from '@raycast/utils'
+import type { ProjectKind } from '../project'
+import { getKindFilterOption } from './ProjectKind'
 
 type DirectoriesDropdownProps = {
+    filter: string
     directories: Directory[]
     availableTags: string[]
+    availableKinds: ProjectKind[]
     selectedTags: string[]
     onSelectedTagsChange: (tags: string[]) => void
 }
@@ -53,7 +57,7 @@ const healthFilters = [
     },
 ]
 
-function getDropdownValue(directory: string, selectedTags: string[]): string {
+function getDropdownValue(filter: string, selectedTags: string[]): string {
     if (selectedTags.length === 1) {
         return `tag:${selectedTags[0]}`
     }
@@ -62,12 +66,12 @@ function getDropdownValue(directory: string, selectedTags: string[]): string {
         return 'tags:multiple'
     }
 
-    return directory
+    return filter
 }
 
-export const DirectoriesDropdown = React.memo(({ directories, availableTags, selectedTags, onSelectedTagsChange }: DirectoriesDropdownProps) => {
-    const { directory, setDirectory } = useDirectory()
-    const value = getDropdownValue(directory, selectedTags)
+export const DirectoriesDropdown = React.memo(({ filter, directories, availableTags, availableKinds, selectedTags, onSelectedTagsChange }: DirectoriesDropdownProps) => {
+    const { setDirectory } = useDirectory()
+    const value = getDropdownValue(filter, selectedTags)
 
     function handleChange(nextValue: string) {
         if (nextValue.startsWith('tag:')) {
@@ -103,6 +107,22 @@ export const DirectoriesDropdown = React.memo(({ directories, availableTags, sel
                     }}
                 />
             </List.Dropdown.Section>
+            {/* Only useful when there is something to tell apart from regular repositories. */}
+            {availableKinds.length > 1 && (
+                <List.Dropdown.Section title="Type">
+                    {availableKinds.map((kind) => {
+                        const option = getKindFilterOption(kind)
+                        return (
+                            <List.Dropdown.Item
+                                key={option.value}
+                                title={option.title}
+                                value={option.value}
+                                icon={option.icon}
+                            />
+                        )
+                    })}
+                </List.Dropdown.Section>
+            )}
             <List.Dropdown.Section title="Health">
                 {healthFilters.map((filter) => (
                     <List.Dropdown.Item
