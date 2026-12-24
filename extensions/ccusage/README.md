@@ -19,8 +19,8 @@ Monitor your Claude Code usage with comprehensive real-time statistics:
 - **Cost Analysis**: Detailed cost tracking with monthly projections and spending insights
 - **Model Statistics**: Usage analytics by Claude model (Fable, Opus, Sonnet, Haiku) with tier grouping
 - **Usage Limits**: OAuth-backed 5-hour, 7-day, and per-model Claude usage limits when Claude Code is authenticated with Claude OAuth
-- **Menu Bar Integration**: Quick access to usage stats directly from your system menu bar
-- **Pie Chart Icon**: Menu bar icon that fills clockwise with a pie chart showing 5-hour usage utilization
+- **Menu Bar Integration** (macOS only): Quick access to usage stats directly from your system menu bar
+- **Pie Chart Icon** (macOS only): Menu bar icon that fills clockwise with a pie chart showing 5-hour usage utilization
 - **AI Extension Support**: Comprehensive integration with Raycast AI Extensions for Claude models
 - **Default View Preference**: Choose which section to display first when opening the extension
 - **Section Preferences**: Show only the sections you need and skip reports that have no visible consumers
