@@ -16,6 +16,7 @@ export interface Preferences {
   readonly enableHelium: boolean;
   readonly enableComet: boolean;
   readonly enableChatGPTAtlas: boolean;
+  readonly enableZen: boolean;
   readonly profilePathChrome?: string;
   readonly profilePathFirefox?: string;
   readonly profilePathSafari?: string;
@@ -31,6 +32,7 @@ export interface Preferences {
   readonly profilePathHelium?: string;
   readonly profilePathComet?: string;
   readonly profilePathChatGPTAtlas?: string;
+  readonly profilePathZen?: string;
   readonly firstInResults: SupportedBrowsers;
   readonly defaultBrowser?: SupportedBrowsers & "Default";
   readonly searchEngine?: string;
@@ -66,6 +68,7 @@ export enum SupportedBrowsers {
   Helium = "Helium",
   Comet = "Comet",
   ChatGPTAtlas = "ChatGPTAtlas",
+  Zen = "Zen",
 }
 
 export type HistoryQueryFunction = (table: string, date_field: string, terms: string[]) => string;

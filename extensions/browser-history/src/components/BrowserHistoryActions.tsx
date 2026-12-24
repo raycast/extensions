@@ -130,6 +130,14 @@ function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry })
         onAction={() => openNewTab(SupportedBrowsers.ChatGPTAtlas, url)}
       />
     ),
+    [SupportedBrowsers.Zen]: (
+      <Action
+        title={"Open in Zen"}
+        icon={"zen-logo.png"}
+        shortcut={{ modifiers: ["cmd", "shift"], key: "z" }}
+        onAction={() => openNewTab(SupportedBrowsers.Zen, url)}
+      />
+    ),
   };
   return (
     <ActionPanel>
@@ -162,6 +170,7 @@ function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry })
         {actions[SupportedBrowsers.Helium]}
         {actions[SupportedBrowsers.Comet]}
         {actions[SupportedBrowsers.ChatGPTAtlas]}
+        {actions[SupportedBrowsers.Zen]}
       </ActionPanel.Section>
     </ActionPanel>
   );
