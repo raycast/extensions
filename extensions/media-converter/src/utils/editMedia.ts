@@ -48,6 +48,14 @@ export async function editMedia(inputPath: string, request: EditRequest, options
   }
   const ffmpeg = await findFFmpegPath();
   if (!ffmpeg) throw new Error("FFmpeg is not installed or configured.");
+  if (request.operation === "subtitles" && request.mode === "burn") {
+    const { stdout } = await runProcess({ command: ffmpeg.path, args: ["-hide_banner", "-filters"] });
+    if (!/^\s*\S+\s+subtitles\s+V->V\b/m.test(stdout)) {
+      throw new Error(
+        "This FFmpeg build cannot burn subtitles. Select a build with libass in Custom FFmpeg Path. Removing subtitles still works.",
+      );
+    }
+  }
   const inspection = await inspectMedia(inputPath);
   const hasAudio = inspection.streams.some((stream) => stream.type === "audio");
   const hasVideo = inspection.streams.some((stream) => stream.type === "video");

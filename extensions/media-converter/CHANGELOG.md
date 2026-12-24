@@ -1,5 +1,12 @@
 # Media Converter Changelog
 
+## [Media Doctor and image privacy controls] - {PR_MERGE_DATE}
+
+- **Media Doctor** replaces Inspect Media. Get a quick diagnosis, run a full local playback check, or press ⌘ I for technical details.
+- Choose whether to preserve image metadata, remove location tags with ExifTool, or strip metadata. Set modification dates independently for each conversion.
+- Review the destination, metadata settings, and ordered merge inputs before approving AI operations.
+- Recover from interrupted FFmpeg setup, use Homebrew’s WebP encoder when available, and get clearer guidance when subtitle burning is unavailable.
+
 ## [AV1 video support, lossless Trim in Edit Media, and Windows FFmpeg fixes] - 2026-12-03
 
 ### Added

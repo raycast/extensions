@@ -1,3 +1,4 @@
+import { findExifTool, applyImageMetadata } from "./imageMetadata";
 import path from "path";
 import fs from "fs";
 import os from "os";
@@ -40,8 +41,7 @@ function convertQualityToCrf(qualityPercentage: Percentage): number {
   return qualityPercentToCrf(qualityPercentage, 51);
 }
 
-export function shouldPreserveFileDates(stripMetadata?: boolean): boolean {
-  if (stripMetadata) return false;
+export function shouldPreserveFileDates(): boolean {
   try {
     const prefs = getPreferenceValues<Preferences>();
     return prefs.preserveFileDates !== false;
@@ -51,12 +51,14 @@ export function shouldPreserveFileDates(stripMetadata?: boolean): boolean {
 }
 
 /** Copy original file's Date Modified (mtime) & Date Accessed (atime) to the converted output. */
-export function preserveFileTimestamps(sourcePath: string, targetPath: string): void {
+export function preserveFileTimestamps(sourcePath: string, targetPath: string): boolean {
   try {
     const stat = fs.statSync(sourcePath);
     fs.utimesSync(targetPath, stat.atime, stat.mtime);
+    return true;
   } catch (error) {
     console.warn("Failed to preserve file timestamps:", error);
+    return false;
   }
 }
 
@@ -124,6 +126,9 @@ export type ConvertOptions = {
   returnCommandString?: boolean;
   outputDir?: string;
   stripMetadata?: boolean;
+  preserveFileDates?: boolean;
+  removeLocation?: boolean;
+  onDateWarning?: () => void;
   replaceOriginal?: boolean;
   trim?: TrimOptions;
   onProgress?: (p: ProgressInfo) => void;
@@ -165,7 +170,7 @@ export async function convertMedia<T extends AllOutputExtension>(
   const { returnCommandString = false, outputDir, stripMetadata, replaceOriginal, trim, onProgress, signal } = opts;
   const trimArgs = buildTrimArgs(trim);
   const metadataArgs = stripMetadata ? ["-map_metadata", "-1"] : ["-map_metadata", "0"];
-  const keepDates = shouldPreserveFileDates(stripMetadata);
+  const keepDates = opts.preserveFileDates ?? shouldPreserveFileDates();
 
   const resolveWriteTarget = (ext: string): { writePath: string; replaceInPlace: boolean } => {
     const dir = outputDir && outputDir.length > 0 ? outputDir : path.dirname(filePath);
@@ -183,7 +188,7 @@ export async function convertMedia<T extends AllOutputExtension>(
   };
 
   const finalizeOutput = async (writePath: string, replaceInPlace: boolean): Promise<string> => {
-    if (keepDates) preserveFileTimestamps(filePath, writePath);
+    if (keepDates && !preserveFileTimestamps(filePath, writePath)) opts.onDateWarning?.();
     if (replaceInPlace) {
       await replaceFileSafely(writePath, filePath);
       return filePath;
@@ -280,7 +285,29 @@ export async function convertMedia<T extends AllOutputExtension>(
     case "image": {
       const currentOutputFormat = outputFormat as OutputImageExtension;
       const imageQuality = quality as ImageQuality;
-      const { writePath: finalOutputPath, replaceInPlace } = resolveWriteTarget(currentOutputFormat);
+      const { writePath, replaceInPlace } = resolveWriteTarget(currentOutputFormat);
+      const policy = stripMetadata ? "strip" : opts.removeLocation ? "location" : "preserve";
+      if (returnCommandString && (policy === "location" || (policy === "strip" && currentOutputFormat === ".heic"))) {
+        throw new Error("This metadata setting requires a separate verification step. Use Convert instead.");
+      }
+      const tool = returnCommandString ? undefined : findExifTool();
+      if (
+        !tool &&
+        !returnCommandString &&
+        (policy === "location" || (policy === "strip" && currentOutputFormat === ".heic"))
+      ) {
+        throw new Error("Install ExifTool (brew install exiftool on macOS) or set its path in preferences.");
+      }
+      const staging =
+        tool && policy !== "preserve" ? fs.mkdtempSync(path.join(path.dirname(writePath), ".metadata-")) : undefined;
+      const finalOutputPath = staging ? path.join(staging, "output" + currentOutputFormat) : writePath;
+      const finishImage = async () => {
+        if (tool) await applyImageMetadata(tool, filePath, finalOutputPath, policy, signal);
+        if (staging) {
+          fs.copyFileSync(finalOutputPath, writePath, fs.constants.COPYFILE_EXCL);
+        }
+        return finalizeOutput(writePath, replaceInPlace);
+      };
 
       let tempHeicFile: string | null = null;
       let tempPaletteFile: string | null = null;
@@ -310,14 +337,6 @@ export async function convertMedia<T extends AllOutputExtension>(
           try {
             // Attempt HEIC conversion using SIPS directly
             await runProcess(sipsSpec, signal);
-            if (stripMetadata) {
-              // Best-effort metadata strip on macOS
-              try {
-                await runProcess({ command: "sips", args: ["-d", "all", finalOutputPath] }, signal);
-              } catch (stripErr) {
-                console.warn("SIPS metadata strip failed:", stripErr);
-              }
-            }
           } catch (error) {
             // Parse error to provide more specific feedback
             const errorMessage = String(error);
@@ -469,6 +488,29 @@ export async function convertMedia<T extends AllOutputExtension>(
             case ".webp": {
               const encoders = await getAvailableEncoders(ffmpegPath.path);
               if (encoders && !encoders.has("libwebp")) {
+                // Homebrew may ship the standalone WebP encoder separately from FFmpeg.
+                const cwebp =
+                  process.platform === "darwin" &&
+                  /\.(png|jpe?g)$/i.test(processedInputPath) &&
+                  ["/opt/homebrew/bin/cwebp", "/usr/local/bin/cwebp"].find((candidate) => fs.existsSync(candidate));
+                if (cwebp) {
+                  const value = imageQuality[".webp"];
+                  const spec = {
+                    command: cwebp,
+                    args: [
+                      ...(value === "lossless" ? ["-lossless"] : ["-q", String(value)]),
+                      "-metadata",
+                      stripMetadata ? "none" : "all",
+                      "-o",
+                      finalOutputPath,
+                      "--",
+                      processedInputPath,
+                    ],
+                  };
+                  if (returnCommandString) return formatProcessForDisplay(spec);
+                  await runProcess(spec, signal);
+                  return await finishImage();
+                }
                 throw missingEncoderError("WebP", "libwebp");
               }
               ffmpegArgs.push("-c:v", "libwebp");
@@ -502,12 +544,13 @@ export async function convertMedia<T extends AllOutputExtension>(
           console.log(`Executing FFmpeg image command: ${formatProcessForDisplay(ffmpegSpec)}`);
           await runProcess(ffmpegSpec, signal);
         }
-        return await finalizeOutput(finalOutputPath, replaceInPlace);
+        return await finishImage();
       } catch (error) {
         cleanupTempOutput(finalOutputPath, replaceInPlace);
         console.error(`Error converting ${processedInputPath} to ${currentOutputFormat}:`, error);
         throw error;
       } finally {
+        if (staging) fs.rmSync(staging, { recursive: true, force: true });
         // Clean up temp files if they exist
         if (tempHeicFile && fs.existsSync(tempHeicFile)) {
           fs.unlinkSync(tempHeicFile);

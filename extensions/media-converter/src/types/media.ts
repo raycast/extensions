@@ -334,6 +334,8 @@ export type Preset = {
   quality: QualitySettings;
   trim?: TrimOptions;
   stripMetadata?: boolean;
+  removeLocation?: boolean;
+  preserveFileDates?: boolean;
   replaceOriginal?: boolean;
   outputDir?: string;
   description?: string;

@@ -27,6 +27,8 @@ export type PresetEditorSeed = {
   outputFormat?: AllOutputExtension;
   quality?: QualitySettings;
   stripMetadata?: boolean;
+  removeLocation?: boolean;
+  preserveFileDates?: boolean;
   replaceOriginal?: boolean;
   trim?: TrimOptions;
   outputDir?: string;
@@ -52,6 +54,10 @@ export function PresetEditorForm({ onSaved, ...rest }: { onSaved: () => Promise<
   const [outputFormat, setOutputFormat] = useState<AllOutputExtension>(initialOutputFormat);
   const [quality, setQuality] = useState<QualitySettings>(initialQuality);
   const [stripMetadata, setStripMetadata] = useState<boolean>(editing?.stripMetadata ?? seed?.stripMetadata ?? false);
+  const [removeLocation, setRemoveLocation] = useState(editing?.removeLocation ?? seed?.removeLocation ?? false);
+  const [preserveFileDates, setPreserveFileDates] = useState(
+    editing?.preserveFileDates ?? seed?.preserveFileDates ?? preferences.preserveFileDates !== false,
+  );
   const [replaceOriginal, setReplaceOriginal] = useState<boolean>(
     editing?.replaceOriginal ?? seed?.replaceOriginal ?? false,
   );
@@ -110,6 +116,8 @@ export function PresetEditorForm({ onSaved, ...rest }: { onSaved: () => Promise<
         outputFormat,
         quality,
         stripMetadata,
+        removeLocation: mediaType === "image" && removeLocation,
+        preserveFileDates,
         replaceOriginal,
         trim: trimStart.trim() || trimEnd.trim() ? { start: trimStart.trim(), end: trimEnd.trim() } : undefined,
         outputDir: outputDir.trim() || undefined,
@@ -199,12 +207,36 @@ export function PresetEditorForm({ onSaved, ...rest }: { onSaved: () => Promise<
       />
 
       <Form.Checkbox
-        id="stripMetadata"
-        title="Privacy"
-        label="Strip metadata (EXIF, GPS, tags)"
-        value={stripMetadata}
-        onChange={setStripMetadata}
+        id="preserveFileDates"
+        label="Preserve Original Modification Date"
+        value={preserveFileDates}
+        onChange={setPreserveFileDates}
+        info="Use each source file’s modification date independently of embedded metadata."
       />
+      {mediaType === "image" ? (
+        <Form.Dropdown
+          id="imageMetadata"
+          title="Metadata"
+          value={stripMetadata ? "strip" : removeLocation ? "location" : "preserve"}
+          onChange={(v) => {
+            setStripMetadata(v === "strip");
+            setRemoveLocation(v === "location");
+          }}
+          info="Remove Location requires ExifTool and keeps common camera, capture and copyright tags. Other fields may be dropped. Preserve depends on format and installed tools."
+        >
+          <Form.Dropdown.Item title="Preserve" value="preserve" />
+          <Form.Dropdown.Item title="Remove Location" value="location" />
+          <Form.Dropdown.Item title="Remove All" value="strip" />
+        </Form.Dropdown>
+      ) : (
+        <Form.Checkbox
+          id="stripMetadata"
+          title="Privacy"
+          label="Strip metadata (EXIF, GPS, tags)"
+          value={stripMetadata}
+          onChange={setStripMetadata}
+        />
+      )}
 
       {supportsTrim && (
         <>

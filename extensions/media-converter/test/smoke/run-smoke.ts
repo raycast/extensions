@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { findFFmpegPath } from "../../src/utils/ffmpeg";
 /**
  * Smoke test harness: exercises convertMedia + mergeMedia end-to-end against
  * auto-generated tiny fixtures so we know the wiring actually works.
@@ -387,9 +389,21 @@ async function main() {
     pass("normalize audio loudness", `${sizeOf(out)} bytes`);
   });
 
-  await check("burn subtitles into video", async () => {
+  const configured = await findFFmpegPath();
+  if (!configured) throw new Error("FFmpeg not configured");
+  const filters = await runProcess({ command: configured.path, args: ["-hide_banner", "-filters"] });
+  const supportsBurn = filters.stdout.split("\n").some((line) => line.trim().split(/\s+/)[1] === "subtitles");
+  await check(supportsBurn ? "burn subtitles into video" : "missing subtitle filter guidance", async () => {
     const subtitle = path.join(TMP, "captions.srt");
     fs.writeFileSync(subtitle, "1\n00:00:00,000 --> 00:00:01,500\nMedia Converter\n");
+    if (!supportsBurn) {
+      await assert.rejects(
+        editMedia(vid1, { operation: "subtitles", mode: "burn", subtitlePath: subtitle }, { outputDir: TMP }),
+        /cannot burn subtitles.*libass/,
+      );
+      pass("missing subtitle filter guidance", "unsupported build rejected before encoding");
+      return;
+    }
     const out = await editMedia(
       vid1,
       { operation: "subtitles", mode: "burn", subtitlePath: subtitle },

@@ -1,17 +1,28 @@
-import { useEffect, useState } from "react";
-import { Action, ActionPanel, Form, Icon, List, getSelectedFinderItems } from "@raycast/api";
+import { useEffect, useRef, useState } from "react";
+import {
+  Action,
+  ActionPanel,
+  Color,
+  Form,
+  Icon,
+  List,
+  getSelectedFinderItems,
+  launchCommand,
+  LaunchType,
+} from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import path from "node:path";
 import { formatBytes } from "./utils/format";
 import { formatTimeString } from "./utils/time";
-import { inspectMedia, type MediaInspection, type MediaStream } from "./utils/mediaProbe";
+import type { MediaInspection, MediaStream } from "./utils/mediaProbe";
+import { checkMedia, scanMedia, type Finding, type Report } from "./utils/mediaDoctor";
 
 export default function Command() {
   const [files, setFiles] = useState<string[] | null>(null);
 
   useEffect(() => {
     getSelectedFinderItems()
-      .then((items) => setFiles(items.map((item) => item.path)))
+      .then((items) => setFiles(Array.from(new Set(items.map((item) => item.path)))))
       .catch(() => setFiles([]));
   }, []);
 
@@ -26,7 +37,13 @@ function InspectorPicker({ onSelect }: { onSelect: (files: string[]) => void }) 
     <Form
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Inspect Media" icon={Icon.MagnifyingGlass} onSubmit={() => onSelect(files)} />
+          <Action.SubmitForm
+            title="Check Media"
+            icon={Icon.MagnifyingGlass}
+            onSubmit={() => {
+              if (files.length) onSelect(Array.from(new Set(files)));
+            }}
+          />
         </ActionPanel>
       }
     >
@@ -36,47 +53,134 @@ function InspectorPicker({ onSelect }: { onSelect: (files: string[]) => void }) 
 }
 
 function InspectionList({ files, onChooseFiles }: { files: string[]; onChooseFiles: () => void }) {
-  const [items, setItems] = useState<Map<string, MediaInspection>>(new Map());
-  const [loading, setLoading] = useState(true);
+  const [reports, setReports] = useState<Map<string, Report>>(new Map());
+  const [scans, setScans] = useState<Map<string, Finding>>(new Map());
+  const [active, setActive] = useState<string>();
+  const [details, setDetails] = useState<string>();
+  const scan = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    Promise.all(
-      files.map(async (file) => {
-        try {
-          return [file, await inspectMedia(file)] as const;
-        } catch (error) {
-          await showFailureToast(error, { title: `Could not inspect ${path.basename(file)}` });
-          return null;
-        }
-      }),
-    ).then((results) => {
-      if (cancelled) return;
-      setItems(new Map(results.filter((result): result is readonly [string, MediaInspection] => result !== null)));
-      setLoading(false);
-    });
+    const controller = new AbortController();
+    async function checkFiles() {
+      for (const file of files) {
+        if (controller.signal.aborted) break;
+        const report = await checkMedia(file, controller.signal).catch(
+          (): Report => ({
+            finding: {
+              level: "problem",
+              title: "Check interrupted",
+              advice: "The file took too long to open or FFmpeg couldn’t start. Try a local copy.",
+            },
+          }),
+        );
+        if (!controller.signal.aborted) setReports((current) => new Map(current).set(file, report));
+      }
+    }
+    void checkFiles();
     return () => {
-      cancelled = true;
+      controller.abort();
+      scan.current?.abort();
     };
-  }, [files.join("\0")]);
+  }, [files]);
+
+  async function runScan(file: string) {
+    if (scan.current) return;
+    const controller = new AbortController();
+    scan.current = controller;
+    setActive(file);
+    setDetails(undefined);
+    try {
+      const result = await scanMedia(file, controller.signal);
+      if (!controller.signal.aborted) setScans((current) => new Map(current).set(file, result));
+    } catch (error) {
+      if (!controller.signal.aborted) await showFailureToast(error, { title: "Could not finish check" });
+    } finally {
+      scan.current = null;
+      setActive(undefined);
+    }
+  }
 
   return (
-    <List isLoading={loading} isShowingDetail searchBarPlaceholder="Search inspected media">
+    <List isLoading={reports.size < files.length || !!active} isShowingDetail searchBarPlaceholder="Search files">
       {files.map((file) => {
-        const inspection = items.get(file);
+        const report = reports.get(file);
+        const info = report?.inspection;
+        const finding = report?.finding;
+        const running = active === file;
+        const result = scans.get(file);
+        const level = result?.level === "problem" ? "problem" : finding?.level;
+        const showDetails = details === file;
+        const readable = info?.streams.some((s) => s.type === "video" || s.type === "audio");
+        const quick = finding ? "## " + finding.title + "\n\n" + finding.advice : "Checking file…";
+        const summary =
+          result || running
+            ? finding?.level === "ok"
+              ? ""
+              : "## " + finding?.title + "\n\n" + finding?.advice
+            : quick;
+        const extra = running
+          ? "### Checking playback…\n\nThis can take a while. You can stop at any time."
+          : result
+            ? "### " + result.title + "\n\n" + result.advice
+            : "";
         return (
           <List.Item
             key={file}
-            icon={Icon.FilmStrip}
             title={path.basename(file)}
-            subtitle={inspection?.container ?? path.extname(file)}
-            accessories={inspection ? [{ text: formatBytes(inspection.sizeBytes) }] : []}
-            detail={inspection ? <InspectionDetail inspection={inspection} /> : undefined}
+            icon={
+              running || !finding
+                ? Icon.Clock
+                : level === "problem"
+                  ? { source: Icon.Exclamationmark2, tintColor: Color.Red }
+                  : level === "tip"
+                    ? { source: Icon.Info, tintColor: Color.Orange }
+                    : { source: Icon.CheckCircle, tintColor: Color.Green }
+            }
+            detail={
+              showDetails && info ? (
+                <InspectionDetail inspection={info} />
+              ) : (
+                <List.Item.Detail markdown={[extra, summary].filter(Boolean).join("\n\n---\n\n")} />
+              )
+            }
             actions={
               <ActionPanel>
-                <Action.Open title="Open File" target={file} />
-                <Action.ShowInFinder path={file} />
+                {running && <Action title="Stop Full Check" icon={Icon.Stop} onAction={() => scan.current?.abort()} />}
+                {readable && !active && (
+                  <Action
+                    title={result ? "Run Full Check Again" : "Run Full Check"}
+                    icon={Icon.MagnifyingGlass}
+                    onAction={() => runScan(file)}
+                  />
+                )}
+                {(report?.setup || readable) && (
+                  <Action
+                    title={report?.setup ? "Set up FFmpeg" : "Open in Convert Media"}
+                    icon={Icon.ArrowRight}
+                    onAction={async () => {
+                      try {
+                        await launchCommand({
+                          name: "convert",
+                          type: LaunchType.UserInitiated,
+                          context: { prefill: { inputs: [file] } },
+                        });
+                      } catch (error) {
+                        await showFailureToast(error, { title: "Could not open Convert Media" });
+                      }
+                    }}
+                  />
+                )}
+                {info && (
+                  <Action
+                    title={showDetails ? "Show Diagnosis" : "Show Technical Details"}
+                    icon={Icon.Info}
+                    shortcut={{ modifiers: ["cmd"], key: "i" }}
+                    onAction={() => setDetails(showDetails ? undefined : file)}
+                  />
+                )}
                 <Action title="Choose Other Files" icon={Icon.Folder} onAction={onChooseFiles} />
+                <Action.ShowInFinder path={file} />
+                {readable && <Action.Open title="Open File" target={file} />}
               </ActionPanel>
             }
           />

@@ -47,7 +47,7 @@ What it covers:
 - Resize, speed changes from 0.25× to 40×, audio extraction, and loudness normalization
 - 24/30/60 fps output and audio removal, separately and combined with speed changes
 - Silent video, multiple audio tracks, audio-only speed changes, and speed-adjusted progress
-- Burn external subtitles and remove subtitle streams
+- Burn subtitles with a libass build, or verify clear missing-filter guidance on minimal builds. Test removal on both.
 - Paths containing quotes, shell metacharacters, command substitutions, and Unicode are handled literally
 
 Set `FFMPEG_BIN=/absolute/path/to/ffmpeg` to test with a binary outside the standard Homebrew/system locations.
@@ -84,8 +84,10 @@ is the surest way to catch regressions the automated layers can't see
 - [ ] Output format dropdown only shows image + `.gif` options for animated PNGs? (no — images have image-only outputs)
 - [ ] Change JPG quality slider — preview updates, submit produces a file next to the input
 - [ ] WebP lossless variant is selectable and produces a visibly identical file
-- [ ] HEIC → JPG works on macOS (uses `sips`, falls back gracefully on Windows with a clear toast)
-- [ ] PNG with "strip metadata" enabled removes EXIF (verify with `exiftool` or similar)
+- [ ] HEIC → JPG on macOS and Windows with FFmpeg 7+ (also test a custom Windows path)
+- [ ] Test Preserve, Remove Location and Remove All on a GPS-tagged photo. Check capture date, GPS and camera tags with ExifTool.
+- [ ] Without ExifTool, Remove Location stops without replacing the original or publishing a copy.
+- [ ] Convert two files with different dates. Toggle modification date preservation independently of metadata, then repeat from a preset and queue.
 - [ ] Custom output location override (pick a different folder) writes there
 - [ ] Success toast shows the before/after size delta
 
@@ -110,10 +112,13 @@ is the surest way to catch regressions the automated layers can't see
 - [ ] Target Size accounts for trim duration
 - [ ] Cancel Conversion remains visible while conversion is running and stops FFmpeg
 
-### Inspect Media
+### Media Doctor
 
 - [ ] Opens with files selected in Finder, or presents a picker when nothing is selected
-- [ ] Shows container, duration, total bitrate, streams, and file size
+- [ ] Check a readable file, an empty file and a silent video. Confirm plain-language guidance.
+- [ ] Run Full Check on a truncated video, then cancel a long check. Originals must stay unchanged.
+- [ ] Open in Convert Media passes the selected file without starting a conversion.
+- [ ] Show Technical Details (⌘ I) displays container, duration, total bitrate, streams, and file size
 - [ ] Video details include codec, dimensions, frame rate, and pixel format
 - [ ] Audio details include codec, sample rate, channels, and bitrate
 - [ ] Embedded metadata and subtitle streams appear when present
@@ -194,11 +199,14 @@ is the surest way to catch regressions the automated layers can't see
 - [ ] `Merge these files into merged.mp4` with multiple selected files succeeds
 - [ ] Merging audio-only selection produces an audio file (no "Invalid filtergraph" error)
 - [ ] Trim + strip-metadata prompts round-trip correctly
+- [ ] Confirm the preview matches the actual output folder, format and privacy settings after applying a preset.
+- [ ] Confirm all merge inputs appear in order, including the middle file in a three-file merge.
 
 ## 5. Before shipping a release
 
 - [ ] `npm test` — green
 - [ ] `npm run test:smoke` — green
+- [ ] `node --import tsx --import ./test/register.mjs test/smoke/metadata.ts` — green with and without ExifTool
 - [ ] `npx ray build` — green (no type errors)
 - [ ] `npx ray lint` — no warnings or errors
 - [ ] Manual checklist above walked end-to-end on a real file in Raycast
