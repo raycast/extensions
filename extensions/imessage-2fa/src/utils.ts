@@ -10,10 +10,9 @@ const promptedCode = new RegExp(
   "gi"
 );
 
-// Require a city at the start of an address segment. A label like "PIN, ID 12345"
-// also ends in a state abbreviation followed by five digits.
-const cityStateZip =
-  /(?:^|[.,|·])[ \t]*(?:[A-Z][A-Za-z.'-]+[ \t]+){0,3}[A-Z][A-Za-z'-]+,\s+[A-Z]{2}\s+\d{5}(?:-\d{4})?\b/gm;
+// Only the word before the comma distinguishes "PIN, ID 12345" from "Login in Boise, ID 83702".
+const cityStateZip = /\b[A-Z][A-Za-z'-]+,\s+[A-Z]{2}\s+\d{5}(?:-\d{4})?\b/g;
+const credentialLabel = /\b(?:login|pin|code|passcode|password|otp|token),/i;
 
 /**
  * try to extract iMessage 2FA Code, empty result if not found any code
@@ -79,9 +78,7 @@ export function extractCode(original: string): string | null {
       if (/^[A-Z0-9]+$/.test(candidate) && /\d/.test(candidate)) return candidate;
     }
 
-    message = message.replace(cityStateZip, (address) =>
-      /\b(?:login|pin|code|passcode|password|otp)\b/i.test(address) ? address : " "
-    );
+    message = message.replace(cityStateZip, (address) => (credentialLabel.test(address) ? address : " "));
 
     const phoneRegex = new RegExp(
       /(?:(?:\+?1\s*(?:[.-]\s*)?)?(?:\(\s*([2-9]1[02-9]|[2-9][02-8]1|[2-9][02-8][02-9])\s*\)|([2-9]1[02-9]|[2-9][02-8]1|[2-9][02-8][02-9]))\s*(?:[.-]\s*)?)?([2-9]1[02-9]|[2-9][02-9]1|[2-9][02-9]{2})\s*(?:[.-]\s*)?([0-9]{4})(?:\s*(?:#|x\.?|ext\.?|extension)\s*(\d+))?/,
