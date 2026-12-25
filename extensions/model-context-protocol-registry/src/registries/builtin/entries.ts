@@ -9635,6 +9635,28 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "thejobsapi",
+    title: "The Jobs API",
+    description:
+      "Search employer job postings by location, title, remote status or salary availability. Read full descriptions, get application links and check job counts. Requires an API key from The Jobs API.",
+    icon: "https://thejobsapi.com/icon-192.png",
+    homepage: "https://thejobsapi.com/docs/mcp",
+    apiKeyUrl: "https://thejobsapi.com/dashboard/keys",
+    configuration: {
+      command: "npx",
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://api.thejobsapi.com/mcp",
+        "--header",
+        "Authorization:${THEJOBSAPI_AUTH_HEADER}",
+      ],
+      env: { THEJOBSAPI_AUTH_HEADER: "Bearer YOUR_THEJOBSAPI_KEY" },
+    },
+    remoteUrl: "https://api.thejobsapi.com/mcp",
+    headers: { Authorization: "Bearer YOUR_THEJOBSAPI_KEY" },
+  },
+  {
     name: "tendem",
     title: "Tendem",
     description:
