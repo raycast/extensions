@@ -1,0 +1,206 @@
+instructions: |
+  Conqueror is an SEO platform. Every lookup runs inside a Conqueror project, and the project's market (country and language) decides which search data is returned.
+  If the user names a project or a domain they own, call list-projects first and pass the matching project's id as projectId. Otherwise leave projectId empty to use their first project.
+  Most tools spend Conqueror credits, so prefer one bulk call (several seeds or keywords at once) over many single calls, and don't repeat a lookup you already have the answer to.
+  list-saved-keywords is free. Use it before researching when the user asks about keywords they already track.
+  Search volume is monthly. Keyword difficulty is 0 to 100, where higher is harder to rank for. CPC is in US dollars.
+  Present keyword lists as a table sorted by search volume, and link domains and URLs when you mention them.
+evals:
+  - input: "@conqueror find keyword ideas for project management software"
+    mocks:
+      research-keywords:
+        - seed: "project management software"
+          rows:
+            - keyword: "project management software"
+              searchVolume: 49500
+              keywordDifficulty: 78
+              cpc: 21.4
+              competition: 0.42
+              intent: "commercial"
+            - keyword: "best project management software"
+              searchVolume: 14800
+              keywordDifficulty: 64
+              cpc: 18.9
+              competition: 0.38
+              intent: "commercial"
+            - keyword: "free project management software"
+              searchVolume: 9900
+              keywordDifficulty: 55
+              cpc: 9.75
+              competition: 0.51
+              intent: "commercial"
+    expected:
+      - callsTool:
+          name: "research-keywords"
+          arguments:
+            seeds:
+              includes: "project management software"
+      - includes: "best project management software"
+  - input: "@conqueror how much organic traffic does notion.so get?"
+    mocks:
+      get-domain-overview:
+        domain: "notion.so"
+        organicTraffic: 8120000
+        organicKeywords: 1450000
+        backlinks: 32800000
+        referringDomains: 98000
+    expected:
+      - callsTool:
+          name: "get-domain-overview"
+          arguments:
+            domain: "notion.so"
+      - meetsCriteria: "Says notion.so gets about 8.1 million monthly organic visits"
+  - input: "@conqueror is my brand Linear mentioned in ChatGPT compared to Jira?"
+    mocks:
+      get-ai-search-visibility:
+        query: "Linear"
+        detectedTargetType: "keyword"
+        resolvedTarget: "linear"
+        hasData: true
+        totalMentions: 1840
+        totalAiSearchVolume: 52000
+        perPlatform:
+          - platform: "chat_gpt"
+            status: "ok"
+            mentions: 1210
+            aiSearchVolume: 34000
+          - platform: "google"
+            status: "ok"
+            mentions: 630
+            aiSearchVolume: 18000
+        shareOfVoice:
+          platforms: ["chat_gpt", "google"]
+          entries:
+            - label: "Linear"
+              isTarget: true
+              mentions: 1840
+              sharePct: 38.5
+            - label: "Jira"
+              isTarget: false
+              mentions: 2940
+              sharePct: 61.5
+    expected:
+      - callsTool:
+          name: "get-ai-search-visibility"
+          arguments:
+            query: "Linear"
+            competitors:
+              includes: "Jira"
+      - meetsCriteria: "Says Jira has a larger share of voice than Linear"
+  - input: "@conqueror show the keywords I saved"
+    mocks:
+      list-saved-keywords:
+        totalCount: 2
+        rows:
+          - keyword: "seo audit tool"
+            searchVolume: 2900
+            keywordDifficulty: 41
+            cpc: 12.3
+            tags: [{ name: "audit" }]
+          - keyword: "keyword research tool"
+            searchVolume: 18100
+            keywordDifficulty: 72
+            cpc: 8.1
+            tags: []
+        tags: [{ name: "audit" }]
+    expected:
+      - callsTool: "list-saved-keywords"
+      - not:
+          callsTool: "research-keywords"
+      - includes: "keyword research tool"
+  - input: "@conqueror what's the search volume and difficulty of \"crm software\" and \"best crm\"?"
+    mocks:
+      get-keyword-metrics:
+        - keyword: "crm software"
+          searchVolume: 33100
+          keywordDifficulty: 81
+          cpc: 32.5
+          competition: 0.29
+          intent: "commercial"
+        - keyword: "best crm"
+          searchVolume: 14800
+          keywordDifficulty: 69
+          cpc: 28.1
+          competition: 0.33
+          intent: "commercial"
+    expected:
+      - callsTool:
+          name: "get-keyword-metrics"
+          arguments:
+            keywords:
+              includes: "crm software"
+      - includes: "33"
+  - input: "@conqueror who ranks on Google for \"trail running shoes\"?"
+    mocks:
+      get-serp-results:
+        - keyword: "trail running shoes"
+          ok: true
+          items:
+            - type: "organic"
+              rank: 1
+              title: "The Best Trail Running Shoes"
+              url: "https://www.runnersworld.com/gear/best-trail-running-shoes"
+              domain: "www.runnersworld.com"
+              description: "Tested picks for every terrain."
+    expected:
+      - callsTool: "get-serp-results"
+      - includes: "runnersworld"
+  - input: "@conqueror which keywords does ahrefs.com rank for?"
+    mocks:
+      get-ranked-keywords:
+        totalCount: 38632
+        keywords:
+          - keyword: "ai humanizer"
+            rank: 62
+            volume: 823000
+            cpc: 2.62
+            url: "https://ahrefs.com/writing-tools/ai-humanizer"
+    expected:
+      - callsTool:
+          name: "get-ranked-keywords"
+          arguments:
+            target:
+              includes: "ahrefs.com"
+      - includes: "ai humanizer"
+  - input: "@conqueror how many backlinks does ahrefs.com have?"
+    mocks:
+      get-backlinks-overview:
+        summary:
+          backlinks: 8262572
+          referringDomains: 112155
+          referringPages: 7299616
+          rank: 83
+        referringDomains:
+          - domain: "saashub.com"
+            backlinks: 64662
+            referringPages: 64661
+            rank: 10
+    expected:
+      - callsTool: "get-backlinks-overview"
+      - meetsCriteria: "Says ahrefs.com has about 8.3 million backlinks from about 112 thousand referring domains"
+  - input: "@conqueror save \"waterproof hiking boots\" to my Outdoor Gear project"
+    mocks:
+      list-projects:
+        - id: "proj-blog"
+          name: "Blog"
+          domain: "myblog.com"
+          locationCode: 2840
+          languageCode: "en"
+          url: "https://winwith.conquerorapp.com/p/proj-blog"
+        - id: "proj-outdoor"
+          name: "Outdoor Gear"
+          domain: "outdoorgear.com"
+          locationCode: 2840
+          languageCode: "en"
+          url: "https://winwith.conquerorapp.com/p/proj-outdoor"
+      save-keywords:
+        savedCount: 1
+        keywords: ["waterproof hiking boots"]
+    expected:
+      - callsTool: "list-projects"
+      - callsTool:
+          name: "save-keywords"
+          arguments:
+            projectId: "proj-outdoor"
+            keywords:
+              includes: "waterproof hiking boots"
