@@ -62,11 +62,13 @@ export default function AskCoach() {
     busy.current = true;
     const toast = await showToast({ style: Toast.Style.Animated, title: "Applying changes" });
     try {
-      await mutate(call("apply_coach", { id: m.id }), {
+      const said = await mutate(call("apply_coach", { id: m.id }), {
         optimisticUpdate: (d) => (d ?? []).map((x) => (x.id === m.id ? { ...x, applied: true } : x)),
       });
-      toast.style = Toast.Style.Success;
-      toast.title = "Changes applied";
+      const failed = said.match(/^Failed: (.+)$/m)?.[1];
+      toast.style = failed ? Toast.Style.Failure : Toast.Style.Success;
+      toast.title = failed ? "Some changes couldn't be made" : "Changes applied";
+      toast.message = failed;
     } catch (e) {
       await showFailureToast(e, { title: "Couldn't apply the changes" });
     } finally {
@@ -97,7 +99,7 @@ export default function AskCoach() {
   );
   const changes = (m: Message) =>
     m.actions.length
-      ? `\n\n---\n\n**${m.applied ? "Applied" : "Suggested changes"}**\n\n${m.actions.map((a) => `- ${a}`).join("\n")}`
+      ? `\n\n---\n\n**${m.applied ? "Applied" : "Suggested changes"}**\n\n${m.actions.map((a) => `- ${a}`).join("\n")}${m.failed ? `\n\n**Couldn't do:** ${m.failed}` : ""}`
       : "";
 
   return (

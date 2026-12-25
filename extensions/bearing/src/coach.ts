@@ -10,6 +10,8 @@ export type Message = {
   /** What the coach offers to change, one line each. */
   actions: string[];
   applied: boolean;
+  /** What couldn't be done when the changes were applied. */
+  failed?: string;
 };
 
 /** Sends a message, asks for today's brief, or (with neither) reads the recent chat. */
