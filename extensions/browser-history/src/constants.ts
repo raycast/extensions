@@ -23,6 +23,8 @@ export const defaultProfilePathChatGPTAtlas = [
   "History",
 ];
 
+export const defaultProfilePathZen = ["Application Support", "zen"];
+
 const DownloadTextChrome = `
   # 🚨Error: Google Chrome browser is not installed
   ## This extension depends on Google Chrome browser. You must install it to continue.
@@ -153,6 +155,15 @@ const DownloadTextChatGPTAtlas = `
   [Click here](https://chatgpt.com/atlas) if you want to download manually.
 `;
 
+const DownloadTextZen = `
+  # 🚨Error: Zen browser is not installed
+  ## This extension depends on Zen browser. You must install it to continue.
+
+  If you have [Homebrew](https://brew.sh/) installed then press ⏎ (Enter Key) to install Zen browser.
+
+  [Click here](https://zen-browser.app/download/) if you want to download manually.
+`;
+
 export const DOWNLOAD_TEXT = {
   [SupportedBrowsers.Chrome]: DownloadTextChrome,
   [SupportedBrowsers.Firefox]: DownloadTextFirefox,
@@ -169,6 +180,7 @@ export const DOWNLOAD_TEXT = {
   [SupportedBrowsers.Helium]: DownloadTextHelium,
   [SupportedBrowsers.Comet]: DownloadTextComet,
   [SupportedBrowsers.ChatGPTAtlas]: DownloadTextChatGPTAtlas,
+  [SupportedBrowsers.Zen]: DownloadTextZen,
 };
 
 export const INSTALL_COMMAND = {
@@ -187,6 +199,7 @@ export const INSTALL_COMMAND = {
   [SupportedBrowsers.Helium]: undefined,
   [SupportedBrowsers.Comet]: undefined,
   [SupportedBrowsers.ChatGPTAtlas]: undefined,
+  [SupportedBrowsers.Zen]: "brew install --cask zen",
 };
 
 export const UnknownErrorText = `

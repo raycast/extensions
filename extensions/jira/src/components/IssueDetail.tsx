@@ -76,9 +76,8 @@ export default function IssueDetail({ initialIssue, issueKey }: IssueDetailProps
           return `src="${uri}"`;
         }
       });
-      issue.renderedFields.description = resolvedDescription;
-
-      return issue;
+      // Keep the original image URLs for actions that copy the issue as Markdown.
+      return { ...issue, displayDescription: resolvedDescription };
     },
     [issueKey],
     { initialData: initialIssue },
@@ -98,7 +97,10 @@ export default function IssueDetail({ initialIssue, issueKey }: IssueDetailProps
       return "";
     }
     let markdown = `# ${issue.fields.summary} \n\n`;
-    const description = issue.renderedFields?.description;
+    const description =
+      "displayDescription" in issue && typeof issue.displayDescription === "string"
+        ? issue.displayDescription
+        : issue.renderedFields?.description;
 
     if (description) {
       markdown += `\n\n${getMarkdownFromHtml(description)}`;

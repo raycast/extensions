@@ -18,33 +18,53 @@
       "title": "Search Documentation",
       "subtitle": "Raycast API",
       "description": "Search Raycast's documentation quickly, copy the URL, or open it in your browser",
-      "mode": "view"
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "search",
+          "placeholder": "Search",
+          "type": "text",
+          "required": false
+        }
+      ]
     }
   ],
   "tools": [
     {
       "name": "get-links",
       "title": "Get Links",
-      "description": "Get links from the documentation"
+      "description": "List every page of the Raycast developer documentation, with its title, section and URLs"
     },
     {
       "name": "get-link-content",
       "title": "Get Link Content",
-      "description": "Get link content from the documentation"
+      "description": "Read one documentation page as Markdown, using a URL from Get Links"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "verboseLogging",
+      "title": "Debug Logging",
+      "label": "Enable extra diagnostics in the console",
+      "description": "Show detailed logs in the console for debugging.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
     }
   ],
   "dependencies": {
-    "@raycast/api": "2.3.0",
-    "@raycast/utils": "^2.3.1"
+    "@chrismessina/raycast-logger": "^2.0.0",
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@ianvs/prettier-plugin-sort-imports": "^4.7.1",
     "@raycast/eslint-config": "^2.2.0",
-    "@types/node": "22.20.3",
+    "@types/node": "26.6.5",
     "@types/react": "19.3.0",
-    "eslint": "^10.10.0",
-    "prettier": "^3.9.7",
-    "typescript": "^5.9.3"
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3"
   },
   "scripts": {
     "build": "ray build",

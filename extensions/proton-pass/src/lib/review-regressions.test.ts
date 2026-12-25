@@ -10,6 +10,7 @@ import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import * as refresh from "./refresh";
 import * as itemCounts from "./item-counts";
+import * as download from "./download";
 import * as vaultSharing from "./vault-sharing";
 import * as format from "./format";
 import * as shortcuts from "./shortcuts";
@@ -87,6 +88,8 @@ function loadView(
       if (name === "./core/session-lock") return sessionLock;
       if (name === "./lock-delay") return lockDelay;
       if (name === "./types") return types;
+      if (name === "./download") return download;
+      if (name === "node:fs/promises") return afs;
       if (name === "./sort" || name === "./lib/sort") return sort;
       if (name === "./vault-dropdown" || name === "./lib/vault-dropdown") return vaultDropdown;
       if (name === "./lib/item-counts") return itemCounts;
@@ -180,11 +183,14 @@ function itemActions(
     // By default the item's details are already loaded.
     store,
     onLoggedOut,
+    download: downloadFile,
   }: {
     canFillFrontmostApp?: boolean;
     isInList?: boolean;
     store?: { peek: () => ItemDetail | undefined; load?: () => Promise<ItemDetail> };
     onLoggedOut?: () => void;
+    /** By default a download succeeds, into /Downloads. */
+    download?: () => Promise<string>;
   } = {},
 ) {
   const events: string[] = [];
@@ -199,6 +205,8 @@ function itemActions(
     primaryAction?: { title: string; onAction: () => void };
   }[] = [];
   const pushed: unknown[] = [];
+  const downloads: string[][] = [];
+  const shownInFinder: string[] = [];
   const pop = () => events.push("pop");
   const { ItemActions } = loadView("item-actions.tsx", {
     react: { memo: (component: Component) => component },
@@ -239,6 +247,17 @@ function itemActions(
       showHUD: async (title: string) => {
         huds.push(title);
         events.push("hud");
+      },
+      showInFinder: async (path: string) => {
+        shownInFinder.push(path);
+        events.push("finder");
+      },
+    },
+    "./pass-cli": {
+      downloadAttachment: async (shareId: string, itemId: string, attachment: { id: string; name: string }) => {
+        events.push("download");
+        downloads.push([shareId, itemId, attachment.id]);
+        return downloadFile ? downloadFile() : `/Downloads/${attachment.name}`;
       },
     },
     "./utils": { TOTP_ICON: "totp" },
@@ -281,7 +300,19 @@ function itemActions(
         }
       : undefined,
   });
-  return { entries: actions(panel), panel, events, fills, contents, concealed, huds, toasts, pushed };
+  return {
+    entries: actions(panel),
+    panel,
+    events,
+    fills,
+    contents,
+    concealed,
+    huds,
+    toasts,
+    pushed,
+    downloads,
+    shownInFinder,
+  };
 }
 
 /** The titles of the actions in each section of an item's menu, as Raycast shows them. */
@@ -645,6 +676,132 @@ test("copying closes Raycast with a HUD like Raycast's own Copy actions, and kee
   }
   assert.deepEqual(all.huds, ["Username Copied", "Email Copied", "Title Copied", "URL Copied", "Debug Info Copied"]);
   assert.deepEqual(all.toasts, []);
+});
+
+const attachments = [
+  { id: "attachment-1", name: "passport.pdf", size: 1_258_291 },
+  { id: "attachment-2", name: "contract.pdf" },
+];
+
+test("each attachment has a Download action, in a section of its own, once the item's details are loaded", () => {
+  const detail = { ...item, attachments };
+  const menu = itemMenu(undefined, item, detail);
+  assert.deepEqual(menu.find((section) => section.title === "Attachments")?.actions, [
+    "Download passport.pdf",
+    "Download contract.pdf",
+  ]);
+  // After the item's own fields and websites, before the list's actions.
+  const sections = menu.map((section) => section.title ?? section.actions[0]);
+  assert.ok(sections.indexOf("Attachments") < sections.indexOf("Hide Details"));
+  // The item's own view has them too.
+  assert.ok(itemMenu(undefined, item, detail, { isInList: false }).some((section) => section.title === "Attachments"));
+  // Which files an item has is only known with its details, like its custom fields.
+  const listed = { ...item, hasAttachments: true };
+  for (const loaded of [{ ...listed, attachments: [] }, { ...listed }, undefined]) {
+    assert.equal(
+      itemMenu(undefined, listed, loaded, { store: { peek: () => undefined } }).some(
+        (section) => section.title === "Attachments",
+      ),
+      false,
+    );
+  }
+});
+
+test("Download saves the attachment and shows the file in the Finder, without opening it", async () => {
+  const { entries, events, toasts, downloads, shownInFinder, huds } = itemActions(undefined, item, {
+    ...item,
+    attachments,
+  });
+  await (entries.find((entry) => entry.title === "Download contract.pdf")?.onAction as () => Promise<void>)();
+  assert.deepEqual(downloads, [["vault", "login", "attachment-2"]]);
+  assert.deepEqual(shownInFinder, ["/Downloads/contract.pdf"]);
+  assert.deepEqual(events, ["toast", "download", "use", "toast", "finder"]);
+  assert.deepEqual(
+    toasts.map((toast) => `${toast.style}: ${toast.title}`),
+    ["animated: Downloading contract.pdf…", "success: Downloaded contract.pdf"],
+  );
+  assert.deepEqual(huds, []);
+});
+
+test("a download that fails says why and shows nothing in the Finder, and a locked session offers to unlock it", async () => {
+  const detail = { ...item, attachments };
+  const run = (fixture: ReturnType<typeof itemActions>) =>
+    (fixture.entries.find((entry) => entry.title === "Download passport.pdf")?.onAction as () => Promise<void>)();
+  const failing = itemActions(undefined, item, detail, {
+    download: async () => {
+      throw new Error("Offline");
+    },
+  });
+  await run(failing);
+  assert.deepEqual(failing.shownInFinder, []);
+  assert.deepEqual(failing.events, ["toast", "download", "toast"]);
+  assert.deepEqual(
+    failing.toasts.map((toast) => `${toast.style}: ${toast.title}`),
+    ["animated: Downloading passport.pdf…", "failure: Failed to Download passport.pdf"],
+  );
+  assert.equal(failing.toasts[1].message, "Offline");
+
+  const locked = itemActions(undefined, item, detail, {
+    download: async () => {
+      throw new PassCliError("Your pass-cli session is locked.", "session_locked");
+    },
+  });
+  await run(locked);
+  assert.deepEqual(locked.shownInFinder, []);
+  assert.equal(locked.toasts[1].title, "Session Locked");
+  assert.equal(locked.toasts[1].primaryAction?.title, "Unlock Session");
+});
+
+test("the debug info counts an item's attachments and never names them", async () => {
+  const { entries, contents } = itemActions(undefined, { ...item, hasAttachments: true }, { ...item, attachments });
+  await (entries.find((entry) => entry.title === "Copy Item Debug Info")?.onAction as () => Promise<void>)();
+  const info = JSON.parse(contents[0]) as { hasAttachments?: boolean; attachmentsCount?: number };
+  assert.equal(info.hasAttachments, true);
+  assert.equal(info.attachmentsCount, 2);
+  assert.equal(/passport|contract/.test(contents[0]), false);
+});
+
+test("the details show each attachment as a label that does nothing when clicked, unlike a website's", () => {
+  type Typed = { type: unknown; props: Record<string, unknown> };
+  const TagList = Object.assign(function TagList() {}, { Item: function TagListItem() {} });
+  const Metadata = Object.assign(function Metadata() {}, {
+    Label: function Label() {},
+    Separator: function Separator() {},
+    TagList,
+  });
+  const opened: string[] = [];
+  const { renderItemMetadata } = loadView("item-detail-panel.tsx", {
+    react: { memo: (component: Component) => component },
+    "react/jsx-runtime": typedJsx,
+    "@raycast/api": {
+      Color: { SecondaryText: "secondary" },
+      Detail: { Metadata },
+      Icon: {},
+      List: { Item: { Detail: { Metadata } } },
+      open: (url: string) => opened.push(url),
+    },
+    "./item-panel": { getPanelRows },
+    "./row-icons": { rowIcon: () => undefined },
+    "./use-totp-code": { useTotpCode: () => ({}) },
+    "./utils": { formatTotpCode: (code: string) => code, getItemIcon: () => "", totpProgressIcon: () => "" },
+  }) as unknown as { renderItemMetadata: (metadata: unknown, item: Item, rows: unknown) => Typed };
+  const login: Item = { ...item, urls: ["https://example.com"] };
+  const rows = getPanelRows({ item: login, detail: { ...login, attachments }, isLoading: false });
+  const children = [renderItemMetadata(Metadata, login, rows).props.children].flat(Infinity) as Typed[];
+  const tags = (title: string) => {
+    const row = children.find((child) => child?.type === TagList && child.props.title === title);
+    return [row?.props.children].flat(Infinity) as Typed[];
+  };
+  assert.deepEqual(
+    tags("Attachments").map((tag) => [tag.props.text, tag.props.color, typeof tag.props.onAction]),
+    [
+      ["passport.pdf · 1.2 MB", "secondary", "undefined"],
+      ["contract.pdf", "secondary", "undefined"],
+    ],
+  );
+  // A website's label opens it.
+  (tags("Website")[0].props.onAction as () => void)();
+  assert.deepEqual(opened, ["https://example.com"]);
 });
 
 test("the Primary Action choices that copy close Raycast with a HUD too, Windows' paste fallbacks included", async () => {
@@ -1030,6 +1187,59 @@ test("item-list authentication failures clear saved session metadata on both lis
   await assert.rejects(api.listItems("vault", [vault]), /Session ended/);
   await assert.rejects(api.listVaultsAndItems(), /Session ended/);
   assert.equal(clears, 2);
+});
+
+function passCliDownloading(isDevelopment: boolean) {
+  const calls: string[][] = [];
+  const written: string[][] = [];
+  const api = loadView("pass-cli.ts", {
+    "@raycast/api": { environment: { isDevelopment, supportPath: "/fixture" }, getPreferenceValues: () => ({}) },
+    "node:os": { homedir: () => "/fixture" },
+    "node:path": { delimiter: ":", join: (...parts: string[]) => parts.join("/") },
+    "node:fs/promises": {
+      writeFile: async (path: string, text: string) => {
+        written.push([path, text]);
+      },
+    },
+    "./cache": { clearCache: async () => undefined },
+    "./cli": { ensureCli: async () => "/fixture-cli" },
+    "./core/adapter": {
+      createPassCliAdapter: () => ({
+        downloadAttachment: async (...args: string[]) => {
+          calls.push(args);
+        },
+      }),
+    },
+    "./core/login": { isDetachedLoginRunning: async () => false },
+    // The file's place and name are tested on their own: here the name asked for is free.
+    "./download": {
+      saveDownload: async (folder: string, name: string, write: (path: string) => Promise<void>) => {
+        await write(`${folder}/${name}`);
+        return `${folder}/${name}`;
+      },
+    },
+    "./mock-data": { MOCK_ATTACHMENT_TEXT: "Demo attachment" },
+    "./types": { PassCliError },
+  }) as unknown as {
+    downloadAttachment: (shareId: string, itemId: string, attachment: { id: string; name: string }) => Promise<string>;
+  };
+  return { api, calls, written };
+}
+
+test("an attachment is downloaded by pass-cli into the Downloads folder, under its own name", async () => {
+  const { api, calls, written } = passCliDownloading(false);
+  const path = await api.downloadAttachment("vault", "login", { id: "attachment-1", name: "passport.pdf" });
+  assert.equal(path, "/fixture/Downloads/passport.pdf");
+  assert.deepEqual(calls, [["vault", "login", "attachment-1", "/fixture/Downloads/passport.pdf"]]);
+  assert.deepEqual(written, []);
+});
+
+test("with the development data, a download writes a stand-in file and runs no pass-cli", async () => {
+  const { api, calls, written } = passCliDownloading(true);
+  const path = await api.downloadAttachment("vault", "login", { id: "attachment-1", name: "notes.txt" });
+  assert.equal(path, "/fixture/Downloads/notes.txt");
+  assert.deepEqual(calls, []);
+  assert.deepEqual(written, [["/fixture/Downloads/notes.txt", "Demo attachment"]]);
 });
 
 function passCliWithAdapter(adapter: Record<string, unknown>) {
@@ -1766,6 +1976,16 @@ test("details follow the selection Raycast reports, which is only set when the l
   select(changedVault, null);
   render([anotherVault]);
   assert.equal(state.requested, undefined);
+});
+
+test("an item with attachments shows a paperclip in the list, between its note and its TOTP code", () => {
+  const { render } = loadItemList();
+  const full = { ...item, itemId: "full", hasNote: true, hasTotp: true, hasAttachments: true };
+  const rows = actions(render([full, item])).filter((entry) => entry.accessories);
+  assert.deepEqual(
+    rows.map((row) => (JSON.parse(JSON.stringify(row.accessories)) as { tooltip?: string }[]).map((a) => a.tooltip)),
+    [["Has a note", "Has attachments", "Has a TOTP code"], []],
+  );
 });
 
 test("a suggestion showing up after the list appeared doesn't move the cursor", () => {

@@ -1,5 +1,21 @@
 # Google Books Changelog
 
+## [Recent Searches, Find More + Clearer Errors] - 2026-12-24
+
+- Require a free Google Books API key, since Google now rejects most searches without one, with setup steps beside the key field
+- Explain why a search failed, such as a rejected key or a used-up quota
+- Load more books as you scroll, instead of stopping at 20
+- Find more books by the same author, publisher or category from any book's actions
+- Pick up a recent search when you open Search Books, and remove one or clear them all
+- Type a query as an argument before opening Search Books
+- Show what's being searched while results load, and say so when nothing is found
+- Clear the search to clear the results too, without leaving your current view
+- Start each new search with every category showing
+- Show or hide the sidebar with ⌘⇧D
+- Copy a cover's URL with ⌘⇧U, since ⌘⇧C also copied the cover itself
+- Keep an earlier download when you save the same cover again, and copy the new file's path
+- Add a Debug Logging preference
+
 ## [Detail Sidebar, Grid Views & Code Reorg] - 2026-02-20
 
 - feat: toggleable detail sidebar in List view showing book metadata
