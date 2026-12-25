@@ -34,7 +34,8 @@
       "description": "Where to look for a file by its name, separated by semicolons. Earlier folders win.",
       "type": "textfield",
       "default": "Desktop; Documents; Downloads; iCloud Drive",
-      "required": false
+      "required": false,
+      "placeholder": "Desktop; Documents; Downloads; iCloud Drive"
     },
     {
       "name": "search",
@@ -42,15 +43,17 @@
       "description": "The highlighted text goes on the end of this address.",
       "type": "textfield",
       "default": "https://www.google.com/search?q=",
-      "required": false
+      "required": false,
+      "placeholder": "https://www.google.com/search?q="
     },
     {
       "name": "currency",
       "title": "Currency",
-      "description": "Prices are converted into this currency. Leave it empty to use your region's.",
+      "description": "Prices are converted into this currency. Prices already in it are converted into dollars or euros.",
       "type": "textfield",
       "placeholder": "EUR",
-      "required": false
+      "required": false,
+      "default": "USD"
     }
   ],
   "scripts": {

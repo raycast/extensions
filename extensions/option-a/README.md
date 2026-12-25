@@ -19,8 +19,8 @@ Give the command a shortcut in Raycast Settings > Extensions > Option A. It is m
 
 The folders searched for a file name, the search engine and your currency are in the same place.
 
-## The Program Behind It
-
-The first run downloads a 1 MB program from the [Option A release on GitHub](https://github.com/Anneo22/option-a/releases) and checks its SHA-256 before using it. It is open source and notarized by Apple.
+## Privacy
 
 Nothing you highlight is sent anywhere, apart from the web search. For a price, the extension asks [Frankfurter](https://frankfurter.dev) for the exchange rate between two currency codes, never sending the amount.
+
+Option A is also a [standalone Mac app](https://github.com/Anneo22/option-a).
