@@ -1,6 +1,6 @@
 # Unicode Symbols
 
-## [Whitespace and Custom Keywords] - {PR_MERGE_DATE}
+## [Whitespace and Custom Keywords] - 2026-12-25
 
 - Find spaces and non-breaking spaces by pasting them into search.
 - Use Edit Search Keywords to add or remove personal search terms for any symbol.
