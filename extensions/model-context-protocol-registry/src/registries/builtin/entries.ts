@@ -8146,13 +8146,14 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "sendpike",
     title: "SendPike",
     description:
-      "Send transactional email, find out why a message did not arrive, check delivery and domain DNS, and set up projects and domains. Read-only until a workspace owner or admin allows more.",
+      "Send the transactional email of your apps, such as sign-in codes, password resets and receipts, and set up projects and sending domains. Read-only until a workspace owner or admin allows more.",
     icon: "https://sendpike.com/icon-512.png",
     homepage: "https://sendpike.com/docs/mcp/",
     configuration: {
       command: "npx",
       args: ["-y", "mcp-remote", "https://mcp.sendpike.com"],
     },
+    remoteUrl: "https://mcp.sendpike.com",
   },
   {
     name: "sentry",

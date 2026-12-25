@@ -2,7 +2,7 @@
 
 ## [Add SendPike MCP Server] - {PR_MERGE_DATE}
 
-- Add SendPike to the official registry: send transactional email, find out why a message did not arrive, check delivery and domain DNS, and set up projects and domains. Hosted Streamable HTTP server at https://mcp.sendpike.com with OAuth 2.1 sign-in (PKCE and dynamic client registration), connected through `mcp-remote`.
+- Add SendPike to the official registry: send the transactional email of your apps, such as sign-in codes, password resets and receipts, and set up projects and sending domains. Hosted Streamable HTTP server at https://mcp.sendpike.com with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
 ## [Add Pochi MCP Server] - 2026-12-24
 
