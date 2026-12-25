@@ -15,7 +15,8 @@ import {
 import { showFailureToast } from "@raycast/utils";
 import { readFile } from "fs/promises";
 import { useMemo, useRef, useState } from "react";
-import { Change, loadReplacements, notifySystem, Replacement, saveReplacements } from "./replacements";
+import { refreshAfterSave } from "./refresh-after-save";
+import { Change, loadReplacements, Replacement, saveReplacements } from "./replacements";
 import { parseSnippets, Snippet } from "./snippets";
 
 export default function ImportSnippets() {
@@ -118,12 +119,10 @@ function SelectSnippets({ snippets }: { snippets: Candidate[] }) {
     push(<ReviewChanges items={chosen} />);
   }
 
-  // Raycast assigns Command-Return to the second action, even when nothing is selected.
   const reviewAction = (
     <Action
       title={selected.size ? `Review Changes (${selected.size})` : "Review Changes"}
       icon={Icon.Eye}
-      shortcut={{ modifiers: ["cmd"], key: "return" }}
       onAction={review}
     />
   );
@@ -146,6 +145,7 @@ function SelectSnippets({ snippets }: { snippets: Candidate[] }) {
         {selected.size > 0 && (
           <Action
             title="Clear Selection"
+            icon={Icon.XMarkCircle}
             shortcut={{ modifiers: ["cmd", "shift"], key: "d" }}
             onAction={() => setSelected(new Set())}
           />
@@ -192,7 +192,7 @@ function SelectSnippets({ snippets }: { snippets: Candidate[] }) {
         title="No Matching Snippets"
         actions={
           <ActionPanel>
-            <Action title="Clear Search" onAction={() => setQuery("")} />
+            <Action title="Clear Search" icon={Icon.XMarkCircle} onAction={() => setQuery("")} />
             {selected.size > 0 && reviewAction}
           </ActionPanel>
         }
@@ -252,6 +252,7 @@ function ReviewChanges({ items }: { items: Change[] }) {
   const additions = items.filter((item) => !item.previous);
   const updates = items.filter((item) => item.previous);
   const [included, setIncluded] = useState(() => new Set(additions.map((item) => item.phrase)));
+  const [showDetails, setShowDetails] = useState(true);
   const applying = useRef(false);
   const changes = items.filter((item) => included.has(item.phrase));
   const overwriteCount = changes.filter((item) => item.previous).length;
@@ -279,25 +280,7 @@ function ReviewChanges({ items }: { items: Change[] }) {
       showFailureToast(error, { title: "Could Not Apply Changes" });
       return;
     }
-    let refreshed = true;
-    try {
-      notifySystem();
-    } catch {
-      refreshed = false;
-    }
-    await showToast(
-      refreshed
-        ? {
-            style: Toast.Style.Success,
-            title: "Text Replacements Saved",
-            message: `${addCount} added, ${overwriteCount} updated`,
-          }
-        : {
-            style: Toast.Style.Failure,
-            title: "Changes Saved, but macOS Did Not Refresh",
-            message: "Check Text Replacements in System Settings.",
-          },
-    );
+    await refreshAfterSave("Text Replacements Saved", `${addCount} added, ${overwriteCount} updated`);
     await popToRoot();
   }
 
@@ -318,14 +301,26 @@ function ReviewChanges({ items }: { items: Change[] }) {
         }
         actions={
           <ActionPanel>
-            <Action title={action} onAction={() => setIncluded((prev) => toggle(prev, phrase))} />
+            <Action
+              title={action}
+              icon={included.has(phrase) ? Icon.MinusCircle : Icon.CheckCircle}
+              onAction={() => setIncluded((prev) => toggle(prev, phrase))}
+            />
+            <Action
+              title={showDetails ? "Hide Details" : "Show Details"}
+              icon={showDetails ? Icon.EyeDisabled : Icon.Eye}
+              onAction={() => setShowDetails((visible) => !visible)}
+            />
             {changes.length > 0 && (
-              <Action
-                title={`Apply Changes (${changes.length})`}
-                icon={Icon.CheckCircle}
-                shortcut={{ modifiers: ["cmd"], key: "return" }}
-                onAction={apply}
-              />
+              <ActionPanel.Section>
+                <Action
+                  title={`Apply Changes (${changes.length})`}
+                  icon={overwriteCount ? Icon.Warning : Icon.CheckCircle}
+                  style={overwriteCount ? Action.Style.Destructive : Action.Style.Regular}
+                  shortcut={{ modifiers: ["cmd", "shift"], key: "return" }}
+                  onAction={apply}
+                />
+              </ActionPanel.Section>
             )}
           </ActionPanel>
         }
@@ -335,9 +330,9 @@ function ReviewChanges({ items }: { items: Change[] }) {
 
   return (
     <List
-      isShowingDetail
+      isShowingDetail={showDetails}
       navigationTitle={`Review Changes · ${addCount} New · ${overwriteCount} Updates`}
-      searchBarPlaceholder="Search selected shortcuts…"
+      searchBarPlaceholder="Search selected shortcuts…  ⇧⌘Return to apply changes"
     >
       <List.Section title="New Shortcuts" subtitle={String(additions.length)}>
         {additions.map(row)}

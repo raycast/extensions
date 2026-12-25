@@ -1,3 +1,4 @@
+import { runAppleScript } from "@raycast/utils";
 import { execFileSync } from "child_process";
 import { homedir } from "os";
 import { join } from "path";
@@ -23,6 +24,8 @@ function sqlJson(value: Replacement | Change[]) {
 }
 
 export function loadReplacements(): Replacement[] {
+  // Raycast's SQL helpers can fall back to a copy without the WAL. Both review and
+  // preference refresh need the live database, including recently committed rows.
   const output = execFileSync(
     "/usr/bin/sqlite3",
     [
@@ -40,7 +43,8 @@ export function loadReplacements(): Replacement[] {
 
 export function saveReplacements(changes: Change[]) {
   if (!changes.length) return;
-  // SQLite reads the entire batch from stdin. No snippet contents go into process arguments.
+  // The SQL helpers open databases read-only. This transaction needs a writable
+  // connection and stdin so large batches stay out of process arguments.
   const input = sqlJson(changes);
   // Core Data counts seconds from January 1, 2001.
   const timestamp = Date.now() / 1000 - 978307200;
@@ -114,23 +118,21 @@ export function deleteReplacement(item: Replacement): void {
   if (count.trim() !== "1") throw new Error("The replacement has changed. Check the latest text and try again.");
 }
 
-export function notifySystem(): void {
+export async function notifySystem(): Promise<void> {
   const items = loadReplacements().map(({ phrase, replacement }) => ({ replace: phrase, with: replacement }));
-  // A single preference write leaves unrelated global settings untouched.
+  // runAppleScript sends its script through stdin. Only base64 characters enter
+  // the string literal, and the replacement list never appears in argv.
+  const encoded = Buffer.from(JSON.stringify(items), "utf8").toString("base64");
   const script = `
     ObjC.import("CoreFoundation");
-    const data = $.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;
+    const data = $.NSData.alloc.initWithBase64EncodedStringOptions("${encoded}", 0);
     const items = $.NSJSONSerialization.JSONObjectWithDataOptionsError(data, 0, null);
     if (!items) throw Error("Invalid replacements");
     const app = $.kCFPreferencesAnyApplication, user = $.kCFPreferencesCurrentUser, host = $.kCFPreferencesAnyHost;
     $.CFPreferencesSetValue($("NSUserReplacementItems"), items, app, user, host);
     if (!$.CFPreferencesSynchronize(app, user, host)) throw Error("Could not refresh preferences");
   `;
-  execFileSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], {
-    input: JSON.stringify(items),
-    timeout: 5000,
-    stdio: "pipe",
-  });
+  await runAppleScript(script, { language: "JavaScript", timeout: 5000 });
   try {
     execFileSync("/usr/bin/sqlite3", [...SQLITE_ARGS, WRITE_URI, "PRAGMA wal_checkpoint(PASSIVE);"], { timeout: 3000 });
   } catch {

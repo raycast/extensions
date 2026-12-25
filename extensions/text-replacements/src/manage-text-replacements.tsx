@@ -12,31 +12,36 @@ import {
   Alert,
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { useState, useEffect } from "react";
-import { deleteReplacement, loadReplacements, notifySystem, Replacement, saveReplacements } from "./replacements";
+import { useState, useEffect, useRef } from "react";
+import { refreshAfterSave } from "./refresh-after-save";
+import { deleteReplacement, loadReplacements, Replacement, saveReplacements } from "./replacements";
 
 // MARK: - Form
 
 function ReplacementForm({ initial, onSave }: { initial?: Replacement; onSave: () => void }) {
   const { pop } = useNavigation();
+  const saving = useRef(false);
 
   async function handleSubmit(values: { phrase: string; replacement: string }) {
+    if (saving.current) return;
     const phrase = values.phrase.trim();
     const replacement = values.replacement; // preserve intentional leading/trailing spaces
     if (!phrase) {
       await showToast({ style: Toast.Style.Failure, title: "Shortcut cannot be empty" });
       return;
     }
+    saving.current = true;
     try {
       saveReplacements([{ phrase, replacement, previous: initial }]);
-      notifySystem();
-      await showToast({ style: Toast.Style.Success, title: initial ? "Replacement updated" : "Replacement added" });
-      pop();
     } catch (error) {
+      saving.current = false;
       showFailureToast(error, { title: "Failed to save replacement" });
+      return;
     } finally {
       onSave();
     }
+    await refreshAfterSave(initial ? "Replacement updated" : "Replacement added");
+    pop();
   }
 
   return (
@@ -64,6 +69,7 @@ function ReplacementForm({ initial, onSave }: { initial?: Replacement; onSave: (
 export default function ManageTextReplacements() {
   const [replacements, setReplacements] = useState<Replacement[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const deleting = useRef(false);
 
   function refresh() {
     setIsLoading(true);
@@ -81,20 +87,23 @@ export default function ManageTextReplacements() {
   }, []);
 
   async function handleDelete(item: Replacement) {
-    const confirmed = await confirmAlert({
-      title: `Delete "${item.phrase}"?`,
-      message: "This will remove it from System Settings too.",
-      primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
-    });
-    if (!confirmed) return;
+    if (deleting.current) return;
+    deleting.current = true;
+    let confirmed = false;
     try {
+      confirmed = await confirmAlert({
+        title: `Delete "${item.phrase}"?`,
+        message: "This will remove it from System Settings too.",
+        primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
+      });
+      if (!confirmed) return;
       deleteReplacement(item);
-      notifySystem();
-      await showToast({ style: Toast.Style.Success, title: `Deleted "${item.phrase}"` });
+      await refreshAfterSave(`Deleted "${item.phrase}"`);
     } catch (error) {
       showFailureToast(error, { title: "Failed to delete replacement" });
     } finally {
-      refresh();
+      deleting.current = false;
+      if (confirmed) refresh();
     }
   }
 

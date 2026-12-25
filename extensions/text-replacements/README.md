@@ -10,8 +10,8 @@ Use **Manage Text Replacements** to search and edit the shortcuts in macOS Syste
 
 2. Run **Import Snippets to Text Replacements**, choose the file, and press Return. The extension compares the export with macOS before showing the list. Nothing starts selected.
 3. Search by name, keyword, or text. Press Return to toggle one snippet or ⇧⌘A to select all eligible matches across **New Shortcuts** and **Keyword Conflicts**. Your selections persist across searches. Press ⇧⌘D to clear them.
-4. Press ⌘Return to review only your selected shortcuts. New shortcuts are included by default. For each conflict, compare the current and proposed text and press Return if you want to overwrite the existing text.
-5. Press ⌘Return on an editable row and confirm the totals. The totals include your selections across all searches. Press Escape to go back without saving.
+4. On a selectable row, press ⌘Return to review only your selected shortcuts. New shortcuts are included by default. For each conflict, compare the current and proposed text and press Return if you want to overwrite the existing text.
+5. In review, press ⌘Return to hide or show the text comparison. Press ⇧⌘Return to apply the selected changes and confirm the totals across all searches. The action and confirmation appear in red if the batch includes overwrites. Press Escape to go back without saving.
 
 The selection list marks a keyword with **Conflict** when macOS has a different expansion. Hover over the tag to preview the current text. Selecting a conflict only brings it into review. A blue shield means macOS will keep its existing text. An orange pencil marks an approved overwrite.
 
