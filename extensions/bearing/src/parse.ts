@@ -181,9 +181,15 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
         break;
       }
     }
-    text = text.replace(/(\d\s*[ap]m|\d:\d\d|\bnoon|day|\btomorrow|\bat\s+\d{1,2})-?ish\b/gi, "$1"); // "5pm-ish", "Friday-ish"
+    text = text.replace(/(\d\s*[ap]m|\d:\d\d|\bnoon|\bat\s+(?:1[0-2]|[1-9]))ish\b/gi, "$1-ish"); // chrono can't read "5:30ish"
     const hits = chrono.parse(text, now, { forwardDate: true }).filter((r) => {
-      const after = text.slice(r.index + r.text.length);
+      let after = text.slice(r.index + r.text.length);
+      // "5pm-ish" and "due Fri-ish" are dates, "a Friday-ish sweater" isn't.
+      const rest = after.replace(/^-ish\b/i, "");
+      if (rest !== after && (r.start.isCertain("hour") || GOES_ON.test(rest.replace(DESCRIBES, "")))) {
+        (r as { text: string }).text += "-ish";
+        after = rest;
+      }
       // "Friday's post", "a Friday-themed poster"
       if (/^['’]s\b/i.test(after) || (/^-[a-z]/i.test(after) && !r.start.isCertain("hour"))) return false;
       const before = text.slice(0, r.index).trimEnd().split(/\s+/).pop() ?? "";
