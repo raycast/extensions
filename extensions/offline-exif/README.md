@@ -43,10 +43,8 @@ npm run build
 
 ## Links
 
-- [OfflinePhotos](https://offlinephotos.app): Offline face, pet, and text photo organizer for Mac
+- [OfflinePhotos](https://offlinephotos.app)
 - [Free Browser EXIF Viewer & Scrubber](https://offlinephotos.app/tools/exif-viewer/)
-- [OfflineStatements](https://offlinestatements.app): Offline bank statement PDF to Excel & QuickBooks converter for Mac
-- [OfflineCopy](https://offlinemactools.com/offlinecopy/): Free offline screen/image text copy & clipboard history for Mac
 - [Offline Mac Tools](https://offlinemactools.com)
 
 ## License
