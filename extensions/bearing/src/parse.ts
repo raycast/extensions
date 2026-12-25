@@ -49,6 +49,8 @@ const DESCRIBES =
 const HELD = "\uE000";
 // Stands in for "eod" while the dates are read.
 const EOD = "\uE001";
+// Splits "5:30ish" and "Fridayish" while the dates are read, since chrono needs the word to end there.
+const ISH = "\uE002";
 // Month and day names that are also ordinary words. They count as dates only after a word like "on" or "due".
 const VAGUE = /^(may|march|sun|sat|wed|mon|second|now|today's)$/i;
 
@@ -181,17 +183,20 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
         break;
       }
     }
-    text = text.replace(/(\d\s*[ap]m|\d:\d\d|\bnoon|\bat\s+(?:1[0-2]|[1-9]))ish\b/gi, "$1-ish"); // chrono can't read "5:30ish"
+    text = text.replace(
+      /(\d\s*[ap]m|\d:\d\d|\bnoon|\bat\s+(?:1[0-2]|[1-9])|\b(?:mon|tues|wednes|thurs|fri|satur|sun|to)day|\btomorrow)(?=ish\b)/gi,
+      `$1${ISH}`,
+    );
     const hits = chrono.parse(text, now, { forwardDate: true }).filter((r) => {
       let after = text.slice(r.index + r.text.length);
       // "5pm-ish" and "due Fri-ish" are dates, "a Friday-ish sweater" isn't.
-      const rest = after.replace(/^-ish\b/i, "");
+      const rest = after.replace(/^[-\uE002]ish\b/i, "");
       if (rest !== after && (r.start.isCertain("hour") || GOES_ON.test(rest.replace(DESCRIBES, "")))) {
-        (r as { text: string }).text += "-ish";
+        (r as { text: string }).text += after.slice(0, 4);
         after = rest;
       }
       // "Friday's post", "a Friday-themed poster"
-      if (/^['’]s\b/i.test(after) || (/^-[a-z]/i.test(after) && !r.start.isCertain("hour"))) return false;
+      if (/^['’]s\b/i.test(after) || (/^[-\uE002][a-z]/i.test(after) && !r.start.isCertain("hour"))) return false;
       const before = text.slice(0, r.index).trimEnd().split(/\s+/).pop() ?? "";
       return (
         !VAGUE.test(r.text) ||
@@ -225,6 +230,7 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
 
   const title = text
     .replace(HELD, () => held)
+    .replaceAll(ISH, "")
     .replace(/\s+/g, " ")
     .replace(/^[\s,;:–—-]+|[\s,;:–—-]+$/g, "");
   out.title = title || raw.trim();
