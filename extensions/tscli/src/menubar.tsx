@@ -5,12 +5,10 @@ import {
   Image,
   LaunchType,
   MenuBarExtra,
-  Toast,
   getPreferenceValues,
   launchCommand,
   open,
   showHUD,
-  showToast,
 } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { dataplaneSummary, getDataplane, peerForDevice } from "./api/surge";
@@ -26,7 +24,6 @@ import {
 } from "./api/tscli";
 import { deviceLabel, primaryIp, relTime, sortDevices } from "./lib/format";
 import { GUIDE_KINDS } from "./components/ErrorList";
-import { launchRecoveryCommand } from "./components/diagnosis";
 import { dataplaneBadge, isMullvad } from "./types";
 
 /** One device in a menu section — carries real online state + local path badge. */
@@ -214,11 +211,13 @@ export default function MenuBar() {
     }
   };
 
+  // HUD (not toast) for launch failures: menu bar is a background command session,
+  // where explicit item actions must report failure via showHUD (Store review rule).
   const launch = (name: string) => async () => {
     try {
       await launchCommand({ name, type: LaunchType.UserInitiated });
-    } catch (e) {
-      await showToast({ style: Toast.Style.Failure, title: "Could not open command", message: String(e) });
+    } catch {
+      await showHUD(`Could not open ${name}`);
     }
   };
 
@@ -283,7 +282,7 @@ export default function MenuBar() {
             subtitle="Binary, version, or credentials need attention — open the guide"
             icon={{ source: Icon.Wrench, tintColor: Color.Red }}
             tooltip="Jump to the guided setup checklist (All Devices command)"
-            onAction={() => void launchRecoveryCommand("devices", "Could not open All Devices")}
+            onAction={launch("devices")}
           />
         )}
         <MenuBarExtra.Item
