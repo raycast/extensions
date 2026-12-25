@@ -1,0 +1,66 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "snowpin",
+  "title": "Snowpin",
+  "description": "Christmas on your whole Mac: falling snow, twinkling lights, Santa's sleigh, fireworks and snowmen over every app, all set from one menu bar item.",
+  "icon": "icon.png",
+  "author": "nabwinsaud",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Fun",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "menu-bar",
+      "title": "Snowpin",
+      "subtitle": "Christmas on your desktop",
+      "description": "One menu bar item to switch on snow, lights, Santa, fireworks and snowmen over every app, and set them up.",
+      "mode": "menu-bar",
+      "interval": "1m"
+    },
+    {
+      "name": "toggle-snow",
+      "title": "Toggle Desktop Snow",
+      "subtitle": "Snowpin",
+      "description": "Turn all desktop effects on or off.",
+      "mode": "no-view"
+    },
+    {
+      "name": "call-santa",
+      "title": "Call Santa",
+      "subtitle": "Snowpin",
+      "description": "Santa's sleigh flies across your screen. Click it to drop a gift.",
+      "mode": "no-view"
+    },
+    {
+      "name": "fireworks",
+      "title": "Fireworks",
+      "subtitle": "Snowpin",
+      "description": "Fireworks over your desktop.",
+      "mode": "no-view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "~5.9.0"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "build:overlay": "sh overlay/build.sh",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
