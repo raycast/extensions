@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "pnl",
+    title: "PNL",
+    description:
+      "Read crypto traders by name: who is long or short a Hyperliquid market, leaderboards for 24 hours, 7 days and 30 days, a ranked trader's open positions, 2 to 20 traders side by side, and the Solana coins being called right now. The server lists 20 read tools without an account or API key (30 requests a minute); one of them, `copy_feed`, needs a paid plan for Hyperliquid accounts. An optional PNL key raises the limits, free for 500 calls a day, paid plans from $29 for 30 days. PNL reads blockchains, trading venues and other public sources. The same server lists 10 further tools that prepare swaps, orders and plan claims, and that submit a swap your own wallet has already signed; no tool signs or takes a private key. Hosted Streamable HTTP server at https://pnl.meme/v1/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://raw.githubusercontent.com/0motionguy/pnl-trader-kit/372df2d8432f0450acf828e10859a4d304bc9c3c/assets/logo-400.png",
+    homepage: "https://pnl.social/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://pnl.meme/v1/mcp"],
+    },
+    remoteUrl: "https://pnl.meme/v1/mcp",
+  },
+  {
     name: "finquest-us-stock",
     title: "FinQuest US Stock",
     description:
