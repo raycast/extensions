@@ -1,7 +1,9 @@
+import { jobOverview } from "./preview";
 import {
   Action,
   ActionPanel,
   Cache,
+  Detail,
   Clipboard,
   Color,
   Icon,
@@ -33,7 +35,7 @@ import {
   loadCachedJobs as loadCachedJobsFromRuntime,
 } from "./jobs-runtime";
 import { markdownLink, withRaycastUtm } from "./links";
-import { jobDetailMetadata } from "./raycast-ui";
+import { jobDetailMetadata, useListLayout } from "./raycast-ui";
 
 const cache = new Cache();
 
@@ -65,7 +67,7 @@ async function persistFavoriteJobs(favorites: Set<string>) {
 }
 
 function jobIcon(job: RaycastJob) {
-  if (job.sponsored || job.featured) return Icon.Star;
+  if (job.sponsored || job.featured) return Icon.Megaphone;
   return Icon.Document;
 }
 
@@ -77,11 +79,13 @@ function jobAccessories(job: RaycastJob, isFavorite: boolean) {
       icon: { source: Icon.Star, tintColor: Color.Yellow },
     });
   }
-  if (!isFavorite && job.sponsored) {
-    accessories.push({ icon: { source: Icon.Star, tintColor: Color.Yellow } });
-  } else if (!isFavorite && job.featured) {
-    accessories.push({ icon: { source: Icon.Star, tintColor: Color.Blue } });
-  }
+  if (job.sponsored || job.featured)
+    accessories.push({
+      tag: {
+        value: job.sponsored ? "Sponsored" : "Featured",
+        color: Color.Blue,
+      },
+    });
   if (job.claimedEmployer) {
     accessories.push({
       icon: { source: Icon.CheckCircle, tintColor: Color.Green },
@@ -92,10 +96,11 @@ function jobAccessories(job: RaycastJob, isFavorite: boolean) {
 }
 
 export default function Command() {
+  const { details, toggle } = useListLayout();
   const configuredJobs = getConfiguredJobs();
-  const cachedJobs = loadCachedJobs(configuredJobs.jobsUrl);
-  const [jobs, setJobs] = useState<RaycastJob[]>(cachedJobs.entries);
-  const [generatedAt, setGeneratedAt] = useState(cachedJobs.generatedAt);
+  const [{ entries: jobs }, setFeed] = useState(() =>
+    loadCachedJobs(configuredJobs.jobsUrl),
+  );
   const [isLoading, setIsLoading] = useState(jobs.length === 0);
   const [filter, setFilter] = useState("all");
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
@@ -104,8 +109,7 @@ export default function Command() {
     setIsLoading(true);
     try {
       const nextFeed = await fetchFreshJobs({ cache });
-      setJobs(nextFeed.entries);
-      setGeneratedAt(nextFeed.generatedAt);
+      setFeed(nextFeed);
       if (showSuccess) {
         await showToast({
           style: Toast.Style.Success,
@@ -189,7 +193,7 @@ export default function Command() {
   return (
     <List
       isLoading={isLoading}
-      isShowingDetail
+      isShowingDetail={details}
       searchBarPlaceholder="Search Claude, MCP, AI, and agent jobs..."
       searchBarAccessory={
         <List.Dropdown
@@ -209,7 +213,7 @@ export default function Command() {
     >
       {rankedJobs.map((job) => {
         const isFavorite = favorites.has(jobKey(job));
-        const detailMarkdown = buildJobMarkdown(job);
+
         const webUrl = withRaycastUtm(job.webUrl, "job-detail");
         const postJobUrl = withRaycastUtm(
           buildPostJobUrl(configuredJobs.jobsUrl),
@@ -220,7 +224,7 @@ export default function Command() {
           <List.Item
             key={jobKey(job)}
             title={job.title}
-            subtitle={job.company}
+            subtitle={details ? undefined : job.company}
             keywords={[
               job.company,
               job.location,
@@ -230,16 +234,42 @@ export default function Command() {
               ...(job.labels ?? []),
             ].filter(Boolean)}
             icon={jobIcon(job)}
-            accessories={jobAccessories(job, isFavorite)}
+            accessories={details ? undefined : jobAccessories(job, isFavorite)}
             detail={
-              <List.Item.Detail
-                markdown={detailMarkdown}
-                metadata={jobDetailMetadata(job, generatedAt)}
-              />
+              details && (
+                <List.Item.Detail
+                  markdown={jobOverview(job)}
+                  metadata={jobDetailMetadata(job, isFavorite)}
+                />
+              )
             }
             actions={
               <ActionPanel>
                 <ActionPanel.Section title="Use">
+                  <Action.Push
+                    title="View Full Role"
+                    icon={Icon.Document}
+                    target={
+                      <Detail
+                        navigationTitle={job.company}
+                        markdown={buildJobMarkdown(job)}
+                        actions={
+                          <ActionPanel>
+                            <Action.OpenInBrowser
+                              title="Apply on Employer Site"
+                              url={job.applyUrl}
+                              icon={Icon.ArrowRight}
+                              onOpen={() => void visitItem(job)}
+                            />
+                            <Action.CopyToClipboard
+                              title="Copy Role Summary"
+                              content={buildJobSummary(job)}
+                            />
+                          </ActionPanel>
+                        }
+                      />
+                    }
+                  />
                   <Action.OpenInBrowser
                     title="Apply on Employer Site"
                     url={job.applyUrl}
@@ -281,7 +311,7 @@ export default function Command() {
                     />
                   ) : null}
                 </ActionPanel.Section>
-                <ActionPanel.Section title="Share">
+                <ActionPanel.Submenu title="Share…" icon={Icon.Link}>
                   <Action.CopyToClipboard
                     title="Copy Job URL"
                     content={job.webUrl}
@@ -300,8 +330,8 @@ export default function Command() {
                     content={job.company}
                     onCopy={() => void visitItem(job)}
                   />
-                </ActionPanel.Section>
-                <ActionPanel.Section title="Create">
+                </ActionPanel.Submenu>
+                <ActionPanel.Submenu title="Create…" icon={Icon.Plus}>
                   <Action.CreateQuicklink
                     title="Create Job Quicklink"
                     quicklink={{
@@ -321,8 +351,9 @@ export default function Command() {
                       icon: Icon.Document,
                     }}
                   />
-                </ActionPanel.Section>
+                </ActionPanel.Submenu>
                 <ActionPanel.Section title="Save">
+                  {toggle}
                   <Action
                     title={isFavorite ? "Remove Favorite" : "Add Favorite"}
                     icon={isFavorite ? Icon.StarDisabled : Icon.Star}
@@ -335,7 +366,7 @@ export default function Command() {
                     onAction={() => void resetRanking(job)}
                   />
                 </ActionPanel.Section>
-                <ActionPanel.Section title="Contribute">
+                <ActionPanel.Submenu title="Contribute…" icon={Icon.Pencil}>
                   <Action.OpenInBrowser
                     title="Post a Job"
                     url={postJobUrl}
@@ -349,7 +380,7 @@ export default function Command() {
                     )}
                     icon={Icon.Person}
                   />
-                </ActionPanel.Section>
+                </ActionPanel.Submenu>
                 <ActionPanel.Section title="Refresh">
                   <Action
                     title="Refresh Jobs"

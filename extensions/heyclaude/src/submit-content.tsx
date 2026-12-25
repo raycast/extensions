@@ -1,3 +1,4 @@
+import { categoryIcon } from "./raycast-ui";
 import {
   Action,
   ActionPanel,
@@ -145,6 +146,7 @@ export default function Command() {
         {categoryItems.map((item) => (
           <Form.Dropdown.Item
             key={item.value}
+            icon={categoryIcon(item.value)}
             value={item.value}
             title={item.title}
           />
@@ -156,26 +158,9 @@ export default function Command() {
         {...itemProps.title}
       />
       <Form.TextField
-        title="Slug"
-        placeholder="asana-mcp-server"
-        info="Optional. Leave blank to derive from the name."
-        {...itemProps.slug}
-      />
-      <Form.TextField
         title="Source or Docs URL"
         placeholder="https://..."
         {...itemProps.sourceUrl}
-      />
-      <Form.TextField
-        title="Brand Name"
-        placeholder="Asana"
-        {...itemProps.brandName}
-      />
-      <Form.TextField
-        title="Brand Domain"
-        placeholder="asana.com"
-        info="Use the provider's canonical domain, not GitHub or docs hosting."
-        {...itemProps.brandDomain}
       />
       <Form.TextArea
         title="Short Description"
@@ -191,6 +176,25 @@ export default function Command() {
           <Form.TagPicker.Item key={tag} value={tag} title={tag} />
         ))}
       </Form.TagPicker>
+      <Form.Separator />
+      <Form.Description text="Optional details" />
+      <Form.TextField
+        title="Slug"
+        placeholder="asana-mcp-server"
+        info="Optional. Leave blank to derive from the name."
+        {...itemProps.slug}
+      />
+      <Form.TextField
+        title="Brand Name"
+        placeholder="Asana"
+        {...itemProps.brandName}
+      />
+      <Form.TextField
+        title="Brand Domain"
+        placeholder="asana.com"
+        info="Use the provider’s own domain."
+        {...itemProps.brandDomain}
+      />
     </Form>
   );
 }
