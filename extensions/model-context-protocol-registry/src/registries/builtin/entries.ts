@@ -11,7 +11,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "gsc-pap",
     title: "GSC PAP",
     description:
-      "Ask about your own sites' search performance: Google Search Console, Google Analytics 4, Bing Webmaster Tools and PageSpeed Insights, with Search Console history kept past Google's 16-month limit. 55 tools, read-only on Google and Bing data. Free; sign in with Google in the browser. Official server run by GSC PAP. Hosted Streamable HTTP server at https://mcp.gscpap.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+      "Ask about your own sites' search performance: Google Search Console, Google Analytics 4, Bing Webmaster Tools and PageSpeed Insights, with Search Console history kept past Google's 16-month limit. 55 tools: 52 only read, and none can change anything in Google or Bing. Three write to your GSC PAP account only, for weekly keyword tracking, feature requests and missing-capability notes. Free; sign in with Google in the browser. Official server run by GSC PAP. Hosted Streamable HTTP server at https://mcp.gscpap.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
     icon: "https://gscpap.com/icon-512.png",
     homepage: "https://gscpap.com",
     configuration: {
