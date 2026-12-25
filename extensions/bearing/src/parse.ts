@@ -190,7 +190,7 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
     const hits = chrono.parse(text, now, { forwardDate: true }).filter((r) => {
       let after = text.slice(r.index + r.text.length);
       // "5pm-ish" and "due Fri-ish" are dates, "a Friday-ish sweater" isn't.
-      const rest = after.replace(/^[-\uE002]ish\b/i, "");
+      const rest = after.replace(/^[-\uE002]ish\b(?![-'’]\w)/i, "");
       if (rest !== after && (r.start.isCertain("hour") || GOES_ON.test(rest.replace(DESCRIBES, "")))) {
         (r as { text: string }).text += after.slice(0, 4);
         after = rest;

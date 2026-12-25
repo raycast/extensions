@@ -76,12 +76,14 @@ export default function AskCoach() {
     }
   };
 
+  const applying = (m?: Message) =>
+    m &&
+    m.actions.length > 0 &&
+    !m.applied && <Action title="Apply Changes" icon={Icon.CheckCircle} onAction={() => apply(m)} />;
   const actions = (m?: Message) => (
     <ActionPanel>
       {text.trim() && <Action title="Ask Coach" icon={Icon.SpeechBubble} onAction={() => ask(text)} />}
-      {m && m.actions.length > 0 && !m.applied && (
-        <Action title="Apply Changes" icon={Icon.CheckCircle} onAction={() => apply(m)} />
-      )}
+      {!text.trim() && applying(m)}
       {m && (
         <Action.CopyToClipboard
           icon={Icon.Clipboard}
@@ -90,6 +92,8 @@ export default function AskCoach() {
           shortcut={Keyboard.Shortcut.Common.Copy}
         />
       )}
+      {/* Not second while a question is typed, so ⌘⏎ never changes tasks. */}
+      {text.trim() && applying(m)}
       <Action.Open
         title="Open Bearing"
         target="bearing://today"
