@@ -7809,6 +7809,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "ramen",
+    title: "RAMen",
+    description:
+      "Gives Raycast AI the same memory as your other AI apps, such as ChatGPT, Claude and Gemini: facts, preferences and project details you save in one app can be recalled in the others, and a long chat saved in one can be continued in another. The tools can add and delete your own notes and save chats to your RAMen account; they don't touch anything else. Official server run by RAMen. Hosted Streamable HTTP server at https://ramen-online.matthewsleibel.workers.dev/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback; OAuth 2.1 sign-in with PKCE and dynamic client registration, no API key. Needs a RAMen account: the free plan keeps 50 notes, connects 2 apps and saves 3 chats a month; the paid Pro plan has no such limits.",
+    icon: "https://getramenai.com/apple-touch-icon.png",
+    homepage: "https://getramenai.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://ramen-online.matthewsleibel.workers.dev/mcp"],
+    },
+    remoteUrl: "https://ramen-online.matthewsleibel.workers.dev/mcp",
+  },
+  {
     name: "razuna",
     title: "Razuna",
     description:
