@@ -1,0 +1,5 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "compilerOptions": { "lib": ["es2023"], "module": "preserve", "moduleResolution": "bundler", "target": "es2023", "strict": true, "isolatedModules": true, "esModuleInterop": true, "skipLibCheck": true, "jsx": "react-jsx", "resolveJsonModule": true },
+  "include": ["src/**/*", "raycast-env.d.ts"]
+}
