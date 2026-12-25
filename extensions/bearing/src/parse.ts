@@ -47,6 +47,8 @@ const DESCRIBES =
   /^(?:\s+(?:early|late|latest|online|urgent|critical|important|max(?:imum)?|min(?:imum)?|due|end|back|right|straight|noon|midnight|midday|lunchtime|bedtime|sunrise|sunset|dawn|dusk|mornings?|afternoons?|evenings?|nights?|(?:mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|may|june|july|august|september|october|november|december)(?=\s+[a-z]))+/i;
 // Stands in for "every weekend" in "confirm every weekend shift by eod" while the dates are read.
 const HELD = "\uE000";
+// Stands in for "eod" while the dates are read.
+const EOD = "\uE001";
 // Month and day names that are also ordinary words. They count as dates only after a word like "on" or "due".
 const VAGUE = /^(may|march|sun|sat|wed|mon|second|now|today's)$/i;
 
@@ -150,18 +152,27 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
       [
         // Only as a date: "due the 5th at 9am", not "the 2nd draft" or "the 15th of June", which chrono reads.
         new RegExp(
-          String.raw`(?:\s(?:on|due|before|until|till)|${BY}|(?<=${VISIT}\sby))\s+the\s+(3[01]|[12]\d|[1-9])(?:st|nd|rd|th)(?=\s*(?:$|[,.;!?#@]|(?:at|by|for|in|with|from|before|after|and)\s|\d{1,2}(?::\d\d|\s*[ap]m)|noon\b))`,
+          String.raw`(?:\s(?:on|due|before|until|till)|${BY}|(?<=${VISIT}\sby))\s+the\s+(3[01]|[12]\d|[1-9])(?:st|nd|rd|th)(?=\s*(?:$|[,.;!?#@${EOD}]|(?:at|by|for|in|with|from|before|after|and)\s|\d{1,2}(?::\d\d|\s*[ap]m)|noon\b))`,
           "i",
         ),
         (m) => nth(Number(m[1])),
       ],
     ];
-    // "eod" is the end of whichever day is named ("Friday eod"), and today only when none is.
-    const eod = text.match(/\s(?:eod|end of (?:the )?day)(?=[\s,.;!?])/i);
-    if (eod) cutDate(eod.index!, eod[0].length);
+    // "eod" is the end of a day named with it ("Friday eod", "by eod Wed", "tomorrow … by eod"), or else of today:
+    // the day in "send Friday agenda by eod" or "plan next week by eod" is part of the task.
+    text = text.replace(/\s(?:eod|end of (?:the )?day)(?=[\s,.;!?])/i, ` ${EOD}`);
+    const eod = text.includes(EOD);
+    const beside = (at: number, length: number) =>
+      new RegExp(String.raw`${EOD}[\s,]*(?:on\s+)?$`).test(text.slice(0, at)) ||
+      new RegExp(String.raw`^[\s,]*(?:(?:by|at|before)\s+)?${EOD}`).test(text.slice(at + length));
+    const named = (at: number, day: string) =>
+      !eod ||
+      (beside(at, day.length) && !/^(?:this|next)\s+(?:week|month|year)$/i.test(day)) ||
+      /\s(?:due|on|by)\s*$/i.test(text.slice(0, at)) ||
+      (/^\s*(?:tom|tmr|tmw|2mo)/i.test(day) && !/^['’]s/.test(text.slice(at + day.length)));
     for (const [re, date] of own) {
       const m = text.match(re);
-      if (m) {
+      if (m && !(eod && /week|month|year|eo[wmy]/i.test(m[0]))) {
         out.due = date(m);
         cutDate(m.index!, m[0].length);
         break;
@@ -172,11 +183,11 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
       return (
         !VAGUE.test(r.text) ||
         /^(due|by|on|until|till|before|this|next)$/i.test(before) ||
-        (eod && /^(mon|wed|sat|sun)$/i.test(r.text)) // "by eod Wed"
+        (/^(mon|wed|sat|sun)$/i.test(r.text) && beside(r.index, r.text.length)) // "by eod Wed"
       );
     });
     const dated = (r: chrono.ParsedResult) => (["day", "weekday", "month"] as const).some((c) => r.start.isCertain(c));
-    const on = out.due ? undefined : hits.find(dated);
+    const on = out.due ? undefined : hits.find((r) => dated(r) && named(r.index, r.text));
     if (eod && !on) out.due ??= today;
     // The time can sit apart from the date: "call at 5pm with Sam on Friday".
     const at = on?.start.isCertain("hour") ? on : hits.find((r) => r !== on && r.start.isCertain("hour") && !dated(r));
@@ -196,6 +207,7 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
     }
     for (const r of [...new Set([on, at])].filter((r) => r !== undefined).sort((x, y) => y.index - x.index))
       cutDate(r.index, r.text.length);
+    if (eod) cutDate(text.indexOf(EOD), 1);
   }
 
   const title = text
