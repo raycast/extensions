@@ -52,7 +52,9 @@ export function SetupGuide({ error, onRetry }: { error: TscliError; onRetry: () 
   };
 
   return (
-    <List navigationTitle="Set Up tscli" searchBarPlaceholder="Filter setup steps…">
+    // No navigationTitle: ErrorList renders this as a command's root view
+    // (Raycast shows the command title there); pushed call sites must not reuse it either.
+    <List searchBarPlaceholder="Filter setup steps…">
       <List.Section title="Environment check">
         <List.Item
           title={`1 · tscli installed & discoverable — ${stateWord(install)}`}

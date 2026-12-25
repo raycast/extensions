@@ -6,6 +6,8 @@
 - Corrected the install hint: tscli is not in homebrew-core — it needs `brew tap jaxxstorm/tap` first.
 - Listing screenshots refreshed for the current UI.
 
+## [1.3.2] - 2026-12-24
+
 - Fixed extension icon: the listing shipped an earlier render of the new design; this update delivers the final version with the bolder shield outline and larger device-grid dots.
 
 ## [1.3.1] - 2026-12-24

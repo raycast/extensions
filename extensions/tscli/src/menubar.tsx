@@ -26,6 +26,7 @@ import {
 } from "./api/tscli";
 import { deviceLabel, primaryIp, relTime, sortDevices } from "./lib/format";
 import { GUIDE_KINDS } from "./components/ErrorList";
+import { launchRecoveryCommand } from "./components/diagnosis";
 import { dataplaneBadge, isMullvad } from "./types";
 
 /** One device in a menu section — carries real online state + local path badge. */
@@ -282,7 +283,7 @@ export default function MenuBar() {
             subtitle="Binary, version, or credentials need attention — open the guide"
             icon={{ source: Icon.Wrench, tintColor: Color.Red }}
             tooltip="Jump to the guided setup checklist (All Devices command)"
-            onAction={() => void launchCommand({ name: "devices", type: LaunchType.UserInitiated }).catch(() => {})}
+            onAction={() => void launchRecoveryCommand("devices", "Could not open All Devices")}
           />
         )}
         <MenuBarExtra.Item
