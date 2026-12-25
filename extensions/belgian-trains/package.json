@@ -1,0 +1,103 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "belgian-trains",
+  "title": "Belgian Trains",
+  "description": "Search Belgian train connections and station departures with live delays and platforms, and save favorite routes.",
+  "icon": "extension-icon.png",
+  "author": "anthony_baetens",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity",
+    "Data"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "next-trains",
+      "title": "Next Trains",
+      "subtitle": "Belgian Trains",
+      "description": "Search upcoming connections between two Belgian stations.",
+      "mode": "view"
+    },
+    {
+      "name": "liveboard",
+      "title": "Show Liveboard",
+      "subtitle": "Belgian Trains",
+      "description": "See departures from a Belgian station.",
+      "mode": "view"
+    },
+    {
+      "name": "favorite-routes",
+      "title": "Show Favorite Routes",
+      "subtitle": "Belgian Trains",
+      "description": "Add, open, reorder and remove your saved routes.",
+      "mode": "view"
+    },
+    {
+      "name": "next-departure-menu",
+      "title": "Show Next Departure in Menu Bar",
+      "subtitle": "Belgian Trains",
+      "description": "Show the next train of your top favorite route in the menu bar.",
+      "mode": "menu-bar",
+      "interval": "1m",
+      "disabledByDefault": true
+    }
+  ],
+  "preferences": [
+    {
+      "name": "language",
+      "title": "Data Language",
+      "description": "Language of station names and travel alerts. The interface stays in English.",
+      "type": "dropdown",
+      "required": false,
+      "default": "en",
+      "data": [
+        {
+          "title": "English",
+          "value": "en"
+        },
+        {
+          "title": "Nederlands",
+          "value": "nl"
+        },
+        {
+          "title": "Français",
+          "value": "fr"
+        },
+        {
+          "title": "Deutsch",
+          "value": "de"
+        }
+      ]
+    },
+    {
+      "name": "homeStation",
+      "title": "Default Home Station",
+      "description": "Station name or iRail ID used to prefill the From field and the liveboard.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "Lier or BE.NMBS.008821600"
+    }
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  }
+}
