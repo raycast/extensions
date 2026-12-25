@@ -1,6 +1,6 @@
 # Emoji Changelog
 
-## [Search from Deep Links] - {PR_MERGE_DATE}
+## [Search from Deep Links] - 2026-12-25
 
 - Start Search Emoji with an optional search term from Raycast or a deep link.
 
