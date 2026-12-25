@@ -1,0 +1,62 @@
+{
+  "name": "agent-monitor-for-rex",
+  "title": "Agent Monitor for Rex",
+  "description": "Find local Codex, Claude Code, and Pi agents waiting for approval or a reply and jump to their panes in Rex.",
+  "icon": "terminal-robot.png",
+  "author": "U5K492",
+  "categories": [
+    "Developer Tools"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "private": true,
+  "type": "module",
+  "commands": [
+    {
+      "name": "list-agents",
+      "title": "List Agents",
+      "subtitle": "Rex",
+      "description": "Search local agents by name, session, pane, or ID and focus a pane in Rex.",
+      "mode": "view"
+    },
+    {
+      "name": "jump-to-waiting-agent",
+      "title": "Jump to Waiting Agent",
+      "subtitle": "Rex",
+      "description": "Focus the only waiting agent in Rex or choose among pending requests.",
+      "mode": "no-view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "agent-monitor",
+      "title": "Agent Monitor",
+      "description": "Monitor local agents and focus a Rex pane waiting for approval or a reply.",
+      "interval": "1m"
+    }
+  ],
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build -e dist --exit-on-error -o dist",
+    "typecheck": "tsc --noEmit",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish",
+    "prepublishOnly": "echo 'Use npm run publish for the Raycast Store.' && exit 1"
+  },
+  "dependencies": {
+    "@raycast/api": "2.18.0",
+    "@raycast/utils": "2.3.3"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "typescript": "^6.0.3",
+    "@raycast/eslint-config": "^2.2.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.6.0"
+  },
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "license": "MIT"
+}
