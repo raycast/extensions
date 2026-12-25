@@ -172,7 +172,7 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
       // "on Friday about rent", not "on the weekend shift"
       ((/^on\s/i.test(day) || /\s(?:on|by)(?:\s+the)?\s*$/i.test(text.slice(0, at))) &&
         GOES_ON.test(text.slice(at + day.length).replace(DESCRIBES, ""))) ||
-      (/^\s*(?:tom|tmr|tmw|2mo)/i.test(day) && !/^['’]s/.test(text.slice(at + day.length)));
+      /^\s*(?:tom|tmr|tmw|2mo)/i.test(day);
     for (const [re, date] of own) {
       const m = text.match(re);
       if (m && (/\s(?:tonight|the\s+\d+\w+)$/i.test(m[0]) || named(m.index!, m[0]))) {
@@ -182,6 +182,7 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
       }
     }
     const hits = chrono.parse(text, now, { forwardDate: true }).filter((r) => {
+      if (/^(?:['’]s\b|-[a-z])/i.test(text.slice(r.index + r.text.length))) return false; // "Friday's post", "Friday-night shift"
       const before = text.slice(0, r.index).trimEnd().split(/\s+/).pop() ?? "";
       return (
         !VAGUE.test(r.text) ||
