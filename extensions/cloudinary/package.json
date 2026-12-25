@@ -6,7 +6,11 @@
   "icon": "cloudinary-512x512-rounded.png",
   "author": "colbyfayock",
   "contributors": [
-    "xmok"
+    "xmok",
+    "0xdhrv"
+  ],
+  "platforms": [
+    "macOS"
   ],
   "categories": [
     "Media",
@@ -60,6 +64,15 @@
     }
   ],
   "preferences": [
+      {
+        "name": "copyAfterUpload",
+        "title": "Uploads",
+        "type": "checkbox",
+        "label": "Copy URL after upload",
+        "description": "Copy the original secure URL after uploading an image from the clipboard or a URL.",
+        "required": false,
+        "default": false
+      },
     {
       "name": "cloudinaryCloudName",
       "title": "Cloudinary Cloud Name",
