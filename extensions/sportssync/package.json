@@ -2,9 +2,12 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "sportssync",
   "title": "Sportssync",
-  "description": "Live scores, schedules, standings, news, injuries and transactions for the NFL, NBA, WNBA, NHL, MLB, soccer, F1 and college sports, with a menu bar.",
+  "description": "Live scores, schedules, standings, news, injuries and transactions for the NFL, NBA, WNBA, NHL, MLB, soccer, F1 and college sports, plus fantasy leagues, widgets and a menu bar.",
   "icon": "Sportssync.png",
   "author": "daniyal_master",
+  "contributors": [
+    "silashowe"
+  ],
   "platforms": [
     "macOS",
     "Windows"
@@ -143,6 +146,137 @@
       "description": "View live scores and games for your favorite league directly from your menu bar. You must set a favorite league and sport before in order to use the command!",
       "mode": "menu-bar",
       "interval": "15s"
+    },
+    {
+      "name": "my-teams",
+      "title": "My Teams",
+      "description": "Show records, live games and upcoming games for the teams you follow.",
+      "mode": "view"
+    },
+    {
+      "name": "find-teams",
+      "title": "Find Teams",
+      "description": "Search teams across the NFL, NBA, MLB, NHL, WNBA, college sports and soccer, and follow them.",
+      "mode": "view"
+    },
+    {
+      "name": "fantasy-leagues",
+      "title": "Fantasy Leagues",
+      "description": "Matchups and standings for your Sleeper, ESPN, Yahoo and Fleaflicker leagues.",
+      "mode": "view"
+    },
+    {
+      "name": "add-fantasy-league",
+      "title": "Add Fantasy League",
+      "description": "Connect a fantasy league from Sleeper, ESPN, Yahoo or Fleaflicker.",
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "followed-teams",
+      "title": "My Teams & Fantasy",
+      "description": "Live scores and the next game for each team you follow, plus your current fantasy matchup scores.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "showFantasy",
+          "title": "Fantasy",
+          "label": "Show fantasy matchup scores",
+          "description": "Add a tile for your matchup in each fantasy league that's in season.",
+          "type": "checkbox",
+          "required": false,
+          "default": true
+        }
+      ]
+    },
+    {
+      "name": "fantasy-matchups",
+      "title": "Fantasy Matchups",
+      "description": "Your current matchup score in each fantasy league that's in season.",
+      "interval": "5m"
+    },
+    {
+      "name": "league-scores",
+      "title": "League Scores",
+      "description": "Live, upcoming and final games for one league. Teams you follow come first.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "league",
+          "title": "League",
+          "description": "Which league's scores to show.",
+          "type": "dropdown",
+          "required": false,
+          "default": "football/nfl",
+          "data": [
+            {
+              "title": "NFL",
+              "value": "football/nfl"
+            },
+            {
+              "title": "NBA",
+              "value": "basketball/nba"
+            },
+            {
+              "title": "MLB",
+              "value": "baseball/mlb"
+            },
+            {
+              "title": "NHL",
+              "value": "hockey/nhl"
+            },
+            {
+              "title": "WNBA",
+              "value": "basketball/wnba"
+            },
+            {
+              "title": "College Football",
+              "value": "football/college-football"
+            },
+            {
+              "title": "Men's College Basketball",
+              "value": "basketball/mens-college-basketball"
+            },
+            {
+              "title": "Women's College Basketball",
+              "value": "basketball/womens-college-basketball"
+            },
+            {
+              "title": "MLS",
+              "value": "soccer/usa.1"
+            },
+            {
+              "title": "NWSL",
+              "value": "soccer/usa.nwsl"
+            },
+            {
+              "title": "Premier League",
+              "value": "soccer/eng.1"
+            },
+            {
+              "title": "La Liga",
+              "value": "soccer/esp.1"
+            },
+            {
+              "title": "Bundesliga",
+              "value": "soccer/ger.1"
+            },
+            {
+              "title": "Serie A",
+              "value": "soccer/ita.1"
+            },
+            {
+              "title": "Ligue 1",
+              "value": "soccer/fra.1"
+            },
+            {
+              "title": "UEFA Champions League",
+              "value": "soccer/uefa.champions"
+            }
+          ]
+        }
+      ]
     }
   ],
   "preferences": [
@@ -151,7 +285,7 @@
       "title": "Favorite Sport",
       "description": "Choose your favorite sport, league, and team (the team selected must be in the correct sport and league)",
       "type": "dropdown",
-      "required": true,
+      "required": false,
       "default": "hockey",
       "data": [
         {
@@ -185,7 +319,7 @@
       "title": "Favorite League",
       "description": "Choose a league (must be the same as the team and league you select)",
       "type": "dropdown",
-      "required": true,
+      "required": false,
       "default": "nhl",
       "data": [
         {
@@ -235,7 +369,7 @@
       "title": "Favorite Team",
       "description": "Choose your favorite team (must be the same as the league and sport your select)",
       "type": "dropdown",
-      "required": true,
+      "required": false,
       "default": "25",
       "data": [
         {
@@ -368,107 +502,107 @@
         },
         {
           "title": "Atlanta Hawks",
-          "value": "1"
+          "value": "nba-1"
         },
         {
           "title": "Boston Celtics",
-          "value": "2"
+          "value": "nba-2"
         },
         {
           "title": "Brooklyn Nets",
-          "value": "17"
+          "value": "nba-17"
         },
         {
           "title": "Charlotte Hornets",
-          "value": "30"
+          "value": "nba-30"
         },
         {
           "title": "Chicago Bulls",
-          "value": "4"
+          "value": "nba-4"
         },
         {
           "title": "Cleveland Cavaliers",
-          "value": "5"
+          "value": "nba-5"
         },
         {
           "title": "Dallas Mavericks",
-          "value": "6"
+          "value": "nba-6"
         },
         {
           "title": "Denver Nuggets",
-          "value": "7"
+          "value": "nba-7"
         },
         {
           "title": "Detroit Pistons",
-          "value": "8"
+          "value": "nba-8"
         },
         {
           "title": "Golden State Warriors",
-          "value": "9"
+          "value": "nba-9"
         },
         {
           "title": "Houston Rockets",
-          "value": "10"
+          "value": "nba-10"
         },
         {
           "title": "Indiana Pacers",
-          "value": "11"
+          "value": "nba-11"
         },
         {
           "title": "Los Angeles Clippers",
-          "value": "12"
+          "value": "nba-12"
         },
         {
           "title": "Los Angeles Lakers",
-          "value": "13"
+          "value": "nba-13"
         },
         {
           "title": "Memphis Grizzlies",
-          "value": "29"
+          "value": "nba-29"
         },
         {
           "title": "Miami Heat",
-          "value": "14"
+          "value": "nba-14"
         },
         {
           "title": "Milwaukee Bucks",
-          "value": "15"
+          "value": "nba-15"
         },
         {
           "title": "Minnesota Timberwolves",
-          "value": "16"
+          "value": "nba-16"
         },
         {
           "title": "New Orleans Pelicans",
-          "value": "3"
+          "value": "nba-3"
         },
         {
           "title": "New York Knicks",
-          "value": "18"
+          "value": "nba-18"
         },
         {
           "title": "Oklahoma City Thunder",
-          "value": "25"
+          "value": "nba-25"
         },
         {
           "title": "Orlando Magic",
-          "value": "19"
+          "value": "nba-19"
         },
         {
           "title": "Philadelphia 76ers",
-          "value": "20"
+          "value": "nba-20"
         },
         {
           "title": "Phoenix Suns",
-          "value": "21"
+          "value": "nba-21"
         },
         {
           "title": "Portland Trail Blazers",
-          "value": "22"
+          "value": "nba-22"
         },
         {
           "title": "Sacramento Kings",
-          "value": "23"
+          "value": "nba-23"
         },
         {
           "title": "San Antonio Spurs",
@@ -476,31 +610,31 @@
         },
         {
           "title": "Toronto Raptors",
-          "value": "28"
+          "value": "nba-28"
         },
         {
           "title": "Utah Jazz",
-          "value": "26"
+          "value": "nba-26"
         },
         {
           "title": "Washington Wizards",
-          "value": "27"
+          "value": "nba-27"
         },
         {
           "title": "Atlanta Dream",
-          "value": "20"
+          "value": "wnba-20"
         },
         {
           "title": "Chicago Sky",
-          "value": "19"
+          "value": "wnba-19"
         },
         {
           "title": "Connecticut Sun",
-          "value": "18"
+          "value": "wnba-18"
         },
         {
           "title": "Dallas Wings",
-          "value": "3"
+          "value": "wnba-3"
         },
         {
           "title": "Golden State Valkyries",
@@ -508,43 +642,43 @@
         },
         {
           "title": "Indiana Fever",
-          "value": "5"
+          "value": "wnba-5"
         },
         {
           "title": "Las Vegas Aces",
-          "value": "17"
+          "value": "wnba-17"
         },
         {
           "title": "Los Angeles Sparks",
-          "value": "6"
+          "value": "wnba-6"
         },
         {
           "title": "Minnesota Lynx",
-          "value": "8"
+          "value": "wnba-8"
         },
         {
           "title": "New York Liberty",
-          "value": "9"
+          "value": "wnba-9"
         },
         {
           "title": "Phoenix Mercury",
-          "value": "11"
+          "value": "wnba-11"
         },
         {
           "title": "Seattle Storm",
-          "value": "14"
+          "value": "wnba-14"
         },
         {
           "title": "Washington Mystics",
-          "value": "16"
+          "value": "wnba-16"
         },
         {
           "title": "Arizona Cardinals",
-          "value": "22"
+          "value": "nfl-22"
         },
         {
           "title": "Atlanta Falcons",
-          "value": "1"
+          "value": "nfl-1"
         },
         {
           "title": "Baltimore Ravens",
@@ -552,39 +686,39 @@
         },
         {
           "title": "Buffalo Bills",
-          "value": "2"
+          "value": "nfl-2"
         },
         {
           "title": "Carolina Panthers",
-          "value": "29"
+          "value": "nfl-29"
         },
         {
           "title": "Chicago Bears",
-          "value": "3"
+          "value": "nfl-3"
         },
         {
           "title": "Cincinnati Bengals",
-          "value": "4"
+          "value": "nfl-4"
         },
         {
           "title": "Cleveland Browns",
-          "value": "5"
+          "value": "nfl-5"
         },
         {
           "title": "Dallas Cowboys",
-          "value": "6"
+          "value": "nfl-6"
         },
         {
           "title": "Denver Broncos",
-          "value": "7"
+          "value": "nfl-7"
         },
         {
           "title": "Detroit Lions",
-          "value": "8"
+          "value": "nfl-8"
         },
         {
           "title": "Green Bay Packers",
-          "value": "9"
+          "value": "nfl-9"
         },
         {
           "title": "Houston Texans",
@@ -592,199 +726,199 @@
         },
         {
           "title": "Indianapolis Colts",
-          "value": "11"
+          "value": "nfl-11"
         },
         {
           "title": "Jacksonville Jaguars",
-          "value": "30"
+          "value": "nfl-30"
         },
         {
           "title": "Kansas City Chiefs",
-          "value": "12"
+          "value": "nfl-12"
         },
         {
           "title": "Las Vegas Raiders",
-          "value": "13"
+          "value": "nfl-13"
         },
         {
           "title": "Los Angeles Chargers",
-          "value": "24"
+          "value": "nfl-24"
         },
         {
           "title": "Los Angeles Rams",
-          "value": "14"
+          "value": "nfl-14"
         },
         {
           "title": "Miami Dolphins",
-          "value": "15"
+          "value": "nfl-15"
         },
         {
           "title": "Minnesota Vikings",
-          "value": "16"
+          "value": "nfl-16"
         },
         {
           "title": "New England Patriots",
-          "value": "17"
+          "value": "nfl-17"
         },
         {
           "title": "New Orleans Saints",
-          "value": "18"
+          "value": "nfl-18"
         },
         {
           "title": "New York Giants",
-          "value": "19"
+          "value": "nfl-19"
         },
         {
           "title": "New York Jets",
-          "value": "20"
+          "value": "nfl-20"
         },
         {
           "title": "Philadelphia Eagles",
-          "value": "21"
+          "value": "nfl-21"
         },
         {
           "title": "Pittsburgh Steelers",
-          "value": "23"
+          "value": "nfl-23"
         },
         {
           "title": "San Francisco 49ers",
-          "value": "25"
+          "value": "nfl-25"
         },
         {
           "title": "Seattle Seahawks",
-          "value": "26"
+          "value": "nfl-26"
         },
         {
           "title": "Tampa Bay Buccaneers",
-          "value": "27"
+          "value": "nfl-27"
         },
         {
           "title": "Tennessee Titans",
-          "value": "10"
+          "value": "nfl-10"
         },
         {
           "title": "Washington Commanders",
-          "value": "28"
+          "value": "nfl-28"
         },
         {
           "title": "Arizona Diamondbacks",
-          "value": "29"
+          "value": "mlb-29"
         },
         {
           "title": "Athletics",
-          "value": "11"
+          "value": "mlb-11"
         },
         {
           "title": "Atlanta Braves",
-          "value": "15"
+          "value": "mlb-15"
         },
         {
           "title": "Baltimore Orioles",
-          "value": "1"
+          "value": "mlb-1"
         },
         {
           "title": "Boston Red Sox",
-          "value": "2"
+          "value": "mlb-2"
         },
         {
           "title": "Chicago Cubs",
-          "value": "16"
+          "value": "mlb-16"
         },
         {
           "title": "Chicago White Sox",
-          "value": "4"
+          "value": "mlb-4"
         },
         {
           "title": "Cincinnati Reds",
-          "value": "17"
+          "value": "mlb-17"
         },
         {
           "title": "Cleveland Guardians",
-          "value": "5"
+          "value": "mlb-5"
         },
         {
           "title": "Colorado Rockies",
-          "value": "27"
+          "value": "mlb-27"
         },
         {
           "title": "Detroit Tigers",
-          "value": "6"
+          "value": "mlb-6"
         },
         {
           "title": "Houston Astros",
-          "value": "18"
+          "value": "mlb-18"
         },
         {
           "title": "Kansas City Royals",
-          "value": "7"
+          "value": "mlb-7"
         },
         {
           "title": "Los Angeles Angels",
-          "value": "3"
+          "value": "mlb-3"
         },
         {
           "title": "Los Angeles Dodgers",
-          "value": "19"
+          "value": "mlb-19"
         },
         {
           "title": "Miami Marlins",
-          "value": "28"
+          "value": "mlb-28"
         },
         {
           "title": "Milwaukee Brewers",
-          "value": "8"
+          "value": "mlb-8"
         },
         {
           "title": "Minnesota Twins",
-          "value": "9"
+          "value": "mlb-9"
         },
         {
           "title": "New York Mets",
-          "value": "21"
+          "value": "mlb-21"
         },
         {
           "title": "New York Yankees",
-          "value": "10"
+          "value": "mlb-10"
         },
         {
           "title": "Philadelphia Phillies",
-          "value": "22"
+          "value": "mlb-22"
         },
         {
           "title": "Pittsburgh Pirates",
-          "value": "23"
+          "value": "mlb-23"
         },
         {
           "title": "San Diego Padres",
-          "value": "25"
+          "value": "mlb-25"
         },
         {
           "title": "San Francisco Giants",
-          "value": "26"
+          "value": "mlb-26"
         },
         {
           "title": "Seattle Mariners",
-          "value": "12"
+          "value": "mlb-12"
         },
         {
           "title": "St. Louis Cardinals",
-          "value": "24"
+          "value": "mlb-24"
         },
         {
           "title": "Tampa Bay Rays",
-          "value": "30"
+          "value": "mlb-30"
         },
         {
           "title": "Texas Rangers",
-          "value": "13"
+          "value": "mlb-13"
         },
         {
           "title": "Toronto Blue Jays",
-          "value": "14"
+          "value": "mlb-14"
         },
         {
           "title": "Washington Nationals",
-          "value": "20"
+          "value": "mlb-20"
         },
         {
           "title": "AFC Bournemouth",
@@ -1099,19 +1233,51 @@
           "value": "17530"
         }
       ]
+    },
+    {
+      "name": "espnS2",
+      "title": "ESPN Fantasy espn_s2 Cookie",
+      "description": "Only needed for private ESPN Fantasy leagues. Copy the espn_s2 cookie from fantasy.espn.com.",
+      "type": "password",
+      "required": false,
+      "placeholder": "AEB2c…"
+    },
+    {
+      "name": "espnSwid",
+      "title": "ESPN Fantasy SWID Cookie",
+      "description": "Only needed for private ESPN Fantasy leagues. Copy the SWID cookie (including braces) from fantasy.espn.com.",
+      "type": "password",
+      "required": false,
+      "placeholder": "{A1B2C3D4-E5F6-…}"
+    },
+    {
+      "name": "yahooClientId",
+      "title": "Yahoo Client ID",
+      "description": "From an app you create at developer.yahoo.com/apps with Fantasy Sports read access. Needed only for Yahoo leagues.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "dj0yJmk9…"
+    },
+    {
+      "name": "yahooClientSecret",
+      "title": "Yahoo Client Secret",
+      "description": "The client secret of the same Yahoo app.",
+      "type": "password",
+      "required": false,
+      "placeholder": "a1b2c3d4e5f6…"
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.85.1",
-    "@raycast/utils": "^1.17.0"
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^1.0.11",
-    "@types/node": "20.8.10",
-    "@types/react": "18.3.3",
-    "eslint": "^8.57.0",
-    "prettier": "^3.3.3",
-    "typescript": "^5.4.5"
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
   },
   "scripts": {
     "build": "ray build",

@@ -1,8 +1,10 @@
+import type { JSX } from "react";
 import { Detail, List, Color, Icon, Action, ActionPanel } from "@raycast/api";
 import { useFetch } from "@raycast/utils";
 import { getPreferenceValues } from "@raycast/api";
+import { getFavoriteTeam } from "../utils/getFavoriteTeam";
 
-const favoriteTeam = getPreferenceValues().team as string;
+const favoriteTeam = getFavoriteTeam();
 const favoriteLeague = getPreferenceValues().league as string;
 const favoriteSport = getPreferenceValues().sport as string;
 

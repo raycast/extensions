@@ -1,6 +1,6 @@
 import { Detail, List, Color, Icon, Action, ActionPanel } from "@raycast/api";
 import { useFetch } from "@raycast/utils";
-import { useState } from "react";
+import { JSX, useState } from "react";
 import getPastAndFutureDays from "./utils/getDateRange";
 
 interface Competitor {

@@ -1,3 +1,4 @@
+import type { JSX } from "react";
 import { Detail, List, Icon, Action, ActionPanel } from "@raycast/api";
 import getTransactions from "../utils/getTransactions";
 import sportInfo from "../utils/getSportInfo";
