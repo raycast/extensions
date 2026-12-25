@@ -1,0 +1,178 @@
+import {
+  Action,
+  ActionPanel,
+  Color,
+  Form,
+  Icon,
+  List,
+  openExtensionPreferences,
+  useNavigation,
+  type LaunchProps,
+} from "@raycast/api";
+import { useCachedPromise } from "@raycast/utils";
+import { useRef, useState } from "react";
+import { CompanyDetailView } from "./components/CompanyDetailView";
+import { ApiError, getCompanyDetail, searchCompanies } from "./lib/api";
+import { DUE_DILIGENCE_HUB_URL, FREE_API_KEY_URL } from "./lib/constants";
+import { extractIsoDate, isDissolvedStatus, normalizeCompanyInput, sanitizeStatutoryCrNo } from "./lib/normalizer";
+import type { CompanyDetailProfile, SearchCompanyItem } from "./lib/types";
+
+interface ResolverResult {
+  resolved: CompanyDetailProfile | null;
+  candidates: SearchCompanyItem[];
+  notFoundMessage: string | null;
+}
+
+function W8BenELookupResolver({ identifier, isRootView = false }: { identifier: string; isRootView?: boolean }) {
+  const normalized = normalizeCompanyInput(identifier);
+  const abortable = useRef<AbortController | undefined>(undefined);
+
+  const { data, isLoading, error } = useCachedPromise(
+    async (rawQuery: string, looksLikeExactId: boolean): Promise<ResolverResult> => {
+      const detailRes = await getCompanyDetail(rawQuery, abortable.current?.signal);
+      if (detailRes.companies && detailRes.companies.length > 0) {
+        return { resolved: detailRes.companies[0], candidates: [], notFoundMessage: null };
+      }
+      if (!looksLikeExactId) {
+        const searchRes = await searchCompanies(rawQuery, 8, abortable.current?.signal);
+        return { resolved: null, candidates: searchRes.companies || [], notFoundMessage: null };
+      }
+      return {
+        resolved: null,
+        candidates: [],
+        notFoundMessage: `No Hong Kong company matched "${rawQuery}".`,
+      };
+    },
+    [normalized.query, normalized.looksLikeBrn || normalized.looksLikeLegacyCr],
+    {
+      execute: !normalized.isMainlandUscc && normalized.query.length >= 2,
+      abortable,
+    },
+  );
+
+  if (!error && !normalized.isMainlandUscc && data?.resolved) {
+    return (
+      <CompanyDetailView identifier={identifier} mode="w8bene" initialCompany={data.resolved} isRootView={isRootView} />
+    );
+  }
+
+  let errorMessage: string | null = null;
+  let quotaUrl = FREE_API_KEY_URL;
+  if (normalized.isMainlandUscc) {
+    errorMessage =
+      "This looks like an 18-character Mainland China USCC. IRS Form W-8BEN-E Foreign TIN verification here applies to Hong Kong 8-digit BRN/UBI records.";
+  } else if (error) {
+    if (error instanceof ApiError) {
+      errorMessage = error.message;
+      quotaUrl = error.topupUrl || error.freeApiKeyUrl || FREE_API_KEY_URL;
+    } else {
+      errorMessage = error.message || "Verification failed.";
+    }
+  } else if (data?.notFoundMessage) {
+    errorMessage = data.notFoundMessage;
+  }
+
+  const candidates = !errorMessage && data?.candidates ? data.candidates : [];
+
+  return (
+    <List isLoading={isLoading} navigationTitle={isRootView ? undefined : "Select Hong Kong Entity"}>
+      {errorMessage && (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Verification Unavailable"
+          description={errorMessage}
+          actions={
+            <ActionPanel>
+              <Action.OpenInBrowser title="Get Free API Key" url={quotaUrl} icon={Icon.Globe} />
+              <Action title="Open Extension Preferences" onAction={openExtensionPreferences} icon={Icon.Gear} />
+            </ActionPanel>
+          }
+        />
+      )}
+      {!errorMessage && !isLoading && candidates.length === 0 && (
+        <List.EmptyView
+          icon={Icon.Building}
+          title="No Matching Entities"
+          description={`No Hong Kong legal entity matched "${identifier}".`}
+        />
+      )}
+      {candidates.map((item, idx) => {
+        const incDate = extractIsoDate(item.inc_date);
+        const sanitizedCr = sanitizeStatutoryCrNo(item.cr_no, incDate);
+        const dissolved = isDissolvedStatus(item.status, item.status_code);
+        const title = item.name_en || item.name_zh || "Hong Kong Company";
+        const ref = item.entity_ref || sanitizedCr || item.name_en || item.name_zh || "";
+
+        return (
+          <List.Item
+            key={`${ref}-${idx}`}
+            icon={Icon.Building}
+            title={title}
+            subtitle={item.name_en && item.name_zh ? item.name_zh : ""}
+            accessories={[
+              ...(sanitizedCr ? [{ text: `CR ${sanitizedCr}` }] : []),
+              { tag: { value: item.status || "Unknown", color: dissolved ? Color.Red : Color.Green } },
+            ]}
+            actions={
+              <ActionPanel>
+                {ref && (
+                  <Action.Push
+                    title="Verify W-8BEN-E BRN/UBI"
+                    icon={Icon.CheckCircle}
+                    target={<CompanyDetailView identifier={ref} mode="w8bene" />}
+                  />
+                )}
+              </ActionPanel>
+            }
+          />
+        );
+      })}
+    </List>
+  );
+}
+
+export default function CheckW8BenECommand(props: LaunchProps<{ arguments: Arguments.CheckW8BeneBrn }>) {
+  const { push } = useNavigation();
+  const initialArg = String(props.arguments?.identifier || "").trim();
+  const [identifierError, setIdentifierError] = useState<string | undefined>();
+
+  if (initialArg) {
+    return <W8BenELookupResolver identifier={initialArg} isRootView />;
+  }
+
+  return (
+    <Form
+      actions={
+        <ActionPanel>
+          <Action.SubmitForm
+            title="Verify Foreign TIN"
+            icon={Icon.CheckCircle}
+            onSubmit={(values: { identifier: string }) => {
+              const cleaned = String(values.identifier || "").trim();
+              if (cleaned.length < 2) {
+                setIdentifierError("Enter at least 2 characters (name, 8-digit BRN, or CR No.).");
+                return;
+              }
+              setIdentifierError(undefined);
+              push(<W8BenELookupResolver identifier={cleaned} />);
+            }}
+          />
+          <Action.OpenInBrowser title="Open 86HC KYB Guide" url={DUE_DILIGENCE_HUB_URL} icon={Icon.Globe} />
+          <Action title="Open Extension Preferences" onAction={openExtensionPreferences} icon={Icon.Gear} />
+        </ActionPanel>
+      }
+    >
+      <Form.TextField
+        id="identifier"
+        title="Company or Identifier"
+        placeholder="e.g. HC BUSINESS LIMITED, 66820292, or 2442486"
+        error={identifierError}
+        onChange={() => setIdentifierError(undefined)}
+      />
+      <Form.Description
+        title="Foreign TIN Rule"
+        text="Enter the 8-digit BRN/UBI in IRS Form W-8BEN-E Part I, Line 9b — never the legacy 7-digit CR No. (ceased at 3352767 on 2023-12-26). BRC branch suffixes such as -000-10-26-2 are stripped automatically."
+      />
+    </Form>
+  );
+}
