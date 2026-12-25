@@ -1,5 +1,9 @@
 # T3 Code Changelog
 
+## [Open in T3 Code] - {PR_MERGE_DATE}
+
+- Open a folder from Finder in its most recent active thread. If the folder has no project or active thread, the command creates what’s missing.
+
 ## [Fix opening threads outside macOS] - 2026-12-15
 
 - Open threads through the registered `t3code://` handler on non-macOS clients. On macOS, older T3 Code versions still use command-palette navigation.

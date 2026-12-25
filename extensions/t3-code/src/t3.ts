@@ -33,6 +33,7 @@ export type Project = {
   id: string;
   title: string;
   workspaceRoot: string;
+  archivedAt?: string | null;
   defaultModelSelection: ModelSelection | null;
   defaultThreadEnvMode: ThreadEnvMode | null;
   createdAt: string;
@@ -1129,7 +1130,7 @@ async function inlineAttachment(attachment: AttachmentFile) {
   };
 }
 
-async function openServerRpc(): Promise<RpcConnection> {
+export async function openServerRpc(): Promise<RpcConnection> {
   const origin = await resolveOrigin();
   const version = await serverProtocolVersion(origin);
   const { ticket } = await request<{ ticket: string }>(
