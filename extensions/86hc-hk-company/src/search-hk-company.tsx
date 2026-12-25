@@ -27,9 +27,9 @@ export default function SearchHkCompanyCommand() {
     },
   );
 
-  const items = shouldFetch ? data || [] : [];
   const trimmedQuery = searchText.trim();
   const errorMessage = error ? error.message || "Search failed." : null;
+  const items = shouldFetch && !errorMessage ? data || [] : [];
   const quotaUrl =
     error instanceof ApiError ? error.topupUrl || error.freeApiKeyUrl || FREE_API_KEY_URL : FREE_API_KEY_URL;
 

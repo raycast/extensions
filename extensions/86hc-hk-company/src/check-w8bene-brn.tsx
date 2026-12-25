@@ -50,7 +50,7 @@ function W8BenELookupResolver({ identifier, isRootView = false }: { identifier: 
     },
   );
 
-  if (data?.resolved) {
+  if (!error && !normalized.isMainlandUscc && data?.resolved) {
     return (
       <CompanyDetailView identifier={identifier} mode="w8bene" initialCompany={data.resolved} isRootView={isRootView} />
     );
@@ -72,7 +72,7 @@ function W8BenELookupResolver({ identifier, isRootView = false }: { identifier: 
     errorMessage = data.notFoundMessage;
   }
 
-  const candidates = data?.candidates || [];
+  const candidates = !errorMessage && data?.candidates ? data.candidates : [];
 
   return (
     <List isLoading={isLoading} navigationTitle={isRootView ? undefined : "Select Hong Kong Entity"}>
