@@ -4,14 +4,16 @@ import { getSunrise, getSunset } from "sunrise-sunset-js"
 import { CityItem } from "../../types/CityItem"
 import { countryList } from "../ressources/countryList"
 import { convertDateToString } from "../utils/convertDateToString"
+import { CURRENT_LOCATION_ID } from "../utils/currentLocation"
 import { getDayDuration } from "../utils/getDayDuration"
 import { resolveCoords } from "../utils/resolveCoords"
 
 interface DetailViewProps extends Omit<CityItem, "geonameId"> {
+    geonameId?: number
     currentDate: Date
 }
 
-export const DetailView = ({ name, countryCode, timezone, coordinates, currentDate }: DetailViewProps) => {
+export const DetailView = ({ geonameId, name, countryCode, timezone, coordinates, currentDate }: DetailViewProps) => {
     const currentDateTimezoneAdjusted = new Date(currentDate.getTime() - new Date().getTimezoneOffset() * 60 * 1000)
     const sunrise = getSunrise(coordinates.lat, coordinates.lon, currentDateTimezoneAdjusted)
     const sunset = getSunset(coordinates.lat, coordinates.lon, currentDateTimezoneAdjusted)
@@ -29,13 +31,15 @@ export const DetailView = ({ name, countryCode, timezone, coordinates, currentDa
     const moonrise = !moonTimes.rise ? "Moon doesn't rise today" : convertDateToString(moonTimes.rise, timezone)
     const moonset = !moonTimes.set ? "Moon doesn't set today" : convertDateToString(moonTimes.set, timezone)
     const moonIllumination = sunCalc.getMoonIllumination(currentDate)
+    const locationLabel =
+        geonameId === CURRENT_LOCATION_ID ? `📍 ${name}` : `${countryList[countryCode]?.flag ?? "🌍"} ${name}`
 
     return (
         <List.Item.Detail
             metadata={
                 <List.Item.Detail.Metadata>
                     <List.Item.Detail.Metadata.Label
-                        title={`${countryList[countryCode].flag} ${name}`}
+                        title={locationLabel}
                         text={resolveCoords(coordinates.lat, coordinates.lon)}
                     />
                     <List.Item.Detail.Metadata.Separator />

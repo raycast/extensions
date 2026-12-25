@@ -1,10 +1,16 @@
-import { LocalStorage, showToast, Toast } from "@raycast/api"
-import { createContext, ReactNode, useContext, useEffect, useState } from "react"
+import { showToast, Toast } from "@raycast/api"
+import { createContext, ReactNode, useContext } from "react"
 import { CityItem } from "../../types/CityItem"
+import { useCurrentLocationFavorite } from "../hooks/useCurrentLocationFavorite"
+import { useFavoritesState } from "../hooks/useFavorites"
 import { countryList } from "../ressources/countryList"
+import { CURRENT_LOCATION_ID } from "../utils/currentLocation"
 
 interface FavoritesContextProps {
     favorites: CityItem[]
+    isLoaded: boolean
+    loadError?: string
+    retryLoad: () => void
     addToFavorites: (cityInfo: CityItem) => Promise<void>
     removeFromFavorites: (cityInfo: CityItem) => Promise<void>
     moveFavorite: (cityInfo: CityItem, direction: "up" | "down") => Promise<void>
@@ -16,50 +22,33 @@ interface FavoritesProviderProps {
 
 const initialFavoritesContext: FavoritesContextProps = {
     favorites: [],
-    addToFavorites: () => new Promise(() => Promise),
-    removeFromFavorites: () => new Promise(() => Promise),
-    moveFavorite: () => new Promise(() => Promise),
+    isLoaded: false,
+    retryLoad: () => undefined,
+    addToFavorites: async () => undefined,
+    removeFromFavorites: async () => undefined,
+    moveFavorite: async () => undefined,
 }
 
 const FavoritesContext = createContext<FavoritesContextProps>(initialFavoritesContext)
 
 export const FavoritesProvider = ({ children }: FavoritesProviderProps) => {
-    const [favorites, setFavorites] = useState<CityItem[]>(initialFavoritesContext.favorites)
-
-    useEffect(() => {
-        async function getFavorites() {
-            const favorites = await LocalStorage.getItem("favorites")
-            if (favorites) {
-                setFavorites(JSON.parse(favorites.toString()))
-            }
-        }
-
-        getFavorites()
-    }, [])
-
-    useEffect(() => {
-        async function setFavorites() {
-            if (favorites) {
-                if (favorites.length === 0) {
-                    await LocalStorage.removeItem("favorites")
-                } else {
-                    await LocalStorage.setItem("favorites", JSON.stringify(favorites))
-                }
-            }
-        }
-
-        setFavorites()
-    }, [favorites])
+    const { favorites, setFavorites, isLoaded, loadError, retryLoad } = useFavoritesState({
+        persistToLocalStorage: true,
+    })
+    useCurrentLocationFavorite({ setFavorites, isLoaded, showErrorToast: true })
 
     async function addToFavorites(cityInfo: CityItem): Promise<void> {
+        if (!isLoaded) return
+
+        if (cityInfo.geonameId === CURRENT_LOCATION_ID) return
+
         if (favorites.some((favorite: CityItem) => favorite.geonameId === cityInfo.geonameId)) {
             await showToast({
                 style: Toast.Style.Failure,
                 title: `${countryList[cityInfo.countryCode].flag} ${cityInfo.name} is already in your favorites`,
             })
         } else {
-            const newFavorites = [...favorites, cityInfo]
-            setFavorites(newFavorites)
+            setFavorites((current) => [...current, cityInfo])
             await showToast({
                 style: Toast.Style.Success,
                 title: `${countryList[cityInfo.countryCode].flag} ${cityInfo.name} was add to your favorites`,
@@ -68,9 +57,15 @@ export const FavoritesProvider = ({ children }: FavoritesProviderProps) => {
     }
 
     async function removeFromFavorites(cityInfo: CityItem): Promise<void> {
+        if (!isLoaded) return
+
+        if (cityInfo.geonameId === CURRENT_LOCATION_ID) {
+            await showToast({ style: Toast.Style.Failure, title: "Current location is managed by the setting" })
+            return
+        }
+
         if (favorites.some((favorite: CityItem) => favorite.geonameId === cityInfo.geonameId)) {
-            const newFavorites = favorites.filter((favorite: CityItem) => favorite.geonameId !== cityInfo.geonameId)
-            setFavorites(newFavorites)
+            setFavorites((current) => current.filter((favorite) => favorite.geonameId !== cityInfo.geonameId))
             await showToast({
                 style: Toast.Style.Success,
                 title: `${countryList[cityInfo.countryCode].flag} ${cityInfo.name} was removed from your favorites`,
@@ -79,8 +74,18 @@ export const FavoritesProvider = ({ children }: FavoritesProviderProps) => {
     }
 
     async function moveFavorite(cityInfo: CityItem, direction: "up" | "down"): Promise<void> {
-        const newFavorites = [...favorites]
-        const index = newFavorites.findIndex((favorite) => favorite.geonameId === cityInfo.geonameId)
+        if (!isLoaded) return
+        if (cityInfo.geonameId === CURRENT_LOCATION_ID) return
+
+        const index = favorites.findIndex((favorite) => favorite.geonameId === cityInfo.geonameId)
+
+        if (favorites[0]?.geonameId === CURRENT_LOCATION_ID && direction === "up" && index === 1) {
+            await showToast({
+                style: Toast.Style.Failure,
+                title: "Current location stays at the top of your favorites",
+            })
+            return
+        }
 
         if (direction === "up") {
             if (index === 0) {
@@ -91,14 +96,16 @@ export const FavoritesProvider = ({ children }: FavoritesProviderProps) => {
                     } is already at the top of your favorites`,
                 })
             } else {
+                const newFavorites = [...favorites]
                 const temp = newFavorites[index - 1]
                 newFavorites[index - 1] = newFavorites[index]
                 newFavorites[index] = temp
+                setFavorites(newFavorites)
             }
         }
 
         if (direction === "down") {
-            if (index === newFavorites.length - 1) {
+            if (index === favorites.length - 1) {
                 await showToast({
                     style: Toast.Style.Failure,
                     title: `${countryList[cityInfo.countryCode].flag} ${
@@ -106,17 +113,19 @@ export const FavoritesProvider = ({ children }: FavoritesProviderProps) => {
                     } is already at the bottom of your favorites`,
                 })
             } else {
+                const newFavorites = [...favorites]
                 const temp = newFavorites[index + 1]
                 newFavorites[index + 1] = newFavorites[index]
                 newFavorites[index] = temp
+                setFavorites(newFavorites)
             }
         }
-
-        setFavorites(newFavorites)
     }
 
     return (
-        <FavoritesContext.Provider value={{ favorites, addToFavorites, removeFromFavorites, moveFavorite }}>
+        <FavoritesContext.Provider
+            value={{ favorites, isLoaded, loadError, retryLoad, addToFavorites, removeFromFavorites, moveFavorite }}
+        >
             {children}
         </FavoritesContext.Provider>
     )

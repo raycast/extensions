@@ -1,5 +1,11 @@
 # Sun/Moon Times Changelog
 
+## [v1.4.0] - {PR_MERGE_DATE}
+
+-   Add a native Root Search widget with daily sunrise, sunset, moonrise, and moonset for favorite cities
+-   Keep widget favorites synchronized and show each city's events for its own local calendar day
+-   Optionally keep the approximate current location pinned first in favorites, refreshed while the command or widget is open; requires macOS Location Services
+
 ## [v1.3.0] - 2023-05-14
 
 - Add option to quickly open location on timeanddate.com
