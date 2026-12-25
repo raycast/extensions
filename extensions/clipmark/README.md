@@ -173,7 +173,7 @@ Click the event block once and leave it highlighted. Check that [Edit > Copy](ht
 
 Use the native link on the Mac where you copied it. Clipmark builds `ical://ekevent/` URLs with a [local EventKit identifier](https://developer.apple.com/documentation/eventkit/ekcalendaritem/calendaritemidentifier). The same event can sync to an iPhone without the Mac link working there. A full calendar sync can also invalidate the identifier.
 
-Both quick commands show “Reading Calendar selection…” while they work. Each ordinary Calendar script has a five-second timeout. If Calendar does not respond, check that Raycast has Accessibility access and that the event is still selected. If a lookup times out, check Raycast’s access to Calendars and Automation in **System Settings > Privacy & Security**.
+Both quick commands show “Reading Calendar selection…” while they work. Clipmark gives each Calendar request five seconds to respond. It extends that wait only while Calendar shows a copy confirmation dialog. If Calendar does not respond, check that Raycast has Accessibility access and that the event is still selected. If a lookup times out, check Raycast’s access to Calendars and Automation in **System Settings > Privacy & Security**.
 
 **Copy Markdown Link** uses the event title when available. Clipmark ignores websites in the location or notes. When Calendar supplies several events, Clipmark keeps their links separate even if their titles match. If it cannot identify every selected item, it does not copy a partial list.
 

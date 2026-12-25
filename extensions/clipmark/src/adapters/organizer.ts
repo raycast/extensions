@@ -1,6 +1,6 @@
 import { linkingUrl } from "../deeplink";
 import { Link, LinkingError } from "../link";
-import { readApplication, runOSA } from "./automation";
+import { calendarDialogSignal, readApplication, runOSA } from "./automation";
 import { readWindow } from "./accessibility";
 import { CalendarSnapshot, calendarSnapshot, calendarSource, snapshotScript } from "./calendar-file";
 import { nativeNoteUrls, notesId } from "./note-urls";
@@ -298,7 +298,7 @@ async function calendarSelection(includeTitle: boolean, exportFile = false): Pro
            }
            sawDialog = true;
            if (Date.now() - lastSignal >= 1000) {
-             console.log("LINKING_CALENDAR_DIALOG");
+             console.log("${calendarDialogSignal}");
              lastSignal = Date.now();
            }
          }
