@@ -80,7 +80,7 @@ export function extractCode(original: string): string | null {
     }
 
     message = message.replace(cityStateZip, (address) =>
-      /\b(?:login|pin|code|passcode|otp)\b/i.test(address) ? address : " "
+      /\b(?:login|pin|code|passcode|password|otp)\b/i.test(address) ? address : " "
     );
 
     const phoneRegex = new RegExp(
