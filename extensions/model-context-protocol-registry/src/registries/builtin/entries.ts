@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "loopling",
+    title: "loopling AI Video",
+    description:
+      "Make AI video clips from your assistant, text to video or image to video: see the video models on offer (Seedance, Kling, HappyWan and others) with their limits and prices, get an exact quote for one clip, make it, and collect the finished file; start frames, references and sound where a model takes them. Whole films can be ordered in the same place. The exact price comes first, a clip never costs more than its quote, and clips are paid from a prepaid balance ($10 or more). Official server run by loopling. Hosted Streamable HTTP server at https://loopling.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. A loopling account is required.",
+    icon: "https://loopling.ai/favicon.png",
+    homepage: "https://github.com/loopling-ai/video-generation-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://loopling.ai/mcp"],
+    },
+    remoteUrl: "https://loopling.ai/mcp",
+  },
+  {
     name: "battle-training",
     title: "battle.training",
     description:
