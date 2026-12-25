@@ -1,6 +1,6 @@
 # Urban Dictionary Changelog
 
-## [More Definitions] - {PR_MERGE_DATE}
+## [More Definitions] - 2026-12-25
 
 - Scroll through additional pages of definitions without seeing duplicates.
 
