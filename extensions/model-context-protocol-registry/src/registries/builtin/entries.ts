@@ -10191,6 +10191,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://api.tickwire.io/mcp",
   },
+  {
+    name: "baywick-property-market",
+    title: "Baywick Property Market",
+    description:
+      "Look up what homes sold for in England and Wales. Find a home by address, compare recorded sale prices by postcode district or budget, check how flats resold in South London, and read the evidence behind a home estimate, with sources and dates. Read-only, 8 tools, no account or API key. Official server run by Baywick (Kytona Limited). Hosted Streamable HTTP server at https://www.baywick.co.uk/mcp/ with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://www.baywick.co.uk/icon.png",
+    homepage: "https://www.baywick.co.uk/developers/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.baywick.co.uk/mcp/"],
+    },
+    remoteUrl: "https://www.baywick.co.uk/mcp/",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
