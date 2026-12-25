@@ -168,7 +168,10 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
     const named = (at: number, day: string) =>
       !eod ||
       (beside(at, day.length) && !/^\s*(?:(?:this|next)\s+(?:week|month|year)|(?:this\s+)?weekend)$/i.test(day)) ||
-      /\s(?:due|on|by)(?:\s+the)?\s*$/i.test(text.slice(0, at)) ||
+      /\sdue(?:\s+(?:on|by))?(?:\s+the)?\s*$/i.test(text.slice(0, at)) ||
+      // "on Friday about rent", not "on the weekend shift"
+      ((/^on\s/i.test(day) || /\s(?:on|by)(?:\s+the)?\s*$/i.test(text.slice(0, at))) &&
+        GOES_ON.test(text.slice(at + day.length).replace(DESCRIBES, ""))) ||
       (/^\s*(?:tom|tmr|tmw|2mo)/i.test(day) && !/^['’]s/.test(text.slice(at + day.length)));
     for (const [re, date] of own) {
       const m = text.match(re);
