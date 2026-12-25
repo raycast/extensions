@@ -8,6 +8,32 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "magic-hour",
+    title: "Magic Hour",
+    description:
+      "Create and edit images, video and audio: text to video, image to video, lip sync, face swap, video translation and voice generation. Official server run by Magic Hour. Hosted Streamable HTTP server at https://mcp.magichour.ai with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. This entry loads the 18 core tools; remove ?profile=core from the URL for the full set. A Magic Hour account and API key are required, and creating media uses credits.",
+    icon: "https://magichour.ai/apple-icon.png",
+    homepage: "https://magichour.ai/mcp",
+    apiKeyUrl: "https://magichour.ai/developer",
+    configuration: {
+      command: "npx",
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://mcp.magichour.ai/?profile=core",
+        "--header",
+        "Authorization:${MAGIC_HOUR_AUTH_HEADER}",
+      ],
+      env: {
+        MAGIC_HOUR_AUTH_HEADER: "Bearer YOUR_MAGIC_HOUR_API_KEY",
+      },
+    },
+    remoteUrl: "https://mcp.magichour.ai/?profile=core",
+    headers: {
+      Authorization: "Bearer YOUR_MAGIC_HOUR_API_KEY",
+    },
+  },
+  {
     name: "finquest-us-stock",
     title: "FinQuest US Stock",
     description:
