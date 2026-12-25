@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
 import { FormValidation, useForm } from "@raycast/utils";
+import { useRef } from "react";
 import { showErrorToast } from "../lib/error-toast";
 import { createMonitor, MONITOR_KINDS, MonitorKind } from "../lib/monitors";
 
@@ -17,9 +18,12 @@ type CreateMonitorValues = {
 
 export function CreateMonitorForm({ kind, target = "", onCreated }: CreateMonitorFormProps) {
   const { pop } = useNavigation();
+  const isCreating = useRef(false);
   const { eventLabels, targetPlaceholder, targetTitle } = MONITOR_KINDS[kind];
 
   async function create(values: CreateMonitorValues) {
+    if (isCreating.current) return;
+    isCreating.current = true;
     const toast = await showToast({ style: Toast.Style.Animated, title: "Creating Monitor" });
     try {
       const { eventTypes, name } = values;
@@ -29,6 +33,7 @@ export function CreateMonitorForm({ kind, target = "", onCreated }: CreateMonito
       onCreated?.();
       pop();
     } catch (error) {
+      isCreating.current = false;
       await toast.hide();
       await showErrorToast(error as Error, () => create(values));
     }
