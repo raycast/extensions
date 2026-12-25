@@ -1,5 +1,12 @@
 # Mint Changelog
 
+## [What Mint found, right away] - {PR_MERGE_DATE}
+
+- Open Free Disk or Mac Status and what your last Scan found is already there, even when Mint is closed.
+- AI Conversations opens with your conversations already listed.
+- Mint comes up when you search for derived data, build cache and Cursor.
+- Reliability improvements and bug fixes.
+
 ## [Easier to find] - 2026-12-21
 
 - Mint comes up when you search for AI agents and Codex.

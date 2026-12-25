@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as list from "../src/free-disk-list.ts";
 import { bucketsOf, chipsOf, type DiskScan } from "../src/mint-panes.ts";
-import { answerToKeep, canActOn, looksAgain, scanTimeOf } from "../src/recent-answer.ts";
+import { answerToKeep, canActOn, looksAgain, mintScannedSince, scanTimeOf } from "../src/recent-answer.ts";
 import { type DiskClean } from "../src/disk-run.ts";
 import {
   FREE_DISK_BODY,
@@ -79,6 +79,7 @@ function freeDisk(mac: ReturnType<typeof macAt>) {
     restoredPhase: undefined,
     canActOn,
     savedRows: true,
+    menuBar: mac.menuBar,
   };
   const opened = stateInitial<ReturnType<typeof list.keptOnOpen>>(scanView, "opened", opening, FREE_DISK_BODY);
   const openedActs = stateInitial<boolean>(scanView, "openedActs", { ...opening, opened }, FREE_DISK_BODY);
@@ -132,10 +133,17 @@ function freeDisk(mac: ReturnType<typeof macAt>) {
 /** Mac Status opened now on that Mac: its Disk figures, from the view's own expressions. */
 function macStatus(mac: ReturnType<typeof macAt>) {
   // `newerFreeDiskLook`: the kept answer as Free Disk reads it, when newer than the Disk page's groups (none here).
-  const kept = list.freeDiskFigures(list.keptOnOpen(mac.keptAnswer, mac.ended, undefined, mac.now), true);
+  const kept = list.freeDiskFigures(
+    list.keptOnOpen(mac.keptAnswer, mac.ended, undefined, mac.now),
+    true,
+    mintScannedSince(mac.scanned, mac.menuBar.at),
+  );
   assert.ok(kept, "Mac Status reads the answer the move left");
   // Round 15 (F4): `lastStands` stands in only when Safe to clean's read failed; this read answers.
-  const names = ["lookOf", "freeDiskActs", "freshFailed", "lastStands", "freshLook", "safe", "safeToClean", "groupsAt"];
+  const names = [
+    ...["lookOf", "freeDiskActs", "freshFailed", "lastStands", "freshLook", "asking", "showOlder", "older"],
+    ...["lookOfOlder", "olderLook", "cleaned", "holds", "heldLook", "shownLook", "safe", "safeToClean", "groupsAt"],
+  ];
   return render(statusView, MAC_STATUS_BODY, names, {
     ...list,
     bucketsOf,
@@ -150,6 +158,9 @@ function macStatus(mac: ReturnType<typeof macAt>) {
     fresh: { data: { ...mac.savedAnswer, stamp: "S" }, isLoading: false },
     keptLook: undefined,
     lastLook: undefined,
+    before: undefined,
+    running: undefined,
+    runEnded: mac.ended,
     freeDisk: kept,
     figuresFrom: kept.at,
     groups: undefined,
@@ -184,7 +195,7 @@ test("R4-3: past Mint's 14 minutes, both show the newer Raycast Scan over Mint's
   assert.equal(status.groupsAt, mac.scanned);
 });
 
-test("R4-3: when Mint's last Scan is the newer one, both show it (past 14 min); within 14 min both the one Free Disk acts on", () => {
+test("R4-3: when Mint's last Scan is the newer one, both show it, within Mint's 14 minutes of the Raycast Scan too", () => {
   // Mint scanned 10 min after the Raycast Scan (its hourly look, or the person in Mint's window).
   const later = macAt(20, (scanned) => scanned + 10 * MINUTE);
   const disk = freeDisk(later);
@@ -192,13 +203,15 @@ test("R4-3: when Mint's last Scan is the newer one, both show it (past 14 min); 
   assert.equal(bytesOf(disk.sections, "safeToClean"), 5 * GB);
   assert.equal(disk.diskSession, "SAVED");
   assert.equal(macStatus(later).safeToClean, 5 * GB);
-  // Within Mint's 14 minutes of the Raycast Scan, Free Disk acts on it and does not ask Mint's last Scan; Mac Status
-  // shows the same (round 4's rule, `keptUse` "act").
+  // Until 2026-12-22 Free Disk acted on the Raycast Scan for its 14 minutes and never asked for the newer one, so a
+  // Scan in Mint was not in Raycast ("如果用户在 APP 上已经扫描过了 … 就不要再重新扫描"). Now it is asked, listed and
+  // acted on with its own session.
   const soon = macAt(12, (scanned) => scanned + 10 * MINUTE);
-  const acting = freeDisk(soon);
-  assert.equal(acting.source, "kept");
-  assert.equal(bytesOf(acting.sections, "safeToClean"), 18.5 * GB);
-  assert.equal(macStatus(soon).safeToClean, 18.5 * GB);
+  const newer = freeDisk(soon);
+  assert.equal(newer.source, "saved");
+  assert.equal(bytesOf(newer.sections, "safeToClean"), 5 * GB);
+  assert.equal(newer.diskSession, "SAVED");
+  assert.equal(macStatus(soon).safeToClean, 5 * GB);
 });
 
 test("R4-3: the same look written twice (a Scan, then the clean's save) is Mint's, in both views", () => {

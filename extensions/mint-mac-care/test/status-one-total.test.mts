@@ -154,6 +154,37 @@ test("F1: while Mint's last Scan is on its way, neither screen shows a total of 
   assert.equal(ms.safeToCleanUnknown, false);
 });
 
+test("walk 9: opened right after a Scan in Mint, both show the Scan listed before it, at its own time, never acted on", () => {
+  const at = bareMac().menuBar.at - 12 * MINUTE;
+  const item = { ...bareMac().savedAnswer.sections![0].items[0], id: "B4", sizeBytes: 5 * GB, group: "rebuildable" };
+  const disk = { sessionID: "", sections: [{ id: "s", title: "S", items: [item] }] } as never;
+  const m = { ...bareMac(), listedBefore: { at, disk, safeOnly: false } };
+  const fd = freeDisk(m, m.mintCopiesAt, { savedAsking: true });
+  const ms = macStatus(m, m.mintCopiesAt, { savedAsking: true });
+  assert.equal(bytesOf(fd.sections, "safeToClean"), 5 * GB);
+  assert.equal(ms.safeToClean, 5 * GB);
+  assert.equal(figureOf(ms.search), figureOf(fd.diskLine));
+  assert.equal(fd.listedTime, at);
+  assert.equal(ms.newestScan, at);
+  assert.notEqual(fd.status.kind, "reading");
+  assert.equal(fd.diskSession, undefined, "nothing can be cleaned with it");
+  // Mint's answer takes its place.
+  assert.equal(bytesOf(freeDisk(m, m.mintCopiesAt).sections, "safeToClean"), SAFE);
+});
+
+test("walk 9: Mac Status read again while open keeps Safe to clean, with its own time, until Mint answers", () => {
+  const m = bareMac();
+  const before = { at: m.menuBar.at - 12 * MINUTE, safeToCleanBytes: 4.6 * GB, parts: [] };
+  const reading = macStatus(m, m.mintCopiesAt, { savedAsking: true, before });
+  assert.equal(reading.safeToClean, before.safeToCleanBytes);
+  assert.equal(reading.newestScan, before.at, "the old figure is never said to be the new Scan's");
+  assert.notEqual(reading.search, "Asking Mint…");
+  // Mint's answer takes its place.
+  const read = macStatus(m, m.mintCopiesAt, { before });
+  assert.equal(read.safeToClean, SAFE);
+  assert.equal(read.newestScan, m.menuBar.at);
+});
+
 test("F1 with round 9's kept look: Optimizable X on both, and one total, X + the Safe to clean Free Disk lists", () => {
   const m = listedMac();
   // ↵ "Scan Optimizable" in Free Disk lands X, and the opening keeps the look alone.
@@ -182,4 +213,46 @@ test("F1: Mint's Disk page newer than the cached answer of Mint's last Scan: sti
   const ms = macStatus(later, m.mintCopiesAt);
   assert.equal(ms.safeToClean, SAFE);
   assert.equal(ms.total.getBack, fd.total.getBack);
+});
+
+// Yukun, 2026-12-22: Mint closed since its Scan of 12-18, both screens empty in Raycast ("如果用户在 APP 上已经扫描过了，
+// 一进 Raycast 就不要再重新扫描"). Mint answers `disk.saved` for one day only (`LastScanStore.ttl`).
+const DAYS = 24 * 60 * MINUTE;
+
+/** The walk's Mac four days on: Mint has nothing to answer, and the Scan is still there to show. */
+function closedMac(safeOnly: boolean): Mac {
+  const m = bareMac();
+  const at = m.menuBar.at - 4 * DAYS;
+  const sections = safeOnly ? mintScan.sections.slice(0, 1) : mintScan.sections;
+  return {
+    ...m,
+    savedAnswer: { ...m.savedAnswer, available: false, sessionID: "", sections: [], savedAt: "" },
+    page: { ...m.page, at },
+    menuBar: { ...m.menuBar, at },
+    older: { at, disk: { sessionID: "", sections }, safeOnly },
+  };
+}
+
+test("a Scan past its day: both screens show it with its age, before and after Mint answers, and nothing acts on it", () => {
+  for (const savedAsking of [true, false]) {
+    const m = closedMac(false);
+    const disk = freeDisk(m, undefined, { savedAsking });
+    assert.equal(bytesOf(disk.sections, "safeToClean"), SAFE, `asking: ${savedAsking}`);
+    assert.equal(disk.status.kind, "older");
+    assert.match(disk.search, /last Scan 4 days ago$/);
+    assert.equal(disk.status.action, "Scan Again");
+    // No session to send, so ↵ scans: `needsLook` reads this.
+    assert.equal((disk as Record<string, unknown>).diskSession, undefined);
+    const status = macStatus(m, undefined, { savedAsking });
+    assert.equal(status.safeToClean, SAFE);
+    assert.equal(status.safeToCleanPane.bytes, SAFE);
+  }
+});
+
+test("read from Mint's file alone, only Safe to clean is said: no other bucket is called empty", () => {
+  const disk = freeDisk(closedMac(true), undefined);
+  const state = Object.fromEntries(disk.sections.map((section) => [section.key, section.state]));
+  assert.equal(state.safeToClean, "rows");
+  assert.equal(state.yours, "offer");
+  assert.equal(bytesOf(disk.sections, "safeToClean"), SAFE);
 });

@@ -18,7 +18,8 @@ import type { Bucket, DiskScan, Entry, OptimizePresent, OptimizeScan } from "./m
 import { COULD_NOT_FINISH, STATUS_WORDS } from "./mint-model";
 import { WORDS } from "./mint-plan";
 import { NO_ANSWER_IN_TIME } from "./put-back-guard";
-import { answerToKeep, canActOn, copiesToKeep, looksAgain } from "./recent-answer";
+import { answerToKeep, canActOn, copiesToKeep, looksAgain, mintScannedSince } from "./recent-answer";
+import { lastMintScan } from "./mint-saved";
 import {
   FREE_DISK_ANSWER,
   dropKeptCopies,
@@ -263,7 +264,9 @@ async function freshAnswer(input: {
   let disk: DiskScan | undefined;
   let diskFrom: Answer["diskFrom"] = "kept";
   let diskAt = now;
-  if (kept && canActOn(kept, now) && kept.data.disk.sessionID) {
+  // Not Raycast's own once Mint has scanned since: that Scan is the last one, and `disk.saved` answers for it.
+  const newerInMint = savedRows && kept !== undefined && mintScannedSince(kept.at, lastMintScan()?.at);
+  if (kept && !newerInMint && canActOn(kept, now) && kept.data.disk.sessionID) {
     disk = kept.data.disk;
     diskAt = kept.at;
   } else if (!followed.disk && savedRows) {

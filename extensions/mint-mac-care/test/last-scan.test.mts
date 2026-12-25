@@ -48,6 +48,7 @@ function freeDiskTime(ranAt: number | undefined) {
     copiesKept: { at: COPIES_LOOK },
     hourKept: undefined,
     shownScanAt: list.shownScanAt,
+    saved: { isLoading: false },
     raycastScanAt: () => ranAt,
   }).listedTime as number | undefined;
 }
@@ -77,7 +78,8 @@ function paneInput(key: string, listedTime: number | undefined) {
 function macStatusTime(ranAt: number | undefined) {
   return render(statusView, MAC_STATUS_BODY, ["groupsAt", "newestScan"], {
     safe: { from: "saved" },
-    freshLook: { at: MENU_BAR.at },
+    shownLook: { at: MENU_BAR.at },
+    heldLook: undefined,
     freeDisk: undefined,
     pageAt: undefined,
     menuBar: MENU_BAR,
@@ -95,7 +97,13 @@ function lastScans(now: number) {
     const facts = paneFacts(key, { now, scanning: false, itemsFound: 1985, ...paneInput(key, listedTime) } as never);
     return [key, facts.find((fact) => fact.title === "Last Scan")?.text];
   });
-  const footer = list.freeDiskStatus({ now, reading: false, receipts: [], listedAt: listedTime, listed: true } as never);
+  const footer = list.freeDiskStatus({
+    now,
+    reading: false,
+    receipts: [],
+    listedAt: listedTime,
+    listed: true,
+  } as never);
   const status = macStatusTime(RAYCAST_SCAN);
   return {
     panes: Object.fromEntries(panes) as Record<string, string | undefined>,
@@ -132,6 +140,16 @@ test("Last Scan is the newest Scan Mint or Raycast ran; with nothing listed, Fre
   assert.equal(macStatusTime(undefined), MENU_BAR.at);
 });
 
+test("walk 9: while Mint's newer Scan is read, the rows still listed keep their own time", () => {
+  const listed = MENU_BAR.at - 12 * 60_000;
+  assert.equal(list.shownScanAt(true, listed, MENU_BAR.at, undefined, true), listed);
+  assert.equal(list.shownScanAt(true, listed, MENU_BAR.at, undefined, false), MENU_BAR.at);
+  // Read again after a clean: no newer Scan, so nothing is catching up and the bar stays still.
+  assert.equal(list.catchingUp(true, MENU_BAR.at, MENU_BAR.at), false);
+  assert.equal(list.catchingUp(true, listed, MENU_BAR.at), true);
+  assert.equal(list.catchingUp(true, undefined, MENU_BAR.at), false);
+});
+
 /** A stand-in mint-cli whose `disk.scan` answers as Mint 1.2.7 does: finished, or stopped (`cancelled`). */
 function standIn(answer: object) {
   const dir = mkdtempSync(join(process.env.TMPDIR ?? tmpdir(), "mint-last-scan-cli-"));
@@ -150,7 +168,14 @@ test("a Scan Raycast asked for is noted when it finishes, through the one call e
   const before = raycastScanAt();
   const stopped = standIn({ cancelled: true, complete: false });
   try {
-    await steps.lookRequest("disk", stopped.path, "stopped-1", { action: "disk.scan" } as never, "disk.scan", async () => true);
+    await steps.lookRequest(
+      "disk",
+      stopped.path,
+      "stopped-1",
+      { action: "disk.scan" } as never,
+      "disk.scan",
+      async () => true,
+    );
   } finally {
     stopped.done();
   }
@@ -158,7 +183,14 @@ test("a Scan Raycast asked for is noted when it finishes, through the one call e
   const finished = standIn({ sessionID: "s-1", items: [], totalBytes: 0 });
   const asked = Date.now();
   try {
-    await steps.lookRequest("disk", finished.path, "finished-1", { action: "disk.scan" } as never, "disk.scan", async () => true);
+    await steps.lookRequest(
+      "disk",
+      finished.path,
+      "finished-1",
+      { action: "disk.scan" } as never,
+      "disk.scan",
+      async () => true,
+    );
   } finally {
     finished.done();
   }

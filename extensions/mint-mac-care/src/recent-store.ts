@@ -131,6 +131,27 @@ export function dropKeptCopies(): void {
   }
 }
 
+/**
+ * AI Conversations' last answer (2026-12-22), in room of its own, so it never pushes out a kept Scan. Titles and paths
+ * only, on this Mac only, as Free Disk's kept rows are.
+ */
+const conversations = new Cache({ namespace: "mint-conversations", capacity: 8 * 1024 * 1024 });
+const CONVERSATIONS_KEY = "last";
+
+export function keepConversations(answer: unknown): void {
+  const text = keptText(answer);
+  if (text === undefined) conversations.remove(CONVERSATIONS_KEY);
+  else conversations.set(CONVERSATIONS_KEY, text);
+}
+
+export function readConversations(): unknown {
+  try {
+    return JSON.parse(conversations.get(CONVERSATIONS_KEY) ?? "null") ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 // Free Disk's clean while it runs and until its answer is shown (2026-11-23, DZG-912): any opening of Free Disk or
 // Mac Status reads it, so leaving the view never loses a clean or offers its rows a second time.
 const RUN_KEY = "free-disk-run";
@@ -254,8 +275,16 @@ export function readLastSaved<T>(): T | undefined {
   }
 }
 
+/**
+ * Mint answers "none" for a Scan past its day: that never takes the place of what the same Scan listed (VM walk 9: 21.7
+ * GB on the first opening, 10.7 on the next). For another `last-scan.json` it says there is nothing to list.
+ */
 export function keepSaved<T>(stamp: string | undefined, data: T): void {
   if (!stamp) return;
+  if ((data as { available?: boolean } | undefined)?.available === false) {
+    if (readKeptSaved(stamp) === undefined) cache.remove(SAVED_KEY);
+    return;
+  }
   // Past `KEPT_BYTES_MOST` the older one goes too: it came from another `last-scan.json`.
   const text = keptText({ stamp, data });
   if (text === undefined) cache.remove(SAVED_KEY);
