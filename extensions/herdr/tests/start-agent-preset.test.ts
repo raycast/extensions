@@ -35,6 +35,28 @@ describe("normalizeStartAgentPreset", () => {
       }),
     ).toEqual({});
   });
+
+  it("round-trips target identity for a machine-targeted quicklink", () => {
+    const target = {
+      kind: "machine",
+      key: "machine:mbpr-id",
+      label: "mbpr",
+      session: "default",
+      machineId: "mbpr-id",
+      machineTarget: "mbpr",
+    };
+    expect(
+      normalizeStartAgentPreset({
+        kind: "codex",
+        destination: "pane:w1:p2",
+        target,
+      }),
+    ).toEqual({ kind: "codex", destination: "pane:w1:p2", target });
+  });
+
+  it("discards malformed target identity instead of guessing a destination", () => {
+    expect(normalizeStartAgentPreset({ target: { kind: "machine", label: "mbpr" } })).toEqual({});
+  });
 });
 
 describe("mergeStartAgentPresets", () => {

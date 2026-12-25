@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { CreateWorkspaceForm } from "./components/create-workspace-form";
 import { AgentActions, PaneActions, TabActions, WorkspaceActions } from "./components/resource-actions";
 import { StartAgentForm } from "./components/start-agent-form";
-import { useHerdrSnapshot } from "./hooks/use-herdr-snapshot";
+import { useAggregateSnapshot } from "./hooks/use-aggregate-snapshot";
 import { agentIcon, agentName } from "./lib/agent-appearance";
 import type { PaneInfo } from "./lib/types";
 import {
@@ -23,9 +23,11 @@ function paneLabel(pane: PaneInfo): string {
 }
 
 export default function Command() {
-  const snapshot = useHerdrSnapshot();
+  const snapshot = useAggregateSnapshot();
   const [scope, setScope] = useState<Scope>("all");
   const data = snapshot.data;
+  const targets = data?.targets ?? [];
+  const defaultTarget = targets[0];
 
   const attention = useMemo(
     () => (data?.agents || []).filter((agent) => agent.agent_status === "blocked" || agent.agent_status === "done"),
@@ -33,6 +35,10 @@ export default function Command() {
   );
 
   if (snapshot.error && !data) return <ErrorView error={snapshot.error} onRetry={snapshot.revalidate} />;
+  const targetErrors = snapshot.errors.map((item) => ({
+    ...item,
+    target: { ...item.target, label: item.label ?? item.target.label },
+  }));
 
   const show = (value: Scope) => scope === "all" || scope === value;
   const workspaces = data?.workspaces || [];
@@ -51,8 +57,8 @@ export default function Command() {
     <List
       isLoading={snapshot.isLoading}
       searchBarPlaceholder={
-        snapshot.session
-          ? `Search workspaces, tabs, panes, agents, paths in ${snapshot.session}…`
+        targets.length > 0
+          ? `Search ${targets.map((target) => target.label).join(", ")}…`
           : "Search workspaces, tabs, panes, agents, paths…"
       }
       actions={
@@ -104,8 +110,11 @@ export default function Command() {
               keywords={[agent.agent || "", agent.pane_id, agent.workspace_id, agent.tab_id, agent.cwd || ""]}
               accessories={[
                 { tag: { value: statusTitle(agent.agent_status), color: statusIcon(agent.agent_status).tintColor } },
+                { tag: agent.target.label },
               ]}
-              actions={<AgentActions agent={agent} agents={agents} onDone={snapshot.revalidate} />}
+              actions={
+                <AgentActions agent={agent} agents={agents} target={agent.target} onDone={snapshot.revalidate} />
+              }
             />
           ))}
         </List.Section>
@@ -128,6 +137,7 @@ export default function Command() {
               accessories={[
                 ...(workspace.worktree?.repo_name ? [{ tag: workspace.worktree.repo_name }] : []),
                 { icon: statusIcon(workspace.agent_status), tooltip: statusTitle(workspace.agent_status) },
+                { tag: workspace.target.label },
                 ...(workspace.focused ? [{ tag: "Focused" }] : []),
               ]}
               actions={
@@ -155,6 +165,7 @@ export default function Command() {
                 keywords={[tab.tab_id, tab.workspace_id, workspace?.label || ""]}
                 accessories={[
                   { icon: statusIcon(tab.agent_status), tooltip: statusTitle(tab.agent_status) },
+                  { tag: tab.target.label },
                   ...(tab.focused ? [{ tag: "Focused" }] : []),
                 ]}
                 actions={<TabActions tab={tab} onDone={snapshot.revalidate} />}
@@ -186,6 +197,7 @@ export default function Command() {
                   agent?.agent || "",
                 ]}
                 accessories={[
+                  { tag: pane.target.label },
                   ...(agent
                     ? [
                         {
@@ -216,26 +228,62 @@ export default function Command() {
               keywords={[agent.agent || "", agent.pane_id, agent.name || "", agent.terminal_title || ""]}
               accessories={[
                 { tag: { value: statusTitle(agent.agent_status), color: statusIcon(agent.agent_status).tintColor } },
+                { tag: agent.target.label },
               ]}
-              actions={<AgentActions agent={agent} agents={agents} onDone={snapshot.revalidate} />}
+              actions={
+                <AgentActions agent={agent} agents={agents} target={agent.target} onDone={snapshot.revalidate} />
+              }
             />
           ))}
         </List.Section>
       ) : null}
 
-      {!snapshot.isLoading && panes.length === 0 ? (
+      {targetErrors.length > 0 ? (
+        <List.Section title="Unavailable Targets" subtitle={`${targetErrors.length}`}>
+          {targetErrors.map(({ target, error }) => (
+            <List.Item
+              key={`error-${target.key}-${error}`}
+              icon={Icon.ExclamationMark}
+              title={target.label}
+              subtitle={error}
+              accessories={[{ tag: "Unavailable" }]}
+              actions={
+                <ActionPanel>
+                  <Action
+                    title="Refresh"
+                    icon={Icon.ArrowClockwise}
+                    shortcut={shortcuts.refresh}
+                    onAction={snapshot.revalidate}
+                  />
+                  <ManageSessionsAction />
+                </ActionPanel>
+              }
+            />
+          ))}
+        </List.Section>
+      ) : null}
+
+      {!snapshot.isLoading && panes.length === 0 && targetErrors.length === 0 && targets.length > 0 ? (
         <List.Section title="Quick Start">
           <List.Item
             icon={Icon.Plus}
             title="Create Your First Workspace"
             actions={
-              <Action.Push title="Create Workspace" target={<CreateWorkspaceForm onDone={snapshot.revalidate} />} />
+              <Action.Push
+                title="Create Workspace"
+                target={<CreateWorkspaceForm target={defaultTarget} onDone={snapshot.revalidate} />}
+              />
             }
           />
           <List.Item
             icon={Icon.Person}
             title="Start an Agent"
-            actions={<Action.Push title="Start Agent" target={<StartAgentForm onDone={snapshot.revalidate} />} />}
+            actions={
+              <Action.Push
+                title="Start Agent"
+                target={<StartAgentForm target={defaultTarget} onDone={snapshot.revalidate} />}
+              />
+            }
           />
         </List.Section>
       ) : null}

@@ -4,11 +4,35 @@ import { useEffect } from "react";
 import { readPane } from "../lib/herdr";
 import { markdownCode } from "../lib/parsers";
 import { getOutputLines, getRefreshIntervalMs } from "../lib/preferences";
+import type { HerdrTarget } from "../lib/types";
 import { ErrorView, shortcuts } from "../lib/ui";
 
-export function PaneOutput({ target, title, isAgent = false }: { target: string; title: string; isAgent?: boolean }) {
+function readPaneForTarget(
+  _targetKey: string,
+  target: string,
+  lines: number,
+  isAgent: boolean,
+  targetRef?: HerdrTarget,
+): Promise<string> {
+  return readPane(target, lines, isAgent, targetRef);
+}
+
+export function PaneOutput({
+  target,
+  targetRef,
+  title,
+  isAgent = false,
+}: {
+  target: string;
+  targetRef?: HerdrTarget;
+  title: string;
+  isAgent?: boolean;
+}) {
   const lines = getOutputLines();
-  const result = useCachedPromise(readPane, [target, lines, isAgent], { keepPreviousData: true });
+  const targetKey = targetRef?.key ?? "current";
+  const result = useCachedPromise(readPaneForTarget, [targetKey, target, lines, isAgent, targetRef], {
+    keepPreviousData: true,
+  });
 
   useEffect(() => {
     const timer = setInterval(() => void result.revalidate(), getRefreshIntervalMs());
@@ -16,7 +40,7 @@ export function PaneOutput({ target, title, isAgent = false }: { target: string;
   }, [result.revalidate]);
 
   if (result.error && !result.data) return <ErrorView error={result.error} onRetry={result.revalidate} />;
-  const output = result.data?.replace(/\s+$/, "") || "No terminal output yet.";
+  const output = result.data ? result.data.replace(/\s+$/, "") : "No terminal output yet.";
 
   return (
     <Detail

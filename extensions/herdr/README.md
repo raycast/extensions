@@ -16,6 +16,7 @@ Control [Herdr](https://herdr.dev/) workspaces and coding agents from Raycast.
 - Save reusable Start Agent configurations as Quicklinks.
 - Create workspaces, tabs, splits, and Git worktrees.
 - Select the session every command controls, attach it in a new window, or switch sessions in place.
+- Target a saved SSH machine (such as `devbox`) with the same workspace, pane, and agent commands.
 - Manage sessions, plugins, and agent integrations.
 - Monitor agent status from the menu bar.
 - Open the selected resource in your preferred terminal.
@@ -33,6 +34,20 @@ brew install herdr
 ```
 
 The extension finds Herdr in `PATH`, `~/.local/bin`, `/opt/homebrew/bin`, and `/usr/local/bin`. You can also set an explicit binary path in its preferences.
+
+## Saved machines and aggregation
+
+Save each remote host in Herdr first:
+
+```bash
+herdr machine add devbox
+```
+
+Dashboard, Manage Agents, Manage Git Worktrees, Prompt Agent, and the menu bar now show **Local plus every enabled saved machine** together. Each row carries a machine tag, and actions route to the machine that owns that workspace, tab, pane, or agent. Unreachable machines are reported without hiding the others.
+
+The **Saved Machine** preference still controls single-target commands such as Open Herdr. Leave it empty for Local, or set it to a saved label/ID such as `devbox`. Open Herdr then attaches to that profile's SSH target and remote session.
+
+A saved profile owns one remote session, so session selection and session management stay Local. Integration installation, plugin installation, and local filesystem actions also stay Local. SSH authentication and host-key handling stay with Herdr and your normal SSH config. Saved-machine targeting requires a Herdr version with `herdr machine` support.
 
 ## Commands
 

@@ -18,6 +18,7 @@ vi.mock("node:fs/promises", () => ({
 const preferences: {
   herdrPath?: string;
   sessionName?: string;
+  machine?: string;
   customTerminalLauncher?: string;
   terminalApplication?: { bundleId: string; name: string; path: string };
 } = {};
@@ -30,6 +31,7 @@ const binary = join(homedir(), ".local", "bin", "herdr");
 beforeEach(() => {
   preferences.herdrPath = "~/.local/bin/herdr";
   preferences.sessionName = undefined;
+  preferences.machine = undefined;
   preferences.customTerminalLauncher = "term -e {herdr} {args}";
   preferences.terminalApplication = undefined;
   storage.clear();
@@ -95,6 +97,31 @@ describe("launchHerdrInTerminal", () => {
 
     await launchHerdrInTerminal();
     expect(spawnedArgs()).toEqual(["-e", binary, "--session", "tmp-b"]);
+  });
+
+  it("launches the saved machine's SSH target and session", async () => {
+    preferences.machine = "mbpr";
+    mockExecFile((_path, args) =>
+      args[0] === "machine" && args[1] === "list"
+        ? JSON.stringify([{ id: "machine-id", label: "mbpr", target: "mbpr", session: "default", enabled: true }])
+        : "",
+    );
+
+    await launchHerdrInTerminal();
+    expect(spawnedArgs()).toEqual(["-e", binary, "--remote", "mbpr", "--session", "default"]);
+  });
+
+  it("rejects local session attach arguments while a machine is selected", async () => {
+    preferences.machine = "mbpr";
+    mockExecFile(() =>
+      JSON.stringify([{ id: "machine-id", label: "mbpr", target: "mbpr", session: "default", enabled: true }]),
+    );
+
+    const failure = await launchHerdrInTerminal(["session", "attach", "work"], { includeSession: false }).catch(
+      (error: unknown) => error,
+    );
+    expect(failure).toMatchObject({ code: "machine_command_unsupported" });
+    expect(spawn).not.toHaveBeenCalled();
   });
 });
 

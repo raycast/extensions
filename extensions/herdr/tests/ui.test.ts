@@ -13,7 +13,9 @@ describe("tabLabel", () => {
   // "1" rendered as if it were a real name and disambiguated nothing between
   // tabs in different workspaces.
   it("treats a label equal to the tab number as unlabeled", () => {
-    expect(tabLabel({ tab_id: "w1:t1", workspace_id: "w1", label: "1", number: 1, focused: false, pane_count: 1 })).toBeUndefined();
+    expect(
+      tabLabel({ tab_id: "w1:t1", workspace_id: "w1", label: "1", number: 1, focused: false, pane_count: 1 }),
+    ).toBeUndefined();
   });
 
   it("keeps a real label", () => {
