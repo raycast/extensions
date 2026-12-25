@@ -138,6 +138,14 @@ function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry })
         onAction={() => openNewTab(SupportedBrowsers.Zen, url)}
       />
     ),
+    [SupportedBrowsers.Roar]: (
+      <Action
+        title={"Open in Roar"}
+        icon={"roar-logo.svg"}
+        shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
+        onAction={() => openNewTab(SupportedBrowsers.Roar, url)}
+      />
+    ),
   };
   return (
     <ActionPanel>
@@ -171,6 +179,7 @@ function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry })
         {actions[SupportedBrowsers.Comet]}
         {actions[SupportedBrowsers.ChatGPTAtlas]}
         {actions[SupportedBrowsers.Zen]}
+        {actions[SupportedBrowsers.Roar]}
       </ActionPanel.Section>
     </ActionPanel>
   );
