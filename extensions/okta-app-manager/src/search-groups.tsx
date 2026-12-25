@@ -46,6 +46,7 @@ export default function SearchGroups() {
 
   return (
     <List
+      isShowingDetail
       isLoading={loading}
       searchBarPlaceholder={`Search groups by name... (${envName})`}
       onSearchTextChange={setQuery}
@@ -63,6 +64,27 @@ export default function SearchGroups() {
             title={name}
             subtitle={description}
             accessories={[{ text: type }]}
+            detail={
+              <List.Item.Detail
+                metadata={
+                  <List.Item.Detail.Metadata>
+                    {Object.entries(group.profile).map(([key, value]) => (
+                      <List.Item.Detail.Metadata.Label
+                        key={key}
+                        title={key}
+                        text={
+                          value == null
+                            ? "—"
+                            : typeof value === "string"
+                              ? value
+                              : (JSON.stringify(value) ?? String(value))
+                        }
+                      />
+                    ))}
+                  </List.Item.Detail.Metadata>
+                }
+              />
+            }
             actions={
               <ActionPanel>
                 <Action.CopyToClipboard title="Copy ID" content={group.id} />
