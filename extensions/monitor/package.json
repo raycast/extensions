@@ -1,0 +1,111 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "monitor",
+  "title": "System Monitor",
+  "description": "Monitor CPU load, memory usage and temperature sensors in a Root Search widget, with sensors you choose.",
+  "icon": "icon.png",
+  "author": "seanpham",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "System",
+    "Developer Tools"
+  ],
+  "commands": [
+    {
+      "name": "select-temperatures",
+      "title": "Select Temperature Sensors",
+      "description": "Choose which temperature sensors the System Monitor widget shows",
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "system-monitor",
+      "title": "System Monitor",
+      "description": "CPU load, memory usage and the temperature sensors you pick",
+      "interval": "1m",
+      "preferences": [
+        {
+          "name": "layout",
+          "title": "Layout",
+          "description": "How metrics are drawn on the card",
+          "type": "dropdown",
+          "required": false,
+          "default": "list",
+          "data": [
+            {
+              "title": "Compact List (all metrics, one card)",
+              "value": "list"
+            },
+            {
+              "title": "Dials",
+              "value": "dial"
+            },
+            {
+              "title": "Rings",
+              "value": "ring"
+            }
+          ]
+        },
+        {
+          "name": "showCpu",
+          "title": "Metrics",
+          "label": "Show CPU",
+          "description": "Show CPU load",
+          "type": "checkbox",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "showMemory",
+          "label": "Show Memory",
+          "description": "Show memory usage",
+          "type": "checkbox",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "temperatureUnit",
+          "title": "Temperature Unit",
+          "description": "Unit used for temperature gauges",
+          "type": "dropdown",
+          "required": false,
+          "default": "celsius",
+          "data": [
+            {
+              "title": "Celsius (°C)",
+              "value": "celsius"
+            },
+            {
+              "title": "Fahrenheit (°F)",
+              "value": "fahrenheit"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish",
+    "typecheck": "tsc --noEmit"
+  }
+}

@@ -1,0 +1,9 @@
+node_modules
+dist
+raycast-env.d.ts
+.DS_Store
+.raycast-swift-build
+compiled_raycast_swift
+swift/.build
+.swiftpm
+swift/.swiftpm
