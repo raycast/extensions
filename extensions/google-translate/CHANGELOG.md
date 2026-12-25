@@ -1,5 +1,9 @@
 # Google Translate Changelog
 
+## [Fix Text-To-Speech on Windows] - {PR_MERGE_DATE}
+
+- Fixed Text-To-Speech on Windows
+
 ## [Faster translations] - 2026-11-05
 
 - Each translation saves 3.02 MiB and 1,739 ms
