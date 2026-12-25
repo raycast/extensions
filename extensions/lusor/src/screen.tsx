@@ -8,12 +8,18 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { type ReactElement, useEffect, useRef, useState } from "react";
 import {
+  INTERACT_CAPTURE_TIMEOUT_MS,
+  INTERACT_POLL_INTERVAL_MS,
+  sleep,
+  START_TIMEOUT_SECONDS,
+  startDirectInteract,
+  stopInteractBounded,
+} from "./interact";
+import {
   createAbortError,
   formatRelativeTime,
   isAbortError,
-  isConfirmedStartRejection,
   isHttpsUrl,
-  isTaskId,
   type Phone,
   redactText,
   requestError,
@@ -21,11 +27,7 @@ import {
 } from "./lusor";
 import { escapeMarkdownBlock, escapeMarkdownInline } from "./task-format";
 
-const POLL_INTERVAL_MS = 1000;
-export const START_TIMEOUT_SECONDS = 85;
-const STOP_TIMEOUT_SECONDS = 10;
-const STOP_ERROR_RETRIES = 3;
-const CAPTURE_TIMEOUT_MS = 30000;
+export { START_TIMEOUT_SECONDS };
 const MAX_SCREENSHOT_BYTES = 20 * 1024 * 1024;
 const DATA_IMAGE_PATTERN = /^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=\s]+)$/i;
 const EXCLUSIVE_CREATE_FLAGS = fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL | fsConstants.O_NOFOLLOW;
@@ -173,24 +175,6 @@ async function resolveImageBytes(
   return { bytes, ext };
 }
 
-function sleep(ms: number, signal: AbortSignal | undefined): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(createAbortError());
-      return;
-    }
-    const onAbort = () => {
-      clearTimeout(timer);
-      reject(createAbortError());
-    };
-    const timer = setTimeout(() => {
-      signal?.removeEventListener("abort", onAbort);
-      resolve();
-    }, ms);
-    signal?.addEventListener("abort", onAbort, { once: true });
-  });
-}
-
 function awaitWithAbort(promise: Promise<void>, signal: AbortSignal | undefined): Promise<void> {
   if (!signal) return promise;
   if (signal.aborted) return Promise.reject(createAbortError());
@@ -234,81 +218,6 @@ export async function writeExclusiveScreenshotFile(filePath: string, bytes: Buff
     }
     throw err;
   }
-}
-
-async function sendScreenshotStartAttempt(
-  client: Pick<LusorClient, "startInteract">,
-  phoneId: string,
-  idempotencyKey: string,
-  timeoutSeconds: number,
-): Promise<string> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutSeconds * 1000);
-  try {
-    // INVARIANT: Keep startInteract separate from the view abort signal so an accepted turn ID is never lost before stop.
-    const started = await client.startInteract(
-      { device: phoneId, direct: [{ type: "screenshot" }], "Idempotency-Key": idempotencyKey },
-      { timeoutInSeconds: timeoutSeconds, abortSignal: controller.signal },
-    );
-    if (!isTaskId(started?.id)) {
-      throw new Error("Lusor didn't return a screenshot task ID.");
-    }
-    return started.id;
-  } catch (err) {
-    if (controller.signal.aborted) {
-      throw new Error("Timed out starting the phone screenshot. Try refreshing.");
-    }
-    throw err;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function startScreenshotInteract(
-  client: Pick<LusorClient, "startInteract">,
-  phoneId: string,
-  timeoutSeconds: number,
-): Promise<string> {
-  const idempotencyKey = randomUUID();
-  try {
-    return await sendScreenshotStartAttempt(client, phoneId, idempotencyKey, timeoutSeconds);
-  } catch (firstError) {
-    if (isConfirmedStartRejection(firstError)) {
-      throw firstError;
-    }
-    // INVARIANT: Reconcile once with the same Idempotency-Key so an accepted turn returns its ID without starting a second turn.
-    return await sendScreenshotStartAttempt(client, phoneId, idempotencyKey, timeoutSeconds);
-  }
-}
-
-async function stopInteractBounded(
-  client: Pick<LusorClient, "getInteractStatus" | "stopInteraction">,
-  interactId: string,
-  errorRetries = STOP_ERROR_RETRIES,
-): Promise<void> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), STOP_TIMEOUT_SECONDS * 1000);
-  let nextErrorRetries = STOP_ERROR_RETRIES;
-  try {
-    const stopped = await client.stopInteraction(
-      { id: interactId },
-      { timeoutInSeconds: STOP_TIMEOUT_SECONDS, abortSignal: controller.signal },
-    );
-    if (stopped?.status && stopped.status !== "noop") return;
-    const status = await client.getInteractStatus(
-      { id: interactId },
-      { timeoutInSeconds: STOP_TIMEOUT_SECONDS, abortSignal: controller.signal },
-    );
-    if (status.status !== "processing") return;
-  } catch (err) {
-    const isRateLimited = err instanceof LusorError && err.statusCode === 429;
-    if ((isConfirmedStartRejection(err) && !isRateLimited) || errorRetries <= 0) return;
-    nextErrorRetries = errorRetries - 1;
-  } finally {
-    clearTimeout(timer);
-  }
-  await sleep(POLL_INTERVAL_MS, undefined);
-  return stopInteractBounded(client, interactId, nextErrorRetries);
 }
 
 export async function capturePhoneScreen(params: {
@@ -356,10 +265,16 @@ export async function capturePhoneScreen(params: {
   let interactId: string | undefined;
   let createdFilePath: string | null = null;
   try {
-    interactId = await startScreenshotInteract(client, phoneId, startTimeoutSeconds);
+    interactId = await startDirectInteract(
+      client,
+      phoneId,
+      [{ type: "screenshot" }],
+      startTimeoutSeconds,
+      "Timed out starting the phone screenshot. Try refreshing.",
+    );
     if (signal?.aborted || !isMounted()) throw createAbortError();
 
-    const deadline = Date.now() + CAPTURE_TIMEOUT_MS;
+    const deadline = Date.now() + INTERACT_CAPTURE_TIMEOUT_MS;
     let finalStatus: Lusor.InteractStatus | undefined;
 
     for (;;) {
@@ -369,10 +284,10 @@ export async function capturePhoneScreen(params: {
         finalStatus = status;
         break;
       }
-      if (Date.now() + POLL_INTERVAL_MS > deadline) {
+      if (Date.now() + INTERACT_POLL_INTERVAL_MS > deadline) {
         throw new Error("Timed out waiting for the phone screenshot. Try refreshing.");
       }
-      await sleep(POLL_INTERVAL_MS, signal);
+      await sleep(INTERACT_POLL_INTERVAL_MS, signal);
     }
 
     if (finalStatus.status !== "completed") {

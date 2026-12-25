@@ -313,7 +313,15 @@ export default function ControlPhone() {
               <Action.Push
                 title="View Last Task"
                 icon={Icon.Clock}
-                target={<Task client={client} id={last} resolvePhone={resolvePhone} renderNewTask={renderNewTask} />}
+                target={
+                  <Task
+                    client={client}
+                    id={last}
+                    resolvePhone={resolvePhone}
+                    renderNewTask={renderNewTask}
+                    onTaskStarted={handleTaskStarted}
+                  />
+                }
               />
               {tools}
             </ActionPanel>
@@ -390,6 +398,7 @@ export default function ControlPhone() {
                           deviceId={item.deviceId}
                           resolvePhone={resolvePhone}
                           renderNewTask={renderNewTask}
+                          onTaskStarted={handleTaskStarted}
                         />
                       }
                     />
@@ -488,6 +497,7 @@ function NewTask({
         deviceId={phone.id}
         resolvePhone={(phoneId) => (phoneId === phone.id ? phone : undefined)}
         renderNewTask={(nextPhone) => <NewTask client={client} phone={nextPhone} onStarted={onStarted} />}
+        onTaskStarted={onStarted}
       />
     );
   }

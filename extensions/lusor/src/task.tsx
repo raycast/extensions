@@ -12,12 +12,23 @@ import {
   openExtensionPreferences,
   showToast,
   Toast,
+  useNavigation,
 } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
+import { randomUUID } from "node:crypto";
 import { type ReactElement, useEffect, useMemo, useRef, useState } from "react";
-import { createAbortError, isAbortError, type Phone, requestError, workspaceKey } from "./lusor";
+import {
+  createAbortError,
+  isAbortError,
+  isConfirmedStartRejection,
+  isTaskId,
+  type Phone,
+  requestError,
+  workspaceKey,
+} from "./lusor";
 import { PhoneScreen } from "./screen";
 import {
+  formatTaskOutputForClipboard,
   isActiveTaskStatus,
   isReplayFramePending,
   latestReplayTarget,
@@ -107,15 +118,19 @@ export function Task({
   deviceId,
   resolvePhone,
   renderNewTask,
+  onTaskStarted,
 }: {
   client: LusorClient;
   id: string;
   deviceId?: string;
   resolvePhone?: (phoneId: string) => Phone | undefined;
   renderNewTask?: (phone: Phone) => ReactElement;
+  onTaskStarted?: (id: string) => Promise<void>;
 }) {
+  const { push } = useNavigation();
   const [stopWarning, setStopWarning] = useState<string>();
   const stopping = useRef(false);
+  const repeating = useRef(false);
   const openingLive = useRef(false);
   const activeIdRef = useRef<string | null>(id);
   const liveAbortRef = useRef<AbortController | null>(null);
@@ -542,6 +557,78 @@ export function Task({
       })
     : undefined;
 
+  async function repeatTask() {
+    if (repeating.current || !targetPhone) return;
+    const promptText = timeline.prompt?.trim();
+    if (!promptText && !timeline.promptContainsKey) return;
+    const key = workspaceKey();
+    if (timeline.promptContainsKey || (key && promptText && promptText.includes(key))) {
+      await showFailureToast("This task prompt contained your workspace key and can't be repeated.", {
+        title: "Couldn't repeat task",
+      });
+      return;
+    }
+    if (!promptText) return;
+    if (promptText.length > 8192) {
+      await showFailureToast("Use 8,192 characters or fewer.", { title: "Couldn't repeat task" });
+      return;
+    }
+
+    repeating.current = true;
+    const toast = await showToast(Toast.Style.Animated, "Starting task...");
+    let nextId: string;
+    try {
+      const started = await client.startAgent({
+        device: targetPhone.id,
+        prompt: promptText,
+        "Idempotency-Key": randomUUID(),
+        expiresIn: 60,
+      });
+      if (!isTaskId(started.id)) throw new Error("Missing task ID");
+      nextId = started.id;
+    } catch (error) {
+      const fallback = isConfirmedStartRejection(error)
+        ? "Couldn't start the task. Check your phone and try again."
+        : "Check Lusor before sending another task. The request may have reached your phone.";
+      toast.style = Toast.Style.Failure;
+      toast.title = "Couldn't start the task";
+      toast.message = requestError(error, fallback);
+      repeating.current = false;
+      return;
+    }
+
+    try {
+      await onTaskStarted?.(nextId);
+    } catch {
+      await showFailureToast("Keep this view open to follow the task.", {
+        title: "Task started, but its ID wasn't saved",
+      });
+    }
+
+    toast.style = Toast.Style.Success;
+    toast.title = "Task started";
+    toast.message = targetPhone.name;
+    repeating.current = false;
+
+    if (activeIdRef.current === id) {
+      push(
+        <Task
+          client={client}
+          id={nextId}
+          deviceId={targetPhone.id}
+          resolvePhone={resolvePhone}
+          renderNewTask={renderNewTask}
+          onTaskStarted={onTaskStarted}
+        />,
+      );
+    }
+  }
+
+  const copyableOutput = useMemo(
+    () => formatTaskOutputForClipboard({ task, errorMessage, timeline, secret }),
+    [task, errorMessage, timeline, secret],
+  );
+
   const markdown = renderTaskMarkdown({
     task,
     errorMessage,
@@ -582,6 +669,20 @@ export function Task({
             shortcut={Keyboard.Shortcut.Common.Refresh}
             onAction={refresh}
           />
+          {copyableOutput.length > 0 && (
+            <Action.CopyToClipboard
+              title="Copy Output"
+              icon={Icon.Clipboard}
+              content={copyableOutput}
+              shortcut={Keyboard.Shortcut.Common.Copy}
+            />
+          )}
+          {targetPhone && timeline.prompt && (
+            <Action title="Repeat Task on This Phone" icon={Icon.ArrowClockwise} onAction={repeatTask} />
+          )}
+          {targetPhone && renderNewTask && (
+            <Action.Push title="New Task on This Phone" icon={Icon.Plus} target={renderNewTask(targetPhone)} />
+          )}
           {active && live && <Action title="Open Live View (Watch Only)" icon={Icon.Eye} onAction={openLiveView} />}
           {targetPhone && (
             <Action.Push

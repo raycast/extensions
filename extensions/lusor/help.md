@@ -8,7 +8,8 @@
 
 - **New Task:** Pick a connected phone, describe what to do, and follow live plan items, numbered steps, and formatted results right in Raycast.
 - **View Screen:** Capture an inline screenshot of any connected phone and refresh it with `Command+R`. Temporary image files are cleaned up automatically when you refresh or close the view.
-- **Recent tasks:** Browse recent runs from your workspace in **Control Phone** and open any task to inspect its steps, result, replay frame, or browser link.
+- **Recent tasks:** Browse recent runs from your workspace in **Control Phone** and open any task to inspect its steps, copy its output (`Command+Shift+C`), repeat the task or start a new task on that phone, or open its replay frame or browser link.
+- **Raycast AI Chat (`@lusor`):** Mention `@lusor` in AI Chat to list phones, inspect a phone screen, run a confirmed phone task, or check a task's status and result.
 
 ### Before you start
 

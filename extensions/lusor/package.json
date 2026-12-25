@@ -17,6 +17,31 @@
       "mode": "view"
     }
   ],
+  "tools": [
+    {
+      "name": "list-phones",
+      "title": "List Phones",
+      "description": "List phones in your Lusor workspace with their IDs, platforms, and online status."
+    },
+    {
+      "name": "view-screen",
+      "title": "View Phone Screen",
+      "description": "Read the current screen elements and visible text on a connected Lusor phone without acting on it."
+    },
+    {
+      "name": "run-task",
+      "title": "Run Phone Task",
+      "description": "Run a natural-language task on a connected Lusor phone after user confirmation."
+    },
+    {
+      "name": "check-task",
+      "title": "Check Phone Task",
+      "description": "Check the status, completed steps, and formatted result of a Lusor phone task by task ID."
+    }
+  ],
+  "ai": {
+    "instructions": "Use Lusor tools to list connected phones, inspect a phone's current screen, run natural-language tasks on a phone, and check task results. Call list-phones first when the user has not given a phone ID. Use view-screen for read-only inspection and run-task only when the user wants to act on a phone. Never put passwords, API keys, or secrets in task prompts."
+  },
   "preferences": [
     {
       "name": "apiKey",
