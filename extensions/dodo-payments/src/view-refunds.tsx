@@ -3,7 +3,7 @@ import React, { useCallback } from "react";
 import { withAuth } from "./contexts/AuthContext";
 import { withAuthGuard } from "./hooks/useAuthGuard";
 import { useInfiniteRefunds } from "./hooks/useQueries";
-import type { Refund } from "dodopayments/resources";
+import type { RefundListItem } from "dodopayments/resources";
 import { formatDateShort } from "./utils/formatting";
 
 function getRefundStatusBadgeColor(status: string): Color {
@@ -71,7 +71,7 @@ function RefundsList() {
   }, [isLoading, error, refundsData]);
 
   // Flatten all pages into a single array
-  const refunds: Refund[] = React.useMemo(
+  const refunds: RefundListItem[] = React.useMemo(
     () => refundsData?.pages.flatMap((page) => page.items) || [],
     [refundsData?.pages],
   );

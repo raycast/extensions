@@ -15,6 +15,7 @@ import type {
   Dispute,
   Refund,
   PayoutListResponse,
+  RefundListItem,
 } from "dodopayments/resources";
 import type { DefaultPageNumberPaginationResponse } from "dodopayments/pagination";
 
@@ -31,6 +32,7 @@ export {
   DisputeListResponse,
   Dispute,
   Refund,
+  RefundListItem,
   PayoutListResponse,
 };
 
@@ -42,7 +44,7 @@ export type ProductsPaginatedResponse = DefaultPageNumberPaginationResponse<Prod
 export type DiscountsPaginatedResponse = DefaultPageNumberPaginationResponse<Discount>;
 export type LicenseKeysPaginatedResponse = DefaultPageNumberPaginationResponse<LicenseKey>;
 export type DisputesPaginatedResponse = DefaultPageNumberPaginationResponse<DisputeListResponse>;
-export type RefundsPaginatedResponse = DefaultPageNumberPaginationResponse<Refund>;
+export type RefundsPaginatedResponse = DefaultPageNumberPaginationResponse<RefundListItem>;
 export type PayoutsPaginatedResponse = DefaultPageNumberPaginationResponse<PayoutListResponse>;
 
 // API Client Wrapper for Dodo Payments SDK
