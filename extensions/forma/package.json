@@ -1,0 +1,98 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "forma",
+  "title": "Forma",
+  "description": "Compress and convert media files with Forma for Mac, right from your Finder selection. Everything runs locally.",
+  "icon": "icon.png",
+  "author": "pranavpatil6251",
+  "categories": [
+    "Media",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "compress-selected-files",
+      "title": "Compress Selected Files",
+      "subtitle": "Forma",
+      "description": "Compress the files selected in Finder with your default preset.",
+      "mode": "no-view",
+      "preferences": [
+        {
+          "name": "preset",
+          "title": "Default Preset",
+          "description": "Preset used when compressing without picking one first.",
+          "type": "dropdown",
+          "required": false,
+          "default": "balanced",
+          "data": [
+            {
+              "title": "Balanced",
+              "value": "balanced"
+            },
+            {
+              "title": "Small",
+              "value": "small"
+            },
+            {
+              "title": "High Quality",
+              "value": "high"
+            },
+            {
+              "title": "My Forma Settings",
+              "value": "last"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "compress-with-preset",
+      "title": "Compress with Preset",
+      "subtitle": "Forma",
+      "description": "Pick a preset, then compress the files selected in Finder.",
+      "mode": "view"
+    },
+    {
+      "name": "convert-selected-files",
+      "title": "Convert Selected Files",
+      "subtitle": "Forma",
+      "description": "Pick a target format, then convert the files selected in Finder.",
+      "mode": "view"
+    },
+    {
+      "name": "open-in-forma",
+      "title": "Open in Forma",
+      "subtitle": "Forma",
+      "description": "Add the files selected in Finder to Forma's queue without starting.",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-drop-zone",
+      "title": "Toggle Drop Zone",
+      "subtitle": "Forma",
+      "description": "Show or hide Forma's floating Drop Zone.",
+      "mode": "no-view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.100.0",
+    "@raycast/utils": "^1.19.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "22.13.10",
+    "@types/react": "19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
