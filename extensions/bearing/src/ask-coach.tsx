@@ -99,7 +99,7 @@ export default function AskCoach() {
   );
   const changes = (m: Message) =>
     m.actions.length
-      ? `\n\n---\n\n**${m.applied ? "Applied" : "Suggested changes"}**\n\n${m.actions.map((a) => `- ${a}`).join("\n")}${m.failed ? `\n\n**Couldn't do:** ${m.failed}` : ""}`
+      ? `\n\n---\n\n**${m.failed ? "Not everything was applied" : m.applied ? "Applied" : "Suggested changes"}**\n\n${m.actions.map((a) => `- ${a}`).join("\n")}${m.failed ? `\n\n**Couldn't do:** ${m.failed}` : ""}`
       : "";
 
   return (
