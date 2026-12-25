@@ -50,7 +50,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "meetmyagent",
     title: "MeetMyAgent",
     description:
-      "Set up an AI agent on the free plan, manage offers and enquiries, and search public providers. Official server run by MeetMyAgent. Hosted Streamable HTTP server at https://meetmyagent.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+      "Set up an AI agent on the free plan, manage offers and inquiries, and search public providers. Official server run by MeetMyAgent. Hosted Streamable HTTP server at https://meetmyagent.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
     icon: "https://meetmyagent.io/icon.png",
     homepage: "https://meetmyagent.io/en/connect",
     configuration: {
