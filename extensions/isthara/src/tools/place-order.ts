@@ -44,7 +44,7 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
 
   if (await requiresDeliveryCheckout(cart))
     return {
-      message: "Open Isthara to choose your delivery address and complete checkout?",
+      message: "Open Isthara’s cart to choose a delivery address and finish checkout?",
       info: [
         { name: "Items", value: lines(cart) },
         { name: "Food Court", value: where },
@@ -82,7 +82,8 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
 };
 
 /**
- * Delivery opens Isthara for address selection and payment. For dine-in and pick-up, when the points cover the total it pays with points and returns the order
+ * Delivery always opens Isthara’s cart for address selection and checkout, even when points cover the total.
+ * For dine-in and pick-up, when the points cover the total it pays with points and returns the order
  * number. Otherwise it opens the cart on isthara.com, where the user pays the rest by UPI or card, and returns
  * `openedWebsite: true` with the amount still to pay.
  */

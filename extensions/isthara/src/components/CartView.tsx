@@ -196,7 +196,7 @@ export function CartView({ navigationTitle }: { navigationTitle?: string }) {
     }
   }
 
-  // Enough points: order right here. Otherwise the same action sends you to Isthara's checkout to pay the rest.
+  // Delivery needs an address on Isthara regardless of the points balance.
   const placeAction = delivery ? (
     <Action.OpenInBrowser title="Complete Delivery on Isthara" url={WEBSITE_CART} />
   ) : enough ? (
@@ -367,7 +367,7 @@ export function CartView({ navigationTitle }: { navigationTitle?: string }) {
               title="Total"
               subtitle={
                 delivery
-                  ? "Choose an address on Isthara"
+                  ? "Choose an address and check out on isthara.com"
                   : enough
                     ? `${rupees(points - total)} points left after ordering`
                     : `You have ${rupees(points)} in points`

@@ -1,6 +1,6 @@
 # Isthara
 
-Order from [Isthara](https://isthara.com) food courts without opening the app. Search dishes across the food courts you use, keep a cart, pay with your Isthara points (or UPI on isthara.com when they run short), and see in the menu bar when your order is ready.
+Order from [Isthara](https://isthara.com) food courts without opening the app. Search dishes across the food courts you use, keep a cart, pay with points or finish checkout on isthara.com, and see in the menu bar when your order is ready.
 
 This is an unofficial extension, not made or endorsed by Isthara. It uses the same API as isthara.com, so a change on Isthara's side can break it until it's updated.
 
@@ -17,7 +17,7 @@ You need an Isthara account, the one you use in the Isthara app or on isthara.co
 | Command | What it does |
 | --- | --- |
 | Order Food | Restaurants of your food courts, the ones you open most first, with closed counters marked and last. Type to search dishes and restaurants together ("pizza" also finds restaurants that serve it). `↵` adds a dish to the cart, `⌘B` opens the cart, `⌘D` shows details (`Ctrl+B` and `Ctrl+D` on Windows). |
-| View Cart | Your cart by restaurant with the bill and your points. `⌘E` (`Ctrl+E` on Windows) adds a cooking instruction to a dish. `↵` places the order: with points when they cover it, otherwise isthara.com opens so you can pay the rest by UPI or card. |
+| View Cart | Your cart by restaurant with the bill and your points. `⌘E` (`Ctrl+E` on Windows) adds a cooking instruction to a dish. For delivery, `↵` opens [Isthara’s cart](https://isthara.com/mbd/cart) to choose an address and complete checkout, even when points cover the total. For dine-in or pickup, `↵` lets you confirm payment with points or pay the remaining balance on isthara.com by UPI or card. |
 | My Orders | Your orders with items, status and order number; older ones load as you scroll. **Order Again** puts a past order back in the cart. |
 | Order Status | A menu bar item that appears only while an order is being prepared or is ready to collect. Off by default: turn it on in the extension's settings. macOS only, because Raycast for Windows has no menu bar commands. |
 
@@ -43,6 +43,6 @@ Your login token is kept in Raycast's encrypted local storage and sent only to `
 
 ## Limitations
 
-- For delivery, add dishes in Raycast, then choose **Complete Delivery on Isthara** in the cart to select your address and pay.
+- Delivery orders are placed only after you finish checkout on Isthara’s website. In **View Cart**, choose **Complete Delivery on Isthara** to open it.
 - Order again skips dishes with options (sizes, add-ons), because past orders don't record which ones you picked.
 - Cancelling and rating orders aren't supported.

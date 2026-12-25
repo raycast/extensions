@@ -60,7 +60,7 @@
       "name": "cart",
       "title": "View Cart",
       "subtitle": "Isthara",
-      "description": "See your cart and points, change quantities and place the order.",
+      "description": "Review your cart and points, change quantities, and check out. Delivery always opens Isthara’s website to select an address and finish checkout.",
       "mode": "view",
       "keywords": [
         "isthara",
@@ -147,7 +147,7 @@
     {
       "name": "place-order",
       "title": "Place Order",
-      "description": "Orders the cart with Isthara points, or opens isthara.com to pay the rest by UPI or card."
+      "description": "Delivery always opens Isthara’s cart to select an address and finish checkout. Other orders use points or open Isthara to pay the balance."
     },
     {
       "name": "get-orders",
