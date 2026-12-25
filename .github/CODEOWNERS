@@ -403,7 +403,7 @@
 /extensions/cacher                                                  @jookyboi
 /extensions/cactus-website-blocker                                  @onmax
 /extensions/cal-com-share-meeting-links                             @eluce2 @peduarte @pernielsentikaer @AlexIsMaking @jfkisafk @runofthemillgeek @andrewbenson
-/extensions/calendar                                                @fuksman @pernielsentikaer @tonka3000
+/extensions/calendar                                                @fuksman @pernielsentikaer @tonka3000 @0xdhrv
 /extensions/calendly                                                @eluce2 @edumesnil @0xdhrv
 /extensions/calibre-search                                          @BrunoMiguelMonteiro
 /extensions/calliday                                                @liyan82
@@ -549,7 +549,7 @@
 /extensions/cloudflare-email-routing                                @erayack @xmok @parterburn
 /extensions/cloudflare-images                                       @mcdays94
 /extensions/cloudflare-warp                                         @anandubajith @ezzylan
-/extensions/cloudinary                                              @colbyfayock @xmok
+/extensions/cloudinary                                              @colbyfayock @xmok @0xdhrv
 /extensions/cloudstash                                              @bohdanbirdie
 /extensions/cluely                                                  @itsdanielsultan
 /extensions/cmarks                                                  @yuchanghyun
@@ -975,7 +975,7 @@
 /extensions/email-verifier                                          @lryong @xmok
 /extensions/ember-api-documentation                                 @tdwesten
 /extensions/emissions-calculator                                    @andreaselia @pernielsentikaer
-/extensions/emoji                                                   @FezVrasta @maxdavid @sinasab @pernielsentikaer
+/extensions/emoji                                                   @FezVrasta @maxdavid @sinasab @pernielsentikaer @0xdhrv
 /extensions/emoji-kitchen                                           @coreyone @pernielsentikaer @0xdhrv
 /extensions/emojify                                                 @ViGeng @ViGeng @dofy
 /extensions/emojis-com                                              @pondorasti
@@ -2217,7 +2217,6 @@
 /extensions/notion                                                  @HenriChabrand @mathieudutour @metakirby5 @AlexIsMaking @Yakitrak @tleo19 @dariuszpaluch @zsidnam @edomora97 @samuelkraft @abesto @xmok @pernielsentikaer @0xdhrv @ridemountainpig @alvesrafa
 /extensions/notion-url-to-id                                        @samdsgn-studio
 /extensions/notion_researcher                                       @razgaon
-/extensions/notis                                                   @mindtheflo
 /extensions/notra                                                   @mezotv @janburzinski
 /extensions/noun-project                                            @RobErskine
 /extensions/nouns                                                   @peduarte
@@ -3041,7 +3040,7 @@
 /extensions/share-my-code                                           @jairaume
 /extensions/sharex                                                  @zxc-rv @TheTimmaeh
 /extensions/sharply-camera-gear                                     @Flohhhhh
-/extensions/shell                                                   @KELiON @emiara @kevinm6 @MohamedK1 @AnirudhG07 @pernielsentikaer @Sataros221 @Just-Me-22
+/extensions/shell                                                   @KELiON @emiara @kevinm6 @MohamedK1 @AnirudhG07 @pernielsentikaer @Sataros221 @Just-Me-22 @0xdhrv
 /extensions/shell-alias                                             @clemclx
 /extensions/shell-apps                                              @Kxrbx
 /extensions/shell-buddy                                             @JohnBra
@@ -3412,11 +3411,11 @@
 /extensions/the-verge                                               @klkvsky @pernielsentikaer
 /extensions/thermo-convert                                          @kud
 /extensions/thermostats                                             @humanfriend22
-/extensions/thesaurus                                               @ABukSwienty @YourMCGeek @mbuvarp
+/extensions/thesaurus                                               @ABukSwienty @YourMCGeek @mbuvarp @0xdhrv
 /extensions/thesaurus-rex                                           @invm
 /extensions/thesvg                                                  @thegdsks @muhammadrizo-y
 /extensions/thingiverse                                             @mSarheed
-/extensions/things                                                  @loris @jfkisafk @srikirank @vimtor @samuelkraft @bendrucker @vmrjnvc @dinocosta @janosorcsik @faridrashidi @pernielsentikaer @danielh-official
+/extensions/things                                                  @loris @jfkisafk @srikirank @vimtor @samuelkraft @bendrucker @vmrjnvc @dinocosta @janosorcsik @faridrashidi @pernielsentikaer @danielh-official @0xdhrv
 /extensions/thock                                                   @shailantani @pernielsentikaer
 /extensions/thoughts-left                                           @jai-srinivas
 /extensions/thrasher-magazine                                       @whitespacecode
@@ -3579,7 +3578,7 @@
 /extensions/umami                                                   @xmok
 /extensions/unblocked-answers                                       @the-snesler
 /extensions/unharnessed                                             @JohanDevl
-/extensions/unicode-symbols                                         @mmazzarolo @FezVrasta @pernielsentikaer @xilopaint @xmok @muhammadrizo-y
+/extensions/unicode-symbols                                         @mmazzarolo @FezVrasta @pernielsentikaer @xilopaint @xmok @muhammadrizo-y @0xdhrv
 /extensions/unifi                                                   @tonka3000 @Olli0103
 /extensions/unify-path-separator                                    @patrickdawson
 /extensions/unigetui                                                @ooodnakov
@@ -3616,7 +3615,7 @@
 /extensions/uptime-robot                                            @xmok
 /extensions/uptimely                                                @BSalaeddin
 /extensions/uranium-raycast-plugin                                  @xkelxmc @xkelxmc
-/extensions/urban-dictionary                                        @pernielsentikaer @zhenpewu @xilopaint
+/extensions/urban-dictionary                                        @pernielsentikaer @zhenpewu @xilopaint @0xdhrv
 /extensions/url-designer                                            @alexi-build
 /extensions/url-editor-pro                                          @CoyoteWaltz
 /extensions/url-parse                                               @YES-Lee @pernielsentikaer @ridemountainpig

@@ -1,10 +1,10 @@
 import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
-import { useFetch } from "@raycast/utils";
+import { useFetch, usePromise } from "@raycast/utils";
 import { useState } from "react";
 
 export default function Command(props: { arguments: Arguments.Index }) {
   const [searchText, setSearchText] = useState(props.arguments.query ?? "");
-  const { isLoading, data } = useSearch("autocomplete-extra", searchText);
+  const { isLoading, data } = useSuggestions(searchText);
 
   return (
     <List
@@ -45,16 +45,50 @@ function SearchListItem({ searchResult }: { searchResult: UrbanAutocompleteRespo
   );
 }
 
+function getDefinitions(term: string) {
+  return async ({ page, cursor }: { page: number; cursor?: number[] }) => {
+    const params = new URLSearchParams({ term, page: String(page + 1) });
+    const response = await fetch(`https://api.urbandictionary.com/v0/define?${params}`);
+    if (!response.ok) throw new Error(response.statusText);
+
+    const { list } = (await response.json()) as { list: UrbanDefineResponseItem[] };
+    const seen = new Set(page === 0 ? [] : cursor);
+    const data = list.filter(({ defid }) => {
+      if (seen.has(defid)) return false;
+      seen.add(defid);
+      return true;
+    });
+    return { data, hasMore: data.length > 0, cursor: [...seen] };
+  };
+}
+
 function ItemDetails({ term }: { term: string }) {
-  const { isLoading, data } = useSearch("define", term);
+  const { isLoading, data, pagination, error, revalidate } = usePromise(getDefinitions, [term]);
+  const retry = (
+    <ActionPanel>
+      <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+    </ActionPanel>
+  );
   return (
     <List
       isLoading={isLoading}
+      pagination={error ? undefined : pagination}
       searchBarPlaceholder={`Definitions for "${term}"`}
       isShowingDetail
       filtering={true}
       navigationTitle="Show Definitions"
     >
+      {error && !data?.length && (
+        <List.EmptyView
+          title="Could Not Load Definitions"
+          description={error.message}
+          icon={Icon.ExclamationMark}
+          actions={retry}
+        />
+      )}
+      {error && !!data?.length && (
+        <List.Item title="Could Not Load More Definitions" icon={Icon.ExclamationMark} actions={retry} />
+      )}
       <List.Section title="Results" subtitle={`${data?.length ?? 0}`}>
         {data?.map((result) => (
           <List.Item
@@ -110,24 +144,13 @@ ${makeLinks(result.definition)}
 `;
 }
 
-type Endpoint = "define" | "autocomplete-extra";
-
-function useSearch<T extends Endpoint>(endpoint: T, initial = "") {
+function useSuggestions(initial: string) {
   const params = new URLSearchParams({ term: initial });
-  return useFetch(`https://api.urbandictionary.com/v0/${endpoint}?${params.toString()}`, {
-    method: "GET",
+  return useFetch(`https://api.urbandictionary.com/v0/autocomplete-extra?${params}`, {
     parseResponse: async (response) => {
-      if (!response.ok) {
-        throw new Error(response.statusText);
-      }
-
-      const json = (await response.json()) as UrbanResponseList<typeof endpoint>;
-
-      if ("list" in json) {
-        return json.list as UrbanResponseItem<typeof endpoint>[];
-      }
-
-      return json.results as UrbanResponseItem<typeof endpoint>[];
+      if (!response.ok) throw new Error(response.statusText);
+      const json = (await response.json()) as { results: UrbanAutocompleteResponseItem[] };
+      return json.results;
     },
     keepPreviousData: true,
     execute: initial !== "",
@@ -151,11 +174,3 @@ type UrbanDefineResponseItem = {
   example: string;
   thumbs_down: number;
 };
-
-type UrbanResponseItem<T extends Endpoint> = T extends "define"
-  ? UrbanDefineResponseItem
-  : UrbanAutocompleteResponseItem;
-
-type UrbanResponseList<T extends Endpoint> = T extends "define"
-  ? { list: UrbanDefineResponseItem[] }
-  : { results: UrbanAutocompleteResponseItem[] };

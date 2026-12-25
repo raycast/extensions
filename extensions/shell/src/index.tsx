@@ -6,6 +6,7 @@ import {
   Detail,
   getPreferenceValues,
   Icon,
+  Keyboard,
   List,
   popToRoot,
   showHUD,
@@ -480,6 +481,7 @@ export default function Command(props: { arguments?: ShellArguments; fallbackTex
   const [cmd, setCmd] = useState<string>("");
   const [history, setHistory] = useState<string[]>();
   const [recentlyUsed, setRecentlyUsed] = usePersistentState<string[]>("recently-used", []);
+  const [pinned, setPinned, loadingPins] = usePersistentState<string[]>("pinned-commands", []);
   const executedArgumentRef = useRef<string | null>(null);
   const iTermInstalled = fs.existsSync("/Applications/iTerm.app");
   const kittyInstalled = fs.existsSync("/Applications/kitty.app");
@@ -586,30 +588,36 @@ export default function Command(props: { arguments?: ShellArguments; fallbackTex
 
   const categories: { category: string; items: string[] }[] = [];
 
-  if (cmd) {
+  const pins = new Set(pinned);
+  if (cmd && !pins.has(cmd)) {
     categories.push({
       category: "New command",
       items: [cmd],
     });
   }
 
+  const matchingPins = pinned.filter((item) => item.includes(cmd));
+  if (matchingPins.length) {
+    categories.push({ category: "Pinned", items: matchingPins });
+  }
+
   if (recentlyUsed.length > 0) {
     categories.push({
       category: "Raycast History",
-      items: recentlyUsed.filter((item) => item.includes(cmd)).slice(0, 50),
+      items: recentlyUsed.filter((item) => !pins.has(item) && item.includes(cmd)).slice(0, 50),
     });
   }
 
   if (history !== undefined && history.length > 0) {
     categories.push({
       category: "Shell History",
-      items: history.filter((item) => item.includes(cmd)).slice(0, 50),
+      items: history.filter((item) => !pins.has(item) && item.includes(cmd)).slice(0, 50),
     });
   }
 
   return (
     <List
-      isLoading={history === undefined}
+      isLoading={loadingPins || history === undefined}
       onSearchTextChange={setCmd}
       searchText={cmd}
       navigationTitle="Shell command"
@@ -617,11 +625,11 @@ export default function Command(props: { arguments?: ShellArguments; fallbackTex
     >
       {categories.map((category) => (
         <List.Section title={category.category} key={category.category}>
-          {category.items.map((command, index) => (
+          {category.items.map((command) => (
             <List.Item
               icon={Icon.Terminal}
               title={command}
-              key={index}
+              key={command}
               actions={
                 <ActionPanel>
                   <Action.Push
@@ -630,7 +638,7 @@ export default function Command(props: { arguments?: ShellArguments; fallbackTex
                     onPush={() => addToRecentlyUsed(command)}
                     target={<Result cmd={command} />}
                   />
-                  {recentlyUsed.length >= index ? (
+                  {command !== cmd ? (
                     <Action
                       title="Edit executed command"
                       icon={Icon.Pencil}
@@ -639,6 +647,18 @@ export default function Command(props: { arguments?: ShellArguments; fallbackTex
                       }}
                     />
                   ) : null}
+                  {!loadingPins && command.trim().length > 0 && (
+                    <Action
+                      title={pins.has(command) ? "Unpin Command" : "Pin Command"}
+                      icon={pins.has(command) ? Icon.PinDisabled : Icon.Pin}
+                      shortcut={Keyboard.Shortcut.Common.Pin}
+                      onAction={() =>
+                        setPinned((items) =>
+                          items.includes(command) ? items.filter((item) => item !== command) : [command, ...items]
+                        )
+                      }
+                    />
+                  )}
                   {!isWindows && (
                     <>
                       {kittyInstalled ? (

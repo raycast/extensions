@@ -19,7 +19,8 @@
     "janosorcsik",
     "faridrashidi",
     "pernielsentikaer",
-    "danielhaven"
+    "danielhaven",
+    "0xdhrv"
   ],
   "pastContributors": [
     "thomaslombart",
@@ -67,6 +68,17 @@
     },
     {
       "name": "add-new-todo",
+      "preferences": [
+        {
+          "name": "defaultToday",
+          "title": "New To-Dos",
+          "type": "checkbox",
+          "label": "Default to Today",
+          "description": "Select Today when no date or list was supplied.",
+          "required": false,
+          "default": false
+        }
+      ],
       "title": "Add New To-Do",
       "subtitle": "Things",
       "description": "Create to-dos in any list",
