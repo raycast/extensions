@@ -1,6 +1,6 @@
 # Jira Changelog
 
-## [Copy Issue Content] - {PR_MERGE_DATE}
+## [Copy Issue Content] - 2026-12-25
 
 - Copy an issue’s key, summary and Markdown description from the list or detail view.
 
