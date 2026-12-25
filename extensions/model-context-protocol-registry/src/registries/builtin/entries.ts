@@ -8146,7 +8146,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "sendpike",
     title: "SendPike",
     description:
-      "Send the transactional email of your apps, such as sign-in codes, password resets and receipts, and set up projects and sending domains. Read-only until a workspace owner or admin allows more.",
+      "Send the transactional email of your apps, such as sign-in codes, password resets and receipts. Needs a SendPike account: projects, workspaces and team members are free, you pay only for the emails you send, and the first ones every month are free. Read-only until an owner or admin allows more.",
     icon: "https://sendpike.com/icon-512.png",
     homepage: "https://sendpike.com/docs/mcp/",
     configuration: {
