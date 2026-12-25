@@ -22,9 +22,3 @@ export const DATE_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
   timeZoneName: "short",
   hour12: false,
 };
-
-/**
- * Number of cents in a dollar (Stripe standard).
- * Used to convert Stripe's cent-based amounts to decimal currency.
- */
-export const CENTS_PER_DOLLAR = 100 as const;

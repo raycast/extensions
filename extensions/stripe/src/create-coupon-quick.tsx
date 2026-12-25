@@ -1,72 +1,110 @@
-import { LaunchProps, showToast, Toast, Clipboard, showHUD, closeMainWindow } from "@raycast/api";
+import {
+  Alert,
+  Clipboard,
+  closeMainWindow,
+  confirmAlert,
+  Icon,
+  LaunchProps,
+  showHUD,
+  showToast,
+  Toast,
+} from "@raycast/api";
+import { randomInt } from "node:crypto";
 import { showFailureToast } from "@raycast/utils";
-import Stripe from "stripe";
 import { getActiveProfileConfig } from "@src/utils/profile-storage";
-import { STRIPE_API_VERSION } from "@src/enums";
+import { handleMutationError } from "@src/utils/error-handling";
+import { createStripeClient } from "@src/lib/stripe-client";
+import { createIdempotencyKey } from "@src/lib/idempotency";
+import { parsePercentOff } from "@src/lib/coupons";
+import { formatMutationMessage, formatMutationTitle, getEnvironmentName } from "@src/lib/mutation-summary";
+import { formatAccountScope } from "@src/lib/account-switch";
+import { getProfileKey } from "@src/lib/profiles";
+import { openManageAccounts } from "@src/components/organisms/profile-switcher";
 
-interface QuickCouponArguments {
-  percentage: string;
-}
+const CODE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
 const generateCouponCode = () =>
-  Array.from({ length: 8 }, () => "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"[Math.floor(Math.random() * 36)]).join("");
+  Array.from({ length: 8 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
 
-export default async function CreateCouponQuick(props: LaunchProps<{ arguments: QuickCouponArguments }>) {
+/**
+ * Creates a "forever" percent-off coupon in the active profile and environment, after a confirmation that
+ * names both. Never falls back to the other environment's key: a missing key is reported instead.
+ */
+export default async function CreateCouponQuick(props: LaunchProps<{ arguments: Arguments.CreateCouponQuick }>) {
   const { percentage } = props.arguments;
+  let config: Awaited<ReturnType<typeof getActiveProfileConfig>>;
+  try {
+    config = await getActiveProfileConfig();
+  } catch (error) {
+    await showFailureToast(error, { title: "Couldn't Load Stripe Accounts" });
+    return;
+  }
+  const { activeProfile, activeEnvironment } = config;
+
+  if (!activeProfile) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "No Stripe Account",
+      message: "Add one in Manage Stripe Accounts.",
+    });
+    return;
+  }
+
+  if (activeProfile.readOnly) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: "Account Is Read-only",
+      message: `${activeProfile.name} is read-only. Nothing was created.`,
+      primaryAction: { title: "Manage Accounts", onAction: () => void openManageAccounts() },
+    });
+    return;
+  }
+
+  const apiKey = getProfileKey(activeProfile, activeEnvironment);
+  if (!apiKey) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: `${getEnvironmentName(activeEnvironment)} Key Missing`,
+      message: `Add one for ${activeProfile.name}, or switch environment.`,
+    });
+    return;
+  }
+
+  const parsedPercent = parsePercentOff(percentage);
+  if (!parsedPercent.ok) {
+    await showToast({ style: Toast.Style.Failure, title: "Invalid Percentage", message: parsedPercent.error });
+    return;
+  }
+  const percentOff = parsedPercent.value;
+
+  const code = generateCouponCode();
+  const confirmed = await confirmAlert({
+    title: formatMutationTitle(`Create ${percentOff}% Off Coupon?`, activeEnvironment),
+    message: formatMutationMessage({
+      title: "Create coupon",
+      details: [`Discount: ${percentOff}% off, forever`, `Code: ${code}`],
+      profileName: activeProfile.name,
+      environment: activeEnvironment,
+      liveWarning: "Live mode: customers can redeem this coupon right away.",
+    }),
+    icon: Icon.PlusCircle,
+    primaryAction: { title: "Create Coupon", style: Alert.ActionStyle.Destructive },
+  });
+  if (!confirmed) return;
 
   try {
-    const { activeProfile, activeEnvironment } = await getActiveProfileConfig();
-
-    if (!activeProfile) {
-      return showToast({
-        style: Toast.Style.Failure,
-        title: "No Stripe Account",
-        message: "Configure API keys in settings",
-      });
-    }
-
-    const { effectiveEnvironment, apiKey } = (() => {
-      const hasLive = !!activeProfile.liveApiKey;
-      const hasTest = !!activeProfile.testApiKey;
-      const env = !hasLive && hasTest ? "test" : hasLive && !hasTest ? "live" : activeEnvironment;
-      return {
-        effectiveEnvironment: env,
-        apiKey: env === "test" ? activeProfile.testApiKey : activeProfile.liveApiKey,
-      };
-    })();
-
-    if (!apiKey) {
-      return showToast({
-        style: Toast.Style.Failure,
-        title: `${effectiveEnvironment === "test" ? "Test" : "Live"} Mode Key Missing`,
-        message: `Add your API key for ${activeProfile.name}`,
-      });
-    }
-
-    const percentOff = parseFloat(percentage);
-    if (isNaN(percentOff) || percentOff <= 0 || percentOff > 100) {
-      return showToast({
-        style: Toast.Style.Failure,
-        title: "Invalid Percentage",
-        message: "Enter a number between 1 and 100",
-      });
-    }
-
     await closeMainWindow();
-    await showHUD("Creating your coupon...");
-
-    const coupon = await new Stripe(apiKey, { apiVersion: STRIPE_API_VERSION }).coupons.create({
-      id: generateCouponCode(),
-      percent_off: percentOff,
-      duration: "forever",
-      name: `${percentOff}% Off Coupon`,
-    });
+    const coupon = await createStripeClient(apiKey).coupons.create(
+      { id: code, percent_off: percentOff, duration: "forever", name: `${percentOff}% Off Coupon` },
+      { idempotencyKey: createIdempotencyKey("coupon") },
+    );
 
     await Clipboard.copy(coupon.id);
+    // Short enough for the one-line HUD; the account and environment stay in it.
     await showHUD(
-      `${effectiveEnvironment === "test" ? "🧪 Test Mode" : "✅"} ${percentOff}% off coupon created! Code: ${coupon.id}`,
+      `Copied ${coupon.id} · ${percentOff}% Off · ${formatAccountScope(activeProfile.name, activeEnvironment)}`,
     );
   } catch (error) {
-    await showFailureToast(error, { title: "Coupon Creation Failed" });
+    await handleMutationError(error, "create coupon", activeEnvironment);
   }
 }
