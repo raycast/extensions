@@ -1,6 +1,6 @@
 # shell Changelog
 
-## [Pin Commands] - {PR_MERGE_DATE}
+## [Pin Commands] - 2026-12-25
 
 - Pin frequently used commands above both histories and unpin them with the same action.
 
