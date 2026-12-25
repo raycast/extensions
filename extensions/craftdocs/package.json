@@ -12,7 +12,8 @@
     "bgnfu7re",
     "mafredri",
     "0x77dev",
-    "alhassanaraouf"
+    "alhassanaraouf",
+    "itsdanielsultan"
   ],
   "license": "MIT",
   "categories": [
@@ -87,7 +88,7 @@
       "required": false,
       "title": "Craft API URL",
       "placeholder": "https://connect.craft.do/links/.../api/v1",
-      "description": "Optional. Lets Raycast AI edit, delete and move content, and manage tasks, collections and folders. Create an API connection in Craft (Imagine tab) and paste its URL."
+      "description": "Optional. Enables direct Daily Note capture and lets Raycast AI edit, delete and move content, and manage tasks, collections and folders. Create an API connection in Craft (Imagine tab) and paste its URL."
     },
     {
       "name": "apiKey",
@@ -129,7 +130,18 @@
       "title": "Add to Daily Note",
       "subtitle": "Craft",
       "description": "Add content to your Daily Note",
-      "mode": "view"
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "useCraftApi",
+          "type": "checkbox",
+          "title": "Daily Note",
+          "label": "Use Craft API",
+          "description": "Save directly to today's Daily Note in the Space linked to the Craft API URL. This replaces the local Space picker for this command.",
+          "required": false,
+          "default": false
+        }
+      ]
     },
     {
       "name": "manageSpaces",
@@ -141,6 +153,7 @@
   ],
   "dependencies": {
     "@raycast/api": "^1.104.11",
+    "@raycast/utils": "^2.3.3",
     "chrono-node": "^2.9.0"
   },
   "devDependencies": {

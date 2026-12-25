@@ -1,5 +1,9 @@
 # Craftdocs Changelog
 
+## [Daily Note Capture via Craft API] - {PR_MERGE_DATE}
+
+- Enable **Use Craft API** in **Add to Daily Note** to save text or an unchecked task directly to today's Daily Note without opening Craft.
+
 ## [AI Extension] - 2026-10-07
 
 - Added AI tools: list and manage spaces, search blocks, read documents and Daily Notes, create documents, and add content to any document or Daily Note.
