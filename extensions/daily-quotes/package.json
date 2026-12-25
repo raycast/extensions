@@ -1,0 +1,46 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "daily-quotes",
+  "title": "Daily Quotes",
+  "description": "Read a daily quote in Root Search, get another on demand, and save your favorites.",
+  "icon": "quotes.png",
+  "author": "daniel_zolfaghari",
+  "categories": ["Productivity"],
+  "platforms": ["macOS"],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "today-quote",
+      "title": "Show Daily Quote",
+      "description": "Read, copy, or save the current quote, or pick another.",
+      "mode": "view"
+    },
+    {
+      "name": "favorite-quotes",
+      "title": "Browse Favorite Quotes",
+      "description": "Find, copy, or remove quotes you have saved.",
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "quote",
+      "title": "Daily Quote",
+      "description": "See the current quote and its author in Root Search.",
+      "icon": "transparent-widget-icon.png",
+      "interval": "1m"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "2.16.2"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "typecheck": "tsc --noEmit",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
