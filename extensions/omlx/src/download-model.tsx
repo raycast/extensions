@@ -9,7 +9,12 @@ import {
 } from "@raycast/api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  fetchHfRepoInfo,
   fetchRecommendedModels,
+  fetchServerStatus,
+  formatBytes,
+  getDashboardUrl,
+  ggufDownloadOptions,
   isOmlxInstalled,
   isServerRunning,
   notifyIfUpdateAvailable,
@@ -17,6 +22,9 @@ import {
   searchMsModels,
   startHfDownload,
   startMsDownload,
+  supportsHfGguf,
+  type HfModelFormat,
+  type HfRepoInfo,
   type HfSearchResult,
   type RecommendedModels,
 } from "./lib/omlx";
@@ -32,8 +40,7 @@ function formatCount(n: number): string {
 
 const SOURCE_CONFIG = {
   huggingface: {
-    search: (q: string, limit: number, mlxOnly: boolean) =>
-      searchHfModels(q, limit, mlxOnly),
+    search: searchHfModels,
     download: startHfDownload,
     placeholder: "Search models on HuggingFace...",
     idleTitle: "Search for Models on HuggingFace",
@@ -41,9 +48,7 @@ const SOURCE_CONFIG = {
     browserTitle: "Open on HuggingFace",
   },
   modelscope: {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    search: (q: string, limit: number, mlxOnly: boolean) =>
-      searchMsModels(q, limit),
+    search: searchMsModels,
     download: startMsDownload,
     placeholder: "Search models on ModelScope...",
     idleTitle: "Search for Models on ModelScope",
@@ -59,7 +64,10 @@ export default function DownloadModel() {
   );
   const [viewState, setViewState] = useState<ViewState>("idle");
   const [source, setSource] = useState<Source>("huggingface");
-  const [mlxOnly, setMlxOnly] = useState(true);
+  const [format, setFormat] = useState<HfModelFormat>("mlx");
+  const formatRef = useRef<HfModelFormat>("mlx");
+  const [supportsGguf, setSupportsGguf] = useState<boolean>();
+  const recommendationsGenRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const queryRef = useRef("");
   // Monotonic search generation: only the latest search may update state.
@@ -79,8 +87,19 @@ export default function DownloadModel() {
       // Invalidate any in-flight request and pending debounce on unmount.
       searchGenRef.current += 1;
       initGenRef.current += 1;
+      recommendationsGenRef.current += 1;
       if (timerRef.current) clearTimeout(timerRef.current);
     };
+  }, []);
+
+  const loadRecommendations = useCallback((nextFormat: HfModelFormat) => {
+    const generation = ++recommendationsGenRef.current;
+    fetchRecommendedModels(nextFormat)
+      .then((models) => {
+        if (generation === recommendationsGenRef.current)
+          setRecommended(models);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -117,76 +136,83 @@ export default function DownloadModel() {
         setViewState("idle");
       }
       notifyIfUpdateAvailable();
-      fetchRecommendedModels()
-        .then((models) => {
-          if (active) setRecommended(models);
+      loadRecommendations(formatRef.current);
+      fetchServerStatus()
+        .then(({ version }) => {
+          if (active) setSupportsGguf(supportsHfGguf(version));
         })
         .catch(() => {});
     })();
     return () => {
       active = false;
     };
-  }, []);
+  }, [loadRecommendations]);
 
-  const doSearch = useCallback((text: string, src: Source, mlx: boolean) => {
-    if (timerRef.current) clearTimeout(timerRef.current);
-    searchGenRef.current += 1;
-    const generation = searchGenRef.current;
-    const availabilityGeneration = initGenRef.current;
+  const doSearch = useCallback(
+    (text: string, src: Source, modelFormat: HfModelFormat) => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      searchGenRef.current += 1;
+      const generation = searchGenRef.current;
+      const availabilityGeneration = initGenRef.current;
 
-    if (!text.trim()) {
-      setResults([]);
-      setViewState("idle");
-      return;
-    }
-
-    setViewState("loading");
-    timerRef.current = setTimeout(async () => {
-      try {
-        const models = await SOURCE_CONFIG[src].search(text.trim(), 20, mlx);
-        if (availabilityGeneration !== initGenRef.current) return;
-        // Even a superseded query proves server availability. Record that
-        // independently, without letting its stale results overwrite the UI.
-        searchSuccessRef.current += 1;
-        if (generation !== searchGenRef.current) return;
-        setResults(models);
-        setViewState("ready");
-      } catch (error) {
-        if (generation !== searchGenRef.current) return;
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Search failed",
-          message: error instanceof Error ? error.message : "Unknown error",
-        });
-        if (generation !== searchGenRef.current) return;
-        setViewState("ready");
+      if (!text.trim()) {
+        setResults([]);
+        setViewState("idle");
+        return;
       }
-    }, 300);
-  }, []);
+
+      setViewState("loading");
+      timerRef.current = setTimeout(async () => {
+        try {
+          const models = await SOURCE_CONFIG[src].search(
+            text.trim(),
+            20,
+            modelFormat,
+          );
+          if (availabilityGeneration !== initGenRef.current) return;
+          // Even a superseded query proves server availability. Record that
+          // independently, without letting its stale results overwrite the UI.
+          searchSuccessRef.current += 1;
+          if (generation !== searchGenRef.current) return;
+          setResults(models);
+          setViewState("ready");
+        } catch (error) {
+          if (generation !== searchGenRef.current) return;
+          await showToast({
+            style: Toast.Style.Failure,
+            title: "Search failed",
+            message: error instanceof Error ? error.message : "Unknown error",
+          });
+          if (generation !== searchGenRef.current) return;
+          setViewState("ready");
+        }
+      }, 300);
+    },
+    [],
+  );
 
   const onSearchTextChange = useCallback(
     (text: string) => {
       queryRef.current = text;
-      doSearch(text, source, mlxOnly);
+      doSearch(text, source, format);
     },
-    [source, mlxOnly, doSearch],
+    [source, format, doSearch],
   );
 
-  const onSourceChange = useCallback(
-    (newSource: string) => {
-      const src = newSource as Source;
-      setSource(src);
-      setResults([]);
-      doSearch(queryRef.current, src, mlxOnly);
-    },
-    [mlxOnly, doSearch],
-  );
-
-  const toggleMlxOnly = useCallback(() => {
-    const next = !mlxOnly;
-    setMlxOnly(next);
-    doSearch(queryRef.current, source, next);
-  }, [mlxOnly, source, doSearch]);
+  const onCatalogChange = (catalog: string) => {
+    const nextSource = catalog === "modelscope" ? "modelscope" : "huggingface";
+    const nextFormat =
+      nextSource === "modelscope" ? format : (catalog as HfModelFormat);
+    if (nextFormat !== format) {
+      formatRef.current = nextFormat;
+      setFormat(nextFormat);
+      setRecommended(null);
+      loadRecommendations(nextFormat);
+    }
+    setSource(nextSource);
+    setResults([]);
+    doSearch(queryRef.current, nextSource, nextFormat);
+  };
 
   const config = SOURCE_CONFIG[source];
 
@@ -230,11 +256,15 @@ export default function DownloadModel() {
       throttle
       searchBarAccessory={
         <List.Dropdown
-          tooltip="Model Source"
-          value={source}
-          onChange={onSourceChange}
+          tooltip="Model Source and Format"
+          value={source === "huggingface" ? format : source}
+          onChange={onCatalogChange}
         >
-          <List.Dropdown.Item title="HuggingFace" value="huggingface" />
+          <List.Dropdown.Item title="Hugging Face: MLX" value="mlx" />
+          {supportsGguf && (
+            <List.Dropdown.Item title="Hugging Face: GGUF" value="gguf" />
+          )}
+          <List.Dropdown.Item title="Hugging Face: All Formats" value="all" />
           <List.Dropdown.Item title="ModelScope" value="modelscope" />
         </List.Dropdown>
       }
@@ -280,9 +310,17 @@ export default function DownloadModel() {
           key={`${source}:${model.repo_id}`}
           model={model}
           config={config}
-          source={source}
-          mlxOnly={mlxOnly}
-          toggleMlxOnly={toggleMlxOnly}
+          filePicker={
+            source === "huggingface" &&
+            supportsGguf === true &&
+            format !== "mlx"
+          }
+          ggufOnly={format === "gguf"}
+          useDashboard={
+            source === "huggingface" &&
+            format === "all" &&
+            supportsGguf === undefined
+          }
         />
       ))}
     </List>
@@ -292,15 +330,15 @@ export default function DownloadModel() {
 function ModelListItem({
   model,
   config,
-  source,
-  mlxOnly,
-  toggleMlxOnly,
+  filePicker,
+  ggufOnly,
+  useDashboard,
 }: {
   model: HfSearchResult;
   config: (typeof SOURCE_CONFIG)[Source];
-  source: Source;
-  mlxOnly: boolean;
-  toggleMlxOnly: () => void;
+  filePicker: boolean;
+  ggufOnly: boolean;
+  useDashboard: boolean;
 }) {
   return (
     <List.Item
@@ -318,27 +356,22 @@ function ModelListItem({
       ]}
       actions={
         <ActionPanel>
-          <Action
-            title="Download"
-            icon={Icon.Download}
-            onAction={async () => {
-              const toast = await showToast({
-                style: Toast.Style.Animated,
-                title: `Starting download...`,
-              });
-              try {
-                await config.download(model.repo_id);
-                toast.style = Toast.Style.Success;
-                toast.title = `Download started for ${model.repo_id}`;
-                toast.message = "Open Manage Downloads to track progress";
-              } catch (error) {
-                toast.style = Toast.Style.Failure;
-                toast.title = "Download failed";
-                toast.message =
-                  error instanceof Error ? error.message : "Unknown error";
+          {useDashboard ? (
+            <Action.OpenInBrowser
+              title="Open Web Dashboard"
+              url={getDashboardUrl()}
+            />
+          ) : filePicker ? (
+            <Action.Push
+              title="Choose Download"
+              icon={Icon.Download}
+              target={
+                <HfFilePicker repoId={model.repo_id} ggufOnly={ggufOnly} />
               }
-            }}
-          />
+            />
+          ) : (
+            <DownloadAction onDownload={() => config.download(model.repo_id)} />
+          )}
           <Action.OpenInBrowser
             title={config.browserTitle}
             url={config.browserUrl(model.repo_id)}
@@ -347,16 +380,127 @@ function ModelListItem({
             title="Copy Model Id"
             content={model.repo_id}
           />
-          {source === "huggingface" && (
-            <Action
-              title={mlxOnly ? "Show All Models" : "Mlx Only"}
-              icon={Icon.Filter}
-              shortcut={{ modifiers: ["cmd"], key: "m" }}
-              onAction={toggleMlxOnly}
-            />
-          )}
         </ActionPanel>
       }
     />
+  );
+}
+
+function DownloadAction({
+  onDownload,
+}: {
+  onDownload: () => Promise<unknown>;
+}) {
+  return (
+    <Action
+      title="Download"
+      icon={Icon.Download}
+      onAction={async () => {
+        const toast = await showToast({
+          style: Toast.Style.Animated,
+          title: "Starting download...",
+        });
+        try {
+          await onDownload();
+          toast.style = Toast.Style.Success;
+          toast.title = "Download started";
+          toast.message = "Open Manage Downloads to track progress";
+        } catch (error) {
+          toast.style = Toast.Style.Failure;
+          toast.title = "Download failed";
+          toast.message =
+            error instanceof Error ? error.message : "Unknown error";
+        }
+      }}
+    />
+  );
+}
+
+function HfFilePicker({
+  repoId,
+  ggufOnly,
+}: {
+  repoId: string;
+  ggufOnly: boolean;
+}) {
+  const [info, setInfo] = useState<HfRepoInfo>();
+  const [error, setError] = useState<string>();
+  useEffect(() => {
+    let active = true;
+    fetchHfRepoInfo(repoId).then(
+      (result) => {
+        if (active) setInfo(result);
+      },
+      (reason: Error) => {
+        if (active) setError(reason.message);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [repoId]);
+
+  const options =
+    info && !info.unsupported_reason ? ggufDownloadOptions(info.files) : [];
+  const canDownloadCheckpoint =
+    !ggufOnly && info?.layout === "safetensors" && !info.unsupported_reason;
+  const dashboardAction = (
+    <Action.OpenInBrowser title="Open Web Dashboard" url={getDashboardUrl()} />
+  );
+  return (
+    <List
+      navigationTitle={repoId}
+      isLoading={!info && !error}
+      searchBarPlaceholder="Filter download options..."
+    >
+      {(error || (info && !canDownloadCheckpoint && options.length === 0)) && (
+        <List.EmptyView
+          title={
+            error
+              ? "Could Not List Model Files"
+              : "No Supported Download Options"
+          }
+          description={
+            error ??
+            info?.unsupported_reason ??
+            "Try the oMLX dashboard for other downloads."
+          }
+          actions={<ActionPanel>{dashboardAction}</ActionPanel>}
+        />
+      )}
+      {canDownloadCheckpoint && (
+        <List.Item
+          title="Safetensors Checkpoint"
+          actions={
+            <ActionPanel>
+              <DownloadAction onDownload={() => startHfDownload(repoId)} />
+            </ActionPanel>
+          }
+        />
+      )}
+      {options.map((option) => (
+        <List.Item
+          key={option.name}
+          title={option.name}
+          subtitle={
+            option.hasProjector ? "Includes vision projector" : undefined
+          }
+          accessories={[
+            ...(option.size > 0 ? [{ text: formatBytes(option.size) }] : []),
+            ...(option.paths.length === 0 ? [{ tag: "Downloaded" }] : []),
+          ]}
+          actions={
+            <ActionPanel>
+              {option.paths.length > 0 && (
+                <DownloadAction
+                  onDownload={() => startHfDownload(repoId, option.paths)}
+                />
+              )}
+              {dashboardAction}
+            </ActionPanel>
+          }
+        />
+      ))}
+    </List>
   );
 }

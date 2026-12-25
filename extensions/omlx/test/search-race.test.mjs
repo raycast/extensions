@@ -28,7 +28,13 @@ const mockExports = {
     "Toast",
   ],
   "./lib/omlx": [
+    "fetchHfRepoInfo",
     "fetchRecommendedModels",
+    "fetchServerStatus",
+    "formatBytes",
+    "getDashboardUrl",
+    "ggufDownloadOptions",
+    "supportsHfGguf",
     "isOmlxInstalled",
     "isServerRunning",
     "notifyIfUpdateAvailable",
@@ -73,6 +79,7 @@ async function mount({ installed = true } = {}) {
   const searches = [];
   const toasts = [];
   const health = deferred();
+  const status = deferred();
   const recommendations = deferred();
   let index = 0,
     clock = 0,
@@ -89,10 +96,11 @@ async function mount({ installed = true } = {}) {
   List.Dropdown = tagged("Dropdown");
   List.Dropdown.Item = tagged("DropdownItem");
   const Action = tagged("Action");
+  Action.Push = tagged("Push");
   Action.OpenInBrowser = tagged("OpenInBrowser");
   Action.CopyToClipboard = tagged("CopyToClipboard");
-  function search(source, query, limit, mlxOnly) {
-    const request = { source, query, limit, mlxOnly, ...deferred() };
+  function search(source, query, limit, format) {
+    const request = { source, query, limit, format, ...deferred() };
     searches.push(request);
     return request.promise;
   }
@@ -114,9 +122,13 @@ async function mount({ installed = true } = {}) {
       if (!(slot in slots)) slots[slot] = { current: initial };
       return slots[slot];
     },
-    useCallback(callback) {
-      index++;
-      return callback;
+    useCallback(callback, deps) {
+      const slot = index++;
+      const previous = slots[slot];
+      if (!previous || deps.some((dep, i) => !Object.is(dep, previous.deps[i]))) {
+        slots[slot] = { callback, deps };
+      }
+      return slots[slot].callback;
     },
     useEffect(callback, deps) {
       const slot = index++;
@@ -153,6 +165,12 @@ async function mount({ installed = true } = {}) {
     notifyIfUpdateAvailable: () => {
       notifications++;
     },
+    fetchHfRepoInfo: async () => ({ layout: "gguf", files: [] }),
+    fetchServerStatus: () => status.promise,
+    formatBytes: String,
+    getDashboardUrl: () => "https://omlx.example.invalid/admin/dashboard",
+    ggufDownloadOptions: () => [],
+    supportsHfGguf: (version) => version === "0.8.5",
     fetchRecommendedModels: () => {
       recommendationRequests++;
       return recommendations.promise;
@@ -220,6 +238,7 @@ async function mount({ installed = true } = {}) {
   render();
   return {
     health,
+    status,
     recommendations,
     searches,
     toasts,
@@ -242,13 +261,8 @@ async function mount({ installed = true } = {}) {
         .props.onChange(value);
     },
     filter() {
-      const action = nodes().find(
-        (node) =>
-          node.type === "Action" &&
-          ["Show All Models", "Mlx Only"].includes(node.props.title),
-      );
-      assert.ok(action, "filter action is present");
-      return action.props.onAction;
+      const dropdown = nodes().find((node) => node.type === "Dropdown");
+      return () => dropdown.props.onChange("gguf");
     },
     titles() {
       return nodes()
@@ -279,6 +293,7 @@ async function mount({ installed = true } = {}) {
 async function ready() {
   const app = await mount();
   app.health.resolve(true);
+  app.status.resolve({ version: "0.8.5" });
   await settle();
   return app;
 }
@@ -353,13 +368,27 @@ test("filter switch invalidates in-flight results synchronously and uses the new
   app.searches[1].resolve([model("old filter")]);
   await settle();
   assert.equal(app.writes.length, writes);
-  assert.deepEqual(app.titles(), ["seed"]);
+  assert.deepEqual(app.titles(), []);
   assert.equal(app.render().props.isLoading, true);
   await app.advance();
-  assert.equal(app.searches[2].mlxOnly, false);
-  app.searches[2].resolve([model("all models")]);
+  assert.equal(app.searches[2].format, "gguf");
+  app.searches[2].resolve([model("gguf models")]);
   await settle();
-  assert.deepEqual(app.titles(), ["all models"]);
+  assert.deepEqual(app.titles(), ["gguf models"]);
+});
+
+test("GGUF is offered on supported servers and opens a file picker", async () => {
+  const app = await mount();
+  app.health.resolve(true);
+  await settle();
+  assert.ok(!app.nodes().some((node) => node.type === "DropdownItem" && node.props.value === "gguf"));
+  app.status.resolve({ version: "0.8.5" });
+  await settle();
+  assert.ok(app.nodes().some((node) => node.type === "DropdownItem" && node.props.value === "gguf"));
+  app.filter()();
+  await seed(app);
+  const action = app.nodes().find((node) => node.type === "Push" && node.props.title === "Choose Download");
+  assert.deepEqual(action.props.target.props, { repoId: "seed", ggufOnly: true });
 });
 
 test("source and filter switches replace pending debounce without starting obsolete requests", async () => {
