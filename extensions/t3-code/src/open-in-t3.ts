@@ -8,12 +8,11 @@ import {
   showHUD,
   showToast,
 } from "@raycast/api";
-import { runAppleScript } from "@raycast/utils";
+import { runAppleScript, showFailureToast } from "@raycast/utils";
 import {
   T3Error,
   activeThreads,
   dispatch,
-  errorMessage,
   focusThread,
   getProtocolVersion,
   getShell,
@@ -153,10 +152,8 @@ export default async function Command() {
       await showHUD("Select the thread in the T3 Code palette");
     }
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
+    await showFailureToast(error, {
       title: "Could not open folder in T3 Code",
-      message: errorMessage(error),
       primaryAction:
         error instanceof T3Error && error.kind === "unreachable"
           ? { title: "Launch T3 Code", onAction: launchApp }
