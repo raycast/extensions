@@ -3,24 +3,27 @@ import {
   ActionPanel,
   Color,
   Icon,
+  type Image,
   Widget,
   getPreferenceValues,
 } from "@raycast/api";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+import { resolveProviderIcons } from "../lib/icons";
 import {
   MAGPIE_CACHE_DIR,
   MAGPIE_CONFIG_DIR,
   type MagpieSnapshot,
   type ProviderQuotaItem,
   type QuotaDisplayMode,
-  loadMagpieQuotas,
+  createQuotaReader,
 } from "../lib/magpie";
 
 function getGaugeColor(item: ProviderQuotaItem): Color {
+  if (item.isStale) return Color.SecondaryText;
   if (item.kind === "balance") {
     return item.isZeroBalance ? Color.Red : Color.SecondaryText;
   }
@@ -79,23 +82,37 @@ export default function MagpieQuotasWidget() {
   const displayMode: QuotaDisplayMode =
     preferences.quotaDisplayMode === "used" ? "used" : "remaining";
 
+  const [readQuotas] = useState(createQuotaReader);
   const [snapshot, setSnapshot] = useState<MagpieSnapshot | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [icons, setIcons] = useState(new Map<string, Image.ImageLike>());
+  const retryTimer = useRef<NodeJS.Timeout | undefined>(undefined);
 
   const reload = useCallback(() => {
-    try {
-      const next = loadMagpieQuotas(displayMode);
+    clearTimeout(retryTimer.current);
+    const refresh = () => {
+      const next = readQuotas(displayMode);
       setSnapshot(next);
-      setError(null);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to read Magpie data",
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, [displayMode]);
+      return next;
+    };
+    // Retry a partial write once, then let the normal watcher and poll take over.
+    if (refresh().needsRetry) retryTimer.current = setTimeout(refresh, 500);
+  }, [displayMode, readQuotas]);
+
+  useEffect(() => {
+    if (!snapshot?.items.length) return;
+    let cancelled = false;
+    // Quotas can render immediately, even on the first icon cache build.
+    resolveProviderIcons(snapshot.items)
+      .then((result) => {
+        if (!cancelled) setIcons(result);
+      })
+      .catch(() => {
+        if (!cancelled) setIcons(new Map());
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [snapshot]);
 
   useEffect(() => {
     reload();
@@ -133,6 +150,7 @@ export default function MagpieQuotasWidget() {
     const pollTimer = setInterval(reload, 15_000);
 
     return () => {
+      clearTimeout(retryTimer.current);
       if (debounceTimer) clearTimeout(debounceTimer);
       clearInterval(pollTimer);
       for (const watcher of watchers) {
@@ -145,7 +163,7 @@ export default function MagpieQuotasWidget() {
 
   return (
     <Widget.Gauges
-      isLoading={isLoading}
+      isLoading={!snapshot}
       variant={Widget.Gauges.Variant.Ring}
       actions={
         <ActionPanel>
@@ -162,22 +180,22 @@ export default function MagpieQuotasWidget() {
         </ActionPanel>
       }
     >
-      {error ? (
+      {snapshot?.error ? (
         <Widget.EmptyState
           title="Couldn't load Magpie quotas"
-          subtitle={error}
+          subtitle={snapshot.error}
         />
       ) : snapshot && !snapshot.hasConfigDir ? (
         <Widget.EmptyState
           title="Magpie not found"
           subtitle="Connect a provider in Magpie first"
         />
-      ) : (
+      ) : items.length === 0 ? (
         <Widget.EmptyState
           title="No connected providers"
           subtitle="Enable a provider in Magpie"
         />
-      )}
+      ) : null}
 
       {items.map((item) => (
         <Widget.Gauges.Item
@@ -185,11 +203,12 @@ export default function MagpieQuotasWidget() {
           id={item.id}
           title={item.name}
           subtitle={item.name}
-          icon={item.icon}
+          icon={icons.get(item.id) ?? Icon.Plug}
           fraction={item.fraction}
           value={item.value}
           color={getGaugeColor(item)}
           isStale={item.isStale}
+          tooltip={item.tooltip}
         />
       ))}
     </Widget.Gauges>

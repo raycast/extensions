@@ -9,8 +9,9 @@ A minimal Raycast Widget that displays the quota and balance of your connected [
   - **Subscription / quota plans**: shows percentage with a ring gauge and status colors (`> 30%` remaining green, `10%–30%` orange, `≤ 10%` red).
   - **Pay-as-you-go providers**: displays the balance directly using Magpie's native currency/unit format (e.g., `¥5.60`, `$12.34`), highlighting `≤ 0` balances in red.
 - **Remaining or Used mode**: switch percentage display between **Remaining (%)** and **Used (%)** in the widget settings.
-- **Strictly local-only**: reads only Magpie's local files (`~/.cache/magpie/providers-state.json`, `~/.config/magpie/providers.json`, `~/.config/magpie/quotas.json`) and extracts provider icons from your local Magpie installation (falling back to a built-in Raycast icon if unavailable). Zero network requests.
-- **Auto-discovery & multi-account merging**: automatically tracks enabled & ready providers and merges multiple accounts under the same provider into one gauge (preferring the active account).
+- **Active account only**: shows the latest matching quota for the selected login or key. After switching accounts, `—` means Magpie has no matching reading yet.
+- **Freshness indicators**: a reading fades when its window resets, it reaches 24 hours old, or its update time is unknown. Hover over the gauge for details. A manual key balance has no age limit.
+- **Local data and icons**: reads `~/.cache/magpie/providers-state.json` and `~/.config/magpie/quotas.json`, falling back to `~/.config/magpie/providers.json` only when the state file is missing. Custom icons take priority over icons cached from your local Magpie installation. No network requests.
 - **Live & background refresh**: watches local Magpie files while visible, plus a `1m` background refresh interval when hidden.
 - **Cross-platform**: works on both Windows and macOS.
 
@@ -56,6 +57,8 @@ Press `Ctrl + K` (`⌘ + K` on macOS) on the widget card for quick actions:
 
 - **Refresh Quotas** *(primary action / `Enter`)* — immediately re-reads Magpie's local files.
 - **Open Magpie** — opens the Magpie desktop app.
+
+If a refresh fails, the widget can keep a faded last reading for the same account while other providers continue updating. It retries automatically. **Refresh Quotas** reads local data; use Magpie to update the source data.
 
 ## Privacy
 
