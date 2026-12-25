@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add SportScore MCP Server] - 2026-12-25
+## [Add SportScore MCP Server] - {PR_MERGE_DATE}
 
 - Add SportScore to the official registry: live and recent scores, match details, team fixtures, standings, top scorers, player stats and knockout brackets for football, basketball, cricket and tennis. Hosted Streamable HTTP server at https://mcp.sportscore.com/mcp with no sign-in or API key and a direct HTTP connection in Raycast, plus the `sportscore-mcp` npm package as a local stdio fallback for other clients.
 
