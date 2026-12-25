@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "xquik",
   "title": "Xquik for X (Twitter)",
-  "description": "Search X (Twitter) data with the world's fastest and cheapest X Twitter data API. Needs an Xquik API key with credits. Not affiliated with X Corp.",
+  "description": "Search X (Twitter) posts, tweets, and profiles, view trends, download media, and run monitors on the cheapest X data API with an Xquik account and credits.",
   "icon": "icon.png",
   "author": "burak-bayir",
   "platforms": [
