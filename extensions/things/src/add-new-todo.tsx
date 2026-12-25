@@ -118,6 +118,7 @@ export function AddNewTodo({ title, commandListName, draftValues }: AddNewTodoPr
       notes: draftValues?.notes ?? '',
       tags: draftValues?.tags ?? [],
       when: commandListName == null ? (draftValues?.when ?? defaultWhen) : listWhen,
+      date: draftValues?.date ?? null,
       'checklist-items': draftValues?.['checklist-items'] ?? '',
       deadline: draftValues?.deadline ?? null,
     },
