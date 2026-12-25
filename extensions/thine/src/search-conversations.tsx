@@ -17,7 +17,7 @@ async function tryConnect() {
   }
 }
 function SetupAction() {
-  return <Action.OpenInBrowser title="Open Thine Setup Guide" url={setup} />;
+  return <Action.OpenInBrowser title="Open Thine Setup Guide" icon={Icon.Book} url={setup} />;
 }
 function ReadEntry({ item, demo }: { item: Entry; demo: boolean }) {
   const abortable = useRef<AbortController>(null);
@@ -52,7 +52,7 @@ function ReadEntry({ item, demo }: { item: Entry; demo: boolean }) {
           ) : error ? (
             <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
           ) : body ? (
-            <Action.CopyToClipboard title="Copy Text" concealed content={body} />
+            <Action.CopyToClipboard title="Copy Text" icon={Icon.Clipboard} concealed content={body} />
           ) : null}
           <SetupAction />
         </ActionPanel>
@@ -161,6 +161,7 @@ function Browse({ demo, onDisconnect }: { demo: boolean; onDisconnect?: () => vo
                 {item.excerpt ? (
                   <Action.CopyToClipboard
                     title="Copy Excerpt"
+                    icon={Icon.Clipboard}
                     content={item.excerpt}
                     concealed
                     shortcut={Keyboard.Shortcut.Common.Copy}
@@ -179,7 +180,7 @@ function Browse({ demo, onDisconnect }: { demo: boolean; onDisconnect?: () => vo
           title="Show More"
           actions={
             <ActionPanel>
-              <Action title="Show More" onAction={() => setLimit((l) => l + 20)} />
+              <Action title="Show More" icon={Icon.Plus} onAction={() => setLimit((l) => l + 20)} />
             </ActionPanel>
           }
         />
@@ -226,7 +227,7 @@ export default function Command() {
             icon={Icon.SpeechBubble}
             actions={
               <ActionPanel>
-                <Action.Push title="View Samples" target={<Browse demo />} />
+                <Action.Push title="View Samples" icon={Icon.SpeechBubble} target={<Browse demo />} />
               </ActionPanel>
             }
           />
