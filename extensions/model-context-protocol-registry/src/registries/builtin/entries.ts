@@ -8,6 +8,18 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "nyxsynth-mcp",
+    title: "NyxSynth MCP",
+    description:
+      "Query the NyxSynth public testnet, generate ephemeral NIST FIPS 204 ML-DSA-65 post-quantum bcp1... testnet wallets, request rate-limited testnet NYX faucet drips, compute HTTP 402 70/20/10 fee splits, evaluate timed spend-cap mandates, inspect persistent SQLite WAL wallet budgets, and trigger a one-call kill switch. 7 tools. Local stdio server `nyxsynth-mcp` (MIT) from PyPI through `uvx`; no account or API key required.",
+    icon: "https://nyxsynth.com/android-chrome-512x512.png",
+    homepage: "https://github.com/NyxSynth/nyxsynth-mcp",
+    configuration: {
+      command: "uvx",
+      args: ["nyxsynth-mcp"],
+    },
+  },
+  {
     name: "finquest-us-stock",
     title: "FinQuest US Stock",
     description:
