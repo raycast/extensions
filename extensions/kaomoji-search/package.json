@@ -2,21 +2,32 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "kaomoji-search",
   "title": "Kaomoji Search",
-  "description": "Search kaomoji, Japanese text emoticons, by keyword and copy them to the clipboard.",
+  "description": "Search thousands of kaomoji, dongers, Lenny faces and other text emoticons, then paste or copy them.",
   "icon": "command-icon.png",
+  "categories": [
+    "Fun",
+    "Productivity"
+  ],
   "author": "yalishanda",
   "contributors": [
     "xmok",
     "markwiseman",
-    "pernielsentikaer"
+    "pernielsentikaer",
+    "sven_pa"
   ],
   "license": "MIT",
   "commands": [
     {
       "name": "index",
       "title": "Search Kaomoji",
-      "description": "Search for kaomoji by a keyword description.",
-      "mode": "view"
+      "description": "Search kaomoji and text emoticons by name, category or part of a face.",
+      "mode": "view",
+      "keywords": [
+        "emoticon",
+        "donger",
+        "lenny",
+        "text face"
+      ]
     }
   ],
   "preferences": [
@@ -25,7 +36,7 @@
       "title": "Display Mode",
       "required": false,
       "description": "Choose how to display the results.",
-      "default": "list",
+      "default": "grid",
       "type": "dropdown",
       "data": [
         {

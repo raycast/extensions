@@ -1,17 +1,8 @@
-function toHTMLEntities(str: string) {
-  return str.replace(/./gm, function (s) {
-    return "&#" + s.charCodeAt(0) + ";";
-  });
-}
-
+// Long kaomoji get a smaller font so they fit (combining marks don't take up width).
 function getSvgWithKaomoji(kaomoji: string, dark = false) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100" >
-  <text dominant-baseline="middle" x="45" y="45" text-anchor="middle" fill="${
-    dark ? "#fff" : "#000"
-  }" font-size="8px" text-length="90" length-adjust="spacing">
-    ${toHTMLEntities(kaomoji)}
-  </text>
-</svg>`;
+  const text = kaomoji.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const fontSize = Math.min(18, 140 / [...kaomoji.replace(/\p{M}/gu, "")].length);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text x="50" y="50" dominant-baseline="middle" text-anchor="middle" font-size="${fontSize}" fill="${dark ? "#fff" : "#000"}">${text}</text></svg>`;
 }
 
 export function getBase64SvgUrl(kaomoji: string, dark = false) {

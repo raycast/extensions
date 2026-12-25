@@ -5,23 +5,16 @@ import { SearchResult } from "../types";
 export function useFavoriteKaomoji() {
   const [favoriteKaomojis, setFavoriteKaomojis] = useCachedState<SearchResult[]>("favoriteKaomoji", []);
 
-  const toggleFavorite = useCallback((kaomoji: SearchResult) => {
-    setFavoriteKaomojis((prev) => {
-      const existing = prev.findIndex((item) => item.id === kaomoji.id);
-      if (existing !== -1) {
-        // Remove from favorites
-        return prev.filter((item) => item.id !== kaomoji.id);
-      } else {
-        // Add to favorites
-        return [...prev, kaomoji];
-      }
-    });
+  const toggleFavorite = useCallback(({ id, name, description, category }: SearchResult) => {
+    setFavoriteKaomojis((prev) =>
+      prev.some((item) => item.name === name)
+        ? prev.filter((item) => item.name !== name)
+        : [...prev, { id, name, description, category }],
+    );
   }, []);
 
   const isFavorite = useCallback(
-    (kaomoji: SearchResult) => {
-      return favoriteKaomojis.some((item) => item.id === kaomoji.id);
-    },
+    (kaomoji: SearchResult) => favoriteKaomojis.some((item) => item.name === kaomoji.name),
     [favoriteKaomojis],
   );
 
