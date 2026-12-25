@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Detail, Icon, Keyboard, showToast, Toast, useNavigation } from "@raycast/api";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { buildArgv, type RunSpec } from "../lib/argv";
 import type { App } from "../lib/input";
 import { tokensText } from "../lib/metadata";
@@ -19,13 +19,16 @@ import { renderOnly } from "../lib/dry-run";
 import { isRaycastAI } from "../lib/models";
 import { runRaycastAI } from "./raycast-ai";
 import { recordForegroundRun } from "./background";
-import { keepListNumbers, modelUsed } from "../lib/history";
+import { modelUsed } from "../lib/history";
+import { keepListNumbers } from "../lib/list-numbers";
 import { classifyFailure, stateFor } from "../lib/states";
 import { parseStepLine, progressText, stepsText } from "../lib/workflow";
+import { ConfigureRun, recheckInstalledChain } from "./configure";
 import { deliverAnswer, errorText, notify, PASTE_KEEP_OPEN, saveAnswer, shownPath, shownText } from "./deliver";
 import { saveFailed } from "./editors";
 import { PinModel } from "./pin-model";
 import { SaveAs } from "./save-as";
+import { modelPinFor } from "./storage";
 import { stateAction } from "./states";
 
 export interface ResultProps {
@@ -37,6 +40,11 @@ export interface ResultProps {
   output: OutputMode;
   /** The app that was in front when the run started; paste goes only there. */
   target?: App;
+  /** What the form said for these when it made the run, so Change Options shows them again. */
+  background?: boolean;
+  outputFolder?: string;
+  /** Counts a run; called again for each Run Again and each run Change Options starts. */
+  onRun?: () => void;
   /** Test seam for the kernel's answer to Stop (an EPERM can't be produced on demand). */
   signalGroup?: GroupSignaller;
   /** Test seam for the macOS notification an unmount mid-run sends. */
@@ -74,6 +82,9 @@ export function ResultView({
   inputLabel,
   output,
   target,
+  background,
+  outputFolder,
+  onRun,
   signalGroup,
   notice = notify,
 }: ResultProps) {
@@ -101,10 +112,15 @@ export function ResultView({
   const [delivered, setDelivered] = useState<string>();
   /** A chain's current step, from fabric's `[step 2/3 summarize] …` stderr lines. */
   const [step, setStep] = useState<string>();
+  /** Counts Run Again: each one runs the same spec, and so the same input, from this view's memory. */
+  const [attempt, setAttempt] = useState(0);
+  /** A run is going or about to, so a second ⌘R before the view redraws starts nothing. */
+  const busy = useRef(false);
   const where = { target, pattern: name, subject: inputSubject(spec.input) };
 
   useEffect(() => {
     if (built.error) return;
+    busy.current = true;
     let ignore = false;
     /** Set once fabric has ended or Stop was pressed: an unmount after either loses nothing. */
     let ended = false;
@@ -133,6 +149,7 @@ export function ResultView({
       ended = true;
       clearInterval(tick);
       if (ignore) return;
+      busy.current = false;
       setElapsed(Math.round((Date.now() - started) / 1000));
       setText(r.stdout);
       setResult(r);
@@ -165,12 +182,60 @@ export function ResultView({
       // Raycast unmounted the view mid-run (closed, or popped to root while hidden): say so, or it vanishes.
       if (!ended && !preview) void notice(unmountNotice(name));
     };
-  }, []);
+  }, [attempt]);
+
+  async function runAgain() {
+    if (busy.current) return;
+    busy.current = true;
+    const chain = spec.workflow;
+    if (chain) {
+      // fabric reads the file at spawn, so only the steps this view names may run, as in the run form.
+      const now = await recheckInstalledChain(chain.path);
+      const same = !!now && JSON.stringify(now.steps) === JSON.stringify(chain.steps);
+      if (now && !same)
+        void showToast({
+          style: Toast.Style.Failure,
+          title: "Can't run this chain",
+          message: "the chain changed since this run; use Change Options…",
+        });
+      if (!same) return void (busy.current = false);
+    }
+    setText("");
+    setResult(undefined);
+    setElapsed(0);
+    setStep(undefined);
+    setDelivered(undefined);
+    setAttempt((n) => n + 1);
+    if (!preview) onRun?.();
+  }
+
+  /** The run form as this run was set up, its input included. */
+  async function changeOptions() {
+    const { pattern, workflow, session } = spec;
+    const [chain, pinned] = await Promise.all([
+      workflow && recheckInstalledChain(workflow.path),
+      pattern ? modelPinFor(pattern) : undefined,
+    ]);
+    if (workflow && !chain) return;
+    push(
+      <ConfigureRun
+        pattern={pattern}
+        workflow={workflow && chain ? { ...workflow, steps: chain.steps } : undefined}
+        session={session}
+        pinned={pinned}
+        open={{ spec, inputLabel, output, target, background, outputFolder }}
+        resolved={{ source: "none", app: target }}
+        onRun={() => onRun?.()}
+      />,
+    );
+  }
+  const change = <Action title="Change Options…" icon={Icon.Gear} onAction={changeOptions} />;
 
   if (built.error)
     return (
       <Detail
         navigationTitle={name}
+        actions={<ActionPanel>{change}</ActionPanel>}
         markdown={`## Can't run this\n\n${built.error}\n\nNames passed to fabric must be letters, digits, \`_ . -\` only. Rename it, then try again.`}
       />
     );
@@ -178,7 +243,10 @@ export function ResultView({
   const status = statusOf(result);
   const failure =
     status === "failed" && result ? stateFor(classifyFailure(result.stderr, result.error), { fabricPath }) : undefined;
+  const fix = failure && failure.action !== "copy-command" ? stateAction(failure, { fabricPath }) : null;
   const primary = primaryAction(status, text);
+  // A failure nothing here can fix is worth another try first, unless it left a partial answer: ↵ would wipe it.
+  const retryFirst = !!failure && !fix && primary !== "copy";
   const stop = (
     <Action
       title="Stop Run"
@@ -240,6 +308,18 @@ export function ResultView({
     </>
   );
 
+  const retry = status !== "running" && (
+    <>
+      <Action
+        title={preview ? "Preview Again" : "Run Again"}
+        icon={Icon.ArrowClockwise}
+        shortcut={Keyboard.Shortcut.Common.Refresh}
+        onAction={runAgain}
+      />
+      {change}
+    </>
+  );
+
   const title = preview ? "Preview Prompt" : statusLabel(status, elapsed);
   const running = status === "running" && step;
   return (
@@ -292,8 +372,11 @@ export function ResultView({
       }
       actions={
         <ActionPanel>
-          {primary === "stop" ? stop : finished}
-          {failure && failure.action !== "copy-command" && stateAction(failure, { fabricPath })}
+          {primary === "stop" && stop}
+          {retryFirst && retry}
+          {finished}
+          {fix}
+          {!retryFirst && retry}
           {spec.pattern && (
             <Action
               title="Pin Model…"

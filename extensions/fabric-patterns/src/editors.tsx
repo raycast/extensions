@@ -7,11 +7,13 @@ import {
   Icon,
   Keyboard,
   List,
+  LocalStorage,
   showToast,
   Toast,
   useNavigation,
 } from "@raycast/api";
 import { usePromise, showFailureToast } from "@raycast/utils";
+import { createHash, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { useMemo, useRef, useState } from "react";
 import {
@@ -25,7 +27,7 @@ import {
   SESSIONS_DIR,
   STRATEGIES_DIR,
 } from "../lib/loaders";
-import { groupByVendor, pairKey, parsePairKey } from "../lib/models";
+import { groupByVendor, pairKey } from "../lib/models";
 import { lastAnswer, messageCount, parseSession, renderTranscript } from "../lib/session";
 import { isModelName, isVendorName, modelLabel, readWorkflow, stepsText, type WorkflowStep } from "../lib/workflow";
 import {
@@ -37,9 +39,11 @@ import {
   saveStrategy,
   visibility,
 } from "../lib/writers";
-import { errorText, PATTERNS_ROOT, PROFILES_DIR, shownPath, WORKFLOWS_DIR } from "./deliver";
+import { errorText, PATTERNS_ROOT, PROFILES_DIR, shortTime, shownPath, WORKFLOWS_DIR } from "./deliver";
 import { movePin, prefs } from "./storage";
 import { OpenInEditor } from "./open-in-editor";
+import { draftNote, restoreDraftAction } from "./draft-offer";
+import { same, useDraft } from "./use-draft";
 import { useModelRows } from "./use-model-rows";
 
 /** Saves, then confirms fabric lists the name; says so either way. */
@@ -70,8 +74,9 @@ export const saveFailed = (e: unknown) => showFailureToast(e, { title: "Couldn't
 /**
  * `fn` saves (and moves a renamed item's pin) before `onSaved` re-lists, re-reads pins and selects
  * the saved row. A failure lands on Name, so the cursor goes there; `nameRef` is that field's ref.
+ * `clearDraft` runs only once `fn` has saved, so a failed save keeps the draft.
  */
-function useSave(savedName: () => string, onSaved?: (name: string) => void) {
+function useSave(savedName: () => string, onSaved?: (name: string) => void, clearDraft?: () => Promise<void>) {
   const { pop } = useNavigation();
   const [error, setError] = useState<string>();
   const nameRef = useRef<Form.TextField>(null);
@@ -84,6 +89,7 @@ function useSave(savedName: () => string, onSaved?: (name: string) => void) {
       await saveFailed(e);
       return;
     }
+    await clearDraft?.();
     onSaved?.(savedName());
     await after();
     pop();
@@ -94,18 +100,31 @@ function useSave(savedName: () => string, onSaved?: (name: string) => void) {
 export function EditStrategy({
   name,
   copyOf,
+  startName = "",
   onSaved,
 }: {
   name?: string;
   copyOf?: string;
+  /** What a new item's Name opens with, here and in the editors below. */
+  startName?: string;
   onSaved?: (name: string) => void;
 }) {
   const src = name ?? copyOf;
   const [json] = useState(() => (src ? readStrategy(src) : {}));
-  const [newName, setNewName] = useState(name ?? (copyOf ? `${copyOf}_copy` : ""));
-  const [description, setDescription] = useState(json?.description ?? "");
-  const [prompt, setPrompt] = useState(json?.prompt ?? "");
-  const { error, setError, run, nameRef } = useSave(() => newName.trim(), onSaved);
+  const [opened] = useState(() => ({
+    name: name ?? (copyOf ? `${copyOf}_copy` : startName),
+    description: json?.description ?? "",
+    prompt: json?.prompt ?? "",
+  }));
+  const [newName, setNewName] = useState(opened.name);
+  const [description, setDescription] = useState(opened.description);
+  const [prompt, setPrompt] = useState(opened.prompt);
+  const { draft, dismiss, clear } = useDraft(
+    name ? `draft.strategy.${name}` : copyOf ? `draft.copy-strategy.${copyOf}` : "draft.new-strategy",
+    { name: newName, description, prompt },
+    opened,
+  );
+  const { error, setError, run, nameRef } = useSave(() => newName.trim(), onSaved, clear);
   const file = join(STRATEGIES_DIR, `${newName || "…"}.json`);
   // Opening a malformed file blank would let Save write the blanks over it.
   if (!json)
@@ -143,10 +162,18 @@ export function EditStrategy({
               )
             }
           />
+          {draft &&
+            restoreDraftAction(draft, (d) => {
+              setNewName(d.name);
+              setDescription(d.description);
+              setPrompt(d.prompt);
+              dismiss();
+            })}
           {name && <OpenInEditor target={file} shortcut={Keyboard.Shortcut.Common.Open} />}
         </ActionPanel>
       }
     >
+      {draft && draftNote(draft)}
       <Form.TextField
         id="name"
         ref={nameRef}
@@ -171,10 +198,27 @@ export function EditStrategy({
   );
 }
 
-export function EditContext({ name, onSaved }: { name?: string; onSaved?: (name: string) => void }) {
-  const [newName, setNewName] = useState(name ?? "");
-  const [text, setText] = useState(() => (name ? (readText(join(CONTEXTS_DIR, name)) ?? "") : ""));
-  const { error, setError, run, nameRef } = useSave(() => newName.trim(), onSaved);
+export function EditContext({
+  name,
+  startName = "",
+  onSaved,
+}: {
+  name?: string;
+  startName?: string;
+  onSaved?: (name: string) => void;
+}) {
+  const [opened] = useState(() => ({
+    name: name ?? startName,
+    text: name ? (readText(join(CONTEXTS_DIR, name)) ?? "") : "",
+  }));
+  const [newName, setNewName] = useState(opened.name);
+  const [text, setText] = useState(opened.text);
+  const { draft, dismiss, clear } = useDraft(
+    name ? `draft.context.${name}` : "draft.new-context",
+    { name: newName, text },
+    opened,
+  );
+  const { error, setError, run, nameRef } = useSave(() => newName.trim(), onSaved, clear);
   return (
     <Form
       navigationTitle={name ? `Edit Context · ${name}` : "New Context"}
@@ -193,9 +237,16 @@ export function EditContext({ name, onSaved }: { name?: string; onSaved?: (name:
               )
             }
           />
+          {draft &&
+            restoreDraftAction(draft, (d) => {
+              setNewName(d.name);
+              setText(d.text);
+              dismiss();
+            })}
         </ActionPanel>
       }
     >
+      {draft && draftNote(draft)}
       <Form.TextField
         id="name"
         ref={nameRef}
@@ -233,20 +284,47 @@ function readProfile(name?: string) {
   };
 }
 
-export function EditProfile({ name, onSaved }: { name?: string; onSaved?: (name: string) => void }) {
+/** A Model value's halves. Unlike `parsePairKey`, keeps a model whose vendor is blank. */
+const pairParts = (key: string) => {
+  const bar = key.indexOf("|");
+  return { vendor: key.slice(0, Math.max(bar, 0)), model: key.slice(bar + 1) };
+};
+
+export function EditProfile({
+  name,
+  startName = "",
+  onSaved,
+}: {
+  name?: string;
+  startName?: string;
+  onSaved?: (name: string) => void;
+}) {
   const [start] = useState(() => readProfile(name));
   // The Model value is a vendor|model pair key, as on the Run form; "" lets fabric choose. The saved pair
   // keys the same way (vendor blank when the file names none) and stays an item while fabric doesn't list
   // it, so a hand-written Config's model and vendor round-trip unchanged.
   const savedKey = start.model && `${start.vendor}|${start.model}`;
-  const [newName, setNewName] = useState(name ?? "");
+  const [opened] = useState({
+    name: name ?? startName,
+    model: savedKey,
+    temperature: start.temperature,
+    topp: start.topp,
+    suppressThink: start.suppressThink,
+  });
+  const [newName, setNewName] = useState(opened.name);
   const [model, setModel] = useState(savedKey);
   const [temperature, setTemperature] = useState(start.temperature);
   const [topp, setTopp] = useState(start.topp);
   const [suppressThink, setSuppressThink] = useState(start.suppressThink);
-  const { error, setError, run, nameRef } = useSave(() => newName.trim(), onSaved);
+  const { draft, dismiss, clear } = useDraft(
+    name ? `draft.config.${name}` : "draft.new-config",
+    { name: newName, model, temperature, topp, suppressThink },
+    opened,
+  );
+  const { error, setError, run, nameRef } = useSave(() => newName.trim(), onSaved, clear);
   const { rows } = useModelRows(prefs().fabricPath);
-  const pair = model === savedKey ? start : parsePairKey(model);
+  const pair = model === savedKey ? start : pairParts(model);
+  const listed = (key: string) => rows?.some((r) => pairKey(r) === key);
   return (
     <Form
       navigationTitle={name ? `Config · ${name}` : "New Config"}
@@ -272,12 +350,22 @@ export function EditProfile({ name, onSaved }: { name?: string; onSaved?: (name:
               )
             }
           />
+          {draft &&
+            restoreDraftAction(draft, (d) => {
+              setNewName(d.name);
+              setModel(d.model);
+              setTemperature(d.temperature);
+              setTopp(d.topp);
+              setSuppressThink(d.suppressThink);
+              dismiss();
+            })}
           {name && (
             <OpenInEditor target={join(PROFILES_DIR, `${name}.yaml`)} shortcut={Keyboard.Shortcut.Common.Open} />
           )}
         </ActionPanel>
       }
     >
+      {draft && draftNote(draft)}
       <Form.TextField
         id="name"
         ref={nameRef}
@@ -291,12 +379,14 @@ export function EditProfile({ name, onSaved }: { name?: string; onSaved?: (name:
       />
       <Form.Dropdown id="model" title="Model" value={model} onChange={setModel}>
         <Form.Dropdown.Item value="" title="Let fabric choose" />
-        {savedKey && !rows?.some((r) => pairKey(r) === savedKey) && (
+        {savedKey && !listed(savedKey) && (
           <Form.Dropdown.Item
             value={savedKey}
             title={`${start.model} (saved; ${start.vendor ? `${start.vendor} doesn't list it` : "no vendor"})`}
           />
         )}
+        {/* A restored draft's model stays an item too, while the list loads or once fabric has dropped it. */}
+        {model && model !== savedKey && !listed(model) && <Form.Dropdown.Item value={model} title={pair.model} />}
         {groupByVendor(rows ?? []).map(([vendor, rs]) => (
           <Form.Dropdown.Section key={vendor} title={vendor}>
             {rs.map((r) => (
@@ -454,10 +544,60 @@ function readChain(name: string): { steps: WorkflowStep[] } | { error: string } 
   return parsed.ok ? { steps: parsed.workflow.steps } : { error: parsed.reason };
 }
 
-export function EditChain({ name, onSaved }: { name?: string; onSaved?: (name: string) => void }) {
+/** What a step says, whatever order its keys are in, short enough for a storage key. */
+const stepDigest = (s: WorkflowStep) =>
+  createHash("sha256")
+    .update(JSON.stringify([s.pattern, s.input, s.variables, s.model, s.vendor]))
+    .digest("hex")
+    .slice(0, 16);
+
+/** Where a chain's step drafts are kept; a new chain has no name yet. */
+const stepDrafts = (chain = "") => `draft.chain-step.${chain}/`;
+
+/** A step and its draft's key, which stays with it through moves and removals. */
+interface ChainStep {
+  step: WorkflowStep;
+  key: string;
+}
+
+/** Keys a chain's file gives the same way each visit, so a step's draft is found again; a number tells identical steps apart. */
+const keyed = (steps: WorkflowStep[], chain?: string): ChainStep[] => {
+  const bases = steps.map((s) => `${stepDrafts(chain)}${s.pattern}/${stepDigest(s)}`);
+  return steps.map((step, i) => ({
+    step,
+    key: `${bases[i]}/${bases.slice(0, i).filter((b) => b === bases[i]).length}`,
+  }));
+};
+
+/** Deletes every step draft of these chains, including those of steps since removed. */
+async function clearStepDrafts(...chains: (string | undefined)[]) {
+  const all = Object.keys(await LocalStorage.allItems());
+  const left = all.filter((k) => chains.some((c) => k.startsWith(stepDrafts(c))));
+  await Promise.all(left.map((k) => LocalStorage.removeItem(k)));
+}
+
+export function EditChain({
+  name,
+  startName,
+  onSaved,
+}: {
+  name?: string;
+  startName?: string;
+  onSaved?: (name: string) => void;
+}) {
   const { push, pop } = useNavigation();
   const [start] = useState(() => (name ? readChain(name) : { steps: [] }));
-  const [steps, setSteps] = useState<WorkflowStep[]>("steps" in start ? start.steps : []);
+  const [opened] = useState<{ steps: WorkflowStep[]; keys?: string[] }>(() => ({
+    steps: "steps" in start ? start.steps : [],
+  }));
+  const [chain, setChain] = useState(() => keyed(opened.steps, name));
+  const steps = chain.map((c) => c.step);
+  // The keys go in the draft too: once steps have moved or gone, the steps alone can't say whose draft is whose.
+  const { draft, dismiss, clear } = useDraft(
+    name ? `draft.chain.${name}` : "draft.new-chain",
+    same(steps, opened.steps) ? opened : { steps, keys: chain.map((c) => c.key) },
+    opened,
+  );
   const { data: patterns } = usePromise(() => orEmpty(listNames(prefs().fabricPath, "--listpatterns")));
   const installed = useMemo(() => new Set(patterns ?? []), [patterns]);
   const file = join(WORKFLOWS_DIR, `${name}.json`);
@@ -475,16 +615,21 @@ export function EditChain({ name, onSaved }: { name?: string; onSaved?: (name: s
       />
     );
 
-  const stepForm = (at: number, step?: WorkflowStep) =>
+  const stepForm = (at: number, editing?: ChainStep) =>
     push(
       <StepForm
-        step={step}
+        step={editing?.step}
         patterns={patterns ?? []}
-        onSubmit={(s) => setSteps((all) => (step ? all.map((x, i) => (i === at ? s : x)) : [...all, s]))}
+        draftKey={editing?.key ?? `${stepDrafts(name)}new`}
+        onSubmit={(step) => {
+          // A key of its own, never one an earlier step's draft may still be under.
+          const done = { step, key: stepDrafts(name) + randomUUID() };
+          setChain((all) => (editing ? all.map((x, i) => (i === at ? done : x)) : [...all, done]));
+        }}
       />,
     );
   const move = (i: number, by: -1 | 1) =>
-    setSteps((all) => {
+    setChain((all) => {
       const j = i + by;
       if (j < 0 || j >= all.length) return all;
       const next = [...all];
@@ -510,7 +655,10 @@ export function EditChain({ name, onSaved }: { name?: string; onSaved?: (name: s
             steps={steps}
             installed={installed}
             previousName={name}
+            startName={startName}
             onSaved={(n) => {
+              void clear();
+              void clearStepDrafts(name, n).catch(() => undefined);
               onSaved?.(n);
               pop(); // closes Save chain as…; useSave's own pop then closes the editor
             }}
@@ -519,6 +667,13 @@ export function EditChain({ name, onSaved }: { name?: string; onSaved?: (name: s
       }
     />
   );
+  const restore =
+    draft &&
+    restoreDraftAction(draft, (d) => {
+      const { steps, keys } = d;
+      setChain(keys ? steps.map((step, i) => ({ step, key: keys[i] })) : keyed(steps, name));
+      dismiss();
+    });
   return (
     <List navigationTitle={name ? `Edit Chain · ${name}` : "New Chain"} isLoading={!patterns}>
       <List.EmptyView
@@ -542,7 +697,7 @@ export function EditChain({ name, onSaved }: { name?: string; onSaved?: (name: s
           ]}
           actions={
             <ActionPanel>
-              <Action title="Edit Step" icon={Icon.Pencil} onAction={() => stepForm(i, s)} />
+              <Action title="Edit Step" icon={Icon.Pencil} onAction={() => stepForm(i, chain[i])} />
               {/* Both need the pattern list: a step form with no patterns, or a Save that calls every step
                   "not installed", is what ⌘N or ⌘S would give in the first second. */}
               {patterns && save}
@@ -564,13 +719,31 @@ export function EditChain({ name, onSaved }: { name?: string; onSaved?: (name: s
                 icon={Icon.Trash}
                 // Not Destructive: nothing on disk changes until Save Chain.
                 shortcut={Keyboard.Shortcut.Common.Remove}
-                onAction={() => setSteps((all) => all.filter((_, j) => j !== i))}
+                onAction={() => setChain((all) => all.filter((_, j) => j !== i))}
               />
+              {restore}
               {name && <OpenInEditor target={file} shortcut={Keyboard.Shortcut.Common.Open} />}
             </ActionPanel>
           }
         />
       ))}
+      {/* Last, so its late arrival never moves the selected step. The title says what the editors' draft note does. */}
+      {draft && (
+        <List.Section title="Draft" subtitle="Until you restore it, new changes aren't kept as a draft">
+          <List.Item
+            id="draft"
+            title={`Unsaved draft from ${shortTime(draft.savedAt)}`}
+            subtitle={stepsText(draft.values.steps)}
+            icon={Icon.Undo}
+            actions={
+              <ActionPanel>
+                {restore}
+                {patterns && add}
+              </ActionPanel>
+            }
+          />
+        </List.Section>
+      )}
     </List>
   );
 }
@@ -579,17 +752,26 @@ export function EditChain({ name, onSaved }: { name?: string; onSaved?: (name: s
 export function StepForm({
   step,
   patterns,
+  draftKey,
   onSubmit,
 }: {
   step?: WorkflowStep;
   patterns: string[];
+  draftKey: string;
   onSubmit: (step: WorkflowStep) => void;
 }) {
   const { pop } = useNavigation();
-  const [pattern, setPattern] = useState(step?.pattern ?? patterns[0] ?? "");
-  const [model, setModel] = useState(step?.model ?? "");
-  const [vendor, setVendor] = useState(step?.vendor ?? "");
-  const [input, setInput] = useState(step?.input ?? "");
+  const [opened] = useState({
+    pattern: step?.pattern ?? patterns[0] ?? "",
+    model: step?.model ?? "",
+    vendor: step?.vendor ?? "",
+    input: step?.input ?? "",
+  });
+  const [pattern, setPattern] = useState(opened.pattern);
+  const [model, setModel] = useState(opened.model);
+  const [vendor, setVendor] = useState(opened.vendor);
+  const [input, setInput] = useState(opened.input);
+  const { draft, dismiss, clear } = useDraft(draftKey, { pattern, model, vendor, input }, opened);
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const names = patterns.includes(pattern) || !pattern ? patterns : [pattern, ...patterns];
   return (
@@ -611,6 +793,7 @@ export function StepForm({
               if (Object.values(e).some(Boolean)) return;
               // A step's variables belong to its pattern; another pattern has other variables.
               const variables = step?.pattern === pattern ? step.variables : undefined;
+              void clear(); // the step is now the chain's to keep
               onSubmit({
                 pattern,
                 ...(input ? { input } : {}),
@@ -621,9 +804,18 @@ export function StepForm({
               pop();
             }}
           />
+          {draft &&
+            restoreDraftAction(draft, (d) => {
+              setPattern(d.pattern);
+              setModel(d.model);
+              setVendor(d.vendor);
+              setInput(d.input);
+              dismiss();
+            })}
         </ActionPanel>
       }
     >
+      {draft && draftNote(draft)}
       <Form.Dropdown id="pattern" title="Pattern" value={pattern} onChange={setPattern} error={errors.pattern}>
         {names.map((n) => (
           <Form.Dropdown.Item key={n} value={n} title={n} />
@@ -663,14 +855,16 @@ export function SaveChainAs({
   steps,
   installed,
   previousName,
+  startName = "",
   onSaved,
 }: {
   steps: WorkflowStep[];
   installed: ReadonlySet<string>;
   previousName?: string;
+  startName?: string;
   onSaved?: (name: string) => void;
 }) {
-  const [newName, setNewName] = useState(previousName ?? "");
+  const [newName, setNewName] = useState(previousName ?? startName);
   const { error, setError, run, nameRef } = useSave(() => newName.trim(), onSaved);
   return (
     <Form

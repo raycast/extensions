@@ -121,15 +121,17 @@ export class ModelStore {
   }
 }
 
-/** Room left in Raycast AI's prompt cap for the pattern's own text, so text near the cap goes to fabric (ISC-141.1). */
+/** The least room kept in Raycast AI's prompt cap for everything but the input (ISC-141.1). */
 const PROMPT_ROOM = 20_000;
+/** Room beside a long pattern for what fabric adds to it, such as a strategy (ISC-141.8). */
+const EXTRAS_ROOM = 5_000;
 
 /**
  * The model a pattern run uses (ISC-141): its own model (a pin, the form's pick, a Config's) first; else Raycast
  * AI when that is the Default Model and the run is one Raycast AI can take; else fabric's default (undefined).
  * A run Raycast AI can't take falls back without a refusal (ISC-141.1): an image, a background run, text too long
- * for its prompt cap, no Raycast AI on the account, or `needsFabric` (a chain or session, Thinking, Web Search, a
- * Config holding settings Raycast AI would drop). fabric's own per-pattern models aren't visible here; a pin is.
+ * for its prompt cap beside the pattern, no Raycast AI on the account, or `needsFabric` (a chain or session,
+ * Thinking, Web Search, a Config holding settings Raycast AI would drop). fabric's own per-pattern models aren't visible here; a pin is.
  */
 export function runModel(
   own: ModelPair | undefined,
@@ -139,11 +141,14 @@ export function runModel(
     input: { kind: string; text?: string };
     background: boolean;
     needsFabric?: boolean;
+    /** Length of the pattern's own instructions and a chosen Context, which share the input's cap (ISC-141.8). */
+    patternChars?: number;
   },
 ): ModelPair | undefined {
   if (own) return own;
   if (o.defaultModel !== "raycast-ai" || !o.aiAvailable) return undefined;
   if (o.background || o.needsFabric || o.input.kind === "image") return undefined;
-  if ((o.input.text?.length ?? 0) > MAX_PROMPT_CHARS - PROMPT_ROOM) return undefined;
+  const room = Math.max(PROMPT_ROOM, (o.patternChars ?? 0) + EXTRAS_ROOM);
+  if ((o.input.text?.length ?? 0) > MAX_PROMPT_CHARS - room) return undefined;
   return { ...RAYCAST_AI };
 }

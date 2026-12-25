@@ -8,11 +8,12 @@ import {
   Icon,
   Keyboard,
   List,
+  LocalStorage,
   showToast,
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { usePromise, showFailureToast } from "@raycast/utils";
+import { showFailureToast, useLocalStorage, usePromise } from "@raycast/utils";
 import { existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
@@ -45,8 +46,8 @@ import {
 } from "../lib/loaders";
 import { classifyFailure, stateFor } from "../lib/states";
 import { orderItems, type Usage } from "../lib/store";
-import { deleteOwnFile, deletePattern, duplicatePattern, listMyPatterns } from "../lib/writers";
-import { listWorkflows, stepsLabel } from "../lib/workflow";
+import { deleteOwnFile, deletePattern, duplicatePattern, listMyPatterns, nameFrom } from "../lib/writers";
+import { listWorkflows, stepsLabel, stepsText } from "../lib/workflow";
 import { ConfigureRun, recheckChain } from "./configure";
 import { errorText, PATTERNS_ROOT, PROFILES_DIR, WORKFLOWS_DIR } from "./deliver";
 import { EditPattern } from "./edit-pattern";
@@ -74,6 +75,24 @@ const TITLES: Record<View, string> = {
   model: "Models",
 };
 
+/** What a search matches besides the name, as the search bar's placeholder says it. */
+const ALSO_SEARCHED: Partial<Record<View, string>> = {
+  pattern: "description",
+  mine: "description",
+  strategy: "description",
+  profile: "model",
+  workflow: "step",
+  model: "vendor",
+};
+
+/** Raycast's filter reads a row's title and keywords, never its subtitle: each word whole (llama3.2:1b) and its parts. */
+const searchWords = (text = "") => [
+  ...new Set([...text.split(/\s+/), ...text.split(/[^\p{L}\p{N}]+/u)].filter(Boolean)),
+];
+
+/** LocalStorage key: the view last shown, so the next launch opens on it. */
+const VIEW_KEY = "manage-view";
+
 interface Item {
   id: string;
   name: string;
@@ -82,6 +101,8 @@ interface Item {
   /** Patterns view: an own pattern with a built-in of the same name (loadPatterns). */
   shadows?: boolean;
   subtitle?: string;
+  /** A chain's step names: its subtitle only counts them, so search reads these instead. */
+  steps?: string;
   /** Own pattern that `fabric -l` doesn't list. */
   hidden?: boolean;
   /** A chain that can't run, and why; it can still be edited, opened or deleted. */
@@ -101,6 +122,19 @@ export const patternRows = (patterns: PatternItem[]): Item[] =>
     subtitle: x.description,
   }));
 
+/** The Custom Patterns view's rows: the folder's names, described as the Patterns view describes them. */
+export const mineRows = (names: string[], patterns: PatternItem[]): Item[] => {
+  const described = new Map(patterns.map((x) => [x.name, x.description]));
+  return names.map((name) => ({
+    id: itemId("pattern", name),
+    name,
+    type: "pattern",
+    own: true,
+    hidden: !described.has(name),
+    subtitle: described.get(name),
+  }));
+};
+
 export default function Command() {
   const p = prefs();
   const { push } = useNavigation();
@@ -108,7 +142,14 @@ export default function Command() {
   const store = useMemo(usageStore, []);
   // Read on each action, never cached: a reopened command keeps its first render.
   const readInput = useMemo(() => shared(() => resolveInput(raycastReaders)), []);
-  const [view, setView] = useState<View>("pattern");
+  const lastView = useLocalStorage<View>(VIEW_KEY);
+  /** The view shown this launch, by the dropdown or a save; until then, the last launch's. */
+  const [chosen, setChosen] = useState<View>();
+  /** Times a save switched the view; see the dropdown. */
+  const [jumps, setJumps] = useState(0);
+  const viewReady = !!chosen || !lastView.isLoading;
+  // A stored view this version doesn't have opens Patterns, as a first launch does.
+  const view: View = chosen ?? (lastView.value && Object.hasOwn(TITLES, lastView.value) ? lastView.value : "pattern");
   const [usage, setUsage] = useState<Usage>({ pins: [], counts: {} });
   // The row Raycast has selected, mirrored without a re-render (an arrow key would otherwise rebuild
   // every row), so selectedItemId always names it and only an editor's save moves it.
@@ -138,16 +179,9 @@ export default function Command() {
         orEmpty(loadContexts(p.fabricPath)),
         orEmpty(loadSessions(p.fabricPath)),
       ]);
-      const fabricNames = new Set(patterns.map((x) => x.name));
       const lists: Record<Exclude<BrowseView, "workflow">, Item[]> = {
         pattern: patternRows(patterns),
-        mine: listMyPatterns(p.myPatternsFolder).map((name) => ({
-          id: itemId("pattern", name),
-          name,
-          type: "pattern",
-          own: true,
-          hidden: !fabricNames.has(name),
-        })),
+        mine: mineRows(listMyPatterns(p.myPatternsFolder), patterns),
         strategy: strategies.map((name) => ({
           id: itemId("strategy", name),
           name,
@@ -186,13 +220,19 @@ export default function Command() {
       type: "workflow",
       own: true,
       subtitle: c.ok ? stepsLabel(c.workflow) : c.reason,
+      steps: c.ok ? stepsText(c.workflow.steps) : undefined,
       refused: c.ok ? undefined : c.reason,
       path: c.path,
     }));
     return { ...loaded, workflow };
   }, [loaded, diskReads]);
+  // An effect, so the first item a new dropdown reports in passing is overtaken before it is stored. A
+  // failed write only means the next launch opens on the view before this one.
+  useEffect(() => {
+    if (chosen) LocalStorage.setItem(VIEW_KEY, JSON.stringify(chosen)).catch(() => undefined);
+  }, [chosen]);
   const showView = (v: View) => {
-    setView(v);
+    setChosen(v);
     setDiskReads((n) => n + 1);
   };
   /** Every list, fabric's and our files'. */
@@ -220,15 +260,18 @@ export default function Command() {
     );
     if (!home) return;
     selected.current = toSelect;
-    setView(home);
+    if (home !== view) setJumps((n) => n + 1);
+    setChosen(home);
     setToSelect(undefined);
   }, [data, toSelect, view]);
 
   // `fabric -L` takes about a second (it asks each vendor), so fabric is asked only once Models is
-  // shown, never on open; the list cached from last time shows at once. Pin Model… reuses it.
+  // shown (on open only if it was the last view); the list cached from last time shows at once.
+  // Pin Model… reuses it.
   const { rows: models } = useModelRows(p.fabricPath, view === "model");
 
-  const items = (view !== "model" && data?.[view]) || [];
+  // No rows until the last view is known, so Patterns doesn't flash up first.
+  const items = (viewReady && view !== "model" && data?.[view]) || [];
   const patternDir = (it: Item) => (it.own ? join(p.myPatternsFolder, it.name) : join(PATTERNS_ROOT, it.name));
 
   /** The one file behind a non-pattern item. */
@@ -415,17 +458,17 @@ export default function Command() {
     ),
   };
 
-  const newItems: Record<NewType, { title: string; form: () => ReactNode }> = {
-    pattern: { title: "Pattern", form: () => <EditPattern onSaved={savedAs("pattern")} /> },
-    strategy: { title: "Strategy", form: () => <EditStrategy onSaved={savedAs("strategy")} /> },
-    context: { title: "Context", form: () => <EditContext onSaved={savedAs("context")} /> },
-    profile: { title: "Config", form: () => <EditProfile onSaved={savedAs("profile")} /> },
-    workflow: { title: "Chain", form: () => <EditChain onSaved={savedAs("workflow")} /> },
+  const newItems: Record<NewType, { title: string; form: (startName?: string) => ReactNode }> = {
+    pattern: { title: "Pattern", form: (n) => <EditPattern startName={n} onSaved={savedAs("pattern")} /> },
+    strategy: { title: "Strategy", form: (n) => <EditStrategy startName={n} onSaved={savedAs("strategy")} /> },
+    context: { title: "Context", form: (n) => <EditContext startName={n} onSaved={savedAs("context")} /> },
+    profile: { title: "Config", form: (n) => <EditProfile startName={n} onSaved={savedAs("profile")} /> },
+    workflow: { title: "Chain", form: (n) => <EditChain startName={n} onSaved={savedAs("workflow")} /> },
   };
-  const newMenu = (shortcut?: Keyboard.Shortcut) => (
+  const newMenu = (shortcut?: Keyboard.Shortcut, startName?: string) => (
     <ActionPanel.Submenu title="New" icon={Icon.Plus} shortcut={shortcut}>
       {newMenuOrder(view === "model" ? "pattern" : view).map((t) => (
-        <Action key={t} title={newItems[t].title} onAction={() => push(newItems[t].form())} />
+        <Action key={t} title={newItems[t].title} onAction={() => push(newItems[t].form(startName))} />
       ))}
     </ActionPanel.Submenu>
   );
@@ -468,6 +511,7 @@ export default function Command() {
         id={it.id}
         title={it.name}
         subtitle={it.subtitle}
+        keywords={searchWords(it.steps ?? it.subtitle)}
         icon={Icon.Document}
         accessories={accessories}
         actions={
@@ -547,10 +591,12 @@ export default function Command() {
   const noun = TITLES[view].toLowerCase();
   // Raycast shows the empty view only when no row is visible, so rows that exist were filtered out.
   const noMatch = (view === "model" ? (models?.length ?? 0) : items.length) > 0;
+  // A search that found nothing is likely the name of the item to make, in a view with no items yet too.
+  const startName = nameFrom(search);
   const count = (v: View) => (v === "model" ? models : data?.[v])?.length ?? "…";
   return (
     <List
-      isLoading={isLoading || (view === "model" && !models)}
+      isLoading={isLoading || !viewReady || (view === "model" && !models)}
       // Only a row this view has. After a dropdown switch to an empty view, ↵, ⌘N, ⌘K and the action
       // button were dead while reaching it by deleting the last row worked (re-check, 2026-10-20); the
       // likely cause, unconfirmed live, was the old view's row still passed here. Models has no `items`,
@@ -559,7 +605,7 @@ export default function Command() {
       onSelectionChange={(id) => {
         selected.current = id || undefined;
       }}
-      searchBarPlaceholder={`Search ${noun}…`}
+      searchBarPlaceholder={`Search ${noun}${ALSO_SEARCHED[view] ? ` by name or ${ALSO_SEARCHED[view]}` : ""}…`}
       searchText={search}
       onSearchTextChange={(text) => {
         // A search can hide the selected row: drop it, as a view switch does.
@@ -567,20 +613,33 @@ export default function Command() {
         setSearch(text);
       }}
       filtering
+      // Not before the last view is known: a dropdown that reports its value on mount would store Patterns over it.
       searchBarAccessory={
-        <List.Dropdown tooltip="Type" value={view} onChange={(v) => showView(v as View)}>
-          {(Object.keys(TITLES) as View[]).map((v) => (
-            <List.Dropdown.Item key={v} value={v} title={`${TITLES[v]} (${count(v)})`} />
-          ))}
-        </List.Dropdown>
+        viewReady ? (
+          <List.Dropdown
+            tooltip="Type"
+            // A new dropdown reports its first item as if picked, then its defaultValue, but never a
+            // `value`: given `value`, every launch opened on Patterns (logged live, 2026-12-25). Its
+            // defaultValue is read once, so a save that switches views gives it a new key.
+            key={jumps}
+            defaultValue={view}
+            onChange={(v) => showView(v as View)}
+          >
+            {(Object.keys(TITLES) as View[]).map((v) => (
+              <List.Dropdown.Item key={v} value={v} title={`${TITLES[v]} (${count(v)})`} />
+            ))}
+          </List.Dropdown>
+        ) : undefined
       }
     >
       <List.EmptyView
         title={noMatch ? `No ${noun} match your search` : `No ${noun} yet`}
         description={
-          !noMatch && view === "mine"
-            ? "Press ⌘N for a blank pattern, or switch to Patterns and press ⌘D on one to copy it."
-            : undefined
+          newHere && startName
+            ? `Press ↵ to make a new ${newHere.title.toLowerCase()} named ${startName}.`
+            : !noMatch && view === "mine"
+              ? "Press ⌘N for a blank pattern, or switch to Patterns and press ⌘D on one to copy it."
+              : undefined
         }
         actions={
           <ActionPanel>
@@ -589,10 +648,10 @@ export default function Command() {
                 title={`New ${newHere.title}`}
                 icon={Icon.Plus}
                 shortcut={Keyboard.Shortcut.Common.New}
-                onAction={() => push(newHere.form())}
+                onAction={() => push(newHere.form(startName))}
               />
             )}
-            {newMenu(newHere ? undefined : Keyboard.Shortcut.Common.New)}
+            {newMenu(newHere ? undefined : Keyboard.Shortcut.Common.New, startName)}
             {updatePatterns}
           </ActionPanel>
         }

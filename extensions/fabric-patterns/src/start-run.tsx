@@ -4,7 +4,7 @@ import { isRaycastAI } from "../lib/models";
 import { runInBackground } from "./background";
 import { type ResultProps, ResultView } from "./result";
 
-export interface StartRun extends ResultProps {
+export interface StartRun extends Omit<ResultProps, "onRun"> {
   /** Run detached and save to `outputFolder`; a preview (dryRun) never does. */
   background: boolean;
   outputFolder: string;
@@ -23,6 +23,6 @@ export async function startRun(push: (el: ReactElement) => void, given: StartRun
     if (await runInBackground(r.fabricPath, r.spec, r.inputLabel, r.outputFolder)) onRun();
     return;
   }
-  push(<ResultView {...r} />);
+  push(<ResultView {...r} onRun={onRun} />);
   if (!r.spec.dryRun) onRun();
 }

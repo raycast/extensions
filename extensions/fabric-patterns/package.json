@@ -46,12 +46,28 @@
       "name": "menu-bar",
       "title": "Fabric Runs",
       "subtitle": "Fabric Patterns",
-      "description": "Shows running background fabric runs and your most recent finished ones in the menu bar, so you can open or stop them.",
+      "description": "Shows running background fabric runs and your most recent finished ones in the menu bar, so you can copy or paste an answer, or open, stop or delete a run.",
       "mode": "menu-bar",
       "interval": "1m"
     }
   ],
+  "widgets": [
+    {
+      "name": "fabric-runs",
+      "title": "Fabric Runs",
+      "description": "Your running and most recent fabric runs, with each answer ready to copy."
+    }
+  ],
   "preferences": [
+    {
+      "name": "showInMenuBar",
+      "type": "checkbox",
+      "required": false,
+      "title": "Menu Bar",
+      "label": "Show Fabric Patterns in Menu Bar",
+      "description": "Shows the Fabric Runs menu: background runs while they are going, and your most recent finished runs. If it's on and the menu doesn't appear, enable the Fabric Runs command and open it once.",
+      "default": true
+    },
     {
       "name": "fabricPath",
       "type": "textfield",
@@ -182,8 +198,8 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "2.13.1",
-    "@raycast/utils": "^2.3.2"
+    "@raycast/api": "2.16.2",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
@@ -195,7 +211,7 @@
   },
   "overrides": {
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "11.0.8"
+      "minimatch": "11.0.10"
     }
   },
   "scripts": {
