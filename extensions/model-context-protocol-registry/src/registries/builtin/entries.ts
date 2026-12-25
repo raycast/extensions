@@ -2641,6 +2641,21 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://realtimer.ai/api/mcp",
   },
   {
+    name: "superscribe",
+    title: "Superscribe",
+    description:
+      "Ask about your own phone calls, meetings and dictations in Superscribe, a call notes app for iPhone and Android: list recordings by date, type or phone number, open a transcript with its summary, search across transcripts, and get a usage report for a date range. A standard API key is read-only; a key created with the 'Can edit time reports' box can also edit your work log (time entries). Official server run by Superscribe. Hosted Streamable HTTP server at https://superscribe.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Replace YOUR_SUPERSCRIBE_API_KEY with a key from superscribe.io/dashboard/api; it is sent in the `x-api-key` header. A Superscribe account is required, and notes for calls and meetings need a paid plan (from EUR 49 a month plus VAT).",
+    icon: "https://superscribe.io/logo-glass-512.png",
+    homepage: "https://superscribe.io/developers",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://superscribe.io/mcp", "--header", "x-api-key:${SUPERSCRIBE_API_KEY}"],
+      env: { SUPERSCRIBE_API_KEY: "YOUR_SUPERSCRIBE_API_KEY" },
+    },
+    remoteUrl: "https://superscribe.io/mcp",
+    headers: { "x-api-key": "YOUR_SUPERSCRIBE_API_KEY" },
+  },
+  {
     name: "feedmcp",
     title: "FeedMCP",
     description:
