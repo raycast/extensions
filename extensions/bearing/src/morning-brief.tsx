@@ -22,7 +22,7 @@ export default function MorningBrief() {
               "Couldn't open Ask Coach",
             )}
           />
-          {brief && <Action.CopyToClipboard title="Copy Brief" content={brief.text} />}
+          {brief && <Action.CopyToClipboard icon={Icon.Clipboard} title="Copy Brief" content={brief.text} />}
         </ActionPanel>
       }
     />

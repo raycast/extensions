@@ -82,7 +82,14 @@ export default function AskCoach() {
       {m && m.actions.length > 0 && !m.applied && (
         <Action title="Apply Changes" icon={Icon.CheckCircle} onAction={() => apply(m)} />
       )}
-      {m && <Action.CopyToClipboard title="Copy Reply" content={m.text} shortcut={Keyboard.Shortcut.Common.Copy} />}
+      {m && (
+        <Action.CopyToClipboard
+          icon={Icon.Clipboard}
+          title="Copy Reply"
+          content={m.text}
+          shortcut={Keyboard.Shortcut.Common.Copy}
+        />
+      )}
       <Action.Open
         title="Open Bearing"
         target="bearing://today"

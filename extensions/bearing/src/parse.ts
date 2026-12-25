@@ -163,16 +163,16 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
     text = text.replace(/\s(?:eod|end of (?:the )?day)(?=[\s,.;!?])/i, ` ${EOD}`);
     const eod = text.includes(EOD);
     const beside = (at: number, length: number) =>
-      new RegExp(String.raw`${EOD}[\s,]*(?:on\s+)?$`).test(text.slice(0, at)) ||
-      new RegExp(String.raw`^[\s,]*(?:(?:by|at|before)\s+)?${EOD}`).test(text.slice(at + length));
+      new RegExp(String.raw`${EOD}[\s,]*(?:on\s+)?$`, "i").test(text.slice(0, at)) ||
+      new RegExp(String.raw`^[\s,]*(?:(?:by|at|before)\s+)?${EOD}`, "i").test(text.slice(at + length));
     const named = (at: number, day: string) =>
       !eod ||
-      (beside(at, day.length) && !/^(?:this|next)\s+(?:week|month|year)$/i.test(day)) ||
-      /\s(?:due|on|by)\s*$/i.test(text.slice(0, at)) ||
+      (beside(at, day.length) && !/^\s*(?:(?:this|next)\s+(?:week|month|year)|(?:this\s+)?weekend)$/i.test(day)) ||
+      /\s(?:due|on|by)(?:\s+the)?\s*$/i.test(text.slice(0, at)) ||
       (/^\s*(?:tom|tmr|tmw|2mo)/i.test(day) && !/^['’]s/.test(text.slice(at + day.length)));
     for (const [re, date] of own) {
       const m = text.match(re);
-      if (m && !(eod && /week|month|year|eo[wmy]/i.test(m[0]))) {
+      if (m && (/\s(?:tonight|the\s+\d+\w+)$/i.test(m[0]) || named(m.index!, m[0]))) {
         out.due = date(m);
         cutDate(m.index!, m[0].length);
         break;
