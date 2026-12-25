@@ -2,17 +2,18 @@ import { LookBackUnitType } from "./types";
 
 // Allow specific sign-in instructions before a code, without matching unrelated clauses.
 const enterCode = /(?:enter|type|use)\s+(?:(?:this|the|your)\s+)?(?:verification\s+)?code/;
-const instruction =
-  /(?:on\s+the\s+challenge\s+page(?:\s+to\s+continue)?|to\s+(?:continue|sign\s+in|log\s+in|verify\s+your\s+(?:account|email)))/;
+const destination =
+  /on\s+the\s+(?:challenge|sign[-\s]?in|log[-\s]?in|verification)\s+(?:page|screen)(?:\s+to\s+continue)?/;
+const purpose = /to\s+(?:continue|sign\s+in|log\s+in|verify\s+your\s+(?:account|email))/;
 const promptedCode = new RegExp(
-  String.raw`\b(?:code\s+is\s+|${enterCode.source}(?:\s+${instruction.source}\s*[:：]\s*|\s+))([a-z0-9]{4,8})\b(?!-\d)`,
+  String.raw`\b(?:code\s+is\s+|${enterCode.source}(?:\s+(?:${destination.source}|${purpose.source})\s*[:：]\s*|\s+))([a-z0-9]{4,8})\b(?!-\d)`,
   "gi"
 );
 
 // Require a city at the start of an address segment. A label like "PIN, ID 12345"
 // also ends in a state abbreviation followed by five digits.
 const cityStateZip =
-  /(?:^|[.,|·])[ \t]*(?:[A-Z][a-z.'-]+[ \t]+){0,3}[A-Z][a-z'-]+,[ \t]+[A-Z]{2}[ \t]+\d{5}(?:-\d{4})?\b/gm;
+  /(?:^|[.,|·])[ \t]*(?:[A-Z][A-Za-z.'-]+[ \t]+){0,3}[A-Z][A-Za-z'-]+,\s+[A-Z]{2}\s+\d{5}(?:-\d{4})?\b/gm;
 
 /**
  * try to extract iMessage 2FA Code, empty result if not found any code
