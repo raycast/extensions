@@ -890,6 +890,15 @@
       "description": "Show Entity IDs as subtitle"
     },
     {
+      "name": "cacheStatesInBackground",
+      "type": "checkbox",
+      "label": "Cache States During Background Refresh",
+      "required": false,
+      "default": false,
+      "title": "Cache",
+      "description": "Menu bar commands refresh in the background. When enabled, every background refresh saves the complete list of entity states to disk, which can add up to hundreds of megabytes of disk writes per day. When disabled, the states are saved only while you use a command yourself."
+    },
+    {
       "name": "camerarefreshinterval",
       "type": "textfield",
       "required": false,

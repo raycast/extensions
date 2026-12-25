@@ -3,6 +3,7 @@ import { getHADevices } from "@components/device/utils";
 import { filterHiddenEntities, useEntityOverrides } from "@lib/entity-overrides";
 import { State } from "@lib/haapi";
 import { createWriteThrottle } from "@lib/write-throttle";
+import { environment, getPreferenceValues, LaunchType } from "@raycast/api";
 import { useCachedState } from "@raycast/utils";
 import { Connection, entitiesColl, subscribeEntities } from "home-assistant-js-websocket";
 import { useEffect, useRef, useState } from "react";
@@ -80,11 +81,21 @@ async function buildEntityAreaMap(entries: EntityRegistryEntry[]): Promise<Map<s
 const STATES_CACHE_WRITE_INTERVAL_MS = 60_000;
 const canWriteStatesCache = createWriteThrottle(STATES_CACHE_WRITE_INTERVAL_MS);
 
+// Background refreshes of menu bar commands happen every few minutes or more often. Saving the full snapshot on
+// each of them writes a lot to disk, so they use the states cache only when the user turned it on.
+function isStatesCacheEnabled(): boolean {
+  if (environment.launchType !== LaunchType.Background) {
+    return true;
+  }
+  return (getPreferenceValues().cacheStatesInBackground as boolean | undefined) === true;
+}
+
 export function useHAStates(): {
   states?: State[];
   error?: Error;
   isLoading: boolean;
 } {
+  const cacheEnabled = isStatesCacheEnabled();
   const [cachedStates, setCachedStates] = useCachedState<State[]>("states");
   const [liveStates, setLiveStates] = useState<State[] | undefined>(undefined);
   const [error, setError] = useState<Error | undefined>(undefined);
@@ -114,7 +125,7 @@ export function useHAStates(): {
                 state.area_name = entityAreaMap.get(state.entity_id);
               }
               setLiveStates(filteredStates);
-              if (canWriteStatesCache()) {
+              if (cacheEnabled && canWriteStatesCache()) {
                 setCachedStates(filteredStates);
               }
               setIsLoading(false);
@@ -138,7 +149,7 @@ export function useHAStates(): {
     fetchData();
   }, []);
 
-  return { states: liveStates ?? cachedStates, error, isLoading };
+  return { states: liveStates ?? (cacheEnabled ? cachedStates : undefined), error, isLoading };
 }
 
 export function useVisibleHAStates(): {
