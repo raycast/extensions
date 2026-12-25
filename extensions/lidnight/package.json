@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "lidnight",
   "title": "Lidnight",
-  "description": "Keep your Mac awake until AI tasks finish and see remaining Claude, Codex, and Antigravity limits with reset times. Requires the Lidnight app.",
+  "description": "Prevent sleep until AI tasks finish and check remaining Claude, Codex, and Antigravity usage limits with reset times. Requires the Lidnight app.",
   "icon": "command-icon.png",
   "author": "dawon_lee",
   "categories": [
@@ -18,14 +18,33 @@
       "name": "view-ai-limits",
       "title": "View AI Limits",
       "subtitle": "Lidnight",
-      "description": "View remaining Claude, Codex, and Antigravity limits and reset times from Lidnight",
+      "description": "View remaining Claude, Codex, and Antigravity usage limits and reset times from Lidnight",
+      "keywords": [
+        "usage",
+        "claude usage",
+        "codex usage",
+        "ai usage",
+        "quota",
+        "rate limit",
+        "reset"
+      ],
       "mode": "view"
     },
     {
       "name": "start-keep-awake",
       "title": "Start Keep Awake",
       "subtitle": "Lidnight",
-      "description": "Keep your Mac awake with Lidnight for 30 minutes, 1 hour, or until AI tasks finish",
+      "description": "Prevent sleep and keep your Mac awake with Lidnight for 30 minutes, 1 hour, or until AI tasks finish",
+      "keywords": [
+        "caffeinate",
+        "caffeine",
+        "prevent sleep",
+        "keep awake",
+        "stay awake",
+        "lid",
+        "lid closed",
+        "clamshell"
+      ],
       "mode": "view"
     },
     {
@@ -33,13 +52,32 @@
       "title": "Stop Keep Awake",
       "subtitle": "Lidnight",
       "description": "Stop Lidnight keep-awake and restore normal Mac sleep",
+      "keywords": [
+        "caffeinate",
+        "caffeine",
+        "prevent sleep",
+        "keep awake",
+        "stay awake",
+        "lid",
+        "lid closed",
+        "clamshell"
+      ],
       "mode": "no-view"
     },
     {
       "name": "menu-bar-limits",
       "title": "AI Limits Menu Bar",
       "subtitle": "Lidnight",
-      "description": "Show your lowest remaining AI limit in the macOS menu bar",
+      "description": "Show your lowest remaining AI usage limit in the macOS menu bar",
+      "keywords": [
+        "usage",
+        "claude usage",
+        "codex usage",
+        "ai usage",
+        "quota",
+        "rate limit",
+        "reset"
+      ],
       "mode": "menu-bar",
       "interval": "1m"
     }
