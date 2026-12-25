@@ -1,0 +1,162 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "iconbolt",
+  "title": "Iconbolt",
+  "description": "Search free vector icons by name and style, browse icon sets, and copy, paste or download icons as SVG, PNG and more.",
+  "icon": "icon.png",
+  "author": "enstyled",
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Design Tools",
+    "Developer Tools"
+  ],
+  "keywords": [
+    "icons",
+    "svg",
+    "png",
+    "vector",
+    "icon sets"
+  ],
+  "commands": [
+    {
+      "name": "search-icons",
+      "title": "Search Icons",
+      "subtitle": "Iconbolt",
+      "description": "Search the icons of every set, then copy, paste or download them.",
+      "mode": "view",
+      "keywords": [
+        "svg",
+        "png",
+        "vector"
+      ]
+    },
+    {
+      "name": "browse-icon-sets",
+      "title": "Browse Icon Sets",
+      "subtitle": "Iconbolt",
+      "description": "Look through the icon sets and the icons in each.",
+      "mode": "view",
+      "keywords": [
+        "collections",
+        "libraries",
+        "packs"
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "primaryAction",
+      "title": "Primary Action",
+      "description": "What pressing Enter on an icon does",
+      "type": "dropdown",
+      "required": false,
+      "default": "copy-svg",
+      "data": [
+        {
+          "title": "Copy SVG",
+          "value": "copy-svg"
+        },
+        {
+          "title": "Paste SVG",
+          "value": "paste-svg"
+        },
+        {
+          "title": "Copy PNG",
+          "value": "copy-png"
+        },
+        {
+          "title": "Download SVG",
+          "value": "download-svg"
+        }
+      ]
+    },
+    {
+      "name": "pngSize",
+      "title": "PNG Size",
+      "description": "The width of the images that Copy PNG makes",
+      "type": "dropdown",
+      "required": false,
+      "default": "256",
+      "data": [
+        {
+          "title": "16 px",
+          "value": "16"
+        },
+        {
+          "title": "24 px",
+          "value": "24"
+        },
+        {
+          "title": "32 px",
+          "value": "32"
+        },
+        {
+          "title": "48 px",
+          "value": "48"
+        },
+        {
+          "title": "64 px",
+          "value": "64"
+        },
+        {
+          "title": "128 px",
+          "value": "128"
+        },
+        {
+          "title": "256 px",
+          "value": "256"
+        },
+        {
+          "title": "512 px",
+          "value": "512"
+        },
+        {
+          "title": "1024 px",
+          "value": "1024"
+        }
+      ]
+    },
+    {
+      "name": "downloadFolder",
+      "title": "Download Folder",
+      "description": "Where downloaded icons are saved",
+      "type": "directory",
+      "required": false,
+      "default": "~/Downloads"
+    },
+    {
+      "name": "licenseComment",
+      "title": "License Comment",
+      "label": "Name the author and license in SVGs",
+      "description": "Adds a comment to copied, pasted and downloaded SVGs that names the icon's author and license",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
+    "slugify": "^1.6.9"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
