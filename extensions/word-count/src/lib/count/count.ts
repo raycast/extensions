@@ -105,8 +105,9 @@ export const count = (text: string, includeWhitespace: boolean): ICountResult =>
       code === 46 &&
       !/\d/.test(text[i + 1]) &&
       !(i - paragraphStart <= 3 && /^\d+$/.test(text.slice(paragraphStart, i)));
-    // An ellipsis inside a sentence has text directly after it, as in 我想……算了。
-    const ellipsis = code === 0x2026 && /\s/.test(text[i + 1]);
+    // An ellipsis ends a sentence only before a space, also with a closing quote between them.
+    // It does not in 我想……算了。
+    const ellipsis = code === 0x2026 && /^[^\P{P}…]*\s/u.test(text.slice(i + 1));
     const westernEnding = period || ellipsis || code === 33 || code === 63;
     const cjkEnding = code === 0x3002 || code === 0xff01 || code === 0xff1f;
     if (westernEnding || cjkEnding) {

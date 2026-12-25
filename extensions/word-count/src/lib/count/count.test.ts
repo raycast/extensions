@@ -93,6 +93,7 @@ describe("count function", () => {
     ["我想……算了。", 1],
     ["「我……」他說。", 1],
     ["Wait… What?", 2],
+    ["He whispered, “Wait…” Then he left.", 2],
     ["真的嗎？……\n---\n好。", 2],
     ["1. 你好\n12. 世界。再見", 3],
     ["It was 42. Next", 2],
