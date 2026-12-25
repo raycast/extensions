@@ -29,6 +29,18 @@ export class InstalledCLINotFoundError extends DisplayableError {
   }
 }
 
+/** The CLI is installed but can't run, e.g. a shared library it depends on is missing */
+export class CLILaunchError extends DisplayableError {
+  /** Raw output of the failed launch, shown as the error details */
+  stderr?: string;
+
+  constructor(message: string, stderr?: string, stack?: string) {
+    super(message, stack);
+    this.name = "CLILaunchError";
+    this.stderr = stderr;
+  }
+}
+
 export class FailedToLoadVaultItemsError extends ManuallyThrownError {
   constructor(message?: string, stack?: string) {
     super(message ?? "Failed to load vault items", stack);

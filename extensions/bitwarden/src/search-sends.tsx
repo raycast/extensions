@@ -24,6 +24,7 @@ import CreateSendCommand from "~/create-send";
 import { Send, SendType } from "~/types/send";
 import { getFormattedDate } from "~/utils/dates";
 import { captureException } from "~/utils/development";
+import { getDisplayableErrorMessage } from "~/utils/errors";
 import useFrontmostApplicationName from "~/utils/hooks/useFrontmostApplicationName";
 import { useInterval } from "~/utils/hooks/useInterval";
 import { platform } from "./utils/platform";
@@ -157,7 +158,8 @@ const useListSends = (bitwarden: Bitwarden) => {
       : undefined;
     try {
       const listSends = await bitwarden.listSends();
-      if (listSends.result) listSends.result.sort(sortSendsByName);
+      if (listSends.error) throw listSends.error;
+      listSends.result.sort(sortSendsByName);
       return listSends;
     } finally {
       isFirstLoadRef.current = false;
@@ -211,7 +213,8 @@ function SearchSendsCommandContent() {
         style: Toast.Style.Animated,
       });
       try {
-        await bitwarden.sync();
+        const { error } = await bitwarden.sync();
+        if (error) throw error;
         await refreshSends();
 
         if (isPeriodic) {
@@ -223,6 +226,7 @@ function SearchSendsCommandContent() {
       } catch (error) {
         toast.style = Toast.Style.Failure;
         toast.title = "Failed to sync vault";
+        toast.message = getDisplayableErrorMessage(error);
         captureException(["Failed to sync vault", isPeriodic && "periodically"], error);
       }
     });
@@ -232,13 +236,15 @@ function SearchSendsCommandContent() {
     return queueOperation(id, async () => {
       const toast = await showToast({ title: "Deleting Send...", style: Toast.Style.Animated });
       try {
-        await bitwarden.deleteSend(id);
+        const { error } = await bitwarden.deleteSend(id);
+        if (error) throw error;
         await refreshSends();
         toast.style = Toast.Style.Success;
         toast.title = "Send deleted";
       } catch (error) {
         toast.style = Toast.Style.Failure;
         toast.title = "Failed to delete Send";
+        toast.message = getDisplayableErrorMessage(error);
         captureException("Failed to delete Send", error);
       }
     });
@@ -248,13 +254,15 @@ function SearchSendsCommandContent() {
     return queueOperation(id, async () => {
       const toast = await showToast({ title: "Removing Send password...", style: Toast.Style.Animated });
       try {
-        await bitwarden.removeSendPassword(id);
+        const { error } = await bitwarden.removeSendPassword(id);
+        if (error) throw error;
         await refreshSends();
         toast.style = Toast.Style.Success;
         toast.title = "Send password removed";
       } catch (error) {
         toast.style = Toast.Style.Failure;
         toast.title = "Failed to remove Send password";
+        toast.message = getDisplayableErrorMessage(error);
         captureException("Failed to remove Send Password", error);
       }
     });
