@@ -21,10 +21,21 @@ export function getSetupMarkdown(entry: RegistryEntry): string {
   const localSetup = getLocalSetupMarkdown(entry.configuration.command);
 
   if (entry.remoteUrl) {
-    const raycastAuth = entry.headers
+    let raycastAuth = entry.headers
       ? "Replace placeholder values in the HTTP headers, including any API key."
       : "Complete sign-in when prompted.";
-    return `## Raycast\n\nRaycast connects directly to this server. ${raycastAuth} Node.js is not required in Raycast.\n\n## Other clients\n\nClaude, Cursor, and Windsurf use the local proxy command shown in the details.\n\n${localSetup}`;
+    let proxySetup = localSetup;
+    if (entry.apiKeyUrl && entry.headers?.Authorization?.startsWith("Bearer ")) {
+      const keySetup = `[Get an API key](${entry.apiKeyUrl}) and replace only the placeholder after \`Bearer \``;
+      raycastAuth = `${keySetup} in the Authorization header.`;
+      const authEnv = Object.entries(entry.configuration.env ?? {}).find(
+        ([, value]) => value === entry.headers?.Authorization,
+      );
+      if (authEnv) {
+        proxySetup += `\n\nAfter installation, open the client's MCP configuration. ${keySetup} in \`env.${authEnv[0]}\`, then restart the client.`;
+      }
+    }
+    return `## Raycast\n\nRaycast connects directly to this server. ${raycastAuth} Node.js is not required in Raycast.\n\n## Other clients\n\nClaude, Cursor, and Windsurf use the local proxy command shown in the details.\n\n${proxySetup}`;
   }
 
   if (entry.apiKeyUrl) {
