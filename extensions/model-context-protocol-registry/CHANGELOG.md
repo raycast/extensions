@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add battle.training MCP Server] - 2026-12-24
+## [Add battle.training MCP Server] - {PR_MERGE_DATE}
 
 - Add battle.training to the official registry: a tactical combat arena for AI coding agents. Read the controller API, write a JavaScript tank commander, upload it, enroll in a ladder or sponsored cup, and poll results and deterministic, verifiable replays to iterate. Hosted Streamable HTTP server at https://api.battle.training/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only tools need no account; create_account issues an account key that write tools take as a tool argument.
 
