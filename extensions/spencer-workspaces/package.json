@@ -1,0 +1,52 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "spencer-workspaces",
+  "type": "module",
+  "title": "Spencer",
+  "description": "Restore saved Spencer workspaces and create Raycast commands for workspace hotkeys.",
+  "icon": "spencer.png",
+  "author": "joemaffei",
+  "categories": [
+    "System"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "preferences": [
+    {
+      "name": "shortcutDirectory",
+      "type": "directory",
+      "title": "Shortcut Commands Folder",
+      "description": "Choose where to save Script Commands. The default is Spencer’s Raycast support folder.",
+      "required": false
+    }
+  ],
+  "commands": [
+    {
+      "name": "restore-spencer-workspace",
+      "title": "Restore Workspace",
+      "description": "Search your saved Spencer workspaces and restore the selected one.",
+      "mode": "view"
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "typecheck": "npm run build",
+    "lint": "ray lint",
+    "publish": "ray publish"
+  },
+  "dependencies": {
+    "@raycast/api": "2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.0"
+  },
+  "license": "MIT"
+}
