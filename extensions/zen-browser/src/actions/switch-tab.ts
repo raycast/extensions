@@ -1,4 +1,4 @@
-import { BrowserExtension, closeMainWindow, showHUD } from "@raycast/api";
+import { BrowserExtension, closeMainWindow, showHUD, showToast, Toast } from "@raycast/api";
 import { runAppleScript, showFailureToast } from "@raycast/utils";
 
 // Zen exposes tabs as radio buttons in its sidebar. Limit the search to browser
@@ -72,7 +72,8 @@ export async function switchTab(tab: BrowserExtension.Tab) {
     const tabs = await BrowserExtension.getTabs();
     const current = tabs.find((item) => item.id === tab.id && item.url === tab.url);
     if (!current) {
-      await showHUD("Tab changed or closed. Refresh the list.");
+      // A toast keeps the list open so that it can be refreshed; a HUD would close it.
+      await showToast({ style: Toast.Style.Failure, title: "Tab changed or closed", message: "Refresh the list." });
       return;
     }
     await closeMainWindow();

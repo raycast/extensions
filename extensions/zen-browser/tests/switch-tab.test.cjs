@@ -19,6 +19,8 @@ async function simulate(tabs, result, after = tabs) {
     BrowserExtension: { getTabs: async () => (calls.length ? after : tabs) },
     closeMainWindow: () => calls.push("close"),
     showHUD: (text) => calls.push(text),
+    showToast: ({ title }) => calls.push(title),
+    Toast: { Style: { Failure: "failure" } },
   };
   const utils = {
     runAppleScript: (script, [title, url]) => {
