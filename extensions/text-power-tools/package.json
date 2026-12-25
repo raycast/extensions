@@ -1,0 +1,2669 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "text-power-tools",
+  "title": "Text Power Tools",
+  "description": "All-in-one advanced text manipulation with 59 commands ported from VS Code Text Power Tools: filter/grep lines, extract info, pad/affix, tables, case changes, join/split, sort, fake data, sequences, number conversions, encoders/decoders, text slots, and cleanup.",
+  "icon": "icon.png",
+  "author": "ir_ma3x",
+  "categories": [
+    "Developer Tools",
+    "Productivity",
+    "Data"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "index",
+      "title": "Text Power Tools",
+      "subtitle": "All 59 Commands",
+      "description": "Browse, search, and run all 59 merged text manipulation commands on selected text or clipboard.",
+      "mode": "view"
+    },
+    {
+      "name": "filter-lines",
+      "title": "Filter & Extract Lines",
+      "subtitle": "Text Power Tools",
+      "description": "Filter lines by string, regex (grep), selection, extract info, or count occurrences.",
+      "mode": "view",
+      "icon": "icons/filter-include.png"
+    },
+    {
+      "name": "change-case",
+      "title": "Change Case & Transform",
+      "subtitle": "Text Power Tools",
+      "description": "Convert between camel, Pascal, snake, kebab, constant, dot, title, sentence, sponge, swap case, reverse, latinize, slugify, and Unicode normalization.",
+      "mode": "view",
+      "icon": "icons/case-pascal.png"
+    },
+    {
+      "name": "sort-lines",
+      "title": "Sort Lines",
+      "subtitle": "Text Power Tools",
+      "description": "Sort lines case-sensitively, by column, length, word/grapheme count, last word, semver, IP address, decimal, hex, shuffle, or reverse.",
+      "mode": "view",
+      "icon": "icons/sort-lines.png"
+    },
+    {
+      "name": "encode-decode",
+      "title": "Encode & Decode",
+      "subtitle": "Text Power Tools",
+      "description": "URL, HTML entities, XML entities, JSON escape/string, Unicode escape sequences, and Base64.",
+      "mode": "view",
+      "icon": "icons/url-encode.png"
+    },
+    {
+      "name": "generate-fake-data",
+      "title": "Generate Fake Data",
+      "subtitle": "Text Power Tools",
+      "description": "Generate random numbers, strings, GUIDs, IPv4/IPv6 addresses, WGS84 coordinates, Lorem Ipsum, and localized names.",
+      "mode": "view",
+      "icon": "icons/fake-names.png"
+    },
+    {
+      "name": "insert-data",
+      "title": "Insert Numbers, Dates & Sequences",
+      "subtitle": "Text Power Tools",
+      "description": "Insert dates, timestamps, paths, decimal/hex/Roman sequences, line numbers, letters, Greek letters, NATO phonetic, months, and days.",
+      "mode": "view",
+      "icon": "icons/dec-sequence.png"
+    },
+    {
+      "name": "remove-clean",
+      "title": "Remove & Clean Text",
+      "subtitle": "Text Power Tools",
+      "description": "Remove whitespace, newlines, duplicates, empty/blank lines, control characters, ANSI escape codes, or keep random/duplicate/unique lines.",
+      "mode": "view",
+      "icon": "icons/trim-lines.png"
+    },
+    {
+      "name": "text-slots",
+      "title": "Text Slots & Spread Paste",
+      "subtitle": "Text Power Tools",
+      "description": "Store and paste persistent text slots (1–5) and spread-paste clipboard lines.",
+      "mode": "view",
+      "icon": "icons/text-slots.png"
+    },
+    {
+      "name": "cmd-filter-lines-include",
+      "title": "Filter Lines (Include)",
+      "subtitle": "Filter Lines",
+      "description": "Filter Lines (Include) (textPowerTools.filterLinesInclude)",
+      "mode": "view",
+      "icon": "icons/filter-include.png",
+      "arguments": [
+        {
+          "name": "filter",
+          "type": "text",
+          "placeholder": "Text or regex to match...",
+          "required": true
+        },
+        {
+          "name": "sourceType",
+          "type": "dropdown",
+          "placeholder": "Match Mode",
+          "required": false,
+          "data": [
+            {
+              "title": "String",
+              "value": "string"
+            },
+            {
+              "title": "Regex (grep)",
+              "value": "regex"
+            }
+          ]
+        },
+        {
+          "name": "target",
+          "type": "dropdown",
+          "placeholder": "Action",
+          "required": false,
+          "data": [
+            {
+              "title": "Filter result",
+              "value": "replace"
+            },
+            {
+              "title": "Copy matching lines",
+              "value": "copy"
+            },
+            {
+              "title": "Cut matching lines",
+              "value": "cut"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "grep",
+        "include",
+        "contains",
+        "match",
+        "regex",
+        "copy",
+        "cut"
+      ]
+    },
+    {
+      "name": "cmd-filter-lines-exclude",
+      "title": "Filter Lines (Exclude)",
+      "subtitle": "Filter Lines",
+      "description": "Filter Lines (Exclude) (textPowerTools.filterLinesExclude)",
+      "mode": "view",
+      "icon": "icons/filter-exclude.png",
+      "arguments": [
+        {
+          "name": "filter",
+          "type": "text",
+          "placeholder": "Text or regex to exclude...",
+          "required": true
+        },
+        {
+          "name": "sourceType",
+          "type": "dropdown",
+          "placeholder": "Match Mode",
+          "required": false,
+          "data": [
+            {
+              "title": "String",
+              "value": "string"
+            },
+            {
+              "title": "Regex (grep)",
+              "value": "regex"
+            }
+          ]
+        },
+        {
+          "name": "target",
+          "type": "dropdown",
+          "placeholder": "Action",
+          "required": false,
+          "data": [
+            {
+              "title": "Filter result",
+              "value": "replace"
+            },
+            {
+              "title": "Copy matching lines",
+              "value": "copy"
+            },
+            {
+              "title": "Cut matching lines",
+              "value": "cut"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "grep",
+        "exclude",
+        "remove",
+        "invert",
+        "regex",
+        "copy",
+        "cut"
+      ]
+    },
+    {
+      "name": "cmd-clear-filter-history",
+      "title": "Clear Filter & Extract History",
+      "subtitle": "Filter Lines",
+      "description": "Clear Filter & Extract History (textPowerTools.clearFilterHistory)",
+      "mode": "no-view",
+      "icon": "icons/clear-history.png",
+      "keywords": [
+        "clear",
+        "history",
+        "reset"
+      ]
+    },
+    {
+      "name": "cmd-extract-information",
+      "title": "Extract Info (Regex)",
+      "subtitle": "Extract Info & Count",
+      "description": "Extract Info (Regex) (textPowerTools.extractInformation)",
+      "mode": "view",
+      "icon": "icons/extract-info.png",
+      "arguments": [
+        {
+          "name": "filter",
+          "type": "text",
+          "placeholder": "e.g. id=(\\d+)",
+          "required": true
+        },
+        {
+          "name": "replacement",
+          "type": "text",
+          "placeholder": "e.g. $1",
+          "required": true
+        }
+      ],
+      "keywords": [
+        "regex",
+        "extract",
+        "capture",
+        "replace"
+      ]
+    },
+    {
+      "name": "cmd-count-occurrences",
+      "title": "Count Occurrences",
+      "subtitle": "Extract Info & Count",
+      "description": "Count Occurrences (textPowerTools.countOccurrences)",
+      "mode": "view",
+      "icon": "icons/count-occurrences.png",
+      "arguments": [
+        {
+          "name": "mode",
+          "type": "dropdown",
+          "placeholder": "Mode",
+          "required": false,
+          "data": [
+            {
+              "title": "All lines",
+              "value": "all"
+            },
+            {
+              "title": "Adjacent duplicates only",
+              "value": "adjacent"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "uniq",
+        "count",
+        "frequency",
+        "occurrences",
+        "adjacent"
+      ]
+    },
+    {
+      "name": "cmd-pad-lines",
+      "title": "Pad Lines",
+      "subtitle": "Pad & Affix",
+      "description": "Pad Lines (textPowerTools.padLines)",
+      "mode": "view",
+      "icon": "icons/pad-lines.png",
+      "arguments": [
+        {
+          "name": "direction",
+          "type": "dropdown",
+          "placeholder": "Direction",
+          "required": true,
+          "data": [
+            {
+              "title": "Pad start (left)",
+              "value": "start"
+            },
+            {
+              "title": "Pad end (right)",
+              "value": "end"
+            }
+          ]
+        },
+        {
+          "name": "length",
+          "type": "text",
+          "placeholder": "10",
+          "required": true
+        },
+        {
+          "name": "padString",
+          "type": "text",
+          "placeholder": "Default pad char",
+          "required": false
+        }
+      ],
+      "keywords": [
+        "pad",
+        "left",
+        "right",
+        "align"
+      ]
+    },
+    {
+      "name": "cmd-affix-lines",
+      "title": "Affix / Wrap Lines",
+      "subtitle": "Pad & Affix",
+      "description": "Affix / Wrap Lines (textPowerTools.affixLines)",
+      "mode": "view",
+      "icon": "icons/affix-lines.png",
+      "arguments": [
+        {
+          "name": "mode",
+          "type": "dropdown",
+          "placeholder": "Mode",
+          "required": true,
+          "data": [
+            {
+              "title": "Prefix only",
+              "value": "prefix"
+            },
+            {
+              "title": "Suffix only",
+              "value": "suffix"
+            },
+            {
+              "title": "Wrap (same text)",
+              "value": "both"
+            },
+            {
+              "title": "Wrap (prefix & suffix)",
+              "value": "wrap"
+            }
+          ]
+        },
+        {
+          "name": "prefix",
+          "type": "text",
+          "placeholder": "Prefix or wrapper",
+          "required": true
+        },
+        {
+          "name": "suffix",
+          "type": "text",
+          "placeholder": "Closing text",
+          "required": false
+        }
+      ],
+      "keywords": [
+        "prefix",
+        "suffix",
+        "prepend",
+        "append",
+        "wrap",
+        "quote",
+        "affix"
+      ]
+    },
+    {
+      "name": "cmd-trim-lines",
+      "title": "Trim Lines",
+      "subtitle": "Trim",
+      "description": "Trim Lines (textPowerTools.trimLines)",
+      "mode": "view",
+      "icon": "icons/trim-lines.png",
+      "arguments": [
+        {
+          "name": "direction",
+          "type": "dropdown",
+          "placeholder": "Direction",
+          "required": false,
+          "data": [
+            {
+              "title": "Start and end",
+              "value": "both"
+            },
+            {
+              "title": "Start only",
+              "value": "start"
+            },
+            {
+              "title": "End only",
+              "value": "end"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "trim",
+        "leading",
+        "trailing",
+        "whitespace",
+        "strip"
+      ]
+    },
+    {
+      "name": "cmd-format-content-as-table",
+      "title": "Format as Table",
+      "subtitle": "Format as Table",
+      "description": "Format as Table (textPowerTools.formatContentAsTable)",
+      "mode": "view",
+      "icon": "icons/format-table.png",
+      "arguments": [
+        {
+          "name": "delimiter",
+          "type": "text",
+          "placeholder": "| , ; or \\t",
+          "required": false
+        },
+        {
+          "name": "padding",
+          "type": "dropdown",
+          "placeholder": "Padding",
+          "required": false,
+          "data": [
+            {
+              "title": "Pad around delimiter",
+              "value": "padded"
+            },
+            {
+              "title": "Compact",
+              "value": "compact"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "table",
+        "align",
+        "csv",
+        "tsv",
+        "pipe",
+        "semicolon",
+        "markdown"
+      ]
+    },
+    {
+      "name": "cmd-join-lines",
+      "title": "Join Every N Lines",
+      "subtitle": "Join & Split Lines",
+      "description": "Join Every N Lines (textPowerTools.joinLines)",
+      "mode": "view",
+      "icon": "icons/join-lines.png",
+      "arguments": [
+        {
+          "name": "lineCount",
+          "type": "text",
+          "placeholder": "Lines per Group (blank or <2 = all)",
+          "required": false
+        },
+        {
+          "name": "joinString",
+          "type": "text",
+          "placeholder": "Space, comma, pipe...",
+          "required": false
+        }
+      ],
+      "keywords": [
+        "join",
+        "merge",
+        "combine",
+        "lines",
+        "single"
+      ]
+    },
+    {
+      "name": "cmd-split-lines",
+      "title": "Split Lines by String",
+      "subtitle": "Join & Split Lines",
+      "description": "Split Lines by String (textPowerTools.splitLines)",
+      "mode": "view",
+      "icon": "icons/split-lines.png",
+      "arguments": [
+        {
+          "name": "splitString",
+          "type": "text",
+          "placeholder": ", ; | or space",
+          "required": false
+        }
+      ],
+      "keywords": [
+        "split",
+        "explode",
+        "delimiter",
+        "comma",
+        "space",
+        "pipe"
+      ]
+    },
+    {
+      "name": "cmd-separate-words",
+      "title": "Separate Words",
+      "subtitle": "Separate Words",
+      "description": "Separate Words (textPowerTools.separateWords)",
+      "mode": "view",
+      "icon": "icons/separate-words.png",
+      "arguments": [
+        {
+          "name": "separator",
+          "type": "dropdown",
+          "placeholder": "Separator",
+          "required": true,
+          "data": [
+            {
+              "title": "Spaces",
+              "value": "space"
+            },
+            {
+              "title": "Forward slashes (/)",
+              "value": "forwardSlash"
+            },
+            {
+              "title": "Backslashes (\\)",
+              "value": "backslash"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "split",
+        "words",
+        "space",
+        "slash",
+        "backslash",
+        "path"
+      ]
+    },
+    {
+      "name": "cmd-change-case",
+      "title": "Change Case",
+      "subtitle": "Change Case & Transform",
+      "description": "Change Case (textPowerTools.changeCase)",
+      "mode": "view",
+      "icon": "icons/case-pascal.png",
+      "arguments": [
+        {
+          "name": "caseType",
+          "type": "dropdown",
+          "placeholder": "Target Case",
+          "required": true,
+          "data": [
+            {
+              "title": "camelCase",
+              "value": "camelCase"
+            },
+            {
+              "title": "PascalCase",
+              "value": "pascalCase"
+            },
+            {
+              "title": "snake_case",
+              "value": "snakeCase"
+            },
+            {
+              "title": "dash-case (kebab-case)",
+              "value": "dashCase"
+            },
+            {
+              "title": "CONSTANT_CASE",
+              "value": "constantCase"
+            },
+            {
+              "title": "dot.case",
+              "value": "dotCase"
+            },
+            {
+              "title": "Title Case",
+              "value": "titleCase"
+            },
+            {
+              "title": "Sentence case",
+              "value": "sentenceCase"
+            },
+            {
+              "title": "SpOnGe cAsE",
+              "value": "spongeCase"
+            },
+            {
+              "title": "sWAP cASE",
+              "value": "swapCase"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "case",
+        "camel",
+        "pascal",
+        "snake",
+        "kebab",
+        "dash",
+        "constant",
+        "dot",
+        "title",
+        "sentence",
+        "sponge",
+        "swap"
+      ]
+    },
+    {
+      "name": "cmd-unicode-normalize",
+      "title": "Unicode Normalize",
+      "subtitle": "Change Case & Transform",
+      "description": "Unicode Normalize (textPowerTools.unicodeNormalize)",
+      "mode": "view",
+      "icon": "icons/unicode-normalize.png",
+      "arguments": [
+        {
+          "name": "form",
+          "type": "dropdown",
+          "placeholder": "Form",
+          "required": true,
+          "data": [
+            {
+              "title": "NFC",
+              "value": "nfc"
+            },
+            {
+              "title": "NFD",
+              "value": "nfd"
+            },
+            {
+              "title": "NFKC",
+              "value": "nfkc"
+            },
+            {
+              "title": "NFKD",
+              "value": "nfkd"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "unicode",
+        "normalize",
+        "nfc",
+        "nfd",
+        "nfkc",
+        "nfkd"
+      ]
+    },
+    {
+      "name": "cmd-reverse-text",
+      "title": "Reverse Text",
+      "subtitle": "Change Case & Transform",
+      "description": "Reverse Text (textPowerTools.reverseText)",
+      "mode": "no-view",
+      "icon": "icons/reverse-text.png",
+      "keywords": [
+        "reverse",
+        "flip",
+        "backwards"
+      ]
+    },
+    {
+      "name": "cmd-latinize",
+      "title": "Latinize (Remove Diacritics)",
+      "subtitle": "Change Case & Transform",
+      "description": "Latinize (Remove Diacritics) (textPowerTools.latinize)",
+      "mode": "no-view",
+      "icon": "icons/latinize.png",
+      "keywords": [
+        "latinize",
+        "ascii",
+        "accents",
+        "diacritics"
+      ]
+    },
+    {
+      "name": "cmd-slugify",
+      "title": "Slugify",
+      "subtitle": "Change Case & Transform",
+      "description": "Slugify (textPowerTools.slugify)",
+      "mode": "no-view",
+      "icon": "icons/slugify.png",
+      "keywords": [
+        "slug",
+        "url",
+        "kebab"
+      ]
+    },
+    {
+      "name": "cmd-sort-lines",
+      "title": "Sort Lines",
+      "subtitle": "Sort Lines",
+      "description": "Sort Lines (textPowerTools.sortLines)",
+      "mode": "view",
+      "icon": "icons/sort-lines.png",
+      "arguments": [
+        {
+          "name": "method",
+          "type": "dropdown",
+          "placeholder": "Sort Method",
+          "required": true,
+          "data": [
+            {
+              "title": "Case-sensitive",
+              "value": "caseSensitive"
+            },
+            {
+              "title": "Length (case-sensitive)",
+              "value": "lengthCaseSensitive"
+            },
+            {
+              "title": "Length (case-insensitive)",
+              "value": "lengthCaseInsensitive"
+            },
+            {
+              "title": "Word count",
+              "value": "wordCount"
+            },
+            {
+              "title": "Grapheme count",
+              "value": "graphemeCount"
+            },
+            {
+              "title": "Last word",
+              "value": "lastWord"
+            },
+            {
+              "title": "Semver",
+              "value": "semver"
+            },
+            {
+              "title": "IP address / CIDR",
+              "value": "ipAddress"
+            },
+            {
+              "title": "Decimal value",
+              "value": "decimal"
+            },
+            {
+              "title": "Hexadecimal value",
+              "value": "hexadecimal"
+            }
+          ]
+        },
+        {
+          "name": "direction",
+          "type": "dropdown",
+          "placeholder": "Direction",
+          "required": false,
+          "data": [
+            {
+              "title": "Ascending",
+              "value": "ascending"
+            },
+            {
+              "title": "Descending",
+              "value": "descending"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "sort",
+        "semver",
+        "ip",
+        "cidr",
+        "decimal",
+        "hex",
+        "length",
+        "word",
+        "grapheme"
+      ]
+    },
+    {
+      "name": "cmd-sort-lines-at-column",
+      "title": "Sort Lines at Column",
+      "subtitle": "Sort Lines",
+      "description": "Sort Lines at Column (textPowerTools.sortLinesAtColumn)",
+      "mode": "view",
+      "icon": "icons/sort-column.png",
+      "arguments": [
+        {
+          "name": "column",
+          "type": "text",
+          "placeholder": "Column (1-based) (1)",
+          "required": false
+        },
+        {
+          "name": "sensitivity",
+          "type": "dropdown",
+          "placeholder": "Case Sensitivity",
+          "required": false,
+          "data": [
+            {
+              "title": "Case-sensitive",
+              "value": "sensitive"
+            },
+            {
+              "title": "Case-insensitive",
+              "value": "insensitive"
+            }
+          ]
+        },
+        {
+          "name": "direction",
+          "type": "dropdown",
+          "placeholder": "Direction",
+          "required": false,
+          "data": [
+            {
+              "title": "Ascending",
+              "value": "ascending"
+            },
+            {
+              "title": "Descending",
+              "value": "descending"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "sort",
+        "column"
+      ]
+    },
+    {
+      "name": "cmd-shuffle-lines",
+      "title": "Shuffle Lines",
+      "subtitle": "Sort Lines",
+      "description": "Shuffle Lines (textPowerTools.shuffleLines)",
+      "mode": "no-view",
+      "icon": "icons/shuffle-lines.png",
+      "keywords": [
+        "random",
+        "randomize",
+        "shuffle"
+      ]
+    },
+    {
+      "name": "cmd-reverse-lines",
+      "title": "Reverse Lines",
+      "subtitle": "Sort Lines",
+      "description": "Reverse Lines (textPowerTools.reverseLines)",
+      "mode": "no-view",
+      "icon": "icons/reverse-lines.png",
+      "keywords": [
+        "reverse",
+        "invert",
+        "order"
+      ]
+    },
+    {
+      "name": "cmd-repeat-text",
+      "title": "Repeat Text",
+      "subtitle": "Repeat & Selection",
+      "description": "Repeat Text (textPowerTools.repeatText)",
+      "mode": "view",
+      "icon": "icons/align-columns.png",
+      "arguments": [
+        {
+          "name": "repeatCount",
+          "type": "text",
+          "placeholder": "Repeat Count (≥ 2) (2)",
+          "required": false
+        }
+      ],
+      "keywords": [
+        "duplicate",
+        "repeat",
+        "double",
+        "multiply"
+      ]
+    },
+    {
+      "name": "cmd-remove-duplicates",
+      "title": "Remove Duplicate Lines",
+      "subtitle": "Remove & Clean",
+      "description": "Remove Duplicate Lines (textPowerTools.removeDuplicates)",
+      "mode": "view",
+      "icon": "icons/filter-exclude.png",
+      "arguments": [
+        {
+          "name": "mode",
+          "type": "dropdown",
+          "placeholder": "Mode",
+          "required": false,
+          "data": [
+            {
+              "title": "All duplicates",
+              "value": "all"
+            },
+            {
+              "title": "Adjacent duplicates only",
+              "value": "adjacent"
+            }
+          ]
+        },
+        {
+          "name": "sensitivity",
+          "type": "dropdown",
+          "placeholder": "Case Sensitivity",
+          "required": false,
+          "data": [
+            {
+              "title": "Case-sensitive",
+              "value": "sensitive"
+            },
+            {
+              "title": "Case-insensitive",
+              "value": "insensitive"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "uniq",
+        "dedupe",
+        "unique",
+        "adjacent"
+      ]
+    },
+    {
+      "name": "cmd-keep-duplicate-or-unique-lines",
+      "title": "Keep Duplicates or Unique Lines",
+      "subtitle": "Remove & Clean",
+      "description": "Keep Duplicates or Unique Lines (textPowerTools.keepDuplicateOrUniqueLines)",
+      "mode": "view",
+      "icon": "icons/match-grep.png",
+      "arguments": [
+        {
+          "name": "what",
+          "type": "dropdown",
+          "placeholder": "Keep",
+          "required": true,
+          "data": [
+            {
+              "title": "Only duplicate lines",
+              "value": "duplicates"
+            },
+            {
+              "title": "Only adjacent duplicates",
+              "value": "duplicatesAdjacent"
+            },
+            {
+              "title": "Only unique lines (no duplicates)",
+              "value": "uniques"
+            }
+          ]
+        },
+        {
+          "name": "sensitivity",
+          "type": "dropdown",
+          "placeholder": "Case Sensitivity",
+          "required": false,
+          "data": [
+            {
+              "title": "Case-sensitive",
+              "value": "sensitive"
+            },
+            {
+              "title": "Case-insensitive",
+              "value": "insensitive"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "duplicates",
+        "unique",
+        "uniq",
+        "keep"
+      ]
+    },
+    {
+      "name": "cmd-remove-empty-or-blank-lines",
+      "title": "Remove Empty / Blank Lines",
+      "subtitle": "Remove & Clean",
+      "description": "Remove Empty / Blank Lines (textPowerTools.removeEmptyOrBlankLines)",
+      "mode": "view",
+      "icon": "icons/grep-cut.png",
+      "arguments": [
+        {
+          "name": "type",
+          "type": "dropdown",
+          "placeholder": "Line Type",
+          "required": false,
+          "data": [
+            {
+              "title": "Empty lines",
+              "value": "empty"
+            },
+            {
+              "title": "Blank lines (incl. whitespace)",
+              "value": "blank"
+            }
+          ]
+        },
+        {
+          "name": "mode",
+          "type": "dropdown",
+          "placeholder": "Mode",
+          "required": false,
+          "data": [
+            {
+              "title": "Remove all",
+              "value": "all"
+            },
+            {
+              "title": "Remove surplus only",
+              "value": "surplus"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "empty",
+        "blank",
+        "surplus",
+        "lines"
+      ]
+    },
+    {
+      "name": "cmd-clean-whitespace",
+      "title": "Clean Whitespace & Newlines",
+      "subtitle": "Remove & Clean",
+      "description": "Clean Whitespace & Newlines (textPowerTools.cleanWhitespace)",
+      "mode": "view",
+      "icon": "icons/trim-lines.png",
+      "arguments": [
+        {
+          "name": "mode",
+          "type": "dropdown",
+          "placeholder": "Action",
+          "required": true,
+          "data": [
+            {
+              "title": "Replace whitespace with single space",
+              "value": "collapseSpaces"
+            },
+            {
+              "title": "Replace newlines & whitespace with space",
+              "value": "collapseAll"
+            },
+            {
+              "title": "Remove all whitespace characters",
+              "value": "removeWhitespace"
+            },
+            {
+              "title": "Remove new lines",
+              "value": "removeNewLines"
+            },
+            {
+              "title": "Trim lines and remove new lines",
+              "value": "trimAndRemoveNewLines"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "whitespace",
+        "newlines",
+        "collapse",
+        "space"
+      ]
+    },
+    {
+      "name": "cmd-keep-random-lines",
+      "title": "Keep Random Lines",
+      "subtitle": "Remove & Clean",
+      "description": "Keep Random Lines (textPowerTools.keepRandomLines)",
+      "mode": "view",
+      "icon": "icons/shuffle-lines.png",
+      "arguments": [
+        {
+          "name": "unit",
+          "type": "dropdown",
+          "placeholder": "Unit",
+          "required": false,
+          "data": [
+            {
+              "title": "Number of lines",
+              "value": "integer"
+            },
+            {
+              "title": "Percentage (1–99%)",
+              "value": "percentage"
+            }
+          ]
+        },
+        {
+          "name": "amount",
+          "type": "text",
+          "placeholder": "Amount (5)",
+          "required": false
+        }
+      ],
+      "keywords": [
+        "sample",
+        "random",
+        "percentage",
+        "lines"
+      ]
+    },
+    {
+      "name": "cmd-strip-special-characters",
+      "title": "Remove Control / ANSI Characters",
+      "subtitle": "Remove & Clean",
+      "description": "Remove Control / ANSI Characters (textPowerTools.stripSpecialCharacters)",
+      "mode": "view",
+      "icon": "icons/strip-ansi.png",
+      "arguments": [
+        {
+          "name": "type",
+          "type": "dropdown",
+          "placeholder": "Remove",
+          "required": false,
+          "data": [
+            {
+              "title": "ANSI escape codes & control chars",
+              "value": "both"
+            },
+            {
+              "title": "ANSI escape codes only",
+              "value": "ansi"
+            },
+            {
+              "title": "Control characters only",
+              "value": "control"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "ansi",
+        "control",
+        "color",
+        "terminal",
+        "strip",
+        "sanitize"
+      ]
+    },
+    {
+      "name": "cmd-generate-fake-data",
+      "title": "Generate Fake Names",
+      "subtitle": "Generate Fake Data",
+      "description": "Generate Fake Names (textPowerTools.generateFakeData)",
+      "mode": "view",
+      "icon": "icons/fake-names.png",
+      "arguments": [
+        {
+          "name": "dataType",
+          "type": "dropdown",
+          "placeholder": "Data Type",
+          "required": true,
+          "data": [
+            {
+              "title": "Full Names",
+              "value": "fullName"
+            },
+            {
+              "title": "First Names",
+              "value": "firstName"
+            },
+            {
+              "title": "Last Names",
+              "value": "lastName"
+            }
+          ]
+        },
+        {
+          "name": "locale",
+          "type": "dropdown",
+          "placeholder": "Locale",
+          "required": false,
+          "data": [
+            {
+              "title": "English",
+              "value": "en"
+            },
+            {
+              "title": "German",
+              "value": "de"
+            },
+            {
+              "title": "French",
+              "value": "fr"
+            },
+            {
+              "title": "Spanish",
+              "value": "es"
+            },
+            {
+              "title": "Italian",
+              "value": "it"
+            },
+            {
+              "title": "Dutch",
+              "value": "nl"
+            },
+            {
+              "title": "Russian",
+              "value": "ru"
+            },
+            {
+              "title": "Japanese",
+              "value": "ja"
+            }
+          ]
+        },
+        {
+          "name": "count",
+          "type": "text",
+          "placeholder": "Count (5)",
+          "required": false
+        }
+      ],
+      "keywords": [
+        "faker",
+        "fake",
+        "name",
+        "person"
+      ]
+    },
+    {
+      "name": "cmd-generate-random-from-list",
+      "title": "Generate Random from List",
+      "subtitle": "Generate Fake Data",
+      "description": "Generate Random from List (textPowerTools.generateRandomFromList)",
+      "mode": "view",
+      "icon": "icons/random-string.png",
+      "arguments": [
+        {
+          "name": "items",
+          "type": "text",
+          "placeholder": "foo, bar, baz",
+          "required": true
+        },
+        {
+          "name": "count",
+          "type": "text",
+          "placeholder": "Count (5)",
+          "required": false
+        }
+      ],
+      "keywords": [
+        "random",
+        "choice",
+        "pick",
+        "list"
+      ]
+    },
+    {
+      "name": "cmd-generate-random-string",
+      "title": "Generate Random String",
+      "subtitle": "Generate Fake Data",
+      "description": "Generate Random String (textPowerTools.generateRandomString)",
+      "mode": "view",
+      "icon": "icons/random-string.png",
+      "arguments": [
+        {
+          "name": "charset",
+          "type": "dropdown",
+          "placeholder": "Character Set",
+          "required": true,
+          "data": [
+            {
+              "title": "Alphanumeric (a-z A-Z 0-9)",
+              "value": "alphanumeric"
+            },
+            {
+              "title": "Lowercase letters",
+              "value": "lowercase"
+            },
+            {
+              "title": "Uppercase letters",
+              "value": "uppercase"
+            },
+            {
+              "title": "All letters",
+              "value": "letters"
+            },
+            {
+              "title": "ASCII printable",
+              "value": "ascii"
+            },
+            {
+              "title": "Decimal digits",
+              "value": "decimal"
+            },
+            {
+              "title": "Hex characters",
+              "value": "hex"
+            }
+          ]
+        },
+        {
+          "name": "length",
+          "type": "text",
+          "placeholder": "Length (e.g. 8 or 4-12) (8)",
+          "required": false
+        },
+        {
+          "name": "count",
+          "type": "text",
+          "placeholder": "Count (5)",
+          "required": false
+        }
+      ],
+      "keywords": [
+        "random",
+        "word",
+        "string",
+        "password",
+        "token",
+        "hex",
+        "ascii"
+      ]
+    },
+    {
+      "name": "cmd-generate-guids",
+      "title": "Generate GUIDs / UUIDs",
+      "subtitle": "Generate Fake Data",
+      "description": "Generate GUIDs / UUIDs (textPowerTools.generateGuids)",
+      "mode": "view",
+      "icon": "icons/uuid-guid.png",
+      "arguments": [
+        {
+          "name": "format",
+          "type": "dropdown",
+          "placeholder": "Format",
+          "required": false,
+          "data": [
+            {
+              "title": "With dash",
+              "value": "withDash"
+            },
+            {
+              "title": "No dash",
+              "value": "noDash"
+            }
+          ]
+        },
+        {
+          "name": "count",
+          "type": "text",
+          "placeholder": "Count (1)",
+          "required": false
+        }
+      ],
+      "keywords": [
+        "uuid",
+        "guid",
+        "id",
+        "v4"
+      ]
+    },
+    {
+      "name": "cmd-generate-random-ips",
+      "title": "Generate Random IP Addresses",
+      "subtitle": "Generate Fake Data",
+      "description": "Generate Random IP Addresses (textPowerTools.generateRandomIps)",
+      "mode": "view",
+      "icon": "icons/random-ips.png",
+      "arguments": [
+        {
+          "name": "type",
+          "type": "dropdown",
+          "placeholder": "IP Version",
+          "required": true,
+          "data": [
+            {
+              "title": "IPv4",
+              "value": "ipv4"
+            },
+            {
+              "title": "IPv6",
+              "value": "ipv6"
+            }
+          ]
+        },
+        {
+          "name": "count",
+          "type": "text",
+          "placeholder": "Count (5)",
+          "required": false
+        }
+      ],
+      "keywords": [
+        "ip",
+        "ipv4",
+        "ipv6",
+        "network"
+      ]
+    },
+    {
+      "name": "cmd-insert-date-time",
+      "title": "Insert Date / Time",
+      "subtitle": "Insert Dates & Times",
+      "description": "Insert Date / Time (textPowerTools.insertDateTime)",
+      "mode": "view",
+      "icon": "icons/clear-history.png",
+      "arguments": [
+        {
+          "name": "kind",
+          "type": "dropdown",
+          "placeholder": "Format",
+          "required": true,
+          "data": [
+            {
+              "title": "UTC ISO timestamp",
+              "value": "utcTimestamp"
+            },
+            {
+              "title": "Unix timestamp (seconds)",
+              "value": "unixTimestamp"
+            },
+            {
+              "title": "Date (en-US)",
+              "value": "date"
+            },
+            {
+              "title": "Local date",
+              "value": "localDate"
+            },
+            {
+              "title": "Time (en-US)",
+              "value": "time"
+            },
+            {
+              "title": "Local time",
+              "value": "localTime"
+            },
+            {
+              "title": "Timestamp (en-US)",
+              "value": "timestamp"
+            },
+            {
+              "title": "Local timestamp",
+              "value": "localTimestamp"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "date",
+        "time",
+        "timestamp",
+        "utc",
+        "unix",
+        "iso"
+      ]
+    },
+    {
+      "name": "cmd-insert-line-numbers",
+      "title": "Insert Line Numbers",
+      "subtitle": "Insert Line Numbers",
+      "description": "Insert Line Numbers (textPowerTools.insertLineNumbers)",
+      "mode": "view",
+      "icon": "icons/dec-sequence.png",
+      "arguments": [
+        {
+          "name": "style",
+          "type": "dropdown",
+          "placeholder": "Style",
+          "required": false,
+          "data": [
+            {
+              "title": "Plain (1, 2, 3...)",
+              "value": "plain"
+            },
+            {
+              "title": "Zero-padded (01, 02, ...)",
+              "value": "padded"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "line",
+        "numbers",
+        "pad",
+        "prefix"
+      ]
+    },
+    {
+      "name": "cmd-insert-sequence",
+      "title": "Insert Predefined Sequence",
+      "subtitle": "Insert Predefined Sequences",
+      "description": "Insert Predefined Sequence (textPowerTools.insertSequence)",
+      "mode": "view",
+      "icon": "icons/hex-sequence.png",
+      "arguments": [
+        {
+          "name": "sequence",
+          "type": "dropdown",
+          "placeholder": "Sequence",
+          "required": true,
+          "data": [
+            {
+              "title": "Lowercase letters (a–z)",
+              "value": "lowercaseLetters"
+            },
+            {
+              "title": "Uppercase letters (A–Z)",
+              "value": "uppercaseLetters"
+            },
+            {
+              "title": "Lowercase Greek (α–ω)",
+              "value": "lowercaseGreek"
+            },
+            {
+              "title": "Uppercase Greek (Α–Ω)",
+              "value": "uppercaseGreek"
+            },
+            {
+              "title": "NATO phonetic alphabet",
+              "value": "natoPhonetic"
+            },
+            {
+              "title": "English month names (long)",
+              "value": "monthsLongEn"
+            },
+            {
+              "title": "English month names (short)",
+              "value": "monthsShortEn"
+            },
+            {
+              "title": "Locale month names (long)",
+              "value": "monthsLongLocal"
+            },
+            {
+              "title": "Locale month names (short)",
+              "value": "monthsShortLocal"
+            },
+            {
+              "title": "English day names (long)",
+              "value": "daysLongEn"
+            },
+            {
+              "title": "English day names (short)",
+              "value": "daysShortEn"
+            },
+            {
+              "title": "Locale day names (long)",
+              "value": "daysLongLocal"
+            },
+            {
+              "title": "Locale day names (short)",
+              "value": "daysShortLocal"
+            }
+          ]
+        },
+        {
+          "name": "count",
+          "type": "text",
+          "placeholder": "Count (blank = full)",
+          "required": false
+        }
+      ],
+      "keywords": [
+        "sequence",
+        "letters",
+        "greek",
+        "nato",
+        "months",
+        "days"
+      ]
+    },
+    {
+      "name": "cmd-spread-paste",
+      "title": "Spread Paste from Clipboard",
+      "subtitle": "Spread Paste",
+      "description": "Spread Paste from Clipboard (textPowerTools.spreadPaste)",
+      "mode": "view",
+      "icon": "icons/spread-paste.png",
+      "arguments": [
+        {
+          "name": "mode",
+          "type": "dropdown",
+          "placeholder": "Mode",
+          "required": false,
+          "data": [
+            {
+              "title": "Once",
+              "value": "once"
+            },
+            {
+              "title": "Repeat",
+              "value": "repeat"
+            }
+          ]
+        },
+        {
+          "name": "emptyLines",
+          "type": "dropdown",
+          "placeholder": "Empty Lines",
+          "required": false,
+          "data": [
+            {
+              "title": "Include empty lines",
+              "value": "include"
+            },
+            {
+              "title": "Skip empty lines",
+              "value": "skip"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "spread",
+        "paste",
+        "clipboard",
+        "lines"
+      ]
+    },
+    {
+      "name": "cmd-generate-random-decimal-from-range",
+      "title": "Generate Random Decimal from Range",
+      "subtitle": "Generate Fake Data",
+      "description": "Generate Random Decimal from Range (textPowerTools.generateRandomDecimalFromRange)",
+      "mode": "view",
+      "icon": "icons/dec-sequence.png",
+      "arguments": [
+        {
+          "name": "rangeStart",
+          "type": "text",
+          "placeholder": "Range Start (1)",
+          "required": false
+        },
+        {
+          "name": "rangeEnd",
+          "type": "text",
+          "placeholder": "Range End (100)",
+          "required": false
+        },
+        {
+          "name": "count",
+          "type": "text",
+          "placeholder": "Count (5)",
+          "required": false
+        }
+      ],
+      "keywords": [
+        "random",
+        "number",
+        "decimal",
+        "range"
+      ]
+    },
+    {
+      "name": "cmd-generate-random-hex-from-range",
+      "title": "Generate Random Hex from Range",
+      "subtitle": "Generate Fake Data",
+      "description": "Generate Random Hex from Range (textPowerTools.generateRandomHexFromRange)",
+      "mode": "view",
+      "icon": "icons/hex-sequence.png",
+      "arguments": [
+        {
+          "name": "rangeStart",
+          "type": "text",
+          "placeholder": "Range Start (hex) (1)",
+          "required": false
+        },
+        {
+          "name": "rangeEnd",
+          "type": "text",
+          "placeholder": "Range End (hex) (ff)",
+          "required": false
+        },
+        {
+          "name": "count",
+          "type": "text",
+          "placeholder": "Count (5)",
+          "required": false
+        }
+      ],
+      "keywords": [
+        "random",
+        "number",
+        "hex",
+        "range"
+      ]
+    },
+    {
+      "name": "cmd-generate-random-real-from-range",
+      "title": "Generate Random Real from Range",
+      "subtitle": "Generate Fake Data",
+      "description": "Generate Random Real from Range (textPowerTools.generateRandomRealFromRange)",
+      "mode": "view",
+      "icon": "icons/commaize.png",
+      "arguments": [
+        {
+          "name": "rangeStart",
+          "type": "text",
+          "placeholder": "Range Start (0)",
+          "required": false
+        },
+        {
+          "name": "rangeEnd",
+          "type": "text",
+          "placeholder": "Range End (1)",
+          "required": false
+        },
+        {
+          "name": "count",
+          "type": "text",
+          "placeholder": "Count (5)",
+          "required": false
+        }
+      ],
+      "keywords": [
+        "random",
+        "number",
+        "float",
+        "real",
+        "range"
+      ]
+    },
+    {
+      "name": "cmd-insert-decimal-sequence",
+      "title": "Insert Decimal Number Sequence",
+      "subtitle": "Insert Number Sequences",
+      "description": "Insert Decimal Number Sequence (textPowerTools.insertDecimalSequence)",
+      "mode": "view",
+      "icon": "icons/dec-sequence.png",
+      "arguments": [
+        {
+          "name": "start",
+          "type": "text",
+          "placeholder": "Start (1)",
+          "required": false
+        },
+        {
+          "name": "increment",
+          "type": "text",
+          "placeholder": "Increment (1)",
+          "required": false
+        },
+        {
+          "name": "count",
+          "type": "text",
+          "placeholder": "Count (10)",
+          "required": false
+        }
+      ],
+      "keywords": [
+        "numbers",
+        "sequence",
+        "decimal",
+        "counter"
+      ]
+    },
+    {
+      "name": "cmd-insert-hex-sequence",
+      "title": "Insert Hex Number Sequence",
+      "subtitle": "Insert Number Sequences",
+      "description": "Insert Hex Number Sequence (textPowerTools.insertHexSequence)",
+      "mode": "view",
+      "icon": "icons/hex-sequence.png",
+      "arguments": [
+        {
+          "name": "start",
+          "type": "text",
+          "placeholder": "Start (hex) (1)",
+          "required": false
+        },
+        {
+          "name": "increment",
+          "type": "text",
+          "placeholder": "Increment (hex) (1)",
+          "required": false
+        },
+        {
+          "name": "count",
+          "type": "text",
+          "placeholder": "Count (16)",
+          "required": false
+        }
+      ],
+      "keywords": [
+        "numbers",
+        "sequence",
+        "hex",
+        "hexadecimal"
+      ]
+    },
+    {
+      "name": "cmd-insert-roman-sequence",
+      "title": "Insert Roman Numeral Sequence",
+      "subtitle": "Insert Number Sequences",
+      "description": "Insert Roman Numeral Sequence (textPowerTools.insertRomanSequence)",
+      "mode": "view",
+      "icon": "icons/roman-sequence.png",
+      "arguments": [
+        {
+          "name": "start",
+          "type": "text",
+          "placeholder": "Start (1)",
+          "required": false
+        },
+        {
+          "name": "increment",
+          "type": "text",
+          "placeholder": "Increment (1)",
+          "required": false
+        },
+        {
+          "name": "count",
+          "type": "text",
+          "placeholder": "Count (10)",
+          "required": false
+        }
+      ],
+      "keywords": [
+        "numbers",
+        "sequence",
+        "roman"
+      ]
+    },
+    {
+      "name": "cmd-generate-random-coordinates",
+      "title": "Generate Random Coordinates",
+      "subtitle": "Generate Fake Data",
+      "description": "Generate Random Coordinates (textPowerTools.generateRandomCoordinates)",
+      "mode": "view",
+      "icon": "icons/random-coords.png",
+      "arguments": [
+        {
+          "name": "region",
+          "type": "dropdown",
+          "placeholder": "Region",
+          "required": false,
+          "data": [
+            {
+              "title": "Global",
+              "value": "global"
+            },
+            {
+              "title": "Africa",
+              "value": "Africa"
+            },
+            {
+              "title": "Asia",
+              "value": "Asia"
+            },
+            {
+              "title": "Europe",
+              "value": "Europe"
+            },
+            {
+              "title": "North America",
+              "value": "NorthAmerica"
+            },
+            {
+              "title": "South America",
+              "value": "SouthAmerica"
+            }
+          ]
+        },
+        {
+          "name": "count",
+          "type": "text",
+          "placeholder": "Count (5)",
+          "required": false
+        }
+      ],
+      "keywords": [
+        "gps",
+        "lat",
+        "lon",
+        "coordinates",
+        "wgs84"
+      ]
+    },
+    {
+      "name": "cmd-generate-lorem-ipsum",
+      "title": "Generate Lorem Ipsum",
+      "subtitle": "Generate Fake Data",
+      "description": "Generate Lorem Ipsum (textPowerTools.generateLoremIpsum)",
+      "mode": "view",
+      "icon": "icons/lorem-ipsum.png",
+      "arguments": [
+        {
+          "name": "kind",
+          "type": "dropdown",
+          "placeholder": "Type",
+          "required": false,
+          "data": [
+            {
+              "title": "Paragraph(s)",
+              "value": "paragraph"
+            },
+            {
+              "title": "Sentence(s)",
+              "value": "sentence"
+            }
+          ]
+        },
+        {
+          "name": "count",
+          "type": "text",
+          "placeholder": "Count (1)",
+          "required": false
+        }
+      ],
+      "keywords": [
+        "lorem",
+        "ipsum",
+        "placeholder",
+        "sentence",
+        "paragraph"
+      ]
+    },
+    {
+      "name": "cmd-paste-text-slot",
+      "title": "Paste Text Slot",
+      "subtitle": "Text Slots (1–5)",
+      "description": "Paste Text Slot (textPowerTools.pasteTextSlot)",
+      "mode": "view",
+      "icon": "icons/text-slots.png",
+      "arguments": [
+        {
+          "name": "slot",
+          "type": "dropdown",
+          "placeholder": "Slot",
+          "required": true,
+          "data": [
+            {
+              "title": "Slot 1",
+              "value": "1"
+            },
+            {
+              "title": "Slot 2",
+              "value": "2"
+            },
+            {
+              "title": "Slot 3",
+              "value": "3"
+            },
+            {
+              "title": "Slot 4",
+              "value": "4"
+            },
+            {
+              "title": "Slot 5",
+              "value": "5"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "slot",
+        "paste",
+        "snippet",
+        "clipboard"
+      ]
+    },
+    {
+      "name": "cmd-set-text-slot",
+      "title": "Set Text Slot",
+      "subtitle": "Text Slots (1–5)",
+      "description": "Set Text Slot (textPowerTools.setTextSlot)",
+      "mode": "view",
+      "icon": "icons/text-slots.png",
+      "arguments": [
+        {
+          "name": "slot",
+          "type": "dropdown",
+          "placeholder": "Slot",
+          "required": true,
+          "data": [
+            {
+              "title": "Slot 1",
+              "value": "1"
+            },
+            {
+              "title": "Slot 2",
+              "value": "2"
+            },
+            {
+              "title": "Slot 3",
+              "value": "3"
+            },
+            {
+              "title": "Slot 4",
+              "value": "4"
+            },
+            {
+              "title": "Slot 5",
+              "value": "5"
+            }
+          ]
+        },
+        {
+          "name": "content",
+          "type": "text",
+          "placeholder": "Content (blank = selection)",
+          "required": false
+        }
+      ],
+      "keywords": [
+        "slot",
+        "save",
+        "store",
+        "snippet"
+      ]
+    },
+    {
+      "name": "cmd-convert-hex-to-decimal",
+      "title": "Convert Hex to Decimal",
+      "subtitle": "Convert & Format Numbers",
+      "description": "Convert Hex to Decimal (textPowerTools.convertHexToDecimal)",
+      "mode": "view",
+      "icon": "icons/hex-to-dec.png",
+      "arguments": [
+        {
+          "name": "arithmetic",
+          "type": "dropdown",
+          "placeholder": "Bit Width",
+          "required": false,
+          "data": [
+            {
+              "title": "Arbitrary precision",
+              "value": "arbitrary"
+            },
+            {
+              "title": "8-bit",
+              "value": "8"
+            },
+            {
+              "title": "16-bit",
+              "value": "16"
+            },
+            {
+              "title": "32-bit",
+              "value": "32"
+            },
+            {
+              "title": "64-bit",
+              "value": "64"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "hex",
+        "hexadecimal",
+        "decimal",
+        "convert"
+      ]
+    },
+    {
+      "name": "cmd-convert-decimal-to-hex",
+      "title": "Convert Decimal to Hex",
+      "subtitle": "Convert & Format Numbers",
+      "description": "Convert Decimal to Hex (textPowerTools.convertDecimalToHex)",
+      "mode": "view",
+      "icon": "icons/dec-to-hex.png",
+      "arguments": [
+        {
+          "name": "arithmetic",
+          "type": "dropdown",
+          "placeholder": "Bit Width",
+          "required": false,
+          "data": [
+            {
+              "title": "Arbitrary precision",
+              "value": "arbitrary"
+            },
+            {
+              "title": "8-bit",
+              "value": "8"
+            },
+            {
+              "title": "16-bit",
+              "value": "16"
+            },
+            {
+              "title": "32-bit",
+              "value": "32"
+            },
+            {
+              "title": "64-bit",
+              "value": "64"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "decimal",
+        "hex",
+        "hexadecimal",
+        "convert"
+      ]
+    },
+    {
+      "name": "cmd-commaize-numbers",
+      "title": "Commaize / Format Numbers",
+      "subtitle": "Convert & Format Numbers",
+      "description": "Commaize / Format Numbers (textPowerTools.commaizeNumbers)",
+      "mode": "view",
+      "icon": "icons/commaize.png",
+      "arguments": [
+        {
+          "name": "mode",
+          "type": "dropdown",
+          "placeholder": "Mode",
+          "required": false,
+          "data": [
+            {
+              "title": "Add separators",
+              "value": "add"
+            },
+            {
+              "title": "Remove separators",
+              "value": "remove"
+            }
+          ]
+        },
+        {
+          "name": "separator",
+          "type": "dropdown",
+          "placeholder": "Separator",
+          "required": false,
+          "data": [
+            {
+              "title": "Comma (,)",
+              "value": ","
+            },
+            {
+              "title": "Underscore (_)",
+              "value": "_"
+            },
+            {
+              "title": "Space ( )",
+              "value": " "
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "comma",
+        "commaize",
+        "thousands",
+        "separator",
+        "format",
+        "number",
+        "numeric"
+      ]
+    },
+    {
+      "name": "cmd-change-decimal-numbers",
+      "title": "Change Decimal Numbers",
+      "subtitle": "Increase / Decrease Numbers",
+      "description": "Change Decimal Numbers (textPowerTools.changeDecimalNumbers)",
+      "mode": "view",
+      "icon": "icons/change-decimal.png",
+      "arguments": [
+        {
+          "name": "increment",
+          "type": "text",
+          "placeholder": "Increment (e.g. 1, -1, 10) (1)",
+          "required": false
+        }
+      ],
+      "keywords": [
+        "increase",
+        "decrease",
+        "increment",
+        "decrement",
+        "decimal",
+        "math"
+      ]
+    },
+    {
+      "name": "cmd-change-hex-numbers",
+      "title": "Change Hex Numbers",
+      "subtitle": "Increase / Decrease Numbers",
+      "description": "Change Hex Numbers (textPowerTools.changeHexNumbers)",
+      "mode": "view",
+      "icon": "icons/change-hex.png",
+      "arguments": [
+        {
+          "name": "increment",
+          "type": "text",
+          "placeholder": "Increment (decimal, e.g. 1, -1) (1)",
+          "required": false
+        },
+        {
+          "name": "arithmetic",
+          "type": "dropdown",
+          "placeholder": "Bit Width",
+          "required": false,
+          "data": [
+            {
+              "title": "Arbitrary precision",
+              "value": "arbitrary"
+            },
+            {
+              "title": "8-bit",
+              "value": "8"
+            },
+            {
+              "title": "16-bit",
+              "value": "16"
+            },
+            {
+              "title": "32-bit",
+              "value": "32"
+            },
+            {
+              "title": "64-bit",
+              "value": "64"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "increase",
+        "decrease",
+        "increment",
+        "decrement",
+        "hex",
+        "math"
+      ]
+    },
+    {
+      "name": "cmd-url-encode-decode",
+      "title": "URL Encode / Decode",
+      "subtitle": "Encode & Decode",
+      "description": "URL Encode / Decode (textPowerTools.urlEncodeDecode)",
+      "mode": "view",
+      "icon": "icons/url-encode.png",
+      "arguments": [
+        {
+          "name": "direction",
+          "type": "dropdown",
+          "placeholder": "Direction",
+          "required": true,
+          "data": [
+            {
+              "title": "Encode",
+              "value": "encode"
+            },
+            {
+              "title": "Decode",
+              "value": "decode"
+            }
+          ]
+        },
+        {
+          "name": "scope",
+          "type": "dropdown",
+          "placeholder": "Scope",
+          "required": false,
+          "data": [
+            {
+              "title": "Whole text",
+              "value": "whole"
+            },
+            {
+              "title": "Each line",
+              "value": "eachLine"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "url",
+        "uri",
+        "percent",
+        "encode",
+        "decode"
+      ]
+    },
+    {
+      "name": "cmd-html-entities",
+      "title": "HTML Entities Encode / Decode",
+      "subtitle": "Encode & Decode",
+      "description": "HTML Entities Encode / Decode (textPowerTools.htmlEntities)",
+      "mode": "view",
+      "icon": "icons/html-entities.png",
+      "arguments": [
+        {
+          "name": "direction",
+          "type": "dropdown",
+          "placeholder": "Direction",
+          "required": true,
+          "data": [
+            {
+              "title": "Encode",
+              "value": "encode"
+            },
+            {
+              "title": "Decode",
+              "value": "decode"
+            }
+          ]
+        },
+        {
+          "name": "mode",
+          "type": "dropdown",
+          "placeholder": "Mode",
+          "required": false,
+          "data": [
+            {
+              "title": "Standard special chars",
+              "value": "html"
+            },
+            {
+              "title": "Including non-ASCII",
+              "value": "htmlNonAscii"
+            },
+            {
+              "title": "All named references",
+              "value": "htmlAllNamed"
+            }
+          ]
+        },
+        {
+          "name": "scope",
+          "type": "dropdown",
+          "placeholder": "Scope",
+          "required": false,
+          "data": [
+            {
+              "title": "Whole text",
+              "value": "whole"
+            },
+            {
+              "title": "Each line",
+              "value": "eachLine"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "html",
+        "entities",
+        "encode",
+        "decode"
+      ]
+    },
+    {
+      "name": "cmd-xml-entities",
+      "title": "XML Entities Encode / Decode",
+      "subtitle": "Encode & Decode",
+      "description": "XML Entities Encode / Decode (textPowerTools.xmlEntities)",
+      "mode": "view",
+      "icon": "icons/xml-entities.png",
+      "arguments": [
+        {
+          "name": "direction",
+          "type": "dropdown",
+          "placeholder": "Direction",
+          "required": true,
+          "data": [
+            {
+              "title": "Encode",
+              "value": "encode"
+            },
+            {
+              "title": "Decode",
+              "value": "decode"
+            }
+          ]
+        },
+        {
+          "name": "scope",
+          "type": "dropdown",
+          "placeholder": "Scope",
+          "required": false,
+          "data": [
+            {
+              "title": "Whole text",
+              "value": "whole"
+            },
+            {
+              "title": "Each line",
+              "value": "eachLine"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "xml",
+        "entities",
+        "encode",
+        "decode"
+      ]
+    },
+    {
+      "name": "cmd-json-escape",
+      "title": "JSON Escape / Unescape",
+      "subtitle": "Encode & Decode",
+      "description": "JSON Escape / Unescape (textPowerTools.jsonEscape)",
+      "mode": "view",
+      "icon": "icons/json-escape.png",
+      "arguments": [
+        {
+          "name": "direction",
+          "type": "dropdown",
+          "placeholder": "Direction",
+          "required": true,
+          "data": [
+            {
+              "title": "Encode",
+              "value": "encode"
+            },
+            {
+              "title": "Decode",
+              "value": "decode"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "json",
+        "escape",
+        "unescape",
+        "string"
+      ]
+    },
+    {
+      "name": "cmd-convert-to-json-string",
+      "title": "Convert Lines to JSON Strings",
+      "subtitle": "Encode & Decode",
+      "description": "Convert Lines to JSON Strings (textPowerTools.convertToJsonString)",
+      "mode": "no-view",
+      "icon": "icons/json-string.png",
+      "keywords": [
+        "json",
+        "string",
+        "literal",
+        "quote"
+      ]
+    },
+    {
+      "name": "cmd-unicode-escapes",
+      "title": "Unicode Escapes Encode / Decode",
+      "subtitle": "Encode & Decode",
+      "description": "Unicode Escapes Encode / Decode (textPowerTools.unicodeEscapes)",
+      "mode": "view",
+      "icon": "icons/unicode-escape.png",
+      "arguments": [
+        {
+          "name": "direction",
+          "type": "dropdown",
+          "placeholder": "Direction",
+          "required": true,
+          "data": [
+            {
+              "title": "Encode",
+              "value": "encode"
+            },
+            {
+              "title": "Decode",
+              "value": "decode"
+            }
+          ]
+        },
+        {
+          "name": "scope",
+          "type": "dropdown",
+          "placeholder": "Scope",
+          "required": false,
+          "data": [
+            {
+              "title": "Each line",
+              "value": "eachLine"
+            },
+            {
+              "title": "Whole text",
+              "value": "whole"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "unicode",
+        "escape",
+        "encode",
+        "decode"
+      ]
+    },
+    {
+      "name": "cmd-base64",
+      "title": "Base64 Encode / Decode",
+      "subtitle": "Encode & Decode",
+      "description": "Base64 Encode / Decode (textPowerTools.base64)",
+      "mode": "view",
+      "icon": "icons/base64.png",
+      "arguments": [
+        {
+          "name": "direction",
+          "type": "dropdown",
+          "placeholder": "Direction",
+          "required": true,
+          "data": [
+            {
+              "title": "Encode",
+              "value": "encode"
+            },
+            {
+              "title": "Decode",
+              "value": "decode"
+            }
+          ]
+        },
+        {
+          "name": "scope",
+          "type": "dropdown",
+          "placeholder": "Scope",
+          "required": false,
+          "data": [
+            {
+              "title": "Whole text",
+              "value": "whole"
+            },
+            {
+              "title": "Each line",
+              "value": "eachLine"
+            }
+          ]
+        }
+      ],
+      "keywords": [
+        "base64",
+        "b64",
+        "encode",
+        "decode"
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "directCommandAction",
+      "title": "Direct Command Default Action",
+      "description": "Choose whether flat top-level commands paste the result directly or open the preview screen.",
+      "type": "dropdown",
+      "default": "preview",
+      "required": false,
+      "data": [
+        {
+          "title": "Open Result Preview",
+          "value": "preview"
+        },
+        {
+          "title": "Paste Result Immediately",
+          "value": "paste"
+        }
+      ]
+    },
+    {
+      "name": "caseSensitiveFiltering",
+      "title": "Case-Sensitive Filtering",
+      "description": "Use case-sensitive matching for string/regex filter and extract commands.",
+      "type": "checkbox",
+      "label": "Case-sensitive filtering",
+      "default": true,
+      "required": false
+    },
+    {
+      "name": "insertUppercaseHexNumbers",
+      "title": "Uppercase Hexadecimal Numbers",
+      "description": "Output uppercase letters (A–F) when converting or generating hex numbers.",
+      "type": "checkbox",
+      "label": "Uppercase hex digits",
+      "default": false,
+      "required": false
+    },
+    {
+      "name": "defaultPadString",
+      "title": "Default Pad String",
+      "description": "Default character/string used by Pad Start and Pad End.",
+      "type": "textfield",
+      "default": " ",
+      "required": false
+    },
+    {
+      "name": "customLocale",
+      "title": "Custom Locale",
+      "description": "BCP 47 locale tag (e.g. en-US, de-DE, fa-IR) for localized dates, months, and days.",
+      "type": "textfield",
+      "default": "",
+      "required": false
+    },
+    {
+      "name": "loremIpsumMinWordsPerSentence",
+      "title": "Lorem Ipsum Min Words/Sentence",
+      "description": "Minimum number of words per generated Lorem Ipsum sentence.",
+      "type": "textfield",
+      "default": "4",
+      "required": false
+    },
+    {
+      "name": "loremIpsumMaxWordsPerSentence",
+      "title": "Lorem Ipsum Max Words/Sentence",
+      "description": "Maximum number of words per generated Lorem Ipsum sentence.",
+      "type": "textfield",
+      "default": "16",
+      "required": false
+    },
+    {
+      "name": "loremIpsumMinSentencesPerParagraph",
+      "title": "Lorem Ipsum Min Sentences/Paragraph",
+      "description": "Minimum number of sentences per generated Lorem Ipsum paragraph.",
+      "type": "textfield",
+      "default": "4",
+      "required": false
+    },
+    {
+      "name": "loremIpsumMaxSentencesPerParagraph",
+      "title": "Lorem Ipsum Max Sentences/Paragraph",
+      "description": "Maximum number of sentences per generated Lorem Ipsum paragraph.",
+      "type": "textfield",
+      "default": "8",
+      "required": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
+    "change-case": "^5.4.4",
+    "html-entities": "^2.6.1",
+    "ip6addr": "^0.2.3",
+    "js-roman-numerals": "^1.1.0",
+    "lorem-ipsum": "^3.0.0",
+    "robust-point-in-polygon": "^1.0.3",
+    "semver-sort": "^1.0.0",
+    "strip-ansi": "^8.0.0",
+    "title-case": "^4.3.2"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "publish": "npx @raycast/api@latest publish",
+    "generate:flat": "node scripts/generate-flat-commands.mjs"
+  }
+}
