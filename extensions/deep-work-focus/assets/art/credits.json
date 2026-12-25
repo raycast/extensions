@@ -1,0 +1,32 @@
+{
+  "fallback": {
+    "file": "fallback.jpg",
+    "source": "https://www.artic.edu/iiif/2/2d484387-2509-5e8e-2c43-22f9981972eb/full/1686,/0/default.jpg",
+    "id": "27992",
+    "title": "A Sunday on La Grande Jatte — 1884",
+    "artist": "Georges Seurat",
+    "date": "1884–1886",
+    "license": "CC0 Public Domain Designation",
+    "apiUrl": "https://api.artic.edu/api/v1/artworks/27992"
+  },
+  "seeds": [
+    {
+      "source": "artic",
+      "id": "27992",
+      "title": "A Sunday on La Grande Jatte — 1884",
+      "artist": "Georges Seurat",
+      "date": "1884–1886",
+      "license": "CC0 Public Domain Designation",
+      "apiUrl": "https://api.artic.edu/api/v1/artworks/27992"
+    },
+    {
+      "source": "met",
+      "id": "436535",
+      "title": "Wheat Field with Cypresses",
+      "artist": "Vincent van Gogh",
+      "date": "1889",
+      "license": "CC0 1.0 Open Access Public Domain",
+      "apiUrl": "https://collectionapi.metmuseum.org/public/collection/v1/objects/436535"
+    }
+  ]
+}

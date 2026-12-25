@@ -1,0 +1,9 @@
+node_modules/
+dist/
+raycast-env.d.ts
+swift/.build/
+.DS_Store
+*.log
+
+.raycast-swift-build/
+compiled_raycast_swift/
