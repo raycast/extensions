@@ -1,0 +1,104 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "paymos",
+  "title": "Paymos",
+  "description": "Create and inspect crypto invoices with a Paymos account and API key, or verify webhook signatures offline.",
+  "icon": "command-icon.png",
+  "author": "paymos",
+  "categories": [
+    "Finance",
+    "Developer Tools"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "keywords": [
+    "paymos",
+    "crypto",
+    "payments",
+    "invoices",
+    "stablecoins",
+    "usdt",
+    "usdc",
+    "xaut",
+    "webhooks",
+    "hmac"
+  ],
+  "commands": [
+    {
+      "name": "create-invoice",
+      "title": "Create Invoice",
+      "subtitle": "Paymos",
+      "description": "Create a hosted Paymos crypto payment invoice and copy its checkout URL",
+      "mode": "view"
+    },
+    {
+      "name": "list-invoices",
+      "title": "List Invoices",
+      "subtitle": "Paymos",
+      "description": "Inspect recent Paymos invoices, copy checkout URLs, and cancel pending invoices",
+      "mode": "view"
+    },
+    {
+      "name": "verify-webhook",
+      "title": "Verify Webhook Signature",
+      "subtitle": "Paymos",
+      "description": "Verify or sign canonical Paymos X-Webhook-Signature HMAC-SHA256 headers offline",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "type": "password",
+      "required": false,
+      "title": "Payment API Key",
+      "placeholder": "pk_test_... or pk_live_...",
+      "description": "Paymos Payment API key (pk_test_* for Sandbox or pk_live_* for Production). Required for invoice commands; not required for offline webhook verification."
+    },
+    {
+      "name": "apiSecret",
+      "type": "password",
+      "required": false,
+      "title": "Payment API Secret",
+      "placeholder": "sk_test_... or sk_live_...",
+      "description": "HMAC-SHA256 API secret paired with your Payment API key. Used locally to sign API requests and never logged."
+    },
+    {
+      "name": "projectId",
+      "type": "textfield",
+      "required": false,
+      "title": "Project ID",
+      "placeholder": "prj_...",
+      "description": "Default prefixed Paymos project ID (prj_...) used when creating and listing invoices."
+    },
+    {
+      "name": "webhookSecret",
+      "type": "password",
+      "required": false,
+      "title": "Webhook Signing Secret",
+      "placeholder": "whsec_...",
+      "description": "Optional default Paymos webhook signing secret (whsec_...) for offline X-Webhook-Signature verification and signing."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish",
+    "typecheck": "tsc --noEmit"
+  }
+}
