@@ -1,6 +1,6 @@
-import { promises as fs } from "fs";
+import path from "node:path";
+import { promises as fs } from "node:fs";
 import {
-  AI,
   Icon,
   Form,
   Action,
@@ -10,15 +10,28 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
+import { useCachedPromise, useCachedState } from "@raycast/utils";
 import { useState } from "react";
-import fetch from "node-fetch";
-import * as cheerio from "cheerio";
+import { fetchArticle, type Article } from "./lib/extract";
+import { normalizeTitle, parseSubFolder, resolveClippingFolder, validateFileName, writeUniqueFile } from "./lib/paths";
+import {
+  listModels,
+  PROVIDER_NAMES,
+  summarize,
+  type ModelOption,
+  type ProviderId,
+  type SummarizerConfig,
+} from "./lib/summarize";
 
-interface Preferences {
-  // Must be the same name as set in manifest
-  vault: string;
-  aiPrompt: string;
-}
+// Dropdown value for "use the model from the extension preferences, or the provider's default".
+const DEFAULT_MODEL = "__default__";
+
+const PROVIDER_DEFAULT_MODEL: Record<ProviderId, string> = {
+  raycast: "Raycast default",
+  anthropic: "claude-opus-5-5",
+  openai: "none set, pick a model",
+  codex: "Codex default",
+};
 
 interface FormValues {
   urlField: string;
@@ -28,10 +41,46 @@ interface FormValues {
   commentField: string;
 }
 
+function summarizerConfig(preferences: Preferences): SummarizerConfig {
+  const maxInputTokens = Number.parseInt(preferences.maxInputTokens ?? "", 10);
+  return {
+    provider: (preferences.summaryProvider || "raycast") as ProviderId,
+    prompt: preferences.aiPrompt,
+    apiKey: preferences.apiKey?.trim() || undefined,
+    baseUrl: preferences.baseUrl?.trim() || undefined,
+    model: preferences.model?.trim() || undefined,
+    codexPath: preferences.codexPath?.trim() || undefined,
+    maxInputTokens: Number.isFinite(maxInputTokens) && maxInputTokens > 0 ? maxInputTokens : undefined,
+  };
+}
+
 export default function Command() {
   const description = "Markdown is **supported**";
-  const [extractContent, setExtractContent] = useState(false);
+  const [extractContent, setExtractContent] = useState(true);
+  const [summarizeContent, setSummarizeContent] = useState(false);
   const preferences = getPreferenceValues<Preferences>();
+  const config = summarizerConfig(preferences);
+  const providerName = PROVIDER_NAMES[config.provider];
+
+  // The model picker remembers the last choice for each provider.
+  const [chosenModel, setChosenModel] = useCachedState<string>(`model:${config.provider}`, DEFAULT_MODEL);
+  const showModelPicker = extractContent && summarizeContent;
+  const {
+    data: models,
+    isLoading: modelsLoading,
+    error: modelsError,
+  } = useCachedPromise(
+    // Only non-secret settings are arguments, since they become the cache key; the API key is read from config.
+    (provider: ProviderId, baseUrl?: string, codexPath?: string) =>
+      listModels({ ...config, provider, baseUrl, codexPath }),
+    [config.provider, config.baseUrl, config.codexPath],
+    { execute: showModelPicker, keepPreviousData: true },
+  );
+  const modelOptions: ModelOption[] = [...(models ?? [])];
+  if (chosenModel !== DEFAULT_MODEL && !modelOptions.some((model) => model.id === chosenModel)) {
+    modelOptions.unshift({ id: chosenModel, name: chosenModel });
+  }
+  const defaultModelLabel = `Default (${config.model ?? PROVIDER_DEFAULT_MODEL[config.provider]})`;
 
   // Set error fields
   const [urlError, setUrlError] = useState<string | undefined>();
@@ -74,9 +123,20 @@ export default function Command() {
       return;
     }
 
+    const title = normalizeTitle(values.titleField);
+    const titleProblem = validateFileName(title);
+    const subFolder = parseSubFolder(values.folderField);
+    if (titleProblem || subFolder.error) {
+      if (titleProblem) setTitleError(titleProblem);
+      if (subFolder.error) setFolderError(subFolder.error);
+      await showToast({ style: Toast.Style.Failure, title: "Error", message: titleProblem ?? subFolder.error });
+      return;
+    }
+
+    const toast = await showToast({ style: Toast.Style.Animated, title: "Creating clipping…" });
+
     try {
-      // Check if sub-folder is empty and set folderPath accordingly
-      const folderPath = values.folderField !== null ? `${preferences.vault}/${values.folderField}` : preferences.vault;
+      const folderPath = resolveClippingFolder(preferences.vault, subFolder.segments);
 
       // Split tags into array and append "#" to each tag
       const tags = values.tagField
@@ -84,100 +144,77 @@ export default function Command() {
         .map((tag) => `#${tag.trim()}`)
         .join(" ");
 
-      let summaryContent = "";
-      let pText = "";
+      let article: Article | null = null;
+      let pageContent = "Content extraction not enabled.";
+      let summaryContent = "AI summary not enabled.";
+      const warnings: string[] = [];
 
-      // Get content if enabled
-      try {
-        if (extractContent) {
-          summaryContent = "AI Summary not enabled.";
-          pText = "Extract Content not enabled.";
+      if (extractContent) {
+        toast.message = "Extracting the article…";
+        try {
+          article = await fetchArticle(values.urlField);
+          pageContent = article?.markdown ?? "No readable article content found on the page.";
+          if (!article) warnings.push("No article content found");
+        } catch (error) {
+          pageContent = `Content couldn't be extracted: ${(error as Error).message}`;
+          warnings.push("Extraction failed");
+          console.error(error);
         }
 
-        if (!extractContent) {
-          const response = await fetch(values.urlField);
-          const body = await response.text();
-          const $ = cheerio.load(body);
-          const pContent = $("p");
-          const pTextArray: string[] = [];
-          pContent.each(function () {
-            pTextArray.push($(this).text() + "\n\n");
-          });
-
-          // Join the array elements into a single string with newlines
-          pText = pTextArray.join("");
-
-          if (!pText) {
-            await showToast({
-              style: Toast.Style.Failure,
-              title: "AI",
-              message: "No content found. Saving metadata..",
-            });
-            // Wait for 2 seconds before continuing
-            await new Promise((resolve) => setTimeout(resolve, 2000));
-            summaryContent = "No content to summarize. Usually this means there were no paragraph elements.";
-            pText = "No content saved.";
-          } else if (pText.length > 4096) {
-            await showToast({
-              style: Toast.Style.Failure,
-              title: "AI",
-              message: "Content too long. Saving..",
-            });
-            // Wait for 2 seconds before continuing
-            await new Promise((resolve) => setTimeout(resolve, 2000));
-            summaryContent = "Content too long to summarize. Maximum token limit exceeded.";
+        if (summarizeContent) {
+          if (!article) {
+            summaryContent = "No content to summarize.";
           } else {
-            await showToast({
-              style: Toast.Style.Animated,
-              title: "AI",
-              message: "Summarizing the article..",
-            });
-            // Ask AI to Summarize
-            const askAI = await AI.ask(`${preferences.aiPrompt}${pText}`);
-
-            // Ignore the Prompt in the Content
-            summaryContent = askAI.replace(preferences.aiPrompt, "");
+            try {
+              summaryContent = await summarize(
+                article.text,
+                { ...config, model: chosenModel === DEFAULT_MODEL ? config.model : chosenModel },
+                (message) => {
+                  toast.title = providerName;
+                  toast.message = message;
+                },
+              );
+            } catch (error) {
+              summaryContent = `Summary failed: ${(error as Error).message}`;
+              warnings.push("Summary failed");
+              console.error(error);
+            }
           }
         }
-      } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "AI",
-          message: "An error occurred while summarizing the article.",
-        });
-        console.error(error);
       }
-      // Grab form data and write markdown if enabled
+
+      const details = [
+        `> **Title:** ${values.titleField}`,
+        `> **URL:** ${values.urlField}`,
+        article?.byline ? `> **Author:** ${article.byline}` : undefined,
+        article?.siteName ? `> **Site:** ${article.siteName}` : undefined,
+        `> **Tags:** ${tags}`,
+      ].filter(Boolean);
+
       const formDataString =
         "> [!info] Details\n" +
-        `> **Title:** ${values.titleField}\n` +
-        `> **URL:** ${values.urlField}\n` +
-        `> **Tags:** ${tags}\n\n` +
+        `${details.join("\n")}\n\n` +
         "> [!documentation] Comments\n" +
-        `${values.commentField}\n\n` +
-        `> [!example] AI Summary\n\n\`\`\`\n${summaryContent}\n\`\`\`\n\n` + // Code Block
+        `${values.commentField ?? ""}\n\n` +
+        "> [!example] AI Summary\n\n" +
+        `${summaryContent}\n\n` +
         "> [!abstract] Page Content\n\n" +
-        `${pText}`;
-
-      // Generate file name and folder path
-      const fileName = `${folderPath}/${values.titleField}.md`;
+        `${pageContent}\n`;
 
       // Create sub-folder if it doesn't exist.
       await fs.mkdir(folderPath, { recursive: true });
+      const filePath = await writeUniqueFile(folderPath, title, formDataString);
+      const savedName = path.basename(filePath);
+      const renamed = savedName !== `${title}.md`;
 
-      // Debug file creation
-      await fs.writeFile(fileName, formDataString);
-      await showToast({
-        style: Toast.Style.Success,
-        title: "Success",
-        message: "Clipping created",
-      });
+      toast.style = warnings.length ? Toast.Style.Failure : Toast.Style.Success;
+      toast.title = warnings.length ? `Clipping saved (${warnings.join(", ").toLowerCase()})` : "Clipping created";
+      toast.message = renamed ? `A clipping with that title exists; saved as "${savedName}"` : savedName;
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Failure",
-        message: "Couldn't create clipping",
-      });
+      console.error(error);
+      toast.style = Toast.Style.Failure;
+      toast.title = "Couldn't create clipping";
+      toast.message = (error as Error).message;
     }
   }
 
@@ -215,7 +252,7 @@ export default function Command() {
               } else {
                 setUrlError("URL does not exist.");
               }
-            } catch (error) {
+            } catch {
               setUrlError("Failed to fetch URL.");
             }
           }
@@ -225,16 +262,17 @@ export default function Command() {
         id="titleField"
         title="Title"
         placeholder="Enter Clipping Title"
+        info="Used as the file name. If a clipping with this title exists, a number is added instead of overwriting it."
         error={titleError}
         onChange={dropTitleErrorIfNeeded}
         onBlur={(event) => {
-          const title = String(event.target.value);
+          const title = normalizeTitle(String(event.target.value ?? ""));
           if (!title) {
             setTitleError("Field is empty");
           } else {
-            const pattern = /^[a-zA-Z0-9-_ ]+(\.[a-zA-Z0-9]+)?$/;
-            if (!pattern.test(title)) {
-              setTitleError("Invalid filename");
+            const problem = validateFileName(title);
+            if (problem) {
+              setTitleError(problem);
             } else {
               dropTitleErrorIfNeeded();
             }
@@ -245,7 +283,17 @@ export default function Command() {
         id="folderField"
         title="Sub-Folder"
         placeholder="Enter Sub-Folder (Optional)"
-        info="The clippings sub-folder. If empty, will be saved in Vault Clipping Location."
+        info="The clippings sub-folder, e.g. Reading/Articles. If empty, will be saved in Vault Clipping Location."
+        error={folderError}
+        onChange={dropFolderErrorIfNeeded}
+        onBlur={(event) => {
+          const { error } = parseSubFolder(String(event.target.value ?? ""));
+          if (error) {
+            setFolderError(error);
+          } else {
+            dropFolderErrorIfNeeded();
+          }
+        }}
       />
       <Form.TextField
         id="tagField"
@@ -277,11 +325,48 @@ export default function Command() {
       <Form.TextArea id="commentField" title="Comment(s)" placeholder={description} enableMarkdown />
       <Form.Checkbox
         id="extractContent"
-        label="Extract Content and Summarize with AI"
-        info="You can adjust the AI prompt in Actions"
-        defaultValue={extractContent}
-        onChange={() => setExtractContent(!extractContent)}
+        label="Extract Page Content"
+        info="Saves the article text with Mozilla Readability."
+        value={extractContent}
+        onChange={setExtractContent}
       />
+      {extractContent && (
+        <Form.Checkbox
+          id="summarizeContent"
+          label="Summarize with AI"
+          info={`Uses ${providerName}. Change the provider, model and prompt in the extension preferences.`}
+          value={summarizeContent}
+          onChange={setSummarizeContent}
+        />
+      )}
+      {showModelPicker && (
+        <Form.Dropdown
+          id="model"
+          title="Model"
+          info={
+            modelsError
+              ? `Couldn't list ${providerName} models: ${modelsError.message}`
+              : `Models offered by ${providerName}. "Default" uses the Model set in the extension preferences.`
+          }
+          isLoading={modelsLoading}
+          value={chosenModel}
+          onChange={setChosenModel}
+          filtering
+        >
+          <Form.Dropdown.Item value={DEFAULT_MODEL} title={defaultModelLabel} icon={Icon.Gear} />
+          <Form.Dropdown.Section title={providerName}>
+            {modelOptions.map((model) => (
+              <Form.Dropdown.Item
+                key={model.id}
+                value={model.id}
+                title={model.name}
+                keywords={[model.id]}
+                icon={Icon.Stars}
+              />
+            ))}
+          </Form.Dropdown.Section>
+        </Form.Dropdown>
+      )}
     </Form>
   );
 }
