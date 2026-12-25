@@ -1,0 +1,176 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "youtube-transcript",
+  "title": "YouTube Transcript",
+  "description": "Read or copy the transcript of a YouTube video, with no account or API key.",
+  "icon": "icon.png",
+  "author": "yosofb",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity",
+    "Media"
+  ],
+  "commands": [
+    {
+      "name": "copy-transcript",
+      "title": "Copy YouTube Transcript",
+      "subtitle": "YouTube",
+      "description": "Copy the transcript of the video link in your clipboard or active browser tab.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "url",
+          "type": "text",
+          "placeholder": "Link (optional)",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "view-transcript",
+      "title": "View YouTube Transcript",
+      "subtitle": "YouTube",
+      "description": "Read a transcript, switch language, and copy it as text, timestamped text or SRT.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "url",
+          "type": "text",
+          "placeholder": "Link (optional)",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "get-transcript",
+      "title": "Get Transcript",
+      "description": "Get the transcript of a YouTube video, to summarize it, quote it or answer questions about it."
+    }
+  ],
+  "ai": {
+    "evals": [
+      {
+        "input": "@youtube-transcript summarize https://www.youtube.com/watch?v=aircAruvnKk",
+        "mocks": {
+          "get-transcript": {
+            "title": "But what is a neural network? | Deep learning chapter 1",
+            "channel": "3Blue1Brown",
+            "captions": "English",
+            "availableLanguages": [
+              "en",
+              "de"
+            ],
+            "transcript": "This is a 3. It's sloppily written and rendered at an extremely low resolution of 28x28 pixels, but your brain has no trouble recognizing it as a 3. The weights tell you what pixel pattern this neuron in the second layer is picking up on, and the bias tells you how high the weighted sum needs to be before the neuron starts getting meaningfully active."
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-transcript",
+              "arguments": {
+                "video": {
+                  "includes": "aircAruvnKk"
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@youtube-transcript give me the German transcript of https://youtu.be/aircAruvnKk",
+        "mocks": {
+          "get-transcript": {
+            "title": "But what is a neural network? | Deep learning chapter 1",
+            "channel": "3Blue1Brown",
+            "captions": "German",
+            "availableLanguages": [
+              "en",
+              "de"
+            ],
+            "transcript": "Das ist eine Drei. Sie ist schlampig geschrieben und mit einer extrem niedrigen Auflösung von 28x28 Pixeln gerendert, aber dein Gehirn hat keine Probleme, sie als eine 3 zu erkennen."
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-transcript",
+              "arguments": {
+                "video": {
+                  "includes": "aircAruvnKk"
+                },
+                "language": "de"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@youtube-transcript at what time does https://www.youtube.com/watch?v=aircAruvnKk introduce the sigmoid function?",
+        "mocks": {
+          "get-transcript": {
+            "title": "But what is a neural network? | Deep learning chapter 1",
+            "channel": "3Blue1Brown",
+            "captions": "English",
+            "availableLanguages": [
+              "en",
+              "de"
+            ],
+            "transcript": "[0:04] This is a 3. It's sloppily written and rendered at an extremely low resolution of 28x28 pixels, but your brain has no trouble recognizing it as a 3.\n[10:32] And a common function that does this is called the sigmoid function, also known as a logistic curve.\n[11:20] That additional number is called the bias."
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-transcript",
+              "arguments": {
+                "video": {
+                  "includes": "aircAruvnKk"
+                },
+                "timestamps": true
+              }
+            }
+          },
+          {
+            "includes": "10:32"
+          }
+        ]
+      }
+    ]
+  },
+  "preferences": [
+    {
+      "name": "languages",
+      "title": "Preferred Languages",
+      "description": "Language codes in order of preference, separated by commas. If a video has none of them, its default captions are used.",
+      "type": "textfield",
+      "required": false,
+      "default": "en",
+      "placeholder": "en, de"
+    }
+  ],
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  }
+}
