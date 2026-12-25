@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ValorBrain MCP Server] - {PR_MERGE_DATE}
+
+- Add ValorBrain to the official registry: shared memory for teams that run several AI agents, with decisions and dated facts that carry who said them and the source, and handoffs between sessions. Hosted Streamable HTTP server at https://mcpbrain.valor.digital/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Pochi MCP Server] - 2026-12-24
 
 - Add Pochi to the official registry: schedule and publish social posts to Instagram, Threads, Facebook, YouTube and TikTok (TikTok as drafts), write captions and read post insights. Hosted Streamable HTTP server at https://pochi.icery.tw/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
