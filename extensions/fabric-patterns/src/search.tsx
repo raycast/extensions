@@ -226,6 +226,7 @@ export default function Command({
       aiAvailable: canUseRaycastAI(),
       input: runInput,
       background,
+      patternChars: workflow ? undefined : systemPromptFor(e.name)?.length,
     });
     await startRun(
       push,
