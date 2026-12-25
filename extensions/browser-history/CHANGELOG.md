@@ -1,5 +1,9 @@
 # Browser History Changelog
 
+## [Add Roar browser support] - {PR_MERGE_DATE}
+
+- Added Roar history search support, using its first space or a custom profile path.
+
 ## [Add Zen browser support] - 2026-12-24
 
 - Added Zen history search support, using the most recently updated default profile or a custom profile path.
