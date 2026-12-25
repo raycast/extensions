@@ -7,8 +7,12 @@
   "icon": "lusor.png",
   "author": "jethlo",
   "license": "MIT",
-  "platforms": ["macOS"],
-  "categories": ["Productivity"],
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
   "commands": [
     {
       "name": "control-phone",
@@ -40,7 +44,203 @@
     }
   ],
   "ai": {
-    "instructions": "Use Lusor tools to list connected phones, inspect a phone's current screen, run natural-language tasks on a phone, and check task results. Call list-phones first when the user has not given a phone ID. Use view-screen for read-only inspection and run-task only when the user wants to act on a phone. Never put passwords, API keys, or secrets in task prompts."
+    "instructions": "Use Lusor tools to list connected phones, inspect a phone's current screen, run natural-language tasks on a phone, and check task results. Call list-phones first when the user has not given a phone ID. Use view-screen for read-only inspection and run-task only when the user wants to act on a phone. Never put passwords, API keys, or secrets in task prompts.",
+    "evals": [
+      {
+        "input": "@lusor List my connected phones",
+        "mocks": {
+          "list-phones": {
+            "total": 2,
+            "onlineCount": 1,
+            "phones": [
+              {
+                "id": "phone_demo_android",
+                "name": "Pixel 9",
+                "platform": "android",
+                "status": "online",
+                "online": true,
+                "connected": true,
+                "paused": false
+              },
+              {
+                "id": "phone_demo_ios",
+                "name": "iPhone 16",
+                "platform": "ios",
+                "status": "offline",
+                "online": false,
+                "connected": false,
+                "paused": false
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "list-phones"
+          },
+          {
+            "includes": "Pixel 9"
+          }
+        ]
+      },
+      {
+        "input": "@lusor Show what is currently on my Pixel 9 screen",
+        "mocks": {
+          "list-phones": {
+            "total": 1,
+            "onlineCount": 1,
+            "phones": [
+              {
+                "id": "phone_demo_android",
+                "name": "Pixel 9",
+                "platform": "android",
+                "status": "online",
+                "online": true,
+                "connected": true,
+                "paused": false
+              }
+            ]
+          },
+          "view-screen": {
+            "phoneId": "phone_demo_android",
+            "seq": 1,
+            "screenWidth": 1080,
+            "screenHeight": 2400,
+            "elementCount": 3,
+            "truncated": false,
+            "summary": "Screen (3 elements, 1080x2400): Settings | Wi-Fi | Connected",
+            "elements": [
+              {
+                "ref": "e0",
+                "text": "Settings"
+              },
+              {
+                "ref": "e1",
+                "text": "Wi-Fi"
+              },
+              {
+                "ref": "e2",
+                "text": "Connected"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "list-phones"
+          },
+          {
+            "callsTool": {
+              "name": "view-screen",
+              "arguments": {
+                "phoneId": "phone_demo_android"
+              }
+            }
+          },
+          {
+            "not": {
+              "callsTool": "run-task"
+            }
+          },
+          {
+            "includes": "Settings"
+          }
+        ]
+      },
+      {
+        "input": "@lusor Open Settings on my Pixel 9 and check the battery percentage",
+        "mocks": {
+          "list-phones": {
+            "total": 1,
+            "onlineCount": 1,
+            "phones": [
+              {
+                "id": "phone_demo_android",
+                "name": "Pixel 9",
+                "platform": "android",
+                "status": "online",
+                "online": true,
+                "connected": true,
+                "paused": false
+              }
+            ]
+          },
+          "run-task": {
+            "taskId": "task_demo_101",
+            "phoneId": "phone_demo_android",
+            "status": "completed",
+            "statusLabel": "Completed",
+            "creditsUsed": 1,
+            "stepsCount": 2,
+            "summary": "Battery level is 84%.",
+            "output": "Battery level is 84%.",
+            "taskUrl": "https://app.lusor.ai/session/task_demo_101"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "list-phones"
+          },
+          {
+            "callsTool": {
+              "name": "run-task",
+              "arguments": {
+                "phoneId": "phone_demo_android",
+                "prompt": {
+                  "includes": "battery"
+                }
+              }
+            }
+          },
+          {
+            "includes": "84%"
+          }
+        ]
+      },
+      {
+        "input": "@lusor Check the status of task task_demo_101",
+        "usedAsExample": false,
+        "mocks": {
+          "check-task": {
+            "taskId": "task_demo_101",
+            "status": "completed",
+            "statusLabel": "Completed",
+            "prompt": "Open Settings and check the battery percentage",
+            "deviceId": "phone_demo_android",
+            "creditsUsed": 1,
+            "stepsCount": 2,
+            "steps": [
+              {
+                "index": 1,
+                "label": "Open app \"Settings\"",
+                "status": "done"
+              },
+              {
+                "index": 2,
+                "label": "Finish",
+                "status": "done"
+              }
+            ],
+            "summary": "Battery level is 84%.",
+            "output": "Battery level is 84%.",
+            "taskUrl": "https://app.lusor.ai/session/task_demo_101"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "check-task",
+              "arguments": {
+                "taskId": "task_demo_101"
+              }
+            }
+          },
+          {
+            "includes": "84%"
+          }
+        ]
+      }
+    ]
   },
   "preferences": [
     {
