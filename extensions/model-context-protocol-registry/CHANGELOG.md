@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add NyxSynth MCP Server] - {PR_MERGE_DATE}
+
+- Add NyxSynth MCP to the official registry: query the NyxSynth public testnet, generate ephemeral NIST FIPS 204 ML-DSA-65 post-quantum `bcp1...` testnet wallets, request rate-limited testnet NYX faucet drips, compute HTTP 402 70/20/10 fee splits, evaluate timed spend-cap mandates, inspect persistent SQLite WAL wallet budgets, and trigger a one-call kill switch. Runs locally over stdio via `uvx nyxsynth-mcp` (MIT, PyPI); no account or API key required.
+
 ## [Add Pochi MCP Server] - 2026-12-24
 
 - Add Pochi to the official registry: schedule and publish social posts to Instagram, Threads, Facebook, YouTube and TikTok (TikTok as drafts), write captions and read post insights. Hosted Streamable HTTP server at https://pochi.icery.tw/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
