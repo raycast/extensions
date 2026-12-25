@@ -205,7 +205,7 @@ ${item.reason || ""}
         <Detail.Metadata>
           <Detail.Metadata.Label
             title="Type"
-            text={item.type === "series" ? "TV Series" : "Movie"}
+            text={item.type === "series" ? "TV show" : "Movie"}
           />
           {item.year && (
             <Detail.Metadata.Label title="Year" text={String(item.year)} />
@@ -224,7 +224,7 @@ ${item.reason || ""}
       }
       actions={
         <ActionPanel>
-          <ActionPanel.Section title="Mark as Watched">
+          <ActionPanel.Section title="I've seen it">
             {RATING_OPTIONS.map((opt) => (
               <Action
                 key={opt.value}
@@ -327,13 +327,17 @@ export default function Command() {
     >
       <List.Section
         title="Watchlist"
-        subtitle={sortedData.length ? `${sortedData.length} movies` : undefined}
+        subtitle={
+          sortedData.length
+            ? `${sortedData.length} ${sortedData.length === 1 ? "title" : "titles"}`
+            : undefined
+        }
       >
         {sortedData.map((item) => (
           <List.Item
             key={item._id}
             title={item.title}
-            subtitle={item.type === "series" ? "TV Series" : "Movie"}
+            subtitle={item.type === "series" ? "TV show" : "Movie"}
             accessories={[
               ...(item.matchScore !== undefined
                 ? [
@@ -361,11 +365,11 @@ export default function Command() {
                     <WatchlistItemDetail item={item} onUpdate={revalidate} />
                   }
                 />
-                <ActionPanel.Section title="Quick Actions">
-                  {RATING_OPTIONS.slice(0, 5).map((opt) => (
+                <ActionPanel.Submenu title="I've Seen It…" icon={Icon.Star}>
+                  {RATING_OPTIONS.map((opt) => (
                     <Action
                       key={opt.value}
-                      title={`Mark Watched: ${opt.label}`}
+                      title={opt.label}
                       icon={Icon.Star}
                       onAction={async () => {
                         const toast = await showToast({
@@ -395,7 +399,7 @@ export default function Command() {
                       }}
                     />
                   ))}
-                </ActionPanel.Section>
+                </ActionPanel.Submenu>
                 <ActionPanel.Section>
                   <Action
                     title="Refresh"
@@ -413,7 +417,7 @@ export default function Command() {
       {!isLoading && (!data || data.length === 0) && (
         <List.EmptyView
           title="Watchlist Empty"
-          description="Add movies to your watchlist by checking them first"
+          description="Check a movie or TV show to save it to your watchlist"
           icon={Icon.Video}
         />
       )}
