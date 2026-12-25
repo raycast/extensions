@@ -5,6 +5,7 @@ export type TimeEntry = {
   isoCode: string;
   timeZone: string;
   state?: string;
+  nickname?: string;
 };
 
 // Type definitions for the JSON structure
