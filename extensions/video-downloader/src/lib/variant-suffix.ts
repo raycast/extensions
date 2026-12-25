@@ -3,8 +3,22 @@ import { codecName } from "./codec-names.js";
 import { isWebUrl } from "./history-labels.js";
 import { toOutputTemplateText } from "./output-name.js";
 
-// A video's codec, by the name the format list shows, and its height.
-export type VideoVariant = { codec?: string; height?: number };
+// A video's codec, by the name the format list shows, its height, and the
+// frame rate the format list gives (never ffprobe's: see variantSuffix).
+export type VideoVariant = { codec?: string; height?: number; fps?: number };
+
+// The one format a --format selector names, such as a dub's own copy of the
+// picked row, or undefined for a merge ("137+bestaudio") or a filter.
+export function singleFormat<F extends { format_id?: string }>(selector: string, formats: F[]): F | undefined {
+  return formats.find((format) => format.format_id === selector);
+}
+
+// Whether the saved file keeps the codec the format lists. A remux does. A
+// recode re-encodes, except that yt-dlp skips a single file already in the
+// target container; a merge can land in MKV first and be re-encoded.
+export function keepsSourceCodec(o: { remux: boolean; single: { ext?: string } | undefined; target: string }): boolean {
+  return o.remux || o.single?.ext === o.target;
+}
 
 // ffprobe's arguments for a saved file (file protocol only) or a site's
 // download address (the web only), or undefined for an address that isn't a
@@ -42,7 +56,9 @@ export async function probeVideo(
 }
 
 // What goes after a video's plain file name when a file is already saved
-// under it. The same codec and height keep the plain name, so yt-dlp finds the
+// under it. The same codec and height keep the plain name (Chris,
+// 2026-12-24: ffprobe reads a variable-frame-rate file's average, not the
+// format list's rate, so frame rate can't be matched), so yt-dlp finds the
 // file and the download counts as done. Anything else, an unknown codec
 // included, gets its own name: the codec decides whether QuickTime can play it.
 // Without a codec or a height, the format ID keeps two picks apart.
@@ -50,7 +66,9 @@ export function variantSuffix(picked: VideoVariant & { formatId?: string }, save
   if (!saved) return "";
   if (picked.codec && picked.codec === saved.codec && picked.height === saved.height) return "";
   const unsure = !picked.codec || !picked.height;
-  const label = [picked.height && `${picked.height}p`, picked.codec, unsure && picked.formatId]
+  // "1080p60": the format list's frame rate keeps two picks at one height apart.
+  const rate = picked.fps ?? "";
+  const label = [picked.height && `${picked.height}p${rate}`, picked.codec, unsure && picked.formatId]
     .filter(Boolean)
     .join(" ");
   // Both come into yt-dlp's -o template; an unknown codec is the site's own tag.

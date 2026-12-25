@@ -51,7 +51,7 @@ import {
   sanitizeVideoTitle,
 } from "./utils.js";
 import { codecName } from "./lib/codec-names.js";
-import { probeVideo, variantSuffix } from "./lib/variant-suffix.js";
+import { keepsSourceCodec, probeVideo, singleFormat, variantSuffix } from "./lib/variant-suffix.js";
 import Downloads from "./downloads.js";
 import { Video } from "./types.js";
 import { MP3_FORMAT_ID } from "./utils.js";
@@ -205,17 +205,21 @@ export default function DownloadVideo({ launchContext }: LaunchProps<{ launchCon
         // A file ffprobe can't read counts as another format ({}).
         const saved = fs.existsSync(plainPath) ? ((await probeVideo(ffprobePath, plainPath)) ?? {}) : undefined;
         let height = Number(/x(\d+)$/.exec(selectedFormat.resolution ?? "")?.[1]) || undefined;
-        // Recoding may re-encode the video (a merge can land in another
-        // container first), so only a remux keeps the source codec.
-        let codec = canRemux ? codecName(selectedFormat.vcodec, selectedFormat.ext) : undefined;
+        const fps = selectedFormat.fps ? Math.round(selectedFormat.fps) : undefined;
+        const keepsCodec = keepsSourceCodec({
+          remux: canRemux,
+          single: singleFormat(languageSelector ?? downloadFormat, video.formats),
+          target: recodeFormat,
+        });
+        let codec = keepsCodec ? codecName(selectedFormat.vcodec, selectedFormat.ext) : undefined;
         // A ready-made file yt-dlp lists without codecs (Instagram's H.264
         // MP4) or a height: ffprobe reads them from the start of the download.
-        if (saved && canRemux && (!codec || !height) && selectedFormat.url) {
+        if (saved && keepsCodec && (!codec || !height) && selectedFormat.url) {
           const probed = await probeVideo(ffprobePath, selectedFormat.url, true);
           codec ??= probed?.codec;
           height ??= probed?.height;
         }
-        variant = variantSuffix({ codec, height, formatId: selectedFormat.format_id }, saved);
+        variant = variantSuffix({ codec, height, fps, formatId: selectedFormat.format_id }, saved);
       }
       const outputTemplate = `${fileStem("%(id)s")}${variant}.%(ext)s`;
       const options = [...PATHS_HERE, "-o", outputTemplate];
