@@ -2,7 +2,8 @@
 
 ## [Default File Manager] - {PR_MERGE_DATE}
 
-- Open folders with the default macOS file manager, including in the background, or choose a Finder window or tab in Open Behavior.
+- If you never changed Open Behavior, folders now open in your default macOS file manager instead of a new Finder window. To restore the previous behavior, set Open Behavior to Open in New Finder Window.
+- Use Open in Background to open a folder without switching apps.
 
 ## [Exclude Folders per Search] - 2026-12-23
 
