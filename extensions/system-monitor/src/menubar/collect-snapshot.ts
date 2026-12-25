@@ -1,8 +1,8 @@
 import { LaunchType } from "@raycast/api";
-import { statfs } from "fs/promises";
 import { cpus } from "os";
 
 import { DiskInterface } from "../Interfaces";
+import { getBootVolumeStorageWithoutSubprocess } from "../lib/disk-info";
 import { getMemoryUsage } from "../Memory/MemoryUtils";
 import { getNetworkData } from "../Network/NetworkUtils";
 import { getBatteryData } from "../Power/PowerUtils";
@@ -63,18 +63,7 @@ async function collectMemoryUsage(): Promise<MenuBarMemory> {
 }
 
 async function collectBackgroundStorage() {
-  const stats = await statfs("/");
-  const totalGb = (stats.blocks * stats.bsize) / 1024 / 1024 / 1024;
-  const freeGb = (stats.bavail * stats.bsize) / 1024 / 1024 / 1024;
-
-  return [
-    {
-      diskName: "Macintosh HD",
-      totalSize: totalGb.toFixed(2),
-      totalAvailableStorage: freeGb.toFixed(2),
-      usedStorage: Math.max(0, totalGb - freeGb).toFixed(2),
-    },
-  ];
+  return [await getBootVolumeStorageWithoutSubprocess()];
 }
 
 async function collectNetworkUsage(): Promise<NetworkUsage> {

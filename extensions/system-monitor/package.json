@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "raycast-system-monitor",
   "title": "System Monitor",
-  "description": "Monitor your Mac's CPU, memory, disk, battery, network, fans and temperature, see top processes, and show stats in the menu bar.",
+  "description": "Monitor your Mac's CPU, memory, disk, battery, network, fans and temperature, see top processes, and show stats in the menu bar or a Root Search widget.",
   "icon": "command-icon.png",
   "author": "hossammourad",
   "categories": [
@@ -20,7 +20,8 @@
     "ADCAdams",
     "TurboCoder13",
     "Olli0103",
-    "alexi.build"
+    "alexi.build",
+    "lacasa"
   ],
   "commands": [
     {
@@ -90,6 +91,110 @@
         }
       ],
       "interval": "10s"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "system-stats",
+      "title": "System Monitor",
+      "description": "Live CPU, memory, disk and battery gauges",
+      "preferences": [
+        {
+          "name": "showCpu",
+          "title": "CPU",
+          "description": "Show the CPU usage gauge",
+          "label": "Show CPU gauge",
+          "type": "checkbox",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "showMemory",
+          "title": "Memory",
+          "description": "Show the memory usage gauge",
+          "label": "Show memory gauge",
+          "type": "checkbox",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "showDisk",
+          "title": "Disk",
+          "description": "Show the startup disk usage gauge",
+          "label": "Show disk gauge",
+          "type": "checkbox",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "showBattery",
+          "title": "Battery",
+          "description": "Show the battery charge gauge on Macs with a battery",
+          "label": "Show battery gauge",
+          "type": "checkbox",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "clickableGauges",
+          "title": "Click",
+          "description": "Open the matching Activity Monitor tab when a gauge is clicked",
+          "label": "Click a gauge to open its Activity Monitor tab",
+          "type": "checkbox",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "gaugeStyle",
+          "title": "Gauge Style",
+          "description": "How each gauge is drawn",
+          "type": "dropdown",
+          "required": false,
+          "default": "ring",
+          "data": [
+            {
+              "title": "Ring",
+              "value": "ring"
+            },
+            {
+              "title": "Dial",
+              "value": "dial"
+            }
+          ]
+        },
+        {
+          "name": "refreshSeconds",
+          "title": "Refresh Every",
+          "description": "How often the gauges update while the widget is visible",
+          "type": "dropdown",
+          "required": false,
+          "default": "5",
+          "data": [
+            {
+              "title": "1 second",
+              "value": "1"
+            },
+            {
+              "title": "2 seconds",
+              "value": "2"
+            },
+            {
+              "title": "5 seconds",
+              "value": "5"
+            },
+            {
+              "title": "10 seconds",
+              "value": "10"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "resources",
+      "title": "System Resources",
+      "description": "Current CPU usage and memory pressure.",
+      "interval": "1m"
     }
   ],
   "tools": [
@@ -244,13 +349,5 @@
   ],
   "platforms": [
     "macOS"
-  ],
-  "widgets": [
-    {
-      "name": "resources",
-      "title": "System Resources",
-      "description": "Current CPU usage and memory pressure.",
-      "interval": "1m"
-    }
   ]
 }
