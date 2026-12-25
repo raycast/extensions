@@ -1,5 +1,10 @@
 # Isthara Changelog
 
+## [Food Court Selection and Delivery] - {PR_MERGE_DATE}
+
+- Order Food now remembers your food court filter when you reopen the command, even if you choose All My Food Courts.
+- At delivery-only food courts such as IIT Hyderabad Delivery, you can now add dishes to your cart from search results and restaurant menus. In View Cart, choose **Complete Delivery on Isthara** to select your address and finish checkout on Isthara’s website, even when your points cover the total.
+
 ## [Windows Support] - 2026-12-09
 
 - Isthara now installs on Raycast for Windows, with `Ctrl` shortcuts in place of `⌘`. Order Status stays macOS only.

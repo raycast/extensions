@@ -14,7 +14,7 @@ export type FoodCourtOption = {
   /** Where it is on its site, when known. */
   location?: string;
   officialName: string;
-  /** Delivery-only food courts need an address and a checkout this extension doesn't support, so they're browse-only. */
+  /** Delivery checkout needs an address on Isthara. */
   deliveryOnly: boolean;
   coordinates?: Coordinates;
   vendorCount: number;

@@ -104,6 +104,17 @@ export function orderTypesOf(fc: FoodCourt): OrderType[] {
     .filter((t): t is OrderType => t === "DINE_IN" || t === "PICK_UP");
 }
 
+/** The public list can omit modes entirely. Use the detailed food court for cart decisions. */
+export function deliveryOnly(fc: FoodCourt): boolean {
+  const active = fc.orderType?.filter((t) => t.active !== false) ?? [];
+  return active.length > 0 && active.every((t) => t.orderType === "DELIVERY");
+}
+
+export async function requiresDeliveryCheckout(cart: Cart): Promise<boolean> {
+  if (cart.orderType === "DELIVERY") return true;
+  return Boolean(cart.foodCourtId && deliveryOnly(await getFoodCourt(cart.foodCourtId)));
+}
+
 export function orderTypeTitle(t: string | null | undefined): string {
   return t === "PICK_UP" ? "Pick Up" : t === "DELIVERY" ? "Delivery" : "Dine In";
 }

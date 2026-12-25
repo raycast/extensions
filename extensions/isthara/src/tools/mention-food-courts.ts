@@ -18,7 +18,7 @@ export default async function (): Promise<Item[]> {
       content: [
         `Isthara food court "${c.title}" (foodCourtId ${c.id})`,
         c.location ? `Location: ${c.location}` : "",
-        c.deliveryOnly ? "Delivery only: order in the Isthara app" : "",
+        c.deliveryOnly ? "Delivery only: add dishes in Order Food" : "",
       ]
         .filter(Boolean)
         .join("\n"),

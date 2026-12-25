@@ -78,7 +78,7 @@ export async function findMenuItem(foodCourtId: string, itemId: string): Promise
 /** What the AI sees of a dish. */
 export function dishSummary(m: MenuItem, court?: FoodCourtOption, closed = false) {
   const a = court?.deliveryOnly
-    ? { orderable: false, label: "Delivery-only food court: order in the Isthara app" }
+    ? { orderable: false, label: "Delivery-only food court: add dishes in Order Food" }
     : availability(m, closed);
   return {
     itemId: m.id,

@@ -51,15 +51,13 @@ export function MenuList({ vendorId, vendorName, foodCourtId }: Props) {
   const [filter, setFilter] = useState<Filter>("all");
   const [showingDetail, setShowingDetail] = useShowingDetail();
   const court = courts.data?.find((c) => c.id === foodCourtId);
-  // Delivery orders need an address and a different checkout that isn't mapped yet, so that food court is browse-only.
-  const canOrder = !court?.deliveryOnly;
   const closed = useMemo(() => closedSet(vendors.data), [vendors.data]);
   const inCart = useMemo(() => cartCounts(cart.data), [cart.data]);
 
   const sections = useMemo(() => {
     const items = (menu.data ?? [])
       .filter((i) => (vendorId ? i.vendorId === vendorId : true))
-      .filter((i) => matches(i, filter, canOrder, closed));
+      .filter((i) => matches(i, filter, closed));
     const groups = new Map<string, MenuItem[]>();
     for (const i of items) {
       // One restaurant: group by category. Whole food court: group by restaurant.
@@ -80,7 +78,7 @@ export function MenuList({ vendorId, vendorName, foodCourtId }: Props) {
       return [["Best Rated", all]] as [string, MenuItem[]][];
     }
     return sorted;
-  }, [menu.data, vendorId, filter, canOrder, closed]);
+  }, [menu.data, vendorId, filter, closed]);
 
   const courtName = court?.title ?? "Isthara";
   const count = sections.reduce((n, [, l]) => n + l.length, 0);
@@ -163,7 +161,6 @@ export function MenuList({ vendorId, vendorName, foodCourtId }: Props) {
               }}
               onToggleDetail={() => setShowingDetail((v) => !v)}
               onRefresh={refresh}
-              canOrder={canOrder}
               closed={closed.has(item.vendorId)}
               inCart={inCart.get(item.id) ?? 0}
               viewCart={viewCart}
@@ -175,10 +172,10 @@ export function MenuList({ vendorId, vendorName, foodCourtId }: Props) {
   );
 }
 
-function matches(i: MenuItem, f: Filter, canOrder: boolean, closed: Set<string>): boolean {
+function matches(i: MenuItem, f: Filter, closed: Set<string>): boolean {
   switch (f) {
     case "available":
-      return orderability(i, canOrder, closed.has(i.vendorId)).orderable;
+      return orderability(i, closed.has(i.vendorId)).orderable;
     case "ready":
       return readyToServe(i);
     case "veg":
@@ -207,8 +204,6 @@ export type RowProps = {
   onAdd: (options?: OrderedOption[]) => void;
   onToggleDetail: () => void;
   onRefresh: () => void;
-  /** False for the delivery-only food court, which this extension can't order from. */
-  canOrder: boolean;
   /** The dish's restaurant isn't taking orders right now. */
   closed: boolean;
   /** How many of this dish are in the cart. */
@@ -227,14 +222,13 @@ export function MenuItemRow({
   onAdd,
   onToggleDetail,
   onRefresh,
-  canOrder,
   closed,
   inCart,
   viewCart,
   extraActions,
 }: RowProps) {
   const groups = choiceGroups(item);
-  const avail = orderability(item, canOrder, closed);
+  const avail = orderability(item, closed);
   const price = itemPrice(item);
   const rating = ratingText(item.rating, item.reviewCount);
   const name = clean(item.name);
@@ -297,10 +291,9 @@ export function MenuItemRow({
   );
 }
 
-/** Whether this extension can add the dish: restaurant open, in stock today, not from the delivery-only food court,
+/** Whether this extension can add the dish: restaurant open, in stock today,
  * and with options the action panel can offer. */
-export function orderability(item: MenuItem, canOrder: boolean, closed = false): Availability {
-  if (!canOrder) return { orderable: false, label: "Order in the App" };
+export function orderability(item: MenuItem, closed = false): Availability {
   if (closed) return { orderable: false, label: "Closed" };
   if (!pickableInMenu(choiceGroups(item))) return { orderable: false, label: "Order in the App" };
   return availability(item);
