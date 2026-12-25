@@ -1,7 +1,7 @@
 import { projectShortcut, revealProjectTitle } from '../platform'
 import React, { useMemo, useCallback } from 'react'
-import { Keyboard, Action, ActionPanel, Color, Icon, List, getPreferenceValues, useNavigation } from '@raycast/api'
-import { Project } from '../project'
+import { Keyboard, Action, ActionPanel, Color, Icon, List, useNavigation } from '@raycast/api'
+import { GitHealth, Project, ProjectKind } from '../project'
 import StartDevelopment from './StartDevelopment'
 import { OpenInEditor, OpenInTerminal, OpenUrl } from './Open'
 import OpenGitRemotes from './OpenGitRemotes'
@@ -9,161 +9,177 @@ import ProjectDetail from './ProjectDetail'
 import Git from './Git'
 import Config from './Config'
 import { Copy } from './Copy'
-import Cache from './Cache'
 import ProjectScripts from './ProjectScripts'
-import { Directory } from './DirectoriesDropdown'
-import { PrimaryAction } from '../helpers'
+import { PrimaryAction, preferences } from '../helpers'
 import AddToFavorites from './AddToFavorites'
 import GitStatisticsDetail from './GitStatisticsDetail'
 import { ManageProjectTags } from './ProjectTags'
 import { GenerateAIRepoBriefAction } from './AIRepoBrief'
+import { isMissingUpstream } from '../git-status'
+import { getKindDescription, getKindPresentation, getProjectIcon, getProjectKind } from './ProjectKind'
 
 type ProjectListItemProps = {
     project: Project
-    directories: Directory[]
+    gitHealth: GitHealth | null | undefined
+    showGitInfo: boolean
     availableTags: string[]
-    onFavoriteChange: () => void
+    onMetadataChange: () => void
     onProjectChange: () => void
     listActions?: React.JSX.Element
 }
 
-const ProjectListItem = React.memo(({ project, directories, availableTags, onFavoriteChange, onProjectChange, listActions }: ProjectListItemProps) => {
-    const preferences = getPreferenceValues()
+const DEFAULT_ACTION_ORDER: PrimaryAction[] = ['open-in-editor', 'start-development', 'open-in-terminal', 'open-url', 'open-git-remotes']
+const ORDERED_ACTIONS: PrimaryAction[] = [preferences.primaryAction, ...DEFAULT_ACTION_ORDER.filter((action) => action !== preferences.primaryAction)]
+const MAX_VISIBLE_TAGS = 3
+
+type Accessory = List.Item.Accessory
+
+function getTagAccessories(tags: string[]): Accessory[] {
+    const visibleTags = tags.slice(0, MAX_VISIBLE_TAGS)
+    const accessories: Accessory[] = visibleTags.map((tag) => ({ tag: { value: tag, color: Color.Blue }, tooltip: `Tag: ${tag}` }))
+
+    if (tags.length > visibleTags.length) {
+        accessories.push({
+            tag: { value: `+${tags.length - visibleTags.length}`, color: Color.SecondaryText },
+            tooltip: tags.slice(visibleTags.length).join(', '),
+        })
+    }
+
+    return accessories
+}
+
+function getGitAccessories(health: GitHealth | null | undefined, lastOpenedAt: string | null, kind: ProjectKind): Accessory[] {
+    const accessories: Accessory[] = []
+
+    if (lastOpenedAt) {
+        accessories.push({
+            icon: { source: Icon.Clock, tintColor: Color.SecondaryText },
+            tooltip: `Last opened ${new Date(lastOpenedAt).toLocaleString()}`,
+        })
+    }
+
+    if (!health) {
+        return accessories
+    }
+
+    if (health.isDirty) {
+        const untracked = health.untrackedFiles === null ? 'untracked files present' : `${health.untrackedFiles} untracked`
+        accessories.push({
+            tag: { value: `${health.changedFiles} changed`, color: Color.Orange },
+            tooltip: `${health.stagedFiles} staged, ${health.unstagedFiles} unstaged, ${untracked}`,
+        })
+    }
+
+    if (health.ahead > 0) {
+        accessories.push({
+            tag: { value: `↑ ${health.ahead}`, color: Color.Green },
+            tooltip: `Ahead of ${health.upstream || 'upstream'} by ${health.ahead} commits`,
+        })
+    }
+
+    if (health.behind > 0) {
+        accessories.push({
+            tag: { value: `↓ ${health.behind}`, color: Color.Red },
+            tooltip: `Behind ${health.upstream || 'upstream'} by ${health.behind} commits`,
+        })
+    }
+
+    if (health.branch === null && kind !== 'submodule') {
+        accessories.push({ tag: { value: 'Detached HEAD', color: Color.SecondaryText }, tooltip: 'No branch is checked out' })
+    } else if (isMissingUpstream(health, kind)) {
+        accessories.push({ tag: { value: 'No upstream', color: Color.SecondaryText }, tooltip: `Branch ${health.branch} has no upstream branch` })
+    }
+
+    return accessories
+}
+
+const ProjectListItem = React.memo(({ project, gitHealth, showGitInfo, availableTags, onMetadataChange, onProjectChange, listActions }: ProjectListItemProps) => {
     const { push } = useNavigation()
-
-    const primaryDirectory = useMemo(() => {
-        return directories.find((dir) => dir.name === project.primaryDirectory.name)
-    }, [directories, project.primaryDirectory.name])
-
-    const actionsMap = useMemo<Record<PrimaryAction, React.JSX.Element>>(
-        () => ({
-            'start-development': (
-                <StartDevelopment
-                    project={project}
-                    key="start-development"
-                />
-            ),
-            'open-in-editor': (
-                <OpenInEditor
-                    project={project}
-                    key="open-in-editor"
-                />
-            ),
-            'open-in-terminal': (
-                <OpenInTerminal
-                    project={project}
-                    key="open-in-terminal"
-                />
-            ),
-            'open-url': (
-                <OpenUrl
-                    project={project}
-                    key="open-url"
-                />
-            ),
-            'open-git-remotes': (
-                <OpenGitRemotes
-                    project={project}
-                    key="open-git-remotes"
-                />
-            ),
-        }),
-        [project],
-    )
-
-    const orderedActions = useMemo(() => {
-        const defaultOrder: PrimaryAction[] = ['open-in-editor', 'start-development', 'open-in-terminal', 'open-url', 'open-git-remotes']
-        const primaryAction = preferences.primaryAction as PrimaryAction
-        return [primaryAction, ...defaultOrder.filter((action) => action !== primaryAction)]
-    }, [preferences.primaryAction])
 
     const handleRepoStatistics = useCallback(() => {
         push(<GitStatisticsDetail project={project} />)
     }, [push, project])
 
-    const accessories = useMemo(() => {
-        const health = project.gitHealth
-        const healthAccessories = []
-        const visibleTags = project.tags.slice(0, 3)
-        const hiddenTagsCount = Math.max(project.tags.length - visibleTags.length, 0)
-        const tagAccessories = visibleTags.map((tag) => ({
-            tag: { value: tag, color: Color.Blue },
-            tooltip: `Tag: ${tag}`,
-        }))
+    const accessories = useMemo<Accessory[]>(() => {
+        const result: Accessory[] = []
+        const kind = getKindPresentation(project)
 
-        if (hiddenTagsCount > 0) {
-            tagAccessories.push({
-                tag: { value: `+${hiddenTagsCount}`, color: Color.SecondaryText },
-                tooltip: project.tags.slice(visibleTags.length).join(', '),
-            })
+        // Next to the title, so worktrees and submodules stand out from regular repositories.
+        if (kind) {
+            result.push({ tag: { value: kind.label, color: kind.color }, icon: { source: kind.icon, tintColor: kind.color }, tooltip: getKindDescription(project) })
         }
 
-        if (preferences.showGitInfoInList !== false) {
-            if (project.lastOpenedAt) {
-                healthAccessories.push({
-                    icon: { source: Icon.Clock, tintColor: Color.SecondaryText },
-                    tooltip: `Recently opened ${new Date(project.lastOpenedAt).toLocaleString()}`,
-                })
-            }
-
-            if (health?.isDirty) {
-                const untrackedSummary = health.untrackedFiles === null ? 'untracked files present' : `${health.untrackedFiles} untracked`
-
-                healthAccessories.push({
-                    tag: { value: `${health.changedFiles} changed`, color: Color.Orange },
-                    tooltip: `${health.stagedFiles} staged, ${health.unstagedFiles} unstaged, ${untrackedSummary}`,
-                })
-            }
-
-            if (health && health.ahead > 0) {
-                healthAccessories.push({
-                    tag: { value: `↑ ${health.ahead}`, color: Color.Green },
-                    tooltip: `Ahead of ${health.upstream || 'upstream'} by ${health.ahead} commits`,
-                })
-            }
-
-            if (health && health.behind > 0) {
-                healthAccessories.push({
-                    tag: { value: `↓ ${health.behind}`, color: Color.Red },
-                    tooltip: `Behind ${health.upstream || 'upstream'} by ${health.behind} commits`,
-                })
-            }
-
-            if (health?.hasUpstream === false) {
-                healthAccessories.push({
-                    tag: { value: 'No upstream', color: Color.SecondaryText },
-                    tooltip: 'Current branch has no upstream branch',
-                })
-            }
+        if (project.isFavorite) {
+            result.push({ icon: { source: Icon.Star, tintColor: Color.Yellow }, tooltip: 'Favorite' })
         }
 
-        return [
-            {
-                icon: project.isFavorite ? { source: Icon.Star, tintColor: Color.Yellow } : null,
-                tooltip: project.isFavorite ? 'Favorite' : null,
-            },
-            ...tagAccessories,
-            ...healthAccessories,
-            { text: project.displayPath, tooltip: 'Full Path' },
-            {
-                tag: {
-                    value: project.primaryDirectory.name,
-                    color: primaryDirectory?.icon?.tintColor || Color.Orange,
-                },
-                tooltip: 'Main Directory',
-            },
-        ]
-    }, [preferences.showGitInfoInList, project.gitHealth, project.isFavorite, project.tags, project.displayPath, project.primaryDirectory.name, project.lastOpenedAt, primaryDirectory?.icon?.tintColor])
+        result.push(...getTagAccessories(project.tags))
+
+        if (showGitInfo) {
+            result.push(...getGitAccessories(gitHealth, project.lastOpenedAt, getProjectKind(project)))
+        }
+
+        result.push({ text: project.displayPath, tooltip: project.fullPath })
+
+        // Always shown: in long lists the section title is often scrolled out of view.
+        result.push({
+            tag: { value: project.primaryDirectory.name, color: project.primaryDirectory.color || Color.Orange },
+            tooltip: 'Folder',
+        })
+
+        return result
+    }, [project, gitHealth, showGitInfo])
+
+    // Let the search bar match folder, tags, branch and kind (e.g. "worktree"), not only the repository name.
+    const keywords = useMemo(() => {
+        const kind = getKindPresentation(project)
+        return [project.primaryDirectory.name, ...project.tags, gitHealth?.branch, kind?.label.toLowerCase(), kind ? project.parentRepository?.name : undefined].filter((keyword): keyword is string => Boolean(keyword))
+    }, [project, gitHealth?.branch])
+    const icon = useMemo(() => ({ value: getProjectIcon(project), tooltip: getKindDescription(project) }), [project])
+
+    const primaryActions: Record<PrimaryAction, React.JSX.Element> = {
+        'start-development': (
+            <StartDevelopment
+                project={project}
+                key="start-development"
+            />
+        ),
+        'open-in-editor': (
+            <OpenInEditor
+                project={project}
+                key="open-in-editor"
+            />
+        ),
+        'open-in-terminal': (
+            <OpenInTerminal
+                project={project}
+                key="open-in-terminal"
+            />
+        ),
+        'open-url': (
+            <OpenUrl
+                project={project}
+                key="open-url"
+            />
+        ),
+        'open-git-remotes': (
+            <OpenGitRemotes
+                project={project}
+                key="open-git-remotes"
+            />
+        ),
+    }
 
     return (
         <List.Item
-            icon={Icon.Folder}
+            icon={icon}
             title={project.name}
             subtitle={project.description || ''}
+            keywords={keywords}
             accessories={accessories}
             actions={
                 <ActionPanel>
-                    <ActionPanel.Section title="Open project">{orderedActions.map((action) => actionsMap[action])}</ActionPanel.Section>
+                    <ActionPanel.Section title="Open Project">{ORDERED_ACTIONS.map((action) => primaryActions[action])}</ActionPanel.Section>
                     <ActionPanel.Section title="Actions">
                         <Action.CopyToClipboard
                             title="Copy Path"
@@ -173,12 +189,12 @@ const ProjectListItem = React.memo(({ project, directories, availableTags, onFav
                         />
                         <AddToFavorites
                             project={project}
-                            onFavoriteChange={onFavoriteChange}
+                            onFavoriteChange={onMetadataChange}
                         />
                         <ManageProjectTags
                             project={project}
                             availableTags={availableTags}
-                            onTagsChange={onProjectChange}
+                            onTagsChange={onMetadataChange}
                         />
                         <Action
                             title="Repo Statistics"
@@ -197,7 +213,12 @@ const ProjectListItem = React.memo(({ project, directories, availableTags, onFav
                             title="Details"
                             icon={Icon.Info}
                             shortcut={projectShortcut('i')}
-                            target={<ProjectDetail project={project} />}
+                            target={
+                                <ProjectDetail
+                                    project={project}
+                                    onConfigChange={onProjectChange}
+                                />
+                            }
                         />
                     </ActionPanel.Section>
                     <ActionPanel.Section title="Extra Actions">
@@ -208,11 +229,10 @@ const ProjectListItem = React.memo(({ project, directories, availableTags, onFav
                             shortcut={projectShortcut('f')}
                         />
                         <Action.OpenWith
-                            title="Open With"
+                            title="Open with"
                             path={project.fullPath}
                             shortcut={projectShortcut('o', ['opt'])}
                         />
-                        <Cache />
                     </ActionPanel.Section>
                     {listActions && <ActionPanel.Section title="Repository List">{listActions}</ActionPanel.Section>}
                 </ActionPanel>

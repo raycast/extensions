@@ -1,9 +1,20 @@
 import { getPreferenceValues } from "@raycast/api";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
+import { BreakScreenStyle, buildScreen, StyleChanges } from "./break-screen";
 import { formatDuration, formatRemaining } from "./duration";
 import { launchOverlay } from "./overlay";
-import { loadState, loadTimeouts, resultsDir, saveState, saveTimeouts, takeBreakResults, withLock } from "./storage";
+import {
+  loadBreakScreenStyle,
+  loadState,
+  loadTimeouts,
+  resultsDir,
+  saveBreakScreenStyle,
+  saveState,
+  saveTimeouts,
+  takeBreakResults,
+  withLock,
+} from "./storage";
 import { getLastSleep, getSystemIdleSeconds, isProcessAlive, killProcessGroup, showNotification } from "./system";
 import { BreakResult, RuntimeState, Timeout, TimeoutRuntime } from "./types";
 
@@ -210,6 +221,11 @@ function handleIdleTime(timeouts: Timeout[], state: RuntimeState, now: number, p
   }
 }
 
+/** The break screen opacity from the extension preferences, from 0 to 1. */
+export function breakScreenOpacity(prefs: Preferences): number {
+  return Number(prefs.overlayOpacity) || 0.92;
+}
+
 function startBreak(timeout: Timeout, state: RuntimeState, now: number, delayMs: number, prefs: Preferences) {
   const runtime = state.timeouts[timeout.id] ?? freshRuntime(timeout, now);
   state.timeouts[timeout.id] = runtime;
@@ -221,19 +237,25 @@ function startBreak(timeout: Timeout, state: RuntimeState, now: number, delayMs:
     ? `Snooze ${formatDuration(timeout.snoozeSeconds)}${unlimited ? "" : ` (${snoozesLeft} left)`}`
     : null;
 
+  const skipLabel = timeout.allowSkip ? "Skip Break" : null;
+
   const breakId = randomUUID();
   const startDelaySeconds = Math.max(0, Math.round(delayMs / 1000));
   const pid = launchOverlay({
     breakId,
-    title: timeout.name,
-    message: timeout.message,
     durationSeconds: timeout.breakSeconds,
     startDelaySeconds,
     resultPath: path.join(resultsDir(), `${breakId}.json`),
     snoozeLabel,
-    skipLabel: timeout.allowSkip ? "Skip Break" : null,
+    skipLabel,
     playSound: prefs.playSound,
-    opacity: Number(prefs.overlayOpacity) || 0.92,
+    screen: buildScreen(loadBreakScreenStyle(), {
+      name: timeout.name,
+      message: timeout.message,
+      durationSeconds: timeout.breakSeconds,
+      hasButtons: snoozeLabel !== null || skipLabel !== null,
+      opacity: breakScreenOpacity(prefs),
+    }),
   });
 
   const startsAt = now + startDelaySeconds * 1000;
@@ -435,4 +457,16 @@ export function resumeAll() {
     state.pausedUntil = undefined;
     for (const timeout of timeouts) resetRuntime(state, timeout, now);
   });
+}
+
+/** Changes the look of the break screen and returns the new style. */
+export async function updateBreakScreenStyle(changes: StyleChanges): Promise<BreakScreenStyle> {
+  let style = loadBreakScreenStyle();
+  await mutate((_, state, now) => {
+    style = { ...loadBreakScreenStyle(), ...changes };
+    saveBreakScreenStyle(style);
+    // A queued screen still has the old look; the scheduler queues it again with the new one.
+    if (state.activeBreak && state.activeBreak.startsAt > now) cancelBreak(state);
+  });
+  return style;
 }

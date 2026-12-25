@@ -260,7 +260,7 @@ export const SelectDesignSystem = (props: SelectDesignSystemProps) => {
           }
         })
       }
-    } catch (error) {
+    } catch {
       setDesignSystemError("Unable to obtain design systems, try to provide valid API key or make sure you are connected to internet")
     }
     setIsLoading(false)
@@ -332,6 +332,7 @@ export const SelectDesignSystem = (props: SelectDesignSystemProps) => {
         <Form.PasswordField
           id="apiKey"
           title="Supernova API Key"
+          placeholder="sn.XX...XX"
           error={apiKeyError}
           value={state.apiKey}
           onChange={onApiKeyChanged}

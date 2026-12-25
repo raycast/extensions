@@ -33,10 +33,11 @@ function formatRelativeDate(isoString: string): string {
 }
 
 function formatDuration(seconds: number): string {
-  if (seconds < 60) return `${seconds.toFixed(1)}s`;
-  const min = Math.floor(seconds / 60);
-  const sec = Math.round(seconds % 60);
-  return `${min}m ${sec}s`;
+  // Round before picking the unit or splitting, so 59.97 reads "1m 0s", not "60.0s".
+  const tenths = seconds.toFixed(1);
+  if (Number(tenths) < 60) return `${tenths}s`;
+  const total = Math.round(seconds);
+  return `${Math.floor(total / 60)}m ${total % 60}s`;
 }
 
 export default function Command() {

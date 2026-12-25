@@ -17,10 +17,7 @@ const habitPages: Page[] = [
   { id: "/habits/trophies", title: "Trophies" },
 ];
 
-const taskPages: Page[] = [
-  { id: "/tasks/logbook", title: "Logbook" },
-  { id: "/tasks/performance", title: "Task Performance" },
-];
+const taskPages: Page[] = [{ id: "/tasks/logbook", title: "Logbook" }];
 
 const accountPages: Page[] = [{ id: "/settings", title: "Settings" }];
 

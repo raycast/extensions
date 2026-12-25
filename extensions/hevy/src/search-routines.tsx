@@ -1,14 +1,31 @@
-import { List } from "@raycast/api";
+import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { getRoutines } from "./lib/api";
+import { getAllRoutines } from "./lib/api";
 import RoutineListItem from "./components/RoutineListItem";
 
 export default function Command() {
-  const { data, isLoading } = usePromise(() => getRoutines());
+  const { data, isLoading, error, revalidate } = usePromise(getAllRoutines);
+
+  if (error) {
+    return (
+      <List isLoading={isLoading}>
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Couldn’t Load Routines"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
+  }
 
   return (
     <List isLoading={isLoading}>
-      {data?.routines.map((routine) => (
+      {data?.map((routine) => (
         <RoutineListItem key={routine.id} routine={routine} />
       ))}
     </List>
