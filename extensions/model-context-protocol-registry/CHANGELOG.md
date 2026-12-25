@@ -2,7 +2,7 @@
 
 ## [Update MakersMCP MCP Server] - {PR_MERGE_DATE}
 
-- Update MakersMCP to `npx -y makersmcp@0.3.0`, the newest release, with the security fixes of 0.2.9 and 0.2.10 in it, and name its ninth kit, easysfxkit, in the description.
+- Update MakersMCP to `npx -y makersmcp@0.3.1`, the newest release, with the security fixes of 0.2.9 and 0.2.10 in it, and name two new kits, easysfxkit and easycarouselkit, in the description.
 
 ## [Add Pochi MCP Server] - 2026-12-24
 
