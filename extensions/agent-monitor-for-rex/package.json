@@ -1,5 +1,5 @@
 {
-  "name": "raycast-rex",
+  "name": "agent-monitor-for-rex",
   "title": "Agent Monitor for Rex",
   "description": "Find local Codex, Claude Code, and Pi agents waiting for approval or a reply and jump to their panes in Rex.",
   "icon": "terminal-robot.png",
@@ -16,12 +16,14 @@
     {
       "name": "list-agents",
       "title": "List Agents",
+      "subtitle": "Rex",
       "description": "Search local agents by name, session, pane, or ID and focus a pane in Rex.",
       "mode": "view"
     },
     {
       "name": "jump-to-waiting-agent",
       "title": "Jump to Waiting Agent",
+      "subtitle": "Rex",
       "description": "Focus the only waiting agent in Rex or choose among pending requests.",
       "mode": "no-view"
     }
