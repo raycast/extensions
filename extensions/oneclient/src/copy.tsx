@@ -1,0 +1,72 @@
+import { Action, Clipboard, getPreferenceValues, Icon, showHUD, Keyboard } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { getAccounts } from "./accounts";
+import { readLog } from "./logs";
+import { upload } from "./mclogs";
+import { redact, Show } from "./redact";
+import { withToast } from "./toast";
+
+export function shownNames(): Show {
+  const { showName, showComputer } = getPreferenceValues<Preferences>();
+  return { name: showName, computer: showComputer };
+}
+
+function hidden({ name, computer }: Show) {
+  if (name && computer) return "";
+  if (name) return " without your computer name";
+  return computer ? " without your player name" : " without your name";
+}
+
+async function readRedacted(read: () => Promise<string>, show?: Show) {
+  const [text, accounts] = await Promise.all([read(), getAccounts()]);
+  return redact(text, accounts, show);
+}
+
+export async function copyRedacted(what: string, read: () => Promise<string>, show: Show, asFile?: string) {
+  try {
+    const safe = await readRedacted(read, show);
+    if (asFile) {
+      const file = join(await mkdtemp(join(tmpdir(), "oneclient-")), asFile.replace(/[\\/:*?"<>|]/g, "-"));
+      await writeFile(file, safe);
+      await Clipboard.copy({ file });
+    } else {
+      await Clipboard.copy(safe);
+    }
+    await showHUD(`Copied ${what}${hidden(show)}`);
+  } catch (error) {
+    await showFailureToast(error, { title: `Could not copy ${what}` });
+  }
+}
+
+export function CopyLogActions({ name, path }: { name: string; path: string }) {
+  const read = () => readLog(path);
+  return (
+    <>
+      <Action
+        title="Copy Log"
+        icon={Icon.Clipboard}
+        shortcut={Keyboard.Shortcut.Common.Copy}
+        onAction={() => copyRedacted("log", read, shownNames())}
+      />
+      <Action
+        title="Copy Log as File"
+        icon={Icon.Document}
+        onAction={() => copyRedacted("log", read, shownNames(), `${name}.log`)}
+      />
+      <Action
+        title="Upload Log to mclo.gs"
+        icon={Icon.Upload}
+        onAction={() =>
+          withToast("Uploading log", "Link copied", "Could not upload log", async () => {
+            const url = await upload(await readRedacted(read));
+            await Clipboard.copy(url);
+            return url;
+          })
+        }
+      />
+    </>
+  );
+}

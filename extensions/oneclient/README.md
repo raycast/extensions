@@ -7,8 +7,10 @@
 ## Features
 
 - Launch Instance
-- Browse Instances
+- Instances
 - Stop Instance
+- Install Content
+- Manage Content
 - Search Logs
 - Search Screenshots
 

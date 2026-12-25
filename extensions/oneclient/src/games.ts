@@ -1,50 +1,93 @@
-import { Alert, confirmAlert, getPreferenceValues, showToast, Toast } from "@raycast/api";
+import { Alert, confirmAlert, getPreferenceValues, openExtensionPreferences, showToast, Toast } from "@raycast/api";
 import { executeSQL, runPowerShellScript, showFailureToast } from "@raycast/utils";
 import { execFile } from "node:child_process";
 import { setTimeout } from "node:timers/promises";
 import { promisify } from "node:util";
+import { cluster, isUnusable, oneclient } from "./cli";
 import { requireOneClient } from "./oneclient";
 import { databasePath } from "./paths";
 
 export interface Game {
+  id: number;
   name: string;
-  folder_name: string;
-  mc_version: string;
   pid: number;
   pid_started_at: number;
+  unknown?: boolean;
 }
 
 const run = promisify(execFile);
 
-/** When the process started, in Unix seconds. Throws if there is no such process. */
 async function startTime(pid: number) {
   if (process.platform === "win32") {
-    const script = `[DateTimeOffset]::new((Get-Process -Id ${pid} -ErrorAction Stop).StartTime).ToUnixTimeSeconds()`;
-    return Number(await runPowerShellScript(script));
+    const script = `$p = Get-Process -Id ${Number(pid)} -ErrorAction SilentlyContinue
+      if ($p) { [DateTimeOffset]::new($p.StartTime).ToUnixTimeSeconds() }`;
+    const time = (await runPowerShellScript(script)).trim();
+    return time ? Number(time) : undefined;
   }
-  const { stdout } = await run("/bin/ps", ["-o", "lstart=", "-p", String(pid)], { env: { LC_ALL: "C" } });
-  return Date.parse(stdout.trim()) / 1000;
-}
-
-/** A process id gets reused after a game exits, so the start time has to match too. */
-async function isRunning({ pid, pid_started_at }: Game) {
   try {
-    return Math.abs((await startTime(pid)) - pid_started_at) <= 1;
-  } catch {
-    return false;
+    const { stdout } = await run("/bin/ps", ["-o", "lstart=", "-p", String(pid)], { env: { LC_ALL: "C" } });
+    return Date.parse(stdout.trim()) / 1000;
+  } catch (error) {
+    if ((error as { code?: unknown }).code === 1) return undefined;
+    throw error;
   }
 }
 
-export async function getRunning() {
+async function isRunning({ pid, pid_started_at }: Game) {
+  const time = await startTime(pid);
+  return time !== undefined && Math.abs(time - pid_started_at) <= 1;
+}
+
+export async function getRunning(): Promise<Game[]> {
   await requireOneClient();
   const games = await executeSQL<Game>(
     databasePath(),
-    `SELECT c.name, c.folder_name, c.mc_version, s.pid, s.pid_started_at
-     FROM game_sessions s JOIN clusters c ON c.id = s.cluster_id
+    `SELECT c.id, c.name, s.pid, s.pid_started_at FROM game_sessions s JOIN clusters c ON c.id = s.cluster_id
      WHERE s.ended_at IS NULL AND s.pid IS NOT NULL AND s.pid_started_at IS NOT NULL ORDER BY s.started_at DESC`,
   );
-  const alive = await Promise.all(games.map(isRunning));
-  return games.filter((_, i) => alive[i]);
+  const checked = await Promise.all(
+    games.map(async (game) => {
+      try {
+        return (await isRunning(game)) ? [game] : [];
+      } catch {
+        return [{ ...game, unknown: true }];
+      }
+    }),
+  );
+  return checked.flat();
+}
+
+const STAGES: Record<string, string> = {
+  Checking: "Getting ready",
+  Waiting: "Waiting for another launch",
+  Downloading: "Downloading game files",
+  Launching: "Opening Minecraft",
+};
+
+export async function getStages() {
+  const lines = (await oneclient("ps").catch(() => "")).split("\n");
+  const found = lines.map((line) => line.match(/^(\d+)\s.*\s{2,}(Checking|Waiting|Downloading|Launching)\b/));
+  return new Map(found.flatMap((m) => (m ? [[Number(m[1]), STAGES[m[2]]] as const] : [])));
+}
+
+async function confirmStop({ name }: Game) {
+  if (!getPreferenceValues<Preferences>().confirmStop) return true;
+  const asked = Date.now();
+  const confirmed = await confirmAlert({
+    title: `Stop ${name}?`,
+    message: "Unsaved progress may be lost.",
+    primaryAction: { title: "Stop Instance", style: Alert.ActionStyle.Destructive },
+    rememberUserChoice: true,
+  });
+  if (!confirmed && Date.now() - asked < 100) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: `${name} was not stopped`,
+      message: "You chose to always cancel. Reset Confirmation Dialogs in the settings to be asked again.",
+      primaryAction: { title: "Open Settings", onAction: () => openExtensionPreferences() },
+    });
+  }
+  return confirmed;
 }
 
 async function exits(game: Game) {
@@ -55,27 +98,28 @@ async function exits(game: Game) {
   return false;
 }
 
+async function stopWithoutCli(game: Game) {
+  if (!(await isRunning(game))) return;
+  process.kill(game.pid, "SIGTERM");
+  if (await exits(game)) return;
+  process.kill(game.pid, "SIGKILL");
+  if (!(await exits(game))) throw new Error("It is still running");
+}
+
+export async function kill(game: Game) {
+  if (!(await isRunning(game))) return;
+  await cluster(game, "stop").catch((error) => {
+    if (!isUnusable(error)) throw error;
+    return stopWithoutCli(game);
+  });
+  if (!(await exits(game))) throw new Error("It is still running");
+}
+
 export async function stop(game: Game) {
-  const { skipConfirm } = getPreferenceValues<Preferences>();
-  if (!skipConfirm) {
-    const confirmed = await confirmAlert({
-      title: `Stop ${game.name}?`,
-      message: "Unsaved progress may be lost.",
-      primaryAction: { title: "Stop", style: Alert.ActionStyle.Destructive },
-    });
-    if (!confirmed) return;
-  }
+  if (!(await confirmStop(game))) return;
   const toast = await showToast({ style: Toast.Style.Animated, title: `Stopping ${game.name}` });
   try {
-    // Checked again because the list may have been open for a while.
-    if (await isRunning(game)) {
-      process.kill(game.pid, "SIGTERM");
-      if (!(await exits(game))) {
-        toast.title = `Force stopping ${game.name}`;
-        process.kill(game.pid, "SIGKILL");
-        if (!(await exits(game))) throw new Error("It is still running");
-      }
-    }
+    await kill(game);
     toast.style = Toast.Style.Success;
     toast.title = `Stopped ${game.name}`;
   } catch (error) {
