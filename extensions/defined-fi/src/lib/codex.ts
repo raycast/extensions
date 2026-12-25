@@ -27,12 +27,16 @@ export function looksLikeCodexKey(text: string): boolean {
 // GraphQL queries
 // ---------------------------------------------------------------------------
 
+// useAggregatedStats sums volume24 across all of a token's pools instead of
+// only its top pair, so the volume sort ranks the whole token. It also nulls
+// pair, liquidPair and quoteToken, which this query does not request.
 const FILTER_TOKENS_QUERY = `
   query FilterTokens($phrase: String!, $limit: Int, $filters: TokenFilters) {
     filterTokens(
       phrase: $phrase
       filters: $filters
       rankings: [{ attribute: volume24, direction: DESC }]
+      useAggregatedStats: true
       limit: $limit
     ) {
       results {
