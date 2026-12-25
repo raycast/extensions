@@ -1,0 +1,43 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "author": "bailey3039",
+  "categories": [
+    "Data",
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "description": "Trim cells, drop empty rows, and deduplicate rows in clipboard CSV text, then copy the result back.",
+      "mode": "no-view",
+      "name": "clean-csv",
+      "title": "Clean CSV from Clipboard"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.104.0"
+  },
+  "description": "Clean CSV text from your clipboard locally: trim whitespace, remove empty rows, and deduplicate rows.",
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.0.0"
+  },
+  "icon": "icon.png",
+  "license": "MIT",
+  "name": "csv-cleaner",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "title": "CSV Cleaner"
+}
