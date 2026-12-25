@@ -139,7 +139,7 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
         .map((i) => new Date(today.getFullYear(), today.getMonth() + i, day))
         .find((d) => d.getDate() === day && d >= today)!;
     const own: [RegExp, (m: RegExpMatchArray) => Date][] = [
-      [/\s(?:eod|end of (?:the )?day|tonight)(?=[\s,.;!?])/i, () => today],
+      [/\stonight(?=[\s,.;!?])/i, () => today],
       [/\s(?:eow|end of (?:the )?week)(?=[\s,.;!?])/i, () => ahead(5)],
       [/\s(?:this )?weekend(?=[\s,.;!?])/i, () => ahead(6)],
       [/\s(?:eom|end of (?:the )?month)(?=[\s,.;!?])/i, () => new Date(today.getFullYear(), today.getMonth() + 1, 0)],
@@ -156,6 +156,9 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
         (m) => nth(Number(m[1])),
       ],
     ];
+    // "eod" is the end of whichever day is named ("Friday eod"), and today only when none is.
+    const eod = text.match(/\s(?:eod|end of (?:the )?day)(?=[\s,.;!?])/i);
+    if (eod) cutDate(eod.index!, eod[0].length);
     for (const [re, date] of own) {
       const m = text.match(re);
       if (m) {
@@ -166,10 +169,15 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
     }
     const hits = chrono.parse(text, now, { forwardDate: true }).filter((r) => {
       const before = text.slice(0, r.index).trimEnd().split(/\s+/).pop() ?? "";
-      return !VAGUE.test(r.text) || /^(due|by|on|until|till|before|this|next)$/i.test(before);
+      return (
+        !VAGUE.test(r.text) ||
+        /^(due|by|on|until|till|before|this|next)$/i.test(before) ||
+        (eod && /^(mon|wed|sat|sun)$/i.test(r.text)) // "by eod Wed"
+      );
     });
     const dated = (r: chrono.ParsedResult) => (["day", "weekday", "month"] as const).some((c) => r.start.isCertain(c));
     const on = out.due ? undefined : hits.find(dated);
+    if (eod && !on) out.due ??= today;
     // The time can sit apart from the date: "call at 5pm with Sam on Friday".
     const at = on?.start.isCertain("hour") ? on : hits.find((r) => r !== on && r.start.isCertain("hour") && !dated(r));
     if (at) {
