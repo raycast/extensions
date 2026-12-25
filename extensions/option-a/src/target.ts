@@ -6,7 +6,7 @@ import { basename, dirname, extname, join } from "node:path";
 import { promisify } from "node:util";
 import { Answer, answer } from "./answer";
 
-/** Scripts are edited and programs shown in Finder: opening one normally could run it. */
+/** Scripts are edited, and programs outside Applications shown in Finder: opening one could run it. */
 export type Item = { how: "open" | "edit" | "reveal"; target: string };
 /** What to open, what to copy, and a line to show when there is something to say. */
 export type Action = { items?: Item[]; line?: string; value?: string };

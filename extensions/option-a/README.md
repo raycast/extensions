@@ -11,7 +11,7 @@ Highlight text in any app, run **Open Selection**, and it opens as what it is.
 | `12% of 340`, `35,000 ft`, `50 usd to gbp` | The answer appears and is copied |
 | Anything else | A web search |
 
-Scripts open in your text editor and programs are shown in Finder. Highlighting something never runs it.
+Apps in your Applications folder open. Any other program or installer is shown in Finder, and scripts open in your text editor, so neither runs.
 
 ## Set Up
 
