@@ -1,5 +1,5 @@
 // Exercise the real Gmail SDK and parsing, replacing only Raycast and the HTTP transport.
-import fetch, { Response } from "node-fetch";
+import sdkFetch, { Response as GmailResponse } from "node-fetch";
 import { GmailSession } from "./gmail-session";
 import { resultsFor, selectedResult, sourceLabel } from "./results";
 import { Preferences } from "./types";
@@ -47,7 +47,10 @@ jest.mock(
 jest.mock("node-fetch", () => jest.fn());
 
 const { Response: MockResponse } = jest.requireActual<typeof import("node-fetch")>("node-fetch");
-const transport = fetch as jest.MockedFunction<typeof fetch>;
+// The Gmail SDK uses node-fetch internally. OAuth uses Node's built-in fetch.
+const transport = jest.mocked(sdkFetch);
+let tokenRequest: jest.SpiedFunction<typeof fetch>;
+const tokenResponse = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const json = (body: unknown, status = 200) =>
   new MockResponse(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const prefs: Preferences = {
@@ -64,7 +67,7 @@ const now = Date.parse("2026-12-01T12:00:00Z");
 let session: GmailSession;
 let time: number;
 let choose: string;
-let server: (user: string, url: URL) => Response | Promise<Response>;
+let server: (user: string, url: URL) => GmailResponse | Promise<GmailResponse>;
 const message = (text: string, age = 1000) =>
   json({
     internalDate: String(now - age),
@@ -95,10 +98,11 @@ beforeEach(() => {
     url.pathname.endsWith("/messages")
       ? json({ messages: [{ id: "same-id" }] })
       : message("Your code is " + (user === "alice" ? "123456" : "456789"), user === "alice" ? 2000 : 1000);
+  tokenRequest = jest
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async () => tokenResponse({ access_token: choose, refresh_token: "refresh-" + choose }));
   transport.mockImplementation(async (input, options) => {
     const url = new URL(String(input));
-    if (url.hostname === "oauth2.googleapis.com")
-      return json({ access_token: choose, refresh_token: "refresh-" + choose });
     const headers = options?.headers as Record<string, string>;
     const user = (headers.Authorization || headers.authorization).replace("Bearer ", "");
     if (url.pathname.endsWith("/profile")) return json({ emailAddress: user + "@gmail.com" });
@@ -108,6 +112,16 @@ beforeEach(() => {
 afterEach(() => {
   session.stop();
   jest.restoreAllMocks();
+});
+
+test("Google token requests use global fetch with a deadline and no redirects", async () => {
+  tokenRequest.mockRejectedValueOnce(new Error("offline"));
+  await session.start();
+  await expect(session.connect()).rejects.toThrow("offline");
+  expect(tokenRequest).toHaveBeenCalledWith(
+    "https://oauth2.googleapis.com/token",
+    expect.objectContaining({ method: "POST", signal: expect.any(AbortSignal), redirect: "error" })
+  );
 });
 
 test("three logins reuse one ID, keep tokens out of metadata and survive restart", async () => {
@@ -124,7 +138,7 @@ test("three logins reuse one ID, keep tokens out of metadata and survive restart
       extraParameters: { access_type: "offline", prompt: "select_account consent" },
     })
   );
-  expect(String(transport.mock.calls[0][1]?.body)).toContain("code_verifier=sample-proof");
+  expect(String(tokenRequest.mock.calls[0][1]?.body)).toContain("code_verifier=sample-proof");
   expect([...mockStorage.values()]).toEqual(["alice@gmail.com", "bob@gmail.com", "chris@gmail.com"]);
   expect(mockLogins.size).toBe(3);
   session.stop();
@@ -190,8 +204,8 @@ test("cancel, duplicate and wrong reconnect never replace an account", async () 
 test("a slow inbox does not stall other results or start overlapping reads", async () => {
   seed("alice");
   seed("bob");
-  let finish!: (response: Response) => void;
-  const slow = new Promise<Response>((resolve) => {
+  let finish!: (response: GmailResponse) => void;
+  const slow = new Promise<GmailResponse>((resolve) => {
     finish = resolve;
   });
   server = (user, url) =>
@@ -213,7 +227,7 @@ test("a slow inbox does not stall other results or start overlapping reads", asy
 test("refresh rejection is isolated, offers reconnect and never pops up on a timer", async () => {
   seed("alice", true);
   seed("bob");
-  transport.mockResolvedValueOnce(json({ error: "invalid_grant" }, 400));
+  tokenRequest.mockResolvedValueOnce(tokenResponse({ error: "invalid_grant" }, 400));
   await session.start();
   await settle();
   await advance(8000);
@@ -227,11 +241,11 @@ test("refresh rejection is isolated, offers reconnect and never pops up on a tim
 
 test("a network error preserves the login and refresh token on retry", async () => {
   seed("alice", true);
-  transport.mockRejectedValueOnce(new Error("offline"));
+  tokenRequest.mockRejectedValueOnce(new Error("offline"));
   await session.start();
   await settle();
   expect(session.getSnapshot().accounts[0].status).toBe("Retrying");
-  transport.mockResolvedValueOnce(json({ access_token: "renewed" }));
+  tokenRequest.mockResolvedValueOnce(tokenResponse({ access_token: "renewed" }));
   await advance(6000);
   expect(mockLogins.get("alice")?.refreshToken).toBe("refresh-alice");
   expect(session.getSnapshot().accounts[0].status).toBe("Connected");
@@ -337,6 +351,7 @@ test("no ID or Gmail disabled means no network and no browser", async () => {
     session.stop();
   }
   expect(transport).not.toHaveBeenCalled();
+  expect(tokenRequest).not.toHaveBeenCalled();
   expect(mockAuthorize).not.toHaveBeenCalled();
 });
 
@@ -368,6 +383,7 @@ test("setup can pick up a saved ID later without a second store or automatic sig
   expect(mockStorage.size).toBe(0);
   expect(mockAuthorize).not.toHaveBeenCalled();
   expect(transport).not.toHaveBeenCalled();
+  expect(tokenRequest).not.toHaveBeenCalled();
   await session.connect();
   expect(mockRequest).toHaveBeenCalledWith(expect.objectContaining({ clientId: "sample-client" }));
 });
@@ -378,7 +394,8 @@ test("a 401 gets a single silent refresh before asking the user to reconnect", a
   await session.start();
   await settle();
   await advance(12000);
-  expect(transport).toHaveBeenCalledTimes(3);
+  expect(transport).toHaveBeenCalledTimes(2);
+  expect(tokenRequest).toHaveBeenCalledTimes(1);
   expect(session.getSnapshot().accounts[0].status).toBe("Reconnect");
   expect(mockAuthorize).not.toHaveBeenCalled();
 });
@@ -386,7 +403,7 @@ test("a 401 gets a single silent refresh before asking the user to reconnect", a
 test("a login removed while refresh is in flight stays logged out", async () => {
   seed("alice", true);
   let finish!: (response: Response) => void;
-  transport.mockImplementationOnce(
+  tokenRequest.mockImplementationOnce(
     () =>
       new Promise<Response>((resolve) => {
         finish = resolve;
@@ -395,7 +412,7 @@ test("a login removed while refresh is in flight stays logged out", async () => 
   await session.start();
   await settle();
   mockLogins.clear();
-  finish(json({ access_token: "late" }));
+  finish(tokenResponse({ access_token: "late" }));
   await settle();
   expect(mockLogins.size).toBe(0);
   expect(mockStorage.size).toBe(0);

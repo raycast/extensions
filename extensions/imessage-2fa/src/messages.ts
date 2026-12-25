@@ -85,8 +85,9 @@ function toMessage({ attributed_body, ...row }: MessageRow): Message {
   return { ...row, text, displayText: text };
 }
 
-// Read in place. Raycast's SQL helper can copy the entire database to a temp
-// folder on a lock. Here a busy database just waits briefly or retries next tick.
+// useSQL copies the entire Messages database to a temporary folder on a lock.
+// Read in place and retry instead. messageResults returns the Full Disk Access
+// screen for both SQLite authorization failures and macOS file access errors.
 export async function readMessages(path: string, preferences: Preferences, signal: AbortSignal): Promise<MessageRow[]> {
   const { stdout } = await run(
     "/usr/bin/sqlite3",
@@ -173,6 +174,14 @@ export function createMessagePoller(
   return { refresh, stop: () => controller.abort() };
 }
 
+export function messageResults(state: MessageState, searchText?: string) {
+  if (state.denied) return { data: [], permissionView: React.createElement(FullDiskAccessView) };
+
+  const query = searchText?.toLowerCase();
+  const matches = query ? state.data.filter((m) => m.text.toLowerCase().includes(query)) : state.data;
+  return { data: matches.slice(0, RESULT_LIMIT), permissionView: undefined };
+}
+
 export function useMessages({ enabled = true, searchText, searchType }: UseMessagesOptions) {
   const [state, setState] = useState(empty);
   const poller = useRef<ReturnType<typeof createMessagePoller>>();
@@ -189,15 +198,6 @@ export function useMessages({ enabled = true, searchText, searchType }: UseMessa
     };
   }, [enabled, searchType]);
 
-  const data = useMemo(() => {
-    const query = searchText?.toLowerCase();
-    const matches = query ? state.data.filter((m) => m.text.toLowerCase().includes(query)) : state.data;
-    return matches.slice(0, RESULT_LIMIT);
-  }, [state.data, searchText]);
-
-  return {
-    data,
-    permissionView: enabled && state.denied ? React.createElement(FullDiskAccessView) : undefined,
-    revalidate: () => poller.current?.refresh(),
-  };
+  const result = useMemo(() => messageResults(enabled ? state : empty, searchText), [enabled, state, searchText]);
+  return { ...result, revalidate: () => poller.current?.refresh() };
 }

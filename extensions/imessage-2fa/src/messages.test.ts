@@ -1,5 +1,6 @@
 import { showFailureToast } from "@raycast/utils";
-import { createMessagePoller } from "./messages";
+import { FullDiskAccessView } from "./components/FullDiskAccessView";
+import { createMessagePoller, messageResults } from "./messages";
 
 jest.mock("@raycast/api", () => ({}), { virtual: true });
 jest.mock("@raycast/utils", () => ({ showFailureToast: jest.fn() }));
@@ -81,6 +82,21 @@ test("busy databases retry quietly and permission changes only publish once", as
   await reader.refresh();
   expect(publish).toHaveBeenLastCalledWith({ data: [], denied: false });
   expect(showFailureToast).not.toHaveBeenCalled();
+});
+
+test.each(["EPERM", "EACCES"])("shows Full Disk Access on %s and clears it after recovery", async (code) => {
+  const read = jest.fn().mockRejectedValueOnce(Object.assign(new Error(), { code })).mockResolvedValue([row]);
+  const publish = jest.fn();
+  const reader = createMessagePoller(read, publish, "code");
+  await reader.refresh();
+  const denied = messageResults(publish.mock.calls[0][0]);
+  expect(denied.permissionView?.type).toBe(FullDiskAccessView);
+  expect(denied.data).toEqual([]);
+
+  await reader.refresh();
+  const recovered = messageResults(publish.mock.calls[1][0]);
+  expect(recovered.permissionView).toBeUndefined();
+  expect(recovered.data).toHaveLength(1);
 });
 
 test("unexpected failures do not repeat toasts or expose message contents", async () => {

@@ -1,7 +1,6 @@
 import { Icon, LocalStorage, OAuth } from "@raycast/api";
 import { auth, gmail } from "@googleapis/gmail";
 import { randomUUID } from "crypto";
-import fetch from "node-fetch";
 
 export interface GmailAccount {
   id: string;
@@ -55,7 +54,7 @@ async function exchange(clientId: string, fields: Record<string, string>): Promi
     method: "POST",
     body: new URLSearchParams({ client_id: clientId, ...fields }).toString(),
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    timeout: 12000,
+    signal: AbortSignal.timeout(12000),
     redirect: "error",
   });
   const result = await response.json();
