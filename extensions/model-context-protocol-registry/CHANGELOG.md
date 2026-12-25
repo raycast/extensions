@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Set to Send MCP Server] - 2026-12-24
+## [Add Set to Send MCP Server] - {PR_MERGE_DATE}
 
 - Add Set to Send to the official registry: schedule Bluesky and Pinterest posts, with every post approved by the account owner on settosend.com first. Hosted Streamable HTTP server at https://settosend.com/api/mcp with an API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
