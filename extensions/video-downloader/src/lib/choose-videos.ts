@@ -1,7 +1,7 @@
 import { downloadedIds, playlistFolder, BATCH_LIMIT, type BatchPick } from "./batch-start.js";
 import { PLAYLIST_LIMIT, UNTITLED, type Entry, type ReadResult } from "./batch-entries.js";
 import { plural } from "./history-labels.js";
-import { describeYtdlpError, type FriendlyError } from "../utils.js";
+import { UNKNOWN_FAILURE, type FriendlyError } from "../utils.js";
 
 // What the chooser lists, ticks and says. Nothing here touches Raycast's UI.
 
@@ -118,9 +118,6 @@ export function readProblems(failures: { link: string; reason: string }[]): {
   };
 }
 
-// The title describeYtdlpError gives when its message is only yt-dlp's own output.
-const UNRECOGNIZED = describeYtdlpError("").title;
-
 // What to say when no link could be read. A reason is given only when every link
 // has the same one.
 export function totalReadFailure(failures: { link: string; error: FriendlyError }[]): {
@@ -136,7 +133,7 @@ export function totalReadFailure(failures: { link: string; error: FriendlyError 
   const isOne = failures.length === 1;
   const { title, message } = failures[0].error;
   const isShared = failures.every(({ error }) => error.message === message);
-  const reason = title === UNRECOGNIZED ? `${isOne ? "It" : "They"} may be private or need you signed in.` : message;
+  const reason = title === UNKNOWN_FAILURE ? `${isOne ? "It" : "They"} may be private or need you signed in.` : message;
   return {
     title: isOne ? "Couldn’t read this playlist" : "Couldn’t read these links",
     toastTitle: isOne ? "Couldn’t Read Playlist" : `Couldn’t Read ${plural(failures.length, "Link")}`,
