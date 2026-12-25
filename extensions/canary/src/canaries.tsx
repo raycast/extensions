@@ -341,16 +341,6 @@ function Command() {
                   url={pr.url}
                   shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
                 />
-                {mergeStep && (
-                  <Action
-                    title={MERGE_STEPS[mergeStep].title}
-                    icon={MERGE_STEPS[mergeStep].icon}
-                    // Only a merge can't be undone; a queued PR can still be taken out of the queue.
-                    style={mergeStep === "merge" ? Action.Style.Destructive : Action.Style.Regular}
-                    shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
-                    onAction={() => onMergeStep(pr, mergeStep)}
-                  />
-                )}
                 {commit?.lag && (
                   <Action.OpenInBrowser
                     title="Open Deploy Run"
@@ -390,6 +380,19 @@ function Command() {
                   content={pr.url}
                   shortcut={Keyboard.Shortcut.Common.Copy}
                 />
+                {/* Last, so it's never the second action: ⌘↵ runs that one. */}
+                {mergeStep && (
+                  <ActionPanel.Section>
+                    <Action
+                      title={MERGE_STEPS[mergeStep].title}
+                      icon={MERGE_STEPS[mergeStep].icon}
+                      // Only a merge can't be undone; a queued PR can still be taken out of the queue.
+                      style={mergeStep === "merge" ? Action.Style.Destructive : Action.Style.Regular}
+                      shortcut={{ modifiers: ["cmd", "shift"], key: "m" }}
+                      onAction={() => onMergeStep(pr, mergeStep)}
+                    />
+                  </ActionPanel.Section>
+                )}
               </ActionPanel>
             }
           />

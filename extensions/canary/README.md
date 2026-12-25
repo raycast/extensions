@@ -92,12 +92,12 @@ Press ⌘K on a pull request to see them all.
 | --------------------- | -------- |
 | Open Canary           | ↵        |
 | Open Pull Request     | ⌘⇧P      |
-| Merge / Auto-Merge    | ⌘⇧M      |
 | Open Deploy Run       | ⌘⇧D      |
 | Open Extra Link       | ⌘⇧A      |
 | Open Jira Ticket      | ⌘⇧J      |
 | Copy Canary URL       | ⌘C       |
 | Copy Pull Request URL | ⌘⇧C      |
+| Merge / Auto-Merge    | ⌘⇧M      |
 
 **⌘⇧M** does what the pull request is ready for:
 
