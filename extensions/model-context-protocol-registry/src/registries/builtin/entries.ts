@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "air-radar",
+    title: "Air Radar",
+    description:
+      "Research US-listed companies and the US economy from official public data: SEC filings and company financials, insider trades, Treasury yields, ECB exchange rates, CFTC futures positioning, the US economic calendar and economic indicators. The research tools are read-only and need no account or API key; a free Air Radar account adds a watchlist and a decision journal, with OAuth 2.1 sign-in. Official server run by Air Radar. Hosted Streamable HTTP server at https://airradar.pro/api/developer/mcp/public with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://raw.githubusercontent.com/liamcheah/airradar-plugin/ed05843/assets/icon.png",
+    homepage: "https://airradar.pro/mcp/public-data",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://airradar.pro/api/developer/mcp/public"],
+    },
+    remoteUrl: "https://airradar.pro/api/developer/mcp/public",
+  },
+  {
     name: "finquest-us-stock",
     title: "FinQuest US Stock",
     description:
