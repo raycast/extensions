@@ -64,12 +64,18 @@ export interface ImageMetadata {
   privacyRisk: PrivacyRiskLevel;
   hasGps: boolean;
   hasExif: boolean;
+  hasOrientationOnlyExif: boolean;
   hasXmp: boolean;
   hasIptc: boolean;
   hasApp12: boolean;
   hasNonColorApp14: boolean;
   hasNonIccApp2: boolean;
+  hasOtherAppMetadata: boolean;
   hasCom: boolean;
+  hasTrailingData: boolean;
+  trailingByteCount: number;
+  isTruncated: boolean;
+  hasValidStructure: boolean;
   hasIccProfile: boolean;
   hasAnyMetadata: boolean;
   metadataKinds: string[];
@@ -82,6 +88,8 @@ export interface ImageMetadata {
 export interface ScrubOptions {
   /** Preserve APP2 ICC_PROFILE segments so sRGB / Display P3 colors never shift. Defaults to true. */
   preserveIccProfile?: boolean;
+  /** Preserve EXIF Orientation (tags 2..8) via a minimal 1-tag Orientation-only APP1 segment. Defaults to true. */
+  preserveOrientation?: boolean;
 }
 
 export interface ScrubSegmentRecord {
@@ -98,6 +106,7 @@ export interface ScrubResult {
   removedSegments: ScrubSegmentRecord[];
   preservedSegments: ScrubSegmentRecord[];
   preservedIccProfile: boolean;
+  preservedOrientation: number | null;
   verifiedClean: boolean;
   verification: ImageMetadata;
 }
@@ -190,6 +199,9 @@ const TAG_NAMES_GPS: Record<number, string> = {
   0x001d: "GPSDateStamp",
 };
 
+// Binary signature for JFIF APP0 header ("JFIF\0")
+const JFIF_APP0_MAGIC = new Uint8Array([0x4a, 0x46, 0x49, 0x46, 0x00]);
+
 // Binary signature for Adobe XMP APP1 header (28 ASCII bytes: standard XMP namespace prefix)
 const XMP_APP1_MAGIC = new Uint8Array([
   0x68, 0x74, 0x74, 0x70, 0x3a, 0x2f, 0x2f, 0x6e, 0x73, 0x2e, 0x61, 0x64, 0x6f,
@@ -234,13 +246,20 @@ interface ContainerParseResult {
   width: number | null;
   height: number | null;
   tiffBytes: Uint8Array | null;
+  orientationOnlyValue: number | null;
   hasExif: boolean;
   hasXmp: boolean;
   hasIptc: boolean;
   hasApp12: boolean;
   hasNonColorApp14: boolean;
   hasNonIccApp2: boolean;
+  hasOtherAppMetadata: boolean;
+  otherAppLabels: string[];
   hasCom: boolean;
+  hasTrailingData: boolean;
+  trailingByteCount: number;
+  isTruncated: boolean;
+  hasValidStructure: boolean;
   hasIccProfile: boolean;
   comments: string[];
   textChunks: TextChunk[];
@@ -272,6 +291,24 @@ function u32(bytes: Uint8Array, off: number, le: boolean): number {
       bytes[off + 3]) >>>
     0
   );
+}
+
+function u64BE(bytes: Uint8Array, off: number): number {
+  if (off < 0 || off + 8 > bytes.length) return 0;
+  const hi = u32(bytes, off, false);
+  const lo = u32(bytes, off + 4, false);
+  return hi * 4294967296 + lo;
+}
+
+function readUintBE(bytes: Uint8Array, off: number, size: number): number {
+  if (size === 0) return 0;
+  if (size === 4) return u32(bytes, off, false);
+  if (size === 8) return u64BE(bytes, off);
+  let val = 0;
+  for (let i = 0; i < size && off + i < bytes.length; i++) {
+    val = val * 256 + bytes[off + i];
+  }
+  return val;
 }
 
 function i32(bytes: Uint8Array, off: number, le: boolean): number {
@@ -332,6 +369,31 @@ function matchBytes(
   return true;
 }
 
+function isTiffHeaderAt(bytes: Uint8Array, offset: number): boolean {
+  if (offset < 0 || offset + 8 > bytes.length) return false;
+  return (
+    (bytes[offset] === 0x49 &&
+      bytes[offset + 1] === 0x49 &&
+      bytes[offset + 2] === 0x2a &&
+      bytes[offset + 3] === 0x00) ||
+    (bytes[offset] === 0x4d &&
+      bytes[offset + 1] === 0x4d &&
+      bytes[offset + 2] === 0x00 &&
+      bytes[offset + 3] === 0x2a)
+  );
+}
+
+function isJfifApp0Payload(
+  bytes: Uint8Array,
+  dataStart: number,
+  dataLen: number,
+): boolean {
+  return (
+    dataLen >= JFIF_APP0_MAGIC.length &&
+    matchBytes(bytes, dataStart, JFIF_APP0_MAGIC)
+  );
+}
+
 function isIccApp2Payload(
   bytes: Uint8Array,
   dataStart: number,
@@ -348,8 +410,143 @@ function isAdobeColorApp14Payload(
   dataStart: number,
   dataLen: number,
 ): boolean {
-  // Standard Adobe APP14 color transform marker is 12 bytes starting with "Adobe"
-  return dataLen >= 12 && matchBytes(bytes, dataStart, ADOBE_APP14_MAGIC);
+  // Standard Adobe APP14 color transform marker is strictly 12 bytes starting with "Adobe"
+  return dataLen === 12 && matchBytes(bytes, dataStart, ADOBE_APP14_MAGIC);
+}
+
+function isSofMarker(marker: number): boolean {
+  return (
+    (marker >= 0xc0 && marker <= 0xc3) ||
+    (marker >= 0xc5 && marker <= 0xc7) ||
+    (marker >= 0xc9 && marker <= 0xcb) ||
+    (marker >= 0xcd && marker <= 0xcf)
+  );
+}
+
+/**
+ * Checks whether a TIFF block is strictly a minimal 1-tag Orientation-only EXIF block
+ * (tag 0x0112 SHORT count=1 value in 2..8, next IFD = 0, exact 26-byte payload with zero hidden bytes).
+ */
+function parseOrientationOnlyExifTiff(tiff: Uint8Array): number | null {
+  if (tiff.length !== 26) return null;
+  let le: boolean;
+  if (tiff[0] === 0x49 && tiff[1] === 0x49) le = true;
+  else if (tiff[0] === 0x4d && tiff[1] === 0x4d) le = false;
+  else return null;
+
+  if (u16(tiff, 2, le) !== 42) return null;
+  if (u32(tiff, 4, le) !== 8) return null;
+  if (u16(tiff, 8, le) !== 1) return null;
+
+  const tag = u16(tiff, 10, le);
+  const type = u16(tiff, 12, le);
+  const count = u32(tiff, 14, le);
+  const value = u16(tiff, 18, le);
+  const trailingPad = u16(tiff, 20, le);
+  const nextIfd = u32(tiff, 22, le);
+
+  if (
+    tag !== 0x0112 ||
+    type !== 3 ||
+    count !== 1 ||
+    value < 2 ||
+    value > 8 ||
+    trailingPad !== 0 ||
+    nextIfd !== 0
+  ) {
+    return null;
+  }
+  return value;
+}
+
+/**
+ * Builds a minimal 36-byte APP1 EXIF segment containing ONLY IFD0 tag 0x0112 (Orientation, 2..8).
+ * Zero camera, GPS, date, serial, lens, software, or thumbnail data.
+ */
+function buildMinimalOrientationApp1(orientation: number): Uint8Array {
+  const seg = new Uint8Array(36);
+  // JPEG APP1 marker + 2-byte big-endian length (34 = 2 + 6 + 26)
+  seg[0] = 0xff;
+  seg[1] = 0xe1;
+  seg[2] = 0x00;
+  seg[3] = 0x22;
+  // "Exif\0\0"
+  seg.set(EXIF_HEADER_MAGIC, 4);
+  // Little-endian TIFF header ("II", 42, IFD0 offset = 8)
+  seg[10] = 0x49;
+  seg[11] = 0x49;
+  seg[12] = 0x2a;
+  seg[13] = 0x00;
+  seg[14] = 0x08;
+  seg[15] = 0x00;
+  seg[16] = 0x00;
+  seg[17] = 0x00;
+  // IFD0 entry count = 1
+  seg[18] = 0x01;
+  seg[19] = 0x00;
+  // Entry: Tag 0x0112 (Orientation), Type 3 (SHORT), Count 1, Value = orientation
+  seg[20] = 0x12;
+  seg[21] = 0x01;
+  seg[22] = 0x03;
+  seg[23] = 0x00;
+  seg[24] = 0x01;
+  seg[25] = 0x00;
+  seg[26] = 0x00;
+  seg[27] = 0x00;
+  seg[28] = orientation & 0xff;
+  seg[29] = 0x00;
+  seg[30] = 0x00;
+  seg[31] = 0x00;
+  // Next IFD offset = 0
+  seg[32] = 0x00;
+  seg[33] = 0x00;
+  seg[34] = 0x00;
+  seg[35] = 0x00;
+  return seg;
+}
+
+/**
+ * Walks an entropy-coded JPEG scan starting immediately after an SOS header.
+ * Properly skips byte-stuffed 0xFF 0x00 sequences and restart markers (RST0..RST7).
+ * Stops at the start of the next non-RST marker (such as another SOS, DHT, COM, APPn, or EOI).
+ */
+function advancePastEntropyScan(
+  bytes: Uint8Array,
+  ecsStart: number,
+): { nextOffset: number; truncated: boolean } {
+  let p = ecsStart;
+  while (p < bytes.length) {
+    if (bytes[p] !== 0xff) {
+      p++;
+      continue;
+    }
+    const markerStart = p;
+    if (p + 1 >= bytes.length) {
+      return { nextOffset: bytes.length, truncated: true };
+    }
+    if (bytes[p + 1] === 0x00) {
+      // Byte-stuffed literal 0xFF inside entropy-coded data
+      p += 2;
+      continue;
+    }
+    let next = p + 1;
+    while (next < bytes.length && bytes[next] === 0xff) next++;
+    if (next >= bytes.length) {
+      return { nextOffset: bytes.length, truncated: true };
+    }
+    const marker = bytes[next];
+    if (marker === 0x00) {
+      p = next + 1;
+      continue;
+    }
+    if (marker >= 0xd0 && marker <= 0xd7) {
+      // Restart marker (RST0..RST7) inside entropy-coded scan
+      p = next + 1;
+      continue;
+    }
+    return { nextOffset: markerStart, truncated: false };
+  }
+  return { nextOffset: bytes.length, truncated: true };
 }
 
 export function formatBytes(n: number): string {
@@ -692,13 +889,20 @@ function emptyContainer(): ContainerParseResult {
     width: null,
     height: null,
     tiffBytes: null,
+    orientationOnlyValue: null,
     hasExif: false,
     hasXmp: false,
     hasIptc: false,
     hasApp12: false,
     hasNonColorApp14: false,
     hasNonIccApp2: false,
+    hasOtherAppMetadata: false,
+    otherAppLabels: [],
     hasCom: false,
+    hasTrailingData: false,
+    trailingByteCount: 0,
+    isTruncated: false,
+    hasValidStructure: true,
     hasIccProfile: false,
     comments: [],
     textChunks: [],
@@ -706,18 +910,54 @@ function emptyContainer(): ContainerParseResult {
   };
 }
 
+function describeNonAllowlistedMarker(marker: number): {
+  segName: string;
+  shortLabel: string;
+} {
+  if (marker >= 0xe0 && marker <= 0xef) {
+    const appNum = marker - 0xe0;
+    if (marker === 0xe6) {
+      return { segName: "APP6 (GoPro / Vendor Metadata)", shortLabel: "APP6" };
+    }
+    if (marker === 0xeb) {
+      return { segName: "APP11 (C2PA / JUMBF Metadata)", shortLabel: "APP11" };
+    }
+    return {
+      segName: `APP${appNum} (Metadata)`,
+      shortLabel: `APP${appNum}`,
+    };
+  }
+  const hex = `0xFF${marker.toString(16).toUpperCase().padStart(2, "0")}`;
+  return { segName: `${hex} (Non-Allowlisted)`, shortLabel: hex };
+}
+
 function parseJpegStructure(bytes: Uint8Array): ContainerParseResult {
   const result = emptyContainer();
-  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return result;
+  result.hasValidStructure = false;
+  if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) {
+    result.isTruncated = true;
+    return result;
+  }
+
   let offset = 2;
+  let hasSos = false;
+  let hasEoi = false;
+
   while (offset < bytes.length) {
-    if (bytes[offset] !== 0xff) break;
+    if (bytes[offset] !== 0xff) {
+      result.isTruncated = true;
+      break;
+    }
     const markerStart = offset;
     while (offset < bytes.length && bytes[offset] === 0xff) offset++;
-    if (offset >= bytes.length) break;
+    if (offset >= bytes.length) {
+      result.isTruncated = true;
+      break;
+    }
     const marker = bytes[offset++];
 
     if (marker === 0xd9) {
+      hasEoi = true;
       result.segments.push({
         marker: 0xd9,
         name: "EOI",
@@ -726,42 +966,125 @@ function parseJpegStructure(bytes: Uint8Array): ContainerParseResult {
         isMetadata: false,
         preservedOnScrub: true,
       });
+      if (offset < bytes.length) {
+        const trailingLen = bytes.length - offset;
+        result.hasTrailingData = true;
+        result.trailingByteCount = trailingLen;
+        result.segments.push({
+          marker: 0,
+          name: "Trailing Data After EOI",
+          offset,
+          length: trailingLen,
+          isMetadata: true,
+          preservedOnScrub: false,
+        });
+      }
       break;
     }
+
     if (marker === 0xda) {
+      if (offset + 2 > bytes.length) {
+        result.isTruncated = true;
+        break;
+      }
+      const sosHeaderLen = (bytes[offset] << 8) | bytes[offset + 1];
+      if (sosHeaderLen < 2 || offset + sosHeaderLen > bytes.length) {
+        result.isTruncated = true;
+        break;
+      }
+      const ecsStart = offset + sosHeaderLen;
+      const scan = advancePastEntropyScan(bytes, ecsStart);
+      if (scan.truncated) {
+        result.isTruncated = true;
+        break;
+      }
+      hasSos = true;
       result.segments.push({
         marker: 0xda,
         name: "SOS (Image Stream)",
         offset: markerStart,
-        length: bytes.length - markerStart,
+        length: scan.nextOffset - markerStart,
         isMetadata: false,
         preservedOnScrub: true,
       });
-      break;
-    }
-    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+      offset = scan.nextOffset;
       continue;
     }
-    if (offset + 2 > bytes.length) break;
+
+    // Standalone restart markers (RST0..RST7)
+    if (marker >= 0xd0 && marker <= 0xd7) {
+      result.segments.push({
+        marker,
+        name: `RST${marker - 0xd0}`,
+        offset: markerStart,
+        length: offset - markerStart,
+        isMetadata: false,
+        preservedOnScrub: true,
+      });
+      continue;
+    }
+
+    // Standalone TEM marker (0x01) - non-allowlisted
+    if (marker === 0x01) {
+      result.hasOtherAppMetadata = true;
+      if (!result.otherAppLabels.includes("TEM"))
+        result.otherAppLabels.push("TEM");
+      result.segments.push({
+        marker,
+        name: "TEM (Non-Allowlisted)",
+        offset: markerStart,
+        length: offset - markerStart,
+        isMetadata: true,
+        preservedOnScrub: false,
+      });
+      continue;
+    }
+
+    if (offset + 2 > bytes.length) {
+      result.isTruncated = true;
+      break;
+    }
     const segLen = (bytes[offset] << 8) | bytes[offset + 1];
-    if (segLen < 2 || offset + segLen > bytes.length) break;
+    if (segLen < 2 || offset + segLen > bytes.length) {
+      result.isTruncated = true;
+      break;
+    }
 
     const dataStart = offset + 2;
     const dataLen = segLen - 2;
+    const segEnd = offset + segLen;
     let segName = `0xFF${marker.toString(16).toUpperCase().padStart(2, "0")}`;
-    let isMetadata = false;
-    let preservedOnScrub = true;
+    let isMetadata = true;
+    let preservedOnScrub = false;
 
     if (marker === 0xe0) {
-      segName = "APP0 (JFIF)";
+      if (isJfifApp0Payload(bytes, dataStart, dataLen)) {
+        segName = "APP0 (JFIF)";
+        isMetadata = false;
+        preservedOnScrub = true;
+      } else {
+        segName = "APP0 (Non-JFIF Metadata)";
+        result.hasOtherAppMetadata = true;
+        if (!result.otherAppLabels.includes("APP0"))
+          result.otherAppLabels.push("APP0");
+      }
     } else if (marker === 0xe1) {
-      isMetadata = true;
-      preservedOnScrub = false;
       if (dataLen >= 6 && matchBytes(bytes, dataStart, EXIF_HEADER_MAGIC)) {
-        segName = "APP1 (EXIF)";
-        result.hasExif = true;
-        if (!result.tiffBytes) {
-          result.tiffBytes = bytes.subarray(dataStart + 6, dataStart + dataLen);
+        const tiffSlice = bytes.subarray(dataStart + 6, dataStart + dataLen);
+        const orientOnly = parseOrientationOnlyExifTiff(tiffSlice);
+        if (orientOnly !== null) {
+          segName = "APP1 (Orientation Only)";
+          isMetadata = false;
+          preservedOnScrub = true;
+          if (result.orientationOnlyValue === null) {
+            result.orientationOnlyValue = orientOnly;
+          }
+        } else {
+          segName = "APP1 (EXIF)";
+          result.hasExif = true;
+          if (!result.tiffBytes) {
+            result.tiffBytes = tiffSlice;
+          }
         }
       } else if (
         (dataLen >= XMP_APP1_MAGIC.length &&
@@ -784,19 +1107,13 @@ function parseJpegStructure(bytes: Uint8Array): ContainerParseResult {
       } else {
         segName = "APP2 (Non-ICC Metadata)";
         result.hasNonIccApp2 = true;
-        isMetadata = true;
-        preservedOnScrub = false;
       }
     } else if (marker === 0xec) {
       segName = "APP12 (Picture Info)";
       result.hasApp12 = true;
-      isMetadata = true;
-      preservedOnScrub = false;
     } else if (marker === 0xed) {
       segName = "APP13 (IPTC)";
       result.hasIptc = true;
-      isMetadata = true;
-      preservedOnScrub = false;
     } else if (marker === 0xee) {
       if (isAdobeColorApp14Payload(bytes, dataStart, dataLen)) {
         segName = "APP14 (Adobe Color)";
@@ -805,42 +1122,60 @@ function parseJpegStructure(bytes: Uint8Array): ContainerParseResult {
       } else {
         segName = "APP14 (Non-Color Metadata)";
         result.hasNonColorApp14 = true;
-        isMetadata = true;
-        preservedOnScrub = false;
       }
     } else if (marker === 0xfe) {
       segName = "COM (Comment)";
       result.hasCom = true;
-      isMetadata = true;
-      preservedOnScrub = false;
       const comTxt = readUtf8(bytes, dataStart, dataLen);
       if (comTxt) result.comments.push(comTxt);
-    } else if (
-      (marker >= 0xc0 && marker <= 0xc3) ||
-      (marker >= 0xc5 && marker <= 0xc7) ||
-      (marker >= 0xc9 && marker <= 0xcb) ||
-      (marker >= 0xcd && marker <= 0xcf)
-    ) {
+    } else if (isSofMarker(marker)) {
       segName = `SOF${marker - 0xc0}`;
+      isMetadata = false;
+      preservedOnScrub = true;
       if (dataLen >= 5 && !result.width) {
         result.height = (bytes[dataStart + 1] << 8) | bytes[dataStart + 2];
         result.width = (bytes[dataStart + 3] << 8) | bytes[dataStart + 4];
       }
     } else if (marker === 0xdb) {
       segName = "DQT (Quantization)";
+      isMetadata = false;
+      preservedOnScrub = true;
     } else if (marker === 0xc4) {
       segName = "DHT (Huffman)";
+      isMetadata = false;
+      preservedOnScrub = true;
+    } else if (marker === 0xdd) {
+      segName = "DRI (Restart Interval)";
+      isMetadata = false;
+      preservedOnScrub = true;
+    } else if (marker === 0xcc) {
+      segName = "DAC (Arithmetic Coding)";
+      isMetadata = false;
+      preservedOnScrub = true;
+    } else {
+      // Explicit allowlist: ALL other APPn (including APP6 GoPro GPS5 & APP11 C2PA/JUMBF) and unknown markers are treated as metadata and stripped
+      const info = describeNonAllowlistedMarker(marker);
+      segName = info.segName;
+      result.hasOtherAppMetadata = true;
+      if (!result.otherAppLabels.includes(info.shortLabel)) {
+        result.otherAppLabels.push(info.shortLabel);
+      }
     }
 
     result.segments.push({
       marker,
       name: segName,
       offset: markerStart,
-      length: offset + segLen - markerStart,
+      length: segEnd - markerStart,
       isMetadata,
       preservedOnScrub,
     });
-    offset += segLen;
+    offset = segEnd;
+  }
+
+  result.hasValidStructure = !result.isTruncated && hasSos && hasEoi;
+  if (!result.hasValidStructure) {
+    result.isTruncated = true;
   }
   return result;
 }
@@ -1011,45 +1346,393 @@ function parseWebpStructure(bytes: Uint8Array): ContainerParseResult {
   return result;
 }
 
-function parseHeicStructure(bytes: Uint8Array): ContainerParseResult {
-  const result = emptyContainer();
-  for (let i = 4; i + 16 < Math.min(bytes.length, 65536); i++) {
+interface IsoBoxHeader {
+  type: string;
+  start: number;
+  headerSize: number;
+  end: number;
+}
+
+function readIsoBoxHeader(
+  bytes: Uint8Array,
+  offset: number,
+  limit: number,
+): IsoBoxHeader | null {
+  if (offset < 0 || offset + 8 > limit) return null;
+  const size32 = u32(bytes, offset, false);
+  const type = readFourCc(bytes, offset + 4);
+  let headerSize = 8;
+  let boxSize = size32;
+
+  if (size32 === 1) {
+    if (offset + 16 > limit) return null;
+    boxSize = u64BE(bytes, offset + 8);
+    headerSize = 16;
+  } else if (size32 === 0) {
+    boxSize = limit - offset;
+  }
+
+  if (boxSize < headerSize || offset + boxSize > limit) return null;
+  return {
+    type,
+    start: offset,
+    headerSize,
+    end: offset + boxSize,
+  };
+}
+
+interface IlocItemLocation {
+  constructionMethod: number;
+  extents: Array<{ offset: number; length: number }>;
+}
+
+/**
+ * Extracts TIFF bytes from an ISO/IEC 23008-12 Exif item data block.
+ * Per ISO 23008-12 Section A.2.1, an Exif item begins with a 4-byte big-endian
+ * exif_tiff_header_offset pointing directly to II*\0 or MM\0* (with or without
+ * a JPEG "Exif\0\0" prefix or optional padding).
+ */
+function extractIsobmffExifTiff(itemBytes: Uint8Array): Uint8Array | null {
+  if (itemBytes.length >= 12) {
+    const tiffHeaderOffset = u32(itemBytes, 0, false);
+    const tiffStart = 4 + tiffHeaderOffset;
     if (
-      bytes[i] === 0x69 &&
-      bytes[i + 1] === 0x73 &&
-      bytes[i + 2] === 0x70 &&
-      bytes[i + 3] === 0x65
+      tiffStart >= 4 &&
+      tiffStart + 8 <= itemBytes.length &&
+      isTiffHeaderAt(itemBytes, tiffStart)
     ) {
-      const w = u32(bytes, i + 8, false);
-      const h = u32(bytes, i + 12, false);
-      if (w > 0 && w < 30000 && h > 0 && h < 30000) {
-        result.width = w;
-        result.height = h;
+      return itemBytes.subarray(tiffStart);
+    }
+  }
+  // Secondary tolerance for raw TIFF or Exif\0\0 without 4-byte offset
+  if (
+    itemBytes.length >= 14 &&
+    matchBytes(itemBytes, 0, EXIF_HEADER_MAGIC) &&
+    isTiffHeaderAt(itemBytes, 6)
+  ) {
+    return itemBytes.subarray(6);
+  }
+  if (itemBytes.length >= 8 && isTiffHeaderAt(itemBytes, 0)) {
+    return itemBytes;
+  }
+  return null;
+}
+
+function parseHeicStructure(
+  bytes: Uint8Array,
+  format: "HEIC" | "AVIF" = "HEIC",
+): ContainerParseResult {
+  const result = emptyContainer();
+  const labelPrefix = format === "AVIF" ? "AVIF" : "HEIC";
+
+  const exifItemIds = new Set<number>();
+  const itemLocations = new Map<number, IlocItemLocation>();
+  let idatDataStart: number | null = null;
+  let idatDataEnd = 0;
+
+  // Walk top-level ISOBMFF boxes to parse meta -> iinf, iloc, idat, iprp/ipco/ispe
+  let topOffset = 0;
+  while (topOffset + 8 <= bytes.length) {
+    const box = readIsoBoxHeader(bytes, topOffset, bytes.length);
+    if (!box) break;
+
+    if (box.type === "meta") {
+      // meta is a FullBox (4 bytes version + flags before child boxes)
+      let childOff = box.start + box.headerSize + 4;
+      while (childOff + 8 <= box.end) {
+        const child = readIsoBoxHeader(bytes, childOff, box.end);
+        if (!child) break;
+        const payloadStart = child.start + child.headerSize;
+
+        if (child.type === "idat") {
+          idatDataStart = payloadStart;
+          idatDataEnd = child.end;
+        } else if (child.type === "iinf" && payloadStart + 6 <= child.end) {
+          const iinfVersion = bytes[payloadStart];
+          const entryCount =
+            iinfVersion === 0
+              ? u16(bytes, payloadStart + 4, false)
+              : u32(bytes, payloadStart + 4, false);
+          let infeOff = payloadStart + (iinfVersion === 0 ? 6 : 8);
+          for (let e = 0; e < entryCount && infeOff + 8 <= child.end; e++) {
+            const infe = readIsoBoxHeader(bytes, infeOff, child.end);
+            if (!infe) break;
+            if (infe.type === "infe") {
+              const p = infe.start + infe.headerSize;
+              if (p + 4 <= infe.end) {
+                const ver = bytes[p];
+                if (ver === 2 && p + 12 <= infe.end) {
+                  const itemId = u16(bytes, p + 4, false);
+                  const itemType = readFourCc(bytes, p + 8);
+                  if (itemType === "Exif") {
+                    exifItemIds.add(itemId);
+                  } else if (itemType === "mime") {
+                    const mimeInfo = readAscii(
+                      bytes,
+                      p + 12,
+                      Math.min(128, infe.end - (p + 12)),
+                    );
+                    if (/rdf\+xml|xmp/i.test(mimeInfo)) {
+                      result.hasXmp = true;
+                    }
+                  }
+                } else if (ver === 3 && p + 14 <= infe.end) {
+                  const itemId = u32(bytes, p + 4, false);
+                  const itemType = readFourCc(bytes, p + 10);
+                  if (itemType === "Exif") {
+                    exifItemIds.add(itemId);
+                  } else if (itemType === "mime") {
+                    const mimeInfo = readAscii(
+                      bytes,
+                      p + 14,
+                      Math.min(128, infe.end - (p + 14)),
+                    );
+                    if (/rdf\+xml|xmp/i.test(mimeInfo)) {
+                      result.hasXmp = true;
+                    }
+                  }
+                }
+              }
+            }
+            infeOff = infe.end;
+          }
+        } else if (child.type === "iloc" && payloadStart + 8 <= child.end) {
+          const version = bytes[payloadStart];
+          const offsetSize = (bytes[payloadStart + 4] >> 4) & 0x0f;
+          const lengthSize = bytes[payloadStart + 4] & 0x0f;
+          const baseOffsetSize = (bytes[payloadStart + 5] >> 4) & 0x0f;
+          const indexSize =
+            version === 1 || version === 2 ? bytes[payloadStart + 5] & 0x0f : 0;
+
+          let cursor = payloadStart + 6;
+          let itemCount = 0;
+          if (version < 2) {
+            itemCount = u16(bytes, cursor, false);
+            cursor += 2;
+          } else {
+            itemCount = u32(bytes, cursor, false);
+            cursor += 4;
+          }
+
+          for (let i = 0; i < itemCount && cursor < child.end; i++) {
+            let itemId = 0;
+            if (version < 2) {
+              if (cursor + 2 > child.end) break;
+              itemId = u16(bytes, cursor, false);
+              cursor += 2;
+            } else {
+              if (cursor + 4 > child.end) break;
+              itemId = u32(bytes, cursor, false);
+              cursor += 4;
+            }
+
+            let constructionMethod = 0;
+            if (version === 1 || version === 2) {
+              if (cursor + 2 > child.end) break;
+              constructionMethod = u16(bytes, cursor, false) & 0x000f;
+              cursor += 2;
+            }
+
+            // data_reference_index (2 bytes)
+            if (cursor + 2 + baseOffsetSize + 2 > child.end) break;
+            cursor += 2;
+            const baseOffset = readUintBE(bytes, cursor, baseOffsetSize);
+            cursor += baseOffsetSize;
+            const extentCount = u16(bytes, cursor, false);
+            cursor += 2;
+
+            const extents: Array<{ offset: number; length: number }> = [];
+            for (let x = 0; x < extentCount; x++) {
+              const need = indexSize + offsetSize + lengthSize;
+              if (cursor + need > child.end) break;
+              cursor += indexSize;
+              const extOffset = readUintBE(bytes, cursor, offsetSize);
+              cursor += offsetSize;
+              const extLength = readUintBE(bytes, cursor, lengthSize);
+              cursor += lengthSize;
+              extents.push({
+                offset: baseOffset + extOffset,
+                length: extLength,
+              });
+            }
+
+            itemLocations.set(itemId, { constructionMethod, extents });
+          }
+        } else if (child.type === "iprp") {
+          let iprpOff = payloadStart;
+          while (iprpOff + 8 <= child.end) {
+            const ipco = readIsoBoxHeader(bytes, iprpOff, child.end);
+            if (!ipco) break;
+            if (ipco.type === "ipco") {
+              let propOff = ipco.start + ipco.headerSize;
+              while (propOff + 8 <= ipco.end) {
+                const prop = readIsoBoxHeader(bytes, propOff, ipco.end);
+                if (!prop) break;
+                if (
+                  prop.type === "ispe" &&
+                  prop.start + prop.headerSize + 12 <= prop.end
+                ) {
+                  const p = prop.start + prop.headerSize;
+                  const w = u32(bytes, p + 4, false);
+                  const h = u32(bytes, p + 8, false);
+                  if (w > 0 && w < 30000 && h > 0 && h < 30000) {
+                    if (
+                      result.width === null ||
+                      w * h > result.width * (result.height ?? 0)
+                    ) {
+                      result.width = w;
+                      result.height = h;
+                    }
+                  }
+                } else if (prop.type === "colr") {
+                  const p = prop.start + prop.headerSize;
+                  const colrType = readFourCc(bytes, p);
+                  if (colrType === "rICC" || colrType === "prof") {
+                    result.hasIccProfile = true;
+                  }
+                }
+                propOff = prop.end;
+              }
+            }
+            iprpOff = ipco.end;
+          }
+        }
+
+        childOff = child.end;
+      }
+    }
+
+    topOffset = box.end;
+  }
+
+  // Extract Exif item located via iinf + iloc (ISO/IEC 23008-12)
+  for (const itemId of exifItemIds) {
+    const loc = itemLocations.get(itemId);
+    if (!loc || loc.extents.length === 0) continue;
+
+    const chunks: Uint8Array[] = [];
+    let firstOffset = 0;
+    let totalLen = 0;
+    let validExtents = true;
+
+    for (let idx = 0; idx < loc.extents.length; idx++) {
+      const ext = loc.extents[idx];
+      let absOffset = ext.offset;
+      if (loc.constructionMethod === 1) {
+        if (idatDataStart === null) {
+          validExtents = false;
+          break;
+        }
+        absOffset = idatDataStart + ext.offset;
+        if (absOffset < idatDataStart || absOffset + ext.length > idatDataEnd) {
+          validExtents = false;
+          break;
+        }
+      } else if (loc.constructionMethod !== 0) {
+        validExtents = false;
         break;
+      }
+
+      if (absOffset < 0 || absOffset + ext.length > bytes.length) {
+        validExtents = false;
+        break;
+      }
+      if (idx === 0) firstOffset = absOffset;
+      chunks.push(bytes.subarray(absOffset, absOffset + ext.length));
+      totalLen += ext.length;
+    }
+
+    if (!validExtents || totalLen < 8) continue;
+
+    let itemBytes: Uint8Array;
+    if (chunks.length === 1) {
+      itemBytes = chunks[0];
+    } else {
+      itemBytes = new Uint8Array(totalLen);
+      let pos = 0;
+      for (const c of chunks) {
+        itemBytes.set(c, pos);
+        pos += c.length;
+      }
+    }
+
+    const tiff = extractIsobmffExifTiff(itemBytes);
+    if (tiff) {
+      result.hasExif = true;
+      result.tiffBytes = tiff;
+      result.segments.push({
+        marker: 0,
+        name: `${labelPrefix} EXIF`,
+        offset: firstOffset,
+        length: itemBytes.length,
+        isMetadata: true,
+        preservedOnScrub: false,
+      });
+      break;
+    }
+  }
+
+  // Fallback width/height scan if ispe wasn't inside a standard top-level meta/iprp/ipco
+  if (!result.width) {
+    for (let i = 4; i + 16 < Math.min(bytes.length, 65536); i++) {
+      if (
+        bytes[i] === 0x69 &&
+        bytes[i + 1] === 0x73 &&
+        bytes[i + 2] === 0x70 &&
+        bytes[i + 3] === 0x65
+      ) {
+        const w = u32(bytes, i + 8, false);
+        const h = u32(bytes, i + 12, false);
+        if (w > 0 && w < 30000 && h > 0 && h < 30000) {
+          result.width = w;
+          result.height = h;
+          break;
+        }
       }
     }
   }
-  const limit = Math.min(bytes.length - 14, 1024 * 512);
-  for (let j = 0; j < limit; j++) {
-    if (matchBytes(bytes, j, EXIF_HEADER_MAGIC)) {
-      const t = j + 6;
-      if (
-        (bytes[t] === 0x49 &&
-          bytes[t + 1] === 0x49 &&
-          bytes[t + 2] === 0x2a &&
-          bytes[t + 3] === 0x00) ||
-        (bytes[t] === 0x4d &&
-          bytes[t + 1] === 0x4d &&
-          bytes[t + 2] === 0x00 &&
-          bytes[t + 3] === 0x2a)
-      ) {
+
+  // Fallback EXIF scan for simplified containers without full iinf/iloc tables
+  if (!result.tiffBytes) {
+    const limit = Math.min(bytes.length - 12, 1024 * 512);
+    for (let j = 0; j < limit; j++) {
+      if (matchBytes(bytes, j, EXIF_HEADER_MAGIC)) {
+        const t = j + 6;
+        if (isTiffHeaderAt(bytes, t)) {
+          result.hasExif = true;
+          result.tiffBytes = bytes.subarray(
+            t,
+            Math.min(bytes.length, t + 65536),
+          );
+          result.segments.push({
+            marker: 0,
+            name: `${labelPrefix} EXIF`,
+            offset: j,
+            length: result.tiffBytes.length + 6,
+            isMetadata: true,
+            preservedOnScrub: false,
+          });
+          break;
+        }
+      }
+    }
+  }
+
+  // Secondary fallback: direct TIFF header preceded by a 4-byte ISO 23008-12 offset (without Exif\0\0)
+  if (!result.tiffBytes) {
+    const limit = Math.min(bytes.length - 8, 1024 * 512);
+    for (let j = 4; j < limit; j++) {
+      if (!isTiffHeaderAt(bytes, j)) continue;
+      const candidate = bytes.subarray(j, Math.min(bytes.length, j + 65536));
+      const parsed = parseTiffBlock(candidate);
+      if (parsed && parsed.rawTags.length > 0) {
         result.hasExif = true;
-        result.tiffBytes = bytes.subarray(t, Math.min(bytes.length, t + 65536));
+        result.tiffBytes = candidate;
         result.segments.push({
           marker: 0,
-          name: "HEIC EXIF",
+          name: `${labelPrefix} EXIF`,
           offset: j,
-          length: result.tiffBytes.length + 6,
+          length: candidate.length,
           isMetadata: true,
           preservedOnScrub: false,
         });
@@ -1057,6 +1740,7 @@ function parseHeicStructure(bytes: Uint8Array): ContainerParseResult {
       }
     }
   }
+
   return result;
 }
 
@@ -1077,7 +1761,7 @@ export function parseImageMetadata(
   else if (format === "PNG") container = parsePngStructure(bytes);
   else if (format === "WebP") container = parseWebpStructure(bytes);
   else if (format === "HEIC" || format === "AVIF")
-    container = parseHeicStructure(bytes);
+    container = parseHeicStructure(bytes, format);
 
   const tiffParsed = container.tiffBytes
     ? parseTiffBlock(container.tiffBytes)
@@ -1127,7 +1811,9 @@ export function parseImageMetadata(
   const dimensions = width && height ? `${width} x ${height} px` : "";
 
   const orientCode =
-    typeof ifd0.Orientation === "number" ? ifd0.Orientation : 0;
+    typeof ifd0.Orientation === "number"
+      ? ifd0.Orientation
+      : (container.orientationOnlyValue ?? 0);
   const orientation = orientCode
     ? EXIF_ORIENTATION[orientCode] || String(orientCode)
     : "";
@@ -1186,6 +1872,10 @@ export function parseImageMetadata(
   const hasExif = Boolean(
     container.hasExif || (tiffParsed && tiffParsed.rawTags.length > 0),
   );
+  const hasOrientationOnlyExif = Boolean(
+    !hasExif && container.orientationOnlyValue !== null,
+  );
+
   const metadataKinds: string[] = [];
   if (gps) metadataKinds.push("GPS");
   if (hasExif) metadataKinds.push("EXIF");
@@ -1194,7 +1884,11 @@ export function parseImageMetadata(
   if (container.hasNonIccApp2) metadataKinds.push("APP2 (Non-ICC)");
   if (container.hasApp12) metadataKinds.push("APP12");
   if (container.hasNonColorApp14) metadataKinds.push("APP14 (Non-Color)");
+  for (const label of container.otherAppLabels) {
+    metadataKinds.push(label);
+  }
   if (container.hasCom) metadataKinds.push("JPEG Comment");
+  if (container.hasTrailingData) metadataKinds.push("Trailing Data");
   if (container.textChunks.length > 0 && !container.hasXmp)
     metadataKinds.push("PNG Text");
 
@@ -1206,7 +1900,9 @@ export function parseImageMetadata(
     container.hasApp12 ||
     container.hasNonColorApp14 ||
     container.hasNonIccApp2 ||
+    container.hasOtherAppMetadata ||
     container.hasCom ||
+    container.hasTrailingData ||
     gps,
   );
 
@@ -1227,12 +1923,18 @@ export function parseImageMetadata(
     privacyRisk,
     hasGps: Boolean(gps),
     hasExif,
+    hasOrientationOnlyExif,
     hasXmp: Boolean(container.hasXmp),
     hasIptc: Boolean(container.hasIptc),
     hasApp12: Boolean(container.hasApp12),
     hasNonColorApp14: Boolean(container.hasNonColorApp14),
     hasNonIccApp2: Boolean(container.hasNonIccApp2),
+    hasOtherAppMetadata: Boolean(container.hasOtherAppMetadata),
     hasCom: Boolean(container.hasCom),
+    hasTrailingData: Boolean(container.hasTrailingData),
+    trailingByteCount: container.trailingByteCount,
+    isTruncated: Boolean(container.isTruncated),
+    hasValidStructure: Boolean(container.hasValidStructure),
     hasIccProfile: Boolean(container.hasIccProfile),
     hasAnyMetadata,
     metadataKinds,
@@ -1244,11 +1946,15 @@ export function parseImageMetadata(
 }
 
 /**
- * Losslessly strips EXIF/XMP (APP1), non-ICC APP2 (optional ICC strip), APP12,
- * IPTC (APP13), non-color APP14, and COM (0xFE) segments from JPEG bytes while
- * preserving APP0 (JFIF), APP2 ICC_PROFILE (sRGB/Display P3 by default), Adobe
- * APP14 color transform, SOF, DQT, DHT, and the entire SOS entropy-coded pixel
- * payload byte-for-byte with zero re-encoding.
+ * Losslessly scrubs a JPEG using an explicit marker ALLOWLIST:
+ * - Preserves ONLY: SOI, SOF*, DHT, DQT, DRI, DAC, RST*, SOS..EOI scans,
+ *   APP0 (JFIF), APP2 (ICC_PROFILE when preserveIccProfile !== false),
+ *   APP14 (12-byte Adobe color transform), and an optional minimal 1-tag
+ *   Orientation-only APP1 when the original photo has EXIF Orientation 2..8.
+ * - Strips EVERY other APPn marker (0xE1..0xEF including GoPro APP6 & C2PA APP11),
+ *   COM (0xFE) even between progressive scans, and all trailing data after EOI
+ *   (such as Motion Photo video payloads).
+ * - Throws an Error if the JPEG is truncated or missing valid SOS / EOI markers.
  */
 export function scrubJpegLossless(
   inputBytes: Uint8Array | ArrayBuffer,
@@ -1257,63 +1963,149 @@ export function scrubJpegLossless(
   const bytes =
     inputBytes instanceof Uint8Array ? inputBytes : new Uint8Array(inputBytes);
   if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) {
-    throw new Error("Not a valid JPEG file.");
+    throw new Error("Invalid or truncated JPEG image: missing SOI marker.");
   }
 
   const preserveIccProfile = options?.preserveIccProfile !== false;
+  const preserveOrientation = options?.preserveOrientation !== false;
   const keptChunks: Uint8Array[] = [bytes.subarray(0, 2)]; // SOI
   const removedSegments: ScrubSegmentRecord[] = [];
   const preservedSegments: ScrubSegmentRecord[] = [];
   let preservedIcc = false;
+  let detectedOrientation: number | null = null;
+  let alreadyKeptOrientationApp1 = false;
+  let hasSos = false;
+  let hasEoi = false;
   let offset = 2;
 
   while (offset < bytes.length) {
     if (bytes[offset] !== 0xff) {
-      keptChunks.push(bytes.subarray(offset));
-      break;
+      throw new Error(
+        "Invalid or truncated JPEG image: unexpected data before EOI.",
+      );
     }
     const markerStart = offset;
     while (offset < bytes.length && bytes[offset] === 0xff) offset++;
-    if (offset >= bytes.length) break;
+    if (offset >= bytes.length) {
+      throw new Error("Invalid or truncated JPEG image: truncated marker.");
+    }
     const marker = bytes[offset++];
 
-    if (marker === 0xda) {
-      // SOS: copy header + entire entropy-coded image stream + EOI byte-for-byte intact
-      keptChunks.push(bytes.subarray(markerStart));
-      break;
-    }
     if (marker === 0xd9) {
+      hasEoi = true;
       keptChunks.push(bytes.subarray(markerStart, offset));
+      if (offset < bytes.length) {
+        removedSegments.push({
+          marker: 0,
+          label: "Trailing Data After EOI",
+          bytes: bytes.length - offset,
+        });
+      }
       break;
     }
-    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+
+    if (marker === 0xda) {
+      if (offset + 2 > bytes.length) {
+        throw new Error(
+          "Invalid or truncated JPEG image: truncated SOS header.",
+        );
+      }
+      const sosHeaderLen = (bytes[offset] << 8) | bytes[offset + 1];
+      if (sosHeaderLen < 2 || offset + sosHeaderLen > bytes.length) {
+        throw new Error(
+          "Invalid or truncated JPEG image: SOS header length exceeds file bounds.",
+        );
+      }
+      const ecsStart = offset + sosHeaderLen;
+      const scan = advancePastEntropyScan(bytes, ecsStart);
+      if (scan.truncated) {
+        throw new Error(
+          "Invalid or truncated JPEG image: truncated scan data before EOI.",
+        );
+      }
+      hasSos = true;
+      keptChunks.push(bytes.subarray(markerStart, scan.nextOffset));
+      offset = scan.nextOffset;
+      continue;
+    }
+
+    // Standalone restart markers (RST0..RST7) are allowlisted
+    if (marker >= 0xd0 && marker <= 0xd7) {
       keptChunks.push(bytes.subarray(markerStart, offset));
       continue;
     }
+
+    // Standalone TEM marker (0x01) is stripped
+    if (marker === 0x01) {
+      removedSegments.push({
+        marker,
+        label: "TEM (Non-Allowlisted)",
+        bytes: offset - markerStart,
+      });
+      continue;
+    }
+
     if (offset + 2 > bytes.length) {
-      keptChunks.push(bytes.subarray(markerStart));
-      break;
+      throw new Error(
+        "Invalid or truncated JPEG image: truncated segment length.",
+      );
     }
 
     const segLen = (bytes[offset] << 8) | bytes[offset + 1];
     if (segLen < 2 || offset + segLen > bytes.length) {
-      keptChunks.push(bytes.subarray(markerStart));
-      break;
+      throw new Error(
+        "Invalid or truncated JPEG image: segment length exceeds file bounds.",
+      );
     }
+
     const dataStart = offset + 2;
     const dataLen = segLen - 2;
     const segEnd = offset + segLen;
     const segTotalLen = segEnd - markerStart;
 
-    let shouldStrip = false;
+    let shouldKeep = false;
     let stripLabel = "";
     let preserveLabel = "";
 
-    if (marker === 0xe1) {
-      shouldStrip = true;
-      stripLabel = "APP1 (Metadata)";
+    if (
+      isSofMarker(marker) ||
+      marker === 0xc4 || // DHT
+      marker === 0xcc || // DAC
+      marker === 0xdb || // DQT
+      marker === 0xdd // DRI
+    ) {
+      shouldKeep = true;
+    } else if (marker === 0xe0) {
+      if (isJfifApp0Payload(bytes, dataStart, dataLen)) {
+        shouldKeep = true;
+      } else {
+        stripLabel = "APP0 (Non-JFIF Metadata)";
+      }
+    } else if (marker === 0xe1) {
       if (dataLen >= 6 && matchBytes(bytes, dataStart, EXIF_HEADER_MAGIC)) {
-        stripLabel = "APP1 (EXIF)";
+        const tiffSlice = bytes.subarray(dataStart + 6, dataStart + dataLen);
+        const orientOnly = parseOrientationOnlyExifTiff(tiffSlice);
+        if (orientOnly !== null) {
+          if (detectedOrientation === null) {
+            detectedOrientation = orientOnly;
+          }
+          if (preserveOrientation && !alreadyKeptOrientationApp1) {
+            shouldKeep = true;
+            alreadyKeptOrientationApp1 = true;
+            preserveLabel = "APP1 (Orientation Only)";
+          } else {
+            stripLabel = "APP1 (Orientation Only)";
+          }
+        } else {
+          if (detectedOrientation === null) {
+            const parsedTiff = parseTiffBlock(tiffSlice);
+            const o = parsedTiff?.ifd0.Orientation;
+            if (typeof o === "number" && o >= 2 && o <= 8) {
+              detectedOrientation = o;
+            }
+          }
+          stripLabel = "APP1 (EXIF)";
+        }
       } else if (
         (dataLen >= XMP_APP1_MAGIC.length &&
           matchBytes(bytes, dataStart, XMP_APP1_MAGIC)) ||
@@ -1321,43 +2113,40 @@ export function scrubJpegLossless(
           matchBytes(bytes, dataStart, XMP_EXT_APP1_MAGIC))
       ) {
         stripLabel = "APP1 (XMP)";
+      } else {
+        stripLabel = "APP1 (Metadata)";
       }
     } else if (marker === 0xe2) {
       if (isIccApp2Payload(bytes, dataStart, dataLen)) {
         if (preserveIccProfile) {
-          shouldStrip = false;
+          shouldKeep = true;
           preservedIcc = true;
           preserveLabel = "APP2 (ICC Color Profile)";
         } else {
-          shouldStrip = true;
           stripLabel = "APP2 (ICC Color Profile)";
         }
       } else {
-        shouldStrip = true;
         stripLabel = "APP2 (Non-ICC Metadata)";
       }
     } else if (marker === 0xec) {
-      shouldStrip = true;
       stripLabel = "APP12 (Picture Info)";
     } else if (marker === 0xed) {
-      shouldStrip = true;
       stripLabel = "APP13 (IPTC)";
     } else if (marker === 0xee) {
       if (isAdobeColorApp14Payload(bytes, dataStart, dataLen)) {
-        shouldStrip = false;
+        shouldKeep = true;
         preserveLabel = "APP14 (Adobe Color)";
       } else {
-        shouldStrip = true;
         stripLabel = "APP14 (Non-Color Metadata)";
       }
     } else if (marker === 0xfe) {
-      shouldStrip = true;
       stripLabel = "COM (Comment)";
+    } else {
+      // Explicit allowlist: strip every other APPn (e.g., GoPro APP6, C2PA APP11) & unknown segment
+      stripLabel = describeNonAllowlistedMarker(marker).segName;
     }
 
-    if (shouldStrip) {
-      removedSegments.push({ marker, label: stripLabel, bytes: segTotalLen });
-    } else {
+    if (shouldKeep) {
       keptChunks.push(bytes.subarray(markerStart, segEnd));
       if (preserveLabel) {
         preservedSegments.push({
@@ -1366,9 +2155,49 @@ export function scrubJpegLossless(
           bytes: segTotalLen,
         });
       }
+    } else {
+      removedSegments.push({ marker, label: stripLabel, bytes: segTotalLen });
     }
 
     offset = segEnd;
+  }
+
+  if (!hasSos) {
+    throw new Error(
+      "Invalid or truncated JPEG image: missing SOS (Start of Scan) marker.",
+    );
+  }
+  if (!hasEoi) {
+    throw new Error(
+      "Invalid or truncated JPEG image: missing EOI (End of Image) marker.",
+    );
+  }
+
+  let preservedOrientation: number | null = null;
+  if (
+    preserveOrientation &&
+    detectedOrientation !== null &&
+    detectedOrientation >= 2 &&
+    detectedOrientation <= 8
+  ) {
+    preservedOrientation = detectedOrientation;
+    if (!alreadyKeptOrientationApp1) {
+      const orientApp1 = buildMinimalOrientationApp1(detectedOrientation);
+      // Insert right after APP0 (JFIF) if present as first segment, otherwise right after SOI
+      const insertIndex =
+        keptChunks.length > 1 &&
+        keptChunks[1].length >= 2 &&
+        keptChunks[1][0] === 0xff &&
+        keptChunks[1][1] === 0xe0
+          ? 2
+          : 1;
+      keptChunks.splice(insertIndex, 0, orientApp1);
+      preservedSegments.push({
+        marker: 0xe1,
+        label: "APP1 (Orientation Only)",
+        bytes: orientApp1.length,
+      });
+    }
   }
 
   let totalLen = 0;
@@ -1382,6 +2211,8 @@ export function scrubJpegLossless(
 
   const verification = parseImageMetadata(cleanBytes, "clean.jpg");
   const verifiedClean =
+    verification.hasValidStructure &&
+    !verification.isTruncated &&
     verification.exifTagCount === 0 &&
     !verification.hasExif &&
     !verification.hasGps &&
@@ -1390,16 +2221,20 @@ export function scrubJpegLossless(
     !verification.hasApp12 &&
     !verification.hasNonColorApp14 &&
     !verification.hasNonIccApp2 &&
-    !verification.hasCom;
+    !verification.hasOtherAppMetadata &&
+    !verification.hasCom &&
+    !verification.hasTrailingData &&
+    !verification.hasAnyMetadata;
 
   return {
     cleanBytes,
     originalBytes: bytes.length,
     cleanByteLength: cleanBytes.length,
-    bytesRemoved: bytes.length - cleanBytes.length,
+    bytesRemoved: Math.max(0, bytes.length - cleanBytes.length),
     removedSegments,
     preservedSegments,
     preservedIccProfile: preservedIcc,
+    preservedOrientation,
     verifiedClean,
     verification,
   };

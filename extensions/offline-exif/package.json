@@ -17,24 +17,27 @@
     {
       "name": "inspect-exif",
       "title": "Inspect Photo EXIF & GPS",
+      "subtitle": "Offline EXIF & GPS Stripper",
       "description": "Inspect camera, lens, date, GPS coordinates, and metadata segments in selected Finder photos, and save lossless clean copies offline.",
       "mode": "view"
     },
     {
       "name": "strip-exif",
       "title": "Strip EXIF & GPS Offline",
+      "subtitle": "Offline EXIF & GPS Stripper",
       "description": "Losslessly strip EXIF, GPS, XMP, IPTC, and comments from selected Finder JPEGs into clean copies without modifying originals.",
       "mode": "no-view"
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.93.0"
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^1.0.11",
-    "@types/node": "22.13.10",
-    "@types/react": "19.0.10",
-    "eslint": "^8.57.0",
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.5",
     "prettier": "^3.5.3",
     "typescript": "^5.8.2"
   },
@@ -43,7 +46,6 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "typecheck": "tsc --noEmit",
-    "test": "node --test tests/exif.test.mjs"
+    "typecheck": "tsc --noEmit"
   }
 }

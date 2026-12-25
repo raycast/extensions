@@ -166,6 +166,11 @@ export function scrubPhotoFile(
   }
 
   const result = scrubJpegLossless(bytes, options);
+  if (!result.verifiedClean) {
+    throw new Error(
+      "Post-scrub verification failed: metadata remained in clean output.",
+    );
+  }
   const outputPath = writeCleanCopy(filePath, result.cleanBytes);
   return {
     status: "cleaned",

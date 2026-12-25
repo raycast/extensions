@@ -4,6 +4,7 @@ import {
   showHUD,
   showToast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { scrubPhotoFile } from "./lib/files";
 
 export default async function StripExifCommand() {
@@ -11,11 +12,9 @@ export default async function StripExifCommand() {
   try {
     const items = await getSelectedFinderItems();
     selectedPaths = items.map((item) => item.path);
-  } catch {
-    await showToast({
-      style: Toast.Style.Failure,
+  } catch (error) {
+    await showFailureToast(error, {
       title: "Could not read Finder selection",
-      message: "Select one or more JPEG photos in Finder and run again.",
     });
     return;
   }
