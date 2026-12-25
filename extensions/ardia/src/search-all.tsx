@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, List, closeMainWindow } from "@raycast/api";
 import { ErrorView } from "./error-view";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
@@ -56,6 +56,7 @@ export default function Command() {
                     act("Activate tab", async () => {
                       await call("windows.focus", { window: t.window });
                       await ardia(["tabs", "activate", t.id]);
+                      await closeMainWindow();
                     })
                   }
                 />
