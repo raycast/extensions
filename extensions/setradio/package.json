@@ -1,0 +1,128 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "setradio",
+  "title": "SetRadio",
+  "description": "DJ sets from YouTube's Up Next, audio only, always cached. Control it from Raycast.",
+  "icon": "extension-icon.png",
+  "author": "pascalwhoop",
+  "categories": [
+    "Media"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "setradio",
+      "title": "SetRadio",
+      "subtitle": "Now Playing",
+      "description": "What's playing, what's next and what just played. Skip, love, steer and curate the queue.",
+      "mode": "view"
+    },
+    {
+      "name": "search-sets",
+      "title": "Search Sets",
+      "subtitle": "SetRadio",
+      "description": "Search YouTube for DJ sets and play one next, play it now or steer the station with it.",
+      "mode": "view"
+    },
+    {
+      "name": "toggle",
+      "title": "Toggle Play/Pause",
+      "subtitle": "SetRadio",
+      "description": "Play or pause the current set.",
+      "mode": "no-view"
+    },
+    {
+      "name": "skip",
+      "title": "Skip",
+      "subtitle": "SetRadio",
+      "description": "Skip to the next set, no penalty.",
+      "mode": "no-view"
+    },
+    {
+      "name": "love",
+      "title": "Love Current Set",
+      "subtitle": "SetRadio",
+      "description": "Make the current set a strong seed. Its best match plays soon.",
+      "mode": "no-view"
+    },
+    {
+      "name": "not-for-me",
+      "title": "Not for Me",
+      "subtitle": "SetRadio",
+      "description": "Ban the current set and skip it. It never plays or seeds again.",
+      "mode": "no-view"
+    },
+    {
+      "name": "jump-forward",
+      "title": "Jump Forward 5 Minutes",
+      "subtitle": "SetRadio",
+      "description": "Seek 5 minutes ahead in the current set.",
+      "mode": "no-view"
+    },
+    {
+      "name": "jump-back",
+      "title": "Jump Back 5 Minutes",
+      "subtitle": "SetRadio",
+      "description": "Seek 5 minutes back in the current set.",
+      "mode": "no-view"
+    },
+    {
+      "name": "play-copied-next",
+      "title": "Play Copied Link Next",
+      "subtitle": "SetRadio",
+      "description": "Download the YouTube set in your clipboard and play it after the current one.",
+      "mode": "no-view"
+    },
+    {
+      "name": "steer-copied",
+      "title": "Steer from Copied Link",
+      "subtitle": "SetRadio",
+      "description": "Steer the station with the YouTube set or playlist in your clipboard.",
+      "mode": "no-view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "now-playing",
+      "title": "SetRadio Now Playing",
+      "description": "The set that's playing, with progress, play/pause and skip.",
+      "interval": "1m"
+    },
+    {
+      "name": "up-next",
+      "title": "SetRadio Queue",
+      "description": "The next sets in the queue and how many hours are cached.",
+      "interval": "5m"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "cliPath",
+      "title": "setradio CLI Path",
+      "description": "Absolute path to the setradio CLI. Leave empty to use /opt/homebrew/bin, /usr/local/bin or ~/.local/bin.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "/opt/homebrew/bin/setradio"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.0",
+    "prettier": "^3.6.0",
+    "typescript": "^5.9.0"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
