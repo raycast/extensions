@@ -26,9 +26,13 @@ async function open({ how, target }: Item) {
 }
 
 export default async function Command() {
-  const { items = [], line, value } = await decide(await selection());
-  if (value) await Clipboard.copy(value);
-  const opened = await Promise.all(items.map(open));
-  const message = opened.includes(false) ? "No app could open it" : line;
-  if (message) await showHUD(message);
+  try {
+    const { items = [], line, value } = await decide(await selection());
+    if (value) await Clipboard.copy(value);
+    const opened = await Promise.all(items.map(open));
+    const message = opened.includes(false) ? "No app could open it" : line;
+    if (message) await showHUD(message);
+  } catch (error) {
+    await showHUD(`Option A stopped: ${error instanceof Error ? error.message : error}`);
+  }
 }

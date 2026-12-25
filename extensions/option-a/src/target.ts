@@ -82,16 +82,17 @@ function fileItem(path?: string): Item | undefined {
   if (ending === "app" && !/^\/(Applications|System)\//.test(path)) return item("reveal");
   // Notes open in Obsidian, not in the text editor.
   if (/^(md|canvas|base)$/.test(ending) && inVault(path)) return item("open", `obsidian://open?path=${encode(path)}`);
-  return item(!ending && isProgram(path) ? "reveal" : "open");
+  return item(!ending && isFile(path, constants.X_OK) ? "reveal" : "open");
 }
 
 function inVault(path: string): boolean {
   return existsSync(join(path, ".obsidian")) || (path !== "/" && inVault(dirname(path)));
 }
 
-function isProgram(path: string) {
+/** False too when the path cannot be read, or is too long to be one. */
+function isFile(path: string, access = constants.F_OK) {
   try {
-    accessSync(path, constants.X_OK);
+    accessSync(path, access);
     return statSync(path).isFile();
   } catch {
     return false;
@@ -102,7 +103,15 @@ function isProgram(path: string) {
 function clean(text: string) {
   // [label](target) keeps only the target.
   const target = text.match(/^\[.*\]\((.*)\)$/s)?.[1] ?? text;
-  return target.replace(/^[\s"'`<([{“‘«]+/, "").replace(/[\s"'`>)\]},.;:!?”’»]+$/, "");
+  let rest = target.replace(/^[\s"'`<([{“‘«]+/, "");
+  const count = (sign: string) => rest.split(sign).length;
+  while (/[\s"'`>)\]},.;:!?”’»]$/.test(rest)) {
+    // A bracket that also opens inside belongs to the text: wiki/Example_(film)
+    const pair = ["()", "[]", "{}"].find((p) => rest.endsWith(p[1]));
+    if (pair && count(pair[0]) >= count(pair[1])) break;
+    rest = rest.slice(0, -1);
+  }
+  return rest;
 }
 
 function existingPath(text: string) {
@@ -119,7 +128,7 @@ function existingPath(text: string) {
   while (words.length > 1) {
     words.pop();
     const path = stripPosition(clean(words.join(" ")));
-    if (extname(path) && statSync(path, { throwIfNoEntry: false })?.isFile()) return path;
+    if (extname(path) && isFile(path)) return path;
   }
 }
 

@@ -14,9 +14,14 @@ export async function answer(text: string): Promise<Answer | undefined> {
   return found && { line: `${text} = ${found.value} ${found.unit} (copied)`, value: found.value };
 }
 
+/** Decimals that show at least three digits of a small number, and never fewer than `least`. */
+function places(value: number, least: number) {
+  return Math.min(Math.max(2 - Math.floor(Math.log10(Math.abs(value))), least), 20);
+}
+
 function short(value: number) {
   const size = Math.abs(value);
-  const digits = size > 0 && size < 1 ? 6 : size < 1000 ? 4 : 2;
+  const digits = size > 0 && size < 1 ? places(value, 6) : size < 1000 ? 4 : 2;
   return (value + 0).toFixed(digits).replace(/\.?0+$/, "");
 }
 
@@ -43,8 +48,8 @@ const SIGNS = [
   ["×", "*"],
   ["·", "*"],
   [" x ", " * "],
-  ["÷", "/"],
-  ["−", "-"],
+  ["÷", " / "],
+  ["−", " - "],
   ["–", "-"],
   ["**", "^"],
   ["% of ", "% * "],
@@ -174,7 +179,7 @@ function convert(amount: number, from: string, wanted?: string) {
   const start = ([names]: typeof source) => (names.startsWith("°c") ? 32 : 0);
   const value = (amount * source[2] + start(source) - start(target)) / target[2];
   // Enough digits to use, few enough to read.
-  const scale = Math.abs(value) < 100 && !degrees ? 1000 : 10;
+  const scale = 10 ** (value && Math.abs(value) < 100 && !degrees ? places(value, 3) : 1);
   const rounded = (Math.sign(value) * Math.round(Math.abs(value) * scale)) / scale;
   return { value: short(rounded), unit: degrees ? source[3] : (wanted ?? source[3]) };
 }
