@@ -12,4 +12,4 @@ Browse the Warframe item database and live world state via [api.warframestat.us]
 
 ## Preferences
 
-No API keys are required. Set your game platform under the extension preferences (default: PC) so world-state and market orders match your account.
+No API keys are required. Set your game platform under the extension preferences (default: PC) so warframe.market orders match your account.

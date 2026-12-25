@@ -65,7 +65,7 @@
       "type": "dropdown",
       "required": false,
       "title": "Platform",
-      "description": "Game platform used for live world-state endpoints and warframe.market orders.",
+      "description": "Game platform used for warframe.market orders.",
       "default": "pc",
       "data": [
         {
