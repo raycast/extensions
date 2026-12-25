@@ -15,7 +15,8 @@
     "mattiacolombomc",
     "mateus_badalotti",
     "tioan",
-    "0xdhrv"
+    "0xdhrv",
+    "iaroslav_naiden"
   ],
   "license": "MIT",
   "description": "Control Home Assistant lights, switches, covers, climate, media players, scenes and scripts, chat with Assist, and show entities in the menu bar.",
@@ -957,6 +958,7 @@
   },
   "scripts": {
     "test:ac": "node --experimental-strip-types --test tests/ac.test.mjs",
+    "test:write-throttle": "node --experimental-strip-types --test tests/write-throttle.test.mjs",
     "dev": "ray develop",
     "build": "ray build -e dist",
     "fix-lint": "ray lint --fix",

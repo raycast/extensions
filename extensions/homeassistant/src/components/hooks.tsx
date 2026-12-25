@@ -2,6 +2,7 @@ import { getHAAreas } from "@components/area/utils";
 import { getHADevices } from "@components/device/utils";
 import { filterHiddenEntities, useEntityOverrides } from "@lib/entity-overrides";
 import { State } from "@lib/haapi";
+import { createWriteThrottle } from "@lib/write-throttle";
 import { useCachedState } from "@raycast/utils";
 import { Connection, entitiesColl, subscribeEntities } from "home-assistant-js-websocket";
 import { useEffect, useRef, useState } from "react";
@@ -73,12 +74,19 @@ async function buildEntityAreaMap(entries: EntityRegistryEntry[]): Promise<Map<s
   return entityAreaMap;
 }
 
+// The entities subscription fires on every state change of any entity. Writing the full snapshot to the
+// cache each time rewrites the whole cache file dozens of times per command launch, so the writes are
+// throttled. The gate is shared by all hook instances of a command.
+const STATES_CACHE_WRITE_INTERVAL_MS = 60_000;
+const canWriteStatesCache = createWriteThrottle(STATES_CACHE_WRITE_INTERVAL_MS);
+
 export function useHAStates(): {
   states?: State[];
   error?: Error;
   isLoading: boolean;
 } {
-  const [states, setStates] = useCachedState<State[]>("states");
+  const [cachedStates, setCachedStates] = useCachedState<State[]>("states");
+  const [liveStates, setLiveStates] = useState<State[] | undefined>(undefined);
   const [error, setError] = useState<Error | undefined>(undefined);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const hawsRef = useRef<Connection | null>(null);
@@ -105,7 +113,10 @@ export function useHAStates(): {
               for (const state of filteredStates) {
                 state.area_name = entityAreaMap.get(state.entity_id);
               }
-              setStates(filteredStates);
+              setLiveStates(filteredStates);
+              if (canWriteStatesCache()) {
+                setCachedStates(filteredStates);
+              }
               setIsLoading(false);
             } else {
               console.log("ignore empty states callback");
@@ -127,7 +138,7 @@ export function useHAStates(): {
     fetchData();
   }, []);
 
-  return { states, error, isLoading };
+  return { states: liveStates ?? cachedStates, error, isLoading };
 }
 
 export function useVisibleHAStates(): {
