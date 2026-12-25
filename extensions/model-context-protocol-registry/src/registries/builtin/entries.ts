@@ -203,6 +203,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.getsphere.xyz/mcp",
   },
   {
+    name: "postey",
+    title: "Postey",
+    description:
+      "Write, schedule and publish posts to X, LinkedIn, Instagram, TikTok, YouTube, Threads, Bluesky, Facebook and Pinterest, with a separate caption for each network. Reply to comments, read post analytics, set up automatic DMs to people who comment on your Instagram and X posts, and sell digital products and bookings from your own Store page (66 tools). Works with the accounts you connect to Postey through each network's own sign-in. Posts start as drafts; publishing and scheduling act on your live accounts, and the server tells the assistant to get your approval first. Official server run by Postey. Hosted Streamable HTTP server at https://mcp.postey.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key to paste. A Postey account is required; connecting an assistant is included in the paid plans and in the 7-day free trial.",
+    icon: "https://raw.githubusercontent.com/posteyai/skills/main/skills/postey/assets/icon.png",
+    homepage: "https://postey.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.postey.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.postey.ai/mcp",
+  },
+  {
     name: "pochi",
     title: "Pochi",
     description:
