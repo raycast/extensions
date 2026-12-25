@@ -1,6 +1,6 @@
-# アイコンの出典
+# Icon attribution
 
-- `assets/pi-favicon.svg` は [Pi 公式サイトのリポジトリ](https://github.com/earendil-works/pi-website/blob/main/src/favicon.svg)の favicon.svg。以下のライセンスが適用されます
+The Pi icon (`assets/pi-favicon.svg`) comes from the [Pi website repository](https://github.com/earendil-works/pi-website/blob/main/src/favicon.svg) and is distributed under the following license.
 
 MIT License
 

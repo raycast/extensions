@@ -1,29 +1,27 @@
 # Agent Monitor for Rex
 
-Raycast からローカルの [Rex](https://www.superlogical.com/rex) で動く Codex、Claude Code、Pi を探し、承認や返答を待つペインに移動できます。個人が開発した非公式の macOS 用拡張です。
+Find local Codex, Claude Code, and Pi agents in [Rex](https://www.superlogical.com/rex) and jump to the pane that needs your approval or reply. This is an unofficial Raycast extension for macOS.
 
-## 利用前の準備
+## Get started
 
-1. Rex を `/Applications/Rex.app` にインストールして起動します
-2. Raycast Store で Agent Monitor for Rex をインストールします
-3. Rex でエージェントを起動し、Raycast の List Agents で状態を確認します
+1. Install Rex at `/Applications/Rex.app` and open it.
+2. Install Agent Monitor for Rex from the Raycast Store.
+3. Start an agent in Rex, then run **List Agents** in Raycast.
 
-## 待っているペインへの移動
+## Find an agent
 
-| コマンド・Widget | 使い方 |
-| --- | --- |
-| List Agents | エージェント名、セッション名、ペイン名、ID で絞り込み、Return で移動します。⌘R で更新できます |
-| Jump to Waiting Agent | 待ちが 1 件なら直接移動し、複数なら候補から選べます。ホットキーを割り当てると便利です |
-| Agent Monitor | Raycast の Add Widgets から追加します。承認待ち（Approval）と返答待ち（Reply）を先頭に表示します |
+- **List Agents** lets you search by agent name, session, pane, or ID. Press Return to focus the selected pane or ⌘R to refresh the list.
+- **Jump to Waiting Agent** takes you straight to the only waiting agent. If several agents are waiting, choose one from the list. Assign a hotkey to this command for quick access.
+- **Agent Monitor** shows agents waiting for approval or a reply first. Open **Add Widgets** in Raycast to add it. Hover over an icon to see the pane name and ID.
 
-Widget は表示中に約 10 秒ごとに更新し、非表示中の更新間隔は 1 分に設定しています。アイコンにカーソルを合わせるとペイン名と ID を確認できます。
+The widget refreshes about every 10 seconds while visible. Its background refresh interval is set to one minute.
 
-## 判定の条件とプライバシー
+## How it works
 
-Rex の CLI からローカルのセッション名、ペイン名、プロセス情報、状態報告を取得します。前面のプロセスに対応する報告を特定できない場合は Unknown と表示します。端末の出力は読みません。外部への送信、キー入力、承認の代行は行いません。
+The extension uses the Rex CLI to read local session and pane names, process information, and status reports. If it can't match a report to the foreground process, it shows **Unknown**. It doesn't read terminal output, send data off your Mac, type into panes, or approve requests.
 
-移動直前に対象と状態を確認します。ペインが消えた場合や状態が変わった場合は一覧を更新してください。接続中の Rex ウィンドウが複数ある場合は移動先を選べます。
+Before switching panes, the extension checks the target and its status again. If the pane closed or the status changed, refresh the list. If multiple Rex windows are connected, you can choose which one to focus.
 
-## 一覧が表示されないとき
+## If the list is empty
 
-Rex が起動していることと、インストール場所を確認してから List Agents で ⌘R を押してください。リモートホストのペインは対象外です。
+Make sure Rex is running from `/Applications/Rex.app`, then press ⌘R in **List Agents**. Only panes on your Mac appear in the list.
