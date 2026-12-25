@@ -181,9 +181,11 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
         break;
       }
     }
-    text = text.replace(/(\d\s*[ap]m|\d:\d\d|\bnoon)-?ish\b/gi, "$1"); // "5pm-ish"
+    text = text.replace(/(\d\s*[ap]m|\d:\d\d|\bnoon|day|\btomorrow|\bat\s+\d{1,2})-?ish\b/gi, "$1"); // "5pm-ish", "Friday-ish"
     const hits = chrono.parse(text, now, { forwardDate: true }).filter((r) => {
-      if (/^['’]s\b/i.test(text.slice(r.index + r.text.length))) return false; // "Friday's post"
+      const after = text.slice(r.index + r.text.length);
+      // "Friday's post", "a Friday-themed poster"
+      if (/^['’]s\b/i.test(after) || (/^-[a-z]/i.test(after) && !r.start.isCertain("hour"))) return false;
       const before = text.slice(0, r.index).trimEnd().split(/\s+/).pop() ?? "";
       return (
         !VAGUE.test(r.text) ||
