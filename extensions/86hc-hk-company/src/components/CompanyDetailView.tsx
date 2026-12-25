@@ -1,7 +1,8 @@
 import { Action, ActionPanel, Color, Detail, Icon, openExtensionPreferences } from "@raycast/api";
-import { useEffect, useState } from "react";
-import { DUE_DILIGENCE_HUB_URL, FREE_API_KEY_URL } from "../lib/constants";
+import { useCachedPromise } from "@raycast/utils";
+import { useRef } from "react";
 import { ApiError, getCompanyDetail, getExtensionConfig } from "../lib/api";
+import { DUE_DILIGENCE_HUB_URL, FREE_API_KEY_URL } from "../lib/constants";
 import {
   buildCompanyDetailMarkdown,
   buildCompanySummaryText,
@@ -23,55 +24,40 @@ interface CompanyDetailViewProps {
   identifier: string;
   mode?: "detail" | "w8bene";
   initialCompany?: CompanyDetailProfile;
+  isRootView?: boolean;
 }
 
-export function CompanyDetailView({ identifier, mode = "detail", initialCompany }: CompanyDetailViewProps) {
+export function CompanyDetailView({
+  identifier,
+  mode = "detail",
+  initialCompany,
+  isRootView = false,
+}: CompanyDetailViewProps) {
   const { language } = getExtensionConfig();
-  const [company, setCompany] = useState<CompanyDetailProfile | null>(initialCompany ?? null);
-  const [isLoading, setIsLoading] = useState<boolean>(!initialCompany);
-  const [error, setError] = useState<ApiError | Error | null>(null);
+  const abortable = useRef<AbortController | undefined>(undefined);
 
-  useEffect(() => {
-    if (initialCompany) {
-      return;
-    }
-    const controller = new AbortController();
-    setIsLoading(true);
-    setError(null);
+  const { data, isLoading, error } = useCachedPromise(
+    async (id: string) => {
+      const res = await getCompanyDetail(id, abortable.current?.signal);
+      const match = res.companies && res.companies.length > 0 ? res.companies[0] : null;
+      if (!match) {
+        throw new ApiError({
+          code: "company_not_found",
+          message: `No Hong Kong company record matched "${id}". Try searching by partial name first.`,
+        });
+      }
+      return match;
+    },
+    [identifier],
+    {
+      execute: !initialCompany,
+      abortable,
+    },
+  );
 
-    getCompanyDetail(identifier, controller.signal)
-      .then((res) => {
-        const match = res.companies && res.companies.length > 0 ? res.companies[0] : null;
-        if (!match) {
-          setError(
-            new ApiError({
-              code: "company_not_found",
-              message: `No Hong Kong company record matched "${identifier}". Try searching by partial name first.`,
-            }),
-          );
-          setCompany(null);
-        } else {
-          setCompany(match);
-        }
-      })
-      .catch((err: unknown) => {
-        if (err instanceof Error && err.name === "AbortError") {
-          return;
-        }
-        setError(err instanceof Error ? err : new Error("Failed to load company profile."));
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setIsLoading(false);
-        }
-      });
+  const company = initialCompany ?? data ?? null;
 
-    return () => {
-      controller.abort();
-    };
-  }, [identifier, initialCompany]);
-
-  if (error) {
+  if (!initialCompany && error) {
     const isQuota = error instanceof ApiError && error.httpStatus === 402;
     const actionUrl = isQuota && error instanceof ApiError ? error.topupUrl || error.freeApiKeyUrl : FREE_API_KEY_URL;
     const markdown = [
@@ -87,7 +73,7 @@ export function CompanyDetailView({ identifier, mode = "detail", initialCompany 
     return (
       <Detail
         markdown={markdown}
-        navigationTitle={mode === "w8bene" ? "W-8BEN-E BRN/UBI Check" : "Company Profile"}
+        navigationTitle={isRootView ? undefined : mode === "w8bene" ? "W-8BEN-E BRN/UBI Check" : "Company Profile"}
         actions={
           <ActionPanel>
             <Action.OpenInBrowser
@@ -107,7 +93,7 @@ export function CompanyDetailView({ identifier, mode = "detail", initialCompany 
       <Detail
         isLoading={isLoading}
         markdown={`Looking up \`${identifier}\` on 86hc.com…`}
-        navigationTitle={mode === "w8bene" ? "W-8BEN-E BRN/UBI Check" : "Company Profile"}
+        navigationTitle={isRootView ? undefined : mode === "w8bene" ? "W-8BEN-E BRN/UBI Check" : "Company Profile"}
       />
     );
   }
@@ -131,9 +117,9 @@ export function CompanyDetailView({ identifier, mode = "detail", initialCompany 
 
   return (
     <Detail
-      isLoading={isLoading}
+      isLoading={!initialCompany && isLoading}
       markdown={markdown}
-      navigationTitle={company.name_en || company.name_zh_tc || "Company Profile"}
+      navigationTitle={isRootView ? undefined : company.name_en || company.name_zh_tc || "Company Profile"}
       metadata={
         <Detail.Metadata>
           <Detail.Metadata.TagList title="Statutory Status">

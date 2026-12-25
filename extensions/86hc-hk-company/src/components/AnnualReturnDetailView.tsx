@@ -1,45 +1,24 @@
 import { Action, ActionPanel, Color, Detail, Icon, openExtensionPreferences } from "@raycast/api";
-import { useEffect, useState } from "react";
-import { ANNUAL_RETURN_HUB_URL, FREE_API_KEY_URL } from "../lib/constants";
+import { useCachedPromise } from "@raycast/utils";
+import { useRef } from "react";
 import { ApiError, inspectAnnualReturn } from "../lib/api";
+import { ANNUAL_RETURN_HUB_URL, FREE_API_KEY_URL } from "../lib/constants";
 import { buildAnnualReturnMarkdown, buildAnnualReturnSummaryText } from "../lib/formatters";
 import { extractIsoDate, formatCrNoDisplay, formatHkd, pluralize } from "../lib/normalizer";
-import type { AnnualReturnInspectResponse } from "../lib/types";
 
 interface AnnualReturnDetailViewProps {
   identifier: string;
+  isRootView?: boolean;
 }
 
-export function AnnualReturnDetailView({ identifier }: AnnualReturnDetailViewProps) {
-  const [data, setData] = useState<AnnualReturnInspectResponse | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [error, setError] = useState<Error | null>(null);
+export function AnnualReturnDetailView({ identifier, isRootView = false }: AnnualReturnDetailViewProps) {
+  const abortable = useRef<AbortController | undefined>(undefined);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setIsLoading(true);
-    setError(null);
-
-    inspectAnnualReturn(identifier, controller.signal)
-      .then((res) => {
-        setData(res);
-      })
-      .catch((err: unknown) => {
-        if (err instanceof Error && err.name === "AbortError") {
-          return;
-        }
-        setError(err instanceof Error ? err : new Error("Failed to inspect Form NAR1 deadline."));
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setIsLoading(false);
-        }
-      });
-
-    return () => {
-      controller.abort();
-    };
-  }, [identifier]);
+  const { data, isLoading, error } = useCachedPromise(
+    async (id: string) => inspectAnnualReturn(id, abortable.current?.signal),
+    [identifier],
+    { abortable },
+  );
 
   if (error) {
     const isQuota = error instanceof ApiError && error.httpStatus === 402;
@@ -51,7 +30,7 @@ export function AnnualReturnDetailView({ identifier }: AnnualReturnDetailViewPro
           "",
           error.message,
         ].join("\n")}
-        navigationTitle="Form NAR1 Deadline & Late Fees"
+        navigationTitle={isRootView ? undefined : "Form NAR1 Deadline & Late Fees"}
         actions={
           <ActionPanel>
             <Action.OpenInBrowser
@@ -71,7 +50,7 @@ export function AnnualReturnDetailView({ identifier }: AnnualReturnDetailViewPro
       <Detail
         isLoading={isLoading}
         markdown={`Checking Form NAR1 schedule for \`${identifier}\` on 86hc.com…`}
-        navigationTitle="Form NAR1 Deadline & Late Fees"
+        navigationTitle={isRootView ? undefined : "Form NAR1 Deadline & Late Fees"}
       />
     );
   }
@@ -100,7 +79,7 @@ export function AnnualReturnDetailView({ identifier }: AnnualReturnDetailViewPro
     <Detail
       isLoading={isLoading}
       markdown={buildAnnualReturnMarkdown(data)}
-      navigationTitle={comp.name_en || comp.name_zh || "Form NAR1 Deadline"}
+      navigationTitle={isRootView ? undefined : comp.name_en || comp.name_zh || "Form NAR1 Deadline"}
       metadata={
         <Detail.Metadata>
           <Detail.Metadata.TagList title="Filing Status">

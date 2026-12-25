@@ -1,4 +1,4 @@
-# 86HC Hong Kong Company KYB (Raycast Extension)
+# 86HC Hong Kong Company KYB
 
 Verify Hong Kong legal entities, validate **8-digit Business Registration Numbers (`BRN` / `UBI`)** for IRS `Form W-8BEN-E`, and check **Form `NAR1`** Annual Return deadlines directly from Raycast on **macOS** and **Windows**.
 
@@ -53,20 +53,6 @@ Only the company name, 8-digit `BRN / UBI`, `BRC` string, or legacy `CR No.` tha
 - Privacy Policy: [86hc.com/en/privacy-policy](https://www.86hc.com/en/privacy-policy)
 - Terms of Service: [86hc.com/en/terms-of-service](https://www.86hc.com/en/terms-of-service)
 - Support: `support@86hc.com`
-
-## Local Development
-
-```bash
-npm install
-npm run typecheck
-npm run lint
-npm run build
-npm test
-```
-
-## Licence
-
-MIT — Copyright (c) 2026 HC BUSINESS LIMITED.
 
 ---
 

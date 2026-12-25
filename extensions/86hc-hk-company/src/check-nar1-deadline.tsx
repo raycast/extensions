@@ -11,22 +11,17 @@ import { useState } from "react";
 import { AnnualReturnDetailView } from "./components/AnnualReturnDetailView";
 import { ANNUAL_RETURN_HUB_URL } from "./lib/constants";
 
-interface Nar1Arguments {
-  identifier?: string;
-}
-
-export default function CheckNar1DeadlineCommand(props: LaunchProps<{ arguments: Nar1Arguments }>) {
+export default function CheckNar1DeadlineCommand(props: LaunchProps<{ arguments: Arguments.CheckNar1Deadline }>) {
   const { push } = useNavigation();
   const initialArg = String(props.arguments?.identifier || "").trim();
   const [identifierError, setIdentifierError] = useState<string | undefined>();
 
   if (initialArg) {
-    return <AnnualReturnDetailView identifier={initialArg} />;
+    return <AnnualReturnDetailView identifier={initialArg} isRootView />;
   }
 
   return (
     <Form
-      navigationTitle="Check Form NAR1 Deadline & Late Fees"
       actions={
         <ActionPanel>
           <Action.SubmitForm

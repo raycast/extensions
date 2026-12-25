@@ -1,75 +1,41 @@
 import { Action, ActionPanel, Color, Icon, List, openExtensionPreferences } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { useCachedPromise } from "@raycast/utils";
+import { useRef, useState } from "react";
 import { AnnualReturnDetailView } from "./components/AnnualReturnDetailView";
 import { CompanyDetailView } from "./components/CompanyDetailView";
 import { ApiError, searchCompanies } from "./lib/api";
 import { DUE_DILIGENCE_HUB_URL, FREE_API_KEY_URL } from "./lib/constants";
 import { extractIsoDate, isDissolvedStatus, normalizeCompanyInput, sanitizeStatutoryCrNo } from "./lib/normalizer";
-import type { SearchCompanyItem } from "./lib/types";
 
 export default function SearchHkCompanyCommand() {
   const [searchText, setSearchText] = useState("");
-  const [items, setItems] = useState<SearchCompanyItem[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [quotaUrl, setQuotaUrl] = useState<string>(FREE_API_KEY_URL);
-  const [usccNotice, setUsccNotice] = useState(false);
+  const abortable = useRef<AbortController | undefined>(undefined);
+  const normalized = normalizeCompanyInput(searchText);
+  const usccNotice = normalized.query.length >= 2 && normalized.isMainlandUscc;
+  const shouldFetch = normalized.query.length >= 2 && !normalized.isMainlandUscc;
 
-  useEffect(() => {
-    const normalized = normalizeCompanyInput(searchText);
-    if (normalized.query.length < 2) {
-      setItems([]);
-      setErrorMessage(null);
-      setUsccNotice(false);
-      setIsLoading(false);
-      return;
-    }
+  const { data, isLoading, error } = useCachedPromise(
+    async (query: string) => {
+      const res = await searchCompanies(query, 10, abortable.current?.signal);
+      return res.companies || [];
+    },
+    [normalized.query],
+    {
+      execute: shouldFetch,
+      abortable,
+      keepPreviousData: true,
+    },
+  );
 
-    if (normalized.isMainlandUscc) {
-      setItems([]);
-      setErrorMessage(null);
-      setUsccNotice(true);
-      setIsLoading(false);
-      return;
-    }
-
-    const controller = new AbortController();
-    setIsLoading(true);
-    setErrorMessage(null);
-    setUsccNotice(false);
-
-    searchCompanies(normalized.query, 10, controller.signal)
-      .then((res) => {
-        setItems(res.companies || []);
-      })
-      .catch((err: unknown) => {
-        if (err instanceof Error && err.name === "AbortError") {
-          return;
-        }
-        if (err instanceof ApiError) {
-          setErrorMessage(err.message);
-          setQuotaUrl(err.topupUrl || err.freeApiKeyUrl || FREE_API_KEY_URL);
-        } else {
-          setErrorMessage(err instanceof Error ? err.message : "Search failed.");
-        }
-        setItems([]);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setIsLoading(false);
-        }
-      });
-
-    return () => {
-      controller.abort();
-    };
-  }, [searchText]);
-
+  const items = shouldFetch ? data || [] : [];
   const trimmedQuery = searchText.trim();
+  const errorMessage = error ? error.message || "Search failed." : null;
+  const quotaUrl =
+    error instanceof ApiError ? error.topupUrl || error.freeApiKeyUrl || FREE_API_KEY_URL : FREE_API_KEY_URL;
 
   return (
     <List
-      isLoading={isLoading}
+      isLoading={shouldFetch && isLoading}
       onSearchTextChange={setSearchText}
       throttle
       searchBarPlaceholder="Enter HK company name, 8-digit BRN/UBI, or legacy CR No."
@@ -87,7 +53,7 @@ export default function SearchHkCompanyCommand() {
         />
       )}
 
-      {!usccNotice && errorMessage && (
+      {!usccNotice && shouldFetch && errorMessage && (
         <List.EmptyView
           icon={Icon.ExclamationMark}
           title="Search Unavailable"
@@ -115,7 +81,7 @@ export default function SearchHkCompanyCommand() {
         />
       )}
 
-      {!usccNotice && !errorMessage && trimmedQuery.length >= 2 && !isLoading && items.length === 0 && (
+      {!usccNotice && shouldFetch && !errorMessage && !isLoading && items.length === 0 && (
         <List.EmptyView
           icon={Icon.Building}
           title="No Matching Companies"

@@ -9,79 +9,73 @@ import {
   useNavigation,
   type LaunchProps,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { useCachedPromise } from "@raycast/utils";
+import { useRef, useState } from "react";
 import { CompanyDetailView } from "./components/CompanyDetailView";
 import { ApiError, getCompanyDetail, searchCompanies } from "./lib/api";
 import { DUE_DILIGENCE_HUB_URL, FREE_API_KEY_URL } from "./lib/constants";
 import { extractIsoDate, isDissolvedStatus, normalizeCompanyInput, sanitizeStatutoryCrNo } from "./lib/normalizer";
 import type { CompanyDetailProfile, SearchCompanyItem } from "./lib/types";
 
-interface W8BenEArguments {
-  identifier?: string;
+interface ResolverResult {
+  resolved: CompanyDetailProfile | null;
+  candidates: SearchCompanyItem[];
+  notFoundMessage: string | null;
 }
 
-function W8BenELookupResolver({ identifier }: { identifier: string }) {
-  const [resolved, setResolved] = useState<CompanyDetailProfile | null>(null);
-  const [candidates, setCandidates] = useState<SearchCompanyItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [quotaUrl, setQuotaUrl] = useState<string>(FREE_API_KEY_URL);
+function W8BenELookupResolver({ identifier, isRootView = false }: { identifier: string; isRootView?: boolean }) {
+  const normalized = normalizeCompanyInput(identifier);
+  const abortable = useRef<AbortController | undefined>(undefined);
 
-  useEffect(() => {
-    const normalized = normalizeCompanyInput(identifier);
-    if (normalized.isMainlandUscc) {
-      setErrorMessage(
-        "This looks like an 18-character Mainland China USCC. IRS Form W-8BEN-E Foreign TIN verification here applies to Hong Kong 8-digit BRN/UBI records.",
-      );
-      setIsLoading(false);
-      return;
-    }
+  const { data, isLoading, error } = useCachedPromise(
+    async (rawQuery: string, looksLikeExactId: boolean): Promise<ResolverResult> => {
+      const detailRes = await getCompanyDetail(rawQuery, abortable.current?.signal);
+      if (detailRes.companies && detailRes.companies.length > 0) {
+        return { resolved: detailRes.companies[0], candidates: [], notFoundMessage: null };
+      }
+      if (!looksLikeExactId) {
+        const searchRes = await searchCompanies(rawQuery, 8, abortable.current?.signal);
+        return { resolved: null, candidates: searchRes.companies || [], notFoundMessage: null };
+      }
+      return {
+        resolved: null,
+        candidates: [],
+        notFoundMessage: `No Hong Kong company matched "${rawQuery}".`,
+      };
+    },
+    [normalized.query, normalized.looksLikeBrn || normalized.looksLikeLegacyCr],
+    {
+      execute: !normalized.isMainlandUscc && normalized.query.length >= 2,
+      abortable,
+    },
+  );
 
-    const controller = new AbortController();
-    setIsLoading(true);
-    setErrorMessage(null);
-
-    getCompanyDetail(normalized.query, controller.signal)
-      .then(async (detailRes) => {
-        if (detailRes.companies && detailRes.companies.length > 0) {
-          setResolved(detailRes.companies[0]);
-          return;
-        }
-        if (!normalized.looksLikeBrn && !normalized.looksLikeLegacyCr) {
-          const searchRes = await searchCompanies(normalized.query, 8, controller.signal);
-          setCandidates(searchRes.companies || []);
-        } else {
-          setErrorMessage(`No Hong Kong company matched "${identifier}".`);
-        }
-      })
-      .catch((err: unknown) => {
-        if (err instanceof Error && err.name === "AbortError") {
-          return;
-        }
-        if (err instanceof ApiError) {
-          setErrorMessage(err.message);
-          setQuotaUrl(err.topupUrl || err.freeApiKeyUrl || FREE_API_KEY_URL);
-        } else {
-          setErrorMessage(err instanceof Error ? err.message : "Verification failed.");
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setIsLoading(false);
-        }
-      });
-
-    return () => {
-      controller.abort();
-    };
-  }, [identifier]);
-
-  if (resolved) {
-    return <CompanyDetailView identifier={identifier} mode="w8bene" initialCompany={resolved} />;
+  if (data?.resolved) {
+    return (
+      <CompanyDetailView identifier={identifier} mode="w8bene" initialCompany={data.resolved} isRootView={isRootView} />
+    );
   }
 
+  let errorMessage: string | null = null;
+  let quotaUrl = FREE_API_KEY_URL;
+  if (normalized.isMainlandUscc) {
+    errorMessage =
+      "This looks like an 18-character Mainland China USCC. IRS Form W-8BEN-E Foreign TIN verification here applies to Hong Kong 8-digit BRN/UBI records.";
+  } else if (error) {
+    if (error instanceof ApiError) {
+      errorMessage = error.message;
+      quotaUrl = error.topupUrl || error.freeApiKeyUrl || FREE_API_KEY_URL;
+    } else {
+      errorMessage = error.message || "Verification failed.";
+    }
+  } else if (data?.notFoundMessage) {
+    errorMessage = data.notFoundMessage;
+  }
+
+  const candidates = data?.candidates || [];
+
   return (
-    <List isLoading={isLoading} navigationTitle="Select Hong Kong Entity">
+    <List isLoading={isLoading} navigationTitle={isRootView ? undefined : "Select Hong Kong Entity"}>
       {errorMessage && (
         <List.EmptyView
           icon={Icon.ExclamationMark}
@@ -137,18 +131,17 @@ function W8BenELookupResolver({ identifier }: { identifier: string }) {
   );
 }
 
-export default function CheckW8BenECommand(props: LaunchProps<{ arguments: W8BenEArguments }>) {
+export default function CheckW8BenECommand(props: LaunchProps<{ arguments: Arguments.CheckW8BeneBrn }>) {
   const { push } = useNavigation();
   const initialArg = String(props.arguments?.identifier || "").trim();
   const [identifierError, setIdentifierError] = useState<string | undefined>();
 
   if (initialArg) {
-    return <W8BenELookupResolver identifier={initialArg} />;
+    return <W8BenELookupResolver identifier={initialArg} isRootView />;
   }
 
   return (
     <Form
-      navigationTitle="Check W-8BEN-E BRN/UBI"
       actions={
         <ActionPanel>
           <Action.SubmitForm
