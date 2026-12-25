@@ -1,0 +1,66 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "author": "sx4im",
+  "categories": [
+    "Design Tools",
+    "Media"
+  ],
+  "commands": [
+    {
+      "description": "Generate an image from a prompt with the imagineart-2.0 model.",
+      "mode": "view",
+      "name": "generate-image",
+      "subtitle": "ImagineArt",
+      "title": "Generate Image"
+    },
+    {
+      "description": "Generate a short video from a prompt with the happy-wan model.",
+      "mode": "view",
+      "name": "generate-video",
+      "subtitle": "ImagineArt",
+      "title": "Generate Video"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1"
+  },
+  "description": "Generate images and short videos with ImagineArt, then open or copy the finished result. Both commands require an ImagineArt API key with paid credits.",
+  "devDependencies": {
+    "@raycast/eslint-config": "2.0.4",
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "icon": "icon.png",
+  "keywords": [
+    "imagineart",
+    "image generation",
+    "video generation",
+    "ai media"
+  ],
+  "license": "MIT",
+  "name": "imagineart",
+  "platforms": [
+    "macOS"
+  ],
+  "preferences": [
+    {
+      "description": "Create one in the ImagineArt API platform. The extension sends it as a Bearer token.",
+      "name": "apiKey",
+      "placeholder": "Enter your ImagineArt API key",
+      "required": true,
+      "title": "ImagineArt API Key",
+      "type": "password"
+    }
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "title": "ImagineArt"
+}
