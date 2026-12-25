@@ -1,16 +1,5 @@
-import { execFile } from "node:child_process";
+import { isIP } from "node:net";
 import { networkInterfaces, type NetworkInterfaceInfo } from "node:os";
-import { promisify } from "node:util";
-
-const execFileAsync = promisify(execFile);
-
-/** Primary source: the same fast command used in the shell. */
-const PRIMARY_PUBLIC_IP_URL = "https://myip.ipip.net";
-/** All fallbacks must stay on HTTPS so a network attacker cannot spoof the result. */
-const FALLBACK_PUBLIC_IP_URLS = ["https://myip.ipip.net", "https://ipv4.ipw.cn", "https://cip.cc"];
-
-const CURL_TIMEOUT_MS = 5_000;
-const FETCH_TIMEOUT_MS = 6_000;
 
 export interface LocalIPv4 {
   address: string;
@@ -61,6 +50,82 @@ const VIRTUAL_INTERFACE_PATTERNS: RegExp[] = [
 
 export function isVirtualInterface(interfaceName: string): boolean {
   return VIRTUAL_INTERFACE_PATTERNS.some((pattern) => pattern.test(interfaceName));
+}
+
+/** Global-unicast and unique-local addresses are useful beyond link-local scope. */
+export function isUsableIPv6(address: string): boolean {
+  return isIP(address) === 6 && /^(?:[23]|f[cd])/i.test(address);
+}
+function isUsableIPv4(address: string): boolean {
+  if (isIP(address) !== 4) return false;
+  const [first, second] = address.split(".").map(Number);
+  return first > 0 && first < 224 && first !== 127 && !(first === 169 && second === 254);
+}
+
+export interface MenuAdapter {
+  name: string;
+  internal: boolean;
+  virtual: boolean;
+  ipv4?: string;
+  ipv6?: string;
+  addresses: { address: string; family: "IPv4" | "IPv6" }[];
+}
+
+export function summarizeAdapters(
+  interfaces: NodeJS.Dict<NetworkInterfaceInfo[]> = networkInterfaces(),
+): MenuAdapter[] {
+  return Object.entries(interfaces)
+    .flatMap(([name, entries]) => {
+      if (!entries?.length) return [];
+      const addresses: MenuAdapter["addresses"] = entries.flatMap((entry) => {
+        const family = isIP(entry.address);
+        return family ? [{ address: entry.address, family: family === 4 ? ("IPv4" as const) : ("IPv6" as const) }] : [];
+      });
+      const usable = entries.filter((entry) => !entry.internal);
+      return [
+        {
+          name,
+          internal: entries.every((entry) => entry.internal),
+          virtual: isVirtualInterface(name),
+          ipv4: usable.find((entry) => isUsableIPv4(entry.address))?.address,
+          ipv6: usable.find((entry) => isUsableIPv6(entry.address))?.address,
+          addresses,
+        },
+      ];
+    })
+    .sort((a, b) => interfaceRank(a.name) - interfaceRank(b.name) || a.name.localeCompare(b.name));
+}
+
+/** Raycast menu item titles must be distinct at the same level, including multiple addresses on one adapter. */
+export function getInterfaceMenuItems(adapters: MenuAdapter[]): { title: string; address: string; label: string }[] {
+  const items = new Map<string, { title: string; address: string; label: string }>();
+  for (const adapter of adapters) {
+    for (const entry of adapter.addresses) {
+      const label = `${adapter.name} · ${entry.family}${adapter.virtual ? " (Virtual)" : ""}`;
+      const title = `${label} · ${entry.address}`;
+      if (!items.has(title)) items.set(title, { title, address: entry.address, label });
+    }
+  }
+  return [...items.values()];
+}
+
+export function selectMenuAdapter(adapters: MenuAdapter[], preferred?: string | null): MenuAdapter | undefined {
+  const usable = adapters.filter((adapter) => !adapter.internal && (adapter.ipv4 || adapter.ipv6));
+  return (
+    usable.find((adapter) => adapter.name === preferred) ?? usable.find((adapter) => !adapter.virtual) ?? usable[0]
+  );
+}
+
+export function chooseMenuDisplay<T extends { name: string; ip?: string }>(
+  options: T[],
+  preferred?: string | null,
+): T | undefined {
+  return (
+    options.find((option) => option.name === preferred && option.ip) ??
+    options.find((option) => option.ip) ??
+    options.find((option) => option.name === preferred) ??
+    options[0]
+  );
 }
 
 export function isValidIPv4(value: string): boolean {
@@ -132,151 +197,20 @@ export function getLocalIPv4(): LocalIPv4[] {
   return filterLocalIPv4();
 }
 
-/** The literal two lines the command renders: LAN first, public IP second. */
-export function formatIpLines(
-  local: LocalIPv4[],
-  publicIp: string | null | undefined,
-  isPublicLoading = false,
-): [string, string] {
-  const localText = local.length > 0 ? local.map((item) => item.address).join(", ") : "No internal IPv4 found";
-  const externalText = publicIp ?? (isPublicLoading ? "Fetching…" : "Fetch failed; use Refresh to retry");
-  return [`Internal IP: ${localText}`, `External IP: ${externalText}`];
-}
-
-export interface CopyAction {
-  target: "external" | "internal";
-  title: string;
-  content: string;
-}
-
-/**
- * Build the copy actions in display order. Raycast uses the first action as the
- * default Enter action, so the external/public IP must come first. The internal
- * IP is deliberately second: Raycast reserves Cmd+Enter for the secondary
- * action, so it needs no explicit shortcut.
- */
-export function getCopyActions(localText: string, publicIp: string | null | undefined): CopyAction[] {
-  const actions: CopyAction[] = [];
-
-  if (publicIp) {
-    actions.push({ target: "external", title: "Copy Public IP", content: publicIp });
+/** Prefer usable non-link-local IPv6 addresses on physical interfaces. */
+export function getLocalIPv6(): LocalIPv4[] {
+  const found: LocalIPv4[] = [];
+  const seen = new Set<string>();
+  for (const [interfaceName, addresses] of Object.entries(networkInterfaces())) {
+    if (!addresses || isVirtualInterface(interfaceName)) continue;
+    for (const info of addresses) {
+      if (info.internal || !isUsableIPv6(info.address) || seen.has(info.address)) continue;
+      seen.add(info.address);
+      found.push({ address: info.address, interfaceName });
+    }
   }
-
-  if (localText) {
-    actions.push({ target: "internal", title: "Copy Internal IP", content: localText });
-  }
-
-  return actions;
-}
-
-function errorMessage(error: unknown): string {
-  if (error instanceof Error) {
-    const stderr = (error as { stderr?: string }).stderr?.trim();
-    return stderr ? `${error.message} (${stderr})` : error.message;
-  }
-  return String(error);
-}
-
-/**
- * Use the exact command from the shell: `curl -s --noproxy '*' https://myip.ipip.net`.
- * `--noproxy '*'` matters because this machine may export HTTP(S)_PROXY; without it
- * curl returns the proxy's egress IP instead of the real broadband IP.
- */
-async function fetchWithCurl(url: string, signal?: AbortSignal): Promise<string> {
-  const { stdout } = await execFileAsync(
-    "curl",
-    ["-s", "-f", "--noproxy", "*", "--max-time", String(Math.ceil(CURL_TIMEOUT_MS / 1000)), "-4", url],
-    { timeout: CURL_TIMEOUT_MS + 1_000, maxBuffer: 64 * 1024, signal },
+  return found.sort(
+    (a, b) =>
+      interfaceRank(a.interfaceName) - interfaceRank(b.interfaceName) || a.interfaceName.localeCompare(b.interfaceName),
   );
-  return stdout;
-}
-
-/** Fallback that does not depend on the curl binary. */
-async function fetchWithNode(url: string, signal?: AbortSignal): Promise<string> {
-  const timeout = AbortSignal.timeout(FETCH_TIMEOUT_MS);
-  const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
-  const response = await fetch(url, {
-    redirect: "follow",
-    signal: combined,
-    headers: { "User-Agent": "raycast-myip/1.0" },
-  });
-  if (!response.ok) {
-    throw new Error(`${url} returned HTTP ${response.status}`);
-  }
-  return response.text();
-}
-
-interface SourceAttempt {
-  label: string;
-  run: (signal: AbortSignal) => Promise<string>;
-}
-
-/**
- * Resolve with the first valid IPv4 address. Abort the remaining requests as
- * soon as one source answers, so a blocked fallback cannot add its timeout.
- */
-function firstValidIPv4(attempts: SourceAttempt[], errors: string[]): Promise<string> {
-  if (attempts.length === 0) {
-    return Promise.reject(new Error("No public IP source configured"));
-  }
-
-  const controller = new AbortController();
-
-  return new Promise((resolve, reject) => {
-    let pending = attempts.length;
-    let settled = false;
-
-    const fail = (label: string, error?: unknown) => {
-      if (settled) return;
-      errors.push(error ? `${label}: ${errorMessage(error)}` : `${label}: no IPv4 in response`);
-      pending -= 1;
-      if (pending === 0) {
-        settled = true;
-        reject(new Error(`Could not fetch external IP: ${errors.slice(0, 4).join("; ")}`));
-      }
-    };
-
-    for (const attempt of attempts) {
-      void attempt
-        .run(controller.signal)
-        .then((text) => {
-          if (settled) return;
-          const ip = extractIPv4(text);
-          if (ip) {
-            settled = true;
-            controller.abort();
-            resolve(ip);
-          } else {
-            fail(attempt.label);
-          }
-        })
-        .catch((error) => {
-          if (settled || controller.signal.aborted) return;
-          fail(attempt.label, error);
-        });
-    }
-  });
-}
-
-export async function getPublicIPv4(): Promise<string> {
-  const errors: string[] = [];
-
-  // Fast path: the exact method the user verified from the shell.
-  try {
-    const ip = extractIPv4(await fetchWithCurl(PRIMARY_PUBLIC_IP_URL));
-    if (ip) {
-      return ip;
-    }
-    errors.push("curl myip.ipip.net: no IPv4 in response");
-  } catch (error) {
-    errors.push(`curl myip.ipip.net: ${errorMessage(error)}`);
-  }
-
-  // Slow path: start every fallback at once and keep the first valid answer.
-  const attempts = FALLBACK_PUBLIC_IP_URLS.flatMap((url) => [
-    { label: `curl ${url}`, run: (signal: AbortSignal) => fetchWithCurl(url, signal) },
-    { label: `fetch ${url}`, run: (signal: AbortSignal) => fetchWithNode(url, signal) },
-  ]);
-
-  return firstValidIPv4(attempts, errors);
 }
