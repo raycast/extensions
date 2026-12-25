@@ -10191,6 +10191,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://api.tickwire.io/mcp",
   },
+  {
+    name: "maako",
+    title: "Maako",
+    description:
+      "Set up games and draws for a group from chat: live leaderboards, fair teams, tournament brackets (single and double elimination, round robin), trivia, Secret Santa name draws, White Elephant order, handing out a list, and squares grids. Each game comes with a link that opens it ready to run; everyone else follows or joins on their own device. 11 tools; none deletes a game. Official server run by Woest, the maker of Maako. Hosted Streamable HTTP server at https://maako.app/mcp/ with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in or API key.",
+    icon: "https://maako.app/icons/icon-512.png",
+    homepage: "https://maako.app/agents/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://maako.app/mcp/"],
+    },
+    remoteUrl: "https://maako.app/mcp/",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
