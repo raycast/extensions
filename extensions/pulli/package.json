@@ -1,0 +1,169 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "pulli",
+  "title": "Pulli",
+  "description": "Add downloads, magnet links, and torrents to Pulli, then start, stop, open, or remove them and control when Pulli runs (requires Pulli Pro).",
+  "icon": "extension-icon.png",
+  "author": "kumamaki",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Web",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "add-fetch",
+      "title": "Add Fetch",
+      "subtitle": "Pulli",
+      "description": "Add a URL, magnet link, or .torrent path to Pulli.",
+      "mode": "no-view",
+      "keywords": [
+        "download",
+        "url",
+        "magnet",
+        "torrent"
+      ],
+      "arguments": [
+        {
+          "name": "source",
+          "type": "text",
+          "placeholder": "URL, magnet link, or .torrent path",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "show-fetches",
+      "title": "Show Fetches",
+      "subtitle": "Pulli",
+      "description": "Browse your downloads in Pulli. Start, stop, show files, or remove them from Pulli.",
+      "mode": "view",
+      "keywords": [
+        "downloads",
+        "queue",
+        "list"
+      ]
+    },
+    {
+      "name": "show-finished",
+      "title": "Show Finished",
+      "subtitle": "Pulli",
+      "description": "Browse finished fetches. Reveal, open, or remove completed items.",
+      "mode": "view",
+      "keywords": [
+        "completed",
+        "history",
+        "fetched"
+      ]
+    },
+    {
+      "name": "scheduler",
+      "title": "Scheduler",
+      "subtitle": "Pulli",
+      "description": "See whether Pulli may fetch right now, force it active or asleep, or edit your schedule.",
+      "mode": "view",
+      "keywords": [
+        "schedule",
+        "scheduled hours",
+        "work hours",
+        "sleep"
+      ]
+    }
+  ],
+  "widgets": [
+    {
+      "name": "active-fetches",
+      "title": "Active Fetches",
+      "description": "See active downloads in Root Search with live progress, speed, and quick start or stop actions.",
+      "interval": "30s"
+    },
+    {
+      "name": "recent-finished",
+      "title": "Recent Finished",
+      "description": "Open or reveal your latest finished downloads straight from Root Search.",
+      "interval": "1m"
+    },
+    {
+      "name": "scheduler",
+      "title": "Scheduler",
+      "description": "Live countdown for Pulli's fetch scheduler with quick Force Sleep and Force Active actions.",
+      "interval": "1m"
+    },
+    {
+      "name": "fetches-overview",
+      "title": "Fetches Overview",
+      "description": "Counts for active, scheduled, and finished fetches with live download speed.",
+      "interval": "30s"
+    }
+  ],
+  "tools": [
+    {
+      "name": "list-fetches",
+      "title": "List Fetches",
+      "description": "List fetches currently tracked by Pulli, optionally filtered by placement (fetches / scheduled / finished) or Active over Fetch List."
+    },
+    {
+      "name": "list-contents",
+      "title": "List Contents",
+      "description": "List what a fetch holds by fetchId: a torrent pack's files, with each file's path, size and selection state, or a collection's items."
+    },
+    {
+      "name": "add-fetch",
+      "title": "Add Fetch",
+      "description": "Queue a URL, magnet link, or .torrent path in Pulli."
+    },
+    {
+      "name": "pause-fetches",
+      "title": "Pause Fetches",
+      "description": "Pause one or more active fetches by id."
+    },
+    {
+      "name": "resume-fetches",
+      "title": "Resume Fetches",
+      "description": "Resume one or more paused or failed fetches by id."
+    },
+    {
+      "name": "get-scheduler",
+      "title": "Get Scheduler",
+      "description": "Read Pulli's fetch scheduler gate status."
+    },
+    {
+      "name": "set-scheduler",
+      "title": "Set Scheduler",
+      "description": "Force Pulli's fetch scheduler active or asleep."
+    },
+    {
+      "name": "update-scheduler",
+      "title": "Update Scheduler",
+      "description": "Change Pulli's scheduled hours, active days, prevent-sleep, or retry settings."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
+    "arktype": "^2.2.9",
+    "es-toolkit": "^1.53.2",
+    "ts-pattern": "^5.9.2"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "26.6.6",
+    "@types/react": "19.3.0",
+    "eslint": "^10.14.0",
+    "prettier": "^3.9.10",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "develop": "ray develop",
+    "dev": "npm run develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "evals": "ray evals",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
