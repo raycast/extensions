@@ -1,0 +1,145 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "gnupg",
+  "title": "GnuPG",
+  "description": "Find public keys, inspect your keyring and encrypt or decrypt text and files without touching the command line.",
+  "icon": "icon.png",
+  "author": "samu2165",
+  "license": "MIT",
+  "categories": [
+    "Security",
+    "Developer Tools"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "keywords": [
+    "gpg",
+    "gnupg",
+    "pgp",
+    "openpgp",
+    "encrypt",
+    "decrypt",
+    "sign",
+    "keys"
+  ],
+  "commands": [
+    {
+      "name": "search-keys",
+      "title": "Search Keys",
+      "subtitle": "GnuPG",
+      "description": "Browse your public and secret keys, inspect fingerprints and copy armored key blocks.",
+      "mode": "view",
+      "keywords": [
+        "keys",
+        "keyring",
+        "fingerprint",
+        "pgp"
+      ]
+    },
+    {
+      "name": "find-public-keys",
+      "title": "Find Public Keys",
+      "subtitle": "GnuPG",
+      "description": "Look up someone's public key by email or fingerprint and import it.",
+      "mode": "view",
+      "keywords": [
+        "keyserver",
+        "wkd",
+        "import",
+        "pgp",
+        "search",
+        "openpgp"
+      ]
+    },
+    {
+      "name": "encrypt-text",
+      "title": "Encrypt Text",
+      "subtitle": "GnuPG",
+      "description": "Encrypt a snippet to one or more recipients and copy the armored result.",
+      "mode": "view",
+      "keywords": [
+        "encrypt",
+        "armor",
+        "pgp",
+        "text"
+      ]
+    },
+    {
+      "name": "decrypt-text",
+      "title": "Decrypt Text",
+      "subtitle": "GnuPG",
+      "description": "Decrypt an armored message and copy or paste the plaintext.",
+      "mode": "view",
+      "keywords": [
+        "decrypt",
+        "armor",
+        "pgp",
+        "text"
+      ]
+    },
+    {
+      "name": "encrypt-file",
+      "title": "Encrypt Files",
+      "subtitle": "GnuPG",
+      "description": "Encrypt the files selected in Finder or picked manually.",
+      "mode": "view",
+      "keywords": [
+        "encrypt",
+        "file",
+        "pgp",
+        "gpg"
+      ]
+    },
+    {
+      "name": "decrypt-file",
+      "title": "Decrypt Files",
+      "subtitle": "GnuPG",
+      "description": "Decrypt .gpg or .asc files next to the original.",
+      "mode": "view",
+      "keywords": [
+        "decrypt",
+        "file",
+        "pgp",
+        "gpg"
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "gpgPath",
+      "title": "GnuPG Binary",
+      "description": "Path to the gpg executable. Leave empty to use Homebrew, GnuPG.org or /usr/bin.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "/opt/homebrew/bin/gpg"
+    },
+    {
+      "name": "gnupgHome",
+      "title": "GnuPG Home",
+      "description": "Custom GNUPGHOME. Leave empty to use ~/.gnupg.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "~/.gnupg"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.1.1",
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
