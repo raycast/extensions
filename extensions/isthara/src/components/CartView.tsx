@@ -14,31 +14,43 @@ import {
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useRef } from "react";
-import { OrderType, getCart, getFoodCourt, getPoints, orderTypeTitle, orderTypesOf, setOrderType } from "../lib/api";
+import {
+  deliveryOnly,
+  OrderType,
+  getCart,
+  getFoodCourt,
+  getPoints,
+  orderTypeTitle,
+  orderTypesOf,
+  setOrderType,
+} from "../lib/api";
 import { cartTotal, changeCart, withQuantity } from "../lib/cart";
 import { friendlyCourtName } from "../lib/foodcourts";
 import { openCommand, showError } from "../lib/errors";
 import { clean, rupees } from "../lib/format";
 import { useVendors } from "../lib/hooks";
 import { closedSet } from "../lib/vendors";
-import { payOnWebsite, placeOrder } from "../lib/order";
+import { WEBSITE_CART, payOnWebsite, placeOrder } from "../lib/order";
 import { Session } from "../lib/session";
 import { choicesLabel, lineId } from "../lib/options";
 import { Cart, CartItem } from "../lib/types";
 import { LogOutAction, useAuth } from "./Authenticated";
 import { OrdersView } from "./OrdersView";
 
-type CartData = { cart: Cart | null; points: number; orderTypes: OrderType[] };
+type CartData = { cart: Cart | null; points: number; orderTypes: OrderType[]; deliveryOnlyCourt: boolean };
 
 async function loadCart(session: Session): Promise<CartData> {
   const [cart, points] = await Promise.all([
     getCart(session.token, session.userId),
     getPoints(session.token, session.userId),
   ]);
-  // Which of dine-in and pick-up the cart's food court takes. Some list neither; those orders go as dine-in.
-  const orderTypes =
-    cart?.foodCourtId && cart.itemsList.length ? await getFoodCourt(cart.foodCourtId).then(orderTypesOf, () => []) : [];
-  return { cart, points, orderTypes };
+  const court = cart?.foodCourtId && cart.itemsList.length ? await getFoodCourt(cart.foodCourtId) : undefined;
+  return {
+    cart,
+    points,
+    deliveryOnlyCourt: !!court && deliveryOnly(court),
+    orderTypes: court ? orderTypesOf(court) : [],
+  };
 }
 
 const ORDER_TYPE_ICON: Record<OrderType, Icon> = { DINE_IN: Icon.MugSteam, PICK_UP: Icon.Box };
@@ -60,6 +72,8 @@ export function CartView({ navigationTitle }: { navigationTitle?: string }) {
   const orderType: OrderType = cart?.orderType === "PICK_UP" ? "PICK_UP" : "DINE_IN";
   const items = cart?.itemsList ?? [];
   const total = cartTotal(cart);
+  const deliveryOnlyCourt = data.data?.deliveryOnlyCourt ?? false;
+  const delivery = deliveryOnlyCourt || cart?.orderType === "DELIVERY";
   const enough = points + 0.01 >= total;
   const vendors = useVendors(cart?.foodCourtId && items.length ? [cart.foodCourtId] : []);
   const closed = closedSet(vendors.data);
@@ -73,6 +87,7 @@ export function CartView({ navigationTitle }: { navigationTitle?: string }) {
           cart: c,
           points,
           orderTypes,
+          deliveryOnlyCourt,
         })),
       );
       await showToast({
@@ -94,6 +109,7 @@ export function CartView({ navigationTitle }: { navigationTitle?: string }) {
           cart: c,
           points,
           orderTypes,
+          deliveryOnlyCourt,
         })),
         {
           optimisticUpdate: (d) =>
@@ -128,7 +144,12 @@ export function CartView({ navigationTitle }: { navigationTitle?: string }) {
     if (!ok) return;
     try {
       await data.mutate(
-        changeCart(s, cart.foodCourtId ?? "", { kind: "clear" }).then((c) => ({ cart: c, points, orderTypes })),
+        changeCart(s, cart.foodCourtId ?? "", { kind: "clear" }).then((c) => ({
+          cart: c,
+          points,
+          orderTypes,
+          deliveryOnlyCourt,
+        })),
       );
       await showToast({ style: Toast.Style.Success, title: "Cart cleared" });
     } catch (e) {
@@ -154,7 +175,7 @@ export function CartView({ navigationTitle }: { navigationTitle?: string }) {
   // Only offered where the food court takes both. There are two, so one action switches to the other.
   const otherType: OrderType = orderType === "PICK_UP" ? "DINE_IN" : "PICK_UP";
   const switchOrderType =
-    orderTypes.length > 1 ? (
+    !delivery && orderTypes.length > 1 ? (
       <Action
         title={`Switch to ${orderTypeTitle(otherType)}`}
         icon={ORDER_TYPE_ICON[otherType]}
@@ -176,7 +197,9 @@ export function CartView({ navigationTitle }: { navigationTitle?: string }) {
   }
 
   // Enough points: order right here. Otherwise the same action sends you to Isthara's checkout to pay the rest.
-  const placeAction = enough ? (
+  const placeAction = delivery ? (
+    <Action.OpenInBrowser title="Complete Delivery on Isthara" url={WEBSITE_CART} />
+  ) : enough ? (
     <Action title={`Place Order · ${rupees(total)}`} icon={Icon.CheckCircle} onAction={order} />
   ) : (
     <Action
@@ -326,11 +349,11 @@ export function CartView({ navigationTitle }: { navigationTitle?: string }) {
                   }
                 />
               ))}
-            {orderTypes.length ? (
+            {delivery || orderTypes.length ? (
               <List.Item
                 title="Order Type"
-                keywords={["dine in", "pick up", "takeaway", "parcel"]}
-                accessories={[{ text: orderTypeTitle(orderType) }]}
+                keywords={delivery ? ["delivery"] : ["dine in", "pick up", "takeaway", "parcel"]}
+                accessories={[{ text: orderTypeTitle(delivery ? "DELIVERY" : orderType) }]}
                 actions={
                   <ActionPanel>
                     {switchOrderType}
@@ -343,10 +366,14 @@ export function CartView({ navigationTitle }: { navigationTitle?: string }) {
             <List.Item
               title="Total"
               subtitle={
-                enough ? `${rupees(points - total)} points left after ordering` : `You have ${rupees(points)} in points`
+                delivery
+                  ? "Choose an address on Isthara"
+                  : enough
+                    ? `${rupees(points - total)} points left after ordering`
+                    : `You have ${rupees(points)} in points`
               }
               accessories={[
-                ...(enough ? [] : [{ text: `${rupees(total - points)} by UPI` }]),
+                ...(delivery || enough ? [] : [{ text: `${rupees(total - points)} by UPI` }]),
                 { text: { value: rupees(total), color: Color.PrimaryText } },
               ]}
               actions={

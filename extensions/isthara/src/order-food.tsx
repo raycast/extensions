@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, LaunchProps, List, useNavigation } from "@raycast/api";
-import { useCachedPromise, useFrecencySorting, useLocalStorage } from "@raycast/utils";
+import { useCachedState, useCachedPromise, useFrecencySorting, useLocalStorage } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { Authenticated, LogOutAction, useAuth } from "./components/Authenticated";
 import { CartView } from "./components/CartView";
@@ -38,7 +38,10 @@ function OrderFood({ initialSearch }: { initialSearch: string }) {
   const { push } = useNavigation();
   const courts = useFoodCourts();
   const myCourts = useLocalStorage<string[]>(MY_COURTS_KEY);
-  const [picker, setPicker] = useState(ALL);
+  const [picker, setPicker] = useCachedState("orderFoodCourt", ALL);
+  // Raycast emits the first item before applying defaultValue. Keep the saved court first
+  // for this launch so that event cannot reset the filter or fetch every menu.
+  const [initialPicker] = useState(picker);
   const [query, setQuery] = useState(initialSearch);
   const [showingDetail, setShowingDetail] = useShowingDetail();
 
@@ -48,6 +51,7 @@ function OrderFood({ initialSearch }: { initialSearch: string }) {
   const mineIds = (myCourts.value ?? []).filter((id) => courtById.has(id));
   const mine = new Set(mineIds);
   const chosen = all.filter((c) => mine.has(c.id));
+  const initialCourt = chosen.find((c) => c.id === initialPicker);
   const one = chosen.find((c) => c.id === picker);
   const shown = one ? [one] : chosen;
   const ids = shown.map((c) => c.id);
@@ -130,12 +134,25 @@ function OrderFood({ initialSearch }: { initialSearch: string }) {
 
   async function saveMyCourts(next: string[]) {
     await myCourts.setValue(next);
+    if (!next.includes(picker)) setPicker(ALL);
   }
 
   // First launch: choose food courts before anything else.
   if (!myCourts.isLoading && myCourts.value === undefined && !courts.error) {
     return (
       <ChooseFoodCourts courts={courts.isLoading ? undefined : all} selected={[]} onSave={saveMyCourts} firstRun />
+    );
+  }
+
+  function courtItem(c: FoodCourtOption) {
+    return (
+      <List.Dropdown.Item
+        key={c.id}
+        title={labels.get(c.id) ?? c.title}
+        value={c.id}
+        icon={c.deliveryOnly ? Icon.Car : Icon.Building}
+        keywords={[c.officialName, c.site, c.city]}
+      />
     );
   }
 
@@ -187,26 +204,20 @@ function OrderFood({ initialSearch }: { initialSearch: string }) {
       isShowingDetail={detailShown}
       searchBarPlaceholder="Search dishes and restaurants"
       searchBarAccessory={
-        <List.Dropdown
-          tooltip="Food Court"
-          placeholder="Search food courts"
-          storeValue
-          value={picker}
-          onChange={setPicker}
-        >
-          <List.Dropdown.Item title="All My Food Courts" value={ALL} />
-          <List.Dropdown.Section title="My Food Courts">
-            {chosen.map((c) => (
-              <List.Dropdown.Item
-                key={c.id}
-                title={labels.get(c.id) ?? c.title}
-                value={c.id}
-                icon={c.deliveryOnly ? Icon.Car : Icon.Building}
-                keywords={[c.officialName, c.site, c.city]}
-              />
-            ))}
-          </List.Dropdown.Section>
-        </List.Dropdown>
+        chosen.length ? (
+          <List.Dropdown
+            tooltip="Food Court"
+            placeholder="Search food courts"
+            defaultValue={one?.id ?? ALL}
+            onChange={(id) => {
+              if (id === ALL || mine.has(id)) setPicker(id);
+            }}
+          >
+            {initialCourt && courtItem(initialCourt)}
+            <List.Dropdown.Item title="All My Food Courts" value={ALL} />
+            {chosen.filter((c) => c !== initialCourt).map(courtItem)}
+          </List.Dropdown>
+        ) : undefined
       }
     >
       {error ? (
@@ -338,7 +349,6 @@ function OrderFood({ initialSearch }: { initialSearch: string }) {
                 }}
                 onToggleDetail={() => setShowingDetail((s) => !s)}
                 onRefresh={refresh}
-                canOrder={!court?.deliveryOnly}
                 closed={closed.has(item.vendorId)}
                 inCart={inCart.get(item.id) ?? 0}
                 viewCart={viewCart}

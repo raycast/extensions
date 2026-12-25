@@ -1,5 +1,5 @@
 import { LaunchType, Tool, launchCommand, open } from "@raycast/api";
-import { getCart, getPoints, orderTypeTitle, placeOrderWithPoints } from "../lib/api";
+import { requiresDeliveryCheckout, getCart, getPoints, orderTypeTitle, placeOrderWithPoints } from "../lib/api";
 import { cartFingerprint, cartTotal, lineName, orderNote } from "../lib/cart";
 import { choicesKey } from "../lib/options";
 import { requireSession, withSession } from "../lib/ai";
@@ -42,6 +42,14 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
   const total = cartTotal(cart);
   const where = friendlyCourtName(cart.foodCourtName) ?? "Isthara";
 
+  if (await requiresDeliveryCheckout(cart))
+    return {
+      message: "Open Isthara to choose your delivery address and complete checkout?",
+      info: [
+        { name: "Items", value: lines(cart) },
+        { name: "Food Court", value: where },
+      ],
+    };
   if (points + 0.01 < total) {
     return {
       message: `You have ${rupees(points)} in points. Open isthara.com to pay the remaining ${rupees(total - points)} by UPI or card?`,
@@ -74,7 +82,7 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
 };
 
 /**
- * Orders everything in the cart. When the points cover the total it pays with points and returns the order
+ * Delivery opens Isthara for address selection and payment. For dine-in and pick-up, when the points cover the total it pays with points and returns the order
  * number. Otherwise it opens the cart on isthara.com, where the user pays the rest by UPI or card, and returns
  * `openedWebsite: true` with the amount still to pay.
  */
@@ -91,6 +99,14 @@ export default async function (input: Input) {
         "The cart changed since it was shown. Nothing was ordered. Call get-cart and show the user the cart again.",
       );
 
+    if (await requiresDeliveryCheckout(cart)) {
+      await open(WEBSITE_CART);
+      return {
+        openedWebsite: true,
+        placed: false,
+        message: "Choose your delivery address and complete checkout on Isthara.",
+      };
+    }
     if (points + 0.01 < total) {
       await open(WEBSITE_CART);
       return {

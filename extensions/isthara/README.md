@@ -10,7 +10,7 @@ You need an Isthara account, the one you use in the Isthara app or on isthara.co
 
 1. Enter the 10-digit mobile number you use with Isthara when Raycast asks for it.
 2. Isthara texts you a one-time code. Type it in, and you stay logged in until the login expires.
-3. In **Order Food**, press `↵` (or **Choose Food Courts**, `⌘E` or `Ctrl+E` on Windows, later) and pick the food courts you order from. Raycast remembers them, and the search bar dropdown narrows the list to one of them.
+3. In **Order Food**, press `↵` (or **Choose Food Courts**, `⌘E` or `Ctrl+E` on Windows, later) and pick the food courts you order from. Raycast remembers them, and the search bar dropdown narrows the list to one of them. Order Food remembers that filter when you reopen it.
 
 ## Commands
 
@@ -43,6 +43,6 @@ Your login token is kept in Raycast's encrypted local storage and sent only to `
 
 ## Limitations
 
-- Delivery-only food courts have to be ordered in the Isthara app.
+- For delivery, add dishes in Raycast, then choose **Complete Delivery on Isthara** in the cart to select your address and pay.
 - Order again skips dishes with options (sizes, add-ons), because past orders don't record which ones you picked.
 - Cancelling and rating orders aren't supported.

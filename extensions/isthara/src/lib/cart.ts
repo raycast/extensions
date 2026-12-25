@@ -1,5 +1,5 @@
 import { friendlyCourtName } from "./foodcourts";
-import { getCart, putCart } from "./api";
+import { deliveryOnly, getFoodCourt, getCart, putCart } from "./api";
 import { Session } from "./session";
 import { Cart, CartItem, MenuItem, OrderedOption } from "./types";
 import { randomUUID } from "node:crypto";
@@ -129,7 +129,11 @@ async function applyChange(session: Session, foodCourtId: string, change: CartCh
   if (change.kind === "clear") {
     cart.itemsList = [];
   } else if (change.kind === "add") {
-    if (cart.foodCourtId && cart.foodCourtId !== foodCourtId) cart = emptyCart(session, foodCourtId);
+    if (cart.foodCourtId !== foodCourtId || !cart.itemsList.length) {
+      const fc = await getFoodCourt(foodCourtId);
+      if (cart.foodCourtId !== foodCourtId) cart = emptyCart(session, foodCourtId);
+      if (deliveryOnly(fc)) cart.orderType = "DELIVERY";
+    }
     cart.foodCourtId = foodCourtId;
     const existing = findLine(cart, change.item.id, change.options);
     const idx = existing ? cart.itemsList.indexOf(existing) : -1;
@@ -176,6 +180,6 @@ export function cartFingerprint(cart: Cart): string {
   const lines = cart.itemsList
     .map((l) => `${l.itemId}[${choicesKey(l.orderedItemCustomizations)}]x${l.itemQuantity}`)
     .sort();
-  const type = cart.orderType === "PICK_UP" ? "PICK_UP" : "DINE_IN";
+  const type = cart.orderType ?? "DINE_IN";
   return `${cart.foodCourtId}|${type}|${lines.join(",")}|${cartTotal(cart)}`;
 }
