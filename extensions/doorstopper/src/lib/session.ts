@@ -1,5 +1,5 @@
 import { environment, getPreferenceValues, launchCommand, LaunchType, LocalStorage } from "@raycast/api";
-import { getBattery, getBootTime, isRuleInstalled, isSleepDisabled, setSleepDisabled } from "./system";
+import { getBattery, getBootId, isRuleInstalled, isSleepDisabled, setSleepDisabled } from "./system";
 import { AutoDisableReason, Battery, Session, shouldAutoDisable } from "./parse";
 
 export type { Session } from "./parse";
@@ -198,12 +198,12 @@ async function startSession(minutes: number | null): Promise<string> {
     }
   }
 
-  const bootTime = await getBootTime();
+  const bootId = await getBootId();
   const now = Date.now();
   const session: Session = {
     startedAt: now,
     endsAt: minutes ? now + minutes * 60_000 : null,
-    bootTime,
+    bootId,
   };
 
   await setSleepDisabled(true);
@@ -338,7 +338,7 @@ async function autoDisable(): Promise<AutoDisableReason | null> {
   const { thresholdPercent } = getPrefs();
   const reason = shouldAutoDisable({
     session: entry.session,
-    currentBootTime: await getBootTime(),
+    currentBootId: await getBootId(),
     now: Date.now(),
     battery: status.battery ?? UNREADABLE_BATTERY,
     thresholdPercent,

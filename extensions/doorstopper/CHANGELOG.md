@@ -1,5 +1,9 @@
 # Doorstopper Changelog
 
+## [Fix Doorstopper Disabling Itself After a Clock Correction] - {PR_MERGE_DATE}
+
+- Fixed Doorstopper disabling itself with "Mac restarted" when macOS corrected the system clock. Restarts are now detected with the boot session ID instead of the boot time.
+
 ## [Fix Menu Bar Icon Refresh] - 2026-12-16
 
 - Fixed the menu bar icon not changing after choosing Enable or Disable from the menu. It used to update only at the next 1-minute check or the next time the menu was opened. This uses the Doorstopper Status command, which is enabled by default. If it is disabled, the icon updates as before.
