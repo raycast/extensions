@@ -2,9 +2,12 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "text-replacements",
   "title": "Text Replacements",
-  "description": "Search, copy, add, edit and delete macOS text replacements, and import them into Raycast snippets.",
+  "description": "Manage macOS text replacements, import them into Raycast Snippets, or selectively import snippets from a Raycast export.",
   "icon": "extension-icon.png",
   "author": "thomaslombart",
+  "contributors": [
+    "ViGeng"
+  ],
   "owner": "raycast",
   "access": "public",
   "categories": [
@@ -17,6 +20,13 @@
       "title": "Manage Text Replacements",
       "subtitle": "Text Replacements",
       "description": "Search, copy, add, edit, and delete your macOS text replacements.",
+      "mode": "view"
+    },
+    {
+      "name": "import-snippets-to-text-replacements",
+      "title": "Import Snippets to Text Replacements",
+      "subtitle": "Text Replacements",
+      "description": "Select snippets from a Raycast JSON export and review additions and updates before saving them to macOS.",
       "mode": "view"
     },
     {

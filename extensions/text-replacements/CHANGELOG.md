@@ -1,5 +1,11 @@
 # Text Replacement Changelog
 
+## [Import selected Raycast snippets into macOS] - {PR_MERGE_DATE}
+
+- The new **Import Snippets to Text Replacements** command lets you search a Raycast JSON export and select snippets across searches.
+- The list flags keyword conflicts and skips unchanged or unsupported entries before you select anything.
+- You can compare the current and proposed text and approve individual overwrites before saving the batch.
+
 ## [Fix large replacement sets] - 2026-10-12
 
 - Fix "stdout maxBuffer length exceeded" when importing or listing a large set of text replacements
