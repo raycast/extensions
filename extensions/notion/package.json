@@ -22,7 +22,8 @@
     "pernielsentikaer",
     "0xdhrv",
     "ridemountainpig",
-    "alvesrafa"
+    "alvesrafa",
+    "geraldaddey"
   ],
   "pastContributors": [
     "thomaslombart",
@@ -38,6 +39,14 @@
     "Productivity"
   ],
   "license": "MIT",
+  "widgets": [
+    {
+      "name": "recent-pages",
+      "title": "Pinned and Recent Pages",
+      "description": "Your pinned and recently opened Notion pages, ready to open from Root Search",
+      "interval": "15m"
+    }
+  ],
   "commands": [
     {
       "name": "manage-connection",
@@ -360,8 +369,8 @@
   "dependencies": {
     "@mozilla/readability": "^0.6.0",
     "@notionhq/client": "^5.9.0",
-    "@raycast/api": "^2.10.1",
-    "@raycast/utils": "^2.2.2",
+    "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3",
     "@tryfabric/martian": "^1.2.4",
     "date-fns": "^4.1.0",
     "linkedom": "^0.18.12",
