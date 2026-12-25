@@ -7,8 +7,6 @@ import {
   Icon,
   launchCommand,
   LaunchType,
-  showToast,
-  Toast,
   Widget,
 } from "@raycast/api";
 import { useEffect, useState } from "react";
@@ -22,17 +20,9 @@ async function openList(blockId?: string) {
 }
 
 async function focus(agent: Agent) {
-  try {
-    const result = await focusAgent(agent);
-    if (result.status === "choose") await openList(agent.blockId);
-    else await closeMainWindow();
-  } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Unable to Focus Agent",
-      message: error instanceof Error ? error.message : "Rex unavailable.",
-    });
-  }
+  const result = await focusAgent(agent);
+  if (result.status === "choose") await openList(agent.blockId);
+  else await closeMainWindow();
 }
 
 export default function AgentMonitor() {

@@ -6,15 +6,13 @@ import {
   Icon,
   type LaunchProps,
   List,
-  showToast,
-  Toast,
   useNavigation,
   Keyboard,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useState } from "react";
 import { agentIcon } from "./agent-icon";
 import { focusAgent, type Client } from "./focus";
-import type { Snapshot } from "./monitor";
 import { listAgents, type Agent } from "./rex";
 import { searchAgents } from "./search";
 import { isWaiting, statusLabel } from "./status";
@@ -31,11 +29,7 @@ function FocusAction({ agent, clientId }: { agent: Agent; clientId?: string }) {
         await closeMainWindow();
       }
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Unable to Focus Agent",
-        message: error instanceof Error ? error.message : "Rex unavailable.",
-      });
+      await showFailureToast(error, { title: "Unable to Focus Agent" });
     }
   }
 
@@ -65,27 +59,9 @@ export default function ListAgents({
   launchContext,
 }: LaunchProps<{ launchContext: { blockId?: string; waitingOnly?: boolean } }>) {
   const waitingOnly = launchContext?.waitingOnly === true;
-  const [snapshot, setSnapshot] = useState<Snapshot>({ status: "loading" });
-  const [revision, setRevision] = useState(0);
+  const { data, error, isLoading, revalidate } = usePromise(() => listAgents());
   const [query, setQuery] = useState("");
   const [selection, setSelection] = useState(launchContext?.blockId);
-
-  useEffect(() => {
-    let active = true;
-    setSnapshot({ status: "loading" });
-    listAgents().then(
-      (agents) => {
-        if (active) setSnapshot({ status: "ready", agents });
-      },
-      (error: unknown) => {
-        if (active)
-          setSnapshot({ status: "failed", message: error instanceof Error ? error.message : "Rex unavailable." });
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [revision]);
 
   const actions = (agent?: Agent) => (
     <ActionPanel>
@@ -94,63 +70,63 @@ export default function ListAgents({
         title="Refresh Agents"
         icon={Icon.ArrowClockwise}
         shortcut={Keyboard.Shortcut.Common.Refresh}
-        onAction={() => setRevision((value) => value + 1)}
+        onAction={revalidate}
       />
     </ActionPanel>
   );
 
-  const agents = snapshot.status === "ready" ? snapshot.agents : [];
+  const ready = !isLoading && !error;
+  const agents = ready ? (data ?? []) : [];
   const { visible, selectedItemId, unmatched } = searchAgents(agents, query, waitingOnly, selection);
   const unavailable = agents.some((agent) => agent.state === "unavailable");
+  const items = visible.map((agent) => (
+    <List.Item
+      key={agent.blockId}
+      id={agent.blockId}
+      icon={agentIcon(agent.name, environment.assetsPath)}
+      title={agent.name}
+      subtitle={agent.session + " / " + agent.block}
+      accessories={[
+        { text: agent.windowId.slice(-6), tooltip: "Tab " + agent.windowId },
+        { text: agent.blockId.slice(-6), tooltip: "Pane " + agent.blockId },
+        ...(agent.reportedAt ? [{ date: new Date(agent.reportedAt), tooltip: "Reported " + agent.reportedAt }] : []),
+        isWaiting(agent) ? { tag: statusLabel(agent) } : { text: statusLabel(agent) },
+      ]}
+      actions={actions(agent)}
+    />
+  ));
+
   return (
     <List
-      navigationTitle={waitingOnly ? "Waiting Agents" : "List Agents"}
-      isLoading={snapshot.status === "loading"}
+      isLoading={isLoading}
       filtering={false}
       searchBarPlaceholder="Search by agent, session, pane, or ID"
       searchText={query}
       onSearchTextChange={setQuery}
       selectedItemId={selectedItemId}
       onSelectionChange={(id) => {
-        if (snapshot.status === "ready") setSelection(id ?? undefined);
+        if (ready) setSelection(id ?? undefined);
       }}
     >
-      {snapshot.status === "failed" && (
+      {!isLoading && error && (
         <List.EmptyView
           icon={Icon.ExclamationMark}
           title="Unable to Load Agents"
-          description={snapshot.message}
+          description={error.message}
           actions={actions()}
         />
       )}
       {unmatched && (
         <List.EmptyView title="No Matching Agents" description="Try another name or ID." actions={actions()} />
       )}
-      {snapshot.status === "ready" && !unmatched && visible.length === 0 && (
+      {ready && !unmatched && visible.length === 0 && (
         <List.EmptyView
           title={unavailable ? "Status Unavailable" : waitingOnly ? "No Waiting Agents" : "No Local Agents"}
           description={waitingOnly ? "Refresh to check again." : "Start an agent in Rex, then refresh."}
           actions={actions()}
         />
       )}
-      {visible.map((agent) => (
-        <List.Item
-          key={agent.blockId}
-          id={agent.blockId}
-          icon={agentIcon(agent.name, environment.assetsPath)}
-          title={agent.name}
-          subtitle={agent.session + " / " + agent.block}
-          accessories={[
-            { text: agent.windowId.slice(-6), tooltip: "Tab " + agent.windowId },
-            { text: agent.blockId.slice(-6), tooltip: "Pane " + agent.blockId },
-            ...(agent.reportedAt
-              ? [{ date: new Date(agent.reportedAt), tooltip: "Reported " + agent.reportedAt }]
-              : []),
-            isWaiting(agent) ? { tag: statusLabel(agent) } : { text: statusLabel(agent) },
-          ]}
-          actions={actions(agent)}
-        />
-      ))}
+      {waitingOnly && visible.length > 0 ? <List.Section title="Waiting Agents">{items}</List.Section> : items}
     </List>
   );
 }

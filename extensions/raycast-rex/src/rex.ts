@@ -41,14 +41,19 @@ function label(value: unknown, fallback: string) {
   return typeof value === "string" && value.trim() ? value : fallback.slice(0, 8);
 }
 
-export async function invoke(run: typeof execute, ...args: string[]) {
+export function invoke(run: typeof execute, ...args: string[]) {
+  return runRex(run, args);
+}
+
+async function runRex(run: typeof execute, args: string[], signal?: AbortSignal) {
+  signal?.throwIfAborted();
   const env = { ...process.env };
   delete env.REX_SERVER;
   delete env.REX_SESSION;
   delete env.REX_BLOCK;
   delete env.REX_CLIENT;
   try {
-    const { stdout } = await run(executable, ["--autostart=false", ...args], { env, timeout: 5000 });
+    const { stdout } = await run(executable, ["--autostart=false", ...args], { env, timeout: 5000, signal });
     return stdout;
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") {
@@ -63,7 +68,10 @@ export async function invoke(run: typeof execute, ...args: string[]) {
 }
 
 export async function query(run: typeof execute, ...args: string[]) {
-  const output = await invoke(run, ...args);
+  return parseResponse(await invoke(run, ...args));
+}
+
+function parseResponse(output: string) {
   try {
     return row(JSON.parse(output));
   } catch {
@@ -102,40 +110,65 @@ async function readAgent(call: (method: string) => Promise<Row>) {
   return { name: agent, pid, ...status(records, pid, agent) };
 }
 
-export async function listAgents(run = execute, target?: Agent): Promise<Agent[]> {
-  const rex = (...args: string[]) => query(run, ...args);
-  const host = id((await rex("whoami", "--json")).host_id);
-  const sessions = rows((await rex("ls", "--json", "--short=false")).sessions);
-  const agents: Agent[] = [];
-  for (const session of sessions) {
+async function mapLimited<T, R>(items: T[], read: (item: T) => Promise<R>) {
+  const pending = items.entries();
+  const results: R[] = [];
+  async function worker() {
+    for (const [index, item] of pending) results[index] = await read(item);
+  }
+  await Promise.all(Array.from({ length: Math.min(4, items.length) }, worker));
+  return results;
+}
+
+async function collectAgents(run: typeof execute, signal: AbortSignal, target?: Agent) {
+  const rex = async (...args: string[]) => parseResponse(await runRex(run, args, signal));
+  const [identity, listing] = await Promise.all([rex("whoami", "--json"), rex("ls", "--json", "--short=false")]);
+  const host = id(identity.host_id);
+  const sessions = rows(listing.sessions);
+  const groups = await mapLimited(sessions, async (session) => {
     const sessionId = id(session.session_id);
-    if (target && target.sessionId !== sessionId) continue;
+    if (target && target.sessionId !== sessionId) return [];
     let blocks: Row[];
     try {
       blocks = rows((await rex("block", "ls", "-s", sessionId, "--short=false", "--json")).blocks);
     } catch (error) {
-      if (error instanceof TargetGone) continue;
+      if (error instanceof TargetGone) return [];
       throw error;
     }
-    for (const block of blocks) {
-      if (block.flavor !== "com.superlogical.terminal.shell" || id(block.host_id) !== host) continue;
-      const blockId = id(block.block_id);
-      if (target && target.blockId !== blockId) continue;
-      const call = (method: string) => rex("block", "call", "-s", sessionId, "-b", blockId, method);
-      const agent = await readAgent(call).catch((error) => {
-        if (error instanceof TargetGone) return;
-        throw error;
-      });
-      if (!agent) continue;
-      agents.push({
-        ...agent,
-        sessionId,
-        session: label(session.label, sessionId),
-        windowId: id(block.window_id),
-        blockId,
-        block: label(block.label, blockId),
-      });
-    }
+    return blocks
+      .filter((block) => block.flavor === "com.superlogical.terminal.shell" && id(block.host_id) === host)
+      .map((block) => ({ sessionId, session: label(session.label, sessionId), block, blockId: id(block.block_id) }))
+      .filter(({ blockId }) => !target || target.blockId === blockId);
+  });
+  const agents = await mapLimited(groups.flat(), async ({ sessionId, session, block, blockId }) => {
+    const call = (method: string) => rex("block", "call", "-s", sessionId, "-b", blockId, method);
+    const agent = await readAgent(call).catch((error) => {
+      if (error instanceof TargetGone) return;
+      throw error;
+    });
+    if (!agent) return;
+    return {
+      ...agent,
+      sessionId,
+      session,
+      windowId: id(block.window_id),
+      blockId,
+      block: label(block.label, blockId),
+    };
+  });
+  return agents.filter((agent) => agent !== undefined).sort(waitingFirst);
+}
+
+export async function listAgents(run = execute, target?: Agent): Promise<Agent[]> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new RexUnavailable("Rex refresh timed out.")), 20_000);
+  });
+  try {
+    return await Promise.race([collectAgents(run, controller.signal, target), timeout]);
+  } finally {
+    clearTimeout(timer);
+    controller.abort();
   }
-  return agents.sort(waitingFirst);
 }

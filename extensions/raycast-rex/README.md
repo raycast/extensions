@@ -2,18 +2,11 @@
 
 Raycast からローカルの [Rex](https://www.superlogical.com/rex) で動く Codex、Claude Code、Pi を探し、承認や返答を待つペインに移動できます。個人が開発した非公式の macOS 用拡張です。
 
-## 導入手順
+## 利用前の準備
 
-1. Raycast と Rex をインストールし、Rex を `/Applications/Rex.app` に置きます
-2. Rex を開き、いずれかのエージェントを起動します。動作確認には Rex 1.0.1 を使いました
-3. Node.js 24 で以下を実行し、Raycast で List Agents を開きます
-
-```sh
-git clone https://github.com/U5K492/raycast-rex.git
-cd raycast-rex
-npm ci
-npm run dev
-```
+1. Rex を `/Applications/Rex.app` にインストールして起動します
+2. Raycast Store で Agent Monitor for Rex をインストールします
+3. Rex でエージェントを起動し、Raycast の List Agents で状態を確認します
 
 ## 待っているペインへの移動
 
@@ -31,8 +24,6 @@ Rex の CLI からローカルのセッション名、ペイン名、プロセ�
 
 移動直前に対象と状態を確認します。ペインが消えた場合や状態が変わった場合は一覧を更新してください。接続中の Rex ウィンドウが複数ある場合は移動先を選べます。
 
-## 開発とライセンス
+## 一覧が表示されないとき
 
-`npm test`、`npm run lint`、`npm run build` で検証できます。
-
-[MIT](LICENSE) を適用します。Pi のアイコンの出典とライセンスは [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) に記載しています。
+Rex が起動していることと、インストール場所を確認してから List Agents で ⌘R を押してください。リモートホストのペインは対象外です。
