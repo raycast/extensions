@@ -38,10 +38,6 @@ function getRequestHeaders(): Record<string, string> {
   };
 }
 
-function getTimezone() {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-}
-
 function toFotmobUrl(pathOrUrl: string) {
   if (pathOrUrl.startsWith("http")) return pathOrUrl;
   return `${FOTMOB_BASE_URL}${pathOrUrl.startsWith("/") ? pathOrUrl : `/${pathOrUrl}`}`;
@@ -74,13 +70,6 @@ export async function fetchFotmobJson<T>(path: string, params?: Record<string, s
   }
 
   return (await response.json()) as T;
-}
-
-export async function fetchMatchDayJson<T>(date: Date) {
-  return fetchFotmobJson<T>("/api/data/matches", {
-    date: formatFotmobDate(date),
-    timezone: getTimezone(),
-  });
 }
 
 // FotMob no longer exposes a usable public JSON API for these pages, so data is

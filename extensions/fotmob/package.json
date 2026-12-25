@@ -24,7 +24,7 @@
       "name": "matchday",
       "title": "Match Day",
       "subtitle": "Fotmob",
-      "description": "View matchday schedule, result",
+      "description": "View matchday schedule and results (match list from ESPN)",
       "mode": "view"
     },
     {
