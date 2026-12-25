@@ -7,7 +7,7 @@ import { OAuth, getPreferenceValues, Icon } from "@raycast/api";
 import { gmail as gmailClient, auth, gmail_v1 } from "@googleapis/gmail";
 import { Message, Preferences, SearchType } from "./types";
 import { useState, useEffect, useCallback, useRef } from "react";
-import { calculateLookBackMinutes, stripHtmlTags, extractVerificationLink } from "./utils";
+import { calculateLookBackMinutes, extractCode, stripHtmlTags, extractVerificationLink } from "./utils";
 import fetch from "node-fetch";
 
 // Create an OAuth client ID via https://console.developers.google.com/apis/credentials
@@ -247,10 +247,17 @@ export function processGmailContent(
   // Determine text for link detection (prefer raw HTML)
   const textForLinkDetection = htmlBody || plainBody || snippet;
 
-  // Determine text for display and code detection (prefer plain text)
+  // Determine text for display and code detection (prefer plain text, fall back to HTML if blank or missing a code)
+  const trimmedPlainBody = plainBody?.trim() ? plainBody : "";
   let textForDisplay = "";
-  if (plainBody) {
-    textForDisplay = plainBody;
+  if (trimmedPlainBody) {
+    textForDisplay = trimmedPlainBody;
+    if (htmlBody && !extractCode(`${subject}\n${trimmedPlainBody}`)) {
+      const cleanedHtmlBody = stripHtmlTags(htmlBody);
+      if (extractCode(`${subject}\n${cleanedHtmlBody}`)) {
+        textForDisplay = cleanedHtmlBody;
+      }
+    }
   } else if (htmlBody) {
     textForDisplay = stripHtmlTags(htmlBody); // Clean HTML if no plain text
   } else {

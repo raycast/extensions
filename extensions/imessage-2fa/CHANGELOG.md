@@ -1,5 +1,10 @@
 # Messages 2FA Changelog
 
+## [Fix 2FA code extraction from HTML emails] - {PR_MERGE_DATE}
+
+- Preserve whitespace and line breaks across block-level HTML tags and table cells in `stripHtmlTags`, preventing codes from being concatenated with adjacent text (e.g. eero verification emails).
+- Fall back to stripped HTML in `processGmailContent` when the plain-text part is blank or does not contain a code.
+
 ## [Show the Full Disk Access screen] - 2026-11-21
 
 - When Raycast has no Full Disk Access, the command now shows the permission screen with a button to open System Settings, instead of the error `unable to open database ".../chat.db"` ([#30793](https://github.com/raycast/extensions/issues/30793))
