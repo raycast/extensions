@@ -56,11 +56,11 @@ export function AccountListItem({
           <ActionPanel>
             <OpenInBrowserAction
               icon={{ source: "coinbase-logo.png", mask: ImageMask.Circle }}
-              title="Open in Coinbase Pro"
+              title="Open in Coinbase Advanced"
               url={
                 priceData
-                  ? `https://pro.coinbase.com/trade/${cryptoCurrency}-${priceData.currency}`
-                  : "https://pro.coinbase.com"
+                  ? `https://www.coinbase.com/advanced-trade/spot/${cryptoCurrency}-${priceData.currency}`
+                  : "https://www.coinbase.com/advanced-trade"
               }
             />
           </ActionPanel>
