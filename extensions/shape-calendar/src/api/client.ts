@@ -5,6 +5,7 @@ import {
   CreateActivityInput,
   DeleteResponse,
   HealthMetricsResponse,
+  NutritionResponse,
   ListActivitiesParams,
   ListActivitiesResponse,
   PairResponse,
@@ -238,4 +239,13 @@ export async function getTrainingStatus(
 
   const query = searchParams.toString();
   return request<TrainingStatus>(`/training-status${query ? `?${query}` : ""}`);
+}
+
+export async function getNutrition(date: string): Promise<NutritionResponse> {
+  const query = new URLSearchParams({
+    from: date,
+    to: date,
+    includeEntries: "false",
+  });
+  return request<NutritionResponse>(`/nutrition?${query}`);
 }
