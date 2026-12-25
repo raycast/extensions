@@ -5,6 +5,9 @@ Use **Manage Text Replacements** to search and edit the shortcuts in macOS Syste
 ## Import selected Raycast snippets into macOS
 
 1. Run Raycast’s **Export Snippets** command to save a JSON file.
+
+   If you want to clean up the export first, you can use [Snippet Manager for Raycast](https://wgeng.site/raycast-snippet-manager/) to find duplicates, compare similar snippets, and edit keywords or tags. This optional, independent tool processes the file locally in your browser. Choose **Export JSON** to download a cleaned copy for the next step.
+
 2. Run **Import Snippets to Text Replacements**, choose the file, and press Return. The extension compares the export with macOS before showing the list. Nothing starts selected.
 3. Search by name, keyword, or text. Press Return to toggle one snippet or ⇧⌘A to select all eligible matches across **New Shortcuts** and **Keyword Conflicts**. Your selections persist across searches. Press ⇧⌘D to clear them.
 4. Press ⌘Return to review only your selected shortcuts. New shortcuts are included by default. For each conflict, compare the current and proposed text and press Return if you want to overwrite the existing text.
