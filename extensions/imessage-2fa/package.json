@@ -12,7 +12,8 @@
     "taschaub",
     "omaerkhan",
     "clins1994",
-    "petretta"
+    "petretta",
+    "arjan.flac"
   ],
   "pastContributors": [
     "navtoj",
@@ -77,7 +78,7 @@
       "type": "textfield",
       "required": false,
       "title": "Gmail OAuth Client ID",
-      "description": "OAuth Client ID for Gmail API access (only needed if using Gmail as email source)",
+      "description": "Use one client ID for all inboxes. In View 2FA Codes, open Actions → Manage Gmail Accounts to add or remove an account.",
       "placeholder": "your-client-id.apps.googleusercontent.com"
     },
     {
