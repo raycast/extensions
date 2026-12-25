@@ -1,6 +1,6 @@
 # Thesaurus (Merriam Webster) Changelog
 
-## [Missing Words] - {PR_MERGE_DATE}
+## [Missing Words] - 2026-12-25
 
 - Show a helpful message when a word has no entry or spelling suggestions.
 
