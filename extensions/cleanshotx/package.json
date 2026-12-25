@@ -11,7 +11,8 @@
     "mlnchk",
     "pernielsentikaer",
     "0xdhrv",
-    "mattiacolombomc"
+    "mattiacolombomc",
+    "chrismessina"
   ],
   "pastContributors": [
     "thomaslombart"
@@ -98,10 +99,6 @@
               "value": "general"
             },
             {
-              "title": "Wallpaper",
-              "value": "wallpaper"
-            },
-            {
               "title": "Shortcuts",
               "value": "shortcuts"
             },
@@ -110,12 +107,16 @@
               "value": "quickaccess"
             },
             {
-              "title": "Recording",
-              "value": "recording"
+              "title": "Wallpaper",
+              "value": "wallpaper"
             },
             {
               "title": "Screenshots",
               "value": "screenshots"
+            },
+            {
+              "title": "Screen Recording",
+              "value": "recording"
             },
             {
               "title": "Annotate",
@@ -187,6 +188,28 @@
             {
               "title": "Pin",
               "value": "pin"
+            }
+          ]
+        },
+        {
+          "name": "display",
+          "type": "text",
+          "placeholder": "Display (1 = Main)",
+          "required": false
+        },
+        {
+          "name": "cursor",
+          "type": "dropdown",
+          "placeholder": "Cursor",
+          "required": false,
+          "data": [
+            {
+              "title": "Show Cursor",
+              "value": "true"
+            },
+            {
+              "title": "Hide Cursor",
+              "value": "false"
             }
           ]
         }
@@ -341,6 +364,28 @@
               "value": "pin"
             }
           ]
+        },
+        {
+          "name": "seconds",
+          "type": "text",
+          "placeholder": "Seconds",
+          "required": false
+        },
+        {
+          "name": "cursor",
+          "type": "dropdown",
+          "placeholder": "Cursor",
+          "required": false,
+          "data": [
+            {
+              "title": "Show Cursor",
+              "value": "true"
+            },
+            {
+              "title": "Hide Cursor",
+              "value": "false"
+            }
+          ]
         }
       ]
     },
@@ -489,15 +534,15 @@
   ],
   "dependencies": {
     "@raycast/api": "^2.16.2",
-    "@raycast/utils": "^2.2.2"
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^1.0.8",
-    "@types/node": "20.12.12",
-    "@types/react": "^19.0.10",
-    "eslint": "^8.51.0",
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.5",
     "prettier": "^3.2.5",
-    "typescript": "^5.2.2"
+    "typescript": "^5.9.3"
   },
   "scripts": {
     "build": "ray build -e dist",

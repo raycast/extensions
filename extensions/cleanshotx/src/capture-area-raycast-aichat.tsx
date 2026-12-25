@@ -1,4 +1,5 @@
-import { AI, closeMainWindow, environment, open, showToast } from "@raycast/api";
+import { AI, environment, showToast } from "@raycast/api";
+import { launchCleanShot } from "./utils";
 
 export default async function Command() {
   if (!environment.canAccess(AI)) {
@@ -6,7 +7,5 @@ export default async function Command() {
     return;
   }
 
-  const url = "cleanshot://capture-area-raycast-aichat";
-  await closeMainWindow();
-  open(url);
+  await launchCleanShot("capture-area-raycast-aichat");
 }

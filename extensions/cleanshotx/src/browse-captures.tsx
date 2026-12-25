@@ -2,25 +2,30 @@ import {
   Action,
   ActionPanel,
   Clipboard,
-  closeMainWindow,
   Form,
   getPreferenceValues,
   Grid,
   Icon,
   Keyboard,
-  open,
   showHUD,
   showToast,
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { useCachedPromise } from "@raycast/utils";
 import { constants } from "node:fs";
 import { copyFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 import { useMemo, useState } from "react";
 import { Capture, getCaptures } from "./history";
-import { copyFilesToClipboard, getErrorMessage } from "./utils";
+import {
+  copyErrorAction,
+  copyFilesToClipboard,
+  getErrorMessage,
+  launchCleanShotForFiles,
+  showError,
+  showFailure,
+} from "./utils";
 
 type TimeRange = "all" | "hour" | "today" | "week";
 
@@ -28,7 +33,7 @@ type TimeRange = "all" | "hour" | "today" | "week";
  * The choices for the "Paste Shortcut" preference. None of them is ⌘↵, which Raycast always gives
  * to the second action in the panel, and none is used by another action of this command.
  */
-const PASTE_SHORTCUTS: Record<string, Keyboard.Shortcut | undefined> = {
+const PASTE_SHORTCUTS: Record<Preferences.BrowseCaptures["pasteShortcut"], Keyboard.Shortcut | undefined> = {
   "cmd+shift+enter": { modifiers: ["cmd", "shift"], key: "enter" },
   "cmd+shift+v": { modifiers: ["cmd", "shift"], key: "v" },
   "opt+enter": { modifiers: ["opt"], key: "enter" },
@@ -43,7 +48,16 @@ const TIME_RANGES: { id: TimeRange; title: string }[] = [
 ];
 
 export default function Command() {
-  const { data: captures = [], isLoading, error, revalidate } = useCachedPromise(getCaptures);
+  const {
+    data: captures = [],
+    isLoading,
+    error,
+    revalidate,
+  } = useCachedPromise(getCaptures, [], {
+    onError: async (error) => {
+      await showError("Could not read captures", error);
+    },
+  });
   const { pasteShortcut } = getPreferenceValues<Preferences.BrowseCaptures>();
   const [range, setRange] = useState<TimeRange>("all");
   const [searchText, setSearchText] = useState("");
@@ -95,7 +109,7 @@ export default function Command() {
       await copyFilesToClipboard(selected.map((capture) => capture.path));
       await showHUD(selected.length === 1 ? "Copied 1 Capture" : `Copied ${selected.length} Captures`);
     } catch (error) {
-      await showFailureToast(error, { title: "Could not copy captures" });
+      await showError("Could not copy captures", error);
     }
   }
 
@@ -231,7 +245,7 @@ function SaveCapturesForm({ captures }: { captures: Capture[] }) {
   async function handleSubmit(values: { destination: string[] }) {
     const destination = values.destination[0];
     if (!destination) {
-      await showToast({ style: Toast.Style.Failure, title: "Choose a destination folder" });
+      await showFailure("Choose a destination folder");
       return;
     }
 
@@ -243,6 +257,7 @@ function SaveCapturesForm({ captures }: { captures: Capture[] }) {
       toast.style = Toast.Style.Failure;
       toast.title = "Could not save captures";
       toast.message = getErrorMessage(results.find((result) => result.status === "rejected"));
+      toast.primaryAction = copyErrorAction(`${toast.title}: ${toast.message}`);
       return;
     }
 
@@ -300,7 +315,7 @@ async function copyImage(capture: Capture) {
     await Clipboard.copy({ file: capture.path });
     await showHUD("Copied to Clipboard");
   } catch (error) {
-    await showFailureToast(error, { title: "Could not copy capture" });
+    await showError("Could not copy capture", error);
   }
 }
 
@@ -309,20 +324,18 @@ async function pasteImage(capture: Capture) {
     await Clipboard.paste({ file: capture.path });
     await showHUD("Pasted Capture");
   } catch (error) {
-    await showFailureToast(error, { title: "Could not paste capture" });
+    await showError("Could not paste capture", error);
   }
 }
 
 async function openInAnnotate(capture: Capture) {
   try {
-    await open(`cleanshot://open-annotate?filepath=${encodeURIComponent(capture.path)}`);
-    await closeMainWindow();
+    await launchCleanShotForFiles("annotate", capture.path, "ask");
   } catch (error) {
-    await showFailureToast(error, { title: "Could not open capture in Annotate" });
+    await showError("Could not open capture in Annotate", error);
   }
 }
 
-/** Every word typed has to appear in the app name, the window title or the file name. */
 function matchesSearch(capture: Capture, searchText: string): boolean {
   const words = searchText.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return true;
