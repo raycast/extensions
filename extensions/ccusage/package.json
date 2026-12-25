@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "ccusage",
   "title": "Claude Usage (ccusage)",
-  "description": "Monitor Claude Code usage and costs with ccusage: daily, monthly and session token stats, usage limits, and a menu bar view.",
+  "description": "Monitor Claude Code usage and costs with ccusage: daily, monthly and session token stats, usage limits, and a menu bar view on macOS.",
   "categories": [
     "Developer Tools"
   ],
@@ -19,7 +19,8 @@
     "zeev",
     "Astatine-213",
     "erics118",
-    "dimik"
+    "dimik",
+    "owendavidprice"
   ],
   "license": "MIT",
   "commands": [
@@ -316,8 +317,9 @@
   "widgets": [
     {
       "name": "usage-limits",
+      "icon": "claude-logo.png",
       "title": "Usage Limits",
-      "description": "Show Claude's 5-hour, 7-day, and per-model usage limits as gauges",
+      "description": "Show Claude's 5-hour, 7-day, and per-model usage limits as gauges, or monthly credit spend on credit-billed plans",
       "interval": "5m"
     },
     {
@@ -334,11 +336,26 @@
           "description": "What clicking a row of the widget opens",
           "default": "command",
           "data": [
-            { "title": "Claude Usage Command", "value": "command" },
-            { "title": "Usage in the Claude App", "value": "app" },
-            { "title": "Usage on Claude.ai", "value": "web" },
-            { "title": "Claude App", "value": "claude" },
-            { "title": "Refresh", "value": "refresh" }
+            {
+              "title": "Claude Usage Command",
+              "value": "command"
+            },
+            {
+              "title": "Usage in the Claude App",
+              "value": "app"
+            },
+            {
+              "title": "Usage on Claude.ai",
+              "value": "web"
+            },
+            {
+              "title": "Claude App",
+              "value": "claude"
+            },
+            {
+              "title": "Refresh",
+              "value": "refresh"
+            }
           ]
         }
       ]
@@ -357,10 +374,22 @@
           "description": "How many days the charts cover",
           "default": "7",
           "data": [
-            { "title": "7 Days", "value": "7" },
-            { "title": "14 Days", "value": "14" },
-            { "title": "30 Days", "value": "30" },
-            { "title": "90 Days", "value": "90" }
+            {
+              "title": "7 Days",
+              "value": "7"
+            },
+            {
+              "title": "14 Days",
+              "value": "14"
+            },
+            {
+              "title": "30 Days",
+              "value": "30"
+            },
+            {
+              "title": "90 Days",
+              "value": "90"
+            }
           ]
         }
       ]
@@ -695,6 +724,7 @@
     "test": "jest"
   },
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ]
 }

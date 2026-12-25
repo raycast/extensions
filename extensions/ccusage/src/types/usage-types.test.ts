@@ -307,6 +307,7 @@ describe("UsageLimitDataSchema", () => {
       monthly_limit: 500,
       currency: "USD",
       decimal_places: 2,
+      utilization: 100,
     });
     expect(cached.extra_usage?.currency).toBeUndefined();
   });

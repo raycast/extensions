@@ -20,6 +20,9 @@ jest.mock(
 );
 
 jest.mock("child_process", () => ({ execFile: jest.fn() }));
+jest.mock("./windows-command", () => ({
+  resolveWindowsCommand: (command: string, args: string[]) => ({ file: "node.exe", args: [command, ...args] }),
+}));
 jest.mock("../preferences", () => ({
   preferences: { useDirectCcusageCommand: false },
   getCustomNpxPath: () => "/tmp/custom node/npx",
@@ -42,7 +45,14 @@ let getSummaryReport: typeof Reports.getSummaryReport;
 let getSessionReport: typeof Reports.getSessionReport;
 let exec: jest.Mock<void, [string, string[], object, Completion]>;
 
+const realPlatform = process.platform;
+const setPlatform = (platform: NodeJS.Platform) => Object.defineProperty(process, "platform", { value: platform });
+
+afterEach(() => setPlatform(realPlatform));
+
 beforeEach(async () => {
+  // The tests describe POSIX behaviour unless one says otherwise, whatever machine runs them.
+  setPlatform("darwin");
   jest.resetModules();
   mockCache.clear();
   exec = (await import("child_process")).execFile as unknown as typeof exec;
@@ -238,4 +248,34 @@ it("rejects a missing requested section instead of marking it fresh", async () =
   complete(0, { daily: [], totals });
   await expect(first).rejects.toThrow("ccusage output did not match the expected schema");
   expect(mockCache.has("summary")).toBe(false);
+});
+
+it("launches what the Windows shim points to, without a shell", () => {
+  setPlatform("win32");
+  void getSummaryReport();
+
+  const [file, args, options] = exec.mock.calls[0];
+  expect(file).toBe("node.exe");
+  expect(args).toEqual([
+    "/tmp/custom node/npx",
+    "--yes",
+    "ccusage@latest",
+    "daily",
+    "--json",
+    "--sections",
+    "daily,weekly,monthly",
+  ]);
+  expect(options).toEqual(expect.objectContaining({ windowsHide: true }));
+  expect(options).not.toHaveProperty("shell");
+  expect(options).not.toHaveProperty("windowsVerbatimArguments");
+});
+
+it("launches the command directly on other platforms", () => {
+  void getSummaryReport();
+
+  const [file, args, options] = exec.mock.calls[0];
+  expect(file).toBe("/tmp/custom node/npx");
+  expect(args).toEqual(["--yes", "ccusage@latest", "daily", "--json", "--sections", "daily,weekly,monthly"]);
+  expect(options).not.toHaveProperty("shell");
+  expect(options).not.toHaveProperty("windowsVerbatimArguments");
 });
