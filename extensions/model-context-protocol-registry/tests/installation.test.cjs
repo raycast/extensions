@@ -175,6 +175,21 @@ test("Scrapewise installs with headerless native HTTP and keeps its Bearer proxy
   assert.match(proxySetup, /Requires \[Node\.js with npm\]/);
 });
 
+test("The Jobs API explains how to set the key for both transports", () => {
+  const entry = OFFICIAL_ENTRIES.find((item) => item.name === "thejobsapi");
+  const [direct, proxy] = getSetupMarkdown(entry).split("## Other clients");
+  const server = getRaycastServer(entry);
+  assert.equal(server.headers.Authorization, "Bearer YOUR_THEJOBSAPI_KEY");
+  assert.equal(entry.configuration.env.THEJOBSAPI_AUTH_HEADER, server.headers.Authorization);
+  assert.ok(entry.configuration.args.includes("Authorization:${THEJOBSAPI_AUTH_HEADER}"));
+  for (const setup of [direct, proxy]) {
+    assert.ok(setup.includes(entry.apiKeyUrl));
+    assert.match(setup, /Bearer/);
+  }
+  assert.match(proxy, /THEJOBSAPI_AUTH_HEADER/);
+  assert.match(proxy, /restart/i);
+});
+
 test("Image-only setup shows the credential page separately from the installed configuration", () => {
   const entry = OFFICIAL_ENTRIES.find((item) => item.name === "ace-gpt-image");
   const server = getRaycastServer(entry);

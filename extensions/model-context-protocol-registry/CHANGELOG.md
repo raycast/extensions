@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add The Jobs API MCP Server] - 2026-12-25
+## [Add The Jobs API MCP Server] - {PR_MERGE_DATE}
 
 - Add The Jobs API to the official registry for job searches, posting details and job counts. Raycast connects directly with an API key. Other clients use `mcp-remote`.
 

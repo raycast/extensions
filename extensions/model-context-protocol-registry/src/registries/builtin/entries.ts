@@ -9638,7 +9638,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "thejobsapi",
     title: "The Jobs API",
     description:
-      "Search employer job postings by location, title, remote status or salary availability. Read full descriptions, get application links and check job counts. Requires an API key from The Jobs API.",
+      "Search employer postings, read full descriptions, get application links and check job counts. Requires an API key. Calls count toward your organization's plan limits. After the free 14-day trial, plans start at $15 per month.",
     icon: "https://thejobsapi.com/icon-192.png",
     homepage: "https://thejobsapi.com/docs/mcp",
     apiKeyUrl: "https://thejobsapi.com/dashboard/keys",
