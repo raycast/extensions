@@ -30,7 +30,7 @@ A powerful Raycast extension for searching, managing, and organizing folders on 
 - Copy folder path, name, or entire folder
 - Create quicklinks to folders
 - Move files to selected folders
-- Move folders to Trash
+- Move the highlighted folder to Trash in Search Folders, or the Finder selection to Trash in Move to a Folder, after confirmation
 - Navigate to enclosing or sub-folders
 
 ### ⚙️ Customization
@@ -115,7 +115,8 @@ Plugin Folder Path Format:
 - `⌘ + ⇧ + D` - Toggle details view
 - `⌘ + ⇧ + S` - Move Finder selection to folder
 - `⌘ + O` - Open with...
-- `⌃ + X` - Move to Trash
+- `⌃ + X` in **Search Folders** - Move the highlighted folder to Trash after confirmation
+- `⌃ + X` in **Move to a Folder** - Move the current Finder selection to Trash after explicit confirmation, not the highlighted destination folder
 
 ### 📊 Advanced Features
 - Support for cloud storage paths (iCloud, Dropbox, Google Drive, OneDrive)

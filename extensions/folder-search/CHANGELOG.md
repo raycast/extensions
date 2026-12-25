@@ -1,5 +1,9 @@
 # Folder Search Changelog
 
+## [Move Selection to Trash] - {PR_MERGE_DATE}
+
+- Move selected Finder items to the Trash from Move to a Folder after confirmation.
+
 ## [Default File Manager] - 2026-12-25
 
 - If you never changed Open Behavior, folders now open in your default macOS file manager instead of a new Finder window. To restore the previous behavior, set Open Behavior to Open in New Finder Window.
