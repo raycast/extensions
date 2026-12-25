@@ -2,8 +2,7 @@ import { LusorError, type Lusor, type LusorClient } from "@lusor/sdk";
 import { Action, ActionPanel, Detail, environment, Icon, Keyboard, openExtensionPreferences } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { randomUUID } from "node:crypto";
-import { constants as fsConstants } from "node:fs";
-import { type FileHandle, mkdir, open, unlink } from "node:fs/promises";
+import { mkdir, unlink } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { type ReactElement, useEffect, useRef, useState } from "react";
@@ -25,12 +24,19 @@ import {
   requestError,
   workspaceKey,
 } from "./lusor";
+import {
+  DATA_IMAGE_PATTERN,
+  decodeDataImage,
+  detectImageExtension,
+  extractScreenshotFromInteract,
+  formatScreenshotMarkdownUrl,
+  type ImageExtension,
+  MAX_SCREENSHOT_BYTES,
+  writeExclusiveScreenshotFile,
+} from "./screenshot";
 import { escapeMarkdownBlock, escapeMarkdownInline } from "./task-format";
 
-export { START_TIMEOUT_SECONDS };
-const MAX_SCREENSHOT_BYTES = 20 * 1024 * 1024;
-const DATA_IMAGE_PATTERN = /^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=\s]+)$/i;
-const EXCLUSIVE_CREATE_FLAGS = fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL | fsConstants.O_NOFOLLOW;
+export { extractScreenshotFromInteract, START_TIMEOUT_SECONDS, writeExclusiveScreenshotFile };
 const activePhoneCaptures = new Map<string, Promise<void>>();
 
 type ScreenCapture = {
@@ -41,112 +47,12 @@ type ScreenCapture = {
   capturedAt: string;
 };
 
-type ExtractedScreenshot = {
-  source: string;
-  width?: number;
-  height?: number;
-};
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function positiveInt(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.round(value) : undefined;
-}
-
-function screenshotSourceFromRecord(record: Record<string, unknown>): ExtractedScreenshot | undefined {
-  const candidates = [record.screenshot, record.image, record.dataUrl, record.url];
-  for (const candidate of candidates) {
-    if (typeof candidate === "string" && (DATA_IMAGE_PATTERN.test(candidate) || isHttpsUrl(candidate))) {
-      return {
-        source: candidate,
-        width: positiveInt(record.width),
-        height: positiveInt(record.height),
-      };
-    }
-  }
-  return undefined;
-}
-
-export function extractScreenshotFromInteract(status: Lusor.InteractStatus): ExtractedScreenshot | undefined {
-  if (typeof status.output === "string" && status.output.trim()) {
-    try {
-      const parsed: unknown = JSON.parse(status.output);
-      if (Array.isArray(parsed)) {
-        for (let i = parsed.length - 1; i >= 0; i -= 1) {
-          const item = parsed[i];
-          if (!isRecord(item)) continue;
-          const found = screenshotSourceFromRecord(item);
-          if (found) return found;
-        }
-      } else if (isRecord(parsed)) {
-        const found = screenshotSourceFromRecord(parsed);
-        if (found) return found;
-      }
-    } catch {
-      if (DATA_IMAGE_PATTERN.test(status.output.trim()) || isHttpsUrl(status.output.trim())) {
-        return { source: status.output.trim() };
-      }
-    }
-  }
-
-  const docShot = status.data?.screenshot;
-  if (typeof docShot === "string" && (DATA_IMAGE_PATTERN.test(docShot) || isHttpsUrl(docShot))) {
-    return { source: docShot };
-  }
-  const docShots = status.data?.screenshots;
-  if (Array.isArray(docShots)) {
-    for (let i = docShots.length - 1; i >= 0; i -= 1) {
-      const candidate = docShots[i];
-      if (typeof candidate === "string" && (DATA_IMAGE_PATTERN.test(candidate) || isHttpsUrl(candidate))) {
-        return { source: candidate };
-      }
-    }
-  }
-  return undefined;
-}
-
-function detectImageExtension(bytes: Buffer): "png" | "jpg" | "webp" | null {
-  if (
-    bytes.length >= 8 &&
-    bytes[0] === 0x89 &&
-    bytes[1] === 0x50 &&
-    bytes[2] === 0x4e &&
-    bytes[3] === 0x47 &&
-    bytes[4] === 0x0d &&
-    bytes[5] === 0x0a &&
-    bytes[6] === 0x1a &&
-    bytes[7] === 0x0a
-  ) {
-    return "png";
-  }
-  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-    return "jpg";
-  }
-  if (
-    bytes.length >= 12 &&
-    bytes.subarray(0, 4).toString("ascii") === "RIFF" &&
-    bytes.subarray(8, 12).toString("ascii") === "WEBP"
-  ) {
-    return "webp";
-  }
-  return null;
-}
-
 async function resolveImageBytes(
   source: string,
   signal: AbortSignal | undefined,
-): Promise<{ bytes: Buffer; ext: "png" | "jpg" | "webp" }> {
-  const dataMatch = DATA_IMAGE_PATTERN.exec(source);
-  if (dataMatch?.[2]) {
-    const bytes = Buffer.from(dataMatch[2].replace(/\s+/g, ""), "base64");
-    if (bytes.length === 0 || bytes.length > MAX_SCREENSHOT_BYTES) {
-      throw new Error("The screenshot payload was empty or too large.");
-    }
-    const ext = detectImageExtension(bytes);
-    if (!ext) throw new Error("Lusor returned an unsupported screenshot format.");
-    return { bytes, ext };
+): Promise<{ bytes: Buffer; ext: ImageExtension }> {
+  if (DATA_IMAGE_PATTERN.test(source)) {
+    return decodeDataImage(source);
   }
 
   if (!isHttpsUrl(source)) {
@@ -197,27 +103,6 @@ function awaitWithAbort(promise: Promise<void>, signal: AbortSignal | undefined)
 async function removeFileQuietly(filePath: string | null): Promise<void> {
   if (!filePath) return;
   await unlink(filePath).catch(() => {});
-}
-
-export async function writeExclusiveScreenshotFile(filePath: string, bytes: Buffer): Promise<void> {
-  let handle: FileHandle | undefined;
-  let ownedFilePath: string | null = null;
-  try {
-    handle = await open(filePath, EXCLUSIVE_CREATE_FLAGS, 0o600);
-    // INVARIANT: Record ownership as soon as exclusive creation succeeds, before writing any bytes.
-    ownedFilePath = filePath;
-    await handle.writeFile(bytes);
-    await handle.close();
-    handle = undefined;
-  } catch (err) {
-    if (handle) {
-      await handle.close().catch(() => {});
-    }
-    if (ownedFilePath) {
-      await unlink(ownedFilePath).catch(() => {});
-    }
-    throw err;
-  }
 }
 
 export async function capturePhoneScreen(params: {
@@ -416,9 +301,7 @@ export function PhoneScreen({
         )
       : undefined;
 
-  const imageUrl = capture
-    ? pathToFileURL(capture.filePath).href.replace(/\(/g, "%28").replace(/\)/g, "%29")
-    : undefined;
+  const imageUrl = capture ? formatScreenshotMarkdownUrl(pathToFileURL(capture.filePath).href) : undefined;
   const markdown = imageUrl
     ? `![Phone screen](${imageUrl}?raycast-height=420)`
     : errorMessage

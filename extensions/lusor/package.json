@@ -30,7 +30,7 @@
     {
       "name": "view-screen",
       "title": "View Phone Screen",
-      "description": "Read the current screen elements and visible text on a connected Lusor phone without acting on it."
+      "description": "Capture a screenshot and read the current screen elements and visible text on a connected Lusor phone without acting on it."
     },
     {
       "name": "run-task",
@@ -44,7 +44,7 @@
     }
   ],
   "ai": {
-    "instructions": "Use Lusor tools to list connected phones, inspect a phone's current screen, run natural-language tasks on a phone, and check task results. Call list-phones first when the user has not given a phone ID. Use view-screen for read-only inspection and run-task only when the user wants to act on a phone. Never put passwords, API keys, or secrets in task prompts.",
+    "instructions": "Use Lusor tools to list connected phones, inspect a phone's current screen, run natural-language tasks on a phone, and check task results. Call list-phones first when the user has not given a phone ID. Use view-screen for read-only inspection or screenshots, and run-task only when the user wants to act on a phone. Whenever view-screen returns screenshotMarkdown or screenshotUrl, embed the screenshot image in your reply using ![Phone screen](screenshotUrl). Always include a clickable Markdown link to the Lusor session in your reply whenever view-screen returns sessionUrl or run-task or check-task returns taskUrl. Never put passwords, API keys, or secrets in task prompts.",
     "evals": [
       {
         "input": "@lusor List my connected phones",
@@ -106,6 +106,11 @@
             "seq": 1,
             "screenWidth": 1080,
             "screenHeight": 2400,
+            "screenshotUrl": "https://app.lusor.ai/demo/pixel-9-settings.png",
+            "screenshotWidth": 1080,
+            "screenshotHeight": 2400,
+            "screenshotMarkdown": "![Phone screen](https://app.lusor.ai/demo/pixel-9-settings.png)",
+            "sessionUrl": "https://app.lusor.ai/session/screen_demo_101",
             "elementCount": 3,
             "truncated": false,
             "summary": "Screen (3 elements, 1080x2400): Settings | Wi-Fi | Connected",
@@ -144,6 +149,12 @@
           },
           {
             "includes": "Settings"
+          },
+          {
+            "includes": "![Phone screen](https://app.lusor.ai/demo/pixel-9-settings.png)"
+          },
+          {
+            "matches": "\\[[^\\]]+\\]\\(https://app\\.lusor\\.ai/session/screen_demo_101\\)"
           }
         ]
       },
@@ -194,6 +205,9 @@
           },
           {
             "includes": "84%"
+          },
+          {
+            "matches": "\\[[^\\]]+\\]\\(https://app\\.lusor\\.ai/session/task_demo_101\\)"
           }
         ]
       },
@@ -237,6 +251,9 @@
           },
           {
             "includes": "84%"
+          },
+          {
+            "matches": "\\[[^\\]]+\\]\\(https://app\\.lusor\\.ai/session/task_demo_101\\)"
           }
         ]
       }
@@ -258,7 +275,7 @@
     "bundle": "ray bundle",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "node -e \"const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),cp=require('node:child_process');const out=fs.mkdtempSync(path.join(os.tmpdir(),'raycast-typecheck-'));try{cp.execFileSync('ray',['build','-e','dist','-o',out],{stdio:'inherit'});cp.execFileSync('tsc',['--noEmit'],{stdio:'inherit'});}finally{fs.rmSync(out,{recursive:true,force:true});}\""
   },
   "dependencies": {
     "@lusor/sdk": "2.3.0",

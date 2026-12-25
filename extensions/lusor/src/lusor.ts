@@ -1,12 +1,8 @@
 import { LusorClient, LusorError, type ListedDevice } from "@lusor/sdk";
 import { getPreferenceValues } from "@raycast/api";
 
-export type LusorPreferences = {
-  apiKey?: string;
-};
-
 export function workspaceKey() {
-  return getPreferenceValues<LusorPreferences>().apiKey?.trim() ?? "";
+  return getPreferenceValues<Preferences>().apiKey?.trim() ?? "";
 }
 
 export function createClient() {

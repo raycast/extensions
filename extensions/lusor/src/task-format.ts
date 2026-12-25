@@ -246,11 +246,11 @@ export function formatActionLabel(tool: string, args: unknown, secret = ""): str
     case "done":
       return "Finish";
     default:
-      return humanizeKey(tool);
+      return humanizeKey(redact(tool, secret));
   }
 }
 
-function extractDoneResult(source: unknown): DoneResult | undefined {
+function extractDoneResult(source: unknown, secret = ""): DoneResult | undefined {
   if (!isRecord(source)) return undefined;
   const title = nonEmptyString(source.title);
   const summary = nonEmptyString(source.summary);
@@ -264,14 +264,18 @@ function extractDoneResult(source: unknown): DoneResult | undefined {
       if (!isRecord(item)) continue;
       const key = nonEmptyString(item.key);
       if (!key) continue;
-      parsed.push({ key, label: nonEmptyString(item.label) ?? humanizeKey(key) });
+      const explicitLabel = nonEmptyString(item.label);
+      parsed.push({
+        key,
+        label: explicitLabel ? redact(explicitLabel, secret) : humanizeKey(redact(key, secret)),
+      });
     }
     if (parsed.length > 0) columns = parsed;
   } else if (Array.isArray(source.schema)) {
     const parsed: DoneColumn[] = [];
     for (const item of source.schema) {
       const key = nonEmptyString(item);
-      if (key) parsed.push({ key, label: humanizeKey(key) });
+      if (key) parsed.push({ key, label: humanizeKey(redact(key, secret)) });
     }
     if (parsed.length > 0) columns = parsed;
   }
@@ -414,11 +418,11 @@ export function parseTaskEvents(events: readonly Lusor.SessionEvent[], secret = 
       }
 
       if (tool === "done") {
-        const parsed = extractDoneResult(data.result_data) ?? extractDoneResult(data.args);
+        const parsed = extractDoneResult(data.result_data, secret) ?? extractDoneResult(data.args, secret);
         if (parsed) doneResult = parsed;
       }
     } else if (event.type === "done") {
-      const parsed = extractDoneResult(data);
+      const parsed = extractDoneResult(data, secret);
       if (parsed) doneResult = parsed;
     }
   }
@@ -446,11 +450,16 @@ export function fencedText(value: unknown, empty: string, secret = ""): string {
   return `${fence}\n${safe}\n${fence}`;
 }
 
+function ownRowValue(row: Record<string, unknown>, key: string): unknown {
+  return Object.hasOwn(row, key) ? row[key] : undefined;
+}
+
 function plainCellValue(value: unknown, secret: string): string {
   if (value == null) return "";
   if (typeof value === "string") return redact(value, secret).replace(/\s+/g, " ").trim();
   if (typeof value === "number" || typeof value === "boolean") return String(value);
-  return redact(JSON.stringify(value), secret).replace(/\s+/g, " ").trim();
+  const serialized = JSON.stringify(value);
+  return serialized ? redact(serialized, secret).replace(/\s+/g, " ").trim() : "";
 }
 
 function cellValue(value: unknown, secret: string): string {
@@ -479,12 +488,12 @@ function isValidDoneColumn(value: unknown): boolean {
   return true;
 }
 
-function extractLosslessTaskDoneResult(value: unknown): DoneResult | undefined {
+function extractLosslessTaskDoneResult(value: unknown, secret = ""): DoneResult | undefined {
   if (!isRecord(value)) return undefined;
   const entries = Object.entries(value);
   if (entries.length === 0) return undefined;
 
-  const parsed = extractDoneResult(value);
+  const parsed = extractDoneResult(value, secret);
   if (!parsed) return undefined;
   const hasRows = Boolean(parsed.rows && parsed.rows.length > 0);
   const usesColumns = Array.isArray(value.columns) && value.columns.length > 0;
@@ -519,21 +528,25 @@ function extractLosslessTaskDoneResult(value: unknown): DoneResult | undefined {
   return parsed;
 }
 
-function resolveColumns(rows: Record<string, unknown>[], columns: DoneColumn[] | undefined): DoneColumn[] {
+function resolveColumns(
+  rows: Record<string, unknown>[],
+  columns: DoneColumn[] | undefined,
+  secret: string,
+): DoneColumn[] {
   const resolved: DoneColumn[] = [];
   const seen = new Set<string>();
   if (columns) {
     for (const col of columns) {
       if (seen.has(col.key)) continue;
       seen.add(col.key);
-      resolved.push(col);
+      resolved.push({ key: col.key, label: redact(col.label, secret) });
     }
   }
   for (const row of rows) {
     for (const key of Object.keys(row)) {
       if (seen.has(key)) continue;
       seen.add(key);
-      resolved.push({ key, label: humanizeKey(key) });
+      resolved.push({ key, label: humanizeKey(redact(key, secret)) });
     }
   }
   return resolved;
@@ -547,7 +560,7 @@ function fitsCompactTable(rows: Record<string, unknown>[], columns: DoneColumn[]
   for (const row of rows) {
     let rowWidth = 0;
     for (const col of columns) {
-      const text = plainCellValue(row[col.key], secret);
+      const text = plainCellValue(ownRowValue(row, col.key), secret);
       if (text.length > MAX_COMPACT_CELL_LENGTH) return false;
       rowWidth += text.length;
     }
@@ -563,7 +576,7 @@ function formatRowsAsCards(rows: Record<string, unknown>[], columns: DoneColumn[
     if (!row) continue;
     const lines: string[] = [];
     for (const col of columns) {
-      const value = cellValue(row[col.key], secret);
+      const value = cellValue(ownRowValue(row, col.key), secret);
       if (!value) continue;
       const label = escapeMarkdownInline(redact(col.label, secret).trim());
       lines.push(`- **${label}:** ${value}`);
@@ -583,14 +596,14 @@ function formatRowsMarkdown(
   columns: DoneColumn[] | undefined,
   secret: string,
 ): string {
-  const resolvedColumns = resolveColumns(rows, columns);
+  const resolvedColumns = resolveColumns(rows, columns, secret);
 
   if (resolvedColumns.length === 0) return "";
   if (resolvedColumns.length === 1) {
     const col = resolvedColumns[0];
     if (!col) return "";
     return rows
-      .map((row) => `- ${cellValue(row[col.key], secret)}`)
+      .map((row) => `- ${cellValue(ownRowValue(row, col.key), secret)}`)
       .filter((line) => line !== "- ")
       .join("\n");
   }
@@ -601,7 +614,9 @@ function formatRowsMarkdown(
 
   const header = `| ${resolvedColumns.map((col) => escapeTableCell(redact(col.label, secret))).join(" | ")} |`;
   const divider = `| ${resolvedColumns.map(() => "---").join(" | ")} |`;
-  const body = rows.map((row) => `| ${resolvedColumns.map((col) => cellValue(row[col.key], secret)).join(" | ")} |`);
+  const body = rows.map(
+    (row) => `| ${resolvedColumns.map((col) => cellValue(ownRowValue(row, col.key), secret)).join(" | ")} |`,
+  );
   return [header, divider, ...body].join("\n");
 }
 
@@ -637,7 +652,7 @@ function mergePureDoneResults(
 }
 
 export function formatMarkdownResult(taskData: unknown, doneResult: DoneResult | undefined, secret = ""): string {
-  const taskDoneResult = extractLosslessTaskDoneResult(taskData);
+  const taskDoneResult = extractLosslessTaskDoneResult(taskData, secret);
   if (taskDoneResult) {
     const merged = mergePureDoneResults(doneResult, taskDoneResult, secret);
     const sections: string[] = merged.summaries.map((summary) => escapeMarkdownBlock(summary, secret)).filter(Boolean);
@@ -681,7 +696,7 @@ function formatRowsPlainText(
   columns: DoneColumn[] | undefined,
   secret: string,
 ): string {
-  const resolvedColumns = resolveColumns(rows, columns);
+  const resolvedColumns = resolveColumns(rows, columns, secret);
   if (resolvedColumns.length === 0) return "";
   const blocks: string[] = [];
   for (let i = 0; i < rows.length; i += 1) {
@@ -689,7 +704,7 @@ function formatRowsPlainText(
     if (!row) continue;
     const lines: string[] = [];
     for (const col of resolvedColumns) {
-      const value = plainCellValue(row[col.key], secret);
+      const value = plainCellValue(ownRowValue(row, col.key), secret);
       if (!value) continue;
       lines.push(`${redact(col.label, secret).trim()}: ${value}`);
     }
@@ -718,7 +733,7 @@ function formatTaskDataPlainText(taskData: unknown, secret: string): string {
 }
 
 export function formatPlainResult(taskData: unknown, doneResult: DoneResult | undefined, secret = ""): string {
-  const taskDoneResult = extractLosslessTaskDoneResult(taskData);
+  const taskDoneResult = extractLosslessTaskDoneResult(taskData, secret);
   if (taskDoneResult) {
     const merged = mergePureDoneResults(doneResult, taskDoneResult, secret);
     const sections = [...merged.summaries];
