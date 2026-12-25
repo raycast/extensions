@@ -1,6 +1,6 @@
 # Calendar Changelog
 
-## [Highlight Today] - {PR_MERGE_DATE}
+## [Highlight Today] - 2026-12-25
 
 - Spot today more easily with brackets around the date in both calendar layouts.
 
