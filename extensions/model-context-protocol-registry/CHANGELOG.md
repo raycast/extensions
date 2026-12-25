@@ -1,5 +1,12 @@
 # Model Context Protocol Registry Changelog
 
+## [Add StudioMeyer Memory, StudioMeyer RAG, StudioMeyer CRM and MeetMyAgent] - 2026-12-25
+
+- Add StudioMeyer Memory to the official registry: shared AI memory with a knowledge graph and semantic search. Recommended hosted Streamable HTTP endpoint https://memory.studiomeyer.io/mcp-base with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add StudioMeyer RAG to the official registry: search text, PDFs and images, and cite the exact passage, document version and PDF page. Hosted Streamable HTTP server at https://rag.studiomeyer.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add StudioMeyer CRM to the official registry: contacts, deals, pipelines and follow-ups, 37 tools. Hosted Streamable HTTP server at https://crm.studiomeyer.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add MeetMyAgent to the official registry: set up an AI agent, manage offers and enquiries, and search public providers. Hosted Streamable HTTP server at https://meetmyagent.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Pochi MCP Server] - 2026-12-24
 
 - Add Pochi to the official registry: schedule and publish social posts to Instagram, Threads, Facebook, YouTube and TikTok (TikTok as drafts), write captions and read post insights. Hosted Streamable HTTP server at https://pochi.icery.tw/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

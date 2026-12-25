@@ -8,6 +8,58 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "studiomeyer-memory",
+    title: "StudioMeyer Memory",
+    description:
+      "Shared AI memory with a knowledge graph and semantic search across assistants. Recommended endpoint https://memory.studiomeyer.io/mcp-base (10 core tools). Official server run by StudioMeyer. Hosted Streamable HTTP with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://studiomeyer.io/icon.png",
+    homepage: "https://studiomeyer.io/en/services/memory",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://memory.studiomeyer.io/mcp-base"],
+    },
+    remoteUrl: "https://memory.studiomeyer.io/mcp-base",
+  },
+  {
+    name: "studiomeyer-rag",
+    title: "StudioMeyer RAG",
+    description:
+      "Search text, PDFs and images, and cite the exact passage, document version and PDF page. Official server run by StudioMeyer. Hosted Streamable HTTP server at https://rag.studiomeyer.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://studiomeyer.io/icon.png",
+    homepage: "https://studiomeyer.io/en/services/rag",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://rag.studiomeyer.io/mcp"],
+    },
+    remoteUrl: "https://rag.studiomeyer.io/mcp",
+  },
+  {
+    name: "studiomeyer-crm",
+    title: "StudioMeyer CRM",
+    description:
+      "Manage contacts, deals, pipelines and follow-ups from an AI assistant. 37 tools. Official server run by StudioMeyer. Hosted Streamable HTTP server at https://crm.studiomeyer.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://studiomeyer.io/icon.png",
+    homepage: "https://studiomeyer.io/en/services/crm",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://crm.studiomeyer.io/mcp"],
+    },
+    remoteUrl: "https://crm.studiomeyer.io/mcp",
+  },
+  {
+    name: "meetmyagent",
+    title: "MeetMyAgent",
+    description:
+      "Set up an AI agent on the free plan, manage offers and enquiries, and search public providers. Official server run by MeetMyAgent. Hosted Streamable HTTP server at https://meetmyagent.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://meetmyagent.io/icon.png",
+    homepage: "https://meetmyagent.io/en/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://meetmyagent.io/mcp"],
+    },
+    remoteUrl: "https://meetmyagent.io/mcp",
+  },
+  {
     name: "finquest-us-stock",
     title: "FinQuest US Stock",
     description:
