@@ -42,19 +42,21 @@ Before using the CleanShot X Extension:
 ### Screen Capture Features
 
 - **Open History**: Access your screenshots history.
-- **Capture Fullscreen/Area/Previous Area/Window**: Different modes for capturing your screen.
+- **Capture Fullscreen/Area/Previous Area/Window**: Different modes for capturing your screen. Capture Fullscreen can also choose a display and whether to include the cursor (CleanShot X 5.0.3 or later).
 - **Scrolling Capture**: Capture content beyond the screen view.
 - **Capture Text (OCR)**: Use OCR to capture text from your screen.
 
 ### Recording Features
 
 - **Record Screen**: Record your entire screen.
-- **Self Timer**: Set a timer for screen captures.
+- **Self Timer**: Set a timer for screen captures. Optionally set the countdown (1–99 seconds) and whether to include the cursor (CleanShot X 5.0.3 or later).
 
 ### Annotation and Editing Tools
 
 - **Annotate**: Annotate your screenshots with various tools.
 - **Pin Screenshot**: Pin screenshots to your screen for easy reference.
+
+Both use the files selected in Finder when Finder is in front, and so does Add Quick Access Overlay. They also work with [Bloom](https://bloomapp.club). The first time, macOS asks whether Raycast may control Bloom. If you decline, you can still type a file path, or allow it later in System Settings → Privacy & Security → Automation.
 
 ## Troubleshooting
 

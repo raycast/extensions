@@ -1,5 +1,20 @@
 # Cleanshot X Changelog
 
+## [CleanShot X 5.0.3 parameters] - {PR_MERGE_DATE}
+
+- Capture Fullscreen can now pick a display (1 = main) and show or hide the cursor
+- Self Timer can now set the countdown length (1–99 seconds) and show or hide the cursor
+- Record Screen at Preset opens without a pause and shows preset edits as soon as you return from Manage Recording Presets
+- Annotate, Pin and Add Quick Access Overlay accept `file://` links and percent-encoded paths, and say when a file can't be found
+- Annotate and Pin open the CleanShot X file picker when no image is selected in Finder
+- Annotate, Pin and Add Quick Access Overlay use the files selected in Bloom when Bloom is in front, and name any files they skip from a mixed selection
+- Browse Captures shows a file once, even after it is reopened in CleanShot X
+- Browse Captures says so when Annotate can't open a capture, such as a GIF
+- Record Screen at Preset names the displays a preset is too big for
+- Open Settings lists the tabs in the same order and with the same names as CleanShot X
+- Failure toasts now offer a Copy Error action
+- Preset shortcuts now use Raycast's standard bindings
+
 ## [Browse Captures] - 2026-12-18
 
 - Add new command to browse recent captures in a grid, with search by source app and window title
