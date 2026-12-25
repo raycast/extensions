@@ -48,7 +48,7 @@ const getGeckoHistoryQuery = (table: string, date_field: string, terms: string[]
     id, url, title,
     datetime(${date_field} / 1000000, 'unixepoch', 'localtime') as lastVisited
   FROM ${table}
-  WHERE ${whereClauses(table, terms)}
+  WHERE ${date_field} IS NOT NULL AND (${whereClauses(table, terms)})
   ORDER BY ${date_field} DESC LIMIT 30;`;
 
 const getHistoryQuery = (browser: SupportedBrowsers): HistoryQueryFunction => {
