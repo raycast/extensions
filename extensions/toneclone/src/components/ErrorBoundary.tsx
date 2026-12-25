@@ -1,4 +1,4 @@
-import { Detail, Action, ActionPanel, Icon } from "@raycast/api";
+import { Detail, Action, ActionPanel, Icon, Keyboard } from "@raycast/api";
 import React, { Component, ReactNode } from "react";
 
 interface Props {
@@ -52,7 +52,7 @@ ${this.state.error?.stack || "No stack trace available"}
                 title="Retry"
                 onAction={() => this.setState({ hasError: false, error: undefined })}
                 icon={Icon.ArrowClockwise}
-                shortcut={{ modifiers: ["cmd"], key: "r" }}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
               />
             </ActionPanel>
           }

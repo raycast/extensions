@@ -1,43 +1,36 @@
-import {
-  Action,
-  ActionPanel,
-  List,
-  getPreferenceValues,
-  openCommandPreferences,
-  open,
-  Icon,
-  Color,
-} from "@raycast/api";
-import { validateApiKey } from "../auth";
-interface AuthenticationGateProps {
-  children: React.ReactNode;
-}
+import { Action, ActionPanel, Detail, List, openExtensionPreferences, Icon } from "@raycast/api";
+import { ComponentType, ReactNode } from "react";
+import { SignInError } from "../sign-in-error";
+import { usePromise } from "@raycast/utils";
+import { authorize } from "../auth";
 
-function AuthenticationGate({ children }: AuthenticationGateProps) {
-  const preferences = getPreferenceValues<Preferences>();
-
-  // Check if we have a valid API key in preferences
-  const hasValidApiKey = preferences.apiKey && validateApiKey(preferences.apiKey.trim());
-
-  if (hasValidApiKey) {
-    return <>{children}</>;
-  }
-
-  // No valid API key - show error view like cal.com extension
+export default function AuthenticationGate({ children }: { children: ReactNode }) {
+  const { data, isLoading, revalidate } = usePromise(async () => {
+    try {
+      await authorize();
+      return { ready: true };
+    } catch (reason) {
+      return {
+        ready: false,
+        error:
+          reason instanceof SignInError
+            ? reason.message
+            : "Sign in to ToneClone, or enter an API key in extension preferences.",
+      };
+    }
+  });
+  if (data?.ready) return <>{children}</>;
+  const error = isLoading ? undefined : data?.error;
   return (
-    <List>
+    <List isLoading={!error} searchBarPlaceholder="Connect to ToneClone...">
       <List.EmptyView
-        title="Unable to connect to ToneClone"
-        description="Check your API key"
-        icon={{ source: Icon.Warning, tintColor: Color.Red }}
+        title="Connect to ToneClone"
+        description={error ?? "Continue sign-in in your browser"}
+        icon="toneclone-icon.png"
         actions={
           <ActionPanel>
-            <Action title="Open Preferences" onAction={openCommandPreferences} icon={Icon.Gear} />
-            <Action
-              title="Get Your Api Key"
-              onAction={() => open("https://app.toneclone.ai/api-keys")}
-              icon={Icon.Globe}
-            />
+            <Action title="Sign in with ToneClone" icon={Icon.Person} onAction={() => void revalidate()} />
+            <Action title="Use an API Key Instead" icon={Icon.Key} onAction={openExtensionPreferences} />
           </ActionPanel>
         }
       />
@@ -45,4 +38,24 @@ function AuthenticationGate({ children }: AuthenticationGateProps) {
   );
 }
 
-export default AuthenticationGate;
+export function withAuthentication(Command: ComponentType) {
+  return function AuthenticatedCommand() {
+    return (
+      <AuthenticationGate>
+        <Command />
+      </AuthenticationGate>
+    );
+  };
+}
+
+export function withBrowserAuthentication(Command: ComponentType) {
+  const Connected = withAuthentication(Command);
+  return function BrowserCommand() {
+    if (process.platform === "win32") {
+      return (
+        <Detail markdown="Browser tab access is available only on macOS. On Windows, copy the text into Write with ToneClone or select your own writing and run Train from Selection." />
+      );
+    }
+    return <Connected />;
+  };
+}

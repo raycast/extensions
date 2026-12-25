@@ -1,10 +1,13 @@
-import { getPreferenceValues, LocalStorage } from "@raycast/api";
+import { authorize, rejectCredential } from "./auth";
+import { environment, getPreferenceValues } from "@raycast/api";
 import {
   Persona,
   KnowledgeCard,
   QueryRequest,
   QueryResponse,
   QueryPreset,
+  RewriteRequest,
+  HumanizeRequest,
   FileUploadResponse,
   TextUploadRequest,
   AssociateFilesRequest,
@@ -12,72 +15,54 @@ import {
   FILE_SOURCE_RAYCAST,
 } from "./types";
 import { getClientInfo } from "./client-info";
+import { normalizeBaseUrl } from "./base-url";
+import { DEFAULT_REWRITE_INSTRUCTIONS } from "./utils/rewrite";
+import { usageLimitFromResponse } from "./utils/usage-limit";
 
-const API_KEY_STORAGE_KEY = "toneclone-api-key";
+// Generation can take longer than metadata calls, especially for long selections.
+const GENERATION_TIMEOUT_MS = 90_000;
+const DEFAULT_TIMEOUT_MS = 30_000;
 
 // Utility function to redact API keys from strings for safe logging
 function redactApiKey(text: string): string {
   // Redact API keys in Bearer tokens and tc_ prefixed keys
   return text
-    .replace(/Bearer\s+tc_[a-zA-Z0-9_]+/gi, "Bearer tc_***REDACTED***")
+    .replace(/Bearer\s+[^\s"]+/gi, "Bearer ***REDACTED***")
+    .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, "***REDACTED***")
     .replace(/tc_[a-zA-Z0-9_]+/gi, "tc_***REDACTED***")
     .replace(/"apiKey":\s*"[^"]*"/gi, '"apiKey": "***REDACTED***"');
 }
 
 class ToneCloneAPI {
-  private baseUrl: string;
-  private _cachedApiKey: string | null = null;
-
-  constructor() {
+  private get baseUrl(): string {
     const preferences = getPreferenceValues<Preferences>();
 
     // Validate and set API URL - default to production API
-    const rawUrl = preferences.apiUrl?.trim() || "https://api.toneclone.ai";
-    try {
-      const url = new URL(rawUrl);
-      if (!["http:", "https:"].includes(url.protocol)) {
-        throw new Error("API URL must use HTTP or HTTPS protocol");
-      }
-      this.baseUrl = rawUrl;
-    } catch {
-      throw new Error(`Invalid API URL format: ${rawUrl}`);
-    }
+    return normalizeBaseUrl(preferences.apiUrl);
   }
 
   private async getApiKey(): Promise<string> {
-    // Return cached key if available
-    if (this._cachedApiKey) {
-      return this._cachedApiKey;
-    }
-
-    const preferences = getPreferenceValues<Preferences>();
-
-    // First, try to get API key from preferences (manual entry)
-    if (preferences.apiKey && preferences.apiKey.trim()) {
-      this._cachedApiKey = preferences.apiKey.trim();
-      return this._cachedApiKey;
-    }
-
-    // Then try to get API key from local storage (OAuth generated)
-    const storedApiKey = await LocalStorage.getItem<string>(API_KEY_STORAGE_KEY);
-    if (storedApiKey) {
-      this._cachedApiKey = storedApiKey;
-      return this._cachedApiKey;
-    }
-
-    throw new Error("No API key found. Please authenticate first.");
+    return authorize();
   }
 
-  // Clear cached API key (useful for logout)
-  clearApiKeyCache(): void {
-    this._cachedApiKey = null;
-  }
+  // Kept for existing callers; credentials are no longer cached by this API object.
+  clearApiKeyCache(): void {}
 
-  private async makeRequest<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  private async makeRequest<T>(
+    endpoint: string,
+    options: RequestInit = {},
+    timeoutMs: number = DEFAULT_TIMEOUT_MS,
+  ): Promise<T> {
+    const baseUrl = this.baseUrl;
     const apiKey = await this.getApiKey();
+    if (
+      baseUrl !== this.baseUrl ||
+      (baseUrl !== "https://api.toneclone.ai" && getPreferenceValues<Preferences>().apiKey?.trim() !== apiKey)
+    )
+      throw new Error("Connection changed. Please retry.");
 
     // Add client tracking query parameters
-    const clientInfo = getClientInfo(this.baseUrl);
+    const clientInfo = getClientInfo(baseUrl, environment.entryPointType === "tool" ? "raycast-ai" : "raycast");
     const clientParams = new URLSearchParams({
       client: clientInfo.name,
       client_version: clientInfo.version,
@@ -87,7 +72,7 @@ class ToneCloneAPI {
 
     // Append client params to endpoint
     const separator = endpoint.includes("?") ? "&" : "?";
-    const url = `${this.baseUrl}${endpoint}${separator}${clientParams.toString()}`;
+    const url = `${baseUrl}${endpoint}${separator}${clientParams.toString()}`;
 
     const headers: HeadersInit = {
       Authorization: `Bearer ${apiKey}`,
@@ -97,23 +82,30 @@ class ToneCloneAPI {
 
     try {
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 30000); // 30 second timeout
+      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
       const response = await fetch(url, {
         ...options,
         headers,
         signal: controller.signal,
+        redirect: "error",
       });
 
       clearTimeout(timeoutId);
 
       if (!response.ok) {
+        if (response.status === 401) {
+          await rejectCredential(apiKey);
+          throw new Error("ToneClone authentication expired or was rejected. Sign in again, or check your API key.");
+        }
         let errorData: APIError;
         try {
           errorData = (await response.json()) as APIError;
         } catch {
           errorData = { error: `HTTP ${response.status}: ${response.statusText}` };
         }
+        const usageLimit = usageLimitFromResponse(response.status, errorData);
+        if (usageLimit) throw usageLimit;
         throw new Error(errorData.error || errorData.message || "API request failed");
       }
 
@@ -201,10 +193,51 @@ class ToneCloneAPI {
       streaming: false,
     };
 
-    return this.makeRequest<QueryResponse>("/query", {
-      method: "POST",
-      body: JSON.stringify(requestWithStreaming),
-    });
+    return this.makeRequest<QueryResponse>(
+      "/query",
+      {
+        method: "POST",
+        body: JSON.stringify(requestWithStreaming),
+      },
+      GENERATION_TIMEOUT_MS,
+    );
+  }
+
+  // Rewrite existing text in a persona's voice. Same request shape the ToneClone MCP server uses.
+  async rewriteText(request: RewriteRequest): Promise<QueryResponse> {
+    const { personaId, text, instructions, knowledgeCardIds } = request;
+    if (!text.trim()) throw new Error("Provide text to rewrite");
+    return this.makeRequest<QueryResponse>(
+      "/query",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          personaId,
+          prompt: instructions?.trim()
+            ? `${DEFAULT_REWRITE_INSTRUCTIONS}\n\nUser instructions: ${instructions.trim()}`
+            : DEFAULT_REWRITE_INSTRUCTIONS,
+          document: text,
+          // The backend replaces selection inside document. Leave boundary whitespace outside it.
+          selection: text.trim(),
+          context: "",
+          ...(knowledgeCardIds && knowledgeCardIds.length > 0 ? { knowledgeCardIds } : {}),
+          streaming: false,
+        }),
+      },
+      GENERATION_TIMEOUT_MS,
+    );
+  }
+
+  // StyleGuard-only cleanup: strips AI tells without regenerating. Available on free plans.
+  async humanizeText(request: HumanizeRequest): Promise<QueryResponse> {
+    return this.makeRequest<QueryResponse>(
+      "/query/humanize",
+      {
+        method: "POST",
+        body: JSON.stringify({ text: request.text, personaId: request.personaId ?? "", streaming: false }),
+      },
+      GENERATION_TIMEOUT_MS,
+    );
   }
 
   async uploadText(request: TextUploadRequest): Promise<FileUploadResponse> {
@@ -215,13 +248,19 @@ class ToneCloneAPI {
   }
 
   async uploadFile(file: File): Promise<FileUploadResponse> {
+    const baseUrl = this.baseUrl;
     const apiKey = await this.getApiKey();
+    if (
+      baseUrl !== this.baseUrl ||
+      (baseUrl !== "https://api.toneclone.ai" && getPreferenceValues<Preferences>().apiKey?.trim() !== apiKey)
+    )
+      throw new Error("Connection changed. Please retry.");
     const formData = new FormData();
     formData.append("file", file);
     formData.append("source", FILE_SOURCE_RAYCAST);
 
     // Use direct fetch for file upload to avoid Content-Type issues
-    const url = `${this.baseUrl}/files`;
+    const url = `${baseUrl}/files`;
 
     try {
       const controller = new AbortController();
@@ -235,11 +274,16 @@ class ToneCloneAPI {
         },
         body: formData,
         signal: controller.signal,
+        redirect: "error",
       });
 
       clearTimeout(timeoutId);
 
       if (!response.ok) {
+        if (response.status === 401) {
+          await rejectCredential(apiKey);
+          throw new Error("ToneClone authentication expired or was rejected. Sign in again, or check your API key.");
+        }
         let errorData: APIError;
         try {
           errorData = (await response.json()) as APIError;

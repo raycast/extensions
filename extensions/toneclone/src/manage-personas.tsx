@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Clipboard, Detail, open, showToast, Toast, closeMainWindow } from "@raycast/api";
+import { primaryShortcut } from "./utils/shortcuts";
 import { useCallback, useEffect, useState } from "react";
 
 const PERSONAS_URL = "https://app.toneclone.ai/personas";
@@ -67,7 +68,7 @@ function ManagePersonas() {
 Please wait while we open the personas management page in your browser..."
         actions={
           <ActionPanel>
-            <Action title="Copy URL" onAction={copyUrl} icon="📋" shortcut={{ modifiers: ["cmd"], key: "c" }} />
+            <Action title="Copy URL" onAction={copyUrl} icon="📋" shortcut={primaryShortcut("c")} />
           </ActionPanel>
         }
       />
@@ -96,13 +97,8 @@ Failed to open the personas page automatically. You can copy the URL and open it
 **URL:** ${PERSONAS_URL}`}
       actions={
         <ActionPanel>
-          <Action
-            title="Open in Browser"
-            onAction={openPersonasPage}
-            icon="🌐"
-            shortcut={{ modifiers: ["cmd"], key: "o" }}
-          />
-          <Action title="Copy URL" onAction={copyUrl} icon="📋" shortcut={{ modifiers: ["cmd"], key: "c" }} />
+          <Action title="Open in Browser" onAction={openPersonasPage} icon="🌐" shortcut={primaryShortcut("o")} />
+          <Action title="Copy URL" onAction={copyUrl} icon="📋" shortcut={primaryShortcut("c")} />
         </ActionPanel>
       }
     />
