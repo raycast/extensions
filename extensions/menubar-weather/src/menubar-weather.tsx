@@ -1,5 +1,5 @@
 import { Cache, Clipboard, MenuBarExtra, open, openCommandPreferences, updateCommandMetadata } from "@raycast/api";
-import { OPEN_METEO, isValidWeatherResponse } from "./utils/axios-utils";
+import { OPEN_METEO } from "./utils/axios-utils";
 import { CacheKey, getDateIcon, getMenuItem, getUnits, isoToDateTime, isoToTime, timeHour } from "./utils/common-utils";
 import { getMenuIcon, getWeatherIcon } from "./utils/icon-utils";
 import {
@@ -11,36 +11,39 @@ import {
   windDirection,
   windDirectionSimple,
 } from "./utils/weather-utils";
-import { useLatestWeather } from "./hooks/useLatestWeather";
+import { isLocatedWeatherForLocation, useLatestWeather } from "./hooks/useLatestWeather";
 import { useMemo } from "react";
 import { useLocation } from "./hooks/useLocation";
 import { OpenMeteoWeather } from "./types/types";
 
 export default function MenubarWeather() {
   const { tempUnit, windUnit } = getUnits();
-  const { data: kLocation } = useLocation();
-  const { data: weatherData, isLoading } = useLatestWeather(kLocation);
+  const { data: kLocation, isLoading: isLocationLoading, error: locationError } = useLocation();
+  const { data: weatherData, isLoading, error: weatherError } = useLatestWeather(kLocation);
 
   const weather: OpenMeteoWeather | undefined = useMemo(() => {
-    // useCachedPromise with keepPreviousData can hand back stale data, so
-    // validate it before use and only then fall back to the cached payload.
-    if (isValidWeatherResponse(weatherData)) {
-      return weatherData;
+    // A failed location lookup must never leave weather from the previous location visible.
+    if (locationError) return undefined;
+
+    // useCachedPromise with keepPreviousData can return weather for the previous location.
+    if (isLocatedWeatherForLocation(weatherData, kLocation)) {
+      return weatherData.weather;
     }
+
     const cache = new Cache();
     const cacheStr = cache.get(CacheKey.LATEST_WEATHER);
     if (cacheStr) {
       try {
         const cachedWeather = JSON.parse(cacheStr) as unknown;
-        if (isValidWeatherResponse(cachedWeather)) {
-          return cachedWeather;
+        if (isLocatedWeatherForLocation(cachedWeather, kLocation)) {
+          return cachedWeather.weather;
         }
       } catch {
         // Ignore a corrupt cache entry.
       }
     }
     return undefined;
-  }, [weatherData]);
+  }, [weatherData, kLocation, locationError]);
 
   const menuItems: string[] = useMemo(() => {
     const menuItems = getMenuItem(weather);
@@ -50,20 +53,21 @@ export default function MenubarWeather() {
   const weatherDescription = useMemo(() => {
     return getWeatherDescription(weather?.current_weather?.weathercode);
   }, [weather]);
+  const emptyStateMessage = locationError?.message ?? weatherError?.message ?? weatherDescription;
 
   return (
     <MenuBarExtra
-      isLoading={isLoading}
+      isLoading={isLoading || isLocationLoading}
       tooltip={weatherDescription}
       title={menuItems.join(" | ")}
       icon={getWeatherIcon(weather?.current_weather?.weathercode, true)}
     >
       {!weather ? (
         <MenuBarExtra.Item
-          title={weatherDescription}
+          title={emptyStateMessage}
           icon={getWeatherIcon(undefined)}
           onAction={() => {
-            Clipboard.copy(weatherDescription).then(() => null);
+            Clipboard.copy(emptyStateMessage).then(() => null);
           }}
         />
       ) : (
@@ -353,18 +357,18 @@ export default function MenubarWeather() {
               />
             )}
           </MenuBarExtra.Section>
-          <MenuBarExtra.Section>
-            <MenuBarExtra.Item
-              title={"Settings…"}
-              icon={getMenuIcon("Settings")}
-              shortcut={{ modifiers: ["cmd"], key: "," }}
-              onAction={() => {
-                openCommandPreferences().then(() => null);
-              }}
-            />
-          </MenuBarExtra.Section>
         </>
       )}
+      <MenuBarExtra.Section>
+        <MenuBarExtra.Item
+          title={"Settings…"}
+          icon={getMenuIcon("Settings")}
+          shortcut={{ modifiers: ["cmd"], key: "," }}
+          onAction={() => {
+            openCommandPreferences().then(() => null);
+          }}
+        />
+      </MenuBarExtra.Section>
     </MenuBarExtra>
   );
 }
