@@ -28,6 +28,7 @@ export async function request<T>(
   path: string,
   { query = {}, method = "GET", body }: RequestOptions = {},
 ): Promise<T> {
+  if (/\/\.{0,2}(?:\/|$)/.test(path)) throw new XquikError("invalid");
   const { apiKey } = getPreferenceValues<Preferences>();
   const url = new URL(`${API_URL}${path}`);
   for (const [name, value] of Object.entries(query)) {
@@ -49,8 +50,9 @@ export async function request<T>(
   return parsed.data;
 }
 
-export async function fetchFile(url: string): Promise<Uint8Array> {
+export async function fetchFile(url: string): Promise<NonNullable<Response["body"]>> {
   const response = await send(url);
   if (!response.ok) throw new XquikError(kindForStatus(response.status));
-  return new Uint8Array(await response.arrayBuffer());
+  if (response.body === null) throw new XquikError("unexpected");
+  return response.body;
 }
