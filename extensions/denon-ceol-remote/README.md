@@ -9,20 +9,22 @@ Control power, volume, mute, inputs and the sleep timer on a Denon CEOL receiver
 | Denon CEOL piccolo DRA-N5 | Verified discovery, live status and input display on a physical receiver. |
 | Denon CEOL RCD-N8 | Targets the same [Denon Ethernet control protocol](https://community.symcon.de/uploads/short-url/p4hVmhswD4onoJ6gPrSdZOSeRFH.pdf). Hardware testing is still needed. |
 
-This independent extension targets these two models. Discover may also list other Denon or Marantz devices. A discovery result alone does not establish compatibility.
+This independent extension is designed for the two models above. Discover may find other Denon or Marantz devices, but they may not work with the extension.
 
 ## Requirements
 
 - Raycast installed on macOS.
 - A supported Denon CEOL receiver on the same LAN.
-- Network Standby enabled on the receiver if you want Power On to work while the unit is in standby.
+- To wake the receiver from standby, enable Network Standby on the receiver.
 - A stable receiver IP address. A DHCP reservation in your router is recommended.
 
 ## First-Time Setup
 
-Open **Remote**, **Set Input** or **Set Sleep Timer** before setting **Host** and press Return to **Discover Receivers**. You can also run **Discover** directly. Select your receiver and press Return to copy its address and open preferences. Paste the address into **Host**.
+1. Run **Discover**, or open **Remote** and press Return to find receivers.
+2. Select your receiver and press Return to copy its address and open preferences.
+3. Paste the address into **Host**.
 
-If you know the IP address or hostname, choose **Enter Host Manually** from the setup screen’s Actions menu (⌘K). The menu bar offers **Set Receiver Host**, and commands without a window open preferences directly.
+Already know the address? Press ⌘K during setup and choose **Enter Host Manually**. From the menu bar, choose **Set Receiver Host**.
 
 ## Preferences
 
@@ -36,7 +38,7 @@ If you know the IP address or hostname, choose **Enter Host Manually** from the 
 - Power On
 - Standby
 - Volume Up
-- Volume down
+- Volume Down
 - Set Volume
 - Mute On
 - Mute Off
@@ -48,13 +50,19 @@ If you know the IP address or hostname, choose **Enter Host Manually** from the 
 
 ## Remote
 
-Open Remote to see the current input, volume, mute and power. Press Return on a row to use it. Use ⌘= and ⌘− for volume steps, ⌘R to refresh and ⌘K for actions. Favorite inputs appear below the controls. Sleep Timer offers presets and custom durations. The timer pill estimates minutes left from the last timer sent by this extension. It survives reopening Remote. Changes made on other remotes can make the estimate inaccurate.
+Standalone commands close Raycast on success. Remote stays open. If Raycast can’t confirm the new volume, check the receiver before trying again.
+
+Select a control and press Return. Use ⌘= and ⌘− to adjust the volume, ⌘R to refresh and ⌘K for actions. Favorite inputs appear below the controls.
 
 ### Volume shortcuts
 
-Assign hotkeys to **Volume Up** and **Volume Down** in Raycast settings to adjust the receiver from other apps. Rapid presses for the same receiver are combined after a 180 ms pause. For example, three increases and one decrease request a two-step increase. Remote groups its own shortcuts separately and queues presses received while a request is in progress.
+In **Set Volume**, enter `15` for an exact level or `+4` or `-4` to adjust by four steps. To preview first, press Return with the field empty or select **Volume** in Remote. Type your change, then press Return to apply it or Escape to go back.
 
-The extension reads the current volume before applying the change and caps increases at Maximum Volume. The extension retries a refused connection once before sending an action. If a command times out after sending, refresh before trying again.
+**Volume Up** and **Volume Down** move one step by default. For four steps, enter `4`. Enter a number from 1 to 60 without a sign. The command sets the direction.
+
+Assign hotkeys to **Volume Up** and **Volume Down** in Raycast settings. Rapid presses combine into one change. Three presses up and one down raise the volume by two steps.
+
+Volume adjustments stop at zero or **Maximum Volume**. If a command times out, refresh before trying again.
 
 ## Input Switching
 
@@ -65,31 +73,31 @@ Set Input shows a shared list for both models. Choose a source available on your
 
 Streaming services depend on the receiver’s firmware and the service provider. Selecting a source does not sign you in or start playback.
 
-Press ⌘F in Set Input to add or remove a favorite. A star marks favorites and a Current label identifies the active input. Favorites appear in Remote and the menu bar. The menu bar hides the section until you add a favorite.
+In **Set Input**, press ⌘F to add or remove a favorite. Starred inputs appear in Remote and the menu bar. **Current** marks the active input.
 
 ## Sleep Timer
 
-Leave the argument empty to see the estimated time left and presets for 15, 30, 45, 60, 90 or 120 minutes. Remote and Set Sleep Timer share the same estimate for each receiver. Set Sleep Timer accepts `off` or any whole-minute duration from `1` to `120`. The menu bar has one Sleep Timer item in the Controls section; selecting it opens Set Sleep Timer so you can enter the duration there.
+Enter 1–120 minutes, or enter `off` or `0` to cancel. Leave the field blank for presets and the estimated time left. Remote and Set Sleep Timer share the estimate for each receiver. Changes made with another remote can make it inaccurate.
 
 ## Discovery
 
-The Discover command tries SSDP/UPnP and Bonjour/mDNS, then shows Denon-like devices. Select a device to copy its host and open extension preferences so you can paste it into the Host field. You can still copy the host manually from the secondary action.
+**Discover** searches your network using SSDP and Bonjour. Press Return to copy the address and open preferences, or use ⌘K to copy the address without opening preferences.
 
-One receiver may appear twice under different names. If both entries show the same IP address, either works. If discovery does not find your receiver, enter the IP address manually in Raycast preferences and use the regular control commands.
+If two results share an IP address, either works. If your receiver is missing, enter its IP address in **Host**.
 
 ## Menu Bar
 
-Run **Menu Bar** once to show the speaker icon. The number beside it shows the volume when the receiver is on. The icon changes when muted. Open the menu for status, power, volume, mute, favorite inputs, the sleep timer and Refresh.
+Run **Menu Bar** to show the speaker icon. It shows the volume when the receiver is on and changes when muted. Open the menu for controls, favorites and the sleep timer.
 
-The extension updates the indicator after controls run. Enable Background Refresh for Menu Bar in Raycast to check for changes from other remotes every minute. Use Refresh for an immediate reading.
+The menu bar updates after each command. Enable **Background Refresh** to check for other changes every minute, or choose **Refresh** to check now.
 
 ## Privacy
 
-Control commands connect to the configured host over TCP. Discover listens for local network announcements and retrieves device descriptions from addresses advertised by devices. Use discovery on a trusted network. Raycast stores favorites, the last menu status and timer estimates locally. It does not use cloud services, analytics, account credentials, or external APIs.
+The extension connects directly to your receiver over TCP. Discover reads device announcements and descriptions on your local network. Use it only on trusted networks. Favorites, status and timer estimates stay on your Mac. The extension uses no cloud services, analytics, account credentials or external APIs.
 
 ## Troubleshooting
 
 - If commands fail, confirm the receiver and Mac are on the same LAN.
 - If Power On fails from standby, enable Network Standby on the receiver.
 - If the receiver IP changes, set a DHCP reservation in your router and update the Host preference.
-- If direct Set Volume is blocked, raise the Maximum Volume preference intentionally. The protocol supports `0` to `60`, but the extension defaults to a safer maximum of `25`.
+- If a level exceeds **Maximum Volume**, try a lower level. The default limit is `25` on a scale of `0–60`.
