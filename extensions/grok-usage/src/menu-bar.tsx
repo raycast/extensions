@@ -1,9 +1,8 @@
-import { Icon, Keyboard, launchCommand, LaunchType, MenuBarExtra } from "@raycast/api";
+import { Icon, Keyboard, MenuBarExtra } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { formatPercent, formatTimeUntil, formatTokens, formatUsd, progressIcon } from "./format";
 import { fetchCreditUsage, readBuildActivity } from "./grok";
-
-const openUsage = () => launchCommand({ name: "usage", type: LaunchType.UserInitiated });
+import { openUsage } from "./open-usage";
 
 export default function Command() {
   const credits = useCachedPromise(fetchCreditUsage);

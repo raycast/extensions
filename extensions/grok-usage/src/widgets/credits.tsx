@@ -1,10 +1,11 @@
-import { Action, ActionPanel, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
+import { Action, ActionPanel, Icon, Widget } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useEffect } from "react";
 import { formatTimeUntil } from "../format";
 import { fetchCreditUsage } from "../grok";
+import { openUsage } from "../open-usage";
 
-const VISIBLE_REFRESH_MS = 30_000;
+const VISIBLE_REFRESH_MS = 5 * 60_000;
 
 export default function Credits() {
   const { data: usage, error, isLoading, revalidate } = useCachedPromise(fetchCreditUsage);
@@ -28,11 +29,7 @@ export default function Credits() {
       isLoading={isLoading}
       actions={
         <ActionPanel>
-          <Action
-            title="Open Grok Usage"
-            icon={Icon.BarChart}
-            onAction={() => launchCommand({ name: "usage", type: LaunchType.UserInitiated })}
-          />
+          <Action title="Open Grok Usage" icon={Icon.BarChart} onAction={openUsage} />
           <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
         </ActionPanel>
       }

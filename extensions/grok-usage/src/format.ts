@@ -18,6 +18,9 @@ export function formatTimeUntil(date: Date) {
   return `${minutes}m`;
 }
 
+// Single quotes stop the shell from expanding anything inside, which JSON-style double quotes don't.
+export const shellQuote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
+
 function usageColor(percent: number) {
   if (percent >= 90) return Color.Red;
   if (percent >= 70) return Color.Orange;

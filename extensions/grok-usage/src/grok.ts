@@ -12,6 +12,8 @@ const BILLING_URL = "https://cli-chat-proxy.grok.com/v1/billing?format=credits";
 const GROK_BINARIES = [join(homedir(), ".local/bin/grok"), "/opt/homebrew/bin/grok", "/usr/local/bin/grok"];
 const USD_TICKS_PER_DOLLAR = 1e10;
 const RECENT_SESSION_COUNT = 5;
+// Raycast stops a widget run after 30 seconds, so give up first and show why.
+const REFRESH_TIMEOUT_MS = 25_000;
 
 export class GrokError extends Error {}
 
@@ -66,34 +68,45 @@ async function readLogin(): Promise<{ token: string; expiresAt: number }> {
 
 // Any authenticated CLI call renews the token, and `grok models` is the cheapest one. Letting the CLI
 // do it keeps it the only writer of auth.json, so we never invalidate its refresh token.
-async function renewLogin() {
+async function renewLogin(signal: AbortSignal) {
   const grok = GROK_BINARIES.find((path) => existsSync(path));
   if (!grok) throw new GrokError("Your Grok login expired. Run `grok` in a terminal to renew it.");
   try {
-    // Raycast kills a widget run after 30 seconds, so leave time for the usage request that follows.
-    await promisify(execFile)(grok, ["models"], { timeout: 20_000 });
+    await promisify(execFile)(grok, ["models"], { signal });
   } catch {
     throw new GrokError("Your Grok login expired and couldn't be renewed. Run `grok login` in a terminal.");
   }
 }
 
-function requestBilling(token: string) {
+function requestBilling(token: string, signal: AbortSignal) {
   return fetch(BILLING_URL, {
+    signal,
     headers: { Authorization: `Bearer ${token}`, "x-xai-token-auth": "xai-grok-cli", Accept: "application/json" },
   });
 }
 
 export async function fetchCreditUsage(): Promise<CreditUsage> {
+  const signal = AbortSignal.timeout(REFRESH_TIMEOUT_MS);
+  try {
+    return await requestCreditUsage(signal);
+  } catch (error) {
+    if (signal.aborted) throw new GrokError("Grok took too long to respond. Refresh to try again.");
+    throw error;
+  }
+}
+
+async function requestCreditUsage(signal: AbortSignal): Promise<CreditUsage> {
   let login = await readLogin();
-  if (login.expiresAt - Date.now() < 60_000) {
-    await renewLogin();
+  const expired = login.expiresAt - Date.now() < 60_000;
+  if (expired) {
+    await renewLogin(signal);
     login = await readLogin();
   }
 
-  let response = await requestBilling(login.token);
-  if (response.status === 401) {
-    await renewLogin();
-    response = await requestBilling((await readLogin()).token);
+  let response = await requestBilling(login.token, signal);
+  if (response.status === 401 && !expired) {
+    await renewLogin(signal);
+    response = await requestBilling((await readLogin()).token, signal);
   }
   if (response.status === 401 || response.status === 403) {
     throw new GrokError("Grok rejected your login. Run `grok login` in a terminal.");

@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { formatPercent, formatTimeUntil, formatTokens, formatUsd, progressIcon } from "./format";
+import { formatPercent, formatTimeUntil, formatTokens, formatUsd, progressIcon, shellQuote } from "./format";
 import { BuildTotals, fetchCreditUsage, readBuildActivity } from "./grok";
 
 export default function Command() {
@@ -101,7 +101,7 @@ export default function Command() {
                 <ActionPanel>
                   <Action.CopyToClipboard
                     title="Copy Resume Command"
-                    content={`cd ${JSON.stringify(session.cwd)} && grok --resume ${session.id}`}
+                    content={`cd ${shellQuote(session.cwd)} && grok --resume ${shellQuote(session.id)}`}
                   />
                   {commonActions}
                 </ActionPanel>
