@@ -4,6 +4,10 @@
 
 - Add whichprogram to the official registry for affiliate program search and commission comparisons. Raycast connects directly over HTTP without an account or API key.
 
+## [Add Pochi MCP Server] - 2026-12-24
+
+- Add Pochi to the official registry: schedule and publish social posts to Instagram, Threads, Facebook, YouTube and TikTok (TikTok as drafts), write captions and read post insights. Hosted Streamable HTTP server at https://pochi.icery.tw/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add FinQuest US Stock and FinQuest Korea Stock MCP Servers] - 2026-12-23
 
 - Add FinQuest US Stock to the official registry: US stock and ETF financial statements, segment revenue, valuation, dividends, daily closing prices and ETF holdings. Hosted Streamable HTTP server at https://mcp.finquest.space/public/us/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

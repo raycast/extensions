@@ -1,5 +1,9 @@
 # Linear Changelog
 
+## [Fix Issue Template Descriptions] - 2026-12-24
+
+- Fix the description not being filled in when selecting an issue template whose content is stored as rich text.
+
 ## [Fix My Issues Widget Fallback] - 2026-12-18
 
 - Fall back to `Search Issues` or opening the issue directly in Linear when clicking an issue in the **My Issues** widget while the **My Issues** or **Created Issues** command is disabled.

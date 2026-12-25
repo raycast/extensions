@@ -5,16 +5,20 @@ import {
   Icon,
   LaunchProps,
   List,
-  closeMainWindow,
   getPreferenceValues,
   Keyboard,
   updateCommandMetadata,
 } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { useCachedPromise } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 
+import {
+  focusRow,
+  focusTitle,
+  markRowAsRead,
+  stateIcon,
+  waitedFor,
+} from "./agent-row.ts";
 import { agentInfo } from "./agents.ts";
 import { ConversationView } from "./conversation-view.tsx";
 import {
@@ -24,16 +28,14 @@ import {
   Section,
   StatusFilter,
   buildSections,
+  canMarkAsRead,
   execOrca,
   filterRows,
-  isUnseen,
   loadAgents,
   projectNamer,
   sessionLabel,
   sessionTitle,
 } from "./orca";
-
-const execFileAsync = promisify(execFile);
 
 /** The manifest subtitle; searching "orca" matches on it, so it has to come back. */
 const EXTENSION_NAME = "Orca";
@@ -71,55 +73,9 @@ function sectionSubtitle(section: Section): string {
   return `${count} ${count === 1 ? "terminal" : "terminals"}`;
 }
 
-/**
- * The icon is the row's state, whatever agent runs it: the agent has its own
- * tag on the right, and the state is what the list is read for.
- */
-function stateIcon(row: AgentRow): {
-  value: { source: Icon; tintColor: Color };
-  tooltip: string;
-} {
-  if (row.state === "waiting")
-    return {
-      value: { source: Icon.QuestionMarkCircle, tintColor: Color.Red },
-      tooltip: "Waiting for input",
-    };
-  if (isUnseen(row))
-    return {
-      value: { source: Icon.CheckCircle, tintColor: Color.Green },
-      tooltip: "Finished, not seen",
-    };
-  if (row.state === "working")
-    return {
-      value: { source: Icon.CircleProgress50, tintColor: Color.Blue },
-      tooltip: "Working",
-    };
-  if (row.state === "done")
-    return {
-      value: { source: Icon.CheckCircle, tintColor: Color.SecondaryText },
-      tooltip: "Finished",
-    };
-  return {
-    value: { source: Icon.Terminal, tintColor: Color.SecondaryText },
-    tooltip: row.agentIdentity ? "No state from Orca" : "Shell",
-  };
-}
-
 function shortBranch(branch?: string): string | undefined {
   if (!branch) return undefined;
   return branch.replace(/^refs\/heads\//, "");
-}
-
-/** "waiting 6m" reads better than a timestamp when the point is how long it has been stuck. */
-function waitedFor(since?: number): string | undefined {
-  if (!since) return undefined;
-  const minutes = Math.floor((Date.now() - since) / 60000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes}m`;
-  const hours = Math.floor(minutes / 60);
-  return hours < 24
-    ? `${hours}h ${minutes % 60}m`
-    : `${Math.floor(hours / 24)}d`;
 }
 
 /** The task, the last reply, then the raw screen — in the order you need them. */
@@ -207,58 +163,8 @@ export default function Command(
     0,
   );
 
-  async function switchToTerminal(row: AgentRow) {
-    try {
-      await execOrca(orcaPath, [
-        "terminal",
-        "switch",
-        "--terminal",
-        row.handle,
-        "--json",
-      ]);
-      await execFileAsync("/usr/bin/open", ["-b", "com.stablyai.orca"]);
-      await closeMainWindow();
-    } catch (error) {
-      await showFailureToast(error, {
-        title: "Could not switch to that terminal",
-      });
-    }
-  }
-
-  // Orca has no command to focus a chat, so this opens the worktree it is in.
-  async function openWorktree(row: AgentRow) {
-    try {
-      await execOrca(orcaPath, [
-        "worktree",
-        "activate",
-        "--worktree",
-        `id:${row.worktreeId}`,
-        "--json",
-      ]);
-      await execFileAsync("/usr/bin/open", ["-b", "com.stablyai.orca"]);
-      await closeMainWindow();
-    } catch (error) {
-      await showFailureToast(error, {
-        title: "Could not open that worktree",
-      });
-    }
-  }
-
-  // Orca keeps the unread dot per worktree, so this clears it for every pane there.
   async function markAsRead(row: AgentRow) {
-    try {
-      await execOrca(orcaPath, [
-        "worktree",
-        "set",
-        "--worktree",
-        `id:${row.worktreeId}`,
-        "--read",
-        "--json",
-      ]);
-      revalidate();
-    } catch (error) {
-      await showFailureToast(error, { title: "Could not mark as read" });
-    }
+    if (await markRowAsRead(orcaPath, row)) revalidate();
   }
 
   return (
@@ -459,26 +365,18 @@ export default function Command(
                 actions={
                   <ActionPanel>
                     <ActionPanel.Section>
-                      {row.chat ? (
-                        <Action
-                          title="Open Worktree in Orca"
-                          icon={Icon.ArrowRight}
-                          onAction={() => openWorktree(row)}
-                        />
-                      ) : (
-                        <Action
-                          title="Switch to Terminal in Orca"
-                          icon={Icon.ArrowRight}
-                          onAction={() => switchToTerminal(row)}
-                        />
-                      )}
+                      <Action
+                        title={focusTitle(row)}
+                        icon={Icon.ArrowRight}
+                        onAction={() => focusRow(orcaPath, row)}
+                      />
                       <Action
                         title={showDetail ? "Hide Details" : "Show Details"}
                         icon={Icon.Sidebar}
                         shortcut={{ modifiers: ["cmd"], key: "d" }}
                         onAction={() => setShowDetail((shown) => !shown)}
                       />
-                      {row.unread ? (
+                      {canMarkAsRead(row) ? (
                         <Action
                           title="Mark as Read"
                           icon={Icon.Eye}

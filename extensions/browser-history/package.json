@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "browser-history",
   "title": "Browser History",
-  "description": "Search browser history across Chrome, Firefox, Safari, Edge, Brave, Vivaldi, Arc, Opera, Orion and more, and open results in any browser.",
+  "description": "Search browser history across Chrome, Firefox, Safari, Edge, Brave, Vivaldi, Arc, Opera, Orion, Zen and more, and open results in any browser.",
   "icon": "icon.png",
   "author": "crisboarna",
   "contributors": [
@@ -91,6 +91,10 @@
             {
               "title": "ChatGPT Atlas",
               "value": "ChatGPTAtlas"
+            },
+            {
+              "title": "Zen",
+              "value": "Zen"
             }
           ]
         },
@@ -168,6 +172,10 @@
             {
               "title": "ChatGPT Atlas",
               "value": "ChatGPTAtlas"
+            },
+            {
+              "title": "Zen",
+              "value": "Zen"
             }
           ]
         },
@@ -303,6 +311,14 @@
           "label": "ChatGPT Atlas"
         },
         {
+          "name": "enableZen",
+          "type": "checkbox",
+          "required": false,
+          "description": "Enable Zen history to show up in results",
+          "default": false,
+          "label": "Zen"
+        },
+        {
           "name": "profilePathChrome",
           "type": "textfield",
           "required": false,
@@ -421,6 +437,13 @@
           "title": "ChatGPT Atlas Profile Path",
           "description": "Path to ChatGPT Atlas profile folder. Leave empty to use default profile. Default at /Users/username/Library/Application Support/com.openai.atlas/browser-data/host/Default",
           "placeholder": "/Users/username/Library/Application Support/com.openai.atlas/browser-data/host/Default"
+        },
+        {
+          "name": "profilePathZen",
+          "type": "directory",
+          "required": false,
+          "title": "Zen Profile Path",
+          "description": "Path to Zen profile folder. Leave empty to use the most recently updated default profile. Located in /Users/username/Library/Application Support/zen/Profiles"
         }
       ]
     }

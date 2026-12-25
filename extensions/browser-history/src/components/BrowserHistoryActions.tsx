@@ -1,6 +1,6 @@
 import { Action, ActionPanel, getPreferenceValues, Icon, openCommandPreferences } from "@raycast/api";
 import { openNewTab } from "../actions";
-import { HistoryEntry, Preferences, SupportedBrowsers } from "../interfaces";
+import { HistoryEntry, SupportedBrowsers } from "../interfaces";
 
 export class BrowserHistoryActions {
   public static HistoryItem = HistoryItemAction;
@@ -8,7 +8,7 @@ export class BrowserHistoryActions {
 }
 
 function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry }) {
-  const { defaultBrowser } = getPreferenceValues<Preferences>();
+  const { defaultBrowser } = getPreferenceValues<Preferences.SearchHistory>();
   const actions = {
     [SupportedBrowsers.Chrome]: (
       <Action
@@ -130,6 +130,14 @@ function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry })
         onAction={() => openNewTab(SupportedBrowsers.ChatGPTAtlas, url)}
       />
     ),
+    [SupportedBrowsers.Zen]: (
+      <Action
+        title={"Open in Zen"}
+        icon={"zen-logo.png"}
+        shortcut={{ modifiers: ["cmd", "shift"], key: "z" }}
+        onAction={() => openNewTab(SupportedBrowsers.Zen, url)}
+      />
+    ),
   };
   return (
     <ActionPanel>
@@ -162,6 +170,7 @@ function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry })
         {actions[SupportedBrowsers.Helium]}
         {actions[SupportedBrowsers.Comet]}
         {actions[SupportedBrowsers.ChatGPTAtlas]}
+        {actions[SupportedBrowsers.Zen]}
       </ActionPanel.Section>
     </ActionPanel>
   );

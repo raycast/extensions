@@ -5,16 +5,19 @@ import { taskResults } from "../lib/outputs";
 import { credentials } from "../lib/preferences";
 import {
   failureReason,
-  formatCost,
   formatSeconds,
+  getModel,
   getTask,
+  hasCharge,
   isFinished,
   isSuccessful,
   modelPageUrl,
   pollInterval,
+  readCharged,
   SITE_URL,
   statusLabel,
   stopTask,
+  taskCost,
   WiroError,
   type Task,
 } from "../lib/wiro";
@@ -30,6 +33,8 @@ interface TaskResultProps {
   /** What the task makes, for messages: "image". */
   noun: string;
   prompt?: string;
+  /** Whether the model has a discount, so the charge differs from the list price; looked up when left out. */
+  discounted?: boolean;
   /** A task read earlier, such as a row of Task History. A finished one is not polled. */
   initialTask?: Task;
 }
@@ -53,9 +58,16 @@ function isPermanent(error: unknown): boolean {
   );
 }
 
+async function hasDiscount(slug: string): Promise<boolean> {
+  const model = await getModel(slug, credentials()).catch(() => undefined);
+  return Number(model?.discount) > 0;
+}
+
 /** Follows a task until it ends, then lists what it produced. */
-export function TaskResult({ slug, taskId, taskToken, noun, prompt, initialTask }: TaskResultProps) {
+export function TaskResult({ slug, taskId, taskToken, noun, prompt, discounted, initialTask }: TaskResultProps) {
   const [task, setTask] = useState<Task | undefined>(initialTask);
+  /** The charge of a model with a discount is not booked yet, so the cost shown is the list price. */
+  const [isListPrice, setIsListPrice] = useState(false);
   const [pollError, setPollError] = useState<Error>();
   const [elapsedMs, setElapsedMs] = useState(0);
   const toastRef = useRef<Toast | undefined>(undefined);
@@ -76,12 +88,18 @@ export function TaskResult({ slug, taskId, taskToken, noun, prompt, initialTask 
       if (current && isSuccessful(current)) {
         toast.style = Toast.Style.Success;
         toast.title = `The ${noun} is ready`;
-        toast.message = formatCost(current.totalcost);
+        toast.message = undefined;
       } else {
         toast.style = Toast.Style.Failure;
         toast.title = current?.status === "task_cancel" ? "Task cancelled" : `Could not make the ${noun}`;
         toast.message = error?.message ?? (current ? failureReason(current) : undefined);
       }
+    };
+
+    const showCost = (current: Task, listPrice: boolean) => {
+      setTask(current);
+      setIsListPrice(listPrice);
+      if (toastRef.current) toastRef.current.message = taskCost(current, listPrice);
     };
 
     const poll = async () => {
@@ -91,7 +109,19 @@ export function TaskResult({ slug, taskId, taskToken, noun, prompt, initialTask 
         failures = 0;
         setTask(current);
         if (isFinished(current)) {
+          // The result is there, so the toast ends now; the cost follows when it is known.
           finish(current);
+          if (!isSuccessful(current)) return;
+          const chargeIsDue = !hasCharge(current) && (discounted ?? (await hasDiscount(slug)));
+          if (controller.signal.aborted) return;
+          showCost(current, chargeIsDue);
+          if (!chargeIsDue) return;
+          const charged = await readCharged(
+            (signal) => getTask(taskToken, credentials(), signal),
+            hasCharge,
+            controller.signal,
+          );
+          if (charged && !controller.signal.aborted) showCost(charged, false);
           return;
         }
         if (toastRef.current) toastRef.current.message = statusLabel(current.status);
@@ -124,12 +154,12 @@ export function TaskResult({ slug, taskId, taskToken, noun, prompt, initialTask 
       clearInterval(ticker);
       if (toastRef.current?.style === Toast.Style.Animated) toastRef.current.hide();
     };
-  }, [taskToken, alreadyDone]);
+  }, [taskToken, alreadyDone, discounted, slug]);
 
   const finished = task !== undefined && isFinished(task);
   const succeeded = task !== undefined && isSuccessful(task);
   const items = succeeded ? taskResults(task) : [];
-  const cost = task ? formatCost(task.chargedcost ?? task.totalcost) : undefined;
+  const cost = task ? taskCost(task, isListPrice) : undefined;
   const duration = task ? formatSeconds(task.elapsedseconds) : undefined;
 
   const metadataRows = (
