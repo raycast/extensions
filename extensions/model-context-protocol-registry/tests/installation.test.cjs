@@ -24,7 +24,7 @@ function loadSource(relativePath) {
 
 const { getRaycastServer, getSetupMarkdown } = loadSource("src/registries/builtin/configuration.ts");
 const { getAccessories, matchesRegistrySearch } = loadSource("src/registries/builtin/utils.ts");
-const { OFFICIAL_ENTRIES } = loadSource("src/registries/builtin/entries.ts");
+const { OFFICIAL_ENTRIES, COMMUNITY_ENTRIES } = loadSource("src/registries/builtin/entries.ts");
 const { writeMCPConfig } = loadSource("src/shared/mcp.ts");
 const linear = OFFICIAL_ENTRIES.find((entry) => entry.name === "linear");
 const elevenlabs = OFFICIAL_ENTRIES.find((entry) => entry.name === "elevenlabs");
@@ -198,4 +198,24 @@ test("built-in searches find product titles and the providers named in descripti
   assert.ok(!matchesRegistrySearch(elevenlabs, "ace data cloud"));
   assert.ok(!matchesRegistrySearch(suno, "no-such-provider-query"));
   assert.ok(matchesRegistrySearch({ title: "Test", description: undefined }));
+});
+
+test("Claude-Mem installs as a pinned local npx stdio server without credentials", () => {
+  const entry = COMMUNITY_ENTRIES.find((item) => item.name === "claude-mem");
+  assert.ok(entry);
+  assert.ok(matchesRegistrySearch(entry, "claude-mem"));
+  assert.ok(matchesRegistrySearch(entry, "persistent memory"));
+  const server = getRaycastServer(entry);
+  assert.equal(server.transport, "stdio");
+  assert.equal(server.command, "npx");
+  assert.deepEqual(server.args, ["-y", "claude-mem@17.18.1", "mcp"]);
+  assert.equal(server.env, undefined);
+  assert.ok(!("url" in server));
+  assert.deepEqual(getAccessories(entry), [
+    { icon: "https://svgl.app/library/nodejs.svg", tooltip: "Node.js (npx)" },
+    { icon: "terminal", tooltip: "Standard Input/Output" },
+  ]);
+  const setup = getSetupMarkdown(entry);
+  assert.match(setup, /Requires \[Node\.js with npm\]/);
+  assert.match(setup, /spawn npx ENOENT/);
 });
