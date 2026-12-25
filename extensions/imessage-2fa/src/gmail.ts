@@ -196,8 +196,25 @@ function messageFromGmail(msg: gmail_v1.Schema$Message, guid: string, email: str
   return message && { ...message, account: email };
 }
 
+export function gmailError(error: unknown) {
+  type ApiError = { status?: number; data?: { error?: { errors?: { reason?: string }[] } } };
+  const response = (error as { response?: ApiError })?.response;
+  return { status: response?.status, reason: response?.data?.error?.errors?.[0]?.reason };
+}
+
+// Gmail reports quota and account restrictions as 403s too.
+const inboxRestrictions = new Set([
+  "accessNotConfigured",
+  "domainPolicy",
+  "insufficientPermissions",
+  "dailyLimitExceeded",
+  "quotaExceeded",
+  "rateLimitExceeded",
+  "userRateLimitExceeded",
+]);
+
 // The cache belongs to one inbox and one open command. A null entry means this
-// message was checked and had no match. Failed downloads never enter the cache.
+// message had no match or was forbidden. Transient errors are retried.
 export class InboxCache {
   private entries = new Map<string, Message | null>();
 
@@ -249,10 +266,15 @@ export class InboxCache {
           if (match) publish();
         })
       );
-      for (const result of batch) {
+      for (const [offset, result] of batch.entries()) {
         if (result.status !== "rejected") continue;
-        const status = result.reason?.response?.status;
+        const { status, reason } = gmailError(result.reason);
         if (status === 404) continue; // Deleted between listing and reading.
+        if (status === 403 && (!reason || !inboxRestrictions.has(reason))) {
+          // Only remember an explicit denial. Retry ambiguous failures on a later poll.
+          if (reason === "forbidden") this.entries.set(pending[i + offset], null);
+          continue;
+        }
         if (status === 401 || status === 403 || status === 429) throw result.reason;
         failure = result.reason;
       }

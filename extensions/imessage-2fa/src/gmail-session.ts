@@ -1,5 +1,5 @@
 import { getPreferenceValues } from "@raycast/api";
-import { InboxCache } from "./gmail";
+import { gmailError, InboxCache } from "./gmail";
 import {
   AccountError,
   clientFor,
@@ -33,12 +33,6 @@ function inbox(account: GmailAccount): Inbox {
 
 const MAX_CONCURRENT_INBOXES = 4;
 const POLL_DELAY_MS = 1500;
-
-function gmailError(error: unknown) {
-  type ApiError = { status?: number; data?: { error?: { errors?: { reason?: string }[] } } };
-  const response = (error as { response?: ApiError })?.response;
-  return { unauthorized: response?.status === 401, reason: response?.data?.error?.errors?.[0]?.reason };
-}
 
 // Both Raycast views observe the same session, including while the manager is pushed.
 export class GmailSession {
@@ -180,7 +174,7 @@ export class GmailSession {
       try {
         await read();
       } catch (error) {
-        if (!gmailError(error).unauthorized || signal.aborted) throw error;
+        if (gmailError(error).status !== 401 || signal.aborted) throw error;
         await read(true);
       }
       box.status = "Connected";
@@ -193,8 +187,8 @@ export class GmailSession {
         await forgetAddress(account.id).catch(() => undefined);
         return;
       }
-      const { unauthorized, reason } = gmailError(error);
-      if (error instanceof SignInRequired || unauthorized || reason === "insufficientPermissions") {
+      const { status, reason } = gmailError(error);
+      if (error instanceof SignInRequired || status === 401 || reason === "insufficientPermissions") {
         box.status = "Reconnect";
         box.cache = new InboxCache();
       } else {

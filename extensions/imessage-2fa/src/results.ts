@@ -6,16 +6,26 @@ export function sourceLabel({ source, account }: Pick<Message, "source" | "accou
   return multiple && account ? account : "Email";
 }
 
-export function resultsFor(messages: Message[], showLinks: boolean) {
+export function linkDomain(url: string) {
+  return new URL(url).hostname.replace(/^www\./, "");
+}
+
+export function resultsFor(messages: Message[], showLinks: boolean, emailSearch = "") {
+  const query = emailSearch.trim().toLowerCase();
   const codes: { message: Message; code: string; id: string }[] = [];
   const links: VerificationLink[] = [];
   const sorted = [...messages].sort((a, b) => Date.parse(b.message_date) - Date.parse(a.message_date));
   for (const message of sorted) {
-    const code = extractCode(message.displayText);
+    // iMessage search is already applied by useMessages. Email display text hides URLs.
+    const matches =
+      !query ||
+      message.source === "imessage" ||
+      [message.account, message.sender, message.displayText].some((value) => value?.toLowerCase().includes(query));
+    const code = matches && extractCode(message.displayText);
     if (code) codes.push({ message, code, id: `${message.source}-${message.guid}` });
     if (!showLinks || links.length >= 10) continue;
     const link = extractVerificationLink(message.source === "imessage" ? message.displayText : message.text);
-    if (link)
+    if (link && (matches || linkDomain(link.url).includes(query)))
       links.push({
         ...link,
         messageId: message.guid,

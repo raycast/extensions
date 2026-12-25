@@ -268,6 +268,37 @@ test("IDs are rechecked, bodies read once, late messages included, stale matches
   expect(session.getSnapshot().messages).toHaveLength(0);
 });
 
+test.each([
+  ["forbidden", "Connected"],
+  ["", "Connected"],
+  ["messageUnavailable", "Connected"],
+  ["rateLimitExceeded", "Retrying"],
+  ["accessNotConfigured", "Check settings"],
+  ["userRateLimitExceeded", "Retrying"],
+  ["insufficientPermissions", "Reconnect"],
+])("a 403 for %s only stops later batches for an inbox-wide failure", async (reason, status) => {
+  seed("alice");
+  const ids = ["a", "blocked", "b", "later"];
+  const requests: string[] = [];
+  server = (_, url) => {
+    if (url.pathname.endsWith("/messages")) return json({ messages: ids.map((id) => ({ id })) });
+    const id = url.pathname.split("/").pop() || "";
+    requests.push(id);
+    if (id === "blocked") return json(reason ? { error: { errors: [{ reason }] } } : {}, 403);
+    return message(id === "later" ? "Login code: 654321" : "No code here");
+  };
+  await session.start();
+  await settle();
+  if (status === "Connected") {
+    expect(session.getSnapshot().messages.map((m) => m.guid)).toEqual(["alice:later"]);
+    await advance();
+    expect(requests.filter((id) => id === "blocked")).toHaveLength(reason === "forbidden" ? 1 : 2);
+  } else {
+    expect(requests).not.toContain("later");
+  }
+  expect(session.getSnapshot().accounts[0].status).toBe(status);
+});
+
 test("a failed detail is retried without rereading successful ones", async () => {
   seed("alice");
   const read = jest
@@ -397,6 +428,22 @@ test("links preserve inbox identity and never replace a code on the same email",
   expect(resultsFor(messages, false).links).toHaveLength(0);
   await session.remove("alice");
   expect(resultsFor(session.getSnapshot().messages, true)).toEqual({ links: [], codes: [] });
+});
+
+test("email search matches the displayed link domain, not hidden URL parameters", async () => {
+  seed("alice");
+  server = (_, url) =>
+    url.pathname.endsWith("/messages")
+      ? json({ messages: [{ id: "link" }] })
+      : message("Verify your email: https://accounts.example.org/verify?token=hidden123");
+  await session.start();
+  await settle();
+  const { messages } = session.getSnapshot();
+  expect(messages[0].displayText).not.toContain("example.org");
+  expect(resultsFor(messages, true, "hidden123").links).toHaveLength(0);
+  expect(resultsFor(messages, true, "EXAMPLE.ORG").links).toHaveLength(1);
+  expect(resultsFor(messages, true, "alice").links).toHaveLength(1);
+  expect(resultsFor(messages, false, "example.org").links).toHaveLength(0);
 });
 
 test("more than four accounts get a fair turn on the next tick", async () => {

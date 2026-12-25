@@ -8,7 +8,7 @@ import { Message, MessageSource, Preferences, VerificationLink } from "./types";
 import { formatDate, extractTextFromBinaryData } from "./utils";
 import { GmailSession } from "./gmail-session";
 import { GmailContext, GmailSetupActions, ManageGmailAction } from "./components/GmailAccounts";
-import { linkId, resultsFor, selectedResult, sourceLabel } from "./results";
+import { linkDomain, linkId, resultsFor, selectedResult, sourceLabel } from "./results";
 
 export default function Command() {
   const preferences = getPreferenceValues<Preferences>();
@@ -36,7 +36,6 @@ export default function Command() {
   }, 1000);
 
   const results = useMemo(() => {
-    const query = searchText.trim().toLowerCase();
     const emails = gmail.enabled ? state.messages : mail.data;
     const visible: Message[] = [];
     if (source !== "email") {
@@ -44,13 +43,8 @@ export default function Command() {
         visible.push({ ...m, source: "imessage", displayText: extractTextFromBinaryData(m.text) });
       }
     }
-    if (source !== "imessage") {
-      for (const m of emails) {
-        if (!query || [m.account, m.sender, m.displayText].some((s) => s?.toLowerCase().includes(query)))
-          visible.push(m);
-      }
-    }
-    return resultsFor(visible, preferences.enableVerificationLinks !== false);
+    if (source !== "imessage") visible.push(...emails);
+    return resultsFor(visible, preferences.enableVerificationLinks !== false, searchText);
   }, [source, searchText, messages.data, mail.data, state.messages, gmail, preferences.enableVerificationLinks]);
   const hasResults = results.codes.length > 0 || results.links.length > 0;
   const multiple = state.accounts.length > 1;
@@ -181,11 +175,7 @@ const LinkItem = React.memo(({ link, multiple }: { link: VerificationLink; multi
       ? { source: Icon.CheckCircle, tintColor: Color.Green }
       : { source: Icon.Lock, tintColor: Color.Blue };
 
-  // Extract hostname for display
-  const hostname = new URL(link.url).hostname;
-  const domain = hostname.replace(/^www\./, "");
-
-  // Create a more descriptive title based on link type and domain
+  const domain = linkDomain(link.url);
   const title = link.type === "verification" ? `Verify Email: ${domain}` : `Sign In: ${domain}`;
 
   return (
