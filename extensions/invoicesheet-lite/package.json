@@ -1,0 +1,43 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "author": "bailey3039",
+  "categories": [
+    "Data",
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "description": "Extract invoice number, dates, subtotal, tax, and total from clipboard invoice text, then copy the fields back.",
+      "mode": "no-view",
+      "name": "extract-invoice",
+      "title": "Extract Invoice Fields from Clipboard"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.104.0"
+  },
+  "description": "Extract key fields from invoice text on your clipboard locally: invoice number, dates, subtotal, tax, and total.",
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.0.0"
+  },
+  "icon": "icon.png",
+  "license": "MIT",
+  "name": "invoicesheet-lite",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "title": "InvoiceSheet Lite"
+}
