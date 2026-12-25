@@ -6,7 +6,13 @@ import * as path from "path";
 import { pathToFileURL } from "url";
 
 function getOpencodeAuthFilePath(): string {
-  return process.env.TEST_OPENCODE_AUTH_PATH || path.join(os.homedir(), ".local", "share", "opencode", "auth.json");
+  const dataHome = process.env.XDG_DATA_HOME || path.join(os.homedir(), ".local", "share");
+  return process.env.TEST_OPENCODE_AUTH_PATH || path.join(dataHome, "opencode", "auth.json");
+}
+
+function getOpencodeDbPath(): string {
+  // OPENCODE_DB can be relative to the data directory, where auth.json also lives.
+  return path.resolve(path.dirname(getOpencodeAuthFilePath()), process.env.OPENCODE_DB ?? "opencode.db");
 }
 
 interface OpencodeAuthEntry {
@@ -24,22 +30,32 @@ const RENAMED_PROVIDER_KEYS: Record<string, string> = {
   "kimi-for-coding": "kimi-code-plan-cn",
 };
 
-// Same order OpenCode uses to pick the selected credential of an integration.
-const CREDENTIAL_QUERY =
-  "SELECT integration_id, value FROM credential ORDER BY active DESC, time_created DESC, id DESC;";
+// OpenCode records this once it has copied auth.json into the database. From then on it ignores the file.
+const LEGACY_IMPORT_MIGRATION = "20260805200742_import_legacy_credentials";
+
+// Same order OpenCode uses to pick the selected credential of an integration. The LEFT JOIN keeps one row with a null
+// value when nothing matches, so `imported` is always returned.
+function credentialQuery(integrationIds: string[]): string {
+  const ids = integrationIds.map((id) => `'${id.replaceAll("'", "''")}'`).join(", ");
+  return `SELECT m.imported, c.integration_id, c.value
+    FROM (SELECT EXISTS (SELECT 1 FROM migration WHERE id = '${LEGACY_IMPORT_MIGRATION}') AS imported) m
+    LEFT JOIN credential c ON c.integration_id IN (${ids})
+    ORDER BY c.active DESC, c.time_created DESC, c.id DESC;`;
+}
 
 interface OpencodeCredentialRow {
+  imported: number;
   integration_id: string | null;
-  value: string;
+  value: string | null;
 }
 
 // Not executeSQL from @raycast/utils: it imports @raycast/api, which auth modules can't load in the Node tests.
-function queryCredentialRows(dbPath: string): OpencodeCredentialRow[] {
+function queryCredentialRows(dbPath: string, query: string): OpencodeCredentialRow[] {
   if (process.platform === "win32") {
     const { DatabaseSync } = createRequire(process.execPath)("node:sqlite") as typeof import("node:sqlite");
     const database = new DatabaseSync(dbPath, { readOnly: true });
     try {
-      return database.prepare(CREDENTIAL_QUERY).all() as unknown as OpencodeCredentialRow[];
+      return database.prepare(query).all() as unknown as OpencodeCredentialRow[];
     } finally {
       database.close();
     }
@@ -47,7 +63,7 @@ function queryCredentialRows(dbPath: string): OpencodeCredentialRow[] {
   // The database is in WAL mode. Once OpenCode exits there is no -wal file, and sqlite3 can then only open it
   // read-only as immutable.
   const source = fs.existsSync(`${dbPath}-wal`) ? dbPath : `${pathToFileURL(dbPath).href}?immutable=1`;
-  const output = execFileSync("/usr/bin/sqlite3", ["-readonly", "-json", source, CREDENTIAL_QUERY], {
+  const output = execFileSync("/usr/bin/sqlite3", ["-readonly", "-json", source, query], {
     encoding: "utf-8",
     timeout: 1000,
     stdio: ["ignore", "pipe", "ignore"],
@@ -55,30 +71,34 @@ function queryCredentialRows(dbPath: string): OpencodeCredentialRow[] {
   return output.trim() ? (JSON.parse(output) as OpencodeCredentialRow[]) : [];
 }
 
-/** Reads a credential from the database OpenCode 2.x uses instead of auth.json. */
-function readOpencodeDbToken(providerKey: string): string | null {
-  const dbPath = path.join(path.dirname(getOpencodeAuthFilePath()), "opencode.db");
-  if (!fs.existsSync(dbPath)) return null;
+/**
+ * Reads a credential from the database OpenCode 2.x uses instead of auth.json.
+ * Returns null when OpenCode has no such login, and undefined when auth.json is still the source of truth.
+ */
+function readOpencodeDbToken(providerKey: string): string | null | undefined {
+  const dbPath = getOpencodeDbPath();
+  if (!fs.existsSync(dbPath)) return undefined;
   try {
-    const rows = queryCredentialRows(dbPath);
-    for (const key of [RENAMED_PROVIDER_KEYS[providerKey], providerKey]) {
-      const row = key && rows.find((candidate) => candidate.integration_id === key);
-      if (!row) continue;
-      const entry = JSON.parse(row.value) as OpencodeAuthEntry;
+    const keys = [RENAMED_PROVIDER_KEYS[providerKey], providerKey].filter(Boolean);
+    const rows = queryCredentialRows(dbPath, credentialQuery(keys));
+    for (const key of keys) {
+      const value = rows.find((row) => row.integration_id === key)?.value;
+      if (!value) continue;
+      const entry = JSON.parse(value) as OpencodeAuthEntry;
       const token = (entry.key ?? entry.access ?? "").trim();
       if (token) return token;
     }
-    return null;
+    return rows[0]?.imported ? null : undefined;
   } catch {
     // Older OpenCode 1.x databases have no credential table. Those logins are in auth.json.
     // The error is not logged because it can carry query output, which holds API keys.
-    return null;
+    return undefined;
   }
 }
 
 /**
  * Reads a credential from OpenCode: the 2.x database first, then the 1.x auth.json.
- * 2.x imports auth.json once and never updates it, so the file can hold an outdated key.
+ * 2.x imports auth.json once and never updates it, so after that import the file is ignored.
  * For most providers, returns `entry.key`.
  * For github-copilot, returns `entry.access` (OAuth token).
  *
@@ -87,7 +107,7 @@ function readOpencodeDbToken(providerKey: string): string | null {
  */
 export function readOpencodeAuthToken(providerKey: string): string | null {
   const dbToken = readOpencodeDbToken(providerKey);
-  if (dbToken) return dbToken;
+  if (dbToken !== undefined) return dbToken;
 
   try {
     const authFile = getOpencodeAuthFilePath();

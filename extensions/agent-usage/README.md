@@ -82,7 +82,7 @@ visible.
 **Legend:**
 
 - **Manual Key** — Enter API key/token directly in Raycast extension preferences
-- **OpenCode** — Auto-detected from `~/.local/share/opencode/opencode.db` (OpenCode 2.x) or `auth.json` in the same folder (1.x)
+- **OpenCode** — Auto-detected from `~/.local/share/opencode/opencode.db` (OpenCode 2.x) or `auth.json` in the same folder (1.x). `XDG_DATA_HOME` and `OPENCODE_DB` are respected when Raycast can see them
 - **Env Var** — Auto-detected from shell environment variables
 - **Multi-Account** — One row per account: auto-discovered from local logins and extra home directories, plus named accounts added via the "Manage Accounts" action (⌘M) where the provider takes a manual key
 
