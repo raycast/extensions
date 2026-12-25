@@ -2,13 +2,19 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "open-camera-menu-bar",
   "title": "Open Camera Menu Bar",
-  "description": "Open Raycast's camera command from a Mac menu bar icon, to check your camera view quickly.",
+  "description": "Open the camera from a Mac menu bar icon to check your view, with optional grid lines for framing.",
   "icon": "command-icon.png",
   "author": "peduarte",
+  "contributors": [
+    "mergul"
+  ],
   "categories": [
     "Fun"
   ],
   "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
   "commands": [
     {
       "name": "index",
@@ -17,16 +23,45 @@
       "mode": "menu-bar"
     }
   ],
+  "preferences": [
+    {
+      "name": "verticalGrid",
+      "title": "Grid",
+      "label": "Vertical Grid Lines",
+      "description": "Show two vertical lines that split the picture into thirds. Turning on either grid option opens the camera in its own window.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    },
+    {
+      "name": "horizontalGrid",
+      "title": "",
+      "label": "Horizontal Grid Lines",
+      "description": "Show two horizontal lines that split the picture into thirds. Turning on either grid option opens the camera in its own window.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    },
+    {
+      "name": "mirror",
+      "title": "",
+      "label": "Mirror Video",
+      "description": "Flip the picture like a mirror. Applies to the camera window with grid lines.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    }
+  ],
   "dependencies": {
-    "@raycast/api": "^1.63.0"
+    "@raycast/api": "^2.15.1"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^1.0.6",
-    "@types/node": "20.8.10",
-    "@types/react": "18.2.27",
-    "eslint": "^8.51.0",
-    "prettier": "^3.0.3",
-    "typescript": "^5.2.2"
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.2.1",
+    "prettier": "^3.8.3",
+    "typescript": "^6.0.3"
   },
   "scripts": {
     "build": "ray build -e dist",
