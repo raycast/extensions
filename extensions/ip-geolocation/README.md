@@ -3,10 +3,11 @@
 Show local and public IPv4/IPv6 address.
 Query geolocation for any IP address or domain.
 Compare geolocation across multiple providers.
+See whether an IP is a Tor exit, an iCloud Private Relay address or on a VPN or datacenter list.
 
 ## Compare IP Providers
 
-Look up an IP address across seven free geolocation and registry providers in parallel to see where they agree or differ:
+Look up an IP address across eight free geolocation and registry providers in parallel to see where they agree or differ:
 
 - [ip-api.com](https://ip-api.com)
 - [ipwho.is](https://ipwho.is)
@@ -14,7 +15,18 @@ Look up an IP address across seven free geolocation and registry providers in pa
 - [ipinfo.io](https://ipinfo.io)
 - [InternetData](https://internetdata.io)
 - [IP2Location.io](https://www.ip2location.io)
+- [WhatIsMyIPer](https://whatismyiper.com) (location from DB-IP Lite, network from IPinfo Lite)
 - [rdap.org](https://rdap.org)
+
+## Privacy Lists
+
+Query IP Geolocation and My IP Geolocation also show whether the address is on these public lists, checked through the free [whatismyiper.com API](https://whatismyiper.com/api):
+
+- **Tor Exit**: the Tor Project's exit list
+- **iCloud Private Relay**: Apple's published egress ranges
+- **VPN or Datacenter**: the X4BNet VPN and datacenter lists. A match means a VPN exit or a hosting range
+
+"Not checked" means the API gave no answer for that list, not that the address is clean. For VPN or Datacenter the API only reports matches, so an address that is not on that list also shows "Not checked". No API key is needed (60 requests a minute).
 
 **IP Geolocation** Query Service from [ip-api.com](https://ip-api.com). The following notes are from the official website
 

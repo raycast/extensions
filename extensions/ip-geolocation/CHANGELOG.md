@@ -1,5 +1,10 @@
 # IP Geolocation Changelog
 
+## [Add Privacy Lists] - {PR_MERGE_DATE}
+
+- Show Tor exit, iCloud Private Relay and VPN or datacenter list matches from whatismyiper.com in Query IP Geolocation and My IP Geolocation
+- Add WhatIsMyIPer to Compare IP Providers
+
 ## [Look up hosts from pasted URLs] - 2026-12-20
 
 - Remove ports and paths from queries, accept bracketed IPv6 addresses and distinguish service failures from invalid input.
