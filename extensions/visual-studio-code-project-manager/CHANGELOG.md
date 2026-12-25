@@ -1,5 +1,9 @@
 # Visual Studio Code - Project Manager Changelog
 
+## [Windows Support] - {PR_MERGE_DATE}
+
+- Added Windows support (closes #30245)
+
 ## [Update] - 2025-07-15
 
 - Add preference to hide disabled projects (those with "enabled": false) in the project list.
