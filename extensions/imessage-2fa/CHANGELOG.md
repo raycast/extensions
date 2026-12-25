@@ -1,5 +1,10 @@
 # Messages 2FA Changelog
 
+## [Fix verification code detection] - {PR_MERGE_DATE}
+
+- Recognize codes following sign-in instructions before filtering out phone numbers.
+- Skip ZIP codes in US mailing addresses when looking for a code.
+
 ## [Show the Full Disk Access screen] - 2026-11-21
 
 - When Raycast has no Full Disk Access, the command now shows the permission screen with a button to open System Settings, instead of the error `unable to open database ".../chat.db"` ([#30793](https://github.com/raycast/extensions/issues/30793))
