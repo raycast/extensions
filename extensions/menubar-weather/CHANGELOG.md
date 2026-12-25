@@ -1,6 +1,6 @@
 # Menubar Weather Changelog
 
-## [Add Current Location Support] - {PR_MERGE_DATE}
+## [Add Current Location Support] - 2026-12-25
 
 - Add an option to use the current macOS location for weather, refreshing the location when preferences change.
 - Fix address geocoding by routing it through the signed location helper app.
