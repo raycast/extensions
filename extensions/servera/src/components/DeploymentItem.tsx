@@ -38,9 +38,10 @@ export function DeploymentItem({
         <ActionPanel>
           <Action.OpenInBrowser
             title="Open in Servera"
+            icon={Icon.Globe}
             url={dashboardUrl(base(), { ...service, serviceId: service.id, deployment: deployment.id })}
           />
-          <ServiceLinks service={service} />
+          <ServiceLinks service={service} reload={reload} />
           <ActionPanel.Section>
             {inProgress ? (
               <Action

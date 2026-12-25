@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "servera",
   "title": "Servera",
-  "description": "Find the services on your own Servera, see their deployments and logs, and deploy, redeploy or restart them",
+  "description": "Find the services on your own Servera, see their deployments and logs, and deploy, redeploy or restart them.",
   "icon": "icon.png",
   "author": "merttopuz",
   "platforms": [
@@ -27,6 +27,7 @@
       "title": "API Token",
       "description": "Made in Servera under Settings → You → Agents and Tokens. Read only is enough to look; Deploy also deploys and restarts.",
       "type": "password",
+      "placeholder": "srv_...",
       "required": true
     }
   ],
@@ -34,18 +35,21 @@
     {
       "name": "search-services",
       "title": "Search Services",
+      "subtitle": "Servera",
       "description": "Find a service in any project, open it, read its logs, deploy or restart it",
       "mode": "view"
     },
     {
       "name": "recent-deployments",
       "title": "Recent Deployments",
+      "subtitle": "Servera",
       "description": "See the latest deployments of every service, redeploy one or cancel one on its way",
       "mode": "view"
     },
     {
       "name": "menu-bar",
       "title": "Menu Bar Status",
+      "subtitle": "Servera",
       "description": "Show in the menu bar what is deploying and what is down",
       "mode": "menu-bar",
       "interval": "5m",
@@ -67,7 +71,6 @@
     "dev": "ray develop",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
-    "test": "node --test \"test/*.test.ts\"",
     "publish": "npx @raycast/api@latest publish"
   },
   "dependencies": {

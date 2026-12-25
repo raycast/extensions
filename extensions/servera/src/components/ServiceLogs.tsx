@@ -50,9 +50,10 @@ export function ServiceLogs({ service }: { service: ServiceRow }) {
                 icon={Icon.AppWindowSidebarRight}
                 onAction={() => setDetail(!detail)}
               />
-              <Action.CopyToClipboard title="Copy Line" content={line.message} />
+              <Action.CopyToClipboard title="Copy Line" icon={Icon.Clipboard} content={line.message} />
               <Action.CopyToClipboard
                 title="Copy All Lines"
+                icon={Icon.Clipboard}
                 content={[...data]
                   .reverse()
                   .map((l) => `${l.ts} ${l.message}`)
@@ -61,6 +62,7 @@ export function ServiceLogs({ service }: { service: ServiceRow }) {
               />
               <Action.OpenInBrowser
                 title="Open in Servera"
+                icon={Icon.Globe}
                 url={dashboardUrl(base(), { ...service, serviceId: service.id, tab: "logs" })}
               />
               <ReloadAction reload={revalidate} />

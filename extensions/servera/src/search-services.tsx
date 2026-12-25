@@ -69,9 +69,10 @@ function ServiceItem({ service, reload }: { service: ServiceRow; reload: () => v
         <ActionPanel>
           <Action.OpenInBrowser
             title="Open in Servera"
+            icon={Icon.Globe}
             url={dashboardUrl(base(), { ...service, serviceId: service.id })}
           />
-          <ServiceLinks service={service} />
+          <ServiceLinks service={service} reload={reload} />
           <ServiceChanges service={service} reload={reload} />
           <ReloadAction reload={reload} />
         </ActionPanel>

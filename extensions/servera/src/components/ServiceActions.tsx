@@ -9,7 +9,7 @@ const waiting = (n: number) =>
   n === 0 ? "" : n === 1 ? " The change that waits goes with it." : ` The ${n} changes that wait go with it.`;
 
 /** Where a service leads to. These come first in a panel: ⌘↵ runs its second action, which must change nothing. */
-export function ServiceLinks({ service }: { service: ServiceRow }) {
+export function ServiceLinks({ service, reload }: { service: ServiceRow; reload: () => void }) {
   const [hostname] = service.hostnames;
   return (
     <>
@@ -26,7 +26,7 @@ export function ServiceLinks({ service }: { service: ServiceRow }) {
           title="Show Deployments"
           icon={Icon.List}
           shortcut={shortcut("d")}
-          target={<ServiceDeployments service={service} />}
+          target={<ServiceDeployments service={service} reloadList={reload} />}
         />
         <Action.Push
           title="Show Logs"
@@ -39,12 +39,14 @@ export function ServiceLinks({ service }: { service: ServiceRow }) {
         {hostname && (
           <Action.CopyToClipboard
             title="Copy Address"
+            icon={Icon.Clipboard}
             content={siteUrl(base(), hostname)}
             shortcut={Keyboard.Shortcut.Common.Copy}
           />
         )}
         <Action.CopyToClipboard
           title="Copy Dashboard Link"
+          icon={Icon.Clipboard}
           content={dashboardUrl(base(), { ...service, serviceId: service.id })}
           shortcut={shortcut("u", true)}
         />

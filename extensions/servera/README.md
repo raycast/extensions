@@ -9,7 +9,7 @@ This is a community extension, not an official one.
 
 - **Search Services**: every service of every project, by its name, project, environment or address.
 - **Recent Deployments**: the latest deployments of every service, with what is on its way and what failed.
-- **Menu Bar Status**: what is down and what is deploying, checked every five minutes.
+- **Menu Bar Status** (macOS only): what is down and what is deploying, checked every five minutes.
 
 ## Setup
 

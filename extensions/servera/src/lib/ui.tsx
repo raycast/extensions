@@ -12,6 +12,7 @@ import {
   openExtensionPreferences,
   showToast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect } from "react";
 import { ServeraError } from "./api";
 import type { ServiceRow, Tone } from "./model";
@@ -36,14 +37,10 @@ export const shortcut = (key: Keyboard.KeyEquivalent, shift = false): Keyboard.S
   Windows: { modifiers: shift ? ["ctrl", "shift"] : ["ctrl"], key },
 });
 
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
 export async function showError(title: string, error: unknown) {
   const approval = error instanceof ServeraError ? error.approvalUrl : undefined;
-  await showToast({
-    style: Toast.Style.Failure,
+  await showFailureToast(error, {
     title,
-    message: messageOf(error),
     primaryAction: approval ? { title: "Open the Request", onAction: () => open(approval) } : undefined,
   });
 }
