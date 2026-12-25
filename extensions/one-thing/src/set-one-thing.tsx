@@ -1,5 +1,19 @@
-import { Form, Cache, ActionPanel, Action, Icon, LaunchProps, Keyboard } from "@raycast/api";
-import { removeTheThing, setTheThing } from "./utils";
+import {
+  Form,
+  Cache,
+  ActionPanel,
+  Action,
+  Icon,
+  LaunchProps,
+  Keyboard,
+  Alert,
+  confirmAlert,
+  getPreferenceValues,
+  showToast,
+  Toast,
+} from "@raycast/api";
+import { deleteHistory } from "./check-in-storage";
+import { removeTheThing, setTheThing, updateMenubar } from "./utils";
 
 const cache = new Cache();
 
@@ -39,10 +53,30 @@ export default function Command(
               onAction={removeTheThing}
             />
           ) : null}
+          {getPreferenceValues<Preferences.SetOneThing>().dailyCheckIn ? (
+            <Action
+              style={Action.Style.Destructive}
+              icon={Icon.XMarkCircle}
+              title="Delete Check-in History"
+              onAction={deleteCheckInHistory}
+            />
+          ) : null}
         </ActionPanel>
       }
     >
       <Form.TextField id="text" placeholder={placeholder} title="One Thing" />
     </Form>
   );
+}
+
+async function deleteCheckInHistory() {
+  const ok = await confirmAlert({
+    title: "Delete the check-in history?",
+    message: "Your answers and the days you showed up are stored only on this Mac. This cannot be undone.",
+    primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
+  });
+  if (!ok) return;
+  await deleteHistory();
+  await updateMenubar({ shouldPopAndClose: false });
+  await showToast({ title: "Deleted Check-In History", style: Toast.Style.Success });
 }
