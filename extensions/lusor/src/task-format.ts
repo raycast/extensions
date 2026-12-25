@@ -1,0 +1,664 @@
+import type { Lusor } from "@lusor/sdk";
+
+export type TaskStep = {
+  index: number;
+  tool: string;
+  label: string;
+  status: "running" | "done" | "error";
+  preview?: string;
+};
+
+export type DoneColumn = {
+  key: string;
+  label: string;
+};
+
+export type DoneResult = {
+  title?: string;
+  summary?: string;
+  rows?: Record<string, unknown>[];
+  columns?: DoneColumn[];
+};
+
+export type TaskTimeline = {
+  prompt?: string;
+  deviceId?: string;
+  plan: string[];
+  activeNext?: string;
+  steps: TaskStep[];
+  doneResult?: DoneResult;
+};
+
+export const taskTitles = {
+  processing: "Queued or running",
+  awaiting_human: "Waiting for you",
+  completed: "Completed",
+  failed: "Failed",
+  cancelled: "Stopped",
+} satisfies Record<Lusor.AgentTaskStatus["status"], string>;
+
+export function isActiveTaskStatus(status: Lusor.AgentTaskStatus["status"]): boolean {
+  return status === "processing" || status === "awaiting_human";
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function nonEmptyString(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function redact(text: string, secret: string): string {
+  return secret ? text.replaceAll(secret, "[redacted]") : text;
+}
+
+function collapseLine(text: string, maxLength = 160): string {
+  const collapsed = text.replace(/\s+/g, " ").trim();
+  if (collapsed.length <= maxLength) return collapsed;
+  return `${collapsed.slice(0, maxLength - 3).trimEnd()}...`;
+}
+
+export function escapeMarkdownInline(text: string): string {
+  return text.replace(/([\\`*_{}[\]()#+\-.!|<>~=:])/g, "\\$1");
+}
+
+export function escapeMarkdownBlock(text: string, secret = ""): string {
+  const redacted = redact(text, secret).replace(/\r\n?/g, "\n");
+  const lines = redacted.split("\n").map((line) => escapeMarkdownInline(line.trim()));
+  const collapsed: string[] = [];
+  for (const line of lines) {
+    if (line === "" && (collapsed.length === 0 || collapsed[collapsed.length - 1] === "")) {
+      continue;
+    }
+    collapsed.push(line);
+  }
+  while (collapsed[collapsed.length - 1] === "") {
+    collapsed.pop();
+  }
+  return collapsed.join("\n");
+}
+
+function escapeTableCell(text: string): string {
+  return escapeMarkdownInline(text.replace(/\s+/g, " ").trim());
+}
+
+function isValidHttpsUrl(value: unknown): value is string {
+  if (typeof value !== "string" || !value || /[\r\n\t\s]/.test(value)) return false;
+  try {
+    return new URL(value).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function isSafeId(value: unknown): value is string {
+  return typeof value === "string" && /^[\w-]{1,128}$/.test(value);
+}
+
+function humanizeKey(key: string): string {
+  const cleaned = key
+    .replace(/^lusor_/, "")
+    .replace(/^device_/, "")
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .trim();
+  if (!cleaned) return key;
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
+
+function compactTarget(args: Record<string, unknown> | undefined, secret: string): string | undefined {
+  if (!args) return undefined;
+  const direct =
+    nonEmptyString(args.text) ??
+    nonEmptyString(args.label) ??
+    nonEmptyString(args.desc) ??
+    nonEmptyString(args.describe);
+  if (direct) return collapseLine(redact(direct, secret), 48);
+  const selector = isRecord(args.selector) ? args.selector : isRecord(args.target) ? args.target : undefined;
+  if (!selector) return undefined;
+  const nested =
+    nonEmptyString(selector.text) ??
+    nonEmptyString(selector.label) ??
+    nonEmptyString(selector.desc) ??
+    nonEmptyString(selector.describe);
+  return nested ? collapseLine(redact(nested, secret), 48) : undefined;
+}
+
+export function formatActionLabel(tool: string, args: unknown, secret = ""): string {
+  const obj = isRecord(args) ? args : undefined;
+  switch (tool) {
+    case "device_screenshot":
+      return "Take screenshot";
+    case "device_snapshot":
+    case "device_textContent":
+    case "device_isVisible":
+    case "device_count":
+      return "Read screen";
+    case "device_tap": {
+      const target = compactTarget(obj, secret);
+      return target ? `Tap "${target}"` : "Tap";
+    }
+    case "device_longTap":
+    case "device_long_tap": {
+      const target = compactTarget(obj, secret);
+      return target ? `Long tap "${target}"` : "Long tap";
+    }
+    case "device_fill":
+    case "device_type": {
+      const selector = obj && isRecord(obj.selector) ? obj.selector : undefined;
+      const target =
+        nonEmptyString(selector?.text) ??
+        nonEmptyString(selector?.desc) ??
+        nonEmptyString(selector?.label) ??
+        nonEmptyString(obj?.label) ??
+        nonEmptyString(obj?.desc);
+      return target ? `Type into "${collapseLine(redact(target, secret), 48)}"` : "Type";
+    }
+    case "device_scroll": {
+      const direction = nonEmptyString(obj?.direction);
+      return direction ? `Scroll ${direction.toLowerCase()}` : "Scroll";
+    }
+    case "device_swipe": {
+      const direction = nonEmptyString(obj?.direction);
+      return direction ? `Swipe ${direction.toLowerCase()}` : "Swipe";
+    }
+    case "device_openApp":
+    case "device_open_app": {
+      const app = nonEmptyString(obj?.app) ?? nonEmptyString(obj?.name) ?? nonEmptyString(obj?.package);
+      return app ? `Open app "${collapseLine(redact(app, secret), 48)}"` : "Open app";
+    }
+    case "device_goto":
+      return "Open URL";
+    case "device_press":
+    case "device_key": {
+      const key = nonEmptyString(obj?.key);
+      return key ? `Press key ${collapseLine(redact(key, secret), 24)}` : "Press key";
+    }
+    case "device_back":
+      return "Back";
+    case "device_pressHome":
+    case "device_home":
+      return "Home";
+    case "device_wait":
+      return "Wait";
+    case "check_image":
+      return "Check screen";
+    case "codemode":
+      return "Run script";
+    case "done":
+      return "Finish";
+    default:
+      return humanizeKey(tool);
+  }
+}
+
+function extractDoneResult(source: unknown): DoneResult | undefined {
+  if (!isRecord(source)) return undefined;
+  const title = nonEmptyString(source.title);
+  const summary = nonEmptyString(source.summary);
+  const rawRows = Array.isArray(source.rows) ? source.rows.filter(isRecord) : undefined;
+  const rows = rawRows && rawRows.length > 0 ? rawRows : undefined;
+
+  let columns: DoneColumn[] | undefined;
+  if (Array.isArray(source.columns)) {
+    const parsed: DoneColumn[] = [];
+    for (const item of source.columns) {
+      if (!isRecord(item)) continue;
+      const key = nonEmptyString(item.key);
+      if (!key) continue;
+      parsed.push({ key, label: nonEmptyString(item.label) ?? humanizeKey(key) });
+    }
+    if (parsed.length > 0) columns = parsed;
+  } else if (Array.isArray(source.schema)) {
+    const parsed: DoneColumn[] = [];
+    for (const item of source.schema) {
+      const key = nonEmptyString(item);
+      if (key) parsed.push({ key, label: humanizeKey(key) });
+    }
+    if (parsed.length > 0) columns = parsed;
+  }
+
+  if (!summary && !rows) return undefined;
+  return { title, summary, rows, columns };
+}
+
+function extractProgress(data: Record<string, unknown>): { plan?: string[]; next?: string } {
+  const args = isRecord(data.args) ? data.args : undefined;
+  const progress = isRecord(args?.progress) ? args.progress : isRecord(data.progress) ? data.progress : undefined;
+  if (!progress) return {};
+
+  let plan: string[] | undefined;
+  if (Array.isArray(progress.plan)) {
+    const items = progress.plan.map(nonEmptyString).filter((item): item is string => item !== undefined);
+    if (items.length > 0) plan = items;
+  }
+  const cursor = isRecord(progress.cursor) ? progress.cursor : undefined;
+  const next = nonEmptyString(cursor?.next);
+  return { plan, next };
+}
+
+export function parseTaskEvents(events: readonly Lusor.SessionEvent[], secret = ""): TaskTimeline {
+  let prompt: string | undefined;
+  let promptFromExecuting = false;
+  let deviceId: string | undefined;
+  let plan: string[] = [];
+  let activeNext: string | undefined;
+  let doneResult: DoneResult | undefined;
+
+  const steps: TaskStep[] = [];
+  const stepByCallId = new Map<string, TaskStep>();
+
+  for (const event of events) {
+    const data = isRecord(event.data) ? event.data : undefined;
+    if (!data) continue;
+
+    if (!deviceId) {
+      const candidate = data.device_id ?? data.deviceId;
+      if (isSafeId(candidate)) deviceId = candidate;
+    }
+
+    if (event.type === "session_executing") {
+      const executingPrompt = nonEmptyString(data.prompt);
+      if (executingPrompt) {
+        prompt = executingPrompt;
+        promptFromExecuting = true;
+      }
+    } else if (event.type === "session_created" && !promptFromExecuting) {
+      const createdPrompt = nonEmptyString(data.prompt) ?? nonEmptyString(data.goal);
+      if (createdPrompt) prompt = createdPrompt;
+    }
+
+    const progress = extractProgress(data);
+    if (progress.plan) plan = progress.plan;
+    if (progress.next) activeNext = progress.next;
+
+    if (event.type === "action_started") {
+      const tool = nonEmptyString(data.tool);
+      if (!tool) continue;
+      const callId = nonEmptyString(data.call_id);
+      const step: TaskStep = {
+        index: steps.length + 1,
+        tool,
+        label: formatActionLabel(tool, data.args, secret),
+        status: "running",
+      };
+      steps.push(step);
+      if (callId) stepByCallId.set(callId, step);
+    } else if (event.type === "action_completed") {
+      const tool = nonEmptyString(data.tool);
+      if (!tool) continue;
+      const callId = nonEmptyString(data.call_id);
+      const isError = data.is_error === true;
+      const rawResult = nonEmptyString(data.result);
+      const preview = tool !== "done" && rawResult ? collapseLine(redact(rawResult, secret), 110) : undefined;
+
+      let step = callId ? stepByCallId.get(callId) : undefined;
+      if (!step) {
+        for (let i = steps.length - 1; i >= 0; i -= 1) {
+          const candidate = steps[i];
+          if (candidate && candidate.tool === tool && candidate.status === "running") {
+            step = candidate;
+            break;
+          }
+        }
+      }
+      if (step) {
+        step.status = isError ? "error" : "done";
+        if (preview) step.preview = preview;
+      } else {
+        steps.push({
+          index: steps.length + 1,
+          tool,
+          label: formatActionLabel(tool, data.args, secret),
+          status: isError ? "error" : "done",
+          preview,
+        });
+      }
+
+      if (tool === "done" && !doneResult) {
+        doneResult = extractDoneResult(data.result_data) ?? extractDoneResult(data.args);
+      }
+    } else if (event.type === "done") {
+      const parsed = extractDoneResult(data);
+      if (parsed) doneResult = parsed;
+    }
+  }
+
+  return {
+    prompt: prompt ? redact(prompt, secret) : undefined,
+    deviceId,
+    plan: plan.map((item) => redact(item, secret)),
+    activeNext: activeNext ? redact(activeNext, secret) : undefined,
+    steps,
+    doneResult,
+  };
+}
+
+export function fencedText(value: unknown, empty: string, secret = ""): string {
+  const text = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+  if (value == null || !text?.trim()) return empty;
+  const safe = redact(text, secret);
+  let length = 3;
+  for (const run of safe.matchAll(/`+/g)) length = Math.max(length, run[0].length + 1);
+  const fence = "`".repeat(length);
+  return `${fence}\n${safe}\n${fence}`;
+}
+
+function cellValue(value: unknown, secret: string): string {
+  if (value == null) return "";
+  if (typeof value === "string") return escapeTableCell(redact(value, secret));
+  if (typeof value === "number" || typeof value === "boolean") return escapeTableCell(String(value));
+  return escapeTableCell(redact(JSON.stringify(value), secret));
+}
+
+function formatRowsMarkdown(
+  rows: Record<string, unknown>[],
+  columns: DoneColumn[] | undefined,
+  secret: string,
+): string {
+  let resolvedColumns = columns;
+  if (!resolvedColumns || resolvedColumns.length === 0) {
+    const keys: string[] = [];
+    for (const row of rows) {
+      for (const key of Object.keys(row)) {
+        if (!keys.includes(key)) keys.push(key);
+        if (keys.length >= 6) break;
+      }
+      if (keys.length >= 6) break;
+    }
+    resolvedColumns = keys.map((key) => ({ key, label: humanizeKey(key) }));
+  }
+
+  if (resolvedColumns.length === 0) return "";
+  if (resolvedColumns.length === 1) {
+    const col = resolvedColumns[0];
+    if (!col) return "";
+    return rows
+      .map((row) => `- ${cellValue(row[col.key], secret)}`)
+      .filter((line) => line !== "- ")
+      .join("\n");
+  }
+
+  const header = `| ${resolvedColumns.map((col) => escapeTableCell(redact(col.label, secret))).join(" | ")} |`;
+  const divider = `| ${resolvedColumns.map(() => "---").join(" | ")} |`;
+  const body = rows.map((row) => `| ${resolvedColumns.map((col) => cellValue(row[col.key], secret)).join(" | ")} |`);
+  return [header, divider, ...body].join("\n");
+}
+
+export function formatMarkdownResult(taskData: unknown, doneResult: DoneResult | undefined, secret = ""): string {
+  const structured = doneResult ?? extractDoneResult(taskData);
+  if (structured) {
+    const sections: string[] = [];
+    if (structured.summary) {
+      const safeSummary = escapeMarkdownBlock(structured.summary, secret);
+      if (safeSummary) sections.push(safeSummary);
+    }
+    if (structured.rows && structured.rows.length > 0) {
+      const table = formatRowsMarkdown(structured.rows, structured.columns, secret);
+      if (table) sections.push(table);
+    }
+    if (sections.length > 0) return sections.join("\n\n");
+  }
+
+  if (Array.isArray(taskData) && taskData.length > 0 && taskData.every(isRecord)) {
+    const table = formatRowsMarkdown(taskData, undefined, secret);
+    if (table) return table;
+  }
+
+  if (typeof taskData === "string" && taskData.trim()) {
+    const safeText = escapeMarkdownBlock(taskData, secret);
+    if (safeText) return safeText;
+  }
+
+  return fencedText(taskData, "The task finished without returning a result.", secret);
+}
+
+export type ReplayTarget = {
+  key: string;
+  eventId: string;
+  screenshotId?: string;
+  commandIds: string[];
+};
+
+export type ReplayPollState = {
+  frameUrl?: string;
+  fulfilledTargetKey?: string;
+  pending: boolean;
+};
+
+function eventCommandIds(data: Record<string, unknown> | undefined, eventType: string): string[] {
+  if (!data) return [];
+  const ids: string[] = [];
+  const add = (value: unknown) => {
+    const parsed = nonEmptyString(value);
+    if (parsed && !ids.includes(parsed)) ids.push(parsed);
+  };
+  add(data.screenshot_command_id);
+  add(data.command_id);
+  add(data.commandId);
+  if ((eventType === "action_started" || eventType === "action_completed") && data.tool !== "done") {
+    add(data.call_id);
+  }
+  return ids;
+}
+
+export function latestReplayTarget(events: readonly Lusor.SessionEvent[]): ReplayTarget | undefined {
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const event = events[i];
+    if (!event) continue;
+    const data = isRecord(event.data) ? event.data : undefined;
+    const commandIds = eventCommandIds(data, event.type);
+
+    if (typeof event.screenshotId === "string" && event.screenshotId.length > 0) {
+      return {
+        key: `${event.id}:id:${event.screenshotId}`,
+        eventId: event.id,
+        screenshotId: event.screenshotId,
+        commandIds,
+      };
+    }
+
+    if (
+      event.type === "action_completed" &&
+      data &&
+      isRecord(data.details) &&
+      Array.isArray(data.details.screenshots)
+    ) {
+      for (let j = data.details.screenshots.length - 1; j >= 0; j -= 1) {
+        const shotId = nonEmptyString(data.details.screenshots[j]);
+        if (shotId) {
+          return {
+            key: `${event.id}:id:${shotId}`,
+            eventId: event.id,
+            screenshotId: shotId,
+            commandIds,
+          };
+        }
+      }
+    }
+
+    if (commandIds.length > 0) {
+      return {
+        key: `${event.id}:cmd:${commandIds[0]}`,
+        eventId: event.id,
+        commandIds,
+      };
+    }
+  }
+  return undefined;
+}
+
+export function latestScreenshotEventId(events: readonly Lusor.SessionEvent[]): string | undefined {
+  return latestReplayTarget(events)?.key;
+}
+
+export function latestReplayFrameUrl(replay: Lusor.SessionReplayResponse | undefined): string | undefined {
+  if (!replay || !Array.isArray(replay.data) || replay.data.length === 0) return undefined;
+  for (let i = replay.data.length - 1; i >= 0; i -= 1) {
+    const frame = replay.data[i];
+    if (frame && isValidHttpsUrl(frame.frame_url)) {
+      return frame.frame_url;
+    }
+  }
+  return undefined;
+}
+
+export function isReplayTargetFulfilled(
+  replay: Lusor.SessionReplayResponse | undefined,
+  target: ReplayTarget | undefined,
+): boolean {
+  if (!target) return true;
+  if (!replay || !Array.isArray(replay.data) || replay.data.length === 0) return false;
+
+  for (let i = replay.data.length - 1; i >= 0; i -= 1) {
+    const frame = replay.data[i];
+    if (!frame || !isValidHttpsUrl(frame.frame_url)) continue;
+    if (target.screenshotId && frame.event?.screenshotId === target.screenshotId) {
+      return true;
+    }
+    if (frame.event?.id === target.eventId) {
+      return true;
+    }
+    if (target.commandIds.length > 0 && isRecord(frame.event?.data)) {
+      const frameCommandIds = eventCommandIds(frame.event.data, frame.event.type ?? "action_completed");
+      if (target.commandIds.some((id) => frameCommandIds.includes(id))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+export function isReplayFramePending(params: {
+  target: ReplayTarget | undefined;
+  fulfilledTargetKey: string | undefined;
+  lastReadFailed: boolean;
+}): boolean {
+  const { target, fulfilledTargetKey, lastReadFailed } = params;
+  if (!target) return false;
+  if (lastReadFailed) return true;
+  return fulfilledTargetKey !== target.key;
+}
+
+export function resolveReplayPollState(params: {
+  replay?: Lusor.SessionReplayResponse;
+  target: ReplayTarget | undefined;
+  previousFrameUrl: string | undefined;
+  failed?: boolean;
+}): ReplayPollState {
+  const { replay, target, previousFrameUrl, failed = false } = params;
+  if (failed) {
+    return {
+      frameUrl: previousFrameUrl,
+      fulfilledTargetKey: undefined,
+      pending: target !== undefined,
+    };
+  }
+  const nextUrl = latestReplayFrameUrl(replay);
+  const frameUrl = nextUrl ?? previousFrameUrl;
+  const fulfilled = isReplayTargetFulfilled(replay, target);
+  const fulfilledTargetKey = target && fulfilled ? target.key : undefined;
+  return {
+    frameUrl,
+    fulfilledTargetKey,
+    pending: isReplayFramePending({ target, fulfilledTargetKey, lastReadFailed: false }),
+  };
+}
+
+export function withRaycastHeight(url: string, height: number): string {
+  const separator = url.includes("?") ? "&" : "?";
+  const safeUrl = url.replace(/\(/g, "%28").replace(/\)/g, "%29");
+  return `${safeUrl}${separator}raycast-height=${height}`;
+}
+
+export function renderTaskMarkdown(input: {
+  task?: Lusor.AgentTaskStatus;
+  errorMessage?: string;
+  timeline: TaskTimeline;
+  replayFrameUrl?: string;
+  stopWarning?: string;
+  secret?: string;
+}): string {
+  const secret = input.secret ?? "";
+  const { task, errorMessage, timeline, replayFrameUrl, stopWarning } = input;
+  const sections: string[] = [];
+
+  if (timeline.prompt) {
+    sections.push(`## ${escapeMarkdownInline(collapseLine(redact(timeline.prompt, secret), 140))}`);
+  } else if (task !== undefined) {
+    sections.push(`## ${taskTitles[task.status]}`);
+  } else if (errorMessage !== undefined) {
+    sections.push("## Couldn't read the task");
+  } else {
+    sections.push("Checking task...");
+  }
+
+  if (task !== undefined) {
+    const stepSummary =
+      timeline.steps.length > 0 ? ` · ${timeline.steps.length} ${timeline.steps.length === 1 ? "step" : "steps"}` : "";
+    sections.push(`**Status:** ${taskTitles[task.status]}${stepSummary}`);
+
+    switch (task.status) {
+      case "processing":
+        if (timeline.activeNext) {
+          sections.push(`**Next:** ${escapeMarkdownInline(collapseLine(redact(timeline.activeNext, secret), 200))}`);
+        } else {
+          sections.push(
+            "This view refreshes automatically. Close Raycast and choose Last Task or Recent tasks to check again.",
+          );
+        }
+        break;
+      case "awaiting_human":
+        sections.push("Open the task in Lusor to see what it needs. Don't enter passwords in Raycast.");
+        break;
+      case "completed":
+        sections.push(`### Result\n\n${formatMarkdownResult(task.data, timeline.doneResult, secret)}`);
+        break;
+      case "failed":
+        sections.push(
+          `### Error\n\n${fencedText(task.error, "Lusor didn't return a reason. Open the task in Lusor for details.", secret)}`,
+        );
+        break;
+      case "cancelled":
+        sections.push("The task stopped before it finished.");
+        break;
+      default: {
+        const _exhaustive: never = task.status;
+        void _exhaustive;
+      }
+    }
+  } else if (errorMessage !== undefined) {
+    sections.push(escapeMarkdownBlock(errorMessage, secret));
+  }
+
+  if (isValidHttpsUrl(replayFrameUrl)) {
+    sections.push(`### Latest Screen\n\n![Phone screen](${withRaycastHeight(replayFrameUrl, 360)})`);
+  }
+
+  if (timeline.plan.length > 0) {
+    const planLines = timeline.plan
+      .map((item) => `- ${escapeMarkdownInline(collapseLine(redact(item, secret), 180))}`)
+      .join("\n");
+    sections.push(`### Plan\n\n${planLines}`);
+  }
+
+  if (timeline.steps.length > 0) {
+    const stepLines = timeline.steps
+      .map((step) => {
+        const statusTag = step.status === "running" ? " (running)" : step.status === "error" ? " (error)" : "";
+        const preview = step.preview ? `: ${escapeMarkdownInline(redact(step.preview, secret))}` : "";
+        return `${step.index}. **${escapeMarkdownInline(redact(step.label, secret))}**${statusTag}${preview}`;
+      })
+      .join("\n");
+    sections.push(`### Steps\n\n${stepLines}`);
+  }
+
+  if (stopWarning && (!task || isActiveTaskStatus(task.status))) {
+    sections.push(`> **Stop not confirmed:** ${escapeMarkdownInline(collapseLine(redact(stopWarning, secret), 300))}`);
+  }
+
+  return sections.join("\n\n");
+}

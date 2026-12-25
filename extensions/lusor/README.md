@@ -1,6 +1,6 @@
 # Lusor for Raycast
 
-Run tasks on connected Lusor phones from Raycast on macOS and check their results later.
+Run tasks on connected Lusor phones, view live phone screenshots, and check recent task results from Raycast on macOS.
 
 ## Requirements
 
@@ -10,14 +10,14 @@ Run tasks on connected Lusor phones from Raycast on macOS and check their result
 
 ## Setup and usage
 
-1. Install **Lusor** from the Raycast Store and open **Control Phone** in Raycast.
+1. Install **Lusor** in Raycast and open **Control Phone**.
 2. Enter your workspace API key in the **Workspace API Key** password preference.
-3. Choose a connected phone, describe the task, and select **Start Task**.
-4. Wait for the task ID before closing Raycast. If you close Raycast before Lusor confirms the start, check Lusor before sending the task again.
-5. Reopen **Control Phone** and choose **Last Task** to view status, refresh with `Command+R`, open watch-only live view, open the task or a confirmed replay in Lusor, or stop a running task.
+3. Choose a connected phone to start a **New Task** or select **View Screen** to capture an inline screenshot of the phone's current screen (`Command+R` refreshes).
+4. Wait for the task ID before closing Raycast. While a task runs, the task view streams its plan, numbered steps, and live status every two seconds, then renders formatted Markdown results and the latest replay frame when available.
+5. Reopen **Control Phone** to browse **Recent tasks** from your workspace or open **Last Task**. From a task, refresh with `Command+R`, open **View Phone Screen**, open watch-only live view, open the task or a confirmed replay in Lusor, or stop a running task.
 
 Starting a task uses workspace credits, and tasks keep running after you close Raycast. Selecting **Stop Task** only stops a task once it is running or waiting for you, and does not undo actions already taken on the phone. A task queued behind another task on the same phone cannot be cancelled from Raycast and may still start or run and use credits. If stop is not confirmed, wait until the task starts and retry **Stop Task**, or check it in Lusor.
 
-**Open Live View (Watch Only)** refreshes the task before opening a watch-only link and reports if live view is unavailable. **Open Replay in Lusor** appears for finished tasks only after Lusor confirms a playable recording, while **Open Task in Lusor** stays available. Task and replay pages require signing in to the workspace in your browser, and replays can take time to appear or be unavailable.
+**Open Live View (Watch Only)** refreshes the task before opening a watch-only link and reports if live view is unavailable. **Open Replay in Lusor** appears for finished tasks only after Lusor confirms a playable recording, while **Open Task in Lusor** stays available. Opening a task or replay in your browser requires signing into the same Lusor organization as your workspace API key, and replays can take time to appear or be unavailable.
 
-The extension stores only the last task ID in Raycast local storage. It does not store prompt drafts, results, live view links, or recording links. Keep live view links private and do not enter passwords or API keys in task prompts.
+The extension stores only the last task ID in Raycast local storage. Inline phone screenshots are written to temporary files inside Raycast's extension support directory while the screen view is open and removed automatically on refresh or close. The extension does not store prompt drafts, results, live view links, or recording links. Keep live view links private and do not enter passwords or API keys in task prompts.

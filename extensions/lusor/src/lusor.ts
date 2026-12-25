@@ -21,6 +21,23 @@ export function createAbortError(): Error {
   return error;
 }
 
+export function isAbortError(error: unknown): boolean {
+  return error instanceof Error && error.name === "AbortError";
+}
+
+export function redactText(text: string, secret = workspaceKey()): string {
+  return secret ? text.replaceAll(secret, "[redacted]") : text;
+}
+
+export function isHttpsUrl(value: unknown): value is string {
+  if (typeof value !== "string" || !value || /[\r\n\t\s]/.test(value)) return false;
+  try {
+    return new URL(value).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 export function requestError(error: unknown, fallback: string): string {
   if (!(error instanceof LusorError)) return fallback;
   switch (error.statusCode) {
@@ -45,6 +62,44 @@ export function requestError(error: unknown, fallback: string): string {
 
 export function isTaskId(value: unknown): value is string {
   return typeof value === "string" && /^[\w-]{1,128}$/.test(value);
+}
+
+export type NormalizedSessionStatus = "active" | "awaiting_human" | "completed" | "failed" | "cancelled";
+
+export function normalizeSessionStatus(raw: string | undefined | null): NormalizedSessionStatus | undefined {
+  switch (raw) {
+    case "queued":
+    case "running":
+    case "executing":
+    case "processing":
+      return "active";
+    case "awaiting_human":
+      return "awaiting_human";
+    case "complete":
+    case "completed":
+      return "completed";
+    case "failed":
+      return "failed";
+    case "cancelled":
+      return "cancelled";
+    default:
+      return undefined;
+  }
+}
+
+export function formatRelativeTime(iso: string | undefined | null, nowMs = Date.now()): string | undefined {
+  if (!iso) return undefined;
+  const timeMs = Date.parse(iso);
+  if (Number.isNaN(timeMs)) return undefined;
+  const diffSec = Math.max(0, Math.floor((nowMs - timeMs) / 1000));
+  if (diffSec < 60) return "Just now";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDays = Math.floor(diffHr / 24);
+  if (diffDays < 7) return `${diffDays}d ago`;
+  return new Date(timeMs).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
 export type Phone = Pick<ListedDevice, "id" | "platform"> & { name: string; suffix: string };

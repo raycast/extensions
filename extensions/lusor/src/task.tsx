@@ -3,6 +3,7 @@ import {
   Action,
   ActionPanel,
   Alert,
+  Color,
   confirmAlert,
   Detail,
   Icon,
@@ -13,12 +14,28 @@ import {
   Toast,
 } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
-import { useEffect, useRef, useState } from "react";
-import { createAbortError, requestError, workspaceKey } from "./lusor";
+import { type ReactElement, useEffect, useMemo, useRef, useState } from "react";
+import { createAbortError, isAbortError, type Phone, requestError, workspaceKey } from "./lusor";
+import { PhoneScreen } from "./screen";
+import {
+  isActiveTaskStatus,
+  isReplayFramePending,
+  latestReplayTarget,
+  parseTaskEvents,
+  renderTaskMarkdown,
+  type ReplayTarget,
+  resolveReplayPollState,
+} from "./task-format";
 
 type TaskRead = {
   id: string;
   task: Lusor.AgentTaskStatus;
+  seq: number;
+};
+
+type EventsRead = {
+  id: string;
+  events: Lusor.SessionEvent[];
   seq: number;
 };
 
@@ -27,19 +44,25 @@ type RecordingRead = {
   playable: boolean;
 };
 
+type ReplayRead = {
+  id: string;
+  seq: number;
+  frameUrl?: string;
+  fulfilledTargetKey?: string;
+  failed: boolean;
+};
+
 const LIVE_VIEW_URL_PATTERN = /^https:\/\/app\.lusor\.ai\/live\/[A-Za-z0-9_-]{22}$/;
+const POLL_INTERVAL_MS = 2000;
+const MAX_TERMINAL_REPLAY_RETRIES = 3;
 
-const titles = {
-  processing: "Queued or running",
-  awaiting_human: "Waiting for you",
-  completed: "Completed",
-  failed: "Failed",
-  cancelled: "Stopped",
-} satisfies Record<Lusor.AgentTaskStatus["status"], string>;
-
-function isActiveStatus(status: Lusor.AgentTaskStatus["status"]): boolean {
-  return status === "processing" || status === "awaiting_human";
-}
+const statusTags = {
+  processing: { text: "Running", color: Color.Orange },
+  awaiting_human: { text: "Waiting for you", color: Color.Orange },
+  completed: { text: "Completed", color: Color.Green },
+  failed: { text: "Failed", color: Color.Red },
+  cancelled: { text: "Stopped", color: Color.SecondaryText },
+} satisfies Record<Lusor.AgentTaskStatus["status"], { text: string; color: Color }>;
 
 function watchOnlyLiveUrl(url: string | undefined): string | undefined {
   return url && LIVE_VIEW_URL_PATTERN.test(url) ? url : undefined;
@@ -53,37 +76,21 @@ function hasPlayableRecording(recording: Lusor.SessionRecordingResponse): boolea
   );
 }
 
+function hasTerminalEvent(events: readonly Lusor.SessionEvent[]): boolean {
+  return events.some(
+    (event) =>
+      event.type === "session_completed" ||
+      event.type === "session_failed" ||
+      event.type === "session_cancelled" ||
+      event.type === "done",
+  );
+}
+
 function acceptedStopOutcome(result: Lusor.StopSessionResult, id: string): "stopping" | "cancelled" | null {
   if (result.ok !== true || result.sessionId !== id) return null;
   if (result.status === "stopping") return "stopping";
   if (result.status === "cancelled" && result.reason === "parked_session_cancelled") return "cancelled";
   return null;
-}
-
-function plainText(value: unknown, empty: string) {
-  const text = typeof value === "string" ? value : JSON.stringify(value, null, 2);
-  if (value == null || !text?.trim()) return empty;
-  const key = workspaceKey();
-  const safe = key ? text.replaceAll(key, "[redacted]") : text;
-  let length = 3;
-  for (const run of safe.matchAll(/`+/g)) length = Math.max(length, run[0].length + 1);
-  const fence = "`".repeat(length);
-  return `${fence}\n${safe}\n${fence}`;
-}
-
-function description(task: Lusor.AgentTaskStatus) {
-  switch (task.status) {
-    case "processing":
-      return "This view refreshes automatically. Close Raycast and choose Last Task to check again.";
-    case "awaiting_human":
-      return "Open the task in Lusor to see what it needs. Don't enter passwords in Raycast.";
-    case "completed":
-      return plainText(task.data, "The task finished without returning a result.");
-    case "failed":
-      return plainText(task.error, "Lusor didn't return a reason. Open the task in Lusor for details.");
-    case "cancelled":
-      return "The task stopped before it finished.";
-  }
 }
 
 async function openLink(url: string) {
@@ -94,26 +101,60 @@ async function openLink(url: string) {
   }
 }
 
-export function Task({ client, id }: { client: LusorClient; id: string }) {
+export function Task({
+  client,
+  id,
+  deviceId,
+  resolvePhone,
+  renderNewTask,
+}: {
+  client: LusorClient;
+  id: string;
+  deviceId?: string;
+  resolvePhone?: (phoneId: string) => Phone | undefined;
+  renderNewTask?: (phone: Phone) => ReactElement;
+}) {
   const [stopWarning, setStopWarning] = useState<string>();
   const stopping = useRef(false);
   const openingLive = useRef(false);
   const activeIdRef = useRef<string | null>(id);
   const liveAbortRef = useRef<AbortController | null>(null);
   const taskAbortable = useRef<AbortController | null>(null);
+  const eventsAbortable = useRef<AbortController | null>(null);
   const recordingAbortable = useRef<AbortController | null>(null);
+  const replayAbortable = useRef<AbortController | null>(null);
   const requestSeqRef = useRef(0);
   const appliedSeqRef = useRef(0);
+  const eventsSeqRef = useRef(0);
+  const appliedEventsSeqRef = useRef(0);
+  const replaySeqRef = useRef(0);
+  const appliedReplaySeqRef = useRef(0);
   const terminalRef = useRef(false);
+  const terminalEventsRef = useRef<string | null>(null);
+  const terminalReplayRetriesRef = useRef(0);
   const latestTaskRef = useRef<Lusor.AgentTaskStatus | undefined>(undefined);
+  const latestEventsRef = useRef<Lusor.SessionEvent[]>([]);
+  const latestReplayFrameRef = useRef<{ id: string; frameUrl: string } | undefined>(undefined);
+  const replayTargetRef = useRef<ReplayTarget | undefined>(undefined);
+  const replayPendingRef = useRef(false);
+  const isReplayLoadingRef = useRef(false);
   const pendingReadRef = useRef<TaskRead | null>(null);
 
   useEffect(() => {
     activeIdRef.current = id;
     requestSeqRef.current += 1;
     appliedSeqRef.current = requestSeqRef.current;
+    eventsSeqRef.current += 1;
+    appliedEventsSeqRef.current = eventsSeqRef.current;
+    replaySeqRef.current += 1;
+    appliedReplaySeqRef.current = replaySeqRef.current;
     terminalRef.current = false;
+    terminalEventsRef.current = null;
+    terminalReplayRetriesRef.current = 0;
     latestTaskRef.current = undefined;
+    latestEventsRef.current = [];
+    latestReplayFrameRef.current = undefined;
+    replayTargetRef.current = undefined;
     pendingReadRef.current = null;
     setStopWarning(undefined);
     return () => {
@@ -134,7 +175,7 @@ export function Task({ client, id }: { client: LusorClient; id: string }) {
       const pending = pendingReadRef.current;
       if (pending && pending.id === taskId) {
         pendingReadRef.current = null;
-        if (pending.seq < appliedSeqRef.current || (terminalRef.current && isActiveStatus(pending.task.status))) {
+        if (pending.seq < appliedSeqRef.current || (terminalRef.current && isActiveTaskStatus(pending.task.status))) {
           throw createAbortError();
         }
         return pending;
@@ -151,12 +192,12 @@ export function Task({ client, id }: { client: LusorClient; id: string }) {
       if (signal?.aborted || activeIdRef.current !== taskId) {
         throw createAbortError();
       }
-      if (seq < appliedSeqRef.current || (terminalRef.current && isActiveStatus(task.status))) {
+      if (seq < appliedSeqRef.current || (terminalRef.current && isActiveTaskStatus(task.status))) {
         throw createAbortError();
       }
       appliedSeqRef.current = seq;
       latestTaskRef.current = task;
-      if (!isActiveStatus(task.status)) {
+      if (!isActiveTaskStatus(task.status)) {
         terminalRef.current = true;
         liveAbortRef.current?.abort();
         setStopWarning(undefined);
@@ -170,9 +211,40 @@ export function Task({ client, id }: { client: LusorClient; id: string }) {
     },
   );
 
+  const { data: eventsRead, revalidate: revalidateEvents } = usePromise(
+    async (activeClient: LusorClient, taskId: string): Promise<EventsRead> => {
+      const seq = ++eventsSeqRef.current;
+      const signal = eventsAbortable.current?.signal;
+      try {
+        const response = await activeClient.session(taskId).events({}, { abortSignal: signal });
+        if (signal?.aborted || activeIdRef.current !== taskId || seq < appliedEventsSeqRef.current) {
+          throw createAbortError();
+        }
+        const events = Array.isArray(response.data) ? response.data : [];
+        appliedEventsSeqRef.current = seq;
+        latestEventsRef.current = events;
+        return { id: taskId, events, seq };
+      } catch (error) {
+        if (signal?.aborted || isAbortError(error)) {
+          throw createAbortError();
+        }
+        return { id: taskId, events: latestEventsRef.current, seq };
+      }
+    },
+    [client, id],
+    {
+      abortable: eventsAbortable,
+      onError: () => {},
+    },
+  );
+
   const task = taskRead?.id === id ? taskRead.task : undefined;
-  const active = task !== undefined && isActiveStatus(task.status);
+  const active = task !== undefined && isActiveTaskStatus(task.status);
   const isTerminal = task !== undefined && !active;
+  const events = useMemo(() => (eventsRead?.id === id ? eventsRead.events : []), [eventsRead, id]);
+  const replayTarget = useMemo(() => latestReplayTarget(events), [events]);
+  replayTargetRef.current = replayTarget;
+  const hasReplayTrigger = replayTarget !== undefined;
 
   const { data: recordingRead, revalidate: revalidateRecording } = usePromise(
     async (activeClient: LusorClient, taskId: string): Promise<RecordingRead> => {
@@ -184,7 +256,7 @@ export function Task({ client, id }: { client: LusorClient; id: string }) {
         }
         return { id: taskId, playable: hasPlayableRecording(recording) };
       } catch (error) {
-        if (signal?.aborted || (error instanceof Error && error.name === "AbortError")) {
+        if (signal?.aborted || isAbortError(error)) {
           throw createAbortError();
         }
         return { id: taskId, playable: false };
@@ -198,19 +270,124 @@ export function Task({ client, id }: { client: LusorClient; id: string }) {
     },
   );
 
+  const {
+    data: replayRead,
+    isLoading: isReplayLoading,
+    revalidate: revalidateReplay,
+  } = usePromise(
+    async (
+      activeClient: LusorClient,
+      taskId: string,
+      _terminal: boolean,
+      _replayTargetKey: string | undefined,
+    ): Promise<ReplayRead> => {
+      void _terminal;
+      void _replayTargetKey;
+      const seq = ++replaySeqRef.current;
+      const requestedTarget = replayTargetRef.current;
+      const signal = replayAbortable.current?.signal;
+      const previousFrameUrl =
+        latestReplayFrameRef.current?.id === taskId ? latestReplayFrameRef.current.frameUrl : undefined;
+      try {
+        const replay = await activeClient.session(taskId).replay({}, { abortSignal: signal });
+        if (signal?.aborted || activeIdRef.current !== taskId || seq < appliedReplaySeqRef.current) {
+          throw createAbortError();
+        }
+        const resolved = resolveReplayPollState({
+          replay,
+          target: requestedTarget,
+          previousFrameUrl,
+        });
+        appliedReplaySeqRef.current = seq;
+        if (resolved.frameUrl) {
+          latestReplayFrameRef.current = { id: taskId, frameUrl: resolved.frameUrl };
+        }
+        return {
+          id: taskId,
+          seq,
+          frameUrl: resolved.frameUrl,
+          fulfilledTargetKey: resolved.fulfilledTargetKey,
+          failed: false,
+        };
+      } catch (error) {
+        if (
+          signal?.aborted ||
+          isAbortError(error) ||
+          activeIdRef.current !== taskId ||
+          seq < appliedReplaySeqRef.current
+        ) {
+          throw createAbortError();
+        }
+        const resolved = resolveReplayPollState({
+          target: requestedTarget,
+          previousFrameUrl,
+          failed: true,
+        });
+        return {
+          id: taskId,
+          seq,
+          frameUrl: resolved.frameUrl,
+          fulfilledTargetKey: undefined,
+          failed: true,
+        };
+      }
+    },
+    [client, id, isTerminal, replayTarget?.key],
+    {
+      abortable: replayAbortable,
+      execute: isTerminal || hasReplayTrigger,
+      onError: () => {},
+    },
+  );
+
+  const replayPending = isReplayFramePending({
+    target: replayTarget,
+    fulfilledTargetKey: replayRead?.id === id ? replayRead.fulfilledTargetKey : undefined,
+    lastReadFailed: replayRead?.id === id ? replayRead.failed : false,
+  });
+  replayPendingRef.current = replayPending;
+  isReplayLoadingRef.current = isReplayLoading;
+
   useEffect(() => {
-    if (task?.status !== "processing" || isTaskLoading) return;
+    if (!active || isTaskLoading) return;
     const timer = setTimeout(() => {
       void revalidateTask();
-    }, 5000);
+      void revalidateEvents();
+      if (replayPendingRef.current && !isReplayLoadingRef.current) {
+        void revalidateReplay();
+      }
+    }, POLL_INTERVAL_MS);
     return () => clearTimeout(timer);
-  }, [id, task?.status, taskRead?.seq, isTaskLoading, revalidateTask]);
+  }, [id, active, taskRead?.seq, isTaskLoading, revalidateTask, revalidateEvents, revalidateReplay]);
+
+  useEffect(() => {
+    if (!isTerminal || !replayPending || isReplayLoading) return;
+    if (terminalReplayRetriesRef.current >= MAX_TERMINAL_REPLAY_RETRIES) return;
+    const timer = setTimeout(() => {
+      terminalReplayRetriesRef.current += 1;
+      void revalidateReplay();
+    }, POLL_INTERVAL_MS);
+    return () => clearTimeout(timer);
+  }, [id, isTerminal, replayPending, isReplayLoading, replayRead?.seq, revalidateReplay]);
+
+  useEffect(() => {
+    if (!isTerminal || terminalEventsRef.current === id) return;
+    terminalEventsRef.current = id;
+    if (!hasTerminalEvent(events)) {
+      void revalidateEvents();
+    }
+  }, [id, isTerminal, events, revalidateEvents]);
 
   function refresh() {
     pendingReadRef.current = null;
+    terminalReplayRetriesRef.current = 0;
     void revalidateTask();
+    void revalidateEvents();
     if (isTerminal) {
       void revalidateRecording();
+    }
+    if (isTerminal || hasReplayTrigger) {
+      void revalidateReplay();
     }
   }
 
@@ -231,7 +408,7 @@ export function Task({ client, id }: { client: LusorClient; id: string }) {
 
       if (seq < appliedSeqRef.current) {
         const current = latestTaskRef.current;
-        if (current && !isActiveStatus(current.status)) {
+        if (current && !isActiveTaskStatus(current.status)) {
           await showFailureToast("This task is no longer running.", { title: "Live view unavailable" });
           return;
         }
@@ -246,7 +423,7 @@ export function Task({ client, id }: { client: LusorClient; id: string }) {
         return;
       }
 
-      const latestActive = isActiveStatus(latest.status);
+      const latestActive = isActiveTaskStatus(latest.status);
       appliedSeqRef.current = seq;
       latestTaskRef.current = latest;
       if (!latestActive) {
@@ -257,7 +434,7 @@ export function Task({ client, id }: { client: LusorClient; id: string }) {
       pendingReadRef.current = { id, task: latest, seq };
       await mutateTask(undefined, {
         optimisticUpdate: (prev) => {
-          if (prev && prev.id === id && (!isActiveStatus(prev.task.status) || prev.seq > seq)) {
+          if (prev && prev.id === id && (!isActiveTaskStatus(prev.task.status) || prev.seq > seq)) {
             return prev;
           }
           return { id, task: latest, seq };
@@ -340,20 +517,42 @@ export function Task({ client, id }: { client: LusorClient; id: string }) {
     }
   }
 
+  const secret = workspaceKey();
+  const timeline = useMemo(() => parseTaskEvents(events, secret), [events, secret]);
   const hasError = task === undefined && taskError !== undefined && !isTaskLoading;
   const errorMessage = hasError
     ? requestError(taskError, "Check your connection and refresh. This won't restart the task.")
     : undefined;
   const replayAvailable = isTerminal && recordingRead?.id === id && recordingRead.playable;
+  const replayFrameUrl =
+    replayRead?.id === id
+      ? replayRead.frameUrl
+      : latestReplayFrameRef.current?.id === id
+        ? latestReplayFrameRef.current.frameUrl
+        : undefined;
   const live = watchOnlyLiveUrl(task?.liveViewUrl);
   const session = encodeURIComponent(id);
-  const warning = stopWarning && (!task || active) ? `\n\n> **Stop not confirmed:** ${stopWarning}` : "";
-  const markdown =
-    (task !== undefined
-      ? `## ${titles[task.status]}\n\n${description(task)}`
-      : errorMessage !== undefined
-        ? `## Couldn't read the task\n\n${errorMessage}`
-        : "Checking task…") + warning;
+  const resolvedDeviceId = timeline.deviceId ?? deviceId;
+  const targetPhone: Phone | undefined = resolvedDeviceId
+    ? (resolvePhone?.(resolvedDeviceId) ?? {
+        id: resolvedDeviceId,
+        name: "Phone",
+        platform: undefined,
+        suffix: resolvedDeviceId.slice(-6),
+      })
+    : undefined;
+
+  const markdown = renderTaskMarkdown({
+    task,
+    errorMessage,
+    timeline,
+    replayFrameUrl,
+    stopWarning,
+    secret,
+  });
+
+  const statusTag = task ? statusTags[task.status] : undefined;
+
   return (
     <Detail
       navigationTitle="Phone Task"
@@ -361,7 +560,15 @@ export function Task({ client, id }: { client: LusorClient; id: string }) {
       markdown={markdown}
       metadata={
         <Detail.Metadata>
+          {statusTag && (
+            <Detail.Metadata.TagList title="Status">
+              <Detail.Metadata.TagList.Item text={statusTag.text} color={statusTag.color} />
+            </Detail.Metadata.TagList>
+          )}
           <Detail.Metadata.Label title="Task ID" text={id} />
+          {(eventsRead?.id === id || timeline.steps.length > 0) && (
+            <Detail.Metadata.Label title="Steps" text={String(timeline.steps.length)} />
+          )}
           {task?.creditsUsed !== undefined && (
             <Detail.Metadata.Label title="Credits used" text={String(task.creditsUsed)} />
           )}
@@ -376,6 +583,13 @@ export function Task({ client, id }: { client: LusorClient; id: string }) {
             onAction={refresh}
           />
           {active && live && <Action title="Open Live View (Watch Only)" icon={Icon.Eye} onAction={openLiveView} />}
+          {targetPhone && (
+            <Action.Push
+              title="View Phone Screen"
+              icon={Icon.Image}
+              target={<PhoneScreen client={client} phone={targetPhone} newTaskTarget={renderNewTask?.(targetPhone)} />}
+            />
+          )}
           {replayAvailable && (
             <Action
               title="Open Replay in Lusor"

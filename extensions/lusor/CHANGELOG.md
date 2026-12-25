@@ -2,5 +2,5 @@
 
 ## [Initial Version] - {PR_MERGE_DATE}
 
-- Add the Control Phone command to start a phone task on a connected Lusor phone and reopen your last task.
-- View task status, results, errors, fresh watch-only live view links, and confirmed replays in Lusor.
+- Add the Control Phone command to start phone tasks on connected Lusor phones, capture inline phone screenshots, and browse recent workspace tasks.
+- Stream live task plans, numbered steps, formatted Markdown results, latest replay frames, watch-only live view links, and confirmed replays in Lusor.

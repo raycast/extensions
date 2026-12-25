@@ -13,7 +13,7 @@
     {
       "name": "control-phone",
       "title": "Control Phone",
-      "description": "Choose a phone for a new task or reopen your last task.",
+      "description": "Run phone tasks with live steps, view phone screens, and browse recent tasks.",
       "mode": "view"
     }
   ],
