@@ -1,0 +1,73 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "pinnu",
+  "title": "Pinnu",
+  "description": "Search notes, create notes and checklists, and add checklist items using your Pinnu account.",
+  "icon": "extension-icon.png",
+  "author": "pointmorling",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "keywords": [
+    "notes",
+    "checklist",
+    "todo"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search-notes",
+      "title": "Search Notes",
+      "subtitle": "Pinnu",
+      "description": "Search your notes and open or copy them.",
+      "mode": "view"
+    },
+    {
+      "name": "add-note",
+      "title": "Add Note",
+      "subtitle": "Pinnu",
+      "description": "Write a new note or checklist.",
+      "mode": "view"
+    },
+    {
+      "name": "add-to-checklist",
+      "title": "Add to Checklist",
+      "subtitle": "Pinnu",
+      "description": "Add an item to one of your checklists.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "item",
+          "type": "text",
+          "placeholder": "Item",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "echo \"Publish with npm run publish (Raycast Store), not to npm.\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
