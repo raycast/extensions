@@ -1,0 +1,49 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "offline-exif",
+  "title": "Offline EXIF & GPS Stripper",
+  "description": "Inspect photo EXIF and GPS metadata and losslessly strip it 100% offline without touching original files.",
+  "icon": "extension-icon.png",
+  "author": "offlinemactools",
+  "categories": [
+    "Media",
+    "System"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "inspect-exif",
+      "title": "Inspect Photo EXIF & GPS",
+      "description": "Inspect camera, lens, date, GPS coordinates, and metadata segments in selected Finder photos, and save lossless clean copies offline.",
+      "mode": "view"
+    },
+    {
+      "name": "strip-exif",
+      "title": "Strip EXIF & GPS Offline",
+      "description": "Losslessly strip EXIF, GPS, XMP, IPTC, and comments from selected Finder JPEGs into clean copies without modifying originals.",
+      "mode": "no-view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.93.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^1.0.11",
+    "@types/node": "22.13.10",
+    "@types/react": "19.0.10",
+    "eslint": "^8.57.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/exif.test.mjs"
+  }
+}
