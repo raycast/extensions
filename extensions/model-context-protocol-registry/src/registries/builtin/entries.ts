@@ -8,6 +8,26 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "set-to-send",
+    title: "Set to Send",
+    description:
+      "Schedule Bluesky and Pinterest posts from your AI assistant. The assistant prepares a post as a preview, you approve that preview on settosend.com, and only then can it schedule the post. 11 tools: list accounts and Pinterest boards, add photos and videos, preview and schedule posts, and read, hold or cancel them. Official server run by Set to Send. Hosted Streamable HTTP server at https://settosend.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; uses a Set to Send API key. A Set to Send account is required (free plan available).",
+    icon: "https://settosend.com/icon.svg",
+    homepage: "https://settosend.com/developers/mcp",
+    apiKeyUrl: "https://settosend.com/settings/networks#api-keys",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://settosend.com/api/mcp", "--header", "Authorization:${SETTOSEND_AUTH_HEADER}"],
+      env: {
+        SETTOSEND_AUTH_HEADER: "Bearer YOUR_SETTOSEND_API_KEY",
+      },
+    },
+    remoteUrl: "https://settosend.com/api/mcp",
+    headers: {
+      Authorization: "Bearer YOUR_SETTOSEND_API_KEY",
+    },
+  },
+  {
     name: "finquest-us-stock",
     title: "FinQuest US Stock",
     description:
