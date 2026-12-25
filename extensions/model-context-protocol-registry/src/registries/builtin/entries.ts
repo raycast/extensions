@@ -216,6 +216,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://pochi.icery.tw/mcp",
   },
   {
+    name: "sportscore",
+    title: "SportScore",
+    description:
+      "Live and recent scores, match details with timelines and lineups, team fixtures, standings, top scorers, player stats and knockout brackets for football, basketball, cricket and tennis. Read-only, no account or API key; free with attribution under the SportScore API terms. Official server run by SportScore. Hosted Streamable HTTP server at https://mcp.sportscore.com/mcp with a direct HTTP connection in Raycast; other clients run the `sportscore-mcp` npm package locally over stdio, which requires Node.js 18 or later.",
+    icon: "https://raw.githubusercontent.com/Backspace-me/sportscore-mcp/main/assets/logo-400.png",
+    homepage: "https://github.com/Backspace-me/sportscore-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "sportscore-mcp"],
+    },
+    remoteUrl: "https://mcp.sportscore.com/mcp",
+  },
+  {
     name: "agentsplit",
     title: "AgentSplit",
     description: "Split expenses using your agent. Free, open-source group ledger with multi-currency balances.",
