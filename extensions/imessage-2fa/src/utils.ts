@@ -1,13 +1,18 @@
 import { LookBackUnitType } from "./types";
 
-// Allow a short instruction between "enter this code" and a colon, without
-// crossing a sentence boundary or skipping over another number.
+// Allow specific sign-in instructions before a code, without matching unrelated clauses.
 const enterCode = /(?:enter|type|use)\s+(?:(?:this|the|your)\s+)?(?:verification\s+)?code/;
-const instruction = /\s+(?:on|to|in|for)\s+[a-z '-]{1,60}[:：]\s*/;
+const instruction =
+  /(?:on\s+the\s+challenge\s+page(?:\s+to\s+continue)?|to\s+(?:continue|sign\s+in|log\s+in|verify\s+your\s+(?:account|email)))/;
 const promptedCode = new RegExp(
-  `\\b(?:code\\s+is\\s+|${enterCode.source}(?:${instruction.source}|\\s+))(?=[a-z]*\\d)([a-z0-9]{4,8})\\b(?!-\\d)`,
-  "i"
+  String.raw`\b(?:code\s+is\s+|${enterCode.source}(?:\s+${instruction.source}\s*[:：]\s*|\s+))([a-z0-9]{4,8})\b(?!-\d)`,
+  "gi"
 );
+
+// Require a city at the start of an address segment. A label like "PIN, ID 12345"
+// also ends in a state abbreviation followed by five digits.
+const cityStateZip =
+  /(?:^|[.,|·])[ \t]*(?:[A-Z][a-z.'-]+[ \t]+){0,3}[A-Z][a-z'-]+,[ \t]+[A-Z]{2}[ \t]+\d{5}(?:-\d{4})?\b/gm;
 
 /**
  * try to extract iMessage 2FA Code, empty result if not found any code
@@ -67,11 +72,15 @@ export function extractCode(original: string): string | null {
     );
   } else {
     // Check prompted codes before the phone filter removes seven-digit numbers.
-    const candidate = promptedCode.exec(message);
-    if (candidate) return candidate[1];
+    for (const [, candidate] of message.matchAll(promptedCode)) {
+      // Only the prompt is case-insensitive. Don't prioritize durations over a later PIN.
+      if (/^\d+(?:SECS?|MINS?|HRS?)$/.test(candidate)) continue;
+      if (/^[A-Z0-9]+$/.test(candidate) && /\d/.test(candidate)) return candidate;
+    }
 
-    // Only exclude ZIP codes in a city, state ZIP address during the fallback search.
-    message = message.replace(/,\s+[A-Z]{2}\s+\d{5}(?:-\d{4})?\b/g, "");
+    message = message.replace(cityStateZip, (address) =>
+      /\b(?:login|pin|code|passcode|otp)\b/i.test(address) ? address : " "
+    );
 
     const phoneRegex = new RegExp(
       /(?:(?:\+?1\s*(?:[.-]\s*)?)?(?:\(\s*([2-9]1[02-9]|[2-9][02-8]1|[2-9][02-8][02-9])\s*\)|([2-9]1[02-9]|[2-9][02-8]1|[2-9][02-8][02-9]))\s*(?:[.-]\s*)?)?([2-9]1[02-9]|[2-9][02-9]1|[2-9][02-9]{2})\s*(?:[.-]\s*)?([0-9]{4})(?:\s*(?:#|x\.?|ext\.?|extension)\s*(\d+))?/,
