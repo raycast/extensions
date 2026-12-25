@@ -87,7 +87,7 @@ function isStatesCacheEnabled(): boolean {
   if (environment.launchType !== LaunchType.Background) {
     return true;
   }
-  return (getPreferenceValues().cacheStatesInBackground as boolean | undefined) === true;
+  return getPreferenceValues<Preferences>().cacheStatesInBackground;
 }
 
 export function useHAStates(): {
