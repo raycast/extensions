@@ -17,13 +17,13 @@ async function simulate(tabs, result, after = tabs) {
   const exports = {};
   const api = {
     BrowserExtension: { getTabs: async () => (calls.length ? after : tabs) },
-    Clipboard: { paste: (text) => calls.push(text) },
     closeMainWindow: () => calls.push("close"),
     showHUD: (text) => calls.push(text),
   };
   const utils = {
-    runAppleScript: (script, [title]) => {
+    runAppleScript: (script, [title, url]) => {
       assert.ok(!script.includes(tab.title));
+      assert.equal(url, tabs[0].url);
       calls.push(title);
       return result;
     },
@@ -51,13 +51,18 @@ test("closed and navigated tabs never trigger automation", async () => {
 test("duplicate or missing titles request manual tab search", async () => {
   for (const tabs of [[tab, { ...tab, id: 2 }], [{ ...tab, title: undefined }]]) {
     const calls = await simulate(tabs, "manual");
-    assert.deepEqual(calls.slice(0, 3), ["close", "", "% " + tab.url]);
+    assert.deepEqual(calls, ["close", "", "Choose the matching tab in Zen"]);
   }
 });
 
-test("loss of focus prevents pasting", async () => {
+test("loss of focus is reported", async () => {
   const calls = await simulate([tab], "inactive");
-  assert.ok(!calls.includes("% " + tab.url));
+  assert.equal(calls.at(-1), "Could not focus Zen");
+});
+
+test("the script pastes right after checking that Zen is still frontmost", () => {
+  assert.match(source, /and frontmost then\s+keystroke "v" using command down/);
+  assert.ok(!source.includes("Clipboard.paste"));
 });
 
 test("an exact active ID and URL confirm the switch", async () => {
