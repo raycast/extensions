@@ -1,5 +1,14 @@
 # Wispr Flow Changelog
 
+## [Meetings, Transcripts and AI Tools via Wispr Flow MCP] - {PR_MERGE_DATE}
+
+- Added Search Meetings to read Notetaker summaries and notes, and to show, copy, paste or save full meeting transcripts
+- Added Upcoming Meetings with Wispr Flow pre-reads, and Search Scratchpad Notes
+- Added Wispr Flow MCP Tools to browse and call any tool on the Wispr Flow MCP server
+- Added Connect Wispr Flow Account and Disconnect Wispr Flow Account for the OAuth sign-in
+- Added nine Raycast AI tools for meetings, transcripts, calendar events, notes, shared links and any other MCP tool
+- Added the Transcript Export Folder preference
+
 ## [Notetaker Commands] - 2026-12-03
 
 - Added Toggle Notetaker, Start Notetaker and Stop Notetaker commands to control Wispr Flow Notetaker recordings. On macOS they need Accessibility access for Raycast. On Windows they open the Notetaker page.
