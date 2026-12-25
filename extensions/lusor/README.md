@@ -10,7 +10,7 @@ Run tasks on connected Lusor phones from Raycast on macOS and check their result
 
 ## Setup and usage
 
-1. Open **Control Phone** in Raycast.
+1. Install **Lusor** from the Raycast Store and open **Control Phone** in Raycast.
 2. Enter your workspace API key in the **Workspace API Key** password preference.
 3. Choose a connected phone, describe the task, and select **Start Task**.
 4. Wait for the task ID before closing Raycast. If you close Raycast before Lusor confirms the start, check Lusor before sending the task again.
@@ -21,21 +21,3 @@ Starting a task uses workspace credits, and tasks keep running after you close R
 **Open Live View (Watch Only)** refreshes the task before opening a watch-only link and reports if live view is unavailable. **Open Replay in Lusor** appears for finished tasks only after Lusor confirms a playable recording, while **Open Task in Lusor** stays available. Task and replay pages require signing in to the workspace in your browser, and replays can take time to appear or be unavailable.
 
 The extension stores only the last task ID in Raycast local storage. It does not store prompt drafts, results, live view links, or recording links. Keep live view links private and do not enter passwords or API keys in task prompts.
-
-## Local development and packaging
-
-Requires Node.js 22.22.2 or newer. Run commands from the extension folder:
-
-```sh
-npm ci --workspaces=false
-npm run dev --workspaces=false
-```
-
-Validate, lint, build, and bundle without publishing:
-
-```sh
-npm run typecheck --workspaces=false
-npm run lint --workspaces=false
-npm run build --workspaces=false -- --exit-on-error -e dist -o "$(mktemp -d)"
-npm run bundle --workspaces=false -- -o "$(mktemp -d)/lusor.rayext"
-```

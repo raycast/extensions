@@ -1,10 +1,9 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "lusor",
-  "version": "0.1.0",
   "private": true,
   "title": "Lusor",
-  "description": "Run a task on a connected Lusor phone and check its result.",
+  "description": "Run tasks on connected phones and check their results with a Lusor account and workspace API key.",
   "icon": "lusor.png",
   "author": "jethlo",
   "license": "MIT",
@@ -23,6 +22,7 @@
       "name": "apiKey",
       "title": "Workspace API Key",
       "description": "Use a Lusor API key for the workspace that owns your phone.",
+      "placeholder": "Workspace API key",
       "type": "password",
       "required": true
     }
@@ -36,8 +36,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@lusor/sdk": "2.1.0",
-    "@raycast/api": "2.18.1"
+    "@lusor/sdk": "2.3.0",
+    "@raycast/api": "2.18.1",
+    "@raycast/utils": "2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "2.2.0",

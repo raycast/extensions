@@ -2,7 +2,7 @@ import { LusorClient, LusorError, type ListedDevice } from "@lusor/sdk";
 import { getPreferenceValues } from "@raycast/api";
 
 export function workspaceKey() {
-  return getPreferenceValues<{ apiKey?: string }>().apiKey?.trim() ?? "";
+  return getPreferenceValues<Preferences>().apiKey?.trim() ?? "";
 }
 
 export function createClient() {
@@ -10,10 +10,22 @@ export function createClient() {
   return apiKey ? new LusorClient({ apiKey, maxRetries: 0, timeoutInSeconds: 20 }) : null;
 }
 
+export function isConfirmedStartRejection(error: unknown): boolean {
+  if (!(error instanceof LusorError) || typeof error.statusCode !== "number") return false;
+  return error.statusCode >= 400 && error.statusCode < 500 && error.statusCode !== 408;
+}
+
+export function createAbortError(): Error {
+  const error = new Error("Aborted");
+  error.name = "AbortError";
+  return error;
+}
+
 export function requestError(error: unknown, fallback: string): string {
   if (!(error instanceof LusorError)) return fallback;
   switch (error.statusCode) {
     case 400:
+    case 422:
       return "Check your task and refresh the list of phones in this workspace.";
     case 401:
     case 403:

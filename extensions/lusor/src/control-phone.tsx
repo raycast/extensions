@@ -5,67 +5,131 @@ import {
   Detail,
   Form,
   Icon,
+  Keyboard,
   List,
   LocalStorage,
   openExtensionPreferences,
-  showToast,
-  Toast,
 } from "@raycast/api";
+import { showFailureToast, useLocalStorage, usePromise } from "@raycast/utils";
 import { randomUUID } from "node:crypto";
 import { useEffect, useRef, useState } from "react";
-import { availablePhones, createClient, isTaskId, type Phone, requestError, workspaceKey } from "./lusor";
+import {
+  availablePhones,
+  createAbortError,
+  createClient,
+  isConfirmedStartRejection,
+  isTaskId,
+  type Phone,
+  requestError,
+  workspaceKey,
+} from "./lusor";
 import { Task } from "./task";
 
-const lastTaskKey = "lastTaskId";
+const legacyLastTaskKey = "lastTaskId";
+const lastTaskKey = "lastTaskId.v2";
+
+function parseLegacyTaskId(raw: unknown): string | undefined {
+  if (isTaskId(raw)) return raw;
+  if (typeof raw !== "string") return undefined;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return isTaskId(parsed) ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 type Picker =
-  { kind: "loading" } | { kind: "notice"; title: string; message: string } | { kind: "ready"; phones: Phone[] };
+  | { kind: "notice"; revision: number; title: string; message: string }
+  | { kind: "ready"; revision: number; phones: Phone[] };
 
 export default function ControlPhone() {
-  const [client, setClient] = useState(createClient);
-  const [picker, setPicker] = useState<Picker>({ kind: "loading" });
-  const [last, setLast] = useState<string>();
+  const [clientState, setClientState] = useState(() => ({ client: createClient(), revision: 0 }));
+  const { client, revision } = clientState;
+  const {
+    value: storedLast,
+    setValue: saveLastTask,
+    isLoading: isLastTaskLoading,
+  } = useLocalStorage<string>(lastTaskKey);
+  const [sessionLast, setSessionLast] = useState<string>();
+  const [legacyLast, setLegacyLast] = useState<string>();
+  const migratedLegacy = useRef(false);
+  const latestStartedRef = useRef<string | undefined>(undefined);
+  const saveLastTaskRef = useRef(saveLastTask);
+  saveLastTaskRef.current = saveLastTask;
 
   useEffect(() => {
-    LocalStorage.getItem(lastTaskKey)
-      .then((id) => {
-        if (isTaskId(id)) setLast((current) => current ?? id);
-      })
-      .catch(() => showToast(Toast.Style.Failure, "Couldn't load the last task ID"));
-  }, []);
-
-  useEffect(() => {
-    if (!client) return;
-    const controller = new AbortController();
-    setPicker({ kind: "loading" });
-    client.devices
-      .list({}, { abortSignal: controller.signal })
-      .then((devices) => {
-        if (controller.signal.aborted) return;
-        const phones = availablePhones(devices);
-        setPicker(
-          phones.length
-            ? { kind: "ready", phones }
-            : {
-                kind: "notice",
-                title: devices.length ? "No phones available" : "No phones paired",
-                message: devices.length
-                  ? "Reconnect or unpause a phone in Lusor, then refresh."
-                  : "Pair a phone in Lusor, then refresh.",
-              },
-        );
-      })
-      .catch((error: unknown) => {
-        if (!controller.signal.aborted) {
-          setPicker({
-            kind: "notice",
-            title: "Couldn't load phones",
-            message: requestError(error, "Check your connection and refresh."),
-          });
+    if (isLastTaskLoading || migratedLegacy.current) return;
+    let active = true;
+    void (async () => {
+      try {
+        const rawLegacy = await LocalStorage.getItem<string>(legacyLastTaskKey);
+        if (!active) return;
+        migratedLegacy.current = true;
+        if (rawLegacy === undefined) return;
+        const legacyId = parseLegacyTaskId(rawLegacy);
+        if (!isTaskId(storedLast) && !latestStartedRef.current && legacyId) {
+          setLegacyLast(legacyId);
+          await saveLastTaskRef.current(legacyId);
+          if ((await LocalStorage.getItem<string>(lastTaskKey)) === undefined) return;
         }
-      });
-    return () => controller.abort();
-  }, [client]);
+        await LocalStorage.removeItem(legacyLastTaskKey);
+      } catch {
+        return;
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [isLastTaskLoading, storedLast]);
+
+  const last = sessionLast ?? (isTaskId(storedLast) ? storedLast : legacyLast);
+  const abortable = useRef<AbortController | null>(null);
+
+  const { data, isLoading } = usePromise(
+    async (activeClient: LusorClient | null, fetchRevision: number): Promise<Picker> => {
+      if (!activeClient) throw createAbortError();
+      const signal = abortable.current?.signal;
+      try {
+        const devices = await activeClient.devices.list({}, { abortSignal: signal });
+        if (signal?.aborted) throw createAbortError();
+        const phones = availablePhones(devices);
+        return phones.length
+          ? { kind: "ready", revision: fetchRevision, phones }
+          : {
+              kind: "notice",
+              revision: fetchRevision,
+              title: devices.length ? "No phones available" : "No phones paired",
+              message: devices.length
+                ? "Reconnect or unpause a phone in Lusor, then refresh."
+                : "Pair a phone in Lusor, then refresh.",
+            };
+      } catch (error) {
+        if (signal?.aborted || (error instanceof Error && error.name === "AbortError")) {
+          throw createAbortError();
+        }
+        return {
+          kind: "notice",
+          revision: fetchRevision,
+          title: "Couldn't load phones",
+          message: requestError(error, "Check your connection and refresh."),
+        };
+      }
+    },
+    [client, revision],
+    {
+      abortable,
+      execute: client !== null,
+      onError: () => {},
+    },
+  );
+
+  async function handleTaskStarted(id: string) {
+    latestStartedRef.current = id;
+    setSessionLast(id);
+    await saveLastTask(id);
+    await LocalStorage.removeItem(legacyLastTaskKey).catch(() => {});
+  }
 
   const settings = <Action title="Open Extension Settings" icon={Icon.Gear} onAction={openExtensionPreferences} />;
   if (!client) {
@@ -80,19 +144,20 @@ export default function ControlPhone() {
     );
   }
 
+  const picker = !isLoading && data?.revision === revision ? data : undefined;
   const tools = (
     <ActionPanel.Section>
       <Action
         title="Refresh Phones"
         icon={Icon.ArrowClockwise}
-        shortcut={{ modifiers: ["cmd"], key: "r" }}
-        onAction={() => setClient(createClient())}
+        shortcut={Keyboard.Shortcut.Common.Refresh}
+        onAction={() => setClientState((current) => ({ client: createClient(), revision: current.revision + 1 }))}
       />
       {settings}
     </ActionPanel.Section>
   );
   return (
-    <List isLoading={picker.kind === "loading"} searchBarPlaceholder="Find a phone or the last task…">
+    <List isLoading={isLoading} searchBarPlaceholder="Find a phone or the last task…">
       {last && (
         <List.Item
           title="Last Task"
@@ -101,13 +166,13 @@ export default function ControlPhone() {
           keywords={[last]}
           actions={
             <ActionPanel>
-              <Action.Push title="View Last Task" target={<Task client={client} id={last} />} />
+              <Action.Push title="View Last Task" icon={Icon.Clock} target={<Task client={client} id={last} />} />
               {tools}
             </ActionPanel>
           }
         />
       )}
-      {picker.kind === "notice" &&
+      {picker?.kind === "notice" &&
         (last ? (
           <List.Item
             title={picker.title}
@@ -123,7 +188,7 @@ export default function ControlPhone() {
             actions={<ActionPanel>{tools}</ActionPanel>}
           />
         ))}
-      {picker.kind === "ready" && (
+      {picker?.kind === "ready" && (
         <List.Section title="Connected phones">
           {picker.phones.map((phone) => (
             <List.Item
@@ -138,7 +203,7 @@ export default function ControlPhone() {
                   <Action.Push
                     title="New Task"
                     icon={Icon.Pencil}
-                    target={<NewTask client={client} phone={phone} onStarted={setLast} />}
+                    target={<NewTask client={client} phone={phone} onStarted={handleTaskStarted} />}
                   />
                   {tools}
                 </ActionPanel>
@@ -157,13 +222,24 @@ type Submission =
   | { kind: "started"; id: string }
   | { kind: "error"; message: string };
 
-function NewTask({ client, phone, onStarted }: { client: LusorClient; phone: Phone; onStarted: (id: string) => void }) {
+function NewTask({
+  client,
+  phone,
+  onStarted,
+}: {
+  client: LusorClient;
+  phone: Phone;
+  onStarted: (id: string) => Promise<void>;
+}) {
   const submitted = useRef(false);
+  const [prompt, setPrompt] = useState("");
   const [state, setState] = useState<Submission>({ kind: "editing" });
 
-  async function submit({ prompt }: { prompt: string }) {
+  async function submit({ prompt: submittedPrompt }: { prompt: string }) {
     if (submitted.current) return;
-    const text = prompt.trim();
+    const rawPrompt = submittedPrompt ?? prompt;
+    setPrompt(rawPrompt);
+    const text = rawPrompt.trim();
     if (!text || text.length > 8192) {
       setState({
         kind: "editing",
@@ -189,6 +265,13 @@ function NewTask({ client, phone, onStarted }: { client: LusorClient; phone: Pho
       if (!isTaskId(task.id)) throw new Error("Missing task ID");
       id = task.id;
     } catch (error) {
+      if (isConfirmedStartRejection(error)) {
+        const message = requestError(error, "Couldn't start the task. Check your task and try again.");
+        submitted.current = false;
+        setState({ kind: "editing", error: message });
+        await showFailureToast(message, { title: "Couldn't start the task" });
+        return;
+      }
       setState({
         kind: "error",
         message: requestError(
@@ -198,15 +281,12 @@ function NewTask({ client, phone, onStarted }: { client: LusorClient; phone: Pho
       });
       return;
     }
-    onStarted(id);
     try {
-      await LocalStorage.setItem(lastTaskKey, id);
+      await onStarted(id);
     } catch {
-      void showToast(
-        Toast.Style.Failure,
-        "Task started, but its ID wasn't saved",
-        "Keep this view open to follow the task.",
-      );
+      await showFailureToast("Keep this view open to follow the task.", {
+        title: "Task started, but its ID wasn't saved",
+      });
     }
     setState({ kind: "started", id });
   }
@@ -235,10 +315,12 @@ function NewTask({ client, phone, onStarted }: { client: LusorClient; phone: Pho
         id="prompt"
         title="Task"
         placeholder="What should Lusor do on this phone?"
+        value={prompt}
         autoFocus
         storeValue={false}
         error={state.error}
-        onChange={() => {
+        onChange={(value) => {
+          setPrompt(value);
           if (state.error) setState({ kind: "editing" });
         }}
       />

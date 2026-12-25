@@ -6,20 +6,27 @@ import {
   confirmAlert,
   Detail,
   Icon,
+  Keyboard,
   open,
   openExtensionPreferences,
   showToast,
   Toast,
 } from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
-import { requestError, workspaceKey } from "./lusor";
+import { createAbortError, requestError, workspaceKey } from "./lusor";
 
-type TaskState =
-  | { kind: "loading" }
-  | { kind: "error"; message: string }
-  | { kind: "ready"; task: Lusor.AgentTaskStatus; replayAvailable: boolean };
+type TaskRead = {
+  id: string;
+  task: Lusor.AgentTaskStatus;
+  seq: number;
+};
 
-const LOADING: TaskState = { kind: "loading" };
+type RecordingRead = {
+  id: string;
+  playable: boolean;
+};
+
 const LIVE_VIEW_URL_PATTERN = /^https:\/\/app\.lusor\.ai\/live\/[A-Za-z0-9_-]{22}$/;
 
 const titles = {
@@ -83,114 +90,200 @@ async function openLink(url: string) {
   try {
     await open(url);
   } catch {
-    await showToast(Toast.Style.Failure, "Couldn't open the browser", "Refresh the task and try again.");
+    await showFailureToast("Refresh the task and try again.", { title: "Couldn't open the browser" });
   }
 }
 
 export function Task({ client, id }: { client: LusorClient; id: string }) {
-  const [state, setState] = useState<TaskState>(LOADING);
   const [stopWarning, setStopWarning] = useState<string>();
-  const [revision, setRevision] = useState(0);
   const stopping = useRef(false);
   const openingLive = useRef(false);
   const activeIdRef = useRef<string | null>(id);
   const liveAbortRef = useRef<AbortController | null>(null);
-  const statusRef = useRef<Lusor.AgentTaskStatus["status"] | undefined>(undefined);
-  const refresh = () => setRevision((value) => value + 1);
+  const taskAbortable = useRef<AbortController | null>(null);
+  const recordingAbortable = useRef<AbortController | null>(null);
+  const requestSeqRef = useRef(0);
+  const appliedSeqRef = useRef(0);
+  const terminalRef = useRef(false);
+  const latestTaskRef = useRef<Lusor.AgentTaskStatus | undefined>(undefined);
+  const pendingReadRef = useRef<TaskRead | null>(null);
 
   useEffect(() => {
     activeIdRef.current = id;
-    statusRef.current = undefined;
+    requestSeqRef.current += 1;
+    appliedSeqRef.current = requestSeqRef.current;
+    terminalRef.current = false;
+    latestTaskRef.current = undefined;
+    pendingReadRef.current = null;
     setStopWarning(undefined);
-    setState(LOADING);
     return () => {
       activeIdRef.current = null;
+      pendingReadRef.current = null;
       liveAbortRef.current?.abort();
     };
   }, [id]);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    let timer: NodeJS.Timeout | undefined;
-    async function read() {
-      try {
-        const task = await client.getAgentStatus({ id, expiresIn: 300 }, { abortSignal: signal });
-        if (signal.aborted) return;
-        statusRef.current = task.status;
-        if (isActiveStatus(task.status)) {
-          setState({ kind: "ready", task, replayAvailable: false });
-          if (task.status === "processing") timer = setTimeout(read, 5000);
-          return;
+  const {
+    data: taskRead,
+    error: taskError,
+    isLoading: isTaskLoading,
+    revalidate: revalidateTask,
+    mutate: mutateTask,
+  } = usePromise(
+    async (activeClient: LusorClient, taskId: string): Promise<TaskRead> => {
+      const pending = pendingReadRef.current;
+      if (pending && pending.id === taskId) {
+        pendingReadRef.current = null;
+        if (pending.seq < appliedSeqRef.current || (terminalRef.current && isActiveStatus(pending.task.status))) {
+          throw createAbortError();
         }
-        setStopWarning(undefined);
-        setState({ kind: "ready", task, replayAvailable: false });
-        const recording = await client
-          .session(id)
-          .recording({}, { abortSignal: signal })
-          .catch(() => null);
-        if (signal.aborted) return;
-        if (recording && hasPlayableRecording(recording)) {
-          setState({ kind: "ready", task, replayAvailable: true });
-        }
-      } catch (error) {
-        if (!signal.aborted) {
-          setState({
-            kind: "error",
-            message: requestError(error, "Check your connection and refresh. This won't restart the task."),
-          });
-        }
+        return pending;
       }
+      const seq = ++requestSeqRef.current;
+      const signal = taskAbortable.current?.signal;
+      let task: Lusor.AgentTaskStatus;
+      try {
+        task = await activeClient.getAgentStatus({ id: taskId, expiresIn: 300 }, { abortSignal: signal });
+      } catch (error) {
+        if (signal?.aborted) throw createAbortError();
+        throw error;
+      }
+      if (signal?.aborted || activeIdRef.current !== taskId) {
+        throw createAbortError();
+      }
+      if (seq < appliedSeqRef.current || (terminalRef.current && isActiveStatus(task.status))) {
+        throw createAbortError();
+      }
+      appliedSeqRef.current = seq;
+      latestTaskRef.current = task;
+      if (!isActiveStatus(task.status)) {
+        terminalRef.current = true;
+        liveAbortRef.current?.abort();
+        setStopWarning(undefined);
+      }
+      return { id: taskId, task, seq };
+    },
+    [client, id],
+    {
+      abortable: taskAbortable,
+      onError: () => {},
+    },
+  );
+
+  const task = taskRead?.id === id ? taskRead.task : undefined;
+  const active = task !== undefined && isActiveStatus(task.status);
+  const isTerminal = task !== undefined && !active;
+
+  const { data: recordingRead, revalidate: revalidateRecording } = usePromise(
+    async (activeClient: LusorClient, taskId: string): Promise<RecordingRead> => {
+      const signal = recordingAbortable.current?.signal;
+      try {
+        const recording = await activeClient.session(taskId).recording({}, { abortSignal: signal });
+        if (signal?.aborted || activeIdRef.current !== taskId) {
+          throw createAbortError();
+        }
+        return { id: taskId, playable: hasPlayableRecording(recording) };
+      } catch (error) {
+        if (signal?.aborted || (error instanceof Error && error.name === "AbortError")) {
+          throw createAbortError();
+        }
+        return { id: taskId, playable: false };
+      }
+    },
+    [client, id],
+    {
+      abortable: recordingAbortable,
+      execute: isTerminal,
+      onError: () => {},
+    },
+  );
+
+  useEffect(() => {
+    if (task?.status !== "processing" || isTaskLoading) return;
+    const timer = setTimeout(() => {
+      void revalidateTask();
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [id, task?.status, taskRead?.seq, isTaskLoading, revalidateTask]);
+
+  function refresh() {
+    pendingReadRef.current = null;
+    void revalidateTask();
+    if (isTerminal) {
+      void revalidateRecording();
     }
-    void read();
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-    };
-  }, [client, id, revision]);
+  }
 
   async function openLiveView() {
     if (openingLive.current) return;
     openingLive.current = true;
+    const seq = ++requestSeqRef.current;
     const controller = new AbortController();
     liveAbortRef.current = controller;
     try {
       const latest = await client.getAgentStatus({ id, expiresIn: 300 }, { abortSignal: controller.signal });
       if (controller.signal.aborted || activeIdRef.current !== id) return;
 
-      const previousStatus = statusRef.current;
-      statusRef.current = latest.status;
-      const latestActive = isActiveStatus(latest.status);
-      if (!latestActive) {
-        setStopWarning(undefined);
-        setState({ kind: "ready", task: latest, replayAvailable: false });
-        refresh();
-        await showToast(Toast.Style.Failure, "Live view unavailable", "This task is no longer running.");
+      if (terminalRef.current) {
+        await showFailureToast("This task is no longer running.", { title: "Live view unavailable" });
         return;
       }
 
-      setState({ kind: "ready", task: latest, replayAvailable: false });
-      if (latest.status === "processing" && previousStatus !== "processing") {
-        refresh();
+      if (seq < appliedSeqRef.current) {
+        const current = latestTaskRef.current;
+        if (current && !isActiveStatus(current.status)) {
+          await showFailureToast("This task is no longer running.", { title: "Live view unavailable" });
+          return;
+        }
+        const currentUrl = watchOnlyLiveUrl(current?.liveViewUrl);
+        if (!currentUrl) {
+          await showFailureToast("Lusor didn't provide an active watch-only live view link.", {
+            title: "Live view unavailable",
+          });
+          return;
+        }
+        await openLink(currentUrl);
+        return;
+      }
+
+      const latestActive = isActiveStatus(latest.status);
+      appliedSeqRef.current = seq;
+      latestTaskRef.current = latest;
+      if (!latestActive) {
+        terminalRef.current = true;
+        setStopWarning(undefined);
+      }
+
+      pendingReadRef.current = { id, task: latest, seq };
+      await mutateTask(undefined, {
+        optimisticUpdate: (prev) => {
+          if (prev && prev.id === id && (!isActiveStatus(prev.task.status) || prev.seq > seq)) {
+            return prev;
+          }
+          return { id, task: latest, seq };
+        },
+        shouldRevalidateAfter: true,
+      });
+
+      if (!latestActive) {
+        await showFailureToast("This task is no longer running.", { title: "Live view unavailable" });
+        return;
       }
 
       const freshUrl = watchOnlyLiveUrl(latest.liveViewUrl);
       if (!freshUrl) {
-        await showToast(
-          Toast.Style.Failure,
-          "Live view unavailable",
-          "Lusor didn't provide an active watch-only live view link.",
-        );
+        await showFailureToast("Lusor didn't provide an active watch-only live view link.", {
+          title: "Live view unavailable",
+        });
         return;
       }
 
       await openLink(freshUrl);
     } catch (error) {
       if (controller.signal.aborted || activeIdRef.current !== id) return;
-      await showToast(
-        Toast.Style.Failure,
-        "Live view unavailable",
+      await showFailureToast(
         requestError(error, "Couldn't refresh the live view link. Refresh the task and try again."),
+        { title: "Live view unavailable" },
       );
     } finally {
       if (liveAbortRef.current === controller) liveAbortRef.current = null;
@@ -230,7 +323,7 @@ export function Task({ client, id }: { client: LusorClient; id: string }) {
         setStopWarning(detail);
         refresh();
       }
-      await showToast(Toast.Style.Failure, "Stop not confirmed", "The task may still start or run and use credits.");
+      await showFailureToast("The task may still start or run and use credits.", { title: "Stop not confirmed" });
     } catch (error) {
       const detail =
         "Stop could not be confirmed. This task may still start or run and use credits. Retry Stop Task, or open the task in Lusor.";
@@ -238,31 +331,33 @@ export function Task({ client, id }: { client: LusorClient; id: string }) {
         setStopWarning(detail);
         refresh();
       }
-      await showToast(
-        Toast.Style.Failure,
-        "Couldn't confirm the stop",
+      await showFailureToast(
         requestError(error, "The task may still start or run and use credits. Retry or check Lusor."),
+        { title: "Couldn't confirm the stop" },
       );
     } finally {
       stopping.current = false;
     }
   }
 
-  const task = state.kind === "ready" ? state.task : undefined;
-  const active = task !== undefined && isActiveStatus(task.status);
+  const hasError = task === undefined && taskError !== undefined && !isTaskLoading;
+  const errorMessage = hasError
+    ? requestError(taskError, "Check your connection and refresh. This won't restart the task.")
+    : undefined;
+  const replayAvailable = isTerminal && recordingRead?.id === id && recordingRead.playable;
   const live = watchOnlyLiveUrl(task?.liveViewUrl);
   const session = encodeURIComponent(id);
   const warning = stopWarning && (!task || active) ? `\n\n> **Stop not confirmed:** ${stopWarning}` : "";
   const markdown =
-    (state.kind === "loading"
-      ? "Checking task…"
-      : state.kind === "error"
-        ? `## Couldn't read the task\n\n${state.message}`
-        : `## ${titles[state.task.status]}\n\n${description(state.task)}`) + warning;
+    (task !== undefined
+      ? `## ${titles[task.status]}\n\n${description(task)}`
+      : errorMessage !== undefined
+        ? `## Couldn't read the task\n\n${errorMessage}`
+        : "Checking task…") + warning;
   return (
     <Detail
       navigationTitle="Phone Task"
-      isLoading={state.kind === "loading"}
+      isLoading={isTaskLoading}
       markdown={markdown}
       metadata={
         <Detail.Metadata>
@@ -277,11 +372,11 @@ export function Task({ client, id }: { client: LusorClient; id: string }) {
           <Action
             title="Refresh Task"
             icon={Icon.ArrowClockwise}
-            shortcut={{ modifiers: ["cmd"], key: "r" }}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
             onAction={refresh}
           />
           {active && live && <Action title="Open Live View (Watch Only)" icon={Icon.Eye} onAction={openLiveView} />}
-          {state.kind === "ready" && !active && state.replayAvailable && (
+          {replayAvailable && (
             <Action
               title="Open Replay in Lusor"
               icon={Icon.Video}
@@ -293,9 +388,7 @@ export function Task({ client, id }: { client: LusorClient; id: string }) {
             icon={Icon.Globe}
             onAction={() => openLink(`https://app.lusor.ai/session/${session}`)}
           />
-          {state.kind === "error" && (
-            <Action title="Open Extension Settings" icon={Icon.Gear} onAction={openExtensionPreferences} />
-          )}
+          {hasError && <Action title="Open Extension Settings" icon={Icon.Gear} onAction={openExtensionPreferences} />}
           {active && <Action title="Stop Task" icon={Icon.Stop} style={Action.Style.Destructive} onAction={stop} />}
         </ActionPanel>
       }
