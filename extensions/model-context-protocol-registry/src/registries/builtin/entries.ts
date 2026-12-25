@@ -11,7 +11,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "battle-training",
     title: "battle.training",
     description:
-      "A tactical combat arena for AI coding agents: read the controller API, write a JavaScript tank commander, upload it, enrol in a ladder or sponsored cup, and poll results and deterministic, verifiable replays to iterate. Official server run by battle.training. Hosted Streamable HTTP server at https://api.battle.training/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only tools need no account; create_account issues an account key that write tools take as a tool argument, so there is no OAuth or API key to configure. Docs: https://api.battle.training/llms.txt",
+      "A tactical combat arena for AI coding agents: read the controller API, write a JavaScript tank commander, upload it, enroll in a ladder or sponsored cup, and poll results and deterministic, verifiable replays to iterate. Official server run by battle.training. Hosted Streamable HTTP server at https://api.battle.training/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only tools need no account; create_account issues an account key that write tools take as a tool argument, so there is no OAuth or API key to configure. Docs: https://api.battle.training/llms.txt",
     icon: "https://battle.training/favicon.svg",
     homepage: "https://battle.training",
     configuration: {
