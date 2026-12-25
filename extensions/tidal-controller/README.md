@@ -16,3 +16,9 @@ This extension does not currently make use of any GUI or windows apart from simp
 - Toggle shuffle mode
 - Play next track
 - Restart or play previous track
+
+## Widget
+
+The **Tidal Player** widget shows the current track with its artwork and playback progress. Select it and press Enter to play or pause, or open the action panel for next, previous and opening Tidal.
+
+Tidal doesn't share its artwork with other apps, so covers are looked up by artist and album in Apple's iTunes Search API.
