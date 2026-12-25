@@ -1,0 +1,42 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "peaktock",
+  "title": "PeakTock",
+  "description": "View today's WPM, words typed, accuracy, and recent trends from the running PeakTock direct-download app.",
+  "icon": "peaktock.png",
+  "author": "Laserfocus",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "commands": [],
+  "widgets": [
+    {
+      "name": "today",
+      "title": "PeakTock Today",
+      "description": "Today's WPM, words typed and accuracy, with trends against your recent average.",
+      "icon": "peaktock.png",
+      "interval": "5m"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "~2.16.2"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.0.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist -o dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix"
+  }
+}
