@@ -1,5 +1,10 @@
 # Home Assistant Changelog
 
+## [Fix Excessive Disk Writes] - {PR_MERGE_DATE}
+
+- Write the cached Home Assistant states at most once per minute instead of on every entity update. A single menu bar refresh could rewrite the whole states cache dozens of times, which added up to tens of gigabytes of disk writes per day.
+- Background refreshes of menu bar commands no longer read or write the states cache by default. The new `Cache States During Background Refresh` preference turns it back on; with it every background refresh saves the complete list of entity states to disk.
+
 ## [Calendar Events] - 2026-12-24
 
 - Prevent repeated Home Assistant errors when no calendar entities are available.
