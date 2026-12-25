@@ -1,6 +1,6 @@
 # Cloudinary Changelog
 
-## [Copy Uploaded URLs] - {PR_MERGE_DATE}
+## [Copy Uploaded URLs] - 2026-12-25
 
 - Enable Copy URL After Upload to copy the original secure URL after uploading from the clipboard or a URL.
 
