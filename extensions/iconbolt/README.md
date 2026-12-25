@@ -21,16 +21,6 @@ Search the free vector icons on [Iconbolt](https://www.iconbolt.com) and use the
 - **Download Folder**: where downloads are saved
 - **License Comment**: adds a comment to SVGs that names the author and license; on by default
 
-## Development
-
-You need [Raycast](https://www.raycast.com) and Node.js 22.22.2 or later.
-
-- `npm install` installs the dependencies.
-- `npm run dev` adds the extension to Raycast and reloads it as you edit.
-- `npm run build` checks the types and builds the extension.
-- `npm run lint` checks the code and the manifest.
-- `npm test` runs the tests.
-
 ## Licenses
 
 The extension's code is under the MIT License.
