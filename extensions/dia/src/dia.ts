@@ -645,15 +645,25 @@ export async function focusTab(tab: Tab) {
 /**
  * Switches a window to a space and brings Dia to the front, like picking the space in Dia's sidebar.
  * Falls back to the front window when the window is gone.
+ * With `openWindow` on macOS, a Dia without windows is asked to open one first, like clicking its Dock icon.
  */
-export async function focusSpace(spaceName: string, windowId: string) {
+export async function focusSpace(spaceName: string, windowId: string, options: { openWindow?: boolean } = {}) {
   if (isWindows) return runWindowsAutomation("switch-space", { space: spaceName, windowId });
   await runAppleScript(
     `
     on run argv
       set _spaceName to item 1 of argv
       set _windowId to item 2 of argv
+      set _openWindow to item 3 of argv
       tell application "Dia"
+        if _openWindow is "true" and (count of windows) is 0 then
+          reopen
+          repeat 100 times
+            if (count of windows) > 0 then exit repeat
+            delay 0.1
+          end repeat
+          if (count of windows) is 0 then error "Dia did not open a window. Open a Dia window and try again."
+        end if
         set _window to window 1
         repeat with w in every window
           if id of w is _windowId then
@@ -666,7 +676,7 @@ export async function focusSpace(spaceName: string, windowId: string) {
       end tell
     end run
   `,
-    [spaceName, windowId],
+    [spaceName, windowId, String(options.openWindow ?? false)],
   );
 }
 
