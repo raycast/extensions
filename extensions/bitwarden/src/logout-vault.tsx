@@ -1,9 +1,11 @@
 import { Alert, Icon, confirmAlert, showToast, Toast } from "@raycast/api";
 import { Bitwarden } from "~/api/bitwarden";
 import { cleanupPostLogout } from "~/context/session";
-import { NotLoggedInError } from "~/utils/errors";
+import { CLILaunchError, NotLoggedInError, getDisplayableErrorMessage } from "~/utils/errors";
 
 async function logoutVaultCommand() {
+  let logoutError: unknown;
+
   try {
     const hasConfirmed = await confirmAlert({
       title: "Logout From Bitwarden Vault",
@@ -24,15 +26,18 @@ async function logoutVaultCommand() {
       toast.message = "You are not logged in";
       return;
     }
+    if (error instanceof CLILaunchError) throw error;
   } catch (error) {
-    await showToast(Toast.Style.Failure, "Failed to logout from vault");
+    logoutError = error;
   }
 
   try {
+    // Clear the local session even if the CLI failed to log out
     await cleanupPostLogout();
+    if (logoutError) throw logoutError;
     await showToast(Toast.Style.Success, "Successfully logged out");
   } catch (error) {
-    await showToast(Toast.Style.Failure, "Failed to logout from vault");
+    await showToast(Toast.Style.Failure, "Failed to logout from vault", getDisplayableErrorMessage(error));
   }
 }
 

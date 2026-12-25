@@ -1,5 +1,10 @@
 # Bitwarden Changelog
 
+## [CLI Launch Error Fixes] - {PR_MERGE_DATE}
+
+- Show a readable message, instead of crashing, when the Bitwarden CLI can't start because a library is missing
+- Show an error, instead of a success message, when locking, logging out, syncing Sends, deleting a Send or removing its password fails
+
 ## [Faster Create, Edit and Authenticator] - 2026-12-24
 
 - Creating logins and folders, editing items, and creating or editing Sends start fewer Bitwarden CLI processes, so they finish sooner
