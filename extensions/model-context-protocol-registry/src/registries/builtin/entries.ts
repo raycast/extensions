@@ -458,7 +458,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     homepage: "https://github.com/MakersMCP/makersmcp",
     configuration: {
       command: "npx",
-      args: ["-y", "makersmcp@0.3.1"],
+      args: ["-y", "makersmcp@0.3.2"],
     },
   },
   {
