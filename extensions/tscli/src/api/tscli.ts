@@ -249,9 +249,21 @@ async function discoverTscli(): Promise<string> {
     "tscli is not installed or not discoverable",
     ["--version"],
     undefined,
-    "Install with `brew install tscli` (>= 0.12.0), then set the path in extension preferences if it is not on PATH.",
+    "Install with `brew tap jaxxstorm/tap && brew install tscli` (>= 0.12.0), then set the path in extension preferences if it is not on PATH.",
   );
 }
+
+/** Clear the cached discovery result so the next call re-probes (SetupGuide "Re-detect"). */
+export function resetDiscovery(): void {
+  cachedBinPath = undefined;
+}
+
+/**
+ * Error kinds that mean "environment not ready" (FR-C6) rather than "request
+ * failed": cold-start wall for new users. ErrorList routes these to SetupGuide;
+ * widgets/menubar use them to swap generic error text for guided wording.
+ */
+export const SETUP_GUIDE_KINDS = ["binary-missing", "version", "auth"] as const;
 
 // ---------------------------------------------------------------------------
 // Execution core

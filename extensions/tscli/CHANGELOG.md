@@ -1,6 +1,10 @@
 # Changelog
 
-## [1.3.2] - 2026-12-24
+## [1.4.0] - {PR_MERGE_DATE}
+
+- First-run setup guard: when `tscli` is missing, mis-pathed, too old, or unauthenticated, the affected commands and the menu bar now open a guided checklist instead of a raw CLI error — copyable install/upgrade/credential commands (including the correct Homebrew tap), a Re-detect button, a jump to extension preferences, and links to this extension's setup guide and the tscli README. Widgets and the menu bar point cold-start users to the same guide.
+- Corrected the install hint: tscli is not in homebrew-core — it needs `brew tap jaxxstorm/tap` first.
+- Listing screenshots refreshed for the current UI.
 
 - Fixed extension icon: the listing shipped an earlier render of the new design; this update delivers the final version with the bolder shield outline and larger device-grid dots.
 

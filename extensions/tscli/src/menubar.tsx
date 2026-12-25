@@ -25,6 +25,7 @@ import {
   writeProtectionStatus,
 } from "./api/tscli";
 import { deviceLabel, primaryIp, relTime, sortDevices } from "./lib/format";
+import { GUIDE_KINDS } from "./components/ErrorList";
 import { dataplaneBadge, isMullvad } from "./types";
 
 /** One device in a menu section — carries real online state + local path badge. */
@@ -48,6 +49,7 @@ interface MenuState {
   mullvadCount: number;
   lastSeen?: string;
   error?: string;
+  errorKind?: string;
   /** FR-B9 (ADR-0007): present only when the opt-in is on and Surge responded */
   dataplane?: { summary?: string; state: string; derpOnly: boolean; home?: string; direct: number; relay: number };
   /** FR-C5: effective Write Protection state */
@@ -122,6 +124,7 @@ async function loadMenuState(): Promise<MenuState> {
       exitNodes: [],
       mullvadCount: 0,
       error: String(e?.message ?? e).split("\n")[0],
+      errorKind: typeof e?.kind === "string" ? e.kind : undefined,
     };
   }
 }
@@ -273,6 +276,15 @@ export default function MenuBar() {
           }}
         />
         <MenuBarExtra.Item title={`Tailnet: ${s.tailnet}`} icon={Icon.Network} />
+        {s.error && GUIDE_KINDS.includes(s.errorKind ?? "") && (
+          <MenuBarExtra.Item
+            title="Set up tscli"
+            subtitle="Binary, version, or credentials need attention — open the guide"
+            icon={{ source: Icon.Wrench, tintColor: Color.Red }}
+            tooltip="Jump to the guided setup checklist (All Devices command)"
+            onAction={() => void launchCommand({ name: "devices", type: LaunchType.UserInitiated }).catch(() => {})}
+          />
+        )}
         <MenuBarExtra.Item
           title={s.wpOn === false ? "Write Protection: OFF (writes allowed)" : "Write Protection: ON"}
           icon={s.wpOn === false ? Icon.LockUnlocked : Icon.Lock}
