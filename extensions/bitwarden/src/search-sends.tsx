@@ -198,7 +198,7 @@ function SearchSendsCommandContent() {
   const { pop } = useNavigation();
   const bitwarden = useBitwarden();
   const queueOperation = useOperationQueue();
-  const { sends, isFirstLoading, called, refresh: refreshSends, filterByType } = useListSends(bitwarden);
+  const { sends, isFirstLoading, called, error, refresh: refreshSends, filterByType } = useListSends(bitwarden);
 
   const pasteActionTitle = usePasteActionTitle();
   const selectedItemIdRef = useRef<string | undefined>(undefined);
@@ -362,15 +362,18 @@ function SearchSendsCommandContent() {
     return (
       <List searchBarPlaceholder={searchBarPlaceholder} searchBarAccessory={searchBarAccessory}>
         <List.EmptyView
-          title="There are no items to list."
-          icon="sends-empty-list.svg"
+          title={error ? "Failed to load Sends" : "There are no items to list."}
+          icon={error ? { source: Icon.Warning, tintColor: Color.Red } : "sends-empty-list.svg"}
           actions={
             <ActionPanel>
               {sendManagementActionSection}
               <DebuggingBugReportingActionSection />
             </ActionPanel>
           }
-          description={`Try syncing your vault with the ${syncAction.title} (${syncAction.shortcutLabel}) action.`}
+          description={
+            getDisplayableErrorMessage(error) ??
+            `Try syncing your vault with the ${syncAction.title} (${syncAction.shortcutLabel}) action.`
+          }
         />
       </List>
     );
