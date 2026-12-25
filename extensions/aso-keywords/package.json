@@ -16,7 +16,7 @@
       "subtitle": "App Store",
       "description": "Estimate how often people search the App Store for up to 20 keywords in one country.",
       "mode": "view",
-      "arguments": [{ "name": "keywords", "type": "text", "placeholder": "habit tracker, routine", "required": true }]
+      "arguments": [{ "name": "keywords", "type": "text", "placeholder": "Habit Tracker, Routine", "required": true }]
     },
     {
       "name": "app-rank",
@@ -25,8 +25,8 @@
       "description": "See which apps rank for a search term in one country and where your app stands.",
       "mode": "view",
       "arguments": [
-        { "name": "term", "type": "text", "placeholder": "search term", "required": true },
-        { "name": "app", "type": "text", "placeholder": "app name, ID or link", "required": false }
+        { "name": "term", "type": "text", "placeholder": "Search Term", "required": true },
+        { "name": "app", "type": "text", "placeholder": "App Name, ID or Link", "required": false }
       ]
     },
     {
