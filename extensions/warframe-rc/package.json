@@ -1,0 +1,113 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "warframe-rc",
+  "title": "Warframe",
+  "description": "Search Warframe items and warframe.market orders, check live fissures and world state, and look up unlock paths for quests and gated content.",
+  "icon": "icon.png",
+  "author": "sl0",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Data",
+    "Fun"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search-items",
+      "title": "Search Items",
+      "subtitle": "Warframe",
+      "description": "Search Warframes, weapons, mods, and other items from the Warframe database.",
+      "mode": "view"
+    },
+    {
+      "name": "search-market",
+      "title": "Search Market",
+      "subtitle": "Warframe",
+      "description": "Search tradable items on warframe.market, view top online orders, and open listings.",
+      "mode": "view"
+    },
+    {
+      "name": "fissures",
+      "title": "Fissures",
+      "subtitle": "Warframe",
+      "description": "Browse active Void Fissures, including Steel Path missions.",
+      "mode": "view"
+    },
+    {
+      "name": "world-state",
+      "title": "World State",
+      "subtitle": "Warframe",
+      "description": "View sortie, archon hunt, invasions, and open-world day/night cycles.",
+      "mode": "view"
+    },
+    {
+      "name": "unlock-path",
+      "title": "Unlock Path",
+      "subtitle": "Warframe",
+      "description": "Search quests, warframes, weapons, and gated content, then see the ordered unlock path of quests, mastery, and junctions. Experimental curated checklist — verify against the in-game Codex.",
+      "mode": "view",
+      "keywords": [
+        "experimental",
+        "quest",
+        "warframe",
+        "weapon",
+        "progression",
+        "checklist"
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "platform",
+      "type": "dropdown",
+      "required": false,
+      "title": "Platform",
+      "description": "Game platform used for live world-state endpoints and warframe.market orders.",
+      "default": "pc",
+      "data": [
+        {
+          "title": "PC",
+          "value": "pc"
+        },
+        {
+          "title": "PlayStation",
+          "value": "ps4"
+        },
+        {
+          "title": "Xbox",
+          "value": "xb1"
+        },
+        {
+          "title": "Nintendo Switch",
+          "value": "swi"
+        }
+      ]
+    }
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIf you wanted to publish it to the Raycast Store, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}
