@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "mybestsim",
+    title: "MyBestSim",
+    description:
+      'MyBestSim is an independent comparator of prepaid travel eSIM plans. It is not owned by any eSIM provider and does not sell eSIMs itself. It compares plans from more than 30 providers across 234 destinations, with prices refreshed daily, and knows more than 500 eSIM providers. Ask in plain words, like "10 GB for two weeks in Japan" or "the cheapest plan for Italy, Switzerland and France". The app can find and compare plans by data, trip length, unlimited data, budget, 5G or hotspot; plan a trip through several countries; give typical prices for a destination; show the full detail of a plan; and describe a provider with company facts, public ratings and reviews. MyBestSim also runs its own hands-on tests of providers (installation, network speed, support), and the app shares their results. Plans are chosen and ranked by what you ask for, with the same rules for every provider. Free for travelers, no account needed. MyBestSim is paid a commission by providers when someone buys through its site; this never changes the results. Each plan links to the MyBestSim page for the destination, and you buy on the provider’s own site. Prices are indicative. Official server run by MyBestSim. Hosted Streamable HTTP server at https://mcp.mybestsim.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no API key.',
+    icon: "https://mcp.mybestsim.com/icon.png",
+    homepage: "https://mybestsim.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.mybestsim.com/mcp"],
+    },
+    remoteUrl: "https://mcp.mybestsim.com/mcp",
+  },
+  {
     name: "finquest-us-stock",
     title: "FinQuest US Stock",
     description:
