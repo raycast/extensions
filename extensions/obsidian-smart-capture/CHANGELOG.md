@@ -1,5 +1,10 @@
 # Obsidian Smart Capture Changelog
 
+## [Choose a Destination and Capture Without Opening Obsidian] - {PR_MERGE_DATE}
+
+- Browse the selected vault for an existing Markdown note or destination folder.
+- Turn off Open Obsidian After Capture to save directly to a local Markdown file.
+
 ## [Fix Capturing to an Existing Note] - 2026-12-03
 
 - Captures to a note that already exists are now appended to it instead of only opening the note and discarding the captured text ([#24733](https://github.com/raycast/extensions/issues/24733))

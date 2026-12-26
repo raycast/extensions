@@ -179,7 +179,8 @@ async function loadObsidianJson(): Promise<Vault[]> {
   const obsidianJsonPath = fsPath.resolve(`${homedir()}/Library/Application Support/obsidian/obsidian.json`);
   try {
     const obsidianJson = JSON.parse(await readFile(obsidianJsonPath, "utf8")) as ObsidianJSON;
-    return Object.values(obsidianJson.vaults).map(({ path }) => ({
+    return Object.entries(obsidianJson.vaults).map(([id, { path }]) => ({
+      id,
       name: getVaultNameFromPath(path),
       key: path,
       path,
