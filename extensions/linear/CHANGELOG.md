@@ -1,6 +1,6 @@
 # Linear Changelog
 
-## [Keep Issue Template Text As Written] - {PR_MERGE_DATE}
+## [Keep Issue Template Text As Written] - 2026-12-26
 
 - Keep characters such as `*` and `#`, and code that contains backticks, as they are when a rich text issue template fills in the description.
 - Skip malformed parts of an issue template instead of failing to select it.
