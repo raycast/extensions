@@ -1,5 +1,12 @@
 # Nextcloud Changelog
 
+## [Faster File Search] - {PR_MERGE_DATE}
+
+- `Search Files` filters a cached list of your files in memory instead of asking the server on every keystroke. The list is refreshed each time you open the command
+- Accounts with more than 20,000 files in the search scope keep searching on the server
+- Show the total number of matches when there are more than 100
+- `ß` and `ss` find each other, and `_` is no longer a wildcard
+
 ## [Fix Open File URL format] - 2026-06-19
 
 - Use the correct Nextcloud URL format for opening files, fixing 403 errors
