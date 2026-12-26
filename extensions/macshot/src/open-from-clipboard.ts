@@ -1,4 +1,5 @@
 import { showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { randomUUID } from "node:crypto";
 import { mkdir, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -30,11 +31,7 @@ export default async function Command() {
       await closeAfterOpening(files.length - supported.length);
     }
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not open from clipboard",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Could not open from clipboard" });
   }
 }
 

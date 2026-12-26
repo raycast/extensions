@@ -9,10 +9,9 @@ import {
   Keyboard,
   showHUD,
   showInFinder,
-  showToast,
-  Toast,
 } from "@raycast/api";
-import { useCallback, useEffect, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useEffect, useState } from "react";
 import { isMacShotInstalled, openMacShot } from "./actions";
 import {
   assertCapturesExist,
@@ -36,34 +35,17 @@ const fullDateFormat = new Intl.DateTimeFormat("en-US", {
 const timeFormat = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
 
 export default function Command() {
-  const [captures, setCaptures] = useState<Capture[]>([]);
-  const [isInstalled, setIsInstalled] = useState(true);
-  const [error, setError] = useState<unknown>();
-  const [isLoading, setIsLoading] = useState(true);
+  const { data, error, isLoading, revalidate } = usePromise(loadHistory, [], {
+    // The empty view explains the error, so don't show a toast as well.
+    onError: () => {},
+  });
+  const { captures, isInstalled } = data ?? { captures: [], isInstalled: true };
   const [filter, setFilter] = useState("all");
   const [searchText, setSearchText] = useState("");
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
 
-  const reload = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const captures = await loadCaptures();
-      // Only matters without captures, and listing every application takes time.
-      setIsInstalled(captures.length > 0 || (await isMacShotInstalled()));
-      setCaptures(captures);
-      setError(undefined);
-    } catch (error) {
-      setCaptures([]);
-      setError(error);
-    }
-    setIsLoading(false);
-  }, []);
-
-  useEffect(() => {
-    reload();
-    // Raycast's Quick Look crashes on a deleted file, so don't keep showing captures macshot has removed.
-    return watchHistory(reload);
-  }, [reload]);
+  // Raycast's Quick Look crashes on a deleted file, so don't keep showing captures macshot has removed.
+  useEffect(() => watchHistory(revalidate), [revalidate]);
 
   // Filtered here rather than by Raycast, so Select All only selects what is shown.
   const visibleCaptures = captures.filter(
@@ -99,7 +81,7 @@ export default function Command() {
       }
     >
       {!isLoading && (
-        <EmptyView error={error} isInstalled={isInstalled} isFiltered={captures.length > 0} onReload={reload} />
+        <EmptyView error={error} isInstalled={isInstalled} isFiltered={captures.length > 0} onReload={revalidate} />
       )}
       {groupByDay(visibleCaptures).map(([day, dayCaptures]) => (
         <Grid.Section key={day} title={day}>
@@ -112,13 +94,19 @@ export default function Command() {
               onToggleSelection={() => toggleSelection(capture)}
               onSelectAll={() => setSelectedIds(new Set(visibleCaptures.map((capture) => capture.id)))}
               onClearSelection={() => setSelectedIds(new Set())}
-              onReload={reload}
+              onReload={revalidate}
             />
           ))}
         </Grid.Section>
       ))}
     </Grid>
   );
+}
+
+async function loadHistory() {
+  const captures = await loadCaptures();
+  // Only matters without captures, and listing every application takes time.
+  return { captures, isInstalled: captures.length > 0 || (await isMacShotInstalled()) };
 }
 
 interface CaptureItemProps {
@@ -146,11 +134,7 @@ function CaptureItem({
       assertCapturesExist(captures);
       await action();
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: failureTitle,
-        message: error instanceof Error ? error.message : String(error),
-      });
+      await showFailureToast(error, { title: failureTitle });
       onReload();
     }
   }

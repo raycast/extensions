@@ -1,7 +1,4 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-
-const execFileAsync = promisify(execFile);
+import { runAppleScript } from "@raycast/utils";
 
 // Raycast's Clipboard API can't read image data or write more than one file, so these go through
 // AppKit. Paths are passed as arguments, never interpolated, so any file name is safe.
@@ -45,20 +42,15 @@ function run() {
 
 /** Returns the files on the clipboard. If it holds a copied image instead, saves it to `imagePath` and returns that. */
 export async function readClipboardFiles(imagePath: string): Promise<string[]> {
-  return JSON.parse(await runScript(readScript, [imagePath])).files;
+  return JSON.parse(await runAppleScript(readScript, [imagePath], { language: "JavaScript" })).files;
 }
 
 export async function copyFilesToClipboard(paths: string[]) {
   for (const seconds of [0.3, 1.5]) {
-    await runScript(writeScript, [String(seconds), ...paths]);
-    if (Number(await runScript(countScript, [])) === paths.length) {
+    await runAppleScript(writeScript, [String(seconds), ...paths], { language: "JavaScript" });
+    if (Number(await runAppleScript(countScript, { language: "JavaScript" })) === paths.length) {
       return;
     }
   }
   throw new Error("Not every capture reached the clipboard. Try again.");
-}
-
-async function runScript(script: string, args: string[]): Promise<string> {
-  const { stdout } = await execFileAsync("/usr/bin/osascript", ["-l", "JavaScript", "-e", script, ...args]);
-  return stdout;
 }

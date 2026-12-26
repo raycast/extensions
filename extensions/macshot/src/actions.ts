@@ -1,4 +1,5 @@
-import { closeMainWindow, getApplications, open, PopToRootType, showHUD, showToast, Toast } from "@raycast/api";
+import { closeMainWindow, getApplications, open, PopToRootType, showHUD } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { offerToInstallMacShot } from "./install";
@@ -76,11 +77,7 @@ async function showMacShotError(title: string, error: unknown) {
     return;
   }
 
-  await showToast({
-    style: Toast.Style.Failure,
-    title,
-    message: error instanceof Error ? error.message : String(error),
-  });
+  await showFailureToast(error, { title });
 }
 
 async function ensureMacShotIsInstalled() {

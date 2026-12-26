@@ -12,7 +12,6 @@
 - Wait up to 10 seconds for macshot to launch
 - `Stop Recording` no longer launches macshot when it isn't running
 - Return to the app you were using after cancelling a capture or stopping a recording, unless macshot opens a window
-- Update to Raycast API 2
 - Write the extension name as "macshot", like the app does
 - Rename `Show History` to `Open History in macshot`
 - Improve command descriptions, and add subtitles and keywords so commands are easier to find

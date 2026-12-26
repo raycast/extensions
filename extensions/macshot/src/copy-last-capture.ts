@@ -1,4 +1,5 @@
 import { Clipboard, confirmAlert, Icon, open, showHUD, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { isMacShotInstalled } from "./actions";
 import { fullDiskAccessUrl, isPermissionError, loadCaptures } from "./history-store";
 import { offerToInstallMacShot } from "./install";
@@ -33,10 +34,6 @@ export default async function Command() {
       }
       return;
     }
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Could not copy last capture",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Could not copy last capture" });
   }
 }
