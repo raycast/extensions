@@ -1,6 +1,6 @@
 # QR Code & Barcode Scanner
 
-Read every QR code and barcode in an image on your Mac, then copy each decoded text or the full scan report. Select the image in Finder, or copy the image file, and run **Scan Image for Codes**.
+Scan the QR codes and barcodes in an image on your Mac, then copy each decoded text or the full scan report. Select the image in Finder, or copy the image file, and run **Scan Image for Codes**.
 
 The extension runs `qrscan`, the command line of the open-source [QR Code & Barcode Scanner](https://github.com/qrcode-ai-com/qrcode-barcode-scanner-rust) engine. The scan happens on your Mac: the image is sent nowhere, and the extension makes no network request.
 
