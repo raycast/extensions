@@ -1,5 +1,14 @@
-import { Icon, Keyboard, launchCommand, LaunchType, MenuBarExtra, open, openExtensionPreferences } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import {
+  Icon,
+  Keyboard,
+  launchCommand,
+  LaunchType,
+  MenuBarExtra,
+  open,
+  openExtensionPreferences,
+  showHUD,
+} from "@raycast/api";
+import { useCachedPromise } from "@raycast/utils";
 
 import { CrosslyError, webUrl } from "./lib/api";
 import { formatMoney, saleNet, totalsByCurrency } from "./lib/format";
@@ -11,9 +20,21 @@ const RECENT = 8;
 async function showRecentSales() {
   try {
     await launchCommand({ name: "recent-sales", type: LaunchType.UserInitiated });
-  } catch (error) {
-    await showFailureToast(error, { title: "Couldn't open Recent Sales" });
+  } catch {
+    // Menu bar commands run in a background session, where a toast is not shown: use a HUD.
+    await showHUD("Couldn't open Recent Sales");
   }
+}
+
+/** Menu bar items at the same level need distinct titles, or their actions do not run correctly. */
+function distinctTitles(names: string[]): string[] {
+  const seen = new Map<string, number>();
+  return names.map((name) => {
+    const short = name.length > 40 ? `${name.slice(0, 39)}…` : name;
+    const n = (seen.get(short) ?? 0) + 1;
+    seen.set(short, n);
+    return n === 1 ? short : `${short} (${n})`;
+  });
 }
 
 export default function TodaysSales() {
@@ -25,6 +46,10 @@ export default function TodaysSales() {
   });
 
   const sales = (data?.sales ?? []).filter((s) => !s.cancelledAt);
+  const latest = sales.slice(0, RECENT);
+  const latestTitles = distinctTitles(
+    latest.map((sale) => (sale.listingId && data?.titles[sale.listingId]) || "Untitled item"),
+  );
   const totals = totalsByCurrency(sales);
   const primary = totals[0];
   const authError = error instanceof CrosslyError && error.isAuth;
@@ -59,14 +84,13 @@ export default function TodaysSales() {
       </MenuBarExtra.Section>
       {sales.length > 0 ? (
         <MenuBarExtra.Section title="Latest Sales">
-          {sales.slice(0, RECENT).map((sale) => {
+          {latest.map((sale, i) => {
             const currency = sale.currency || "USD";
             const net = saleNet(sale);
-            const name = (sale.listingId && data?.titles[sale.listingId]) || "Untitled item";
             return (
               <MenuBarExtra.Item
                 key={sale.id}
-                title={name.length > 40 ? `${name.slice(0, 39)}…` : name}
+                title={latestTitles[i]}
                 subtitle={`${platformName(sale.platform)} · ${net >= 0 ? "+" : ""}${formatMoney(net, currency)}`}
                 onAction={() =>
                   open(sale.orderId ? `${webUrl()}/orders/${sale.orderId}` : `${webUrl()}/sales/${sale.id}`)

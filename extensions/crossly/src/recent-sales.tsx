@@ -24,8 +24,8 @@ function totalsLine(t: SaleTotals): string {
 export default function RecentSales() {
   const [range, setRange] = useState<SalesRange>("today");
   const platformName = usePlatformNames();
+  // No keepPreviousData: after a period switch the rows and totals must never be another period's.
   const { data, isLoading, error, revalidate } = useCachedPromise(loadSales, [range], {
-    keepPreviousData: true,
     onError: (e) => reportError(e, "Couldn't load sales"),
   });
   const sales = data?.sales ?? [];
@@ -58,7 +58,7 @@ export default function RecentSales() {
     >
       {error && sales.length === 0 ? (
         <ErrorEmptyView error={error} onRetry={revalidate} />
-      ) : (
+      ) : isLoading ? null : (
         <List.EmptyView
           icon={Icon.BankNote}
           title={`No Sales ${range === "today" ? "Today" : `in the ${rangeTitle}`}`}
