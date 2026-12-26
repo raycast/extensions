@@ -457,7 +457,11 @@ export function DriftView({ paths }: { paths: string[] }) {
   );
   const colors = { added: Color.Green, removed: Color.Red, changed: Color.Blue } as const;
   return (
-    <List isLoading={isLoading} navigationTitle={`${name(paths[0])} → ${name(paths[1])}`}>
+    <List
+      searchBarPlaceholder="Search differences…"
+      isLoading={isLoading}
+      navigationTitle={`${name(paths[0])} → ${name(paths[1])}`}
+    >
       <List.EmptyView
         icon={{ source: Icon.CheckCircle, tintColor: Color.Green }}
         title={error ? "Couldn't parse the files" : "Same configuration"}
@@ -497,7 +501,7 @@ export function InfraView({ path }: { path: string }) {
     { onError: () => undefined },
   );
   return (
-    <List isLoading={isLoading} navigationTitle={name(path)}>
+    <List searchBarPlaceholder="Search this file…" isLoading={isLoading} navigationTitle={name(path)}>
       <List.EmptyView
         title={error ? "Couldn't read it" : "Nothing recognized"}
         description={error?.message ?? "Dockerfiles, Compose files, Kubernetes manifests and Terraform are supported."}

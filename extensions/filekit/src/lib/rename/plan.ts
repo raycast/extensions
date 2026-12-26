@@ -139,7 +139,11 @@ export function newNameFor(
 ): string {
   const name = basename(item.path);
   const { base, ext } = item.isDirectory ? { base: name, ext: "" } : splitName(name);
-  let next = pattern ? base.replace(pattern, rules.replace) : base;
+  let next = base;
+  if (pattern) {
+    // Without regex the replacement is plain text; a function keeps "$$" and "$&" as typed.
+    next = rules.useRegex ? base.replace(pattern, rules.replace) : base.replace(pattern, () => rules.replace);
+  }
   const n = rules.start + index * rules.step;
   const date = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
   next = rules.template.replace(/\{(name|n|date|parent|ext|[a-z]+)\}/g, (whole, token: string) => {

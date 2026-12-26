@@ -441,7 +441,7 @@ export function PaletteView({ path }: { path: string }) {
   const { data, isLoading } = usePromise(() => imagePalette(path, 8));
   const css = (data ?? []).map((c, i) => `  --color-${i + 1}: ${c.hex};`).join("\n");
   return (
-    <List isLoading={isLoading} navigationTitle={`Colors · ${name(path)}`}>
+    <List searchBarPlaceholder="Search colors…" isLoading={isLoading} navigationTitle={`Colors · ${name(path)}`}>
       {(data ?? []).map((c) => (
         <List.Item
           key={c.hex}

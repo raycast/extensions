@@ -57,6 +57,7 @@ export default function Command() {
 
   return (
     <List
+      searchBarPlaceholder="Search favorite folders…"
       isLoading={isLoading}
       actions={
         <ActionPanel>

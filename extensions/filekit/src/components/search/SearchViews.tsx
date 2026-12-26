@@ -433,6 +433,7 @@ export function SimilarView({
   };
   return (
     <List
+      searchBarPlaceholder="Search similar files…"
       isLoading={isLoading}
       navigationTitle={`${SIMILAR_LABELS[mode]} in ${basename(root)}`}
       searchBarAccessory={

@@ -60,6 +60,7 @@ export function OrganizeRulesList() {
 
   return (
     <List
+      searchBarPlaceholder="Search organize rules…"
       navigationTitle="Organize Rules"
       isLoading={isLoading}
       actions={

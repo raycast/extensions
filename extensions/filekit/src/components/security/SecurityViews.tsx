@@ -133,7 +133,7 @@ export function PrivacyReportView({ paths, prefs }: { paths: string[]; prefs: Pr
     .map((r) => `${name(r.path)}\n${r.findings.map((f) => `  ${f.label}: ${f.value}`).join("\n")}`)
     .join("\n\n");
   return (
-    <List isLoading={isLoading} navigationTitle="Privacy Report">
+    <List searchBarPlaceholder="Search findings…" isLoading={isLoading} navigationTitle="Privacy Report">
       <List.EmptyView
         icon={{ source: Icon.CheckCircle, tintColor: Color.Green }}
         title="Nothing personal found"
@@ -368,7 +368,7 @@ export function PermissionsView({ paths, prefs }: { paths: string[]; prefs: Pref
     }
   }
   return (
-    <List isLoading={isLoading} navigationTitle="Permissions">
+    <List searchBarPlaceholder="Search permissions…" isLoading={isLoading} navigationTitle="Permissions">
       {(data ?? []).map((i) => (
         <List.Item
           key={i.path}

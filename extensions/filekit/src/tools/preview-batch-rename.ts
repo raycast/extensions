@@ -11,10 +11,11 @@ type Input = {
   only?: string;
   /** Text to find in names (replaced by "replace"). */
   find?: string;
+  /** Text to put in place of "find", used exactly as written. Leave empty to remove the found text. */
   replace?: string;
   /** New name pattern. Tokens: {name} {n} {date} {parent} {taken} {camera} {artist} {album} {title}. */
   template?: string;
-  /** keep, lower, upper, title, kebab, snake or camel. */
+  /** keep, lower, upper, title, sentence, kebab, snake or camel. */
   caseMode?: string;
 };
 

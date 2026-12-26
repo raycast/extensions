@@ -519,7 +519,12 @@ export function WorkflowEditor({ id, onChange }: { id: string; onChange?: () => 
   );
 
   return (
-    <List isLoading={isLoading} navigationTitle={workflow.name} actions={<ActionPanel>{common}</ActionPanel>}>
+    <List
+      searchBarPlaceholder="Search steps…"
+      isLoading={isLoading}
+      navigationTitle={workflow.name}
+      actions={<ActionPanel>{common}</ActionPanel>}
+    >
       <List.EmptyView
         icon={Icon.List}
         title="No steps yet"

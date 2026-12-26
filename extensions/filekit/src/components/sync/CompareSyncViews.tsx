@@ -553,7 +553,7 @@ export function CompareSyncHome({ prefs, source, dest }: { prefs: Preferences; s
     }
   };
   return (
-    <List isLoading={isLoading}>
+    <List searchBarPlaceholder="Search saved profiles…" isLoading={isLoading}>
       <List.Section title="New">
         <List.Item
           title="Compare Two Folders…"

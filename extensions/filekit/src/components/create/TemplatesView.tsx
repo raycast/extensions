@@ -26,7 +26,7 @@ export function TemplatesView() {
   );
 
   return (
-    <List isLoading={isLoading} isShowingDetail>
+    <List searchBarPlaceholder="Search file templates…" isLoading={isLoading} isShowingDetail>
       <List.EmptyView
         icon={Icon.Document}
         title="No templates of your own yet"

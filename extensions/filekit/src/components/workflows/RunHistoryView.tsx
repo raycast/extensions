@@ -18,7 +18,12 @@ export function RunHistoryView({ prefs, workflowId }: { prefs: Preferences; work
   const { data, isLoading } = usePromise(() => createRunStore(raycastStorage).read());
   const runs = (data ?? []).filter((r) => !workflowId || r.workflowId === workflowId);
   return (
-    <List isLoading={isLoading} isShowingDetail={runs.length > 0} navigationTitle="Workflow Runs">
+    <List
+      searchBarPlaceholder="Search workflow runs…"
+      isLoading={isLoading}
+      isShowingDetail={runs.length > 0}
+      navigationTitle="Workflow Runs"
+    >
       <List.EmptyView icon={{ source: "run-workflow.png" }} title="No runs yet" />
       {runs.map((r) => (
         <List.Item

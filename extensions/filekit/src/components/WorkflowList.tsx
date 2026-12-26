@@ -36,7 +36,7 @@ function deeplink(w: Workflow): string {
 function PresetList({ onAdd }: { onAdd: (w: Workflow) => Promise<void> }) {
   const presets = workflowPresets();
   return (
-    <List navigationTitle="Workflow Templates" isShowingDetail>
+    <List searchBarPlaceholder="Search workflow templates…" navigationTitle="Workflow Templates" isShowingDetail>
       {presets.map(({ workflow, description }) => (
         <List.Item
           key={workflow.name}
@@ -139,7 +139,7 @@ export function WorkflowList({ prefs, paths, manage }: { prefs: Preferences; pat
   );
 
   return (
-    <List isLoading={isLoading} isShowingDetail={workflows.length > 0}>
+    <List searchBarPlaceholder="Search workflows…" isLoading={isLoading} isShowingDetail={workflows.length > 0}>
       <List.EmptyView
         icon={{ source: "manage-workflows.png" }}
         title="No workflows yet"

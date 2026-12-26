@@ -755,7 +755,7 @@ export function ImagesToPdfForm({ paths, prefs }: { paths: string[]; prefs: Pref
 export function FormFieldsView({ path, passwords }: { path: string; passwords: Passwords }) {
   const { data, isLoading } = usePromise(() => pdfFormFields(path, { passwords }));
   return (
-    <List isLoading={isLoading} navigationTitle="Form Fields">
+    <List searchBarPlaceholder="Search form fields…" isLoading={isLoading} navigationTitle="Form Fields">
       <List.EmptyView
         icon={Icon.TextInput}
         title="No form fields"

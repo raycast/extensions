@@ -45,7 +45,7 @@
       "arguments": [
         {
           "name": "name",
-          "placeholder": "Name (optional)",
+          "placeholder": "Name (Optional)",
           "type": "text",
           "required": false
         }
@@ -917,7 +917,7 @@
       "type": "password",
       "required": false,
       "title": "OpenAI-Compatible API Key",
-      "description": "Raycast keeps it in your Keychain. Leave it empty for local servers that need no key.",
+      "description": "Raycast keeps it in its local encrypted database. Leave it empty for local servers that need no key.",
       "placeholder": "sk-…"
     }
   ],
@@ -986,7 +986,7 @@
     }
   ],
   "ai": {
-    "instructions": "FileKit works on the user's files. Prefer the read-only tools to look before suggesting changes. Never claim files were changed unless run-workflow returned a result. Paths may use ~ for the home folder. To organize or rename files, show a preview, then suggest a FileKit workflow with an Organize or Rename step (such as the Clean Downloads or Batch Rename templates) and run it with run-workflow. For syncing folders or PDFs, suggest the matching FileKit command.",
+    "instructions": "FileKit works on the user's files. Prefer the read-only tools to look before suggesting changes. Never claim files were changed unless run-workflow returned a result. Paths may use ~ for the home folder. To organize or rename files, show a preview, then suggest a FileKit workflow with an Organize or Rename step (such as the Clean Downloads or Batch Rename templates) and run it with run-workflow. To sync folders, suggest a workflow with a Sync step (such as the Back Up Folders template). For PDFs, suggest PDF Toolkit.",
     "evals": [
       {
         "input": "@filekit what's taking up space in ~/Downloads?",

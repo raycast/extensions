@@ -48,7 +48,7 @@ export function ManifestView({ paths, prefs }: { paths: string[]; prefs: Prefere
 
   if (!manifest) {
     return (
-      <List>
+      <List searchBarPlaceholder="Search checksums…">
         <List.Item
           title="Create SHA256SUMS"
           subtitle={`For ${paths.length === 1 ? basename(paths[0]) : `${paths.length} items`}${count ? ` · ${count} hashed` : ""}`}

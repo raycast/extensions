@@ -228,7 +228,7 @@ export default function Command() {
   );
 
   return (
-    <List isLoading={isLoading}>
+    <List searchBarPlaceholder="Search checks…" isLoading={isLoading}>
       {groups.map((group) => (
         <List.Section
           key={group}
