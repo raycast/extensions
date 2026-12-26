@@ -34,7 +34,23 @@ export async function searchProjects(provider: Provider, query: string, instance
     for (const project of JSON.parse(await runCli([...args, "--", query], 30_000, undefined, signal)) as Project[])
       found.set(project.id, project);
   }
-  return [...found.values()];
+  return bestFirst([...found.values()], query);
+}
+
+const plain = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/['’]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+export function bestFirst<T extends Pick<Project, "name" | "slug" | "downloads">>(projects: T[], query: string) {
+  const wanted = plain(query);
+  const match = ({ name, slug }: T) => {
+    if ([name, slug].some((text) => plain(text) === wanted)) return 2;
+    return wanted.split(" ").every((word) => plain(name).includes(word)) ? 1 : 0;
+  };
+  return projects.sort((a, b) => match(b) - match(a) || b.downloads - a.downloads);
 }
 
 const isOrnithe = ({ mc_loader }: Instance) => LOADERS[mc_loader] === "Ornithe";
