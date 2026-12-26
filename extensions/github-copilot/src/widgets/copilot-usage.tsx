@@ -1,17 +1,10 @@
 import { Action, ActionPanel, Color, getPreferenceValues, Icon, Widget } from "@raycast/api";
-import { showFailureToast, usePromise } from "@raycast/utils";
-import { client, provider } from "../lib/oauth";
-import { CopilotUsage, fetchCopilotUsage } from "../services/copilot";
+import { showFailureToast, withAccessToken } from "@raycast/utils";
+import { provider } from "../lib/oauth";
+import { CopilotUsage } from "../services/copilot";
+import { useCopilotUsage } from "../hooks/useCopilotUsage";
 
 type Quota = CopilotUsage["chatMessages"];
-
-async function fetchWidgetUsage(): Promise<CopilotUsage | null> {
-  const tokens = await client.getTokens();
-  if (!tokens) {
-    return null;
-  }
-  return fetchCopilotUsage(tokens.accessToken);
-}
 
 function getUsageColor(percentageUsed: number): Color {
   if (percentageUsed >= 90) {
@@ -27,6 +20,7 @@ function formatResetDate(resetAt: string): string {
   return new Date(resetAt).toLocaleString("en-US", {
     month: "short",
     day: "numeric",
+    year: "numeric",
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
@@ -35,7 +29,7 @@ function formatResetDate(resetAt: string): string {
 
 function UsageGaugeItem(props: { id: string; title: string; icon: string; quota: Quota; resetAt: string }) {
   const { id, title, icon, quota, resetAt } = props;
-  const subtitle = `Resets ${formatResetDate(resetAt)}`;
+  const subtitle = resetAt ? `Resets ${formatResetDate(resetAt)}` : undefined;
   const gaugeIcon = { source: icon, tintColor: Color.PrimaryText };
 
   if (quota.limit === null) {
@@ -65,9 +59,9 @@ function UsageGaugeItem(props: { id: string; title: string; icon: string; quota:
   );
 }
 
-export default function CopilotUsageWidget() {
+function CopilotUsageWidget() {
   const preferences = getPreferenceValues<Preferences.Widgets.CopilotUsage>();
-  const { data: usage, isLoading, error, revalidate } = usePromise(fetchWidgetUsage);
+  const { usage, isLoading, error, revalidate } = useCopilotUsage();
 
   async function connectGitHub() {
     try {
@@ -85,7 +79,7 @@ export default function CopilotUsageWidget() {
       isLoading={isLoading}
       actions={
         <ActionPanel>
-          {usage === null ? <Action title="Connect GitHub" icon={Icon.Link} onAction={connectGitHub} /> : null}
+          {error || !usage ? <Action title="Connect GitHub" icon={Icon.Link} onAction={connectGitHub} /> : null}
           <Action.OpenInBrowser url="https://github.com/settings/billing/budgets" title="Manage Paid AI Credits" />
           <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={revalidate} />
         </ActionPanel>
@@ -93,7 +87,7 @@ export default function CopilotUsageWidget() {
     >
       {error ? (
         <Widget.EmptyState title="Could not load data" subtitle={error.message} />
-      ) : usage === null ? (
+      ) : !usage ? (
         <Widget.EmptyState title="Connect GitHub to load Copilot usage" />
       ) : usage && !hasEnabledPane ? (
         <Widget.EmptyState title="No usage panes enabled" subtitle="Choose panes in Widget Settings" />
@@ -131,3 +125,5 @@ export default function CopilotUsageWidget() {
     </Widget.Gauges>
   );
 }
+
+export default withAccessToken(provider)(CopilotUsageWidget);
