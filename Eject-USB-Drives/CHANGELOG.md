@@ -1,30 +1,47 @@
 # Eject USB Drives Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## Eject USB Drives 1.1.0 - Migrate USB Device Ejection Implementation and Organize Development Tools
 
-- Released version 1.0.0 of the Eject USB Drives extension.
+### refactor: Migrate device ejection logic to Rust
 
-### Features
+- Removed the PowerShell and C# helper programs.
+- Added a Rust module invoked by the Raycast command.
+- Updated result parsing to support Rust return values.
 
-- Safely eject USB storage devices and SD cards from Raycast.
-- Support USB flash drives, external hard drives, external SSDs, and SD cards.
-- Detect devices and request ejection through PowerShell and C# calls to the Windows API.
-- Skip system disks, boot disks, shared devices, and devices whose safety cannot be confirmed.
-- Show ejection results and failure reasons in the HUD.
+### refactor: Organize verification and release scripts
 
-### Tests
+- Moved the device inventory, Windows verification, test report and release scripts to the shared tools directory.
+- Removed legacy scripts and helper resources from the extension directory.
+- Removed unused package scripts.
 
-- Added device detection and ejection verification scripts.
-- Added support for collecting device inventories, running ejection tests, and generating test reports.
-- Recorded hardware acceptance results and scenarios that still require validation.
+### docs: Update the English and Chinese READMEs
 
-### Documentation
+- Updated descriptions of helper programs, error messages and environment requirements.
+- Removed the old hardware validation status descriptions.
 
-- Added English and Simplified Chinese README files.
-- Documented usage, supported devices, safety restrictions, and validation status.
-- Added language-switching links and matching Hero images.
+### chore: Update the TypeScript configuration
 
-### Chore
+- Added `raycast-env.d.ts` to the TypeScript compilation scope.
 
-- Configured the extension development environment.
-- Added Raycast, TypeScript, ESLint, and build configuration.
+## Eject USB Drives 1.0.0 - Initialize the Raycast Extensions Repository and Add the Eject USB Drives Extension
+
+### feat: Safely Eject USB Storage Devices and SD Cards from Raycast
+
+- Supports USB flash drives, external hard drives, external SSDs, and SD cards.
+- Uses PowerShell and C# to call the Windows API to detect devices and eject them.
+- Skips system disks, boot disks, shared devices, and devices whose safety cannot be confirmed.
+- Shows ejection results and failure reasons in the HUD.
+
+### test: Add Device Detection and Ejection Verification Scripts
+
+- Supports collecting device inventories, running ejection tests, and generating test reports.
+- Records hardware acceptance results and scenarios that still require validation.
+
+### docs: Add English and Chinese READMEs
+
+- Describes usage, supported devices, safety restrictions, and validation status.
+- Adds language-switching links and matching Hero images.
+
+### chore: Configure the Extension Development Environment
+
+- Adds Raycast, TypeScript, ESLint, and build configuration.

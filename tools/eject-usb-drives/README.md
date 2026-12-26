@@ -4,17 +4,17 @@ Run **Eject All USB Drives and SD Cards** in Raycast to immediately request safe
 
 ## Build and verify
 
-Use npm with support for `allowScripts` and `strict-allow-scripts` (tested with npm 11.21.3). Only `esbuild` is approved to run an install script. To use PowerShell 7 for npm scripts, set `$env:npm_config_script_shell = 'pwsh'` in the current session. The Windows helper uses Windows PowerShell 5.1, CIM and Windows APIs.
+Use npm with support for `allowScripts` and `strict-allow-scripts` (tested with npm 11.21.3). Only `esbuild` is approved to run an install script. To use PowerShell 7 for npm scripts, set `$env:npm_config_script_shell = 'pwsh'` in the current session. The Rust helper uses Windows PowerShell 5.1 for CIM inventory and Windows APIs for device operations.
 
 Run `npm ci` from the extension root to install the locked dependencies.
 
 - `npm run dev` registers the development command and displays reports.
 - `npm run build -- -o dist/index.js` writes the build to the `dist/index.js` directory. `npm exec -- ray bundle -o dist/eject-usb-drives.rayext` builds and packages the extension locally.
-- `npm run inventory:windows` saves the current disks, decisions, keyboard, hub, reader and AV adapter status and recent events under `.verification/<timestamp>/inventory.json`. This is the read-only command. The event window defaults to the preceding two minutes. Use `pwsh -File scripts/inventory.ps1 -Since <start> -Until <end>` for a specific window. Hardware state is sampled at capture time. The JSON includes local device identifiers.
-- `npm run test:windows` simulates disk snapshots, system calls and observations. It checks the exact request targets and order. `npm run test:report` mocks the Raycast and child process boundaries. Run `npm run lint` and `npm run typecheck` as well.
-- Keep the development console open during acceptance. The command logs the target ID, time, native return code, veto when applicable and observed completion. Directly running `assets/eject.ps1` executes the live batch.
+- `pwsh -NoProfile -File ..\tools\eject-usb-drives\inventory.ps1` saves the current disks, decisions, keyboard, hub, reader and AV adapter status and recent events under `.verification/<timestamp>/inventory.json`. This is the read-only command. The event window defaults to the preceding two minutes. Use `-Since <start> -Until <end>` for a specific window. Hardware state is sampled at capture time. The JSON includes local device identifiers.
+- `pwsh -NoProfile -File ..\tools\eject-usb-drives\test-windows.ps1` simulates disk snapshots, system calls and observations. It checks the exact request targets and order. Run `npm exec -- tsc --noEmit false --rootDir src --outDir .verification/compiled` followed by `node ..\tools\eject-usb-drives\test-report.cjs` to check the compiled report with mock Raycast and process APIs. Run `npm run lint` and `npm run typecheck` as well.
+- Keep the development console open during acceptance. The command logs the target ID, time, native return code, veto when applicable and observed completion.
 
-Run `npm run publish` from a clean working tree to open or update the Raycast Store pull request. The script runs the official CLI in a temporary copy of the extension's tracked files, keeping local device reports in `.verification/` out of the submission.
+Run `pwsh -NoProfile -File ..\tools\eject-usb-drives\publish.ps1` from a clean working tree to open or update the Raycast Store pull request. The script runs the official CLI in a temporary copy of the extension's tracked files, keeping local device reports in `.verification/` out of the submission.
 
 ## Technical choices
 
@@ -30,8 +30,8 @@ Run `npm run publish` from a clean working tree to open or update the Raycast St
 
 - **Physical USB drive, development helper.** The authorized HIKSEMI changed letters from E to D. Its serial and PnP ID matched. At 03:13:00.639 the batch requested its USB storage parent once. Partition/Diagnostic event 1006, record 111 at 03:13:00.681 matched disk 1, serial, parent and capacity zero. Only the internal boot/system NVMe remained at 03:13:27. During diagnosis I made a redundant direct request against that same stopped target around 03:24:27. It returned zero with no additional removal. The final planner was replayed offline using the disk capture and a separate successful node inspection. The live removal preceded the final helper changes.
 - **Peripheral evidence.** HIKSEMI and the AV adapter occupied different ports on the same hub. Four keyboard nodes were elsewhere. Five channels covering 03:12:50–03:25:15 yielded only the partition event. Later PnP checks showed started devices, arrival times before the test and empty removal timestamps. Continuous display and input were unmeasured. A brief interruption remains possible.
-- **Real Raycast command, empty inventory.** Raycast 2.18.1 logged one `openCommand` event for the extension at 04:25:45. Windows PowerShell event 400 record 5605 identified the installed helper. The console reported `no-target` with zero results. The host exited with code 0 at 04:25:46. Before and after captures contained only disk 0. The HUD text was checked in the mock.
-- **Simulations.** All 14 Windows scenarios passed. A mixed report passed through the built entry with mock Raycast and process APIs in one invocation and reported one successful ejection, one skipped device and one failure. Physical multi-device execution and card removal remain pending.
+- **Real Raycast command, empty inventory.** Raycast 2.18.1 logged one `openCommand` event for the extension at 04:25:45. Windows PowerShell event 400 record 5605 identified the installed Rust helper. The console reported `no-target` with zero results. The host exited with code 0 at 04:25:46. Before and after captures contained only disk 0. The HUD text was checked in the mock.
+- **Simulations.** All 16 Windows scenarios passed. A mixed report passed through the built entry with mock Raycast and process APIs in one invocation and reported one successful ejection, one skipped device and one failure. Physical multi-device execution and card removal remain pending.
 
 ## Reproduce the outstanding hardware checks
 

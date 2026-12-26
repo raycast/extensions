@@ -23,7 +23,7 @@ The command processes all eligible targets in one run. If Windows blocks one req
 | `failed`      | The HUD shows why ejection failed or suggests closing apps that use the drive before retrying.                 |
 | `unconfirmed` | The request was accepted, but removal could not be confirmed. Check the drive in Windows before unplugging it. |
 
-The HUD can show counts together, such as `2 ejected, 1 skipped`. With no eligible targets, it shows `No USB drives or SD cards to eject`. If the helper cannot check connected drives, it shows `Could not check connected drives`.
+The HUD can show counts together, such as `2 ejected, 1 skipped`. With no eligible targets, it shows `No USB drives or SD cards to eject`. If the extension cannot check connected drives, it shows `Could not check connected drives`.
 
 ## Supported devices and safety
 
@@ -31,15 +31,11 @@ The extension handles supported USB flash drives, external USB hard drives and U
 
 The extension skips boot and system storage, shared or composite device nodes, ambiguous removable media, and devices whose removability or connections cannot be verified. It also skips a target if its identity or volume layout changes before the request. Windows may block ejection while a device is in use.
 
-## Verification status
-
-All 16 simulated Windows scenarios pass. One HIKSEMI USB drive was physically removed using an earlier development helper, and a real Raycast run with no eligible targets issued zero ejection requests. Hardware validation remains incomplete for dual-volume USB SSDs, live multi-device batches, a real veto followed by continued processing, SD-card removal, and keyboard or display continuity on a shared dock.
-
 ## Requirements
 
 - Windows
 - Raycast
-- Windows PowerShell 5.1, used by the bundled helper
+- Windows PowerShell 5.1, used for Windows storage inventory
 
 ## License
 

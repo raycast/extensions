@@ -23,7 +23,7 @@
 | `failed` | HUD 会显示弹出失败的原因，或提示你关闭正在使用该驱动器的应用后重试。 |
 | `unconfirmed` | 请求已被接受，但无法确认磁盘是否移除。拔盘前先在 Windows 里检查这个驱动器。 |
 
-HUD 可以把计数合在一起显示，比如 `2 ejected, 1 skipped`。没有符合条件的目标时显示 `No USB drives or SD cards to eject`。helper 读不到已连接的驱动器时显示 `Could not check connected drives`。
+HUD 可以把计数合在一起显示，比如 `2 ejected, 1 skipped`。没有符合条件的目标时显示 `No USB drives or SD cards to eject`。扩展读不到已连接的驱动器时显示 `Could not check connected drives`。
 
 ## 支持的设备与安全性
 
@@ -31,15 +31,11 @@ Windows 把设备识别为外部可移动存储时，扩展可以处理 USB 闪�
 
 以下情况会被跳过：启动和系统存储、共享或复合设备节点、无法明确判断的可移动介质，以及可移动性或连接关系无法验证的设备。目标的身份或卷布局在请求前变了，也会跳过。设备正在使用时，Windows 可能拒绝弹出。
 
-## 验证状态
-
-16 个模拟 Windows 场景全部通过。曾用早期开发 helper 实际移除过一个 HIKSEMI USB 驱动器；一次没有符合条件目标的真实 Raycast 运行中，发出的弹出请求为零。下面这些还没做硬件验证：双卷 USB SSD、实时多设备批处理、真实 veto 后继续处理、SD 卡移除，以及共享扩展坞上键盘或显示器是否持续可用。
-
 ## 环境要求
 
 - Windows
 - Raycast
-- Windows PowerShell 5.1（捆绑的 helper 会用到）
+- Windows PowerShell 5.1（用于查询 Windows 存储清单）
 
 ## 许可证
 

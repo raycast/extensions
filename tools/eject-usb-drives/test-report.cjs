@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const Module = require("node:module");
-const { promisify } = require("node:util");
+const path = require("node:path");
 
 const removed = {
   outcome: "request-accepted",
@@ -38,22 +38,11 @@ const report = {
 async function main() {
   const messages = [];
   const logs = [];
-  let stdout;
+  let raw;
   const api = {
-    environment: { assetsPath: "mock assets" },
     showHUD: async (title) => {
       messages.push(title);
     },
-  };
-  const execFile = () => {
-    throw new Error("Expected async execution");
-  };
-  execFile[promisify.custom] = async (file, args, options) => {
-    assert.equal(file, "powershell.exe");
-    assert.equal(args.at(-1), "mock assets\\eject.ps1");
-    assert.equal(options.windowsHide, true);
-    assert.equal(options.encoding, "utf8");
-    return { stdout };
   };
   const load = Module._load;
   const log = console.log;
@@ -61,16 +50,19 @@ async function main() {
   try {
     Module._load = function (request, parent, isMain) {
       if (request === "@raycast/api") return api;
-      if (request === "node:child_process") return { execFile };
+      if (request === "rust:../rust") return { eject: async () => raw };
       return load.call(this, request, parent, isMain);
     };
     Object.defineProperty(process, "platform", { value: "win32" });
     console.log = (line) => logs.push(JSON.parse(line));
-    const command = require("../.verification/compiled/index.js").default;
+    const command = require(path.join(
+      __dirname,
+      "../../Eject-USB-Drives/.verification/compiled/index.js",
+    )).default;
     async function check(input, expected) {
       logs.length = 0;
       messages.length = 0;
-      stdout = typeof input === "string" ? input : JSON.stringify(input);
+      raw = typeof input === "string" ? input : JSON.stringify(input);
       await command();
       assert.deepEqual(messages, [expected]);
     }

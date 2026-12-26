@@ -1,6 +1,5 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import { environment, showHUD } from "@raycast/api";
+import { showHUD } from "@raycast/api";
+import { eject } from "rust:../rust";
 
 type EjectResult = {
   outcome: "request-accepted" | "skipped" | "failed";
@@ -60,8 +59,9 @@ function parseResult(value: unknown): EjectResult {
   };
 }
 
-function parseReport(raw: string) {
-  const { schemaVersion, status, error, results } = JSON.parse(raw) as Record<
+function parseReport(raw: unknown) {
+  const value = typeof raw === "string" ? JSON.parse(raw) : raw;
+  const { schemaVersion, status, error, results } = value as Record<
     string,
     unknown
   >;
@@ -117,20 +117,7 @@ export default async function main(): Promise<void> {
     return showHUD("This command requires Windows");
   let report;
   try {
-    const { stdout } = await promisify(execFile)(
-      "powershell.exe",
-      [
-        "-NoLogo",
-        "-NoProfile",
-        "-NonInteractive",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        `${environment.assetsPath}\\eject.ps1`,
-      ],
-      { windowsHide: true, encoding: "utf8" },
-    );
-    report = parseReport(stdout);
+    report = parseReport(await eject());
   } catch {
     return showHUD("Could not verify ejection results");
   }
