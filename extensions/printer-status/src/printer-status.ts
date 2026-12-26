@@ -9,8 +9,15 @@ const STATUSES: Record<string, { label: string; icon: Icon; tintColor: Color }> 
   other: { label: "Standby or Unavailable", icon: Icon.Moon, tintColor: Color.SecondaryText },
 };
 
+// Alerts that stop the printer, whatever general status it reports. Low supplies don't.
+const BLOCKING_ALERTS = ["Out of paper", "Out of toner", "Door open", "Paper jam", "Offline"];
+
 export const getPrinterStatus = ({ printerGeneralStatus, alerts }: PrinterStats) => {
-  if (printerGeneralStatus === "other" && alerts.length > 0) {
+  // A service request only stops the printer when it also leaves its idle or printing status.
+  const isBlocked = alerts.some(
+    (alert) => BLOCKING_ALERTS.includes(alert) || (alert === "Service requested" && printerGeneralStatus === "other"),
+  );
+  if (isBlocked) {
     return { label: "Needs Attention", icon: Icon.Warning, tintColor: Color.Red };
   }
   return (

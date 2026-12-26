@@ -6,6 +6,7 @@ import {
   environment,
   getPreferenceValues,
   Icon,
+  Keyboard,
   openExtensionPreferences,
 } from "@raycast/api";
 import { escapeMarkdown } from "./markdown";
@@ -107,7 +108,7 @@ export default function Command() {
           <Action
             title="Refresh"
             icon={Icon.RotateClockwise}
-            shortcut={{ modifiers: ["cmd"], key: "r" }}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
             onAction={revalidate}
           />
           <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
