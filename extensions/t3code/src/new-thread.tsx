@@ -12,7 +12,7 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import {
   desktopLink,
@@ -77,52 +77,52 @@ export function NewThreadForm({
   const { pop, push } = useNavigation();
   const settings = getPreferenceValues<Preferences>();
   const { projectFolders } = settings;
-  const [projects, setProjects] = useState<Project[]>([]);
   const [project, setProject] = useState("");
   const [promptError, setPromptError] = useState<string>();
-  const [setupError, setSetupError] = useState<string>();
-  const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
   const [created, setCreated] = useState<CreatedThread>();
   const inFlight = useRef(false);
   const pushedSetupError = useRef<string | undefined>(undefined);
   const pushedCreatedThreadId = useRef<string | undefined>(undefined);
 
-  useEffect(() => {
-    async function initialize() {
-      try {
-        const available = await discoverProjects({ projectFolders });
-        if (!available.length)
-          throw new Error(
-            "Add a T3 Code project folder in extension preferences.",
-          );
-        setProjects(available);
-        if (initialProjectPath) {
-          const match = available.find(
-            (entry) => entry.path === initialProjectPath,
-          );
-          if (!match) {
-            setSetupError(
-              "The project folder for this thread could not be found. It may have been moved or deleted.",
-            );
-          } else {
-            setProject(match.path);
-          }
-          return;
-        }
-        const last = await LocalStorage.getItem<string>(lastProjectKey);
-        setProject(
-          available.find((entry) => entry.path === last)?.path ??
-            available[0].path,
+  const {
+    data: discovery,
+    error: discoveryError,
+    isLoading: loading,
+  } = usePromise(
+    async (initialPath, projectFolders) => {
+      const available = await discoverProjects({ projectFolders });
+      if (!available.length)
+        throw new Error(
+          "Add a T3 Code project folder in extension preferences.",
         );
-      } catch (error) {
-        setSetupError(String(error).replace(/^Error: /, ""));
-      } finally {
-        setLoading(false);
+      if (initialPath) {
+        const match = available.find((entry) => entry.path === initialPath);
+        if (!match)
+          throw new Error(
+            "The project folder for this thread could not be found. It may have been moved or deleted.",
+          );
+        return { projects: available, selected: match.path };
       }
-    }
-    void initialize();
-  }, [initialProjectPath, projectFolders]);
+      const last = await LocalStorage.getItem<string>(lastProjectKey);
+      return {
+        projects: available,
+        selected:
+          available.find((entry) => entry.path === last)?.path ??
+          available[0].path,
+      };
+    },
+    [initialProjectPath, projectFolders],
+    { onError: () => undefined },
+  );
+  const projects: Project[] = discovery?.projects ?? [];
+  const setupError = discoveryError
+    ? String(discoveryError).replace(/^Error: /, "")
+    : undefined;
+
+  useEffect(() => {
+    if (discovery) setProject((current) => current || discovery.selected);
+  }, [discovery]);
 
   useEffect(() => {
     if (!setupError || pushedSetupError.current === setupError) return;
