@@ -1,5 +1,11 @@
 # KeePassXC Extension Changelog
 
+## [2.0.1] - 2026-12-23
+
+### Changed
+
+- Clearer and more consistent README.
+
 ## [2.0.0] - 2026-12-22
 
 ### Added

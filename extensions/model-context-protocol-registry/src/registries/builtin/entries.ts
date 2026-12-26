@@ -21,6 +21,32 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.contentstudio.io/mcp",
   },
   {
+    name: "finquest-us-stock",
+    title: "FinQuest US Stock",
+    description:
+      "Look up US stocks and ETFs: financial statements, segment revenue and filing links from SEC EDGAR, valuation, dividends, daily closing prices and ETF holdings. Read-only, no account or API key. Results are in Korean. Official server run by FinQuest. Hosted Streamable HTTP server at https://mcp.finquest.space/public/us/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://mcp.finquest.space/icon.png",
+    homepage: "https://github.com/finquest-kr/us-stock-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.finquest.space/public/us/mcp"],
+    },
+    remoteUrl: "https://mcp.finquest.space/public/us/mcp",
+  },
+  {
+    name: "finquest-korea-stock",
+    title: "FinQuest Korea Stock",
+    description:
+      "Look up companies listed on KOSPI and KOSDAQ: financial statements and disclosures from DART, the reasons companies give for earnings changes, daily closing prices and corporate bonds. Read-only, no account or API key. Results are in Korean. Official server run by FinQuest. Hosted Streamable HTTP server at https://mcp.finquest.space/public/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://mcp.finquest.space/icon.png",
+    homepage: "https://github.com/finquest-kr/korea-stock-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.finquest.space/public/mcp"],
+    },
+    remoteUrl: "https://mcp.finquest.space/public/mcp",
+  },
+  {
     name: "plunko",
     title: "Plunko",
     description:
@@ -188,6 +214,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://mcp.getsphere.xyz/mcp"],
     },
     remoteUrl: "https://mcp.getsphere.xyz/mcp",
+  },
+  {
+    name: "pochi",
+    title: "Pochi",
+    description:
+      "Schedule and publish social posts to Instagram, Threads, Facebook and YouTube (TikTok as drafts), write captions in your own style, and read post insights, follower growth and auto-reply stats. All data comes from each platform's official API for the accounts you connect to Pochi with that platform's own OAuth sign-in (Instagram API, Facebook Graph API for Pages, Threads API, YouTube Data API v3; TikTok through its Content Posting API, for drafts only); no scraping or session cookies. Publishing and deleting wait for your confirmation on a Pochi page unless you turn on pre-authorization yourself. Official server run by Pochi. Hosted Streamable HTTP server at https://pochi.icery.tw/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. Needs a Pochi Starter or Pro plan.",
+    icon: "https://pochi.icery.tw/pwa-512.png",
+    homepage: "https://pochi.icery.tw/guides/ai",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://pochi.icery.tw/mcp"],
+    },
+    remoteUrl: "https://pochi.icery.tw/mcp",
   },
   {
     name: "agentsplit",
@@ -673,7 +712,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "searswilliam-healthcare-costs",
     title: "Sears William U.S. Healthcare Costs",
     description:
-      "Look up published U.S. healthcare cost data from your AI assistant: drug prices (CMS NADAC, Cost Plus Drugs, Medicare negotiated prices), Medicare procedure costs, hospital profiles, HealthCare.gov hospital networks and Medicare Advantage denial rates. 13 read-only tools; it never changes anything. Official server run by searswilliam.com. Hosted Streamable HTTP server at https://searswilliam.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free, no account or API key needed.",
+      "Look up published U.S. healthcare cost data from your AI assistant: drug prices (CMS NADAC, Cost Plus Drugs, Medicare negotiated prices), Medicare procedure costs, hospital profiles, HealthCare.gov hospital networks and Medicare Advantage denial rates. 20 read-only tools and 6 prompts (version 2.2.0); it never changes anything. Official server run by searswilliam.com. Hosted Streamable HTTP server at https://searswilliam.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free, no account or API key needed.",
     icon: "https://searswilliam.com/icons/searswilliam-logo-512.png",
     homepage: "https://github.com/searswilliam/healthcare-costs-mcp",
     configuration: {
@@ -7116,6 +7155,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "folio",
+    title: "Folio",
+    description:
+      "Look up companies in public registers: status, directors, filings, accounts, ownership links and sanctions list candidates. Deepest coverage for France (SIREN, SIRET); some countries only have GLEIF LEI records. 5 read-only tools. Server run by Ordalie. Hosted Streamable HTTP server at https://folio.ordalie.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key within usage limits.",
+    icon: "https://folio.ordalie.com/icon-512.png",
+    homepage: "https://folio.ordalie.com/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://folio.ordalie.com/mcp"],
+    },
+    remoteUrl: "https://folio.ordalie.com/mcp",
+  },
+  {
     name: "frantic",
     title: "Frantic",
     description:
@@ -10138,6 +10190,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://mcp.nodewright.com/mcp"],
     },
     remoteUrl: "https://mcp.nodewright.com/mcp",
+  },
+  {
+    name: "tickwire-metatrader",
+    title: "Tickwire for MetaTrader",
+    description:
+      "Connect AI assistants to hosted MetaTrader 4 and 5 accounts. Read account health, positions, orders, quotes, candles and history, and place or manage trades only within owner-granted scopes. Includes idempotency keys, truthful outcomes, audit logs, read-only keys, kill switches and pre-trade hooks. Official server run by Tickwire. Hosted Streamable HTTP server at https://api.tickwire.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration or a scoped agent key. A Tickwire account is required for live accounts after a 7-day free trial; live plans start at $12 per account/month, and a free sandbox is available.",
+    icon: "https://tickwire.io/apple-touch-icon.png",
+    homepage: "https://tickwire.io/metatrader-mcp-server/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.tickwire.io/mcp"],
+    },
+    remoteUrl: "https://api.tickwire.io/mcp",
   },
 ];
 

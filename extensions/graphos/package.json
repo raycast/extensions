@@ -16,15 +16,15 @@
   "commands": [
     {
       "name": "search-graphs",
-      "title": "Search Graphs",
-      "description": "Find a graph variant, browse its schema, review changes and insights, or run a saved or new operation.",
+      "title": "Explore Graphs",
+      "description": "Find a graph variant, browse its schema, review changes and insights, manage collections, or run operations.",
       "mode": "view",
       "keywords": [
+        "search",
         "apollo",
         "graphql",
         "studio",
         "variant",
-        "supergraph",
         "explorer",
         "operations",
         "schema",
@@ -69,12 +69,12 @@
     {
       "name": "read-operation-insights",
       "title": "Read Operation and Client Insights",
-      "description": "Read operation traffic by volume, errors or p90 latency, or see which client versions sent a specific operation."
+      "description": "Read or compare operation traffic by volume, errors or p90 latency, or see which clients sent an operation."
     },
     {
       "name": "read-subgraph-insights",
       "title": "Read Subgraph Insights",
-      "description": "Read subgraph fetch volume, errors, and p90 latency for a federated variant."
+      "description": "Read subgraph fetch volume, errors, and p90 latency or compare with the previous window."
     },
     {
       "name": "read-field-usage",

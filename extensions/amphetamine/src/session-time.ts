@@ -10,6 +10,16 @@ export function formatDateTime(date: Date): string {
 const SECONDS_PER_MINUTE = 60;
 const SECONDS_PER_HOUR = 3600;
 
+/** Amphetamine reports remaining time as a signed integer number of seconds. */
+export function parseDuration(value: string, unit: "minutes" | "hours" = "minutes"): number | undefined {
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) return;
+
+  const duration = Number(trimmed);
+  const seconds = duration * (unit === "hours" ? SECONDS_PER_HOUR : SECONDS_PER_MINUTE);
+  if (duration > 0 && seconds <= 2_147_483_647) return duration;
+}
+
 /** Formats Amphetamine `session time remaining` (seconds) as `HH:MMh` or `MM:SSmin`. */
 export function formatRemainingSeconds(totalSeconds: number): string {
   const whole = Math.max(0, Math.floor(totalSeconds));

@@ -37,7 +37,7 @@ import {
   setStoredSelfDevice,
   writeProtectionStatus,
 } from "../api/tscli";
-import { DeviceTextForm, RoutesEnableForm, failureText } from "./DeviceForms";
+import { DeviceTextForm, EditMachineNameForm, RoutesEnableForm, failureText } from "./DeviceForms";
 import { errorDiagnosisActions, launchRecoveryCommand } from "./ErrorList";
 
 function adminURL(): string {
@@ -341,9 +341,9 @@ function DeviceRow({
           <Action.OpenInBrowser url={adminURL()} title="Open in Admin Console" icon={Icon.Globe} />
           <ActionPanel.Section title="Manage (writes)">
             <Action.Push
-              title="Rename…"
+              title="Edit Machine Name…"
               icon={Icon.Pencil}
-              target={<DeviceTextForm d={d} kind="name" reload={reload} />}
+              target={<EditMachineNameForm d={d} reload={reload} />}
             />
             <Action.Push
               title="Replace Tags…"
