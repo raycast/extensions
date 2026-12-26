@@ -1,0 +1,112 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "nova-poshta",
+  "title": "Nova Poshta",
+  "description": "Track incoming and outgoing Nova Poshta parcels, see delivery points and routes, and follow active ones in a widget.",
+  "icon": "nova-poshta-icon.png",
+  "author": "vitalii_f",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "name": "my-parcels",
+      "title": "My Parcels",
+      "description": "Incoming and outgoing parcels with status, delivery and payment details",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "API Key",
+      "description": "Created in the Nova Poshta business cabinet under Settings, Security",
+      "type": "password",
+      "required": true,
+      "placeholder": "Paste your API key"
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist -o dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "prepublishOnly": "echo \"\\n\\nThis is a Raycast extension, not an npm package. Use \\`npm run publish\\` to publish it to the Raycast Store.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3"
+  },
+  "widgets": [
+    {
+      "name": "active-parcels",
+      "title": "Active Parcels",
+      "description": "Parcels that are ready for pickup or still on the way",
+      "interval": "30m",
+      "preferences": [
+        {
+          "name": "layout",
+          "title": "Layout",
+          "description": "Rows show more parcels, tiles show fewer and larger ones",
+          "type": "dropdown",
+          "required": false,
+          "default": "rows",
+          "data": [
+            {
+              "title": "Rows",
+              "value": "rows"
+            },
+            {
+              "title": "Tiles",
+              "value": "tiles"
+            }
+          ]
+        },
+        {
+          "name": "direction",
+          "title": "Parcels",
+          "description": "Which parcels the widget shows",
+          "type": "dropdown",
+          "required": false,
+          "default": "all",
+          "data": [
+            {
+              "title": "All",
+              "value": "all"
+            },
+            {
+              "title": "Incoming",
+              "value": "incoming"
+            },
+            {
+              "title": "Outgoing",
+              "value": "outgoing"
+            }
+          ]
+        },
+        {
+          "name": "hideNames",
+          "title": "Privacy",
+          "label": "Hide parcel names",
+          "description": "Show the last digits of the tracking number instead of the description",
+          "type": "checkbox",
+          "required": false,
+          "default": false
+        }
+      ]
+    }
+  ]
+}
