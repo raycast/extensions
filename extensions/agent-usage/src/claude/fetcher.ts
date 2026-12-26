@@ -214,12 +214,14 @@ function findKeychainItem(args: string[]): string | null {
 }
 
 function readKeychainPassword(service: string, account?: string): string | null {
-  const accountArgs = account ? ["-a", account] : [];
+  const accountArgs = account !== undefined ? ["-a", account] : [];
   return findKeychainItem(["-s", service, ...accountArgs, "-w"])?.trim() || null;
 }
 
+/** `security` prints an empty account name as `<NULL>`. Null means missing or not plain text, as with non-ASCII names. */
 function readKeychainAccount(service: string): string | null {
-  return findKeychainItem(["-s", service])?.match(/"acct"<blob>="([^"\n]*)"/)?.[1] || null;
+  const match = findKeychainItem(["-s", service])?.match(/"acct"<blob>=(?:"([^"\n]*)"|<NULL>)/);
+  return match ? (match[1] ?? "") : null;
 }
 
 function writeKeychainPassword(service: string, account: string, value: string): void {
@@ -383,6 +385,7 @@ export function readClaudeKeychainItem(
     if (own) return { password: own, account: userName };
 
     // Resolve the account first so a refresh is written back to the item the password came from.
+    // Without a readable name, the login is still usable but never written back.
     const account = readAccount(service);
     const password = readPassword(service, account ?? undefined);
     return { password, account: password ? account : null };

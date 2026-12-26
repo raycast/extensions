@@ -431,3 +431,21 @@ for (const [name, failure] of [
     assert.equal(readAccount.mock.callCount(), 0);
   });
 }
+
+test("readClaudeKeychainItem keeps the fallback scoped to an empty account name", async (t) => {
+  const { readClaudeKeychainItem } = await import("./fetcher.ts");
+  const readPassword = t.mock.fn((_service: string, account?: string) => (account === "" ? "login" : null));
+  const item = readClaudeKeychainItem("Claude Code-credentials", "me", readPassword, () => "");
+  assert.deepEqual(item, { password: "login", account: "" });
+});
+
+test("readClaudeKeychainItem still reads a login whose account name is unreadable", async () => {
+  const { readClaudeKeychainItem } = await import("./fetcher.ts");
+  const item = readClaudeKeychainItem(
+    "Claude Code-credentials",
+    "me",
+    (_service, account) => (account === undefined ? "login" : null),
+    () => null,
+  );
+  assert.deepEqual(item, { password: "login", account: null });
+});
