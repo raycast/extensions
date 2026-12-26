@@ -17,6 +17,7 @@ import {
 import { usePromise } from "@raycast/utils";
 import { useReducer, useRef, useState } from "react";
 import { arabicError, checkImport, type Entry, entries, latinError, saveEntry } from "./lib/dictionary.ts";
+import { Failure } from "./failure.tsx";
 import { showFailure } from "./lib/toast.ts";
 import { loadYomli, type Yomli } from "./lib/yomli.ts";
 
@@ -183,13 +184,24 @@ async function exportWords({ engine }: Yomli): Promise<void> {
 }
 
 export default function Command() {
-  const { data: yomli, isLoading } = usePromise(loadYomli, [], {
+  const {
+    data: yomli,
+    error,
+    isLoading,
+    revalidate,
+  } = usePromise(loadYomli, [], {
     onError: (error) => showFailure("Could Not Open Yomli", error),
   });
   // The engine is changed in place, so a change needs a render of its own.
   const [, refresh] = useReducer((count: number) => count + 1, 0);
 
-  if (!yomli) return <List isLoading={isLoading} searchBarPlaceholder={SEARCH} />;
+  if (!yomli) {
+    return (
+      <List isLoading={isLoading} searchBarPlaceholder={SEARCH}>
+        {error && <Failure title="Could Not Load Your Words" message={error.message} retry={revalidate} />}
+      </List>
+    );
+  }
 
   const words = entries(yomli.engine);
 

@@ -1,5 +1,6 @@
 import { Action, ActionPanel, getPreferenceValues, type Keyboard, List } from "@raycast/api";
 import { useEffect, useRef, useState } from "react";
+import { Failure } from "./failure.tsx";
 import { type Choice, choicesFor, startOf } from "./lib/choices.ts";
 import { unlearn } from "./lib/dictionary.ts";
 import { marked, markedBar, unmarked } from "./lib/direction.ts";
@@ -11,7 +12,8 @@ import { PolishView } from "./polish-view.tsx";
 
 interface State {
   yomli?: Yomli;
-  failed?: boolean;
+  /** Why the picks could not be loaded. */
+  failure?: string;
   draft: Draft;
   /** What the search bar shows; until the picks are loaded, what was typed. */
   text: string;
@@ -48,18 +50,25 @@ export default function Command() {
     show(next, shownText(next, reported, latest.current.text));
   };
 
-  useEffect(() => {
+  const load = (): void => {
     loadYomli().then(
       (yomli) => {
         update({ yomli });
         read(yomli, EMPTY, latest.current.text);
       },
       (error: unknown) => {
-        update({ failed: true });
+        update({ failure: error instanceof Error ? error.message : String(error) });
         return showFailure("Could Not Open Yomli", error);
       },
     );
-  }, []);
+  };
+  useEffect(load, []);
+  const loadAgain = (): void => {
+    // A second ↵ before the next render would load twice.
+    if (latest.current.failure === undefined) return;
+    update({ failure: undefined });
+    load();
+  };
 
   const onSearchTextChange = (text: string): void => {
     const { yomli, draft } = latest.current;
@@ -108,7 +117,7 @@ export default function Command() {
   const paste = (index: number): Promise<void> => give.paste(() => finish(index));
   const copy = (index: number): Promise<void> => give.copy(() => finish(index));
 
-  const { yomli, failed, draft, text, retry } = state;
+  const { yomli, failure, draft, text, retry } = state;
   const choices = yomli && draft.current ? choicesFor(yomli.engine, draft.source, limit) : [];
   const written = yomli && !draft.current ? sentence(draft) : "";
   const start = startOf(choices);
@@ -160,7 +169,7 @@ export default function Command() {
   return (
     <List
       filtering={false}
-      isLoading={!yomli && !failed}
+      isLoading={!yomli && failure === undefined}
       searchText={text}
       searchBarPlaceholder="Type Arabic with Latin letters…"
       onSearchTextChange={onSearchTextChange}
@@ -213,6 +222,8 @@ export default function Command() {
             </ActionPanel>
           }
         />
+      ) : failure !== undefined ? (
+        <Failure title="Could Not Load Your Words" message={failure} retry={loadAgain} />
       ) : (
         <List.EmptyView
           title="Type Arabic with Latin Letters"

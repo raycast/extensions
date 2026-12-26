@@ -1,6 +1,7 @@
 import { Action, ActionPanel, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useRef } from "react";
+import { Failure } from "./failure.tsx";
 import { marked } from "./lib/direction.ts";
 import { useGive } from "./lib/give.ts";
 import { polish, type PolishRequest } from "./lib/polish.ts";
@@ -13,6 +14,7 @@ export function PolishView(request: PolishRequest) {
     data: variants,
     error,
     isLoading,
+    revalidate,
   } = usePromise(() => polish(request, leaving.current!.signal), [], {
     abortable: leaving,
     // The view shows the error itself.
@@ -22,7 +24,7 @@ export function PolishView(request: PolishRequest) {
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search versions…">
       {error ? (
-        <List.EmptyView title="Could Not Polish" description={error.message} />
+        <Failure title="Could Not Polish" message={error.message} retry={revalidate} />
       ) : (
         variants?.map((variant) => (
           <List.Item
