@@ -6,6 +6,16 @@
 
 import { ICountResult } from "./types";
 
+// Chinese speeds are characters per minute. Silent: Brysbaert 2019, 260 words at 1.5 characters each.
+// Aloud: IReST 2012.
+const READING_SPEED = { cjk: 390, other: 275 };
+const SPEAKING_SPEED = { cjk: 255, other: 180 };
+
+// Punctuation and invisible characters such as zero-width spaces are never words.
+// Signs that can stand for a word, as in "R & D", are.
+// ⋯ is the ellipsis typed by some Chinese keyboards, but Unicode classes it as a math symbol.
+const PUNCTUATION = /(?![#%&*@\\_])[\p{P}\p{Cf}⋯]/u;
+
 /**
  * Check if a character code is a CJK character
  */
@@ -13,7 +23,7 @@ const isCJKCharCode = (code: number): boolean => {
   // Common CJK ranges - fast path first
   if (
     (code >= 0x4e00 && code <= 0x9fff) || // CJK Unified Ideographs
-    (code >= 0x3040 && code <= 0x30ff) || // Hiragana and Katakana
+    (code >= 0x3040 && code <= 0x30ff && code !== 0x30fb) || // Hiragana and Katakana, without the middle dot ・
     (code >= 0xac00 && code <= 0xd7af) // Hangul Syllables
   ) {
     return true;
@@ -21,6 +31,8 @@ const isCJKCharCode = (code: number): boolean => {
 
   // Less common CJK ranges
   return (
+    code === 0x3005 || // 々
+    code === 0x3007 || // 〇
     (code >= 0x3400 && code <= 0x4dbf) || // Extension A
     (code >= 0xf900 && code <= 0xfaff) || // Compatibility Ideographs
     (code >= 0x20000 && code <= 0x2a6df) || // Extension B
@@ -52,12 +64,14 @@ const isCJKPunctuation = (code: number): boolean => {
  */
 export const count = (text: string, includeWhitespace: boolean): ICountResult => {
   let characters = 0;
-  let words = 0;
+  let cjkWords = 0;
+  let otherWords = 0;
   let sentences = 0;
   let paragraphs = 0;
   let inWord = false;
   let inSentence = false;
   let inParagraph = false;
+  let paragraphStart = 0;
 
   for (let i = 0; i < text.length; i++) {
     const code = text.codePointAt(i)!;
@@ -67,7 +81,10 @@ export const count = (text: string, includeWhitespace: boolean): ICountResult =>
     const unicodeSpace = ((code >= 0xa0 && code <= 0x3000) || code === 0xfeff) && /\s/.test(text[i]);
     if (asciiSpace || unicodeSpace) {
       if (includeWhitespace) characters++;
-      if (code === 10 || code === 13) inParagraph = false;
+      if (code === 10 || code === 13) {
+        inParagraph = false;
+        inSentence = false;
+      }
       inWord = false;
       continue;
     }
@@ -75,26 +92,38 @@ export const count = (text: string, includeWhitespace: boolean): ICountResult =>
     if (!inParagraph) {
       paragraphs++;
       inParagraph = true;
+      paragraphStart = i;
     }
 
+    const cjk = code >= 0x3000 && isCJKCharCode(code);
+    const cjkPunctuation = code >= 0x3000 && !cjk && isCJKPunctuation(code);
+    const punctuation = cjkPunctuation || (!cjk && PUNCTUATION.test(text[i]));
+
     // Count the next sentence at its first character, not at each mark in a run like 「真的嗎？！」.
-    const period = code === 46 && !/\d/.test(text[i + 1]);
-    const westernEnding = period || code === 33 || code === 63 || code === 0x2026;
+    // The period in a list marker such as "1. " does not end a sentence.
+    const period =
+      code === 46 &&
+      !/\d/.test(text[i + 1]) &&
+      !(i - paragraphStart <= 3 && /^\d+$/.test(text.slice(paragraphStart, i)));
+    // An ellipsis ends a sentence only before a space, also with a closing quote between them.
+    // It does not in 我想……算了。
+    const ellipsis = code === 0x2026 && /^[^\P{P}…]*\s/u.test(text.slice(i + 1));
+    const westernEnding = period || ellipsis || code === 33 || code === 63;
     const cjkEnding = code === 0x3002 || code === 0xff01 || code === 0xff1f;
     if (westernEnding || cjkEnding) {
       inSentence = false;
-    } else if (!inSentence && !`"'”’」』)]}）】》〕〉］`.includes(text[i])) {
+    } else if (!inSentence && !punctuation) {
       sentences++;
       inSentence = true;
     }
 
-    if (code >= 0x3000 && isCJKCharCode(code)) {
-      words++;
+    if (cjk) {
+      cjkWords++;
       inWord = false;
-    } else if (code >= 0x3000 && isCJKPunctuation(code)) {
+    } else if (cjkPunctuation) {
       inWord = false;
-    } else if (!inWord && !/['";:,.?¿\-!¡]/.test(text[i])) {
-      words++;
+    } else if (!inWord && !punctuation) {
+      otherWords++;
       inWord = true;
     }
   }
@@ -102,9 +131,9 @@ export const count = (text: string, includeWhitespace: boolean): ICountResult =>
   return {
     paragraphs,
     sentences,
-    words,
-    reading_time: Math.ceil(words / 275),
-    speaking_time: Math.ceil(words / 180),
+    words: cjkWords + otherWords,
+    reading_time: Math.ceil(cjkWords / READING_SPEED.cjk + otherWords / READING_SPEED.other),
+    speaking_time: Math.ceil(cjkWords / SPEAKING_SPEED.cjk + otherWords / SPEAKING_SPEED.other),
     characters,
   };
 };

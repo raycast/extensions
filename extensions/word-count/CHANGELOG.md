@@ -1,5 +1,12 @@
 # Word Count Changelog
 
+## [More accurate Chinese counts] - {PR_MERGE_DATE}
+
+- Stop counting quotation marks, dashes, ellipses, middle dots, brackets, slashes, and invisible characters as words.
+- Count 〇 and 々 as characters in Chinese and Japanese words.
+- End a sentence at a line break, and keep a sentence together around an ellipsis.
+- Estimate reading and speaking time with Chinese speeds for Chinese characters.
+
 ## [Faster multilingual counts] - 2026-12-20
 
 - Count words and characters together without building a list of every character.
