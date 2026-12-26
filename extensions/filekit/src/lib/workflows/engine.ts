@@ -290,7 +290,7 @@ interface StepOutcome {
   consumed?: string[];
 }
 
-/** Changes a step made before it failed or was cancelled; they are still recorded, so they can be undone. */
+/** Changes a step made before it failed or was canceled; they are still recorded, so they can be undone. */
 interface PartialOutcome {
   records: StepRecord[];
   made: string[];
@@ -599,7 +599,7 @@ async function execStep(
       }
       try {
         for (const folder of folders) {
-          if (ctx.signal?.aborted) throw new FileKitError("aborted", "Cancelled");
+          if (ctx.signal?.aborted) throw new FileKitError("aborted", "Canceled");
           const dest = syncInto.get(folder) as string;
           if (isWithin(dest, folder) || isWithin(folder, dest))
             throw new FileKitError("invalid-destination", `Can't sync ${basename(folder)} into itself`);
@@ -619,7 +619,7 @@ async function execStep(
               items: result.items,
               createdFolders: [...createdFolders, ...result.createdFolders],
             });
-          if (result.cancelled) throw new FileKitError("aborted", "Cancelled");
+          if (result.cancelled) throw new FileKitError("aborted", "Canceled");
           const skipped = actions.filter((a) => a.kind === "skip").length;
           notes.push(
             `${basename(folder)}: ${result.done} change${result.done === 1 ? "" : "s"}` +

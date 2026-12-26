@@ -17,7 +17,7 @@ export interface ProcessOutcome {
 }
 
 /**
- * Runs a processing job (PDF, OCR, media) with a progress toast that can be cancelled, records what it created for Undo,
+ * Runs a processing job (PDF, OCR, media) with a progress toast that can be canceled, records what it created for Undo,
  * and offers to reveal or open the result. Returns the created paths.
  */
 export async function runProcessTask(
@@ -70,7 +70,7 @@ export async function runProcessTask(
   } catch (error) {
     await toast.hide();
     if (controller.signal.aborted || (isFileKitError(error) && error.code === "aborted")) {
-      await showToast({ style: Toast.Style.Success, title: "Cancelled" });
+      await showToast({ style: Toast.Style.Success, title: "Canceled" });
       return [];
     }
     await showFailure(withPasswordHint(error), `${title} failed`);

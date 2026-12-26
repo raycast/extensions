@@ -9,7 +9,7 @@ const STATUS: Record<WorkflowRun["status"], { text: string; color: Color }> = {
   success: { text: "Done", color: Color.Green },
   partial: { text: "Partial", color: Color.Orange },
   failed: { text: "Failed", color: Color.Red },
-  cancelled: { text: "Cancelled", color: Color.SecondaryText },
+  cancelled: { text: "Canceled", color: Color.SecondaryText },
   "rolled-back": { text: "Rolled back", color: Color.Purple },
 };
 

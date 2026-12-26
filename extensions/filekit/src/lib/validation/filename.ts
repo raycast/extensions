@@ -4,7 +4,7 @@ const MAX_NAME_BYTES = 255;
 
 /**
  * Validates a single path component for APFS/HFS+ as Finder would accept it.
- * Leading/trailing whitespace is trimmed and the name is normalised to NFC.
+ * Leading/trailing whitespace is trimmed and the name is normalized to NFC.
  */
 export function validateFileName(raw: string): NameCheck {
   const name = raw.trim().normalize("NFC");

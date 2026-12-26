@@ -22,7 +22,7 @@ const STATUS_TEXT = {
   success: "Done",
   partial: "Done with skipped steps",
   failed: "Stopped at a failing step",
-  cancelled: "Cancelled",
+  cancelled: "Canceled",
   "rolled-back": "Rolled back",
 };
 

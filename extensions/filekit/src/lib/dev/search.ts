@@ -86,7 +86,7 @@ export async function searchFiles(paths: string[], query: string, options: Searc
   let scanned = 0;
   let withHits = 0;
   for (const path of files) {
-    if (options.signal?.aborted) throw new Error("Cancelled");
+    if (options.signal?.aborted) throw new Error("Canceled");
     const info = await lstat(path).catch(() => undefined);
     if (!info || info.size > maxBytes || info.size === 0) continue;
     if (!(await isTextFile(path).catch(() => false))) continue;

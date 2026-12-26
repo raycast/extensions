@@ -32,7 +32,7 @@ export async function directoryTree(root: string, options: TreeOptions = {}): Pr
   let truncated = false;
 
   const visit = async (dir: string, rel: string, prefix: string, depth: number): Promise<void> => {
-    if (options.signal?.aborted) throw new Error("Cancelled");
+    if (options.signal?.aborted) throw new Error("Canceled");
     let names: string[];
     try {
       names = await readdir(dir);

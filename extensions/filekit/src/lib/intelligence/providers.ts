@@ -53,7 +53,7 @@ async function postJson(
       signal,
     });
   } catch (error) {
-    if (signal?.aborted) throw new FileKitError("aborted", "Cancelled");
+    if (signal?.aborted) throw new FileKitError("aborted", "Canceled");
     throw new FileKitError("command-failed", `Couldn't reach ${new URL(url).host}`, (error as Error).message);
   }
   if (!res.ok) {

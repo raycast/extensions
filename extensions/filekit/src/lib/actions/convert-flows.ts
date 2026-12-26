@@ -63,7 +63,7 @@ export async function availableConversions(paths: string[], prefs: Preferences):
   return commonConversions(paths, await capabilities(prefs));
 }
 
-/** Converts each file, with a progress toast that can be cancelled. Outputs are recorded for Undo. */
+/** Converts each file, with a progress toast that can be canceled. Outputs are recorded for Undo. */
 export async function convertSelection(
   paths: string[],
   conversion: Conversion,
@@ -125,7 +125,7 @@ export async function convertSelection(
   );
   await toast.hide();
   if (controller.signal.aborted) {
-    await showHUD(`Cancelled after ${plural(records.length, "file")}`);
+    await showHUD(`Canceled after ${plural(records.length, "file")}`);
     return;
   }
   if (records.length === 0 && failures.length > 0) {

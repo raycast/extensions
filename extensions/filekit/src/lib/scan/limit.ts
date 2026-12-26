@@ -9,7 +9,7 @@ export async function mapLimit<T, R>(
   let next = 0;
   const run = async () => {
     for (;;) {
-      if (signal?.aborted) throw new Error("Cancelled");
+      if (signal?.aborted) throw new Error("Canceled");
       const i = next++;
       if (i >= items.length) return;
       results[i] = await worker(items[i], i);

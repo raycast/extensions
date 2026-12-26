@@ -226,7 +226,7 @@ Folder commands work on the selected folder, or the front Finder window's folder
 
 ## Default apps
 
-In **Raycast Settings → Extensions → FileKit**, choose your Terminal, Code Editor, Text & Markdown Editor, Image Editor and Git Client. Left empty, FileKit picks an installed app it recognises (for example Ghostty, Cursor or Tower), and otherwise uses the macOS default. FileKit Diagnostics shows what each one resolves to.
+In **Raycast Settings → Extensions → FileKit**, choose your Terminal, Code Editor, Text & Markdown Editor, Image Editor and Git Client. Left empty, FileKit picks an installed app it recognizes (for example Ghostty, Cursor or Tower), and otherwise uses the macOS default. FileKit Diagnostics shows what each one resolves to.
 
 New files open in the matching app when **After Creating** is set to Open: images in the Image Editor, text and Markdown in the Text Editor, everything else in the Code Editor.
 

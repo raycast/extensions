@@ -72,7 +72,7 @@ export async function* walk(
     const subdirs: { dir: string; rel: string; depth: number }[] = [];
     for await (const dirent of handle) {
       if (options.signal?.aborted) {
-        throw new FileKitError("aborted", "Cancelled");
+        throw new FileKitError("aborted", "Canceled");
       }
       const name = dirent.name;
       if (IGNORABLE_NAMES.has(name) || (!options.includeHidden && name.startsWith("."))) continue;

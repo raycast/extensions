@@ -29,7 +29,7 @@ const WRITE_PNG_SCRIPT = `on run argv
   return "ok"
 end run`;
 
-function normaliseFile(file: string | undefined): string | undefined {
+function normalizeFile(file: string | undefined): string | undefined {
   if (!file) {
     return undefined;
   }
@@ -45,7 +45,7 @@ function normaliseFile(file: string | undefined): string | undefined {
 
 export async function readClipboard(): Promise<ClipboardSnapshot> {
   const content = await Clipboard.read();
-  const file = normaliseFile(content.file);
+  const file = normalizeFile(content.file);
   let hasImage = false;
   if (!file && !content.text?.trim()) {
     hasImage = (await runAppleScript(HAS_IMAGE_SCRIPT).catch(() => "")) !== "";

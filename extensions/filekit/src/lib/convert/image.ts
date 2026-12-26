@@ -22,7 +22,7 @@ function isImageInput(ext: string, caps: Capabilities): boolean {
 }
 
 const LOSSY = new Set(["jpg", "jpeg", "jpe", "heic", "heif", "avif"]);
-/** ImageIO can re-encode these in place (same format) for metadata removal and optimisation. */
+/** ImageIO can re-encode these in place (same format) for metadata removal and optimization. */
 const REENCODABLE = new Set(["jpg", "jpeg", "jpe", "png", "heic", "heif", "tif", "tiff", "avif"]);
 
 export const sipsConverter: Converter = {
@@ -138,7 +138,7 @@ export const imageIOConverter: Converter = {
     return result;
   },
   async convert(input, output, conversion, options) {
-    // Removing metadata keeps quality high; optimising uses the chosen quality.
+    // Removing metadata keeps quality high; optimizing uses the chosen quality.
     const quality = conversion.id === "image:optimize" ? options.quality / 100 : 0.95;
     await runFile("/usr/bin/osascript", ["-l", "JavaScript", "-e", REENCODE_SCRIPT, input, output, String(quality)], {
       signal: options.signal,

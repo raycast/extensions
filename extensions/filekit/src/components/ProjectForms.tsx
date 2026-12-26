@@ -95,7 +95,7 @@ export function ProjectForm({ scaffold, dir, prefs }: { scaffold: Scaffold; dir:
       />
       <Form.Checkbox
         id="git"
-        label={git.data ? "Initialise a git repository" : "Initialise a git repository (git not found)"}
+        label={git.data ? "Initialize a git repository" : "Initialize a git repository (git not found)"}
         defaultValue={Boolean(scaffold.git)}
       />
       <Form.Description text="{{project}}, {{slug}}, {{module}}, {{date}} and {{year}} in the template are filled in from the project name." />

@@ -52,7 +52,7 @@ export function runFile(file: string, args: readonly string[], options: RunOptio
           return;
         }
         if (error.name === "AbortError") {
-          reject(new FileKitError("aborted", "Cancelled"));
+          reject(new FileKitError("aborted", "Canceled"));
           return;
         }
         if ((error as { killed?: boolean }).killed && (error as { signal?: string }).signal === "SIGTERM") {
@@ -121,7 +121,7 @@ export function spawnFile(
     };
     const onAbort = () => {
       child.kill("SIGTERM");
-      finish(new FileKitError("aborted", "Cancelled"));
+      finish(new FileKitError("aborted", "Canceled"));
     };
     const timeout = options.timeoutMs ?? 60 * 60 * 1000;
     const timer = setTimeout(() => {
