@@ -202,7 +202,9 @@ export default function TodaysAgenda() {
                 <ActionPanel>
                   {joinMeeting ?? openEvent}
                   {joinMeeting && openEvent}
-                  {meetingUrl && <Action.CopyToClipboard title="Copy Meeting Link" content={meetingUrl} />}
+                  {meetingUrl && (
+                    <Action.CopyToClipboard title="Copy Meeting Link" icon={Icon.Clipboard} content={meetingUrl} />
+                  )}
                   {openList}
                   {refresh}
                 </ActionPanel>

@@ -1,6 +1,6 @@
 # Google Calendar Changelog
 
-## [Today's Agenda Widget] - 2026-12-26
+## [Today's Agenda Widget] - {PR_MERGE_DATE}
 
 - Add a **Today's Agenda** widget to Manage Widgets on macOS and Windows. See today's remaining events in Root Search, join a video call or open an event, and jump to List Events.
 

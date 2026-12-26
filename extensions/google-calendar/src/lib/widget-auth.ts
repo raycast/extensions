@@ -1,6 +1,7 @@
 import type { OAuth } from "@raycast/api";
 
 import { timeoutError } from "./agenda";
+import { discardStoredTokensForSignIn } from "./widget-sign-in";
 import { google } from "./google";
 
 /** The longest a token refresh may take, even when the widget's deadline allows more. */
@@ -75,8 +76,7 @@ export async function getWidgetAccessToken(timeoutMs = REFRESH_TIMEOUT_MS) {
 
 /** Explicit sign-in from a widget action. Opens the normal Google authorization view. */
 export async function signInFromWidget() {
-  const tokens = await google.client.getTokens();
-  // OAuthService reuses access tokens that have no refresh token, even when they have expired.
-  if (tokens?.accessToken && tokens.isExpired() && !tokens.refreshToken) await google.client.removeTokens();
+  // Always start a fresh sign-in: a stored token may have been revoked before its stored expiry.
+  await discardStoredTokensForSignIn(google.client);
   await google.authorize();
 }
