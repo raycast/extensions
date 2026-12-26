@@ -1,0 +1,68 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "t3code",
+  "title": "T3 Code",
+  "description": "Start, monitor, settle, and find T3 Code threads from Raycast on Windows.",
+  "icon": "extension-icon.png",
+  "author": "harsh",
+  "platforms": [
+    "Windows"
+  ],
+  "categories": [
+    "Developer Tools"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "new-thread",
+      "title": "New T3 Thread",
+      "description": "Start a thread in a local T3 Code project.",
+      "mode": "view"
+    },
+    {
+      "name": "search-threads",
+      "title": "Search T3 Threads",
+      "description": "Search all threads including pinned, running, waiting, and settled.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "projectFolders",
+      "title": "Project Folders",
+      "description": "Folders already open as T3 Code projects. Separate paths with |.",
+      "type": "textfield",
+      "placeholder": "C:\\Projects\\app | C:\\Projects\\website",
+      "required": false
+    },
+    {
+      "name": "cliDirectory",
+      "title": "T3 CLI Directory",
+      "description": "Optional folder containing t3 or t3.cmd. The extension also checks ~/.t3/bin and PATH.",
+      "type": "directory",
+      "required": false
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish",
+    "typecheck": "tsc --noEmit"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  },
+  "dependencies": {
+    "@raycast/api": "^2.18.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  }
+}
