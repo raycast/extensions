@@ -1,10 +1,13 @@
-/** Ignores case and accents like the server's search, so "uber" finds "Über". "ß" and "ss" are equal. */
+/**
+ * Ignores case and accents like the server's search, so "uber" finds "Über".
+ * Uppercasing last makes letters with two lowercase forms equal: "ς" and "σ", "ß" and "ss".
+ */
 export function fold(text: string) {
   return text
     .normalize("NFD")
     .replace(/\p{Mn}/gu, "")
     .toLowerCase()
-    .replace(/ß/g, "ss");
+    .toUpperCase();
 }
 
 /** `names` holds the folded filename of each entry, at the same position. */
