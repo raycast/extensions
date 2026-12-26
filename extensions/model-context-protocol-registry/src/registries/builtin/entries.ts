@@ -10191,6 +10191,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://api.tickwire.io/mcp",
   },
+  {
+    name: "chroma-audio",
+    title: "Chroma Audio",
+    description:
+      "Search 38 native Win64 VST3/VST2 and Universal macOS AU/VST3 studio plugins, inspect full plugin specs, build mixing and mastering signal chains, browse 5 permanently free zero-signup plugins and the Chroma Pocket browser groovebox, compare $0, $5, and $15 lifetime licensing tiers, and fetch published SHA-256 verification checksums. Eight read-only tools; official server run by Chroma Audio (v1.1.0, io.github.haidood/chroma-audio-mcp). Hosted Streamable HTTP server at https://chroma-cdn.chromaaudio.workers.dev/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://raw.githubusercontent.com/haidood/chroma-audio-mcp/main/assets/icon-400.png",
+    homepage: "https://haidood.github.io/chroma-release/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://chroma-cdn.chromaaudio.workers.dev/mcp"],
+    },
+    remoteUrl: "https://chroma-cdn.chromaaudio.workers.dev/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
@@ -11125,18 +11138,5 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://myjoyu.com/mcp"],
     },
     remoteUrl: "https://myjoyu.com/mcp",
-  },
-  {
-    name: "chroma-audio",
-    title: "Chroma Audio",
-    description:
-      "Search 38 native Win64 VST3/VST2 and Universal macOS AU/VST3 studio plugins, inspect full plugin specs, build mixing and mastering signal chains, browse 5 permanently free zero-signup plugins and the Chroma Pocket browser groovebox, compare $0, $5, and $15 lifetime licensing tiers, and fetch published SHA-256 verification checksums. Eight read-only tools; official server run by Chroma Audio (v1.1.0, io.github.haidood/chroma-audio-mcp). Hosted Streamable HTTP server at https://chroma-cdn.chromaaudio.workers.dev/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
-    icon: "https://raw.githubusercontent.com/haidood/chroma-audio-mcp/main/assets/icon-400.png",
-    homepage: "https://haidood.github.io/chroma-release/",
-    configuration: {
-      command: "npx",
-      args: ["-y", "mcp-remote", "https://chroma-cdn.chromaaudio.workers.dev/mcp"],
-    },
-    remoteUrl: "https://chroma-cdn.chromaaudio.workers.dev/mcp",
   },
 ];
