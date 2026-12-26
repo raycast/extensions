@@ -53,12 +53,21 @@ export function formatClock(seconds: number): string {
 }
 
 export function durationWords(seconds: number): string {
-  if (seconds < 60) return `${seconds} second${seconds === 1 ? "" : "s"}`;
-  const minutes = Math.floor(seconds / 60);
-  const rest = seconds % 60;
+  const total = Math.max(0, Math.round(seconds));
+  if (total < 60) return `${total} second${total === 1 ? "" : "s"}`;
+  const minutes = Math.floor(total / 60);
+  const rest = total % 60;
   const head = `${minutes} minute${minutes === 1 ? "" : "s"}`;
-  if (minutes >= 10 || rest < 5) return head;
+  if (rest === 0) return head;
   return `${head} ${rest} second${rest === 1 ? "" : "s"}`;
+}
+
+export function isScriptTruncated(script: string): boolean {
+  return script.trim().length > MAX_FRAGMENT_CHARS;
+}
+
+export function escapeMarkdown(text: string): string {
+  return text.replace(/[\\`*_{}[\]()#+!|<>~]/g, "\\$&");
 }
 
 export interface ScriptAnalysis {
