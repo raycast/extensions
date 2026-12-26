@@ -1,6 +1,6 @@
 # Subscription Manager Changelog
 
-## [Widgets] - {PR_MERGE_DATE}
+## [Widgets] - 2026-12-26
 
 - Added an Upcoming Bills widget for Root Search that lists your next bills, soonest first. Select a bill to open it.
 - Added a Monthly Spend widget showing what this month bills and how much is already paid, the next 7 days of bills, the yearly forecast and your active subscription count.
