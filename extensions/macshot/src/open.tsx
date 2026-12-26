@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Form, showToast, Toast } from "@raycast/api";
+import { FormValidation, useForm } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { basename } from "node:path";
 import { closeAfterOpening, openFilesInMacShot } from "./actions";
@@ -26,7 +27,10 @@ async function openSupportedFiles(paths: string[]) {
 
 export default function Command() {
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string>();
+  const { handleSubmit, itemProps } = useForm<{ files: string[] }>({
+    onSubmit: ({ files }) => openSupportedFiles(files),
+    validation: { files: FormValidation.Required },
+  });
 
   const hasCheckedFinder = useRef(false);
 
@@ -47,14 +51,6 @@ export default function Command() {
     openFinderSelection();
   }, []);
 
-  async function handleSubmit(values: { files: string[] }) {
-    if (values.files.length === 0) {
-      setError("Select at least one file");
-      return;
-    }
-    await openSupportedFiles(values.files);
-  }
-
   return (
     <Form
       isLoading={isLoading}
@@ -66,12 +62,10 @@ export default function Command() {
     >
       <Form.Description text="Add images or videos, then press Command-Return to open in macshot. Tip: In Finder, select files and run Open File to open them right away." />
       <Form.FilePicker
-        id="files"
         title="Files"
         info="Images: PNG, JPEG, TIFF, BMP, GIF, HEIC, WebP, ICNS. Videos: MP4, M4V, MOV."
         allowMultipleSelection
-        error={error}
-        onChange={() => setError(undefined)}
+        {...itemProps.files}
       />
     </Form>
   );
