@@ -8,6 +8,8 @@ const COMMANDS = {
   create_client: "Create Client",
   search_products: "Search Products",
   create_product: "Create Product",
+  search_costs: "Search Costs",
+  upload_cost: "Upload Cost",
 };
 
 type CommandName = keyof typeof COMMANDS;

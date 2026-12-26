@@ -3,9 +3,13 @@ import path from "node:path";
 
 import type { InvoiceObject } from "@/types/invoice";
 
-/** Invoice numbers contain slashes, which a file name cannot. */
+/** Document numbers contain slashes, which a file name cannot. */
+export function safeFileName(name: string) {
+  return name.replace(/[/\\:]/g, "-");
+}
+
 export function invoiceFileName({ uuid, number }: Pick<InvoiceObject, "uuid" | "number">) {
-  return `Faktura ${(number || uuid).replace(/[/\\:]/g, "-")}.pdf`;
+  return `Faktura ${safeFileName(number || uuid)}.pdf`;
 }
 
 /** Saves a file next to the ones already in the folder, adding "(1)" to the name when it is taken. */

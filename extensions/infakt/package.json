@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "infakt",
   "title": "InFakt",
-  "description": "Search and create invoices in inFakt, the Polish invoicing service, and manage clients and products with calculated prices.",
+  "description": "Search and create invoices in inFakt, the Polish invoicing service, track and upload costs, and manage clients and products.",
   "icon": "infakt-icon.png",
   "author": "teziovsky",
   "platforms": [
@@ -104,6 +104,38 @@
         "dodaj",
         "utwórz"
       ]
+    },
+    {
+      "name": "search_costs",
+      "title": "Search Costs",
+      "subtitle": "inFakt",
+      "description": "Search costs by seller, tax number, document number or description.",
+      "mode": "view",
+      "keywords": [
+        "koszt",
+        "koszty",
+        "wydatki",
+        "faktura kosztowa",
+        "zakup",
+        "szukaj",
+        "wyszukaj"
+      ]
+    },
+    {
+      "name": "upload_cost",
+      "title": "Upload Cost",
+      "subtitle": "inFakt",
+      "description": "Upload invoices and receipts to your costs in inFakt.",
+      "mode": "view",
+      "keywords": [
+        "koszt",
+        "faktura kosztowa",
+        "paragon",
+        "skan",
+        "dodaj",
+        "wyślij",
+        "wgraj"
+      ]
     }
   ],
   "widgets": [
@@ -155,6 +187,56 @@
       "name": "receivables",
       "title": "Receivables",
       "description": "How much clients still have to pay you, how much is overdue and how much is due in 7 days.",
+      "interval": "1h"
+    },
+    {
+      "name": "unpaid_costs",
+      "title": "Unpaid Costs",
+      "description": "Costs waiting for a payment, the oldest due date first.",
+      "interval": "1h",
+      "preferences": [
+        {
+          "name": "show",
+          "title": "Show",
+          "description": "Which unpaid costs to show.",
+          "type": "dropdown",
+          "required": false,
+          "default": "all",
+          "data": [
+            {
+              "title": "All Unpaid",
+              "value": "all"
+            },
+            {
+              "title": "Overdue Only",
+              "value": "overdue"
+            }
+          ]
+        },
+        {
+          "name": "layout",
+          "title": "Layout",
+          "description": "Rows fit more costs, tiles are easier to read.",
+          "type": "dropdown",
+          "required": false,
+          "default": "rows",
+          "data": [
+            {
+              "title": "Rows",
+              "value": "rows"
+            },
+            {
+              "title": "Tiles",
+              "value": "tiles"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "payables",
+      "title": "Payables",
+      "description": "How much you still have to pay for costs, how much is overdue and how much is due in 7 days.",
       "interval": "1h"
     },
     {
