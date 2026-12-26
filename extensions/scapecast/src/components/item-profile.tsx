@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Detail, Keyboard } from "@raycast/api";
+import { Action, ActionPanel, Color, Detail, Icon, Keyboard } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { ReactNode } from "react";
 import { formatGp, formatGpSigned, formatNumber, formatPercent, sparkline, timeAgo } from "../lib/format";
@@ -28,7 +28,9 @@ const PERIODS = [
 
 export function ItemProfile({ item }: { item: Item }) {
   const prices = usePrices();
-  const { data: exemptNames } = usePromise(getTaxExemptNames, [], { onError: () => undefined });
+  const { data: exemptNames } = usePromise(getTaxExemptNames, [], {
+    failureToastOptions: { title: "Couldn't check the tax exemption", message: "Margin after tax assumes the 2% tax." },
+  });
   const { data: series, isLoading: historyLoading } = usePromise(getTimeseries, [item.id, "24h"]);
   const { data: sprite } = usePromise(getSprite, [item]);
   const isLoading = historyLoading || prices.isLoading;
@@ -125,7 +127,12 @@ export function ItemProfile({ item }: { item: Item }) {
       actions={
         <ActionPanel>
           <ItemActionSections item={item} price={price} />
-          <Action title="Refresh Prices" shortcut={Keyboard.Shortcut.Common.Refresh} onAction={() => prices.reload()} />
+          <Action
+            title="Refresh Prices"
+            icon={Icon.ArrowClockwise}
+            shortcut={Keyboard.Shortcut.Common.Refresh}
+            onAction={() => prices.reload()}
+          />
         </ActionPanel>
       }
     />

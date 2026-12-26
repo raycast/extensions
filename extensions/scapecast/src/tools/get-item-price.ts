@@ -21,7 +21,7 @@ export default async function tool(input: Input) {
     getItems(),
     getLatestPrices(),
     get24hPrices(),
-    getTaxExemptNames().catch(() => []),
+    getTaxExemptNames().catch(() => null),
   ]);
   const item = findItem(items, input.item);
   if (!item) {
@@ -31,7 +31,7 @@ export default async function tool(input: Input) {
   const price = latest[item.id];
   const average = day[item.id];
   const buy = price?.high ?? null;
-  const taxExempt = isTaxExempt(item, exemptNames);
+  const taxExempt = exemptNames ? isTaxExempt(item, exemptNames) : false;
   const sell = price?.low ?? null;
 
   return {
@@ -47,7 +47,9 @@ export default async function tool(input: Input) {
       lastInstantSell: isoTime(price?.lowTime),
       margin: buy != null && sell != null ? buy - sell : null,
       marginAfterTax: marginAfterTax(price, taxExempt),
-      exemptFromGrandExchangeTax: taxExempt,
+      exemptFromGrandExchangeTax: exemptNames
+        ? taxExempt
+        : "unknown (couldn't load the exempt list; margin assumes the tax)",
       averageBuyPriceLast24h: average?.avgHighPrice ?? null,
       averageSellPriceLast24h: average?.avgLowPrice ?? null,
       volumeTradedLast24h: average ? average.highPriceVolume + average.lowPriceVolume : null,

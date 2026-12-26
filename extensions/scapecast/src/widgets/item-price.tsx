@@ -100,7 +100,7 @@ export default function ItemPriceWidget() {
 
   const cardActions = (
     <ActionPanel>
-      <Action title="Reload Prices" onAction={revalidate} />
+      <Action title="Reload Prices" icon={Icon.ArrowClockwise} onAction={revalidate} />
       <Action
         title="Open Search Grand Exchange"
         onAction={() => launchCommand({ name: "search-grand-exchange", type: LaunchType.UserInitiated })}

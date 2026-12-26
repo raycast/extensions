@@ -260,7 +260,11 @@ function PlayerPicker() {
             icon={Icon.MagnifyingGlass}
             actions={
               <ActionPanel>
-                <Action.Push title="Look up Player" target={<PlayerGrid username={typed} pushed />} />
+                <Action.Push
+                  title="Look up Player"
+                  icon={Icon.MagnifyingGlass}
+                  target={<PlayerGrid username={typed} pushed />}
+                />
               </ActionPanel>
             }
           />
