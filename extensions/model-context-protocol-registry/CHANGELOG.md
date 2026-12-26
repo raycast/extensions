@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Donezo Inbox MCP Server] - 2026-12-27
+## [Add Donezo Inbox MCP Server] - {PR_MERGE_DATE}
 
 - Add Donezo Inbox to the official registry. Connect to Gmail and Outlook through its hosted OAuth MCP server. Sending requires approval by default.
 
