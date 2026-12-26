@@ -1,0 +1,191 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "tily",
+  "title": "Tily",
+  "description": "Snap windows, open the radial launcher, switch workspaces and keep your Mac awake with Tily.",
+  "icon": "icon.png",
+  "author": "superpig.app",
+  "categories": [
+    "Productivity",
+    "System"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "snap-left-half",
+      "title": "Snap Left Half",
+      "subtitle": "Tily",
+      "description": "Snap Left Half with Tily",
+      "mode": "no-view"
+    },
+    {
+      "name": "snap-right-half",
+      "title": "Snap Right Half",
+      "subtitle": "Tily",
+      "description": "Snap Right Half with Tily",
+      "mode": "no-view"
+    },
+    {
+      "name": "snap-top-half",
+      "title": "Snap Top Half",
+      "subtitle": "Tily",
+      "description": "Snap Top Half with Tily",
+      "mode": "no-view"
+    },
+    {
+      "name": "snap-bottom-half",
+      "title": "Snap Bottom Half",
+      "subtitle": "Tily",
+      "description": "Snap Bottom Half with Tily",
+      "mode": "no-view"
+    },
+    {
+      "name": "snap-top-left",
+      "title": "Snap Top Left",
+      "subtitle": "Tily",
+      "description": "Snap Top Left with Tily",
+      "mode": "no-view"
+    },
+    {
+      "name": "snap-top-right",
+      "title": "Snap Top Right",
+      "subtitle": "Tily",
+      "description": "Snap Top Right with Tily",
+      "mode": "no-view"
+    },
+    {
+      "name": "snap-bottom-left",
+      "title": "Snap Bottom Left",
+      "subtitle": "Tily",
+      "description": "Snap Bottom Left with Tily",
+      "mode": "no-view"
+    },
+    {
+      "name": "snap-bottom-right",
+      "title": "Snap Bottom Right",
+      "subtitle": "Tily",
+      "description": "Snap Bottom Right with Tily",
+      "mode": "no-view"
+    },
+    {
+      "name": "maximize",
+      "title": "Maximize Window",
+      "subtitle": "Tily",
+      "description": "Maximize Window with Tily",
+      "mode": "no-view"
+    },
+    {
+      "name": "almost-maximize",
+      "title": "Almost Maximize",
+      "subtitle": "Tily",
+      "description": "Almost Maximize with Tily",
+      "mode": "no-view"
+    },
+    {
+      "name": "center",
+      "title": "Center Window",
+      "subtitle": "Tily",
+      "description": "Center Window with Tily",
+      "mode": "no-view"
+    },
+    {
+      "name": "restore",
+      "title": "Restore Window",
+      "subtitle": "Tily",
+      "description": "Restore Window with Tily",
+      "mode": "no-view"
+    },
+    {
+      "name": "next-screen",
+      "title": "Move to Next Screen",
+      "subtitle": "Tily",
+      "description": "Move to Next Screen with Tily",
+      "mode": "no-view"
+    },
+    {
+      "name": "undo",
+      "title": "Undo Last Window Move",
+      "subtitle": "Tily",
+      "description": "Put the last window Tily moved back where it was",
+      "mode": "no-view"
+    },
+    {
+      "name": "launcher",
+      "title": "Open Radial Launcher",
+      "subtitle": "Tily",
+      "description": "Open Tily's radial launcher",
+      "mode": "no-view"
+    },
+    {
+      "name": "switcher",
+      "title": "Window Switcher",
+      "subtitle": "Tily",
+      "description": "Open Tily's ⌥⇥ window switcher",
+      "mode": "no-view"
+    },
+    {
+      "name": "keep-awake",
+      "title": "Toggle Keep Awake",
+      "subtitle": "Tily",
+      "description": "Keep your Mac awake, or let it sleep again",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-tiling",
+      "title": "Toggle Tiling",
+      "subtitle": "Tily",
+      "description": "Turn auto-tiling on or off for the display in front",
+      "mode": "no-view"
+    },
+    {
+      "name": "workspace",
+      "title": "Switch Workspace",
+      "subtitle": "Tily",
+      "description": "Go to a Tily workspace",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "number",
+          "placeholder": "1–9",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "apply-layout",
+      "title": "Apply Layout",
+      "subtitle": "Tily",
+      "description": "Apply a saved Tily layout by name",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "name",
+          "placeholder": "Layout name",
+          "type": "text",
+          "required": true
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.83.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^1.0.11",
+    "@types/node": "20.8.10",
+    "@types/react": "18.3.3",
+    "eslint": "^8.57.0",
+    "prettier": "^3.3.3",
+    "typescript": "^5.4.5"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
