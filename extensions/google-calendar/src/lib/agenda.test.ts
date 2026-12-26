@@ -5,6 +5,8 @@ import {
   AgendaEvent,
   collectCalendarResults,
   createDeadline,
+  loadWithinDeadline,
+  withTimeout,
   dedupeAgendaEvents,
   formatAgendaTime,
   getAgendaItemId,
@@ -241,5 +243,130 @@ describe("createDeadline", () => {
     assert.equal(deadline.remaining(), 200);
     clock += 200;
     assert.throws(() => deadline.remaining(), /timed out/);
+  });
+});
+
+describe("shared deadline for token refresh and calendar requests", () => {
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  it("starts the deadline before the token is read, so a refresh uses up part of the same budget", async () => {
+    let clock = 0;
+    const deadline = createDeadline(20_000, () => clock);
+    let refreshBudget = 0;
+    let calendarBudget = 0;
+
+    const agenda = await loadWithinDeadline(
+      deadline,
+      async (timeoutMs) => {
+        refreshBudget = timeoutMs;
+        clock += 9_000; // an expired token takes 9 seconds to refresh
+        return "token";
+      },
+      async (token, shared) => {
+        calendarBudget = shared.remaining();
+        return token;
+      },
+    );
+
+    assert.equal(agenda, "token");
+    assert.equal(refreshBudget, 20_000);
+    assert.equal(calendarBudget, 11_000);
+  });
+
+  it("fails with a timeout when refreshing the token uses up the whole deadline", async () => {
+    let clock = 0;
+    const deadline = createDeadline(20_000, () => clock);
+    let loaded = false;
+
+    await assert.rejects(
+      loadWithinDeadline(
+        deadline,
+        async () => {
+          clock += 20_000;
+          return "token";
+        },
+        async () => {
+          loaded = true;
+          return "agenda";
+        },
+      ),
+      /timed out/,
+    );
+    assert.equal(loaded, false);
+  });
+
+  it("stops waiting for a token refresh that never finishes", async () => {
+    const deadline = createDeadline(40);
+    const started = Date.now();
+    let loaded = false;
+
+    await assert.rejects(
+      loadWithinDeadline(
+        deadline,
+        () => new Promise<string>(() => {}),
+        async () => {
+          loaded = true;
+          return "agenda";
+        },
+      ),
+      /timed out/,
+    );
+    assert.equal(loaded, false);
+    assert.ok(Date.now() - started < 2_000);
+  });
+
+  it("returns null without loading when the user has to sign in", async () => {
+    const deadline = createDeadline(20_000);
+    let loaded = false;
+    const agenda = await loadWithinDeadline(
+      deadline,
+      async () => undefined,
+      async () => {
+        loaded = true;
+        return "agenda";
+      },
+    );
+    assert.equal(agenda, null);
+    assert.equal(loaded, false);
+  });
+
+  it("passes a token lookup failure through unchanged", async () => {
+    const deadline = createDeadline(20_000);
+    const failure = new Error("Could not refresh Google credentials.");
+    await assert.rejects(
+      loadWithinDeadline(
+        deadline,
+        async () => {
+          throw failure;
+        },
+        async () => "agenda",
+      ),
+      (error) => error === failure,
+    );
+  });
+
+  it("lets a slow calendar request fail within the time the refresh left", async () => {
+    let clock = 0;
+    const deadline = createDeadline(20_000, () => clock);
+    await assert.rejects(
+      loadWithinDeadline(
+        deadline,
+        async () => {
+          clock += 9_500;
+          return "token";
+        },
+        async (_token, shared) => {
+          clock += 10_500; // the calendar request runs past the 20-second deadline
+          shared.remaining();
+          return "agenda";
+        },
+      ),
+      /timed out/,
+    );
+  });
+
+  it("withTimeout resolves when the promise settles in time", async () => {
+    assert.equal(await withTimeout(Promise.resolve(42), 1_000), 42);
+    await sleep(0);
   });
 });

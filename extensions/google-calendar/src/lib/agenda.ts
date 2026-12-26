@@ -108,16 +108,57 @@ export function collectCalendarResults<T>(results: PromiseSettledResult<T[]>[]):
   return results.flatMap((result) => (result.status === "fulfilled" ? result.value : []));
 }
 
+/** The error every step of a load throws once the shared deadline has passed. */
+export function timeoutError() {
+  return new Error("Loading events timed out.");
+}
+
 /** A shared deadline for one load, so every request gets only the time that's left. */
 export function createDeadline(totalMs: number, now = () => Date.now()) {
   const end = now() + totalMs;
   return {
     remaining() {
       const left = end - now();
-      if (left <= 0) throw new Error("Loading events timed out.");
+      if (left <= 0) throw timeoutError();
       return left;
     },
   };
+}
+
+export type Deadline = ReturnType<typeof createDeadline>;
+
+/**
+ * Waits for `promise`, but fails with a timeout once `timeoutMs` has passed, even if the promise never settles.
+ * Used for steps that can't be cancelled, such as reading the stored Google tokens.
+ */
+export async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(timeoutError()), Math.max(0, timeoutMs));
+  });
+  try {
+    return await Promise.race([promise, expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Loads the agenda within one deadline that starts before the access token is read, so refreshing an expired token
+ * and the calendar requests together never run longer than the deadline. `remaining()` throws once it has passed.
+ */
+export async function loadWithinDeadline<T>(
+  deadline: Deadline,
+  getAccessToken: (timeoutMs: number) => Promise<string | undefined>,
+  load: (token: string, deadline: Deadline) => Promise<T>,
+): Promise<T | null> {
+  const token = await withTimeout(
+    Promise.resolve().then(() => getAccessToken(deadline.remaining())),
+    deadline.remaining(),
+  );
+  if (!token) return null;
+  deadline.remaining();
+  return load(token, deadline);
 }
 
 /**

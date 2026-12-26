@@ -7,6 +7,7 @@ import {
   MAX_AGENDA_ITEMS,
   collectCalendarResults,
   createDeadline,
+  loadWithinDeadline,
   dedupeAgendaEvents,
   formatAgendaTime,
   getAgendaItemId,
@@ -38,11 +39,12 @@ async function openCommand(name: string) {
 }
 
 async function loadAgenda(): Promise<Agenda | null> {
-  const token = await getWidgetAccessToken();
-  if (!token) return null;
-
-  // Widget runs time out after 30 seconds, so every request shares one shorter deadline.
+  // Widget runs time out after 30 seconds, so refreshing the token and every request share one shorter deadline.
   const deadline = createDeadline(20_000);
+  return loadWithinDeadline(deadline, getWidgetAccessToken, (token, deadline) => loadAgendaWithToken(token, deadline));
+}
+
+async function loadAgendaWithToken(token: string, deadline: ReturnType<typeof createDeadline>): Promise<Agenda> {
   const { calendar } = createGoogleClients(token);
   const { calendars: calendarScope, showDeclined } = getPreferenceValues<Preferences.Widgets.TodaysAgenda>();
 
