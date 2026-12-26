@@ -18,8 +18,17 @@
       "name": "xerox",
       "title": "Printer Status",
       "icon": "printer-icon.png",
-      "description": "Show current page counts and status for the configured printer",
+      "description": "Show status, supply gauges, page counts and device information for the configured printer",
       "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "supplies",
+      "title": "Printer Supplies",
+      "icon": "printer-icon.png",
+      "description": "Show toner and waste bottle levels as gauges in Root Search",
+      "interval": "30m"
     }
   ],
   "tools": [
@@ -55,7 +64,8 @@
                   "line": 1,
                   "message": "Ready"
                 }
-              ]
+              ],
+              "alerts": []
             }
           ]
         },
@@ -222,15 +232,15 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.7",
-    "@raycast/utils": "^2.2.2",
+    "@raycast/api": "^2.16.0",
+    "@raycast/utils": "^2.3.3",
     "net-snmp": "^3.26.1"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.1.1",
     "@types/net-snmp": "^3.23.0",
-    "@types/node": "25.3.3",
-    "@types/react": "19.2.14",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "eslint": "^9.16.0",
     "prettier": "^3.8.1",
     "typescript": "^5.9.3"

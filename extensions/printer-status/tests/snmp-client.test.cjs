@@ -12,13 +12,15 @@ function loadModule(name, dependencies) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true },
   });
   const exports = {};
-  vm.runInNewContext(outputText, { exports, require: (name) => dependencies[name] });
+  vm.runInNewContext(outputText, { exports, Buffer, require: (name) => dependencies[name] });
   return exports;
 }
 
 function setup(acceptedVersions, values = {}) {
   const constants = loadModule("constants", {});
-  const oidValues = new Map(Object.entries(values).map(([key, value]) => [constants.DEFAULT_OIDS[key], value]));
+  const oidValues = new Map(
+    Object.entries(values).map(([key, value]) => [constants.DEFAULT_OIDS[key] ?? constants[key], value]),
+  );
   const sessions = [];
   const snmp = {
     Version1: 0,
@@ -120,5 +122,18 @@ for (const [level, capacity, expected] of [
     });
     const stats = await fetchPrinterStats("printer");
     assert.equal(stats.wasteTonerBottle, expected);
+  });
+}
+
+for (const [bytes, expected] of [
+  [[0x00], []],
+  [[0x04], ["Paper jam"]],
+  [[0x42, 0x00], ["Out of paper", "Offline"]],
+  [[], []],
+]) {
+  test(`detected errors [${bytes}]: ${expected.join(", ") || "none"}`, async () => {
+    const { fetchPrinterStats } = setup([1], { DETECTED_ERROR_STATE_OID: Buffer.from(bytes) });
+    const stats = await fetchPrinterStats("printer");
+    assert.deepEqual(Array.from(stats.alerts), expected);
   });
 }
