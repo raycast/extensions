@@ -47,6 +47,7 @@ import {
   useOpenRouterUsage,
   useRaycastUsage,
   useSyntheticAccounts,
+  useVercelTokenPassUsage,
   useZaiAccounts,
 } from "./agents/provider-hooks.ts";
 import type { AgentId, Accessory, AgentVisibilityPreferences } from "./agents/types.ts";
@@ -71,6 +72,7 @@ import { getOpencodegoAccessory } from "./opencode-go/renderer.tsx";
 import { getOpenRouterAccessory } from "./openrouter/renderer.tsx";
 import { getRaycastAccessory } from "./raycast/renderer.tsx";
 import { getSyntheticAccessory } from "./synthetic/renderer.tsx";
+import { getVercelTokenPassAccessory } from "./vercel-token-pass/renderer.tsx";
 import { getZaiAccessory } from "./zai/renderer.tsx";
 
 interface MenuBarAgent {
@@ -140,6 +142,7 @@ export default function MenuBarCommand() {
   const isOpencodeGoVisible = Boolean(prefs.showOpencodeGo);
   const isOpenRouterVisible = Boolean(prefs.showOpenRouter);
   const isRaycastVisible = Boolean(prefs.showRaycast);
+  const isVercelTokenPassVisible = Boolean(prefs.showVercelTokenPass);
 
   const aihubmixState = useAihubmixUsage(isAihubmixVisible);
   const ampState = useAmpUsage(isAmpVisible);
@@ -162,6 +165,7 @@ export default function MenuBarCommand() {
   const opencodegoState = useOpencodegoUsage(isOpencodeGoVisible);
   const openrouterState = useOpenRouterUsage(isOpenRouterVisible);
   const raycastState = useRaycastUsage(isRaycastVisible);
+  const vercelTokenPassState = useVercelTokenPassUsage(isVercelTokenPassVisible);
 
   // Single-account agents - memoized to prevent unnecessary re-renders
   const singleAgents = useMemo<MenuBarAgent[]>(
@@ -315,6 +319,20 @@ export default function MenuBarCommand() {
         revalidate: raycastState.revalidate,
         lastFetchedAt: raycastState.lastFetchedAt,
       },
+      {
+        id: "vercel-token-pass",
+        name: "Vercel Token Pass",
+        icon: getThemeIcon("vercel-token-pass-icon.svg"),
+        visible: isVercelTokenPassVisible,
+        isLoading: vercelTokenPassState.isLoading,
+        accessory: getVercelTokenPassAccessory(
+          vercelTokenPassState.usage,
+          vercelTokenPassState.error,
+          vercelTokenPassState.isLoading,
+        ),
+        revalidate: vercelTokenPassState.revalidate,
+        lastFetchedAt: vercelTokenPassState.lastFetchedAt,
+      },
     ],
     [
       isAihubmixVisible,
@@ -397,6 +415,12 @@ export default function MenuBarCommand() {
       raycastState.error,
       raycastState.revalidate,
       raycastState.lastFetchedAt,
+      isVercelTokenPassVisible,
+      vercelTokenPassState.isLoading,
+      vercelTokenPassState.usage,
+      vercelTokenPassState.error,
+      vercelTokenPassState.revalidate,
+      vercelTokenPassState.lastFetchedAt,
     ],
   );
 

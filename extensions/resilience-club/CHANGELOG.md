@@ -1,5 +1,23 @@
 # Resilience Club Changelog
 
+## [Task Performance Removed] - 2026-12-23
+
+- Open Resilience Club no longer lists Task Performance, a page the app no longer has.
+
+## [Last List Fix] - 2026-12-21
+
+- Fixed Create Task opening on the first list instead of the list used last.
+- Task lists are shown in uppercase in Today, the menu bar and the list pickers.
+- Open Resilience Club shows its pages and task lists in uppercase.
+- Fixed the remaining count of Today, which counted paused habits while rest mode is on.
+- Editing a task no longer brings back notes that were turned off.
+- Signing out removes the habits, tasks and lists kept on the computer.
+
+## [Last List Kept and Uppercase Names] - 2026-12-17
+
+- Create Task opens on the list used last, instead of the first one.
+- Habit and task names are shown in uppercase in Today and the menu bar, as in the app.
+
 ## [Task Lists by Name] - 2026-12-16
 
 - Task lists are shown by name only, without an emoji.

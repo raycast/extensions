@@ -15,15 +15,17 @@ import { useEffect, useState } from "react";
 import CompletedRemindersAction from "./components/CompletedRemindersAction";
 import ReminderListItem from "./components/ReminderListItem";
 import { CreateReminderForm } from "./create-reminder";
+import { resolveSearchListId } from "./helpers/search-scope";
 import { useData } from "./hooks/useData";
 import { useDebouncedSearchText } from "./hooks/useDebouncedSearchText";
 import useViewReminders from "./hooks/useViewReminders";
 
 export default function Command(props: LaunchProps<{ launchContext?: { listId?: string } }>) {
-  const { displayCompletionDate } = getPreferenceValues<Preferences.MyReminders>();
+  const { displayCompletionDate, searchScope } = getPreferenceValues<Preferences.MyReminders>();
   const [listId, setListId] = useCachedState<string>("view", "today");
   const [searchText, setSearchText] = useState("");
   const { debouncedSearchText, isSearchPending } = useDebouncedSearchText(searchText);
+  const queryListId = resolveSearchListId(listId, debouncedSearchText, searchScope);
 
   useEffect(() => {
     if (props.launchContext?.listId) {
@@ -31,12 +33,15 @@ export default function Command(props: LaunchProps<{ launchContext?: { listId?: 
     }
   }, [props.launchContext?.listId]);
 
-  const { data, lists, isLoading, error, mutate } = useData(listId, debouncedSearchText, { execute: !isSearchPending });
+  const { data, lists, isLoading, error, mutate } = useData(queryListId, debouncedSearchText, {
+    execute: !isSearchPending,
+  });
 
   const { sections, viewProps, hasMoreReminders, isLoadingCompletedReminders } = useViewReminders(listId, {
     data,
     searchText: debouncedSearchText,
     execute: !isSearchPending,
+    searchScope,
   });
 
   async function refresh() {
@@ -47,7 +52,9 @@ export default function Command(props: LaunchProps<{ launchContext?: { listId?: 
   const isFetching = isSearchPending || isLoading || isLoadingCompletedReminders;
   const fetchError = !isFetching ? error : undefined;
   const placeholder =
-    listId === "all" ? "Filter by title, notes, priority, tags or list" : "Filter by title, notes, priority or tags";
+    listId === "all" || searchScope === "all"
+      ? "Filter by title, notes, priority, tags or list"
+      : "Filter by title, notes, priority or tags";
 
   return (
     <List
@@ -106,6 +113,7 @@ export default function Command(props: LaunchProps<{ launchContext?: { listId?: 
                     displayCompletionDate={displayCompletionDate}
                     viewProps={viewProps}
                     listId={listId}
+                    showList={queryListId === "all"}
                     lists={lists}
                     mutate={mutate}
                   />

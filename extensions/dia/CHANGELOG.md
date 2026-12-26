@@ -1,5 +1,13 @@
 # Dia Changelog
 
+## [Fix New Tab on macOS] - 2026-12-20
+
+- Fixed **New Tab** on macOS opening an invalid `chrome://new-tab-page/` URL by creating tabs through Dia's AppleScript API instead (#35216).
+
+## [Fix New Window with a Profile] - 2026-12-18
+
+- Fixed **New Window** failing with "Can't get menu 1 of menu item New Window" when a profile was given and Dia has a single profile, so no profile submenu. It now opens a plain new window ([#35438](https://github.com/raycast/extensions/issues/35438)).
+
 ## [Windows Tab Search and Actions] - 2026-12-16
 
 - Fixed collapsed-sidebar detection on Dia 1.10, reused the Windows helper for faster tab switching, and revealed the selected tab’s close button when needed.

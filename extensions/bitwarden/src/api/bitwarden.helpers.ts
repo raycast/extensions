@@ -8,3 +8,8 @@ export function prepareSendPayload(template: SendCreatePayload, values: SendCrea
     text: values.text ? { ...template.text, ...values.text } : template.text,
   };
 }
+
+/** Same output as `bw encode`, without starting a CLI process */
+export function encodePayload(payload: unknown): string {
+  return Buffer.from(JSON.stringify(payload)).toString("base64");
+}

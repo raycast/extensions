@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm, rmdir, stat, unlink, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { startDisplaySleepWatcher } from "./displaySleep";
 import { parseCaffeinateTimeout } from "./duration";
 import { startScreenSaverWatcher } from "./screenSaver";
 
@@ -516,6 +517,17 @@ export function stopMacLegacyCaffeinate(expected: LegacySession): Promise<Caffei
   });
 }
 
+/** Stop Coffee's session only if it is still the one with this ID, whatever started it. */
+export function stopMacCaffeinateSession(expectedSessionId: string): Promise<ConditionalStopResult> {
+  return withSessionLock(async () =>
+    conditionalStopResult(await stopSession((session) => sessionId(session) === expectedSessionId), readState),
+  );
+}
+
+export function withMacSessionLock<T>(operation: () => Promise<T>): Promise<T> {
+  return withSessionLock(operation);
+}
+
 export function stopMacCaffeinateIfMatches(expectedSessionId: string): Promise<ConditionalStopResult> {
   return withSessionLock(async () =>
     conditionalStopResult(
@@ -525,14 +537,19 @@ export function stopMacCaffeinateIfMatches(expectedSessionId: string): Promise<C
   );
 }
 
+/** Returns undefined if `onlyIfStopped` is set and Coffee already has a session. */
 export async function startMacCaffeinate(
   args: string[],
   reason?: CaffeinationReason,
-  options?: { allowScreenSaver?: boolean },
-): Promise<CaffeinationState> {
+  options?: { allowScreenSaver?: boolean; allowDisplaySleepWhenLocked?: boolean; onlyIfStopped?: boolean },
+): Promise<CaffeinationState | undefined> {
   const timeout = parseCaffeinateTimeout(args);
   const end = timeout === null ? undefined : calendarEnd(reason);
   return withSessionLock(async () => {
+    if (options?.onlyIfStopped) {
+      const running = await readSession();
+      if (running && !hasEnded(running)) return undefined;
+    }
     await stopSession();
     const startedAt = Date.now();
     let launchArgs = args;
@@ -574,6 +591,7 @@ export async function startMacCaffeinate(
       throw error;
     }
     if (options?.allowScreenSaver) startScreenSaverWatcher(session);
+    if (options?.allowDisplaySleepWhenLocked) startDisplaySleepWatcher(session);
     return stateAfter(readState, describeState(session, null));
   });
 }

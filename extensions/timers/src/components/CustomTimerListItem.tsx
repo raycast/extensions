@@ -14,6 +14,7 @@ export default function CustomTimerListItem(props: { customTimer: CustomTimer; i
   const { handleStartCT, handleDeleteCT } = useTimers();
   return (
     <List.Item
+      id={props.id}
       icon={Icon.Clock}
       title={props.customTimer.name}
       subtitle={formatTime(props.customTimer.timeInSeconds)}

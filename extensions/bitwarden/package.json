@@ -437,7 +437,7 @@
     "@raycast/api": "^1.104.13",
     "@raycast/utils": "^2.2.4",
     "execa": "^7.0.0",
-    "fast-fuzzy": "^1.12.0",
+    "graphemesplit": "2.6.0",
     "node-stream-zip": "^1.15.0"
   },
   "devDependencies": {
@@ -455,6 +455,7 @@
     "eslint-plugin-prettier": "^4.2.1",
     "eslint-plugin-promise": "^6.1.1",
     "eslint-plugin-react-hooks": "^4.6.0",
+    "fast-fuzzy": "^1.12.0",
     "jest": "^29.5.0",
     "prettier": "^2.8.4",
     "ts-jest": "^29.1.0",

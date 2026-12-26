@@ -3,7 +3,7 @@ import { createModelProvider } from "./model-provider";
 
 function getProvider() {
   const preferences = getPreferenceValues<Preferences>();
-  return createModelProvider({ apiKey: preferences.AI_GATEWAY_API_KEY });
+  return createModelProvider({ apiKey: preferences.AI_GATEWAY_API_KEY, tokenPassOnly: preferences.tokenPassOnly });
 }
 
 export const getModels: AI.GetModels = () => getProvider().getModels();

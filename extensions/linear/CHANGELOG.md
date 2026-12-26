@@ -1,6 +1,19 @@
 # Linear Changelog
 
-## [My Issues Widget] - {PR_MERGE_DATE}
+## [Keep Issue Template Text As Written] - 2026-12-26
+
+- Keep characters such as `*` and `#`, and code that contains backticks, as they are when a rich text issue template fills in the description.
+- Skip malformed parts of an issue template instead of failing to select it.
+
+## [Fix Issue Template Descriptions] - 2026-12-24
+
+- Fix the description not being filled in when selecting an issue template whose content is stored as rich text.
+
+## [Fix My Issues Widget Fallback] - 2026-12-18
+
+- Fall back to `Search Issues` or opening the issue directly in Linear when clicking an issue in the **My Issues** widget while the **My Issues** or **Created Issues** command is disabled.
+
+## [My Issues Widget] - 2026-12-18
 
 - Add a **My Issues** widget that lists the issues assigned to you or created by you. You can filter it by status and sort it by priority or recent activity.
 - Select an issue in the widget to open it in Raycast. If you're signed out, you can sign in from the widget.

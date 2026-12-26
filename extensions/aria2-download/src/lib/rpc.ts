@@ -37,8 +37,12 @@ export async function getConnection(): Promise<Aria2Connection> {
   return { endpoint, secret, settings };
 }
 
-async function rpc<T>(method: string, params: unknown[] = []): Promise<T> {
-  const { endpoint, secret } = await getConnection();
+async function rpc<T>(
+  method: string,
+  params: unknown[] = [],
+  existingConnection?: Aria2Connection,
+): Promise<T> {
+  const { endpoint, secret } = existingConnection ?? (await getConnection());
   const requestParams = secret ? [`token:${secret}`, ...params] : params;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5_000);
@@ -62,19 +66,31 @@ async function rpc<T>(method: string, params: unknown[] = []): Promise<T> {
         401,
       );
     }
+
+    let payload: RpcResponse<T> | null = null;
+    try {
+      payload = (await response.json()) as RpcResponse<T>;
+    } catch {
+      payload = null;
+    }
+
+    if (payload?.error) {
+      const errorMessage =
+        payload.error.message ??
+        `aria2 RPC error ${payload.error.code ?? response.status}`.trim();
+      if (/unauthorized/i.test(errorMessage)) {
+        throw new RpcError(
+          "aria2 RPC unauthorized: the secret does not match.",
+          401,
+        );
+      }
+      throw new RpcError(errorMessage, payload.error.code ?? response.status);
+    }
+
     if (!response.ok) {
       throw new RpcError(`aria2 RPC HTTP ${response.status}`, response.status);
     }
-
-    const payload = (await response.json()) as RpcResponse<T>;
-    if (payload.error) {
-      throw new RpcError(
-        payload.error.message ??
-          `aria2 RPC error ${payload.error.code ?? ""}`.trim(),
-        payload.error.code,
-      );
-    }
-    if (payload.result === undefined) {
+    if (!payload || payload.result === undefined) {
       throw new RpcError("aria2 RPC returned no result");
     }
     return payload.result;
@@ -184,10 +200,11 @@ export async function tellStatus(
 }
 
 export async function getAllTasks(): Promise<Aria2Task[]> {
+  const connection = await getConnection();
   const [active, waiting, stopped] = await Promise.all([
-    tellActive(),
-    tellWaiting(),
-    tellStopped(),
+    rpc<Aria2Task[]>("aria2.tellActive", [], connection),
+    rpc<Aria2Task[]>("aria2.tellWaiting", [0, 1000], connection),
+    rpc<Aria2Task[]>("aria2.tellStopped", [-1, 1000], connection),
   ]);
   const seen = new Set<string>();
   return [...active, ...waiting, ...stopped].filter((task) => {
@@ -233,30 +250,4 @@ export async function removeTask(gid: string): Promise<string> {
 
 export async function removeTaskResult(gid: string): Promise<string> {
   return rpc<string>("aria2.removeDownloadResult", [gid]);
-}
-
-export async function pauseAll(): Promise<string> {
-  return rpc<string>("aria2.pauseAll");
-}
-
-export async function unpauseAll(): Promise<string> {
-  return rpc<string>("aria2.unpauseAll");
-}
-
-export async function purgeDownloadResult(): Promise<string> {
-  return rpc<string>("aria2.purgeDownloadResult");
-}
-
-export async function changeGlobalOption(
-  options: Record<string, string>,
-): Promise<string> {
-  return rpc<string>("aria2.changeGlobalOption", [options]);
-}
-
-export async function shutdown(): Promise<string> {
-  return rpc<string>("aria2.shutdown");
-}
-
-export async function forceShutdown(): Promise<string> {
-  return rpc<string>("aria2.forceShutdown");
 }

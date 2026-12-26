@@ -1,5 +1,13 @@
 # Summarize YouTube Video Changelog
 
+## [Fix] - 2026-12-23
+
+- Fix asking follow-up questions: the "Ask" and copy actions are available again
+
+## [Chore] - 2026-12-17
+
+- Move `bl1nk` to past contributors.
+
 ## [Fix] - 2026-12-16
 
 - Update default OpenAI model from retired `gpt-5-mini` to `gpt-6.1-terra`

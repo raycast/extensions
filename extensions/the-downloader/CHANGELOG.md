@@ -1,5 +1,9 @@
 # The Downloader Changelog
 
+## [Playable Instagram Videos] - 2026-12-22
+
+- **Instagram videos open in QuickTime**: with **Video: Container** set to MP4, Instagram posts and reels now download as H.264. Before, they came down as VP9 inside an MP4, which QuickTime can't play, and a reel failed when a quality of 1080p or lower was picked.
+
 ## [Adjustable Limits, Video Numbers and Gallery Videos] - 2026-12-14
 
 - **Troubleshooting** — Check Tools distinguishes timeouts from launch and exit errors and offers a retry. Automatic and manual Ollama selection check the configured chat model. Fast Download explains when it can't verify a playlist limit and offers to reopen the link in Download.

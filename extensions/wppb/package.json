@@ -21,7 +21,7 @@
   "dependencies": {
     "@raycast/api": "^1.104.25",
     "@raycast/utils": "^2.3.3",
-    "extract-zip": "^2.0.1",
+    "fflate": "^0.8.3",
     "node-fetch": "^3.3.2"
   },
   "devDependencies": {
@@ -42,6 +42,8 @@
   },
   "overrides": {
     "brace-expansion": "5.0.13",
-    "js-yaml@4": "4.3.2"
+    "js-yaml@4": "4.3.2",
+    "minimatch@>=9 <11": "^11.0.13",
+    "flat-cache@3": "4.0.1"
   }
 }

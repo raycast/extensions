@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useFetch } from "@raycast/utils";
 import { showToast, Toast } from "@raycast/api";
-import UserAgent from "user-agents";
+import { HLTB_USER_AGENT } from "./constants";
 import { HltbSearch } from "./hltbsearch";
 import { parseDetails } from "./details";
 import { pluralize } from "./helpers";
@@ -13,7 +13,7 @@ export function useGameDetailFetch(id: string, execute = true) {
   const fetchOptions = useMemo(
     () => ({
       headers: {
-        "User-Agent": new UserAgent().toString(),
+        "User-Agent": HLTB_USER_AGENT,
         origin: "https://howlongtobeat.com",
         referer: "https://howlongtobeat.com",
       },

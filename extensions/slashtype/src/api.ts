@@ -11,6 +11,12 @@ export function siteLink(path: string): string {
 export const KEYS_PAGE = siteLink("/app/keys?app=raycast");
 export const LIBRARY_PAGE = siteLink("/app");
 export const PLAN_PAGE = siteLink("/app/plan");
+// The browser opens a fixed page. No file names, contents or pairing details are passed.
+export const CHECK_EXPORT_PAGE = siteLink("/raycast-snippets?utm_medium=extension") + "#check-snippets";
+export const MERGE_EXPORTS_PAGE = siteLink("/merge-snippets?utm_medium=extension&utm_campaign=two-macs");
+
+/** Whether Raycast is running on Windows (Raycast supports both macOS and Windows). */
+export const IS_WINDOWS = process.platform === "win32";
 
 /** The one command that installs Slashtype on a Mac, so the snippets type in every app there. */
 export const INSTALL_COMMAND = `curl -fsSL ${SITE}/install/raycast | sh`;
@@ -18,8 +24,17 @@ export const INSTALL_COMMAND = `curl -fsSL ${SITE}/install/raycast | sh`;
 /** Slashtype for Mac as a download (a disk image, notarized by Apple), for people who would rather not use Terminal. */
 export const MAC_DOWNLOAD = siteLink("/download/Slashtype.dmg");
 
+/** Slashtype for Windows page, where Windows Raycast users can download the native Windows app. */
+export const WINDOWS_DOWNLOAD = siteLink("/windows");
+
+export const DESKTOP_DOWNLOAD = IS_WINDOWS ? WINDOWS_DOWNLOAD : MAC_DOWNLOAD;
+export const DESKTOP_DOWNLOAD_TITLE = IS_WINDOWS ? "Download Slashtype for Windows" : "Download Slashtype for Mac";
+
 /** Where the key that connecting in the browser made is kept (Raycast's own storage for this extension). */
 const STORED_KEY = "slashtype-key";
+/** Pending browser-pairing session kept across Raycast window dismissals while the person signs up in their browser. */
+const PENDING_PAIRING = "slashtype-pending-pairing";
+const PAIRING_TTL_MS = 20 * 60 * 1000;
 
 export type Snippet = { keyword: string; name: string; text: string; uses: number; updated_at: string };
 
@@ -67,7 +82,38 @@ export async function currentKey(): Promise<string | undefined> {
   return typedKey() || (await LocalStorage.getItem<string>(STORED_KEY)) || undefined;
 }
 
-export type Pairing = { code: string; secret: string; url: string };
+export type Pairing = { code: string; secret: string; url: string; startedAt?: number };
+
+/** Loads an unexpired in-progress pairing so reopening Raycast after browser sign-up claims its key directly. */
+export async function loadPendingPairing(): Promise<Pairing | null> {
+  const raw = await LocalStorage.getItem<string>(PENDING_PAIRING);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<Pairing>;
+    const startedAt = typeof parsed.startedAt === "number" ? parsed.startedAt : 0;
+    if (!parsed.code || !parsed.secret || !parsed.url || Date.now() - startedAt > PAIRING_TTL_MS) {
+      await LocalStorage.removeItem(PENDING_PAIRING);
+      return null;
+    }
+    return { code: parsed.code, secret: parsed.secret, url: parsed.url, startedAt };
+  } catch {
+    await LocalStorage.removeItem(PENDING_PAIRING);
+    return null;
+  }
+}
+
+/** Saves an in-progress pairing in Raycast LocalStorage so opening the browser does not discard its secret. */
+export async function savePendingPairing(pairing: Pairing): Promise<void> {
+  await LocalStorage.setItem(
+    PENDING_PAIRING,
+    JSON.stringify({ ...pairing, startedAt: pairing.startedAt ?? Date.now() }),
+  );
+}
+
+/** Removes any stored in-progress pairing once claimed, expired, or replaced. */
+export async function clearPendingPairing(): Promise<void> {
+  await LocalStorage.removeItem(PENDING_PAIRING);
+}
 
 /** Starts connecting in the browser: the website gives a code to show and the page where the person approves it. */
 export async function startPairing(): Promise<Pairing> {
@@ -91,7 +137,7 @@ export async function startPairing(): Promise<Pairing> {
       response.status,
     );
   }
-  return { code: data.code, secret: data.secret, url: data.url };
+  return { code: data.code, secret: data.secret, url: data.url, startedAt: Date.now() };
 }
 
 /** Persists the key produced by browser pairing in Raycast's extension storage. */

@@ -1,5 +1,19 @@
 # Coffee Changelog
 
+## [Display sleep when locked] - 2026-12-24
+
+- Add **Allow display sleep when locked** (macOS), which lets the display sleep while the screen is locked, after the delay set in System Settings > Lock Screen. It's also in the menu bar's **Options for Future Sessions**.
+
+## [Battery Limit and start on power adapter] - 2026-12-22
+
+- Add the **Battery Limit** preference (macOS). Coffee stops its session when the battery falls below the chosen level and doesn't start one below it ([#16504](https://github.com/raycast/extensions/issues/16504)).
+- Add **Ignore Battery Limit on power adapter**, so the limit doesn't apply while the power adapter is connected.
+- Add **Start caffeination when power adapter is connected**, which starts an indefinite session when you plug in your Mac and Coffee is off.
+
+## [Sleep options in the menu bar] - 2026-12-17
+
+- Choose whether future Coffee sessions prevent display, system, or disk sleep or allow the screen saver directly from the menu bar.
+
 ## [Show Sleep Blockers and Caffeination Status widget] - 2026-12-14
 
 - Added a **Show Sleep Blockers** command for macOS. It lists every process that keeps your Mac or its display awake, with the reason, how long it lasts and, for `caffeinate`, what started it. You can stop a `caffeinate` process or quit the app from the list. The menu bar's **External caffeination** row and the Caffeination Status widget's action panel open it.

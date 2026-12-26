@@ -76,7 +76,7 @@
     {
       "name": "personalAccessToken",
       "title": "Personal Access Token",
-      "description": "Optional. Use a GitHub token instead of signing in with OAuth, e.g. when your organization restricts third-party OAuth apps. Needs read access to pull requests; authorize it for SSO if required.",
+      "description": "Optional. Use a GitHub token instead of signing in with OAuth, e.g. when your organization restricts third-party OAuth apps. Needs read access to pull requests, and write access to pull requests and contents to merge them; authorize it for SSO if required.",
       "type": "password",
       "required": false,
       "placeholder": "ghp_… or github_pat_…"
@@ -99,5 +99,8 @@
       "default": "/index.html",
       "placeholder": "/index.html"
     }
-  ]
+  ],
+  "overrides": {
+    "minimatch@>=9 <11": "^11.0.13"
+  }
 }

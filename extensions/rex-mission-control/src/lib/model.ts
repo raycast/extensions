@@ -23,6 +23,8 @@ export type Tab = {
   idle?: { updated?: string };
   /** How the terminal's own command ended, once it has; a command typed into a shell leaves none */
   exit?: number;
+  /** The pane the tab last had focused, or its first terminal */
+  focused?: string;
   /** The working directory of every terminal in the tab */
   cwds: string[];
   panes: number;
@@ -96,7 +98,8 @@ function tab(window: Window, blocks: Record<string, Terminal>): Tab {
     list<{ block_id: string }>(layer.blocks).map((b) => b.block_id),
   );
   const terminals = ids.flatMap((id) => (blocks[id] ? { id, ...blocks[id] } : []));
-  const focused = blocks[window.focused_block_id ?? ""] ?? terminals[0];
+  const focusedId = blocks[window.focused_block_id ?? ""] ? window.focused_block_id : terminals[0]?.id;
+  const focused = blocks[focusedId ?? ""];
   const foreground = focused?.process?.foreground ?? {};
   const program = programName(foreground);
 
@@ -128,14 +131,21 @@ function tab(window: Window, blocks: Record<string, Terminal>): Tab {
     },
     idle: record ? undefined : idleSince(records.find((r) => r.state === "idle")),
     exit: focused?.process?.last_exit?.exit_code,
+    focused: focusedId,
     cwds: terminals.flatMap((t) => t.process?.foreground?.cwd ?? []),
     panes: ids.length,
   };
 }
 
-/** The sessions and host labels in one line printed by assets/watch.lua, or nothing for any other line */
-export function parseSnapshot(host: string, line: string): { sessions: Session[]; hosts: string[] } | undefined {
-  let snapshot: { sessions?: unknown; hosts?: unknown };
+/**
+ * The sessions, host labels and count of failed terminal reads in one line printed by assets/watch.lua,
+ * or nothing for any other line
+ */
+export function parseSnapshot(
+  host: string,
+  line: string,
+): { sessions: Session[]; hosts: string[]; unread: number } | undefined {
+  let snapshot: { sessions?: unknown; hosts?: unknown; unread?: unknown };
   try {
     snapshot = JSON.parse(line);
   } catch {
@@ -150,22 +160,33 @@ export function parseSnapshot(host: string, line: string): { sessions: Session[]
       host,
       tabs: list<Window>(view.windows).map((window) => tab(window, blocks ?? {})),
     }));
-  return { sessions, hosts: list<string>(snapshot.hosts) };
+  const unread = typeof snapshot.unread === "number" ? snapshot.unread : 0;
+  return { sessions, hosts: list<string>(snapshot.hosts), unread };
 }
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 const inside = (path: string, dir: string) => path === dir || path.startsWith(dir + "/");
 
-/** A project's session is the one named after it, or else one named after no project whose terminals are all in it */
+/**
+ * A project's session is the one named exactly after it, or else the only one named after it loosely
+ * (ignoring case and punctuation), or else one named after no project whose terminals are all in it.
+ * A loose name is ambiguous, and so ignored, when another of the host's projects or sessions shares it.
+ */
 export function projectSession(project: Project, projects: Project[], sessions: Session[]) {
-  const names = new Set(projects.filter((p) => p.host === project.host).map((p) => slug(p.name)));
-  return (
-    sessions.find((s) => slug(s.label) === slug(project.name)) ??
-    sessions.find((s) => {
-      const cwds = s.tabs.flatMap((t) => t.cwds);
-      return !names.has(slug(s.label)) && cwds.length > 0 && cwds.every((cwd) => inside(cwd, project.path));
-    })
-  );
+  const others = projects.filter((p) => p.host === project.host);
+  const names = new Set(others.map((p) => slug(p.name)));
+  const exact = sessions.find((s) => s.label === project.name);
+  if (exact) return exact;
+
+  const key = slug(project.name);
+  const loose = sessions.filter((s) => slug(s.label) === key && !others.some((p) => p.name === s.label));
+  const sharedKey = others.filter((p) => slug(p.name) === key).length > 1;
+  if (loose.length === 1 && !sharedKey) return loose[0];
+
+  return sessions.find((s) => {
+    const cwds = s.tabs.flatMap((t) => t.cwds);
+    return !names.has(slug(s.label)) && cwds.length > 0 && cwds.every((cwd) => inside(cwd, project.path));
+  });
 }
 
 /** Home folders shown as ~, on other machines too */

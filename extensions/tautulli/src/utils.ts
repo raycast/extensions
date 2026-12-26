@@ -45,6 +45,17 @@ export function tautulliApi(command: string) {
   return `${preferences.tautulliUrl}/api/v2?apikey=${preferences.apiKey}&cmd=${command}`;
 }
 
+/** Tautulli describes failures, such as an invalid API key, in the response body. */
+export async function parseTautulliResponse<T extends { response: { result: string; message: string | null } }>(
+  response: Response,
+): Promise<T> {
+  const body = (await response.json().catch(() => undefined)) as T | undefined;
+  if (!response.ok || body?.response?.result !== "success") {
+    throw new Error(body?.response?.message || `Unexpected response from Tautulli (HTTP ${response.status})`);
+  }
+  return body;
+}
+
 export function streamStateIcon(state: string) {
   switch (state) {
     case "playing":

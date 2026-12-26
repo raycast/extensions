@@ -45,10 +45,10 @@ async function fetchStats(site: string, period: string) {
   const compare = getCompare(period)
   const limit = ROWS_PER_SECTION
   const [overview, pages, sources, countries] = await Promise.all([
-    api.get("/sites/{site}/overview", { path: { site }, query: { period, compare } }),
-    api.get("/sites/{site}/pages", { path: { site }, query: { period, limit } }),
-    api.get("/sites/{site}/sources", { path: { site }, query: { period, limit } }),
-    api.get("/sites/{site}/locations", { path: { site }, query: { period, limit } }),
+    api.get("/sites/{site}/stats/overview", { path: { site }, query: { period, compare } }),
+    api.get("/sites/{site}/stats/pages", { path: { site }, query: { period, limit } }),
+    api.get("/sites/{site}/stats/sources", { path: { site }, query: { period, limit } }),
+    api.get("/sites/{site}/stats/locations", { path: { site }, query: { period, limit } }),
   ])
 
   return { overview, pages: pages.data, sources: sources.data, countries: countries.data }

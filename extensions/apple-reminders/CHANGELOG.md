@@ -1,5 +1,9 @@
 # Apple Reminders Changelog
 
+## [Search All Reminders Option] - 2026-12-18
+
+- Add a **Search Scope** preference to **My Reminders** (**Current View** by default, or **Always Search All Reminders**) so non-empty searches can match reminders across every list and due-date state regardless of the selected view, while keeping the selected view when the search bar is empty.
+
 ## [Natural-Language Repeating Reminders] - 2026-12-14
 
 - Support natural-language repeating schedules across **Create Reminder** (Title and Date fields), **Edit Reminder** (Date field), and **Quick Add Reminder** (both when AI is disabled / falls back and when AI omits recurrence).

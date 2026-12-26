@@ -5,16 +5,20 @@ import {
   Icon,
   LaunchProps,
   List,
-  closeMainWindow,
   getPreferenceValues,
   Keyboard,
   updateCommandMetadata,
 } from "@raycast/api";
-import { showFailureToast, useCachedPromise } from "@raycast/utils";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { useCachedPromise } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 
+import {
+  focusRow,
+  focusTitle,
+  markRowAsRead,
+  stateIcon,
+  waitedFor,
+} from "./agent-row.ts";
 import { agentInfo } from "./agents.ts";
 import { ConversationView } from "./conversation-view.tsx";
 import {
@@ -24,16 +28,14 @@ import {
   Section,
   StatusFilter,
   buildSections,
+  canMarkAsRead,
   execOrca,
   filterRows,
-  isUnseen,
   loadAgents,
   projectNamer,
   sessionLabel,
   sessionTitle,
 } from "./orca";
-
-const execFileAsync = promisify(execFile);
 
 /** The manifest subtitle; searching "orca" matches on it, so it has to come back. */
 const EXTENSION_NAME = "Orca";
@@ -71,55 +73,9 @@ function sectionSubtitle(section: Section): string {
   return `${count} ${count === 1 ? "terminal" : "terminals"}`;
 }
 
-/**
- * The icon is the row's state, whatever agent runs it: the agent has its own
- * tag on the right, and the state is what the list is read for.
- */
-function stateIcon(row: AgentRow): {
-  value: { source: Icon; tintColor: Color };
-  tooltip: string;
-} {
-  if (row.state === "waiting")
-    return {
-      value: { source: Icon.QuestionMarkCircle, tintColor: Color.Red },
-      tooltip: "Waiting for input",
-    };
-  if (isUnseen(row))
-    return {
-      value: { source: Icon.CheckCircle, tintColor: Color.Green },
-      tooltip: "Finished, not seen",
-    };
-  if (row.state === "working")
-    return {
-      value: { source: Icon.CircleProgress50, tintColor: Color.Blue },
-      tooltip: "Working",
-    };
-  if (row.state === "done")
-    return {
-      value: { source: Icon.CheckCircle, tintColor: Color.SecondaryText },
-      tooltip: "Finished",
-    };
-  return {
-    value: { source: Icon.Terminal, tintColor: Color.SecondaryText },
-    tooltip: row.agentIdentity ? "No state from Orca" : "Shell",
-  };
-}
-
 function shortBranch(branch?: string): string | undefined {
   if (!branch) return undefined;
   return branch.replace(/^refs\/heads\//, "");
-}
-
-/** "waiting 6m" reads better than a timestamp when the point is how long it has been stuck. */
-function waitedFor(since?: number): string | undefined {
-  if (!since) return undefined;
-  const minutes = Math.floor((Date.now() - since) / 60000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes}m`;
-  const hours = Math.floor(minutes / 60);
-  return hours < 24
-    ? `${hours}h ${minutes % 60}m`
-    : `${Math.floor(hours / 24)}d`;
 }
 
 /** The task, the last reply, then the raw screen — in the order you need them. */
@@ -132,11 +88,12 @@ function detailMarkdown(row: AgentRow): string {
   if (row.lastAssistantMessage?.trim()) {
     sections.push(`**Last reply**\n\n${row.lastAssistantMessage.trim()}`);
   }
-  sections.push(
-    row.preview?.trim()
-      ? `**Terminal**\n\n\`\`\`\n${row.preview.trim()}\n\`\`\``
-      : "_No recent output captured._",
-  );
+  if (row.preview?.trim()) {
+    sections.push(`**Terminal**\n\n\`\`\`\n${row.preview.trim()}\n\`\`\``);
+  } else if (!row.chat || sections.length === 0) {
+    // A chat has no screen; what it said is already above.
+    sections.push("_No recent output captured._");
+  }
 
   return sections.join("\n\n---\n\n");
 }
@@ -206,39 +163,8 @@ export default function Command(
     0,
   );
 
-  async function switchToTerminal(row: AgentRow) {
-    try {
-      await execOrca(orcaPath, [
-        "terminal",
-        "switch",
-        "--terminal",
-        row.handle,
-        "--json",
-      ]);
-      await execFileAsync("/usr/bin/open", ["-b", "com.stablyai.orca"]);
-      await closeMainWindow();
-    } catch (error) {
-      await showFailureToast(error, {
-        title: "Could not switch to that terminal",
-      });
-    }
-  }
-
-  // Orca keeps the unread dot per worktree, so this clears it for every pane there.
   async function markAsRead(row: AgentRow) {
-    try {
-      await execOrca(orcaPath, [
-        "worktree",
-        "set",
-        "--worktree",
-        `id:${row.worktreeId}`,
-        "--read",
-        "--json",
-      ]);
-      revalidate();
-    } catch (error) {
-      await showFailureToast(error, { title: "Could not mark as read" });
-    }
+    if (await markRowAsRead(orcaPath, row)) revalidate();
   }
 
   return (
@@ -440,9 +366,9 @@ export default function Command(
                   <ActionPanel>
                     <ActionPanel.Section>
                       <Action
-                        title="Switch to Terminal in Orca"
+                        title={focusTitle(row)}
                         icon={Icon.ArrowRight}
-                        onAction={() => switchToTerminal(row)}
+                        onAction={() => focusRow(orcaPath, row)}
                       />
                       <Action
                         title={showDetail ? "Hide Details" : "Show Details"}
@@ -450,7 +376,7 @@ export default function Command(
                         shortcut={{ modifiers: ["cmd"], key: "d" }}
                         onAction={() => setShowDetail((shown) => !shown)}
                       />
-                      {row.unread ? (
+                      {canMarkAsRead(row) ? (
                         <Action
                           title="Mark as Read"
                           icon={Icon.Eye}
@@ -476,7 +402,11 @@ export default function Command(
 
                     <ActionPanel.Section>
                       <Action.CopyToClipboard
-                        title="Copy Terminal Handle"
+                        title={
+                          row.chat
+                            ? "Copy Agent Address"
+                            : "Copy Terminal Handle"
+                        }
                         content={row.handle}
                         shortcut={{ modifiers: ["cmd"], key: "c" }}
                       />

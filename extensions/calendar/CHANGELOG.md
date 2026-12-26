@@ -1,5 +1,9 @@
 # Calendar Changelog
 
+## [Highlight Today] - 2026-12-25
+
+- Spot today more easily with brackets around the date in both calendar layouts.
+
 ## [Windows Support] - 2025-11-26
 
 - Add Windows support

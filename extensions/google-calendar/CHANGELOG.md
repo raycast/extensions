@@ -1,8 +1,16 @@
 # Google Calendar Changelog
 
-## [Today's Agenda Widget] - {PR_MERGE_DATE}
+## [Today's Agenda Widget] - 2026-12-26
 
 - Add a **Today's Agenda** widget to Manage Widgets on macOS and Windows. See today's remaining events in Root Search, join a video call or open an event, and jump to List Events.
+
+## [Search Event Details] - 2026-12-23
+
+- In **List Events**, find meetings by attendee name, email address, domain, or text in the event description.
+
+## [RSVP Notes] - 2026-12-19
+
+- **List Events**: Add **Respond with a Note** under Change Response Status (⌘⌥N / Ctrl+Alt+N). One-tap Yes, Maybe, and No still work and keep an existing note. Notes are stored on your attendee as a comment and follow the Send Invitations preference.
 
 ## [All Calendars in List Events] - 2026-12-10
 

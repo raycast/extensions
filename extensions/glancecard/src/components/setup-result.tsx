@@ -32,7 +32,7 @@ import {
   type SetupStatus,
   type Setup,
 } from "../lib/setup";
-import { lineDiff, reposBeside } from "../lib/workflow-patch";
+import { lineDiff, outDirFor, reposBeside } from "../lib/workflow-patch";
 import { REVIEWED_YEAR } from "../lib/cards";
 import { CommitForMe } from "./commit-for-me";
 
@@ -110,16 +110,10 @@ function WorkflowAction({
   );
 }
 
-/** A whole workflow, for a viewer without one or starting over. */
-export function SetupResult({ setup, status }: { setup: Setup; status: SetupStatus }) {
-  const { login, home, workflow: existing } = status;
+/** A whole setup's workflow, README embeds and prompt; throws when glancecard's editor cannot write the choice. */
+function setupTexts(setup: Setup, login: string, version: string, branch: string) {
   const repo = profileRepo(login);
-  // Before the repository exists its branch is unknown: raw.githubusercontent.com reads HEAD as the default one.
-  const branch = home?.branch ?? "HEAD";
-  const version = actionRef(status.latest ?? FALLBACK_RELEASE);
   const p = planOf(setup);
-  const yaml = buildWorkflow(setup, login, version);
-  const path = existing?.path ?? WORKFLOW_PATH;
   const profile = setup.profile ? profileEmbed(p, login) : undefined;
   const embeds: Embed[] = [
     ...(profile ? [{ full: repo, title: "Profile", text: profile }] : []),
@@ -129,6 +123,32 @@ export function SetupResult({ setup, status }: { setup: Setup; status: SetupStat
       text: repositoryEmbed(p, full, fileBase(setup.repos, full), { login, branch }),
     })),
   ];
+  // The prompt sets up the profile card always, so it is offered only with it.
+  const prompt = setup.profile ? buildPrompt(setup, version) : undefined;
+  return { p, yaml: buildWorkflow(setup, login, version), profile, embeds, prompt };
+}
+
+/** A whole workflow, for a viewer without one or starting over. */
+export function SetupResult({ setup, status }: { setup: Setup; status: SetupStatus }) {
+  const { login, home, workflow: existing } = status;
+  const repo = profileRepo(login);
+  // Before the repository exists its branch is unknown: raw.githubusercontent.com reads HEAD as the default one.
+  const branch = home?.branch ?? "HEAD";
+  const version = actionRef(status.latest ?? FALLBACK_RELEASE);
+  let texts: ReturnType<typeof setupTexts>;
+  try {
+    texts = setupTexts(setup, login, version, branch);
+  } catch (error) {
+    return (
+      <Detail
+        navigationTitle="Your Glancecard Setup"
+        markdown={`# Could not prepare the setup\n\n${error instanceof Error ? error.message : String(error)}\n\nGo back to the form and change the choice.`}
+      />
+    );
+  }
+  const { p, yaml, profile, embeds, prompt } = texts;
+  const path = existing?.path ?? WORKFLOW_PATH;
+  const unread = existing?.unread ?? [];
   const needsDependabot = !status.dependabot.watchesActions;
 
   const markdown = [
@@ -136,7 +156,7 @@ export function SetupResult({ setup, status }: { setup: Setup; status: SetupStat
     !status.latest || version === status.latest
       ? `glancecard **${version}**, refreshing the cards in \`${repo}\`.`
       : `glancecard **${version}**, which follows every release (now ${status.latest}), refreshing the cards in \`${repo}\`.`,
-    `*Set up for Me* commits all of it${setup.profile ? `, your profile card${setup.year ? " and year in review" : ""} in the README included,` : ""} and runs it once, after you confirm the list of files; or put it on GitHub yourself, as below.`,
+    `*Set up for Me* commits all of it${setup.profile ? `, ${setup.year === "alone" ? "your year in review" : `your profile card${setup.year ? " and year in review" : ""}`} in the README included,` : ""} and runs it once, after you confirm the list of files; or put it on GitHub yourself, as below.`,
     p.season ? `> ${seasonHint(p.season, p.seasonPaired)}` : "",
     !home
       ? `**Your profile repository**, \`${repo}\`, does not exist yet: *Set up for Me* creates it. By hand, create it with a README (tick *Add a README file*): the cards live there, and its README is the first one people see. Then open *Set up Glancecard* again, and the workflow and the embeds go there in a click.`
@@ -144,6 +164,9 @@ export function SetupResult({ setup, status }: { setup: Setup; status: SetupStat
     existing
       ? `**This replaces \`${path}\`**, the whole file${existing.steps > 1 ? ` and its ${existing.steps} glancecard steps` : ""}: to change one card and keep the rest, open that card and use *Use on GitHub*. The action copies the whole file: in GitHub's editor, select all (⌘A) and paste over it.`
       : `**The workflow**, \`${WORKFLOW_PATH}\`:`,
+    unread.length
+      ? `**Not kept from your workflow**: ${unread.map((u) => `\`${u}\``).join(", ")}. The form cannot show ${unread.length > 1 ? "them" : "it"}, so this file writes the form's choice or the Action's default instead.`
+      : "",
     fence("yaml", yaml),
     needsDependabot
       ? status.dependabot.present
@@ -169,7 +192,16 @@ export function SetupResult({ setup, status }: { setup: Setup; status: SetupStat
               changes={{
                 workflow: { path, text: yaml, was: existing?.text ?? null },
                 dependabot: needsDependabot,
-                readme: profile ? { embed: profile, outDirs: [existing?.outDir] } : undefined,
+                // The profile's own step may write to a folder of its own, after a step for the repositories.
+                readme: profile
+                  ? {
+                      embed: profile,
+                      outDirs: [
+                        existing?.outDir,
+                        existing ? outDirFor(existing.text, { kind: "profile", login }) : undefined,
+                      ],
+                    }
+                  : undefined,
               }}
               extra={embeds
                 .filter((e) => e.full !== repo)
@@ -212,12 +244,12 @@ export function SetupResult({ setup, status }: { setup: Setup; status: SetupStat
             )}
           </ActionPanel.Section>
           <ActionPanel.Section title="Copy">
-            {setup.profile ? (
+            {prompt ? (
               <Action
                 title="Copy Prompt for a Coding Agent"
                 icon={Icon.Terminal}
                 shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
-                onAction={() => copy(buildPrompt(setup, version), "the prompt: paste it into Claude Code or Codex")}
+                onAction={() => copy(prompt, "the prompt: paste it into Claude Code or Codex")}
               />
             ) : null}
             <Action
@@ -287,7 +319,9 @@ export function PatchResult({
             outDir,
           }),
         };
-  const what = request.year ? "Your year in review" : card.kind === "profile" ? "Your profile card" : card.full;
+  // The year on its own: its embed is the year card, whichever card asked.
+  const what =
+    request.year || p.yearAlone ? "Your year in review" : card.kind === "profile" ? "Your profile card" : card.full;
 
   const markdown = [
     `# ${what} on GitHub`,
@@ -299,7 +333,7 @@ export function PatchResult({
     unchanged
       ? ""
       : `*Commit for Me* commits it${card.kind === "profile" ? " and the card's embed in your README" : ""} and runs it once, after you confirm. By hand, *Copy Workflow and Open It on GitHub* copies the whole file: in GitHub's editor, select all (⌘A), paste over it and commit. Then **run it once** from the Actions tab.`,
-    `**The embed** for ${card.kind === "profile" ? `your profile README${p.year ? ", the year in review after the profile card" : ""}` : `${card.full}'s README`}${unchanged ? "" : ": the file names follow the look, so an embed already there needs this one"}:`,
+    `**The embed** for ${card.kind === "profile" ? `your profile README${p.year ? (p.yearAlone ? ", the year in review on its own, in place of the profile card" : ", the year in review after the profile card") : ""}` : `${card.full}'s README`}${unchanged ? "" : ": the file names follow the look, so an embed already there needs this one"}:`,
     fence("html", embed.text),
   ]
     .filter(Boolean)

@@ -1,7 +1,16 @@
 import { Action, ActionPanel, Icon, Keyboard, List, openExtensionPreferences } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useState } from "react";
-import { asCodeBlock, LIBRARY_PAGE, MAC_DOWNLOAD, PLAN_PAGE, slashtype, SlashtypeError, type Snippet } from "./api";
+import {
+  asCodeBlock,
+  DESKTOP_DOWNLOAD,
+  DESKTOP_DOWNLOAD_TITLE,
+  LIBRARY_PAGE,
+  PLAN_PAGE,
+  slashtype,
+  SlashtypeError,
+  type Snippet,
+} from "./api";
 import { Connect } from "./connect";
 import CreateSnippet from "./create-snippet";
 import ImportRaycastSnippets from "./import-raycast-snippets";
@@ -88,7 +97,7 @@ export default function Command() {
                 <Action
                   title={showingDetail ? "Hide Text" : "Show Text"}
                   icon={Icon.Sidebar}
-                  shortcut={{ modifiers: ["cmd"], key: "d" }}
+                  shortcut={{ macOS: { modifiers: ["cmd"], key: "d" }, Windows: { modifiers: ["ctrl"], key: "d" } }}
                   onAction={() => setShowingDetail((shown) => !shown)}
                 />
                 <Action.Push
@@ -102,8 +111,8 @@ export default function Command() {
                   url={LIBRARY_PAGE}
                   shortcut={Keyboard.Shortcut.Common.Open}
                 />
-                <Action.OpenInBrowser title="Download Slashtype for Mac" icon={Icon.Download} url={MAC_DOWNLOAD} />
-                <Action.OpenInBrowser title="Sync Across Macs & Teams" icon={Icon.Globe} url={PLAN_PAGE} />
+                <Action.OpenInBrowser title={DESKTOP_DOWNLOAD_TITLE} icon={Icon.Download} url={DESKTOP_DOWNLOAD} />
+                <Action.OpenInBrowser title="Sync Across Computers & Teams" icon={Icon.Globe} url={PLAN_PAGE} />
                 <Action
                   title="Reload"
                   icon={Icon.ArrowClockwise}
