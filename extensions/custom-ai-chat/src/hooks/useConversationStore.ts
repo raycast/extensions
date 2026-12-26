@@ -4,11 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   createConversation,
   hasStreamingMessages,
+  pruneExpiredConversations,
   repairInterruptedMessages,
   sortConversations,
 } from "../lib/conversation";
 import { loadConversations, loadConversationsSync, saveConversations } from "../storage/conversations";
-import type { Conversation, MessageStatus } from "../types";
+import type { Conversation, ConversationRetention, MessageStatus } from "../types";
 
 interface UseConversationStoreParams {
   savedConversationId: string | null | undefined;
@@ -17,6 +18,7 @@ interface UseConversationStoreParams {
   launchMode: "last" | "new";
   promptLaunchMode: "last" | "new";
   isPromptLaunch: boolean;
+  retention?: ConversationRetention;
   isSending: boolean;
   cancelRef: React.RefObject<() => void>;
   onSearchTextClear: () => void;
@@ -35,13 +37,14 @@ export function useConversationStore({
   launchMode,
   promptLaunchMode,
   isPromptLaunch,
+  retention,
   isSending,
   cancelRef,
   onSearchTextClear,
 }: UseConversationStoreParams) {
   const [conversations, setConversations] = useState<Conversation[]>(() => {
     try {
-      const repaired = repairInterruptedMessages(loadConversationsSync());
+      const repaired = repairInterruptedMessages(pruneExpiredConversations(loadConversationsSync(), retention));
       return repaired.length > 0 ? sortConversations(repaired) : [createConversation()];
     } catch {
       return [createConversation()];
@@ -55,6 +58,8 @@ export function useConversationStore({
   // Capture the loaded saved id once so later switches don't re-run the load effect.
   const savedConversationIdRef = useRef(savedConversationId);
   savedConversationIdRef.current = savedConversationId;
+  const retentionRef = useRef(retention);
+  retentionRef.current = retention;
   const loadedOnceRef = useRef(false);
 
   const schedulePersist = useCallback(() => {
@@ -113,14 +118,23 @@ export function useConversationStore({
         const storedSelectedId = savedConversationIdRef.current;
         const hasRepairs = hasStreamingMessages(storedConversations);
         const repaired = hasRepairs ? repairInterruptedMessages(storedConversations) : storedConversations;
-        const loadedConversations = repaired.length > 0 ? sortConversations(repaired) : [createConversation()];
+        const pruned = pruneExpiredConversations(repaired, retentionRef.current);
+        const shouldPersist = hasRepairs || pruned.length !== repaired.length;
+        const loadedConversations = pruned.length > 0 ? sortConversations(pruned) : [createConversation()];
 
         // Create the fresh conversation at load time — before the List mounts.
         // Raycast captures its internal highlight on first render; creating the
         // new row later (during auto-send) leaves that highlight on the old row.
         // Prompt launches use promptLaunchMode, plain launches use launchMode.
         const wantsNew = isPromptLaunch ? promptLaunchMode === "new" : launchMode === "new";
-        if (wantsNew) {
+        // With "Last used" question launch, retention may have pruned the saved
+        // conversation. Start a fresh chat instead of sending into an unrelated one.
+        const promptTargetPruned =
+          isPromptLaunch &&
+          promptLaunchMode === "last" &&
+          Boolean(storedSelectedId) &&
+          !loadedConversations.some((conversation) => conversation.id === storedSelectedId);
+        if (wantsNew || promptTargetPruned) {
           // When there's no history, loadedConversations already contains a fresh
           // placeholder — reuse it instead of creating a second empty row.
           const fresh =
@@ -131,7 +145,7 @@ export function useConversationStore({
             setConversations(nextConversations);
             setSelectedId(fresh.id);
             void setSavedConversationId(fresh.id);
-            if (hasRepairs) {
+            if (shouldPersist) {
               void saveConversations(nextConversations).catch(() => undefined);
             }
           }
@@ -143,7 +157,7 @@ export function useConversationStore({
             conversationsRef.current = loadedConversations;
             setConversations(loadedConversations);
             setSelectedId(nextSelectedId);
-            if (hasRepairs) {
+            if (shouldPersist) {
               void saveConversations(loadedConversations).catch(() => undefined);
             }
           }

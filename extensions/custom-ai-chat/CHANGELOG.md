@@ -1,5 +1,15 @@
 # Custom AI Chat Changelog
 
+## [More Selected Text Commands] - {PR_MERGE_DATE}
+
+- Updated Manage Commands so the detail pane follows the same field order and options as the edit form, with shared settings for the Translate, Rewrite, and Fix Writing pairs
+- Added Copy, Replace Selected Text, Regenerate, and Cancel actions to every selected-text result panel, with Copy as the default action
+- Added an Auto Copy Result option to Ask AI and all panel commands; off by default, it copies each generated result to the clipboard automatically
+- Added a Conversation Retention option to Ask AI in Manage Commands, so old conversations can be pruned on launch (7, 30, or 90 days; Never by default)
+- Added an optional Include Selected Text setting for Ask AI in Manage Commands, so a question launched from the argument bar can include the current selection (off by default)
+- Added AI Summarize, AI Explain, AI Rewrite, and AI Fix Writing to work on selected text with your own model
+- Added AI Rewrite in Place and AI Fix Writing in Place to replace the selected text directly, with the same safety check that cancels if the selection or app changed
+
 ## [Quick Commands and Unified Command Management] - 2026-12-23
 
 - Added AI Translate to translate the selected text with your own model and view the result in a panel
