@@ -4,6 +4,17 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 const TOKEN_RE = /^[A-Za-z0-9_-]{8,64}$/;
 const DEFAULT_ORIGIN = "https://yapcam.cc";
 const MAX_PRESSES = 8;
+const roomQueues = new Map<string, Promise<unknown>>();
+
+function serializeRoom<T>(roomId: string, fn: () => Promise<T>): Promise<T> {
+  const prev = roomQueues.get(roomId) ?? Promise.resolve();
+  const next = prev.catch(() => undefined).then(fn);
+  roomQueues.set(roomId, next);
+  next.finally(() => {
+    if (roomQueues.get(roomId) === next) roomQueues.delete(roomId);
+  });
+  return next;
+}
 
 export type RemoteAction =
   | "open"
@@ -197,25 +208,27 @@ export async function fetchRemoteScreen(remoteUrl: string): Promise<RemoteScreen
   if (!parsed) {
     throw new Error("Invalid YapCam Remote link. Copy it from Remote in yapcam.cc/dock or yapcam.cc/teleprompter.");
   }
-  const rawKey = fromBase64Url(parsed.key);
-  const state = await loadSession(parsed.id);
+  return serializeRoom(parsed.id, async () => {
+    const rawKey = fromBase64Url(parsed.key);
+    const state = await loadSession(parsed.id);
 
-  let rev = 0;
-  let screen: RemoteScreen | null = null;
-  const deadline = Date.now() + 3_000;
-  let first = true;
-  while (Date.now() < deadline) {
-    const res = await exchange(parsed, rawKey, state, [], rev, first);
-    first = false;
-    rev = res.rev;
-    if (res.screen) {
-      screen = res.screen;
-      if (screen.phone === state.clientId) break;
+    let rev = 0;
+    let screen: RemoteScreen | null = null;
+    const deadline = Date.now() + 3_000;
+    let first = true;
+    while (Date.now() < deadline) {
+      const res = await exchange(parsed, rawKey, state, [], rev, first);
+      first = false;
+      rev = res.rev;
+      if (res.screen) {
+        screen = res.screen;
+        if (screen.phone === state.clientId) break;
+      }
+      await sleep(300);
     }
-    await sleep(300);
-  }
-  await saveSession(parsed.id, state);
-  return screen;
+    await saveSession(parsed.id, state);
+    return screen;
+  });
 }
 
 /** Sends one encrypted command to YapCam and waits briefly for confirmation from the dock/browser. */
@@ -224,52 +237,54 @@ export async function sendRemoteAction(remoteUrl: string, action: RemoteAction):
   if (!parsed) {
     throw new Error("Invalid YapCam Remote link. Copy it from Remote in yapcam.cc/dock or yapcam.cc/teleprompter.");
   }
-  const rawKey = fromBase64Url(parsed.key);
-  const state = await loadSession(parsed.id);
+  return serializeRoom(parsed.id, async () => {
+    const rawKey = fromBase64Url(parsed.key);
+    const state = await loadSession(parsed.id);
 
-  // Step 1: Ensure the dock recognizes this Raycast client ID before dispatching the press.
-  let rev = 0;
-  let screen: RemoteScreen | null = null;
-  const handshakeDeadline = Date.now() + 2_500;
-  let sentHello = false;
-  while (Date.now() < handshakeDeadline) {
-    const res = await exchange(parsed, rawKey, state, [], rev, !sentHello);
-    sentHello = true;
-    rev = res.rev;
-    if (res.screen) {
-      screen = res.screen;
-      if (screen.phone === state.clientId) {
-        if (screen.done > state.lastSeq) state.lastSeq = screen.done;
+    // Step 1: Ensure the dock recognizes this Raycast client ID before dispatching the press.
+    let rev = 0;
+    let screen: RemoteScreen | null = null;
+    const handshakeDeadline = Date.now() + 2_500;
+    let sentHello = false;
+    while (Date.now() < handshakeDeadline) {
+      const res = await exchange(parsed, rawKey, state, [], rev, !sentHello);
+      sentHello = true;
+      rev = res.rev;
+      if (res.screen) {
+        screen = res.screen;
+        if (screen.phone === state.clientId) {
+          if (screen.done > state.lastSeq) state.lastSeq = screen.done;
+          break;
+        }
+      }
+      await sleep(250);
+    }
+
+    // Step 2: Send the command with the next sequence number.
+    const nextSeq = ++state.lastSeq;
+    const presses = [{ n: nextSeq, act: action }];
+    const sent = await exchange(parsed, rawKey, state, presses, rev, true);
+    rev = sent.rev;
+    if (sent.screen) screen = sent.screen;
+
+    // Step 3: Poll briefly for updated live screen state confirming the command took effect.
+    let acknowledged = false;
+    const ackDeadline = Date.now() + 2_500;
+    while (Date.now() < ackDeadline) {
+      if (screen && screen.phone === state.clientId && screen.done >= nextSeq) {
+        acknowledged = true;
         break;
       }
+      await sleep(250);
+      const poll = await exchange(parsed, rawKey, state, presses, rev, false);
+      rev = poll.rev;
+      if (poll.screen) screen = poll.screen;
     }
-    await sleep(250);
-  }
 
-  // Step 2: Send the command with the next sequence number.
-  const nextSeq = ++state.lastSeq;
-  const presses = [{ n: nextSeq, act: action }];
-  const sent = await exchange(parsed, rawKey, state, presses, rev, true);
-  rev = sent.rev;
-  if (sent.screen) screen = sent.screen;
-
-  // Step 3: Poll briefly for updated live screen state confirming the command took effect.
-  let acknowledged = false;
-  const ackDeadline = Date.now() + 2_500;
-  while (Date.now() < ackDeadline) {
-    if (screen && screen.phone === state.clientId && screen.done >= nextSeq) {
-      acknowledged = true;
-      break;
+    await saveSession(parsed.id, state);
+    if (!acknowledged || !screen) {
+      throw new Error("YapCam did not respond. Keep yapcam.cc/dock or yapcam.cc/teleprompter open with Remote active.");
     }
-    await sleep(250);
-    const poll = await exchange(parsed, rawKey, state, presses, rev, false);
-    rev = poll.rev;
-    if (poll.screen) screen = poll.screen;
-  }
-
-  await saveSession(parsed.id, state);
-  if (!acknowledged || !screen) {
-    throw new Error("YapCam did not respond. Keep yapcam.cc/dock or yapcam.cc/teleprompter open with Remote active.");
-  }
-  return screen;
+    return screen;
+  });
 }
