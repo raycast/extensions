@@ -1,5 +1,9 @@
 # Google Translate Changelog
 
+## [Update Icon] - {PR_MERGE_DATE}
+
+- Update Google Translate icon
+
 ## [Faster translations] - 2026-11-05
 
 - Each translation saves 3.02 MiB and 1,739 ms

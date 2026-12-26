@@ -1,5 +1,5 @@
 <p align="center">
-    <img src="./assets/google-translate.png" width="150" height="150" />
+    <img src="./assets/icon.png" width="150" height="150" />
 </p>
 
 # Google Translate
