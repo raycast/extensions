@@ -1,5 +1,5 @@
 import type { CatalogResult, ModelRef, ManagedCommand } from "../types";
-import { streamChatCompletion, isAbortError } from "./chat-completions";
+import { ChatRequestError, streamChatCompletion, isAbortError, type CompletionResult } from "./chat-completions";
 import { buildPromptMessages } from "./command-prompt";
 import { addTokens, markUsage } from "../storage/model-usage";
 
@@ -30,7 +30,7 @@ export function resolveModelCandidates(command: ManagedCommand, catalog: Catalog
  * Shared generation core: resolve model candidates, build messages, stream the result.
  * Auto mode tries candidates in order until one succeeds (fallback); a cancelled request never falls back.
  */
-export async function generateCommandText(options: GenerateCommandOptions): Promise<string> {
+export async function generateCommandText(options: GenerateCommandOptions): Promise<CompletionResult> {
   const { command, catalog, selectedText, language, signal, onText, onReset } = options;
   if (command.kind === "conversation") {
     throw new Error("Conversation commands do not support selected-text generation");
@@ -49,7 +49,7 @@ export async function generateCommandText(options: GenerateCommandOptions): Prom
     let received = "";
     let usedTokens: number | undefined;
     try {
-      await streamChatCompletion({
+      const result = await streamChatCompletion({
         modelRef: model,
         messages,
         signal,
@@ -61,13 +61,17 @@ export async function generateCommandText(options: GenerateCommandOptions): Prom
           usedTokens = tokens;
         },
       });
-      if (!received.trim()) {
-        throw new Error("The model returned no text");
+      if (!result.text.trim()) {
+        throw result.incompleteReason
+          ? new ChatRequestError(result.incompleteReason)
+          : new Error("The model returned no text");
       }
-      // Count only a successful generation.
-      void markUsage(model.key);
-      if (usedTokens !== undefined) void addTokens(model.key, usedTokens);
-      return received;
+      // An incomplete answer may be displayed, but is never counted as a completed generation.
+      if (!result.incompleteReason) {
+        void markUsage(model.key);
+        if (usedTokens !== undefined) void addTokens(model.key, usedTokens);
+      }
+      return result;
     } catch (error) {
       if (isAbortError(error)) throw error;
       lastError = error;

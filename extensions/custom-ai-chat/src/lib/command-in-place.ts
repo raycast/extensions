@@ -115,7 +115,15 @@ export async function runInPlaceCommand(options: InPlaceCommandOptions): Promise
     // 3. Generate the output.
     let output: string;
     try {
-      output = await generateCommandText({ command, catalog, selectedText: original, language });
+      const result = await generateCommandText({ command, catalog, selectedText: original, language });
+      if (result.incompleteReason) {
+        // Never overwrite the original selection with a truncated answer.
+        toast.style = Toast.Style.Failure;
+        toast.title = `${commandTitle} incomplete`;
+        toast.message = result.incompleteReason;
+        return;
+      }
+      output = result.text;
     } catch (error) {
       if (isAbortError(error)) return;
       // Animated toast is already visible in no-view (as a HUD) — update it instead of stacking a second failure toast.

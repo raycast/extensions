@@ -57,6 +57,7 @@ export function PromptCommandView({
   const [answer, setAnswer] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [isCompleted, setIsCompleted] = useState(false);
+  const [incompleteReason, setIncompleteReason] = useState<string | undefined>();
   const [capture, setCapture] = useState<CaptureState>({ status: "idle", text: "" });
   const abortRef = useRef<AbortController | null>(null);
   const hasRunRef = useRef(false);
@@ -75,6 +76,7 @@ export function PromptCommandView({
     abortRef.current = controller;
     setIsGenerating(true);
     setIsCompleted(false);
+    setIncompleteReason(undefined);
     setAnswer("");
 
     try {
@@ -107,7 +109,7 @@ export function PromptCommandView({
       }
 
       // 3. Stream via the shared core (Auto falls back across models in order).
-      const output = await generateCommandText({
+      const result = await generateCommandText({
         command: config,
         catalog,
         selectedText: selected,
@@ -116,11 +118,17 @@ export function PromptCommandView({
         onText: setAnswer,
         onReset: () => setAnswer(""),
       });
-      setAnswer(output);
+      setAnswer(result.text);
+      if (result.incompleteReason) {
+        // Show the partial result, but never offer replacement or auto-copy it.
+        setIncompleteReason(result.incompleteReason);
+        await showFailureToast(new Error(result.incompleteReason), { title: `${resultHeading} incomplete` });
+        return;
+      }
       setIsCompleted(true);
-      if (config.autoCopyResult && output.trim()) {
+      if (config.autoCopyResult && result.text.trim()) {
         try {
-          await Clipboard.copy(output);
+          await Clipboard.copy(result.text);
         } catch (error) {
           await showFailureToast(error, { title: "Failed to copy result" });
         }
@@ -183,11 +191,12 @@ export function PromptCommandView({
     }
   }, [isCompleted, answer, capture, replaceSuccessTitle]);
 
+  const incompleteNote = incompleteReason ? `\n\n> _Response incomplete: ${incompleteReason}_` : "";
   let markdown = "";
   if (loadingStore || loadingCatalog) {
     markdown = "_Loading settings…_";
   } else if (capture.status === "captured" || capture.status === "capturing") {
-    markdown = `## Selected text\n\n${capture.text || "_Capturing…_"}\n\n## ${resultHeading}\n\n${answer || (isGenerating ? workingText : "")}`;
+    markdown = `## Selected text\n\n${capture.text || "_Capturing…_"}\n\n## ${resultHeading}\n\n${answer || (isGenerating ? workingText : "")}${incompleteNote}`;
   } else if (capture.status === "failed") {
     markdown = `## ${SELECT_TEXT_TITLE}\n\n${SELECT_TEXT_HINT}\n\n\`\`\`\n${capture.error ?? ""}\n\`\`\``;
   }
@@ -198,7 +207,7 @@ export function PromptCommandView({
       isLoading={loadingStore || loadingCatalog || capture.status === "capturing" || (isGenerating && !answer)}
       actions={
         <ActionPanel>
-          {isCompleted && answer ? (
+          {answer && !isGenerating ? (
             <Action.CopyToClipboard title={`Copy ${resultHeading}`} content={answer} icon={Icon.Clipboard} />
           ) : null}
           {!isGenerating ? <Action title="Regenerate" icon={Icon.ArrowClockwise} onAction={() => void run()} /> : null}

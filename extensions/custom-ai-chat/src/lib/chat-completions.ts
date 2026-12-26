@@ -11,6 +11,13 @@ interface StreamChatCompletionOptions {
   onUsage?: (tokens: number) => void;
 }
 
+export interface CompletionResult {
+  text: string;
+  /** Set when the model stopped before completing the answer or the stream ended without a terminator.
+   *  The text can still be shown to the user, but it must not be treated as a complete result. */
+  incompleteReason?: string;
+}
+
 export class ChatRequestError extends Error {
   constructor(message: string) {
     super(message);
@@ -32,7 +39,7 @@ export function buildChatCompletionsUrl(baseUrl: string): string {
   return `${normalized}/chat/completions`;
 }
 
-export async function streamChatCompletion(options: StreamChatCompletionOptions): Promise<string> {
+export async function streamChatCompletion(options: StreamChatCompletionOptions): Promise<CompletionResult> {
   const { modelRef, messages, signal, onDelta, onUsage } = options;
   const url = buildChatCompletionsUrl(modelRef.baseUrl);
   const headers: Record<string, string> = {
@@ -81,6 +88,8 @@ export async function streamChatCompletion(options: StreamChatCompletionOptions)
   let received = "";
   let done = false;
   let sawDone = false;
+  let sawExplicitStop = false;
+  let incompleteReason: string | undefined;
 
   const processLine = async (line: string): Promise<boolean> => {
     const trimmed = line.trim();
@@ -110,11 +119,8 @@ export async function streamChatCompletion(options: StreamChatCompletionOptions)
       throw new ChatRequestError(streamError);
     }
 
-    const finishReason = extractFinishReason(parsed);
-    if (finishReason && finishReason !== "stop") {
-      throw new ChatRequestError(`The model response was incomplete (finish_reason: ${finishReason})`);
-    }
-
+    // Deliver the final delta and usage before evaluating finish_reason, so a
+    // truncated response still shows everything the model produced.
     const delta = extractContent(parsed);
     if (delta.length > 0) {
       received += delta;
@@ -124,6 +130,13 @@ export async function streamChatCompletion(options: StreamChatCompletionOptions)
     const tokens = extractUsageTokens(parsed);
     if (tokens !== undefined) {
       onUsage?.(tokens);
+    }
+
+    const finishReason = extractFinishReason(parsed);
+    if (finishReason === "stop") {
+      sawExplicitStop = true;
+    } else if (finishReason) {
+      incompleteReason = `The model response was incomplete (finish_reason: ${finishReason})`;
     }
 
     return false;
@@ -164,11 +177,12 @@ export async function streamChatCompletion(options: StreamChatCompletionOptions)
       }
     }
 
-    if (!sawDone) {
-      throw new ChatRequestError("The model response was incomplete (stream ended without [DONE])");
+    // A clean close after an explicit stop is complete even if the gateway omits [DONE].
+    if (!incompleteReason && !sawDone && !sawExplicitStop) {
+      incompleteReason = "The model response was incomplete (stream ended without [DONE] or finish_reason: stop)";
     }
 
-    return received;
+    return { text: received, incompleteReason };
   } finally {
     // Release the stream lock and connection even on early [DONE] or error.
     try {
@@ -233,7 +247,7 @@ async function readNonStreamingResponse(
   response: Response,
   onDelta: (delta: string) => void,
   onUsage?: (tokens: number) => void,
-): Promise<string> {
+): Promise<CompletionResult> {
   let parsed: unknown;
   try {
     parsed = await response.json();
@@ -241,23 +255,25 @@ async function readNonStreamingResponse(
     throw new ChatRequestError("The model gateway returned invalid JSON");
   }
 
-  const finishReason = extractFinishReason(parsed);
-  if (finishReason && finishReason !== "stop") {
-    throw new ChatRequestError(`The model response was incomplete (finish_reason: ${finishReason})`);
-  }
-
   const content = extractContent(parsed);
-  if (content.length === 0) {
-    throw new ChatRequestError("The model response contains no text content");
-  }
-
   const tokens = extractUsageTokens(parsed);
   if (tokens !== undefined) {
     onUsage?.(tokens);
   }
 
-  onDelta(content);
-  return content;
+  const finishReason = extractFinishReason(parsed);
+  const incompleteReason =
+    finishReason && finishReason !== "stop"
+      ? `The model response was incomplete (finish_reason: ${finishReason})`
+      : undefined;
+  if (content.length === 0 && !incompleteReason) {
+    throw new ChatRequestError("The model response contains no text content");
+  }
+
+  if (content.length > 0) {
+    onDelta(content);
+  }
+  return { text: content, incompleteReason };
 }
 
 async function readErrorMessage(response: Response): Promise<string> {

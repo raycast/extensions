@@ -143,7 +143,7 @@ export function useChatStream({
       try {
         await persistNow();
         void markUsage(model.key);
-        await streamChatCompletion({
+        const result = await streamChatCompletion({
           modelRef: model,
           messages: requestMessages,
           signal: controller.signal,
@@ -161,6 +161,21 @@ export function useChatStream({
             usedTokens = tokens;
           },
         });
+
+        if (result.incompleteReason) {
+          // Keep any partial text visible, but mark it incomplete and suppress success/auto-copy.
+          setMessageResult(
+            conversationId,
+            targetMessageId,
+            received.length > 0
+              ? `${received}\n\n> _Response incomplete: ${result.incompleteReason}_`
+              : `> **Incomplete response**\n>\n> ${result.incompleteReason}`,
+            "Request Error",
+            usedTokens,
+          );
+          await showFailureToast(new Error(result.incompleteReason), { title: "Response incomplete" });
+          return false;
+        }
 
         if (received.length === 0) {
           setMessageResult(
