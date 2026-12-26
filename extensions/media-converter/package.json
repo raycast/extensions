@@ -54,9 +54,16 @@
     },
     {
       "name": "inspect",
-      "title": "Inspect Media",
+      "title": "Media Doctor",
+      "keywords": [
+        "inspect media",
+        "diagnose",
+        "playback",
+        "check",
+        "metadata"
+      ],
       "subtitle": "Media Converter",
-      "description": "Inspect codecs, streams, dimensions, bitrate and metadata",
+      "description": "Check media files for playback issues and inspect technical details",
       "mode": "view"
     },
     {
@@ -971,11 +978,44 @@
     {
       "name": "preserveFileDates",
       "type": "checkbox",
-      "title": "Preserve Original Files' Date When Modified",
-      "label": "Preserve original files' date when modified",
+      "title": "Preserve Original Modification Date",
+      "label": "Use each source file’s modification date",
       "default": true,
       "required": false,
-      "description": "Keeps converted files sorted alongside originals by Date Modified (skipped when Strip Metadata is enabled)."
+      "description": "Independent of embedded metadata. Turn this off to use the conversion date."
+    },
+    {
+      "name": "imageMetadata",
+      "type": "dropdown",
+      "title": "Image Metadata",
+      "required": false,
+      "default": "inherit",
+      "data": [
+        {
+          "title": "Use Strip Metadata Default",
+          "value": "inherit"
+        },
+        {
+          "title": "Preserve",
+          "value": "preserve"
+        },
+        {
+          "title": "Remove Location",
+          "value": "location"
+        },
+        {
+          "title": "Remove All",
+          "value": "strip"
+        }
+      ],
+      "description": "Remove Location requires ExifTool. Keeps common camera, capture and copyright tags, not arbitrary text or maker notes."
+    },
+    {
+      "name": "exifToolPath",
+      "type": "file",
+      "title": "Custom ExifTool Path",
+      "required": false,
+      "description": "Choose the ExifTool executable (e.g. /opt/homebrew/bin/exiftool or exiftool.exe on Windows). Leave empty for automatic detection."
     },
     {
       "name": "defaultStripMetadata",

@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { findFFmpegPath } from "../../src/utils/ffmpeg";
 /**
  * Smoke test harness: exercises convertMedia + mergeMedia end-to-end against
  * auto-generated tiny fixtures so we know the wiring actually works.
@@ -13,6 +15,7 @@ import { exec } from "node:child_process";
 import { promisify } from "node:util";
 import { convertMedia } from "../../src/utils/converter";
 import { mergeMedia } from "../../src/utils/merge";
+import { scanMedia } from "../../src/utils/mediaDoctor";
 import { inspectMedia } from "../../src/utils/mediaProbe";
 import { resolveTargetSizeQuality } from "../../src/utils/targetSize";
 import { editMedia } from "../../src/utils/editMedia";
@@ -136,6 +139,23 @@ async function main() {
   await genAudioFixture(ffmpeg, aud2, 2);
   await genImageFixture(ffmpeg, img1);
   pass("fixtures generated", `${fs.readdirSync(TMP).length} files`);
+
+  await check("Media Doctor detects truncated JPEGs", async () => {
+    const photo = path.join(TMP, "photo.jpg");
+    await runProcess({
+      command: ffmpeg,
+      args: ["-f", "lavfi", "-i", "testsrc2=s=640x360", "-frames:v", "1", photo],
+    });
+    const signal = new AbortController().signal;
+    assert.equal((await scanMedia(photo, signal)).level, "ok");
+    const bytes = fs.readFileSync(photo);
+    for (const fraction of [0.3, 0.5, 0.8]) {
+      const partial = path.join(TMP, "partial.jpg");
+      fs.writeFileSync(partial, bytes.subarray(0, bytes.length * fraction));
+      assert.equal((await scanMedia(partial, signal)).level, "problem");
+    }
+    pass("Media Doctor detects truncated JPEGs");
+  });
 
   // ---- Media inspection ----
   await check("inspect video streams and dimensions", async () => {
@@ -387,9 +407,21 @@ async function main() {
     pass("normalize audio loudness", `${sizeOf(out)} bytes`);
   });
 
-  await check("burn subtitles into video", async () => {
+  const configured = await findFFmpegPath();
+  if (!configured) throw new Error("FFmpeg not configured");
+  const filters = await runProcess({ command: configured.path, args: ["-hide_banner", "-filters"] });
+  const supportsBurn = filters.stdout.split("\n").some((line) => line.trim().split(/\s+/)[1] === "subtitles");
+  await check(supportsBurn ? "burn subtitles into video" : "missing subtitle filter guidance", async () => {
     const subtitle = path.join(TMP, "captions.srt");
     fs.writeFileSync(subtitle, "1\n00:00:00,000 --> 00:00:01,500\nMedia Converter\n");
+    if (!supportsBurn) {
+      await assert.rejects(
+        editMedia(vid1, { operation: "subtitles", mode: "burn", subtitlePath: subtitle }, { outputDir: TMP }),
+        /cannot burn subtitles.*libass/,
+      );
+      pass("missing subtitle filter guidance", "unsupported build rejected before encoding");
+      return;
+    }
     const out = await editMedia(
       vid1,
       { operation: "subtitles", mode: "burn", subtitlePath: subtitle },
