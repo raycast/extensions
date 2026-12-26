@@ -20,6 +20,7 @@ import {
   getQuotaColor,
   getShortDisplayName,
   getUsageKey,
+  getWidgetEmptyState,
   getWindowFraction,
 } from "../utils/format";
 
@@ -59,6 +60,7 @@ export default function AiLimitsGaugesWidget() {
 
   const [providers, setProviders] = useState<ProviderUsage[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | undefined>();
 
   useEffect(() => {
     let cancelled = false;
@@ -67,6 +69,11 @@ export default function AiLimitsGaugesWidget() {
         const data = await fetchAllProviders(prefs, { forceRefresh: false, forWidget: true });
         if (!cancelled) {
           setProviders(data);
+          setLoadError(undefined);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setLoadError(err instanceof Error ? err.message : "Unexpected error while loading usage.");
         }
       } finally {
         if (!cancelled) {
@@ -96,12 +103,7 @@ export default function AiLimitsGaugesWidget() {
 
   return (
     <Widget.Gauges variant={Widget.Gauges.Variant.Ring} isLoading={isLoading} actions={cardActions}>
-      {entries.length === 0 && !isLoading ? (
-        <Widget.EmptyState
-          title="No AI Quotas Connected"
-          subtitle="Click to open Dashboard or set API keys in Preferences"
-        />
-      ) : null}
+      {entries.length === 0 && !isLoading ? <Widget.EmptyState {...getWidgetEmptyState(providers, loadError)} /> : null}
       {entries.map(({ id, provider, window }) => {
         const value = formatWindowValue(window, showRemaining);
         const fraction = getWindowFraction(window, showRemaining);

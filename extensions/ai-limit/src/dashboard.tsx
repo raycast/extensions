@@ -1,11 +1,13 @@
 import {
   Action,
   ActionPanel,
+  Alert,
   Color,
   Icon,
   Keyboard,
   List,
   Toast,
+  confirmAlert,
   getPreferenceValues,
   openExtensionPreferences,
   showToast,
@@ -85,14 +87,14 @@ function buildDetailMarkdown(provider: ProviderUsage, showRemaining: boolean): s
       lines.push(`### ${w.fullLabel}`);
       if (w.unit === "usd" && w.remaining !== undefined && w.limit !== undefined) {
         const pct = w.usedPercent ?? (w.limit > 0 ? ((w.used ?? 0) / w.limit) * 100 : 0);
-        lines.push(`\`${formatProgressBar(pct, 20)}\` **${formatCurrency(w.remaining)}** left`);
+        lines.push(`\`${formatProgressBar(100 - pct, 20)}\` **${formatCurrency(w.remaining)}** left`);
         lines.push(`- Used: ${formatCurrency(w.used ?? 0)} / ${formatCurrency(w.limit)} (${formatPercent(pct)})`);
       } else if (w.unit === "usd" && w.remaining !== undefined) {
         lines.push(`**${formatCurrency(w.remaining)}** remaining`);
       } else if (w.usedPercent !== undefined) {
         const displayPct = showRemaining ? (w.remainingPercent ?? 100 - w.usedPercent) : w.usedPercent;
         const label = showRemaining ? "remaining" : "used";
-        lines.push(`\`${formatProgressBar(w.usedPercent, 20)}\` **${formatPercent(displayPct)}** ${label}`);
+        lines.push(`\`${formatProgressBar(displayPct, 20)}\` **${formatPercent(displayPct)}** ${label}`);
         if (w.used !== undefined && w.limit !== undefined && w.unit === "requests") {
           lines.push(
             `- Requests: ${Math.round(w.used)} / ${Math.round(w.limit)} (${Math.round(w.remaining ?? 0)} left)`,
@@ -123,6 +125,15 @@ function buildDetailMarkdown(provider: ProviderUsage, showRemaining: boolean): s
   return lines.join("\n");
 }
 
+async function confirmRemoveAccount(account: Account, hasManualLimit: boolean): Promise<boolean> {
+  const providerName = PROVIDER_META[account.providerId].name;
+  return confirmAlert({
+    title: `Remove ${providerName} account "${account.label}"?`,
+    message: `Its saved token${hasManualLimit ? " and its manual limit" : ""} will be deleted from this device. This cannot be undone.`,
+    primaryAction: { title: "Remove Account", style: Alert.ActionStyle.Destructive },
+  });
+}
+
 export default function DashboardCommand() {
   const prefs = getPreferenceValues<ExtensionPrefs>();
   const showRemaining = prefs.showRemaining !== "used";
@@ -148,7 +159,23 @@ export default function DashboardCommand() {
       setAccounts(accountList);
       setWidgetAccounts(widgetMap);
       if (forceRefresh) {
-        await showToast({ style: Toast.Style.Success, title: "Refreshed AI subscription limits" });
+        const failed = data.filter((p) => p.status === "error" || p.status === "stale");
+        const connected = data.filter((p) => p.status !== "unconfigured");
+        if (connected.length > 0 && failed.length === connected.length) {
+          await showToast({
+            style: Toast.Style.Failure,
+            title: "Refresh failed for all providers",
+            message: failed.map((p) => getDisplayName(p)).join(", "),
+          });
+        } else if (failed.length > 0) {
+          await showToast({
+            style: Toast.Style.Failure,
+            title: `Refresh failed for ${failed.length} of ${connected.length} providers`,
+            message: failed.map((p) => getDisplayName(p)).join(", "),
+          });
+        } else {
+          await showToast({ style: Toast.Style.Success, title: "Refreshed AI subscription limits" });
+        }
       }
     } catch (err) {
       await showToast({
@@ -303,6 +330,7 @@ export default function DashboardCommand() {
                         icon={Icon.Trash}
                         style={Action.Style.Destructive}
                         onAction={async () => {
+                          if (!(await confirmRemoveAccount(account, Boolean(overrides[account.key])))) return;
                           await deleteAccount(account.key);
                           await showToast({ style: Toast.Style.Success, title: `Removed ${account.label}` });
                           await loadData(false);
@@ -332,6 +360,13 @@ export default function DashboardCommand() {
                       icon={Icon.Trash}
                       style={Action.Style.Destructive}
                       onAction={async () => {
+                        const confirmed = await confirmAlert({
+                          title: `Clear manual limit for ${getDisplayName(provider)}?`,
+                          message:
+                            "The manual quota values you entered will be deleted and automatic polling will resume.",
+                          primaryAction: { title: "Clear Manual Limit", style: Alert.ActionStyle.Destructive },
+                        });
+                        if (!confirmed) return;
                         await deleteManualOverride(usageKey);
                         await showToast({
                           style: Toast.Style.Success,
@@ -388,7 +423,9 @@ export default function DashboardCommand() {
                       icon={Icon.Trash}
                       style={Action.Style.Destructive}
                       onAction={async () => {
+                        if (!(await confirmRemoveAccount(a, Boolean(overrides[a.key])))) return;
                         await deleteAccount(a.key);
+                        await showToast({ style: Toast.Style.Success, title: `Removed ${a.label}` });
                         await loadData(false);
                       }}
                     />

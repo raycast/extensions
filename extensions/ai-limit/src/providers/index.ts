@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   PROVIDER_META,
   PROVIDER_ORDER,
@@ -17,6 +18,7 @@ import {
   getWidgetAccounts,
   setBackoff,
   setCachedProvider,
+  syncCredentialFingerprint,
 } from "../utils/cache";
 import { makePercentWindow } from "../utils/format";
 import { fetchAntigravityUsage } from "./antigravity";
@@ -134,6 +136,22 @@ function prefsForAccount(prefs: ExtensionPrefs, account: Account): ExtensionPref
   }
 }
 
+/** Hash of everything the account is read with; a change invalidates its cache. */
+function credentialFingerprint(prefs: ExtensionPrefs): string {
+  const parts = [
+    prefs.claudeToken,
+    prefs.codexToken,
+    prefs.codexAccountId,
+    prefs.cursorToken,
+    prefs.githubToken,
+    prefs.openrouterApiKey,
+    String(prefs.enableAgyCli !== false),
+  ];
+  return createHash("sha256")
+    .update(parts.map((p) => p?.trim() ?? "").join("\u0000"))
+    .digest("hex");
+}
+
 function withAccount(usage: ProviderUsage, target: FetchTarget): ProviderUsage {
   return { ...usage, accountKey: target.key, accountLabel: target.account?.label };
 }
@@ -169,6 +187,7 @@ async function fetchTargetUsage(
     };
   }
 
+  await syncCredentialFingerprint(key, credentialFingerprint(prefs));
   const cached = await getCachedProvider(key);
   const now = Date.now();
 

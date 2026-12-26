@@ -4,6 +4,7 @@ import type { Account, ManualOverride, ProviderId, ProviderUsage } from "../type
 const CACHE_KEY_PREFIX = "ai-limit:provider:";
 const BACKOFF_KEY_PREFIX = "ai-limit:backoff:";
 const MANUAL_KEY = "ai-limit:manual-overrides";
+const FINGERPRINT_KEY_PREFIX = "ai-limit:fingerprint:";
 const ACCOUNTS_KEY = "ai-limit:accounts";
 const WIDGET_ACCOUNTS_KEY = "ai-limit:widget-accounts";
 
@@ -70,6 +71,21 @@ export async function clearBackoff(key: string): Promise<void> {
   }
 }
 
+/**
+ * Drops the cached reading and backoff of an account when the credentials it is read with change
+ * (new token, account id, CLI toggle), so a previous account's quota is never shown as current.
+ */
+export async function syncCredentialFingerprint(key: string, fingerprint: string): Promise<void> {
+  try {
+    const stored = await LocalStorage.getItem<string>(`${FINGERPRINT_KEY_PREFIX}${key}`);
+    if (stored === fingerprint) return;
+    if (stored !== undefined) await clearCachedProvider(key);
+    await LocalStorage.setItem(`${FINGERPRINT_KEY_PREFIX}${key}`, fingerprint);
+  } catch {
+    // Ignore storage failures
+  }
+}
+
 export async function getManualOverrides(): Promise<Record<string, ManualOverride>> {
   try {
     const raw = await LocalStorage.getItem<string>(MANUAL_KEY);
@@ -121,6 +137,7 @@ export async function deleteAccount(key: string): Promise<void> {
   const accounts = await getAccounts();
   await LocalStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts.filter((a) => a.key !== key)));
   await clearCachedProvider(key);
+  await LocalStorage.removeItem(`${FINGERPRINT_KEY_PREFIX}${key}`);
   await deleteManualOverride(key);
   const active = await getWidgetAccounts();
   for (const id of Object.keys(active) as ProviderId[]) {

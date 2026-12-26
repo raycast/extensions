@@ -147,6 +147,27 @@ export function getShortDisplayName(provider: ProviderUsage): string {
   return provider.accountLabel ? `${provider.shortName} ${provider.accountLabel}` : provider.shortName;
 }
 
+/** Title and subtitle of a widget card that has no quota to show: surfaces load and provider errors. */
+export function getWidgetEmptyState(
+  providers: ProviderUsage[],
+  loadError?: string,
+): { title: string; subtitle: string } {
+  if (loadError) {
+    return { title: "Couldn't load AI limits", subtitle: loadError };
+  }
+  const failed = providers.find((p) => p.status === "error" || p.status === "stale");
+  if (failed) {
+    return {
+      title: `${getShortDisplayName(failed)} limits unavailable`,
+      subtitle: failed.message ?? "Open the dashboard for details",
+    };
+  }
+  return {
+    title: "No AI Quotas Connected",
+    subtitle: "Click to open Dashboard or set API keys in Preferences",
+  };
+}
+
 export function formatProviderSummary(provider: ProviderUsage, showRemaining: boolean): string {
   const name = getDisplayName(provider);
   if (provider.windows.length === 0) {

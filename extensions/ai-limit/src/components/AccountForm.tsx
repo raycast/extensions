@@ -44,12 +44,21 @@ async function importLocalLogin(id: ProviderId): Promise<{ token?: string; accou
 
 export function AccountForm({ providerId, existing, onSaved }: AccountFormProps) {
   const { pop } = useNavigation();
-  const [provider, setProvider] = useState<ProviderId>(existing?.providerId ?? providerId ?? "claude");
+  const [provider, setProviderState] = useState<ProviderId>(existing?.providerId ?? providerId ?? "claude");
   const [label, setLabel] = useState(existing?.label ?? "");
   const [token, setToken] = useState(existing?.token ?? "");
   const [accountId, setAccountId] = useState(existing?.accountId ?? "");
   const [importLocal, setImportLocal] = useState(false);
   const [enabled, setEnabled] = useState(existing?.enabled ?? true);
+
+  // Credentials belong to one provider: never carry them over when the provider changes.
+  function setProvider(next: ProviderId) {
+    if (next === provider) return;
+    setProviderState(next);
+    setToken("");
+    setAccountId("");
+    setImportLocal(false);
+  }
 
   const meta = PROVIDER_META[provider];
   const needsToken = provider !== "antigravity";
@@ -64,7 +73,7 @@ export function AccountForm({ providerId, existing, onSaved }: AccountFormProps)
     let finalToken = token.trim();
     let finalAccountId = accountId.trim();
 
-    if (needsToken && importLocal) {
+    if (needsToken && importLocal && supportsLocalImport(provider)) {
       const local = await importLocalLogin(provider);
       if (!local.token) {
         await showToast({

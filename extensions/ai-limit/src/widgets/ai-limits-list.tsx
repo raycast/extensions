@@ -19,6 +19,7 @@ import {
   getQuotaColor,
   getShortDisplayName,
   getUsageKey,
+  getWidgetEmptyState,
 } from "../utils/format";
 
 export default function AiLimitsListWidget() {
@@ -27,6 +28,7 @@ export default function AiLimitsListWidget() {
 
   const [providers, setProviders] = useState<ProviderUsage[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | undefined>();
 
   useEffect(() => {
     let cancelled = false;
@@ -35,6 +37,11 @@ export default function AiLimitsListWidget() {
         const data = await fetchAllProviders(prefs, { forceRefresh: false, forWidget: true });
         if (!cancelled) {
           setProviders(data);
+          setLoadError(undefined);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setLoadError(err instanceof Error ? err.message : "Unexpected error while loading usage.");
         }
       } finally {
         if (!cancelled) {
@@ -75,9 +82,7 @@ export default function AiLimitsListWidget() {
 
   return (
     <Widget.List layout={Widget.List.Layout.Rows} isLoading={isLoading} actions={cardActions}>
-      {visible.length === 0 && !isLoading ? (
-        <Widget.EmptyState title="No AI Quotas Connected" subtitle="Open Dashboard or add API keys in Preferences" />
-      ) : null}
+      {visible.length === 0 && !isLoading ? <Widget.EmptyState {...getWidgetEmptyState(providers, loadError)} /> : null}
       {visible.slice(0, 12).map((provider) => {
         const primary = provider.windows[0];
         const secondary = provider.windows[1];

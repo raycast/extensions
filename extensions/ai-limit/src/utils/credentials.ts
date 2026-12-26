@@ -49,7 +49,7 @@ export async function findClaudeToken(): Promise<string | undefined> {
   const envToken = process.env.CLAUDE_CODE_OAUTH_TOKEN?.trim();
   if (envToken) return envToken;
 
-  // Windows / Linux / fallback file
+  // Credentials file written by Claude Code
   const credPaths = [
     path.join(os.homedir(), ".claude", ".credentials.json"),
     process.env.CLAUDE_CONFIG_DIR ? path.join(process.env.CLAUDE_CONFIG_DIR, ".credentials.json") : "",
@@ -62,21 +62,6 @@ export async function findClaudeToken(): Promise<string | undefined> {
       getNestedString(data, ["oauth", "accessToken"]) ??
       getNestedString(data, ["accessToken"]);
     if (token) return token;
-  }
-
-  // macOS Keychain fallback
-  if (process.platform === "darwin") {
-    const out = await runCli("security", ["find-generic-password", "-s", "Claude Code-credentials", "-w"], 4000);
-    if (out?.stdout) {
-      try {
-        const parsed = JSON.parse(out.stdout.trim()) as Record<string, unknown>;
-        const token =
-          getNestedString(parsed, ["claudeAiOauth", "accessToken"]) ?? getNestedString(parsed, ["accessToken"]);
-        if (token) return token;
-      } catch {
-        // Not JSON
-      }
-    }
   }
 
   return undefined;

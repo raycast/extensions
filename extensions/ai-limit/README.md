@@ -1,58 +1,47 @@
-# AI Subscription Limits (Raycast Extension + Widgets)
+# AI Subscription Limits
 
-Track usage limits, rolling windows, reset timers, and credit balances across your AI subscriptions directly in Raycast Root Search Widgets and a full Dashboard command.
+See how much of your AI subscriptions you have left, right in Raycast: Root Search widgets with gauges and a full dashboard with reset timers. Works on **Windows** and **macOS**.
 
-Works on **Windows** and **macOS**.
+## Features
 
-## Included Views
+- **AI Limits Gauges** (widget) — ring dials with the remaining (or used) quota of each subscription.
+- **AI Limits Overview** (widget) — compact list with exact percentages, secondary windows, reset countdowns and OpenRouter credit balance.
+- **AI Subscription Limits** (command) — detailed view with progress bars, exact reset times, data source, manual limits and one-click actions.
+- **Multiple accounts** per provider, with a choice of which account the widgets show.
 
-- **AI Limits Gauges** (`Widget.Gauges`) — Glanceable ring dials showing remaining or used quota for each subscription (primary windows first so narrow cards show every provider).
-- **AI Limits Overview** (`Widget.List`) — Compact row list with exact percentages, secondary windows / reset countdowns, and OpenRouter credit balance.
-- **AI Subscription Limits** (Dashboard command) — Detailed view with progress bars, exact reset timestamps, data sources, manual quota overrides, and one-click actions.
+## Setup
 
-## Supported Providers
+1. Open Raycast, run **Manage Widgets** and add **AI Limits Gauges** and/or **AI Limits Overview**.
+2. Sign in to the tools you use, or add a token in the extension preferences (see the table below).
+3. Open **AI Subscription Limits** to see details, force-refresh (`Cmd+R` / `Ctrl+R`) or set a manual limit.
 
-| Provider | Automatic Source | Optional Preference Override |
-| --- | --- | --- |
-| **Claude / Claude Code** | `~/.claude/.credentials.json` (Windows/Linux) or macOS Keychain (`Claude Code-credentials`) | `Claude OAuth Token` |
-| **OpenAI Codex / ChatGPT** | `~/.codex/auth.json` (or `$CODEX_HOME/auth.json`) | `Codex / ChatGPT Access Token` + `Codex Account ID` |
-| **Cursor** | Local `Cursor/User/globalStorage/state.vscdb` (`cursorAuth/accessToken`) | `Cursor Token / Session Cookie` |
-| **GitHub Copilot** | Local `github-copilot/{apps,hosts}.json` or `gh auth token` | `GitHub Token (Copilot)` |
-| **Antigravity / Gemini** | Official `agy -p /usage` CLI (when installed) | Manual Limit entry in Dashboard (`Cmd+E` / `Ctrl+E`) |
-| **OpenRouter** | `OPENROUTER_API_KEY` env var | `OpenRouter API Key` |
+## Supported providers
 
-> **Note:** All providers support **Manual Limit Overrides** in the Dashboard (`Cmd+E` / `Ctrl+E`), which is useful for plans without a public quota endpoint or custom enterprise limits.
+| Provider                   | Read automatically from                                        | Optional preference                                 |
+| -------------------------- | -------------------------------------------------------------- | --------------------------------------------------- |
+| **Claude / Claude Code**   | `~/.claude/.credentials.json` (written by Claude Code)         | `Claude OAuth Token`                                |
+| **OpenAI Codex / ChatGPT** | `~/.codex/auth.json` (or `$CODEX_HOME/auth.json`)              | `Codex / ChatGPT Access Token` + `Codex Account ID` |
+| **Cursor**                 | The signed-in Cursor desktop app                               | `Cursor Token / Session Cookie`                     |
+| **GitHub Copilot**         | GitHub CLI (`gh auth token`) or the local Copilot sign-in      | `GitHub Token (Copilot)`                            |
+| **Antigravity / Gemini**   | The official `agy` CLI (`agy -p /usage`), when it is installed | — (use a manual limit)                              |
+| **OpenRouter**             | The `OPENROUTER_API_KEY` environment variable                  | `OpenRouter API Key`                                |
 
-## Development & Install
+Every provider can be switched off in the preferences. Credentials are only used to query the provider's own usage endpoint; they never leave your machine except in those requests.
 
-```bash
-npm install
-npm run dev
-```
-
-1. Open Raycast and run **Manage Widgets**.
-2. Add **AI Limits Gauges** and/or **AI Limits Overview** to your Root Search widget row.
-3. Open **AI Subscription Limits** to inspect details, force-refresh, or configure manual limits.
-
-## Checks
-
-```bash
-npm run build
-npm run lint
-```
-
-## Caching & Rate-Limit Protection
-
-- Responses are cached in Raycast `LocalStorage` (default TTL: 5 minutes, configurable in Preferences).
-- HTTP `429` responses trigger automatic per-provider backoff (respecting `Retry-After` when provided) and keep showing the last valid reading marked as **stale**.
-- Widgets refresh in the background every `5m` via Raycast's native widget `interval`.
+> **Manual limits:** every provider (and account) supports a manual limit (`Cmd+E` / `Ctrl+E` in the dashboard). Use it for plans without a public quota endpoint or for custom limits. While set, it replaces automatic polling.
 
 ## Multiple accounts
 
-In the **AI Subscription Limits** dashboard press `Cmd+N` / `Ctrl+N` on any row (**Add <Provider> Account**) to add another account: give it a name and either paste its token or tick **Import the account that is signed in on this machine right now** (sign in as account A, add it, switch to account B, add it).
+In the dashboard press `Cmd+N` / `Ctrl+N` on any row (**Add &lt;Provider&gt; Account**). Give the account a name and either paste its token or tick **Import the account that is signed in on this machine right now** (sign in as account A, add it, switch to account B, add it).
 
-- Every enabled account gets its own row (and its own gauge in widgets); manual limits are per account.
-- **Show Only This Account in Widgets** picks one account per provider for the widgets (**Show All ... Accounts in Widgets** reverts); the dashboard always lists all accounts.
-- **Disable / Enable / Edit / Remove Account** manage accounts. Disabled accounts are listed under *Disabled Accounts* and are not polled.
+- Every enabled account gets its own row and its own gauge. Manual limits are per account.
+- **Show Only This Account in Widgets** picks one account per provider for the widgets; **Show All … Accounts in Widgets** reverts. The dashboard always lists every account.
+- **Edit**, **Disable** / **Enable** and **Remove Account** manage accounts. Disabled accounts are listed under _Disabled Accounts_ and are not polled.
 - Antigravity / Gemini has no per-account API, so extra accounts there are tracked with manual limits.
-- Tokens are stored only in Raycast's local storage. OAuth tokens (Claude, Codex) may expire; re-import after signing in again.
+- Tokens are stored only in Raycast's local storage. OAuth tokens (Claude, Codex) can expire; import the account again after signing in again.
+
+## Caching and rate limits
+
+- Readings are cached locally (default 5 minutes, configurable in the preferences) and widgets refresh every 5 minutes.
+- On HTTP `429` the extension backs off per provider (respecting `Retry-After`) and keeps showing the last good reading, marked as **stale**.
+- Changing a token or account id clears that account's cached reading.
