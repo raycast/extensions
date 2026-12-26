@@ -1,9 +1,18 @@
-import { Image } from "@raycast/api";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { resolveProviderIcon } from "./icons";
+import {
+  type ActiveAccount,
+  type Provider,
+  type Quota,
+  type Quotas,
+  type QuotaWindow,
+  activeAccount,
+  pickQuotaRecord,
+  readingTime,
+  timestamp,
+} from "./accounts";
 
 export const MAGPIE_CONFIG_DIR = path.join(os.homedir(), ".config", "magpie");
 export const MAGPIE_CACHE_DIR = path.join(os.homedir(), ".cache", "magpie");
@@ -14,151 +23,76 @@ const PROVIDERS_STATE_PATH = path.join(
 );
 const PROVIDERS_CONFIG_PATH = path.join(MAGPIE_CONFIG_DIR, "providers.json");
 const QUOTAS_PATH = path.join(MAGPIE_CONFIG_DIR, "quotas.json");
+const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
 
 export type QuotaDisplayMode = "remaining" | "used";
 
-interface ProviderLogin {
-  user?: string;
-  active?: boolean;
-  on?: boolean;
-}
-
-interface ProviderKeyEntry {
-  active?: boolean;
-  on?: boolean;
-  balance?: {
-    left?: number | null;
-    currency?: string;
-  };
-}
-
-interface ProviderStateEntry {
-  id: string;
-  name?: string;
-  icon?: string;
-  off?: boolean;
-  ready?: boolean;
-  billingKind?: string;
-  key?: { set?: boolean };
-  keyList?: ProviderKeyEntry[];
-  account?: {
-    user?: string;
-    logins?: ProviderLogin[];
-  };
-}
-
-interface ProvidersStateFile {
-  providers?: {
-    providers?: ProviderStateEntry[];
-  };
-}
-
-interface ProvidersConfigFile {
-  providers?: Array<{
-    id: string;
-    name?: string;
-    icon?: string;
-    off?: boolean;
-  }>;
-}
-
-interface QuotaWindow {
-  name?: string;
-  used?: number;
-  resetsAt?: string;
-  aside?: boolean;
-  balance?: number;
-  unit?: string;
-}
-
-interface QuotaRecord {
-  at?: string;
-  quota?: {
-    provider?: string;
-    name?: string;
-    icon?: string;
-    user?: string;
-    windows?: QuotaWindow[];
-    balance?: string;
-    readAt?: string;
-  };
-}
-
-export interface ProviderQuotaItem {
-  id: string;
-  name: string;
-  icon: Image.ImageLike;
+interface Reading {
   kind: "percentage" | "balance" | "unknown";
   fraction?: number;
   remainingFraction?: number;
   isZeroBalance?: boolean;
   value: string;
+  readAt?: number;
+  expired?: boolean;
+  manual?: boolean;
+}
+
+export interface ProviderQuotaItem extends Reading {
+  id: string;
+  name: string;
+  iconKey?: string;
   isStale: boolean;
+  tooltip: string;
 }
 
 export interface MagpieSnapshot {
   items: ProviderQuotaItem[];
   hasConfigDir: boolean;
+  error?: string;
+  needsRetry?: boolean;
 }
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
+class FileProblem extends Error {}
 
-function readJsonFile<T>(filePath: string): T | null {
+/** Missing files can be normal on older installations. Other failures cannot. */
+function readJsonFile<T>(filePath: string): T | undefined {
+  let raw: string;
   try {
-    if (!fs.existsSync(filePath)) return null;
-    const raw = fs.readFileSync(filePath, "utf8");
-    return JSON.parse(raw) as T;
-  } catch {
-    return null;
+    raw = fs.readFileSync(filePath, "utf8");
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw new FileProblem(`Cannot read ${path.basename(filePath)}`);
   }
-}
-
-function normalizeIdentity(value?: string): string {
-  return (value ?? "").trim().toLowerCase();
-}
-
-function pickQuotaRecord(
-  providerId: string,
-  activeUser: string | undefined,
-  quotas: Record<string, QuotaRecord> | null,
-): QuotaRecord | null {
-  if (!quotas) return null;
-
-  const prefix = `${providerId}/`;
-  const candidates: Array<{ key: string; record: QuotaRecord }> = [];
-
-  for (const [key, record] of Object.entries(quotas)) {
-    if (!record?.quota) continue;
-    if (key.startsWith(prefix) || record.quota.provider === providerId) {
-      candidates.push({ key, record });
+  try {
+    const value = JSON.parse(raw);
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      return value;
     }
+  } catch {
+    // JSON errors may contain a fragment of the user's configuration.
   }
+  throw new FileProblem(`Invalid ${path.basename(filePath)}`);
+}
 
-  if (candidates.length === 0) return null;
-
-  // Prefer the currently active account for multi-account providers.
-  const targetUser = normalizeIdentity(activeUser);
-  if (targetUser) {
-    const activeMatch = candidates.find(({ key, record }) => {
-      const keySuffix = key.startsWith(prefix) ? key.slice(prefix.length) : "";
-      return (
-        normalizeIdentity(record.quota?.user) === targetUser ||
-        normalizeIdentity(keySuffix) === targetUser
-      );
-    });
-    if (activeMatch) return activeMatch.record;
+function readProviders(): Provider[] | undefined {
+  const state = readJsonFile<{ providers?: { providers?: Provider[] } }>(
+    PROVIDERS_STATE_PATH,
+  );
+  if (state) {
+    const providers = state.providers?.providers;
+    if (!Array.isArray(providers)) {
+      throw new FileProblem("Invalid providers-state.json");
+    }
+    return providers;
   }
-
-  // Fallback: take the most recently updated entry.
-  candidates.sort((a, b) => {
-    const timeA = a.record.at ?? a.record.quota?.readAt ?? "";
-    const timeB = b.record.at ?? b.record.quota?.readAt ?? "";
-    return timeB.localeCompare(timeA);
-  });
-
-  return candidates[0].record;
+  const config = readJsonFile<{ providers?: Provider[] }>(
+    PROVIDERS_CONFIG_PATH,
+  );
+  if (config && !Array.isArray(config.providers)) {
+    throw new FileProblem("Invalid providers.json");
+  }
+  return config?.providers;
 }
 
 function parseBalanceNumber(balanceText: string): number | null {
@@ -168,50 +102,42 @@ function parseBalanceNumber(balanceText: string): number | null {
   return Number.isFinite(num) ? num : null;
 }
 
-function formatManualKeyBalance(keyList?: ProviderKeyEntry[]): string | null {
-  if (!Array.isArray(keyList) || keyList.length === 0) return null;
-  const target =
-    keyList.find((k) => k.active && k.balance?.left != null) ??
-    keyList.find((k) => k.balance?.left != null);
-  const left = target?.balance?.left;
+function formatManualKeyBalance({ key }: ActiveAccount): string | null {
+  const left = key?.balance?.left;
   if (typeof left !== "number" || !Number.isFinite(left)) return null;
-  const symbol = target?.balance?.currency?.toLowerCase() === "cny" ? "¥" : "$";
+  const symbol = key?.balance?.currency?.toLowerCase() === "cny" ? "¥" : "$";
   return `${symbol}${left.toFixed(2)}`;
 }
 
-function resolveBalanceText(
-  quota: QuotaRecord["quota"] | undefined,
-  manualKeyBalance: string | null,
-): string | null {
-  // 1. Direct balance string reported by Magpie (already includes exact currency/unit, e.g. "¥5.60", "$12.34").
+function hasReset(window: QuotaWindow, nowMs: number) {
+  const resetMs = timestamp(window.resetsAt);
+  return resetMs !== undefined && resetMs <= nowMs;
+}
+
+function resolveBalance(quota: Quota | undefined, nowMs: number) {
+  // Prefer the exact currency/unit string supplied by Magpie.
   const direct = quota?.balance?.trim();
-  if (direct) return direct;
+  if (direct) return { value: direct, expired: false };
 
-  // 2. Prepaid wallet window with explicit balance + unit.
-  const walletWindow = (quota?.windows ?? []).find(
-    (w) => typeof w.balance === "number" && Number.isFinite(w.balance),
+  const wallets = (quota?.windows ?? []).filter(
+    (w): w is QuotaWindow & { balance: number } => Number.isFinite(w.balance),
   );
-  if (walletWindow && typeof walletWindow.balance === "number") {
-    const formatted = Number.isInteger(walletWindow.balance)
-      ? String(walletWindow.balance)
-      : walletWindow.balance.toFixed(2);
-    return `${formatted}${walletWindow.unit ? ` ${walletWindow.unit}` : ""}`.trim();
-  }
-
-  // 3. Manual key balance configured in Magpie.
-  return manualKeyBalance;
+  const wallet = wallets.find((w) => !hasReset(w, nowMs)) ?? wallets[0];
+  if (!wallet) return;
+  const formatted = Number.isInteger(wallet.balance)
+    ? String(wallet.balance)
+    : wallet.balance.toFixed(2);
+  return {
+    value: `${formatted} ${wallet.unit ?? ""}`.trim(),
+    expired: hasReset(wallet, nowMs),
+  };
 }
 
 function computePercentageQuota(
   windows: QuotaWindow[] | undefined,
   nowMs: number,
   displayMode: QuotaDisplayMode,
-): {
-  fraction: number;
-  remainingFraction: number;
-  value: string;
-  isStale: boolean;
-} | null {
+): Reading | null {
   const valid = (windows ?? []).filter(
     (w): w is QuotaWindow & { used: number } =>
       typeof w.used === "number" && Number.isFinite(w.used),
@@ -223,13 +149,7 @@ function computePercentageQuota(
   const primary = valid.filter((w) => !w.aside);
   const pool = primary.length > 0 ? primary : valid;
 
-  const isExpired = (w: QuotaWindow): boolean => {
-    if (!w.resetsAt) return false;
-    const resetMs = Date.parse(w.resetsAt);
-    return Number.isFinite(resetMs) && resetMs < nowMs;
-  };
-
-  const nonExpired = pool.filter((w) => !isExpired(w));
+  const nonExpired = pool.filter((w) => !hasReset(w, nowMs));
   const activePool = nonExpired.length > 0 ? nonExpired : pool;
 
   // Pick the bottleneck window (highest used => lowest remaining).
@@ -240,130 +160,199 @@ function computePercentageQuota(
     }
   }
 
-  const usedPct = clamp(chosen.used, 0, 100);
-  const remainingPct = clamp(100 - usedPct, 0, 100);
+  const usedPct = Math.max(0, Math.min(100, chosen.used));
+  const remainingPct = 100 - usedPct;
   const shownPct = displayMode === "used" ? usedPct : remainingPct;
-  const stale = isExpired(chosen);
 
   return {
+    kind: "percentage",
     fraction: shownPct / 100,
     remainingFraction: remainingPct / 100,
     value: `${Math.round(shownPct)}%`,
-    isStale: stale,
+    expired: hasReset(chosen, nowMs),
   };
 }
 
-export function loadMagpieQuotas(
-  displayMode: QuotaDisplayMode = "remaining",
-): MagpieSnapshot {
-  const hasConfigDir = fs.existsSync(MAGPIE_CONFIG_DIR);
-  if (!hasConfigDir) {
-    return { items: [], hasConfigDir: false };
+const UNKNOWN: Reading = { kind: "unknown", value: "—" };
+
+function isValidWindow(w: QuotaWindow) {
+  return (
+    w &&
+    typeof w === "object" &&
+    !Array.isArray(w) &&
+    (w.used == null || Number.isFinite(w.used)) &&
+    (w.balance == null || Number.isFinite(w.balance)) &&
+    (w.unit == null || typeof w.unit === "string") &&
+    (w.aside == null || typeof w.aside === "boolean") &&
+    (w.resetsAt == null ||
+      w.resetsAt === "" ||
+      timestamp(w.resetsAt) !== undefined)
+  );
+}
+
+function getReading(
+  provider: Provider,
+  account: ActiveAccount,
+  quotas: Quotas,
+  displayMode: QuotaDisplayMode,
+  nowMs: number,
+) {
+  const record = pickQuotaRecord(provider.id, account, quotas);
+  const quota = record?.quota;
+  const readAt = record && readingTime(record);
+  const windows = quota?.windows;
+  if (
+    windows != null &&
+    (!Array.isArray(windows) || !windows.every(isValidWindow))
+  ) {
+    throw new Error("Invalid quota windows");
   }
-
-  const stateFile = readJsonFile<ProvidersStateFile>(PROVIDERS_STATE_PATH);
-  const configFile = readJsonFile<ProvidersConfigFile>(PROVIDERS_CONFIG_PATH);
-  const quotasFile = readJsonFile<Record<string, QuotaRecord>>(QUOTAS_PATH);
-
-  const nowMs = Date.now();
-  const stateProviders = stateFile?.providers?.providers;
-
-  type NormalizedProvider = {
-    id: string;
-    name: string;
-    iconKey?: string;
-    activeUser?: string;
-    billingKind?: string;
-    manualKeyBalance: string | null;
-  };
-
-  const connected: NormalizedProvider[] = [];
-
-  if (Array.isArray(stateProviders) && stateProviders.length > 0) {
-    for (const p of stateProviders) {
-      if (!p.id || p.off === true || p.ready === false) continue;
-      const activeLogin = p.account?.logins?.find((l) => l.active)?.user;
-      connected.push({
-        id: p.id,
-        name: p.name?.trim() || p.id,
-        iconKey: p.icon,
-        activeUser: activeLogin || p.account?.user,
-        billingKind: p.billingKind,
-        manualKeyBalance: formatManualKeyBalance(p.keyList),
-      });
-    }
-  } else if (Array.isArray(configFile?.providers)) {
-    for (const p of configFile.providers) {
-      if (!p.id || p.off === true) continue;
-      connected.push({
-        id: p.id,
-        name: p.name?.trim() || p.id,
-        iconKey: p.icon,
-        manualKeyBalance: null,
-      });
-    }
-  }
-
-  const items: ProviderQuotaItem[] = connected.slice(0, 12).map((provider) => {
-    const quotaRecord = pickQuotaRecord(
-      provider.id,
-      provider.activeUser,
-      quotasFile,
-    );
-    const quota = quotaRecord?.quota;
-    const displayName = provider.name || quota?.name || provider.id;
-    const iconKey = provider.iconKey || quota?.icon;
-    const icon = resolveProviderIcon(iconKey, provider.id);
-
-    const balanceText = resolveBalanceText(quota, provider.manualKeyBalance);
-    const percentage = computePercentageQuota(
-      quota?.windows,
-      nowMs,
-      displayMode,
-    );
-
-    // Pay-as-you-go providers (or providers with only a balance) display balance aligned with Magpie's unit.
-    if (
-      (provider.billingKind === "payg" && balanceText) ||
-      (!percentage && balanceText)
-    ) {
-      const numericBalance = parseBalanceNumber(balanceText);
-      const isZeroBalance = numericBalance !== null && numericBalance <= 0;
-      return {
-        id: provider.id,
-        name: displayName,
-        icon,
-        kind: "balance",
-        fraction: isZeroBalance ? 0 : undefined,
-        isZeroBalance,
-        value: balanceText,
-        isStale: false,
-      };
-    }
-
-    if (percentage) {
-      return {
-        id: provider.id,
-        name: displayName,
-        icon,
-        kind: "percentage",
-        fraction: percentage.fraction,
-        remainingFraction: percentage.remainingFraction,
-        value: percentage.value,
-        isStale: percentage.isStale,
-      };
-    }
-
-    return {
-      id: provider.id,
-      name: displayName,
-      icon,
-      kind: "unknown",
-      fraction: undefined,
-      value: "—",
-      isStale: false,
+  const reported = resolveBalance(quota, nowMs);
+  const balance = reported?.value ?? formatManualKeyBalance(account);
+  const percentage = computePercentageQuota(windows, nowMs, displayMode);
+  let reading = UNKNOWN;
+  if (balance && (provider.billingKind === "payg" || !percentage)) {
+    const numeric = parseBalanceNumber(balance);
+    const isZeroBalance = numeric !== null && numeric <= 0;
+    reading = {
+      kind: "balance",
+      fraction: isZeroBalance ? 0 : undefined,
+      isZeroBalance,
+      value: balance,
+      manual: !reported,
+      expired: reported?.expired,
+      readAt: reported ? readAt : undefined,
     };
-  });
+  } else if (percentage) {
+    reading = { ...percentage, readAt };
+  }
+  return { reading, icon: quota?.icon };
+}
 
-  return { items, hasConfigDir: true };
+function freshness(reading: Reading, now: number, problem?: string) {
+  const { readAt, manual, expired } = reading;
+  const updated = manual
+    ? "Manual balance in Magpie"
+    : readAt === undefined
+      ? "Update time unavailable"
+      : `Updated ${new Date(readAt).toLocaleString()}`;
+  if (reading.kind === "unknown") {
+    return {
+      isStale: !!problem,
+      tooltip: problem ?? "No quota for the active account yet",
+    };
+  }
+  if (problem)
+    return {
+      isStale: true,
+      tooltip: `${problem} · Last known reading · ${updated}`,
+    };
+  if (expired)
+    return { isStale: true, tooltip: `Quota window has reset · ${updated}` };
+  if (!manual && (readAt === undefined || now - readAt >= STALE_AFTER_MS)) {
+    return { isStale: true, tooltip: `Stale reading · ${updated}` };
+  }
+  return { isStale: false, tooltip: updated };
+}
+
+/** Keep only display values in memory, scoped to this widget and selection. */
+export function createQuotaReader() {
+  let previous = new Map<string, Reading>();
+  return function loadMagpieQuotas(
+    displayMode: QuotaDisplayMode = "remaining",
+    now = Date.now(),
+  ): MagpieSnapshot {
+    let providers: Provider[] | undefined;
+    try {
+      providers = readProviders();
+    } catch (err) {
+      // Without the provider state we cannot verify the active identity.
+      previous.clear();
+      return {
+        items: [],
+        hasConfigDir: true,
+        needsRetry: true,
+        error:
+          err instanceof FileProblem ? err.message : "Cannot load providers",
+      };
+    }
+    const connected = providers
+      ?.filter(
+        (p) =>
+          p &&
+          typeof p.id === "string" &&
+          p.id.trim() &&
+          p.off !== true &&
+          p.ready !== false,
+      )
+      .slice(0, 12);
+    if (!connected?.length) {
+      previous.clear();
+      return {
+        items: [],
+        hasConfigDir: !!providers || fs.existsSync(MAGPIE_CONFIG_DIR),
+      };
+    }
+    let quotas: Quotas | undefined;
+    let fileProblem: string | undefined;
+    try {
+      quotas = readJsonFile<Quotas>(QUOTAS_PATH);
+      if (!quotas) fileProblem = "quotas.json is missing";
+    } catch (err) {
+      fileProblem =
+        err instanceof FileProblem ? err.message : "Cannot load quotas";
+    }
+
+    const next = new Map<string, Reading>();
+    const items: ProviderQuotaItem[] = [];
+    let failure = fileProblem;
+    for (const p of connected) {
+      let iconKey = typeof p.icon === "string" ? p.icon : undefined;
+      let identity: string | undefined;
+      let reading = UNKNOWN;
+      let problem = fileProblem;
+      try {
+        const account = activeAccount(p);
+        if (account) {
+          // An anonymous reading or a key with no ID cannot be safely replayed.
+          if (account.key ? account.key.id : account.user) {
+            identity = JSON.stringify([
+              p.id,
+              account.user,
+              account.key?.id,
+              displayMode,
+            ]);
+          }
+          const result = getReading(p, account, quotas ?? {}, displayMode, now);
+          reading = result.reading;
+          if (!iconKey && typeof result.icon === "string")
+            iconKey = result.icon;
+          if (reading.manual) problem = undefined;
+        }
+      } catch {
+        problem = "Invalid Magpie data for this provider";
+        failure = problem;
+      }
+      if (problem && identity) reading = previous.get(identity) ?? UNKNOWN;
+      if (identity && reading.kind !== "unknown") next.set(identity, reading);
+      items.push({
+        id: p.id,
+        name:
+          typeof p.name === "string" && p.name.trim() ? p.name.trim() : p.id,
+        iconKey,
+        ...reading,
+        ...freshness(reading, now, problem),
+      });
+    }
+    previous = next;
+    if (failure && !items.some((item) => item.kind !== "unknown")) {
+      return {
+        items: [],
+        hasConfigDir: true,
+        error: failure,
+        needsRetry: true,
+      };
+    }
+    return { items, hasConfigDir: true, needsRetry: !!failure };
+  };
 }

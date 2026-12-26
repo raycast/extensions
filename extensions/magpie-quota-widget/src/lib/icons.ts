@@ -1,27 +1,31 @@
-import { Color, Icon, Image, environment } from "@raycast/api";
+import { Color, Icon, type Image, environment } from "@raycast/api";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import zlib from "node:zlib";
+
+import { extractMagpieIcons, supportsZstd } from "./icon-archive";
 
 const MAGPIE_ICONS_DIR = path.join(os.homedir(), ".config", "magpie", "icons");
 const EXTRACTED_ICONS_DIR = path.join(environment.supportPath, "magpie-icons");
 const STAMP_PATH = path.join(EXTRACTED_ICONS_DIR, ".stamp.json");
 
-const EOCD_SIG = Buffer.from([0x50, 0x4b, 0x05, 0x06]);
-const CD_SIG = 0x02014b50;
-const TAIL_SCAN_BYTES = 24 * 1024 * 1024;
+const EXTRACTOR_VERSION = 2;
+const RETRY_AFTER_MS = 60_000;
 
 interface BinaryStamp {
   exePath: string;
   size: number;
   mtimeMs: number;
+  version: number;
+  zstd: boolean;
 }
 
 const iconCache = new Map<string, Image.ImageLike>();
 let syncedBinaryKey = "";
+let retryAfter = 0;
+let pending: Promise<void> | undefined;
 
-function findMagpieBinary(): string | null {
+function findMagpieBinary(): BinaryStamp | undefined {
   const candidates: string[] = [];
 
   if (process.platform === "win32") {
@@ -65,182 +69,74 @@ function findMagpieBinary(): string | null {
     }
   }
 
-  for (const candidate of candidates) {
+  for (const candidate of new Set(candidates)) {
     try {
-      if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-        return fs.realpathSync(candidate);
+      const stat = fs.statSync(candidate, { throwIfNoEntry: false });
+      if (stat?.isFile()) {
+        return {
+          exePath: fs.realpathSync(candidate),
+          size: stat.size,
+          mtimeMs: stat.mtimeMs,
+          version: EXTRACTOR_VERSION,
+          zstd: supportsZstd,
+        };
       }
     } catch {
       // Ignore unreadable candidates.
     }
   }
-
-  return null;
 }
 
-function normalizeSvg(content: string): string {
-  let out = content;
-  if (out.includes("1em")) {
-    out = out
-      .replace(/width="1em"/g, 'width="64"')
-      .replace(/height="1em"/g, 'height="64"');
-  }
-  if (!/viewBox=/i.test(out)) {
-    const wm = out.match(/width="([0-9.]+)"/);
-    const hm = out.match(/height="([0-9.]+)"/);
-    if (wm && hm) {
-      out = out.replace(
-        "<svg ",
-        `<svg viewBox="0 0 ${Math.ceil(Number(wm[1]))} ${Math.ceil(Number(hm[1]))}" `,
+async function rebuildIcons(stamp: BinaryStamp, key: string) {
+  const fsAsync = fs.promises;
+  await fsAsync.mkdir(EXTRACTED_ICONS_DIR, { recursive: true });
+  const staging = await fsAsync.mkdtemp(
+    path.join(EXTRACTED_ICONS_DIR, ".extract-"),
+  );
+  try {
+    await extractMagpieIcons(stamp.exePath, stamp.size, staging);
+    for (const name of await fsAsync.readdir(staging)) {
+      await fsAsync.rename(
+        path.join(staging, name),
+        path.join(EXTRACTED_ICONS_DIR, name),
       );
     }
+    // Publish the stamp last. A failed write must not mark a partial cache as current.
+    const stagedStamp = path.join(staging, ".stamp.json");
+    await fsAsync.writeFile(stagedStamp, key);
+    await fsAsync.rename(stagedStamp, STAMP_PATH);
+  } finally {
+    await fsAsync.rm(staging, { recursive: true, force: true });
   }
-  if (out.includes("currentColor")) {
-    out = out.replace(/currentColor/g, "#FFFFFF");
-  }
-  return out;
 }
 
-function extractIconsFromBuffer(buf: Buffer, outDir: string): number {
-  let extracted = 0;
-  let pos = 0;
-
-  while (true) {
-    pos = buf.indexOf(EOCD_SIG, pos);
-    if (pos === -1 || pos + 22 > buf.length) break;
-
-    const cdSize = buf.readUInt32LE(pos + 12);
-    const cdOffset = buf.readUInt32LE(pos + 16);
-    const zipStart = pos - cdSize - cdOffset;
-
-    if (
-      zipStart >= 0 &&
-      zipStart + cdOffset + 4 <= buf.length &&
-      buf.readUInt32LE(zipStart + cdOffset) === CD_SIG
-    ) {
-      let ptr = zipStart + cdOffset;
-      const cdEnd = Math.min(buf.length, ptr + cdSize);
-
-      while (ptr + 46 <= cdEnd && buf.readUInt32LE(ptr) === CD_SIG) {
-        const method = buf.readUInt16LE(ptr + 10);
-        const compSize = buf.readUInt32LE(ptr + 20);
-        const nameLen = buf.readUInt16LE(ptr + 28);
-        const extraLen = buf.readUInt16LE(ptr + 30);
-        const commentLen = buf.readUInt16LE(ptr + 32);
-        const localOffset = buf.readUInt32LE(ptr + 42);
-        const name = buf
-          .subarray(ptr + 46, ptr + 46 + nameLen)
-          .toString("utf8");
-
-        if (name.startsWith("assets/icons/") && !name.endsWith("/")) {
-          const lh = zipStart + localOffset;
-          if (lh + 30 <= buf.length) {
-            const lhNameLen = buf.readUInt16LE(lh + 26);
-            const lhExtraLen = buf.readUInt16LE(lh + 28);
-            const dataStart = lh + 30 + lhNameLen + lhExtraLen;
-            if (dataStart + compSize <= buf.length) {
-              const compData = buf.subarray(dataStart, dataStart + compSize);
-              const raw =
-                method === 0
-                  ? compData
-                  : method === 8
-                    ? zlib.inflateRawSync(compData)
-                    : null;
-              if (raw) {
-                const base = path.basename(name);
-                const dest = path.join(outDir, base);
-                if (base.endsWith(".svg")) {
-                  fs.writeFileSync(
-                    dest,
-                    normalizeSvg(raw.toString("utf8")),
-                    "utf8",
-                  );
-                } else {
-                  fs.writeFileSync(dest, raw);
-                }
-                extracted++;
-              }
-            }
-          }
-        }
-
-        ptr += 46 + nameLen + extraLen + commentLen;
-      }
-    }
-
-    pos += 4;
-  }
-
-  return extracted;
-}
-
-function ensureMagpieIconsExtracted(): void {
-  const exePath = findMagpieBinary();
-  if (!exePath) return;
-
-  let stat: fs.Stats;
-  try {
-    stat = fs.statSync(exePath);
-  } catch {
+async function syncIcons() {
+  if (Date.now() < retryAfter) return;
+  const stamp = findMagpieBinary();
+  if (!stamp) {
+    retryAfter = Date.now() + RETRY_AFTER_MS;
     return;
   }
-
-  const key = `${exePath}|${stat.size}|${stat.mtimeMs}`;
+  const key = JSON.stringify(stamp);
   if (syncedBinaryKey === key) return;
 
   try {
-    if (fs.existsSync(STAMP_PATH)) {
-      const existing = JSON.parse(
-        fs.readFileSync(STAMP_PATH, "utf8"),
-      ) as Partial<BinaryStamp>;
-      if (
-        existing.exePath === exePath &&
-        existing.size === stat.size &&
-        existing.mtimeMs === stat.mtimeMs
-      ) {
-        syncedBinaryKey = key;
-        return;
-      }
+    if ((await fs.promises.readFile(STAMP_PATH, "utf8")) === key) {
+      syncedBinaryKey = key;
+      iconCache.clear();
+      return;
     }
   } catch {
-    // Re-extract if stamp is corrupt.
+    // Missing or unreadable stamp: rebuild from the local executable.
   }
 
   try {
-    fs.mkdirSync(EXTRACTED_ICONS_DIR, { recursive: true });
-
-    // Fast path: Magpie's embedded asset zip lives near the end of the binary.
-    const tailSize = Math.min(stat.size, TAIL_SCAN_BYTES);
-    const tailOffset = stat.size - tailSize;
-    const fd = fs.openSync(exePath, "r");
-    let count = 0;
-    try {
-      const tailBuf = Buffer.alloc(tailSize);
-      fs.readSync(fd, tailBuf, 0, tailSize, tailOffset);
-      count = extractIconsFromBuffer(tailBuf, EXTRACTED_ICONS_DIR);
-
-      // Fallback: if a future Magpie build places the zip earlier, scan full binary once.
-      if (count === 0 && tailOffset > 0) {
-        const fullBuf = Buffer.alloc(stat.size);
-        fs.readSync(fd, fullBuf, 0, stat.size, 0);
-        count = extractIconsFromBuffer(fullBuf, EXTRACTED_ICONS_DIR);
-      }
-    } finally {
-      fs.closeSync(fd);
-    }
-
-    const stamp: BinaryStamp = {
-      exePath,
-      size: stat.size,
-      mtimeMs: stat.mtimeMs,
-    };
-    fs.writeFileSync(STAMP_PATH, JSON.stringify(stamp), "utf8");
-    if (count > 0) {
-      iconCache.clear();
-    }
+    await rebuildIcons(stamp, key);
+    iconCache.clear();
     syncedBinaryKey = key;
   } catch {
-    // Fall back gracefully if binary cannot be read.
+    // Do not keep reopening a locked executable on every refresh.
+    retryAfter = Date.now() + RETRY_AFTER_MS;
   }
 }
 
@@ -279,35 +175,12 @@ function findExtractedIcon(
   return null;
 }
 
-export function resolveProviderIcon(
-  iconKey?: string,
-  providerId?: string,
-): Image.ImageLike {
-  ensureMagpieIconsExtracted();
-
-  const cacheKey = `${iconKey ?? ""}|${providerId ?? ""}`;
+function embeddedIcon(iconKey: string, providerId: string): Image.ImageLike {
+  const cacheKey = JSON.stringify([iconKey, providerId]);
   const cached = iconCache.get(cacheKey);
   if (cached) return cached;
-
-  const trimmed = (iconKey ?? "").trim();
-
-  // 1. Magpie custom cached icon: "file:<hash>.<ext>"
-  if (trimmed.startsWith("file:")) {
-    const filename = path.basename(trimmed.slice(5));
-    const localPath = path.join(MAGPIE_ICONS_DIR, filename);
-    if (fs.existsSync(localPath)) {
-      const img: Image.ImageLike = {
-        source: localPath,
-        fallback: Icon.Plug,
-      };
-      iconCache.set(cacheKey, img);
-      return img;
-    }
-  }
-
-  // 2. Icons extracted dynamically from the locally installed Magpie binary
-  const lookupKeys = [trimmed, (providerId ?? "").trim()].filter(Boolean);
-  for (const key of lookupKeys) {
+  for (const key of new Set([iconKey, providerId])) {
+    if (!/^[\w.-]+$/.test(key)) continue;
     const found = findExtractedIcon(key);
     if (found) {
       const img: Image.ImageLike =
@@ -326,7 +199,38 @@ export function resolveProviderIcon(
     }
   }
 
-  const fallback: Image.ImageLike = Icon.Plug;
-  iconCache.set(cacheKey, fallback);
-  return fallback;
+  iconCache.set(cacheKey, Icon.Plug);
+  return Icon.Plug;
+}
+
+/** Custom files can appear or disappear independently of the executable. */
+export async function resolveProviderIcons(
+  providers: { id: string; iconKey?: string }[],
+): Promise<Map<string, Image.ImageLike>> {
+  const icons = new Map<string, Image.ImageLike>();
+  for (const { id, iconKey } of providers) {
+    const key = iconKey?.trim();
+    if (!key?.startsWith("file:")) continue;
+    const filename = key.slice(5);
+    if (
+      !filename ||
+      filename === "." ||
+      filename === ".." ||
+      path.basename(filename) !== filename
+    )
+      continue;
+    const source = path.join(MAGPIE_ICONS_DIR, filename);
+    if (fs.existsSync(source)) icons.set(id, { source, fallback: Icon.Plug });
+  }
+  const remaining = providers.filter(({ id }) => !icons.has(id));
+  if (remaining.length) {
+    pending ??= syncIcons().finally(() => {
+      pending = undefined;
+    });
+    await pending;
+    for (const { id, iconKey } of remaining) {
+      icons.set(id, embeddedIcon(iconKey?.trim() ?? "", id));
+    }
+  }
+  return icons;
 }
