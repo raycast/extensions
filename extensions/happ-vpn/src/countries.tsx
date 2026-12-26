@@ -1,8 +1,10 @@
 import {
   Action,
   ActionPanel,
+  Alert,
   Clipboard,
   Color,
+  confirmAlert,
   Form,
   Icon,
   Keyboard,
@@ -438,8 +440,23 @@ export default function CountriesCommand() {
                 style={Action.Style.Destructive}
                 shortcut={Keyboard.Shortcut.Common.Remove}
                 onAction={async () => {
-                  await removeSavedCountryServer(entry);
-                  await revalidate();
+                  const confirmed = await confirmAlert({
+                    title: `Remove "${displayName}"?`,
+                    message: "This will remove the saved server entry from your local list.",
+                    icon: Icon.Trash,
+                    primaryAction: {
+                      title: "Remove",
+                      style: Alert.ActionStyle.Destructive,
+                    },
+                  });
+                  if (confirmed) {
+                    await removeSavedCountryServer(entry);
+                    await revalidate();
+                    await showToast({
+                      style: Toast.Style.Success,
+                      title: `Removed "${displayName}"`,
+                    });
+                  }
                 }}
               />
             )}

@@ -23,11 +23,10 @@
   "preferences": [
     {
       "name": "happPath",
-      "type": "textfield",
+      "type": "file",
       "required": false,
       "title": "Custom Happ Executable Path",
-      "description": "Optional path to Happ.exe. Leave empty for auto-detection.",
-      "placeholder": "C:\\Program Files\\FlyFrogLLC\\Happ\\Happ.exe"
+      "description": "Optional path to Happ.exe. Leave empty for auto-detection."
     },
     {
       "name": "subscriptionUrl",
