@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "hypepaper",
+    title: "HypePaper",
+    description:
+      "Search machine learning papers, look up which method leads a benchmark, read results from papers' tables, find code and follow citations. Most tools only read; five save benchmark watches or library notes in your HypePaper account. Needs a HypePaper account: every tool works on the free plan with 100 credits a month, and paid plans have more credits. Official server run by HypePaper. Hosted Streamable HTTP server at https://api.hypepaper.app/api/v1/mcp/oauth with OAuth sign-in.",
+    icon: "https://hypepaper.app/icon-512.png",
+    homepage: "https://hypepaper.app/docs/mcp?utm_source=raycast&utm_medium=directory&utm_campaign=mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.hypepaper.app/api/v1/mcp/oauth"],
+    },
+    remoteUrl: "https://api.hypepaper.app/api/v1/mcp/oauth",
+  },
+  {
     name: "finquest-us-stock",
     title: "FinQuest US Stock",
     description:
