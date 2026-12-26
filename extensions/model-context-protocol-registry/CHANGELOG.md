@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add MyBestSim MCP Server] - {PR_MERGE_DATE}
+
+- Add MyBestSim to the official registry: read-only comparator of prepaid travel eSIM plans (plans by destination, multi-country trips, typical prices, provider profiles). Hosted Streamable HTTP server at https://mcp.mybestsim.com/mcp, no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Pochi MCP Server] - 2026-12-24
 
 - Add Pochi to the official registry: schedule and publish social posts to Instagram, Threads, Facebook, YouTube and TikTok (TikTok as drafts), write captions and read post insights. Hosted Streamable HTTP server at https://pochi.icery.tw/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
