@@ -3,7 +3,7 @@
   "name": "google-chrome",
   "title": "Google Chrome",
   "description": "Search Google Chrome tabs, bookmarks and history across profiles, switch to open tabs, and open new, incognito or guest windows.",
-  "icon": "chrome-icon.png",
+  "icon": "icon.png",
   "author": "Codely",
   "contributors": [
     "bromanko",
@@ -25,7 +25,8 @@
     "alexi.build",
     "oussama_moussaoui",
     "kirill-markin",
-    "drs"
+    "drs",
+    "tofrankie"
   ],
   "pastContributors": [
     "jonasengelmann",

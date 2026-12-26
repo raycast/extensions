@@ -1,5 +1,9 @@
 # Google Chrome Changelog
 
+## [Update extension icon] - {PR_MERGE_DATE}
+
+- Update Chrome icon
+
 ## [Copy Tab Links and Collapse Tabs] - 2026-12-23
 
 - Added four commands to copy the active tab or all tabs in the front Chrome window as plain URLs, Markdown links, or rich text links.
