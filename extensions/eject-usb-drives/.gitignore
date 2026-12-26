@@ -1,0 +1,6 @@
+node_modules/
+.verification/
+dist/
+raycast-env.d.ts
+compiled_raycast_rust/
+rust/target/
