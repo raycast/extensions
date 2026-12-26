@@ -1,5 +1,46 @@
 # Amazon AWS Changelog
 
+## [Fix broken console links] - {PR_MERGE_DATE}
+
+- Update console URLs that now lead to "Page not found"
+  - CloudSearch
+  - Config Rules
+  - Direct Connect
+  - EC2 Spot
+  - Inspector
+  - Kinesis Analytics (now Managed Service for Apache Flink)
+  - Amazon Lex
+  - SWF
+  - Synthetics
+  - WorkSpaces
+- Remove services whose console now shows "Page not found" or an error
+  - Alexa for Business
+  - Amazon Chime
+  - AWS DeepComposer
+  - AWS DeepLens
+  - AWS DeepRacer
+  - Duplicate Storage Gateway entry
+  - Elastic Transcoder
+  - Amazon Elastic Views
+  - Amazon Honeycode
+  - IoT 1-Click
+  - IoT Analytics
+  - IoT Events
+  - IoT Things Graph
+  - AWS IQ
+  - Amazon Lookout for Equipment
+  - Amazon Lookout for Metrics
+  - Amazon Lookout for Vision
+  - Mobile Hub
+  - OpsWorks
+  - AWS Panorama
+  - Amazon QLDB
+  - AWS RoboMaker
+  - Server Migration Service
+  - Amazon Sumerian
+  - WorkLink
+  - WorkSpaces Application Manager
+
 ## [Add Windows Support] - 2026-12-22
 
 - Add Windows to supported platforms.
