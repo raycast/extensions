@@ -22,6 +22,12 @@ import {
   createQuotaReader,
 } from "../lib/magpie";
 
+interface WidgetState {
+  snapshot: MagpieSnapshot | null;
+  icons: Map<string, Image.ImageLike>;
+  isLoading: boolean;
+}
+
 function getGaugeColor(item: ProviderQuotaItem): Color {
   if (item.isStale) return Color.SecondaryText;
   if (item.kind === "balance") {
@@ -83,46 +89,76 @@ export default function MagpieQuotasWidget() {
     preferences.quotaDisplayMode === "used" ? "used" : "remaining";
 
   const [readQuotas] = useState(createQuotaReader);
-  const [snapshot, setSnapshot] = useState<MagpieSnapshot | null>(null);
-  const [icons, setIcons] = useState(new Map<string, Image.ImageLike>());
-  const retryTimer = useRef<NodeJS.Timeout | undefined>(undefined);
+  const [state, setState] = useState<WidgetState>({
+    snapshot: null,
+    icons: new Map(),
+    isLoading: true,
+  });
 
-  const reload = useCallback(() => {
-    clearTimeout(retryTimer.current);
-    const refresh = () => {
-      const next = readQuotas(displayMode);
-      setSnapshot(next);
-      return next;
-    };
-    // Retry a partial write once, then let the normal watcher and poll take over.
-    if (refresh().needsRetry) retryTimer.current = setTimeout(refresh, 500);
-  }, [displayMode, readQuotas]);
+  const mountedRef = useRef(true);
+  const runIdRef = useRef(0);
+  const cancelRetryRef = useRef<(() => void) | undefined>(undefined);
+
+  const waitForRetry = useCallback((ms: number): Promise<boolean> => {
+    cancelRetryRef.current?.();
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        cancelRetryRef.current = undefined;
+        resolve(true);
+      }, ms);
+      cancelRetryRef.current = () => {
+        clearTimeout(timer);
+        cancelRetryRef.current = undefined;
+        resolve(false);
+      };
+    });
+  }, []);
+
+  const reload = useCallback(async () => {
+    const runId = ++runIdRef.current;
+    cancelRetryRef.current?.();
+
+    try {
+      let next = readQuotas(displayMode);
+      // Wait for the single partial-write retry before finishing loading so
+      // background refreshes do not save a transient read error.
+      if (next.needsRetry) {
+        const shouldRetry = await waitForRetry(500);
+        if (!shouldRetry || !mountedRef.current || runId !== runIdRef.current) {
+          return;
+        }
+        next = readQuotas(displayMode);
+      }
+
+      let resolvedIcons = new Map<string, Image.ImageLike>();
+      if (next.items.length > 0) {
+        try {
+          resolvedIcons = await resolveProviderIcons(next.items);
+        } catch {
+          resolvedIcons = new Map();
+        }
+      }
+
+      if (!mountedRef.current || runId !== runIdRef.current) return;
+      setState({ snapshot: next, icons: resolvedIcons, isLoading: false });
+    } catch {
+      if (!mountedRef.current || runId !== runIdRef.current) return;
+      setState((prev) => ({ ...prev, isLoading: false }));
+    }
+  }, [displayMode, readQuotas, waitForRetry]);
 
   useEffect(() => {
-    if (!snapshot?.items.length) return;
-    let cancelled = false;
-    // Quotas can render immediately, even on the first icon cache build.
-    resolveProviderIcons(snapshot.items)
-      .then((result) => {
-        if (!cancelled) setIcons(result);
-      })
-      .catch(() => {
-        if (!cancelled) setIcons(new Map());
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [snapshot]);
-
-  useEffect(() => {
-    reload();
+    mountedRef.current = true;
+    void reload();
 
     const watchers: fs.FSWatcher[] = [];
     let debounceTimer: NodeJS.Timeout | undefined;
 
     const scheduleReload = () => {
       if (debounceTimer) clearTimeout(debounceTimer);
-      debounceTimer = setTimeout(reload, 300);
+      debounceTimer = setTimeout(() => {
+        void reload();
+      }, 300);
     };
 
     const watchDirs: Array<{ dir: string; files: Set<string> }> = [
@@ -147,10 +183,13 @@ export default function MagpieQuotasWidget() {
       }
     }
 
-    const pollTimer = setInterval(reload, 15_000);
+    const pollTimer = setInterval(() => {
+      void reload();
+    }, 15_000);
 
     return () => {
-      clearTimeout(retryTimer.current);
+      mountedRef.current = false;
+      cancelRetryRef.current?.();
       if (debounceTimer) clearTimeout(debounceTimer);
       clearInterval(pollTimer);
       for (const watcher of watchers) {
@@ -159,11 +198,12 @@ export default function MagpieQuotasWidget() {
     };
   }, [reload]);
 
+  const { snapshot, icons, isLoading } = state;
   const items = snapshot?.items ?? [];
 
   return (
     <Widget.Gauges
-      isLoading={!snapshot}
+      isLoading={isLoading}
       variant={Widget.Gauges.Variant.Ring}
       actions={
         <ActionPanel>
@@ -190,12 +230,12 @@ export default function MagpieQuotasWidget() {
           title="Magpie not found"
           subtitle="Connect a provider in Magpie first"
         />
-      ) : items.length === 0 ? (
+      ) : (
         <Widget.EmptyState
           title="No connected providers"
           subtitle="Enable a provider in Magpie"
         />
-      ) : null}
+      )}
 
       {items.map((item) => (
         <Widget.Gauges.Item
