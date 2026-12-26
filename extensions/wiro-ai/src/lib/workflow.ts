@@ -1,6 +1,6 @@
 import { kindOf, type ResultItem } from "./outputs";
 import { chooseFileMessage, fileMatchesKind } from "./params";
-import { SITE_URL } from "./wiro";
+import { formatCost, hasCharge, SITE_URL } from "./wiro";
 
 // Workflows: their inputs (from Workflow/Detail) and what a finished run
 // produced (from Workflow/RunDetail), following the run engine's references.
@@ -251,6 +251,19 @@ export function runProgress(run: Record<string, unknown>, nodes: Array<Record<st
     total: nodes.length,
     failedSteps: nodes.filter((node) => ["failed", "aborted", "cancelled"].includes(String(node.status))).length,
   };
+}
+
+/**
+ * What an ended run cost: the charge, or the list price of a completed run until Wiro has booked it.
+ * A completed run that cost nothing is free.
+ */
+export function runCost(run: Record<string, unknown>): string | undefined {
+  const completed = run.status === "completed";
+  if (hasCharge(run)) {
+    return Number(run.chargedcost) === 0 && completed ? "Free" : formatCost(run.chargedcost as string);
+  }
+  const listPrice = completed ? formatCost(run.totalcost as string | undefined) : undefined;
+  return listPrice && `${listPrice} (list price)`;
 }
 
 function pushValue(value: unknown, items: ResultItem[], prefix: string, depth = 0): void {

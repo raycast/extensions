@@ -1,10 +1,13 @@
 import type { Session } from "./model";
 
-/** What a host last said: its sessions, or why it can't be reached */
-export type HostState = { sessions: Session[]; error?: string };
+/**
+ * What a host last said: its sessions, or why it can't be reached. unread counts terminal reads that
+ * failed, which still show what was read before.
+ */
+export type HostState = { sessions: Session[]; error?: string; unread?: number };
 /** By host: "" for this Mac, or a host's label */
 export type Hosts = Record<string, HostState>;
-export type Snapshot = { sessions: Session[]; hosts: string[] };
+export type Snapshot = { sessions: Session[]; hosts: string[]; unread?: number };
 /** Starts following a host's snapshots, and returns how to stop. onExit is for an end it didn't ask for. */
 export type Follow = (host: string, onSnapshot: (s: Snapshot) => void, onExit: (reason: string) => void) => () => void;
 
@@ -54,7 +57,7 @@ export function watchHosts(follow: Follow, otherHosts: boolean, onChange: (hosts
         timer = setTimeout(silent, QUIET_MS);
         retry = RETRY_MS;
         if (!host && otherHosts) reconcile(snapshot.hosts);
-        report(host, { sessions: snapshot.sessions });
+        report(host, { sessions: snapshot.sessions, ...(snapshot.unread ? { unread: snapshot.unread } : {}) });
       },
       fail,
     );

@@ -11,7 +11,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "browserlol",
     title: "Browser.lol",
     description:
-      "A real cloud browser for your AI agent: it opens pages, clicks, types and fills in forms in an isolated session while you watch in a live view and take over at any time, for example to sign in. Official server run by Browser.lol. Hosted Streamable HTTP server at https://api.browser.lol/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Its tools act on any page open in the session, including sites you sign in to there: they can submit forms, send messages and change data. The server asks for no confirmation of its own, so review tool calls in your client. Requires a Browser.lol account with the paid Premium plan.",
+      "A real cloud browser for your AI agent: it opens pages, clicks, types and fills in forms in an isolated session while you watch in a live view and take over at any time, for example to sign in. Official server run by Browser.lol. Hosted Streamable HTTP server at https://api.browser.lol/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Its tools act on any page open in the session, including sites you sign in to there: they can submit forms, send messages and change data. The server asks for no confirmation of its own, so review tool calls in your client. Requires a Browser.lol account: with a free account the agent works in a session you start and keep open, with Plus and Premium it starts sessions itself.",
     icon: "https://browser.lol/img/favicon/android-chrome-512x512.png",
     homepage: "https://browser.lol/en/docs/mcp",
     configuration: {
@@ -214,6 +214,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://mcp.getsphere.xyz/mcp"],
     },
     remoteUrl: "https://mcp.getsphere.xyz/mcp",
+  },
+  {
+    name: "pochi",
+    title: "Pochi",
+    description:
+      "Schedule and publish social posts to Instagram, Threads, Facebook and YouTube (TikTok as drafts), write captions in your own style, and read post insights, follower growth and auto-reply stats. All data comes from each platform's official API for the accounts you connect to Pochi with that platform's own OAuth sign-in (Instagram API, Facebook Graph API for Pages, Threads API, YouTube Data API v3; TikTok through its Content Posting API, for drafts only); no scraping or session cookies. Publishing and deleting wait for your confirmation on a Pochi page unless you turn on pre-authorization yourself. Official server run by Pochi. Hosted Streamable HTTP server at https://pochi.icery.tw/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. Needs a Pochi Starter or Pro plan.",
+    icon: "https://pochi.icery.tw/pwa-512.png",
+    homepage: "https://pochi.icery.tw/guides/ai",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://pochi.icery.tw/mcp"],
+    },
+    remoteUrl: "https://pochi.icery.tw/mcp",
   },
   {
     name: "agentsplit",

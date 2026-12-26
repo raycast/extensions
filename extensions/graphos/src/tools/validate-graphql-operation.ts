@@ -14,7 +14,7 @@ type Input = {
 export default function tool({ graphRef, operation }: Input) {
   return withExistingGraphOSSignIn(async () => {
     if (!operation.trim()) throw new Error("Enter a GraphQL operation to validate.");
-    if (operation.length > 30_000) throw new Error("Use Search Graphs to validate documents over 30,000 characters.");
+    if (operation.length > 30_000) throw new Error("Use Explore Graphs to validate documents over 30,000 characters.");
     const { document, hash } = await requirePublishedSchema(graphRef);
     let errors;
     try {

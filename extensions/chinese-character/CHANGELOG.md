@@ -1,5 +1,9 @@
 # Chinese Character Changelog
 
+## [Keep the clipboard intact on empty input] - 2026-12-24
+
+- Ask for text instead of copying or pasting an empty conversion in all three commands.
+
 ## [Command optimisation] - 2024-06-10
 
 - Now supports direct text input and conversion

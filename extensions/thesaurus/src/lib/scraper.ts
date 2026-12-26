@@ -121,10 +121,9 @@ const scraper = async (word: string) => {
 
     return results;
   } catch (error) {
-    if (isAxiosError(error)) {
-      const $ = load(error.response?.data);
-      const suggestions = handleSpellingMistake($, word);
-      if (suggestions) return suggestions;
+    if (isAxiosError(error) && error.response?.status === 404) {
+      const html = typeof error.response.data === "string" ? error.response.data : "";
+      return handleSpellingMistake(load(html), word) ?? { status: "NOT_FOUND" as const, suggestions: [] };
     }
     if (error instanceof Error)
       return {
