@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "contentstudio",
+    title: "ContentStudio",
+    description:
+      "Manage your social media from your AI assistant. Schedule and publish posts to Facebook, Instagram, LinkedIn, X, TikTok, YouTube, Pinterest, Threads, Bluesky, Telegram and Google Business Profile, generate AI images and videos, send posts for approval, reply to comments, messages and reviews from one inbox, and track analytics. Official server run by ContentStudio. Hosted Streamable HTTP server at https://mcp.contentstudio.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration). A ContentStudio account with a paid plan or 7-day trial is required.",
+    icon: "https://contentstudio.io/favicons/apple-touch-icon-144x144.png",
+    homepage: "https://contentstudio.io/mcp-server",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.contentstudio.io/mcp"],
+    },
+    remoteUrl: "https://mcp.contentstudio.io/mcp",
+  },
+  {
     name: "finquest-us-stock",
     title: "FinQuest US Stock",
     description:
