@@ -35,7 +35,7 @@ export function PackView({ source, instance, onDone }: Props) {
   const install = useInstall();
   if (!data) {
     return (
-      <List isLoading={isLoading}>
+      <List isLoading={isLoading} searchBarPlaceholder="Search this modpack">
         {error && (
           <List.EmptyView
             icon={Icon.Warning}

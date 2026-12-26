@@ -193,7 +193,9 @@ export async function swap(
   { instance, kind, hash, path, world, file }: Content,
   { url, ...link }: { url: string; kind: Kind },
 ) {
-  if (link.kind !== kind) {
+  const oneClientPicksFile =
+    kind === "mod" ? link.kind === "datapack" : kind === "datapack" && !hash && link.kind === "mod";
+  if (link.kind !== kind && !oneClientPicksFile) {
     throw new Error(`It is a ${KIND_TITLES[link.kind].toLowerCase()}, not a ${KIND_TITLES[kind].toLowerCase()}`);
   }
   const active = async () =>
