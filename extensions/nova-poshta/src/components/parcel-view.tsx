@@ -42,7 +42,7 @@ export function ParcelView({ parcel }: { parcel: Parcel }) {
       markdown={markdown}
       actions={
         <ActionPanel>
-          <Action.CopyToClipboard title="Copy Tracking Number" content={parcel.number} />
+          <Action.CopyToClipboard icon={Icon.Clipboard} title="Copy Tracking Number" content={parcel.number} />
           {/* The second action gets the Cmd+Enter shortcut */}
           {data.route.length > 0 && (
             <Action.Push
@@ -51,7 +51,7 @@ export function ParcelView({ parcel }: { parcel: Parcel }) {
               target={<RouteView parcel={parcel} route={data.route} />}
             />
           )}
-          {address && <Action.CopyToClipboard title="Copy Delivery Address" content={address} />}
+          {address && <Action.CopyToClipboard icon={Icon.Clipboard} title="Copy Delivery Address" content={address} />}
           {latitude && longitude && (
             <Action.OpenInBrowser
               title="Open Delivery Point in Maps"
@@ -59,9 +59,15 @@ export function ParcelView({ parcel }: { parcel: Parcel }) {
               url={`https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`}
             />
           )}
-          {parcel.senderPhone && <Action.CopyToClipboard title="Copy Sender Phone" content={parcel.senderPhone} />}
+          {parcel.senderPhone && (
+            <Action.CopyToClipboard icon={Icon.Clipboard} title="Copy Sender Phone" content={parcel.senderPhone} />
+          )}
           {parcel.recipientPhone && (
-            <Action.CopyToClipboard title="Copy Recipient Phone" content={parcel.recipientPhone} />
+            <Action.CopyToClipboard
+              icon={Icon.Clipboard}
+              title="Copy Recipient Phone"
+              content={parcel.recipientPhone}
+            />
           )}
         </ActionPanel>
       }

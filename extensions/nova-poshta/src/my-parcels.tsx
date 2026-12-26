@@ -78,7 +78,7 @@ function ParcelItem({ parcel, color, widths, commonActions }: ParcelItemProps) {
       actions={
         <ActionPanel>
           <Action.Push title="Show Parcel" icon={Icon.Sidebar} target={<ParcelView parcel={parcel} />} />
-          <Action.CopyToClipboard title="Copy Tracking Number" content={parcel.number} />
+          <Action.CopyToClipboard icon={Icon.Clipboard} title="Copy Tracking Number" content={parcel.number} />
           {commonActions}
         </ActionPanel>
       }

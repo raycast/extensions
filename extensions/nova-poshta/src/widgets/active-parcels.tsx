@@ -105,7 +105,7 @@ export default function ActiveParcels() {
             actions={
               <ActionPanel>
                 <Action title="Show Parcel" icon={Icon.Box} onAction={() => openMyParcels(parcel)} />
-                <Action.CopyToClipboard title="Copy Tracking Number" content={parcel.number} />
+                <Action.CopyToClipboard icon={Icon.Clipboard} title="Copy Tracking Number" content={parcel.number} />
                 {parcel.warehouseNumber && (
                   <Action title="Open Delivery Point in Maps" icon={Icon.Pin} onAction={() => openInMaps(parcel)} />
                 )}
