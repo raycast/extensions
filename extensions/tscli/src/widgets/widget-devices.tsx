@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Clipboard, Icon, LocalStorage, Widget, showHUD } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { launchRecoveryCommand } from "../components/ErrorList";
+import { GUIDE_KINDS, launchRecoveryCommand } from "../components/ErrorList";
 import { dataplaneEnabled, getDataplane } from "../api/surge";
 import { listDevices, resolveSelfDevice, widgetContextKey } from "../api/tscli";
 import { selfStatusIcon, statusIcon } from "../lib/format";
@@ -12,7 +12,7 @@ import {
   widgetPullTtlMs,
 } from "../lib/widgetSync";
 
-async function fetchRows(): Promise<{ errored: boolean; items: Row[] }> {
+async function fetchRows(): Promise<{ errored: boolean; setup?: boolean; items: Row[] }> {
   try {
     const [devices, dp, self] = await Promise.all([
       listDevices({ ttlMs: widgetPullTtlMs() }),
@@ -20,8 +20,10 @@ async function fetchRows(): Promise<{ errored: boolean; items: Row[] }> {
       resolveSelfDevice({ ttlMs: widgetPullTtlMs() }),
     ]);
     return { errored: false, items: buildDeviceRows(devices, dp, self.device?.id) };
-  } catch {
-    return { errored: true, items: [] };
+  } catch (e: any) {
+    // FR-C6: cold-start failures (binary/version/credentials) get explicit
+    // guidance instead of a generic "could not load" (widgets cannot push views).
+    return { errored: true, setup: GUIDE_KINDS.includes(e?.kind), items: [] };
   }
 }
 
@@ -69,10 +71,12 @@ async function load(): Promise<DevicesSnapshot> {
  */
 export default function DevicesWidget() {
   const { data, isLoading, revalidate } = useCachedPromise(load, []); // gate: widgetPullTtlMs (render tick 1m, pull floored at 2m)
-  const { errored, items } = data ?? { errored: false, items: [] as Row[] };
+  const { errored, setup, items } = data ?? { errored: false, items: [] as Row[] };
 
   const emptyState = errored
-    ? { title: "Tailscale", subtitle: "Could not load devices (tscli/API) — Retry or open Doctor" }
+    ? setup
+      ? { title: "Tailscale", subtitle: "tscli not set up — open the All Devices command for a guided setup" }
+      : { title: "Tailscale", subtitle: "Could not load devices (tscli/API) — Retry or open Doctor" }
     : data
       ? { title: "Tailscale devices", subtitle: "No devices visible to this credential" }
       : { title: "Tailscale devices", subtitle: "loading…" };
@@ -83,6 +87,13 @@ export default function DevicesWidget() {
       layout="rows"
       actions={
         <ActionPanel>
+          {errored && setup && (
+            <Action
+              title="Setup Guide"
+              icon={Icon.Wrench}
+              onAction={() => launchRecoveryCommand("devices", "Could not open All Devices")}
+            />
+          )}
           <Action
             title="Retry Now"
             icon={Icon.ArrowClockwise}

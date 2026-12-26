@@ -64,9 +64,16 @@ export default function StatusWidget() {
     <Widget.Status
       isLoading={isLoading}
       title={s.title}
-      subtitle={s.subtitle}
+      subtitle={data?.setup ? "tscli not set up — open All Devices for a guided setup" : s.subtitle}
       actions={
         <ActionPanel>
+          {data?.setup && (
+            <Action
+              title="Setup Guide"
+              icon={Icon.Wrench}
+              onAction={() => launchRecoveryCommand("devices", "Could not open All Devices")}
+            />
+          )}
           <Action
             title={s.online ? "Online (API)" : "Offline / Last Seen"}
             icon={statusIcon(s.online)}
