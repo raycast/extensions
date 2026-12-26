@@ -83,3 +83,29 @@ export function watchDate(iso: string) {
     year: "numeric",
   });
 }
+
+export function recentWatches({
+  user,
+  data,
+  error,
+  setup,
+}: {
+  user?: string;
+  data?: ReturnType<typeof parseDiary>;
+  error?: unknown;
+  setup: string;
+}) {
+  const entries = user ? (data?.slice(0, 10) ?? []) : [];
+  const emptyState = !user
+    ? { title: setup, subtitle: "Enter a public username or profile URL" }
+    : error
+      ? {
+          title: "Diary unavailable",
+          subtitle: "Check your username or refresh the diary",
+        }
+      : {
+          title: "No recent watches",
+          subtitle: `No dated entries in @${user}’s public feed`,
+        };
+  return { entries, emptyState, showingSaved: !!error && entries.length > 0 };
+}
