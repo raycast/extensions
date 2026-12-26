@@ -1,6 +1,6 @@
 import { Cache, launchCommand, LaunchType } from "@raycast/api";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { workspace } from "./remctl";
+import { RemctlError, workspace } from "./remctl";
 import type { Reminder, Snapshot, WorkspacePage } from "./types";
 
 /**
@@ -27,12 +27,15 @@ function writeCache(key: string, value: unknown) {
   cache.set(key, JSON.stringify(value));
 }
 
-/** Read every page of a workspace query (500 rows per page). */
+/** Read every page of a workspace query (500 rows per page). RemCTL itself refuses more than 100,000 reminders. */
 async function readAll(request: Record<string, unknown>): Promise<WorkspacePage> {
   let page = await workspace<WorkspacePage>({ ...request, limit: 500 });
   const items = [...page.items];
-  while (page.nextOffset !== null && page.nextOffset !== undefined && items.length < 10_000) {
-    page = await workspace<WorkspacePage>({ ...request, limit: 500, offset: page.nextOffset });
+  let offset = 0;
+  while (page.nextOffset !== null && page.nextOffset !== undefined) {
+    if (page.nextOffset <= offset) throw new RemctlError("RemCTL returned the same page of reminders twice.");
+    offset = page.nextOffset;
+    page = await workspace<WorkspacePage>({ ...request, limit: 500, offset });
     items.push(...page.items);
   }
   return { ...page, items };
@@ -143,11 +146,13 @@ export function useSmartListItems(smartId: number | undefined) {
   );
 }
 
-/** Recently completed reminders (newest RemCTL rows first). */
+/** Recently completed reminders, the latest first. */
 export function useCompletedItems(enabled: boolean) {
   return useStored<Stored>(
     "completed",
-    async () => ({ items: (await workspace<WorkspacePage>({ view: "completed", limit: 300 })).items }),
+    async () => ({
+      items: (await workspace<WorkspacePage>({ view: "completed", sort: "completed", limit: 300 })).items,
+    }),
     enabled,
   );
 }
