@@ -1,6 +1,6 @@
 # Daily Karte Changelog
 
-## [More Reliable Recording Retries] - {PR_MERGE_DATE}
+## [More Reliable Recording Retries] - 2026-12-26
 
 - Daily Karte reuses a pending save only when the account, activity and original record version still match the draft.
 
