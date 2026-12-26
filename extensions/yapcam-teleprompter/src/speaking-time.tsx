@@ -18,8 +18,11 @@ import {
   APP_STORE_URL,
   createIphoneScriptLink,
   durationWords,
+  escapeMarkdown,
   formatClock,
+  isScriptTruncated,
   LONG_SENTENCE_WORDS,
+  MAX_FRAGMENT_CHARS,
   obsDockUrl,
   PACE_PRESETS,
   qrSvgDataUri,
@@ -68,10 +71,11 @@ export default function SpeakingTimeCommand() {
   const [script, setScript] = useState("");
   const [sourceLabel, setSourceLabel] = useState("Empty");
   const sendingQrRef = useRef(false);
+  const userEditedRef = useRef(false);
 
   const { isLoading } = usePromise(readInitialScript, [], {
     onData: (found) => {
-      if (found.text) {
+      if (found.text && !userEditedRef.current) {
         setScript(found.text);
         setSourceLabel(found.from === "selection" ? "Selected text" : "Clipboard");
       }
@@ -129,7 +133,7 @@ export default function SpeakingTimeCommand() {
           `### Breath Check (${stats.longSentences.length} sentence${stats.longSentences.length === 1 ? "" : "s"} over ${LONG_SENTENCE_WORDS} words)`,
           ...stats.longSentences
             .slice(0, 3)
-            .map((s) => `- **${s.words} words:** "${s.text.slice(0, 120)}${s.text.length > 120 ? "..." : ""}"`),
+            .map((s) => `- **${s.words} words:** "${escapeMarkdown(s.text.slice(0, 120))}${s.text.length > 120 ? "..." : ""}"`),
         ].join("\n")
       : stats.words > 0
         ? `### Breath Check\nAll sentences are under ${LONG_SENTENCE_WORDS} words for comfortable camera delivery.`
@@ -198,7 +202,15 @@ export default function SpeakingTimeCommand() {
                 title="Open in Web Teleprompter"
                 icon={Icon.Video}
                 onAction={async () => {
+                  const truncated = isScriptTruncated(script);
                   await open(webTeleprompterUrl(script));
+                  if (truncated) {
+                    await showToast({
+                      style: Toast.Style.Failure,
+                      title: "Script truncated in link",
+                      message: `URL links support up to ${MAX_FRAGMENT_CHARS.toLocaleString("en-US")} characters.`,
+                    });
+                  }
                 }}
               />
               <Action
@@ -219,6 +231,7 @@ export default function SpeakingTimeCommand() {
                     <EditScriptForm
                       initial={script}
                       onSave={(next) => {
+                        userEditedRef.current = true;
                         setScript(next);
                         setSourceLabel("Edited");
                       }}
@@ -230,7 +243,15 @@ export default function SpeakingTimeCommand() {
                 title="Open in OBS Dock"
                 icon={Icon.Monitor}
                 onAction={async () => {
+                  const truncated = isScriptTruncated(script);
                   await open(obsDockUrl(script));
+                  if (truncated) {
+                    await showToast({
+                      style: Toast.Style.Failure,
+                      title: "Script truncated in link",
+                      message: `URL links support up to ${MAX_FRAGMENT_CHARS.toLocaleString("en-US")} characters.`,
+                    });
+                  }
                 }}
               />
               <Action.CopyToClipboard title="Copy Timing Summary" content={summary} icon={Icon.Clipboard} />
