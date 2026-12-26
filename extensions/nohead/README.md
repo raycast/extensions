@@ -8,7 +8,7 @@ Your [Nohead](https://nohead.io) projects in Raycast: find, edit and publish rec
 
 With several projects, **Records** and **Assets** start on a list of them, grouped by organization, on the one you opened last; with one, they open it.
 
-**Records** shows the project's collections. ↵ opens a collection's latest records, with a search of their own, a calendar marking those scheduled to publish or unpublish; typing searches the records of every collection. ↵ shows a record: its rich text to read, and every field beside it, lists, related records and assets as tags with their thumbnails. There ↵ opens it in Nohead's editor, as ⌘↵ does in the list. Copy a record's ID, JSON or link, publish or unpublish it now or, with ⌥⌘S, at a set time, or delete it (Nohead keeps deleted records for 30 days, and the toast offers Restore).
+**Records** shows the project's collections. ↵ opens a collection's latest records, with a search of their own, a calendar marking those scheduled to publish or unpublish; typing searches the records of every collection. ↵ shows a record: its rich text to read, with videos as links, and every field beside it, lists, related records and assets as tags with their thumbnails. There ↵ opens it in Nohead's editor, as ⌘↵ does in the list. Copy a record's ID, JSON or link, publish or unpublish it now or, with ⌥⌘S, at a set time, or delete it (Nohead keeps deleted records for 30 days, and the toast offers Restore).
 
 For a quick change without the editor, ⌘E edits a record in a form, and ⌘N creates one: rich text as Markdown, related records and assets picked from the newest 100. Save, or save and publish in one go. A record changed by someone else since you opened the form isn't overwritten. ⇧⌘N creates one in Nohead's editor instead.
 

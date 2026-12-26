@@ -11,12 +11,19 @@ function linkText(asset: Asset): string {
   return (asset.alt || asset.filename).replace(/[[\]]/g, "")
 }
 
-/** An asset as Markdown: an image to show, anything else a link. */
+/** The videos that rich text in Nohead shows, by content type. */
+const VIDEO_TYPES = new Set(["video/mp4", "video/x-m4v", "video/quicktime", "video/webm"])
+
+/**
+ * An asset as Markdown: an image, or a video that rich text in Nohead
+ * shows, which reads the same syntax for both; anything else a link.
+ */
 export function assetMarkdown(asset: Asset): string | null {
   const url = assetUrl(asset)
   if (!url) return null
   const text = linkText(asset)
-  return asset.image_url ? `![${text}](${url})` : `[${text}](${url})`
+  const shown = asset.image_url || (asset.media_url && VIDEO_TYPES.has(asset.content_type))
+  return shown ? `![${text}](${url})` : `[${text}](${url})`
 }
 
 /**
