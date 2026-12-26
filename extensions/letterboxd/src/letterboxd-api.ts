@@ -1,3 +1,4 @@
+import { shareMovieRequests } from "./movie-requests";
 import { Cache } from "@raycast/api";
 import {
   extractMovieDetails,
@@ -76,18 +77,14 @@ export const fetchMoviesByTitle = (title: string) =>
     };
   };
 
-export async function fetchMovieDetails(
-  urlPath: string,
-): Promise<MovieDetails> {
-  const cacheKey = new URL(getFullURL(urlPath)).pathname;
+export const fetchMovieDetails = shareMovieRequests(async (url, cacheKey) => {
   const cachedResponse = getFromCache<MovieDetails>(cacheKey);
   if (cachedResponse) return cachedResponse;
 
-  const url = getFullURL(urlPath);
   const response = await fetchWithRetry(url);
   const data = extractMovieDetails(response, url, cacheKey);
   addToCache(cacheKey, data);
   return data;
-}
+});
 
 export { getFullURL };
