@@ -37,7 +37,7 @@ const LEGACY_IMPORT_MIGRATION = "20260805200742_import_legacy_credentials";
 // value when nothing matches, so `imported` is always returned.
 function credentialQuery(integrationIds: string[]): string {
   const ids = integrationIds.map((id) => `'${id.replaceAll("'", "''")}'`).join(", ");
-  return `SELECT m.imported, c.integration_id, c.value
+  return `SELECT m.imported, c.value
     FROM (SELECT EXISTS (SELECT 1 FROM migration WHERE id = '${LEGACY_IMPORT_MIGRATION}') AS imported) m
     LEFT JOIN credential c ON c.integration_id IN (${ids})
     ORDER BY c.active DESC, c.time_created DESC, c.id DESC;`;
@@ -45,7 +45,6 @@ function credentialQuery(integrationIds: string[]): string {
 
 interface OpencodeCredentialRow {
   imported: number;
-  integration_id: string | null;
   value: string | null;
 }
 
@@ -63,7 +62,8 @@ function queryCredentialRows(dbPath: string, query: string): OpencodeCredentialR
   // The database is in WAL mode. Once OpenCode exits there is no -wal file, and sqlite3 can then only open it
   // read-only as immutable.
   const source = fs.existsSync(`${dbPath}-wal`) ? dbPath : `${pathToFileURL(dbPath).href}?immutable=1`;
-  const output = execFileSync("/usr/bin/sqlite3", ["-readonly", "-json", source, query], {
+  // -init /dev/null skips the user's ~/.sqliterc, which can change the output.
+  const output = execFileSync("/usr/bin/sqlite3", ["-init", "/dev/null", "-readonly", "-json", source, query], {
     encoding: "utf-8",
     timeout: 1000,
     stdio: ["ignore", "pipe", "ignore"],
@@ -81,8 +81,8 @@ function readOpencodeDbToken(providerKey: string): string | null | undefined {
   try {
     const keys = [RENAMED_PROVIDER_KEYS[providerKey], providerKey].filter(Boolean);
     const rows = queryCredentialRows(dbPath, credentialQuery(keys));
-    for (const key of keys) {
-      const value = rows.find((row) => row.integration_id === key)?.value;
+    // The selected login comes first, whichever of the two names it was saved under.
+    for (const { value } of rows) {
       if (!value) continue;
       const entry = JSON.parse(value) as OpencodeAuthEntry;
       const token = (entry.key ?? entry.access ?? "").trim();

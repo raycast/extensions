@@ -85,6 +85,16 @@ test("finds Kimi under its OpenCode 2.x name and under the name imported from au
   assert.equal(readOpencodeAuthToken("kimi-for-coding"), "sk-kimi-new");
 });
 
+test("uses the selected Kimi login even when it has the old name", (t) => {
+  useOpencodeDir(t, {
+    credentials: [
+      { integration: "kimi-for-coding", key: "sk-kimi-old", active: 1, created: 1 },
+      { integration: "kimi-code-plan-cn", key: "sk-kimi-new", active: 0, created: 2 },
+    ],
+  });
+  assert.equal(readOpencodeAuthToken("kimi-for-coding"), "sk-kimi-old");
+});
+
 test("uses the credential selected in OpenCode, or the newest one when none is marked", (t) => {
   useOpencodeDir(t, {
     credentials: [
