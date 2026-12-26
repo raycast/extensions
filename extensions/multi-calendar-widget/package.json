@@ -1,0 +1,397 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "multi-calendar-widget",
+  "title": "Multi-Calendar Widget",
+  "description": "View Persian (Jalali), Islamic (Hijri), and Gregorian dates and holidays in customizable widgets and calendars.",
+  "icon": "command-icon.png",
+  "author": "Mammad",
+  "platforms": ["macOS", "Windows"],
+  "categories": [
+    "Productivity",
+    "System"
+  ],
+  "keywords": [
+    "Jalali",
+    "Shamsi",
+    "Solar Hijri",
+    "Lunar Hijri",
+    "Islamic calendar",
+    "Gregorian calendar",
+    "holidays",
+    "تقویم",
+    "شمسی",
+    "قمری"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "current-date",
+      "title": "Show Today's Date",
+      "subtitle": "Persian, Hijri & Gregorian",
+      "description": "Display today's active 1 to 3 calendars with holidays, seasonal themes, and instant copy actions.",
+      "keywords": ["Calendar Mix", "Multi-Calendar Widget", "Jalali", "Shamsi", "امروز", "تاریخ", "شمسی", "قمری"],
+      "mode": "view"
+    },
+    {
+      "name": "calendar-view",
+      "title": "View Calendar",
+      "subtitle": "Persian, Hijri & Gregorian",
+      "description": "View compact Auto/Seasonal/Light/Dark monthly cards, 3-month quarters, 7-column grids, and live holiday split-pane lists.",
+      "keywords": ["Calendar Mix", "Multi-Calendar Widget", "Jalali", "Shamsi", "holidays", "تقویم", "شمسی", "قمری"],
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "today-date",
+      "title": "Multi-Calendar Widget",
+      "description": "Shows today's date across 1 to 3 calendars directly inside Raycast Root Search with 6 adaptive faces and independent calendar overrides.",
+      "interval": "1h",
+      "preferences": [
+        {
+          "name": "widgetFace",
+          "type": "dropdown",
+          "required": false,
+          "title": "Widget Face",
+          "description": "Choose between Status, Big Hero Day, Stats Ring, 4-Day Tiles, Multi-Calendar, or 7-Day Week.",
+          "default": "status",
+          "data": [
+            { "title": "Status (Large Date)", "value": "status" },
+            { "title": "Big Hero Day (Large Day Number)", "value": "hero" },
+            { "title": "Stats Ring (Numeric + Weekday)", "value": "stats" },
+            { "title": "4-Day Tiles (Large Day Numbers)", "value": "tiles" },
+            { "title": "Multi-Calendar (Compact Dates)", "value": "rows" },
+            { "title": "7-Day Week", "value": "week" }
+          ]
+        },
+        {
+          "name": "widgetClickAction",
+          "type": "dropdown",
+          "required": false,
+          "title": "Widget Click Action",
+          "description": "Choose what happens when you click the widget or a date item.",
+          "default": "calendar",
+          "data": [
+            { "title": "Open View Calendar (Default)", "value": "calendar" },
+            { "title": "Open Show Today's Date", "value": "today" },
+            { "title": "Copy Date / Line", "value": "copy" }
+          ]
+        },
+        {
+          "name": "widgetSize",
+          "type": "dropdown",
+          "required": false,
+          "title": "Widget Card Width",
+          "description": "Tune text budgets for compact, medium, or wide widget cards so RTL text uses available space without clipping.",
+          "default": "medium",
+          "data": [
+            { "title": "Compact (Quarter / Third)", "value": "compact" },
+            { "title": "Medium (Half)", "value": "medium" },
+            { "title": "Wide (Full)", "value": "wide" }
+          ]
+        },
+        {
+          "name": "widgetHideRowAccessories",
+          "type": "checkbox",
+          "required": false,
+          "title": "Multi-Calendar Minimal Rows",
+          "label": "Hide right-side details in Multi-Calendar face",
+          "description": "Show only the 1–3 calendar date lines without right-side occasion or month accessories.",
+          "default": false
+        },
+        {
+          "name": "widgetNumeralStyle",
+          "type": "dropdown",
+          "required": false,
+          "title": "Widget Numerals",
+          "description": "Use one numeral style for all calendars or match each calendar's native digits.",
+          "default": "inherit",
+          "data": [
+            { "title": "Inherit Extension Setting", "value": "inherit" },
+            { "title": "Auto (Match Language)", "value": "auto" },
+            { "title": "Auto (Match Calendar)", "value": "calendar" },
+            { "title": "Latin (0-9)", "value": "latin" },
+            { "title": "Persian (۰-۹)", "value": "persian" },
+            { "title": "Eastern Arabic (٠-٩)", "value": "arabic" }
+          ]
+        },
+        {
+          "name": "widgetPrimaryCalendar",
+          "type": "dropdown",
+          "required": false,
+          "title": "Widget Primary Calendar",
+          "description": "Inherit the extension primary calendar or override it just for the widget.",
+          "default": "inherit",
+          "data": [
+            { "title": "Inherit Extension Setting", "value": "inherit" },
+            { "title": "Persian (Solar Hijri)", "value": "persian" },
+            { "title": "Islamic (Lunar Hijri)", "value": "islamic" },
+            { "title": "Gregorian", "value": "gregorian" }
+          ]
+        },
+        {
+          "name": "widgetSecondaryCalendar",
+          "type": "dropdown",
+          "required": false,
+          "title": "Widget Secondary Calendar",
+          "description": "Inherit the extension secondary calendar, override it, or hide it in the widget.",
+          "default": "inherit",
+          "data": [
+            { "title": "Inherit Extension Setting", "value": "inherit" },
+            { "title": "Gregorian", "value": "gregorian" },
+            { "title": "Islamic (Lunar Hijri)", "value": "islamic" },
+            { "title": "Persian (Solar Hijri)", "value": "persian" },
+            { "title": "None (Hidden in Widget)", "value": "none" }
+          ]
+        },
+        {
+          "name": "widgetTertiaryCalendar",
+          "type": "dropdown",
+          "required": false,
+          "title": "Widget Tertiary Calendar",
+          "description": "Inherit the extension tertiary calendar, override it, or hide it in the widget.",
+          "default": "inherit",
+          "data": [
+            { "title": "Inherit Extension Setting", "value": "inherit" },
+            { "title": "Islamic (Lunar Hijri)", "value": "islamic" },
+            { "title": "Gregorian", "value": "gregorian" },
+            { "title": "Persian (Solar Hijri)", "value": "persian" },
+            { "title": "None (Hidden in Widget)", "value": "none" }
+          ]
+        }
+      ]
+    }
+  ],
+  "preferences": [
+    {
+      "name": "language",
+      "type": "dropdown",
+      "required": false,
+      "title": "Calendar Script & Labels",
+      "description": "Choose English, Persian, or Arabic for calendar month names, weekday headers, and date layout (menus stay in English).",
+      "default": "en",
+      "data": [
+        { "title": "English (Default)", "value": "en" },
+        { "title": "Persian (فارسی)", "value": "fa" },
+        { "title": "Arabic (العربية)", "value": "ar" }
+      ]
+    },
+    {
+      "name": "numeralStyle",
+      "type": "dropdown",
+      "required": false,
+      "title": "Primary Numerals",
+      "description": "Customize digits for the primary calendar, or pick Auto (Match Calendar) to give every calendar its native digits.",
+      "default": "auto",
+      "data": [
+        { "title": "Auto (Match Language)", "value": "auto" },
+        { "title": "Auto (Match Calendar)", "value": "calendar" },
+        { "title": "Latin (0-9)", "value": "latin" },
+        { "title": "Persian (۰-۹)", "value": "persian" },
+        { "title": "Eastern Arabic (٠-٩)", "value": "arabic" }
+      ]
+    },
+    {
+      "name": "theme",
+      "type": "dropdown",
+      "required": false,
+      "title": "Visual Theme",
+      "description": "Auto-match Raycast appearance, use Classic Seasonal Warm Cream palettes, or force Dark / Light.",
+      "default": "auto",
+      "data": [
+        { "title": "Auto (Match Raycast Dark/Light)", "value": "auto" },
+        { "title": "Classic Seasonal (Spring/Summer/Autumn/Winter)", "value": "classic" },
+        { "title": "Raycast Obsidian (Dark)", "value": "dark" },
+        { "title": "Raycast Crisp (Light)", "value": "light" }
+      ]
+    },
+    {
+      "name": "cardFont",
+      "type": "dropdown",
+      "required": false,
+      "title": "Calendar Card Font",
+      "description": "Choose the font family used for Persian/Arabic SVG calendar cards and day badges (falls back gracefully if not installed).",
+      "default": "vazir",
+      "data": [
+        { "title": "Vazirmatn / IRANSans (Default)", "value": "vazir" },
+        { "title": "System Default (Tahoma / Segoe UI / Geeza Pro)", "value": "system" },
+        { "title": "B Yekan (Modern Persian)", "value": "yekan" },
+        { "title": "B Nazanin (Classic Persian)", "value": "nazanin" },
+        { "title": "B Mitra / B Zar", "value": "mitra" },
+        { "title": "IranNastaliq", "value": "nastaliq" },
+        { "title": "Noto Sans Arabic", "value": "noto-arabic" },
+        { "title": "IBM Plex Sans Arabic", "value": "ibm-arabic" },
+        { "title": "Tajawal (Modern Arabic)", "value": "tajawal" },
+        { "title": "Cairo / Amiri (Arabic)", "value": "arabic" }
+      ]
+    },
+    {
+      "name": "primaryCalendar",
+      "type": "dropdown",
+      "required": false,
+      "title": "Primary Calendar",
+      "description": "Main calendar shown first in widgets and as the large center number in monthly calendar cells.",
+      "default": "persian",
+      "data": [
+        { "title": "Persian (Solar Hijri)", "value": "persian" },
+        { "title": "Islamic (Lunar Hijri)", "value": "islamic" },
+        { "title": "Gregorian", "value": "gregorian" }
+      ]
+    },
+    {
+      "name": "secondaryCalendar",
+      "type": "dropdown",
+      "required": false,
+      "title": "Secondary Calendar",
+      "description": "Second calendar shown in widgets and bottom-left cell corner (choose None to hide).",
+      "default": "gregorian",
+      "data": [
+        { "title": "Gregorian", "value": "gregorian" },
+        { "title": "Islamic (Lunar Hijri)", "value": "islamic" },
+        { "title": "Persian (Solar Hijri)", "value": "persian" },
+        { "title": "None (Hidden)", "value": "none" }
+      ]
+    },
+    {
+      "name": "tertiaryCalendar",
+      "type": "dropdown",
+      "required": false,
+      "title": "Tertiary Calendar",
+      "description": "Third calendar shown in widgets and bottom-right cell corner (choose None to hide).",
+      "default": "islamic",
+      "data": [
+        { "title": "Islamic (Lunar Hijri)", "value": "islamic" },
+        { "title": "Gregorian", "value": "gregorian" },
+        { "title": "Persian (Solar Hijri)", "value": "persian" },
+        { "title": "None (Hidden)", "value": "none" }
+      ]
+    },
+    {
+      "name": "firstDayOfWeek",
+      "type": "dropdown",
+      "required": false,
+      "title": "First Day of Week",
+      "description": "Choose which weekday starts the 7-column calendar table and Week Ribbon widget.",
+      "default": "saturday",
+      "data": [
+        { "title": "Saturday", "value": "saturday" },
+        { "title": "Sunday", "value": "sunday" },
+        { "title": "Monday (ISO)", "value": "monday" },
+        { "title": "Friday", "value": "friday" }
+      ]
+    },
+    {
+      "name": "weekendDays",
+      "type": "dropdown",
+      "required": false,
+      "title": "Weekend Days",
+      "description": "Choose which days are highlighted as weekly days off across commands and widgets.",
+      "default": "fri",
+      "data": [
+        { "title": "Friday (Iran Default)", "value": "fri" },
+        { "title": "Thursday & Friday", "value": "thu-fri" },
+        { "title": "Friday & Saturday (Arab Default)", "value": "fri-sat" },
+        { "title": "Saturday & Sunday (US / EU)", "value": "sat-sun" },
+        { "title": "Sunday Only", "value": "sun" },
+        { "title": "None", "value": "none" }
+      ]
+    },
+    {
+      "name": "hijriOffset",
+      "type": "dropdown",
+      "required": false,
+      "title": "Hijri Moon Sighting Offset",
+      "description": "Adjust Lunar Hijri dates by +/- days based on regional moon sighting.",
+      "default": "0",
+      "data": [
+        { "title": "-2 Days", "value": "-2" },
+        { "title": "-1 Day", "value": "-1" },
+        { "title": "0 Days (Standard Umm al-Qura)", "value": "0" },
+        { "title": "+1 Day", "value": "1" },
+        { "title": "+2 Days", "value": "2" }
+      ]
+    },
+    {
+      "name": "holidayCountry",
+      "type": "dropdown",
+      "required": false,
+      "title": "Holiday Calendar Country",
+      "description": "Built-in offline holidays in native language for Iran, Arab states, US, and UK.",
+      "default": "IR",
+      "data": [
+        { "title": "Iran (IR)", "value": "IR" },
+        { "title": "Saudi Arabia (SA)", "value": "SA" },
+        { "title": "Egypt (EG)", "value": "EG" },
+        { "title": "Iraq (IQ)", "value": "IQ" },
+        { "title": "Jordan (JO)", "value": "JO" },
+        { "title": "United Arab Emirates (AE)", "value": "AE" },
+        { "title": "Qatar (QA)", "value": "QA" },
+        { "title": "Kuwait (KW)", "value": "KW" },
+        { "title": "United States (US)", "value": "US" },
+        { "title": "United Kingdom (GB)", "value": "GB" },
+        { "title": "None (No Holidays)", "value": "NONE" }
+      ]
+    },
+    {
+      "name": "enableOnlineHolidaySync",
+      "type": "checkbox",
+      "required": false,
+      "title": "Online Holiday Sync",
+      "label": "Allow optional holiday sync (EG, IQ, US, GB)",
+      "description": "Cache public holidays for supported countries from two years before through four years after the current year, with offline fallback.",
+      "default": false
+    },
+    {
+      "name": "defaultCalendarView",
+      "type": "dropdown",
+      "required": false,
+      "title": "Default Calendar View",
+      "description": "Remember your last active view in LocalStorage or force a fixed starting view.",
+      "default": "remember",
+      "data": [
+        { "title": "Remember Last Used View", "value": "remember" },
+        { "title": "Monthly Card", "value": "table" },
+        { "title": "Quarter / 3-Month View", "value": "season" },
+        { "title": "7-Column Grid", "value": "grid" },
+        { "title": "Split-Pane Day List", "value": "split" },
+        { "title": "Day List", "value": "list" }
+      ]
+    },
+    {
+      "name": "defaultTodayView",
+      "type": "dropdown",
+      "required": false,
+      "title": "Default Today Command View",
+      "description": "Remember your last view in Show Today's Date or force List / Cards.",
+      "default": "remember",
+      "data": [
+        { "title": "Remember Last Used View", "value": "remember" },
+        { "title": "Interactive List", "value": "list" },
+        { "title": "Cards Overview", "value": "cards" }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.0",
+    "@raycast/utils": "^1.19.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.2",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "react": "19.3.1",
+    "typescript": "^5.8.2"
+  },
+  "overrides": {
+    "@types/react": "19.3.0"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
