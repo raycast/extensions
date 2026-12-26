@@ -66,11 +66,17 @@ export async function generateCommandText(options: GenerateCommandOptions): Prom
           ? new ChatRequestError(result.incompleteReason)
           : new Error("The model returned no text");
       }
-      // An incomplete answer may be displayed, but is never counted as a completed generation.
-      if (!result.incompleteReason) {
-        void markUsage(model.key);
-        if (usedTokens !== undefined) void addTokens(model.key, usedTokens);
+      if (result.incompleteReason) {
+        // In Auto mode, let the next candidate try to produce a complete answer.
+        // With only one candidate, return the partial text so the UI can show it
+        // while keeping replacement and auto-copy disabled.
+        if (candidates.length > 1) {
+          throw new ChatRequestError(result.incompleteReason);
+        }
+        return result;
       }
+      void markUsage(model.key);
+      if (usedTokens !== undefined) void addTokens(model.key, usedTokens);
       return result;
     } catch (error) {
       if (isAbortError(error)) throw error;
