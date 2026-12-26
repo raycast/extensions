@@ -1,14 +1,12 @@
 import { List, Icon, ActionPanel, Action } from "@raycast/api";
 import { StockDetail } from "./stock-detail";
 import { changeIcon, formatMoney } from "./utils";
-import yahooFinance, { Quote } from "./yahoo-finance";
+import yahooFinance, { PriceInfo, Quote } from "./yahoo-finance";
 import { ReactNode } from "react";
 
-const marketStateAccessory: Partial<Record<NonNullable<Quote["marketState"]>, List.Item.Accessory>> = {
-  PRE: { icon: Icon.Sunrise, tooltip: "Pre-market price" },
-  PREPRE: { icon: Icon.Sunrise, tooltip: "Pre-market price" },
-  POST: { icon: Icon.Moon, tooltip: "Post-market price" },
-  POSTPOST: { icon: Icon.Moon, tooltip: "Post-market price" },
+const sessionAccessory: Partial<Record<PriceInfo["session"], List.Item.Accessory>> = {
+  pre: { icon: Icon.Sunrise, tooltip: "Pre-market price" },
+  post: { icon: Icon.Moon, tooltip: "Post-market price" },
 };
 
 export default function StockListItem({
@@ -24,7 +22,7 @@ export default function StockListItem({
 }) {
   const priceInfo = yahooFinance.currentPriceInfo(quote);
   const icon = changeIcon(priceInfo.change);
-  const stateAccessory = quote.marketState ? marketStateAccessory[quote.marketState] : undefined;
+  const stateAccessory = sessionAccessory[priceInfo.session];
 
   const subtitle = isFavorite ? { value: "★", tooltip: "In favorites" } : undefined;
 

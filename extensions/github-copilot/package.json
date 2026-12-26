@@ -13,7 +13,8 @@
     "xilopaint",
     "jakoss",
     "slmnbruno",
-    "intellectronica"
+    "intellectronica",
+    "ChinmayPalaye"
   ],
   "owner": "github",
   "access": "public",
@@ -76,7 +77,7 @@
     {
       "name": "copilot-usage",
       "title": "Copilot Usage",
-      "description": "Show your remaining GitHub Copilot usage and when it resets",
+      "description": "Show your GitHub Copilot usage and when it resets",
       "icon": "icon.png",
       "interval": "10m",
       "preferences": [

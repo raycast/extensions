@@ -1,5 +1,10 @@
 # Menubar Weather Changelog
 
+## [Add Current Location Support] - 2026-12-25
+
+- Add an option to use the current macOS location for weather, refreshing the location when preferences change.
+- Fix address geocoding by routing it through the signed location helper app.
+
 ## [Fix Type Error When Showing Feels-Like Temperature] - 2026-09-11
 
 - Fix the menu bar command crashing with a "Cannot read properties of undefined (reading 'apparent_temperature')" type error when the temperature display is set to "Feels like" and the latest weather data is incomplete (e.g. a failed or partial API response); it now falls back to the current temperature and skips unavailable readings instead of failing.

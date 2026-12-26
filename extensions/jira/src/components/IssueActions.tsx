@@ -1,9 +1,20 @@
-import { Action, ActionPanel, closeMainWindow, getPreferenceValues, Icon, showToast, Toast, open } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Clipboard,
+  closeMainWindow,
+  getPreferenceValues,
+  Icon,
+  showToast,
+  Toast,
+  open,
+} from "@raycast/api";
 import { MutatePromise } from "@raycast/utils";
 import { useState } from "react";
 
 import {
   createIssueTransition,
+  getIssue,
   getIssueEditMetadata,
   getIssuePriorities,
   getIssueTransitions,
@@ -20,7 +31,7 @@ import { getJiraCredentials } from "../api/jiraCredentials";
 import { autocompleteUsers, User } from "../api/users";
 import { getUserAvatar } from "../helpers/avatars";
 import { getErrorMessage } from "../helpers/errors";
-import { generateBranchName } from "../helpers/issues";
+import { generateBranchName, getIssueClipboardText } from "../helpers/issues";
 import { getIssueUrl } from "../helpers/urls";
 
 import CreateIssueForm from "./CreateIssueForm";
@@ -55,6 +66,21 @@ export default function IssueActions({
 }: IssueActionsProps) {
   const { siteUrl, myself } = getJiraCredentials();
   const issueUrl = getIssueUrl(issue.key, siteUrl);
+
+  async function copyIssueContent() {
+    const toast = await showToast({ style: Toast.Style.Animated, title: "Copying issue content" });
+    try {
+      const details = "renderedFields" in issue ? issue : await getIssue(issue.id);
+      if (!details) throw new Error("Issue unavailable");
+      await Clipboard.copy(getIssueClipboardText(details));
+      toast.style = Toast.Style.Success;
+      toast.title = "Copied issue content";
+    } catch (error) {
+      toast.style = Toast.Style.Failure;
+      toast.title = "Could not copy issue content";
+      toast.message = getErrorMessage(error);
+    }
+  }
 
   async function mutateWithOptimisticUpdate({ asyncUpdate, optimisticUpdate }: MutateParams) {
     if (mutate) {
@@ -268,6 +294,8 @@ export default function IssueActions({
           content={`${issue.key} ${issue.fields.summary}`}
           shortcut={{ modifiers: ["cmd", "opt", "shift"], key: "." }}
         />
+
+        <Action title="Copy Issue Content" icon={Icon.Clipboard} onAction={copyIssueContent} />
 
         <Action.CopyToClipboard
           title="Copy Git Branch Name"

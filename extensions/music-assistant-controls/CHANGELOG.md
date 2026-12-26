@@ -1,5 +1,12 @@
 # Music Assistant Controls Changelog
 
+## [Fix crash with Music Assistant Server 2.11+] - 2026-12-24
+
+### 🐛 Bug Fixes
+
+- Fixed `TypeError: Cannot read properties of undefined (reading 'length')` on Music Assistant Server 2.11+ where `Player.group_childs` was removed in favor of `Player.group_members`
+- Preserved backwards compatibility with older Music Assistant servers still returning `group_childs` and guarded optional grouping arrays
+
 ## [Big update with many features] - 2026-02-27
 
 ### ✨ New Features

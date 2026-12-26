@@ -320,7 +320,9 @@ const fetchTasks = async (): Promise<TaskWithPullRequest[]> => {
   return tasksWithPullRequests;
 };
 
-const fetchCopilotUsage = async (token: string = getAccessToken().token): Promise<CopilotUsage> => {
+const fetchCopilotUsage = async (): Promise<CopilotUsage> => {
+  const { token } = getAccessToken();
+
   const response = await fetch("https://api.github.com/copilot_internal/user", {
     headers: { authorization: `Bearer ${token}` },
   });

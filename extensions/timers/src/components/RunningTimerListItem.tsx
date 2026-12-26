@@ -19,6 +19,7 @@ export default function RunningTimerListItem({ timer }: RunningTimerListItemProp
   const { handlePauseTimer, handleUnpauseTimer, handleStopTimer, handleCreateCT } = useTimers();
   return (
     <List.Item
+      id={timer.originalFile}
       icon={timer.timeLeft === 0 ? finishedIcon : timer.lastPaused !== "---" ? pausedIcon : runningIcon}
       title={timer.name}
       subtitle={formatTime(timer.timeLeft) + " left"}
