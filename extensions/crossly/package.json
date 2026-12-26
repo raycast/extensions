@@ -1,0 +1,114 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "crossly",
+  "title": "Crossly",
+  "description": "Search Crossly listings and inventory, create and crosspost listings, track sales, and answer offers with your Crossly account.",
+  "icon": "crossly-icon.png",
+  "author": "ethan_levine",
+  "categories": [
+    "Productivity",
+    "Finance"
+  ],
+  "keywords": [
+    "crossly",
+    "crosslisting",
+    "crossposting",
+    "reseller",
+    "ebay",
+    "poshmark",
+    "mercari",
+    "depop",
+    "listings",
+    "inventory",
+    "sales"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "search-listings",
+      "title": "Search Listings",
+      "subtitle": "Crossly",
+      "description": "Search your listings, see where each one is live, delist it or crosspost it to more marketplaces.",
+      "mode": "view"
+    },
+    {
+      "name": "search-inventory",
+      "title": "Search Inventory",
+      "subtitle": "Crossly",
+      "description": "Search your inventory items with quantity, cost and storage location.",
+      "mode": "view"
+    },
+    {
+      "name": "create-listing",
+      "title": "Create Listing",
+      "subtitle": "Crossly",
+      "description": "Create a listing and crosspost it to your connected marketplaces.",
+      "mode": "view"
+    },
+    {
+      "name": "recent-sales",
+      "title": "Recent Sales",
+      "subtitle": "Crossly",
+      "description": "Your sales for today, the last 7 days or the last 30 days, with revenue, fees and net profit.",
+      "mode": "view"
+    },
+    {
+      "name": "offers",
+      "title": "Offers",
+      "subtitle": "Crossly",
+      "description": "Accept, counter or decline buyer offers on your Crossly marketplace listings.",
+      "mode": "view"
+    },
+    {
+      "name": "todays-sales",
+      "title": "Today's Sales",
+      "subtitle": "Crossly",
+      "description": "Today's net profit and latest sales in the menu bar.",
+      "mode": "menu-bar",
+      "interval": "10m"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "Personal Access Token",
+      "description": "Create one at crossly.net under Settings → API & developers → Personal Access Tokens. Scopes: listings:read, listings:write, inventory:read, sales:read, inbox:read, inbox:write, accounts:read.",
+      "type": "password",
+      "required": true,
+      "placeholder": "crossly_pat_live_..."
+    },
+    {
+      "name": "baseUrl",
+      "title": "Crossly URL",
+      "description": "Only change this if you were given a different Crossly address. Defaults to https://crossly.net.",
+      "type": "textfield",
+      "required": false,
+      "default": "https://crossly.net",
+      "placeholder": "https://crossly.net"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.14.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.1",
+    "typescript": "~6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
