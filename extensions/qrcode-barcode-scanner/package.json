@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "qrcode-barcode-scanner",
   "title": "QR Code & Barcode Scanner",
-  "description": "Read every QR code and barcode in an image from Finder or the clipboard, then copy each decoded text or the full scan report.",
+  "description": "Read the QR codes and barcodes in an image from Finder or the clipboard, then copy the texts or the scan report. Needs qrscan, installed with Homebrew.",
   "icon": "icon.png",
   "author": "ThibautMelen",
   "categories": [
@@ -32,11 +32,10 @@
   "preferences": [
     {
       "name": "qrscanPath",
-      "type": "textfield",
+      "type": "file",
       "required": false,
       "title": "qrscan Path",
-      "description": "The full path of the qrscan program. When empty, the extension looks in /opt/homebrew/bin, /usr/local/bin and ~/.cargo/bin.",
-      "placeholder": "/opt/homebrew/bin/qrscan"
+      "description": "The qrscan program. When empty, the extension looks in /opt/homebrew/bin, /usr/local/bin and ~/.cargo/bin."
     },
     {
       "name": "profile",

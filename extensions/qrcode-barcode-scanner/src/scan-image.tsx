@@ -44,13 +44,6 @@ const MATRIX = new Set([
   "pdf417",
 ]);
 
-/** The preferences of package.json. */
-export interface ScanPreferences {
-  qrscanPath?: string;
-  profile?: string;
-  timeLimit?: string;
-}
-
 export type ScanState =
   | { kind: "loading" }
   | { kind: "result"; result: ScanResult; name: string }
@@ -61,13 +54,9 @@ export type ScanState =
 
 /** Finds the image and qrscan, scans, and says what happened. It never throws. */
 export async function loadScan(): Promise<ScanState> {
-  const preferences = getPreferenceValues<ScanPreferences>();
-  const profile: Profile = PROFILES.includes(preferences.profile as Profile)
-    ? (preferences.profile as Profile)
-    : "full";
-  const limit: TimeLimit = TIME_LIMITS.includes(preferences.timeLimit as TimeLimit)
-    ? (preferences.timeLimit as TimeLimit)
-    : "profile";
+  const preferences = getPreferenceValues<Preferences>();
+  const profile: Profile = PROFILES.includes(preferences.profile) ? preferences.profile : "full";
+  const limit: TimeLimit = TIME_LIMITS.includes(preferences.timeLimit) ? preferences.timeLimit : "profile";
   const picked = await pickImage({ finder: getSelectedFinderItems, clipboard: () => Clipboard.read() });
   if (picked.kind === "none") return { kind: "none", reason: picked.reason };
   try {
