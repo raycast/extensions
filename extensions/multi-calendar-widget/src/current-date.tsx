@@ -15,7 +15,7 @@ import {
   launchCommand,
   LaunchType,
 } from "@raycast/api";
-import { useCachedState } from "@raycast/utils";
+import { showFailureToast, useCachedState } from "@raycast/utils";
 import { useState, useMemo } from "react";
 import {
   AppLanguage,
@@ -371,9 +371,8 @@ export default function Command() {
               name: "calendar-view",
               type: LaunchType.UserInitiated,
             });
-          } catch {
-            await showToast({
-              style: Toast.Style.Failure,
+          } catch (error) {
+            await showFailureToast(error, {
               title: "Could Not Open View Calendar",
               message: "Make sure the View Calendar command is enabled in Raycast Settings.",
             });

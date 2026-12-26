@@ -14,7 +14,7 @@ import {
   openExtensionPreferences,
   Keyboard,
 } from "@raycast/api";
-import { useCachedState } from "@raycast/utils";
+import { showFailureToast, useCachedState } from "@raycast/utils";
 import { useState, useMemo, type ReactNode } from "react";
 import {
   AppLanguage,
@@ -695,20 +695,35 @@ export default function CalendarViewCommand() {
     try {
       const { holidays, failedYears } = await syncHolidayYears(holidayCountry, requestedYears, true);
       setManualHolidays({ country: holidayCountry, holidays });
-      await showToast({
-        style: failedYears.length ? Toast.Style.Failure : Toast.Style.Success,
-        title: failedYears.length ? copy.syncFailed : copy.syncSuccess,
-        message: failedYears.length
-          ? `${holidayCountry} • ${failedYears.join(", ")}`
-          : requestedYears.length > 0
-            ? `${holidayCountry} • ${requestedYears[0]}–${requestedYears[requestedYears.length - 1]}`
-            : holidayCountry,
-      });
+      if (failedYears.length > 0) {
+        await showFailureToast(new Error(`${holidayCountry} • ${failedYears.join(", ")}`), {
+          title: copy.syncFailed,
+          primaryAction: {
+            title: "Retry",
+            onAction: () => {
+              void handleManualOnlineSync();
+            },
+          },
+        });
+      } else {
+        await showToast({
+          style: Toast.Style.Success,
+          title: copy.syncSuccess,
+          message:
+            requestedYears.length > 0
+              ? `${holidayCountry} • ${requestedYears[0]}–${requestedYears[requestedYears.length - 1]}`
+              : holidayCountry,
+        });
+      }
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
+      await showFailureToast(err, {
         title: copy.syncFailed,
-        message: String(err),
+        primaryAction: {
+          title: "Retry",
+          onAction: () => {
+            void handleManualOnlineSync();
+          },
+        },
       });
     }
   };
@@ -1071,6 +1086,7 @@ export default function CalendarViewCommand() {
                   day.holidaySummary,
                   day.gregorianNumeric,
                   day.persianNumeric,
+                  day.islamicNumeric,
                 ]}
                 detail={
                   <List.Item.Detail
@@ -1151,6 +1167,14 @@ export default function CalendarViewCommand() {
               id={`day-${day.primaryDay}`}
               title={`${day.weekdayLabel} — ${day.primaryDayFormatted} ${monthData.monthName}`}
               subtitle={day.holidaySummary || undefined}
+              keywords={[
+                day.primaryDayFormatted,
+                day.weekdayLabel,
+                day.holidaySummary,
+                day.gregorianNumeric,
+                day.persianNumeric,
+                day.islamicNumeric,
+              ]}
               icon={{
                 source: buildDayBadgeSvg(
                   day.primaryDayFormatted,

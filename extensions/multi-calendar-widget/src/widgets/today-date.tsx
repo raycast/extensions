@@ -5,13 +5,12 @@ import {
   Clipboard,
   Color,
   Icon,
-  Toast,
   environment,
   getPreferenceValues,
   launchCommand,
   LaunchType,
-  showToast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AppLanguage,
@@ -276,10 +275,9 @@ export default function TodayDateWidget() {
         name: "calendar-view",
         type: LaunchType.UserInitiated,
       });
-    } catch {
+    } catch (error) {
       showWidgetFeedback("⚠️ Cannot Open", "Enable View Calendar in Raycast", 3000);
-      await showToast({
-        style: Toast.Style.Failure,
+      await showFailureToast(error, {
         title: "Could Not Open View Calendar",
         message: "Ensure the View Calendar command is enabled in Raycast Settings.",
       }).catch(() => {});
@@ -292,10 +290,9 @@ export default function TodayDateWidget() {
         name: "current-date",
         type: LaunchType.UserInitiated,
       });
-    } catch {
+    } catch (error) {
       showWidgetFeedback("⚠️ Cannot Open", "Enable Show Today's Date in Raycast", 3000);
-      await showToast({
-        style: Toast.Style.Failure,
+      await showFailureToast(error, {
         title: "Could Not Open Show Today's Date",
         message: "Ensure the Show Today's Date command is enabled in Raycast Settings.",
       }).catch(() => {});
@@ -308,8 +305,7 @@ export default function TodayDateWidget() {
       showWidgetFeedback(`✅ ${copy.copied}`, preview ?? content, 1800);
     } catch (error) {
       showWidgetFeedback("⚠️ Copy Failed", "Unable to access clipboard", 3000);
-      await showToast({
-        style: Toast.Style.Failure,
+      await showFailureToast(error, {
         title: "Failed to Copy Date",
         message: error instanceof Error ? error.message : String(error),
       }).catch(() => {});
