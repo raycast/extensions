@@ -466,7 +466,8 @@ export const useKimiAccounts = createAccountsHook<KimiUsage, KimiError, { id: st
   openCodeKey: KIMI_OPENCODE_KEY,
   noAccountsError: {
     type: "not_configured",
-    message: "Kimi token not found. Login via OpenCode (kimi-for-coding) or add an account via Manage Accounts.",
+    message:
+      "Kimi token not found. Login via OpenCode ('Kimi For Coding (kimi.com)') or add an account via Manage Accounts.",
   },
 });
 
