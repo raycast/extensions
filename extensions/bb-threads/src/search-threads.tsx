@@ -20,20 +20,20 @@ type Groups = ReturnType<typeof groupAll>;
 
 const EMPTY: Groups = { needYou: [], running: [], rest: [] };
 
-async function loadGroups(bbPath: string, sampleData: boolean): Promise<Groups> {
-  const { threads, projects } = await loadThreads(bbPath, sampleData);
+async function loadGroups(bbPath: string): Promise<Groups> {
+  const { threads, projects } = await loadThreads(bbPath);
   return groupAll(threads, projects);
 }
 
 export default function SearchThreads() {
-  const { bbPath = "", sampleData } = getPreferenceValues<Preferences.SearchThreads>();
+  const { bbPath = "" } = getPreferenceValues<Preferences.SearchThreads>();
   // Shows the last list straight away while bb is asked again.
   const {
     data: groups = EMPTY,
     error,
     isLoading,
     revalidate: refresh,
-  } = useCachedPromise(loadGroups, [bbPath, sampleData], { keepPreviousData: true });
+  } = useCachedPromise(loadGroups, [bbPath], { keepPreviousData: true });
   // Raycast filters the rows itself, so section counts would be wrong while searching: hide them then.
   const [searchText, setSearchText] = useState("");
 

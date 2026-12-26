@@ -1,7 +1,6 @@
 // Shared by the widget and the search command.
 import { Color, Icon } from "@raycast/api";
 import { openBbApp, openThread } from "./bb";
-import { SAMPLE_PREFIX } from "./sample";
 import type { Reason } from "./threads";
 
 export const LOOK: Record<Reason, { icon: Icon; color: Color; label: string }> = {
@@ -19,7 +18,6 @@ const TRY_TIMEOUT_MS = 4_000;
 
 /** Brings bb forward on the thread. Returns an error message, or null when it worked. */
 export async function showInBb(bbPath: string, threadId: string): Promise<string | null> {
-  if (threadId.startsWith(SAMPLE_PREFIX)) return `It's a sample thread. Turn off "Show sample threads" in settings.`;
   try {
     await openBbApp();
   } catch (e) {

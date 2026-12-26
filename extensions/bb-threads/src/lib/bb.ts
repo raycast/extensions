@@ -3,7 +3,6 @@
 import { execFile, execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { SAMPLE_PROJECTS, sampleThreads } from "./sample";
 import type { BbProject, BbThread } from "./threads";
 
 export const BB_BUNDLE_ID = "dev.bb.desktop";
@@ -81,11 +80,7 @@ function runBb<T>(bbPath: string, args: string[], timeoutMs = 10000): Promise<T>
   });
 }
 
-export async function loadThreads(
-  bbPath: string,
-  sample = false,
-): Promise<{ threads: BbThread[]; projects: BbProject[] }> {
-  if (sample) return { threads: sampleThreads(), projects: SAMPLE_PROJECTS };
+export async function loadThreads(bbPath: string): Promise<{ threads: BbThread[]; projects: BbProject[] }> {
   const [threads, projects] = await Promise.all([
     allThreads(bbPath),
     // Without --include-personal, threads in the Personal project would have no project name.

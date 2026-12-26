@@ -52,15 +52,6 @@
       "type": "checkbox",
       "required": false,
       "default": true
-    },
-    {
-      "name": "sampleData",
-      "title": "Sample Threads",
-      "label": "Show sample threads",
-      "description": "Shows made-up threads instead of your real ones, for screenshots",
-      "type": "checkbox",
-      "required": false,
-      "default": false
     }
   ],
   "dependencies": {

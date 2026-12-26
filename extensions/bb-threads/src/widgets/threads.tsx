@@ -7,8 +7,8 @@ import { LOOK, showInBb } from "../lib/ui";
 
 const LIVE_REFRESH_MS = 20_000; // while the card is on screen
 
-async function loadCard(bbPath: string, includeRunning: boolean, sampleData: boolean): Promise<ShownThread[]> {
-  const { threads, projects } = await loadThreads(bbPath, sampleData);
+async function loadCard(bbPath: string, includeRunning: boolean): Promise<ShownThread[]> {
+  const { threads, projects } = await loadThreads(bbPath);
   return pickThreads(threads, projects, { includeRunning });
 }
 
@@ -22,14 +22,14 @@ async function openFromWidget(bbPath: string, threadId: string) {
 }
 
 export default function Threads() {
-  const { bbPath = "", includeRunning, sampleData } = getPreferenceValues<Preferences.Widgets.Threads>();
+  const { bbPath = "", includeRunning } = getPreferenceValues<Preferences.Widgets.Threads>();
   // Shows the last card straight away while bb is asked again.
   const {
     data: threads = [],
     error,
     isLoading,
     revalidate: refresh,
-  } = useCachedPromise(loadCard, [bbPath, includeRunning, sampleData], {
+  } = useCachedPromise(loadCard, [bbPath, includeRunning], {
     keepPreviousData: true,
     onError: () => undefined, // the card shows the error itself; a widget has no window for a toast
   });
