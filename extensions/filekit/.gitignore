@@ -1,0 +1,15 @@
+node_modules/
+dist/
+dist-test/
+coverage/
+*.log
+npm-debug.log*
+.eslintcache
+*.tsbuildinfo
+.DS_Store
+.env
+.env.*
+!.env.example
+*.local
+.idea/
+.vscode/
