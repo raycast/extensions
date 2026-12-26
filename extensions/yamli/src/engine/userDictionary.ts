@@ -1,5 +1,5 @@
 /* What the user picked before, kept through a storage adapter. */
-import { collapseDoubles, normalizeLatin } from './normalize.ts';
+import { collapseDoubles, normalizeLatin } from "./normalize.ts";
 
 /** Synchronous; adapters may cache async storage. */
 export interface PickStore {
@@ -17,16 +17,15 @@ function keyOf(latin: string): string {
 }
 
 function invalid(): TypeError {
-  return new TypeError('Invalid user dictionary data');
+  return new TypeError("Invalid user dictionary data");
 }
 
 function objectEntries(value: unknown): [string, unknown][] {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw invalid();
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw invalid();
   return Object.entries(value);
 }
 
-const isAmount = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isFinite(value) && value >= 0;
+const isAmount = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
 
 /** Adds `from` to `into`, keeping the higher count and the later time, so a repeat changes nothing. */
 function merge(into: Picks, key: string, arabic: string, count: number, lastUsed: number): void {
@@ -41,7 +40,7 @@ function isNewer(json: string): boolean {
   try {
     const data: unknown = JSON.parse(json);
     const version = (data as { version?: unknown } | null)?.version;
-    return typeof version === 'number' && version > 1;
+    return typeof version === "number" && version > 1;
   } catch {
     return false;
   }
@@ -84,8 +83,15 @@ export class UserDictionary {
   constructor(store?: PickStore, now: () => number = Date.now) {
     this.store = store;
     this.now = now;
+    this.reload();
+  }
+
+  /** Goes back to what the store holds, for when a change could not be stored. */
+  reload(): void {
+    this.picks = new Map();
+    this.keep = false;
     try {
-      const data = store?.load();
+      const data = this.store?.load();
       this.keep = !!data && isNewer(data);
       if (data && !this.keep) this.picks = parse(data);
     } catch {
@@ -131,9 +137,7 @@ export class UserDictionary {
 
   /** All picks as JSON, for backup or for the store. */
   export(): string {
-    const picks = Object.fromEntries(
-      [...this.picks].map(([latin, words]) => [latin, Object.fromEntries(words)]),
-    );
+    const picks = Object.fromEntries([...this.picks].map(([latin, words]) => [latin, Object.fromEntries(words)]));
     return JSON.stringify({ version: 1, picks });
   }
 

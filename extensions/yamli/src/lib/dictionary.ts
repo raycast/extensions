@@ -1,5 +1,5 @@
-import type { Engine } from '../engine/index.ts';
-import { isLearnable } from './choices.ts';
+import { type Engine, UserDictionary } from "../engine/index.ts";
+import { isLearnable } from "./choices.ts";
 
 export interface Entry {
   latin: string;
@@ -32,11 +32,7 @@ function add(engine: Engine, { latin, arabic, count, lastUsed }: Entry): void {
  * of its Latin word and the present time, so that it comes first. The engine drops some of what
  * `latinError` and `arabicError` refuse, so check with them first.
  */
-export function saveEntry(
-  engine: Engine,
-  entry: { latin: string; arabic: string },
-  old?: Entry,
-): void {
+export function saveEntry(engine: Engine, entry: { latin: string; arabic: string }, old?: Entry): void {
   if (old) engine.user.remove(old.latin, old.arabic);
   const latin = entry.latin.trim();
   add(engine, {
@@ -47,15 +43,20 @@ export function saveEntry(
   });
 }
 
+/** Throws unless `json` is an exported dictionary. */
+export function checkImport(json: string): void {
+  new UserDictionary().import(json);
+}
+
 export function latinError(latin: string): string | undefined {
   const word = latin.trim();
   // A Latin letter, accented or not, is what is sure to be left as a key.
-  const usable = isLearnable(word) && /[a-z]/i.test(word.normalize('NFKD'));
-  return usable ? undefined : 'Enter one Latin word';
+  const usable = isLearnable(word) && /[a-z]/i.test(word.normalize("NFKD"));
+  return usable ? undefined : "Enter one Latin word";
 }
 
 export function arabicError(arabic: string): string | undefined {
-  return arabic.trim() ? undefined : 'Enter the Arabic';
+  return arabic.trim() ? undefined : "Enter the Arabic";
 }
 
 /** Takes back one pick: its count goes down by one, and at zero it is forgotten. */

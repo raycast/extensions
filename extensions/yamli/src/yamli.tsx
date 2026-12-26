@@ -1,23 +1,13 @@
-import { Action, ActionPanel, getPreferenceValues, type Keyboard, List } from '@raycast/api';
-import { useEffect, useRef, useState } from 'react';
-import { type Choice, choicesFor, startOf } from './lib/choices.ts';
-import { unlearn } from './lib/dictionary.ts';
-import { marked, markedBar, unmarked } from './lib/direction.ts';
-import {
-  barText,
-  commit,
-  type Draft,
-  edit,
-  EMPTY,
-  sentence,
-  shownText,
-  typed,
-  undo,
-} from './lib/draft.ts';
-import { useGive } from './lib/give.ts';
-import { showFailure } from './lib/toast.ts';
-import { loadYomli, type Yomli } from './lib/yomli.ts';
-import { PolishView } from './polish-view.tsx';
+import { Action, ActionPanel, getPreferenceValues, type Keyboard, List } from "@raycast/api";
+import { useEffect, useRef, useState } from "react";
+import { type Choice, choicesFor, startOf } from "./lib/choices.ts";
+import { unlearn } from "./lib/dictionary.ts";
+import { marked, markedBar, unmarked } from "./lib/direction.ts";
+import { barText, commit, type Draft, edit, EMPTY, sentence, shownText, typed, undo } from "./lib/draft.ts";
+import { useGive } from "./lib/give.ts";
+import { showFailure } from "./lib/toast.ts";
+import { loadYomli, type Yomli } from "./lib/yomli.ts";
+import { PolishView } from "./polish-view.tsx";
 
 interface State {
   yomli?: Yomli;
@@ -36,7 +26,7 @@ export default function Command() {
   const limit = Number(candidateCount);
 
   // Events can follow each other before a render, so they read the ref.
-  const latest = useRef<State>({ draft: EMPTY, text: '' });
+  const latest = useRef<State>({ draft: EMPTY, text: "" });
   const [state, setState] = useState(latest.current);
   const update = (change: Partial<State>): void => {
     latest.current = { ...latest.current, ...change };
@@ -66,7 +56,7 @@ export default function Command() {
       },
       (error: unknown) => {
         update({ failed: true });
-        return showFailure('Could Not Open Yomli', error);
+        return showFailure("Could Not Open Yomli", error);
       },
     );
   }, []);
@@ -79,7 +69,7 @@ export default function Command() {
 
   const save = async (): Promise<void> => {
     await latest.current.yomli?.saved().catch((error: unknown) => {
-      return showFailure('Could Not Save Your Pick', error);
+      return showFailure("Could Not Save Your Pick", error);
     });
   };
 
@@ -120,7 +110,7 @@ export default function Command() {
 
   const { yomli, failed, draft, text, retry } = state;
   const choices = yomli && draft.current ? choicesFor(yomli.engine, draft.source, limit) : [];
-  const written = yomli && !draft.current ? sentence(draft) : '';
+  const written = yomli && !draft.current ? sentence(draft) : "";
   const start = startOf(choices);
   // New ids for each word, so that the selection goes back to the first Arabic choice.
   const id = (index: number): string => `${draft.source}:${index}`;
@@ -138,27 +128,17 @@ export default function Command() {
     if (retry) update({ retry: false });
   }, [retry]);
 
-  const pasteAction = (index: number) => (
-    <Action title="Paste Sentence" onAction={() => paste(index)} />
-  );
+  const pasteAction = (index: number) => <Action title="Paste Sentence" onAction={() => paste(index)} />;
   const copyAction = (index: number) => (
-    <Action
-      title="Copy Sentence"
-      shortcut={{ modifiers: ['cmd'], key: 'c' }}
-      onAction={() => copy(index)}
-    />
+    <Action title="Copy Sentence" shortcut={{ modifiers: ["cmd"], key: "c" }} onAction={() => copy(index)} />
   );
   const otherActions = (index: number) => (
     <>
-      <Action
-        title="Undo Last Word"
-        shortcut={{ modifiers: ['cmd'], key: 'z' }}
-        onAction={undoWord}
-      />
+      <Action title="Undo Last Word" shortcut={{ modifiers: ["cmd"], key: "z" }} onAction={undoWord} />
       {model && (
         <Action.Push
           title="Polish with Local AI"
-          shortcut={{ modifiers: ['cmd', 'shift'], key: 'a' }}
+          shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
           target={
             <PolishView
               arabic={sentence(draft, choices[index]?.text)}
@@ -173,8 +153,8 @@ export default function Command() {
   );
 
   const subtitle = ({ text, source }: Choice): string | undefined => {
-    if (source === 'learned') return 'Learned';
-    return text === draft.source ? 'As typed' : undefined;
+    if (source === "learned") return "Learned";
+    return text === draft.source ? "As typed" : undefined;
   };
 
   return (
@@ -207,9 +187,9 @@ export default function Command() {
                     {choices.map(({ typed }, other) => (
                       <Action
                         key={other}
-                        title={typed ? 'Write as Typed' : `Write Choice ${digit(other)}`}
+                        title={typed ? "Write as Typed" : `Write Choice ${digit(other)}`}
                         shortcut={{
-                          modifiers: ['cmd'],
+                          modifiers: ["cmd"],
                           key: digit(other) as Keyboard.KeyEquivalent,
                         }}
                         onAction={() => write(other)}

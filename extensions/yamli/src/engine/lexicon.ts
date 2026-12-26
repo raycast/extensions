@@ -9,7 +9,7 @@
  * that needs no escaping in a JavaScript string or inline <script>.
  * tools/lexicon/build_lexicon.py writes the same format.
  */
-import type { Dialect } from './types.ts';
+import type { Dialect } from "./types.ts";
 
 /** words[lo..hi) share the first `depth` letters */
 export interface Range {
@@ -23,10 +23,10 @@ type Entry = [word: string, egyptian: number, msa: number];
 /** Printable ASCII without space, quotes, backslash, backtick and `<`. */
 const CODES = Array.from({ length: 94 }, (_, i) => String.fromCharCode(33 + i))
   .filter((c) => !`"'\\\`<`.includes(c))
-  .join('');
+  .join("");
 
 /** U+0621-U+063A and U+0641-U+064A */
-const LETTERS = 'ءآأؤإئابةتثجحخدذرزسشصضطظعغفقكلمنهوىي';
+const LETTERS = "ءآأؤإئابةتثجحخدذرزسشصضطظعغفقكلمنهوىي";
 const WORD = /^[\u0621-\u063A\u0641-\u064A]{1,15}$/;
 
 const MIN_TENTHS = 5;
@@ -54,7 +54,7 @@ export class Lexicon {
     const words: string[] = [];
     const egyptian: number[] = [];
     const msa: number[] = [];
-    let previous = '';
+    let previous = "";
     let at = 0;
     const next = (): number => {
       const value = VALUES[data.charCodeAt(at++)] ?? -1;
@@ -131,8 +131,8 @@ export class Lexicon {
    */
   zipf(index: number, dialect: Dialect): number {
     const { egyptian, msa } = this.columns(index);
-    if (dialect === 'egyptian') return egyptian;
-    if (dialect === 'msa') return Math.max(msa, egyptian - EGYPTIAN_IN_MSA);
+    if (dialect === "egyptian") return egyptian;
+    if (dialect === "msa") return Math.max(msa, egyptian - EGYPTIAN_IN_MSA);
     return 0.9 * Math.max(egyptian, msa) + 0.1 * Math.min(egyptian, msa);
   }
 
@@ -158,8 +158,8 @@ function zipfCode(zipf: number): string {
 /** Test helper and format reference. */
 export function encodeLexicon(entries: Entry[]): string {
   const sorted = [...entries].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  let previous = '';
-  let data = '';
+  let previous = "";
+  let data = "";
   for (const [word, egyptian, msa] of sorted) {
     if (!WORD.test(word)) throw new Error(`Cannot encode word: ${JSON.stringify(word)}`);
     if (word === previous) throw new Error(`Duplicate word: ${word}`);

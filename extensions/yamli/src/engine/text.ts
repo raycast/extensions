@@ -7,29 +7,30 @@ const LABEL = `[a-z0-9-]{1,63}`;
 const NAME = `[a-z][a-z0-9-]{0,62}`;
 const HOST = `(?:${LABEL}\\.){1,8}`;
 const PORT = `(?::\\d+)?`;
-const DOMAIN_ENDS = 'com|net|org|io|eg|sa|ae|co|me|app|dev|edu|gov';
+/** A second ending is a country, as in co.uk. */
+const DOMAIN_ENDS = `(?:(?:com|net|org|co|edu|gov)\\.[a-z]{2}|com|net|org|io|eg|sa|ae|co|me|app|dev|edu|gov)`;
 
 const KEPT = [
   `(?:[a-z][a-z0-9+.-]{0,30}://|www\\.)\\S*${END}`,
   `[\\w.+-]{1,64}@[\\w-]{1,63}(?:\\.[\\w-]{1,63}){1,8}`,
-  // Without a scheme: a domain with a known ending, or any dotted name before a slash.
-  `${HOST}(?:${DOMAIN_ENDS})(?![a-z0-9])${PORT}(?:/(?:\\S*${END})?|[?#]\\S*${END})?`,
+  // Without a scheme: any dotted name before a slash, or a domain with a known ending.
   `${HOST}${NAME}${PORT}/(?:\\S*${END})?`,
+  `${HOST}${DOMAIN_ENDS}(?![a-z0-9])${PORT}(?:[?#]\\S*${END})?`,
   `(?:\\d{1,3}\\.){3}\\d{1,3}${PORT}/(?:\\S*${END})?`,
   `[@#](?:[\\p{L}\\p{N}_.]*[\\p{L}\\p{N}_])?`,
   // 1,000 and 3.5 keep their separators.
   `(?<![\\p{L}\\p{N}])\\d+(?:[.,]\\d+)+(?![\\p{L}\\p{N}])`,
-].join('|');
+].join("|");
 
 const WORD = `[\\p{Script=Latin}\\u0300-\\u036f0-9'’‘ʼ$]+`;
 
-const TOKEN = new RegExp(`(${KEPT})|(${WORD})|([,;?])`, 'giu');
-const PUNCTUATION: Record<string, string> = { ',': '،', ';': '؛', '?': '؟' };
+const TOKEN = new RegExp(`(${KEPT})|(${WORD})|([,;?])`, "giu");
+const PUNCTUATION: Record<string, string> = { ",": "،", ";": "؛", "?": "؟" };
 
 /** The longest word the engine reads whole. */
 const MAX_WORD = 40;
 
-const ARTICLE = 'ال';
+const ARTICLE = "ال";
 const LATIN_ARTICLE = /^(?:el|al|il|ell)$/i;
 /** A word that starts with its own article, assimilated (essa3a) or not. */
 const OWN_ARTICLE = /^(?:el|al|il|[eai]([b-df-hj-np-tv-z3-9])\1)/i;
@@ -46,7 +47,7 @@ export function joinArabic(words: readonly string[]): string {
       joined[0] = ARTICLE + next;
     }
   }
-  return joined.join(' ');
+  return joined.join(" ");
 }
 
 interface Word {
@@ -66,7 +67,7 @@ function parseWord(token: string, quoted: boolean): Word {
     word += close[0]!;
     close = close.slice(1);
   }
-  const tooLong = word!.replace(/(.)\1{2,}/giu, '$1$1').length > MAX_WORD;
+  const tooLong = word!.replace(/(.)\1{2,}/giu, "$1$1").length > MAX_WORD;
   const convertible = /\p{Script=Latin}/u.test(word!) && !tooLong;
   return { open: open!, word: word!, close: close!, convertible };
 }
@@ -82,7 +83,7 @@ export function transliterateText(
   isWord: (word: string) => boolean = () => false,
 ): string {
   const tokens = [...text.matchAll(TOKEN)];
-  let result = '';
+  let result = "";
   let end = 0;
   let quoted = false;
   /** An article waits for the word after it. */
@@ -93,7 +94,7 @@ export function transliterateText(
     end = match.index + token.length;
     // The spaces between an article and its word go.
     if (!article) result += between;
-    if (between.includes('\n')) quoted = false;
+    if (between.includes("\n")) quoted = false;
     if (raw === undefined) {
       result += kept ?? PUNCTUATION[token]!;
       return;
@@ -119,8 +120,7 @@ export function transliterateText(
     }
     // التزام has ال among its own letters and takes another; الباب (elbab) does not.
     const doubled =
-      converted.startsWith(ARTICLE) &&
-      !(OWN_ARTICLE.test(word) && isWord(converted.slice(ARTICLE.length)));
+      converted.startsWith(ARTICLE) && !(OWN_ARTICLE.test(word) && isWord(converted.slice(ARTICLE.length)));
     const joined = doubled ? ARTICLE + converted : joinArabic([ARTICLE, converted]);
     result += open + (article ? joined : converted) + close;
     article = false;

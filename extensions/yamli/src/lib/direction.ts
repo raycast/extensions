@@ -3,19 +3,17 @@
  * the far side of “يا”. An invisible left-to-right mark after the Arabic keeps it with its word.
  * Marks are for display only: `unmarked` takes them out of what the search bar reports.
  */
-const MARK = '\u200E';
+const MARK = "\u200E";
 
-export const unmarked = (text: string): string => text.replaceAll(MARK, '');
+export const unmarked = (text: string): string => text.replaceAll(MARK, "");
 
-const endsInArabic = (text: string): boolean =>
-  /\p{Script=Arabic}/u.test(text.match(/\p{L}(?=\P{L}*$)/u)?.[0] ?? '');
+const endsInArabic = (text: string): boolean => /\p{Script=Arabic}/u.test(text.match(/\p{L}(?=\P{L}*$)/u)?.[0] ?? "");
 
 /** `text` for display, with a mark before each Latin word that starts with a digit after Arabic. */
 export function marked(text: string): string {
   return unmarked(text).replace(
     /\s*[^\s\p{L}]*\d[^\s\p{L}]*(?=\p{Script=Latin})/gu,
-    (start, offset: number, whole: string) =>
-      endsInArabic(whole.slice(0, offset)) ? MARK + start : start,
+    (start, offset: number, whole: string) => (endsInArabic(whole.slice(0, offset)) ? MARK + start : start),
   );
 }
 

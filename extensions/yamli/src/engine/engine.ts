@@ -1,15 +1,14 @@
 /* Ranking and list composition: picks, overrides, search hits and spelling variants. */
-import { Lexicon } from './lexicon.ts';
-import { normalizeLatin } from './normalize.ts';
-import { lookupOverride, splitProclitic } from './overrides.ts';
-import { createSearcher, type Hit } from './search.ts';
-import { transliterateText } from './text.ts';
-import type { Dialect } from './types.ts';
-import { UserDictionary, type PickStore } from './userDictionary.ts';
-import { spellings, type Spelling } from './variants.ts';
+import { Lexicon } from "./lexicon.ts";
+import { normalizeLatin } from "./normalize.ts";
+import { lookupOverride, splitProclitic } from "./overrides.ts";
+import { createSearcher, type Hit } from "./search.ts";
+import { transliterateText } from "./text.ts";
+import type { Dialect } from "./types.ts";
+import { UserDictionary, type PickStore } from "./userDictionary.ts";
+import { spellings, type Spelling } from "./variants.ts";
 
-export type CandidateSource =
-  'learned' | 'override' | 'lexicon' | 'clitic' | 'generated' | 'variant' | 'latin';
+export type CandidateSource = "learned" | "override" | "lexicon" | "clitic" | "generated" | "variant" | "latin";
 
 export interface Candidate {
   text: string;
@@ -53,32 +52,21 @@ interface Ranked extends Candidate {
  * with one alef position. ا and ى endings, rarer in writing, come after the rest.
  * An alef added to a word, making no word, is not one of them.
  */
-function guaranteed(
-  best: string,
-  found: readonly Spelling[],
-  attested: (text: string) => boolean,
-): string[] {
-  const noise = (spelling: Spelling): boolean =>
-    spelling.alefAdded && !attested(spelling.text) && attested(best);
+function guaranteed(best: string, found: readonly Spelling[], attested: (text: string) => boolean): string[] {
+  const noise = (spelling: Spelling): boolean => spelling.alefAdded && !attested(spelling.text) && attested(best);
   const simple = found.filter((spelling) => !spelling.other && !noise(spelling));
   const alefs = simple.filter((spelling) => spelling.alefAt !== undefined);
   const alef = (alefs.find((spelling) => attested(spelling.text)) ?? alefs[0])?.alefAt;
-  const rare = (spelling: Spelling): number =>
-    +(spelling.ending === 'ا' || spelling.ending === 'ى');
+  const rare = (spelling: Spelling): number => +(spelling.ending === "ا" || spelling.ending === "ى");
   return simple
     .filter((spelling) => spelling.alefAt === undefined || spelling.alefAt === alef)
-    .sort(
-      (a, b) => rare(a) - rare(b) || a.penalty - b.penalty || +attested(b.text) - +attested(a.text),
-    )
+    .sort((a, b) => rare(a) - rare(b) || a.penalty - b.penalty || +attested(b.text) - +attested(a.text))
     .slice(0, GUARANTEED)
     .map((spelling) => spelling.text);
 }
 
 /** The search hits and the variants of the best one, best first. */
-function rank(
-  hits: readonly Hit[],
-  lexicon: Lexicon,
-): { ranked: Ranked[]; best: string | undefined; held: string[] } {
+function rank(hits: readonly Hit[], lexicon: Lexicon): { ranked: Ranked[]; best: string | undefined; held: string[] } {
   const attested = (text: string): boolean => lexicon.indexOf(text) >= 0;
   const pool = new Map<string, Ranked>();
   for (const { text, kind, score } of hits) {
@@ -87,18 +75,17 @@ function rank(
   const best = hits[0];
   const found = best
     ? spellings(best).filter(
-        ({ text, stem, onlyAttested }) =>
-          !onlyAttested || attested(text) || (stem !== undefined && attested(stem)),
+        ({ text, stem, onlyAttested }) => !onlyAttested || attested(text) || (stem !== undefined && attested(stem)),
       )
     : [];
   for (const { text, penalty } of found) {
     const score = best!.score - penalty;
     const hit = pool.get(text);
-    if (!hit) pool.set(text, { text, source: 'variant', score, attested: attested(text) });
+    if (!hit) pool.set(text, { text, source: "variant", score, attested: attested(text) });
     else {
       hit.score = Math.max(hit.score, score);
       // A guess that is also a spelling of the best hit is better explained as one.
-      if (hit.source === 'generated') hit.source = 'variant';
+      if (hit.source === "generated") hit.source = "variant";
     }
   }
   const ranked = [...pool.values()].sort((a, b) => b.score - a.score || +b.attested - +a.attested);
@@ -111,8 +98,7 @@ const asLimit = (limit: number | undefined, fallback: number): number =>
 
 /** An engine over one lexicon; picks are remembered in `store` if there is one. */
 export function createEngine(options: EngineOptions): Engine {
-  const lexicon =
-    typeof options.lexicon === 'string' ? Lexicon.decode(options.lexicon) : options.lexicon;
+  const lexicon = typeof options.lexicon === "string" ? Lexicon.decode(options.lexicon) : options.lexicon;
   const searcher = createSearcher(lexicon);
   const user = new UserDictionary(options.store);
   const defaultLimit = asLimit(options.limit, DEFAULT_LIMIT);
@@ -121,7 +107,7 @@ export function createEngine(options: EngineOptions): Engine {
    * The picks and overrides of the word behind a و or ف, with the prefix put back.
    * Picks count only for words that have overrides: a pick for `rah` must not change `farah`.
    */
-  const prefixed = (input: string): { learned: string[]; overrides: string[] } => {
+  const prefixed = (input: string, dialect: Dialect): { learned: string[]; overrides: string[] } => {
     const splits = splitProclitic(input);
     const join = (spellingsOf: (rest: string) => readonly string[]): string[] =>
       splits.flatMap(({ prefix, rest }) =>
@@ -130,23 +116,21 @@ export function createEngine(options: EngineOptions): Engine {
           .map((text) => prefix + text),
       );
     return {
-      learned: join((rest) =>
-        lookupOverride(rest) ? user.lookup(rest).map((pick) => pick.arabic) : [],
-      ),
-      overrides: join((rest) => lookupOverride(rest) ?? []),
+      learned: join((rest) => (lookupOverride(rest) ? user.lookup(rest).map((pick) => pick.arabic) : [])),
+      overrides: join((rest) => lookupOverride(rest, dialect) ?? []),
     };
   };
 
   const suggest = (word: string, dialect: Dialect, limit: number): Candidate[] => {
     const input = word.trim();
     if (!input) return [];
-    const latin: Candidate = { text: input, source: 'latin', score: LATIN_SCORE };
+    const latin: Candidate = { text: input, source: "latin", score: LATIN_SCORE };
     const learned = user.lookup(input).map((pick) => pick.arabic);
 
     if (/^\d+$/.test(input)) {
       const indic = input.replace(/\d/g, (digit) => String.fromCharCode(0x660 + Number(digit)));
-      const list: Candidate[] = [latin, { text: indic, source: 'generated', score: LATIN_SCORE }];
-      const picked = learned.map((text): Candidate => ({ text, source: 'learned', score: 1 }));
+      const list: Candidate[] = [latin, { text: indic, source: "generated", score: LATIN_SCORE }];
+      const picked = learned.map((text): Candidate => ({ text, source: "learned", score: 1 }));
       return unique([...picked, ...list]).slice(0, limit);
     }
 
@@ -154,28 +138,24 @@ export function createEngine(options: EngineOptions): Engine {
     const top = ranked[0]?.score ?? LATIN_SCORE;
     const head = (texts: readonly string[], source: CandidateSource, score: number): Candidate[] =>
       texts.map((text) => ({ text, source, score }));
-    const known = lookupOverride(input);
-    const behind = learned.length || known ? undefined : prefixed(input);
-    const picks = head(behind?.learned ?? learned, 'learned', top + 2);
+    const known = lookupOverride(input, dialect);
+    const behind = learned.length || known ? undefined : prefixed(input, dialect);
+    const picks = head(behind?.learned ?? learned, "learned", top + 2);
     const all = unique([
       ...picks,
-      ...head(behind?.overrides ?? known ?? [], 'override', top + 1),
+      ...head(behind?.overrides ?? known ?? [], "override", top + 1),
       ...ranked.map(({ text, source, score }) => ({ text, source, score })),
     ]);
 
     // The Latin word takes the last place, unless there is only one.
     const room = limit === 1 ? 1 : limit - 1;
     const byText = new Map(all.map((candidate) => [candidate.text, candidate]));
-    const overridden = all.filter((candidate) => candidate.source === 'override');
+    const overridden = all.filter((candidate) => candidate.source === "override");
     const places = best === undefined ? held : [best, ...held];
     const keep = new Set(
-      [
-        ...picks,
-        ...all.slice(0, 1),
-        ...overridden,
-        ...places.map((text) => byText.get(text)!),
-        ...all,
-      ].map((candidate) => candidate.text),
+      [...picks, ...all.slice(0, 1), ...overridden, ...places.map((text) => byText.get(text)!), ...all].map(
+        (candidate) => candidate.text,
+      ),
     );
     const kept = new Set([...keep].slice(0, room));
     const list = all.filter((candidate) => kept.has(candidate.text));
@@ -184,7 +164,7 @@ export function createEngine(options: EngineOptions): Engine {
   };
 
   const engine: Engine = {
-    dialect: options.dialect ?? 'both',
+    dialect: options.dialect ?? "both",
     user,
     suggest(word, { limit, dialect = engine.dialect } = {}) {
       return suggest(word, dialect, asLimit(limit, defaultLimit));

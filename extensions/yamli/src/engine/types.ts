@@ -1,1 +1,1 @@
-export type Dialect = 'egyptian' | 'msa' | 'both';
+export type Dialect = "egyptian" | "msa" | "both";

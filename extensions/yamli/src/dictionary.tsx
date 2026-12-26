@@ -1,6 +1,6 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
-import path from 'node:path';
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import path from "node:path";
 import {
   Action,
   ActionPanel,
@@ -13,26 +13,30 @@ import {
   showToast,
   Toast,
   useNavigation,
-} from '@raycast/api';
-import { useEffect, useRef, useState } from 'react';
-import { arabicError, type Entry, entries, latinError, saveEntry } from './lib/dictionary.ts';
-import { showFailure } from './lib/toast.ts';
-import { loadYomli, type Yomli } from './lib/yomli.ts';
+} from "@raycast/api";
+import { usePromise } from "@raycast/utils";
+import { useReducer, useRef, useState } from "react";
+import { arabicError, checkImport, type Entry, entries, latinError, saveEntry } from "./lib/dictionary.ts";
+import { showFailure } from "./lib/toast.ts";
+import { loadYomli, type Yomli } from "./lib/yomli.ts";
 
-const SEARCH = 'Search your words…';
+const SEARCH = "Search your words…";
 
-const succeed = (title: string): Promise<unknown> =>
-  showToast({ style: Toast.Style.Success, title });
+const succeed = (title: string): Promise<unknown> => showToast({ style: Toast.Style.Success, title });
 
-/** Shows what the engine holds now, then tells whether it got stored. */
-async function keep(yomli: Yomli, refresh: () => void, done: string): Promise<boolean> {
-  refresh();
+/** Makes a change and shows it once it is stored; tells whether it was. */
+async function keep(
+  { yomli, refresh }: FormProps,
+  done: string,
+  edit: (engine: Yomli["engine"]) => void,
+): Promise<boolean> {
   try {
-    await yomli.saved();
+    await yomli.change(edit);
   } catch (error) {
-    await showFailure('Could Not Save the Dictionary', error);
+    await showFailure("Could Not Save the Dictionary", error);
     return false;
   }
+  refresh();
   await succeed(done);
   return true;
 }
@@ -57,7 +61,7 @@ interface FormProps {
 function WordForm({ yomli, refresh, old }: FormProps & { old?: Entry }) {
   const [errors, setErrors] = useState<{ latin?: string; arabic?: string }>({});
   const submit = useSubmit();
-  const title = old ? 'Save Word' : 'Add Word';
+  const title = old ? "Save Word" : "Add Word";
 
   const save = ({ latin, arabic }: { latin: string; arabic: string }): Promise<void> =>
     submit(async () => {
@@ -68,8 +72,7 @@ function WordForm({ yomli, refresh, old }: FormProps & { old?: Entry }) {
       };
       setErrors(found);
       if (found.latin || found.arabic) return false;
-      saveEntry(yomli.engine, { latin, arabic }, old);
-      return keep(yomli, refresh, 'Word Saved');
+      return keep({ yomli, refresh }, "Word Saved", (engine) => saveEntry(engine, { latin, arabic }, old));
     });
 
   return (
@@ -107,22 +110,22 @@ function ImportForm({ yomli, refresh }: FormProps) {
   const read = ({ files }: { files: string[] }): Promise<void> =>
     submit(async () => {
       const file = files[0];
-      setError(file ? undefined : 'Choose a file');
+      setError(file ? undefined : "Choose a file");
       if (!file) return false;
       let json: string;
       try {
-        json = await readFile(file, 'utf8');
+        json = await readFile(file, "utf8");
       } catch (error) {
-        await showFailure('Could Not Read the File', error);
+        await showFailure("Could Not Read the File", error);
         return false;
       }
       try {
-        yomli.engine.user.import(json);
+        checkImport(json);
       } catch (error) {
-        await showFailure('This Is Not a Yomli Dictionary', error);
+        await showFailure("This Is Not a Yomli Dictionary", error);
         return false;
       }
-      return keep(yomli, refresh, 'Dictionary Imported');
+      return keep({ yomli, refresh }, "Dictionary Imported", (engine) => engine.user.import(json));
     });
 
   return (
@@ -147,20 +150,20 @@ function ImportForm({ yomli, refresh }: FormProps) {
 
 /** Writes a new file in Downloads, never over one that is there, and returns its path. */
 async function writeDownload(json: string): Promise<string> {
-  const folder = path.join(homedir(), 'Downloads');
+  const folder = path.join(homedir(), "Downloads");
   await mkdir(folder, { recursive: true });
   const today = new Date();
   const date = [today.getFullYear(), today.getMonth() + 1, today.getDate()]
-    .map((part) => String(part).padStart(2, '0'))
-    .join('-');
+    .map((part) => String(part).padStart(2, "0"))
+    .join("-");
   for (let number = 1; ; number++) {
-    const suffix = number > 1 ? ` ${number}` : '';
+    const suffix = number > 1 ? ` ${number}` : "";
     const file = path.join(folder, `yomli-dictionary-${date}${suffix}.json`);
     try {
-      await writeFile(file, json, { flag: 'wx' });
+      await writeFile(file, json, { flag: "wx" });
       return file;
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
     }
   }
 }
@@ -170,51 +173,44 @@ async function exportWords({ engine }: Yomli): Promise<void> {
     const file = await writeDownload(engine.user.export());
     await showToast({
       style: Toast.Style.Success,
-      title: 'Exported to Downloads',
+      title: "Exported to Downloads",
       message: path.basename(file),
-      primaryAction: { title: 'Show in Finder', onAction: () => void showInFinder(file) },
+      primaryAction: { title: "Show in Finder", onAction: () => void showInFinder(file) },
     });
   } catch (error) {
-    await showFailure('Could Not Export', error);
+    await showFailure("Could Not Export", error);
   }
 }
 
 export default function Command() {
-  const [yomli, setYomli] = useState<Yomli>();
-  const [words, setWords] = useState<Entry[]>();
-  const [failed, setFailed] = useState(false);
+  const { data: yomli, isLoading } = usePromise(loadYomli, [], {
+    onError: (error) => showFailure("Could Not Open Yomli", error),
+  });
+  // The engine is changed in place, so a change needs a render of its own.
+  const [, refresh] = useReducer((count: number) => count + 1, 0);
 
-  useEffect(() => {
-    loadYomli().then(
-      (loaded) => {
-        setYomli(loaded);
-        setWords(entries(loaded.engine));
-      },
-      (error: unknown) => {
-        setFailed(true);
-        return showFailure('Could Not Open Yomli', error);
-      },
-    );
-  }, []);
+  if (!yomli) return <List isLoading={isLoading} searchBarPlaceholder={SEARCH} />;
 
-  if (!yomli || !words) return <List isLoading={!failed} searchBarPlaceholder={SEARCH} />;
-
-  const refresh = (): void => setWords(entries(yomli.engine));
+  const words = entries(yomli.engine);
 
   const remove = async ({ latin, arabic }: Entry): Promise<void> => {
-    yomli.engine.user.remove(latin, arabic);
-    await keep(yomli, refresh, 'Word Deleted');
+    const confirmed = await confirmAlert({
+      title: "Delete This Word?",
+      message: `Yomli forgets ${latin} as ${arabic}. This cannot be undone.`,
+      primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
+    });
+    if (!confirmed) return;
+    await keep({ yomli, refresh }, "Word Deleted", ({ user }) => user.remove(latin, arabic));
   };
 
   const removeAll = async (): Promise<void> => {
     const confirmed = await confirmAlert({
-      title: 'Delete All Words?',
-      message: 'This cannot be undone.',
-      primaryAction: { title: 'Delete All', style: Alert.ActionStyle.Destructive },
+      title: "Delete All Words?",
+      message: "This cannot be undone.",
+      primaryAction: { title: "Delete All", style: Alert.ActionStyle.Destructive },
     });
     if (!confirmed) return;
-    yomli.engine.user.clear();
-    await keep(yomli, refresh, 'All Words Deleted');
+    await keep({ yomli, refresh }, "All Words Deleted", ({ user }) => user.clear());
   };
 
   const addAction = (
@@ -227,7 +223,7 @@ export default function Command() {
   const importAction = (
     <Action.Push
       title="Import from File"
-      shortcut={{ modifiers: ['cmd', 'shift'], key: 'i' }}
+      shortcut={{ modifiers: ["cmd", "shift"], key: "i" }}
       target={<ImportForm yomli={yomli} refresh={refresh} />}
     />
   );
@@ -255,10 +251,7 @@ export default function Command() {
             accessories={[{ text: `${word.count}×` }, { date: new Date(word.lastUsed) }]}
             actions={
               <ActionPanel>
-                <Action.Push
-                  title="Edit Word"
-                  target={<WordForm yomli={yomli} refresh={refresh} old={word} />}
-                />
+                <Action.Push title="Edit Word" target={<WordForm yomli={yomli} refresh={refresh} old={word} />} />
                 {addAction}
                 <Action
                   title="Delete Word"
@@ -269,7 +262,7 @@ export default function Command() {
                 {importAction}
                 <Action
                   title="Export to Downloads"
-                  shortcut={{ modifiers: ['cmd', 'shift'], key: 'e' }}
+                  shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
                   onAction={() => exportWords(yomli)}
                 />
                 <Action

@@ -1,5 +1,5 @@
 /* The choices for one typed word, with the punctuation around it. */
-import type { CandidateSource, Engine } from '../engine/index.ts';
+import type { CandidateSource, Engine } from "../engine/index.ts";
 
 /** `text` is what gets written, punctuation included; `pick` is what the engine learns, if anything. */
 export interface Choice {
@@ -59,13 +59,13 @@ export function choicesFor(engine: Engine, word: string, limit: number): Choice[
       if (number) return { text: before + text + after, source };
       const pick = { latin: core, arabic: text };
       // The engine may have learned to leave the word Latin.
-      if (text === core) return { text: word, source: 'latin', typed: true, pick };
+      if (text === core) return { text: word, source: "latin", typed: true, pick };
       return { text: before + text + after, source, pick };
     });
     return [...choices.filter(({ typed }) => typed), ...choices.filter(({ typed }) => !typed)];
   }
-  const choices: Choice[] = [{ text: word, source: 'latin', typed: true }];
+  const choices: Choice[] = [{ text: word, source: "latin", typed: true }];
   const written = engine.transliterate(word);
-  if (written !== word) choices.push({ text: written, source: 'generated' });
+  if (written !== word) choices.push({ text: written, source: "generated" });
   return choices;
 }

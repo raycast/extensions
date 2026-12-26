@@ -3,7 +3,7 @@
  * rules while walking the lexicon as a trie, with clitics around the stem. A second
  * pass without the lexicon spells words the lexicon does not have.
  */
-import { BOUNDARY, buildCharModel, letterCode, type CharModel } from './charModel.ts';
+import { BOUNDARY, buildCharModel, letterCode, type CharModel } from "./charModel.ts";
 import {
   ARTICLE_GROUP,
   ASSIMILATED_ARTICLE,
@@ -20,10 +20,10 @@ import {
   VOCATIVE_CLITIC_COST,
   VOCATIVE_GROUP,
   assimilates,
-} from './clitics.ts';
-import type { Lexicon, Range } from './lexicon.ts';
-import { MAX_CHUNK, consonantChunks, rulesAt } from './rules.ts';
-import type { Dialect } from './types.ts';
+} from "./clitics.ts";
+import type { Lexicon, Range } from "./lexicon.ts";
+import { MAX_CHUNK, consonantChunks, rulesAt } from "./rules.ts";
+import type { Dialect } from "./types.ts";
 
 export interface Segment {
   latin: string;
@@ -36,7 +36,7 @@ export interface Hit {
   text: string;
   score: number;
   cost: number;
-  kind: 'lexicon' | 'clitic' | 'generated';
+  kind: "lexicon" | "clitic" | "generated";
   segments: Segment[];
 }
 
@@ -61,7 +61,7 @@ const OPEN_NEGATION_COST = 1;
 /** A bare final a read as the pronoun ها, on top of the clitic. */
 const BARE_HA_COST = 0.6;
 /** The Latin vowels of a final ا ى ة. */
-const A_SOUNDS = new Set(['a', 'aa', 'ah']);
+const A_SOUNDS = new Set(["a", "aa", "ah"]);
 const GENERATED_BASE = 2.5;
 const GENERATED_MARGIN = 0.5;
 const MIN_STEM = 2;
@@ -105,7 +105,7 @@ interface Generated extends Trace {
   log: number;
 }
 
-type Found = Omit<Hit, 'segments'> & { trace: Trace };
+type Found = Omit<Hit, "segments"> & { trace: Trace };
 
 export function createSearcher(lexicon: Lexicon): Searcher {
   let model: CharModel | undefined;
@@ -139,14 +139,12 @@ export function createSearcher(lexicon: Lexicon): Searcher {
  */
 function doubtfulEnding({ parent, latin, arabic }: Trace): boolean {
   if (!A_SOUNDS.has(latin)) return false;
-  if (arabic.endsWith('ى')) return true;
-  return (
-    (arabic === 'ة' || arabic === 'ه') && parent?.arabic === 'ه' && parent.latin.startsWith('h')
-  );
+  if (arabic.endsWith("ى")) return true;
+  return (arabic === "ة" || arabic === "ه") && parent?.arabic === "ه" && parent.latin.startsWith("h");
 }
 
 const splitSoundCost = (previous: string, chunk: string): number =>
-  chunk.startsWith('h') && /[sckgtd]$/.test(previous) ? SPLIT_SOUND_COST : 0;
+  chunk.startsWith("h") && /[sckgtd]$/.test(previous) ? SPLIT_SOUND_COST : 0;
 
 function segmentsOf(trace: Trace): Segment[] {
   const segments: Segment[] = [];
@@ -198,7 +196,7 @@ function searchLexicon(lexicon: Lexicon, latin: string, dialect: Dialect): Map<s
             : CLITIC_COST;
       const next = (chunk: string, arabic: string): void => {
         // After ل the article loses its alef: للبيت.
-        if (group === ARTICLE_GROUP && state.prefix.endsWith('ل')) arabic = 'ل';
+        if (group === ARTICLE_GROUP && state.prefix.endsWith("ل")) arabic = "ل";
         push(i + chunk.length, {
           ...state,
           parent: state,
@@ -216,12 +214,8 @@ function searchLexicon(lexicon: Lexicon, latin: string, dialect: Dialect): Map<s
         if (latin.startsWith(chunk, i)) next(chunk, arabic);
       }
       const vowel = latin[i]!;
-      if (
-        group === ARTICLE_GROUP &&
-        ASSIMILATED_ARTICLE.has(vowel) &&
-        assimilates(latin.slice(i + 1))
-      ) {
-        next(vowel, 'ال');
+      if (group === ARTICLE_GROUP && ASSIMILATED_ARTICLE.has(vowel) && assimilates(latin.slice(i + 1))) {
+        next(vowel, "ال");
       }
     }
   };
@@ -247,10 +241,10 @@ function searchLexicon(lexicon: Lexicon, latin: string, dialect: Dialect): Map<s
         });
       }
     }
-    if (latin[i] === 't' && state.range.depth >= MIN_STEM - 1) {
-      const range = lexicon.child(state.range, 'ة');
+    if (latin[i] === "t" && state.range.depth >= MIN_STEM - 1) {
+      const range = lexicon.child(state.range, "ة");
       if (range && lexicon.terminal(range) >= 0) {
-        const next = { parent: state, latin: 't', arabic: 'ت', phase: TA, range, ta: true };
+        const next = { parent: state, latin: "t", arabic: "ت", phase: TA, range, ta: true };
         push(i + 1, { ...state, ...next, stemStart: undefined });
       }
     }
@@ -264,7 +258,7 @@ function searchLexicon(lexicon: Lexicon, latin: string, dialect: Dialect): Map<s
       const lone = group === NEGATION_SUFFIX_GROUP && !state.negated ? LONE_NEGATION_COST : 0;
       for (const [chunk, arabic] of SUFFIXES[group]!) {
         if (!latin.startsWith(chunk, i)) continue;
-        const bare = chunk === 'a' && arabic === 'ها' ? BARE_HA_COST : 0;
+        const bare = chunk === "a" && arabic === "ها" ? BARE_HA_COST : 0;
         push(i + chunk.length, {
           ...state,
           parent: state,
@@ -281,16 +275,16 @@ function searchLexicon(lexicon: Lexicon, latin: string, dialect: Dialect): Map<s
 
   push(0, {
     parent: undefined,
-    latin: '',
-    arabic: '',
+    latin: "",
+    arabic: "",
     cost: 0,
     phase: 0,
-    prefix: '',
+    prefix: "",
     negated: false,
     article: false,
     range: lexicon.root(),
     ta: false,
-    suffix: '',
+    suffix: "",
   });
   for (let i = 0; i < end; i++) {
     for (const state of cheapest(beams[i]!, BEAM, costOf)) {
@@ -305,22 +299,22 @@ function searchLexicon(lexicon: Lexicon, latin: string, dialect: Dialect): Map<s
     const { phase, prefix, negated, range, ta, suffix } = state;
     if (phase < STEM || phase === TA) continue;
     const index = lexicon.terminal(range);
-    const split = prefix !== '' || suffix !== '';
+    const split = prefix !== "" || suffix !== "";
     if (index < 0 || (split && range.depth < MIN_STEM)) continue;
     const word = lexicon.word(index);
-    if (state.article && word.startsWith('ال')) continue;
-    const text = prefix + (ta ? word.slice(0, -1) + 'ت' : word) + suffix;
+    if (state.article && word.startsWith("ال")) continue;
+    const text = prefix + (ta ? word.slice(0, -1) + "ت" : word) + suffix;
     const zipf = lexicon.zipf(index, dialect);
     // A frequent stem is easy to reach by a wrong split, so it counts for less.
     const frequency = split ? STEM_WEIGHT * Math.min(zipf, STEM_ZIPF_CAP) : zipf;
-    const cost = state.cost + (negated && !suffix.endsWith('ش') ? OPEN_NEGATION_COST : 0);
+    const cost = state.cost + (negated && !suffix.endsWith("ش") ? OPEN_NEGATION_COST : 0);
     const score = frequency - COST_WEIGHT * cost;
     const old = found.get(text);
     if (old && old.score >= score) continue;
-    const kind = split ? 'clitic' : 'lexicon';
+    const kind = split ? "clitic" : "lexicon";
     found.set(text, { text, score, cost, kind, trace: state });
   }
-  if (latin.endsWith('at')) preferPlural(found);
+  if (latin.endsWith("at")) preferPlural(found);
   return found;
 }
 
@@ -330,7 +324,7 @@ function searchLexicon(lexicon: Lexicon, latin: string, dialect: Dialect): Map<s
  */
 function preferPlural(found: ReadonlyMap<string, Found>): void {
   for (const [text, hit] of found) {
-    const plural = text.endsWith('ة') ? found.get(text.slice(0, -1) + 'ات') : undefined;
+    const plural = text.endsWith("ة") ? found.get(text.slice(0, -1) + "ات") : undefined;
     if (plural) hit.score = Math.min(hit.score, plural.score - BEHIND_PLURAL);
   }
 }
@@ -342,12 +336,12 @@ const generatedRank = (state: Generated): number =>
 function generate(model: CharModel, latin: string, dialect: Dialect): Found[] {
   const end = latin.length;
   const beams = Array.from({ length: end + 1 }, () => new Map<string, Generated>());
-  beams[0]!.set('', {
+  beams[0]!.set("", {
     parent: undefined,
-    latin: '',
-    arabic: '',
+    latin: "",
+    arabic: "",
     cost: 0,
-    text: '',
+    text: "",
     a: BOUNDARY,
     b: BOUNDARY,
     log: 0,
@@ -390,6 +384,6 @@ function generate(model: CharModel, latin: string, dialect: Dialect): Found[] {
     .map((state) => {
       const log = state.log + model.log(state.a, state.b, BOUNDARY);
       const score = GENERATED_BASE + log / (state.text.length + 1) - COST_WEIGHT * state.cost;
-      return { text: state.text, score, cost: state.cost, kind: 'generated', trace: state };
+      return { text: state.text, score, cost: state.cost, kind: "generated", trace: state };
     });
 }

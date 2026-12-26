@@ -1,19 +1,24 @@
 /* The engine, set up with the preferences and the picks saved by earlier commands. */
-import { getPreferenceValues, LocalStorage } from '@raycast/api';
-import { createEngine, type Engine } from '../engine/index.ts';
-import { lexiconData } from '../engine/data/lexicon.generated.ts';
+import { getPreferenceValues, LocalStorage } from "@raycast/api";
+import { createEngine, type Engine } from "../engine/index.ts";
+import { lexiconData } from "../engine/data/lexicon.generated.ts";
 
-export const PICKS_KEY = 'yomli.picks';
+export const PICKS_KEY = "yomli.picks";
 
 export interface Yomli {
   engine: Engine;
   /** Resolves when all picks so far are stored; rejects once if storing failed. */
   saved(): Promise<void>;
+  /**
+   * Runs `edit` once earlier changes are done, and stores it. When it cannot be stored, this rejects
+   * and the engine goes back to what is stored, so a later save cannot write the change after all.
+   */
+  change(edit: (engine: Engine) => void): Promise<void>;
 }
 
 export async function loadYomli(): Promise<Yomli> {
   // A failed read throws here, so the next pick cannot overwrite what is stored.
-  const data = await LocalStorage.getItem<string>(PICKS_KEY);
+  let stored = await LocalStorage.getItem<string>(PICKS_KEY);
   const { dialect } = getPreferenceValues<Preferences>();
   let queue = Promise.resolve();
   let failure: { error: unknown } | undefined;
@@ -27,6 +32,7 @@ export async function loadYomli(): Promise<Yomli> {
     pending = undefined;
     try {
       await LocalStorage.setItem(PICKS_KEY, picks);
+      stored = picks;
       // This write makes up for any that failed.
       failure = undefined;
     } catch (error) {
@@ -38,7 +44,7 @@ export async function loadYomli(): Promise<Yomli> {
     lexicon: lexiconData,
     dialect,
     store: {
-      load: () => data ?? null,
+      load: () => stored ?? null,
       save(picks) {
         // Saves made in one go, as when an entry is replaced, become one write.
         pending = picks;
@@ -47,14 +53,28 @@ export async function loadYomli(): Promise<Yomli> {
     },
   });
 
-  return {
-    engine,
-    async saved() {
-      await queue;
-      if (!failure) return;
-      const { error } = failure;
-      failure = undefined;
-      throw error;
-    },
-  };
+  async function saved(): Promise<void> {
+    await queue;
+    if (!failure) return;
+    const { error } = failure;
+    failure = undefined;
+    throw error;
+  }
+
+  let changes = Promise.resolve();
+  function change(edit: (engine: Engine) => void): Promise<void> {
+    const changed = changes.then(async () => {
+      try {
+        edit(engine);
+        await saved();
+      } catch (error) {
+        engine.user.reload();
+        throw error;
+      }
+    });
+    changes = changed.catch(() => {});
+    return changed;
+  }
+
+  return { engine, saved, change };
 }

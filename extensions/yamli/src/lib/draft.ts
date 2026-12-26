@@ -1,6 +1,6 @@
 /* The sentence in the search bar. The bar only reports its whole text, sometimes late. */
-import { joinArabic } from '../engine/index.ts';
-import { markedBar, unmarked } from './direction.ts';
+import { joinArabic } from "../engine/index.ts";
+import { markedBar, unmarked } from "./direction.ts";
 
 /** A finished word: what was typed and what is written for it. `taught` is the pick it made. */
 export interface Token {
@@ -15,18 +15,18 @@ export interface Draft {
   current: string;
   source: string;
   /** The pick of a finished word that is open again. */
-  taught?: Token['taught'];
+  taught?: Token["taught"];
   /** The finished words behind `current`, when it is typed in the middle. */
   after: readonly Token[];
 }
 
-export const EMPTY: Draft = { tokens: [], current: '', source: '', after: [] };
+export const EMPTY: Draft = { tokens: [], current: "", source: "", after: [] };
 
 export function barText({ tokens, current, after }: Draft): string {
   const words = [...tokens.map((token) => token.arabic), current];
-  if (!after.length) return words.join(' ');
+  if (!after.length) return words.join(" ");
   // The space at the end stays, so that the last word does not look opened.
-  return [...words, ...after.map((token) => token.arabic)].filter(Boolean).join(' ') + ' ';
+  return [...words, ...after.map((token) => token.arabic)].filter(Boolean).join(" ") + " ";
 }
 
 /** A word that still stands in the bar: `written` is its text there. */
@@ -58,7 +58,7 @@ function endsWithWord(text: string, word: string): boolean {
 
 /** Whether `word`, which may be a phrase, stands as a word anywhere in `text`. */
 function hasWord(text: string, word: string): boolean {
-  return ` ${text.split(/\s+/).join(' ')} `.includes(` ${word} `);
+  return ` ${text.split(/\s+/).join(" ")} `.includes(` ${word} `);
 }
 
 /** The draft once the bar holds `text`; `finish` writes each newly finished word. */
@@ -78,9 +78,7 @@ export function edit(draft: Draft, text: string, finish: (word: string) => strin
   ): string | undefined => {
     if (stands(word.arabic)) return word.arabic;
     const late =
-      word !== unfinished &&
-      !hasWord(unmatched, word.arabic) &&
-      !others.some((other) => other.arabic === word.raw);
+      word !== unfinished && !hasWord(unmatched, word.arabic) && !others.some((other) => other.arabic === word.raw);
     return late && stands(word.raw) ? word.raw : undefined;
   };
 
@@ -145,7 +143,7 @@ export function edit(draft: Draft, text: string, finish: (word: string) => strin
 }
 
 /** Finishes the current word as `arabic`. */
-export function commit(draft: Draft, arabic: string, taught?: Token['taught']): Draft {
+export function commit(draft: Draft, arabic: string, taught?: Token["taught"]): Draft {
   const token: Token = { raw: draft.source, arabic, ...(taught && { taught }) };
   return { ...EMPTY, tokens: [...draft.tokens, token, ...draft.after] };
 }
@@ -168,10 +166,10 @@ export function sentence({ tokens, current, after }: Draft, last = current): str
 
 export function typed({ tokens, source, after }: Draft): string {
   const words = [...tokens.map((token) => token.raw), source, ...after.map((token) => token.raw)];
-  return words.filter(Boolean).join(' ');
+  return words.filter(Boolean).join(" ");
 }
 
-const wordsIn = (text: string): string => text.trim().split(/\s+/).join(' ');
+const wordsIn = (text: string): string => text.trim().split(/\s+/).join(" ");
 
 /**
  * What the bar is to show, marked for direction, once it showed `shown` and reported `reported`.

@@ -1,7 +1,7 @@
 /* Gives a sentence to the front app or the clipboard, then leaves the command. */
-import { Clipboard, closeMainWindow, popToRoot, PopToRootType, showHUD } from '@raycast/api';
-import { useRef } from 'react';
-import { showFailure } from './toast.ts';
+import { Clipboard, closeMainWindow, popToRoot, PopToRootType, showHUD } from "@raycast/api";
+import { useRef } from "react";
+import { showFailure } from "./toast.ts";
 
 /** The sentence is out by now, so what follows may fail quietly. */
 const ignore = (): void => {};
@@ -29,7 +29,7 @@ export function useGive() {
         await closeMainWindow({ popToRootType: PopToRootType.Suspended });
         await Clipboard.paste(text);
       } catch (error) {
-        return showFailure('Could Not Paste', error);
+        return showFailure("Could Not Paste", error);
       }
       await popToRoot({ clearSearchBar: true }).catch(ignore);
     });
@@ -40,9 +40,9 @@ export function useGive() {
       try {
         await Clipboard.copy(text);
       } catch (error) {
-        return showFailure('Could Not Copy', error);
+        return showFailure("Could Not Copy", error);
       }
-      await showHUD('Copied').catch(ignore);
+      await showHUD("Copied").catch(ignore);
       await popToRoot({ clearSearchBar: true }).catch(ignore);
     });
 

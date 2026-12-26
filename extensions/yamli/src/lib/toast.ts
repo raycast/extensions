@@ -1,5 +1,5 @@
-import { showToast, Toast } from '@raycast/api';
+import { showFailureToast } from "@raycast/utils";
 
 export async function showFailure(title: string, error: unknown): Promise<void> {
-  await showToast({ style: Toast.Style.Failure, title, message: String(error) });
+  await showFailureToast(error, { title });
 }

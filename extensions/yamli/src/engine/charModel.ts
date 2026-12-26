@@ -1,4 +1,4 @@
-import type { Lexicon } from './lexicon.ts';
+import type { Lexicon } from "./lexicon.ts";
 
 /** Arabic letters U+0621..U+064A, after 0 for the word boundary. */
 const SIZE = 43;
@@ -21,7 +21,7 @@ export function buildCharModel(lexicon: Lexicon): CharModel {
   const totals = new Float64Array(SIZE ** 2);
   for (let i = 0; i < lexicon.size; i++) {
     const word = lexicon.word(i);
-    const weight = lexicon.zipf(i, 'both');
+    const weight = lexicon.zipf(i, "both");
     let context = 0;
     for (let at = 0; at <= word.length; at++) {
       const next = at < word.length ? letterCode(word, at) : BOUNDARY;
@@ -33,9 +33,7 @@ export function buildCharModel(lexicon: Lexicon): CharModel {
   return {
     log(a, b, next) {
       const context = a * SIZE + b;
-      return Math.log10(
-        (counts[context * SIZE + next]! + SMOOTHING) / (totals[context]! + SMOOTHING * SIZE),
-      );
+      return Math.log10((counts[context * SIZE + next]! + SMOOTHING) / (totals[context]! + SMOOTHING * SIZE));
     },
   };
 }
