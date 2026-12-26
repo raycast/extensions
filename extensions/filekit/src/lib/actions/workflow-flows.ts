@@ -1,4 +1,5 @@
 import { Clipboard, environment, showToast, Toast, trash } from "@raycast/api";
+import { readClipboardFile } from "../clipboard/content";
 import { capabilities } from "./convert-flows";
 import { conflictHandlers, journalFor } from "../create-flow";
 import { createRuleStore, PRESET_RULES } from "../organize/rules";
@@ -7,6 +8,7 @@ import type { Preferences } from "../prefs";
 import { raycastStorage } from "../storage/kv";
 import { describeStep, runWorkflow, type StepRecord, type WorkflowResult } from "../workflows/engine";
 import { createRunStore, newRunId, type WorkflowRun } from "../workflows/history";
+import { createSyncOriginStore, withOrigin } from "../workflows/sync-origins";
 import type { Workflow } from "../workflows/types";
 import { reviewFolder } from "./organize-flows";
 import { join } from "node:path";
@@ -36,6 +38,7 @@ export async function executeWorkflow(
         primaryAction: { title: "Cancel", onAction: () => controller.abort() },
       });
   const journal = journalFor(prefs);
+  const origins = createSyncOriginStore(raycastStorage);
   const operationIds: string[] = [];
   const startedAt = Date.now();
   const result = await runWorkflow(paths, workflow, {
@@ -48,6 +51,12 @@ export async function executeWorkflow(
     reviewDir: () => reviewFolder(),
     trash: (p) => trash(p),
     copyText: (t) => Clipboard.copy(t),
+    // Background and AI runs never save the clipboard: nobody chose what's on it for that.
+    readClipboard: options.quiet ? undefined : readClipboardFile,
+    origins: {
+      read: () => origins.read(),
+      remember: (dest, source) => origins.update((o) => withOrigin(o, dest, source)),
+    },
     inputs,
     onStep: (i, step) => {
       if (toast) toast.message = `Step ${i + 1} of ${workflow.steps.length}: ${describeStep(step)}`;

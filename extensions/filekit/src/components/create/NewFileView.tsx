@@ -1,20 +1,25 @@
 import { Action, ActionPanel, Color, Icon, List, open } from "@raycast/api";
 import { useMemo, useState } from "react";
-import { CreateForm } from "./components/CreateForm";
-import { templateIcon } from "./components/icons";
-import { useTargetFolder } from "./hooks/useTargetFolder";
-import { useTypeUsage } from "./hooks/useTypeUsage";
-import { useUserTemplates } from "./hooks/useUserTemplates";
-import { performCreate } from "./lib/create-flow";
-import { describeError, isFileKitError } from "./lib/errors";
-import { showFailure } from "./lib/feedback";
-import { AUTOMATION_SETTINGS_URL, assertWritableFolder, describeTarget, type TargetFolder } from "./lib/finder/context";
-import { getPrefs } from "./lib/prefs";
-import { starterContent } from "./lib/templates/content";
-import { allTemplates, defaultNameFor, templateHint } from "./lib/templates/registry";
-import { CATEGORY_ORDER, type FileTemplate } from "./lib/templates/types";
+import { CreateForm } from "../CreateForm";
+import { templateIcon } from "../icons";
+import { useTargetFolder } from "../../hooks/useTargetFolder";
+import { useTypeUsage } from "../../hooks/useTypeUsage";
+import { useUserTemplates } from "../../hooks/useUserTemplates";
+import { performCreate } from "../../lib/create-flow";
+import { describeError, isFileKitError } from "../../lib/errors";
+import { showFailure } from "../../lib/feedback";
+import {
+  AUTOMATION_SETTINGS_URL,
+  assertWritableFolder,
+  describeTarget,
+  type TargetFolder,
+} from "../../lib/finder/context";
+import { getPrefs } from "../../lib/prefs";
+import { starterContent } from "../../lib/templates/content";
+import { allTemplates, defaultNameFor, templateHint } from "../../lib/templates/registry";
+import { CATEGORY_ORDER, type FileTemplate } from "../../lib/templates/types";
 
-export default function Command() {
+export function NewFileView() {
   const prefs = useMemo(getPrefs, []);
   const user = useUserTemplates();
   const templates = useMemo(

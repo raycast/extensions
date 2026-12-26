@@ -2,7 +2,7 @@ import { Icon } from "@raycast/api";
 import type { FileAction } from "../file-action-types";
 import { ComparisonView, SyncSetupForm } from "./CompareSyncViews";
 
-/** Folder comparison and sync, for File Actions and Home. */
+/** Folder comparison and sync for the Finder selection. Only FileKit Home offers these. */
 export function syncFileActions(): FileAction[] {
   return [
     {

@@ -13,15 +13,12 @@ export const HOME_CATEGORIES: readonly HomeCategory[] = [
   "Settings",
 ];
 
-/** Every command's place in FileKit Home. A test checks that every command in package.json is listed. */
+/**
+ * Every command's place in FileKit Home (what only Home has is in components/home/home-tools.tsx). A test checks that every command in package.json is listed.
+ */
 export const COMMAND_CATEGORY: Record<string, HomeCategory> = {
-  "new-file": "Create",
-  "quick-new-file": "Create",
-  "new-from-clipboard": "Create",
-  "new-from-clipboard-as": "Create",
   "new-folder": "Create",
   "create-project": "Create",
-  "manage-templates": "Create",
   "file-actions": "Manage",
   "organize-toolkit": "Organize",
   "finder-toolkit": "Manage",
@@ -48,7 +45,6 @@ export const COMMAND_CATEGORY: Record<string, HomeCategory> = {
   "recognize-text": "Convert",
   "media-toolkit": "Convert",
   "security-privacy": "Manage",
-  "compare-sync": "Organize",
   "ask-filekit": "Automate",
   "run-automations": "Automate",
   "export-project-context": "Develop",

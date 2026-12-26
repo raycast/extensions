@@ -125,6 +125,50 @@ export function workflowPresets(): { description: string; workflow: Workflow }[]
         steps: [{ type: "createFile", name: "README.md", content: "# {{folder}}\n" }],
       }),
     },
+    {
+      description:
+        "Save what's on the clipboard (text, a screenshot, a link or a copied file) into the selected folder, or next to the selected files",
+      workflow: wf("Save Clipboard Here", {
+        removeIntermediates: false,
+        inputs: [{ key: "name", label: "File Name", defaultValue: "Clipboard" }],
+        steps: [{ type: "createFile", name: "{input.name} {date} {time}", from: "clipboard" }],
+      }),
+    },
+    {
+      description: "Start a dated notes file in the selected folder, or next to the selected files",
+      workflow: wf("Add Notes for Today", {
+        removeIntermediates: false,
+        inputs: [{ key: "topic", label: "Topic", defaultValue: "Notes" }],
+        steps: [
+          {
+            type: "createFile",
+            name: "{date} {input.topic}.md",
+            content: "# {input.topic}\n\n{{folder}}, {{date}}\n\n- ",
+          },
+        ],
+      }),
+    },
+    {
+      description:
+        "Make the copy on an external drive match the selected folders. Items you removed are set aside on the drive, not deleted",
+      workflow: wf("Mirror to a Drive", {
+        removeIntermediates: false,
+        inputs: [{ key: "drive", label: "Drive Name", defaultValue: "Backup" }],
+        steps: [{ type: "sync", destination: "/Volumes/{input.drive}/Mirror", mode: "mirror" }],
+      }),
+    },
+    {
+      description: "Write a TREE.md into each selected folder, sync the folders into ~/Backups, then zip the copies",
+      workflow: wf("Back Up and Zip Projects", {
+        removeIntermediates: false,
+        inputs: [{ key: "name", label: "Archive Name", defaultValue: "Projects" }],
+        steps: [
+          { type: "tree" },
+          { type: "sync", destination: "~/Backups", mode: "update" },
+          { type: "compress", name: "{input.name} {date}" },
+        ],
+      }),
+    },
   ];
 }
 

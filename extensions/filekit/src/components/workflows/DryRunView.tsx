@@ -5,9 +5,34 @@ import { capabilities } from "../../lib/actions/convert-flows";
 import { reviewFolder } from "../../lib/actions/organize-flows";
 import { allRules } from "../../lib/actions/workflow-flows";
 import type { Preferences } from "../../lib/prefs";
-import { dryRunWorkflow } from "../../lib/workflows/dryrun";
+import { type DryRunStep, dryRunWorkflow, type SyncPreviewItem } from "../../lib/workflows/dryrun";
+import { raycastStorage } from "../../lib/storage/kv";
+import { createSyncOriginStore } from "../../lib/workflows/sync-origins";
 import type { Workflow } from "../../lib/workflows/types";
 import { tildePath } from "../../lib/actions/paths";
+
+const CHANGE_LABEL: Record<SyncPreviewItem["kind"], string> = {
+  copy: "Copy",
+  replace: "Replace",
+  remove: "Remove",
+  "copy-both": "Keep both",
+  skip: "Leave alone",
+};
+const MAX_CHANGES = 100;
+
+/** A Sync step's changes, item by item, for each folder. */
+function changesMarkdown(changes: NonNullable<DryRunStep["changes"]>): string[] {
+  return changes.flatMap((c) => [
+    "",
+    `**${tildePath(c.folder)} → ${tildePath(c.dest)}**`,
+    "",
+    ...(c.items.length ? [] : ["Already in sync"]),
+    ...c.items
+      .slice(0, MAX_CHANGES)
+      .map((i) => `- ${CHANGE_LABEL[i.kind]} \`${i.rel}\`${i.reason ? ` (${i.reason})` : ""}`),
+    ...(c.items.length > MAX_CHANGES ? [`- …and ${c.items.length - MAX_CHANGES} more`] : []),
+  ]);
+}
 
 /** Shows what each step would do to the selected files. Nothing is changed. */
 export function DryRunView({
@@ -30,6 +55,7 @@ export function DryRunView({
         rules: await allRules(),
         inputs,
         reviewDir: reviewFolder(),
+        origins: await createSyncOriginStore(raycastStorage).read(),
       }),
     [],
     { onError: () => undefined },
@@ -59,6 +85,7 @@ export function DryRunView({
               markdown={[
                 `**${s.label}**`,
                 ...s.notes.map((n) => `> ${n}`),
+                ...changesMarkdown(s.changes ?? []),
                 "",
                 ...s.outputs.slice(0, 60).map((p) => `- ${basename(p)}  \n  <sub>${tildePath(p)}</sub>`),
                 ...(s.outputs.length > 60 ? [`- …and ${s.outputs.length - 60} more`] : []),

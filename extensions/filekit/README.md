@@ -18,18 +18,18 @@ Everything runs on your Mac. Core features need no extra installs; ffmpeg and Gh
 
 ## Workflows
 
-Open **Manage Workflows** and press ⌘N, or start from a template (⌘⇧T): Batch Rename, Rename Photos by Date Taken, Clean Downloads, Back Up Folders, Add README, Optimize Screenshots, Prepare Images for Web and more.
+Open **Manage Workflows** and press ⌘N, or start from a template (⌘⇧T): Batch Rename, Rename Photos by Date Taken, Clean Downloads, Back Up Folders, Mirror to a Drive, Back Up and Zip Projects, Save Clipboard Here, Add Notes for Today, Add README, Optimize Screenshots, Prepare Images for Web and more.
 
-| Step                     | What it does                                                                                                                    |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| Keep Only Matching Files | Filter by kind, name, size or age. A selected folder stands for the files in it.                                                |
-| Convert or Process       | Any conversion below, plus resize, optimize and remove metadata.                                                                |
-| Rename                   | Find and replace (or regex), templates with counters, dates, folder names and file metadata, case, prefix and suffix.           |
-| Organize with a Rule     | Move files into folders by a rule: filters plus a destination such as `{kind}` or `Screenshots/{yyyy-mm}`. Edit rules with ⌘⇧R. |
-| Sync Folders             | Sync each selected folder into a destination: Update, Add Only or Mirror. Replaced and removed items go to `.FileKit Versions`. |
-| Create File              | Write a file, such as a README, into each selected folder, with optional starter content.                                       |
-| Copy, Move, Zip          | Copy or move to a folder, or compress to one zip.                                                                               |
-| More                     | Format JSON, YAML and XML; write SHA256SUMS or TREE.md; copy the result paths; move to the Review folder or the Trash.          |
+| Step                     | What it does                                                                                                                                                                                                  |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Keep Only Matching Files | Filter by kind, name, size or age. A selected folder stands for the files in it.                                                                                                                              |
+| Convert or Process       | Any conversion below, plus resize, optimize and remove metadata.                                                                                                                                              |
+| Rename                   | Find and replace (or regex), templates with counters, dates, folder names and file metadata, case, prefix and suffix.                                                                                         |
+| Organize with a Rule     | Move files into folders by a rule: filters plus a destination such as `{kind}` or `Screenshots/{yyyy-mm}`. Edit rules with ⌘⇧R.                                                                               |
+| Sync Folders             | Sync each selected folder into a destination: Update, Add Only or Mirror. The dry run lists every change, folders that share a name are kept apart, and replaced and removed items go to `.FileKit Versions`. |
+| Create File              | Write a file into each selected folder, or next to the selected files: your own text, a copy of a file template, or what's on the clipboard.                                                                  |
+| Copy, Move, Zip          | Copy or move to a folder, or compress to one zip.                                                                                                                                                             |
+| More                     | Format JSON, YAML and XML; write SHA256SUMS or TREE.md; copy the result paths; move to the Review folder or the Trash.                                                                                        |
 
 Any step can apply to only some files, and can stop, skip or retry when it fails. Workflows can ask for inputs when they run (`{input.client}`) and use `{date}`, `{year}` and `{month}` in names and folders. A dry run shows what each step would do before anything changes.
 
@@ -37,11 +37,11 @@ Any step can apply to only some files, and can stop, skip or retry when it fails
 
 Open **FileKit** in Raycast. It's the home for everything below: search any command, workflow or action, see what fits the files you've selected in Finder, pin your favorites, and undo recent work. The first time, it walks you through Finder access and choosing your apps.
 
-To keep Raycast's search tidy, related commands are grouped into toolkits, the way PDF Toolkit groups everything for PDFs. Only these are on at first: FileKit (Home), New File, Quick New File, New Folder, Undo Last FileKit Operation, File Actions, Organize Toolkit, Finder Toolkit, Developer Toolkit, Workflows & Automation, Copy Path, Convert Files, PDF Toolkit, Media Toolkit, Security & Privacy, Search Files. **Organize Toolkit** has duplicates, cleanup, Compare & Sync and archives; **Finder Toolkit** has Go to Folder, Quick Look, File Info, tags, dates, Copy to/Move to and the clipboard tools; **Developer Toolkit** has the project and data tools; **Workflows & Automation** has workflows, Ask FileKit, templates, history and settings. Everything is also in Home and File Actions.
+To keep Raycast's search tidy, related commands are grouped into toolkits, the way PDF Toolkit groups everything for PDFs. Only these are on at first: FileKit (Home), New Folder, Undo Last FileKit Operation, File Actions, Organize Toolkit, Finder Toolkit, Developer Toolkit, Workflows & Automation, Copy Path, Convert Files, PDF Toolkit, Media Toolkit, Security & Privacy, Search Files. **Organize Toolkit** has duplicates, cleanup and archives; **Finder Toolkit** has Go to Folder, Quick Look, File Info, tags, dates, Copy to/Move to and the clipboard tools; **Developer Toolkit** has the project and data tools; **Workflows & Automation** has workflows, Ask FileKit, history and settings. Everything is also in Home.
 
 ### Turn on more commands
 
-Any of the 66 commands can have its own entry in root search and its own hotkey: open Raycast Settings → Extensions → FileKit and tick the commands you want. The [full command list](https://github.com/nadrmandlawe/raycast-filekit/blob/main/docs/commands.md) describes each one.
+Any of the 60 commands can have its own entry in root search and its own hotkey: open Raycast Settings → Extensions → FileKit and tick the commands you want. The [full command list](https://github.com/nadrmandlawe/raycast-filekit/blob/main/docs/commands.md) describes each one.
 
 ## Commands
 
@@ -53,15 +53,23 @@ Give any command a hotkey in Raycast for one-keystroke use.
 
 ### Create
 
-| Command                     | What it does                                                                                                      |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| New File                    | Pick a type. ↵ creates it right away, ⌘↵ opens options (name, content, folder). ⌘F favorite, ⌘⇧D default type.    |
-| Quick New File              | Type `notes.md`, `Dockerfile` or `.env` and it's created instantly.                                               |
-| New File from Clipboard     | Saves the clipboard, detecting its type: copied file, screenshot, HTML, JSON, link, Markdown or text.             |
-| New File from Clipboard as… | The same, but you choose the type, with a preview.                                                                |
-| New Folder                  | Creates `untitled folder`, or the name you type.                                                                  |
-| Create Project              | Start a project from a built-in template (Node + TypeScript, Python, website, Go, shell tool, notes) or your own. |
-| Manage File Templates       | Your own file types and starter content, shown in New File and Quick New File.                                    |
+| Command        | What it does                                                                                                      |
+| -------------- | ----------------------------------------------------------------------------------------------------------------- |
+| New Folder     | Creates `untitled folder`, or the name you type.                                                                  |
+| Create Project | Start a project from a built-in template (Node + TypeScript, Python, website, Go, shell tool, notes) or your own. |
+
+### Only in FileKit Home
+
+For a one-off file or comparison without making a workflow. These open from **FileKit** (Home) and have no entry of their own in Raycast.
+
+| In Home                     | What it does                                                                                                                                               |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| New File                    | Pick a type. ↵ creates it right away, ⌘↵ opens options (name, content, folder). ⌘F favorite, ⌘⇧D default type.                                             |
+| Quick New File              | Type `notes.md`, `Dockerfile` or `.env` and it's created instantly.                                                                                        |
+| New File from Clipboard     | Saves the clipboard, detecting its type: copied file, screenshot, HTML, JSON, link, Markdown or text.                                                      |
+| New File from Clipboard as… | The same, but you choose the type, with a preview.                                                                                                         |
+| Manage File Templates       | Your own file types and starter content, shown in New File and Quick New File.                                                                             |
+| Compare & Sync              | Compare two folders and sync them, with a preview (see below). With one or two folders selected, Home also offers Sync This Folder To… or Compare Folders. |
 
 ### Act on the Finder selection
 
@@ -103,12 +111,14 @@ Workflow Rename steps can use the file's own metadata: `{taken}` (date taken), `
 
 ### Compare and sync folders
 
-**Compare & Sync** compares two folders (select two in Finder to start with them) and shows what's identical, new, changed, newer on the other side, or only in the destination. Compare by size and date, or by contents.
+**Compare & Sync**, in FileKit Home, compares two folders (select two in Finder to start with them) and shows what's identical, new, changed, newer on the other side, or only in the destination. Compare by size and date, or by contents.
 
 - **Update** copies new and changed files; **Add only** never changes anything; **Mirror** also removes what isn't in the source; **Two-way** keeps both folders in step and flags files edited on both sides.
 - Nothing is overwritten or deleted: replaced and removed items move into `.FileKit Versions` inside that folder, and Undo reverses a whole sync. Copies keep their dates, so running a sync again after an interruption only does what's left.
 - Ignore patterns work like `.gitignore`. Exclude single items, or compare two text files side by side, from the preview.
 - Save **profiles** for backups and run them again, **Verify by Contents**, or **Restore from Destination**. External drives and servers work once they're connected; dates are compared with a 2-second tolerance so FAT and SMB volumes don't show false changes.
+
+To sync folders on a schedule, or together with other steps, use a workflow with a Sync step. It stops with an error, before changing anything, if the destination already holds the copy of a different folder with the same name.
 
 ### Developer projects
 
@@ -120,7 +130,7 @@ Workflow Rename steps can use the file's own metadata: `{taken}` (date taken), `
 
 ### Automation and integrations
 
-- **Automate a workflow** (Manage Workflows → Automate…): run it on new files in a folder, or on a schedule. The first time, turn on **Run FileKit Automations** in Raycast Settings → Extensions → FileKit (FileKit tells you when); it stays off until then, so nothing runs in the background before you need it. Raycast then runs it every 10 minutes, so new files are handled within about 10 minutes. This is polling, not a live folder watcher. Files still downloading wait for the next check, workflows with a Trash step only run automatically if you approve that, and every run is in Workflow History with Roll Back.
+- **Automate a workflow** (Manage Workflows → Automate…): run it on new files in a folder, or on a schedule. The first time, turn on **Run FileKit Automations** in Raycast Settings → Extensions → FileKit (FileKit tells you when); it stays off until then, so nothing runs in the background before you need it. Raycast then runs it every 10 minutes, so new files are handled within about 10 minutes. This is polling, not a live folder watcher. Files still downloading wait for the next check. Workflows with a Sync step also get the folder's subfolders, and a watched subfolder is synced after something in it changes. Workflows that save the clipboard only run by hand, workflows with a Trash step only run automatically if you approve that, and every run is in Workflow History with Roll Back.
 - **Deep links and Quicklinks** can carry input values and files: `context={"workflowId": "…", "inputs": {…}, "paths": ["/…"]}`. **Copy Deeplink with Inputs** builds one for you; use it in Shortcuts with "Open URLs".
 - **Export as Script** saves a `.command` file that runs the workflow on the files you pass it, or on the Finder selection. Double-click it, or call it from Terminal, cron, Hazel or Shortcuts' "Run Shell Script".
 - **Raycast AI**: ask "@filekit what's taking space in Downloads?" or "@filekit which PDFs here are older than a year?". FileKit's tools inspect, search, compare and preview without changing anything; running a saved workflow always asks first.

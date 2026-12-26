@@ -2,18 +2,18 @@ import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { basename } from "node:path";
 import { useMemo } from "react";
-import { templateIcon } from "./components/icons";
-import { useUserTemplates } from "./hooks/useUserTemplates";
-import { type Detection, detectClipboard, KIND_LABELS, suggestBaseName } from "./lib/clipboard/detect";
-import { readClipboard } from "./lib/clipboard/read";
-import { saveClipboard } from "./lib/clipboard/save";
-import { describeError } from "./lib/errors";
-import { showFailure } from "./lib/feedback";
-import { describeTarget } from "./lib/finder/context";
-import { getTargetFolder } from "./lib/finder/target";
-import { getPrefs } from "./lib/prefs";
-import { allTemplates, templateHint } from "./lib/templates/registry";
-import type { FileTemplate } from "./lib/templates/types";
+import { templateIcon } from "../icons";
+import { useUserTemplates } from "../../hooks/useUserTemplates";
+import { type Detection, detectClipboard, KIND_LABELS, suggestBaseName } from "../../lib/clipboard/detect";
+import { readClipboard } from "../../lib/clipboard/read";
+import { saveClipboard } from "../../lib/clipboard/save";
+import { describeError } from "../../lib/errors";
+import { showFailure } from "../../lib/feedback";
+import { describeTarget } from "../../lib/finder/context";
+import { getTargetFolder } from "../../lib/finder/target";
+import { getPrefs } from "../../lib/prefs";
+import { allTemplates, templateHint } from "../../lib/templates/registry";
+import type { FileTemplate } from "../../lib/templates/types";
 
 const PREVIEW_CHARS = 4000;
 
@@ -44,7 +44,7 @@ async function load(defaultFolder: string) {
   return { target, snapshot, detection: detectClipboard(snapshot) };
 }
 
-export default function Command() {
+export function ClipboardAsView() {
   const prefs = useMemo(getPrefs, []);
   const user = useUserTemplates();
   const templates = useMemo(

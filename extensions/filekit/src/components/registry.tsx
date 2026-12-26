@@ -11,7 +11,6 @@ import { pdfFileActions } from "./pdf/pdf-actions";
 import { mediaFileActions } from "./media/media-actions";
 import { searchFileActions } from "./search/search-actions";
 import { securityFileActions } from "./security/security-actions";
-import { syncFileActions } from "./sync/sync-actions";
 import { intelligenceFileActions } from "./intelligence/intelligence-actions";
 import { advancedDevActions } from "./dev/advanced-actions";
 import type { FileAction, SelectionInfo } from "./file-action-types";
@@ -252,7 +251,6 @@ export const ACTION_PROVIDERS: ActionProvider[] = [
   { id: "media", actions: mediaFileActions },
   { id: "search", actions: searchFileActions },
   { id: "security", actions: securityFileActions },
-  { id: "sync", actions: syncFileActions },
   { id: "intelligence", actions: intelligenceFileActions },
   { id: "developer", actions: advancedDevActions },
 ];

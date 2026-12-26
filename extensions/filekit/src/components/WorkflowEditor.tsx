@@ -1,16 +1,28 @@
-import { Action, ActionPanel, Color, Form, Icon, Keyboard, List, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Color, Form, Icon, Keyboard, List, showToast, Toast, useNavigation } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { allRules } from "../lib/actions/workflow-flows";
 import type { PathFormat } from "../lib/actions/paths";
 import { DEFAULT_RULES, type CaseMode } from "../lib/rename/plan";
+import { useUserTemplates } from "../hooks/useUserTemplates";
+import { getPrefs } from "../lib/prefs";
 import { raycastStorage } from "../lib/storage/kv";
+import { allTemplates, defaultNameFor } from "../lib/templates/registry";
+import { CATEGORY_ORDER } from "../lib/templates/types";
+import { templateIcon } from "./icons";
 import { WORKFLOW_CONVERSIONS } from "../lib/workflows/catalog";
 import { checkWorkflow } from "../lib/workflows/check";
-import { createWorkflowStore, describeStep, isValidCreateName, SYNC_MODE_LABELS } from "../lib/workflows/engine";
+import {
+  createWorkflowStore,
+  describeStep,
+  isValidCreateName,
+  SYNC_MODE_LABELS,
+  validateStep,
+} from "../lib/workflows/engine";
 import type { SyncMode } from "../lib/sync/plan";
 import {
   type ErrorPolicy,
+  MAX_CREATE_CONTENT,
   MAX_STEPS,
   type StepType,
   type Workflow,
@@ -65,6 +77,7 @@ type StepValues = FilterValues & {
   syncMode: string;
   fileName: string;
   fileContent: string;
+  fileFrom: string;
   archiveName: string;
   ruleId: string;
   format: string;
@@ -82,6 +95,24 @@ export function StepForm({
   const { pop } = useNavigation();
   const [type, setType] = useState<StepType>(initial?.type ?? "convert");
   const [conversion, setConversion] = useState(initial?.type === "convert" ? initial.conversionId : "image:resize");
+  const [fileFrom, setFileFrom] = useState(
+    initial?.type === "createFile" && initial.from === "clipboard" ? "clipboard" : "text",
+  );
+  const [fileName, setFileName] = useState(initial?.type === "createFile" ? initial.name : "");
+  const [fileContent, setFileContent] = useState(initial?.type === "createFile" ? (initial.content ?? "") : "");
+  const prefs = useMemo(getPrefs, []);
+  const user = useUserTemplates();
+  const templates = useMemo(
+    () => allTemplates(prefs.customExtensions, user.templates),
+    [prefs.customExtensions, user.templates],
+  );
+  /** Copies a file template into the step, so the workflow doesn't depend on the template staying around. */
+  const applyTemplate = (id: string) => {
+    const t = templates.find((x) => x.id === id);
+    if (!t) return;
+    setFileName(defaultNameFor(t, prefs.defaultFileName));
+    setFileContent(t.content);
+  };
   const [conditional, setConditional] = useState(Boolean(initial?.when));
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const rules = usePromise(allRules, [], { onError: () => undefined });
@@ -155,7 +186,15 @@ export function StepForm({
       case "createFile": {
         const fileName = (v.fileName ?? "").trim();
         if (!isValidCreateName(fileName)) next.fileName = "A file name, like README.md";
-        step = { ...common, type: "createFile", name: fileName, ...(v.fileContent ? { content: v.fileContent } : {}) };
+        const content = fileFrom === "clipboard" ? "" : (v.fileContent ?? "");
+        if (content.length > MAX_CREATE_CONTENT)
+          next.fileContent = `At most ${MAX_CREATE_CONTENT.toLocaleString()} characters; this has ${content.length.toLocaleString()}`;
+        step = {
+          ...common,
+          type: "createFile",
+          name: fileName,
+          ...(fileFrom === "clipboard" ? { from: "clipboard" as const } : content ? { content } : {}),
+        };
         break;
       }
       case "compress":
@@ -173,6 +212,15 @@ export function StepForm({
     }
     setErrors(next);
     if (Object.values(next).some(Boolean) || !step) return;
+    if (!validateStep(step)) {
+      // A step that doesn't pass here would take the whole workflow with it the next time it's loaded.
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "This step can't be saved",
+        message: "One of its values is too long or isn't valid",
+      });
+      return;
+    }
     await onSubmit(step);
     pop();
   }
@@ -261,7 +309,7 @@ export function StepForm({
             placeholder="/Volumes/Backup"
             defaultValue={initial?.type === "sync" ? initial.destination : ""}
             error={errors.destination}
-            info="Each selected folder is synced into a folder with the same name here. Can use {date} and {input.key}."
+            info="Each selected folder is synced into a folder with the same name here; folders that share a name get their parent's name in front. Can use {date} and {input.key}."
           />
           <Form.Dropdown id="syncMode" title="Mode" defaultValue={initial?.type === "sync" ? initial.mode : "update"}>
             {(Object.keys(SYNC_MODE_LABELS) as SyncMode[]).map((m) => (
@@ -277,18 +325,49 @@ export function StepForm({
             id="fileName"
             title="File Name"
             placeholder="README.md"
-            defaultValue={initial?.type === "createFile" ? initial.name : ""}
+            value={fileName}
+            onChange={setFileName}
             error={errors.fileName}
-            info="Created in each selected folder, or next to the selected files. Can use {date} and {input.key}."
+            info="Created in each selected folder, or in every folder that holds selected files. Can use {date} and {input.key}."
           />
-          <Form.TextArea
-            id="fileContent"
-            title="Content"
-            enableMarkdown={false}
-            placeholder="# {{folder}}"
-            defaultValue={initial?.type === "createFile" ? (initial.content ?? "") : ""}
-            info="Optional. Can use {{name}}, {{folder}}, {{date}}, {{year}} and {input.key}."
-          />
+          <Form.Dropdown id="fileFrom" title="Content From" value={fileFrom} onChange={setFileFrom}>
+            <Form.Dropdown.Item value="text" title="Text Below" />
+            <Form.Dropdown.Item value="clipboard" title="Clipboard" />
+          </Form.Dropdown>
+          {fileFrom === "clipboard" ? (
+            <Form.Description text="Saves what's on the clipboard when the workflow runs: text, a screenshot, a link or a copied file. Without an extension in the name, the right one is added. Only works when you run the workflow yourself." />
+          ) : (
+            <>
+              <Form.Dropdown
+                id="fileTemplate"
+                title="Fill from Template"
+                defaultValue=""
+                onChange={applyTemplate}
+                info="Replaces the name and content below with a copy of a file template. Make your own with Manage File Templates in FileKit Home."
+              >
+                <Form.Dropdown.Item value="" title="None" />
+                {CATEGORY_ORDER.map((c) => (
+                  <Form.Dropdown.Section key={c} title={c}>
+                    {templates
+                      .filter((t) => t.category === c)
+                      .map((t) => (
+                        <Form.Dropdown.Item key={t.id} value={t.id} title={t.label} icon={templateIcon(t)} />
+                      ))}
+                  </Form.Dropdown.Section>
+                ))}
+              </Form.Dropdown>
+              <Form.TextArea
+                id="fileContent"
+                title="Content"
+                enableMarkdown={false}
+                placeholder="# {{folder}}"
+                value={fileContent}
+                onChange={setFileContent}
+                error={errors.fileContent}
+                info="Optional. Can use {{name}}, {{folder}}, {{date}}, {{year}} and {input.key}."
+              />
+            </>
+          )}
         </>
       )}
       {type === "compress" && (

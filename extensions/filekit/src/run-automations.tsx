@@ -13,6 +13,9 @@ import {
   noteBackgroundRun,
   seenAfterRun,
   snapshotFolder,
+  syncDestinations,
+  takesSubfolders,
+  touchedByRun,
 } from "./lib/workflows/automation";
 import { createWorkflowStore } from "./lib/workflows/engine";
 import { defaultInputValues } from "./lib/workflows/variables";
@@ -41,7 +44,10 @@ export default async function Command() {
       continue;
     }
     try {
-      const snapshot = await snapshotFolder(a.folder);
+      const inputs = defaultInputValues(workflow.inputs);
+      const scope = { subfolders: takesSubfolders(workflow), exclude: syncDestinations(workflow, inputs) };
+      const kind = scope.subfolders ? "items" : "files";
+      const snapshot = await snapshotFolder(a.folder, scope);
       let names = Object.keys(snapshot).sort();
       if (a.kind === "watch") {
         const r = newFiles(snapshot, state[a.workflowId]?.seen, now);
@@ -52,23 +58,18 @@ export default async function Command() {
         const { run, result } = await executeWorkflow(
           names.map((n) => join(a.folder, n)),
           workflow,
-          defaultInputValues(workflow.inputs),
+          inputs,
           prefs,
           {
             quiet: true,
-            trigger: a.kind === "watch" ? `Automatic: ${names.length} new files` : "Automatic: scheduled",
+            trigger: a.kind === "watch" ? `Automatic: ${names.length} new ${kind}` : "Automatic: scheduled",
           },
         );
         if (a.kind === "watch" && s.seen) {
           // Remember the workflow's own outputs, or a resize next to its input would be "new" next time.
           // Use the time recorded when each change finished, not whatever the file has by now.
-          const touched = new Map<string, number>();
-          for (const record of result.records) {
-            for (const item of record.items) {
-              if (dirname(item.path) === a.folder) touched.set(basename(item.path), item.fingerprint.mtimeMs);
-            }
-          }
-          const after = await snapshotFolder(a.folder);
+          const after = await snapshotFolder(a.folder, scope);
+          const touched = touchedByRun(a.folder, result.records, after);
           // An output with no journal record (shouldn't happen) is remembered as it is now, so it can't loop.
           for (const p of result.paths) {
             const name = basename(p);
@@ -78,7 +79,7 @@ export default async function Command() {
           }
           s.seen = seenAfterRun(s.seen, touched, after);
         }
-        s.lastResult = `${run.status}: ${names.length} files`;
+        s.lastResult = `${run.status}: ${names.length} ${kind}`;
         ran += 1;
       } else if (a.kind === "schedule") s.lastResult = "Nothing to do";
       s.lastRun = a.kind === "schedule" || names.length > 0 ? now : s.lastRun;

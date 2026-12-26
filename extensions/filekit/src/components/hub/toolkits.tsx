@@ -6,7 +6,6 @@ import Checksum from "../../checksum";
 import ChecksumManifest from "../../checksum-manifest";
 import CleanUpStorage from "../../clean-up-storage";
 import CompareFiles from "../../compare-files";
-import CompareSync from "../../compare-sync";
 import CompressFiles from "../../compress-files";
 import CopyFileContents from "../../copy-file-contents";
 import CopyFilename from "../../copy-filename";
@@ -28,11 +27,8 @@ import GoToFolder from "../../go-to-folder";
 import ImportExportSettings from "../../import-export-settings";
 import ManageFavoriteFolders from "../../manage-favorite-folders";
 import ManageTags from "../../manage-tags";
-import ManageTemplates from "../../manage-templates";
 import ManageWorkflows from "../../manage-workflows";
 import MoveTo from "../../move-to";
-import NewFromClipboard from "../../new-from-clipboard";
-import NewFromClipboardAs from "../../new-from-clipboard-as";
 import OpenInEditor from "../../open-in-editor";
 import OpenInGitClient from "../../open-in-git-client";
 import OpenInTerminal from "../../open-in-terminal";
@@ -78,7 +74,6 @@ export const TOOLKITS: Toolkit[] = [
           view("analyze-folder", AnalyzeFolder),
         ],
       },
-      { title: "Sync", tools: [view("compare-sync", CompareSync)] },
       { title: "Archive", tools: [run("compress-files", CompressFiles), run("extract-archive", ExtractArchive)] },
     ],
   },
@@ -116,8 +111,6 @@ export const TOOLKITS: Toolkit[] = [
           run("copy-relative-path", CopyRelativePath),
           run("copy-filename", CopyFilename),
           run("copy-file-contents", CopyFileContents),
-          run("new-from-clipboard", NewFromClipboard),
-          view("new-from-clipboard-as", NewFromClipboardAs),
         ],
       },
     ],
@@ -165,7 +158,6 @@ export const TOOLKITS: Toolkit[] = [
           view("run-workflow", RunWorkflow),
           view("manage-workflows", ManageWorkflows),
           view("ask-filekit", AskFileKit),
-          view("manage-templates", ManageTemplates),
           run("run-automations", RunAutomations),
         ],
       },

@@ -1,8 +1,9 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, readdir, readFile, rm } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { formatPaths } from "../actions/paths";
+import type { ClipboardFile } from "../clipboard/content";
 import { compressItems } from "../archive/archive";
 import { conversionsFor, convertFile } from "../convert/registry";
 import type { Capabilities } from "../convert/types";
@@ -11,8 +12,8 @@ import { replaceContents } from "../dev/replace";
 import { dataFormatOf, formatJson, formatXml, formatYaml } from "../dev/structured";
 import { directoryTree } from "../dev/tree";
 import { FileKitError } from "../errors";
-import { type ConflictHandlers, createFile } from "../filesystem/create";
-import { extensionOf } from "../filesystem/names";
+import { type ConflictHandlers, copyIntoExclusive, createFile } from "../filesystem/create";
+import { extensionOf, hasRealExtension, nameKey } from "../filesystem/names";
 import { compareWithDisk, fingerprint, type Fingerprint } from "../filesystem/stat";
 import { copyInto, moveInto } from "../filesystem/transfer";
 import { compileFilter, type EntryLike, validateFilter } from "../filter/filter";
@@ -32,7 +33,15 @@ import { mapLimit } from "../scan/limit";
 import type { ScanEntry } from "../scan/walk";
 import { isRecord, type KeyValueStore, createVersionedStore, type VersionedSpec } from "../storage/versioned";
 import { conversionLabel, WORKFLOW_CONVERSIONS } from "./catalog";
-import { type ErrorPolicy, MAX_STEPS, type Workflow, type WorkflowInput, type WorkflowStep } from "./types";
+import {
+  type ErrorPolicy,
+  MAX_CREATE_CONTENT,
+  MAX_STEPS,
+  type Workflow,
+  type WorkflowInput,
+  type WorkflowStep,
+} from "./types";
+import { mixMessage, otherOrigin, type SyncOrigins } from "./sync-origins";
 import { expandVariables } from "./variables";
 
 const PATH_FORMATS = new Set(["path", "quoted", "name", "stem", "parent", "relative", "tilde"]);
@@ -80,7 +89,7 @@ export function describeStep(step: WorkflowStep): string {
     case "sync":
       return `Sync into ${basename(step.destination) || step.destination} (${SYNC_MODE_LABELS[step.mode]})${when}`;
     case "createFile":
-      return `Create “${step.name}”${when}`;
+      return `Create “${step.name}”${step.from === "clipboard" ? " from the clipboard" : ""}${when}`;
   }
 }
 
@@ -91,21 +100,47 @@ export const SYNC_MODE_LABELS: Record<SyncMode, string> = {
 };
 
 /** Whether `inner` is `outer` or inside it. */
-function isWithin(inner: string, outer: string): boolean {
+export function isWithin(inner: string, outer: string): boolean {
   const rel = relative(outer, inner);
   return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
 }
 
-/** Where a folder is synced to: a folder with the same name inside the step's destination. */
-export function syncTargetFor(folder: string, destination: string): string {
-  return join(destination, basename(folder));
+/**
+ * Where each folder is synced to: a folder with the same name inside the step's destination. Folders that
+ * share a name get their parents' names in front ("a - src", "b - src"), so they never mix. The names come
+ * from the paths and not the order, so the same selection always syncs into the same places.
+ */
+export function syncTargets(folders: readonly string[], destination: string): Map<string, string> {
+  const parts = new Map([...new Set(folders)].map((f) => [f, f.split("/").filter(Boolean)]));
+  const depth = new Map([...parts.keys()].map((f) => [f, 1]));
+  const nameOf = (f: string) => (parts.get(f) as string[]).slice(-(depth.get(f) as number)).join(" - ");
+  const clashes = () => {
+    const groups = new Map<string, string[]>();
+    for (const f of parts.keys()) {
+      const key = nameKey(nameOf(f));
+      groups.set(key, [...(groups.get(key) ?? []), f]);
+    }
+    return [...groups.values()].filter((g) => g.length > 1).flat();
+  };
+  for (;;) {
+    const growable = clashes().filter((f) => (depth.get(f) as number) < (parts.get(f) as string[]).length);
+    if (growable.length === 0) break;
+    for (const f of growable) depth.set(f, (depth.get(f) as number) + 1);
+  }
+  const stuck = new Set(clashes());
+  const tag = (f: string) => ` (${createHash("sha256").update(f).digest("hex").slice(0, 8)})`;
+  return new Map([...parts.keys()].map((f) => [f, join(destination, nameOf(f) + (stuck.has(f) ? tag(f) : ""))]));
 }
 
-/** The folders a Create File step writes into: the selected folders, or the folder holding the selected files. */
+/** The folders a Create File step writes into: the selected folders, or every folder that holds selected files. */
 export function createFileFolders(items: { path: string; isDir: boolean }[]): string[] {
   const folders = items.filter((i) => i.isDir).map((i) => i.path);
-  if (folders.length) return [...new Set(folders)];
-  return items.length ? [commonParent(items.map((i) => i.path))] : [];
+  return [...new Set(folders.length ? folders : items.map((i) => dirname(i.path)))];
+}
+
+/** The name for a file saved from the clipboard: the clipboard's own type is added unless the name has one. */
+export function clipboardFileName(name: string, extension: string): string {
+  return !extension || hasRealExtension(name) ? name : `${name}.${extension}`;
 }
 
 export function isValidCreateName(name: string): boolean {
@@ -131,6 +166,10 @@ export interface WorkflowContext {
   reviewDir?: () => string;
   trash?: (paths: string[]) => Promise<void>;
   copyText?: (text: string) => Promise<void>;
+  /** Reads the clipboard for Create File steps. Left out for runs nobody started by hand. */
+  readClipboard?: () => Promise<ClipboardFile>;
+  /** Remembers where each sync came from, so two folders' copies never mix across runs. */
+  origins?: { read: () => Promise<SyncOrigins>; remember: (dest: string, source: string) => Promise<unknown> };
   inputs?: Record<string, string>;
   now?: Date;
   /** Called after each step with its journal records, so they can be saved as the run goes. */
@@ -208,12 +247,15 @@ async function produced(path: string): Promise<OperationItem | undefined> {
   return print ? { path, fingerprint: print } : undefined;
 }
 
-function commonParent(paths: string[]): string {
+/** The deepest folder that holds all the paths; the first one's folder if they only share the disk. */
+export function commonParent(paths: string[]): string {
   const dirs = paths.map((p) => dirname(p));
-  return dirs.every((d) => d === dirs[0]) ? dirs[0] : dirname(dirs[0]);
+  let common = dirs[0];
+  while (common !== "/" && !dirs.every((d) => isWithin(d, common))) common = dirname(common);
+  return common === "/" ? dirs[0] : common;
 }
 
-function resolveDestination(text: string, inputs: Record<string, string>, now: Date): string {
+export function resolveDestination(text: string, inputs: Record<string, string>, now: Date): string {
   const expanded = expandHome(expandVariables(text.trim(), inputs, now));
   if (!isAbsolute(expanded)) throw new FileKitError("invalid-destination", `“${text}” isn't an absolute folder path`);
   return expanded;
@@ -547,13 +589,22 @@ async function execStep(
       const records: StepRecord[] = [];
       const outputs: string[] = [];
       const passed = targets.filter((t) => !folders.includes(t));
+      const syncInto = syncTargets(folders, destRoot);
+      const failed: string[] = [];
+      // Checked for every folder first, so nothing is changed when one of them can't go ahead.
+      const origins = (await ctx.origins?.read()) ?? {};
+      for (const [folder, dest] of syncInto) {
+        const other = await otherOrigin(origins, dest, folder);
+        if (other) throw new FileKitError("invalid-destination", mixMessage(dest, folder, other));
+      }
       try {
         for (const folder of folders) {
           if (ctx.signal?.aborted) throw new FileKitError("aborted", "Cancelled");
-          const dest = syncTargetFor(folder, destRoot);
+          const dest = syncInto.get(folder) as string;
           if (isWithin(dest, folder) || isWithin(folder, dest))
             throw new FileKitError("invalid-destination", `Can't sync ${basename(folder)} into itself`);
           const createdFolders = await ensureDestination(dest);
+          await ctx.origins?.remember(dest, folder);
           const { entries } = await compareFolders(folder, dest, { ignore: DEFAULT_IGNORE, signal: ctx.signal });
           const actions = planOneWay(entries, { mode: step.mode, conflicts: "skip" });
           const result = await executeSync(
@@ -575,8 +626,16 @@ async function execStep(
               (skipped ? `, ${skipped} left alone` : "") +
               (result.failed.length ? `, ${result.failed.length} failed` : ""),
           );
+          failed.push(...result.failed.map((f) => `${basename(folder)}/${f.rel} (${f.reason})`));
           outputs.push(dest);
         }
+        // Every folder gets its turn first; then the step fails, so its error policy applies.
+        if (failed.length)
+          throw new FileKitError(
+            "command-failed",
+            `${failed.length} item${failed.length === 1 ? "" : "s"} couldn't be synced: ${failed.slice(0, 3).join(", ")}` +
+              (failed.length > 3 ? ` and ${failed.length - 3} more` : ""),
+          );
       } catch (error) {
         throw withPartial(error, { records, made: [] });
       }
@@ -588,9 +647,31 @@ async function execStep(
       const infos = await Promise.all(targets.map(async (p) => ({ path: p, isDir: (await lstat(p)).isDirectory() })));
       const recs: OperationItem[] = [];
       try {
+        if (step.from === "clipboard") {
+          if (!ctx.readClipboard)
+            throw new FileKitError("not-supported", "The clipboard is only read when you run the workflow yourself");
+          const clip = await ctx.readClipboard();
+          const fileName = clipboardFileName(name, clip.extension);
+          for (const dir of createFileFolders(infos)) {
+            const keepBoth: ConflictHandlers = { ...ctx.handlers, policy: "keep-both" };
+            const result =
+              clip.kind === "copy"
+                ? await copyIntoExclusive(clip.source, clip.isDirectory, dir, fileName, keepBoth)
+                : await createFile({ dir, name: fileName, content: clip.content }, keepBoth);
+            if (result.status !== "created") continue;
+            const item = await produced(result.path);
+            if (item) recs.push(item);
+          }
+          return {
+            outputs: items,
+            records: recs.length ? [{ type: "create-file", label, items: recs }] : [],
+            notes: [`${recs.length} file${recs.length === 1 ? "" : "s"} created from the clipboard`],
+          };
+        }
         for (const dir of createFileFolders(infos)) {
           const content = step.content
-            ? renderTemplate(expandVariables(step.content, inputs, now), { fileName: name, folderPath: dir, now })
+            ? // {{date}} first: the workflow's own {date} would match inside it and leave the outer braces.
+              expandVariables(renderTemplate(step.content, { fileName: name, folderPath: dir, now }), inputs, now)
             : undefined;
           const result = await createFile({ dir, name, content }, { ...ctx.handlers, policy: "keep-both" });
           if (result.status !== "created") continue;
@@ -813,12 +894,17 @@ export function validateStep(value: unknown): WorkflowStep | undefined {
     case "createFile":
       return typeof value.name === "string" &&
         isValidCreateName(value.name) &&
-        (value.content === undefined || (typeof value.content === "string" && value.content.length <= 64 * 1024))
+        (value.content === undefined ||
+          (typeof value.content === "string" && value.content.length <= MAX_CREATE_CONTENT))
         ? {
             ...common,
             type: "createFile",
             name: value.name.trim(),
-            ...(typeof value.content === "string" && value.content ? { content: value.content } : {}),
+            ...(value.from === "clipboard"
+              ? { from: "clipboard" as const }
+              : typeof value.content === "string" && value.content
+                ? { content: value.content }
+                : {}),
           }
         : undefined;
     case "copyPaths":

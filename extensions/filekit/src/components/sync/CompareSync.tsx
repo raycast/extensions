@@ -2,9 +2,9 @@ import { usePromise } from "@raycast/utils";
 import { List } from "@raycast/api";
 import { lstat } from "node:fs/promises";
 import { useMemo } from "react";
-import { CompareSyncHome } from "./components/sync/CompareSyncViews";
-import { getSelection } from "./lib/finder/selection";
-import { getPrefs } from "./lib/prefs";
+import { CompareSyncHome } from "./CompareSyncViews";
+import { getSelection } from "../../lib/finder/selection";
+import { getPrefs } from "../../lib/prefs";
 
 /** Two selected folders become source and destination; one becomes the source. */
 async function selectedFolders(): Promise<string[]> {
@@ -14,7 +14,7 @@ async function selectedFolders(): Promise<string[]> {
   return folders;
 }
 
-export default function Command() {
+export function CompareSync() {
   const prefs = useMemo(getPrefs, []);
   const { data, isLoading } = usePromise(selectedFolders, [], { onError: () => undefined });
   if (isLoading) return <List isLoading />;

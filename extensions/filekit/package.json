@@ -37,56 +37,6 @@
       "icon": "extension-icon.png"
     },
     {
-      "name": "new-file",
-      "title": "New File",
-      "subtitle": "FileKit",
-      "description": "Pick a file type and create it in the focused Finder folder",
-      "mode": "view",
-      "icon": "new-file.png"
-    },
-    {
-      "name": "quick-new-file",
-      "title": "Quick New File",
-      "subtitle": "FileKit",
-      "description": "Type a filename such as notes.md and create it right away",
-      "mode": "no-view",
-      "arguments": [
-        {
-          "name": "name",
-          "placeholder": "notes.md",
-          "type": "text",
-          "required": false
-        }
-      ],
-      "icon": "quick-new-file.png"
-    },
-    {
-      "name": "new-from-clipboard",
-      "title": "New File from Clipboard",
-      "subtitle": "FileKit",
-      "description": "Save the clipboard as a file, detecting its type",
-      "mode": "no-view",
-      "arguments": [
-        {
-          "name": "name",
-          "placeholder": "Name (optional)",
-          "type": "text",
-          "required": false
-        }
-      ],
-      "icon": "new-from-clipboard.png",
-      "disabledByDefault": true
-    },
-    {
-      "name": "new-from-clipboard-as",
-      "title": "New File from Clipboard as…",
-      "subtitle": "FileKit",
-      "description": "Save the clipboard as a file, choosing its type",
-      "mode": "view",
-      "disabledByDefault": true,
-      "icon": "new-from-clipboard-as.png"
-    },
-    {
       "name": "new-folder",
       "title": "New Folder",
       "subtitle": "FileKit",
@@ -130,7 +80,7 @@
     {
       "name": "organize-toolkit",
       "title": "Organize Toolkit",
-      "description": "Find duplicates, clean up, sync and archive, in one place",
+      "description": "Find duplicates, clean up and archive, in one place",
       "mode": "view",
       "subtitle": "FileKit",
       "icon": "organize-toolkit.png"
@@ -154,7 +104,7 @@
     {
       "name": "automation-toolkit",
       "title": "Workflows & Automation",
-      "description": "Run and manage workflows, Ask FileKit, templates, history, backups and diagnostics",
+      "description": "Run and manage workflows, Ask FileKit, history, backups and diagnostics",
       "mode": "view",
       "subtitle": "FileKit",
       "icon": "automation-toolkit.png"
@@ -429,15 +379,6 @@
       ]
     },
     {
-      "name": "manage-templates",
-      "title": "Manage File Templates",
-      "description": "Create your own file types and starter content for New File",
-      "mode": "view",
-      "disabledByDefault": true,
-      "subtitle": "FileKit",
-      "icon": "manage-templates.png"
-    },
-    {
       "name": "create-project",
       "title": "Create Project",
       "description": "Start a new project folder from a built-in or saved project template",
@@ -491,23 +432,6 @@
       "disabledByDefault": true,
       "subtitle": "FileKit",
       "icon": "open-in-git-client.png"
-    },
-    {
-      "name": "compare-sync",
-      "title": "Compare & Sync",
-      "subtitle": "FileKit",
-      "description": "Compare two folders and sync them safely: update, mirror or two-way, with a preview, undo, saved backup profiles, verify and restore.",
-      "mode": "view",
-      "icon": "compare-sync.png",
-      "keywords": [
-        "sync",
-        "backup",
-        "mirror",
-        "compare",
-        "folders",
-        "diff"
-      ],
-      "disabledByDefault": true
     },
     {
       "name": "find-duplicates",
@@ -741,7 +665,7 @@
     {
       "name": "defaultType",
       "title": "Default File Type",
-      "description": "Used by Quick New File when the name has no extension. New File can change it with ⌘⇧D.",
+      "description": "Used by Quick New File in FileKit Home when the name has no extension. New File can change it with ⌘⇧D.",
       "type": "dropdown",
       "required": false,
       "default": "txt",

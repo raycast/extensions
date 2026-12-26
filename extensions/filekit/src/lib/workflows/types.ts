@@ -27,7 +27,8 @@ export type WorkflowStep = StepCommon &
     | { type: "review" }
     | { type: "trash" }
     | { type: "sync"; destination: string; mode: SyncMode }
-    | { type: "createFile"; name: string; content?: string }
+    /** `from: "clipboard"` saves what's on the clipboard instead of `content`. */
+    | { type: "createFile"; name: string; content?: string; from?: "clipboard" }
   );
 
 export type StepType = WorkflowStep["type"];
@@ -49,6 +50,8 @@ export interface Workflow {
 }
 
 export const MAX_STEPS = 20;
+/** Longest starter content a Create File step can hold, in characters. */
+export const MAX_CREATE_CONTENT = 64 * 1024;
 
 /** Steps that delete or move files away; running them needs an explicit approval. */
 export function isDestructive(step: WorkflowStep): boolean {

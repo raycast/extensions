@@ -38,7 +38,9 @@ import { createWorkflowStore, describeStep } from "../../lib/workflows/engine";
 import type { FileAction, SelectionInfo } from "../file-action-types";
 import { actionIcon, allFileActions, inspectSelection } from "../registry";
 import { SelectionGate } from "../SelectionGate";
+import { syncFileActions } from "../sync/sync-actions";
 import { RunWorkflowView } from "../workflows/RunWorkflowView";
+import { HOME_TOOLS } from "./home-tools";
 
 interface HomeItem {
   id: string;
@@ -61,7 +63,7 @@ FileKit works on what you're looking at in Finder: the front window's folder, or
 
 ## Where to start
 
-- **New File** (or **Quick New File** with a name like \`notes.md\`) creates a file in the Finder folder.
+- **New File** and **Quick New File**, here in Home, create a file in the Finder folder.
 - **File Actions** shows everything you can do with the selection: copy paths, rename, convert, compress, organize, tag and more.
 - **Workflows** chain steps like *rename → organize → sync* or *resize → remove metadata → zip → move*, show a preview first and can be rolled back. Start from a template in Manage Workflows.
 - **Find Duplicates** and **Analyze Folder** tidy up a folder, always with a preview first.
@@ -78,7 +80,7 @@ Pin what you use most here with ⌘⇧P, give commands hotkeys in Raycast Settin
 
 ## More commands
 
-To keep Raycast's search tidy, related commands are grouped into toolkits: Organize, Finder, Developer, Workflows & Automation, PDF, Media and Security & Privacy. Everything is also here in Home and in File Actions, and you can give any command its own entry in Raycast Settings → Extensions → FileKit.
+To keep Raycast's search tidy, related commands are grouped into toolkits: Organize, Finder, Developer, Workflows & Automation, PDF, Media and Security & Privacy. Everything is also here in Home, and you can give any command its own entry in Raycast Settings → Extensions → FileKit.
 `;
 
 const commands = manifest.commands.filter((c) => c.name !== "filekit-home");
@@ -153,8 +155,22 @@ export function HomeView({ prefs }: { prefs: Preferences }) {
         deeplink: createDeeplink({ command: c.name }),
       });
     }
+    for (const t of HOME_TOOLS) {
+      map.set(`cmd:${t.name}`, {
+        id: `cmd:${t.name}`,
+        title: t.title,
+        subtitle: t.description,
+        icon: { source: t.icon },
+        keywords: [t.name, t.category],
+        category: t.category,
+        view: t.view,
+        run: t.run,
+      });
+    }
     if (sel) {
-      for (const a of allFileActions().filter((x: FileAction) => !x.applies || x.applies(sel))) {
+      for (const a of [...allFileActions(), ...syncFileActions()].filter(
+        (x: FileAction) => !x.applies || x.applies(sel),
+      )) {
         if (a.element) continue;
         map.set(`action:${a.id}`, {
           id: `action:${a.id}`,

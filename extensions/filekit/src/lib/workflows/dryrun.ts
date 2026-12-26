@@ -5,9 +5,9 @@ import type { Capabilities } from "../convert/types";
 import { dataFormatOf } from "../dev/structured";
 import { candidateName, extensionOf } from "../filesystem/names";
 import { compileFilter } from "../filter/filter";
-import { createFileFolders, filesInside, skippedNote, syncTargetFor } from "./engine";
-import { compareFolders, DEFAULT_IGNORE } from "../sync/compare";
-import { planOneWay, summarizeActions } from "../sync/plan";
+import { createFileFolders, filesInside, skippedNote, syncTargets } from "./engine";
+import { compareFolders, DEFAULT_IGNORE, listTree } from "../sync/compare";
+import { planOneWay, summarizeActions, type SyncActionKind } from "../sync/plan";
 import { expandHome } from "../finder/context";
 import { renderDestination } from "../organize/plan";
 import type { OrganizeRule } from "../organize/types";
@@ -15,6 +15,7 @@ import { planRenames, usesMetadata } from "../rename/plan";
 import { readRenameMetadata } from "../media/rename-metadata";
 import { describeStep } from "./engine";
 import { isDestructive, type Workflow } from "./types";
+import { mixMessage, otherOrigin, type SyncOrigins } from "./sync-origins";
 import { expandVariables } from "./variables";
 
 interface VItem {
@@ -33,6 +34,14 @@ export interface DryRunStep {
   changed: number;
   notes: string[];
   destructive: boolean;
+  /** For Sync steps: what would happen to each item, per folder. */
+  changes?: { folder: string; dest: string; items: SyncPreviewItem[] }[];
+}
+
+export interface SyncPreviewItem {
+  kind: SyncActionKind;
+  rel: string;
+  reason?: string;
 }
 
 const name = (v: VItem) => basename(v.path);
@@ -46,6 +55,7 @@ export async function dryRunWorkflow(
     rules: readonly OrganizeRule[];
     inputs: Record<string, string>;
     reviewDir: string;
+    origins?: SyncOrigins;
     now?: Date;
   },
 ): Promise<DryRunStep[]> {
@@ -68,6 +78,7 @@ export async function dryRunWorkflow(
       pass = items.filter((i) => !targets.includes(i));
     }
     let out: VItem[] = targets;
+    const changes: NonNullable<DryRunStep["changes"]> = [];
     switch (step.type) {
       case "filter": {
         const m = compileFilter(step.filter);
@@ -216,21 +227,43 @@ export async function dryRunWorkflow(
         const files = targets.length - folders.length;
         if (files) notes.push(`${files} file(s) skipped: Sync works on folders`);
         out = targets.filter((t) => !t.isDir);
+        const syncInto = syncTargets(
+          folders.map((f) => f.path),
+          destRoot,
+        );
         for (const f of folders) {
-          const dest = syncTargetFor(f.path, destRoot);
+          const dest = syncInto.get(f.path) as string;
+          const other = await otherOrigin(ctx.origins ?? {}, dest, f.path);
+          if (other) notes.push(`⚠︎ This step would stop: ${mixMessage(dest, f.path, other)}`);
           const exists = await lstat(dest).then(
             () => true,
             () => false,
           );
           if (exists) {
             const { entries } = await compareFolders(f.path, dest, { ignore: DEFAULT_IGNORE });
-            const s = summarizeActions(planOneWay(entries, { mode: step.mode, conflicts: "skip" }));
+            const actions = planOneWay(entries, { mode: step.mode, conflicts: "skip" });
+            const s = summarizeActions(actions);
+            changes.push({
+              folder: f.path,
+              dest,
+              items: actions.map(({ kind, rel, reason }) => ({ kind, rel, ...(reason ? { reason } : {}) })),
+            });
             notes.push(
               `${name(f)}: ${s.copy} to copy, ${s.replace} to replace, ${s.remove} to remove` +
                 (s.skip ? `, ${s.skip} left alone` : ""),
             );
           } else {
             notes.push(`${name(f)}: everything is copied into a new folder`);
+            // An earlier step may only plan to make this folder, so it might not be there to list.
+            const listed = await listTree(f.path, { ignore: DEFAULT_IGNORE }).catch(() => undefined);
+            changes.push({
+              folder: f.path,
+              dest,
+              items: [...(listed?.items.keys() ?? [])]
+                .filter((rel) => !rel.includes("/"))
+                .sort()
+                .map((rel) => ({ kind: "copy", rel })),
+            });
           }
           out.push({ ...f, path: dest });
         }
@@ -241,9 +274,8 @@ export async function dryRunWorkflow(
       case "createFile": {
         const n = expandVariables(step.name, ctx.inputs, now).trim();
         const dirs = createFileFolders(targets);
-        notes.push(
-          dirs.length === 1 ? `Creates “${n}” in ${basename(dirs[0])}` : `Creates “${n}” in ${dirs.length} folders`,
-        );
+        const what = step.from === "clipboard" ? `Saves the clipboard as “${n}”` : `Creates “${n}”`;
+        notes.push(dirs.length === 1 ? `${what} in ${basename(dirs[0])}` : `${what} in ${dirs.length} folders`);
         out = targets;
         break;
       }
@@ -258,6 +290,7 @@ export async function dryRunWorkflow(
       changed: after.filter((p) => !before.includes(p)).length + (step.type === "trash" ? targets.length : 0),
       notes,
       destructive: isDestructive(step),
+      ...(changes.length ? { changes } : {}),
     });
   }
   return steps;

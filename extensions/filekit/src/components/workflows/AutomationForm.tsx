@@ -25,6 +25,7 @@ import {
   createAutomationStateStore,
   createAutomationStore,
   MIN_EVERY_MINUTES,
+  takesSubfolders,
 } from "../../lib/workflows/automation";
 import { linkWithContext, workflowScript } from "../../lib/workflows/links";
 import { isDestructive, type Workflow } from "../../lib/workflows/types";
@@ -43,6 +44,7 @@ export function AutomationForm({ workflow }: { workflow: Workflow }) {
   }));
   const [kind, setKind] = useState<Automation["kind"]>("watch");
   const destructive = workflow.steps.some(isDestructive);
+  const syncs = takesSubfolders(workflow);
   const missingInputs = workflow.inputs.filter((i) => !i.defaultValue);
   async function submit(v: {
     enabled: boolean;
@@ -128,6 +130,12 @@ export function AutomationForm({ workflow }: { workflow: Workflow }) {
           <Form.Dropdown.Item value="1440" title="Day" />
           <Form.Dropdown.Item value="10080" title="Week" />
         </Form.Dropdown>
+      )}
+      {syncs && (
+        <Form.Description
+          title="Folders"
+          text="This workflow syncs folders, so it gets the subfolders of the folder above, as well as its files. When watching, a subfolder is synced after something in it changes."
+        />
       )}
       {destructive && (
         <Form.Checkbox

@@ -1,13 +1,15 @@
 import { lstat, readdir } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { createVersionedStore, isRecord, type KeyValueStore, type VersionedSpec } from "../storage/versioned";
+import { listTree } from "../sync/compare";
+import { isWithin, resolveDestination, type StepRecord } from "./engine";
 import { isDestructive, type Workflow } from "./types";
 
 /**
  * Automations run a workflow on a folder from a background command that Raycast starts every few
  * minutes. That's polling, not a live folder watcher: a new file is picked up on the next check.
  *
- * - schedule: runs on the folder's files every N minutes
+ * - schedule: runs on the folder's files every N minutes (and its subfolders, for workflows that sync)
  * - watch: runs only on files that appeared (or changed) since the last check
  */
 export interface Automation {
@@ -84,6 +86,8 @@ export function blockedReason(a: Automation, workflow: Workflow | undefined): st
   if (!a.enabled) return "Paused";
   if (workflow.steps.length === 0) return "The workflow has no steps";
   if (workflow.inputs.some((i) => !i.defaultValue)) return "The workflow asks for inputs without defaults";
+  if (workflow.steps.some((s) => s.type === "createFile" && s.from === "clipboard"))
+    return "It saves the clipboard, which only works when you run it yourself";
   if (workflow.steps.some(isDestructive) && !a.approved)
     return "It moves files to the Trash and wasn't approved for automatic runs";
   return undefined;
@@ -98,8 +102,37 @@ export interface FolderSnapshot {
   [name: string]: number;
 }
 
-/** The folder's visible files and their modification times (top level only; folders are left alone). */
-export async function snapshotFolder(folder: string): Promise<FolderSnapshot> {
+/** Whether an automation hands the workflow the folder's subfolders too: only Sync works on folders. */
+export function takesSubfolders(workflow: Workflow): boolean {
+  return workflow.steps.some((s) => s.type === "sync");
+}
+
+/** Where a workflow's Sync steps write, so an automation never syncs a backup into itself. */
+export function syncDestinations(workflow: Workflow, inputs: Record<string, string>, now = new Date()): string[] {
+  return workflow.steps.flatMap((s) => (s.type === "sync" ? [resolveDestination(s.destination, inputs, now)] : []));
+}
+
+/**
+ * When anything in a folder last changed. A folder's own time only covers what's directly inside it, so an
+ * edit deeper down needs the newest time in the whole tree. Times in the future would hide later edits, so
+ * they don't count.
+ */
+async function newestIn(folder: string, own: number): Promise<number> {
+  const now = Date.now();
+  let newest = own;
+  const { items } = await listTree(folder);
+  for (const i of items.values()) if (i.mtimeMs > newest && i.mtimeMs <= now) newest = i.mtimeMs;
+  return newest;
+}
+
+/**
+ * The folder's visible files and their modification times (top level only). With `subfolders`, its visible
+ * subfolders too, except ones that hold, or are inside, a folder in `exclude`.
+ */
+export async function snapshotFolder(
+  folder: string,
+  options: { subfolders?: boolean; exclude?: readonly string[] } = {},
+): Promise<FolderSnapshot> {
   const out: FolderSnapshot = {};
   for (const name of await readdir(folder)) {
     if (PARTIAL.test(name)) continue;
@@ -107,8 +140,35 @@ export async function snapshotFolder(folder: string): Promise<FolderSnapshot> {
     // disagree with what was recorded and make a renamed link look new on every check.
     const s = await lstat(join(folder, name)).catch(() => undefined);
     if (s?.isFile()) out[name] = s.mtimeMs;
+    else if (s?.isDirectory() && options.subfolders) {
+      const path = join(folder, name);
+      if (options.exclude?.some((d) => isWithin(d, path) || isWithin(path, d))) continue;
+      out[name] = await newestIn(path, s.mtimeMs);
+    }
   }
   return out;
+}
+
+/**
+ * What a run changed in the folder, for `seenAfterRun`. Files keep the time recorded when their change
+ * finished. A change to or inside a subfolder counts as the subfolder's time after the run: otherwise a
+ * file the workflow wrote in there would start it again on every check.
+ */
+export function touchedByRun(
+  folder: string,
+  records: readonly StepRecord[],
+  after: FolderSnapshot,
+): Map<string, number> {
+  const touched = new Map<string, number>();
+  for (const item of records.flatMap((r) => r.items)) {
+    if (dirname(item.path) === folder && !item.fingerprint.isDirectory) {
+      touched.set(basename(item.path), item.fingerprint.mtimeMs);
+    } else if (item.path !== folder && isWithin(item.path, folder)) {
+      const top = relative(folder, item.path).split("/")[0];
+      if (after[top] !== undefined) touched.set(top, after[top]);
+    }
+  }
+  return touched;
 }
 
 /**

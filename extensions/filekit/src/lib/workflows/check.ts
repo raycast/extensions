@@ -36,6 +36,7 @@ export async function checkWorkflow(workflow: Workflow, rules: readonly Organize
   if (workflow.steps.length === 0) issues.push({ level: "error", message: "Add at least one step" });
   const keys = new Set(workflow.inputs.map((i) => i.key));
   let relocatedAway = false;
+  let synced = false;
   for (const [i, step] of workflow.steps.entries()) {
     const n = i + 1;
     for (const key of texts(step).flatMap(referencedInputs)) {
@@ -83,6 +84,9 @@ export async function checkWorkflow(workflow: Workflow, rules: readonly Organize
       });
     if (relocatedAway && step.type === "trash")
       issues.push({ step: i, level: "warning", message: `Step ${n} trashes files an earlier step already moved` });
+    if (synced && step.type === "trash")
+      issues.push({ step: i, level: "warning", message: `Step ${n} trashes the copies an earlier Sync step made` });
+    if (step.type === "sync") synced = true;
     if (step.type === "move" || step.type === "review" || step.type === "trash") relocatedAway = true;
     if (step.type === "filter" && i === workflow.steps.length - 1) {
       issues.push({

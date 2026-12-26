@@ -1,10 +1,10 @@
 import { Action, ActionPanel, Alert, confirmAlert, Icon, Keyboard, List } from "@raycast/api";
-import { TemplateForm } from "./components/TemplateForm";
-import { useUserTemplates } from "./hooks/useUserTemplates";
-import { BUILT_IN_TEMPLATES, templateHint } from "./lib/templates/registry";
-import { templateIcon } from "./components/icons";
+import { TemplateForm } from "../TemplateForm";
+import { useUserTemplates } from "../../hooks/useUserTemplates";
+import { BUILT_IN_TEMPLATES, templateHint } from "../../lib/templates/registry";
+import { templateIcon } from "../icons";
 
-export default function Command() {
+export function TemplatesView() {
   const { templates, isLoading, store, mutate } = useUserTemplates();
   const refresh = () => void mutate();
 
@@ -30,7 +30,7 @@ export default function Command() {
       <List.EmptyView
         icon={Icon.Document}
         title="No templates of your own yet"
-        description="They appear in New File and Quick New File next to the built-in types. Press ↵ to create one."
+        description="They appear in New File and Quick New File in FileKit Home, next to the built-in types. Press ↵ to create one."
         actions={<ActionPanel>{newAction}</ActionPanel>}
       />
       <List.Section title="Your Templates">
