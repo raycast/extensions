@@ -11,6 +11,11 @@
 - Install and uninstall extensions after confirming the exact extension ID.
 - Search Command Palette entries with the Raycast for VS Code companion extension.
 
+## [Recent Projects Widget] - {PR_MERGE_DATE}
+
+- Added a **Recent Projects** widget that lists your pinned projects, followed by your recent projects, for the build selected in the extension preferences.
+- Clicking a project opens it in the selected build. Local projects can also be revealed in Finder or Explorer, and their path can be copied.
+
 ## [Add Grok Build] - 2026-12-07
 
 - Add `Grok Build` as a build option (macOS). It shares Cursor's bundle ID and data folder, so both are handled.
