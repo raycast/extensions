@@ -1,4 +1,4 @@
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -192,15 +192,19 @@ function tryParseCredentialJSON(text: string): CredentialsParsed | null {
   }
 }
 
+/** Arguments go straight to `security`, never through a shell, so account names cannot be interpreted. */
+function runSecurity(args: string[]): string {
+  return execFileSync("security", args, {
+    encoding: "utf-8",
+    timeout: 5000,
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+}
+
 function readKeychainPassword(service: string, account?: string): string | null {
   try {
-    const accountArg = account ? ` -a ${JSON.stringify(account)}` : "";
-    const result = execSync(`security find-generic-password -s ${JSON.stringify(service)}${accountArg} -w`, {
-      encoding: "utf-8",
-      timeout: 5000,
-      stdio: ["pipe", "pipe", "pipe"],
-    });
-    return result.trim() || null;
+    const accountArgs = account ? ["-a", account] : [];
+    return runSecurity(["find-generic-password", "-s", service, ...accountArgs, "-w"]).trim() || null;
   } catch {
     return null;
   }
@@ -208,12 +212,7 @@ function readKeychainPassword(service: string, account?: string): string | null 
 
 function readKeychainAccount(service: string): string | null {
   try {
-    const result = execSync(`security find-generic-password -s ${JSON.stringify(service)} -g 2>&1`, {
-      encoding: "utf-8",
-      timeout: 5000,
-      stdio: ["pipe", "pipe", "pipe"],
-    });
-    const match = result.match(/"acct"<blob>="([^"\n]*)"/);
+    const match = runSecurity(["find-generic-password", "-s", service]).match(/"acct"<blob>="([^"\n]*)"/);
     return match ? match[1] : null;
   } catch {
     return null;
@@ -222,13 +221,7 @@ function readKeychainAccount(service: string): string | null {
 
 function writeKeychainPassword(service: string, account: string, value: string): void {
   try {
-    execSync(
-      `security add-generic-password -U -a ${JSON.stringify(account)} -s ${JSON.stringify(service)} -w ${JSON.stringify(value)}`,
-      {
-        timeout: 5000,
-        stdio: ["pipe", "pipe", "pipe"],
-      },
-    );
+    runSecurity(["add-generic-password", "-U", "-a", account, "-s", service, "-w", value]);
   } catch {
     // Best effort
   }
