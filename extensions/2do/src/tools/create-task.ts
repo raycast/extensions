@@ -1,4 +1,21 @@
-import { actionValueError, List, newTaskValues, repeatValueError, saveTask, Task, toDate, twoDo, ymd } from "../2do";
+import { Tool } from "@raycast/api";
+import {
+  ACTIONS,
+  actionValueError,
+  List,
+  newTaskValues,
+  recurrenceArgs,
+  repeatRule,
+  repeatValueError,
+  saveTask,
+  Tag,
+  tagNames,
+  Task,
+  toDate,
+  twoDo,
+  WEEKDAYS,
+  ymd,
+} from "../2do";
 import { taskSummary } from "../task-summary";
 
 type Input = {
@@ -39,8 +56,8 @@ type Input = {
     value: string;
   };
   /**
-   * Only set this when the user asks for a repeating task. It starts today if it has no start or due date,
-   * so for a repeat on certain days, also set `startDate` to the first matching day.
+   * Only set this when the user asks for a repeating task. With no start or due date, it starts on the
+   * first day that fits the repeat, from today on.
    */
   repeat?: {
     /** Use "custom" with `interval` and `unit` for rules like every 3 days. */
@@ -108,42 +125,104 @@ function repeatFields(r: Input["repeat"]) {
   };
 }
 
-async function inboxId() {
-  const { list } = await twoDo<{ list: List[] }>("list_lists");
-  const inbox = list.find((l) => !l.archived && l.title.toLowerCase() === "inbox");
-  if (!inbox) throw new Error("No list named Inbox. Pass the listId of a list from get-lists-and-tags.");
-  return inbox.list_id;
+// The first day from today on that fits the repeat. Without it, saveTask starts every undated repeat today,
+// even one for Mondays created on a Friday.
+function firstRepeatDay(r: NonNullable<Input["repeat"]>, now = new Date()) {
+  const fits = (d: Date) => {
+    const weekday = WEEKDAYS[(d.getDay() + 6) % 7];
+    if (r.frequency === "weekdays") return d.getDay() !== 0 && d.getDay() !== 6;
+    if (r.frequency === "weekly" && r.weekdays?.length) return r.weekdays.includes(weekday);
+    if (r.frequency === "monthly" && r.ordinal !== undefined) {
+      const daysInMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+      const nth = r.ordinal === -1 ? d.getDate() + 7 > daysInMonth : Math.ceil(d.getDate() / 7) === r.ordinal;
+      return weekday === r.weekday && nth;
+    }
+    return true;
+  };
+  // A year always has a match, even for a fifth weekday.
+  for (let i = 0; i < 366; i++) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+    if (fits(day)) return toDate(ymd(day));
+  }
+  return null;
 }
 
-/**
- * Create one task, project, or checklist in 2Do, or one item inside a project or checklist.
- */
-export default async function (input: Input) {
+// The list to add to: the given one, or Inbox.
+async function targetList(listId?: string) {
+  const { list } = await twoDo<{ list: List[] }>("list_lists");
+  const target = list.find((l) => (listId ? l.list_id === listId : !l.archived && l.title.toLowerCase() === "inbox"));
+  if (target) return target;
+  throw new Error(
+    `${listId ? "No list with that listId" : "No list named Inbox"}. Use a listId from get-lists-and-tags.`,
+  );
+}
+
+// Checks the input and reads the parent, if any. Runs before the confirmation too, so the user is
+// never asked about a task that can't be created.
+async function checkInput(input: Input) {
   const title = input.title?.trim();
   if (!title) throw new Error("A task needs a title.");
-  const start = parseDate("Start", input.startDate, input.startTime);
+  let start = parseDate("Start", input.startDate, input.startTime);
   const due = parseDate("Due", input.dueDate, input.dueTime);
   const repeat = repeatFields(input.repeat);
   const actionError = actionValueError(input.action?.type, input.action?.value);
   if (actionError) throw new Error(`Action value: ${actionError}.`);
 
+  let parent: Task | undefined;
   if (input.parentTaskId) {
     if (input.type && input.type !== "normal")
       throw new Error("A project or checklist can't go inside another one. Add it to a list instead.");
     // 2Do turns a normal task into a project when it's given an item, so that is refused here.
-    const { task: parent } = await twoDo<{ task: Task }>("get_task", { task_id: input.parentTaskId });
+    ({ task: parent } = await twoDo<{ task: Task }>("get_task", { task_id: input.parentTaskId }));
     if (parent.task_type === "normal") throw new Error(`"${parent.title}" isn't a project or checklist.`);
     if (parent.task_type === "checklist" && (start || due || input.repeat))
       throw new Error(
         "Checklist items can't have dates or repeat. Leave those out, or put the dates on the checklist.",
       );
   }
+  if (input.repeat && !start && !due) start = firstRepeatDay(input.repeat);
+  return { title, start, due, repeat, parent };
+}
 
+export const confirmation: Tool.Confirmation<Input> = async (input) => {
+  const { title, start, repeat, parent } = await checkInput(input);
+  const target = parent ?? (await targetList(input.listId));
+  const kind = parent ? "item" : input.type && input.type !== "normal" ? input.type : "task";
+  const newTags = tagNames(input.newTags?.join(","));
+  const known = input.tagIds?.length || newTags.length ? (await twoDo<{ tags: Tag[] }>("list_tags")).tags : [];
+  // Saving uses an existing tag for a new name that matches it, so it's shown as one here too.
+  const existing = (name: string) => known.find((t) => t.title.trim().toLowerCase() === name.toLowerCase())?.title;
+  const tags = new Set([
+    ...(input.tagIds ?? []).map((id) => known.find((t) => t.tag_id === id)?.title ?? "Unknown tag"),
+    ...newTags.map(existing).filter((t) => t !== undefined),
+  ]);
+  const rows: [string, string | undefined][] = [
+    ["Notes", input.notes],
+    ["Start", start ? [ymd(start), input.startTime].filter(Boolean).join(" ") : undefined],
+    ["Due", [input.dueDate, input.dueTime].filter(Boolean).join(" ")],
+    ["Repeats", input.repeat && repeatRule({ recurrence: recurrenceArgs(repeat) } as Task)],
+    ["Priority", input.priority],
+    ["Starred", input.starred ? "Yes" : undefined],
+    ["Tags", [...tags].join(", ")],
+    ["New Tags", newTags.filter((n) => !existing(n)).join(", ")],
+    [input.action ? ACTIONS[input.action.type].title : "Action", input.action?.value],
+  ];
+  return {
+    message: `Add the ${kind} "${title}" to ${parent ? `the ${parent.task_type}` : "the list"} "${target.title}"?`,
+    info: rows.filter(([, value]) => value).map(([name, value]) => ({ name, value })),
+  };
+};
+
+/**
+ * Create one task, project, or checklist in 2Do, or one item inside a project or checklist.
+ */
+export default async function (input: Input) {
+  const { title, start, due, repeat } = await checkInput(input);
   const created = await saveTask({
     ...newTaskValues(),
     title,
     notes: input.notes ?? "",
-    list_id: input.parentTaskId ? "" : input.listId || (await inboxId()),
+    list_id: input.parentTaskId ? "" : input.listId || (await targetList()).list_id,
     parent_id: input.parentTaskId ?? "",
     task_type: input.type ?? "normal",
     start,

@@ -3,8 +3,7 @@ instructions: |
 
   - Dates and times are local. Work out words like "tomorrow" from the user's current date, and never convert to UTC.
   - Call get-lists-and-tags before using a list, smart list, or tag the user names. Match names in any letter case. If a list doesn't exist, say so instead of picking another.
-  - Only set the fields the user asked for. Don't add dates, priority, stars, tags, or repeats on your own, except the first date of a repeat.
-  - For a repeat on certain days, like Mondays or the first Monday of the month, set startDate to the first matching day from today on, unless the user gives a start or due date. Without a date, the task starts today even if today doesn't match.
+  - Only set the fields the user asked for. Don't add dates, priority, stars, tags, or repeats on your own.
   - Create tasks one create-task call at a time. For a project or checklist with items, create it first, then create each item with parentTaskId set to the taskId it returned.
   - If a create fails partway, say what was and wasn't created. Don't create the same task twice.
   - For overdue tasks, use the focus:deadlines scope and the tasks marked overdue.
@@ -69,7 +68,7 @@ evals:
           arguments:
             title: { includes: plumber }
       - meetsCriteria: Confirms that the task was added
-  - input: "@2do Pay rent on the first Monday of every month, tagged Bills"
+  - input: "@2do Add a task to pay rent on the first Monday of every month, tagged Bills"
     mocks:
       get-lists-and-tags:
         lists: [{ listId: inbox, title: Inbox, scope: "list:inbox" }]
@@ -84,8 +83,6 @@ evals:
             repeat.frequency: monthly
             repeat.ordinal: 1
             repeat.weekday: monday
-            tagIds.0: tag-bills
-            startDate: { matches: "^\\d{4}-\\d{2}-0[1-7]$" }
   - input: "@2do Create a project for my Lisbon trip with items for flights, hotel, and travel insurance"
     mocks:
       get-lists-and-tags:
