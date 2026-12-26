@@ -6,7 +6,8 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 export type Link =
-  { type: "page"; url: string; name: string; modpack: boolean } | { type: "file"; url: string; name: string };
+  | { type: "page"; url: string; name: string; modpack: boolean; version?: string }
+  | { type: "file"; url: string; name: string };
 
 const CONTENT = /\.(jar|zip|mrpack)$/i;
 function decode(text: string) {
@@ -23,10 +24,14 @@ export function parseLink(text = ""): Link | undefined {
   if (protocol !== "https:") return undefined;
   const host = hostname.replace(/^www\./, "");
   const page =
-    (host === "modrinth.com" && pathname.match(/^\/(mod|plugin|resourcepack|shader|datapack|modpack)\/([^/]+)/)) ||
+    (host === "modrinth.com" &&
+      pathname.match(/^\/(mod|plugin|resourcepack|shader|datapack|modpack)\/([^/]+)(?:\/version\/([^/]+))?/)) ||
     (host === "curseforge.com" &&
       pathname.match(/^\/minecraft\/(mc-mods|texture-packs|shaders|data-packs|modpacks)\/([^/]+)/));
-  if (page) return { type: "page", url, name: page[2], modpack: page[1].startsWith("modpack") };
+  if (page) {
+    const [, kind, name, version] = page;
+    return { type: "page", url, name, modpack: kind.startsWith("modpack"), version: version && decode(version) };
+  }
   if (/(^|\.)github(usercontent)?\.com$/.test(host)) return undefined;
   if (CONTENT.test(pathname)) return { type: "file", url, name: basename(decode(pathname)) };
   return undefined;

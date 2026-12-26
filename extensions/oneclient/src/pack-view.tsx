@@ -13,7 +13,7 @@ import { addPackage, getContent } from "./packages";
 import { fetchPack, getPackMods, PackMod, readPack } from "./packs";
 import { withToast } from "./toast";
 
-export type PackSource = { path: string } | { project: string };
+export type PackSource = { path: string } | { project: string; version?: string };
 
 interface Props {
   source: PackSource;
@@ -22,7 +22,8 @@ interface Props {
 }
 
 async function getData(source: PackSource) {
-  const { path, version } = "path" in source ? { ...source, version: undefined } : await fetchPack(source.project);
+  const { path, version } =
+    "path" in source ? { ...source, version: undefined } : await fetchPack(source.project, source.version);
   const pack = await readPack(path);
   const [mods, instances] = await Promise.all([getPackMods(pack.projects), getInstances()]);
   return { path, version, pack, mods, instances };

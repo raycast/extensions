@@ -27,9 +27,14 @@ async function modrinth<T>(path: string) {
   return response.json() as Promise<T>;
 }
 
-export async function fetchPack(project: string) {
-  const versions = await modrinth<Version[]>(`project/${encodeURIComponent(project)}/version?include_changelog=false`);
-  const version = versions.find((v) => v.version_type === "release") ?? versions[0];
+async function latest(path: string) {
+  const versions = await modrinth<Version[]>(`${path}?include_changelog=false`);
+  return versions.find((v) => v.version_type === "release") ?? versions[0];
+}
+
+export async function fetchPack(project: string, wanted?: string) {
+  const path = `project/${encodeURIComponent(project)}/version`;
+  const version = await (wanted ? modrinth<Version>(`${path}/${encodeURIComponent(wanted)}`) : latest(path));
   if (!version) throw new Error("It has no versions yet");
   const file = version.files.find((f) => f.primary) ?? version.files[0];
   return { version, path: await download({ url: file.url, name: file.filename }) };

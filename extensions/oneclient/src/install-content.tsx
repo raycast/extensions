@@ -28,7 +28,7 @@ import { download, Link, parseLink } from "./links";
 import { ContentList, KIND_ICONS } from "./manage-content";
 import { OneClientError } from "./oneclient";
 import { PackSource, PackView } from "./pack-view";
-import { addPackage, Content, getContent, remove } from "./packages";
+import { addPackage, Content, getContent, remove, swap } from "./packages";
 import { fitsProject, Project, projectUrl, Provider, PROVIDERS, searchProjects } from "./projects";
 import { shortcut } from "./shortcuts";
 import { withToast } from "./toast";
@@ -87,15 +87,16 @@ interface InstallInProps {
   instances: Instance[];
   source: string;
   add: ReturnType<typeof useAdd>;
+  replaces?: Content;
 }
 
-function InstallIn({ instances, source, add }: InstallInProps) {
+function InstallIn({ instances, source, add, replaces }: InstallInProps) {
   const action = (i: Instance, title: string) => (
     <Action
       key={i.id}
       title={title}
       icon={Icon.Download}
-      onAction={() => add(i.name, () => addPackage(i, source), i)}
+      onAction={() => add(i.name, () => (replaces ? swap(replaces, source) : addPackage(i, source)), i)}
     />
   );
   if (instances.length < 2) return instances.map((i) => action(i, `Install in ${i.name}`));
@@ -207,7 +208,7 @@ function LinkItem({ link, instances, scope }: { link: Link; instances: Instance[
             />
           )}
           {link.type === "page" && link.modpack && url.includes("modrinth.com/") && (
-            <OpenPack source={{ project: name }} scope={scope} />
+            <OpenPack source={{ project: name, version: link.version }} scope={scope} />
           )}
           {link.type === "page" && link.modpack && !url.includes("modrinth.com/") && (
             <Action
@@ -217,7 +218,12 @@ function LinkItem({ link, instances, scope }: { link: Link; instances: Instance[
             />
           )}
           {link.type === "page" && !link.modpack && (
-            <InstallIn instances={scope.instance ? [scope.instance] : instances} source={url} add={add} />
+            <InstallIn
+              instances={scope.instance ? [scope.instance] : instances}
+              source={url}
+              add={add}
+              replaces={scope.replaces}
+            />
           )}
           <Action.OpenInBrowser url={url} />
         </ActionPanel>

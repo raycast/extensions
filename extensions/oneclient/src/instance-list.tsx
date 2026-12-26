@@ -10,6 +10,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { ReactNode, useRef, useState } from "react";
 import { Install } from "./install-content";
 import { InstanceStats } from "./instance-stats";
@@ -56,15 +57,12 @@ export function InstanceList({ command, folder }: { command: Command } & Start) 
     ?.filter(({ state, game }) => command !== "stop" || game || ["Starting", "Cancelling", "Stopping"].includes(state))
     .sort((a, b) => (command === "launch" ? 1 : -1) * (Number(!!a.game) - Number(!!b.game)));
 
-  const active = shown?.find((s) => s.busy);
-
   return (
     <Grid
-      navigationTitle={active && `${active.instance.name}: ${active.label}`}
       columns={3}
       aspectRatio="16/9"
       fit={Grid.Fit.Fill}
-      isLoading={isLoading || !!active}
+      isLoading={isLoading || !!shown?.some((s) => s.busy)}
       filtering
       searchText={search}
       onSearchTextChange={setSearch}
@@ -90,7 +88,11 @@ export function InstanceList({ command, folder }: { command: Command } & Start) 
                 <Action
                   title="Launch Instance"
                   icon={Icon.Play}
-                  onAction={() => launchCommand({ name: "launch-instance", type: LaunchType.UserInitiated })}
+                  onAction={() =>
+                    launchCommand({ name: "launch-instance", type: LaunchType.UserInitiated }).catch((error) =>
+                      showFailureToast(error, { title: "Could not open Launch Instance" }),
+                    )
+                  }
                 />
               )}
               <Refresh onAction={revalidate} />

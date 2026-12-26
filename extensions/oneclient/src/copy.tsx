@@ -1,4 +1,4 @@
-import { Action, Clipboard, getPreferenceValues, Icon, showHUD, Keyboard } from "@raycast/api";
+import { Action, Clipboard, confirmAlert, getPreferenceValues, Icon, showHUD, Keyboard } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -20,14 +20,18 @@ function hidden({ name, computer }: Show) {
   return computer ? " without your player name" : " without your name";
 }
 
-async function readRedacted(read: () => Promise<string>, show?: Show) {
-  const [text, accounts] = await Promise.all([read(), getAccounts()]);
-  return redact(text, accounts, show);
-}
-
 export async function copyRedacted(what: string, read: () => Promise<string>, show: Show, asFile?: string) {
   try {
-    const safe = await readRedacted(read, show);
+    const [text, accounts] = await Promise.all([read(), getAccounts().catch(() => undefined)]);
+    if (!accounts && !show.name) {
+      const confirmed = await confirmAlert({
+        title: `Copy ${what} anyway?`,
+        message: "Your accounts could not be loaded, so your player name may still be in it.",
+        primaryAction: { title: "Copy Anyway" },
+      });
+      if (!confirmed) return;
+    }
+    const safe = redact(text, accounts ?? [], show);
     if (asFile) {
       const file = join(await mkdtemp(join(tmpdir(), "oneclient-")), asFile.replace(/[\\/:*?"<>|]/g, "-"));
       await writeFile(file, safe);
@@ -35,7 +39,7 @@ export async function copyRedacted(what: string, read: () => Promise<string>, sh
     } else {
       await Clipboard.copy(safe);
     }
-    await showHUD(`Copied ${what}${hidden(show)}`);
+    await showHUD(`Copied ${what}${hidden(accounts ? show : { ...show, name: true })}`);
   } catch (error) {
     await showFailureToast(error, { title: `Could not copy ${what}` });
   }
@@ -61,7 +65,8 @@ export function CopyLogActions({ name, path }: { name: string; path: string }) {
         icon={Icon.Upload}
         onAction={() =>
           withToast("Uploading log", "Link copied", "Could not upload log", async () => {
-            const url = await upload(await readRedacted(read));
+            const [text, accounts] = await Promise.all([read(), getAccounts()]);
+            const url = await upload(redact(text, accounts));
             await Clipboard.copy(url);
             return url;
           })

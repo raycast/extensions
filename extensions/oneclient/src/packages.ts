@@ -189,6 +189,19 @@ export async function addPackage(instance: Instance, ...sources: string[]) {
   return failed;
 }
 
+export async function swap({ instance, hash, path, world, file }: Content, source: string) {
+  const active = async () =>
+    new Set((await getContent([instance])).filter((c) => c.enabled).map((c) => c.hash ?? c.path));
+  const before = await active();
+  if (hash) await addPackage(instance, source);
+  else await cluster(instance, "package", "add", "--world", world!, source);
+  const after = await active();
+  if ([...after].every((key) => before.has(key))) throw new Error("It is already installed");
+  if (!after.has(hash ?? path)) return;
+  if (hash) await cluster(instance, "package", "disable", "--force", hash);
+  else await cluster(instance, "world", "datapack", "rm", "--", world!, file);
+}
+
 export async function remove(contents: Content[], name = contents[0].name) {
   const [{ version, instance, kind, hash, world, file }] = contents;
   const several = contents.length > 1;

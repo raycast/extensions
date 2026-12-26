@@ -78,7 +78,7 @@ function useRun(command: Command, instance?: Instance) {
     try {
       args = buildArgs(command, instance?.id, values);
     } catch (error) {
-      await showToast({ style: Toast.Style.Failure, title: (error as Error).message });
+      await showFailureToast(error, { title: `Could not run ${titleOf(command)}` });
       return;
     }
     if (isRisky(command)) {
@@ -111,7 +111,7 @@ function FieldInput({ field, id }: { field: Field; id: string }) {
     );
   }
   if (multiple) return <Form.TextArea {...shared} placeholder="One per line" />;
-  return <Form.TextField {...shared} defaultValue={initial} />;
+  return <Form.TextField {...shared} placeholder={`Enter ${words(name).toLowerCase()}`} defaultValue={initial} />;
 }
 
 function CommandForm({ command, instance }: { command: Command; instance?: Instance }) {

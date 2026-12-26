@@ -71,7 +71,7 @@ export async function getStages() {
 }
 
 async function confirmStop({ name }: Game) {
-  if (!getPreferenceValues<Preferences>().confirmStop) return true;
+  if (getPreferenceValues<Preferences>().skipConfirm) return true;
   const asked = Date.now();
   const confirmed = await confirmAlert({
     title: `Stop ${name}?`,
