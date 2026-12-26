@@ -3,7 +3,7 @@
   "name": "translate",
   "title": "Google Translate",
   "description": "Translate text with Google Translate and auto-detect the language, translate selected text and copy or paste it, or translate into several languages.",
-  "icon": "google-translate.png",
+  "icon": "icon.png",
   "author": "gebeto",
   "categories": [
     "Web",
@@ -26,7 +26,8 @@
     "alexi.build",
     "ridemountainpig",
     "Anoninz",
-    "Hadi04"
+    "Hadi04",
+    "tofrankie"
   ],
   "license": "MIT",
   "commands": [
