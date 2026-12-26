@@ -42,12 +42,15 @@ const getProfileName = (userDirectoryPath: string, browser: SupportedBrowsers) =
 };
 
 const readIniSections = (filePath: string): Record<string, string>[] => {
-  if (!fs.existsSync(filePath)) {
+  let content: string;
+  try {
+    content = fs.readFileSync(filePath, "utf-8");
+  } catch {
+    // A missing or unreadable ini file must not break the search in every browser.
     return [];
   }
 
-  return fs
-    .readFileSync(filePath, "utf-8")
+  return content
     .split(/^(?=\[)/m)
     .map((section) => Object.fromEntries(Array.from(section.matchAll(/^(\w+)=(.*?)\r?$/gm), (m) => [m[1], m[2]])));
 };
