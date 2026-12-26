@@ -14,8 +14,11 @@ async function main() {
   const tool = findExifTool();
   try {
     const files = ["a.png", "b.png"].map((name) => path.join(dir, name));
+    const profile = "/System/Library/ColorSync/Profiles/sRGB Profile.icc";
+    const expected = tool && fs.existsSync(profile) ? fs.readFileSync(profile) : undefined;
     execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "color=green:s=80x80", "-frames:v", "1", files[0]]);
     if (tool) {
+      if (expected) execFileSync(tool, ["-overwrite_original", "-ICC_Profile<=" + profile, files[0]]);
       execFileSync(tool, ["-overwrite_original", "-Make=Example", "-GPSLatitude=23", "-GPSLatitudeRef=S", files[0]]);
       assert.match(execFileSync(tool, ["-GPSLatitude", files[0]], { encoding: "utf8" }), /23/);
     } else {
@@ -37,10 +40,12 @@ async function main() {
     for (const { input, output } of result.successes) {
       assert.equal(fs.statSync(output).mtimeMs, fs.statSync(input).mtimeMs);
       if (tool) assert.equal(execFileSync(tool, ["-Make", "-GPSLatitude", output], { encoding: "utf8" }), "");
+      if (tool && expected) assert.deepEqual(execFileSync(tool, ["-b", "-ICC_Profile", output]), expected);
     }
     if (tool) {
       const output = await convertMedia(files[0], ".jpg", quality, { removeLocation: true, preserveFileDates: false });
       assert.notEqual(fs.statSync(output).mtimeMs, fs.statSync(files[0]).mtimeMs);
+      if (expected) assert.deepEqual(execFileSync(tool, ["-b", "-ICC_Profile", output]), expected);
       assert.equal(
         execFileSync(tool, ["-s3", "-Make", "-GPSLatitude", output], { encoding: "utf8" }).trim(),
         "Example",

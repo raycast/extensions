@@ -122,7 +122,7 @@ You can also set defaults in extension preferences:
 - **Image Metadata**: choose a default or inherit **Strip Metadata By Default**. Change it per conversion or save it in a preset.
   - **Preserve** keeps what the format and installed tools support. Install ExifTool for more complete transfers between formats.
   - **Remove Location** requires ExifTool. It rebuilds common camera, capture, and copyright tags and checks the output for location tags. Other fields may be lost. This does not redact visible locations, filenames, or text in descriptions.
-  - **Remove All** removes embedded tags, not filesystem dates. ExifTool keeps the ICC color profile for accurate colors. HEIC output requires ExifTool for this option.
+  - **Remove All** removes embedded tags, not filesystem dates. The ICC color profile is retained where supported for accurate colors. HEIC output requires ExifTool for this option.
 - **Strip Metadata By Default** also applies to audio and video conversions. Check the destination and metadata settings in the AI confirmation before approving a conversion.
 
 You can still override all values in the Convert Media form every time you run a conversion.

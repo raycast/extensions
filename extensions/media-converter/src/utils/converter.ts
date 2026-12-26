@@ -517,7 +517,7 @@ export async function convertMedia<T extends AllOutputExtension>(
                     args: [
                       ...(value === "lossless" ? ["-lossless"] : ["-q", String(value)]),
                       "-metadata",
-                      stripMetadata ? "none" : "all",
+                      policy === "preserve" ? "all" : "icc",
                       "-o",
                       finalOutputPath,
                       "--",

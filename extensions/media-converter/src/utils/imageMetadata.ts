@@ -59,9 +59,10 @@ export async function applyImageMetadata(
   signal?: AbortSignal,
 ) {
   const args = ["-config", "", "-overwrite_original"];
-  if (policy !== "preserve") args.push("-all=", "--ICC_Profile");
+  if (policy !== "preserve") args.push("-all=", "--ICC_Profile:all");
+  // Encoders can drop the profile. Restore it explicitly, independently of EXIF and GPS.
+  args.push("-tagsFromFile", path.resolve(source), "-ICC_Profile");
   if (policy !== "strip") {
-    args.push("-tagsFromFile", path.resolve(source));
     if (policy === "location") args.push(...cameraTags);
     else args.push("-EXIF:all", "-XMP:all", "-IPTC:all", "--ThumbnailImage", "--PreviewImage");
     // Pixels have already been normalized by the decoder.
