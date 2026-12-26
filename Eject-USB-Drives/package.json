@@ -1,0 +1,47 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "eject-usb-drives",
+  "title": "Eject USB Drives",
+  "description": "Safely eject USB drives and SD cards in USB readers on Windows.",
+  "icon": "icon.png",
+  "author": "MiPoNianYou",
+  "license": "MIT",
+  "platforms": [
+    "Windows"
+  ],
+  "categories": [
+    "System"
+  ],
+  "commands": [
+    {
+      "name": "index",
+      "title": "Eject All USB Drives and SD Cards",
+      "description": "Eject all supported USB drives and SD cards in USB readers at once.",
+      "mode": "no-view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "2.18.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3"
+  },
+  "allowScripts": {
+    "esbuild": true
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "publish": "node scripts/publish.cjs",
+    "typecheck": "tsc --noEmit --pretty false",
+    "test:report": "tsc --noEmit false --rootDir src --outDir .verification/compiled && node scripts/test-report.cjs",
+    "test:windows": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-windows.ps1",
+    "inventory:windows": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/inventory.ps1 -OutputDirectory .verification"
+  }
+}

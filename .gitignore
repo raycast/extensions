@@ -1,0 +1,4 @@
+node_modules/
+.verification/
+dist/
+raycast-env.d.ts

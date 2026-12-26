@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+  <title id="title">Eject USB Drives</title>
+  <desc id="desc">A dark Raycast Windows hero for safely ejecting USB drives and SD cards in one command.</desc>
+  <rect width="1200" height="360" rx="26" fill="#0F1219"/>
+  <path d="M760 0H1200V360H700C755 300 780 238 780 178C780 112 773 57 760 0Z" fill="#172A55"/>
+  <path d="M1200 0H1080C1033 68 1012 130 1012 194C1012 253 1028 308 1060 360H1200Z" fill="#1E66F5" opacity="0.11"/>
+  <g transform="translate(72 92)">
+    <text x="0" y="72" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="62" font-weight="800" fill="#F7F8FA">Eject USB Drives</text>
+    <rect x="0" y="103" width="76" height="5" rx="2.5" fill="#1E66F5"/>
+    <text x="0" y="151" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="25" fill="#C2C9D6">Safely eject USB drives and SD cards</text>
+    <text x="0" y="185" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="25" fill="#C2C9D6">with one command.</text>
+  </g>
+  <g transform="translate(866 48)">
+    <rect x="0" y="0" width="264" height="264" rx="58" fill="#1E66F5"/>
+    <rect x="9" y="9" width="246" height="246" rx="50" fill="none" stroke="#5A96FF" stroke-width="2" opacity="0.85"/>
+    <path d="M132 45L220 132Q228 140 217 140H47Q36 140 44 132Z" fill="#EFF1F5"/>
+    <rect x="40" y="170" width="184" height="40" rx="20" fill="#EFF1F5"/>
+  </g>
+</svg>

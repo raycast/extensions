@@ -1,0 +1,31 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='1200' height='420' viewBox='0 0 1200 420' role='img' aria-labelledby='title desc'>
+<title id='title'>Raycast Extensions 中文布局</title>
+<desc id='desc'>左侧是 Raycast Extensions 字标，右侧是扩展卡片，最前面是 Eject USB Drives。</desc>
+<rect width='1200' height='420' rx='26' fill='#0F1219'/>
+<text x='58' y='169' font-family='-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif' font-size='72' font-weight='800' letter-spacing='-1.6' fill='#F7F8FA'>Raycast</text>
+<text x='58' y='254' font-family='-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif' font-size='70' font-weight='800' letter-spacing='-1.8' fill='#F7F8FA'>扩展</text>
+<rect x='60' y='282' width='104' height='6' rx='3' fill='#1E66F5'/>
+<g opacity='0.9' transform='rotate(-7 800 172)'>
+  <rect x='640' y='62' width='320' height='220' rx='22' fill='#111722' stroke='#2C3547' stroke-width='2' stroke-dasharray='9 9'/>
+  <rect x='666' y='90' width='44' height='44' rx='12' fill='#1A2230'/>
+  <path d='M680 112h16' stroke='#354158' stroke-width='3' stroke-linecap='round'/>
+  <rect x='666' y='154' width='200' height='8' rx='4' fill='#202938'/>
+  <rect x='666' y='174' width='150' height='7' rx='3.5' fill='#1C2533'/>
+</g>
+<g opacity='0.95' transform='rotate(7 957 172)'>
+  <rect x='797' y='62' width='320' height='220' rx='22' fill='#111722' stroke='#2C3547' stroke-width='2' stroke-dasharray='9 9'/>
+  <rect x='823' y='90' width='44' height='44' rx='12' fill='#1A2230'/>
+  <path d='M837 112h16' stroke='#354158' stroke-width='3' stroke-linecap='round'/>
+  <rect x='823' y='154' width='200' height='8' rx='4' fill='#202938'/>
+  <rect x='823' y='174' width='150' height='7' rx='3.5' fill='#1C2533'/>
+</g>
+<g transform='translate(705 145)'>
+  <rect width='320' height='220' rx='22' fill='#161B26' stroke='#344057' stroke-width='2'/>
+  <rect x='26' y='24' width='56' height='56' rx='15' fill='#1E66F5'/>
+  <path d='M54 39L70 56H38Z' fill='#EFF1F5'/>
+  <rect x='38' y='62' width='32' height='7' rx='3.5' fill='#EFF1F5'/>
+  <text x='26' y='122' font-family='-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif' font-size='24' font-weight='700' fill='#F7F8FA'>Eject USB Drives</text>
+  <text x='26' y='153' font-family='-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif' font-size='18' fill='#AAB4C5'>安全弹出 USB 驱动器</text>
+  <text x='26' y='178' font-family='-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif' font-size='18' fill='#AAB4C5'>和 USB 读卡器里的 SD 卡</text>
+</g>
+</svg>
