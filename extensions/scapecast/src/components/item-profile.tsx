@@ -1,10 +1,8 @@
 import { Action, ActionPanel, Color, Detail, Keyboard } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { ReactNode, useState } from "react";
+import { ReactNode } from "react";
 import { formatGp, formatGpSigned, formatNumber, formatPercent, sparkline, timeAgo } from "../lib/format";
 import {
-  get24hPrices,
-  getLatestPrices,
   getTaxExemptNames,
   getTimeseries,
   highAlchProfit,
@@ -17,6 +15,7 @@ import {
   TimeseriesPoint,
 } from "../lib/prices";
 import { getSprite, spriteMarkdown } from "../lib/sprites";
+import { usePrices } from "../lib/use-prices";
 
 const DAY = 24 * 60 * 60;
 const PERIODS = [
@@ -28,16 +27,14 @@ const PERIODS = [
 ];
 
 export function ItemProfile({ item }: { item: Item }) {
-  const [refreshCount, setRefreshCount] = useState(0);
-  const latestPrices = usePromise((count: number) => getLatestPrices(count > 0), [refreshCount]);
-  const dayPrices = usePromise((count: number) => get24hPrices(count > 0), [refreshCount]);
+  const prices = usePrices();
   const { data: exemptNames } = usePromise(getTaxExemptNames, [], { onError: () => undefined });
   const { data: series, isLoading: historyLoading } = usePromise(getTimeseries, [item.id, "24h"]);
   const { data: sprite } = usePromise(getSprite, [item]);
-  const isLoading = historyLoading || latestPrices.isLoading || dayPrices.isLoading;
+  const isLoading = historyLoading || prices.isLoading;
 
-  const latest = latestPrices.data ?? {};
-  const day = dayPrices.data?.[item.id];
+  const latest = prices.data?.latest ?? {};
+  const day = prices.data?.day[item.id];
   const price = latest[item.id];
   const high = price?.high ?? null;
   const low = price?.low ?? null;
@@ -128,11 +125,7 @@ export function ItemProfile({ item }: { item: Item }) {
       actions={
         <ActionPanel>
           <ItemActionSections item={item} price={price} />
-          <Action
-            title="Refresh Prices"
-            shortcut={Keyboard.Shortcut.Common.Refresh}
-            onAction={() => setRefreshCount((count) => count + 1)}
-          />
+          <Action title="Refresh Prices" shortcut={Keyboard.Shortcut.Common.Refresh} onAction={() => prices.reload()} />
         </ActionPanel>
       }
     />

@@ -9,7 +9,7 @@ const MAX_IMAGE_HEIGHT = 140;
 export default function SearchWiki(props: LaunchProps) {
   const [query, setQuery] = useInitialSearch(props.fallbackText);
   const [showingDetail, setShowingDetail] = useState(true);
-  const { data, isLoading, error } = usePromise(searchWiki, [query]);
+  const { data, isLoading, error, revalidate } = usePromise(searchWiki, [query]);
   const results = query.trim() ? (data ?? []) : [];
 
   return (
@@ -23,7 +23,16 @@ export default function SearchWiki(props: LaunchProps) {
       isShowingDetail={showingDetail && results.length > 0}
     >
       {error && !data ? (
-        <List.EmptyView icon={Icon.Warning} title="Couldn't search the wiki" description={error.message} />
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Couldn't search the wiki"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
       ) : query.trim() === "" ? (
         <List.EmptyView
           icon={Icon.Book}

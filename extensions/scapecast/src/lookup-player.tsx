@@ -13,15 +13,15 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
 import { ReactNode, useEffect, useState } from "react";
 import { MetricProfile, PlayerProfile, SkillProfile } from "./components/player-profiles";
 import { capitalize, formatNumber, timeAgo } from "./lib/format";
 import { HttpError } from "./lib/http";
 import { isSaved, recordRecent, removeRecent, toggleSaved, usePlayerLists } from "./lib/players";
 import { accountBadgeUrl, COMBAT_ICON_URL, metricIconUrl, metricName, skillIconUrl, skillName } from "./lib/skills";
+import { usePlayerData } from "./lib/use-player";
 import { SpriteSource, usePixelSprites } from "./lib/use-sprites";
-import { getPlayer, getWeeklyGains, Player, PlayerGains, playerProfileUrl, updatePlayer } from "./lib/wom";
+import { Player, PlayerGains, playerProfileUrl, updatePlayer } from "./lib/wom";
 
 const PLACEHOLDER = "sprite-placeholder.png";
 
@@ -56,15 +56,7 @@ function PlayerGrid({ username, pushed = false }: { username: string; pushed?: b
   const columns = Number(getPreferenceValues<Preferences.LookupPlayer>().columns) || 6;
   const { lists } = usePlayerLists();
   const [category, setCategory] = useState<Category>("all");
-  const [reloadCount, setReloadCount] = useState(0);
-
-  const player = usePromise((name: string, count: number) => getPlayer(name, count > 0), [username, reloadCount], {
-    onError: () => undefined,
-  });
-  const gains = usePromise((name: string, count: number) => getWeeklyGains(name, count > 0), [username, reloadCount], {
-    execute: player.data != null,
-    onError: () => undefined,
-  });
+  const { player, gains } = usePlayerData(username);
 
   const displayName = player.data?.displayName;
   useEffect(() => {
@@ -73,13 +65,17 @@ function PlayerGrid({ username, pushed = false }: { username: string; pushed?: b
 
   const name = displayName ?? username;
   const saved = isSaved(lists, name);
-  const reload = () => setReloadCount((count) => count + 1);
+  const reload = () => {
+    player.reload();
+    gains.reload();
+  };
 
   async function update() {
     const toast = await showToast({ style: Toast.Style.Animated, title: "Updating from the hiscores..." });
     try {
       await updatePlayer(username);
-      reload();
+      await player.reload(false);
+      gains.reload();
       toast.style = Toast.Style.Success;
       toast.title = "Player updated";
     } catch (error) {
@@ -127,7 +123,7 @@ function PlayerGrid({ username, pushed = false }: { username: string; pushed?: b
     </>
   );
 
-  const sections = player.data?.latestSnapshot ? buildSections(player.data, gains.data, actions) : [];
+  const sections = player.data?.latestSnapshot ? buildSections(username, player.data, gains.data, actions) : [];
   const tiles = sections.flatMap((section) => section.tiles);
   const sprites = usePixelSprites(tiles.flatMap((tile) => (tile.sprite ? [tile.sprite] : [])));
 
@@ -290,9 +286,14 @@ function PlayerPicker() {
   );
 }
 
-function buildSections(player: Player, gains: PlayerGains | undefined, actions: ReactNode): Section[] {
+function buildSections(
+  username: string,
+  player: Player,
+  gains: PlayerGains | undefined,
+  actions: ReactNode,
+): Section[] {
   const data = player.latestSnapshot!.data;
-  const playerProfile = <PlayerProfile player={player} gains={gains} actions={actions} />;
+  const playerProfile = <PlayerProfile username={username} actions={actions} />;
   const badge = accountBadgeUrl(player.type);
 
   const overview: Tile[] = [
@@ -330,7 +331,7 @@ function buildSections(player: Player, gains: PlayerGains | undefined, actions: 
       subtitle: String(skill.level),
       sprite: { key: `skill-${skill.metric}`, url: skillIconUrl(skill.metric) },
       accessory: weeklyAccessory(gains?.skills[skill.metric]?.experience.gained, "XP"),
-      profile: <SkillProfile skill={skill} gains={gains} actions={actions} />,
+      profile: <SkillProfile username={username} metric={skill.metric} actions={actions} />,
     }));
 
   const bosses: Tile[] = Object.values(data.bosses)
@@ -344,7 +345,7 @@ function buildSections(player: Player, gains: PlayerGains | undefined, actions: 
         subtitle: `${formatNumber(boss.kills)} kc`,
         sprite,
         accessory: weeklyAccessory(gains?.bosses[boss.metric]?.kills.gained, "kills"),
-        profile: <MetricProfile value={boss} icon={sprite} gains={gains} actions={actions} />,
+        profile: <MetricProfile username={username} metric={boss.metric} icon={sprite} actions={actions} />,
       };
     });
 
@@ -358,7 +359,7 @@ function buildSections(player: Player, gains: PlayerGains | undefined, actions: 
         subtitle: formatNumber(activity.score),
         sprite,
         accessory: weeklyAccessory(gains?.activities[activity.metric]?.score.gained, "gained"),
-        profile: <MetricProfile value={activity} icon={sprite} gains={gains} actions={actions} />,
+        profile: <MetricProfile username={username} metric={activity.metric} icon={sprite} actions={actions} />,
       };
     });
 

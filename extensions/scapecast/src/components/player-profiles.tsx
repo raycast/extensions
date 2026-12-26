@@ -4,17 +4,9 @@ import { ReactNode } from "react";
 import { capitalize, formatNumber, timeAgo } from "../lib/format";
 import { levelProgress, metricName, progressBar, skillIconUrl, skillName } from "../lib/skills";
 import { getPixelSprite, spriteMarkdown } from "../lib/sprites";
+import { usePlayerData } from "../lib/use-player";
 import { SpriteSource } from "../lib/use-sprites";
-import {
-  ActivityValue,
-  BossValue,
-  Delta,
-  Player,
-  PlayerGains,
-  playerProfileUrl,
-  SkillValue,
-  weeklySummary,
-} from "../lib/wom";
+import { ActivityValue, BossValue, Delta, Player, playerProfileUrl, weeklySummary } from "../lib/wom";
 
 const ACCOUNT_TYPES: Record<Player["type"], string> = {
   unknown: "Unknown",
@@ -34,10 +26,14 @@ const BUILDS: Record<Player["build"], string> = {
   f2p_lvl3: "Free-to-play level 3",
 };
 
-type ProfileProps = { gains?: PlayerGains; actions: ReactNode };
+type ProfileProps = { username: string; actions: ReactNode };
 
-export function PlayerProfile({ player, gains, actions }: ProfileProps & { player: Player }) {
-  const data = player.latestSnapshot!.data;
+export function PlayerProfile({ username, actions }: ProfileProps) {
+  const { player: playerData, gains: gainsData } = usePlayerData(username);
+  const player = playerData.data;
+  if (!player?.latestSnapshot) return <LoadingProfile actions={actions} />;
+  const gains = gainsData.data;
+  const data = player.latestSnapshot.data;
   const overall = data.skills.overall;
   const collections = data.activities.collections_logged?.score ?? -1;
   const week = weeklySummary(gains);
@@ -113,9 +109,12 @@ export function PlayerProfile({ player, gains, actions }: ProfileProps & { playe
   );
 }
 
-export function SkillProfile({ skill, gains, actions }: ProfileProps & { skill: SkillValue }) {
-  const { data: sprite } = usePromise(getPixelSprite, [`skill-${skill.metric}`, skillIconUrl(skill.metric)]);
-  const gained = gains?.skills[skill.metric];
+export function SkillProfile({ username, metric, actions }: ProfileProps & { metric: string }) {
+  const { data: sprite } = usePromise(getPixelSprite, [`skill-${metric}`, skillIconUrl(metric)]);
+  const { player, gains } = usePlayerData(username);
+  const skill = player.data?.latestSnapshot?.data.skills[metric];
+  if (!skill) return <LoadingProfile actions={actions} />;
+  const gained = gains.data?.skills[metric];
   const name = skillName(skill.metric);
 
   const lines = [spriteMarkdown(sprite, name), `# ${name}`, `## Level ${skill.level}`];
@@ -154,12 +153,17 @@ export function SkillProfile({ skill, gains, actions }: ProfileProps & { skill: 
 }
 
 export function MetricProfile({
-  value,
+  username,
+  metric,
   icon,
-  gains,
   actions,
-}: ProfileProps & { value: BossValue | ActivityValue; icon: SpriteSource }) {
+}: ProfileProps & { metric: string; icon: SpriteSource }) {
   const { data: sprite } = usePromise(getPixelSprite, [icon.key, icon.url]);
+  const { player, gains: gainsData } = usePlayerData(username);
+  const snapshot = player.data?.latestSnapshot?.data;
+  const value: BossValue | ActivityValue | undefined = snapshot?.bosses[metric] ?? snapshot?.activities[metric];
+  if (!value) return <LoadingProfile actions={actions} />;
+  const gains = gainsData.data;
   const name = metricName(value.metric);
   const isBoss = "kills" in value;
   const amount = isBoss ? value.kills : value.score;
@@ -187,6 +191,10 @@ export function MetricProfile({
       actions={<ActionPanel>{actions}</ActionPanel>}
     />
   );
+}
+
+function LoadingProfile({ actions }: { actions: ReactNode }) {
+  return <Detail isLoading markdown="" actions={<ActionPanel>{actions}</ActionPanel>} />;
 }
 
 function rank(value: number): string {

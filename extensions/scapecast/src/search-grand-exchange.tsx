@@ -4,17 +4,9 @@ import { useState } from "react";
 import { ItemActionSections, ItemProfile } from "./components/item-profile";
 import { useFavorites } from "./lib/favorites";
 import { formatGp, formatShort } from "./lib/format";
-import {
-  AveragePrice,
-  get24hPrices,
-  getItems,
-  getLatestPrices,
-  highAlchProfit,
-  Item,
-  LatestPrice,
-  searchItems,
-} from "./lib/prices";
+import { AveragePrice, getItems, highAlchProfit, Item, LatestPrice, searchItems } from "./lib/prices";
 import { useInitialSearch } from "./lib/use-initial-search";
+import { usePrices } from "./lib/use-prices";
 import { useSprites } from "./lib/use-sprites";
 
 // Each item shown costs a sprite download the first time, so pages stay around this size.
@@ -34,15 +26,12 @@ type Prices = { latest: Record<string, LatestPrice>; day: Record<string, Average
 export default function SearchGrandExchange(props: LaunchProps) {
   const [query, setQuery] = useInitialSearch(props.fallbackText);
   const [mode, setMode] = useState<BrowseMode>("traded");
-  const [refreshCount, setRefreshCount] = useState(0);
   const columns = Number(getPreferenceValues<Preferences.SearchGrandExchange>().columns) || 6;
   const maxResults = Math.ceil(TARGET_RESULTS / columns) * columns;
   const favorites = useFavorites();
 
   const items = usePromise(getItems);
-  const latest = usePromise((count: number) => getLatestPrices(count > 0), [refreshCount]);
-  const day = usePromise((count: number) => get24hPrices(count > 0), [refreshCount]);
-  const prices = latest.data && day.data ? { latest: latest.data, day: day.data } : undefined;
+  const { data: prices, error: pricesError, isLoading: pricesLoading, reload: refresh } = usePrices();
   const searching = query.trim().length > 0;
 
   const allItems = items.data ?? [];
@@ -62,15 +51,14 @@ export default function SearchGrandExchange(props: LaunchProps) {
   }
 
   const sprites = useSprites([...shownFavorites, ...results]);
-  const refresh = () => setRefreshCount((count) => count + 1);
-  const loadError = items.data && prices ? undefined : (items.error ?? latest.error ?? day.error);
+  const loadError = items.data && prices ? undefined : (items.error ?? pricesError);
   const retry = () => {
     items.revalidate();
     refresh();
   };
 
   const renderItem = (item: Item) => {
-    const price = latest.data?.[item.id];
+    const price = prices?.latest[item.id];
     return (
       <Grid.Item
         key={item.id}
@@ -98,7 +86,7 @@ export default function SearchGrandExchange(props: LaunchProps) {
                 title="Refresh Prices"
                 icon={Icon.ArrowClockwise}
                 shortcut={Keyboard.Shortcut.Common.Refresh}
-                onAction={refresh}
+                onAction={() => refresh()}
               />
             </ActionPanel.Section>
           </ActionPanel>
@@ -115,7 +103,7 @@ export default function SearchGrandExchange(props: LaunchProps) {
       throttle
       searchText={query}
       onSearchTextChange={setQuery}
-      isLoading={items.isLoading || latest.isLoading || day.isLoading || favorites.isLoading}
+      isLoading={items.isLoading || pricesLoading || favorites.isLoading}
       searchBarPlaceholder="Search Grand Exchange items..."
       searchBarAccessory={
         <Grid.Dropdown tooltip="Browse" value={mode} onChange={(value) => setMode(value as BrowseMode)}>
