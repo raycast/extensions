@@ -1,0 +1,102 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "qrcode-barcode-scanner",
+  "title": "QR Code & Barcode Scanner",
+  "description": "Read every QR code and barcode in an image from Finder or the clipboard, then copy each decoded text or the full scan report.",
+  "icon": "icon.png",
+  "author": "ThibautMelen",
+  "categories": [
+    "Developer Tools",
+    "Productivity"
+  ],
+  "keywords": [
+    "qr code",
+    "barcode",
+    "scanner",
+    "ean",
+    "code 128",
+    "data matrix"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "scan-image",
+      "title": "Scan Image for Codes",
+      "description": "Read the QR codes and barcodes in the image selected in Finder, or in the image file on the clipboard, and list each decoded text.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "qrscanPath",
+      "type": "textfield",
+      "required": false,
+      "title": "qrscan Path",
+      "description": "The full path of the qrscan program. When empty, the extension looks in /opt/homebrew/bin, /usr/local/bin and ~/.cargo/bin.",
+      "placeholder": "/opt/homebrew/bin/qrscan"
+    },
+    {
+      "name": "profile",
+      "type": "dropdown",
+      "required": false,
+      "title": "Scan Profile",
+      "description": "Full searches longest and reads the most damaged codes. Fast and Frame stop sooner.",
+      "default": "full",
+      "data": [
+        {
+          "title": "Full",
+          "value": "full"
+        },
+        {
+          "title": "Fast",
+          "value": "fast"
+        },
+        {
+          "title": "Frame",
+          "value": "frame"
+        }
+      ]
+    },
+    {
+      "name": "timeLimit",
+      "type": "dropdown",
+      "required": false,
+      "title": "Time Limit",
+      "description": "Profile Default stops the scan at the profile's own limit: 4 s for Full, 0.8 s for Fast, 0.08 s for Frame. No Limit lets it run to its end, which a large or damaged image may need.",
+      "default": "profile",
+      "data": [
+        {
+          "title": "Profile Default",
+          "value": "profile"
+        },
+        {
+          "title": "No Limit",
+          "value": "none"
+        }
+      ]
+    }
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "2.18.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "esbuild": "0.28.2",
+    "eslint": "9.39.5",
+    "prettier": "3.10.1",
+    "typescript": "5.9.3"
+  }
+}
