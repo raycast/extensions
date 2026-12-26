@@ -10191,6 +10191,26 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://api.tickwire.io/mcp",
   },
+  {
+    name: "dropify",
+    title: "Dropify",
+    description:
+      "Official-store merch data for AI agents: prices, stock by size, restocks, new drops and price changes on 550k+ products from official artist and brand stores. Read-only. Official server run by Dropify. Hosted Streamable HTTP server at https://production.dropify.cloud/api/v1/mcp with seven tools, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; needs a Dropify token, which comes with All Access, a paid plan. An open source local server (https://github.com/xozxro/dropify-mcp) adds three brand lookup tools that work with no token.",
+    icon: "https://raw.githubusercontent.com/xozxro/dropify-mcp/main/logo.png",
+    homepage: "https://github.com/xozxro/dropify-mcp",
+    apiKeyUrl: "https://app.dropify.cloud/developers",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://production.dropify.cloud/api/v1/mcp", "--header", "Authorization:${DROPIFY_AUTH_HEADER}"],
+      env: {
+        DROPIFY_AUTH_HEADER: "Bearer YOUR_DROPIFY_TOKEN",
+      },
+    },
+    remoteUrl: "https://production.dropify.cloud/api/v1/mcp",
+    headers: {
+      Authorization: "Bearer YOUR_DROPIFY_TOKEN",
+    },
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
