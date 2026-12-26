@@ -24,7 +24,6 @@ export default function Command() {
 
   const { data, isLoading, error, revalidate } = useFetch<SearchResponse>(searchUrl(query), {
     execute: query !== "",
-    keepPreviousData: true,
     failureToastOptions: { title: "Could not search Design Index" },
   });
   // The last error stays set until a search succeeds, so a new search or a retry shows as loading, not as failed.
