@@ -84,7 +84,7 @@ export async function webdavRequest({
   base = "",
   method,
 }: {
-  signal: AbortSignal;
+  signal?: AbortSignal;
   body: string;
   base?: string;
   method: string;
