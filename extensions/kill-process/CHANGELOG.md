@@ -1,5 +1,9 @@
 # Kill Process Changelog
 
+## [Update tooltip] - {PR_MERGE_DATE}
+
+- Update subtitle/accessory tooltip
+
 ## [macOS Physical Footprint and Responsibility Grouping] - 2026-12-20
 
 - Report macOS physical memory footprint (`ri_phys_footprint`) via native Swift `proc_pid_rusage` (with fallback to `ps rss` for protected system processes)

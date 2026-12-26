@@ -885,18 +885,19 @@ export default function ProcessList() {
     const canRestartProcess = hasRestartLaunchPath(process);
     const isRunByService = getServiceAncestry(process) !== undefined;
     const icon = fileIcon(process);
+    const subtitle = subtitleString(process);
     return (
       <List.Item
         key={process.id}
         id={String(process.id)}
         title={process.processName}
-        subtitle={subtitleString(process)}
+        subtitle={{ value: subtitle, tooltip: subtitle }}
         icon={icon}
         accessories={[
           {
             text: formatCpu(process.cpu),
             icon: { source: "cpu.svg", tintColor: Color.PrimaryText },
-            tooltip: `% CPU: ${process.cpu.toFixed(2)}%`,
+            tooltip: `CPU: ${process.cpu.toFixed(2)}%`,
           },
           {
             text: formatMemory(process.mem),
@@ -913,7 +914,7 @@ export default function ProcessList() {
                 {
                   text: formatCpu(process.gpu),
                   icon: { source: "gpu.svg", tintColor: Color.PrimaryText },
-                  tooltip: `% GPU: ${process.gpu.toFixed(1)}%`,
+                  tooltip: `GPU: ${process.gpu.toFixed(1)}%`,
                 },
               ]),
         ]}
