@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "lidnight",
   "title": "Lidnight",
-  "description": "Keep your Mac awake until AI tasks finish and see remaining Claude, Codex, Antigravity, and Kiro limits with reset times. Requires the Lidnight app.",
+  "description": "Keep your Mac awake until AI tasks finish and see remaining Claude, Codex, and Antigravity limits with reset times. Requires the Lidnight app.",
   "icon": "command-icon.png",
   "author": "dawon_lee",
   "categories": [
@@ -18,7 +18,7 @@
       "name": "view-ai-limits",
       "title": "View AI Limits",
       "subtitle": "Lidnight",
-      "description": "View remaining Claude, Codex, Antigravity, and Kiro limits and reset times from Lidnight",
+      "description": "View remaining Claude, Codex, and Antigravity limits and reset times from Lidnight",
       "mode": "view"
     },
     {

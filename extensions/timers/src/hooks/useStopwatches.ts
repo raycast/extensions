@@ -1,5 +1,6 @@
 import { Clipboard, getPreferenceValues } from "@raycast/api";
-import { useState } from "react";
+import { isDeepStrictEqual } from "node:util";
+import { useCallback, useState } from "react";
 import { formatTime } from "../backend/formatUtils";
 import {
   getStopwatches,
@@ -14,11 +15,11 @@ export default function useStopwatches() {
   const [stopwatches, setStopwatches] = useState<Stopwatch[] | undefined>(undefined);
   const [isLoading, setIsLoading] = useState<boolean>(stopwatches === undefined);
 
-  const refreshSWes = () => {
+  const refreshSWes = useCallback(() => {
     const setOfStopwatches: Stopwatch[] = getStopwatches();
-    setStopwatches(setOfStopwatches);
+    setStopwatches((previous) => (isDeepStrictEqual(previous, setOfStopwatches) ? previous : setOfStopwatches));
     setIsLoading(false);
-  };
+  }, []);
 
   const handleStartSW = (launchConf: StopwatchLaunchConfig) => {
     startStopwatch(launchConf);
@@ -47,7 +48,6 @@ export default function useStopwatches() {
   const handleRestartSW = (stopwatch: Stopwatch) => {
     handleStopSW(stopwatch);
     handleStartSW({ swName: stopwatch.name, launchedFromMenuBar: false });
-    refreshSWes();
   };
 
   return {

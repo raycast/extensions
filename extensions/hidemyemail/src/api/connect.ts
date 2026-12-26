@@ -8,7 +8,8 @@ import axios, {
 } from "axios";
 import { v1 as uuidv1 } from "uuid";
 
-import { SRP, SrpClient } from "fast-srp-hap";
+import { SRP } from "fast-srp-hap";
+import { SrpClient } from "../../vendor/fast-srp-hap/client";
 import { CookieJar } from "tough-cookie";
 import { wrapper } from "axios-cookiejar-support";
 import { HideMyEmailService } from "./hide-my-email";
@@ -42,6 +43,7 @@ const ENDPOINTS = {
 interface ErrorData {
   error?: string;
   reason?: string;
+  serviceErrors?: { code?: string }[];
   [key: string]: unknown;
 }
 
@@ -114,10 +116,6 @@ export class iCloudSession {
         console.log("------- Error -------");
         console.log("------- Request -------");
         console.log("Request URL:", error.config.url);
-        console.log("Request Headers:");
-        for (const key in error.config.headers) {
-          console.log(`${key}: ${error.config.headers[key]}`);
-        }
         console.log("------- Response -------");
         const response = error?.response;
         if (response) {
@@ -150,7 +148,26 @@ export class iCloudSession {
     updateLocalStorage: boolean = true,
   ): Promise<AxiosResponse> {
     try {
-      const response = await this.instance.request({ method, url, ...options });
+      const config = { method, url, ...options };
+      const response = await this.instance.request(config).catch(async (error: unknown) => {
+        // iCloud can ask for a second sign-in initialization with a fresh scnt.
+        if (
+          config.method?.toLowerCase() !== "post" ||
+          config.url !== `${ENDPOINTS.DEFAULT.AUTH_ENDPOINT}/signin/init` ||
+          !axios.isAxiosError<ErrorData>(error) ||
+          error.response?.status !== 400 ||
+          error.response.data?.serviceErrors?.[0]?.code !== "-900007"
+        ) {
+          throw error;
+        }
+
+        const scnt = error.response.headers.scnt;
+        if (typeof scnt !== "string" || !scnt) return this.instance.request(config);
+
+        const retry = await this.instance.request({ ...config, headers: { ...config.headers, scnt } });
+        this.service.updateSessionData("scnt", scnt);
+        return retry;
+      });
 
       Object.entries(iCloudSession.HEADER_DATA).forEach(([header, value]) => {
         const headerValue = getNestedHeader(response.headers, header);
@@ -337,21 +354,21 @@ export class iCloudService {
   }
 
   async srpAuthenticate(password: string) {
-    // --- Perform SRP protocol ---
-
-    // Request to obtain salt, public key is not passed yet
-    let data: Record<string, unknown> = {
-      a: "placeholder",
-      accountName: this.appleID,
-      protocols: ["s2k", "s2k_fo"],
-    };
+    delete this.sessionData.scnt;
+    delete this.sessionData.sessionID;
 
     let m1;
     let m2;
     let c;
     try {
-      let response = await this.session.request("post", `${this.authEndpoint}/signin/init`, {
-        data,
+      const params = SRP.params[2048];
+      const secret = await SRP.genKey();
+      const response = await this.session.request("post", `${this.authEndpoint}/signin/init`, {
+        data: {
+          a: SrpClient.publicKey(params, secret).toString("base64"),
+          accountName: this.appleID,
+          protocols: ["s2k", "s2k_fo"],
+        },
         headers: this.getAuthHeaders(),
       });
       const salt = Buffer.from(response.data.salt, "base64");
@@ -360,19 +377,8 @@ export class iCloudService {
       // hashed. Assuming s2k when Apple asked for s2k_fo silently computes the wrong key.
       const protocol = response.data.protocol as SrpProtocol;
 
-      // NOTE: there could be the unlikely scenario that salt/iterations changes in between these two calls
-
-      // Ephemeral client key `a` (which is secret)
       const hashedPassword = hashPassword(password, salt, iterations, protocol);
-      const a = await SRP.genKey();
-      const srpClient = new SrpClient(SRP.params[2048], salt, Buffer.from(this.appleID), hashedPassword, a);
-
-      // Make actual request with public key A to receive public key B
-      data.a = srpClient.computeA().toString("base64");
-      response = await this.session.request("post", `${this.authEndpoint}/signin/init`, {
-        data,
-        headers: this.getAuthHeaders(),
-      });
+      const srpClient = new SrpClient(params, salt, Buffer.from(this.appleID), hashedPassword, secret);
       c = response.data.c;
       const B = Buffer.from(response.data.b, "base64");
 
@@ -389,9 +395,9 @@ export class iCloudService {
     if (m1 && m2 && c) {
       try {
         // Send keys to server
-        data = {
+        const data = {
           accountName: this.appleID,
-          c: c,
+          c,
           m1: m1.toString("base64"),
           m2: m2.toString("base64"),
           rememberMe: true,
@@ -401,7 +407,7 @@ export class iCloudService {
         await this.session.request("post", `${this.authEndpoint}/signin/complete`, {
           data,
           params: { isRememberMeEnabled: "true" },
-          headers: this.getAuthHeaders(),
+          headers: this.getAuthHeaders(true),
         });
       } catch (error) {
         if (error instanceof iCloudAPIResponseError) throw new iCloudFailedLoginError(error.message, { cause: error });
@@ -541,6 +547,7 @@ export class iCloudService {
     headers.set("X-Apple-OAuth-Response-Mode", "web_message");
     headers.set("X-Apple-OAuth-Response-Type", "code");
     headers.set("X-Apple-OAuth-State", this.clientID);
+    headers.set("X-Apple-Frame-Id", this.clientID);
     headers.set("X-Apple-Widget-Key", "d39ba9916b7251055b22c7f910e2ea796ee65e98b2ddecea8f5dde8d9d1a815d");
 
     if (addSessionData) {
