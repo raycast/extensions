@@ -133,7 +133,10 @@ export default function SpeakingTimeCommand() {
           `### Breath Check (${stats.longSentences.length} sentence${stats.longSentences.length === 1 ? "" : "s"} over ${LONG_SENTENCE_WORDS} words)`,
           ...stats.longSentences
             .slice(0, 3)
-            .map((s) => `- **${s.words} words:** "${escapeMarkdown(s.text.slice(0, 120))}${s.text.length > 120 ? "..." : ""}"`),
+            .map(
+              (s) =>
+                `- **${s.words} words:** "${escapeMarkdown(s.text.slice(0, 120))}${s.text.length > 120 ? "..." : ""}"`,
+            ),
         ].join("\n")
       : stats.words > 0
         ? `### Breath Check\nAll sentences are under ${LONG_SENTENCE_WORDS} words for comfortable camera delivery.`
