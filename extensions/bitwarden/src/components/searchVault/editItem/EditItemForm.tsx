@@ -199,8 +199,8 @@ function EditItemFormContent({ item }: { item: Item }) {
       <Form.Dropdown {...bind.text("folderId")} title="Folder">
         {folders.map((folder) => (
           <Form.Dropdown.Item
-            key={folder.id ?? FOLDER_OPTIONS.NO_FOLDER}
-            value={folder.id ?? FOLDER_OPTIONS.NO_FOLDER}
+            key={folder.id || FOLDER_OPTIONS.NO_FOLDER}
+            value={folder.id || FOLDER_OPTIONS.NO_FOLDER}
             title={folder.name}
             icon={Icon.Folder}
           />

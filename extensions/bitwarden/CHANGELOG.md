@@ -1,5 +1,9 @@
 # Bitwarden Changelog
 
+## [Fix Default Folder] - 2026-12-26
+
+- Fix the `Create Login` and `Edit Item` forms selecting the first folder instead of `No Folder`
+
 ## [Faster Create, Edit and Authenticator] - 2026-12-24
 
 - Creating logins and folders, editing items, and creating or editing Sends start fewer Bitwarden CLI processes, so they finish sooner
