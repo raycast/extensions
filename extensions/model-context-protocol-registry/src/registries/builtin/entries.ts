@@ -8,6 +8,46 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "guest-posting-sites",
+    title: "Guest Posting Sites",
+    description:
+      "Search guest posting sites by niche, domain authority, traffic, price, and link type, with details and order links for each site. No account or API key required.",
+    icon: getFavicon("https://guestposting-yambroz.pages.dev/"),
+    homepage: "https://guestposting-yambroz.pages.dev/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://guest-posting-sites-mcp.ashfaqahmadakashm.workers.dev/mcp"],
+    },
+    remoteUrl: "https://guest-posting-sites-mcp.ashfaqahmadakashm.workers.dev/mcp",
+  },
+  {
+    name: "yambroz-jobs",
+    title: "Yambroz Jobs",
+    description:
+      "Search the latest jobs worldwide by keyword and country, with job details and apply links to the original postings. No account or API key required.",
+    icon: getFavicon("https://yambroz.pages.dev/"),
+    homepage: "https://yambroz.pages.dev/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://yambroz-jobs-mcp.ashfaqahmadakashm.workers.dev/mcp"],
+    },
+    remoteUrl: "https://yambroz-jobs-mcp.ashfaqahmadakashm.workers.dev/mcp",
+  },
+  {
+    name: "yambroz-free-tools",
+    title: "Yambroz Free Tools",
+    description:
+      "Search free online tools for text, images, PDFs, SEO, calculators, and converters, with categories and direct links to each tool. No account or API key required.",
+    icon: getFavicon("https://yambroz.pages.dev/tools/"),
+    homepage: "https://yambroz.pages.dev/tools/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://yambroz-free-tools-mcp.ashfaqahmadakashm.workers.dev/mcp"],
+    },
+    remoteUrl: "https://yambroz-free-tools-mcp.ashfaqahmadakashm.workers.dev/mcp",
+  },
+  
+  {
     name: "finquest-us-stock",
     title: "FinQuest US Stock",
     description:
