@@ -49,7 +49,7 @@
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
     "publish": "npx @raycast/api@latest publish",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "ray build -e dist"
   },
   "allowScripts": {
     "esbuild@0.28.2": true
