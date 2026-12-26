@@ -1,0 +1,298 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "scapecast",
+  "title": "Scapecast",
+  "description": "Old School RuneScape tools: wiki search, Grand Exchange prices, player stats and more.",
+  "keywords": [
+    "osrs",
+    "runescape",
+    "old school runescape",
+    "old school",
+    "rs",
+    "grand exchange",
+    "ge",
+    "wiki",
+    "hiscores",
+    "wise old man",
+    "jagex",
+    "gielinor"
+  ],
+  "icon": "icon.png",
+  "author": "jakebrehm",
+  "categories": [
+    "Fun",
+    "Data"
+  ],
+  "license": "MIT",
+  "preferences": [
+    {
+      "name": "defaultUsername",
+      "type": "textfield",
+      "required": false,
+      "title": "Your Username",
+      "description": "Your RuneScape name. Look up Player opens it when you don't type a name, the My Account widget shows it, and Raycast AI uses it for questions about \"my\" stats."
+    }
+  ],
+  "commands": [
+    {
+      "name": "search-grand-exchange",
+      "title": "Search Grand Exchange",
+      "subtitle": "Old School RuneScape",
+      "description": "Look up live Grand Exchange prices, margins, volumes and price history.",
+      "mode": "view",
+      "keywords": [
+        "osrs",
+        "runescape",
+        "ge",
+        "grand exchange",
+        "price",
+        "prices",
+        "item",
+        "flipping",
+        "alch"
+      ],
+      "preferences": [
+        {
+          "name": "columns",
+          "type": "dropdown",
+          "required": false,
+          "title": "Columns",
+          "description": "How many items to show per row.",
+          "default": "6",
+          "data": [
+            {
+              "title": "4",
+              "value": "4"
+            },
+            {
+              "title": "5",
+              "value": "5"
+            },
+            {
+              "title": "6",
+              "value": "6"
+            },
+            {
+              "title": "7",
+              "value": "7"
+            },
+            {
+              "title": "8",
+              "value": "8"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "search-wiki",
+      "title": "Search Wiki",
+      "subtitle": "Old School RuneScape",
+      "description": "Search the Old School RuneScape Wiki and open articles.",
+      "mode": "view",
+      "keywords": [
+        "osrs",
+        "runescape",
+        "wiki",
+        "guide",
+        "quest",
+        "boss",
+        "item"
+      ]
+    },
+    {
+      "name": "lookup-player",
+      "title": "Look up Player",
+      "subtitle": "Old School RuneScape",
+      "description": "Show a player's skills, boss kills, activities and weekly gains from Wise Old Man.",
+      "mode": "view",
+      "keywords": [
+        "osrs",
+        "runescape",
+        "stats",
+        "hiscores",
+        "levels",
+        "xp",
+        "kc",
+        "wise old man",
+        "wom"
+      ],
+      "arguments": [
+        {
+          "name": "username",
+          "type": "text",
+          "placeholder": "Username",
+          "required": false
+        }
+      ],
+      "preferences": [
+        {
+          "name": "columns",
+          "type": "dropdown",
+          "required": false,
+          "title": "Columns",
+          "description": "How many tiles to show per row.",
+          "default": "6",
+          "data": [
+            {
+              "title": "4",
+              "value": "4"
+            },
+            {
+              "title": "5",
+              "value": "5"
+            },
+            {
+              "title": "6",
+              "value": "6"
+            },
+            {
+              "title": "7",
+              "value": "7"
+            },
+            {
+              "title": "8",
+              "value": "8"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "widgets": [
+    {
+      "name": "item-price",
+      "title": "Item Price",
+      "description": "Track the Grand Exchange buy price of one or more items.",
+      "interval": "10m",
+      "preferences": [
+        {
+          "name": "items",
+          "type": "textfield",
+          "required": true,
+          "title": "Items",
+          "description": "Item names or IDs, separated by commas (up to 12).",
+          "placeholder": "Abyssal whip, Twisted bow",
+          "default": "Abyssal whip"
+        },
+        {
+          "name": "layout",
+          "type": "dropdown",
+          "required": false,
+          "title": "Layout",
+          "description": "How each item is shown: its sprite with name, price and change, or a price chart.",
+          "default": "icon",
+          "data": [
+            {
+              "title": "Icon",
+              "value": "icon"
+            },
+            {
+              "title": "Chart",
+              "value": "chart"
+            }
+          ]
+        },
+        {
+          "name": "range",
+          "type": "dropdown",
+          "required": false,
+          "title": "Time Range",
+          "description": "How much price history each chart shows.",
+          "default": "1d",
+          "data": [
+            {
+              "title": "24 hours",
+              "value": "1d"
+            },
+            {
+              "title": "7 days",
+              "value": "7d"
+            },
+            {
+              "title": "30 days",
+              "value": "30d"
+            },
+            {
+              "title": "1 year",
+              "value": "1y"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "my-account",
+      "title": "My Account",
+      "description": "Your OSRS account at a glance: total and combat level, this week's XP and most-trained skill, boss kills and collection log count.",
+      "interval": "1h"
+    }
+  ],
+  "tools": [
+    {
+      "name": "get-item-price",
+      "title": "Get Item Price",
+      "description": "Get live Grand Exchange prices for an Old School RuneScape item: instant buy and sell prices, margin, 24-hour volume, buy limit and high alch value."
+    },
+    {
+      "name": "get-player-stats",
+      "title": "Get Player Stats",
+      "description": "Get an Old School RuneScape player's levels, XP, boss kill counts, activity scores and this week's gains from Wise Old Man. Works for the user's own account when no username is given. Reads Wise Old Man's latest data without updating it; lastUpdated says how fresh it is."
+    },
+    {
+      "name": "search-wiki",
+      "title": "Search Wiki",
+      "description": "Search the Old School RuneScape Wiki and get the best matching pages with their opening paragraphs. Use Read Wiki Page when the answer needs more than the opening."
+    },
+    {
+      "name": "read-wiki-page",
+      "title": "Read Wiki Page",
+      "description": "Read the full text of an Old School RuneScape Wiki article by its title. Long articles are cut off."
+    }
+  ],
+  "ai": {
+    "instructions": "These tools are for Old School RuneScape (OSRS), not RuneScape 3. Prices are in gp: the instant-buy price is what a player pays to buy straight away, and the instant-sell price is what they get selling straight away. Write large amounts the way players do (e.g. 1.2M, 450K) alongside exact figures when useful. For game knowledge (quests, bosses, items, locations, mechanics), search the wiki and read the relevant page rather than answering from memory, and link the wiki pages you used. Player stats come from Wise Old Man and may be a little out of date; mention when they were last updated if it matters.",
+    "evals": [
+      {
+        "input": "@scapecast what's a twisted bow worth right now?"
+      },
+      {
+        "input": "@scapecast is it profitable to high alch rune platebodies?"
+      },
+      {
+        "input": "@scapecast what's Lynx Titan's Slayer level?"
+      },
+      {
+        "input": "@scapecast how much XP did I gain this week?"
+      },
+      {
+        "input": "@scapecast how do I get to Zanaris?"
+      },
+      {
+        "input": "@scapecast what are the requirements for Dragon Slayer II?"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "typecheck": "tsc --noEmit",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
+    "pngjs": "^7.0.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.5",
+    "@types/pngjs": "^6.0.5",
+    "@types/react": "^19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3"
+  }
+}
