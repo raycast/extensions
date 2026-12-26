@@ -5,7 +5,6 @@
 - Isolate quota and balance matching to the active, enabled account or key to prevent reading data from another account
 - Handle per-provider read failures safely with bounded fallback and automatic retry, and mark reset or 24-hour-old readings as stale
 - Support Zstandard-compressed (ZIP method 93) icons from newer Magpie builds with versioned cache upgrades
-- Batch icon resolution and reduce redundant file reads during refreshes
 
 ## [Initial Version] - 2026-12-10
 

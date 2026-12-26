@@ -28,6 +28,8 @@ interface WidgetState {
   isLoading: boolean;
 }
 
+const ICON_LOAD_TIMEOUT_MS = 5_000;
+
 function getGaugeColor(item: ProviderQuotaItem): Color {
   if (item.isStale) return Color.SecondaryText;
   if (item.kind === "balance") {
@@ -98,6 +100,7 @@ export default function MagpieQuotasWidget() {
   const mountedRef = useRef(true);
   const runIdRef = useRef(0);
   const cancelRetryRef = useRef<(() => void) | undefined>(undefined);
+  const cancelIconWaitRef = useRef<(() => void) | undefined>(undefined);
 
   const waitForRetry = useCallback((ms: number): Promise<boolean> => {
     cancelRetryRef.current?.();
@@ -114,9 +117,48 @@ export default function MagpieQuotasWidget() {
     });
   }, []);
 
+  const resolveIconsBounded = useCallback(
+    (
+      items: ProviderQuotaItem[],
+      runId: number,
+    ): Promise<Map<string, Image.ImageLike>> => {
+      cancelIconWaitRef.current?.();
+      if (items.length === 0) return Promise.resolve(new Map());
+
+      return new Promise((resolve) => {
+        let settled = false;
+        const finish = (result: Map<string, Image.ImageLike>) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          cancelIconWaitRef.current = undefined;
+          resolve(result);
+        };
+
+        // Never let a stalled binary read or cache write hit Raycast's 30s widget timeout.
+        const timer = setTimeout(() => finish(new Map()), ICON_LOAD_TIMEOUT_MS);
+        cancelIconWaitRef.current = () => finish(new Map());
+
+        resolveProviderIcons(items)
+          .then((result) => {
+            if (!settled) {
+              finish(result);
+            } else if (mountedRef.current && runId === runIdRef.current) {
+              setState((prev) => ({ ...prev, icons: result }));
+            }
+          })
+          .catch(() => {
+            finish(new Map());
+          });
+      });
+    },
+    [],
+  );
+
   const reload = useCallback(async () => {
     const runId = ++runIdRef.current;
     cancelRetryRef.current?.();
+    cancelIconWaitRef.current?.();
 
     try {
       let next = readQuotas(displayMode);
@@ -130,14 +172,7 @@ export default function MagpieQuotasWidget() {
         next = readQuotas(displayMode);
       }
 
-      let resolvedIcons = new Map<string, Image.ImageLike>();
-      if (next.items.length > 0) {
-        try {
-          resolvedIcons = await resolveProviderIcons(next.items);
-        } catch {
-          resolvedIcons = new Map();
-        }
-      }
+      const resolvedIcons = await resolveIconsBounded(next.items, runId);
 
       if (!mountedRef.current || runId !== runIdRef.current) return;
       setState({ snapshot: next, icons: resolvedIcons, isLoading: false });
@@ -145,7 +180,7 @@ export default function MagpieQuotasWidget() {
       if (!mountedRef.current || runId !== runIdRef.current) return;
       setState((prev) => ({ ...prev, isLoading: false }));
     }
-  }, [displayMode, readQuotas, waitForRetry]);
+  }, [displayMode, readQuotas, resolveIconsBounded, waitForRetry]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -190,6 +225,7 @@ export default function MagpieQuotasWidget() {
     return () => {
       mountedRef.current = false;
       cancelRetryRef.current?.();
+      cancelIconWaitRef.current?.();
       if (debounceTimer) clearTimeout(debounceTimer);
       clearInterval(pollTimer);
       for (const watcher of watchers) {
