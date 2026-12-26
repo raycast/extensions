@@ -1,6 +1,6 @@
 # Slashtype Changelog
 
-## [Clarify Pairing Instructions] - {PR_MERGE_DATE}
+## [Clarify Pairing Instructions] - 2026-12-26
 
 - Updated the Connect command instructions so users know to type the shown pairing code on slashtype.co before pressing Connect Raycast.
 
