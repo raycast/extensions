@@ -1,0 +1,99 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "happ-vpn",
+  "title": "Happ VPN",
+  "description": "Connect, disconnect, switch countries, and test ping in Happ VPN.",
+  "icon": "icon.png",
+  "author": "user_fb2826b29bbab02dfe18",
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "System",
+    "Security"
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "ray publish"
+  },
+  "preferences": [
+    {
+      "name": "language",
+      "type": "dropdown",
+      "required": false,
+      "default": "auto",
+      "title": "Display Language",
+      "description": "Auto uses English when Raycast is in English and switches to Russian when Raycast is in Russian.",
+      "data": [
+        { "title": "Auto (Raycast Language)", "value": "auto" },
+        { "title": "English", "value": "en" },
+        { "title": "Русский", "value": "ru" }
+      ]
+    },
+    {
+      "name": "happPath",
+      "type": "textfield",
+      "required": false,
+      "title": "Custom Happ Executable Path",
+      "description": "Optional path to Happ.exe (Windows) or Happ.app (macOS). Leave empty for auto-detection.",
+      "placeholder": "C:\\Program Files\\FlyFrogLLC\\Happ\\Happ.exe"
+    },
+    {
+      "name": "subscriptionUrl",
+      "type": "textfield",
+      "required": false,
+      "title": "Subscription URL",
+      "description": "Optional standard V2Ray/Xray subscription URL to pre-load server hosts and countries.",
+      "placeholder": "https://example.com/sub/..."
+    }
+  ],
+  "commands": [
+    {
+      "name": "connect",
+      "title": "Connect Happ VPN",
+      "description": "Enable VPN connection via Happ",
+      "mode": "no-view"
+    },
+    {
+      "name": "disconnect",
+      "title": "Disconnect Happ VPN",
+      "description": "Disable VPN connection via Happ",
+      "mode": "no-view"
+    },
+    {
+      "name": "countries",
+      "title": "Select Happ Country",
+      "description": "Choose a VPN country or server from the list and connect via Happ",
+      "mode": "view"
+    },
+    {
+      "name": "ping",
+      "title": "Test Happ Ping",
+      "description": "Test ping across all countries by subscription and connect to lowest ping",
+      "mode": "view"
+    },
+    {
+      "name": "index",
+      "title": "Happ VPN Control",
+      "description": "Manage Happ VPN connection, active country, ping test, and routing",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.4",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.3"
+  }
+}
