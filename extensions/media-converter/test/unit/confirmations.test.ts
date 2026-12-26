@@ -6,6 +6,19 @@ import os from "node:os";
 import { confirmation as convert } from "../../src/tools/convert-media";
 import { confirmation as merge } from "../../src/tools/merge-media";
 
+it("omits unused GIF target sizes", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gif-preview-"));
+  try {
+    const inputPath = path.join(dir, "clip.mp4");
+    fs.writeFileSync(inputPath, "");
+    const preview = JSON.stringify(await convert({ inputPath, outputFileType: ".gif", targetSizeMb: 1 }));
+    assert.match(preview, /\.gif/);
+    assert.doesNotMatch(preview, /Target Size/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 it("previews the actual conversion directory and independent privacy settings", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "preview-"));
   try {

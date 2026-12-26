@@ -298,13 +298,15 @@ export async function convertMedia<T extends AllOutputExtension>(
       ) {
         throw new Error("Install ExifTool (brew install exiftool on macOS) or set its path in preferences.");
       }
-      const staging =
-        tool && policy !== "preserve" ? fs.mkdtempSync(path.join(path.dirname(writePath), ".metadata-")) : undefined;
+      const staging = tool ? fs.mkdtempSync(path.join(path.dirname(writePath), ".metadata-")) : undefined;
+      let copied = false;
+      let rotationDir: string | undefined;
       const finalOutputPath = staging ? path.join(staging, "output" + currentOutputFormat) : writePath;
       const finishImage = async () => {
         if (tool) await applyImageMetadata(tool, filePath, finalOutputPath, policy, signal);
         if (staging) {
           fs.copyFileSync(finalOutputPath, writePath, fs.constants.COPYFILE_EXCL);
+          copied = true;
         }
         return finalizeOutput(writePath, replaceInPlace);
       };
@@ -494,6 +496,21 @@ export async function convertMedia<T extends AllOutputExtension>(
                   /\.(png|jpe?g)$/i.test(processedInputPath) &&
                   ["/opt/homebrew/bin/cwebp", "/usr/local/bin/cwebp"].find((candidate) => fs.existsSync(candidate));
                 if (cwebp) {
+                  // cwebp does not rotate JPEG pixels before discarding orientation.
+                  if (/\.jpe?g$/i.test(processedInputPath) && policy !== "preserve") {
+                    if (returnCommandString)
+                      throw new Error("Use Convert to apply JPEG orientation before WebP export.");
+                    rotationDir = fs.mkdtempSync(path.join(os.tmpdir(), "webp-"));
+                    const rotated = path.join(rotationDir, "oriented.png");
+                    await runProcess(
+                      {
+                        command: ffmpegPath.path,
+                        args: ["-i", processedInputPath, "-frames:v", "1", "-map_metadata", "-1", rotated],
+                      },
+                      signal,
+                    );
+                    processedInputPath = rotated;
+                  }
                   const value = imageQuality[".webp"];
                   const spec = {
                     command: cwebp,
@@ -546,10 +563,11 @@ export async function convertMedia<T extends AllOutputExtension>(
         }
         return await finishImage();
       } catch (error) {
-        cleanupTempOutput(finalOutputPath, replaceInPlace);
+        if (!staging || copied) cleanupTempOutput(writePath, replaceInPlace);
         console.error(`Error converting ${processedInputPath} to ${currentOutputFormat}:`, error);
         throw error;
       } finally {
+        if (rotationDir) fs.rmSync(rotationDir, { recursive: true, force: true });
         if (staging) fs.rmSync(staging, { recursive: true, force: true });
         // Clean up temp files if they exist
         if (tempHeicFile && fs.existsSync(tempHeicFile)) {

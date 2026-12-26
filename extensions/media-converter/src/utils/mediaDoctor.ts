@@ -105,7 +105,7 @@ export async function scanMedia(file: string, signal: AbortSignal): Promise<Find
   if (!ffmpeg) return problem("FFmpeg needs setup", "Open Convert Media to configure FFmpeg.");
   try {
     // Decode every audio/video track locally, discard frames and never write a file.
-    await execute(
+    const { stderr } = await execute(
       ffmpeg.path,
       [
         ...localArgs,
@@ -113,7 +113,7 @@ export async function scanMedia(file: string, signal: AbortSignal): Promise<Find
         "error",
         "-xerror",
         "-abort_on",
-        "empty_output",
+        "empty_output_stream",
         "-i",
         path.resolve(file),
         "-map",
@@ -126,6 +126,10 @@ export async function scanMedia(file: string, signal: AbortSignal): Promise<Find
       ],
       { signal, maxBuffer: 1024 * 1024 },
     );
+    // With -v error, even a successful exit can report damaged frames.
+    if (stderr.trim()) {
+      return problem("Playback data error", "FFmpeg reported errors while decoding. Try a fresh download or export.");
+    }
     return {
       level: "ok",
       title: "Full check passed",

@@ -441,7 +441,8 @@ export const confirmation: Tool.Confirmation<Input> = async (params: Input) => {
     if (settings.presetId) info.push({ name: "Preset", value: settings.presetId });
     if (settings.trimStart || settings.trimEnd)
       info.push({ name: "Trim", value: (settings.trimStart || "Start") + " – " + (settings.trimEnd || "End") });
-    if (settings.targetSizeMb) info.push({ name: "Target Size", value: settings.targetSizeMb + " MB" });
+    if (settings.targetSizeMb && settings.outputFileType !== ".gif")
+      info.push({ name: "Target Size", value: settings.targetSizeMb + " MB" });
     if (params.quality) info.push({ name: "Quality (simple)", value: String(params.quality) });
 
     // Add advanced options summary if present

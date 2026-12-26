@@ -87,6 +87,11 @@ function InspectionList({ files, onChooseFiles }: { files: string[]; onChooseFil
     if (scan.current) return;
     const controller = new AbortController();
     scan.current = controller;
+    setScans((current) => {
+      const next = new Map(current);
+      next.delete(file);
+      return next;
+    });
     setActive(file);
     setDetails(undefined);
     try {
