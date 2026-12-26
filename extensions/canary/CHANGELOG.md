@@ -1,6 +1,6 @@
 # PR Canary Changelog
 
-## [Merge and Auto-Merge] - {PR_MERGE_DATE}
+## [Merge and Auto-Merge] - 2026-12-26
 
 - Merge a pull request, add it to the merge queue, or turn auto-merge on or off with ⌘⇧M
 - Show an icon on pull requests that are in the merge queue, in place of their review and CI status, or have auto-merge on
