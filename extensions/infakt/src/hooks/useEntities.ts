@@ -2,10 +2,10 @@ import { useEffect } from "react";
 
 import { useCachedPromise } from "@raycast/utils";
 
-import { fetchPage } from "@/api/request";
+import { type Filters, fetchPage } from "@/api/request";
 
 export type EntitiesOptions = {
-  filters?: Record<string, string>;
+  filters?: Filters;
   /** Loads every page instead of one at a time, for dropdowns and for searching the whole collection. */
   loadAll?: boolean;
   /** Set to false to wait with the request until the data is needed. */
