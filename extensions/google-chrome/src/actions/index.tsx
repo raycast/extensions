@@ -78,10 +78,12 @@ export async function openNewTab({
 
   let script = "";
 
+  const targetUrl = url || (query ? `https://www.google.com/search?q=${encodeURIComponent(query)}` : undefined);
+
   const getOpenInProfileCommand = (profile: string) =>
     `
     set profile to quoted form of "${profile}"
-    set link to quoted form of "${url ? url : "about:blank"}"
+    set link to quoted form of "${targetUrl ?? "about:blank"}"
     do shell script "open -na 'Google Chrome' --args --profile-directory=" & profile & " " & link
   `;
 
@@ -106,11 +108,7 @@ export async function openNewTab({
 
             tell window 1
                 set newTab to make new tab ` +
-        (url
-          ? `with properties {URL:"${url}"}`
-          : query
-            ? 'with properties {URL:"https://www.google.com/search?q=' + query + '"}'
-            : "") +
+        (targetUrl ? `with properties {URL:"${targetUrl}"}` : "") +
         `
             end tell
         end tell
@@ -122,7 +120,7 @@ export async function openNewTab({
       script = getOpenInProfileCommand(profileCurrent);
       break;
     case SettingsProfileOpenBehaviour.ProfileOriginal:
-      script = getOpenInProfileCommand(profileOriginal!);
+      script = getOpenInProfileCommand(profileOriginal ?? profileCurrent);
       break;
   }
 
