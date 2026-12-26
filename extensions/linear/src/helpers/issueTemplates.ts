@@ -102,7 +102,9 @@ type ProseMirrorNode = {
 
 // Node and mark names appear in both snake_case and camelCase depending on the editor schema.
 function normalizeType(type?: string) {
-  return (type ?? "").replace(/_/g, "").toLowerCase();
+  return String(type ?? "")
+    .replace(/_/g, "")
+    .toLowerCase();
 }
 
 function getAttribute(node: ProseMirrorNode | ProseMirrorMark, ...names: string[]) {
@@ -116,6 +118,60 @@ function getAttribute(node: ProseMirrorNode | ProseMirrorMark, ...names: string[
   return undefined;
 }
 
+// Templates come from the API as untyped JSON, so skip children that aren't nodes.
+function getChildren(node: ProseMirrorNode) {
+  return Array.isArray(node.content) ? node.content.filter(isObject) : [];
+}
+
+function isObject<T>(value: T): value is T & object {
+  return typeof value === "object" && value !== null;
+}
+
+function getText(node: ProseMirrorNode) {
+  return typeof node.text === "string" ? node.text : "";
+}
+
+function escapeMarkdown(text: string) {
+  return (
+    text
+      // Backslashes don't work inside URLs, so leave those as they are.
+      .split(/(\bhttps?:\/\/[^\s<]+)/)
+      .map((part, index) =>
+        index % 2
+          ? part
+          : part.replace(
+              /\\(?=[!-/:-@[-`{-~]|$)|[*_`]|~(?=~)|(?<=~)~|<(?=[a-z/!?])|\](?=[([:])/gi,
+              (character, offset: number) => {
+                const before = part[offset - 1] ?? "";
+                const after = part[offset + 1] ?? "";
+                const isPlain =
+                  (character === "_" && /[\p{L}\p{N}]/u.test(before) && /[\p{L}\p{N}]/u.test(after)) ||
+                  ("*_".includes(character) && before === " " && after === " ");
+                return isPlain ? character : `\\${character}`;
+              },
+            ),
+      )
+      .join("")
+  );
+}
+
+// Escapes what Markdown would read as a heading, list, quote or divider at the start of a line.
+function escapeLineStarts(markdown: string) {
+  return markdown
+    .replace(/^(\s*)(#{1,6}(?=\s|$)|[-+](?=\s|$)|>|-{2,}\s*$|=+\s*$|\[(?=[ x]\]\s))/gim, "$1\\$2")
+    .replace(/^(\s*\d+)([.)])(?=\s|$)/gm, "$1\\$2");
+}
+
+function getFence(text: string, minimumLength: number) {
+  const longestRun = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  return "`".repeat(Math.max(minimumLength, longestRun + 1));
+}
+
+function wrapCode(text: string) {
+  const fence = getFence(text, 1);
+  return /^`|`$/.test(text) ? `${fence} ${text} ${fence}` : wrap(text, fence);
+}
+
 function wrap(text: string, delimiter: string) {
   // Markdown ignores emphasis when the delimiter is next to whitespace, so keep the whitespace outside.
   const [, leading, inner, trailing] = text.match(/^(\s*)([\s\S]*?)(\s*)$/) ?? [];
@@ -123,10 +179,11 @@ function wrap(text: string, delimiter: string) {
 }
 
 function serializeText(node: ProseMirrorNode) {
-  const marks = new Map((node.marks ?? []).map((mark) => [normalizeType(mark.type), mark]));
-  let text = node.text ?? "";
+  const markList = Array.isArray(node.marks) ? node.marks.filter(isObject) : [];
+  const marks = new Map(markList.map((mark) => [normalizeType(mark.type), mark]));
+  let text = getText(node);
 
-  if (marks.has("code")) text = wrap(text, "`");
+  text = marks.has("code") ? wrapCode(text) : escapeMarkdown(text);
   if (marks.has("strikethrough") || marks.has("strike")) text = wrap(text, "~~");
   if (marks.has("em") || marks.has("italic")) text = wrap(text, "_");
   if (marks.has("strong") || marks.has("bold")) text = wrap(text, "**");
@@ -137,8 +194,8 @@ function serializeText(node: ProseMirrorNode) {
   return href ? `[${text}](${href})` : text;
 }
 
-function serializeInline(nodes: ProseMirrorNode[] = []): string {
-  return nodes
+function serializeInline(parent: ProseMirrorNode): string {
+  return getChildren(parent)
     .map((node) => {
       switch (normalizeType(node.type)) {
         case "text":
@@ -148,7 +205,7 @@ function serializeInline(nodes: ProseMirrorNode[] = []): string {
         case "image":
           return serializeImage(node);
         default:
-          return node.content ? serializeInline(node.content) : (getAttribute(node, "label", "title", "href") ?? "");
+          return node.content ? serializeInline(node) : (getAttribute(node, "label", "title", "href") ?? "");
       }
     })
     .join("");
@@ -161,18 +218,24 @@ function serializeImage(node: ProseMirrorNode) {
 
 function serializeListItem(item: ProseMirrorNode, marker: string) {
   const indent = " ".repeat(marker.length);
-  const [first = "", ...rest] = serializeBlocks(item.content, "\n").split("\n");
+  const [first = "", ...rest] = serializeBlocks(item, "\n").split("\n");
   return [`${marker}${first}`, ...rest.map((line) => (line ? `${indent}${line}` : line))].join("\n").trimEnd();
 }
 
 function serializeList(node: ProseMirrorNode, getMarker: (item: ProseMirrorNode, index: number) => string) {
-  return (node.content ?? []).map((item, index) => serializeListItem(item, getMarker(item, index))).join("\n");
+  return getChildren(node)
+    .map((item, index) => serializeListItem(item, getMarker(item, index)))
+    .join("\n");
+}
+
+function getHeadingLevel(node: ProseMirrorNode) {
+  return Math.min(Math.max(Math.trunc(Number(node.attrs?.level)) || 1, 1), 6);
 }
 
 function serializeBlock(node: ProseMirrorNode): string {
   switch (normalizeType(node.type)) {
     case "heading":
-      return `${"#".repeat(Number(node.attrs?.level) || 1)} ${serializeInline(node.content)}`;
+      return `${"#".repeat(getHeadingLevel(node))} ${serializeInline(node)}`;
     case "bulletlist":
       return serializeList(node, () => "- ");
     case "orderedlist": {
@@ -183,37 +246,39 @@ function serializeBlock(node: ProseMirrorNode): string {
     case "tasklist":
       return serializeList(node, (item) => (item.attrs?.done || item.attrs?.checked ? "- [x] " : "- [ ] "));
     case "blockquote":
-      return serializeBlocks(node.content)
+      return serializeBlocks(node)
         .split("\n")
         .map((line) => (line ? `> ${line}` : ">"))
         .join("\n");
     case "codeblock": {
-      const code = (node.content ?? []).map((child) => child.text ?? "").join("");
-      return `\`\`\`${getAttribute(node, "language", "params") ?? ""}\n${code}\n\`\`\``;
+      const code = getChildren(node).map(getText).join("");
+      const fence = getFence(code, 3);
+      return `${fence}${getAttribute(node, "language", "params") ?? ""}\n${code}\n${fence}`;
     }
     case "horizontalrule":
       return "---";
     case "image":
       return serializeImage(node);
     case "text":
-      return serializeText(node);
+      return escapeLineStarts(serializeText(node));
     default:
-      return hasBlockContent(node) ? serializeBlocks(node.content) : serializeInline(node.content);
+      return hasBlockContent(node) ? serializeBlocks(node) : escapeLineStarts(serializeInline(node));
   }
 }
 
 const inlineTypes = new Set(["text", "hardbreak"]);
 
 function hasBlockContent(node: ProseMirrorNode) {
+  const children = getChildren(node);
   return (
     normalizeType(node.type) !== "paragraph" &&
-    !!node.content?.length &&
-    !node.content.some((child) => inlineTypes.has(normalizeType(child.type)))
+    children.length > 0 &&
+    !children.some((child) => inlineTypes.has(normalizeType(child.type)))
   );
 }
 
-function serializeBlocks(nodes: ProseMirrorNode[] = [], separator = "\n\n") {
-  return nodes.map(serializeBlock).join(separator);
+function serializeBlocks(parent: ProseMirrorNode, separator = "\n\n") {
+  return getChildren(parent).map(serializeBlock).join(separator);
 }
 
 function prosemirrorToMarkdown(document: unknown): string | undefined {
@@ -231,7 +296,7 @@ function prosemirrorToMarkdown(document: unknown): string | undefined {
     return undefined;
   }
 
-  return serializeBlocks((root as ProseMirrorNode).content).trim() || undefined;
+  return serializeBlocks(root as ProseMirrorNode).trim() || undefined;
 }
 
 export function getCreateIssueValuesFromTemplate(
