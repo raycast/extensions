@@ -5,6 +5,7 @@ import {
   getSearchCursor,
   letterboxdIdFromPath,
   normalizeSearchResponse,
+  previewMetadata,
 } from "./movie-data";
 import {
   movieDetailsFixture,
@@ -52,6 +53,7 @@ describe("Letterboxd movie details", () => {
     );
 
     assert.equal(details.title, "Inception");
+    assert.equal(details.posterUrl, "https://images.example/poster.jpg");
     assert.equal(details.director, "Christopher Nolan");
     assert.equal(details.runtime, 148);
     assert.equal(details.releaseDate, "2010-07-08");
@@ -109,5 +111,51 @@ describe("Movie trailers", () => {
       "javascript:alert(1)",
     ])
       assert.equal(trailer(href), undefined);
+  });
+});
+
+describe("Preview metadata", () => {
+  const [movie] = normalizeSearchResponse(searchResponseFixture);
+  const fallback = {
+    poster: movie.thumbnail,
+    average: movie.rating,
+    count: undefined,
+  };
+
+  it("falls back to the search result for an object poster and string score", () => {
+    const html = `<script type="application/ld+json">{
+      "@type": "Movie", "image": {"url": "https://images.example/image.jpg"},
+      "aggregateRating": {"ratingValue": "4.24", "ratingCount": 35}
+    }</script>`;
+    const details = extractMovieDetails(
+      html,
+      movie.links.letterboxd,
+      movie.detailsPage,
+    );
+    assert.equal(details.posterUrl, undefined);
+    assert.equal(details.ratingHistogram, undefined);
+    assert.deepEqual(previewMetadata(movie, details), fallback);
+  });
+
+  it("guards old cache entries and omits invalid search fallbacks", () => {
+    const stale = JSON.parse(
+      '{"posterUrl":{},"ratingHistogram":{"rating":{"average":"4.24","count":35}}}',
+    );
+    assert.deepEqual(previewMetadata(movie, stale), fallback);
+    assert.deepEqual(
+      previewMetadata({ thumbnail: "invalid", rating: NaN }, stale),
+      { poster: undefined, average: undefined, count: undefined },
+    );
+  });
+
+  it("keeps a valid score but omits a corrupt cached count", () => {
+    const details = {
+      ratingHistogram: { histogram: [], rating: { average: 3.8, count: -1 } },
+    };
+    assert.deepEqual(previewMetadata(movie, details), {
+      poster: movie.thumbnail,
+      average: 3.8,
+      count: undefined,
+    });
   });
 });

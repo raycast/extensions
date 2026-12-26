@@ -47,13 +47,13 @@ interface StructuredEntity {
 interface StructuredMovieData {
   "@type"?: string;
   "@graph"?: StructuredMovieData[];
-  image?: string;
+  image?: unknown;
   dateCreated?: string;
   inLanguage?: string[] | string;
   actor?: StructuredEntity[];
   productionCompany?: StructuredEntity[];
   countryOfOrigin?: StructuredEntity[];
-  aggregateRating?: { ratingValue?: number; ratingCount?: number };
+  aggregateRating?: { ratingValue?: unknown; ratingCount?: unknown };
 }
 
 export function getFullURL(path: string): string {
@@ -67,6 +67,41 @@ export function letterboxdIdFromPath(path: string): string {
   if (!match)
     throw new Error(`Failed to extract Letterboxd ID from path: ${path}`);
   return match[1];
+}
+
+export function posterUrl(value: unknown): string | undefined {
+  return typeof value === "string" &&
+    /^https?:\/\//i.test(value) &&
+    URL.canParse(value)
+    ? value
+    : undefined;
+}
+
+function ratingValue(value: unknown): number | undefined {
+  return typeof value === "number" && value >= 0.5 && value <= 5
+    ? value
+    : undefined;
+}
+
+function validCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+// A cached preview may have been written before JSON-LD validation.
+export function previewMetadata(
+  movie: Pick<Movie, "thumbnail" | "rating">,
+  details?: Pick<MovieDetails, "posterUrl" | "ratingHistogram">,
+) {
+  const rating = details?.ratingHistogram?.rating;
+  const average = ratingValue(rating?.average);
+  return {
+    poster: posterUrl(details?.posterUrl) ?? posterUrl(movie.thumbnail),
+    average: average ?? ratingValue(movie.rating),
+    count:
+      average !== undefined && validCount(rating?.count)
+        ? rating.count
+        : undefined,
+  };
 }
 
 function getPreferredImageUrl(
@@ -99,12 +134,12 @@ export function normalizeSearchResponse(
         {
           id: film.id,
           letterboxdId: letterboxdIdFromPath(detailsPage),
-          thumbnail: getPreferredImageUrl(film.poster),
+          thumbnail: posterUrl(getPreferredImageUrl(film.poster)),
           title: film.name,
           released: film.releaseYear?.toString() ?? "",
           director: film.directors?.map(({ name }) => name).join(", ") ?? "",
           detailsPage,
-          rating: film.rating ?? undefined,
+          rating: ratingValue(film.rating),
           runtime: film.runTime ?? undefined,
           genres: film.genres?.map(({ name }) => name),
           top250Position: film.top250Position ?? undefined,
@@ -168,9 +203,9 @@ function extractStructuredMovieData(
 function getRatingFromStructuredData(
   data?: StructuredMovieData,
 ): MovieRatingHistogram | undefined {
-  const average = data?.aggregateRating?.ratingValue;
+  const average = ratingValue(data?.aggregateRating?.ratingValue);
   const count = data?.aggregateRating?.ratingCount;
-  if (average === undefined || count === undefined) return undefined;
+  if (average === undefined || !validCount(count)) return undefined;
   return { histogram: [], rating: { average, count } };
 }
 
@@ -304,7 +339,7 @@ export function extractMovieDetails(
     genres: array(genres),
     reviews,
     releases,
-    posterUrl: structuredData?.image,
+    posterUrl: posterUrl(structuredData?.image),
     trailerUrl: youtubeTrailer(trailer),
     ratingHistogram: getRatingFromStructuredData(structuredData),
     languages: array(structuredData?.inLanguage),

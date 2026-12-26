@@ -7,6 +7,7 @@ import { STRINGS } from "./strings";
 import type { Movie, MovieDetails, NamedLink, Review } from "./types";
 import { ErrorScreen } from "./components/error-screen";
 import { convertHtmlToCommonMark, humanizeInteger } from "./utils";
+import { posterUrl } from "./movie-data";
 import { getFullURL } from "./letterboxd-api";
 
 interface MovieDetailsProps {
@@ -72,6 +73,7 @@ export default function MovieDetails(props: MovieDetailsProps) {
 }
 
 const getMarkdown = (data: MovieDetails): string => {
+  const poster = posterUrl(data.posterUrl);
   const ratingHistogramMarkdown = getRatingsHistogramMarkdown(data);
 
   return `
@@ -80,7 +82,7 @@ const getMarkdown = (data: MovieDetails): string => {
   ${data.ratingHistogram?.rating ? `\n\`${data.ratingHistogram.rating.average} stars\` based on \`${humanizeInteger(data.ratingHistogram.rating.count)}\` ratings ` : ""}
   ${data.ratingHistogram?.fans ? `\n\`${humanizeInteger(data.ratingHistogram.fans)}\` fans` : ""}
 
-  ${data.posterUrl ? `<img src="${escapeHtmlAttribute(data.posterUrl)}" alt="${escapeHtmlAttribute(data.title)}" height="230"/>` : ""}
+  ${poster ? `<img src="${escapeHtmlAttribute(poster)}" alt="${escapeHtmlAttribute(data.title)}" height="230"/>` : ""}
 
   ${convertHtmlToCommonMark(data.description)}
 

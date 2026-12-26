@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Action, Color, Icon, List } from "@raycast/api";
+import { previewMetadata } from "../movie-data";
 import { fetchMovieDetails } from "../letterboxd-api";
 import type { Movie, MovieDetails } from "../types";
 import { convertHtmlToCommonMark, humanizeInteger } from "../utils";
@@ -43,9 +44,7 @@ export function usePreview(path: string, selected: boolean) {
 }
 
 export function moviePreview(movie: Movie, details?: MovieDetails) {
-  const poster = details?.posterUrl || movie.thumbnail;
-  const rating = details?.ratingHistogram?.rating;
-  const average = rating?.average ?? movie.rating;
+  const { poster, average, count } = previewMetadata(movie, details);
   const cast = details?.cast
     ?.slice(0, 4)
     .map(({ name }) => name)
@@ -76,7 +75,7 @@ export function moviePreview(movie: Movie, details?: MovieDetails) {
               title="Letterboxd"
               text={{
                 color: Color.Green,
-                value: `★ ${average.toFixed(2)}${rating ? " · " + humanizeInteger(rating.count) + " ratings" : ""}`,
+                value: `★ ${average.toFixed(2)}${count !== undefined ? " · " + humanizeInteger(count) + " ratings" : ""}`,
               }}
             />
           )}
