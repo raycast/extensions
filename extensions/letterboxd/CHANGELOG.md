@@ -1,5 +1,10 @@
 # letterboxd Changelog
 
+## [Recent Watches, Diary and Movie Previews] - {PR_MERGE_DATE}
+
+- Added the Recent Watches widget and View Diary command for public Letterboxd profiles.
+- Added an optional split preview to Search Movies and a Watch Trailer action for supported films.
+
 ## [Enhancements] - 2026-08-23
 
 - Added paginated movie search with recent searches and clearer empty states
