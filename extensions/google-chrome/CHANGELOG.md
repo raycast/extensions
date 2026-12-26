@@ -4,6 +4,7 @@
 
 - Searching from New Tab keeps special characters such as `&`, `#`, `+` and quotes instead of cutting the search short or failing.
 - Searching from New Tab works when Open Tab In Profile is set to Current Profile or Original Profile, instead of opening a blank tab.
+- Opening an address that contains a quote or backslash no longer fails.
 
 ## [Copy Tab Links and Collapse Tabs] - 2026-12-23
 

@@ -1,8 +1,12 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { runAppleScript } from "run-applescript";
 import { LocalStorage, popToRoot } from "@raycast/api";
 import { SettingsProfileOpenBehaviour, Tab, ChromeWindow } from "../interfaces";
 import { NOT_INSTALLED_MESSAGE, TAB_NOT_FOUND_MESSAGE } from "../constants";
 import { runAppleScript as runAppleScriptRaycast, showFailureToast } from "@raycast/utils";
+
+const execFileAsync = promisify(execFile);
 
 export async function getOpenTabs(useOriginalFavicon: boolean): Promise<Tab[]> {
   const sep = Tab.TAB_CONTENTS_SEPARATOR;
@@ -76,21 +80,21 @@ export async function openNewTab({
 }): Promise<boolean | string> {
   await checkAppInstalled();
 
-  let script = "";
-
   const targetUrl = url || (query ? `https://www.google.com/search?q=${encodeURIComponent(query)}` : undefined);
 
-  const getOpenInProfileCommand = (profile: string) =>
-    `
-    set profile to quoted form of "${profile}"
-    set link to quoted form of "${targetUrl ?? "about:blank"}"
-    do shell script "open -na 'Google Chrome' --args --profile-directory=" & profile & " " & link
-  `;
+  const openInProfile = (profile: string) =>
+    execFileAsync("open", [
+      "-na",
+      "Google Chrome",
+      "--args",
+      `--profile-directory=${profile}`,
+      targetUrl ?? "about:blank",
+    ]);
 
-  switch (openTabInProfile) {
-    case SettingsProfileOpenBehaviour.Default:
-      script =
-        `
+  const openInFrontWindow = () =>
+    runAppleScriptRaycast(
+      `
+      on run argv
         set winExists to false
         tell application "Google Chrome"
             repeat with win in every window
@@ -107,25 +111,27 @@ export async function openNewTab({
             end if
 
             tell window 1
-                set newTab to make new tab ` +
-        (targetUrl ? `with properties {URL:"${targetUrl}"}` : "") +
-        `
+                set newTab to make new tab ${targetUrl ? "with properties {URL:(item 1 of argv)}" : ""}
             end tell
         end tell
         return true
-
-  `;
-      break;
-    case SettingsProfileOpenBehaviour.ProfileCurrent:
-      script = getOpenInProfileCommand(profileCurrent);
-      break;
-    case SettingsProfileOpenBehaviour.ProfileOriginal:
-      script = getOpenInProfileCommand(profileOriginal ?? profileCurrent);
-      break;
-  }
+      end run
+  `,
+      targetUrl ? [targetUrl] : [],
+    );
 
   try {
-    await runAppleScriptRaycast(script);
+    switch (openTabInProfile) {
+      case SettingsProfileOpenBehaviour.Default:
+        await openInFrontWindow();
+        break;
+      case SettingsProfileOpenBehaviour.ProfileCurrent:
+        await openInProfile(profileCurrent);
+        break;
+      case SettingsProfileOpenBehaviour.ProfileOriginal:
+        await openInProfile(profileOriginal ?? profileCurrent);
+        break;
+    }
     await popToRoot({ clearSearchBar: true });
     return true;
   } catch (error) {
