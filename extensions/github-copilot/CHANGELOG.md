@@ -1,5 +1,10 @@
 # GitHub Copilot Changelog
 
+## [Minor fixes in Copilot usage widget] - {PR_MERGE_DATE}
+
+- Refresh credentials in the usage widget, similar to the usage command
+- Show reset date only when available
+
 ## [Add Copilot usage widget] - 2026-12-24
 
 - Add a Copilot Usage widget showing how much of your completions, chat, and AI credits you've used, along with when your allowance resets. Choose which panes to show in the widget's settings.
