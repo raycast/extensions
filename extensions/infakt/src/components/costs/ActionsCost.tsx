@@ -166,6 +166,13 @@ export function ActionsCost({ cost, reloadAfter, afterDelete, showsDetails = fal
         />
       </ActionPanel.Section>
       <ActionPanel.Section>
+        {/* Second in the details, where ⌘⏎ must not change the cost. */}
+        <Action.Push
+          title="Add Note"
+          icon={Icon.Paragraph}
+          shortcut={Shortcuts.AddNote}
+          target={<NoteCost cost={cost} reloadAfter={reloadAfter} />}
+        />
         {actions.includes("pay") ? (
           <Action.PickDate
             title="Set as Paid…"
@@ -178,12 +185,6 @@ export function ActionsCost({ cost, reloadAfter, afterDelete, showsDetails = fal
         {actions.includes("unpay") ? (
           <Action title="Set as Unpaid" icon={Icon.Undo} shortcut={Shortcuts.SetAsPaid} onAction={setAsUnpaid} />
         ) : null}
-        <Action.Push
-          title="Add Note"
-          icon={Icon.Paragraph}
-          shortcut={Shortcuts.AddNote}
-          target={<NoteCost cost={cost} reloadAfter={reloadAfter} />}
-        />
         {actions.includes("categorize") ? (
           <ActionPanel.Submenu title="Set Category" icon={Icon.Tag}>
             {costCategories.map(({ value, title }) => (

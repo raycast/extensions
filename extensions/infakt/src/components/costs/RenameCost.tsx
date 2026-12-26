@@ -53,7 +53,13 @@ export function RenameCost({ cost, reloadAfter }: Props) {
         </ActionPanel>
       }
     >
-      <Form.TextField autoFocus title="Name" info="inFakt keeps the file extension." {...itemProps.name} />
+      <Form.TextField
+        autoFocus
+        title="Name"
+        placeholder="office-supplies-december"
+        info="inFakt keeps the file extension."
+        {...itemProps.name}
+      />
     </Form>
   );
 }
