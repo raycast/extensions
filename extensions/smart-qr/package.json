@@ -1,0 +1,58 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "smart-qr",
+  "title": "Smart QR",
+  "description": "Scan QR codes near your pointer, in a screen selection, or from a clipboard image and copy the result on macOS.",
+  "icon": "icon.png",
+  "author": "elvismao",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "name": "screen",
+      "title": "Smart Scan QR",
+      "description": "Scan for a QR code near the pointer, then search the rest of the display.",
+      "mode": "no-view"
+    },
+    {
+      "name": "area",
+      "title": "Scan QR in Selection",
+      "description": "Select an area of the screen and copy a QR code from it.",
+      "mode": "no-view"
+    },
+    {
+      "name": "clipboard",
+      "title": "Scan QR from Clipboard",
+      "description": "Scan a clipboard image and replace it with the decoded text.",
+      "mode": "no-view"
+    }
+  ],
+  "scripts": {
+    "native": "sh scripts/build-scanner.sh",
+    "dev": "npm run native && ray develop",
+    "build": "npm run native && ray build -e dist",
+    "test": "npm run native && node --test test/scan.test.cjs",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish",
+    "test:colors": "npm run native && node --test test/colors.test.cjs",
+    "submit": "sh scripts/submit.sh"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.6.3",
+    "jsqr": "1.4.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^10.0.0",
+    "prettier": "^3.6.0",
+    "typescript": "^5.9.2"
+  },
+  "private": true
+}
