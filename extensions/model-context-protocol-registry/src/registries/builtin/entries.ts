@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "valorbrain",
+    title: "ValorBrain",
+    description:
+      "Shared memory for teams that run several AI agents. Save and search decisions and dated facts with who said them and the source, change a fact and keep its earlier values, and hand work from one session to the next, in Raycast AI, Claude Code, Codex, Cursor, Gemini CLI and any other MCP client. Official server run by Valor Digital, which makes ValorBrain. Hosted Streamable HTTP server at https://mcpbrain.valor.digital/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no API key to paste. A ValorBrain account is required and can be created in the sign-in; the plan for one person is free. A read-only demo with made-up data and no account is at https://valorbrain.si/demo/.",
+    icon: "https://raw.githubusercontent.com/ValorBrain/valorbrain-plugin/main/assets/icon.png",
+    homepage: "https://valorbrain.si/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcpbrain.valor.digital/mcp?profile=team"],
+    },
+    remoteUrl: "https://mcpbrain.valor.digital/mcp?profile=team",
+  },
+  {
     name: "finquest-us-stock",
     title: "FinQuest US Stock",
     description:
