@@ -16,6 +16,7 @@
     "oguma0923",
     "alerix",
     "muhammadrizo",
+    "geraldaddey",
     "benjaminclauss"
   ],
   "pastContributors": [
@@ -301,10 +302,47 @@
       "required": false
     }
   ],
+  "widgets": [
+    {
+      "name": "todays-agenda",
+      "title": "Today's Agenda",
+      "description": "See today's remaining Google Calendar events in Root Search, and join video calls or open events.",
+      "interval": "5m",
+      "preferences": [
+        {
+          "name": "calendars",
+          "type": "dropdown",
+          "title": "Calendars",
+          "description": "Show events from your primary calendar only, or from every calendar selected in Google Calendar.",
+          "required": false,
+          "default": "visible",
+          "data": [
+            {
+              "title": "Selected Calendars",
+              "value": "visible"
+            },
+            {
+              "title": "Primary Calendar",
+              "value": "primary"
+            }
+          ]
+        },
+        {
+          "name": "showDeclined",
+          "type": "checkbox",
+          "title": "Display",
+          "label": "Show declined events",
+          "description": "Include events you have declined.",
+          "default": false,
+          "required": false
+        }
+      ]
+    }
+  ],
   "dependencies": {
     "@googleapis/calendar": "^20.2.0",
     "@googleapis/people": "^12.0.1",
-    "@raycast/api": "^2.14.0",
+    "@raycast/api": "^2.17.1",
     "@raycast/utils": "^2.3.3",
     "chrono-node": "^2.10.3",
     "date-fns": "^4.4.0",

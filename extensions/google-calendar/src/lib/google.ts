@@ -20,7 +20,7 @@ export const GOOGLE_OAUTH_SCOPES = [
   "openid",
 ] as const;
 
-const google = OAuthService.google({
+export const google = OAuthService.google({
   // Google Cloud Project: https://ray.so/6eAXUYf
   clientId: getClientId(),
   scope: GOOGLE_OAUTH_SCOPES.join(" "),
