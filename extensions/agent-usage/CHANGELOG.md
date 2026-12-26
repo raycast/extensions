@@ -1,5 +1,9 @@
 # Agent Usage Changelog
 
+## [Fix Claude "HTTP 429" caused by a stale Keychain login] - {PR_MERGE_DATE}
+
+- Read the Claude Code Keychain item of the current macOS user first, so a leftover login stored under another account no longer hides the active one and fails with "HTTP 429"
+
 ## [Read Antigravity quota from `agy usage --json`] - 2026-12-24
 
 - Use the official `agy usage --json` CLI command when the local Antigravity server cannot be probed (such as recent Antigravity Desktop builds that do not expose a CLI CSRF flag), restoring the Gemini Models weekly and 5-hour limits without requiring a running `agy` CLI server

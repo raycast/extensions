@@ -1,4 +1,4 @@
-import { execSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -13,6 +13,8 @@ const CLAUDE_CONFIG_FILE = ".claude.json";
 const CLAUDE_USAGE_API = "https://api.anthropic.com/api/oauth/usage";
 const KEYCHAIN_SERVICE = "Claude Code-credentials";
 const REQUEST_TIMEOUT = 10000;
+// Exit status of `security` for errSecItemNotFound.
+const KEYCHAIN_ITEM_NOT_FOUND = 44;
 
 // OAuth beta header required by Anthropic API (as of 2025-04-20)
 const CLAUDE_OAUTH_BETA_HEADER = "oauth-2025-04-20";
@@ -192,42 +194,39 @@ function tryParseCredentialJSON(text: string): CredentialsParsed | null {
   }
 }
 
-function readKeychainPassword(service: string): string | null {
+/** Arguments go straight to `security`, never through a shell, so account names cannot be interpreted. */
+function runSecurity(args: string[]): string {
+  return execFileSync("security", args, {
+    encoding: "utf-8",
+    timeout: 5000,
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+}
+
+/** Null only when the item does not exist; a denied, cancelled or timed-out lookup throws. */
+function findKeychainItem(args: string[]): string | null {
   try {
-    const result = execSync(`security find-generic-password -s ${JSON.stringify(service)} -w`, {
-      encoding: "utf-8",
-      timeout: 5000,
-      stdio: ["pipe", "pipe", "pipe"],
-    });
-    return result.trim() || null;
-  } catch {
-    return null;
+    return runSecurity(["find-generic-password", ...args]);
+  } catch (error) {
+    if ((error as { status?: number | null }).status === KEYCHAIN_ITEM_NOT_FOUND) return null;
+    throw error;
   }
 }
 
+function readKeychainPassword(service: string, account?: string): string | null {
+  const accountArgs = account !== undefined ? ["-a", account] : [];
+  return findKeychainItem(["-s", service, ...accountArgs, "-w"])?.trim() || null;
+}
+
+/** `security` prints an empty account name as `<NULL>`. Null means missing or not plain text, as with non-ASCII names. */
 function readKeychainAccount(service: string): string | null {
-  try {
-    const result = execSync(`security find-generic-password -s ${JSON.stringify(service)} -g 2>&1`, {
-      encoding: "utf-8",
-      timeout: 5000,
-      stdio: ["pipe", "pipe", "pipe"],
-    });
-    const match = result.match(/"acct"<blob>="([^"\n]*)"/);
-    return match ? match[1] : null;
-  } catch {
-    return null;
-  }
+  const match = findKeychainItem(["-s", service])?.match(/"acct"<blob>=(?:"([^"\n]*)"|<NULL>)/);
+  return match ? (match[1] ?? "") : null;
 }
 
 function writeKeychainPassword(service: string, account: string, value: string): void {
   try {
-    execSync(
-      `security add-generic-password -U -a ${JSON.stringify(account)} -s ${JSON.stringify(service)} -w ${JSON.stringify(value)}`,
-      {
-        timeout: 5000,
-        stdio: ["pipe", "pipe", "pipe"],
-      },
-    );
+    runSecurity(["add-generic-password", "-U", "-a", account, "-s", service, "-w", value]);
   } catch {
     // Best effort
   }
@@ -366,11 +365,39 @@ export function claudeKeychainService(configDir: string, homeDir: string = os.ho
 
 export type KeychainReader = (service: string) => { password: string | null; account: string | null };
 
+/**
+ * One service can hold several items under different accounts, such as a stale
+ * login left by an older Claude Code. Claude Code writes under the macOS user
+ * name, so that item wins; a lookup by service alone returns whichever item
+ * comes first and is only the fallback when the user has none.
+ *
+ * The readers return null for a missing item and throw on any other failure,
+ * which ends the lookup: retrying could pick the stale login or prompt again.
+ */
+export function readClaudeKeychainItem(
+  service: string,
+  userName: string,
+  readPassword: (service: string, account?: string) => string | null = readKeychainPassword,
+  readAccount: (service: string) => string | null = readKeychainAccount,
+): { password: string | null; account: string | null } {
+  try {
+    const own = readPassword(service, userName);
+    if (own) return { password: own, account: userName };
+
+    // Resolve the account first so a refresh is written back to the item the password came from.
+    // Without a readable name, the login is still usable but never written back.
+    const account = readAccount(service);
+    const password = readPassword(service, account ?? undefined);
+    return { password, account: password ? account : null };
+  } catch {
+    return { password: null, account: null };
+  }
+}
+
 const defaultReadKeychain: KeychainReader = (service) => {
   if (process.platform !== "darwin") return { password: null, account: null };
 
-  const password = readKeychainPassword(service);
-  return { password, account: password ? readKeychainAccount(service) : null };
+  return readClaudeKeychainItem(service, process.env.USER || os.userInfo().username);
 };
 
 function readAccountFromKeychainService(
