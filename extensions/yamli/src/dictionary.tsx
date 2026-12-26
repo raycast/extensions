@@ -190,7 +190,7 @@ export default function Command() {
     isLoading,
     revalidate,
   } = usePromise(loadYomli, [], {
-    onError: (error) => showFailure("Could Not Open Yomli", error),
+    failureToastOptions: { title: "Could Not Open Yomli" },
   });
   // The engine is changed in place, so a change needs a render of its own.
   const [, refresh] = useReducer((count: number) => count + 1, 0);

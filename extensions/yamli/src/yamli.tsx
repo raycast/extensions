@@ -58,7 +58,7 @@ export default function Command() {
       },
       (error: unknown) => {
         update({ failure: error instanceof Error ? error.message : String(error) });
-        return showFailure("Could Not Open Yomli", error);
+        return showFailure("Could Not Open Yomli", error, loadAgain);
       },
     );
   };
