@@ -1,0 +1,291 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "lusor",
+  "private": true,
+  "title": "Lusor",
+  "description": "Run tasks on connected phones and check their results with a Lusor account and workspace API key.",
+  "icon": "lusor.png",
+  "author": "jethlo",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "name": "control-phone",
+      "title": "Control Phone",
+      "description": "Run phone tasks with live steps, view phone screens, and browse recent tasks.",
+      "mode": "view"
+    }
+  ],
+  "tools": [
+    {
+      "name": "list-phones",
+      "title": "List Phones",
+      "description": "List phones in your Lusor workspace with their IDs, platforms, and online status."
+    },
+    {
+      "name": "view-screen",
+      "title": "View Phone Screen",
+      "description": "Capture a screenshot and read the current screen elements and visible text on a connected Lusor phone without acting on it."
+    },
+    {
+      "name": "run-task",
+      "title": "Run Phone Task",
+      "description": "Run a natural-language task on a connected Lusor phone after user confirmation."
+    },
+    {
+      "name": "check-task",
+      "title": "Check Phone Task",
+      "description": "Check the status, completed steps, and formatted result of a Lusor phone task by task ID."
+    }
+  ],
+  "ai": {
+    "instructions": "Use Lusor tools to list connected phones, inspect a phone's current screen, run natural-language tasks on a phone, and check task results. Call list-phones first when the user has not given a phone ID. Use view-screen for read-only inspection or screenshots, and run-task only when the user wants to act on a phone. Whenever view-screen returns screenshotMarkdown or screenshotUrl, embed the screenshot image in your reply using ![Phone screen](screenshotUrl). Always include a clickable Markdown link to the Lusor session in your reply whenever view-screen returns sessionUrl or run-task or check-task returns taskUrl. Never put passwords, API keys, or secrets in task prompts.",
+    "evals": [
+      {
+        "input": "@lusor List my connected phones",
+        "mocks": {
+          "list-phones": {
+            "total": 2,
+            "onlineCount": 1,
+            "phones": [
+              {
+                "id": "phone_demo_android",
+                "name": "Pixel 9",
+                "platform": "android",
+                "status": "online",
+                "online": true,
+                "connected": true,
+                "paused": false
+              },
+              {
+                "id": "phone_demo_ios",
+                "name": "iPhone 16",
+                "platform": "ios",
+                "status": "offline",
+                "online": false,
+                "connected": false,
+                "paused": false
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "list-phones"
+          },
+          {
+            "includes": "Pixel 9"
+          }
+        ]
+      },
+      {
+        "input": "@lusor Show what is currently on my Pixel 9 screen",
+        "mocks": {
+          "list-phones": {
+            "total": 1,
+            "onlineCount": 1,
+            "phones": [
+              {
+                "id": "phone_demo_android",
+                "name": "Pixel 9",
+                "platform": "android",
+                "status": "online",
+                "online": true,
+                "connected": true,
+                "paused": false
+              }
+            ]
+          },
+          "view-screen": {
+            "phoneId": "phone_demo_android",
+            "seq": 1,
+            "screenWidth": 1080,
+            "screenHeight": 2400,
+            "screenshotUrl": "https://app.lusor.ai/demo/pixel-9-settings.png",
+            "screenshotWidth": 1080,
+            "screenshotHeight": 2400,
+            "screenshotMarkdown": "![Phone screen](https://app.lusor.ai/demo/pixel-9-settings.png)",
+            "sessionUrl": "https://app.lusor.ai/session/screen_demo_101",
+            "elementCount": 3,
+            "truncated": false,
+            "summary": "Screen (3 elements, 1080x2400): Settings | Wi-Fi | Connected",
+            "elements": [
+              {
+                "ref": "e0",
+                "text": "Settings"
+              },
+              {
+                "ref": "e1",
+                "text": "Wi-Fi"
+              },
+              {
+                "ref": "e2",
+                "text": "Connected"
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "list-phones"
+          },
+          {
+            "callsTool": {
+              "name": "view-screen",
+              "arguments": {
+                "phoneId": "phone_demo_android"
+              }
+            }
+          },
+          {
+            "not": {
+              "callsTool": "run-task"
+            }
+          },
+          {
+            "includes": "Settings"
+          },
+          {
+            "includes": "![Phone screen](https://app.lusor.ai/demo/pixel-9-settings.png)"
+          },
+          {
+            "matches": "\\[[^\\]]+\\]\\(https://app\\.lusor\\.ai/session/screen_demo_101\\)"
+          }
+        ]
+      },
+      {
+        "input": "@lusor Open Settings on my Pixel 9 and check the battery percentage",
+        "mocks": {
+          "list-phones": {
+            "total": 1,
+            "onlineCount": 1,
+            "phones": [
+              {
+                "id": "phone_demo_android",
+                "name": "Pixel 9",
+                "platform": "android",
+                "status": "online",
+                "online": true,
+                "connected": true,
+                "paused": false
+              }
+            ]
+          },
+          "run-task": {
+            "taskId": "task_demo_101",
+            "phoneId": "phone_demo_android",
+            "status": "completed",
+            "statusLabel": "Completed",
+            "creditsUsed": 1,
+            "stepsCount": 2,
+            "summary": "Battery level is 84%.",
+            "output": "Battery level is 84%.",
+            "taskUrl": "https://app.lusor.ai/session/task_demo_101"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "list-phones"
+          },
+          {
+            "callsTool": {
+              "name": "run-task",
+              "arguments": {
+                "phoneId": "phone_demo_android",
+                "prompt": {
+                  "includes": "battery"
+                }
+              }
+            }
+          },
+          {
+            "includes": "84%"
+          },
+          {
+            "matches": "\\[[^\\]]+\\]\\(https://app\\.lusor\\.ai/session/task_demo_101\\)"
+          }
+        ]
+      },
+      {
+        "input": "@lusor Check the status of task task_demo_101",
+        "usedAsExample": false,
+        "mocks": {
+          "check-task": {
+            "taskId": "task_demo_101",
+            "status": "completed",
+            "statusLabel": "Completed",
+            "prompt": "Open Settings and check the battery percentage",
+            "deviceId": "phone_demo_android",
+            "creditsUsed": 1,
+            "stepsCount": 2,
+            "steps": [
+              {
+                "index": 1,
+                "label": "Open app \"Settings\"",
+                "status": "done"
+              },
+              {
+                "index": 2,
+                "label": "Finish",
+                "status": "done"
+              }
+            ],
+            "summary": "Battery level is 84%.",
+            "output": "Battery level is 84%.",
+            "taskUrl": "https://app.lusor.ai/session/task_demo_101"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "check-task",
+              "arguments": {
+                "taskId": "task_demo_101"
+              }
+            }
+          },
+          {
+            "includes": "84%"
+          },
+          {
+            "matches": "\\[[^\\]]+\\]\\(https://app\\.lusor\\.ai/session/task_demo_101\\)"
+          }
+        ]
+      }
+    ]
+  },
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "Workspace API Key",
+      "description": "Use a Lusor API key for the workspace that owns your phone.",
+      "placeholder": "Workspace API key",
+      "type": "password",
+      "required": true
+    }
+  ],
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build",
+    "bundle": "ray bundle",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "node -e \"const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),cp=require('node:child_process');const out=fs.mkdtempSync(path.join(os.tmpdir(),'raycast-typecheck-'));try{cp.execFileSync('ray',['build','-e','dist','-o',out],{stdio:'inherit'});cp.execFileSync('tsc',['--noEmit'],{stdio:'inherit'});}finally{fs.rmSync(out,{recursive:true,force:true});}\""
+  },
+  "dependencies": {
+    "@lusor/sdk": "2.3.0",
+    "@raycast/api": "2.18.1",
+    "@raycast/utils": "2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3"
+  }
+}
