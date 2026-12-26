@@ -46,6 +46,9 @@ export const DEFAULT_OIDS: OidConfig = {
   displayMessage4Oid: "1.3.6.1.2.1.43.16.5.1.2.1.4",
 };
 
+/** Host Resources MIB hrPrinterDetectedErrorState: paper, toner, door, jam and offline flags. */
+export const DETECTED_ERROR_STATE_OID = "1.3.6.1.2.1.25.3.5.1.2.1";
+
 export interface RawOidPreferences extends Partial<OidConfig> {
   /** Preference key retained for existing custom display-line-1 OIDs. */
   printerStatusOid?: string;
@@ -71,50 +74,3 @@ export const getOidConfig = (preferences: RawOidPreferences): OidConfig => ({
   displayMessage3Oid: preferences.displayMessage3Oid || DEFAULT_OIDS.displayMessage3Oid,
   displayMessage4Oid: preferences.displayMessage4Oid || DEFAULT_OIDS.displayMessage4Oid,
 });
-
-export const INK_COLORS = {
-  BLACK: "black",
-  CYAN: "cyan",
-  MAGENTA: "magenta",
-  YELLOW: "yellow",
-} as const;
-
-export const LABELS = {
-  sectionGeneral: "General Information",
-  status: "Status",
-  copyStatus: "Copy Status",
-  ipAddress: "IP Address",
-  copyIp: "Copy IP",
-  networkName: "Network Name",
-  copyName: "Copy Name",
-  uptime: "Uptime",
-  copyUptime: "Copy Uptime",
-  model: "Model",
-  copyModel: "Copy Model",
-  serialNumber: "Serial Number",
-  copySerial: "Copy Serial Number",
-  sectionStatus: "Status",
-  generalStatus: "General Status",
-  copyGeneralStatus: "Copy General Status",
-  wasteTonerBottle: "Waste Toner Bottle",
-  copyWasteTonerBottle: "Copy Waste Toner Bottle Level",
-  displayMessage: "Display Message",
-  copyDisplayMessage: "Copy Display Message",
-  sectionPageCounts: "Page Counts",
-  total: "Total",
-  copyTotal: "Copy Total",
-  blackWhite: "Black & White",
-  copyTotalBlack: "Copy Total Black",
-  color: "Color",
-  copyTotalColor: "Copy Total Color",
-  sectionInkLevels: "Ink Levels",
-  black: "Black",
-  copyBlackLevel: "Copy Black Level",
-  cyan: "Cyan",
-  copyCyanLevel: "Copy Cyan Level",
-  magenta: "Magenta",
-  copyMagentaLevel: "Copy Magenta Level",
-  yellow: "Yellow",
-  copyYellowLevel: "Copy Yellow Level",
-  pages: "pages",
-} as const;
