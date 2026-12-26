@@ -107,9 +107,11 @@ export function createAppleFoundationProvider(preferences: ExtensionPreferences)
         "--model",
         model,
         "--instructions",
-        systemInstruction("Apply the instruction field to the text field of the supplied JSON object."),
+        systemInstruction("The input has an INSTRUCTION section followed by a TEXT section. The instruction is in the INSTRUCTION section; rewrite only the TEXT section."),
       ];
-      const output = await runAppleCommand(binaryPath, args, JSON.stringify(request), timeoutMs);
+      // Plain sections, not JSON: the model copied JSON escapes such as \n into its output.
+      const input = `INSTRUCTION:\n${request.instruction}\n\nTEXT:\n${request.text}`;
+      const output = await runAppleCommand(binaryPath, args, input, timeoutMs);
       return requireNonEmptyOutput(output, "Apple fm");
     },
   };

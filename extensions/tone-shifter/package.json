@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "tone-shifter",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "title": "Tone Shifter",
   "description": "Rewrite selected text with a chosen tone or custom instruction",
   "icon": "extension-icon.png",

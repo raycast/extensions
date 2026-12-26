@@ -1,5 +1,5 @@
 import {
-  Action, ActionPanel, Clipboard, Color, Detail, Form, Icon, LaunchProps, PopToRootType,
+  Action, ActionPanel, Clipboard, Color, Detail, Form, Icon, Keyboard, LaunchProps, PopToRootType,
   Toast, closeMainWindow, environment, getPreferenceValues, getSelectedText,
   openExtensionPreferences, showToast,
 } from "@raycast/api";
@@ -10,11 +10,23 @@ import { literalText, measure, preview } from "./preview";
 
 const tones = {
   professional: { title: "Professional", instruction: "Use a clear, polished, professional tone." },
-  friendly: { title: "Friendly", instruction: "Sound warm, positive, and approachable." },
+  friendly: {
+    title: "Friendly",
+    instruction: "Make the text warm, positive and approachable. Soften cold, harsh or angry wording.",
+  },
   casual: { title: "Casual", instruction: "Use relaxed, natural, conversational language." },
-  direct: { title: "Direct", instruction: "Be concise and direct. Remove unnecessary wording." },
-  polite: { title: "Polite", instruction: "Be courteous and considerate without weakening the request." },
-  academic: { title: "Academic", instruction: "Use a precise, formal academic style." },
+  direct: {
+    title: "Direct",
+    instruction: "Be concise and direct. Cut filler and hedging, but keep every request and who it is addressed to.",
+  },
+  polite: {
+    title: "Polite",
+    instruction: "Make the text polite and respectful. Replace angry, blunt, sarcastic or accusatory wording with courteous phrasing, and turn demands into requests.",
+  },
+  academic: {
+    title: "Academic",
+    instruction: "Use a precise, formal academic register. Avoid slang and contractions, but do not use inflated or archaic words.",
+  },
   custom: { title: "Custom Instruction", instruction: "" },
 };
 
@@ -174,8 +186,7 @@ export default function Command(props: LaunchProps<{ arguments: { instruction?: 
     );
   }
 
-  const copy = <Action.CopyToClipboard content={output}
-    shortcut={{ macOS: { modifiers: ["cmd"], key: "c" }, Windows: { modifiers: ["ctrl"], key: "c" } }} />;
+  const copy = <Action.CopyToClipboard content={output} shortcut={Keyboard.Shortcut.Common.Copy} />;
   return (
     <Detail
       navigationTitle={`Tone Shifter  ·  ${title}`}
@@ -205,7 +216,7 @@ export default function Command(props: LaunchProps<{ arguments: { instruction?: 
           />
           {!pasteFailed && copy}
           <Action title="Edit Text or Tone" icon={{ source: Icon.Pencil, tintColor: Color.Orange }}
-            shortcut={{ macOS: { modifiers: ["cmd"], key: "e" }, Windows: { modifiers: ["ctrl"], key: "e" } }}
+            shortcut={Keyboard.Shortcut.Common.Edit}
             onAction={() => setView("editing")} />
           <Action.Push title="View Original" icon={Icon.Document}
             target={<Detail navigationTitle="Original Text" markdown={literalText(text)} />} />
