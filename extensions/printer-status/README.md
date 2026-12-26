@@ -2,10 +2,9 @@
 
 This Raycast extension allows you to quickly check key information about your **Xerox C325** printer directly from Raycast.
 
-## Commands and widget
+## What it shows
 
-- **Printer Status** shows the printer status and alerts, toner and waste bottle gauges, page counts and device information in a single view. A gauge turns red when toner drops below 10% or the waste bottle is at least 90% full.
-- **Printer Supplies** is a widget that shows the same gauges at the top of Root Search. Run **Manage Widgets** in Raycast to add it. It refreshes when shown and every 30 minutes in the background.
+**Printer Status** shows the printer status and alerts, toner and waste bottle gauges, page counts and device information in a single view. A gauge turns red when toner drops below 10% or the waste bottle is at least 90% full.
 
 ## How it works
 
