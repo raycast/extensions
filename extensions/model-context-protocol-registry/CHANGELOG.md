@@ -923,6 +923,10 @@
 
 - Add Node4 to the official registry: ask about a Node4 proxy account (connection limits, bandwidth, proxies and logins, health checks, renewals and invoices) and get connection strings with targeting. Hosted Streamable HTTP server at https://node4.io/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
+## [Add IPtorch MCP Server] - {PR_MERGE_DATE}
+
+- Add IPtorch to the official registry: prior-art and invalidity search for mechanical patents, with claim charts that quote the passage. Local server `npx -y iptorch-mcp`, with a direct HTTP connection to https://iptorch.com/mcp in Raycast. Uses an IPtorch API key.
+
 ## [Add Visdenda Free MCP Server] - 2026-12-08
 
 - Add Visdenda Free to the official registry: anonymous SEO MCP over remote Streamable HTTP with no auth, plus a stdio bridge via `npx @visdenda/mcp-free-bridge`. Hosted remote Streamable HTTP server at https://visdenda.com/v1/mcp/free with a direct HTTP connection in Raycast and the bridge as the local fallback for other clients.
