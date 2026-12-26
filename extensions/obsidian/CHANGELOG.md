@@ -9,6 +9,12 @@
 - Read the vault's bookmarks.json in Bookmarked Notes and the menu bar instead of scanning every note in the vault
 - Show bookmarked notes in the order of Obsidian's Bookmarks pane, and show bookmark changes made in Obsidian right away
 
+## [Bookmarked & Recent Notes Widget] - {PR_MERGE_DATE}
+
+- Added a **Bookmarked & Recent Notes** widget for Root Search that lists your bookmarked notes in the order of Obsidian's Bookmarks pane, followed by your most recently modified notes
+- Clicking a note opens it in Obsidian, and each note has a **Copy Note Path** action
+- Updated `@raycast/api` to 2.17.1
+
 ## [Expand ~ in vault paths] - 2026-12-03
 
 - Accept vault paths that start with `~` in the Path to Vault preference, e.g. `~/obsidian/Personal`, instead of silently ignoring them
