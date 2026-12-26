@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add ExhibitView Legaltech Intelligence MCP Server] - 2026-12-24
+## [Add ExhibitView Legaltech Intelligence MCP Server] - {PR_MERGE_DATE}
 
 - Add ExhibitView Legaltech Intelligence to the official registry: sourced legaltech funding rounds, acquisitions and legal and legaltech conferences. Hosted Streamable HTTP server at https://mcp.exhibitview.net/public/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
