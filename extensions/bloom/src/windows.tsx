@@ -23,7 +23,7 @@ export default function Command() {
 
   async function handleActivate(win: BloomWindow) {
     try {
-      await activateWindow(win.windowIndex);
+      await activateWindow(win.id);
       await closeMainWindow();
     } catch (err) {
       await showFailureToast(err, { title: "Error activating window" });
@@ -32,7 +32,7 @@ export default function Command() {
 
   async function handleAdjustLayout(win: BloomWindow, layoutId: BloomLayoutId, layoutTitle: string) {
     try {
-      await adjustWindowLayout(win.windowIndex, layoutId);
+      await adjustWindowLayout(win.id, layoutId);
       await showHUD(`Layout changed to ${layoutTitle}`);
     } catch (err) {
       await showFailureToast(err, { title: "Error adjusting layout" });
@@ -44,7 +44,7 @@ export default function Command() {
       {(windows ?? []).map((win) => (
         <List.Item
           key={`${win.id}-${win.windowIndex}`}
-          icon={getPaneCountIcon(win.paneCount)}
+          icon={win.layout ? getLayoutIcon(win.layout) : getPaneCountIcon(win.paneCount)}
           title={win.name || "(untitled)"}
           subtitle={win.rootPath}
           actions={

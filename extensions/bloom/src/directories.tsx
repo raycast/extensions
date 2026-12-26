@@ -14,7 +14,7 @@ function NavigatePaneForm({ pane, onNavigated }: { pane: BloomPane; onNavigated:
     }
 
     try {
-      await setPaneDirectory(pane.windowIndex, pane.paneIndex, target);
+      await setPaneDirectory(pane.windowId, pane.paneIndex, target);
       await showToast(Toast.Style.Success, "Pane Navigated", target);
       onNavigated();
       pop();
@@ -73,7 +73,7 @@ export default function Command() {
 
   async function handleActivate(pane: BloomPane) {
     try {
-      await activatePane(pane.windowIndex, pane.paneIndex);
+      await activatePane(pane.windowId, pane.paneIndex);
       await closeMainWindow();
     } catch (err) {
       await showFailureToast(err, { title: "Error activating pane" });

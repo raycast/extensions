@@ -7,6 +7,28 @@ const UNIT_SEP = "\x1f";
 // AppleScript's built-in app `activate` (miscactv) inside `tell application "Bloom"`.
 const ACTIVATE_BLOOM_APP = "«event miscactv»";
 
+const APPLESCRIPT_ESCAPE_HELPER = `
+  on replaceText(theText, searchStr, replaceStr)
+    set prevTIDs to AppleScript's text item delimiters
+    set AppleScript's text item delimiters to searchStr
+    set textItems to text items of theText
+    set AppleScript's text item delimiters to replaceStr
+    set outText to textItems as text
+    set AppleScript's text item delimiters to prevTIDs
+    return outText
+  end replaceText
+
+  on escapeField(v)
+    set s to v as text
+    set s to my replaceText(s, "%", "%25")
+    set s to my replaceText(s, character id 30, "%1E")
+    set s to my replaceText(s, character id 31, "%1F")
+    set s to my replaceText(s, character id 10, "%0A")
+    set s to my replaceText(s, character id 13, "%0D")
+    return s
+  end escapeField
+`;
+
 export type BloomLayoutId =
   | "single"
   | "l1r1"
@@ -116,6 +138,13 @@ export const BLOOM_LAYOUTS: BloomLayoutInfo[] = [
   },
 ];
 
+export type PaneGeometry = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
 export function getLayoutLabel(layoutId: string): string {
   const match = BLOOM_LAYOUTS.find((l) => l.id === layoutId);
   return match ? match.title : layoutId;
@@ -133,6 +162,81 @@ export function getPaneCountIcon(paneCount: number, tintColor: Color.ColorLike =
   return { source: `layouts/${layoutId}.svg`, tintColor };
 }
 
+function distinctValues(values: number[], tolerance = 10): number[] {
+  const sorted = [...values].sort((a, b) => a - b);
+  const groups: number[] = [];
+  for (const v of sorted) {
+    if (groups.length === 0 || Math.abs(v - groups[groups.length - 1]) > tolerance) {
+      groups.push(v);
+    }
+  }
+  return groups;
+}
+
+// Bloom exposes pane frames in NSWindow coordinates (originY increases upward).
+export function inferLayoutFromPanes(panes: PaneGeometry[]): BloomLayoutId | undefined {
+  if (panes.length === 0) return undefined;
+  if (panes.length === 1) return "single";
+
+  const tolerance = 10;
+  const xs = distinctValues(
+    panes.map((p) => p.x),
+    tolerance,
+  );
+  const ys = distinctValues(
+    panes.map((p) => p.y),
+    tolerance,
+  );
+
+  if (panes.length === 2) {
+    if (ys.length >= 2 && xs.length === 1) return "t1b1";
+    if (xs.length >= 2 && ys.length === 1) return "l1r1";
+    return Math.abs(panes[0].y - panes[1].y) > Math.abs(panes[0].x - panes[1].x) ? "t1b1" : "l1r1";
+  }
+
+  if (panes.length === 3) {
+    if (xs.length === 3 && ys.length === 1) return "l1m1r1";
+    if (xs.length === 1 && ys.length === 3) return "t1m1b1";
+
+    const byHeight = [...panes].sort((a, b) => b.height - a.height);
+    if (byHeight[0].height > byHeight[1].height + tolerance) {
+      return byHeight[0].x <= xs[0] + tolerance ? "l1r2" : "l2r1";
+    }
+
+    const byWidth = [...panes].sort((a, b) => b.width - a.width);
+    if (byWidth[0].width > byWidth[1].width + tolerance) {
+      return byWidth[0].y >= ys[ys.length - 1] - tolerance ? "t1b2" : "t2b1";
+    }
+
+    return xs.length >= ys.length ? "l1m1r1" : "t1m1b1";
+  }
+
+  if (panes.length === 4) {
+    if (xs.length === 4 && ys.length === 1) return "h4x1";
+    if (ys.length === 4 && xs.length === 1) return "v4x1";
+    return "g2x2";
+  }
+
+  return "g2x2";
+}
+
+function parsePaneGeometries(raw: string): PaneGeometry[] {
+  if (!raw) return [];
+  const geometries: PaneGeometry[] = [];
+  for (const part of raw.split(";")) {
+    if (!part) continue;
+    const [xStr, yStr, wStr, hStr] = part.split(",");
+    const x = Number.parseFloat(xStr);
+    const y = Number.parseFloat(yStr);
+    const width = Number.parseFloat(wStr);
+    const height = Number.parseFloat(hStr);
+    if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(width) && Number.isFinite(height)) {
+      geometries.push({ x, y, width, height });
+    }
+  }
+  return geometries;
+}
+
 export type BloomWorkspace = {
   name: string;
   layout: string;
@@ -145,6 +249,7 @@ export type BloomWindow = {
   rootPath: string;
   tabCount: number;
   paneCount: number;
+  layout?: BloomLayoutId;
 };
 
 export type BloomPane = {
@@ -158,17 +263,35 @@ export type BloomPane = {
 
 export type OpenMode = "default" | "new-window" | "new-tab";
 
+function unescapeField(value: string): string {
+  return value.replace(/%(1E|1F|0A|0D|25)/g, (_, code: string) => {
+    switch (code) {
+      case "1E":
+        return RECORD_SEP;
+      case "1F":
+        return UNIT_SEP;
+      case "0A":
+        return "\n";
+      case "0D":
+        return "\r";
+      default:
+        return "%";
+    }
+  });
+}
+
 function parseRecords(raw: string): string[][] {
-  const trimmed = raw.trim();
-  if (!trimmed) return [];
-  return trimmed
+  const cleaned = raw.replace(/\r?\n$/, "");
+  if (!cleaned) return [];
+  return cleaned
     .split(RECORD_SEP)
     .filter((rec) => rec.length > 0)
-    .map((rec) => rec.split(UNIT_SEP));
+    .map((rec) => rec.split(UNIT_SEP).map(unescapeField));
 }
 
 export async function fetchWorkspaces(): Promise<BloomWorkspace[]> {
   const script = `
+    ${APPLESCRIPT_ESCAPE_HELPER}
     set rs to character id 30
     set us to character id 31
     tell application "Bloom"
@@ -185,7 +308,7 @@ export async function fetchWorkspaces(): Promise<BloomWorkspace[]> {
         on error
           set wlayout to ""
         end try
-        set end of outList to wname & us & wlayout
+        set end of outList to (my escapeField(wname)) & us & (my escapeField(wlayout))
       end repeat
       set AppleScript's text item delimiters to rs
       return outList as text
@@ -195,7 +318,7 @@ export async function fetchWorkspaces(): Promise<BloomWorkspace[]> {
   const result = await runAppleScript(script);
   return parseRecords(result)
     .map(([name = "", layout = ""]) => ({
-      name: name.trim(),
+      name,
       layout: layout.trim(),
     }))
     .filter((w) => w.name.length > 0);
@@ -254,6 +377,7 @@ export async function removeWorkspace(name: string): Promise<void> {
 
 export async function fetchWindows(): Promise<BloomWindow[]> {
   const script = `
+    ${APPLESCRIPT_ESCAPE_HELPER}
     if application "Bloom" is not running then return ""
     set rs to character id 30
     set us to character id 31
@@ -284,13 +408,30 @@ export async function fetchWindows(): Promise<BloomWindow[]> {
         on error
           set tcount to "1"
         end try
+        set pgeom to ""
         try
           set ps to panes of w
-          set pcount to (count of ps) as text
+          set pcountNum to count of ps
+          set pcount to pcountNum as text
+          set geomList to {}
+          repeat with j from 1 to pcountNum
+            set p to pane j of w
+            try
+              set px to originX of p as text
+              set py to originY of p as text
+              set pw to width of p as text
+              set ph to height of p as text
+              set end of geomList to px & "," & py & "," & pw & "," & ph
+            end try
+          end repeat
+          set prevTIDs to AppleScript's text item delimiters
+          set AppleScript's text item delimiters to ";"
+          set pgeom to geomList as text
+          set AppleScript's text item delimiters to prevTIDs
         on error
           set pcount to "0"
         end try
-        set end of outList to (i as text) & us & wid & us & wname & us & wpath & us & tcount & us & pcount
+        set end of outList to (i as text) & us & wid & us & (my escapeField(wname)) & us & (my escapeField(wpath)) & us & tcount & us & pcount & us & pgeom
       end repeat
       set AppleScript's text item delimiters to rs
       return outList as text
@@ -298,35 +439,61 @@ export async function fetchWindows(): Promise<BloomWindow[]> {
   `;
 
   const result = await runAppleScript(script);
-  return parseRecords(result).map(([idx, wid, name = "", rootPath = "", tcount, pcount]) => ({
-    windowIndex: parseInt(idx, 10) || 1,
-    id: parseInt(wid, 10) || parseInt(idx, 10) || 1,
-    name: name.trim(),
-    rootPath: rootPath.trim(),
-    tabCount: parseInt(tcount, 10) || 1,
-    paneCount: parseInt(pcount, 10) || 0,
-  }));
+  return parseRecords(result).map(([idx, wid, name = "", rootPath = "", tcount, pcount, pgeom = ""]) => {
+    const paneCount = parseInt(pcount, 10) || 0;
+    const geometries = parsePaneGeometries(pgeom);
+    const layout = geometries.length === paneCount ? inferLayoutFromPanes(geometries) : undefined;
+    return {
+      windowIndex: parseInt(idx, 10) || 1,
+      id: parseInt(wid, 10) || parseInt(idx, 10) || 1,
+      name,
+      rootPath,
+      tabCount: parseInt(tcount, 10) || 1,
+      paneCount,
+      layout,
+    };
+  });
 }
 
-export async function activateWindow(windowIndex: number): Promise<void> {
+export async function activateWindow(windowId: number): Promise<void> {
   const script = `
-    tell application "Bloom"
-      tell window ${windowIndex} to activate
-      ${ACTIVATE_BLOOM_APP}
-    end tell
+    on run argv
+      set targetWindowId to (item 1 of argv) as integer
+      tell application "Bloom"
+        tell window id targetWindowId to activate
+        ${ACTIVATE_BLOOM_APP}
+      end tell
+    end run
   `;
-  await runAppleScript(script);
+  await runAppleScript(script, [String(windowId)]);
 }
 
-export async function adjustWindowLayout(windowIndex: number, layout: BloomLayoutId): Promise<void> {
+export async function adjustWindowLayout(windowId: number, layout: BloomLayoutId): Promise<void> {
+  const script = `
+    on run argv
+      set targetWindowId to (item 1 of argv) as integer
+      set targetLayout to item 2 of argv
+      if application "Bloom" is not running then error "Bloom is not running."
+      tell application "Bloom"
+        set wns to windows
+        if (count of wns) = 0 then error "No Bloom window is open."
+        tell window id targetWindowId to adjust layout targetLayout
+        ${ACTIVATE_BLOOM_APP}
+      end tell
+    end run
+  `;
+  await runAppleScript(script, [String(windowId), layout]);
+}
+
+export async function adjustFrontmostWindowLayout(layout: BloomLayoutId): Promise<void> {
   const script = `
     on run argv
       set targetLayout to item 1 of argv
       if application "Bloom" is not running then error "Bloom is not running."
       tell application "Bloom"
         set wns to windows
-        if (count of wns) < ${windowIndex} then error "No Bloom window is open."
-        tell window ${windowIndex} to adjust layout targetLayout
+        if (count of wns) = 0 then error "No Bloom window is open."
+        tell window 1 to adjust layout targetLayout
         ${ACTIVATE_BLOOM_APP}
       end tell
     end run
@@ -336,6 +503,7 @@ export async function adjustWindowLayout(windowIndex: number, layout: BloomLayou
 
 export async function fetchPanes(): Promise<BloomPane[]> {
   const script = `
+    ${APPLESCRIPT_ESCAPE_HELPER}
     if application "Bloom" is not running then return ""
     set rs to character id 30
     set us to character id 31
@@ -369,7 +537,7 @@ export async function fetchPanes(): Promise<BloomPane[]> {
           on error
             set ppath to ""
           end try
-          set end of outList to (i as text) & us & wid & us & wname & us & (j as text) & us & pname & us & ppath
+          set end of outList to (i as text) & us & wid & us & (my escapeField(wname)) & us & (j as text) & us & (my escapeField(pname)) & us & (my escapeField(ppath))
         end repeat
       end repeat
       set AppleScript's text item delimiters to rs
@@ -381,35 +549,41 @@ export async function fetchPanes(): Promise<BloomPane[]> {
   return parseRecords(result).map(([wIdx, wid, wname = "", pIdx, pname = "", ppath = ""]) => ({
     windowIndex: parseInt(wIdx, 10) || 1,
     windowId: parseInt(wid, 10) || parseInt(wIdx, 10) || 1,
-    windowName: wname.trim(),
+    windowName: wname,
     paneIndex: parseInt(pIdx, 10) || 1,
-    name: pname.trim(),
-    path: ppath.trim(),
+    name: pname,
+    path: ppath,
   }));
 }
 
-export async function activatePane(windowIndex: number, paneIndex: number): Promise<void> {
-  const script = `
-    tell application "Bloom"
-      tell pane ${paneIndex} of window ${windowIndex} to activate
-      ${ACTIVATE_BLOOM_APP}
-    end tell
-  `;
-  await runAppleScript(script);
-}
-
-export async function setPaneDirectory(windowIndex: number, paneIndex: number, dirPath: string): Promise<void> {
+export async function activatePane(windowId: number, paneIndex: number): Promise<void> {
   const script = `
     on run argv
-      set targetDir to POSIX file (item 1 of argv)
+      set targetWindowId to (item 1 of argv) as integer
+      set targetPaneIndex to (item 2 of argv) as integer
       tell application "Bloom"
-        set rootURL of pane ${paneIndex} of window ${windowIndex} to targetDir
-        tell pane ${paneIndex} of window ${windowIndex} to activate
+        tell pane targetPaneIndex of window id targetWindowId to activate
         ${ACTIVATE_BLOOM_APP}
       end tell
     end run
   `;
-  await runAppleScript(script, [dirPath]);
+  await runAppleScript(script, [String(windowId), String(paneIndex)]);
+}
+
+export async function setPaneDirectory(windowId: number, paneIndex: number, dirPath: string): Promise<void> {
+  const script = `
+    on run argv
+      set targetWindowId to (item 1 of argv) as integer
+      set targetPaneIndex to (item 2 of argv) as integer
+      set targetDir to POSIX file (item 3 of argv)
+      tell application "Bloom"
+        set rootURL of pane targetPaneIndex of window id targetWindowId to targetDir
+        tell pane targetPaneIndex of window id targetWindowId to activate
+        ${ACTIVATE_BLOOM_APP}
+      end tell
+    end run
+  `;
+  await runAppleScript(script, [String(windowId), String(paneIndex), dirPath]);
 }
 
 export async function openDirectory(dirPath: string, mode: OpenMode = "default"): Promise<void> {
@@ -457,6 +631,7 @@ export async function revealFiles(paths: string[]): Promise<void> {
 
 export async function fetchSelectedFiles(): Promise<string[]> {
   const script = `
+    ${APPLESCRIPT_ESCAPE_HELPER}
     if application "Bloom" is not running then return ""
     set rs to character id 30
     tell application "Bloom"
@@ -464,7 +639,7 @@ export async function fetchSelectedFiles(): Promise<string[]> {
       set outList to {}
       repeat with f in selFiles
         try
-          set end of outList to POSIX path of f
+          set end of outList to my escapeField(POSIX path of f)
         end try
       end repeat
       set AppleScript's text item delimiters to rs
@@ -473,10 +648,10 @@ export async function fetchSelectedFiles(): Promise<string[]> {
   `;
 
   const result = await runAppleScript(script);
-  const trimmed = result.trim();
-  if (!trimmed) return [];
-  return trimmed
+  const cleaned = result.replace(/\r?\n$/, "");
+  if (!cleaned) return [];
+  return cleaned
     .split(RECORD_SEP)
-    .map((p) => p.trim())
-    .filter((p) => p.length > 0);
+    .filter((p) => p.length > 0)
+    .map(unescapeField);
 }

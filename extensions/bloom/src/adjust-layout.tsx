@@ -1,11 +1,11 @@
 import { Action, ActionPanel, closeMainWindow, Icon, List, showHUD } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { adjustWindowLayout, BLOOM_LAYOUTS, BloomLayoutInfo, getLayoutIcon } from "./lib/bloom";
+import { adjustFrontmostWindowLayout, BLOOM_LAYOUTS, BloomLayoutInfo, getLayoutIcon } from "./lib/bloom";
 
 export default function Command() {
   async function handleSelect(layout: BloomLayoutInfo) {
     try {
-      await adjustWindowLayout(1, layout.id);
+      await adjustFrontmostWindowLayout(layout.id);
       await closeMainWindow();
       await showHUD(`Bloom layout: ${layout.title}`);
     } catch (error) {

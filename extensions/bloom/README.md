@@ -2,6 +2,8 @@
 
 Control and navigate [Bloom](https://bloomapp.club), the macOS file manager, directly from Raycast.
 
+> **Note:** Bloom is a paid macOS app with a 7-day free trial, followed by a one-time license. See the [Bloom pricing page](https://bloomapp.club/#pricing) for details.
+
 ## Requirements
 
 - macOS
