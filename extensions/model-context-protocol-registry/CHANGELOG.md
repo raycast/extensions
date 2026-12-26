@@ -4,7 +4,7 @@
 
 - Add Node4 to the official registry: ask about a Node4 proxy account (connection limits, bandwidth, proxies and logins, health checks, renewals and invoices) and get connection strings with targeting. Hosted Streamable HTTP server at https://node4.io/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
-## [Add IPtorch MCP Server] - 2026-12-26
+## [Add IPtorch MCP Server] - {PR_MERGE_DATE}
 
 - Add IPtorch to the official registry: prior-art and invalidity search for mechanical patents, with claim charts that quote the passage. Local server `npx -y iptorch-mcp`, with a direct HTTP connection to https://iptorch.com/mcp in Raycast. Uses an IPtorch API key.
 
