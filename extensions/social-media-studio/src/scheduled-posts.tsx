@@ -11,6 +11,7 @@ import {
   Toast,
 } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
+import { useState } from "react";
 import { APP_URL, listScheduledPosts, platformLabel, unschedulePost } from "./api";
 
 function when(value: string | null): string {
@@ -19,6 +20,7 @@ function when(value: string | null): string {
 }
 
 export default function Command() {
+  const [searchText, setSearchText] = useState("");
   const {
     data: posts,
     isLoading,
@@ -45,7 +47,13 @@ export default function Command() {
   }
 
   return (
-    <List isLoading={isLoading} searchBarPlaceholder="Search scheduled posts">
+    <List
+      isLoading={isLoading}
+      filtering
+      searchText={searchText}
+      onSearchTextChange={setSearchText}
+      searchBarPlaceholder="Search scheduled posts"
+    >
       {error ? (
         <List.EmptyView
           icon={Icon.Warning}
@@ -58,6 +66,23 @@ export default function Command() {
             </ActionPanel>
           }
         />
+      ) : searchText.trim() && (posts ?? []).length > 0 ? (
+        <List.EmptyView
+          icon={Icon.MagnifyingGlass}
+          title="No matching posts"
+          description="No scheduled post matches your search."
+          actions={
+            <ActionPanel>
+              <Action title="Clear Search" icon={Icon.XMarkCircle} onAction={() => setSearchText("")} />
+              <Action
+                title="Refresh"
+                icon={Icon.ArrowClockwise}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+                onAction={revalidate}
+              />
+            </ActionPanel>
+          }
+        />
       ) : (
         <List.EmptyView
           icon={Icon.Calendar}
@@ -66,6 +91,12 @@ export default function Command() {
           actions={
             <ActionPanel>
               <Action.OpenInBrowser url={`${APP_URL}/posts`} />
+              <Action
+                title="Refresh"
+                icon={Icon.ArrowClockwise}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+                onAction={revalidate}
+              />
             </ActionPanel>
           }
         />
