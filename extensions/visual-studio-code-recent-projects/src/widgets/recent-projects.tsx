@@ -1,4 +1,14 @@
-import { Action, ActionPanel, Application, Icon, LaunchType, Widget, launchCommand } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Application,
+  Icon,
+  LaunchType,
+  Toast,
+  Widget,
+  launchCommand,
+  showToast,
+} from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useCallback, useEffect, useState } from "react";
 import { basename, dirname } from "path";
@@ -36,6 +46,8 @@ type WidgetProject = {
   pinned: boolean;
   /** Local path, used to reveal the project and copy its path. Undefined for remote projects. */
   path?: string;
+  /** Whether opening the project needs the selected build's application. */
+  needsEditorApp: boolean;
   open: (editorApp: Application | undefined) => Promise<unknown> | void;
 };
 
@@ -74,11 +86,12 @@ function toWidgetProject(entry: EntryLike, pinned: boolean): WidgetProject | und
       subtitle: remote.subtitle,
       icon: Icon.Globe,
       pinned,
+      needsEditorApp: false,
       open: () => {
         if (isWin) {
-          openRemoteProjectInWindows(uri, isRemoteWorkspaceEntry(entry), !closeOtherWindows);
+          openRemoteProjectInWindows(uri, isRemoteWorkspaceEntry(entry), closeOtherWindows);
         } else {
-          return openUrlInEditor(getRemoteProjectUrl(uri, !closeOtherWindows), build);
+          return openUrlInEditor(getRemoteProjectUrl(uri, closeOtherWindows), build);
         }
       },
     };
@@ -104,6 +117,7 @@ function toWidgetProject(entry: EntryLike, pinned: boolean): WidgetProject | und
     icon: { fileIcon: path },
     pinned,
     path,
+    needsEditorApp: true,
     open: (editorApp) => openLocalProject(localUri, editorApp, closeOtherWindows),
   };
 }
@@ -151,7 +165,7 @@ function openRecentProjects() {
 
 export default function RecentProjectsWidget() {
   const [state, setState] = useState<{ projects: WidgetProject[]; error?: string }>();
-  const { data: editorApp } = usePromise(() => getEditorApplication(build));
+  const { data: editorApp, isLoading: isLoadingEditorApp } = usePromise(() => getEditorApplication(build));
 
   const refresh = useCallback(async () => {
     try {
@@ -170,9 +184,32 @@ export default function RecentProjectsWidget() {
     return () => clearInterval(timer);
   }, [refresh]);
 
+  const openProject = async (project: WidgetProject) => {
+    // Without the application, `open` falls back to the system default app, so stop instead.
+    if (project.needsEditorApp && !editorApp) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: `Could Not Find ${build}`,
+        message: `Make sure ${build} is installed`,
+      });
+      return;
+    }
+
+    try {
+      await project.open(editorApp);
+    } catch (error) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: `Failed to Open in ${build}`,
+        message: getErrorMessage(error),
+      });
+    }
+  };
+
   return (
     <Widget.List
-      isLoading={!state}
+      // Wait for the editor lookup too, so a click on the first complete card opens the project in the selected build.
+      isLoading={!state || isLoadingEditorApp}
       layout={Widget.List.Layout.Rows}
       actions={
         state?.error ? (
@@ -206,13 +243,13 @@ export default function RecentProjectsWidget() {
                 <Action
                   title={`Open in ${build}`}
                   icon={editorApp ? { fileIcon: editorApp.path } : "action-icon.png"}
-                  onAction={() => project.open(editorApp)}
+                  onAction={() => openProject(project)}
                 />
                 {project.path && <OpenInShell path={project.path} />}
               </ActionPanel.Section>
               {project.path && (
                 <ActionPanel.Section>
-                  <Action.CopyToClipboard title="Copy Path" content={tildify(project.path)} />
+                  <Action.CopyToClipboard title="Copy Path" icon={Icon.Clipboard} content={tildify(project.path)} />
                 </ActionPanel.Section>
               )}
               <ActionPanel.Section>
