@@ -69,7 +69,8 @@ export function decodeDocument<T>(raw: unknown, spec: VersionedSpec<T>): T {
   return inspectDocument(raw, spec).value;
 }
 
-type DamageHandler = (key: string, reason: DamageReason) => void;
+/** May return a promise; the read that found the damage waits for it. */
+type DamageHandler = (key: string, reason: DamageReason) => unknown;
 let damageHandler: DamageHandler | undefined;
 
 /** Called once per damaged document, after its original text was set aside. The Raycast side shows a toast. */
@@ -103,7 +104,8 @@ export function createVersionedStore<T>(storage: KeyValueStore, spec: VersionedS
       const kept = await storage.getItem(damagedKey(spec.key));
       if (kept !== raw) {
         await storage.setItem(damagedKey(spec.key), raw);
-        damageHandler?.(spec.key, damage);
+        // Awaited, so a background run can't end before the handler has saved its note.
+        await damageHandler?.(spec.key, damage);
       }
     }
     return value;
