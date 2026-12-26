@@ -88,6 +88,8 @@ function InspectionList({ files, onChooseFiles }: { files: string[]; onChooseFil
     const controller = new AbortController();
     scan.current = controller;
     setScans((current) => {
+      // Only a completed recheck can clear a failure. Never restore a stale pass on cancellation.
+      if (current.get(file)?.level !== "ok") return current;
       const next = new Map(current);
       next.delete(file);
       return next;
