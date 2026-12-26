@@ -5,10 +5,15 @@ import { join } from "node:path";
 import { capture, chooseResult } from "swift:../swift";
 import decode from "./decode.mjs";
 
-function preview(value: string) {
+function sensitiveLabel(value: string) {
   if (/^wifi:/i.test(value.trimStart())) return "Wi-Fi settings";
   if (/^otpauth(-migration)?:/i.test(value.trimStart()))
     return "authenticator settings";
+}
+
+function preview(value: string) {
+  const label = sensitiveLabel(value);
+  if (label) return label;
   const line = Array.from(value.trim().replace(/\s+/g, " "));
   return (
     line.slice(0, 40).join("") + (line.length > 40 ? "…" : "") || "blank text"
@@ -43,7 +48,9 @@ export async function run(mode: string) {
     const index =
       values.length === 1 ? 0 : await chooseResult(values.map(preview));
     if (index < 0) return;
-    await Clipboard.copy(values[index]);
+    await Clipboard.copy(values[index], {
+      concealed: Boolean(sensitiveLabel(values[index])),
+    });
     await showHUD("Copied " + preview(values[index]));
   } catch {
     await showHUD("Could not scan or copy the QR code");
