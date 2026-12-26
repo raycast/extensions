@@ -1,8 +1,8 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "bb-threads",
-  "title": "bb",
-  "description": "See and search the bb threads that need you, right in Raycast",
+  "title": "bb - Agent Threads",
+  "description": "See and search your bb agent threads, with the ones that need you first. Needs the bb desktop app running.",
   "icon": "extension-icon.png",
   "author": "nerdgirl",
   "platforms": [
@@ -17,7 +17,6 @@
     {
       "name": "search-threads",
       "title": "Search bb Threads",
-      "subtitle": "bb",
       "description": "Search every bb thread by title or project. The ones that need you come first; Enter opens the thread in bb.",
       "mode": "view",
       "keywords": [
@@ -39,15 +38,15 @@
   "preferences": [
     {
       "name": "bbPath",
-      "title": "bb CLI path",
-      "description": "Leave blank to use the one inside /Applications/bb.app",
+      "title": "bb CLI Path",
+      "description": "Leave blank to use the one inside bb.app, wherever it is installed",
       "type": "textfield",
       "required": false,
       "placeholder": "/Applications/bb.app/Contents/Resources/app.asar.unpacked/node_modules/bb-app/host-daemon/dist/bb"
     },
     {
       "name": "includeRunning",
-      "title": "Running threads",
+      "title": "Running Threads",
       "label": "Also show threads that are still running",
       "description": "Shown after the ones that need you",
       "type": "checkbox",
@@ -56,7 +55,7 @@
     },
     {
       "name": "sampleData",
-      "title": "Sample threads",
+      "title": "Sample Threads",
       "label": "Show sample threads",
       "description": "Shows made-up threads instead of your real ones, for screenshots",
       "type": "checkbox",
@@ -65,22 +64,22 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.18.1"
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
     "@types/node": "^22.10.0",
     "@types/react": "^19.3.0",
-    "typescript": "^5.7.0",
-    "@raycast/eslint-config": "^2.0.4",
     "eslint": "^9.22.0",
-    "prettier": "^3.5.3"
+    "prettier": "^3.5.3",
+    "typescript": "^5.7.0"
   },
   "scripts": {
     "build": "ray build",
     "dev": "ray develop",
     "lint": "ray lint",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --experimental-strip-types src/lib/threads.test.ts",
     "fix-lint": "ray lint --fix",
     "publish": "npx @raycast/api@latest publish"
   }

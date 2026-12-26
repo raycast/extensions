@@ -10,41 +10,32 @@ import {
   showHUD,
   Keyboard,
 } from "@raycast/api";
-import { useCallback, useEffect, useState } from "react";
-import { BbError, loadThreads } from "./lib/bb";
+import { useCachedPromise } from "@raycast/utils";
+import { useState } from "react";
+import { loadThreads, openBbApp } from "./lib/bb";
 import { groupAll, shortAgo, type ListedThread } from "./lib/threads";
-import { BB_APP, LOOK, showInBb } from "./lib/ui";
+import { LOOK, showInBb } from "./lib/ui";
 
-type Prefs = { bbPath?: string; sampleData?: boolean };
 type Groups = ReturnType<typeof groupAll>;
 
 const EMPTY: Groups = { needYou: [], running: [], rest: [] };
 
+async function loadGroups(bbPath: string, sampleData: boolean): Promise<Groups> {
+  const { threads, projects } = await loadThreads(bbPath, sampleData);
+  return groupAll(threads, projects);
+}
+
 export default function SearchThreads() {
-  const { bbPath = "", sampleData = false } = getPreferenceValues<Prefs>();
-  const [groups, setGroups] = useState<Groups>(EMPTY);
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const { bbPath = "", sampleData } = getPreferenceValues<Preferences.SearchThreads>();
+  // Shows the last list straight away while bb is asked again.
+  const {
+    data: groups = EMPTY,
+    error,
+    isLoading,
+    revalidate: refresh,
+  } = useCachedPromise(loadGroups, [bbPath, sampleData], { keepPreviousData: true });
   // Raycast filters the rows itself, so section counts would be wrong while searching: hide them then.
   const [searchText, setSearchText] = useState("");
-
-  const refresh = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const { threads, projects } = await loadThreads(bbPath, sampleData);
-      setGroups(groupAll(threads, projects));
-      setError(null);
-    } catch (e) {
-      setError(e instanceof BbError ? e.message : "Something went wrong reading bb");
-      setGroups(EMPTY);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [bbPath, sampleData]);
-
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
 
   async function openThread(t: ListedThread) {
     await closeMainWindow({ popToRootType: PopToRootType.Immediate });
@@ -99,16 +90,38 @@ export default function SearchThreads() {
         <List.EmptyView
           icon={Icon.ExclamationMark}
           title="Can't reach bb"
-          description={error}
+          description={error.message}
           actions={
             <ActionPanel>
-              <Action.Open title="Open bb" target={BB_APP} icon={Icon.AppWindow} />
-              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={refresh} />
+              <Action
+                title="Open bb"
+                icon={Icon.AppWindow}
+                onAction={() => openBbApp().catch((e: Error) => showHUD(e.message))}
+              />
+              <Action
+                title="Try Again"
+                icon={Icon.ArrowClockwise}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+                onAction={refresh}
+              />
             </ActionPanel>
           }
         />
       ) : (
-        <List.EmptyView icon={Icon.MagnifyingGlass} title="No matching threads" />
+        <List.EmptyView
+          icon={Icon.MagnifyingGlass}
+          title="No matching threads"
+          actions={
+            <ActionPanel>
+              <Action
+                title="Refresh"
+                icon={Icon.ArrowClockwise}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+                onAction={refresh}
+              />
+            </ActionPanel>
+          }
+        />
       )}
       <List.Section title="Needs you" subtitle={searchText ? undefined : count(groups.needYou)}>
         {groups.needYou.map(row)}

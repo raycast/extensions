@@ -1,13 +1,37 @@
 // Runs the bb CLI. It is a Node script (`#!/usr/bin/env node`), and Raycast
 // gives extensions no PATH to find `node` on, so it is run with an explicit Node.
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { SAMPLE_PROJECTS, sampleThreads } from "./sample";
 import type { BbProject, BbThread } from "./threads";
 
-export const DEFAULT_BB_PATH =
-  "/Applications/bb.app/Contents/Resources/app.asar.unpacked/node_modules/bb-app/host-daemon/dist/bb";
+export const BB_BUNDLE_ID = "dev.bb.desktop";
+const CLI_INSIDE_APP = "Contents/Resources/app.asar.unpacked/node_modules/bb-app/host-daemon/dist/bb";
+export const DEFAULT_BB_PATH = `/Applications/bb.app/${CLI_INSIDE_APP}`;
+
+let foundCli: string | undefined;
+
+/** The bb CLI to run: the one set in preferences, else the one inside bb.app wherever it is installed. */
+function cliPath(bbPath: string): string {
+  if (bbPath.trim()) return bbPath.trim();
+  if (existsSync(DEFAULT_BB_PATH)) return DEFAULT_BB_PATH;
+  if (foundCli === undefined) {
+    // bb.app was moved out of /Applications: ask Spotlight where it is.
+    foundCli = "";
+    try {
+      const apps = execFileSync("/usr/bin/mdfind", [`kMDItemCFBundleIdentifier == "${BB_BUNDLE_ID}"`], {
+        encoding: "utf8",
+        timeout: 3000,
+      });
+      const app = apps.split("\n").find((p) => p.endsWith(".app") && existsSync(path.join(p, CLI_INSIDE_APP)));
+      if (app) foundCli = path.join(app, CLI_INSIDE_APP);
+    } catch {
+      // Spotlight unavailable; fall through to the "not found" message.
+    }
+  }
+  return foundCli || DEFAULT_BB_PATH;
+}
 
 const NODE_CANDIDATES = ["/opt/homebrew/bin/node", "/usr/local/bin/node"];
 
@@ -22,9 +46,9 @@ function nodeBinary(): string {
 export class BbError extends Error {}
 
 function runBb<T>(bbPath: string, args: string[], timeoutMs = 10000): Promise<T> {
-  const cli = bbPath.trim() || DEFAULT_BB_PATH;
+  const cli = cliPath(bbPath);
   if (!existsSync(cli)) {
-    return Promise.reject(new BbError(`bb CLI not found at ${cli}`));
+    return Promise.reject(new BbError(`bb CLI not found at ${cli}. Set bb CLI Path in the extension's settings.`));
   }
   return new Promise((resolve, reject) => {
     execFile(
@@ -63,14 +87,45 @@ export async function loadThreads(
 ): Promise<{ threads: BbThread[]; projects: BbProject[] }> {
   if (sample) return { threads: sampleThreads(), projects: SAMPLE_PROJECTS };
   const [threads, projects] = await Promise.all([
-    runBb<BbThread[]>(bbPath, ["thread", "list"]),
-    runBb<BbProject[]>(bbPath, ["project", "list"]),
+    allThreads(bbPath),
+    // Without --include-personal, threads in the Personal project would have no project name.
+    runBb<BbProject[]>(bbPath, ["project", "list", "--include-personal"]),
   ]);
   return { threads, projects };
 }
 
+const PAGE = 200; // bb's largest page
+const MAX_PAGES = 25;
+
+/** `bb thread list` returns one page at a time, so keep reading until a short page. */
+async function allThreads(bbPath: string): Promise<BbThread[]> {
+  const threads: BbThread[] = [];
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const batch = await runBb<BbThread[]>(bbPath, [
+      "thread",
+      "list",
+      "--limit",
+      String(PAGE),
+      "--offset",
+      String(page * PAGE),
+    ]);
+    threads.push(...batch);
+    if (batch.length < PAGE) break;
+  }
+  return threads;
+}
+
 /** Shows the thread in every open bb window. Returns how many windows got it. */
-export async function openThread(bbPath: string, threadId: string): Promise<number> {
-  const out = await runBb<{ delivered?: number }>(bbPath, ["thread", "open", threadId]);
+export async function openThread(bbPath: string, threadId: string, timeoutMs?: number): Promise<number> {
+  const out = await runBb<{ delivered?: number }>(bbPath, ["thread", "open", threadId], timeoutMs);
   return out.delivered ?? 0;
+}
+
+/** Opens (or brings forward) the bb app wherever it is installed. */
+export function openBbApp(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    execFile("/usr/bin/open", ["-b", BB_BUNDLE_ID], { timeout: 5000 }, (err) =>
+      err ? reject(new BbError("Couldn't open bb. Is it installed?")) : resolve(),
+    );
+  });
 }

@@ -6,11 +6,13 @@ unofficial extension: it is not made by or affiliated with the bb team.
 Needs the bb desktop app installed and running on this Mac.
 
 ## Search bb Threads (command)
+
 Type "bb" in Raycast. It lists every top-level bb thread, searchable by title
 or project, in three groups: **Needs you**, **Running**, **Everything else**
 (newest first). Enter opens the thread in bb; Cmd+R refreshes.
 
 ## bb Threads (widget)
+
 Widgets can't be searched and aren't on by default: add it from
 Raycast → Manage Widgets → bb Threads. It lists the bb threads that need you:
 
@@ -27,20 +29,15 @@ While the card is on screen it refreshes every 20 seconds. With Raycast closed
 it refreshes every 5 minutes.
 
 ## How it reads bb
-It runs the bb CLI that ships inside `/Applications/bb.app`
-(`bb thread list`, `bb project list`, `bb thread open`) with Raycast's own Node,
-so it needs nothing else installed. If bb moves, set **bb CLI path** in the
-widget's settings.
 
-## Develop
-```bash
-npm install
-npm run dev        # loads it into Raycast; then Manage Widgets → bb Threads
-npm test           # ordering and filtering rules
-npm run typecheck
-```
+It runs the bb CLI that ships inside bb.app
+(`bb thread list`, `bb project list`, `bb thread open`) with Raycast's own Node,
+so it needs nothing else installed. It finds bb.app even if you moved it out of
+Applications; to use a different bb CLI, set **bb CLI Path** in the extension's
+settings.
 
 ## Credits
+
 The extension icon is bb's app icon, from
 [get-bb/bb](https://github.com/get-bb/bb) (`apps/desktop/assets/icon.png`),
 used under its MIT license:

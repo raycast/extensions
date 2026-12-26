@@ -1,12 +1,20 @@
 import { Action, ActionPanel, Icon, Toast, Widget, getPreferenceValues, showToast } from "@raycast/api";
-import { useCallback, useEffect, useState } from "react";
-import { BbError, loadThreads } from "../lib/bb";
+import { useCachedPromise } from "@raycast/utils";
+import { useEffect } from "react";
+import { loadThreads, openBbApp } from "../lib/bb";
 import { pickThreads, shortAgo, type ShownThread } from "../lib/threads";
-import { BB_APP, LOOK, showInBb } from "../lib/ui";
+import { LOOK, showInBb } from "../lib/ui";
 
 const LIVE_REFRESH_MS = 20_000; // while the card is on screen
 
-type Prefs = { bbPath?: string; includeRunning?: boolean; sampleData?: boolean };
+async function loadCard(bbPath: string, includeRunning: boolean, sampleData: boolean): Promise<ShownThread[]> {
+  const { threads, projects } = await loadThreads(bbPath, sampleData);
+  return pickThreads(threads, projects, { includeRunning });
+}
+
+async function showOpenFailure(e: Error) {
+  await showToast(Toast.Style.Failure, "Couldn't open bb", e.message);
+}
 
 async function openFromWidget(bbPath: string, threadId: string) {
   const failed = await showInBb(bbPath, threadId);
@@ -14,26 +22,19 @@ async function openFromWidget(bbPath: string, threadId: string) {
 }
 
 export default function Threads() {
-  const { bbPath = "", includeRunning = true, sampleData = false } = getPreferenceValues<Prefs>();
-  const [threads, setThreads] = useState<ShownThread[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  const refresh = useCallback(async () => {
-    try {
-      const { threads, projects } = await loadThreads(bbPath, sampleData);
-      setThreads(pickThreads(threads, projects, { includeRunning }));
-      setError(null);
-    } catch (e) {
-      setError(e instanceof BbError ? e.message : "Something went wrong reading bb");
-      setThreads([]);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [bbPath, includeRunning, sampleData]);
+  const { bbPath = "", includeRunning, sampleData } = getPreferenceValues<Preferences.Widgets.Threads>();
+  // Shows the last card straight away while bb is asked again.
+  const {
+    data: threads = [],
+    error,
+    isLoading,
+    revalidate: refresh,
+  } = useCachedPromise(loadCard, [bbPath, includeRunning, sampleData], {
+    keepPreviousData: true,
+    onError: () => undefined, // the card shows the error itself; a widget has no window for a toast
+  });
 
   useEffect(() => {
-    refresh();
     const timer = setInterval(refresh, LIVE_REFRESH_MS);
     return () => clearInterval(timer);
   }, [refresh]);
@@ -46,7 +47,7 @@ export default function Threads() {
       isLoading={isLoading}
       actions={
         <ActionPanel>
-          <Action.Open title="Open bb" target={BB_APP} icon={Icon.AppWindow} />
+          <Action title="Open bb" icon={Icon.AppWindow} onAction={() => openBbApp().catch(showOpenFailure)} />
           <Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} />
         </ActionPanel>
       }
@@ -71,7 +72,7 @@ export default function Threads() {
         );
       })}
       {error ? (
-        <Widget.EmptyState title="Can't reach bb" subtitle={error} />
+        <Widget.EmptyState title="Can't reach bb" subtitle={error.message} />
       ) : (
         <Widget.EmptyState title="All caught up" subtitle="No bb threads need you" />
       )}

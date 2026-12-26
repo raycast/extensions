@@ -1,5 +1,5 @@
 // Which bb threads the widget shows, and in what order. No Raycast imports, so
-// `npm test` can run it under plain Node.
+// the tests can run it under plain Node.
 
 export type BbThread = {
   id: string;
@@ -41,7 +41,9 @@ export function reasonFor(t: BbThread): Reason | null {
   if (t.status === "error" || display === "error") return "error";
   if (t.hasPendingInteraction) return "waiting";
   if ((t.latestAttentionAt ?? 0) > (t.lastReadAt ?? 0)) return "unread";
-  if (t.status === "active" || display === "active") return "running";
+  // bb keeps status "active" while a thread's machine is offline and says so in
+  // displayStatus ("waiting-for-host"), so displayStatus decides when it is there.
+  if (display === "active" || display === "provisioning") return "running";
   return null;
 }
 
