@@ -8,6 +8,7 @@ import {
   Icon,
   openExtensionPreferences,
 } from "@raycast/api";
+import { escapeMarkdown } from "./markdown";
 import { getPrinterStatus } from "./printer-status";
 import type { PrinterStats } from "./snmp-client";
 import { formatPercent, getGaugesImage, getSupplyGauges } from "./supply-gauges";
@@ -19,9 +20,6 @@ const formatPageCount = (count: string, total?: string | null): string => {
   const share = total ? Math.round((pages / Number(total)) * 100) : NaN;
   return share <= 100 ? `${pages.toLocaleString()} (${share}%)` : pages.toLocaleString();
 };
-
-// Text from the printer goes into Markdown, so keep it literal.
-const escapeMarkdown = (text: string): string => text.replace(/[\\`*_{}[\]()#+\-.!|<>~]/g, "\\$&");
 
 const getMarkdown = (stats: PrinterStats, title: string): string => {
   const gauges = getSupplyGauges(stats);
