@@ -1,5 +1,14 @@
 # Orca Changelog
 
+## [Open Bot Chats] - 2026-12-24
+
+- Fixed opening a bot's chat from List All Agents and the Waiting Agents widget: it failed because Orca cannot activate a bot's folder. The action is now Open Chat in Orca and goes straight to the chat.
+
+## [Waiting Agents Widget] - 2026-12-24
+
+- New Waiting Agents widget: see which agents wait for your input at the top of Root Search, then the ones that finished unseen, and jump to any of them in Orca. Add it with Manage Widgets.
+- Mark as Read is no longer offered for chat agents: it left the chat unread and cleared the dot of the other agents in its worktree.
+
 ## [List Chat Agents] - 2026-12-19
 
 - List All Agents and Show Waiting Agents now include agents that run as Orca chats. Before, only agents in a terminal pane were listed, so with only chats the list was empty.

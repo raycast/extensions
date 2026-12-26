@@ -1,5 +1,10 @@
 # Folder Search Changelog
 
+## [Default File Manager] - 2026-12-25
+
+- If you never changed Open Behavior, folders now open in your default macOS file manager instead of a new Finder window. To restore the previous behavior, set Open Behavior to Open in New Finder Window.
+- Use Open in Background to open a folder without switching apps.
+
 ## [Exclude Folders per Search] - 2026-12-23
 
 - Use `-path:~/GitHub` to hide a folder and its subfolders for one search. Repeat the filter or quote paths with spaces.
