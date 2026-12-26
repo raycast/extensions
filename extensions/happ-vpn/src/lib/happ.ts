@@ -92,7 +92,10 @@ export function getHappTcpingPath(executablePath: string | null): string | null 
 }
 
 async function execPowerShell(script: string, timeoutMs = 6000): Promise<string> {
-  const output = await runPowerShellScript(script, { timeout: timeoutMs });
+  const wrapped = `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\n${script}`;
+  const encoded = Buffer.from(wrapped, "utf16le").toString("base64");
+  const singleLine = `& ([scriptblock]::Create([System.Text.Encoding]::Unicode.GetString([System.Convert]::FromBase64String('${encoded}'))))\r\n\r\n`;
+  const output = await runPowerShellScript(singleLine, { timeout: timeoutMs });
   return output.trim();
 }
 
@@ -209,7 +212,7 @@ $subIdsRaw = if ($null -ne $subPrefs -and $subPrefs.subsCollapsedSections) { [st
 $activeServer = $null
 if ($null -ne $prefs) {
   $portNum = $null
-  if ($prefs.lastServerPort -match '^\\d+$') { $portNum = [int]$prefs.lastServerPort }
+  if ($prefs.lastServerPort -match '^[0-9]+$') { $portNum = [int]$prefs.lastServerPort }
   $activeServer = @{
     subscriptionId = if ($null -ne $prefs.lastSubscription) { [int]$prefs.lastSubscription } else { $null }
     serverId = if ($null -ne $prefs.lastServer) { [int]$prefs.lastServer } else { $null }
@@ -368,6 +371,47 @@ interface WindowsWindowState {
   minimized: boolean;
 }
 
+const WIN32_HAPP_WINDOW_HELPER = `
+Add-Type -TypeDefinition @"
+using System;
+using System.Text;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+
+public class HappWinCtl {
+    public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+    [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+
+    public static List<IntPtr> FindMainWindows(HashSet<uint> pids) {
+        var list = new List<IntPtr>();
+        EnumWindows((hWnd, lParam) => {
+            uint pid;
+            GetWindowThreadProcessId(hWnd, out pid);
+            if (pids.Contains(pid)) {
+                var sbClass = new StringBuilder(256);
+                var sbTitle = new StringBuilder(256);
+                GetClassName(hWnd, sbClass, 256);
+                GetWindowText(hWnd, sbTitle, 256);
+                if (sbClass.ToString().Contains("QWindowIcon") && sbTitle.ToString().StartsWith("Happ")) {
+                    list.Add(hWnd);
+                }
+            }
+            return true;
+        }, IntPtr.Zero);
+        return list;
+    }
+}
+"@ -ErrorAction SilentlyContinue
+`;
+
 async function getWindowsHappWindowState(): Promise<WindowsWindowState> {
   if (process.platform !== "win32") {
     return { running: false, visible: false, minimized: false };
@@ -377,17 +421,17 @@ $ErrorActionPreference = 'SilentlyContinue'
 $procs = @(Get-Process -Name 'Happ')
 if ($procs.Count -eq 0) {
   '{"running":false,"visible":false,"minimized":false}'
-  exit 0
+  return
 }
-Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class HappWinCheck { [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd); [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd); }'
+${WIN32_HAPP_WINDOW_HELPER}
+$pids = [System.Collections.Generic.HashSet[uint32]]::new()
+foreach ($p in $procs) { [void]$pids.Add([uint32]$p.Id) }
+$wins = [HappWinCtl]::FindMainWindows($pids)
 $visible = $false
 $minimized = $false
-foreach ($p in $procs) {
-  $h = $p.MainWindowHandle
-  if ($h -ne [IntPtr]::Zero) {
-    if ([HappWinCheck]::IsWindowVisible($h)) { $visible = $true }
-    if ([HappWinCheck]::IsIconic($h)) { $minimized = $true }
-  }
+foreach ($h in $wins) {
+  if ([HappWinCtl]::IsWindowVisible($h)) { $visible = $true }
+  if ([HappWinCtl]::IsIconic($h)) { $minimized = $true }
 }
 [PSCustomObject]@{ running = $true; visible = $visible; minimized = $minimized } | ConvertTo-Json -Compress
 `;
@@ -400,25 +444,47 @@ foreach ($p in $procs) {
 }
 
 /**
- * Watches Happ's top-level window on Windows for a short period and keeps it hidden in tray
- * or minimized to taskbar so Raycast VPN actions never pop the Happ GUI open.
+ * Restores Happ's Qt6 window on Windows when the user explicitly triggers "Open Happ Window".
  */
-async function enforceHappMinimizedOnWindows(mode: "hide" | "minimize", watchMs = 1800): Promise<void> {
+async function restoreHappWindowOnWindows(): Promise<void> {
   if (process.platform !== "win32") {
     return;
   }
-  const cmdShow = mode === "hide" ? 0 : 6; // SW_HIDE = 0, SW_MINIMIZE = 6
+  const script = `
+$ErrorActionPreference = 'SilentlyContinue'
+$procs = @(Get-Process -Name 'Happ')
+if ($procs.Count -eq 0) { return }
+${WIN32_HAPP_WINDOW_HELPER}
+$pids = [System.Collections.Generic.HashSet[uint32]]::new()
+foreach ($p in $procs) { [void]$pids.Add([uint32]$p.Id) }
+foreach ($h in [HappWinCtl]::FindMainWindows($pids)) {
+  [void][HappWinCtl]::ShowWindow($h, 9)
+  [void][HappWinCtl]::SetForegroundWindow($h)
+}
+`;
+  await execPowerShell(script, 4000).catch(() => undefined);
+}
+
+/**
+ * Minimizes Happ's top-level window using SW_SHOWMINNOACTIVE (7) without using SW_HIDE (0),
+ * keeping Qt6's QWindow visibility state synchronized so Happ always opens normally afterwards.
+ */
+async function enforceHappMinimizedOnWindows(watchMs = 1800): Promise<void> {
+  if (process.platform !== "win32") {
+    return;
+  }
   const iterations = Math.max(1, Math.round(watchMs / 120));
   const script = `
 $ErrorActionPreference = 'SilentlyContinue'
-Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class HappWinMin { [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd); [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd); [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow); }'
+${WIN32_HAPP_WINDOW_HELPER}
 for ($i = 0; $i -lt ${iterations}; $i++) {
   $procs = @(Get-Process -Name 'Happ')
-  foreach ($p in $procs) {
-    $h = $p.MainWindowHandle
-    if ($h -ne [IntPtr]::Zero -and [HappWinMin]::IsWindowVisible($h)) {
-      if (${cmdShow} -eq 0 -or -not [HappWinMin]::IsIconic($h)) {
-        [void][HappWinMin]::ShowWindowAsync($h, ${cmdShow})
+  if ($procs.Count -gt 0) {
+    $pids = [System.Collections.Generic.HashSet[uint32]]::new()
+    foreach ($p in $procs) { [void]$pids.Add([uint32]$p.Id) }
+    foreach ($h in [HappWinCtl]::FindMainWindows($pids)) {
+      if ([HappWinCtl]::IsWindowVisible($h) -and -not [HappWinCtl]::IsIconic($h)) {
+        [void][HappWinCtl]::ShowWindowAsync($h, 7)
       }
     }
   }
@@ -527,14 +593,14 @@ $backup | ConvertTo-Json -Compress
     });
     child.unref();
 
-    const watcher = enforceHappMinimizedOnWindows("minimize", 2600);
+    const watcher = enforceHappMinimizedOnWindows(2600);
     const totalWait = options.timeoutMs ?? 9000;
     const initialWait = options.connectType === "lastused" ? Math.min(4200, totalWait) : totalWait;
     let status = await waitForConnectionState(true, initialWait, 350);
 
     if (!status.connected && options.connectType === "lastused") {
       await sendWindowsDeepLink(buildDeepLink("connect"), executablePath);
-      const fallbackWatch = enforceHappMinimizedOnWindows("minimize", 1800);
+      const fallbackWatch = enforceHappMinimizedOnWindows(1800);
       status = await waitForConnectionState(true, Math.max(3000, totalWait - initialWait), 350);
       await fallbackWatch;
     }
@@ -566,7 +632,13 @@ export async function triggerHappAction(action: HappDeepLinkAction): Promise<voi
 
   if (process.platform === "win32") {
     const exePath = resolveWindowsHappExecutablePath(customPath);
-    if (action === "open" || action === "close") {
+    if (action === "open") {
+      await sendWindowsDeepLink(deepLink, exePath);
+      await sleep(250);
+      await restoreHappWindowOnWindows();
+      return;
+    }
+    if (action === "close") {
       await sendWindowsDeepLink(deepLink, exePath);
       return;
     }
@@ -577,9 +649,11 @@ export async function triggerHappAction(action: HappDeepLinkAction): Promise<voi
       return;
     }
 
-    const minimizeMode: "hide" | "minimize" = winState.running && !winState.visible ? "hide" : "minimize";
+    const wasOpenOnScreen = winState.running && winState.visible && !winState.minimized;
     await sendWindowsDeepLink(deepLink, exePath);
-    await enforceHappMinimizedOnWindows(minimizeMode, 1600);
+    if (!wasOpenOnScreen) {
+      await enforceHappMinimizedOnWindows(1600);
+    }
     return;
   }
 

@@ -4,6 +4,7 @@ import dns from "node:dns";
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
+import os from "node:os";
 import { performance } from "node:perf_hooks";
 import tls from "node:tls";
 import { promisify } from "node:util";
@@ -72,13 +73,28 @@ function singleTcpConnectMs(ip: string, port: number, localAddress: string | nul
  * Measures real direct TCP RTT to a VPN server host:port.
  * Binds to the physical gateway NIC IP when TUN is active so Wintun does not intercept SYNs with fake ~1-10ms replies.
  */
+function detectFallbackPhysicalIpv4(): string | null {
+  const virtualPattern =
+    /happ|tun|wintun|sing|xray|radmin|hamachi|zerotier|tailscale|vethernet|wsl|loopback|bluetooth|teredo|vmware|vbox/i;
+  const interfaces = os.networkInterfaces();
+  for (const [name, addrs] of Object.entries(interfaces)) {
+    if (virtualPattern.test(name) || !addrs) continue;
+    for (const addr of addrs) {
+      if (addr.family === "IPv4" && !addr.internal && !addr.address.startsWith("169.254.")) {
+        return addr.address;
+      }
+    }
+  }
+  return null;
+}
+
 export async function measureServerTcpPing(
   host: string,
   port: number,
   status?: HappStatus,
   timeoutMs = 3200,
 ): Promise<ServerTcpPingResult> {
-  const physicalIp = status?.physicalLocalIp ?? null;
+  const physicalIp = status?.physicalLocalIp ?? detectFallbackPhysicalIpv4();
   const tunActive = Boolean(status?.tunActive);
 
   // When TUN is inactive and happ-tcping.exe is present (no physical bind needed), happ-tcping is available too,

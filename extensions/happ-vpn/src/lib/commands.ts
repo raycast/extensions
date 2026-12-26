@@ -1,4 +1,5 @@
 import { showHUD, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { recordDiscoveredServer } from "./countries";
 import { normalizeServerNameToEnglish } from "./country-names";
 import { getHappStatus, triggerHappAction, waitForConnectionState } from "./happ";
@@ -65,10 +66,8 @@ export async function runConnectionCommand(mode: ConnectionCommandMode): Promise
       : "Timed out waiting for Happ VPN to disconnect";
     toast.message = "Check Happ Desktop for connection status.";
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
+    await showFailureToast(error, {
       title: `Failed to ${mode} Happ VPN`,
-      message: error instanceof Error ? error.message : String(error),
     });
   }
 }
