@@ -1,10 +1,10 @@
-# Scapecast
+# Scapecast for RuneScape
 
 Old School RuneScape tools for Raycast: Grand Exchange prices, player stats, wiki search, widgets and Raycast AI tools.
 
 ## Commands
 
-- **Search Grand Exchange**: every tradeable item in a grid of sprites. Browse by most traded, most valuable or best alchs, or search by name. Each item opens a profile with live buy and sell prices, the margin after tax, price changes over time, trading volume, the buy limit and alch values. Pin your favorite items to the top with ⌘⇧P.
+- **Search Grand Exchange**: every tradeable item in a grid of sprites. Browse by most traded, most valuable or best alchs, or search by name. Each item opens a profile with live buy and sell prices, the margin after tax, price changes over time, trading volume, the buy limit and alch values. Pin your favorite items to the top with ⌘.
 - **Search Wiki**: search the full text of the OSRS Wiki, with a preview of each article.
 - **Look up Player**: a player's skills, bosses and activities, with XP gained this week. Save players you check often; recently viewed players are listed too.
 

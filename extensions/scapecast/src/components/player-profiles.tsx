@@ -1,4 +1,4 @@
-import { Color, Detail } from "@raycast/api";
+import { ActionPanel, Color, Detail } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { ReactNode } from "react";
 import { capitalize, formatNumber, timeAgo } from "../lib/format";
@@ -108,7 +108,7 @@ export function PlayerProfile({ player, gains, actions }: ProfileProps & { playe
           />
         </Detail.Metadata>
       }
-      actions={actions}
+      actions={<ActionPanel>{actions}</ActionPanel>}
     />
   );
 }
@@ -148,7 +148,7 @@ export function SkillProfile({ skill, gains, actions }: ProfileProps & { skill: 
           <Detail.Metadata.Label title="Rank Change This Week" text={rankChange(gained?.rank)} />
         </Detail.Metadata>
       }
-      actions={actions}
+      actions={<ActionPanel>{actions}</ActionPanel>}
     />
   );
 }
@@ -184,7 +184,7 @@ export function MetricProfile({
           <Detail.Metadata.Label title="Rank Change This Week" text={rankChange(gained?.rank)} />
         </Detail.Metadata>
       }
-      actions={actions}
+      actions={<ActionPanel>{actions}</ActionPanel>}
     />
   );
 }

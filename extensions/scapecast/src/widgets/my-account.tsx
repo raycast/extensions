@@ -74,7 +74,7 @@ export default function MyAccountWidget() {
 
   // The smallest card only shows the first four.
   return (
-    <Widget.Stats isLoading={false} actions={actions}>
+    <Widget.Stats isLoading={gains.isLoading || (!gains.data && !gains.error)} actions={actions}>
       <Widget.Stats.Item
         title={`${player.data.displayName} · Total level`}
         value={formatNumber(data.skills.overall.level)}

@@ -63,6 +63,11 @@ export default function SearchGrandExchange(props: LaunchProps) {
 
   const sprites = useSprites([...shownFavorites, ...results]);
   const refresh = () => setRefreshCount((count) => count + 1);
+  const loadError = items.data && prices ? undefined : (items.error ?? latest.error ?? day.error);
+  const retry = () => {
+    items.revalidate();
+    refresh();
+  };
 
   const renderItem = (item: Item) => {
     const price = latest.data?.[item.id];
@@ -80,15 +85,7 @@ export default function SearchGrandExchange(props: LaunchProps) {
             <ItemActionSections
               item={item}
               price={price}
-              first={
-                <Action.Push
-                  title="Show Item Profile"
-                  icon={Icon.Sidebar}
-                  target={
-                    <ItemProfile item={item} latest={latest.data ?? {}} day={day.data?.[item.id]} onRefresh={refresh} />
-                  }
-                />
-              }
+              first={<Action.Push title="Show Item Profile" icon={Icon.Sidebar} target={<ItemProfile item={item} />} />}
             />
             <ActionPanel.Section>
               <Action
@@ -135,8 +132,22 @@ export default function SearchGrandExchange(props: LaunchProps) {
       >
         {results.map(renderItem)}
       </Grid.Section>
-      {searching && results.length === 0 && shownFavorites.length === 0 && !items.isLoading && (
-        <Grid.EmptyView icon={Icon.MagnifyingGlass} title="No matching items" />
+      {loadError ? (
+        <Grid.EmptyView
+          icon={Icon.Warning}
+          title="Couldn't load Grand Exchange prices"
+          description={loadError.message}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={retry} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        searching &&
+        results.length === 0 &&
+        shownFavorites.length === 0 &&
+        !items.isLoading && <Grid.EmptyView icon={Icon.MagnifyingGlass} title="No matching items" />
       )}
     </Grid>
   );

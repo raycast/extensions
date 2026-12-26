@@ -1,11 +1,14 @@
 import { Action, ActionPanel, Color, Detail, Keyboard } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { ReactNode } from "react";
+import { ReactNode, useState } from "react";
 import { formatGp, formatGpSigned, formatNumber, formatPercent, sparkline, timeAgo } from "../lib/format";
 import {
-  AveragePrice,
+  get24hPrices,
+  getLatestPrices,
+  getTaxExemptNames,
   getTimeseries,
   highAlchProfit,
+  isTaxExempt,
   Item,
   itemPricesUrl,
   itemWikiUrl,
@@ -24,17 +27,17 @@ const PERIODS = [
   { label: "1y", days: 365 },
 ];
 
-type Props = {
-  item: Item;
-  latest: Record<string, LatestPrice>;
-  day?: AveragePrice;
-  onRefresh: () => void;
-};
-
-export function ItemProfile({ item, latest, day, onRefresh }: Props) {
-  const { data: series, isLoading } = usePromise(getTimeseries, [item.id, "24h"]);
+export function ItemProfile({ item }: { item: Item }) {
+  const [refreshCount, setRefreshCount] = useState(0);
+  const latestPrices = usePromise((count: number) => getLatestPrices(count > 0), [refreshCount]);
+  const dayPrices = usePromise((count: number) => get24hPrices(count > 0), [refreshCount]);
+  const { data: exemptNames } = usePromise(getTaxExemptNames, [], { onError: () => undefined });
+  const { data: series, isLoading: historyLoading } = usePromise(getTimeseries, [item.id, "24h"]);
   const { data: sprite } = usePromise(getSprite, [item]);
+  const isLoading = historyLoading || latestPrices.isLoading || dayPrices.isLoading;
 
+  const latest = latestPrices.data ?? {};
+  const day = dayPrices.data?.[item.id];
   const price = latest[item.id];
   const high = price?.high ?? null;
   const low = price?.low ?? null;
@@ -51,7 +54,7 @@ export function ItemProfile({ item, latest, day, onRefresh }: Props) {
   });
 
   let history = "_No price history available._";
-  if (isLoading) {
+  if (historyLoading) {
     history = "_Loading price history..._";
   } else if (daily.length > 0) {
     history = [
@@ -90,13 +93,18 @@ export function ItemProfile({ item, latest, day, onRefresh }: Props) {
               <Detail.Metadata.TagList.Item
                 key={label}
                 text={`${label} ${formatPercent(change)}`}
-                color={change == null ? Color.SecondaryText : change >= 0 ? Color.Green : Color.Red}
+                color={
+                  change == null || Math.abs(change) < 0.05 ? Color.SecondaryText : change > 0 ? Color.Green : Color.Red
+                }
               />
             ))}
           </Detail.Metadata.TagList>
           <Detail.Metadata.Separator />
           <Detail.Metadata.Label title="Margin" text={formatGp(high != null && low != null ? high - low : null)} />
-          <Detail.Metadata.Label title="Margin After Tax" text={coloredGp(marginAfterTax(price))} />
+          <Detail.Metadata.Label
+            title="Margin After Tax"
+            text={coloredGp(marginAfterTax(price, isTaxExempt(item, exemptNames ?? [])))}
+          />
           <Detail.Metadata.Label
             title="Buy Limit"
             text={item.limit != null ? `${formatNumber(item.limit)} per 4h` : "Unknown"}
@@ -120,7 +128,11 @@ export function ItemProfile({ item, latest, day, onRefresh }: Props) {
       actions={
         <ActionPanel>
           <ItemActionSections item={item} price={price} />
-          <Action title="Refresh Prices" shortcut={Keyboard.Shortcut.Common.Refresh} onAction={onRefresh} />
+          <Action
+            title="Refresh Prices"
+            shortcut={Keyboard.Shortcut.Common.Refresh}
+            onAction={() => setRefreshCount((count) => count + 1)}
+          />
         </ActionPanel>
       }
     />

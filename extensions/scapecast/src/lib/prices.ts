@@ -81,14 +81,42 @@ export function itemPricesUrl(item: Item): string {
   return `https://prices.runescape.wiki/osrs/item/${item.id}`;
 }
 
-// The seller pays 2% tax, capped at 5M per item. Items sold for under 50 gp are exempt.
+// The seller pays 2% tax, capped at 5M per item. Items sold for under 50 gp, and the items in the wiki's exemption
+// category, pay none.
 function geTax(price: number): number {
   return price < 50 ? 0 : Math.min(Math.floor(price * 0.02), 5_000_000);
 }
 
-export function marginAfterTax(price: LatestPrice | undefined): number | null {
+export function marginAfterTax(price: LatestPrice | undefined, taxExempt: boolean): number | null {
   if (price?.high == null || price.low == null) return null;
-  return price.high - geTax(price.high) - price.low;
+  return price.high - (taxExempt ? 0 : geTax(price.high)) - price.low;
+}
+
+export function getTaxExemptNames(): Promise<string[]> {
+  const params = new URLSearchParams({
+    action: "query",
+    list: "categorymembers",
+    cmtitle: "Category:Items_exempt_from_Grand_Exchange_tax",
+    cmnamespace: "0",
+    cmlimit: "500",
+    format: "json",
+    formatversion: "2",
+  });
+  type Response = { query?: { categorymembers?: { title: string }[] } };
+  return cachedJson("prices:tax-exempt", `https://oldschool.runescape.wiki/api.php?${params}`, {
+    ttl: 24 * HOUR,
+    // Page titles sometimes have a disambiguation suffix the item name lacks, e.g. "... teleport (tablet)".
+    transform: (raw) =>
+      ((raw as Response).query?.categorymembers ?? []).flatMap(({ title }) => [
+        title.toLowerCase(),
+        title.replace(/ \(.*\)$/, "").toLowerCase(),
+      ]),
+  });
+}
+
+// Potions, jewellery and watering cans share one page across their doses or charges, e.g. "Energy potion(4)".
+export function isTaxExempt(item: Item, exemptNames: string[]): boolean {
+  return exemptNames.includes(item.name.replace(/\(\d+\)$/, "").toLowerCase());
 }
 
 export function highAlchProfit(item: Item, latest: Record<string, LatestPrice>): number | null {

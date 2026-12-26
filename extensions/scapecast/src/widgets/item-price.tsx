@@ -98,9 +98,19 @@ export default function ItemPriceWidget() {
     emptyState = <Widget.EmptyState title="Couldn't load prices" subtitle={error.message} />;
   }
 
+  const cardActions = (
+    <ActionPanel>
+      <Action title="Reload Prices" onAction={revalidate} />
+      <Action
+        title="Open Search Grand Exchange"
+        onAction={() => launchCommand({ name: "search-grand-exchange", type: LaunchType.UserInitiated })}
+      />
+    </ActionPanel>
+  );
+
   if (settings.layout === "chart") {
     return (
-      <Widget.Charts isLoading={loading}>
+      <Widget.Charts isLoading={loading} actions={cardActions}>
         {entries.map((entry) => (
           <Widget.Charts.Item
             key={entry.item.id}
@@ -128,7 +138,7 @@ export default function ItemPriceWidget() {
   // A ring card shows the icon, then the value with the subtitle under it, and the title only on hover. So the name
   // goes in the value.
   return (
-    <Widget.Gauges isLoading={loading} variant={Widget.Gauges.Variant.Ring}>
+    <Widget.Gauges isLoading={loading} variant={Widget.Gauges.Variant.Ring} actions={cardActions}>
       {entries.map((entry) => (
         <Widget.Gauges.Item
           key={entry.item.id}

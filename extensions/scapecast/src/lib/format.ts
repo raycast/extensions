@@ -22,7 +22,9 @@ export function formatShort(value: number | null | undefined): string {
 
 export function formatPercent(value: number | null | undefined): string {
   if (value == null || !Number.isFinite(value)) return "—";
-  return `${value > 0 ? "+" : ""}${value.toFixed(1)}%`;
+  const rounded = Math.round(value * 10) / 10;
+  if (rounded === 0) return "0.0%";
+  return `${rounded > 0 ? "+" : ""}${rounded.toFixed(1)}%`;
 }
 
 export function timeAgo(unixSeconds: number | null | undefined): string {

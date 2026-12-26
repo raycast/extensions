@@ -3,8 +3,10 @@ import {
   get24hPrices,
   getItems,
   getLatestPrices,
+  getTaxExemptNames,
   highAlchProfit,
   itemPricesUrl,
+  isTaxExempt,
   itemWikiUrl,
   marginAfterTax,
 } from "../lib/prices";
@@ -15,7 +17,12 @@ type Input = {
 };
 
 export default async function tool(input: Input) {
-  const [items, latest, day] = await Promise.all([getItems(), getLatestPrices(), get24hPrices()]);
+  const [items, latest, day, exemptNames] = await Promise.all([
+    getItems(),
+    getLatestPrices(),
+    get24hPrices(),
+    getTaxExemptNames().catch(() => []),
+  ]);
   const item = findItem(items, input.item);
   if (!item) {
     throw new Error(`No tradeable item matches "${input.item}". It may be untradeable, or the name may be misspelled.`);
@@ -24,6 +31,7 @@ export default async function tool(input: Input) {
   const price = latest[item.id];
   const average = day[item.id];
   const buy = price?.high ?? null;
+  const taxExempt = isTaxExempt(item, exemptNames);
   const sell = price?.low ?? null;
 
   return {
@@ -38,7 +46,8 @@ export default async function tool(input: Input) {
       instantSellPrice: sell,
       lastInstantSell: isoTime(price?.lowTime),
       margin: buy != null && sell != null ? buy - sell : null,
-      marginAfterTax: marginAfterTax(price),
+      marginAfterTax: marginAfterTax(price, taxExempt),
+      exemptFromGrandExchangeTax: taxExempt,
       averageBuyPriceLast24h: average?.avgHighPrice ?? null,
       averageSellPriceLast24h: average?.avgLowPrice ?? null,
       volumeTradedLast24h: average ? average.highPriceVolume + average.lowPriceVolume : null,

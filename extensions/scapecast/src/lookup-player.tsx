@@ -51,7 +51,8 @@ export default function LookUpPlayer(props: LaunchProps<{ arguments: Arguments.L
   return username ? <PlayerGrid username={username} /> : <PlayerPicker />;
 }
 
-function PlayerGrid({ username }: { username: string }) {
+// The window title is only set when the grid is pushed; as the root view, Raycast shows the command's name.
+function PlayerGrid({ username, pushed = false }: { username: string; pushed?: boolean }) {
   const columns = Number(getPreferenceValues<Preferences.LookupPlayer>().columns) || 6;
   const { lists } = usePlayerLists();
   const [category, setCategory] = useState<Category>("all");
@@ -78,9 +79,7 @@ function PlayerGrid({ username }: { username: string }) {
     const toast = await showToast({ style: Toast.Style.Animated, title: "Updating from the hiscores..." });
     try {
       await updatePlayer(username);
-      await getWeeklyGains(username, true);
-      player.revalidate();
-      gains.revalidate();
+      reload();
       toast.style = Toast.Style.Success;
       toast.title = "Player updated";
     } catch (error) {
@@ -167,7 +166,7 @@ function PlayerGrid({ username }: { username: string }) {
       columns={columns}
       inset={Grid.Inset.Small}
       isLoading={player.isLoading || gains.isLoading}
-      navigationTitle={name}
+      navigationTitle={pushed ? name : undefined}
       searchBarPlaceholder="Filter skills, bosses and activities..."
       searchBarAccessory={
         <Grid.Dropdown tooltip="Show" value={category} onChange={(value) => setCategory(value as Category)}>
@@ -222,7 +221,11 @@ function PlayerPicker() {
         accessories={accessory && [accessory]}
         actions={
           <ActionPanel>
-            <Action.Push title="Look up Player" icon={Icon.MagnifyingGlass} target={<PlayerGrid username={name} />} />
+            <Action.Push
+              title="Look up Player"
+              icon={Icon.MagnifyingGlass}
+              target={<PlayerGrid username={name} pushed />}
+            />
             <Action
               title={playerSaved ? "Remove from Saved Players" : "Save Player"}
               icon={playerSaved ? Icon.StarDisabled : Icon.Star}
@@ -252,7 +255,6 @@ function PlayerPicker() {
       searchText={searchText}
       onSearchTextChange={setSearchText}
       searchBarPlaceholder="Type a username, or pick a player below..."
-      navigationTitle="Look up Player"
     >
       {typed && !listed && (
         <List.Section title="Look Up">
@@ -262,7 +264,7 @@ function PlayerPicker() {
             icon={Icon.MagnifyingGlass}
             actions={
               <ActionPanel>
-                <Action.Push title="Look up Player" target={<PlayerGrid username={typed} />} />
+                <Action.Push title="Look up Player" target={<PlayerGrid username={typed} pushed />} />
               </ActionPanel>
             }
           />

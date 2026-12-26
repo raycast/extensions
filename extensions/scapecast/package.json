@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "scapecast",
-  "title": "Scapecast",
+  "title": "Scapecast for RuneScape",
   "description": "Old School RuneScape tools: wiki search, Grand Exchange prices, player stats and more.",
   "keywords": [
     "osrs",
@@ -24,13 +24,17 @@
     "Data"
   ],
   "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
   "preferences": [
     {
       "name": "defaultUsername",
       "type": "textfield",
       "required": false,
       "title": "Your Username",
-      "description": "Your RuneScape name. Look up Player opens it when you don't type a name, the My Account widget shows it, and Raycast AI uses it for questions about \"my\" stats."
+      "description": "Your RuneScape name. Look up Player opens it when you don't type a name, the My Account widget shows it, and Raycast AI uses it for questions about \"my\" stats.",
+      "placeholder": "Your RuneScape name"
     }
   ],
   "commands": [
@@ -169,7 +173,7 @@
         {
           "name": "items",
           "type": "textfield",
-          "required": true,
+          "required": false,
           "title": "Items",
           "description": "Item names or IDs, separated by commas (up to 12).",
           "placeholder": "Abyssal whip, Twisted bow",
