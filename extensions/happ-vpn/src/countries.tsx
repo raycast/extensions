@@ -11,7 +11,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { FormValidation, useCachedPromise, useForm } from "@raycast/utils";
 import { useState } from "react";
 import {
   addCustomCountryServer,
@@ -27,91 +27,101 @@ import {
   SubscriptionGroup,
   withLocalizedNames,
 } from "./lib/countries";
+import { normalizeServerNameToEnglish } from "./lib/country-names";
 import { getHappStatus, HappStatus, switchHappServerAndConnect } from "./lib/happ";
-import { getUiLanguage, getUiStrings, localizeServerName } from "./lib/i18n";
 import { formatPingValue, getPingColor, measureServerTcpPing, pingAllServers, ServerTcpPingResult } from "./lib/ping";
+
+interface AddCountryFormValues {
+  subscriptionKey?: string;
+  name: string;
+  host: string;
+  port: string;
+}
 
 function AddCountryForm({
   groups,
   defaultSubId,
+  defaultGroupKey,
   onAdded,
 }: {
   groups: SubscriptionGroup[];
   defaultSubId: number | null;
+  defaultGroupKey?: string;
   onAdded: () => void | Promise<void>;
 }) {
   const { pop } = useNavigation();
-  const lang = getUiLanguage();
-  const [nameError, setNameError] = useState<string | undefined>();
+  const initialKey =
+    defaultGroupKey ?? groups.find((g) => g.subscriptionId === defaultSubId)?.key ?? groups[0]?.key ?? "";
 
-  async function handleSubmit(values: { name: string; host?: string; port?: string; subscriptionKey?: string }) {
-    const trimmedName = values.name.trim();
-    if (!trimmedName) {
-      setNameError(lang === "ru" ? "Укажите название страны или сервера" : "Country or server name is required");
-      return;
-    }
-    const parsedPort = values.port?.trim() ? Number.parseInt(values.port.trim(), 10) : undefined;
-    const selectedGroup = groups.find((g) => g.key === values.subscriptionKey);
-    await addCustomCountryServer({
-      name: trimmedName,
-      host: values.host?.trim() || undefined,
-      port: Number.isFinite(parsedPort) ? parsedPort : undefined,
-      subscriptionId: selectedGroup?.subscriptionId ?? defaultSubId,
-      subscriptionTitle: selectedGroup?.title ?? null,
-    });
-    await onAdded();
-    await showToast({
-      style: Toast.Style.Success,
-      title: `${lang === "ru" ? "Добавлено" : "Added"}: "${localizeServerName(trimmedName, lang)}"`,
-    });
-    pop();
-  }
-
-  const defaultKey = groups.find((g) => g.subscriptionId === defaultSubId)?.key ?? groups[0]?.key ?? "";
-  const saveTitle = lang === "ru" ? "Сохранить страну" : "Save Country";
+  const { handleSubmit, itemProps } = useForm<AddCountryFormValues>({
+    initialValues: {
+      subscriptionKey: initialKey,
+      name: "",
+      host: "",
+      port: "443",
+    },
+    validation: {
+      name: (value) => (!value?.trim() ? FormValidation.Required : undefined),
+      port: (value) => {
+        const trimmed = value?.trim();
+        if (!trimmed) return undefined;
+        const parsed = Number(trimmed);
+        if (!Number.isInteger(parsed) || parsed < 1 || parsed > 65535) {
+          return "Enter a valid port between 1 and 65535";
+        }
+        return undefined;
+      },
+    },
+    async onSubmit(values) {
+      const trimmedName = values.name.trim();
+      const parsedPort = values.port.trim() ? Number.parseInt(values.port.trim(), 10) : undefined;
+      const selectedGroup = groups.find((g) => g.key === values.subscriptionKey);
+      await addCustomCountryServer({
+        name: trimmedName,
+        host: values.host.trim() || undefined,
+        port: Number.isFinite(parsedPort) ? parsedPort : undefined,
+        subscriptionId: selectedGroup ? selectedGroup.subscriptionId : defaultSubId,
+        subscriptionTitle: selectedGroup?.title ?? null,
+        groupKey: selectedGroup?.key ?? null,
+      });
+      await onAdded();
+      await showToast({
+        style: Toast.Style.Success,
+        title: `Added "${normalizeServerNameToEnglish(trimmedName)}"`,
+      });
+      pop();
+    },
+  });
 
   return (
     <Form
-      navigationTitle={lang === "ru" ? "Добавить страну / сервер Happ" : "Add Happ Country / Server"}
+      navigationTitle="Add Happ Country / Server"
       actions={
         <ActionPanel>
-          <Action.SubmitForm title={saveTitle} icon={Icon.Plus} onSubmit={handleSubmit} />
+          <Action.SubmitForm title="Save Country" icon={Icon.Plus} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
       {groups.length > 0 && (
-        <Form.Dropdown
-          id="subscriptionKey"
-          title={lang === "ru" ? "Подписка" : "Subscription"}
-          defaultValue={defaultKey}
-        >
+        <Form.Dropdown title="Subscription" {...itemProps.subscriptionKey}>
           {groups.map((g) => (
             <Form.Dropdown.Item key={g.key} value={g.key} title={g.title} />
           ))}
         </Form.Dropdown>
       )}
       <Form.TextField
-        id="name"
-        title={lang === "ru" ? "Страна / Сервер" : "Country / Server Name"}
-        placeholder={lang === "ru" ? "Германия" : "Germany"}
-        info={
-          lang === "ru" ? "Название страны на английском или русском." : "Country or server name in English or Russian."
-        }
-        error={nameError}
-        onChange={() => nameError && setNameError(undefined)}
+        title="Country / Server Name"
+        placeholder="Germany"
+        info="Country or server name as listed in your subscription."
+        {...itemProps.name}
       />
       <Form.TextField
-        id="host"
-        title={lang === "ru" ? "Хост сервера (опционально)" : "Server Host (Optional)"}
-        placeholder="de-01-1.example.com"
-        info={lang === "ru" ? "Хост или IP для прямого замера пинга." : "Optional hostname/IP for direct ping tests."}
+        title="Server Host"
+        placeholder="de-01.example.com"
+        info="Optional hostname or IP address for direct TCP ping tests."
+        {...itemProps.host}
       />
-      <Form.TextField
-        id="port"
-        title={lang === "ru" ? "Порт сервера (опционально)" : "Server Port (Optional)"}
-        placeholder="443"
-        defaultValue="443"
-      />
+      <Form.TextField title="Server Port" placeholder="443" {...itemProps.port} />
     </Form>
   );
 }
@@ -132,22 +142,19 @@ export function isEntryActive(entry: CountryServerEntry, status: HappStatus | un
   }
   if (active.name) {
     const activeClean = stripLeadingFlag(active.name).toLowerCase();
-    const activeEn = localizeServerName(active.name, "en").toLowerCase();
+    const activeEn = normalizeServerNameToEnglish(active.name).toLowerCase();
     return activeClean === entry.name.toLowerCase() || activeEn === entry.nameEn.toLowerCase();
   }
   return false;
 }
 
 export default function CountriesCommand() {
-  const lang = getUiLanguage();
-  const ui = getUiStrings(lang);
-
   const [searchText, setSearchText] = useState("");
   const [selectedGroupKey, setSelectedGroupKey] = useState<string>("all");
   const [pingById, setPingById] = useState<Record<string, ServerTcpPingResult>>({});
   const [isPinging, setIsPinging] = useState(false);
 
-  const { data, isLoading, revalidate } = useCachedPromise(
+  const { data, error, isLoading, revalidate } = useCachedPromise(
     async () => {
       const status = await getHappStatus();
       const catalog = await loadSubscriptionCatalog(status);
@@ -174,12 +181,12 @@ export default function CountriesCommand() {
     overrideSubId?: number | null,
   ) {
     const targetSubId = overrideSubId !== undefined ? overrideSubId : entry.subscriptionId;
-    const displayName = getEntryDisplayName(entry, lang);
+    const displayName = getEntryDisplayName(entry);
     const { primaryName, fallbackName } = resolveHappMatchNames(entry, group);
 
     const toast = await showToast({
       style: Toast.Style.Animated,
-      title: lang === "ru" ? `Подключение к ${displayName}...` : `Connecting to ${displayName}...`,
+      title: `Connecting to ${displayName}...`,
     });
 
     try {
@@ -199,60 +206,49 @@ export default function CountriesCommand() {
       await revalidate();
 
       const resolvedRaw = updated.activeServer?.name ? stripLeadingFlag(updated.activeServer.name) : null;
-      const resolvedEn = resolvedRaw ? localizeServerName(resolvedRaw, "en") : null;
-      const resolvedDisplay = resolvedRaw ? localizeServerName(resolvedRaw, lang) : displayName;
+      const resolvedDisplay = resolvedRaw ? normalizeServerNameToEnglish(resolvedRaw) : displayName;
 
       const matched =
-        !resolvedEn ||
-        resolvedEn.toLowerCase().includes(entry.nameEn.toLowerCase()) ||
-        entry.nameEn.toLowerCase().includes(resolvedEn.toLowerCase()) ||
+        !resolvedDisplay ||
+        resolvedDisplay.toLowerCase().includes(entry.nameEn.toLowerCase()) ||
+        entry.nameEn.toLowerCase().includes(resolvedDisplay.toLowerCase()) ||
         (Boolean(entry.host) && updated.activeServer?.host?.toLowerCase() === entry.host?.toLowerCase());
 
       if (updated.connected && matched) {
         toast.style = Toast.Style.Success;
-        toast.title = `${ui.connected}: ${resolvedDisplay}`;
+        toast.title = `Connected: ${resolvedDisplay}`;
         toast.message = updated.activeServer?.host
           ? `${updated.activeServer.host}:${updated.activeServer.port ?? 443}`
           : undefined;
       } else if (!matched && resolvedDisplay) {
         toast.style = Toast.Style.Failure;
-        toast.title =
-          lang === "ru"
-            ? `"${displayName}" не найдена в выбранной подписке`
-            : `"${displayName}" not found in selected subscription`;
-        toast.message = lang === "ru" ? `Happ остался на "${resolvedDisplay}"` : `Happ stayed on "${resolvedDisplay}"`;
+        toast.title = `"${displayName}" not found in selected subscription`;
+        toast.message = `Happ stayed on "${resolvedDisplay}"`;
       } else {
-        toast.style = Toast.Style.Success;
-        toast.title = `${ui.selected}: ${resolvedDisplay}`;
-        toast.message = updated.connected
-          ? ui.connected
-          : lang === "ru"
-            ? "Проверьте статус в окне Happ"
-            : "Check Happ window for connection status";
+        toast.style = Toast.Style.Failure;
+        toast.title = `Timed out waiting for ${resolvedDisplay} to connect`;
+        toast.message = "Check Happ Desktop for connection status.";
       }
-    } catch (error) {
+    } catch (err) {
       toast.style = Toast.Style.Failure;
-      toast.title = lang === "ru" ? `Не удалось переключить на ${displayName}` : `Failed to switch to ${displayName}`;
-      toast.message = error instanceof Error ? error.message : String(error);
+      toast.title = `Failed to switch to ${displayName}`;
+      toast.message = err instanceof Error ? err.message : String(err);
     }
   }
 
   async function handlePingSingle(entry: CountryServerEntry) {
-    const displayName = getEntryDisplayName(entry, lang);
+    const displayName = getEntryDisplayName(entry);
     if (!entry.host) {
       await showToast({
         style: Toast.Style.Failure,
-        title: lang === "ru" ? "Хост ещё не известен" : "Host not discovered yet",
-        message:
-          lang === "ru"
-            ? "Подключитесь к этой стране один раз в Happ, чтобы сохранить адрес сервера."
-            : "Connect to this country once in Happ (or import server JSON/links) to cache its host.",
+        title: "Host not discovered yet",
+        message: "Connect to this country once in Happ (or import server JSON/links) to cache its host.",
       });
       return;
     }
     const toast = await showToast({
       style: Toast.Style.Animated,
-      title: lang === "ru" ? `Проверка пинга ${displayName}...` : `Pinging ${displayName}...`,
+      title: `Pinging ${displayName}...`,
     });
     const currentStatus = await getHappStatus();
     const res = await measureServerTcpPing(entry.host, entry.port ?? 443, currentStatus);
@@ -267,21 +263,15 @@ export default function CountriesCommand() {
     if (targets.length === 0) {
       await showToast({
         style: Toast.Style.Failure,
-        title: lang === "ru" ? "Нет известных хостов для пинга" : "No server hosts available to ping",
-        message:
-          lang === "ru"
-            ? "Подключитесь к странам или импортируйте JSON/ссылки из буфера обмена."
-            : "Connect to countries once or import JSON/links from clipboard.",
+        title: "No server hosts available to ping",
+        message: "Connect to countries once or import JSON/links from clipboard.",
       });
       return;
     }
     setIsPinging(true);
     const toast = await showToast({
       style: Toast.Style.Animated,
-      title:
-        lang === "ru"
-          ? `Тест пинга по ${targets.length} серверам...`
-          : `Testing ping across ${targets.length} countries...`,
+      title: `Testing ping across ${targets.length} countries...`,
     });
     try {
       const currentStatus = await getHappStatus();
@@ -289,8 +279,12 @@ export default function CountriesCommand() {
       setPingById((prev) => ({ ...prev, ...byId }));
       toast.style = Toast.Style.Success;
       toast.title = fastest
-        ? `${ui.fastestTag}: ${fastest.server.flag} ${getEntryDisplayName(fastest.server, lang)} (${fastest.latencyMs} ms)`
-        : `Tested ${targets.length}`;
+        ? `Fastest: ${fastest.server.flag} ${getEntryDisplayName(fastest.server)} (${fastest.latencyMs} ms)`
+        : `Tested ${targets.length} servers`;
+    } catch (err) {
+      toast.style = Toast.Style.Failure;
+      toast.title = "Ping test failed";
+      toast.message = err instanceof Error ? err.message : String(err);
     } finally {
       setIsPinging(false);
     }
@@ -301,26 +295,28 @@ export default function CountriesCommand() {
     if (!text?.trim()) {
       await showToast({
         style: Toast.Style.Failure,
-        title: lang === "ru" ? "Буфер обмена пуст" : "Clipboard is empty",
+        title: "Clipboard is empty",
       });
       return;
     }
-    const count = await importServersFromClipboardText(text, group?.subscriptionId ?? null, group?.title ?? null);
+    const count = await importServersFromClipboardText(
+      text,
+      group?.subscriptionId ?? null,
+      group?.title ?? null,
+      group?.key ?? null,
+    );
     if (count === 0) {
       await showToast({
         style: Toast.Style.Failure,
-        title: lang === "ru" ? "Серверы в буфере не найдены" : "No servers found in clipboard",
-        message:
-          lang === "ru"
-            ? "Скопируйте JSON из Happ ('Copy JSON') или ссылки VLESS/VMess/Trojan/SS."
-            : "Copy Xray JSON ('Copy JSON' in Happ) or VLESS/VMess/Trojan/SS links first.",
+        title: "No servers found in clipboard",
+        message: "Copy Xray JSON ('Copy JSON' in Happ) or VLESS/VMess/Trojan/SS links first.",
       });
       return;
     }
     await revalidate();
     await showToast({
       style: Toast.Style.Success,
-      title: lang === "ru" ? `Импортировано серверов: ${count}` : `Imported ${count} server(s)`,
+      title: `Imported ${count} server(s)`,
       message: group?.title,
     });
   }
@@ -328,25 +324,25 @@ export default function CountriesCommand() {
   async function handleForceRefreshSubscriptions() {
     const toast = await showToast({
       style: Toast.Style.Animated,
-      title: lang === "ru" ? "Обновление подписок..." : "Refreshing subscriptions...",
+      title: "Refreshing subscriptions...",
     });
     try {
       const currentStatus = await getHappStatus();
       await loadSubscriptionCatalog(currentStatus, { forceRefresh: true });
       await revalidate();
       toast.style = Toast.Style.Success;
-      toast.title = lang === "ru" ? "Подписки обновлены" : "Subscriptions refreshed";
-    } catch (error) {
+      toast.title = "Subscriptions refreshed";
+    } catch (err) {
       toast.style = Toast.Style.Failure;
-      toast.title = lang === "ru" ? "Ошибка обновления" : "Refresh failed";
-      toast.message = error instanceof Error ? error.message : String(error);
+      toast.title = "Refresh failed";
+      toast.message = err instanceof Error ? err.message : String(err);
     }
   }
 
   function renderCountryItem(entry: CountryServerEntry, group?: SubscriptionGroup) {
     const active = isEntryActive(entry, status);
     const pingRes = pingById[entry.id];
-    const displayName = getEntryDisplayName(entry, lang);
+    const displayName = getEntryDisplayName(entry);
 
     const accessories: List.Item.Accessory[] = [];
     if (pingRes !== undefined) {
@@ -360,7 +356,7 @@ export default function CountriesCommand() {
     if (active) {
       accessories.push({
         tag: {
-          value: status?.connected ? ui.connected : ui.selected,
+          value: status?.connected ? "Connected" : "Selected",
           color: status?.connected ? Color.Green : Color.Blue,
         },
       });
@@ -376,31 +372,25 @@ export default function CountriesCommand() {
       subtitleParts.push(entry.protocol);
     }
 
-    const effectiveSubId = entry.subscriptionId ?? group?.subscriptionId ?? targetPresetGroup?.subscriptionId ?? null;
-    const selectTitle = lang === "ru" ? "Выбрать и подключить VPN" : "Select & Connect VPN";
-    const pingAllTitle = lang === "ru" ? "Тест пинга (все страны)" : "Test Ping (All Countries)";
-    const pingThisTitle = lang === "ru" ? "Тест пинга (этот сервер)" : "Test Ping (This Server)";
-    const addCountryTitle = lang === "ru" ? "Добавить страну / сервер" : "Add Custom Country / Server";
-    const importTitle = lang === "ru" ? "Импорт серверов из буфера обмена" : "Import Servers from Clipboard";
-    const removeTitle = lang === "ru" ? "Удалить из сохранённых" : "Remove from Saved List";
-    const refreshTitle = lang === "ru" ? "Обновить подписки" : "Refresh Subscriptions";
+    const effectiveGroup = group ?? targetPresetGroup;
+    const effectiveSubId = entry.subscriptionId ?? effectiveGroup?.subscriptionId ?? null;
 
     return (
       <List.Item
-        key={`${group?.key ?? "preset"}:${entry.id}`}
+        key={`${effectiveGroup?.key ?? "preset"}:${entry.id}`}
         title={`${entry.flag}  ${displayName}`}
         subtitle={subtitleParts.join(" · ")}
-        keywords={[entry.nameEn, entry.nameRu, entry.name, entry.host ?? "", group?.title ?? ""]}
+        keywords={[entry.nameEn, entry.nameRu, entry.name, entry.host ?? "", effectiveGroup?.title ?? ""]}
         accessories={accessories}
         actions={
           <ActionPanel>
             <Action
-              title={selectTitle}
+              title="Select & Connect VPN"
               icon={Icon.Wifi}
-              onAction={() => handleSelectCountry(entry, group ?? targetPresetGroup, effectiveSubId)}
+              onAction={() => handleSelectCountry(entry, effectiveGroup, effectiveSubId)}
             />
             <Action
-              title={pingAllTitle}
+              title="Test Ping (All Countries)"
               icon={Icon.Bolt}
               shortcut={{
                 macOS: { modifiers: ["cmd"], key: "p" },
@@ -410,7 +400,7 @@ export default function CountriesCommand() {
             />
             {entry.host && (
               <Action
-                title={pingThisTitle}
+                title="Test Ping (This Server)"
                 icon={Icon.Gauge}
                 shortcut={{
                   macOS: { modifiers: ["cmd"], key: "t" },
@@ -420,23 +410,30 @@ export default function CountriesCommand() {
               />
             )}
             <Action.Push
-              title={addCountryTitle}
+              title="Add Custom Country / Server"
               icon={Icon.Plus}
               shortcut={Keyboard.Shortcut.Common.New}
-              target={<AddCountryForm groups={groups} defaultSubId={effectiveSubId} onAdded={revalidate} />}
+              target={
+                <AddCountryForm
+                  groups={groups}
+                  defaultSubId={effectiveSubId}
+                  defaultGroupKey={effectiveGroup?.key}
+                  onAdded={revalidate}
+                />
+              }
             />
             <Action
-              title={importTitle}
+              title="Import Servers from Clipboard"
               icon={Icon.Clipboard}
               shortcut={{
                 macOS: { modifiers: ["cmd"], key: "i" },
                 Windows: { modifiers: ["ctrl"], key: "i" },
               }}
-              onAction={() => handleImportClipboard(group ?? targetPresetGroup)}
+              onAction={() => handleImportClipboard(effectiveGroup)}
             />
             {(entry.source === "discovered" || entry.source === "custom") && !active && (
               <Action
-                title={removeTitle}
+                title="Remove from Saved List"
                 icon={Icon.Trash}
                 style={Action.Style.Destructive}
                 shortcut={Keyboard.Shortcut.Common.Remove}
@@ -447,7 +444,7 @@ export default function CountriesCommand() {
               />
             )}
             <Action
-              title={refreshTitle}
+              title="Refresh Subscriptions"
               icon={Icon.ArrowClockwise}
               shortcut={Keyboard.Shortcut.Common.Refresh}
               onAction={handleForceRefreshSubscriptions}
@@ -467,28 +464,20 @@ export default function CountriesCommand() {
       item.nameRu.toLowerCase() === trimmedQuery.toLowerCase(),
   );
 
-  const localizedQueryDisplay = trimmedQuery ? localizeServerName(trimmedQuery, lang) : "";
-  const customConnectTitle = lang === "ru" ? "Подключить выбранную страну" : "Connect to Custom Country";
+  const normalizedQueryDisplay = trimmedQuery ? normalizeServerNameToEnglish(trimmedQuery) : "";
 
   return (
     <List
+      filtering={true}
       isLoading={isLoading || isPinging}
       searchText={searchText}
       onSearchTextChange={setSearchText}
-      searchBarPlaceholder={
-        lang === "ru"
-          ? "Поиск страны или сервера по всем подпискам..."
-          : "Search country or server across subscriptions..."
-      }
+      searchBarPlaceholder="Search country or server across subscriptions..."
       searchBarAccessory={
         groups.length > 1 ? (
-          <List.Dropdown
-            tooltip={lang === "ru" ? "Фильтр по подписке" : "Filter by Subscription"}
-            value={selectedGroupKey}
-            onChange={setSelectedGroupKey}
-          >
-            <List.Dropdown.Item title={`${ui.allSubscriptions} (${groups.length})`} value="all" />
-            <List.Dropdown.Section title={ui.subscriptionsSection}>
+          <List.Dropdown tooltip="Filter by Subscription" value={selectedGroupKey} onChange={setSelectedGroupKey}>
+            <List.Dropdown.Item title={`All Subscriptions (${groups.length})`} value="all" />
+            <List.Dropdown.Section title="Subscriptions">
               {groups.map((g) => (
                 <List.Dropdown.Item
                   key={g.key}
@@ -501,55 +490,71 @@ export default function CountriesCommand() {
         ) : undefined
       }
     >
-      {visibleGroups.map((group) => {
-        const countLabel =
-          group.expectedCount && group.expectedCount > group.servers.length
-            ? lang === "ru"
-              ? `${group.servers.length} из ${group.expectedCount} в Happ`
-              : `${group.servers.length} cached / ${group.expectedCount} in Happ`
-            : lang === "ru"
-              ? `Серверов: ${group.servers.length}`
-              : `${group.servers.length} server${group.servers.length === 1 ? "" : "s"}`;
+      {error && !data ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Failed to Load Countries"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <>
+          {visibleGroups.map((group) => {
+            const countLabel =
+              group.expectedCount && group.expectedCount > group.servers.length
+                ? `${group.servers.length} cached / ${group.expectedCount} in Happ`
+                : `${group.servers.length} server${group.servers.length === 1 ? "" : "s"}`;
 
-        return (
-          <List.Section key={group.key} title={group.title} subtitle={countLabel}>
-            {group.servers.map((srv) => renderCountryItem(srv, group))}
+            return (
+              <List.Section key={group.key} title={group.title} subtitle={countLabel}>
+                {group.servers.map((srv) => renderCountryItem(srv, group))}
+              </List.Section>
+            );
+          })}
+
+          <List.Section
+            title="Quick Country Presets"
+            subtitle={targetPresetGroup ? targetPresetGroup.title : undefined}
+          >
+            {presetCountries.map((preset) => renderCountryItem(preset, targetPresetGroup))}
           </List.Section>
-        );
-      })}
 
-      <List.Section title={ui.quickCountryPresets} subtitle={targetPresetGroup ? targetPresetGroup.title : undefined}>
-        {presetCountries.map((preset) => renderCountryItem(preset, targetPresetGroup))}
-      </List.Section>
-
-      {trimmedQuery.length > 0 && !exactMatchExists && (
-        <List.Section title={lang === "ru" ? "Ручной выбор" : "Custom Match"}>
-          <List.Item
-            title={`${getCountryFlag(trimmedQuery)}  ${localizedQueryDisplay}`}
-            subtitle={targetPresetGroup ? targetPresetGroup.title : "Happ"}
-            actions={
-              <ActionPanel>
-                <Action
-                  title={customConnectTitle}
-                  icon={Icon.Wifi}
-                  onAction={() =>
-                    handleSelectCountry(
-                      withLocalizedNames({
-                        id: `query:${trimmedQuery}`,
-                        name: trimmedQuery,
-                        flag: getCountryFlag(trimmedQuery),
-                        subscriptionId: targetPresetGroup?.subscriptionId ?? null,
-                        source: "preset",
-                      }),
-                      targetPresetGroup,
-                      targetPresetGroup?.subscriptionId ?? null,
-                    )
-                  }
-                />
-              </ActionPanel>
-            }
-          />
-        </List.Section>
+          {trimmedQuery.length > 0 && !exactMatchExists && (
+            <List.Section title="Custom Match">
+              <List.Item
+                title={`${getCountryFlag(trimmedQuery)}  ${normalizedQueryDisplay}`}
+                subtitle={targetPresetGroup ? targetPresetGroup.title : "Happ"}
+                keywords={[trimmedQuery, normalizedQueryDisplay]}
+                actions={
+                  <ActionPanel>
+                    <Action
+                      title="Connect to Custom Country"
+                      icon={Icon.Wifi}
+                      onAction={() =>
+                        handleSelectCountry(
+                          withLocalizedNames({
+                            id: `query:${trimmedQuery}`,
+                            name: trimmedQuery,
+                            flag: getCountryFlag(trimmedQuery),
+                            subscriptionId: targetPresetGroup?.subscriptionId ?? null,
+                            groupKey: targetPresetGroup?.key ?? null,
+                            source: "preset",
+                          }),
+                          targetPresetGroup,
+                          targetPresetGroup?.subscriptionId ?? null,
+                        )
+                      }
+                    />
+                  </ActionPanel>
+                }
+              />
+            </List.Section>
+          )}
+        </>
       )}
     </List>
   );

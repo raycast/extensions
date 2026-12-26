@@ -1,11 +1,3 @@
-import { getPreferenceValues } from "@raycast/api";
-
-export type UiLanguage = "en" | "ru";
-
-interface LanguagePreferences {
-  language?: "auto" | "en" | "ru";
-}
-
 export interface CountryDictionaryItem {
   flag: string;
   en: string;
@@ -427,10 +419,10 @@ function escapeRegExp(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function buildReplacementPairs(targetLang: UiLanguage): Array<{ from: string; to: string }> {
+function buildNameMappingPairs(direction: "to-en" | "to-ru"): Array<{ from: string; to: string }> {
   const pairs: Array<{ from: string; to: string }> = [];
   for (const item of COUNTRY_DICTIONARY) {
-    if (targetLang === "en") {
+    if (direction === "to-en") {
       for (const alias of item.ruAliases) {
         pairs.push({ from: alias, to: item.en });
       }
@@ -441,67 +433,49 @@ function buildReplacementPairs(targetLang: UiLanguage): Array<{ from: string; to
     }
   }
   for (const city of CITY_PAIRS) {
-    if (targetLang === "en") {
+    if (direction === "to-en") {
       pairs.push({ from: city.ru, to: city.en });
     } else {
       pairs.push({ from: city.en, to: city.ru });
     }
   }
-  // Sort longest source phrase first so "Южная Корея" replaces before "Корея"
   pairs.sort((a, b) => b.from.length - a.from.length);
   return pairs;
 }
 
-const RU_TO_EN_PAIRS = buildReplacementPairs("en");
-const EN_TO_RU_PAIRS = buildReplacementPairs("ru");
-
-/**
- * Detects Raycast's UI language ("en" by default; switches to "ru" when Raycast / host UI locale is Russian,
- * or when overridden in extension preferences).
- */
-export function getUiLanguage(): UiLanguage {
-  try {
-    const prefs = getPreferenceValues<LanguagePreferences>();
-    if (prefs.language === "en" || prefs.language === "ru") {
-      return prefs.language;
-    }
-  } catch {
-    // Ignore when called outside Raycast command context in tests
-  }
-
-  const envLocale =
-    process.env.RAYCAST_LOCALE ||
-    process.env.RAYCAST_LANGUAGE ||
-    process.env.LC_MESSAGES ||
-    process.env.LANGUAGE ||
-    process.env.LANG ||
-    Intl.DateTimeFormat().resolvedOptions().locale ||
-    "en";
-
-  return envLocale.toLowerCase().startsWith("ru") ? "ru" : "en";
-}
+const RU_TO_EN_PAIRS = buildNameMappingPairs("to-en");
+const EN_TO_RU_PAIRS = buildNameMappingPairs("to-ru");
 
 export function stripFlagEmoji(name: string): string {
   return name.replace(/^[\u{1F1E6}-\u{1F1FF}]{2}\s*/u, "").trim();
 }
 
-/**
- * Translates any country / city portion of a Happ server title into the target UI language ("en" or "ru"),
- * while preserving suffixes, server numbers, or tags (e.g. "Сингапур" -> "Singapore", "Германия #2" -> "Germany #2").
- */
-export function localizeServerName(rawName: string, lang: UiLanguage = getUiLanguage()): string {
+function applyPairs(rawName: string, pairs: Array<{ from: string; to: string }>): string {
   const cleaned = stripFlagEmoji(rawName) || rawName.trim();
-  const pairs = lang === "en" ? RU_TO_EN_PAIRS : EN_TO_RU_PAIRS;
-
   let result = cleaned;
   for (const { from, to } of pairs) {
-    // Match whole word using Unicode letter boundaries so partial substrings inside words aren't broken
     const pattern = new RegExp(`(?<!\\p{L})${escapeRegExp(from)}(?!\\p{L})`, "giu");
     if (pattern.test(result)) {
       result = result.replace(pattern, to);
     }
   }
   return result;
+}
+
+/**
+ * Normalizes Russian country/city names returned by Happ subscription data into English
+ * while preserving server numbers or tags (e.g. "Германия #2" -> "Germany #2").
+ */
+export function normalizeServerNameToEnglish(rawName: string): string {
+  return applyPairs(rawName, RU_TO_EN_PAIRS);
+}
+
+/**
+ * Generates a Russian country/city alias for search keyword indexing and matching against
+ * Cyrillic-named Happ subscriptions.
+ */
+export function toRussianSearchAlias(rawName: string): string {
+  return applyPairs(rawName, EN_TO_RU_PAIRS);
 }
 
 export function hasCyrillic(text: string): boolean {
@@ -528,74 +502,4 @@ export function detectFlagForName(rawName: string): string {
     }
   }
   return "🌐";
-}
-
-export function getUiStrings(lang: UiLanguage = getUiLanguage()) {
-  if (lang === "ru") {
-    return {
-      connected: "Подключено",
-      disconnected: "Отключено",
-      selected: "Выбрано",
-      notInstalled: "Не установлен",
-      checking: "Проверка...",
-      vpnConnection: "VPN-подключение",
-      statusAndCountry: "Статус и страна",
-      vpnControls: "Управление VPN",
-      routingAndWindow: "Роутинг и окно",
-      connectVpn: "Подключить VPN",
-      disconnectVpn: "Отключить VPN",
-      selectCountry: "Выбрать страну",
-      pingTest: "Тест пинга (все страны)",
-      allSubscriptions: "Все подписки",
-      subscriptionsSection: "Подписки",
-      subscriptionPrefix: "Подписка",
-      quickCountryPresets: "Быстрый выбор страны",
-      connectToLowestPing: "Подключиться к минимальному пингу",
-      fastestTag: "Быстрейший",
-      lowestInSubTag: "Лучший в подписке",
-      openHappWindow: "Открыть окно Happ",
-      enableRouting: "Включить роутинг",
-      disableRouting: "Выключить роутинг",
-      closeHapp: "Закрыть Happ",
-      alreadyConnected: "Happ VPN уже подключён",
-      alreadyDisconnected: "Happ VPN уже отключён",
-      vpnConnectedHud: "Happ VPN подключён",
-      vpnDisconnectedHud: "Happ VPN отключён",
-      connectingToast: "Подключение Happ VPN...",
-      disconnectingToast: "Отключение Happ VPN...",
-    };
-  }
-
-  return {
-    connected: "Connected",
-    disconnected: "Disconnected",
-    selected: "Selected",
-    notInstalled: "Not Installed",
-    checking: "Checking...",
-    vpnConnection: "VPN Connection",
-    statusAndCountry: "Status & Country",
-    vpnControls: "VPN Controls",
-    routingAndWindow: "Routing & Window",
-    connectVpn: "Connect VPN",
-    disconnectVpn: "Disconnect VPN",
-    selectCountry: "Select Country",
-    pingTest: "Test Ping (All Countries)",
-    allSubscriptions: "All Subscriptions",
-    subscriptionsSection: "Subscriptions",
-    subscriptionPrefix: "Subscription",
-    quickCountryPresets: "Quick Country Presets",
-    connectToLowestPing: "Connect to Lowest Ping",
-    fastestTag: "Fastest",
-    lowestInSubTag: "Lowest in Sub",
-    openHappWindow: "Open Happ Window",
-    enableRouting: "Enable Routing",
-    disableRouting: "Disable Routing",
-    closeHapp: "Close Happ",
-    alreadyConnected: "Happ VPN is already connected",
-    alreadyDisconnected: "Happ VPN is already disconnected",
-    vpnConnectedHud: "Happ VPN Connected",
-    vpnDisconnectedHud: "Happ VPN Disconnected",
-    connectingToast: "Connecting Happ VPN...",
-    disconnectingToast: "Disconnecting Happ VPN...",
-  };
 }

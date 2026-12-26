@@ -1,10 +1,8 @@
 import { getPreferenceValues, open } from "@raycast/api";
-import { execFile, spawn } from "node:child_process";
+import { runPowerShellScript } from "@raycast/utils";
+import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { promisify } from "node:util";
-
-const execFileAsync = promisify(execFile);
 
 export type HappDeepLinkAction = "connect" | "disconnect" | "open" | "close" | "routing" | "routing/off";
 
@@ -48,12 +46,6 @@ export interface HappStatus {
   connected: boolean;
 }
 
-export interface HappPreferences {
-  language?: "auto" | "en" | "ru";
-  happPath?: string;
-  subscriptionUrl?: string;
-}
-
 export interface ServerSwitchTarget {
   name: string;
   fallbackName?: string | null;
@@ -70,13 +62,8 @@ const WINDOWS_DEFAULT_PATHS = [
   ...(process.env.LOCALAPPDATA ? [`${process.env.LOCALAPPDATA}\\Programs\\Happ\\Happ.exe`] : []),
 ];
 
-const MACOS_DEFAULT_PATHS = [
-  "/Applications/Happ.app",
-  ...(process.env.HOME ? [`${process.env.HOME}/Applications/Happ.app`] : []),
-];
-
-export function getHappPreferences(): HappPreferences {
-  return getPreferenceValues<HappPreferences>();
+export function getHappPreferences(): Preferences {
+  return getPreferenceValues<Preferences>();
 }
 
 function getCustomHappPath(): string | undefined {
@@ -104,14 +91,9 @@ export function getHappTcpingPath(executablePath: string | null): string | null 
   return candidates.find((candidate) => existsSync(candidate)) ?? null;
 }
 
-async function execText(command: string, args: string[], timeoutMs = 6000): Promise<string> {
-  const { stdout } = await execFileAsync(command, args, {
-    timeout: timeoutMs,
-    windowsHide: true,
-    encoding: "utf8",
-    maxBuffer: 1024 * 1024,
-  });
-  return stdout.trim();
+async function execPowerShell(script: string, timeoutMs = 6000): Promise<string> {
+  const output = await runPowerShellScript(script, { timeout: timeoutMs });
+  return output.trim();
 }
 
 function parseHappSubscriptionLog(knownIds: number[], activeSubId: number | null): HappSubscriptionMeta[] {
@@ -261,7 +243,7 @@ if ($null -ne $physRoute) {
 } | ConvertTo-Json -Compress -Depth 4
 `;
 
-  const raw = await execText("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", psScript]);
+  const raw = await execPowerShell(psScript, 6000);
   const parsed = raw
     ? (JSON.parse(raw) as {
         appRunning?: boolean;
@@ -349,73 +331,10 @@ if ($null -ne $physRoute) {
   };
 }
 
-async function isMacProcessRunning(processName: string): Promise<boolean> {
-  try {
-    await execText("pgrep", ["-x", processName], 2000);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function getMacOSStatus(customPath?: string): Promise<HappStatus> {
-  const executablePath =
-    (customPath && existsSync(customPath) ? customPath : undefined) ??
-    MACOS_DEFAULT_PATHS.find((candidate) => existsSync(candidate)) ??
-    null;
-
-  const [appRunning, xrayRunning, singBoxRunning] = await Promise.all([
-    isMacProcessRunning("Happ"),
-    isMacProcessRunning("xray"),
-    isMacProcessRunning("sing-box"),
-  ]);
-
-  const coreProcesses: string[] = [];
-  if (xrayRunning) coreProcesses.push("xray");
-  if (singBoxRunning) coreProcesses.push("sing-box");
-
-  let systemProxyEnabled = false;
-  let systemProxyServer: string | null = null;
-  try {
-    const proxyOut = await execText("scutil", ["--proxy"], 2000);
-    const socksEnabled = /SOCKSEnable\s*:\s*1/.test(proxyOut);
-    const httpEnabled = /HTTPEnable\s*:\s*1/.test(proxyOut);
-    systemProxyEnabled = socksEnabled || httpEnabled;
-    const hostMatch = proxyOut.match(/(?:SOCKSProxy|HTTPProxy)\s*:\s*(\S+)/);
-    const portMatch = proxyOut.match(/(?:SOCKSPort|HTTPPort)\s*:\s*(\d+)/);
-    if (hostMatch && portMatch) {
-      systemProxyServer = `${hostMatch[1]}:${portMatch[1]}`;
-    }
-  } catch {
-    // Ignore scutil probe errors
-  }
-
-  return {
-    platform: "darwin",
-    installed: Boolean(executablePath || appRunning),
-    executablePath,
-    appRunning,
-    serviceRunning: false,
-    coreProcesses,
-    tunAdapters: [],
-    listeningPorts: [],
-    systemProxyEnabled,
-    systemProxyServer,
-    activeServer: null,
-    subscriptions: [],
-    physicalLocalIp: null,
-    tunActive: false,
-    connected: coreProcesses.length > 0,
-  };
-}
-
 export async function getHappStatus(): Promise<HappStatus> {
   const customPath = getCustomHappPath();
   if (process.platform === "win32") {
     return getWindowsStatus(customPath);
-  }
-  if (process.platform === "darwin") {
-    return getMacOSStatus(customPath);
   }
   return {
     platform: process.platform,
@@ -473,7 +392,7 @@ foreach ($p in $procs) {
 [PSCustomObject]@{ running = $true; visible = $visible; minimized = $minimized } | ConvertTo-Json -Compress
 `;
   try {
-    const raw = await execText("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], 4000);
+    const raw = await execPowerShell(script, 4000);
     return raw ? (JSON.parse(raw) as WindowsWindowState) : { running: false, visible: false, minimized: false };
   } catch {
     return { running: false, visible: false, minimized: false };
@@ -481,7 +400,7 @@ foreach ($p in $procs) {
 }
 
 /**
- * Watches Happ's top-level window on Windows for a short window and keeps it hidden in tray
+ * Watches Happ's top-level window on Windows for a short period and keeps it hidden in tray
  * or minimized to taskbar so Raycast VPN actions never pop the Happ GUI open.
  */
 async function enforceHappMinimizedOnWindows(mode: "hide" | "minimize", watchMs = 1800): Promise<void> {
@@ -506,9 +425,7 @@ for ($i = 0; $i -lt ${iterations}; $i++) {
   Start-Sleep -Milliseconds 120
 }
 `;
-  await execText("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], watchMs + 3000).catch(
-    () => undefined,
-  );
+  await execPowerShell(script, watchMs + 3000).catch(() => undefined);
 }
 
 async function sendWindowsDeepLink(deepLink: string, executablePath: string | null): Promise<void> {
@@ -540,7 +457,7 @@ interface LaunchMinimizedOptions {
 
 /**
  * Starts Happ Desktop with `--autostart` + `startMinimized` + `subsConnectOnOpen` so it connects
- * silently without opening the Happ window, then restores the user's original registry startup settings.
+ * silently without opening the Happ window, then restores the user's original startup settings.
  */
 async function launchHappMinimizedAndConnect(
   executablePath: string,
@@ -600,7 +517,7 @@ Set-ItemProperty -Path $subPath -Name 'subsConnectTypeOnOpen' -Value ([string]$d
 $backup | ConvertTo-Json -Compress
 `;
 
-  const backupRaw = await execText("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", setupScript], 5000);
+  const backupRaw = await execPowerShell(setupScript, 5000);
 
   try {
     const child = spawn(executablePath, ["--autostart"], {
@@ -615,7 +532,6 @@ $backup | ConvertTo-Json -Compress
     const initialWait = options.connectType === "lastused" ? Math.min(4200, totalWait) : totalWait;
     let status = await waitForConnectionState(true, initialWait, 350);
 
-    // Fallback in case Happ did not auto-connect via subsConnectOnOpen in time
     if (!status.connected && options.connectType === "lastused") {
       await sendWindowsDeepLink(buildDeepLink("connect"), executablePath);
       const fallbackWatch = enforceHappMinimizedOnWindows("minimize", 1800);
@@ -636,9 +552,7 @@ if ($b.hasPing) { Set-ItemProperty -Path $subPath -Name 'subsPingOnOpen' -Value 
 if ($b.hasConn) { Set-ItemProperty -Path $subPath -Name 'subsConnectOnOpen' -Value ([string]$b.connVal) -Type String } else { Remove-ItemProperty -Path $subPath -Name 'subsConnectOnOpen' -ErrorAction SilentlyContinue }
 if ($b.hasType) { Set-ItemProperty -Path $subPath -Name 'subsConnectTypeOnOpen' -Value ([string]$b.typeVal) -Type String } else { Remove-ItemProperty -Path $subPath -Name 'subsConnectTypeOnOpen' -ErrorAction SilentlyContinue }
 `;
-    await execText("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", restoreScript], 4000).catch(
-      () => undefined,
-    );
+    await execPowerShell(restoreScript, 4000).catch(() => undefined);
   }
 }
 
@@ -669,11 +583,6 @@ export async function triggerHappAction(action: HappDeepLinkAction): Promise<voi
     return;
   }
 
-  if (customPath && process.platform === "darwin") {
-    await execText("open", ["-a", customPath, deepLink], 5000);
-    return;
-  }
-
   await open(deepLink);
 }
 
@@ -691,24 +600,31 @@ export async function waitForConnectionState(
   return latest;
 }
 
+export async function waitForAppClosed(timeoutMs = 5000, intervalMs = 300): Promise<HappStatus> {
+  const deadline = Date.now() + timeoutMs;
+  let latest = await getHappStatus();
+  while ((latest.appRunning || latest.connected) && Date.now() < deadline) {
+    await sleep(intervalMs);
+    latest = await getHappStatus();
+  }
+  return latest;
+}
+
 async function closeHappCleanly(initial: HappStatus): Promise<void> {
   if (!initial.appRunning && !initial.connected) {
     return;
   }
   await triggerHappAction("close");
-  const closeDeadline = Date.now() + 4500;
-  let current = await getHappStatus();
-  while ((current.appRunning || current.connected) && Date.now() < closeDeadline) {
-    await sleep(300);
-    current = await getHappStatus();
-  }
+  let current = await waitForAppClosed(4500, 300);
   if (current.appRunning && process.platform === "win32") {
-    await execText(
-      "powershell.exe",
-      ["-NoProfile", "-NonInteractive", "-Command", "Stop-Process -Name 'Happ' -Force -ErrorAction SilentlyContinue"],
+    await execPowerShell(
+      "$ErrorActionPreference = 'SilentlyContinue'; Get-Process -Name 'Happ' | ForEach-Object { [void]$_.CloseMainWindow() }",
       4000,
-    );
-    await sleep(350);
+    ).catch(() => undefined);
+    current = await waitForAppClosed(2500, 250);
+  }
+  if (current.appRunning || current.connected) {
+    throw new Error("Happ did not close cleanly. Please close Happ from the system tray and try again.");
   }
 }
 
@@ -718,7 +634,7 @@ async function closeHappCleanly(initial: HappStatus): Promise<void> {
 export async function switchHappServerAndConnect(target: ServerSwitchTarget): Promise<HappStatus> {
   const initial = await getHappStatus();
   if (!initial.installed) {
-    throw new Error("Happ is not installed");
+    throw new Error("Happ is not installed.");
   }
 
   const sameSubscription =
@@ -743,10 +659,6 @@ export async function switchHappServerAndConnect(target: ServerSwitchTarget): Pr
     return initial;
   }
 
-  if (process.platform !== "win32") {
-    throw new Error("Switching servers automatically is currently supported on Windows Happ Desktop.");
-  }
-
   if (!initial.executablePath) {
     throw new Error("Could not locate Happ.exe path.");
   }
@@ -769,7 +681,6 @@ export async function switchHappServerAndConnect(target: ServerSwitchTarget): Pr
     timeoutMs: 9000,
   });
 
-  // If matching by country preset name (no host yet) and primary language didn't match in Happ, retry with alternate language name
   if (
     !target.host &&
     target.fallbackName &&
@@ -794,12 +705,12 @@ export async function switchHappServerAndConnect(target: ServerSwitchTarget): Pr
 
 /**
  * Triggers Happ Desktop's native lowest-delay ping & auto-connect routine across all servers
- * of the target subscription (including HWID-protected subscriptions) while keeping Happ minimized.
+ * of the target subscription while keeping Happ minimized.
  */
 export async function autoConnectLowestDelayInHapp(subscriptionId?: number | null): Promise<HappStatus> {
   const initial = await getHappStatus();
-  if (!initial.installed || !initial.executablePath || process.platform !== "win32") {
-    throw new Error("Happ native lowest-delay auto-connect requires Happ Desktop on Windows.");
+  if (!initial.installed || !initial.executablePath) {
+    throw new Error("Happ Desktop is not installed.");
   }
 
   await closeHappCleanly(initial);

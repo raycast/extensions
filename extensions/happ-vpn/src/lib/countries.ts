@@ -1,24 +1,23 @@
 import { LocalStorage } from "@raycast/api";
 import http from "node:http";
 import https from "node:https";
-import { getHappPreferences, HappActiveServer, HappStatus, HappSubscriptionMeta } from "./happ";
 import {
   COUNTRY_DICTIONARY,
   detectFlagForName,
-  getUiLanguage,
   hasCyrillic,
-  localizeServerName,
+  normalizeServerNameToEnglish,
   stripFlagEmoji,
-  UiLanguage,
-} from "./i18n";
+  toRussianSearchAlias,
+} from "./country-names";
+import { getHappPreferences, HappActiveServer, HappStatus, HappSubscriptionMeta } from "./happ";
 
 export interface CountryServerEntry {
   id: string;
   /** Raw server name as stored in Happ (used for exact matching in Happ). */
   name: string;
-  /** English display name (always in English, even if Happ server name is Russian). */
+  /** Normalized English display name. */
   nameEn: string;
-  /** Russian display name (used when Raycast language is Russian). */
+  /** Russian search alias for bilingual search and Cyrillic subscription matching. */
   nameRu: string;
   flag: string;
   host?: string | null;
@@ -27,6 +26,7 @@ export interface CountryServerEntry {
   serverId?: number | null;
   subscriptionId?: number | null;
   subscriptionTitle?: string | null;
+  groupKey?: string | null;
   guid?: string | null;
   source: "active" | "discovered" | "subscription" | "custom" | "preset";
 }
@@ -42,7 +42,7 @@ export interface SubscriptionGroup {
 
 const DISCOVERED_STORAGE_KEY = "happ-discovered-servers-v2";
 const CUSTOM_COUNTRIES_KEY = "happ-custom-countries-v2";
-const SUB_URL_CACHE_KEY = "happ-sub-url-cache-v1";
+const SUB_URL_CACHE_PREFIX = "happ-sub-url-cache-v2:";
 const SUB_CACHE_TTL_MS = 10 * 60 * 1000;
 
 interface CachedSubFetch {
@@ -62,8 +62,8 @@ export function stripLeadingFlag(name: string): string {
 export function withLocalizedNames(
   entry: Omit<CountryServerEntry, "nameEn" | "nameRu"> & Partial<Pick<CountryServerEntry, "nameEn" | "nameRu">>,
 ): CountryServerEntry {
-  const nameEn = entry.nameEn || localizeServerName(entry.name, "en");
-  const nameRu = entry.nameRu || localizeServerName(entry.name, "ru");
+  const nameEn = entry.nameEn || normalizeServerNameToEnglish(entry.name);
+  const nameRu = entry.nameRu || toRussianSearchAlias(entry.name);
   return {
     ...entry,
     nameEn,
@@ -71,15 +71,13 @@ export function withLocalizedNames(
   };
 }
 
-export function getEntryDisplayName(entry: CountryServerEntry, lang: UiLanguage = getUiLanguage()): string {
-  return lang === "ru"
-    ? entry.nameRu || localizeServerName(entry.name, "ru")
-    : entry.nameEn || localizeServerName(entry.name, "en");
+export function getEntryDisplayName(entry: CountryServerEntry): string {
+  return entry.nameEn || normalizeServerNameToEnglish(entry.name);
 }
 
 /**
  * Resolves the primary and fallback match strings to send to Happ when connecting to an entry
- * inside a target subscription (handles Russian-named subscriptions even when UI is English).
+ * inside a target subscription (handles Cyrillic-named subscriptions seamlessly).
  */
 export function resolveHappMatchNames(
   entry: CountryServerEntry,
@@ -121,6 +119,7 @@ export async function recordDiscoveredServer(
   const list = await getStoredServers(DISCOVERED_STORAGE_KEY);
   const cleanName = stripLeadingFlag(server.name) || server.name;
   const subTitle = subscriptions?.find((s) => s.id === server.subscriptionId)?.title ?? null;
+  const groupKey = server.subscriptionId !== null ? `sub:${server.subscriptionId}` : null;
 
   const entry = withLocalizedNames({
     id: `discovered:${server.subscriptionId ?? "0"}:${cleanName.toLowerCase()}:${server.host ?? ""}`,
@@ -131,13 +130,15 @@ export async function recordDiscoveredServer(
     serverId: server.serverId,
     subscriptionId: server.subscriptionId,
     subscriptionTitle: subTitle,
+    groupKey,
     guid: server.guid,
     source: "discovered",
   });
 
   const filtered = list.filter((item) => {
-    const sameSub = (item.subscriptionId ?? null) === (server.subscriptionId ?? null);
-    if (!sameSub) return true;
+    const sameGroup =
+      (item.groupKey ?? null) === groupKey && (item.subscriptionId ?? null) === (server.subscriptionId ?? null);
+    if (!sameGroup) return true;
     if (server.host && item.host && item.host.toLowerCase() === server.host.toLowerCase()) return false;
     return (
       item.nameEn.toLowerCase() !== entry.nameEn.toLowerCase() && item.name.toLowerCase() !== cleanName.toLowerCase()
@@ -153,25 +154,29 @@ export async function addCustomCountryServer(input: {
   port?: number;
   subscriptionId?: number | null;
   subscriptionTitle?: string | null;
+  groupKey?: string | null;
 }): Promise<void> {
   const cleanName = stripLeadingFlag(input.name.trim());
   if (!cleanName) {
     return;
   }
   const list = await getStoredServers(CUSTOM_COUNTRIES_KEY);
+  const groupScope = input.groupKey ?? String(input.subscriptionId ?? "any");
   const entry = withLocalizedNames({
-    id: `custom:${input.subscriptionId ?? "any"}:${cleanName.toLowerCase()}:${input.host ?? ""}`,
+    id: `custom:${groupScope}:${cleanName.toLowerCase()}:${input.host ?? ""}`,
     name: cleanName,
     flag: getCountryFlag(input.name),
     host: input.host?.trim() || null,
     port: input.port || null,
     subscriptionId: input.subscriptionId ?? null,
     subscriptionTitle: input.subscriptionTitle ?? null,
+    groupKey: input.groupKey ?? null,
     source: "custom",
   });
   const filtered = list.filter(
     (item) =>
       !(
+        (item.groupKey ?? null) === (entry.groupKey ?? null) &&
         (item.subscriptionId ?? null) === (entry.subscriptionId ?? null) &&
         (item.name.toLowerCase() === cleanName.toLowerCase() ||
           item.nameEn.toLowerCase() === entry.nameEn.toLowerCase())
@@ -185,23 +190,28 @@ export async function importServersFromClipboardText(
   rawText: string,
   subscriptionId: number | null,
   subscriptionTitle: string | null,
+  groupKey: string | null = null,
 ): Promise<number> {
-  const parsed = parseSubscriptionPayload(rawText, subscriptionId, subscriptionTitle);
+  const parsed = parseSubscriptionPayload(rawText, subscriptionId, subscriptionTitle, groupKey);
   if (parsed.sites.length === 0) {
     return 0;
   }
   const list = await getStoredServers(CUSTOM_COUNTRIES_KEY);
   const merged = [...list];
+  const groupScope = groupKey ?? String(subscriptionId ?? "any");
+
   for (const item of parsed.sites) {
     const customItem = withLocalizedNames({
       ...item,
-      id: `custom:${subscriptionId ?? "any"}:${item.name.toLowerCase()}:${item.host ?? ""}`,
+      id: `custom:${groupScope}:${item.name.toLowerCase()}:${item.host ?? ""}`,
       subscriptionId,
       subscriptionTitle,
+      groupKey,
       source: "custom",
     });
     const existingIdx = merged.findIndex(
       (x) =>
+        (x.groupKey ?? null) === groupKey &&
         (x.subscriptionId ?? null) === subscriptionId &&
         (x.name.toLowerCase() === customItem.name.toLowerCase() ||
           x.nameEn.toLowerCase() === customItem.nameEn.toLowerCase() ||
@@ -224,7 +234,8 @@ export async function removeSavedCountryServer(entry: CountryServerEntry): Promi
       (item) =>
         !(
           item.id === entry.id ||
-          ((item.subscriptionId ?? null) === (entry.subscriptionId ?? null) &&
+          ((item.groupKey ?? null) === (entry.groupKey ?? null) &&
+            (item.subscriptionId ?? null) === (entry.subscriptionId ?? null) &&
             (item.name.toLowerCase() === entry.name.toLowerCase() ||
               item.nameEn.toLowerCase() === entry.nameEn.toLowerCase()))
         ),
@@ -279,9 +290,11 @@ export function parseSubscriptionPayload(
   raw: string,
   subscriptionId: number | null = null,
   subscriptionTitle: string | null = null,
+  groupKey: string | null = null,
 ): { sites: CountryServerEntry[]; isLocked: boolean } {
   const trimmed = raw.trim();
   if (!trimmed) return { sites: [], isLocked: false };
+  const scope = groupKey ?? String(subscriptionId ?? "ext");
 
   if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
     try {
@@ -318,7 +331,7 @@ export function parseSubscriptionPayload(
           const cleanName = stripLeadingFlag(rawName) || rawName;
           entries.push(
             withLocalizedNames({
-              id: `sub:${subscriptionId ?? "ext"}:${cleanName.toLowerCase()}:${host}:${port ?? 443}`,
+              id: `sub:${scope}:${cleanName.toLowerCase()}:${host}:${port ?? 443}`,
               name: cleanName,
               flag: getCountryFlag(rawName),
               host,
@@ -326,6 +339,7 @@ export function parseSubscriptionPayload(
               protocol,
               subscriptionId,
               subscriptionTitle,
+              groupKey,
               source: "subscription",
             }),
           );
@@ -368,7 +382,7 @@ export function parseSubscriptionPayload(
           const cleanName = stripLeadingFlag(rawName) || rawName;
           results.push(
             withLocalizedNames({
-              id: `sub:${subscriptionId ?? "ext"}:${cleanName.toLowerCase()}:${host}:${port}`,
+              id: `sub:${scope}:${cleanName.toLowerCase()}:${host}:${port}`,
               name: cleanName,
               flag: getCountryFlag(rawName),
               host,
@@ -376,6 +390,7 @@ export function parseSubscriptionPayload(
               protocol: "VMESS",
               subscriptionId,
               subscriptionTitle,
+              groupKey,
               source: "subscription",
             }),
           );
@@ -400,7 +415,7 @@ export function parseSubscriptionPayload(
           const cleanName = stripLeadingFlag(rawName) || rawName;
           results.push(
             withLocalizedNames({
-              id: `sub:${subscriptionId ?? "ext"}:${cleanName.toLowerCase()}:${host}:${port}`,
+              id: `sub:${scope}:${cleanName.toLowerCase()}:${host}:${port}`,
               name: cleanName,
               flag: getCountryFlag(rawName),
               host,
@@ -408,6 +423,7 @@ export function parseSubscriptionPayload(
               protocol: scheme.toUpperCase(),
               subscriptionId,
               subscriptionTitle,
+              groupKey,
               source: "subscription",
             }),
           );
@@ -420,44 +436,52 @@ export function parseSubscriptionPayload(
   return { sites: results, isLocked: sawLocked && results.length === 0 };
 }
 
+/**
+ * Fetches and caches a subscription URL using an isolated per-URL LocalStorage key
+ * so parallel refreshes never overwrite one another's cache entries.
+ */
 async function fetchSubscriptionCached(
   urlStr: string,
+  groupKey: string,
   subscriptionId: number | null,
   subscriptionTitle: string | null,
   forceRefresh = false,
 ): Promise<{ servers: CountryServerEntry[]; isLocked: boolean }> {
-  const rawCache = await LocalStorage.getItem<string>(SUB_URL_CACHE_KEY);
-  let cacheObj: Record<string, CachedSubFetch> = {};
-  if (rawCache) {
+  const storageKey = `${SUB_URL_CACHE_PREFIX}${urlStr}`;
+  const rawCached = await LocalStorage.getItem<string>(storageKey);
+  let cached: CachedSubFetch | null = null;
+  if (rawCached) {
     try {
-      cacheObj = JSON.parse(rawCache) as Record<string, CachedSubFetch>;
+      cached = JSON.parse(rawCached) as CachedSubFetch;
     } catch {
-      cacheObj = {};
+      cached = null;
     }
   }
 
-  const cached = cacheObj[urlStr];
   if (!forceRefresh && cached && Date.now() - cached.fetchedAt < SUB_CACHE_TTL_MS) {
     return {
-      servers: cached.servers.map((s) => withLocalizedNames({ ...s, subscriptionId, subscriptionTitle })),
+      servers: cached.servers.map((s) => withLocalizedNames({ ...s, subscriptionId, subscriptionTitle, groupKey })),
       isLocked: cached.isLocked,
     };
   }
 
   try {
     const body = await fetchUrlText(urlStr);
-    const parsed = parseSubscriptionPayload(body, subscriptionId, subscriptionTitle);
-    cacheObj[urlStr] = {
+    const parsed = parseSubscriptionPayload(body, subscriptionId, subscriptionTitle, groupKey);
+    const nextCache: CachedSubFetch = {
       fetchedAt: Date.now(),
       isLocked: parsed.isLocked,
       servers: parsed.sites,
     };
-    await LocalStorage.setItem(SUB_URL_CACHE_KEY, JSON.stringify(cacheObj));
+    await LocalStorage.setItem(storageKey, JSON.stringify(nextCache));
     return { servers: parsed.sites, isLocked: parsed.isLocked };
-  } catch {
+  } catch (error) {
+    if (forceRefresh) {
+      throw error;
+    }
     if (cached) {
       return {
-        servers: cached.servers.map((s) => withLocalizedNames({ ...s, subscriptionId, subscriptionTitle })),
+        servers: cached.servers.map((s) => withLocalizedNames({ ...s, subscriptionId, subscriptionTitle, groupKey })),
         isLocked: cached.isLocked,
       };
     }
@@ -485,26 +509,33 @@ export async function loadSubscriptionCatalog(
 
   const groupsMap = new Map<string, SubscriptionGroup>();
 
-  await Promise.all(
+  const happSubResults = await Promise.all(
     status.subscriptions.map(async (sub) => {
       const key = `sub:${sub.id}`;
       let fetchedServers: CountryServerEntry[] = [];
       let isLocked = false;
       if (sub.url) {
-        const res = await fetchSubscriptionCached(sub.url, sub.id, sub.title, forceRefresh);
+        const res = await fetchSubscriptionCached(sub.url, key, sub.id, sub.title, forceRefresh);
         fetchedServers = res.servers;
         isLocked = res.isLocked;
       }
-      groupsMap.set(key, {
+      return {
         key,
-        subscriptionId: sub.id,
-        title: sub.title,
-        expectedCount: sub.serverCount,
-        isProviderLocked: isLocked,
-        servers: [...fetchedServers],
-      });
+        group: {
+          key,
+          subscriptionId: sub.id,
+          title: sub.title,
+          expectedCount: sub.serverCount,
+          isProviderLocked: isLocked,
+          servers: [...fetchedServers],
+        } satisfies SubscriptionGroup,
+      };
     }),
   );
+
+  for (const { key, group } of happSubResults) {
+    groupsMap.set(key, group);
+  }
 
   const { subscriptionUrl } = getHappPreferences();
   if (subscriptionUrl?.trim()) {
@@ -512,6 +543,7 @@ export async function loadSubscriptionCatalog(
       .split(/[\r\n,]+/)
       .map((s) => s.trim())
       .filter(Boolean);
+    const prefSpecs: Array<{ key: string; label: string; url: string }> = [];
     let idx = 1;
     for (const part of parts) {
       const eqMatch = part.match(/^([^=]+)=(https?:\/\/.+)$/);
@@ -521,16 +553,28 @@ export async function loadSubscriptionCatalog(
       if (!url.startsWith("http://") && !url.startsWith("https://")) continue;
       const alreadyInHapp = status.subscriptions.some((s) => s.url === url);
       if (alreadyInHapp) continue;
-      const res = await fetchSubscriptionCached(url, null, label, forceRefresh);
-      const key = `pref:${url}`;
-      groupsMap.set(key, {
-        key,
-        subscriptionId: null,
-        title: label,
-        expectedCount: res.servers.length || null,
-        isProviderLocked: res.isLocked,
-        servers: res.servers,
-      });
+      prefSpecs.push({ key: `pref:${url}`, label, url });
+    }
+
+    const prefResults = await Promise.all(
+      prefSpecs.map(async (spec) => {
+        const res = await fetchSubscriptionCached(spec.url, spec.key, null, spec.label, forceRefresh);
+        return {
+          key: spec.key,
+          group: {
+            key: spec.key,
+            subscriptionId: null,
+            title: spec.label,
+            expectedCount: res.servers.length || null,
+            isProviderLocked: res.isLocked,
+            servers: res.servers,
+          } satisfies SubscriptionGroup,
+        };
+      }),
+    );
+
+    for (const { key, group } of prefResults) {
+      groupsMap.set(key, group);
     }
   }
 
@@ -561,6 +605,7 @@ export async function loadSubscriptionCatalog(
       ...entry,
       subscriptionId: group.subscriptionId,
       subscriptionTitle: group.title,
+      groupKey: group.key,
     });
     if (existingIdx < 0) {
       group.servers.push(enriched);
@@ -569,6 +614,9 @@ export async function loadSubscriptionCatalog(
       group.servers[existingIdx] = withLocalizedNames({
         ...enriched,
         ...prev,
+        subscriptionId: group.subscriptionId,
+        subscriptionTitle: group.title,
+        groupKey: group.key,
         host: prev.host ?? enriched.host,
         port: prev.port ?? enriched.port,
         serverId: prev.serverId ?? enriched.serverId,
@@ -577,7 +625,8 @@ export async function loadSubscriptionCatalog(
     }
   };
 
-  const defaultGroup = Array.from(groupsMap.values())[0];
+  const orderedGroups = Array.from(groupsMap.values());
+  const defaultGroup = orderedGroups[0];
 
   if (status.activeServer?.name) {
     const targetGroup =
@@ -594,8 +643,9 @@ export async function loadSubscriptionCatalog(
         host: status.activeServer.host,
         port: status.activeServer.port,
         serverId: status.activeServer.serverId,
-        subscriptionId: status.activeServer.subscriptionId,
+        subscriptionId: targetGroup.subscriptionId,
         subscriptionTitle: targetGroup.title,
+        groupKey: targetGroup.key,
         guid: status.activeServer.guid,
         source: "active",
       }),
@@ -603,20 +653,17 @@ export async function loadSubscriptionCatalog(
   }
 
   for (const item of [...discovered, ...custom]) {
-    const targetGroup =
-      (item.subscriptionId !== null && item.subscriptionId !== undefined
+    const byKey = item.groupKey ? groupsMap.get(item.groupKey) : undefined;
+    const bySubId =
+      !byKey && item.subscriptionId !== null && item.subscriptionId !== undefined
         ? groupsMap.get(`sub:${item.subscriptionId}`)
-        : undefined) ?? defaultGroup;
+        : undefined;
+    const byTitle =
+      !byKey && !bySubId && item.subscriptionTitle
+        ? orderedGroups.find((g) => g.title.toLowerCase() === item.subscriptionTitle!.toLowerCase())
+        : undefined;
+    const targetGroup = byKey ?? bySubId ?? byTitle ?? defaultGroup;
     upsertIntoGroup(targetGroup, item);
-  }
-
-  const orderedGroups: SubscriptionGroup[] = [];
-  for (const sub of status.subscriptions) {
-    const g = groupsMap.get(`sub:${sub.id}`);
-    if (g) orderedGroups.push(g);
-  }
-  for (const g of groupsMap.values()) {
-    if (!orderedGroups.includes(g)) orderedGroups.push(g);
   }
 
   const allServers = orderedGroups.flatMap((g) => g.servers);

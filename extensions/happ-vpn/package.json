@@ -7,7 +7,6 @@
   "author": "user_fb2826b29bbab02dfe18",
   "license": "MIT",
   "platforms": [
-    "macOS",
     "Windows"
   ],
   "categories": [
@@ -23,24 +22,11 @@
   },
   "preferences": [
     {
-      "name": "language",
-      "type": "dropdown",
-      "required": false,
-      "default": "auto",
-      "title": "Display Language",
-      "description": "Auto uses English when Raycast is in English and switches to Russian when Raycast is in Russian.",
-      "data": [
-        { "title": "Auto (Raycast Language)", "value": "auto" },
-        { "title": "English", "value": "en" },
-        { "title": "Русский", "value": "ru" }
-      ]
-    },
-    {
       "name": "happPath",
       "type": "textfield",
       "required": false,
       "title": "Custom Happ Executable Path",
-      "description": "Optional path to Happ.exe (Windows) or Happ.app (macOS). Leave empty for auto-detection.",
+      "description": "Optional path to Happ.exe. Leave empty for auto-detection.",
       "placeholder": "C:\\Program Files\\FlyFrogLLC\\Happ\\Happ.exe"
     },
     {
@@ -56,30 +42,35 @@
     {
       "name": "connect",
       "title": "Connect Happ VPN",
+      "subtitle": "Happ VPN",
       "description": "Enable VPN connection via Happ",
       "mode": "no-view"
     },
     {
       "name": "disconnect",
       "title": "Disconnect Happ VPN",
+      "subtitle": "Happ VPN",
       "description": "Disable VPN connection via Happ",
       "mode": "no-view"
     },
     {
       "name": "countries",
       "title": "Select Happ Country",
+      "subtitle": "Happ VPN",
       "description": "Choose a VPN country or server from the list and connect via Happ",
       "mode": "view"
     },
     {
       "name": "ping",
       "title": "Test Happ Ping",
+      "subtitle": "Happ VPN",
       "description": "Test ping across all countries by subscription and connect to lowest ping",
       "mode": "view"
     },
     {
       "name": "index",
       "title": "Happ VPN Control",
+      "subtitle": "Happ VPN",
       "description": "Manage Happ VPN connection, active country, ping test, and routing",
       "mode": "view"
     }
