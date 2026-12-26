@@ -2,6 +2,10 @@
 
 Send video scripts from Raycast straight into [YapCam](https://yapcam.cc/raycast?utm_source=raycast)'s voice-following teleprompter on the web, in OBS Studio, or on iPhone and iPad. Works out of the box with no account or API key.
 
+## Pricing
+
+YapCam is **free to start** with optional paid Pro plans (subscriptions and one-time lifetime options). The free tier includes unlimited browser teleprompter reading, mirroring, share links, OBS fixed-speed scrolling, speaking-time calculations, and 3 free voice-following recorded takes, floating windows, or OBS voice sessions per week. Paid **Web Pro**, **Web Pro Voice**, and **YapCam Pro** (iPhone, iPad, and Apple Silicon Mac) unlock unlimited sessions. See full details on [YapCam Pricing](https://yapcam.cc/pricing?utm_source=raycast).
+
 ## Commands
 
 ### Send Script to Teleprompter
