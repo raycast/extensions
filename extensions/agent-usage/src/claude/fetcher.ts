@@ -13,6 +13,8 @@ const CLAUDE_CONFIG_FILE = ".claude.json";
 const CLAUDE_USAGE_API = "https://api.anthropic.com/api/oauth/usage";
 const KEYCHAIN_SERVICE = "Claude Code-credentials";
 const REQUEST_TIMEOUT = 10000;
+// Exit status of `security` for errSecItemNotFound.
+const KEYCHAIN_ITEM_NOT_FOUND = 44;
 
 // OAuth beta header required by Anthropic API (as of 2025-04-20)
 const CLAUDE_OAUTH_BETA_HEADER = "oauth-2025-04-20";
@@ -201,22 +203,23 @@ function runSecurity(args: string[]): string {
   });
 }
 
-function readKeychainPassword(service: string, account?: string): string | null {
+/** Null only when the item does not exist; a denied, cancelled or timed-out lookup throws. */
+function findKeychainItem(args: string[]): string | null {
   try {
-    const accountArgs = account ? ["-a", account] : [];
-    return runSecurity(["find-generic-password", "-s", service, ...accountArgs, "-w"]).trim() || null;
-  } catch {
-    return null;
+    return runSecurity(["find-generic-password", ...args]);
+  } catch (error) {
+    if ((error as { status?: number | null }).status === KEYCHAIN_ITEM_NOT_FOUND) return null;
+    throw error;
   }
 }
 
+function readKeychainPassword(service: string, account?: string): string | null {
+  const accountArgs = account ? ["-a", account] : [];
+  return findKeychainItem(["-s", service, ...accountArgs, "-w"])?.trim() || null;
+}
+
 function readKeychainAccount(service: string): string | null {
-  try {
-    const match = runSecurity(["find-generic-password", "-s", service]).match(/"acct"<blob>="([^"\n]*)"/);
-    return match ? match[1] : null;
-  } catch {
-    return null;
-  }
+  return findKeychainItem(["-s", service])?.match(/"acct"<blob>="([^"\n]*)"/)?.[1] || null;
 }
 
 function writeKeychainPassword(service: string, account: string, value: string): void {
@@ -364,7 +367,10 @@ export type KeychainReader = (service: string) => { password: string | null; acc
  * One service can hold several items under different accounts, such as a stale
  * login left by an older Claude Code. Claude Code writes under the macOS user
  * name, so that item wins; a lookup by service alone returns whichever item
- * comes first and is only the fallback.
+ * comes first and is only the fallback when the user has none.
+ *
+ * The readers return null for a missing item and throw on any other failure,
+ * which ends the lookup: retrying could pick the stale login or prompt again.
  */
 export function readClaudeKeychainItem(
   service: string,
@@ -372,11 +378,17 @@ export function readClaudeKeychainItem(
   readPassword: (service: string, account?: string) => string | null = readKeychainPassword,
   readAccount: (service: string) => string | null = readKeychainAccount,
 ): { password: string | null; account: string | null } {
-  const own = readPassword(service, userName);
-  if (own) return { password: own, account: userName };
+  try {
+    const own = readPassword(service, userName);
+    if (own) return { password: own, account: userName };
 
-  const password = readPassword(service);
-  return { password, account: password ? readAccount(service) : null };
+    // Resolve the account first so a refresh is written back to the item the password came from.
+    const account = readAccount(service);
+    const password = readPassword(service, account ?? undefined);
+    return { password, account: password ? account : null };
+  } catch {
+    return { password: null, account: null };
+  }
 }
 
 const defaultReadKeychain: KeychainReader = (service) => {
