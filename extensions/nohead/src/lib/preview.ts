@@ -118,6 +118,26 @@ function plainText(text: string): string {
   return text.replace(/[\\`*_{}[\]()#+\-.!|<>~]/g, "\\$&").replace(/\n/g, "  \n")
 }
 
+/**
+ * A code block fenced at the start of its line, or a video, which Nohead's
+ * Markdown writes as an image on a line of its own. An indented fence starts
+ * none: in Nohead's Markdown it's a list item's, and can be the one that ends
+ * its code.
+ */
+const FENCED_OR_VIDEO =
+  /^(?=~|`+[^`\n]*$)(([`~])\2{2,})[^]*?(?:^ {0,3}\1\2*[ \t]*$|(?![^]))|^!\[(.*)\]\((https:\/\/media\.nohead\.io\/[^)\s]+)\)$/gm
+
+/**
+ * Rich text to read in Raycast, which can't play a video and would show a
+ * broken image: a link to it instead. Only to read: written back, a link
+ * would take the video's place.
+ */
+function linkVideos(markdown: string): string {
+  return markdown.replace(FENCED_OR_VIDEO, (block, _fence, _mark, alt?: string, url?: string) =>
+    url ? `[${alt || "Video"}](${url})` : block
+  )
+}
+
 /** Fields read as a body rather than a line. */
 const LONG = new Set(["rich_text", "long_text", "json"])
 
@@ -170,7 +190,7 @@ export function recordPreview(
           ? `\`\`\`json\n${JSON.stringify(value, null, 2)}\n\`\`\``
           : field.type === "long_text"
             ? plainText(String(value))
-            : String(value)
+            : linkVideos(String(value))
       // Unnamed, as an article's parts: a rule between each and the last.
       body.push(body.length > 1 ? `---\n\n${text}` : text)
       continue

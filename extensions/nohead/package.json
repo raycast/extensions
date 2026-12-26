@@ -88,7 +88,7 @@
     {
       "name": "search-assets",
       "title": "Search Assets",
-      "description": "Searches a project's images and files, for asset fields and rich text."
+      "description": "Searches a project's images, videos and files, for asset fields and rich text."
     },
     {
       "name": "upload-asset",
@@ -839,16 +839,16 @@
     ]
   },
   "dependencies": {
-    "@nohead/sdk": "^0.29.0",
-    "@raycast/api": "^2.15.1",
+    "@nohead/sdk": "^0.30.0",
+    "@raycast/api": "^2.18.1",
     "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@types/react": "19.3.0",
-    "eslint": "^10.16.0",
-    "prettier": "^3.10.2",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
     "typescript": "~6.0.3"
   },
   "scripts": {
