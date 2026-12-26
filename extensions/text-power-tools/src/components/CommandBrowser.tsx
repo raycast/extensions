@@ -285,6 +285,7 @@ export function CommandBrowser({ categories, initialInput }: CommandBrowserProps
                           push(
                             <ParameterForm
                               command={cmd}
+                              navigationTitle={cmd.title}
                               initialInput={effectiveInput}
                               onExecute={(params, override) =>
                                 executeCommandDefinition(cmd, params, override ?? effectiveInput, clipboardText)

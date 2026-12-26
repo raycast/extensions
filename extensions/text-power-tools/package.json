@@ -67,7 +67,7 @@
       "name": "insert-data",
       "title": "Insert Numbers, Dates & Sequences",
       "subtitle": "Text Power Tools",
-      "description": "Insert dates, timestamps, paths, decimal/hex/Roman sequences, line numbers, letters, Greek letters, NATO phonetic, months, and days.",
+      "description": "Insert dates, timestamps, decimal/hex/Roman sequences, line numbers, letters, Greek letters, NATO phonetic, months, and days.",
       "mode": "view",
       "icon": "icons/dec-sequence.png"
     },

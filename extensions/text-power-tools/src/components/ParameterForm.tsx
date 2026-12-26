@@ -10,13 +10,21 @@ interface ParameterFormProps {
   command: CommandDefinition;
   initialInput: string;
   initialParams?: Record<string, string>;
+  navigationTitle?: string;
   onExecute: (params: Record<string, string>, inputOverride?: string) => Promise<ExecutionResult>;
   onUseAsInput?: (text: string) => void | boolean | Promise<void | boolean>;
 }
 
 const NUMBER_FIELD_REGEX = /^-?\d+$/;
 
-export function ParameterForm({ command, initialInput, initialParams, onExecute, onUseAsInput }: ParameterFormProps) {
+export function ParameterForm({
+  command,
+  initialInput,
+  initialParams,
+  navigationTitle,
+  onExecute,
+  onUseAsInput,
+}: ParameterFormProps) {
   const { push, pop } = useNavigation();
   const params = useMemo(() => command.parameters ?? [], [command]);
   const [histories, setHistories] = useState<Record<string, string[]>>({});
@@ -111,7 +119,7 @@ export function ParameterForm({ command, initialInput, initialParams, onExecute,
   return (
     <Form
       isLoading={!historiesLoaded}
-      navigationTitle={command.title}
+      navigationTitle={navigationTitle}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Run Command" onSubmit={handleSubmit} />

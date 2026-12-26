@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Detail, Icon, LaunchType, launchCommand } from "@raycast/api";
+import { Action, ActionPanel, Detail, Icon, LaunchType, launchCommand, useNavigation } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { CommandDefinition, ExecutionResult } from "../lib/types";
@@ -41,6 +41,7 @@ function buildEffectiveParams(
 }
 
 export function DirectCommand({ command, inlineArguments }: DirectCommandProps) {
+  const { push } = useNavigation();
   const [viewState, setViewState] = useState<DirectViewState>({ status: "loading" });
   const [inputText, setInputText] = useState("");
   const [clipboardText, setClipboardText] = useState("");
@@ -106,29 +107,6 @@ export function DirectCommand({ command, inlineArguments }: DirectCommandProps) 
 
   const hasParams = (command.parameters?.length ?? 0) > 0;
 
-  if (viewState.status === "loading") {
-    return <Detail isLoading markdown={`Running **${command.title}**...`} />;
-  }
-
-  if (viewState.status === "error") {
-    return (
-      <Detail
-        markdown={`### Error running ${command.title}\n\n${viewState.message}`}
-        actions={
-          hasParams ? (
-            <ActionPanel>
-              <Action title="Change Parameters" icon={Icon.Gear} onAction={() => setViewState({ status: "form" })} />
-            </ActionPanel>
-          ) : undefined
-        }
-      />
-    );
-  }
-
-  if (viewState.status === "done") {
-    return <Detail markdown={`### ${command.title}\n\n${viewState.message}`} />;
-  }
-
   const handleUseAsInput = async (text: string): Promise<boolean> => {
     try {
       await launchCommand({
@@ -143,19 +121,7 @@ export function DirectCommand({ command, inlineArguments }: DirectCommandProps) 
     }
   };
 
-  if (viewState.status === "result") {
-    return (
-      <ResultView
-        command={command}
-        result={viewState.result}
-        input={command.kind === "generate" ? undefined : inputText}
-        onUseAsInput={handleUseAsInput}
-        onChangeParameters={hasParams ? () => setViewState({ status: "form" }) : undefined}
-      />
-    );
-  }
-
-  return (
+  const renderParameterForm = () => (
     <ParameterForm
       command={command}
       initialInput={inputText}
@@ -164,4 +130,41 @@ export function DirectCommand({ command, inlineArguments }: DirectCommandProps) 
       onUseAsInput={handleUseAsInput}
     />
   );
+
+  if (viewState.status === "loading") {
+    return <Detail isLoading markdown={`Running **${command.title}**...`} />;
+  }
+
+  if (viewState.status === "error") {
+    return (
+      <Detail
+        markdown={`### Error running ${command.title}\n\n${viewState.message}`}
+        actions={
+          hasParams ? (
+            <ActionPanel>
+              <Action title="Change Parameters" icon={Icon.Gear} onAction={() => push(renderParameterForm())} />
+            </ActionPanel>
+          ) : undefined
+        }
+      />
+    );
+  }
+
+  if (viewState.status === "done") {
+    return <Detail markdown={`### ${command.title}\n\n${viewState.message}`} />;
+  }
+
+  if (viewState.status === "result") {
+    return (
+      <ResultView
+        command={command}
+        result={viewState.result}
+        input={command.kind === "generate" ? undefined : inputText}
+        onUseAsInput={handleUseAsInput}
+        onChangeParameters={hasParams ? () => push(renderParameterForm()) : undefined}
+      />
+    );
+  }
+
+  return renderParameterForm();
 }
