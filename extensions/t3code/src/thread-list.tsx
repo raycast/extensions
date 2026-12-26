@@ -10,6 +10,7 @@ import {
   openExtensionPreferences,
   showToast,
 } from "@raycast/api";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { NewThreadForm } from "./new-thread.js";
 import {
@@ -17,7 +18,6 @@ import {
   loadAllThreads,
   settleThread,
   unsettleThread,
-  type Settings,
   type ThreadWithProject,
 } from "./t3.js";
 
@@ -133,10 +133,21 @@ function statusPresentation(
 }
 
 export function ThreadList() {
-  const [rows, setRows] = useState<Row[]>([]);
-  const [errors, setErrors] = useState<string[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refresh, setRefresh] = useState(0);
+  const {
+    data: result,
+    error: loadError,
+    isLoading: loading,
+    revalidate,
+  } = useCachedPromise(
+    async () => loadAllThreads(getPreferenceValues<Preferences>()),
+    [],
+    // Surfaced via the error display below; avoid a toast on every poll.
+    { onError: () => undefined },
+  );
+  const rows = result?.threads ?? [];
+  const errors = loadError
+    ? [String(loadError).replace(/^Error: /, "")]
+    : (result?.errors ?? []);
   const [now, setNow] = useState(() => Date.now());
   const updating = useRef(new Set<string>());
   const hasRunning = rows.some(active);
@@ -148,64 +159,38 @@ export function ThreadList() {
     return () => clearInterval(timer);
   }, [hasRunning]);
 
+  const revalidateRef = useRef(revalidate);
   useEffect(() => {
-    let stopped = false;
-    let next: ReturnType<typeof setTimeout> | undefined;
+    revalidateRef.current = revalidate;
+  }, [revalidate]);
 
-    async function load() {
-      try {
-        const settings = getPreferenceValues<Settings>();
-        const { threads, errors: failures } = await loadAllThreads(settings);
-        if (stopped) return;
-        setRows(threads);
-        setErrors(failures);
-      } catch (error) {
-        if (!stopped) setErrors([String(error).replace(/^Error: /, "")]);
-      } finally {
-        if (!stopped) {
-          setLoading(false);
-          next = setTimeout(() => void load(), 15_000);
-        }
-      }
-    }
+  useEffect(() => {
+    const timer = setInterval(() => revalidateRef.current(), 15_000);
+    return () => clearInterval(timer);
+  }, []);
 
-    setLoading(true);
-    void load();
-    return () => {
-      stopped = true;
-      clearTimeout(next);
-    };
-  }, [refresh]);
-
-  const refreshAction = () => setRefresh((value) => value + 1);
+  const refreshAction = () => {
+    revalidate();
+  };
 
   async function toggleSettled(row: Row, settle: boolean) {
     if (updating.current.has(row.threadId)) return;
     updating.current.add(row.threadId);
     try {
-      const settings = getPreferenceValues<Settings>();
+      const settings = getPreferenceValues<Preferences>();
       if (settle) {
         await settleThread(settings, row.project, row.threadId);
       } else {
         await unsettleThread(settings, row.project, row.threadId);
       }
-      setRows((current) =>
-        current.map((entry) =>
-          entry.threadId === row.threadId
-            ? { ...entry, settled: settle }
-            : entry,
-        ),
-      );
-      refreshAction();
+      revalidate();
       await showToast({
         style: Toast.Style.Success,
         title: settle ? "Thread Settled" : "Thread Restored",
       });
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
+      await showFailureToast(error, {
         title: settle ? "Could Not Settle Thread" : "Could Not Unsettle Thread",
-        message: String(error).replace(/^Error: /, ""),
       });
     } finally {
       updating.current.delete(row.threadId);

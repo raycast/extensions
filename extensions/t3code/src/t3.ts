@@ -3,11 +3,6 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, delimiter, isAbsolute, join } from "node:path";
 
-export interface Settings {
-  projectFolders?: string;
-  cliDirectory?: string;
-}
-
 export interface Project {
   path: string;
   name: string;
@@ -32,7 +27,7 @@ function projectKey(folder: string): string {
   return process.platform === "win32" ? folder.toLowerCase() : folder;
 }
 
-export function projectsFrom(settings: Settings): Project[] {
+export function projectsFrom(settings: Preferences): Project[] {
   const scratch = join(
     process.env.T3CODE_HOME || join(homedir(), ".t3"),
     "scratch",
@@ -58,7 +53,9 @@ export function projectsFrom(settings: Settings): Project[] {
   return [...projects.values()];
 }
 
-export async function discoverProjects(settings: Settings): Promise<Project[]> {
+export async function discoverProjects(
+  settings: Preferences,
+): Promise<Project[]> {
   const projects = new Map<string, Project>();
   for (const project of projectsFrom(settings)) {
     projects.set(projectKey(project.path), project);
@@ -103,7 +100,7 @@ export async function discoverProjects(settings: Settings): Promise<Project[]> {
 }
 
 function runT3(
-  settings: Settings,
+  settings: Preferences,
   project: Project,
   args: string[],
   prompt?: string,
@@ -190,7 +187,7 @@ function runT3(
 }
 
 export async function listThreads(
-  settings: Settings,
+  settings: Preferences,
   project: Project,
 ): Promise<Thread[]> {
   const threads = await runT3(settings, project, [
@@ -208,7 +205,7 @@ export async function listThreads(
 }
 
 export async function startThread(
-  settings: Settings,
+  settings: Preferences,
   project: Project,
   prompt: string,
 ): Promise<Pick<Thread, "threadId" | "link">> {
@@ -234,7 +231,7 @@ export async function startThread(
 }
 
 export async function settleThread(
-  settings: Settings,
+  settings: Preferences,
   project: Project,
   threadId: string,
 ): Promise<void> {
@@ -248,7 +245,7 @@ export async function settleThread(
 }
 
 export async function unsettleThread(
-  settings: Settings,
+  settings: Preferences,
   project: Project,
   threadId: string,
 ): Promise<void> {
@@ -271,7 +268,7 @@ function t3HomeDir(): string {
 }
 
 function loadThreadsFromDatabase(
-  settings: Settings,
+  settings: Preferences,
 ): ThreadWithProject[] | null {
   const userdataDir = join(t3HomeDir(), "userdata");
   const dbPath = join(userdataDir, "statev2.sqlite");
@@ -397,7 +394,7 @@ function loadThreadsFromDatabase(
 }
 
 export async function loadAllThreads(
-  settings: Settings,
+  settings: Preferences,
 ): Promise<{ threads: ThreadWithProject[]; errors: string[] }> {
   const fromDb = loadThreadsFromDatabase(settings);
   if (fromDb) return { threads: fromDb, errors: [] };

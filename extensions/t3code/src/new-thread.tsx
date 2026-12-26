@@ -12,18 +12,60 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import {
   desktopLink,
   discoverProjects,
   startThread,
   type Project,
-  type Settings,
   type Thread,
 } from "./t3.js";
 
 type NewThreadValues = { project: string; prompt: string };
+type CreatedThread = Pick<Thread, "threadId" | "link">;
 const lastProjectKey = "last-project";
+
+function SetupErrorDetail({ message }: { message: string }) {
+  return (
+    <Detail
+      markdown={message}
+      actions={
+        <ActionPanel>
+          <Action
+            title="Open Extension Preferences"
+            icon={Icon.Gear}
+            onAction={openExtensionPreferences}
+          />
+        </ActionPanel>
+      }
+    />
+  );
+}
+
+function CreatedThreadDetail({ thread }: { thread: CreatedThread }) {
+  const local = desktopLink(thread.link);
+  return (
+    <Detail
+      markdown="## Thread started"
+      actions={
+        <ActionPanel>
+          {local && <Action.Open title="Open in T3 Code" target={local} />}
+          {thread.link.startsWith("https://") && (
+            <Action.OpenInBrowser
+              title="Open Thread in Browser"
+              url={thread.link}
+            />
+          )}
+          <Action.CopyToClipboard
+            title="Copy Thread ID"
+            content={thread.threadId}
+          />
+        </ActionPanel>
+      }
+    />
+  );
+}
 
 export function NewThreadForm({
   initialProjectPath,
@@ -32,8 +74,8 @@ export function NewThreadForm({
   initialProjectPath?: string;
   onCreated?: () => void;
 } = {}) {
-  const { pop } = useNavigation();
-  const settings = getPreferenceValues<Settings>();
+  const { pop, push } = useNavigation();
+  const settings = getPreferenceValues<Preferences>();
   const { projectFolders } = settings;
   const [projects, setProjects] = useState<Project[]>([]);
   const [project, setProject] = useState("");
@@ -41,8 +83,10 @@ export function NewThreadForm({
   const [setupError, setSetupError] = useState<string>();
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
-  const [created, setCreated] = useState<Pick<Thread, "threadId" | "link">>();
+  const [created, setCreated] = useState<CreatedThread>();
   const inFlight = useRef(false);
+  const pushedSetupError = useRef<string | undefined>(undefined);
+  const pushedCreatedThreadId = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     async function initialize() {
@@ -52,11 +96,23 @@ export function NewThreadForm({
           throw new Error(
             "Add a T3 Code project folder in extension preferences.",
           );
-        const last = await LocalStorage.getItem<string>(lastProjectKey);
         setProjects(available);
+        if (initialProjectPath) {
+          const match = available.find(
+            (entry) => entry.path === initialProjectPath,
+          );
+          if (!match) {
+            setSetupError(
+              "The project folder for this thread could not be found. It may have been moved or deleted.",
+            );
+          } else {
+            setProject(match.path);
+          }
+          return;
+        }
+        const last = await LocalStorage.getItem<string>(lastProjectKey);
         setProject(
-          available.find((entry) => entry.path === initialProjectPath)?.path ??
-            available.find((entry) => entry.path === last)?.path ??
+          available.find((entry) => entry.path === last)?.path ??
             available[0].path,
         );
       } catch (error) {
@@ -67,6 +123,18 @@ export function NewThreadForm({
     }
     void initialize();
   }, [initialProjectPath, projectFolders]);
+
+  useEffect(() => {
+    if (!setupError || pushedSetupError.current === setupError) return;
+    pushedSetupError.current = setupError;
+    push(<SetupErrorDetail message={setupError} />);
+  }, [setupError, push]);
+
+  useEffect(() => {
+    if (!created || pushedCreatedThreadId.current === created.threadId) return;
+    pushedCreatedThreadId.current = created.threadId;
+    push(<CreatedThreadDetail thread={created} />);
+  }, [created, push]);
 
   async function submit(values: NewThreadValues) {
     if (inFlight.current) return;
@@ -80,7 +148,7 @@ export function NewThreadForm({
 
     inFlight.current = true;
     setStarting(true);
-    let thread: Pick<Thread, "threadId" | "link">;
+    let thread: CreatedThread;
     try {
       thread = await startThread(settings, selected, prompt);
       await LocalStorage.setItem(lastProjectKey, selected.path).catch(
@@ -89,11 +157,7 @@ export function NewThreadForm({
       onCreated?.();
       if (!onCreated) setCreated(thread);
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could Not Start Thread",
-        message: String(error).replace(/^Error: /, ""),
-      });
+      await showFailureToast(error, { title: "Could Not Start Thread" });
       return;
     } finally {
       inFlight.current = false;
@@ -112,53 +176,10 @@ export function NewThreadForm({
       if (onCreated) pop();
     } catch (error) {
       if (onCreated) setCreated(thread);
-      await showToast({
-        style: Toast.Style.Failure,
+      await showFailureToast(error, {
         title: "Thread Started but Could Not Open T3 Code",
-        message: String(error).replace(/^Error: /, ""),
       });
     }
-  }
-
-  if (setupError) {
-    return (
-      <Detail
-        markdown={setupError}
-        actions={
-          <ActionPanel>
-            <Action
-              title="Open Extension Preferences"
-              icon={Icon.Gear}
-              onAction={openExtensionPreferences}
-            />
-          </ActionPanel>
-        }
-      />
-    );
-  }
-
-  if (created) {
-    const local = desktopLink(created.link);
-    return (
-      <Detail
-        markdown="## Thread started"
-        actions={
-          <ActionPanel>
-            {local && <Action.Open title="Open in T3 Code" target={local} />}
-            {created.link.startsWith("https://") && (
-              <Action.OpenInBrowser
-                title="Open Thread in Browser"
-                url={created.link}
-              />
-            )}
-            <Action.CopyToClipboard
-              title="Copy Thread ID"
-              content={created.threadId}
-            />
-          </ActionPanel>
-        }
-      />
-    );
   }
 
   return (
