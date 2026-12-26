@@ -152,7 +152,7 @@ function CreateLoginComponent() {
         {folders.map((folder) => (
           <Form.Dropdown.Item
             key={folder.id}
-            value={folder.id ?? FOLDER_OPTIONS.NO_FOLDER}
+            value={folder.id || FOLDER_OPTIONS.NO_FOLDER}
             title={folder.name}
             icon={Icon.Folder}
           />

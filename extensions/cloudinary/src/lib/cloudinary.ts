@@ -1,4 +1,5 @@
-import { getPreferenceValues } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+import { Clipboard, getPreferenceValues } from "@raycast/api";
 import { v2 as cloudinary } from "cloudinary";
 
 const preferences = getPreferenceValues<Preferences>();
@@ -20,6 +21,13 @@ export async function uploadImage(path: string) {
   const resource = await cloudinary.uploader.upload(path, {
     folder: preferences.cloudinaryUploadFolder,
   });
+  if (preferences.copyAfterUpload && resource.secure_url) {
+    try {
+      await Clipboard.copy(resource.secure_url);
+    } catch (error) {
+      await showFailureToast(error, { title: "Image uploaded, but could not copy URL" });
+    }
+  }
   return sanitizeResource(resource);
 }
 

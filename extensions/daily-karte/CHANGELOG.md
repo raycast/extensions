@@ -1,5 +1,9 @@
 # Daily Karte Changelog
 
+## [More Reliable Recording Retries] - 2026-12-26
+
+- Daily Karte reuses a pending save only when the account, activity and original record version still match the draft.
+
 ## [Day Mosaic and Activity Overview] - 2026-12-17
 
 - Add Day Mosaic to Root Search for color-coded activity icons by time of day.

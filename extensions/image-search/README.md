@@ -46,7 +46,7 @@ This extension requires a Google Custom Search API key and a Custom Search Engin
 ## Usage
 
 1. Open the extension in Raycast
-2. Type your search query in the search bar
+2. Type your search query in the search bar. To save API quota, enable **Search only when I press Enter** in preferences and press Enter to submit each query.
 3. Browse the image results
 4. Use the actions to:
    - Copy image to clipboard

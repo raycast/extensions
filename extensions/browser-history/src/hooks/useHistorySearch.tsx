@@ -36,9 +36,17 @@ const getOrionHistoryQuery = (table: string, date_field: string, terms: string[]
   LIMIT 30
   `;
 
-const getChromiumGeckoHistoryQuery = (table: string, date_field: string, terms: string[]) => `SELECT
+const getChromiumHistoryQuery = (table: string, date_field: string, terms: string[]) => `SELECT
     id, url, title,
     datetime(${date_field} / 1000000 + (strftime('%s', '1601-01-01')), 'unixepoch', 'localtime') as lastVisited
+  FROM ${table}
+  WHERE ${whereClauses(table, terms)}
+  ORDER BY ${date_field} DESC LIMIT 30;`;
+
+// Unlike Chromium, Gecko counts microseconds from the Unix epoch.
+const getGeckoHistoryQuery = (table: string, date_field: string, terms: string[]) => `SELECT
+    id, url, title,
+    datetime(${date_field} / 1000000, 'unixepoch', 'localtime') as lastVisited
   FROM ${table}
   WHERE ${whereClauses(table, terms)}
   ORDER BY ${date_field} DESC LIMIT 30;`;
@@ -49,8 +57,11 @@ const getHistoryQuery = (browser: SupportedBrowsers): HistoryQueryFunction => {
       return getWebKitHistoryQuery;
     case SupportedBrowsers.Orion:
       return getOrionHistoryQuery;
+    case SupportedBrowsers.Firefox:
+    case SupportedBrowsers.Zen:
+      return getGeckoHistoryQuery;
     default:
-      return getChromiumGeckoHistoryQuery;
+      return getChromiumHistoryQuery;
   }
 };
 

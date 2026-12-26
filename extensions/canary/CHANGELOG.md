@@ -1,5 +1,10 @@
 # PR Canary Changelog
 
+## [Merge and Auto-Merge] - 2026-12-26
+
+- Merge a pull request, add it to the merge queue, or turn auto-merge on or off with ⌘⇧M
+- Show an icon on pull requests that are in the merge queue, in place of their review and CI status, or have auto-merge on
+
 ## [Canary Deploy State] - 2026-12-07
 
 - Read the canary's commit from its `index.html` by default instead of `build-info.json`, which the CDN can serve from its cache for up to an hour after a deploy; if you set Canary Version Path to `/build-info.json`, clear it

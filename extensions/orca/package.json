@@ -107,6 +107,14 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "waiting-agents",
+      "title": "Waiting Agents",
+      "description": "Agents waiting for your input, longest wait first, then the ones that finished and you have not looked at yet",
+      "interval": "1m"
+    }
+  ],
   "preferences": [
     {
       "name": "summaryMode",
@@ -147,7 +155,7 @@
     {
       "name": "agentFilter",
       "title": "Agent Types",
-      "description": "Which panes count as agents, in List All Agents and in the root search subtitle alike.",
+      "description": "Which panes count as agents, in List All Agents, in the root search subtitle and in the widget alike.",
       "type": "dropdown",
       "required": false,
       "default": "all-agents",
@@ -187,7 +195,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.4.1",
+    "@raycast/api": "^2.18.1",
     "@raycast/utils": "^2.3.1"
   },
   "devDependencies": {

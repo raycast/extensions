@@ -1,4 +1,5 @@
 import {
+  getPreferenceValues,
   ActionPanel,
   Form,
   showToast,
@@ -40,16 +41,31 @@ type AddNewTodoProps = {
 };
 
 export function AddNewTodo({ title, commandListName, draftValues }: AddNewTodoProps) {
+  const defaultWhen = getPreferenceValues<Preferences.AddNewTodo>().defaultToday ? 'today' : '';
+  const listWhen =
+    commandListName && ['today', 'evening', 'tomorrow', 'upcoming', 'anytime', 'someday'].includes(commandListName)
+      ? commandListName
+      : '';
+  const initialWhen = commandListName == null ? defaultWhen : listWhen;
   const { push } = useNavigation();
   const { data, isLoading, error } = useCachedPromise(() => getCollections('tags', 'lists'));
   const tags = data?.tags;
   const lists = data?.lists;
-  const { handleSubmit, itemProps, values, reset, focus, setValue } = useForm<FormValues>({
+  const { handleSubmit, itemProps, values, reset, focus, setValue, setValidationError } = useForm<FormValues>({
     async onSubmit() {
+      let when = values.when;
+      if (when === 'upcoming') {
+        if (!values.date) {
+          setValidationError('date', 'Select a start date');
+          focus('date');
+          return;
+        }
+        when = getDateString(values.date);
+      }
       const json = {
         title: values.title,
         notes: values.notes,
-        when: values.when === 'upcoming' && values.date ? getDateString(values.date) : values.when,
+        when,
         'list-id': values.listId,
         deadline: values.deadline ? getDateString(values.deadline) : '',
         ...(values.tags.length > 0 && { tags: values.tags.join(',') }),
@@ -88,7 +104,8 @@ export function AddNewTodo({ title, commandListName, draftValues }: AddNewTodoPr
         title: '',
         notes: '',
         tags: [],
-        when: '',
+        when: initialWhen,
+        date: null,
         listId: '',
         'checklist-items': '',
         deadline: null,
@@ -100,7 +117,8 @@ export function AddNewTodo({ title, commandListName, draftValues }: AddNewTodoPr
       title: title ?? draftValues?.title ?? '',
       notes: draftValues?.notes ?? '',
       tags: draftValues?.tags ?? [],
-      when: commandListName ?? draftValues?.when ?? null,
+      when: commandListName == null ? (draftValues?.when ?? defaultWhen) : listWhen,
+      date: draftValues?.date ?? null,
       'checklist-items': draftValues?.['checklist-items'] ?? '',
       deadline: draftValues?.deadline ?? null,
     },

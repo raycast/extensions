@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
+  attachmentDownloadArgs,
   authCheckArgs,
   logoutArgs,
   createPassCliAdapter,
@@ -346,6 +347,80 @@ test("gets item details without adding list-only show-secrets flag", async () =>
 
   assert.equal(detail.password, "detail-password");
   assert.equal(detail.shareId, "vault-1");
+});
+
+test("an item's details come with its attachments, which pass-cli prints beside the item", async () => {
+  const detail = await createPassCliAdapter(fakeCommand("json:item-view-attachments")).getItem("vault-1", "item-login");
+  assert.deepEqual(detail.attachments, [
+    { id: "attachment-1", name: "passport.pdf", size: 1258291 },
+    { id: "attachment-2", name: "contract.pdf", size: 86016 },
+  ]);
+  assert.equal(detail.password, "detail-password");
+  assert.equal(detail.hasAttachments, true);
+  const without = await createPassCliAdapter(fakeCommand("json:item-view")).getItem("vault-1", "item-login");
+  assert.deepEqual(without.attachments, []);
+});
+
+test("the list of a vault's items says which ones have attachments, with no other command", async () => {
+  const items = await createPassCliAdapter(fakeCommand("json:items-attachments")).listItems("vault-1", "Personal");
+  assert.deepEqual(
+    items.map((item) => [item.title, item.hasAttachments]),
+    [
+      ["Passport", true],
+      ["Example Login", undefined],
+    ],
+  );
+});
+
+test("downloads an attachment into the file it's given, with IDs that stay attached to their flags", async () => {
+  assert.deepEqual(attachmentDownloadArgs("-share", "-5item", "-attachment", "/tmp/passport.pdf"), [
+    "item",
+    "attachment",
+    "download",
+    "--share-id=-share",
+    "--item-id=-5item",
+    "--attachment-id=-attachment",
+    "--output=/tmp/passport.pdf",
+  ]);
+  const dir = mkdtempSync(join(tmpdir(), "proton-pass-attachment-"));
+  try {
+    const path = join(dir, "passport.pdf");
+    const used: string[] = [];
+    const adapter = createPassCliAdapter(
+      fakeCommand("attachment-download"),
+      {},
+      { onSessionUsed: () => used.push("used") },
+    );
+    await adapter.downloadAttachment("vault-1", "item-login", "attachment-1", path);
+    assert.equal(readFileSync(path, "utf8"), "FAKE ATTACHMENT");
+    assert.deepEqual(used, ["used"]);
+
+    await assert.rejects(
+      createPassCliAdapter(fakeCommand("attachment-download-fail")).downloadAttachment(
+        "vault-1",
+        "item-login",
+        "attachment-1",
+        path,
+      ),
+      (error: unknown) =>
+        error instanceof PassCliError && error.message === "Error: The attachment couldn't be downloaded",
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a download gets more time than the other commands: a large file takes a while", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "proton-pass-attachment-"));
+  try {
+    const path = join(dir, "passport.pdf");
+    // Every other command of this adapter is stopped after 100 ms.
+    const adapter = createPassCliAdapter(fakeCommand("attachment-download-slow"), { timeout: 100 });
+    await adapter.downloadAttachment("vault-1", "item-login", "attachment-1", path);
+    assert.equal(readFileSync(path, "utf8"), "FAKE ATTACHMENT");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("accepts wrapped and flat TOTP maps", async () => {

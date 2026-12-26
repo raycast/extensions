@@ -40,11 +40,20 @@
       ]
     },
     {
+      "name": "useCurrentLocation",
+      "type": "checkbox",
+      "label": "Use Current Location",
+      "title": "Location",
+      "description": "Use your approximate current location from macOS Location Services instead of the configured address or coordinates",
+      "required": false,
+      "default": false
+    },
+    {
       "name": "cityName",
       "type": "textfield",
       "title": "Address",
-      "description": "Address. If you need more precise weather data, you can fill in the latitude and longitude in the Preferences Page of the command",
-      "required": true,
+      "description": "Used when Use Current Location is off. Optional latitude and longitude preferences take precedence when both are set.",
+      "required": false,
       "placeholder": "Pennsylvania Avenue NW, Washington, DC"
     },
     {

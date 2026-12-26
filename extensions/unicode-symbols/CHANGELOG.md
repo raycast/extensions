@@ -1,5 +1,10 @@
 # Unicode Symbols
 
+## [Whitespace and Custom Keywords] - 2026-12-25
+
+- Find spaces and non-breaking spaces by pasting them into search.
+- Use Edit Search Keywords to add or remove personal search terms for any symbol.
+
 ## [Fix Frontmost App Error] - 2026-12-18
 
 - Stop showing a "Failed to fetch latest data" error when the frontmost app has no bundle (ref: [#35359](https://github.com/raycast/extensions/issues/35359))

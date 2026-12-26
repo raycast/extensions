@@ -1,9 +1,15 @@
+import { useEffect } from "react";
 import { Action, ActionPanel, Detail, Keyboard } from "@raycast/api";
 import { VolumeItem } from "../types/google-books.dt";
-import { convertInfoToMarkdown } from "../utils/books";
+import { convertInfoToMarkdown, getBookLink } from "../utils/books";
+import { bookLogger, summarizeBook } from "../utils/log";
 
 export function BookDetail({ item }: { item: VolumeItem }) {
-  const link = item.volumeInfo?.infoLink ?? item.selfLink;
+  const link = getBookLink(item);
+
+  useEffect(() => {
+    bookLogger.debug("Opened description", summarizeBook(item));
+  }, [item]);
 
   return (
     <Detail
