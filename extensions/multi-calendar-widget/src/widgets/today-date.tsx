@@ -5,23 +5,19 @@ import {
   Clipboard,
   Color,
   Icon,
+  Toast,
   environment,
   getPreferenceValues,
   launchCommand,
   LaunchType,
+  showToast,
 } from "@raycast/api";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AppLanguage,
   CalendarSlot,
   CalendarSystem,
-  CardFont,
-  CountryCode,
-  FirstDayOfWeek,
   LocalizedDateEntry,
-  NumeralStyle,
-  WeekendPreset,
-  WidgetClickAction,
   WidgetSize,
   bidiIsolateLtr,
   bidiIsolateRtl,
@@ -51,45 +47,11 @@ import {
 import { holidayYearsForWindow, useHolidaySync } from "../utils/holiday-cache";
 
 type WidgetFace = "rows" | "stats" | "tiles" | "status" | "hero" | "week";
-type WidgetCalendarOverride = CalendarSystem | "inherit";
-type WidgetSlotOverride = CalendarSlot | "inherit";
 
-const VALID_WIDGET_FACES = new Set<WidgetFace>([
-  "rows",
-  "stats",
-  "tiles",
-  "status",
-  "hero",
-  "week",
-]);
-
-interface WidgetPreferences {
-  language?: AppLanguage;
-  numeralStyle?: NumeralStyle;
-  cardFont?: CardFont;
-  widgetNumeralStyle?: NumeralStyle | "inherit";
-  primaryCalendar?: CalendarSystem;
-  secondaryCalendar?: CalendarSlot;
-  tertiaryCalendar?: CalendarSlot;
-  firstDayOfWeek?: FirstDayOfWeek;
-  weekendDays?: WeekendPreset;
-  hijriOffset?: string;
-  holidayCountry?: CountryCode;
-  enableOnlineHolidaySync?: boolean;
-  widgetFace?: WidgetFace;
-  widgetClickAction?: WidgetClickAction;
-  widgetSize?: WidgetSize;
-  widgetHideRowAccessories?: boolean;
-  widgetPrimaryCalendar?: WidgetCalendarOverride;
-  widgetSecondaryCalendar?: WidgetSlotOverride;
-  widgetTertiaryCalendar?: WidgetSlotOverride;
-}
+const VALID_WIDGET_FACES = new Set<WidgetFace>(["rows", "stats", "tiles", "status", "hero", "week"]);
 
 function sanitizeWidgetFace(value: unknown): WidgetFace {
-  return typeof value === "string" &&
-    VALID_WIDGET_FACES.has(value as WidgetFace)
-    ? (value as WidgetFace)
-    : "status";
+  return typeof value === "string" && VALID_WIDGET_FACES.has(value as WidgetFace) ? (value as WidgetFace) : "status";
 }
 
 function getOrderedActiveCalendars(
@@ -98,16 +60,12 @@ function getOrderedActiveCalendars(
   tertiary: CalendarSlot,
 ): CalendarSystem[] {
   const result: CalendarSystem[] = [primary];
-  if (secondary !== "none" && !result.includes(secondary))
-    result.push(secondary);
+  if (secondary !== "none" && !result.includes(secondary)) result.push(secondary);
   if (tertiary !== "none" && !result.includes(tertiary)) result.push(tertiary);
   return result;
 }
 
-function compactWeekdayForTile(
-  entry: LocalizedDateEntry,
-  language: AppLanguage,
-): string {
+function compactWeekdayForTile(entry: LocalizedDateEntry, language: AppLanguage): string {
   if (language === "en") return entry.weekday.slice(0, 3);
   return entry.weekday;
 }
@@ -121,18 +79,7 @@ function getBudgets(size: WidgetSize, isRtl: boolean) {
       week: isRtl ? 44 : 54,
       heroPrimary: isRtl ? 50 : 60,
       heroExtra: isRtl ? 28 : 34,
-      stats: (count: number) =>
-        count === 1
-          ? isRtl
-            ? 54
-            : 64
-          : count === 2
-            ? isRtl
-              ? 32
-              : 40
-            : isRtl
-              ? 24
-              : 30,
+      stats: (count: number) => (count === 1 ? (isRtl ? 54 : 64) : count === 2 ? (isRtl ? 32 : 40) : isRtl ? 24 : 30),
     };
   }
   if (size === "compact") {
@@ -143,18 +90,7 @@ function getBudgets(size: WidgetSize, isRtl: boolean) {
       week: isRtl ? 22 : 26,
       heroPrimary: isRtl ? 24 : 30,
       heroExtra: isRtl ? 16 : 20,
-      stats: (count: number) =>
-        count === 1
-          ? isRtl
-            ? 26
-            : 32
-          : count === 2
-            ? isRtl
-              ? 18
-              : 22
-            : isRtl
-              ? 14
-              : 18,
+      stats: (count: number) => (count === 1 ? (isRtl ? 26 : 32) : count === 2 ? (isRtl ? 18 : 22) : isRtl ? 14 : 18),
     };
   }
   return {
@@ -164,23 +100,12 @@ function getBudgets(size: WidgetSize, isRtl: boolean) {
     week: isRtl ? 30 : 36,
     heroPrimary: isRtl ? 34 : 42,
     heroExtra: isRtl ? 22 : 26,
-    stats: (count: number) =>
-      count === 1
-        ? isRtl
-          ? 38
-          : 46
-        : count === 2
-          ? isRtl
-            ? 24
-            : 30
-          : isRtl
-            ? 18
-            : 24,
+    stats: (count: number) => (count === 1 ? (isRtl ? 38 : 46) : count === 2 ? (isRtl ? 24 : 30) : isRtl ? 18 : 24),
   };
 }
 
 export default function TodayDateWidget() {
-  const prefs = getPreferenceValues<WidgetPreferences>();
+  const prefs = getPreferenceValues<Preferences.Widgets.TodayDate>();
   const language = sanitizeLanguage(prefs.language);
   const isRtl = language !== "en";
   const numeralStyle =
@@ -211,71 +136,58 @@ export default function TodayDateWidget() {
   const appearance = environment.appearance;
   const budgets = getBudgets(widgetSize, isRtl);
   const activeCalendars = useMemo(
-    () =>
-      getOrderedActiveCalendars(
-        primaryCalendar,
-        secondaryCalendar,
-        tertiaryCalendar,
-      ),
+    () => getOrderedActiveCalendars(primaryCalendar, secondaryCalendar, tertiaryCalendar),
     [primaryCalendar, secondaryCalendar, tertiaryCalendar],
   );
-  const copy = getUiStrings(language);
+  const copy = getUiStrings();
   const [clockNow, setClockNow] = useState<Date>(() => new Date());
-  const [copiedFeedback, setCopiedFeedback] = useState<string | null>(null);
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [widgetFeedback, setWidgetFeedback] = useState<{ headline: string; subtitle: string } | null>(null);
+  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (widgetFace !== "tiles") return;
-    const timer = setInterval(() => {
+    let minuteInterval: ReturnType<typeof setInterval> | null = null;
+    const now = new Date();
+    const msUntilNextMinute = (60 - now.getSeconds()) * 1000 - now.getMilliseconds() + 50;
+    const alignTimeout = setTimeout(() => {
       setClockNow(new Date());
-    }, 1000);
-    return () => clearInterval(timer);
+      minuteInterval = setInterval(() => {
+        setClockNow(new Date());
+      }, 60_000);
+    }, msUntilNextMinute);
+    return () => {
+      clearTimeout(alignTimeout);
+      if (minuteInterval) clearInterval(minuteInterval);
+    };
   }, [widgetFace]);
 
   useEffect(() => {
     return () => {
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
     };
   }, []);
   const todayUtc = getLocalTodayUtcNoon(clockNow);
   const todayKey = todayUtc.getTime();
   const holidayYears = useMemo(
-    () =>
-      holidayYearsForWindow(
-        new Date(todayKey - 6 * 86400000),
-        new Date(todayKey + 6 * 86400000),
-      ),
+    () => holidayYearsForWindow(new Date(todayKey - 6 * 86400000), new Date(todayKey + 6 * 86400000)),
     [todayKey],
   );
-  const { holidays: extraHolidays, isLoading: isLoadingHolidays } =
-    useHolidaySync(
-      holidayCountry,
-      Boolean(prefs.enableOnlineHolidaySync),
-      holidayYears,
-      true,
-    );
+  const { holidays: extraHolidays, isLoading: isLoadingHolidays } = useHolidaySync(
+    holidayCountry,
+    Boolean(prefs.enableOnlineHolidaySync),
+    holidayYears,
+    true,
+  );
 
-  const directional = (value: string) =>
-    isRtl && value ? bidiIsolateRtl(value) : value;
+  const directional = (value: string) => (isRtl && value ? bidiIsolateRtl(value) : value);
   const numeric = (value: string) => (value ? bidiIsolateLtr(value) : value);
 
   const getDay = useCallback(
     (date: Date) => {
       const entries = activeCalendars.map((calendar) =>
-        getLocalizedDateEntry(
-          calendar,
-          date,
-          language,
-          hijriOffset,
-          numeralStyle,
-        ),
+        getLocalizedDateEntry(calendar, date, language, hijriOffset, numeralStyle),
       );
-      const holidays = getHolidaysForMultiDate(
-        date,
-        holidayCountry,
-        hijriOffset,
-        extraHolidays,
-      );
+      const holidays = getHolidaysForMultiDate(date, holidayCountry, hijriOffset, extraHolidays);
       const isWeekend = isWeekendJsDay(date.getUTCDay(), weekendDays);
       const isOff = isWeekend || holidays.some((holiday) => holiday.isHoliday);
       const holidayText = holidays.map((holiday) => holiday.title).join(" · ");
@@ -313,15 +225,7 @@ export default function TodayDateWidget() {
       return {
         day,
         badgeSvg:
-          index === 0
-            ? ""
-            : buildBigDayBadgeSvg(
-                day.main.dayFormatted,
-                appearance,
-                day.isOff,
-                false,
-                fontFamily,
-              ),
+          index === 0 ? "" : buildBigDayBadgeSvg(day.main.dayFormatted, appearance, day.isOff, false, fontFamily),
       };
     });
   }, [widgetFace, getDay, todayKey, appearance, fontFamily]);
@@ -338,19 +242,12 @@ export default function TodayDateWidget() {
     }
     day.entries.forEach((entry, index) => {
       const dateLine = `${entry.fullFormatted} (${numeric(entry.numericFormatted)})`;
-      lines.push(
-        directional(
-          index === 0 && day.isToday ? `${copy.today}: ${dateLine}` : dateLine,
-        ),
-      );
+      lines.push(directional(index === 0 && day.isToday ? `${copy.today}: ${dateLine}` : dateLine));
     });
     return lines.join("\n");
   };
 
-  const entryTooltip = (
-    entry: LocalizedDateEntry,
-    day: ReturnType<typeof getDay>,
-  ) => {
+  const entryTooltip = (entry: LocalizedDateEntry, day: ReturnType<typeof getDay>) => {
     const lines: string[] = [];
     if (day.holidays.length > 0) {
       for (const holiday of day.holidays) {
@@ -360,12 +257,17 @@ export default function TodayDateWidget() {
       lines.push(directional(day.note));
     }
     const prefix = day.isToday ? `${copy.today} · ${entry.label}` : entry.label;
-    lines.push(
-      directional(
-        `${prefix}: ${entry.fullFormatted} (${numeric(entry.numericFormatted)})`,
-      ),
-    );
+    lines.push(directional(`${prefix}: ${entry.fullFormatted} (${numeric(entry.numericFormatted)})`));
     return lines.join("\n");
+  };
+
+  const showWidgetFeedback = (headline: string, subtitle: string, durationMs = 1800) => {
+    setWidgetFeedback({ headline, subtitle });
+    if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+    feedbackTimerRef.current = setTimeout(() => {
+      setWidgetFeedback(null);
+      feedbackTimerRef.current = null;
+    }, durationMs);
   };
 
   const openCalendar = async () => {
@@ -374,8 +276,13 @@ export default function TodayDateWidget() {
         name: "calendar-view",
         type: LaunchType.UserInitiated,
       });
-    } catch (error) {
-      console.error("Failed to open calendar-view from widget:", error);
+    } catch {
+      showWidgetFeedback("⚠️ Cannot Open", "Enable View Calendar in Raycast", 3000);
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Could Not Open View Calendar",
+        message: "Ensure the View Calendar command is enabled in Raycast Settings.",
+      }).catch(() => {});
     }
   };
 
@@ -385,41 +292,36 @@ export default function TodayDateWidget() {
         name: "current-date",
         type: LaunchType.UserInitiated,
       });
-    } catch (error) {
-      console.error("Failed to open current-date from widget:", error);
+    } catch {
+      showWidgetFeedback("⚠️ Cannot Open", "Enable Show Today's Date in Raycast", 3000);
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Could Not Open Show Today's Date",
+        message: "Ensure the Show Today's Date command is enabled in Raycast Settings.",
+      }).catch(() => {});
     }
   };
 
   const handleWidgetCopy = async (content: string, preview?: string) => {
     try {
       await Clipboard.copy(content);
-      setCopiedFeedback(preview ?? content);
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = setTimeout(() => {
-        setCopiedFeedback(null);
-        copyTimerRef.current = null;
-      }, 1800);
+      showWidgetFeedback(`✅ ${copy.copied}`, preview ?? content, 1800);
     } catch (error) {
-      console.error("Failed to copy from widget:", error);
+      showWidgetFeedback("⚠️ Copy Failed", "Unable to access clipboard", 3000);
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Failed to Copy Date",
+        message: error instanceof Error ? error.message : String(error),
+      }).catch(() => {});
     }
   };
 
   const renderOpenCalendarAction = (key: string) => (
-    <Action
-      key={key}
-      title={copy.openCalendar}
-      icon={Icon.Calendar}
-      onAction={openCalendar}
-    />
+    <Action key={key} title={copy.openCalendar} icon={Icon.Calendar} onAction={openCalendar} />
   );
 
   const renderOpenTodayAction = (key: string) => (
-    <Action
-      key={key}
-      title={copy.openToday}
-      icon={Icon.Clock}
-      onAction={openTodayCommand}
-    />
+    <Action key={key} title={copy.openToday} icon={Icon.Clock} onAction={openTodayCommand} />
   );
 
   // Item-level actions only (no container-level sharedActions and no Extension Preferences)
@@ -432,9 +334,7 @@ export default function TodayDateWidget() {
         key={`${keyPrefix}-copy-numeric`}
         title={copy.copyNumeric}
         icon={Icon.Clipboard}
-        onAction={() =>
-          handleWidgetCopy(entry.numericFormatted, entry.numericFormatted)
-        }
+        onAction={() => handleWidgetCopy(entry.numericFormatted, entry.numericFormatted)}
       />
     );
     const copyFullAction = (
@@ -442,9 +342,7 @@ export default function TodayDateWidget() {
         key={`${keyPrefix}-copy-full`}
         title={copy.copyFull}
         icon={Icon.Clipboard}
-        onAction={() =>
-          handleWidgetCopy(entry.fullFormatted, entry.fullFormatted)
-        }
+        onAction={() => handleWidgetCopy(entry.fullFormatted, entry.fullFormatted)}
       />
     );
     const copyAllAction = (
@@ -487,13 +385,18 @@ export default function TodayDateWidget() {
     );
   };
 
-  if (copiedFeedback !== null) {
+  const emptyState = (
+    <Widget.EmptyState title="No Date Available" subtitle="Check your Multi-Calendar Widget preferences." />
+  );
+
+  if (widgetFeedback !== null) {
     return (
       <Widget.Stats isLoading={false}>
+        {emptyState}
         <Widget.Stats.Item
-          id="copied-feedback"
-          value={directional(`✅ ${copy.copied}`)}
-          title={directional(truncateLogical(copiedFeedback, isRtl ? 26 : 32))}
+          id="widget-feedback"
+          value={widgetFeedback.headline}
+          title={directional(truncateLogical(widgetFeedback.subtitle, isRtl ? 26 : 32))}
         />
       </Widget.Stats>
     );
@@ -513,6 +416,7 @@ export default function TodayDateWidget() {
     );
     return (
       <Widget.Stats isLoading={isLoadingHolidays}>
+        {emptyState}
         <Widget.Stats.Item
           id="status-today"
           value={numeric(primaryEntry.numericFormatted)}
@@ -532,6 +436,7 @@ export default function TodayDateWidget() {
     const yearPercentText = `${formatDigitsWithStyle(yearPercent, numeralStyle, language, primaryCalendar)}%`;
     return (
       <Widget.Stats isLoading={isLoadingHolidays}>
+        {emptyState}
         {today.entries.map((entry, index) => {
           const compactDate =
             itemCount >= 3 && widgetSize === "compact" && isRtl
@@ -540,9 +445,7 @@ export default function TodayDateWidget() {
           const titleText = fitPrioritizedSegments(
             [
               { text: compactDate, required: true },
-              ...(index === 0 && today.holidayText
-                ? [{ text: today.holidayText }]
-                : []),
+              ...(index === 0 && today.holidayText ? [{ text: today.holidayText }] : []),
             ],
             statsBudget,
           );
@@ -553,13 +456,7 @@ export default function TodayDateWidget() {
               title={directional(titleText)}
               value={numeric(entry.numericFormatted)}
               fraction={entry.dayOfYearFraction}
-              color={
-                today.isOff
-                  ? Color.Red
-                  : today.holidayText
-                    ? Color.Orange
-                    : undefined
-              }
+              color={today.isOff ? Color.Red : today.holidayText ? Color.Orange : undefined}
               tooltip={entryTooltip(entry, today)}
               actions={entryActions(entry, today.copyText)}
             />
@@ -568,14 +465,10 @@ export default function TodayDateWidget() {
         {today.entries.length === 1 && (
           <Widget.Stats.Item
             id="stat-year-progress"
-            title={directional(
-              truncateLogical(copy.yearProgress, isRtl ? 18 : 22),
-            )}
+            title={directional(truncateLogical(copy.yearProgress, isRtl ? 18 : 22))}
             value={numeric(yearPercentText)}
             fraction={primaryEntry.dayOfYearFraction}
-            tooltip={directional(
-              `${copy.yearProgress}: ${numeric(yearPercentText)} · ${primaryEntry.fullFormatted}`,
-            )}
+            tooltip={directional(`${copy.yearProgress}: ${numeric(yearPercentText)} · ${primaryEntry.fullFormatted}`)}
             actions={entryActions(primaryEntry, today.copyText)}
           />
         )}
@@ -587,14 +480,14 @@ export default function TodayDateWidget() {
   if (widgetFace === "hero") {
     const dayMonthYear = `${primaryEntry.dayFormatted} ${primaryEntry.monthName} ${primaryEntry.yearFormatted}`;
     const fullHeroLine = `${primaryEntry.weekday} ${dayMonthYear}`;
-    const heroBase =
-      fullHeroLine.length <= budgets.heroPrimary ? fullHeroLine : dayMonthYear;
+    const heroBase = fullHeroLine.length <= budgets.heroPrimary ? fullHeroLine : dayMonthYear;
     const heroTitle = fitPrioritizedSegments(
       [{ text: heroBase, required: true }, { text: today.note }],
       budgets.heroPrimary,
     );
     return (
       <Widget.Stats isLoading={isLoadingHolidays}>
+        {emptyState}
         <Widget.Stats.Item
           id="hero-today"
           value={numeric(primaryEntry.dayFormatted)}
@@ -608,10 +501,7 @@ export default function TodayDateWidget() {
             id={`hero-${entry.calendar}`}
             value={numeric(entry.dayFormatted)}
             title={directional(
-              truncateLogical(
-                `${entry.dayFormatted} ${entry.monthName} ${entry.yearFormatted}`,
-                budgets.heroExtra,
-              ),
+              truncateLogical(`${entry.dayFormatted} ${entry.monthName} ${entry.yearFormatted}`, budgets.heroExtra),
             )}
             tooltip={entryTooltip(entry, today)}
             actions={entryActions(entry, today.copyText)}
@@ -622,14 +512,12 @@ export default function TodayDateWidget() {
   }
 
   // 4-Day Tiles face: Widget.Gauges Ring draws a BIG circular frame where Today hosts
-  // a live-ticking analog clock SVG (NO digital time!) with a live seconds-sweep bezel,
+  // a minute-updating analog clock SVG (hour + minute hands, no per-second redraws),
   // and the next 3 days display oversized bold day glyphs with primary month & year.
   if (widgetFace === "tiles") {
     return (
-      <Widget.Gauges
-        variant={Widget.Gauges.Variant.Ring}
-        isLoading={isLoadingHolidays}
-      >
+      <Widget.Gauges variant={Widget.Gauges.Variant.Ring} isLoading={isLoadingHolidays}>
+        {emptyState}
         {tileDays.map(({ day, badgeSvg }, index) => {
           const monthYear = `${day.main.monthName} ${day.main.yearFormatted}`;
           if (index === 0) {
@@ -640,11 +528,9 @@ export default function TodayDateWidget() {
                 icon={{
                   source: buildAnalogClockSvg(clockNow, appearance, day.isOff),
                 }}
-                fraction={Math.max(0.02, clockNow.getSeconds() / 60)}
+                fraction={Math.max(0.02, clockNow.getMinutes() / 60)}
                 color={day.isOff ? Color.Red : Color.Green}
-                value={directional(
-                  `${compactWeekdayForTile(day.main, language)} ${day.main.dayFormatted}`,
-                )}
+                value={directional(`${compactWeekdayForTile(day.main, language)} ${day.main.dayFormatted}`)}
                 subtitle={directional(monthYear)}
                 title={directional(day.main.fullFormatted)}
                 tooltip={dayTooltip(day)}
@@ -676,22 +562,14 @@ export default function TodayDateWidget() {
   // Non-holiday observances stay clean with no yellow/orange icon clutter (details remain in tooltip).
   if (widgetFace === "week") {
     const startJsDay =
-      firstDayOfWeek === "sunday"
-        ? 0
-        : firstDayOfWeek === "monday"
-          ? 1
-          : firstDayOfWeek === "friday"
-            ? 5
-            : 6;
+      firstDayOfWeek === "sunday" ? 0 : firstDayOfWeek === "monday" ? 1 : firstDayOfWeek === "friday" ? 5 : 6;
     const difference = (todayUtc.getUTCDay() - startJsDay + 7) % 7;
     const weekDays = Array.from({ length: 7 }, (_, index) =>
       getDay(new Date(todayUtc.getTime() + (index - difference) * 86400000)),
     );
     return (
-      <Widget.List
-        layout={Widget.List.Layout.Rows}
-        isLoading={isLoadingHolidays}
-      >
+      <Widget.List layout={Widget.List.Layout.Rows} isLoading={isLoadingHolidays}>
+        {emptyState}
         {weekDays.map((day) => {
           const baseTitle = day.isToday
             ? `${copy.today} · ${day.main.dayFormatted} ${day.main.monthName}`
@@ -699,9 +577,7 @@ export default function TodayDateWidget() {
           const rowTitle = fitPrioritizedSegments(
             [
               { text: baseTitle, required: true },
-              ...(day.note && widgetSize !== "compact"
-                ? [{ text: day.note }]
-                : []),
+              ...(day.note && widgetSize !== "compact" ? [{ text: day.note }] : []),
             ],
             budgets.week,
           );
@@ -717,16 +593,8 @@ export default function TodayDateWidget() {
               accessories={[
                 {
                   text: {
-                    value: day.isToday
-                      ? "●"
-                      : day.isOff
-                        ? "●"
-                        : numeric(extraDaysText || day.main.numericFormatted),
-                    color: day.isToday
-                      ? Color.Green
-                      : day.isOff
-                        ? Color.Red
-                        : undefined,
+                    value: day.isToday ? "●" : day.isOff ? "●" : numeric(extraDaysText || day.main.numericFormatted),
+                    color: day.isToday ? Color.Green : day.isOff ? Color.Red : undefined,
                   },
                   tooltip: dayTooltip(day),
                 },
@@ -743,17 +611,14 @@ export default function TodayDateWidget() {
   // When `widgetHideRowAccessories` is enabled, hide right-side details for clean date-only rows.
   return (
     <Widget.List layout={Widget.List.Layout.Rows} isLoading={isLoadingHolidays}>
+      {emptyState}
       {today.entries.map((entry, index) => {
-        const titleBudget = hideRowAccessories
-          ? Math.max(budgets.rowsTitle, isRtl ? 32 : 40)
-          : budgets.rowsTitle;
+        const titleBudget = hideRowAccessories ? Math.max(budgets.rowsTitle, isRtl ? 32 : 40) : budgets.rowsTitle;
         const weekdayTrimmed = truncateLogical(
           entry.weekday,
           Math.max(8, titleBudget - entry.numericFormatted.length - 1),
         );
-        const rowTitle = directional(
-          `${weekdayTrimmed} ${numeric(entry.numericFormatted)}`,
-        );
+        const rowTitle = directional(`${weekdayTrimmed} ${numeric(entry.numericFormatted)}`);
         const accessoryText =
           index === 0 && today.note
             ? truncateLogical(today.note, budgets.rowsAccessory)
@@ -773,12 +638,7 @@ export default function TodayDateWidget() {
                     {
                       text: {
                         value: directional(accessoryText),
-                        color:
-                          index === 0 && today.note
-                            ? today.isOff
-                              ? Color.Red
-                              : Color.Orange
-                            : undefined,
+                        color: index === 0 && today.note ? (today.isOff ? Color.Red : Color.Orange) : undefined,
                       },
                       tooltip: entryTooltip(entry, today),
                     },

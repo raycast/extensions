@@ -26,11 +26,8 @@ import type {
  * 12:00 UTC so downstream UTC-anchored formatters never shift across timezones.
  */
 export function getLocalTodayUtcNoon(now: Date = new Date()): Date {
-  const safe =
-    now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date();
-  return new Date(
-    Date.UTC(safe.getFullYear(), safe.getMonth(), safe.getDate(), 12, 0, 0),
-  );
+  const safe = now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date();
+  return new Date(Date.UTC(safe.getFullYear(), safe.getMonth(), safe.getDate(), 12, 0, 0));
 }
 
 function normalizeUtcDate(date: Date): Date {
@@ -40,10 +37,7 @@ function normalizeUtcDate(date: Date): Date {
   return date;
 }
 
-export function isWeekendJsDay(
-  jsDay: number,
-  weekendDays: WeekendPreset = "fri",
-): boolean {
+export function isWeekendJsDay(jsDay: number, weekendDays: WeekendPreset = "fri"): boolean {
   if (weekendDays === "none") return false;
   if (weekendDays === "fri") return jsDay === 5;
   if (weekendDays === "thu-fri") return jsDay === 4 || jsDay === 5;
@@ -73,16 +67,10 @@ export function jalaliToGregorian(
   jm: number,
   jd: number,
 ): { gy: number; gm: number; gd: number; date: Date } {
-  const safeJy = Number.isFinite(jy)
-    ? Math.max(1, Math.min(3000, Math.trunc(jy)))
-    : 1405;
-  const safeJm = Number.isFinite(jm)
-    ? Math.max(1, Math.min(12, Math.trunc(jm)))
-    : 1;
+  const safeJy = Number.isFinite(jy) ? Math.max(1, Math.min(3000, Math.trunc(jy))) : 1405;
+  const safeJm = Number.isFinite(jm) ? Math.max(1, Math.min(12, Math.trunc(jm))) : 1;
   const maxDay = getDaysInPersianMonth(safeJy, safeJm);
-  const safeJd = Number.isFinite(jd)
-    ? Math.max(1, Math.min(maxDay, Math.trunc(jd)))
-    : 1;
+  const safeJd = Number.isFinite(jd) ? Math.max(1, Math.min(maxDay, Math.trunc(jd))) : 1;
 
   const gy = safeJy <= 979 ? 621 : 1600;
   const jy2 = safeJy <= 979 ? safeJy : safeJy - 979;
@@ -109,21 +97,7 @@ export function jalaliToGregorian(
   }
 
   const isLeapG = (gyear % 4 === 0 && gyear % 100 !== 0) || gyear % 400 === 0;
-  const salA = [
-    0,
-    31,
-    isLeapG ? 29 : 28,
-    31,
-    30,
-    31,
-    30,
-    31,
-    31,
-    30,
-    31,
-    30,
-    31,
-  ];
+  const salA = [0, 31, isLeapG ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   let gm = 0;
   while (gm < 12 && days >= salA[gm + 1]) {
     days -= salA[gm + 1];
@@ -139,63 +113,57 @@ export function jalaliToGregorian(
   };
 }
 
-export function getPersianDate(
-  date: Date,
-  usePersianDigits = true,
-): PersianDateInfo {
+// Module-level cached ICU formatters to avoid constructing hundreds of
+// `Intl.DateTimeFormat` instances per command launch or month render.
+const PERSIAN_FULL_FORMATTER = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+  timeZone: "UTC",
+  weekday: "long",
+  year: "numeric",
+  month: "long",
+  day: "numeric",
+});
+const PERSIAN_MONTH_NUM_FORMATTER = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+  timeZone: "UTC",
+  month: "numeric",
+});
+const ISLAMIC_FULL_FORMATTER = new Intl.DateTimeFormat("fa-IR-u-ca-islamic-umalqura", {
+  timeZone: "UTC",
+  weekday: "long",
+  year: "numeric",
+  month: "long",
+  day: "numeric",
+});
+const ISLAMIC_MONTH_NUM_FORMATTER = new Intl.DateTimeFormat("fa-IR-u-ca-islamic-umalqura", {
+  timeZone: "UTC",
+  month: "numeric",
+});
+const GREGORIAN_FULL_FORMATTER = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  weekday: "long",
+  year: "numeric",
+  month: "long",
+  day: "numeric",
+});
+
+export function getPersianDate(date: Date, usePersianDigits = true): PersianDateInfo {
   const safeDate = normalizeUtcDate(date);
-  const formatter = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
-    timeZone: "UTC",
-    weekday: "long",
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-  const parts = formatter.formatToParts(safeDate);
+  const parts = PERSIAN_FULL_FORMATTER.formatToParts(safeDate);
   const weekday = parts.find((p) => p.type === "weekday")?.value || "";
   const monthName = parts.find((p) => p.type === "month")?.value || "";
-  const dayNum =
-    parseInt(
-      toEnglishDigits(parts.find((p) => p.type === "day")?.value || "1"),
-      10,
-    ) || 1;
-  const yearNum =
-    parseInt(
-      toEnglishDigits(parts.find((p) => p.type === "year")?.value || "1405"),
-      10,
-    ) || 1405;
+  const dayNum = parseInt(toEnglishDigits(parts.find((p) => p.type === "day")?.value || "1"), 10) || 1;
+  const yearNum = parseInt(toEnglishDigits(parts.find((p) => p.type === "year")?.value || "1405"), 10) || 1405;
 
-  let monthIndex = PERSIAN_MONTHS.findIndex(
-    (m) => m === monthName || monthName.includes(m),
-  );
+  let monthIndex = PERSIAN_MONTHS.findIndex((m) => m === monthName || monthName.includes(m));
   if (monthIndex === -1) {
-    const numVal = parseInt(
-      toEnglishDigits(
-        new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
-          timeZone: "UTC",
-          month: "numeric",
-        }).format(safeDate),
-      ),
-      10,
-    );
+    const numVal = parseInt(toEnglishDigits(PERSIAN_MONTH_NUM_FORMATTER.format(safeDate)), 10);
     monthIndex = numVal >= 1 && numVal <= 12 ? numVal - 1 : 0;
   }
   const monthNum = monthIndex + 1;
   const cleanMonth = PERSIAN_MONTHS[monthIndex] || monthName;
-  const dayOfYear =
-    monthNum <= 6
-      ? (monthNum - 1) * 31 + dayNum
-      : 6 * 31 + (monthNum - 7) * 30 + dayNum;
+  const dayOfYear = monthNum <= 6 ? (monthNum - 1) * 31 + dayNum : 6 * 31 + (monthNum - 7) * 30 + dayNum;
   const isLeap = isPersianLeapYear(yearNum);
   const totalYearDays = isLeap ? 366 : 365;
-  const season =
-    monthNum <= 3
-      ? "بهار"
-      : monthNum <= 6
-        ? "تابستان"
-        : monthNum <= 9
-          ? "پاییز"
-          : "زمستان";
+  const season = monthNum <= 3 ? "بهار" : monthNum <= 6 ? "تابستان" : monthNum <= 9 ? "پاییز" : "زمستان";
 
   const dayStr = usePersianDigits ? toPersianDigits(dayNum) : String(dayNum);
   const yearStr = usePersianDigits ? toPersianDigits(yearNum) : String(yearNum);
@@ -219,48 +187,19 @@ export function getPersianDate(
   };
 }
 
-export function getIslamicDate(
-  date: Date,
-  offsetDays = 0,
-  usePersianDigits = true,
-): IslamicDateInfo {
+export function getIslamicDate(date: Date, offsetDays = 0, usePersianDigits = true): IslamicDateInfo {
   const safeDate = normalizeUtcDate(date);
   const safeOffset = Number.isFinite(offsetDays) ? Math.trunc(offsetDays) : 0;
   const adjustedDate = new Date(safeDate.getTime() + safeOffset * 86400000);
-  const formatter = new Intl.DateTimeFormat("fa-IR-u-ca-islamic-umalqura", {
-    timeZone: "UTC",
-    weekday: "long",
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-  const parts = formatter.formatToParts(adjustedDate);
+  const parts = ISLAMIC_FULL_FORMATTER.formatToParts(adjustedDate);
   const weekday = parts.find((p) => p.type === "weekday")?.value || "";
   const rawMonth = parts.find((p) => p.type === "month")?.value || "";
-  const dayNum =
-    parseInt(
-      toEnglishDigits(parts.find((p) => p.type === "day")?.value || "1"),
-      10,
-    ) || 1;
-  const yearNum =
-    parseInt(
-      toEnglishDigits(parts.find((p) => p.type === "year")?.value || "1448"),
-      10,
-    ) || 1448;
+  const dayNum = parseInt(toEnglishDigits(parts.find((p) => p.type === "day")?.value || "1"), 10) || 1;
+  const yearNum = parseInt(toEnglishDigits(parts.find((p) => p.type === "year")?.value || "1448"), 10) || 1448;
 
-  let monthIndex = ISLAMIC_MONTHS.findIndex(
-    (m) => rawMonth.includes(m.replace("‌", "")) || m.includes(rawMonth),
-  );
+  let monthIndex = ISLAMIC_MONTHS.findIndex((m) => rawMonth.includes(m.replace("‌", "")) || m.includes(rawMonth));
   if (monthIndex === -1) {
-    const numVal = parseInt(
-      toEnglishDigits(
-        new Intl.DateTimeFormat("fa-IR-u-ca-islamic-umalqura", {
-          timeZone: "UTC",
-          month: "numeric",
-        }).format(adjustedDate),
-      ),
-      10,
-    );
+    const numVal = parseInt(toEnglishDigits(ISLAMIC_MONTH_NUM_FORMATTER.format(adjustedDate)), 10);
     monthIndex = numVal >= 1 && numVal <= 12 ? numVal - 1 : 0;
   }
   const cleanMonth = ISLAMIC_MONTHS[monthIndex] || rawMonth;
@@ -273,8 +212,7 @@ export function getIslamicDate(
   const shortRaw = `${yearNum}/${monthPad}/${dayPad}`;
 
   return {
-    fullFormatted:
-      "\u200F" + dayStr + " \u200F" + cleanMonth + " \u200F" + yearStr,
+    fullFormatted: "\u200F" + dayStr + " \u200F" + cleanMonth + " \u200F" + yearStr,
     shortFormatted: usePersianDigits ? toPersianDigits(shortRaw) : shortRaw,
     weekday,
     day: dayStr,
@@ -288,14 +226,7 @@ export function getIslamicDate(
 
 export function getGregorianDate(date: Date): GregorianDateInfo {
   const safeDate = normalizeUtcDate(date);
-  const formatter = new Intl.DateTimeFormat("en-US", {
-    timeZone: "UTC",
-    weekday: "long",
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-  const parts = formatter.formatToParts(safeDate);
+  const parts = GREGORIAN_FULL_FORMATTER.formatToParts(safeDate);
   const weekday = parts.find((p) => p.type === "weekday")?.value || "";
   const month = parts.find((p) => p.type === "month")?.value || "";
   const day = parts.find((p) => p.type === "day")?.value || "1";
@@ -305,8 +236,7 @@ export function getGregorianDate(date: Date): GregorianDateInfo {
   const monthNum = safeDate.getUTCMonth() + 1;
   const monthPad = String(monthNum).padStart(2, "0");
   const dayPad = String(dayNum).padStart(2, "0");
-  const isLeap =
-    (yearNum % 4 === 0 && yearNum % 100 !== 0) || yearNum % 400 === 0;
+  const isLeap = (yearNum % 4 === 0 && yearNum % 100 !== 0) || yearNum % 400 === 0;
 
   return {
     fullFormatted: `${weekday}, ${dayNum} ${month} ${yearNum}`,
@@ -380,21 +310,13 @@ export function getLocalizedDateEntry(
 ): LocalizedDateEntry {
   const safeDate = normalizeUtcDate(date);
   const weekday = getWeekdayNameForJsDay(safeDate.getUTCDay(), language);
-  const effectiveNumeralStyle = resolveNumeralStyleForCalendar(
-    numeralStyle,
-    cal,
-  );
-  const fmt = (val: string | number) =>
-    formatDigitsWithStyle(val, effectiveNumeralStyle, language, cal);
+  const effectiveNumeralStyle = resolveNumeralStyleForCalendar(numeralStyle, cal);
+  const fmt = (val: string | number) => formatDigitsWithStyle(val, effectiveNumeralStyle, language, cal);
 
   if (cal === "persian") {
     const p = getPersianDate(safeDate, false);
     const dayNum = parseInt(p.day, 10) || 1;
-    const monthName = getMonthNameForCalendar(
-      "persian",
-      p.monthNumber,
-      language,
-    );
+    const monthName = getMonthNameForCalendar("persian", p.monthNumber, language);
     const dayStr = fmt(dayNum);
     const yearStr = fmt(p.yearNumber);
     const rawNum = `${p.yearNumber}/${String(p.monthNumber).padStart(2, "0")}/${String(dayNum).padStart(2, "0")}`;
@@ -418,10 +340,7 @@ export function getLocalizedDateEntry(
       shortWeekdayAndDate: `${weekday} ${numericFormatted}`,
       weekdayDayMonth: `${weekday} ${dayStr} ${monthName}`,
       numericFormatted,
-      dayOfYearFraction: Math.min(
-        1,
-        Math.max(0.02, p.dayOfYear / totalYearDays),
-      ),
+      dayOfYearFraction: Math.min(1, Math.max(0.02, p.dayOfYear / totalYearDays)),
       monthProgressFraction: Math.min(1, Math.max(0.03, dayNum / monthDays)),
     };
   }
@@ -429,11 +348,7 @@ export function getLocalizedDateEntry(
   if (cal === "islamic") {
     const i = getIslamicDate(safeDate, hijriOffset, false);
     const dayNum = parseInt(i.day, 10) || 1;
-    const monthName = getMonthNameForCalendar(
-      "islamic",
-      i.monthNumber,
-      language,
-    );
+    const monthName = getMonthNameForCalendar("islamic", i.monthNumber, language);
     const dayStr = fmt(dayNum);
     const yearStr = fmt(i.yearNumber);
     const rawNum = `${i.yearNumber}/${String(i.monthNumber).padStart(2, "0")}/${String(dayNum).padStart(2, "0")}`;
@@ -463,23 +378,14 @@ export function getLocalizedDateEntry(
 
   const g = getGregorianDate(safeDate);
   const dayNum = parseInt(g.day, 10) || 1;
-  const monthName = getMonthNameForCalendar(
-    "gregorian",
-    g.monthNumber,
-    language,
-  );
+  const monthName = getMonthNameForCalendar("gregorian", g.monthNumber, language);
   const dayStr = fmt(dayNum);
   const yearStr = fmt(g.yearNumber);
   const isoRaw = `${g.yearNumber}-${String(g.monthNumber).padStart(2, "0")}-${String(dayNum).padStart(2, "0")}`;
   const numericFormatted = fmt(isoRaw);
   const startOfYear = new Date(Date.UTC(g.yearNumber, 0, 1, 12, 0, 0));
-  const dayOfYear = Math.max(
-    1,
-    Math.round((safeDate.getTime() - startOfYear.getTime()) / 86400000) + 1,
-  );
-  const daysInMonth = new Date(
-    Date.UTC(g.yearNumber, g.monthNumber, 0),
-  ).getUTCDate();
+  const dayOfYear = Math.max(1, Math.round((safeDate.getTime() - startOfYear.getTime()) / 86400000) + 1);
+  const daysInMonth = new Date(Date.UTC(g.yearNumber, g.monthNumber, 0)).getUTCDate();
   return {
     calendar: "gregorian",
     label: getCalendarLabel("gregorian", language),
@@ -497,10 +403,7 @@ export function getLocalizedDateEntry(
     shortWeekdayAndDate: `${weekday} ${numericFormatted}`,
     weekdayDayMonth: `${weekday} ${dayStr} ${monthName}`,
     numericFormatted,
-    dayOfYearFraction: Math.min(
-      1,
-      Math.max(0.02, dayOfYear / (g.isLeapYear ? 366 : 365)),
-    ),
+    dayOfYearFraction: Math.min(1, Math.max(0.02, dayOfYear / (g.isLeapYear ? 366 : 365))),
     monthProgressFraction: Math.min(1, Math.max(0.03, dayNum / daysInMonth)),
   };
 }
@@ -527,12 +430,8 @@ function getIslamicMonthStartAndLength(
   iMonth: number,
   hijriOffset: number,
 ): { startDate: Date; totalDays: number } {
-  const safeYear = Number.isFinite(iYear)
-    ? Math.max(1300, Math.min(1600, Math.trunc(iYear)))
-    : 1448;
-  const safeMonth = Number.isFinite(iMonth)
-    ? Math.max(1, Math.min(12, Math.trunc(iMonth)))
-    : 1;
+  const safeYear = Number.isFinite(iYear) ? Math.max(1300, Math.min(1600, Math.trunc(iYear))) : 1448;
+  const safeMonth = Number.isFinite(iMonth) ? Math.max(1, Math.min(12, Math.trunc(iMonth))) : 1;
   const safeOffset = Number.isFinite(hijriOffset) ? Math.trunc(hijriOffset) : 0;
 
   const jdApprox =
@@ -547,16 +446,7 @@ function getIslamicMonthStartAndLength(
   if (Number.isNaN(probe.getTime())) {
     probe = getLocalTodayUtcNoon();
   }
-  probe = new Date(
-    Date.UTC(
-      probe.getUTCFullYear(),
-      probe.getUTCMonth(),
-      probe.getUTCDate(),
-      12,
-      0,
-      0,
-    ),
-  );
+  probe = new Date(Date.UTC(probe.getUTCFullYear(), probe.getUTCMonth(), probe.getUTCDate(), 12, 0, 0));
 
   const targetYm = safeYear * 12 + safeMonth;
   for (let iter = 0; iter < 45; iter++) {
@@ -588,22 +478,16 @@ export function getCalendarMonthBounds(
   month: number,
   hijriOffset: number,
 ): { startDate: Date; totalDays: number } {
-  const safeMonth = Number.isFinite(month)
-    ? Math.max(1, Math.min(12, Math.trunc(month)))
-    : 1;
+  const safeMonth = Number.isFinite(month) ? Math.max(1, Math.min(12, Math.trunc(month))) : 1;
   if (cal === "persian") {
-    const safeYear = Number.isFinite(year)
-      ? Math.max(1200, Math.min(1600, Math.trunc(year)))
-      : 1405;
+    const safeYear = Number.isFinite(year) ? Math.max(1200, Math.min(1600, Math.trunc(year))) : 1405;
     return {
       startDate: jalaliToGregorian(safeYear, safeMonth, 1).date,
       totalDays: getDaysInPersianMonth(safeYear, safeMonth),
     };
   }
   if (cal === "gregorian") {
-    const safeYear = Number.isFinite(year)
-      ? Math.max(1900, Math.min(2200, Math.trunc(year)))
-      : 2026;
+    const safeYear = Number.isFinite(year) ? Math.max(1900, Math.min(2200, Math.trunc(year))) : 2026;
     return {
       startDate: new Date(Date.UTC(safeYear, safeMonth - 1, 1, 12, 0, 0)),
       totalDays: new Date(Date.UTC(safeYear, safeMonth, 0)).getUTCDate(),
@@ -630,16 +514,9 @@ export function buildCopyFormatVariants(
   hijriOffset = 0,
   numeralStyle: NumeralStyle = "auto",
 ): CopyFormatVariant[] {
-  const entry = getLocalizedDateEntry(
-    calendar,
-    date,
-    language,
-    hijriOffset,
-    numeralStyle,
-  );
+  const entry = getLocalizedDateEntry(calendar, date, language, hijriOffset, numeralStyle);
   const effectiveStyle = resolveNumeralStyleForCalendar(numeralStyle, calendar);
-  const fmt = (raw: string) =>
-    formatDigitsWithStyle(raw, effectiveStyle, language, calendar);
+  const fmt = (raw: string) => formatDigitsWithStyle(raw, effectiveStyle, language, calendar);
   const yyyy = String(entry.year);
   const mm = String(entry.monthNumber).padStart(2, "0");
   const dd = String(entry.day).padStart(2, "0");

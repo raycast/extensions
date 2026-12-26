@@ -6,7 +6,6 @@ import {
   Icon,
   Keyboard,
   Color,
-  LocalStorage,
   environment,
   showToast,
   Toast,
@@ -16,13 +15,13 @@ import {
   launchCommand,
   LaunchType,
 } from "@raycast/api";
-import { useState, useMemo, useEffect } from "react";
+import { useCachedState } from "@raycast/utils";
+import { useState, useMemo } from "react";
 import {
   AppLanguage,
   AppTheme,
   CalendarSlot,
   CalendarSystem,
-  CardFont,
   CountryCode,
   NumeralStyle,
   ResolvedTheme,
@@ -53,22 +52,7 @@ import { holidayYearsForWindow, useHolidaySync } from "./utils/holiday-cache";
 type TodayViewMode = "list" | "cards";
 type TodayViewPref = "remember" | TodayViewMode;
 
-const TODAY_VIEW_STORAGE_KEY = "today-command-view-mode-v1";
-
-interface Preferences {
-  language?: AppLanguage;
-  numeralStyle?: NumeralStyle;
-  theme?: AppTheme;
-  cardFont?: CardFont;
-  primaryCalendar?: CalendarSystem;
-  secondaryCalendar?: CalendarSlot;
-  tertiaryCalendar?: CalendarSlot;
-  weekendDays?: WeekendPreset;
-  holidayCountry?: CountryCode;
-  enableOnlineHolidaySync?: boolean;
-  hijriOffset?: string;
-  defaultTodayView?: TodayViewPref;
-}
+const TODAY_VIEW_STORAGE_KEY = "today-command-view-mode-v2";
 
 function getActiveCalendars(
   primary: CalendarSystem,
@@ -89,18 +73,12 @@ function buildTagBadgeSvg(
   fontFamily: string,
 ): string {
   const isLight = resolvedTheme === "light" || resolvedTheme === "classic";
-  const lightPalette: Record<
-    CalendarSystem,
-    { bg: string; border: string; text: string }
-  > = {
+  const lightPalette: Record<CalendarSystem, { bg: string; border: string; text: string }> = {
     persian: { bg: "#ecfdf5", border: "#10b981", text: "#047857" },
     islamic: { bg: "#f5f3ff", border: "#8b5cf6", text: "#6d28d9" },
     gregorian: { bg: "#eff6ff", border: "#3b82f6", text: "#1d4ed8" },
   };
-  const darkPalette: Record<
-    CalendarSystem,
-    { bg: string; border: string; text: string }
-  > = {
+  const darkPalette: Record<CalendarSystem, { bg: string; border: string; text: string }> = {
     persian: { bg: "#0f2b22", border: "#10b981", text: "#6ee7b7" },
     islamic: { bg: "#1e1633", border: "#a855f7", text: "#d8b4fe" },
     gregorian: { bg: "#121e33", border: "#3b82f6", text: "#93c5fd" },
@@ -138,12 +116,7 @@ function buildTodayCardsSvg(
   const gap = 10;
   const cardsStartY = 4;
   const footerH = holidayLine ? 38 : 0;
-  const totalH =
-    cardsStartY +
-    entries.length * cardH +
-    Math.max(0, entries.length - 1) * gap +
-    footerH +
-    8;
+  const totalH = cardsStartY + entries.length * cardH + Math.max(0, entries.length - 1) * gap + footerH + 8;
 
   const palettes: Record<
     CalendarSystem,
@@ -264,38 +237,33 @@ function buildTodayCardsSvg(
 }
 
 export default function Command() {
-  const prefs = getPreferenceValues<Preferences>();
+  const prefs = getPreferenceValues<Preferences.CurrentDate>();
   const language: AppLanguage = sanitizeLanguage(prefs.language);
   const numeralStyle: NumeralStyle = sanitizeNumeralStyle(prefs.numeralStyle);
   const themePref: AppTheme = sanitizeTheme(prefs.theme);
-  const resolvedTheme = resolveEffectiveTheme(
-    themePref,
-    environment.appearance,
-  );
+  const resolvedTheme = resolveEffectiveTheme(themePref, environment.appearance);
   const fontFamily = resolveCardFontFamily(sanitizeCardFont(prefs.cardFont));
-  const primaryCalendar: CalendarSystem = sanitizeCalendarSystem(
-    prefs.primaryCalendar,
-  );
-  const secondaryCalendar: CalendarSlot = sanitizeCalendarSlot(
-    prefs.secondaryCalendar,
-    "gregorian",
-  );
-  const tertiaryCalendar: CalendarSlot = sanitizeCalendarSlot(
-    prefs.tertiaryCalendar,
-    "islamic",
-  );
+  const primaryCalendar: CalendarSystem = sanitizeCalendarSystem(prefs.primaryCalendar);
+  const secondaryCalendar: CalendarSlot = sanitizeCalendarSlot(prefs.secondaryCalendar, "gregorian");
+  const tertiaryCalendar: CalendarSlot = sanitizeCalendarSlot(prefs.tertiaryCalendar, "islamic");
   const weekendDays: WeekendPreset = sanitizeWeekendPreset(prefs.weekendDays);
   const holidayCountry: CountryCode = sanitizeCountryCode(prefs.holidayCountry);
   const hijriOffset = sanitizeHijriOffset(prefs.hijriOffset);
   const defaultViewPref: TodayViewPref =
-    prefs.defaultTodayView === "list" || prefs.defaultTodayView === "cards"
-      ? prefs.defaultTodayView
-      : "remember";
+    prefs.defaultTodayView === "list" || prefs.defaultTodayView === "cards" ? prefs.defaultTodayView : "remember";
 
-  const copy = getUiStrings(language);
-  const [view, setView] = useState<TodayViewMode>(
+  const copy = getUiStrings();
+  const [storedView, setStoredView] = useCachedState<TodayViewMode>(
+    TODAY_VIEW_STORAGE_KEY,
     defaultViewPref === "cards" ? "cards" : "list",
   );
+  const [overrideView, setOverrideView] = useState<TodayViewMode | null>(null);
+  const view: TodayViewMode =
+    defaultViewPref !== "remember"
+      ? (overrideView ?? defaultViewPref)
+      : storedView === "cards" || storedView === "list"
+        ? storedView
+        : "list";
   const [now] = useState(() => getLocalTodayUtcNoon());
   const { holidays: extraHolidays } = useHolidaySync(
     holidayCountry,
@@ -303,32 +271,16 @@ export default function Command() {
     holidayYearsForWindow(now),
   );
 
-  useEffect(() => {
-    if (defaultViewPref !== "remember") {
-      setView(defaultViewPref);
-      return;
-    }
-    let mounted = true;
-    LocalStorage.getItem<string>(TODAY_VIEW_STORAGE_KEY).then((saved) => {
-      if (mounted && (saved === "list" || saved === "cards")) {
-        setView(saved);
-      }
-    });
-    return () => {
-      mounted = false;
-    };
-  }, [defaultViewPref]);
-
   const changeView = (next: TodayViewMode) => {
-    setView(next);
     if (defaultViewPref === "remember") {
-      LocalStorage.setItem(TODAY_VIEW_STORAGE_KEY, next).catch(() => {});
+      setStoredView(next);
+    } else {
+      setOverrideView(next);
     }
   };
 
   const activeCalendars = useMemo(
-    () =>
-      getActiveCalendars(primaryCalendar, secondaryCalendar, tertiaryCalendar),
+    () => getActiveCalendars(primaryCalendar, secondaryCalendar, tertiaryCalendar),
     [primaryCalendar, secondaryCalendar, tertiaryCalendar],
   );
 
@@ -347,18 +299,40 @@ export default function Command() {
   );
 
   const todayHolidays = useMemo(
-    () =>
-      getHolidaysForMultiDate(now, holidayCountry, hijriOffset, extraHolidays),
+    () => getHolidaysForMultiDate(now, holidayCountry, hijriOffset, extraHolidays),
     [now, holidayCountry, hijriOffset, extraHolidays],
   );
-  const isOff =
-    todayHolidays.some((h) => h.isHoliday) ||
-    isWeekendJsDay(now.getUTCDay(), weekendDays);
+  const isOff = todayHolidays.some((h) => h.isHoliday) || isWeekendJsDay(now.getUTCDay(), weekendDays);
   const holidayLine = todayHolidays.map((h) => h.title).join(" · ");
-  const palette = getSeasonalPalette(
-    primaryCalendar,
-    entries[0].monthNumber,
-    now,
+  const palette = getSeasonalPalette(primaryCalendar, entries[0].monthNumber, now);
+
+  const todayCardsUri = useMemo(
+    () =>
+      view === "cards"
+        ? buildTodayCardsSvg(
+            entries,
+            resolvedTheme,
+            language,
+            palette.cardBg,
+            palette.cardBorder,
+            palette.accentHex,
+            holidayLine,
+            isOff,
+            fontFamily,
+          )
+        : "",
+    [
+      view,
+      entries,
+      resolvedTheme,
+      language,
+      palette.cardBg,
+      palette.cardBorder,
+      palette.accentHex,
+      holidayLine,
+      isOff,
+      fontFamily,
+    ],
   );
 
   const combinedCopy = entries.map((e) => e.numericFormatted).join(" | ");
@@ -391,61 +365,42 @@ export default function Command() {
           macOS: { modifiers: ["cmd"], key: "m" },
           Windows: { modifiers: ["ctrl"], key: "m" },
         }}
-        onAction={() =>
-          launchCommand({
-            name: "calendar-view",
-            type: LaunchType.UserInitiated,
-          })
-        }
+        onAction={async () => {
+          try {
+            await launchCommand({
+              name: "calendar-view",
+              type: LaunchType.UserInitiated,
+            });
+          } catch {
+            await showToast({
+              style: Toast.Style.Failure,
+              title: "Could Not Open View Calendar",
+              message: "Make sure the View Calendar command is enabled in Raycast Settings.",
+            });
+          }
+        }}
       />
-      <Action
-        title={copy.extensionPrefs}
-        icon={Icon.Gear}
-        onAction={openExtensionPreferences}
-      />
+      <Action title={copy.extensionPrefs} icon={Icon.Gear} onAction={openExtensionPreferences} />
     </ActionPanel.Section>
   );
 
-  const renderCopyFormatsSubmenu = (
-    cal: CalendarSystem,
-    style: NumeralStyle,
-  ) => (
-    <ActionPanel.Submenu
-      title={copy.copyFormats}
-      icon={Icon.CopyClipboard}
-      shortcut={Keyboard.Shortcut.Common.Copy}
-    >
-      {buildCopyFormatVariants(cal, now, language, hijriOffset, style).map(
-        (variant) => (
-          <Action
-            key={variant.id}
-            title={`${variant.label} (${variant.value})`}
-            icon={Icon.Clipboard}
-            onAction={() => handleCopy(variant.value, variant.value)}
-          />
-        ),
-      )}
+  const renderCopyFormatsSubmenu = (cal: CalendarSystem, style: NumeralStyle) => (
+    <ActionPanel.Submenu title={copy.copyFormats} icon={Icon.CopyClipboard} shortcut={Keyboard.Shortcut.Common.Copy}>
+      {buildCopyFormatVariants(cal, now, language, hijriOffset, style).map((variant) => (
+        <Action
+          key={variant.id}
+          title={`${variant.label} (${variant.value})`}
+          icon={Icon.Clipboard}
+          onAction={() => handleCopy(variant.value, variant.value)}
+        />
+      ))}
     </ActionPanel.Submenu>
   );
 
   if (view === "cards") {
-    const uri = buildTodayCardsSvg(
-      entries,
-      resolvedTheme,
-      language,
-      palette.cardBg,
-      palette.cardBorder,
-      palette.accentHex,
-      holidayLine,
-      isOff,
-      fontFamily,
-    );
     return (
       <Detail
-        markdown={`![Today](${uri})`}
-        navigationTitle={
-          holidayLine ? `${copy.todayTitle} — ${holidayLine}` : copy.todayTitle
-        }
+        markdown={`![Today](${todayCardsUri})`}
         actions={
           <ActionPanel>
             <ActionPanel.Section title={copy.copy}>
@@ -454,15 +409,16 @@ export default function Command() {
                   key={entry.calendar}
                   title={`${copy.copyNumeric} ${entry.label} (${entry.numericFormatted})`}
                   icon={Icon.Clipboard}
-                  onAction={() =>
-                    handleCopy(entry.numericFormatted, entry.numericFormatted)
-                  }
+                  onAction={() => handleCopy(entry.numericFormatted, entry.numericFormatted)}
                 />
               ))}
               <Action
                 title={copy.copyAll}
                 icon={Icon.Document}
-                shortcut={Keyboard.Shortcut.Common.Copy}
+                shortcut={{
+                  macOS: { modifiers: ["cmd", "shift"], key: "a" },
+                  Windows: { modifiers: ["ctrl", "shift"], key: "a" },
+                }}
                 onAction={() => handleCopy(combinedCopy, combinedCopy)}
               />
               {renderCopyFormatsSubmenu(primaryCalendar, numeralStyle)}
@@ -481,12 +437,7 @@ export default function Command() {
   };
 
   return (
-    <List
-      navigationTitle={
-        holidayLine ? `${copy.todayTitle} — ${holidayLine}` : copy.todayTitle
-      }
-      searchBarPlaceholder={copy.todaySearchPlaceholder}
-    >
+    <List searchBarPlaceholder={copy.todaySearchPlaceholder}>
       {entries.map((entry) => (
         <List.Item
           key={entry.calendar}
@@ -494,21 +445,9 @@ export default function Command() {
           title={entry.fullFormatted}
           subtitle={holidayLine || entry.label}
           icon={{
-            source: buildTagBadgeSvg(
-              entry.dayFormatted,
-              entry.calendar,
-              resolvedTheme,
-              isOff,
-              fontFamily,
-            ),
+            source: buildTagBadgeSvg(entry.dayFormatted, entry.calendar, resolvedTheme, isOff, fontFamily),
           }}
-          keywords={[
-            entry.label,
-            entry.monthName,
-            entry.numericFormatted,
-            entry.weekday,
-            holidayLine,
-          ]}
+          keywords={[entry.label, entry.monthName, entry.numericFormatted, entry.weekday, holidayLine]}
           accessories={[
             {
               tag: {
@@ -523,9 +462,7 @@ export default function Command() {
                 <Action
                   title={`${copy.copyNumeric} (${entry.numericFormatted})`}
                   icon={Icon.Clipboard}
-                  onAction={() =>
-                    handleCopy(entry.numericFormatted, entry.numericFormatted)
-                  }
+                  onAction={() => handleCopy(entry.numericFormatted, entry.numericFormatted)}
                 />
                 <Action
                   title={`${copy.copyFull} (${entry.fullFormatted})`}
@@ -534,9 +471,7 @@ export default function Command() {
                     macOS: { modifiers: ["cmd", "shift"], key: "f" },
                     Windows: { modifiers: ["ctrl", "shift"], key: "f" },
                   }}
-                  onAction={() =>
-                    handleCopy(entry.fullFormatted, entry.fullFormatted)
-                  }
+                  onAction={() => handleCopy(entry.fullFormatted, entry.fullFormatted)}
                 />
                 <Action.Paste
                   title={`${copy.quickPaste} (${entry.numericFormatted})`}
@@ -548,10 +483,7 @@ export default function Command() {
                 />
                 {renderCopyFormatsSubmenu(
                   entry.calendar,
-                  numeralStyle === "calendar" ||
-                    entry.calendar === primaryCalendar
-                    ? numeralStyle
-                    : "auto",
+                  numeralStyle === "calendar" || entry.calendar === primaryCalendar ? numeralStyle : "auto",
                 )}
               </ActionPanel.Section>
               {sharedActions}
@@ -566,13 +498,7 @@ export default function Command() {
           title={copy.copyAll}
           subtitle={combinedCopy}
           icon={{
-            source: buildTagBadgeSvg(
-              `${entries.length}×`,
-              primaryCalendar,
-              resolvedTheme,
-              false,
-              fontFamily,
-            ),
+            source: buildTagBadgeSvg(`${entries.length}×`, primaryCalendar, resolvedTheme, false, fontFamily),
           }}
           accessories={[{ tag: { value: combinedCopy, color: Color.Orange } }]}
           actions={

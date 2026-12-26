@@ -22,9 +22,7 @@ interface NagerHoliday {
 const CACHE_MAX_AGE = 7 * 86400000;
 
 export function supportsHolidaySync(country: CountryCode): boolean {
-  return SUPPORTED_COUNTRIES.some(
-    (entry) => entry.code === country && entry.supportsNager,
-  );
+  return SUPPORTED_COUNTRIES.some((entry) => entry.code === country && entry.supportsNager);
 }
 
 function yearCacheKey(country: CountryCode, year: number): string {
@@ -32,12 +30,8 @@ function yearCacheKey(country: CountryCode, year: number): string {
 }
 
 export function holidayYearsForWindow(start: Date, end = start): number[] {
-  const safeStart =
-    start instanceof Date && !Number.isNaN(start.getTime())
-      ? start
-      : new Date();
-  const safeEnd =
-    end instanceof Date && !Number.isNaN(end.getTime()) ? end : safeStart;
+  const safeStart = start instanceof Date && !Number.isNaN(start.getTime()) ? start : new Date();
+  const safeEnd = end instanceof Date && !Number.isNaN(end.getTime()) ? end : safeStart;
   const first = safeStart.getUTCFullYear();
   const last = Math.max(first, safeEnd.getUTCFullYear());
   return Array.from({ length: last - first + 1 }, (_, index) => first + index);
@@ -48,14 +42,9 @@ export function rollingHolidayYears(): number[] {
   return Array.from({ length: 7 }, (_, index) => currentYear - 2 + index);
 }
 
-async function readYear(
-  country: CountryCode,
-  year: number,
-): Promise<CachedYear | undefined> {
+async function readYear(country: CountryCode, year: number): Promise<CachedYear | undefined> {
   try {
-    const stored = await LocalStorage.getItem<string>(
-      yearCacheKey(country, year),
-    );
+    const stored = await LocalStorage.getItem<string>(yearCacheKey(country, year));
     if (stored) {
       const cached = JSON.parse(stored) as CachedYear;
       if (
@@ -68,9 +57,7 @@ async function readYear(
         return cached;
     }
     // Retain data written by the previous v3 implementation if the connection fails.
-    const legacy = await LocalStorage.getItem<string>(
-      `nager-holidays-${country}-${year}`,
-    );
+    const legacy = await LocalStorage.getItem<string>(`nager-holidays-${country}-${year}`);
     if (legacy) {
       const parsed = JSON.parse(legacy) as unknown;
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
@@ -83,10 +70,7 @@ async function readYear(
   return undefined;
 }
 
-async function fetchYear(
-  country: Exclude<CountryCode, "NONE">,
-  year: number,
-): Promise<HolidayMap> {
+async function fetchYear(country: Exclude<CountryCode, "NONE">, year: number): Promise<HolidayMap> {
   const urls = [
     `https://date.nager.at/api/v3/PublicHolidays/${year}/${country}`,
     `https://nagerholidays.com/api/v4/Holidays/${country}/${year}`,
@@ -105,13 +89,11 @@ async function fetchYear(
       // Try the current API endpoint if the legacy endpoint is unavailable.
     }
   }
-  if (!items)
-    throw new Error(`Holiday download unavailable: ${country} ${year}`);
+  if (!items) throw new Error(`Holiday download unavailable: ${country} ${year}`);
 
   const holidays: HolidayMap = {};
   for (const item of items) {
-    if (typeof item.date !== "string" || !item.date.startsWith(`${year}-`))
-      continue;
+    if (typeof item.date !== "string" || !item.date.startsWith(`${year}-`)) continue;
     if (item.global === false || item.nationalHoliday === false) continue;
     const types = item.holidayTypes ?? item.types;
     if (types && !types.includes("Public")) continue;
@@ -135,8 +117,7 @@ export async function syncHolidayYears(
   holidays: HolidayMap;
   failedYears: number[];
 }> {
-  if (country === "NONE" || !supportsHolidaySync(country))
-    return { holidays: {}, failedYears: [] };
+  if (country === "NONE" || !supportsHolidaySync(country)) return { holidays: {}, failedYears: [] };
   const results = await Promise.all(
     [...new Set(years)].map(async (year) => {
       const cached = await readYear(country, year);
@@ -146,10 +127,7 @@ export async function syncHolidayYears(
       try {
         const holidays = await fetchYear(country, year);
         try {
-          await LocalStorage.setItem(
-            yearCacheKey(country, year),
-            JSON.stringify({ updatedAt: Date.now(), holidays }),
-          );
+          await LocalStorage.setItem(yearCacheKey(country, year), JSON.stringify({ updatedAt: Date.now(), holidays }));
         } catch {
           // Storage quota/errors should not discard already-fetched holiday data.
         }
@@ -161,18 +139,11 @@ export async function syncHolidayYears(
   );
   return {
     holidays: Object.assign({}, ...results.map((result) => result.holidays)),
-    failedYears: results
-      .filter((result) => result.failed)
-      .map((result) => result.year),
+    failedYears: results.filter((result) => result.failed).map((result) => result.year),
   };
 }
 
-export function useHolidaySync(
-  country: CountryCode,
-  enabled: boolean,
-  years: number[],
-  waitForRefresh = false,
-) {
+export function useHolidaySync(country: CountryCode, enabled: boolean, years: number[], waitForRefresh = false) {
   const yearsKey = years.join(",");
   const requestKey = `${country}:${yearsKey}`;
   const supported = supportsHolidaySync(country);
@@ -192,21 +163,24 @@ export function useHolidaySync(
     if (requestedYears.length === 0) return;
     // Render stored holidays first, then refresh older data in the background.
     async function load() {
-      const cached = await Promise.all(
-        requestedYears.map((year) => readYear(country, year)),
-      );
-      if (active && (!enabled || !waitForRefresh || cached.every(Boolean))) {
+      const cached = await Promise.all(requestedYears.map((year) => readYear(country, year)));
+      const now = Date.now();
+      const allFresh = cached.every((entry) => entry !== undefined && now - entry.updatedAt < CACHE_MAX_AGE);
+      if (active && (!enabled || !waitForRefresh || allFresh)) {
+        const merged: HolidayMap = Object.assign({}, ...cached.map((entry) => entry?.holidays ?? {}));
         setResult({
           key: requestKey,
-          holidays: Object.assign(
-            {},
-            ...cached.map((entry) => entry?.holidays ?? {}),
-          ),
+          holidays: Object.keys(merged).length > 0 ? merged : EMPTY_HOLIDAYS,
         });
       }
       if (!enabled) return;
       const refreshed = await syncHolidayYears(country, requestedYears);
-      if (active) setResult({ key: requestKey, holidays: refreshed.holidays });
+      if (active) {
+        setResult({
+          key: requestKey,
+          holidays: Object.keys(refreshed.holidays).length > 0 ? refreshed.holidays : EMPTY_HOLIDAYS,
+        });
+      }
     }
     void load();
     return () => {
@@ -215,8 +189,7 @@ export function useHolidaySync(
   }, [country, requestKey, enabled, supported, yearsKey, waitForRefresh]);
 
   return {
-    holidays:
-      supported && result.key === requestKey ? result.holidays : EMPTY_HOLIDAYS,
+    holidays: supported && result.key === requestKey ? result.holidays : EMPTY_HOLIDAYS,
     isLoading: supported && result.key !== requestKey,
   };
 }

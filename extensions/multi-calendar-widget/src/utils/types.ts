@@ -1,6 +1,5 @@
 export type FirstDayOfWeek = "saturday" | "sunday" | "monday" | "friday";
-export type WeekendPreset =
-  "fri" | "thu-fri" | "fri-sat" | "sat-sun" | "sun" | "none";
+export type WeekendPreset = "fri" | "thu-fri" | "fri-sat" | "sat-sun" | "sun" | "none";
 export type CalendarSystem = "persian" | "islamic" | "gregorian";
 export type CalendarSlot = CalendarSystem | "none";
 export type AppLanguage = "en" | "fa" | "ar";
@@ -9,20 +8,10 @@ export type WidgetClickAction = "calendar" | "today" | "copy";
 export type NumeralStyle = "auto" | "calendar" | "latin" | "persian" | "arabic";
 export type AppTheme = "auto" | "classic" | "light" | "dark";
 export type CardFont =
-  | "vazir"
-  | "system"
-  | "yekan"
-  | "nazanin"
-  | "mitra"
-  | "nastaliq"
-  | "noto-arabic"
-  | "ibm-arabic"
-  | "tajawal"
-  | "arabic";
+  "vazir" | "system" | "yekan" | "nazanin" | "mitra" | "nastaliq" | "noto-arabic" | "ibm-arabic" | "tajawal" | "arabic";
 export type ResolvedTheme = "classic" | "light" | "dark";
 export type SeasonKey = "spring" | "summer" | "autumn" | "winter";
-export type CountryCode =
-  "IR" | "SA" | "EG" | "IQ" | "JO" | "AE" | "QA" | "KW" | "US" | "GB" | "NONE";
+export type CountryCode = "IR" | "SA" | "EG" | "IQ" | "JO" | "AE" | "QA" | "KW" | "US" | "GB" | "NONE";
 
 export interface HolidayEvent {
   title: string;
@@ -175,141 +164,60 @@ export interface MultiCalendarMonthData {
 }
 
 const VALID_LANGUAGES = new Set<AppLanguage>(["en", "fa", "ar"]);
-const VALID_CALENDARS = new Set<CalendarSystem>([
-  "persian",
-  "islamic",
-  "gregorian",
-]);
-const VALID_NUMERALS = new Set<NumeralStyle>([
-  "auto",
-  "calendar",
-  "latin",
-  "persian",
-  "arabic",
-]);
+const VALID_CALENDARS = new Set<CalendarSystem>(["persian", "islamic", "gregorian"]);
+const VALID_NUMERALS = new Set<NumeralStyle>(["auto", "calendar", "latin", "persian", "arabic"]);
 const VALID_THEMES = new Set<AppTheme>(["auto", "classic", "light", "dark"]);
-const VALID_FIRST_DAYS = new Set<FirstDayOfWeek>([
-  "saturday",
-  "sunday",
-  "monday",
-  "friday",
-]);
-const VALID_WEEKENDS = new Set<WeekendPreset>([
-  "fri",
-  "thu-fri",
-  "fri-sat",
-  "sat-sun",
-  "sun",
-  "none",
-]);
-const VALID_COUNTRIES = new Set<CountryCode>([
-  "IR",
-  "SA",
-  "EG",
-  "IQ",
-  "JO",
-  "AE",
-  "QA",
-  "KW",
-  "US",
-  "GB",
-  "NONE",
-]);
+const VALID_FIRST_DAYS = new Set<FirstDayOfWeek>(["saturday", "sunday", "monday", "friday"]);
+const VALID_WEEKENDS = new Set<WeekendPreset>(["fri", "thu-fri", "fri-sat", "sat-sun", "sun", "none"]);
+const VALID_COUNTRIES = new Set<CountryCode>(["IR", "SA", "EG", "IQ", "JO", "AE", "QA", "KW", "US", "GB", "NONE"]);
 
 export function sanitizeLanguage(value: unknown): AppLanguage {
-  return typeof value === "string" && VALID_LANGUAGES.has(value as AppLanguage)
-    ? (value as AppLanguage)
-    : "en";
+  return typeof value === "string" && VALID_LANGUAGES.has(value as AppLanguage) ? (value as AppLanguage) : "en";
 }
 
-export function sanitizeCalendarSystem(
-  value: unknown,
-  fallback: CalendarSystem = "persian",
-): CalendarSystem {
-  return typeof value === "string" &&
-    VALID_CALENDARS.has(value as CalendarSystem)
+export function sanitizeCalendarSystem(value: unknown, fallback: CalendarSystem = "persian"): CalendarSystem {
+  return typeof value === "string" && VALID_CALENDARS.has(value as CalendarSystem)
     ? (value as CalendarSystem)
     : fallback;
 }
 
-export function sanitizeCalendarSlot(
-  value: unknown,
-  fallback: CalendarSlot = "none",
-): CalendarSlot {
+export function sanitizeCalendarSlot(value: unknown, fallback: CalendarSlot = "none"): CalendarSlot {
   if (value === "none") return "none";
-  return typeof value === "string" &&
-    VALID_CALENDARS.has(value as CalendarSystem)
-    ? (value as CalendarSlot)
-    : fallback;
+  return typeof value === "string" && VALID_CALENDARS.has(value as CalendarSystem) ? (value as CalendarSlot) : fallback;
 }
 
-export function sanitizeNumeralStyle(
-  value: unknown,
-  fallback: NumeralStyle = "auto",
-): NumeralStyle {
-  return typeof value === "string" && VALID_NUMERALS.has(value as NumeralStyle)
-    ? (value as NumeralStyle)
-    : fallback;
+export function sanitizeNumeralStyle(value: unknown, fallback: NumeralStyle = "auto"): NumeralStyle {
+  return typeof value === "string" && VALID_NUMERALS.has(value as NumeralStyle) ? (value as NumeralStyle) : fallback;
 }
 
-export function sanitizeTheme(
-  value: unknown,
-  fallback: AppTheme = "auto",
-): AppTheme {
-  return typeof value === "string" && VALID_THEMES.has(value as AppTheme)
-    ? (value as AppTheme)
-    : fallback;
+export function sanitizeTheme(value: unknown, fallback: AppTheme = "auto"): AppTheme {
+  return typeof value === "string" && VALID_THEMES.has(value as AppTheme) ? (value as AppTheme) : fallback;
 }
 
-export function sanitizeFirstDayOfWeek(
-  value: unknown,
-  fallback: FirstDayOfWeek = "saturday",
-): FirstDayOfWeek {
-  return typeof value === "string" &&
-    VALID_FIRST_DAYS.has(value as FirstDayOfWeek)
+export function sanitizeFirstDayOfWeek(value: unknown, fallback: FirstDayOfWeek = "saturday"): FirstDayOfWeek {
+  return typeof value === "string" && VALID_FIRST_DAYS.has(value as FirstDayOfWeek)
     ? (value as FirstDayOfWeek)
     : fallback;
 }
 
-export function sanitizeWeekendPreset(
-  value: unknown,
-  fallback: WeekendPreset = "fri",
-): WeekendPreset {
-  return typeof value === "string" && VALID_WEEKENDS.has(value as WeekendPreset)
-    ? (value as WeekendPreset)
-    : fallback;
+export function sanitizeWeekendPreset(value: unknown, fallback: WeekendPreset = "fri"): WeekendPreset {
+  return typeof value === "string" && VALID_WEEKENDS.has(value as WeekendPreset) ? (value as WeekendPreset) : fallback;
 }
 
-export function sanitizeCountryCode(
-  value: unknown,
-  fallback: CountryCode = "IR",
-): CountryCode {
-  return typeof value === "string" && VALID_COUNTRIES.has(value as CountryCode)
-    ? (value as CountryCode)
-    : fallback;
+export function sanitizeCountryCode(value: unknown, fallback: CountryCode = "IR"): CountryCode {
+  return typeof value === "string" && VALID_COUNTRIES.has(value as CountryCode) ? (value as CountryCode) : fallback;
 }
 
 export function sanitizeHijriOffset(value: unknown): number {
-  const parsed =
-    typeof value === "number"
-      ? Math.trunc(value)
-      : typeof value === "string"
-        ? parseInt(value, 10)
-        : 0;
+  const parsed = typeof value === "number" ? Math.trunc(value) : typeof value === "string" ? parseInt(value, 10) : 0;
   if (!Number.isFinite(parsed)) return 0;
   return Math.max(-2, Math.min(2, parsed));
 }
 
 const VALID_WIDGET_SIZES = new Set<WidgetSize>(["compact", "medium", "wide"]);
 
-export function sanitizeWidgetSize(
-  value: unknown,
-  fallback: WidgetSize = "medium",
-): WidgetSize {
-  return typeof value === "string" &&
-    VALID_WIDGET_SIZES.has(value as WidgetSize)
-    ? (value as WidgetSize)
-    : fallback;
+export function sanitizeWidgetSize(value: unknown, fallback: WidgetSize = "medium"): WidgetSize {
+  return typeof value === "string" && VALID_WIDGET_SIZES.has(value as WidgetSize) ? (value as WidgetSize) : fallback;
 }
 
 const VALID_CARD_FONTS = new Set<CardFont>([
@@ -325,27 +233,14 @@ const VALID_CARD_FONTS = new Set<CardFont>([
   "arabic",
 ]);
 
-export function sanitizeCardFont(
-  value: unknown,
-  fallback: CardFont = "vazir",
-): CardFont {
-  return typeof value === "string" && VALID_CARD_FONTS.has(value as CardFont)
-    ? (value as CardFont)
-    : fallback;
+export function sanitizeCardFont(value: unknown, fallback: CardFont = "vazir"): CardFont {
+  return typeof value === "string" && VALID_CARD_FONTS.has(value as CardFont) ? (value as CardFont) : fallback;
 }
 
-const VALID_WIDGET_CLICK_ACTIONS = new Set<WidgetClickAction>([
-  "calendar",
-  "today",
-  "copy",
-]);
+const VALID_WIDGET_CLICK_ACTIONS = new Set<WidgetClickAction>(["calendar", "today", "copy"]);
 
-export function sanitizeWidgetClickAction(
-  value: unknown,
-  fallback: WidgetClickAction = "calendar",
-): WidgetClickAction {
-  return typeof value === "string" &&
-    VALID_WIDGET_CLICK_ACTIONS.has(value as WidgetClickAction)
+export function sanitizeWidgetClickAction(value: unknown, fallback: WidgetClickAction = "calendar"): WidgetClickAction {
+  return typeof value === "string" && VALID_WIDGET_CLICK_ACTIONS.has(value as WidgetClickAction)
     ? (value as WidgetClickAction)
     : fallback;
 }

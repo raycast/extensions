@@ -1,9 +1,4 @@
-import type {
-  AppLanguage,
-  CalendarSystem,
-  NumeralStyle,
-  PrioritizedSegment,
-} from "./types";
+import type { AppLanguage, CalendarSystem, NumeralStyle, PrioritizedSegment } from "./types";
 
 export const PERSIAN_MONTHS = [
   "فروردین",
@@ -213,10 +208,7 @@ export function truncateLogical(text: string, maxChars: number): string {
   const limit = maxChars - 1;
   const candidate = clean.slice(0, limit);
   const lastSpace = candidate.lastIndexOf(" ");
-  const cut =
-    lastSpace >= Math.floor(limit * 0.45)
-      ? candidate.slice(0, lastSpace)
-      : candidate;
+  const cut = lastSpace >= Math.floor(limit * 0.45) ? candidate.slice(0, lastSpace) : candidate;
   const trimmed = cut.replace(/[\s·•،,\-–—/|:]+$/g, "");
   return `${trimmed || clean.slice(0, limit)}…`;
 }
@@ -229,11 +221,7 @@ export function truncateLogical(text: string, maxChars: number): string {
  * Stops at the first optional segment that does not fit so lower-priority info
  * never displaces a dropped occasion.
  */
-export function fitPrioritizedSegments(
-  segments: PrioritizedSegment[],
-  maxChars: number,
-  separator = " · ",
-): string {
+export function fitPrioritizedSegments(segments: PrioritizedSegment[], maxChars: number, separator = " · "): string {
   if (maxChars <= 0) return "";
   const cleaned = segments
     .map((segment) => ({
@@ -281,109 +269,9 @@ export function fitPrioritizedSegments(
   return kept.join(separator);
 }
 
-export function getUiStrings(language: AppLanguage) {
-  if (language === "fa") {
-    return {
-      today: "امروز",
-      todayTitle: "تاریخ امروز",
-      todaySearchPlaceholder: "برای کپی تاریخ عددی Enter بزنید...",
-      openCalendar: "باز کردن تقویم ماهانه",
-      openToday: "نمایش تاریخ امروز",
-      copy: "کپی",
-      copyFormats: "فرمت‌های کپی",
-      copyAll: "کپی همه تقویم‌ها",
-      copyNumeric: "کپی عددی",
-      copyFull: "کپی کامل",
-      copyMultiLine: "کپی چندخطی",
-      quickPaste: "جایگذاری سریع",
-      copied: "کپی شد!",
-      configureWidget: "تنظیم چهره ویجت (۶ حالت)",
-      extensionPrefs: "تنظیمات اکستنشن",
-      viewAndPrefs: "نما و تنظیمات",
-      viewAndPanel: "نما و پنل",
-      switchToCards: "نمایش کارتی",
-      switchToList: "نمایش لیستی",
-      yearProgress: "پیشرفت سال",
-      navigation: "جابجایی",
-      goToToday: "برو به امروز",
-      nextMonth: "ماه بعد",
-      prevMonth: "ماه قبل",
-      viewMonthly: "کارت ماهانه",
-      viewQuarter: "فصل (۳ ماهه)",
-      viewGrid: "جدول ۷ ستونه",
-      viewSplit: "لیست با پنل جانبی",
-      viewList: "فهرست روزها",
-      showInfoPanel: "نمایش پنل مناسبت‌ها",
-      hideInfoPanel: "بستن پنل مناسبت‌ها",
-      settings: "تنظیمات",
-      syncOnlineHolidays: "همگام‌سازی آنلاین تعطیلات",
-      offlineHolidaysActive: "تعطیلات آفلاین فعال است",
-      syncSuccess: "تعطیلات آنلاین ذخیره شد",
-      syncFailed: "خطا در دریافت تعطیلات آنلاین",
-      primaryCal: "تقویم اصلی",
-      secondaryCal: "تقویم دوم",
-      tertiaryCal: "تقویم سوم",
-      daysLabel: "تعداد روز",
-      holidaysLabel: "تعطیلات و مناسبت‌ها",
-      seasonLabel: "فصل",
-      statusLabel: "وضعیت",
-      officialHoliday: "تعطیل رسمی",
-      observance: "مناسبت",
-      weekend: "پایان هفته",
-      noHolidays: "مناسبت یا تعطیلی ثبت نشده است.",
-    };
-  }
-  if (language === "ar") {
-    return {
-      today: "اليوم",
-      todayTitle: "تاريخ اليوم",
-      todaySearchPlaceholder: "اضغط Enter لنسخ التاريخ الرقمي...",
-      openCalendar: "فتح التقويم الشهري",
-      openToday: "عرض تاريخ اليوم",
-      copy: "نسخ",
-      copyFormats: "تنسيقات النسخ",
-      copyAll: "نسخ جميع التواريخ",
-      copyNumeric: "نسخ رقمي",
-      copyFull: "نسخ كامل",
-      copyMultiLine: "نسخ متعدد الأسطر",
-      quickPaste: "لصق سريع",
-      copied: "تم النسخ!",
-      configureWidget: "تخصيص الأداة (6 أنماط)",
-      extensionPrefs: "تفضيلات الإضافة",
-      viewAndPrefs: "العرض والتفضيلات",
-      viewAndPanel: "العرض واللوحة",
-      switchToCards: "عرض البطاقات",
-      switchToList: "عرض القائمة",
-      yearProgress: "تقدم السنة",
-      navigation: "التنقل",
-      goToToday: "الانتقال إلى اليوم",
-      nextMonth: "الشهر التالي",
-      prevMonth: "الشهر السابق",
-      viewMonthly: "بطاقة شهرية",
-      viewQuarter: "ربع سنوي (3 أشهر)",
-      viewGrid: "شبكة 7 أعمدة",
-      viewSplit: "قائمة مع لوحة جانبية",
-      viewList: "قائمة الأيام",
-      showInfoPanel: "إظهار لوحة المناسبات",
-      hideInfoPanel: "إخفاء لوحة المناسبات",
-      settings: "الإعدادات",
-      syncOnlineHolidays: "مزامنة العطلات عبر الإنترنت",
-      offlineHolidaysActive: "العطلات المحلية نشطة",
-      syncSuccess: "تم تحديث العطلات",
-      syncFailed: "تعذرت المزامنة",
-      primaryCal: "التقويم الأساسي",
-      secondaryCal: "التقويم الثانوي",
-      tertiaryCal: "التقويم الثالث",
-      daysLabel: "عدد الأيام",
-      holidaysLabel: "العطلات والمناسبات",
-      seasonLabel: "الموسم",
-      statusLabel: "الحالة",
-      officialHoliday: "عطلة رسمية",
-      observance: "مناسبة",
-      weekend: "نهاية الأسبوع",
-      noHolidays: "لا توجد عطلات مسجلة.",
-    };
-  }
+// Raycast Store requires UI chrome (menus, actions, placeholders, toasts) to stay in US English.
+// Calendar content (month names, weekdays, numerals, occasions, and RTL layout) still adapts to `language`.
+export function getUiStrings() {
   return {
     today: "Today",
     todayTitle: "Show Today's Date",
@@ -435,10 +323,7 @@ export function getUiStrings(language: AppLanguage) {
   };
 }
 
-export function getCalendarLabel(
-  cal: CalendarSystem,
-  language: AppLanguage,
-): string {
+export function getCalendarLabel(cal: CalendarSystem, language: AppLanguage): string {
   const map: Record<CalendarSystem, Record<AppLanguage, string>> = {
     persian: {
       fa: "هجری شمسی",
@@ -455,11 +340,7 @@ export function getCalendarLabel(
   return map[cal][language];
 }
 
-export function getMonthNameForCalendar(
-  cal: CalendarSystem,
-  monthNum: number,
-  language: AppLanguage,
-): string {
+export function getMonthNameForCalendar(cal: CalendarSystem, monthNum: number, language: AppLanguage): string {
   const idx = Math.max(0, Math.min(11, monthNum - 1));
   if (cal === "persian") {
     return language === "en"
@@ -482,26 +363,11 @@ export function getMonthNameForCalendar(
       : GREGORIAN_MONTHS_EN[idx];
 }
 
-export function getWeekdayNameForJsDay(
-  jsDay: number,
-  language: AppLanguage,
-): string {
+export function getWeekdayNameForJsDay(jsDay: number, language: AppLanguage): string {
   if (language === "en") {
-    return (
-      [
-        "Sunday",
-        "Monday",
-        "Tuesday",
-        "Wednesday",
-        "Thursday",
-        "Friday",
-        "Saturday",
-      ][jsDay] || "Monday"
-    );
+    return ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][jsDay] || "Monday";
   }
-  return (
-    LOCALIZED_WEEKDAYS[language].find((w) => w.jsDay === jsDay)?.label || ""
-  );
+  return LOCALIZED_WEEKDAYS[language].find((w) => w.jsDay === jsDay)?.label || "";
 }
 
 export function toPersianDigits(input: string | number): string {
@@ -520,10 +386,7 @@ export function toEnglishDigits(input: string): string {
     .replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 1632));
 }
 
-export function formatDigitsForLanguage(
-  input: string | number,
-  language: AppLanguage,
-): string {
+export function formatDigitsForLanguage(input: string | number, language: AppLanguage): string {
   if (language === "fa") return toPersianDigits(input);
   if (language === "ar") return toArabicDigits(input);
   return String(input);

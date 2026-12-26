@@ -1,15 +1,6 @@
-import {
-  getCalendarMonthBounds,
-  getLocalTodayUtcNoon,
-  getLocalizedDateEntry,
-  isWeekendJsDay,
-} from "./calendars";
+import { getCalendarMonthBounds, getLocalTodayUtcNoon, getLocalizedDateEntry, isWeekendJsDay } from "./calendars";
 import { getHolidaysForMultiDate } from "./holidays";
-import {
-  formatDigitsWithStyle,
-  getMonthNameForCalendar,
-  LOCALIZED_WEEKDAYS,
-} from "./i18n";
+import { formatDigitsWithStyle, getMonthNameForCalendar, LOCALIZED_WEEKDAYS } from "./i18n";
 import { getSeasonKeyForDate, SEASONAL_PALETTES } from "./themes";
 import type {
   AppLanguage,
@@ -49,39 +40,29 @@ function buildMultiCell(
     dayDate,
     language,
     hijriOffset,
-    numeralStyle === "calendar" || primaryCalendar === "persian"
-      ? numeralStyle
-      : "auto",
+    numeralStyle === "calendar" || primaryCalendar === "persian" ? numeralStyle : "auto",
   );
   const i = getLocalizedDateEntry(
     "islamic",
     dayDate,
     language,
     hijriOffset,
-    numeralStyle === "calendar" || primaryCalendar === "islamic"
-      ? numeralStyle
-      : "auto",
+    numeralStyle === "calendar" || primaryCalendar === "islamic" ? numeralStyle : "auto",
   );
   const g = getLocalizedDateEntry(
     "gregorian",
     dayDate,
     language,
     hijriOffset,
-    numeralStyle === "calendar" || primaryCalendar === "gregorian"
-      ? numeralStyle
-      : "auto",
+    numeralStyle === "calendar" || primaryCalendar === "gregorian" ? numeralStyle : "auto",
   );
 
   const byCal = { persian: p, islamic: i, gregorian: g };
   const primaryEntry = byCal[primaryCalendar];
   const secondaryEntry =
-    secondaryCalendar !== "none" && secondaryCalendar !== primaryCalendar
-      ? byCal[secondaryCalendar]
-      : null;
+    secondaryCalendar !== "none" && secondaryCalendar !== primaryCalendar ? byCal[secondaryCalendar] : null;
   const tertiaryEntry =
-    tertiaryCalendar !== "none" &&
-    tertiaryCalendar !== primaryCalendar &&
-    tertiaryCalendar !== secondaryCalendar
+    tertiaryCalendar !== "none" && tertiaryCalendar !== primaryCalendar && tertiaryCalendar !== secondaryCalendar
       ? byCal[tertiaryCalendar]
       : null;
 
@@ -89,12 +70,7 @@ function buildMultiCell(
   const jsDay = dayDate.getUTCDay();
   const isFriday = jsDay === 5;
   const isWeekend = isWeekendJsDay(jsDay, weekendDays);
-  const holidays = getHolidaysForMultiDate(
-    dayDate,
-    holidayCountry,
-    hijriOffset,
-    extraGregorianMap,
-  );
+  const holidays = getHolidaysForMultiDate(dayDate, holidayCountry, hijriOffset, extraGregorianMap);
   const isHoliday = holidays.some((h) => h.isHoliday);
 
   return {
@@ -132,24 +108,10 @@ function formatCalendarSpan(
   hijriOffset: number,
   numeralStyle: NumeralStyle = "auto",
 ): string {
-  if (cal === "none" || cal === primaryCalendar || cal === excludeOther)
-    return "";
-  const spanNumeralStyle: NumeralStyle =
-    numeralStyle === "calendar" ? "calendar" : "auto";
-  const start = getLocalizedDateEntry(
-    cal,
-    startDate,
-    language,
-    hijriOffset,
-    spanNumeralStyle,
-  );
-  const end = getLocalizedDateEntry(
-    cal,
-    endDate,
-    language,
-    hijriOffset,
-    spanNumeralStyle,
-  );
+  if (cal === "none" || cal === primaryCalendar || cal === excludeOther) return "";
+  const spanNumeralStyle: NumeralStyle = numeralStyle === "calendar" ? "calendar" : "auto";
+  const start = getLocalizedDateEntry(cal, startDate, language, hijriOffset, spanNumeralStyle);
+  const end = getLocalizedDateEntry(cal, endDate, language, hijriOffset, spanNumeralStyle);
   if (start.monthNumber === end.monthNumber && start.year === end.year) {
     return `${start.monthName} ${end.yearFormatted}`;
   }
@@ -185,25 +147,12 @@ export function generateMultiCalendarMonth(
   const holidayCountry = options.holidayCountry ?? "IR";
   const extraGregorianMap = options.extraGregorianMap ?? {};
 
-  const safeMonth = Number.isFinite(month)
-    ? Math.max(1, Math.min(12, Math.trunc(month)))
-    : 1;
-  const { startDate, totalDays } = getCalendarMonthBounds(
-    primaryCalendar,
-    year,
-    safeMonth,
-    hijriOffset,
-  );
+  const safeMonth = Number.isFinite(month) ? Math.max(1, Math.min(12, Math.trunc(month))) : 1;
+  const { startDate, totalDays } = getCalendarMonthBounds(primaryCalendar, year, safeMonth, hijriOffset);
   const resolvedYear =
     primaryCalendar === "gregorian"
       ? startDate.getUTCFullYear()
-      : getLocalizedDateEntry(
-          primaryCalendar,
-          startDate,
-          language,
-          hijriOffset,
-          "auto",
-        ).year;
+      : getLocalizedDateEntry(primaryCalendar, startDate, language, hijriOffset, "auto").year;
   const endDate = new Date(startDate.getTime() + (totalDays - 1) * 86400000);
   const seasonKey = getSeasonKeyForDate(primaryCalendar, safeMonth, startDate);
   const seasonPalette = SEASONAL_PALETTES[seasonKey];
@@ -213,10 +162,7 @@ export function generateMultiCalendarMonth(
   if (firstDayOfWeek === "sunday") shiftCount = 1;
   else if (firstDayOfWeek === "monday") shiftCount = 2;
   else if (firstDayOfWeek === "friday") shiftCount = 6;
-  const weekdayHeaders = [
-    ...baseWeekdays.slice(shiftCount),
-    ...baseWeekdays.slice(0, shiftCount),
-  ];
+  const weekdayHeaders = [...baseWeekdays.slice(shiftCount), ...baseWeekdays.slice(0, shiftCount)];
 
   const firstDayJs = startDate.getUTCDay();
   const headerIdx = weekdayHeaders.findIndex((h) => h.jsDay === firstDayJs);
@@ -247,9 +193,7 @@ export function generateMultiCalendarMonth(
     );
     if (cell.isHoliday) monthHolidaysCount++;
     if (cell.holidays.length > 0) {
-      holidayBriefs.push(
-        `${cell.primaryDayFormatted} ${cell.holidays[0].title}`,
-      );
+      holidayBriefs.push(`${cell.primaryDayFormatted} ${cell.holidays[0].title}`);
     }
     days.push(cell);
   }
@@ -309,12 +253,7 @@ export function generateMultiCalendarMonth(
     yearFormatted:
       primaryCalendar === "gregorian" && numeralStyle === "auto"
         ? String(resolvedYear)
-        : formatDigitsWithStyle(
-            resolvedYear,
-            numeralStyle,
-            language,
-            primaryCalendar,
-          ),
+        : formatDigitsWithStyle(resolvedYear, numeralStyle, language, primaryCalendar),
     month: safeMonth,
     monthName: getMonthNameForCalendar(primaryCalendar, safeMonth, language),
     totalDays,

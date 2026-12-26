@@ -1,9 +1,5 @@
 import iranHolidayData from "./iran-holidays.json";
-import {
-  getIslamicDate,
-  getLocalTodayUtcNoon,
-  getPersianDate,
-} from "./calendars";
+import { getIslamicDate, getLocalTodayUtcNoon, getPersianDate } from "./calendars";
 import type { CountryCode, HolidayEvent, WeekendPreset } from "./types";
 
 export const SUPPORTED_COUNTRIES: Array<{
@@ -105,9 +101,7 @@ export const SUPPORTED_COUNTRIES: Array<{
 ];
 
 export const IRAN_SOLAR_HOLIDAYS: Record<string, HolidayEvent[]> = {
-  "1-1": [
-    { title: "جشن نوروز", isHoliday: true, country: "IR", calendar: "persian" },
-  ],
+  "1-1": [{ title: "جشن نوروز", isHoliday: true, country: "IR", calendar: "persian" }],
   "1-2": [
     {
       title: "عید نوروز (روز دوم)",
@@ -188,9 +182,7 @@ export const IRAN_SOLAR_HOLIDAYS: Record<string, HolidayEvent[]> = {
       calendar: "persian",
     },
   ],
-  "9-30": [
-    { title: "شب یلدا", isHoliday: false, country: "IR", calendar: "persian" },
-  ],
+  "9-30": [{ title: "شب یلدا", isHoliday: false, country: "IR", calendar: "persian" }],
   "11-22": [
     {
       title: "پیروزی انقلاب اسلامی",
@@ -912,10 +904,7 @@ function sameIranianEvent(first: string, second: string): boolean {
       .replace(/ك/g, "ک");
   const a = normalize(first);
   const b = normalize(second);
-  return (
-    a === b ||
-    (Math.min(a.length, b.length) >= 5 && (a.includes(b) || b.includes(a)))
-  );
+  return a === b || (Math.min(a.length, b.length) >= 5 && (a.includes(b) || b.includes(a)));
 }
 
 export function getHolidaysForMultiDate(
@@ -925,15 +914,9 @@ export function getHolidaysForMultiDate(
   extraGregorianMap: Record<string, HolidayEvent[]> = {},
 ): HolidayEvent[] {
   if (country === "NONE") return [];
-  const safeDate =
-    date instanceof Date && !Number.isNaN(date.getTime())
-      ? date
-      : getLocalTodayUtcNoon();
+  const safeDate = date instanceof Date && !Number.isNaN(date.getTime()) ? date : getLocalTodayUtcNoon();
   const safeOffset = Number.isFinite(hijriOffset) ? Math.trunc(hijriOffset) : 0;
-  const safeExtra =
-    extraGregorianMap && typeof extraGregorianMap === "object"
-      ? extraGregorianMap
-      : {};
+  const safeExtra = extraGregorianMap && typeof extraGregorianMap === "object" ? extraGregorianMap : {};
 
   const p = getPersianDate(safeDate, false);
   const i = getIslamicDate(safeDate, safeOffset, false);
@@ -945,41 +928,22 @@ export function getHolidaysForMultiDate(
   const pKey = `${p.monthNumber}-${parseInt(p.day, 10) || 1}`;
   const iKey = `${i.monthNumber}-${parseInt(i.day, 10) || 1}`;
   if (country === "IR") {
-    const shifted =
-      safeOffset === 0
-        ? p
-        : getPersianDate(
-            new Date(safeDate.getTime() + safeOffset * 86400000),
-            false,
-          );
+    const shifted = safeOffset === 0 ? p : getPersianDate(new Date(safeDate.getTime() + safeOffset * 86400000), false);
     const solarAnnual = iranAnnualEvents.get(persianDateKey(p)) ?? [];
     const lunarAnnual = iranAnnualEvents.get(persianDateKey(shifted)) ?? [];
     events.push(...solarAnnual.filter((event) => event.calendar !== "islamic"));
     events.push(...lunarAnnual.filter((event) => event.calendar === "islamic"));
 
     const solarFallback = IRAN_SOLAR_HOLIDAYS[pKey] ?? [];
-    const lunarFallback = (ISLAMIC_HOLIDAYS[iKey] ?? []).filter(
-      (event) => event.country === "IR",
-    );
+    const lunarFallback = (ISLAMIC_HOLIDAYS[iKey] ?? []).filter((event) => event.country === "IR");
     const addFallback = (fallback: HolidayEvent[], officialYear: boolean) => {
       for (const event of fallback) {
         if (officialYear && event.isHoliday) continue;
-        if (
-          !events.some((existing) =>
-            sameIranianEvent(existing.title, event.title),
-          )
-        )
-          events.push(event);
+        if (!events.some((existing) => sameIranianEvent(existing.title, event.title))) events.push(event);
       }
     };
-    addFallback(
-      solarFallback,
-      Boolean(iranAnnualYears[String(p.yearNumber)]?.holidaysComplete),
-    );
-    addFallback(
-      lunarFallback,
-      Boolean(iranAnnualYears[String(shifted.yearNumber)]?.holidaysComplete),
-    );
+    addFallback(solarFallback, Boolean(iranAnnualYears[String(p.yearNumber)]?.holidaysComplete));
+    addFallback(lunarFallback, Boolean(iranAnnualYears[String(shifted.yearNumber)]?.holidaysComplete));
   } else {
     if (IRAN_SOLAR_HOLIDAYS[pKey]) events.push(...IRAN_SOLAR_HOLIDAYS[pKey]);
     if (ISLAMIC_HOLIDAYS[iKey]) events.push(...ISLAMIC_HOLIDAYS[iKey]);

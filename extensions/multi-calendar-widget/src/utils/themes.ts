@@ -1,18 +1,10 @@
-import type {
-  AppTheme,
-  CalendarSystem,
-  CardFont,
-  ResolvedTheme,
-  SeasonKey,
-  SeasonalPalette,
-} from "./types";
+import type { AppTheme, CalendarSystem, CardFont, ResolvedTheme, SeasonKey, SeasonalPalette } from "./types";
 
 /**
  * Cross-platform font stack covering Windows (Tahoma, Segoe UI) and macOS
  * (Geeza Pro for Persian/Arabic shaping, -apple-system for Latin).
  */
-export const SVG_FONT_FAMILY =
-  "Tahoma, Segoe UI, Geeza Pro, -apple-system, Arial, sans-serif";
+export const SVG_FONT_FAMILY = "Tahoma, Segoe UI, Geeza Pro, -apple-system, Arial, sans-serif";
 
 export function resolveCardFontFamily(font: CardFont = "vazir"): string {
   switch (font) {
@@ -116,87 +108,60 @@ export const SEASONAL_PALETTES: Record<SeasonKey, SeasonalPalette> = {
 };
 
 export function escapeXml(str: string): string {
-  return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+  return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 export function toSvgDataUri(svg: string): string {
   return `data:image/svg+xml;base64,${Buffer.from(svg, "utf8").toString("base64")}`;
 }
 
-export function resolveEffectiveTheme(
-  themePref: AppTheme,
-  appearance: "light" | "dark",
-): ResolvedTheme {
+export function resolveEffectiveTheme(themePref: AppTheme, appearance: "light" | "dark"): ResolvedTheme {
   if (themePref === "classic") return "classic";
   if (themePref === "light") return "light";
   if (themePref === "dark") return "dark";
   return appearance === "dark" ? "dark" : "light";
 }
 
-export function getSeasonKeyForDate(
-  primaryCalendar: CalendarSystem,
-  month: number,
-  sampleDate?: Date,
-): SeasonKey {
+export function getSeasonKeyForDate(primaryCalendar: CalendarSystem, month: number, sampleDate?: Date): SeasonKey {
   if (primaryCalendar === "persian") {
     if (month <= 3) return "spring";
     if (month <= 6) return "summer";
     if (month <= 9) return "autumn";
     return "winter";
   }
-  const refMonth =
-    sampleDate && !Number.isNaN(sampleDate.getTime())
-      ? sampleDate.getUTCMonth() + 1
-      : month;
+  const refMonth = sampleDate && !Number.isNaN(sampleDate.getTime()) ? sampleDate.getUTCMonth() + 1 : month;
   if (refMonth >= 3 && refMonth <= 5) return "spring";
   if (refMonth >= 6 && refMonth <= 8) return "summer";
   if (refMonth >= 9 && refMonth <= 11) return "autumn";
   return "winter";
 }
 
-export function getSeasonalPalette(
-  primaryCalendar: CalendarSystem,
-  month: number,
-  sampleDate?: Date,
-): SeasonalPalette {
-  return SEASONAL_PALETTES[
-    getSeasonKeyForDate(primaryCalendar, month, sampleDate)
-  ];
+export function getSeasonalPalette(primaryCalendar: CalendarSystem, month: number, sampleDate?: Date): SeasonalPalette {
+  return SEASONAL_PALETTES[getSeasonKeyForDate(primaryCalendar, month, sampleDate)];
 }
 
 /**
  * Generates a maximum-scale 64×64 SVG analog clock filled edge-to-edge so the
- * hands read as large as physically possible inside Raycast's `Widget.Gauges`
- * ring (which already acts as the watch bezel).
+ * hour and minute hands read as large as physically possible inside Raycast's
+ * `Widget.Gauges` ring (which already acts as the watch bezel).
+ * Updates once per minute (no second hand / per-second redraws).
  */
-export function buildAnalogClockSvg(
-  now: Date,
-  appearance: "light" | "dark",
-  isOff = false,
-): string {
-  const safe =
-    now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date();
+export function buildAnalogClockSvg(now: Date, appearance: "light" | "dark", isOff = false): string {
+  const safe = now instanceof Date && !Number.isNaN(now.getTime()) ? now : new Date();
   const hours = safe.getHours() % 12;
   const minutes = safe.getMinutes();
-  const seconds = safe.getSeconds();
 
   const hourDeg = (hours + minutes / 60) * 30;
-  const minuteDeg = (minutes + seconds / 60) * 6;
-  const secondDeg = seconds * 6;
+  const minuteDeg = minutes * 6;
 
   const isDark = appearance === "dark";
   const handMain = isDark ? "#ffffff" : "#0f172a";
-  const secondColor = isOff ? "#ef4444" : "#f97316";
+  const pivotColor = isOff ? "#ef4444" : "#10b981";
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-  <line x1="32" y1="32" x2="32" y2="12" stroke="${handMain}" stroke-width="7.5" stroke-linecap="round" transform="rotate(${hourDeg} 32 32)"/>
+  <line x1="32" y1="32" x2="32" y2="12" stroke="${handMain}" stroke-width="8" stroke-linecap="round" transform="rotate(${hourDeg} 32 32)"/>
   <line x1="32" y1="32" x2="32" y2="3.5" stroke="${handMain}" stroke-width="5.5" stroke-linecap="round" transform="rotate(${minuteDeg} 32 32)"/>
-  <line x1="32" y1="32" x2="32" y2="2.5" stroke="${secondColor}" stroke-width="3.2" stroke-linecap="round" transform="rotate(${secondDeg} 32 32)"/>
-  <circle cx="32" cy="32" r="4.8" fill="${secondColor}"/>
+  <circle cx="32" cy="32" r="5" fill="${pivotColor}"/>
 </svg>`;
   return toSvgDataUri(svg);
 }
