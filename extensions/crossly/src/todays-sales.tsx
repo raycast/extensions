@@ -28,12 +28,14 @@ async function showRecentSales() {
 
 /** Menu bar items at the same level need distinct titles, or their actions do not run correctly. */
 function distinctTitles(names: string[]): string[] {
-  const seen = new Map<string, number>();
+  const used = new Set<string>();
   return names.map((name) => {
     const short = name.length > 40 ? `${name.slice(0, 39)}…` : name;
-    const n = (seen.get(short) ?? 0) + 1;
-    seen.set(short, n);
-    return n === 1 ? short : `${short} (${n})`;
+    // A real title can itself end in " (2)", so check every candidate against the titles already given out.
+    let title = short;
+    for (let n = 2; used.has(title); n++) title = `${short} (${n})`;
+    used.add(title);
+    return title;
   });
 }
 

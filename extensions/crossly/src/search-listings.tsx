@@ -351,7 +351,13 @@ function ListingActions({
         {live.length > 1 ? (
           <ActionPanel.Submenu title="Delist from…" icon={Icon.MinusCircle}>
             {live.map((p) => (
-              <Action key={p.id} title={platformName(p.platform)} onAction={() => delist(p)} />
+              <Action
+                key={p.id}
+                title={platformName(p.platform)}
+                icon={Icon.Trash}
+                style={Action.Style.Destructive}
+                onAction={() => delist(p)}
+              />
             ))}
           </ActionPanel.Submenu>
         ) : null}
