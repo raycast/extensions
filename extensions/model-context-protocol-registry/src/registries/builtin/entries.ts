@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "openalternative",
+    title: "OpenAlternative",
+    description:
+      "Find ranked open source alternatives to proprietary software by license, declared Docker Compose service count, and latest release platform, with dated GitHub activity and first-party sourced task answers. Read-only, no account or API key. Official server run by openalternative.org. Hosted Streamable HTTP server at https://openalternative.org/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://openalternative.org/assets/apple-touch-icon.png",
+    homepage: "https://openalternative.org/api/#mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://openalternative.org/mcp"],
+    },
+    remoteUrl: "https://openalternative.org/mcp",
+  },
+  {
     name: "finquest-us-stock",
     title: "FinQuest US Stock",
     description:
