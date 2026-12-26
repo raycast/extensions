@@ -1,4 +1,4 @@
-import { Form, getSelectedText, LaunchProps } from "@raycast/api";
+import { Detail, Form, getSelectedText, LaunchProps } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { loadCommandsSync } from "./storage/commands";
 import { MainView } from "./ui/MainView";
@@ -38,6 +38,6 @@ function SelectionAwareLaunch({ argPrompt, draftValues }: { argPrompt: string; d
     };
   }, [argPrompt]);
 
-  if (prompt === null) return null;
+  if (prompt === null) return <Detail markdown="" isLoading />;
   return <MainView prompt={prompt} draftValues={draftValues} />;
 }

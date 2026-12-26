@@ -80,6 +80,7 @@ export async function streamChatCompletion(options: StreamChatCompletionOptions)
   let buffer = "";
   let received = "";
   let done = false;
+  let sawDone = false;
 
   const processLine = async (line: string): Promise<boolean> => {
     const trimmed = line.trim();
@@ -93,6 +94,7 @@ export async function streamChatCompletion(options: StreamChatCompletionOptions)
     }
 
     if (payload === "[DONE]") {
+      sawDone = true;
       return true;
     }
 
@@ -106,6 +108,11 @@ export async function streamChatCompletion(options: StreamChatCompletionOptions)
     const streamError = extractStreamError(parsed);
     if (streamError) {
       throw new ChatRequestError(streamError);
+    }
+
+    const finishReason = extractFinishReason(parsed);
+    if (finishReason && finishReason !== "stop") {
+      throw new ChatRequestError(`The model response was incomplete (finish_reason: ${finishReason})`);
     }
 
     const delta = extractContent(parsed);
@@ -141,19 +148,24 @@ export async function streamChatCompletion(options: StreamChatCompletionOptions)
       }
     }
 
-    if (!done && buffer.length > 0) {
+    if (!done) {
       // Flush any trailing bytes held by the decoder (e.g. a split multi-byte character).
       buffer += decoder.decode();
       const lines = buffer.split(/\r?\n/);
       buffer = lines.pop() ?? "";
       for (const line of lines) {
         if (await processLine(line)) {
+          done = true;
           break;
         }
       }
-      if (buffer.length > 0) {
+      if (!done && buffer.length > 0) {
         await processLine(buffer);
       }
+    }
+
+    if (!sawDone) {
+      throw new ChatRequestError("The model response was incomplete (stream ended without [DONE])");
     }
 
     return received;
@@ -199,6 +211,15 @@ function extractContent(payload: unknown): string {
   return source.content;
 }
 
+function extractFinishReason(payload: unknown): string | undefined {
+  if (!isRecord(payload) || !Array.isArray(payload.choices) || payload.choices.length === 0) {
+    return undefined;
+  }
+
+  const first = payload.choices[0];
+  return isRecord(first) && typeof first.finish_reason === "string" ? first.finish_reason : undefined;
+}
+
 function extractUsageTokens(payload: unknown): number | undefined {
   if (!isRecord(payload) || !isRecord(payload.usage)) {
     return undefined;
@@ -218,6 +239,11 @@ async function readNonStreamingResponse(
     parsed = await response.json();
   } catch {
     throw new ChatRequestError("The model gateway returned invalid JSON");
+  }
+
+  const finishReason = extractFinishReason(parsed);
+  if (finishReason && finishReason !== "stop") {
+    throw new ChatRequestError(`The model response was incomplete (finish_reason: ${finishReason})`);
   }
 
   const content = extractContent(parsed);

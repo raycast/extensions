@@ -56,6 +56,7 @@ export function PromptCommandView({
   const { pop } = useNavigation();
   const [answer, setAnswer] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isCompleted, setIsCompleted] = useState(false);
   const [capture, setCapture] = useState<CaptureState>({ status: "idle", text: "" });
   const abortRef = useRef<AbortController | null>(null);
   const hasRunRef = useRef(false);
@@ -73,6 +74,7 @@ export function PromptCommandView({
     const controller = new AbortController();
     abortRef.current = controller;
     setIsGenerating(true);
+    setIsCompleted(false);
     setAnswer("");
 
     try {
@@ -115,9 +117,10 @@ export function PromptCommandView({
         onReset: () => setAnswer(""),
       });
       setAnswer(output);
+      setIsCompleted(true);
       if (config.autoCopyResult && output.trim()) {
         try {
-          await Clipboard.copy(output.trim());
+          await Clipboard.copy(output);
         } catch (error) {
           await showFailureToast(error, { title: "Failed to copy result" });
         }
@@ -127,6 +130,7 @@ export function PromptCommandView({
       if (isAbortError(error) || controller.signal.aborted) {
         // A superseded run stays quiet; only an explicit Cancel reports cancellation.
         if (abortRef.current === controller) {
+          setAnswer("");
           await showToast({ style: Toast.Style.Success, title: `${resultHeading} cancelled` });
         }
       } else {
@@ -153,11 +157,18 @@ export function PromptCommandView({
   }, []);
 
   const canReplace = Boolean(
-    answer && !isGenerating && capture.status === "captured" && capture.appName && capture.appName !== "Raycast",
+    isCompleted &&
+    answer &&
+    !isGenerating &&
+    capture.status === "captured" &&
+    capture.appName &&
+    capture.appName !== "Raycast",
   );
 
   const handleReplace = useCallback(async () => {
-    if (!answer || capture.status !== "captured" || !capture.appName || capture.appName === "Raycast") return;
+    if (!isCompleted || !answer || capture.status !== "captured" || !capture.appName || capture.appName === "Raycast") {
+      return;
+    }
     try {
       // Return focus to the source app before guarded write-back can re-read its selection.
       await closeMainWindow();
@@ -170,7 +181,7 @@ export function PromptCommandView({
     } catch (error) {
       await showFailureToast(error, { title: "Could not replace selected text" });
     }
-  }, [answer, capture, replaceSuccessTitle]);
+  }, [isCompleted, answer, capture, replaceSuccessTitle]);
 
   let markdown = "";
   if (loadingStore || loadingCatalog) {
@@ -187,7 +198,7 @@ export function PromptCommandView({
       isLoading={loadingStore || loadingCatalog || capture.status === "capturing" || (isGenerating && !answer)}
       actions={
         <ActionPanel>
-          {answer ? (
+          {isCompleted && answer ? (
             <Action.CopyToClipboard title={`Copy ${resultHeading}`} content={answer} icon={Icon.Clipboard} />
           ) : null}
           {!isGenerating ? <Action title="Regenerate" icon={Icon.ArrowClockwise} onAction={() => void run()} /> : null}

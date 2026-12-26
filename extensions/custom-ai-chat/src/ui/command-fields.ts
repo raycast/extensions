@@ -239,7 +239,10 @@ function getPromptFields(command: PromptCommand): FieldDescriptor<PromptCommand>
       : "Describe how the AI should handle the selected text",
     info: isTranslateCommand(command)
       ? "Optional. Added on top of the built-in translation instruction. The selected text is sent separately. Do not specify a target language here — use the fields above."
-      : "Instruction for the AI. The selected text is sent separately at runtime.",
+      : "Required. Instruction for the AI. The selected text is sent separately at runtime.",
+    validate: isTranslateCommand(command)
+      ? undefined
+      : (values) => (String(values.prompt ?? "").trim() ? undefined : "Enter a prompt for this command."),
     apply: (values, current) => ({ ...current, prompt: (values.prompt as string) ?? "" }),
   });
 

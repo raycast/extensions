@@ -227,7 +227,7 @@ export function useChatStream({
       if (responseCompleted && saved) {
         if (autoCopyResult && received.trim()) {
           try {
-            await Clipboard.copy(received.trim());
+            await Clipboard.copy(received);
           } catch (error) {
             await showFailureToast(error, { title: "Failed to copy response" });
           }

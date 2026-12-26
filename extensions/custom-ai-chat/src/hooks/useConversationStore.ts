@@ -127,7 +127,14 @@ export function useConversationStore({
         // new row later (during auto-send) leaves that highlight on the old row.
         // Prompt launches use promptLaunchMode, plain launches use launchMode.
         const wantsNew = isPromptLaunch ? promptLaunchMode === "new" : launchMode === "new";
-        if (wantsNew) {
+        // With "Last used" question launch, retention may have pruned the saved
+        // conversation. Start a fresh chat instead of sending into an unrelated one.
+        const promptTargetPruned =
+          isPromptLaunch &&
+          promptLaunchMode === "last" &&
+          Boolean(storedSelectedId) &&
+          !loadedConversations.some((conversation) => conversation.id === storedSelectedId);
+        if (wantsNew || promptTargetPruned) {
           // When there's no history, loadedConversations already contains a fresh
           // placeholder — reuse it instead of creating a second empty row.
           const fresh =
