@@ -20,6 +20,8 @@ import {
   effectiveWordCount,
   formatClock,
   type IphoneScriptResult,
+  isScriptTruncated,
+  MAX_FRAGMENT_CHARS,
   obsDockUrl,
   PACE_PRESETS,
   qrSvgDataUri,
@@ -77,10 +79,11 @@ export default function SendScriptCommand() {
   const [wpm, setWpm] = useState<string>(prefs.defaultWpm || "150");
   const [sourceNote, setSourceNote] = useState("Paste a script or select text before opening this command.");
   const sendingQrRef = useRef(false);
+  const userEditedRef = useRef(false);
 
   const { isLoading } = usePromise(readInitialScript, [], {
     onData: (found) => {
-      if (found.text) {
+      if (found.text && !userEditedRef.current) {
         setScript(found.text);
         setSourceNote(
           found.from === "selection" ? "Loaded from your current text selection." : "Loaded from your clipboard.",
@@ -98,8 +101,15 @@ export default function SendScriptCommand() {
       await showToast({ style: Toast.Style.Failure, title: "Enter or paste a script first" });
       return;
     }
+    const truncated = isScriptTruncated(script);
     await open(webTeleprompterUrl(script));
-    await showToast({ style: Toast.Style.Success, title: "Opened in YapCam Web Teleprompter" });
+    await showToast({
+      style: truncated ? Toast.Style.Animated : Toast.Style.Success,
+      title: truncated ? "Opened in Web Teleprompter (truncated)" : "Opened in YapCam Web Teleprompter",
+      message: truncated
+        ? `Scripts in URL links are limited to ${MAX_FRAGMENT_CHARS.toLocaleString("en-US")} characters.`
+        : undefined,
+    });
   }
 
   async function handleOpenObsDock() {
@@ -107,8 +117,15 @@ export default function SendScriptCommand() {
       await showToast({ style: Toast.Style.Failure, title: "Enter or paste a script first" });
       return;
     }
+    const truncated = isScriptTruncated(script);
     await open(obsDockUrl(script));
-    await showToast({ style: Toast.Style.Success, title: "Opened in YapCam OBS Dock" });
+    await showToast({
+      style: truncated ? Toast.Style.Animated : Toast.Style.Success,
+      title: truncated ? "Opened in OBS Dock (truncated)" : "Opened in YapCam OBS Dock",
+      message: truncated
+        ? `Scripts in URL links are limited to ${MAX_FRAGMENT_CHARS.toLocaleString("en-US")} characters.`
+        : undefined,
+    });
   }
 
   async function handleSendIphoneQr() {
@@ -176,7 +193,10 @@ export default function SendScriptCommand() {
         title="Script"
         placeholder="Paste or type your talking points..."
         value={script}
-        onChange={setScript}
+        onChange={(next) => {
+          userEditedRef.current = true;
+          setScript(next);
+        }}
       />
       <Form.Dropdown id="wpm" title="Speaking Pace" value={wpm} onChange={setWpm}>
         {PACE_PRESETS.map((preset) => (
