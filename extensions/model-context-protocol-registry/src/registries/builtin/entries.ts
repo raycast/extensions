@@ -10221,7 +10221,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "imzala-musavir",
     title: "imzala Mali Müşavir",
     description:
-      "Turkish tax and accounting research for SMMM and YMM offices: GİB tax rulings (özelge), tax legislation and case law, invoice checks, VAT and ledger reconciliation, trial balance anomaly checks. Requires an imzala.net account and OAuth sign-in. The professional assessment stays with the accountant.",
+      "Turkish tax and accounting research for SMMM and YMM offices: GİB tax rulings (özelge), tax legislation and case law, invoice checks, VAT and ledger reconciliation, trial balance anomaly checks. Requires an imzala.net account and OAuth sign-in; paid service with metered monthly call quotas and a free trial (citation checks and single statute articles use zero quota). The professional assessment stays with the accountant.",
     icon: "https://raw.githubusercontent.com/asimokat/imzala-musavir-eklenti/main/assets/musavir-icon-512.png",
     homepage: "https://musavir.imzala.net/yapay-zeka",
     configuration: {
