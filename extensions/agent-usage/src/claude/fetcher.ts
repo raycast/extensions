@@ -192,9 +192,10 @@ function tryParseCredentialJSON(text: string): CredentialsParsed | null {
   }
 }
 
-function readKeychainPassword(service: string): string | null {
+function readKeychainPassword(service: string, account?: string): string | null {
   try {
-    const result = execSync(`security find-generic-password -s ${JSON.stringify(service)} -w`, {
+    const accountArg = account ? ` -a ${JSON.stringify(account)}` : "";
+    const result = execSync(`security find-generic-password -s ${JSON.stringify(service)}${accountArg} -w`, {
       encoding: "utf-8",
       timeout: 5000,
       stdio: ["pipe", "pipe", "pipe"],
@@ -366,11 +367,29 @@ export function claudeKeychainService(configDir: string, homeDir: string = os.ho
 
 export type KeychainReader = (service: string) => { password: string | null; account: string | null };
 
+/**
+ * One service can hold several items under different accounts, such as a stale
+ * login left by an older Claude Code. Claude Code writes under the macOS user
+ * name, so that item wins; a lookup by service alone returns whichever item
+ * comes first and is only the fallback.
+ */
+export function readClaudeKeychainItem(
+  service: string,
+  userName: string,
+  readPassword: (service: string, account?: string) => string | null = readKeychainPassword,
+  readAccount: (service: string) => string | null = readKeychainAccount,
+): { password: string | null; account: string | null } {
+  const own = readPassword(service, userName);
+  if (own) return { password: own, account: userName };
+
+  const password = readPassword(service);
+  return { password, account: password ? readAccount(service) : null };
+}
+
 const defaultReadKeychain: KeychainReader = (service) => {
   if (process.platform !== "darwin") return { password: null, account: null };
 
-  const password = readKeychainPassword(service);
-  return { password, account: password ? readKeychainAccount(service) : null };
+  return readClaudeKeychainItem(service, process.env.USER || os.userInfo().username);
 };
 
 function readAccountFromKeychainService(

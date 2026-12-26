@@ -380,3 +380,25 @@ test("fetchClaudeUsage identifies itself as Claude Code so the usage endpoint do
   const init = fetchMock.mock.calls[0].arguments[1] as RequestInit;
   assert.match((init.headers as Record<string, string>)["User-Agent"], /^claude-code\//);
 });
+
+test("readClaudeKeychainItem prefers the current user's item over an older one", async () => {
+  const { readClaudeKeychainItem } = await import("./fetcher.ts");
+  const item = readClaudeKeychainItem(
+    "Claude Code-credentials",
+    "me",
+    (_service, account) => (account === "me" ? "current" : "stale"),
+    () => "unknown",
+  );
+  assert.deepEqual(item, { password: "current", account: "me" });
+});
+
+test("readClaudeKeychainItem falls back to the service lookup when the user has no item", async () => {
+  const { readClaudeKeychainItem } = await import("./fetcher.ts");
+  const item = readClaudeKeychainItem(
+    "Claude Code-credentials",
+    "me",
+    (_service, account) => (account ? null : "other"),
+    () => "unknown",
+  );
+  assert.deepEqual(item, { password: "other", account: "unknown" });
+});
