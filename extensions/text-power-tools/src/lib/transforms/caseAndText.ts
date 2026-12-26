@@ -1,8 +1,7 @@
 import * as cc from "change-case";
 import { titleCase } from "title-case";
+import { segmentGraphemes, splitIntoWords } from "../text";
 import { joinLines, splitLinesPreserveEmpty } from "../types";
-
-const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 const LATIN_REPLACEMENTS: Record<string, string> = {
   ł: "l",
@@ -33,11 +32,7 @@ function slugifyText(input: string): string {
 }
 
 function reverseGraphemes(input: string): string {
-  const segments: string[] = [];
-  for (const { segment } of graphemeSegmenter.segment(input)) {
-    segments.push(segment);
-  }
-  return segments.reverse().join("");
+  return segmentGraphemes(input).reverse().join("");
 }
 
 function toSpongeCase(input: string): string {
@@ -58,21 +53,11 @@ function toSwapCase(input: string): string {
 }
 
 function splitWords(input: string): string[] {
-  return input
-    .replace(/(\p{Ll}|\p{Lo}|\p{N})(\p{Lu}|\p{Lt})/gu, "$1\0$2")
-    .replace(/(\p{Lu}|\p{Lt})((?:\p{Lu}|\p{Lt})(?:\p{Ll}|\p{Lo}))/gu, "$1\0$2")
-    .replace(/[^\p{L}\d]+/giu, "\0")
-    .split("\0")
-    .filter(Boolean);
+  return splitIntoWords(input, /[^\p{L}\p{N}]+/gu);
 }
 
 function splitWordsPreservePunctuation(input: string): string[] {
-  return input
-    .replace(/(\p{Ll}|\p{Lo}|\p{N})(\p{Lu}|\p{Lt})/gu, "$1\0$2")
-    .replace(/(\p{Lu}|\p{Lt})((?:\p{Lu}|\p{Lt})(?:\p{Ll}|\p{Lo}))/gu, "$1\0$2")
-    .replace(/[^\p{L}\p{P}\d]+/giu, "\0")
-    .split("\0")
-    .filter(Boolean);
+  return splitIntoWords(input, /[^\p{L}\p{P}\p{N}]+/gu);
 }
 
 const CHANGE_CASE_OPTIONS: cc.Options = {
@@ -133,19 +118,14 @@ export function changeCaseLines(input: string, type: CaseTransformType): string 
   );
 }
 
-export type TextTransformType =
-  "removeWhitespace" | "reverse" | "jsonString" | "latinize" | "slugify" | "nfc" | "nfd" | "nfkc" | "nfkd";
+export type TextTransformType = "reverse" | "latinize" | "slugify" | "nfc" | "nfd" | "nfkc" | "nfkd";
 
 export function transformTextLines(input: string, type: TextTransformType): string {
   return joinLines(
     splitLinesPreserveEmpty(input).map((line) => {
       switch (type) {
-        case "removeWhitespace":
-          return line.replace(/\s/g, "");
         case "reverse":
           return reverseGraphemes(line);
-        case "jsonString":
-          return JSON.stringify(line);
         case "latinize":
           return latinizeText(line);
         case "slugify":

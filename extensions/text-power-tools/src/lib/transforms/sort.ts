@@ -1,5 +1,6 @@
-import { compare, compareCIDR } from "ip6addr";
+import { compareCIDR } from "ip6addr";
 import semverSort from "semver-sort";
+import { countGraphemes, graphemeSegmenter, normalizeLocale } from "../text";
 import { joinLines, splitLinesPreserveEmpty } from "../types";
 
 export type SortMethod =
@@ -18,7 +19,6 @@ export type SortMethod =
   | "shuffle"
   | "reverse";
 
-const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const wordSegmenter = new Intl.Segmenter(undefined, { granularity: "word" });
 
 function countWords(text: string): number {
@@ -31,11 +31,21 @@ function countWords(text: string): number {
   return count;
 }
 
-function countGraphemes(text: string): number {
-  return [...graphemeSegmenter.segment(text)].length;
+function sliceFromGrapheme(text: string, startIndex: number): string {
+  if (startIndex <= 0) {
+    return text;
+  }
+  let i = 0;
+  for (const seg of graphemeSegmenter.segment(text)) {
+    if (i === startIndex) {
+      return text.slice(seg.index);
+    }
+    i++;
+  }
+  return "";
 }
 
-function compareNumbers(a: number, b: number): number {
+function compareNumbers<T extends number | bigint>(a: T, b: T): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
@@ -50,17 +60,44 @@ function shuffleArray(array: string[]): void {
   }
 }
 
+const DECIMAL_SORT_REGEX = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
+const HEX_SORT_REGEX = /^(-)?(?:0x)?([0-9a-f]+)$/i;
+
+function decimalKey(line: string): number | null {
+  const text = line.trim();
+  return DECIMAL_SORT_REGEX.test(text) ? Number(text) : null;
+}
+
+function hexKey(line: string): bigint | null {
+  const match = HEX_SORT_REGEX.exec(line.trim());
+  if (!match) {
+    return null;
+  }
+  const value = BigInt(`0x${match[2]}`);
+  return match[1] ? -value : value;
+}
+
+function withPrefix(address: string): string {
+  if (address.includes("/")) {
+    return address;
+  }
+  return `${address}/${address.includes(":") ? 128 : 32}`;
+}
+
 function sortIpAddressesOrCidrRanges(a: string, b: string): number {
-  if (a.includes("/") && b.includes("/")) {
-    return compareCIDR(a, b);
-  }
-  if (a.includes("/")) {
-    return compare(a.substring(0, a.indexOf("/")), b);
-  }
-  if (b.includes("/")) {
-    return compare(a, b.substring(0, b.indexOf("/")));
-  }
-  return compare(a, b);
+  return compareCIDR(withPrefix(a.trim()), withPrefix(b.trim()));
+}
+
+function sortByKey<T>(
+  lines: string[],
+  keyOf: (line: string) => T,
+  compareKeys: (a: T, b: T) => number,
+  tieBreak: (a: string, b: string) => number,
+  dir: number,
+): string[] {
+  const decorated = lines.map((line) => ({ line, key: keyOf(line) }));
+  decorated.sort((a, b) => (compareKeys(a.key, b.key) || tieBreak(a.line, b.line)) * dir);
+  return decorated.map((item) => item.line);
 }
 
 export function sortLines(
@@ -68,39 +105,58 @@ export function sortLines(
   method: SortMethod,
   direction: "ascending" | "descending",
   column1Based = 1,
+  locale?: string,
 ): string {
+  if (
+    (method === "caseSensitiveAtColumn" || method === "caseInsensitiveAtColumn") &&
+    (!Number.isInteger(column1Based) || column1Based < 1)
+  ) {
+    throw new Error("Column must be a positive integer.");
+  }
   const dir = direction === "descending" ? -1 : 1;
   const colIndex = Math.max(0, column1Based - 1);
   let lines = [...splitLinesPreserveEmpty(input)];
 
-  const variantCollator = new Intl.Collator(undefined, { sensitivity: "variant", caseFirst: "upper" });
-  const baseCollator = new Intl.Collator(undefined, { sensitivity: "base" });
+  const safeLocale = normalizeLocale(locale);
+  let variantCollator: Intl.Collator | undefined;
+  let baseCollator: Intl.Collator | undefined;
+  const getVariantCollator = () =>
+    (variantCollator ??= new Intl.Collator(safeLocale, { sensitivity: "variant", caseFirst: "upper" }));
+  const getBaseCollator = () => (baseCollator ??= new Intl.Collator(safeLocale, { sensitivity: "accent" }));
 
   switch (method) {
     case "caseSensitive":
-      lines.sort((a, b) => variantCollator.compare(a, b) * dir);
+      lines.sort((a, b) => getVariantCollator().compare(a, b) * dir);
       break;
-    case "caseSensitiveAtColumn":
-      lines.sort((a, b) => {
-        const aCol = colIndex > 0 ? a.substring(colIndex) : a;
-        const bCol = colIndex > 0 ? b.substring(colIndex) : b;
-        const cmp = aCol === "" && bCol === "" ? variantCollator.compare(a, b) : variantCollator.compare(aCol, bCol);
+    case "caseSensitiveAtColumn": {
+      const mapped = lines.map((line) => ({ line, col: sliceFromGrapheme(line, colIndex) }));
+      mapped.sort((a, b) => {
+        const cmp =
+          a.col === "" && b.col === ""
+            ? getVariantCollator().compare(a.line, b.line)
+            : getVariantCollator().compare(a.col, b.col);
         return cmp * dir;
       });
+      lines = mapped.map((item) => item.line);
       break;
-    case "caseInsensitiveAtColumn":
-      lines.sort((a, b) => {
-        const aCol = colIndex > 0 ? a.substring(colIndex) : a;
-        const bCol = colIndex > 0 ? b.substring(colIndex) : b;
-        const cmp = aCol === "" && bCol === "" ? baseCollator.compare(a, b) : baseCollator.compare(aCol, bCol);
+    }
+    case "caseInsensitiveAtColumn": {
+      const mapped = lines.map((line) => ({ line, col: sliceFromGrapheme(line, colIndex) }));
+      mapped.sort((a, b) => {
+        const cmp =
+          a.col === "" && b.col === ""
+            ? getBaseCollator().compare(a.line, b.line)
+            : getBaseCollator().compare(a.col, b.col);
         return cmp * dir;
       });
+      lines = mapped.map((item) => item.line);
       break;
+    }
     case "lengthCaseSensitive":
       lines.sort((a, b) => {
         let cmp = compareNumbers(a.length, b.length);
         if (cmp === 0) {
-          cmp = variantCollator.compare(a, b);
+          cmp = getVariantCollator().compare(a, b);
         }
         return cmp * dir;
       });
@@ -109,28 +165,16 @@ export function sortLines(
       lines.sort((a, b) => {
         let cmp = compareNumbers(a.length, b.length);
         if (cmp === 0) {
-          cmp = baseCollator.compare(a, b);
+          cmp = getBaseCollator().compare(a, b);
         }
         return cmp * dir;
       });
       break;
     case "wordCount":
-      lines.sort((a, b) => {
-        let cmp = compareNumbers(countWords(a), countWords(b));
-        if (cmp === 0) {
-          cmp = baseCollator.compare(a, b);
-        }
-        return cmp * dir;
-      });
+      lines = sortByKey(lines, countWords, compareNumbers, (a, b) => getBaseCollator().compare(a, b), dir);
       break;
     case "graphemeCount":
-      lines.sort((a, b) => {
-        let cmp = compareNumbers(countGraphemes(a), countGraphemes(b));
-        if (cmp === 0) {
-          cmp = baseCollator.compare(a, b);
-        }
-        return cmp * dir;
-      });
+      lines = sortByKey(lines, countGraphemes, compareNumbers, (a, b) => getBaseCollator().compare(a, b), dir);
       break;
     case "lastWord": {
       const mapped = lines.map((line) => {
@@ -138,54 +182,59 @@ export function sortLines(
         const words = trimmed ? trimmed.split(/\s+/) : [];
         return { original: line, lastWord: words.length > 0 ? words[words.length - 1] : "" };
       });
-      mapped.sort((a, b) => variantCollator.compare(a.lastWord, b.lastWord));
+      mapped.sort((a, b) => getVariantCollator().compare(a.lastWord, b.lastWord) * dir);
       lines = mapped.map((item) => item.original);
-      if (direction === "descending") {
-        lines.reverse();
+      break;
+    }
+    case "semver": {
+      const nonEmpty = lines.filter((l) => l.trim() !== "");
+      const emptyLines = lines.filter((l) => l.trim() === "");
+      if (nonEmpty.length > 0) {
+        try {
+          if (nonEmpty.length === 1) {
+            semverSort.asc([nonEmpty[0], nonEmpty[0]]);
+            lines = [...nonEmpty, ...emptyLines];
+          } else {
+            const sortedNonEmpty = direction === "ascending" ? semverSort.asc(nonEmpty) : semverSort.desc(nonEmpty);
+            lines = [...sortedNonEmpty, ...emptyLines];
+          }
+        } catch {
+          throw new Error("Failed to sort: input contains invalid semantic version strings.");
+        }
       }
       break;
     }
-    case "semver":
-      try {
-        lines = direction === "ascending" ? semverSort.asc(lines) : semverSort.desc(lines);
-      } catch {
-        throw new Error("Failed to sort: input contains invalid semantic version strings.");
-      }
-      break;
-    case "ipAddress":
-      try {
-        lines.sort(sortIpAddressesOrCidrRanges);
-        if (direction === "descending") {
-          lines.reverse();
+    case "ipAddress": {
+      const nonEmpty = lines.filter((l) => l.trim() !== "");
+      const emptyLines = lines.filter((l) => l.trim() === "");
+      if (nonEmpty.length > 0) {
+        try {
+          if (nonEmpty.length === 1) {
+            sortIpAddressesOrCidrRanges(nonEmpty[0], nonEmpty[0]);
+          } else {
+            nonEmpty.sort((a, b) => sortIpAddressesOrCidrRanges(a, b) * dir);
+          }
+          lines = [...nonEmpty, ...emptyLines];
+        } catch {
+          throw new Error("Failed to sort: input contains invalid IP addresses.");
         }
-      } catch {
-        throw new Error("Failed to sort: input contains invalid IP addresses.");
       }
       break;
-    case "decimal":
+    }
+    case "decimal": {
+      const keyed = lines.map((line) => ({ line, key: decimalKey(line) }));
+      const valid = keyed.filter((item): item is { line: string; key: number } => item.key !== null);
+      const invalid = keyed.filter((item) => item.key === null);
+      valid.sort((a, b) => compareNumbers(a.key, b.key) * dir);
+      lines = [...valid, ...invalid].map((item) => item.line);
+      break;
+    }
     case "hexadecimal": {
-      const withNumbers: Array<[number, string]> = lines.map((line) => {
-        let val = Number.NaN;
-        if (method === "decimal") {
-          val = line.trim() === "" ? Number.NaN : Number(line);
-        } else if (/^(0x)?[0-9a-f]+$/i.test(line.trim())) {
-          val = parseInt(line.trim(), 16);
-        }
-        return [val, line];
-      });
-      withNumbers.sort((a, b) => {
-        if (Number.isNaN(a[0]) && Number.isNaN(b[0])) {
-          return 0;
-        }
-        if (Number.isNaN(a[0])) {
-          return 1;
-        }
-        if (Number.isNaN(b[0])) {
-          return -1;
-        }
-        return compareNumbers(a[0], b[0]) * dir;
-      });
-      lines = withNumbers.map((item) => item[1]);
+      const keyed = lines.map((line) => ({ line, key: hexKey(line) }));
+      const valid = keyed.filter((item): item is { line: string; key: bigint } => item.key !== null);
+      const invalid = keyed.filter((item) => item.key === null);
+      valid.sort((a, b) => compareNumbers(a.key, b.key) * dir);
+      lines = [...valid, ...invalid].map((item) => item.line);
       break;
     }
     case "shuffle":

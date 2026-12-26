@@ -1,6 +1,8 @@
 import { LocalStorage } from "@raycast/api";
 
 const MAX_HISTORY_ITEMS = 20;
+export const MIN_SLOT_ID = 1;
+export const MAX_SLOT_ID = 5;
 
 export async function getHistory(key: string): Promise<string[]> {
   const raw = await LocalStorage.getItem<string>(key);
@@ -24,12 +26,17 @@ export async function pushHistory(key: string, value: string): Promise<void> {
   await LocalStorage.setItem(key, JSON.stringify(next));
 }
 
-export async function clearHistory(keysCsv: string): Promise<void> {
-  const keys = keysCsv
-    .split(",")
-    .map((k) => k.trim())
-    .filter(Boolean);
+export async function clearHistory(keys: readonly string[]): Promise<void> {
   await Promise.all(keys.map((k) => LocalStorage.removeItem(k)));
+}
+
+export function parseSlotId(raw: string | undefined): number {
+  const text = raw?.trim() || String(MIN_SLOT_ID);
+  const id = /^\d+$/.test(text) ? Number(text) : Number.NaN;
+  if (!Number.isInteger(id) || id < MIN_SLOT_ID || id > MAX_SLOT_ID) {
+    throw new Error(`Text Slot must be a number between ${MIN_SLOT_ID} and ${MAX_SLOT_ID}.`);
+  }
+  return id;
 }
 
 function slotKey(slotId: number): string {

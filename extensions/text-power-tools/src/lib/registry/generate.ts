@@ -1,3 +1,4 @@
+import { MAX_RANDOM_STRING_LENGTH, parseCount } from "../params";
 import { CommandDefinition } from "../types";
 import {
   CHAR_TABLES,
@@ -17,25 +18,30 @@ import {
   spreadPaste,
 } from "../transforms/generateCore";
 
-function parseCount(raw: string | undefined, fallback = 5): number {
-  const n = raw === undefined || raw === "" ? fallback : Number.parseInt(raw, 10);
-  if (Number.isNaN(n) || n < 1) {
-    throw new Error("Count must be a positive integer.");
-  }
-  return n;
-}
-
 function parseLengthRange(raw: string | undefined): { min: number; max: number } {
-  const text = (raw || "8").trim();
+  const text = (raw?.trim() || "8").trim();
   const rangeMatch = /^(\d+)\s*-\s*(\d+)$/.exec(text);
+  let min: number;
+  let max: number;
   if (rangeMatch) {
-    return { min: Number.parseInt(rangeMatch[1], 10), max: Number.parseInt(rangeMatch[2], 10) };
-  }
-  const single = Number.parseInt(text, 10);
-  if (Number.isNaN(single) || single < 1) {
+    min = Number(rangeMatch[1]);
+    max = Number(rangeMatch[2]);
+  } else if (/^\d+$/.test(text)) {
+    min = Number(text);
+    max = min;
+  } else {
     throw new Error("Length must be a positive integer or range like 4-12.");
   }
-  return { min: single, max: single };
+  if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || min < 1) {
+    throw new Error("Length must be a positive integer or range like 4-12.");
+  }
+  if (max < min) {
+    throw new Error("Maximum length cannot be lower than minimum length.");
+  }
+  if (max > MAX_RANDOM_STRING_LENGTH) {
+    throw new Error(`Length cannot exceed ${MAX_RANDOM_STRING_LENGTH}.`);
+  }
+  return { min, max };
 }
 
 export const generateFakeDataCommand: CommandDefinition = {
@@ -283,7 +289,7 @@ export const insertSequenceCommand: CommandDefinition = {
     else if (seq === "daysLongLocal") items = getDayNames(localLocale, "long");
     else if (seq === "daysShortLocal") items = getDayNames(localLocale, "short");
     else items = STANDARD_SEQUENCES[seq as keyof typeof STANDARD_SEQUENCES] ?? STANDARD_SEQUENCES.lowercaseLetters;
-    const count = ctx.params.count ? parseCount(ctx.params.count, items.length) : items.length;
+    const count = parseCount(ctx.params.count, items.length);
     return { output: repeatSequence(items, count) };
   },
 };

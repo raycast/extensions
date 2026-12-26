@@ -1,3 +1,4 @@
+import { parseStrictDecimalBigInt } from "../params";
 import { CommandDefinition } from "../types";
 import { NumberArithmetic, commaizeNumbers, convertNumbers } from "../transforms/numbers";
 
@@ -17,13 +18,7 @@ function parseArithmetic(raw: string | undefined): NumberArithmetic | undefined 
 }
 
 function parseBigIntParam(raw: string | undefined): bigint {
-  const valStr = raw === undefined || raw.trim() === "" ? "1" : raw.trim();
-  let val: bigint;
-  try {
-    val = BigInt(valStr);
-  } catch {
-    throw new Error("Increment must be a valid integer.");
-  }
+  const val = parseStrictDecimalBigInt(raw, "1", "Increment");
   if (val === 0n) {
     throw new Error("Increment cannot be 0.");
   }

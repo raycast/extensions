@@ -1,21 +1,20 @@
+import { parseCount, parseStrictDecimalBigInt, parseStrictFiniteNumber, parseStrictHexBigInt } from "../params";
+import {
+  generateNumberSequence,
+  generateRandomIntegerFromRange,
+  generateRandomRealFromRange,
+} from "../transforms/generateNumbers";
 import { CommandDefinition } from "../types";
-import { generateNumberSequence, generateRandomNumbersFromRange } from "../transforms/generateNumbers";
 
-function parseCount(raw: string | undefined, fallback = 5): number {
-  const n = raw === undefined || raw === "" ? fallback : Number.parseInt(raw, 10);
-  if (Number.isNaN(n) || n < 1) {
-    throw new Error("Count must be a positive integer.");
-  }
-  return n;
-}
-
-function parseStartIncrement(rawStart: string | undefined, rawInc: string | undefined, radix: 10 | 16) {
-  const start = Number.parseInt(rawStart || "1", radix);
-  const inc = Number.parseInt(rawInc || "1", radix);
-  if (Number.isNaN(start)) {
-    throw new Error("Starting number is not valid.");
-  }
-  if (Number.isNaN(inc) || inc === 0) {
+function parseStartIncrement(
+  rawStart: string | undefined,
+  rawInc: string | undefined,
+  radix: 10 | 16,
+): { start: bigint; inc: bigint } {
+  const parse = radix === 16 ? parseStrictHexBigInt : parseStrictDecimalBigInt;
+  const start = parse(rawStart, "1", "Starting number");
+  const inc = parse(rawInc, "1", "Increment");
+  if (inc === 0n) {
     throw new Error("Increment must be a non-zero number.");
   }
   return { start, inc };
@@ -33,11 +32,10 @@ export const generateRandomDecimalFromRangeCommand: CommandDefinition = {
     { name: "count", label: "Count", type: "number", defaultValue: "5", required: false },
   ],
   execute: (ctx) => ({
-    output: generateRandomNumbersFromRange(
+    output: generateRandomIntegerFromRange(
       "decimal",
-      false,
-      Number.parseInt(ctx.params.rangeStart || "1", 10),
-      Number.parseInt(ctx.params.rangeEnd || "100", 10),
+      parseStrictDecimalBigInt(ctx.params.rangeStart, "1", "Range start"),
+      parseStrictDecimalBigInt(ctx.params.rangeEnd, "100", "Range end"),
       parseCount(ctx.params.count),
       ctx.settings,
     ),
@@ -56,11 +54,10 @@ export const generateRandomHexFromRangeCommand: CommandDefinition = {
     { name: "count", label: "Count", type: "number", defaultValue: "5", required: false },
   ],
   execute: (ctx) => ({
-    output: generateRandomNumbersFromRange(
+    output: generateRandomIntegerFromRange(
       "hexadecimal",
-      false,
-      Number.parseInt(ctx.params.rangeStart || "1", 16),
-      Number.parseInt(ctx.params.rangeEnd || "ff", 16),
+      parseStrictHexBigInt(ctx.params.rangeStart, "1", "Range start"),
+      parseStrictHexBigInt(ctx.params.rangeEnd, "ff", "Range end"),
       parseCount(ctx.params.count),
       ctx.settings,
     ),
@@ -79,13 +76,10 @@ export const generateRandomRealFromRangeCommand: CommandDefinition = {
     { name: "count", label: "Count", type: "number", defaultValue: "5", required: false },
   ],
   execute: (ctx) => ({
-    output: generateRandomNumbersFromRange(
-      "decimal",
-      true,
-      Number.parseFloat(ctx.params.rangeStart || "0"),
-      Number.parseFloat(ctx.params.rangeEnd || "1"),
+    output: generateRandomRealFromRange(
+      parseStrictFiniteNumber(ctx.params.rangeStart, 0, "Range start"),
+      parseStrictFiniteNumber(ctx.params.rangeEnd, 1, "Range end"),
       parseCount(ctx.params.count),
-      ctx.settings,
     ),
   }),
 };

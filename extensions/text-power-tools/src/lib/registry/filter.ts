@@ -105,9 +105,7 @@ export const clearFilterHistoryCommand: CommandDefinition = {
   category: "FilterLines",
   kind: "clearHistory",
   keywords: ["clear", "history", "reset"],
-  historyKey:
-    "history.filterText-string,history.filterText-regex,history.extractInfo-filter,history.extractInfo-replacement",
-  execute: () => ({ output: "", message: "Cleared filter and extract history." }),
+  historyKeys: ["history.filterText-string", "history.extractInfo-filter", "history.extractInfo-replacement"],
 };
 
 export const extractInformationCommand: CommandDefinition = {
@@ -134,8 +132,7 @@ export const extractInformationCommand: CommandDefinition = {
       historyKey: "history.extractInfo-replacement",
     },
   ],
-  execute: (ctx) =>
-    extractInformation(ctx.input, ctx.params.filter ?? "", ctx.params.replacement ?? "", ctx.settings, false),
+  execute: (ctx) => extractInformation(ctx.input, ctx.params.filter ?? "", ctx.params.replacement ?? "", ctx.settings),
 };
 
 export const countOccurrencesCommand: CommandDefinition = {
@@ -156,7 +153,7 @@ export const countOccurrencesCommand: CommandDefinition = {
       ],
     },
   ],
-  execute: (ctx) => countOccurrences(ctx.input, { onlyAdjacent: ctx.params.mode === "adjacent", openInDetail: false }),
+  execute: (ctx) => countOccurrences(ctx.input, { onlyAdjacent: ctx.params.mode === "adjacent" }),
 };
 
 export const FILTER_COMMANDS: CommandDefinition[] = [

@@ -1,3 +1,4 @@
+import { parseIntParam } from "../params";
 import { CommandDefinition } from "../types";
 import {
   affixLines,
@@ -7,14 +8,6 @@ import {
   splitLinesByString,
   trimLines,
 } from "../transforms/format";
-
-function parseIntParam(raw: string | undefined, fallback: number, label: string): number {
-  const val = raw === undefined || raw === "" ? fallback : Number.parseInt(raw, 10);
-  if (Number.isNaN(val)) {
-    throw new Error(`${label} must be a valid integer.`);
-  }
-  return val;
-}
 
 export const padLinesCommand: CommandDefinition = {
   id: "textPowerTools.padLines",
@@ -144,7 +137,7 @@ export const formatContentAsTableCommand: CommandDefinition = {
     },
   ],
   execute: (ctx) => {
-    const raw = ctx.params.delimiter ?? "|";
+    const raw = ctx.params.delimiter || "|";
     const delimiter = raw === "\\t" ? "\t" : raw;
     return { output: formatContentAsTable(ctx.input, delimiter, ctx.params.padding !== "compact") };
   },

@@ -1,6 +1,9 @@
 import classifyPoint from "robust-point-in-polygon";
-import { Boundary, CONTINENT_BOUNDARIES, Continent } from "../continents";
+import { Boundary, CONTINENT_BOUNDARIES, Continent, isContinent } from "../continents";
+import { normalizeCount } from "../params";
 import { joinLines } from "../types";
+
+const MAX_SAMPLING_ATTEMPTS = 5000;
 
 function getBoundingBox(boundaries: Boundary[]) {
   let minLat = 90;
@@ -19,23 +22,37 @@ function getBoundingBox(boundaries: Boundary[]) {
 }
 
 export function generateRandomCoordinates(continent: Continent | undefined, count: number): string {
-  const n = Math.max(1, Math.min(1000, Math.floor(count || 1)));
-  const boundaries = continent ? (CONTINENT_BOUNDARIES[continent] ?? []) : [];
+  const n = normalizeCount(count);
+  let boundaries: Boundary[] = [];
+  if (continent !== undefined) {
+    if (!isContinent(continent)) {
+      throw new Error(`Unknown region: "${continent}".`);
+    }
+    boundaries = CONTINENT_BOUNDARIES[continent];
+  }
   const bbox = boundaries.length > 0 ? getBoundingBox(boundaries) : null;
 
   return joinLines(
     Array.from({ length: n }, () => {
-      let lat: number;
-      let lon: number;
-      if (bbox) {
-        let attempts = 0;
-        do {
-          lat = Math.random() * (bbox.maxLat - bbox.minLat) + bbox.minLat;
-          lon = Math.random() * (bbox.maxLon - bbox.minLon) + bbox.minLon;
-          attempts++;
-        } while (attempts < 1000 && !boundaries.find((b) => classifyPoint(b, [lat, lon]) !== 1));
+      let lat = 0;
+      let lon = 0;
+      if (bbox && continent !== undefined) {
+        let matched = false;
+        for (let attempts = 0; attempts < MAX_SAMPLING_ATTEMPTS; attempts++) {
+          const candidateLat = Math.random() * (bbox.maxLat - bbox.minLat) + bbox.minLat;
+          const candidateLon = Math.random() * (bbox.maxLon - bbox.minLon) + bbox.minLon;
+          if (boundaries.some((b) => classifyPoint(b, [candidateLat, candidateLon]) !== 1)) {
+            lat = candidateLat;
+            lon = candidateLon;
+            matched = true;
+            break;
+          }
+        }
+        if (!matched) {
+          throw new Error(`Failed to generate coordinates within ${continent}.`);
+        }
       } else {
-        lat = Math.random() * 180 - 90;
+        lat = (Math.asin(2 * Math.random() - 1) * 180) / Math.PI;
         lon = Math.random() * 360 - 180;
       }
       return `${lat.toFixed(6)}, ${lon.toFixed(6)}`;

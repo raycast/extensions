@@ -1,5 +1,5 @@
 import { CommandBrowser } from "./components/CommandBrowser";
 
 export default function Command() {
-  return <CommandBrowser categories={["FilterLines", "ExtractInfo"]} navigationTitle="Filter & Extract Lines" />;
+  return <CommandBrowser categories={["FilterLines", "ExtractInfo"]} />;
 }

@@ -7,7 +7,6 @@ declare module "semver-sort" {
 }
 
 declare module "ip6addr" {
-  export function compare(addr1: string, addr2: string): number;
   export function compareCIDR(cidr1: string, cidr2: string): number;
 }
 

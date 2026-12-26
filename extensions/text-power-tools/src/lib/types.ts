@@ -80,7 +80,6 @@ export interface CommandParameterDef {
   defaultValue?: string;
   required?: boolean;
   requireInlineSelection?: boolean;
-  description?: string;
   options?: ParameterOption[];
   historyKey?: string;
 }
@@ -88,12 +87,11 @@ export interface CommandParameterDef {
 export interface ExecutionResult {
   output: string;
   clipboardText?: string;
+  copyOnly?: boolean;
   message?: string;
-  openInDetail?: boolean;
   warning?: string;
+  sideEffectOnly?: boolean;
 }
-
-export type CommandKind = "transform" | "generate" | "clearHistory" | "setSlot" | "pasteSlot";
 
 export interface CommandContext {
   input: string;
@@ -102,24 +100,31 @@ export interface CommandContext {
   settings: TransformSettings;
 }
 
-export interface CommandDefinition {
+interface BaseCommandDefinition {
   id: string;
   title: string;
   category: CommandCategoryId;
-  kind: CommandKind;
   keywords?: string[];
   parameters?: CommandParameterDef[];
-  historyKey?: string;
-  note?: string;
-  execute: (ctx: CommandContext) => ExecutionResult;
+  /**
+   * Line-oriented transforms get their input normalised before execution: CRLF is converted to LF and a single
+   * trailing newline is removed, then both are restored on the output. Defaults to a per-category value.
+   */
+  lineBased?: boolean;
 }
 
-export function splitLines(text: string): string[] {
-  if (text.length === 0) {
-    return [];
-  }
-  return text.split(/\r?\n/);
-}
+export type CommandDefinition =
+  | (BaseCommandDefinition & {
+      kind: "transform" | "generate";
+      execute: (ctx: CommandContext) => ExecutionResult;
+    })
+  | (BaseCommandDefinition & {
+      kind: "clearHistory";
+      historyKeys: string[];
+    })
+  | (BaseCommandDefinition & {
+      kind: "setSlot" | "pasteSlot";
+    });
 
 export function splitLinesPreserveEmpty(text: string): string[] {
   return text.split(/\r?\n/);

@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "text-power-tools",
   "title": "Text Power Tools",
-  "description": "All-in-one advanced text manipulation with 59 commands ported from VS Code Text Power Tools: filter/grep lines, extract info, pad/affix, tables, case changes, join/split, sort, fake data, sequences, number conversions, encoders/decoders, text slots, and cleanup.",
+  "description": "Filter, sort, transform and generate text from selected text or the clipboard, including case changes, tables, encoders, fake data and sequences.",
   "icon": "icon.png",
   "author": "ir_ma3x",
   "categories": [
@@ -11,6 +11,10 @@
     "Data"
   ],
   "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
   "commands": [
     {
       "name": "index",
@@ -1105,7 +1109,7 @@
         {
           "name": "amount",
           "type": "text",
-          "placeholder": "Amount (5)",
+          "placeholder": "5 (or 50 for %)",
           "required": false
         }
       ],
@@ -2590,6 +2594,7 @@
       "title": "Default Pad String",
       "description": "Default character/string used by Pad Start and Pad End.",
       "type": "textfield",
+      "placeholder": "Space ( )",
       "default": " ",
       "required": false
     },
@@ -2598,6 +2603,7 @@
       "title": "Custom Locale",
       "description": "BCP 47 locale tag (e.g. en-US, de-DE, fa-IR) for localized dates, months, and days.",
       "type": "textfield",
+      "placeholder": "e.g. en-US, de-DE",
       "default": "",
       "required": false
     },
@@ -2606,6 +2612,7 @@
       "title": "Lorem Ipsum Min Words/Sentence",
       "description": "Minimum number of words per generated Lorem Ipsum sentence.",
       "type": "textfield",
+      "placeholder": "4",
       "default": "4",
       "required": false
     },
@@ -2614,6 +2621,7 @@
       "title": "Lorem Ipsum Max Words/Sentence",
       "description": "Maximum number of words per generated Lorem Ipsum sentence.",
       "type": "textfield",
+      "placeholder": "16",
       "default": "16",
       "required": false
     },
@@ -2622,6 +2630,7 @@
       "title": "Lorem Ipsum Min Sentences/Paragraph",
       "description": "Minimum number of sentences per generated Lorem Ipsum paragraph.",
       "type": "textfield",
+      "placeholder": "4",
       "default": "4",
       "required": false
     },
@@ -2630,6 +2639,7 @@
       "title": "Lorem Ipsum Max Sentences/Paragraph",
       "description": "Maximum number of sentences per generated Lorem Ipsum paragraph.",
       "type": "textfield",
+      "placeholder": "8",
       "default": "8",
       "required": false
     }
@@ -2653,17 +2663,14 @@
     "@types/react": "^19.3.4",
     "eslint": "^10.17.0",
     "prettier": "^3.10.3",
-    "typescript": "^6.0.3",
-    "vitest": "^5.1.2"
+    "typescript": "^6.0.3"
   },
   "scripts": {
     "build": "ray build -e dist",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "publish": "npx @raycast/api@latest publish",
-    "generate:flat": "node scripts/generate-flat-commands.mjs"
+    "publish": "npx @raycast/api@latest publish"
   }
 }

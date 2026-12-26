@@ -335,3 +335,7 @@ export const CONTINENT_BOUNDARIES: { [index in Continent]: Boundary[] } = {
     ],
   ],
 };
+
+export function isContinent(value: string): value is Continent {
+  return Object.hasOwn(CONTINENT_BOUNDARIES, value);
+}

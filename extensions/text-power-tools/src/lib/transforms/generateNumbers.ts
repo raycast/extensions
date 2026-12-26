@@ -1,66 +1,107 @@
+import { randomBytes } from "crypto";
 import RomanNumeral from "js-roman-numerals";
+import { normalizeCount } from "../params";
 import { TransformSettings, joinLines } from "../types";
 import { NumeralSystem } from "./numbers";
 
-export function generateRandomNumbersFromRange(
+function randomBigIntBelow(bound: bigint): bigint {
+  if (bound <= 1n) {
+    return 0n;
+  }
+  const bitLength = (bound - 1n).toString(2).length;
+  const byteLength = Math.ceil(bitLength / 8);
+  const topByteBits = bitLength % 8;
+  const topByteMask = topByteBits === 0 ? 0xff : (1 << topByteBits) - 1;
+
+  while (true) {
+    const bytes = randomBytes(byteLength);
+    bytes[0] &= topByteMask;
+    let value = 0n;
+    for (const byte of bytes) {
+      value = (value << 8n) | BigInt(byte);
+    }
+    if (value < bound) {
+      return value;
+    }
+  }
+}
+
+export function generateRandomIntegerFromRange(
   numeralSystem: "decimal" | "hexadecimal",
-  isFloatingPoint: boolean,
-  rangeStart: number,
-  rangeEnd: number,
+  rangeStart: bigint,
+  rangeEnd: bigint,
   count: number,
   settings: TransformSettings,
 ): string {
-  if (Number.isNaN(rangeStart) || Number.isNaN(rangeEnd)) {
-    throw new Error("Range start and end must be valid numbers.");
-  }
-  const n = Math.max(1, Math.min(1000, Math.floor(count || 1)));
-  const min = Math.min(rangeStart, rangeEnd);
-  const max = Math.max(rangeStart, rangeEnd);
-  const intMin = Math.ceil(min);
-  const intMax = Math.floor(max);
+  const n = normalizeCount(count);
+  const min = rangeStart <= rangeEnd ? rangeStart : rangeEnd;
+  const max = rangeStart <= rangeEnd ? rangeEnd : rangeStart;
+  const span = max - min + 1n;
   const out: string[] = [];
   for (let i = 0; i < n; i++) {
-    const val = isFloatingPoint
-      ? Math.random() * (max - min) + min
-      : Math.floor(Math.random() * (intMax - intMin + 1)) + intMin;
+    const val = min + randomBigIntBelow(span);
     if (numeralSystem === "hexadecimal") {
-      let s = Math.trunc(val).toString(16);
+      let s = val.toString(16);
       if (settings.insertUppercaseHexNumbers) {
         s = s.toLocaleUpperCase();
       }
       out.push(s);
     } else {
-      out.push(val.toString());
+      out.push(val.toString(10));
     }
+  }
+  return joinLines(out);
+}
+
+function formatReal(value: number): string {
+  const text = value.toString();
+  if (!/e/i.test(text) || (value !== 0 && Math.abs(value) < 1e-20)) {
+    return text;
+  }
+  return value.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 20 });
+}
+
+export function generateRandomRealFromRange(rangeStart: number, rangeEnd: number, count: number): string {
+  if (!Number.isFinite(rangeStart) || !Number.isFinite(rangeEnd)) {
+    throw new Error("Range start and end must be valid finite numbers.");
+  }
+  const min = Math.min(rangeStart, rangeEnd);
+  const max = Math.max(rangeStart, rangeEnd);
+  const span = max - min;
+  if (!Number.isFinite(span)) {
+    throw new Error("Range start and end must be valid finite numbers.");
+  }
+  const n = normalizeCount(count);
+  const out: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const value = Math.random() * span + min;
+    out.push(formatReal(value));
   }
   return joinLines(out);
 }
 
 export function generateNumberSequence(
   numeralSystem: NumeralSystem,
-  start: number,
-  increment: number,
+  start: bigint,
+  increment: bigint,
   count: number,
   settings: TransformSettings,
 ): string {
-  if (Number.isNaN(start)) {
-    throw new Error("Starting number is not valid.");
-  }
-  if (Number.isNaN(increment) || increment === 0) {
+  if (increment === 0n) {
     throw new Error("Increment must be a non-zero number.");
   }
-  const n = Math.max(1, Math.min(1000, Math.floor(count || 10)));
+  const n = normalizeCount(count);
   const items: string[] = [];
   let current = start;
   for (let i = 0; i < n; i++) {
     if (numeralSystem === "roman") {
-      if (current < 1 || current > 3999) {
+      if (current < 1n || current > 3999n) {
         items.push(current.toString());
       } else {
-        items.push(new RomanNumeral(current).toString());
+        items.push(new RomanNumeral(Number(current)).toString());
       }
     } else if (numeralSystem === "hexadecimal") {
-      let s = Math.trunc(current).toString(16);
+      let s = current.toString(16);
       if (settings.insertUppercaseHexNumbers) {
         s = s.toLocaleUpperCase();
       }

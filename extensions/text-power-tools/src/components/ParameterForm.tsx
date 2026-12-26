@@ -1,23 +1,28 @@
-import { Action, ActionPanel, Form, Toast, showToast, useNavigation } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { Action, ActionPanel, Form, useNavigation } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+import { useEffect, useMemo, useState } from "react";
 import { CommandDefinition, ExecutionResult } from "../lib/types";
 import { ResultView } from "./ResultView";
-import { getHistory, pushHistory } from "./storage";
+import { deliverResult } from "./executor";
+import { getHistory } from "./storage";
 
 interface ParameterFormProps {
   command: CommandDefinition;
   initialInput: string;
   initialParams?: Record<string, string>;
-  onExecute: (params: Record<string, string>, inputOverride?: string) => Promise<ExecutionResult | null>;
-  onUseAsInput?: (text: string) => void | Promise<void>;
+  onExecute: (params: Record<string, string>, inputOverride?: string) => Promise<ExecutionResult>;
+  onUseAsInput?: (text: string) => void | boolean | Promise<void | boolean>;
 }
+
+const NUMBER_FIELD_REGEX = /^-?\d+$/;
 
 export function ParameterForm({ command, initialInput, initialParams, onExecute, onUseAsInput }: ParameterFormProps) {
   const { push, pop } = useNavigation();
-  const params = command.parameters ?? [];
+  const params = useMemo(() => command.parameters ?? [], [command]);
   const [histories, setHistories] = useState<Record<string, string[]>>({});
   const [historiesLoaded, setHistoriesLoaded] = useState<boolean>(!params.some((p) => p.historyKey));
   const [inputText, setInputText] = useState<string>(initialInput);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string | undefined>>({});
 
   useEffect(() => {
     setInputText(initialInput);
@@ -44,51 +49,62 @@ export function ParameterForm({ command, initialInput, initialParams, onExecute,
     return () => {
       cancelled = true;
     };
-  }, [command.id]);
+  }, [params]);
 
-  async function handleSubmit(values: Record<string, string>) {
+  async function handleSubmit(formValues: Record<string, string>) {
     try {
+      const { __input: _ignoredInput, ...values } = formValues;
+      void _ignoredInput;
+      const nextErrors: Record<string, string | undefined> = {};
+      let firstError: { title: string; message: string } | null = null;
+
       for (const p of params) {
-        if (p.required && !values[p.name]?.length) {
-          await showToast({ style: Toast.Style.Failure, title: `${p.label} is required` });
-          return;
+        const raw = values[p.name];
+        if (p.required && !raw?.length) {
+          const message = `${p.label} is required`;
+          nextErrors[p.name] = message;
+          firstError ??= { title: "Missing Required Field", message };
+          continue;
+        }
+        if (p.type === "number" && raw !== undefined && raw.trim() !== "" && !NUMBER_FIELD_REGEX.test(raw.trim())) {
+          const message = `${p.label} must be a valid integer`;
+          nextErrors[p.name] = message;
+          firstError ??= { title: "Invalid Number", message };
         }
       }
-      for (const p of params) {
-        if (p.historyKey && values[p.name]) {
-          await pushHistory(p.historyKey, values[p.name]);
-        }
+
+      if (firstError) {
+        setFieldErrors(nextErrors);
+        await showFailureToast(firstError.message, { title: firstError.title });
+        return;
       }
+
+      setFieldErrors({});
       const effectiveInput = command.kind === "generate" ? undefined : inputText;
       const res = await onExecute(values, effectiveInput);
-      if (res) {
-        if (command.kind === "setSlot") {
-          pop();
-          return;
-        }
-        push(
-          <ResultView
-            command={command}
-            result={res}
-            input={effectiveInput}
-            onChangeParameters={() => pop()}
-            onUseAsInput={
-              onUseAsInput
-                ? async (text: string) => {
-                    setInputText(text);
-                    await onUseAsInput(text);
-                  }
-                : undefined
-            }
-          />,
-        );
+      if (res.sideEffectOnly) {
+        await deliverResult(command, res, "copy", { useHUD: false });
+        pop();
+        return;
       }
+      push(
+        <ResultView
+          command={command}
+          result={res}
+          input={effectiveInput}
+          onChangeParameters={() => pop()}
+          onUseAsInput={
+            onUseAsInput
+              ? async (text: string) => {
+                  setInputText(text);
+                  return await onUseAsInput(text);
+                }
+              : undefined
+          }
+        />,
+      );
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Command failed",
-        message: err instanceof Error ? err.message : String(err),
-      });
+      await showFailureToast(err, { title: "Command failed" });
     }
   }
 
@@ -105,13 +121,15 @@ export function ParameterForm({ command, initialInput, initialParams, onExecute,
       <Form.Description title="Command" text={command.title} />
       {historiesLoaded
         ? params.map((p) => {
+            const initialParam = initialParams?.[p.name];
+            const hasInitialParam = initialParam !== undefined && initialParam !== "";
             if (p.type === "select" && p.options) {
               return (
                 <Form.Dropdown
                   key={p.name}
                   id={p.name}
                   title={p.label}
-                  defaultValue={initialParams?.[p.name] ?? p.defaultValue ?? p.options[0]?.value}
+                  defaultValue={hasInitialParam ? initialParam : (p.defaultValue ?? p.options[0]?.value)}
                 >
                   {p.options.map((opt) => (
                     <Form.Dropdown.Item key={opt.value} value={opt.value} title={opt.title} />
@@ -120,7 +138,7 @@ export function ParameterForm({ command, initialInput, initialParams, onExecute,
               );
             }
             const recent = histories[p.name];
-            const initialValue = initialParams?.[p.name] ?? p.defaultValue ?? (recent?.[0] || "");
+            const initialValue = hasInitialParam ? initialParam : (p.defaultValue ?? (recent?.[0] || ""));
             return (
               <Form.TextField
                 key={p.name}
@@ -128,7 +146,13 @@ export function ParameterForm({ command, initialInput, initialParams, onExecute,
                 title={p.label}
                 placeholder={p.placeholder ?? p.defaultValue}
                 defaultValue={initialValue}
-                info={recent && recent.length > 0 ? `Recent: ${recent.slice(0, 3).join(", ")}` : p.description}
+                error={fieldErrors[p.name]}
+                onChange={() => {
+                  if (fieldErrors[p.name]) {
+                    setFieldErrors((prev) => ({ ...prev, [p.name]: undefined }));
+                  }
+                }}
+                info={recent && recent.length > 0 ? `Recent: ${recent.slice(0, 3).join(", ")}` : undefined}
               />
             );
           })

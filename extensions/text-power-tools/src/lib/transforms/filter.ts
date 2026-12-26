@@ -1,8 +1,8 @@
 import { ExecutionResult, TransformSettings, joinLines, splitLinesPreserveEmpty } from "../types";
 
 export type FilterType = "include" | "exclude";
-export type FilterSourceType = "string" | "regex" | "selection";
-export type FilterTarget = "replace" | "detail" | "copy" | "cut";
+export type FilterSourceType = "string" | "regex";
+export type FilterTarget = "replace" | "copy" | "cut";
 
 export function filterLines(
   input: string,
@@ -19,15 +19,21 @@ export function filterLines(
   }
 
   const caseSensitive = options.settings.caseSensitiveFiltering;
-  const normalizedFilter = caseSensitive ? filter : filter.toLocaleLowerCase();
-
-  let regexObject: RegExp | null = null;
+  let matchesLine: (line: string) => boolean;
   if (options.sourceType === "regex") {
+    let regexObject: RegExp;
     try {
       regexObject = new RegExp(filter, caseSensitive ? undefined : "i");
     } catch (err) {
       throw new Error(`Invalid regular expression: ${err instanceof Error ? err.message : String(err)}`);
     }
+    matchesLine = (line) => regexObject.test(line);
+  } else {
+    const normalizedFilter = caseSensitive ? filter : filter.toLocaleLowerCase();
+    matchesLine = (line) => {
+      const hay = caseSensitive ? line : line.toLocaleLowerCase();
+      return hay.includes(normalizedFilter);
+    };
   }
 
   const lines = splitLinesPreserveEmpty(input);
@@ -35,14 +41,7 @@ export function filterLines(
   const unmatchedLines: string[] = [];
 
   for (const line of lines) {
-    let matched: boolean;
-    if (options.sourceType === "string" || options.sourceType === "selection") {
-      const hay = caseSensitive ? line : line.toLocaleLowerCase();
-      matched = hay.includes(normalizedFilter);
-    } else {
-      matched = regexObject!.test(line);
-    }
-
+    let matched = matchesLine(line);
     if (options.filterType === "exclude") {
       matched = !matched;
     }
@@ -61,6 +60,7 @@ export function filterLines(
     return {
       output: matchedText,
       clipboardText: matchedText,
+      copyOnly: true,
       message: `Copied ${matchedLines.length} matching line(s) to clipboard`,
     };
   }
@@ -75,9 +75,48 @@ export function filterLines(
 
   return {
     output: matchedText,
-    openInDetail: options.target === "detail",
     message: `${matchedLines.length} of ${lines.length} line(s) matched`,
   };
+}
+
+function applyMatchReplacement(match: RegExpExecArray, template: string): string {
+  return template.replace(
+    /\$([$&`']|<([^>]+)>|(\d\d?))/g,
+    (token, expr: string, groupName?: string, digits?: string) => {
+      if (expr === "$") {
+        return "$";
+      }
+      if (expr === "&") {
+        return match[0];
+      }
+      if (expr === "`") {
+        return match.input.slice(0, match.index);
+      }
+      if (expr === "'") {
+        return match.input.slice(match.index + match[0].length);
+      }
+      if (groupName !== undefined) {
+        if (match.groups === undefined) {
+          return token;
+        }
+        return match.groups[groupName] ?? "";
+      }
+      if (digits !== undefined) {
+        const num = Number.parseInt(digits, 10);
+        if (num >= 1 && num < match.length) {
+          return match[num] ?? "";
+        }
+        if (digits.length === 2) {
+          const first = Number.parseInt(digits[0], 10);
+          if (first >= 1 && first < match.length) {
+            return `${match[first] ?? ""}${digits[1]}`;
+          }
+        }
+        return token;
+      }
+      return token;
+    },
+  );
 }
 
 export function extractInformation(
@@ -85,7 +124,6 @@ export function extractInformation(
   filter: string,
   replacement: string,
   settings: TransformSettings,
-  openInDetail: boolean,
 ): ExecutionResult {
   if (!filter) {
     throw new Error("Filter regular expression cannot be empty.");
@@ -96,32 +134,35 @@ export function extractInformation(
 
   let regexObject: RegExp;
   try {
-    regexObject = new RegExp(`^.*?${filter}.*?$`, settings.caseSensitiveFiltering ? undefined : "i");
+    regexObject = new RegExp(filter, settings.caseSensitiveFiltering ? undefined : "i");
   } catch (err) {
     throw new Error(`Invalid regular expression: ${err instanceof Error ? err.message : String(err)}`);
   }
 
-  const resolvedReplacement = replacement.replace(/\\n/g, "\n");
+  const resolvedReplacement = replacement.replace(/\\(\\|n)/g, (_m, ch: string) => (ch === "n" ? "\n" : "\\"));
   const lines = splitLinesPreserveEmpty(input);
   const results: string[] = [];
 
   for (const line of lines) {
-    if (regexObject.test(line)) {
-      results.push(line.replace(regexObject, resolvedReplacement));
+    const match = regexObject.exec(line);
+    if (match) {
+      results.push(applyMatchReplacement(match, resolvedReplacement));
     }
   }
 
   return {
     output: joinLines(results),
-    openInDetail,
     message: `Extracted ${results.length} item(s)`,
   };
 }
 
-export function countOccurrences(
-  input: string,
-  options: { onlyAdjacent: boolean; openInDetail: boolean },
-): ExecutionResult {
+export function countOccurrences(input: string, options: { onlyAdjacent: boolean }): ExecutionResult {
+  if (input === "") {
+    return {
+      output: "",
+      message: "0 unique entry(ies)",
+    };
+  }
   const lines = splitLinesPreserveEmpty(input);
   const finalCounts: Array<{ content: string; count: number }> = [];
   const currentCounter = new Map<string, number>();
@@ -158,7 +199,6 @@ export function countOccurrences(
 
   return {
     output: joinLines(outputLines),
-    openInDetail: options.openInDetail,
     message: `${finalCounts.length} unique entry(ies)`,
   };
 }

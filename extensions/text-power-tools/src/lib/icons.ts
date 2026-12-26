@@ -1,14 +1,3 @@
-export const GROUPED_COMMAND_ICONS: Record<string, string> = {
-  "filter-lines": "icons/filter-include.png",
-  "change-case": "icons/case-pascal.png",
-  "sort-lines": "icons/sort-lines.png",
-  "encode-decode": "icons/url-encode.png",
-  "generate-fake-data": "icons/fake-names.png",
-  "insert-data": "icons/dec-sequence.png",
-  "remove-clean": "icons/trim-lines.png",
-  "text-slots": "icons/text-slots.png",
-};
-
 export const COMMAND_ICONS: Record<string, string> = {
   // Filter & Extract
   "textPowerTools.filterLinesInclude": "icons/filter-include.png",

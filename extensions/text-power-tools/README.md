@@ -4,8 +4,6 @@ A Raycast extension for advanced text manipulation, inspired by and ported from 
 
 All operations have been consolidated into **59 orthogonal commands** (68 total entry points: 9 grouped browsers + 59 flat top-level commands, 52 of which accept Raycast inline arguments and 7 zero-argument commands that run in instant `no-view` mode).
 
-See [COMMANDS.md](./COMMANDS.md) for the original VS Code command catalog.
-
 ## Grouped Entry Points
 
 - **Text Power Tools** (`index`) — Browse, search, preview, chain, and run all 59 commands.
@@ -21,22 +19,10 @@ See [COMMANDS.md](./COMMANDS.md) for the original VS Code command catalog.
 ## Features
 
 - Automatically uses **Selected Text** (falling back to **Clipboard**), or switch to **Custom Input** (`⌘E`).
-- **Direct Command Action** preference: choose whether flat parametric commands open the result preview (`preview`) or paste immediately (`paste`, preserving cut lines on clipboard).
-- **Zero-argument instant commands**: `no-view` flat commands (`Reverse text`, `Slugify`, `Latinize`, `Shuffle lines`, `Reverse lines`, `Convert lines to JSON strings`, `Clear filter & extract history`) run immediately without flashing a Raycast window.
+- **Direct Command Action** preference: choose whether flat parametric commands open the result preview (`preview`) or paste immediately (`paste`, preserving cut lines on clipboard and keeping copy-only filter results from overwriting the selection).
+- **Zero-argument instant commands**: `no-view` flat commands (`Reverse Text`, `Slugify`, `Latinize`, `Shuffle Lines`, `Reverse Lines`, `Convert Lines to JSON Strings`, `Clear Filter & Extract History`) run immediately without flashing a Raycast window.
 - **Syntax highlighting & stats** in Result View with auto-detection, manual `⌘L` override, and commaized input/output line & character counts.
 - **Chain transformations**: press `⌘⇧U` on any result to load the output directly back as the next input.
 - **Change Parameters** (`⌘E`) on Result View to tweak parameters without restarting.
-- **Live Preview** (`⌘P`) inside the grouped command browsers.
+- **Live Preview** (`⌘⇧P`) inside the grouped command browsers.
 - **History & Text Slots** persisted with Raycast `LocalStorage`.
-- **Tree-shaken per-command bundles**: each flat `src/cmd-*.tsx` imports only its own domain registry module.
-
-## Development
-
-```bash
-npm install
-npm run generate:flat   # regenerate src/cmd-*.tsx & package.json commands
-npm run typecheck
-npm test
-npm run build
-npm run dev
-```

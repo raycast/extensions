@@ -4,8 +4,8 @@ export type NumeralSystem = "decimal" | "hexadecimal" | "roman";
 export type NumberArithmetic = 8 | 16 | 32 | 64;
 
 const DECIMAL_NUMBER_REGEX = /^-?\d+$/;
-const SIGNED_HEX_REGEX = /^-?[0-9A-Fa-f]+$/;
-const UNSIGNED_HEX_REGEX = /^[0-9A-Fa-f]+$/;
+const SIGNED_HEX_REGEX = /^-?(?:0x)?[0-9A-Fa-f]+$/i;
+const UNSIGNED_HEX_REGEX = /^(?:0x)?[0-9A-Fa-f]+$/i;
 
 type ArithmeticRange = { min: bigint; max: bigint };
 
@@ -26,7 +26,8 @@ const SIGNED_RANGES: Record<NumberArithmetic, ArithmeticRange> = {
 function parseHexBigInt(raw: string, arithmetic?: NumberArithmetic): bigint | null {
   try {
     const isSigned = raw[0] === "-";
-    const num = isSigned ? -BigInt(`0x${raw.substring(1)}`) : BigInt(`0x${raw}`);
+    const digits = (isSigned ? raw.substring(1) : raw).replace(/^0x/i, "");
+    const num = isSigned ? -BigInt(`0x${digits}`) : BigInt(`0x${digits}`);
     if (arithmetic !== undefined) {
       if (num > UNSIGNED_RANGES[arithmetic].max || num < UNSIGNED_RANGES[arithmetic].min) {
         return null;
@@ -68,11 +69,12 @@ export function convertNumbers(
   let hasValid = false;
   let hasInvalid = false;
 
-  for (const line of lines) {
-    if (line.length === 0 || /^\s+$/.test(line)) {
-      outputLines.push(line);
+  for (const originalLine of lines) {
+    if (originalLine.trim().length === 0) {
+      outputLines.push(originalLine);
       continue;
     }
+    const line = originalLine.trim();
 
     let num: bigint | null = null;
     if (
@@ -87,7 +89,7 @@ export function convertNumbers(
 
     if (num === null) {
       hasInvalid = true;
-      outputLines.push(line);
+      outputLines.push(originalLine);
       continue;
     }
 
@@ -126,19 +128,29 @@ export function convertNumbers(
   };
 }
 
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 export function commaizeNumbers(
   input: string,
   mode: "add" | "remove" = "add",
   separator: "," | "_" | " " = ",",
 ): string {
   if (mode === "remove") {
-    return input.replace(/(\d)[,_ ](?=\d{3}(?!\d))/g, "$1");
+    const sep = escapeRegExp(separator);
+    return input.replace(new RegExp(`(?<![\\w.]|\\d${sep})\\d{1,3}(?:${sep}\\d{3})+(?![\\w]|${sep}\\d)`, "g"), (m) =>
+      m.split(separator).join(""),
+    );
   }
 
-  return input.replace(/(?<![\d.,_])(-?\d{4,})(\.\d+)?(?![\d_])/g, (_match, intPart: string, fracPart?: string) => {
-    const sign = intPart.startsWith("-") ? "-" : "";
-    const digits = sign ? intPart.slice(1) : intPart;
-    const grouped = digits.replace(/\B(?=(\d{3})+(?!\d))/g, separator);
-    return `${sign}${grouped}${fracPart ?? ""}`;
-  });
+  return input.replace(
+    /(?<![\w.,])(?<!\w-)(-?\d{4,})(\.\d+)?(?!\w|-\d)/g,
+    (_match, intPart: string, fracPart?: string) => {
+      const sign = intPart.startsWith("-") ? "-" : "";
+      const digits = sign ? intPart.slice(1) : intPart;
+      const grouped = digits.replace(/\B(?=(\d{3})+(?!\d))/g, separator);
+      return `${sign}${grouped}${fracPart ?? ""}`;
+    },
+  );
 }

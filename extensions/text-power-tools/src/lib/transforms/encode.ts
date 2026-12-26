@@ -9,13 +9,19 @@ function encodeSingle(text: string, type: EncodingType): string {
     case "url":
       return encodeURIComponent(text);
     case "html":
-      return encodeEntities(text, { level: "html5", mode: "specialChars" }).replace(/\n/g, "&#10;");
+      return encodeEntities(text, { level: "html5", mode: "specialChars" })
+        .replace(/\r?\n/g, "&#10;")
+        .replace(/\r/g, "&#13;");
     case "htmlNonAscii":
-      return encodeEntities(text, { level: "html5", mode: "nonAsciiPrintable" }).replace(/\n/g, "&#10;");
+      return encodeEntities(text, { level: "html5", mode: "nonAsciiPrintable" })
+        .replace(/\r?\n/g, "&#10;")
+        .replace(/\r/g, "&#13;");
     case "htmlAllNamed":
-      return encodeEntities(text, { level: "html5", mode: "extensive" }).replace(/\n/g, "&#10;");
+      return encodeEntities(text, { level: "html5", mode: "extensive" })
+        .replace(/\r?\n/g, "&#10;")
+        .replace(/\r/g, "&#13;");
     case "xml":
-      return encodeEntities(text, { level: "xml" }).replace(/\n/g, "&#10;");
+      return encodeEntities(text, { level: "xml" }).replace(/\r?\n/g, "&#10;").replace(/\r/g, "&#13;");
     case "json": {
       const jsonified = JSON.stringify(text);
       return jsonified.substring(1, jsonified.length - 1);
@@ -55,12 +61,25 @@ function decodeSingle(text: string, type: EncodingType): string {
         throw new Error(`Invalid JSON escaped text: "${preview}"`);
       }
     }
-    case "unicodeEscape": {
-      const sourceJsonString = JSON.stringify(text).replace(/\\\\(u[0-9a-fA-F]{4})/g, "\\$1");
-      return JSON.parse(sourceJsonString) as string;
+    case "unicodeEscape":
+      return text.replace(/\\u([0-9a-fA-F]{4})/g, (_match, hex: string) =>
+        String.fromCharCode(Number.parseInt(hex, 16)),
+      );
+    case "base64": {
+      const normalized = text.replace(/\s+/g, "");
+      if (normalized.length === 0) {
+        return "";
+      }
+      const isValidBase64 =
+        normalized.length % 4 !== 1 &&
+        /^[A-Za-z0-9+/]+={0,2}$/.test(normalized) &&
+        (!normalized.includes("=") || normalized.length % 4 === 0);
+      if (!isValidBase64) {
+        const preview = text.length > 20 ? `${text.substring(0, 20)}...` : text;
+        throw new Error(`Invalid Base64 input: "${preview}"`);
+      }
+      return Buffer.from(normalized, "base64").toString("utf8");
     }
-    case "base64":
-      return Buffer.from(text, "base64").toString("utf8");
   }
 }
 
@@ -74,5 +93,16 @@ export function modifyEncoding(
   if (!onEachLine) {
     return fn(input, type);
   }
-  return joinLines(splitLinesPreserveEmpty(input).map((line) => fn(line, type)));
+  const eol = input.includes("\r\n") ? "\r\n" : "\n";
+  let text = input.replace(/\r\n/g, "\n");
+  const hadTrailingNewline = text.endsWith("\n");
+  if (hadTrailingNewline) {
+    text = text.slice(0, -1);
+  }
+  const transformed = joinLines(splitLinesPreserveEmpty(text).map((line) => fn(line, type)));
+  let out = eol === "\r\n" ? transformed.replace(/\n/g, eol) : transformed;
+  if (hadTrailingNewline && out !== "") {
+    out += eol;
+  }
+  return out;
 }

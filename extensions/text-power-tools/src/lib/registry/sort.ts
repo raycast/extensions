@@ -1,13 +1,6 @@
+import { parseIntParam } from "../params";
 import { CommandDefinition } from "../types";
 import { SortMethod, sortLines } from "../transforms/sort";
-
-function parseIntParam(raw: string | undefined, fallback: number, label: string): number {
-  const val = raw === undefined || raw === "" ? fallback : Number.parseInt(raw, 10);
-  if (Number.isNaN(val)) {
-    throw new Error(`${label} must be a valid integer.`);
-  }
-  return val;
-}
 
 export const sortLinesCommand: CommandDefinition = {
   id: "textPowerTools.sortLines",
@@ -51,6 +44,8 @@ export const sortLinesCommand: CommandDefinition = {
       ctx.input,
       (ctx.params.method as SortMethod) || "caseSensitive",
       ctx.params.direction === "descending" ? "descending" : "ascending",
+      1,
+      ctx.settings.customLocale || undefined,
     ),
   }),
 };
@@ -84,14 +79,21 @@ export const sortLinesAtColumnCommand: CommandDefinition = {
       ],
     },
   ],
-  execute: (ctx) => ({
-    output: sortLines(
-      ctx.input,
-      ctx.params.sensitivity === "insensitive" ? "caseInsensitiveAtColumn" : "caseSensitiveAtColumn",
-      ctx.params.direction === "descending" ? "descending" : "ascending",
-      parseIntParam(ctx.params.column, 1, "Column"),
-    ),
-  }),
+  execute: (ctx) => {
+    const column = parseIntParam(ctx.params.column, 1, "Column");
+    if (column < 1) {
+      throw new Error("Column must be a positive integer.");
+    }
+    return {
+      output: sortLines(
+        ctx.input,
+        ctx.params.sensitivity === "insensitive" ? "caseInsensitiveAtColumn" : "caseSensitiveAtColumn",
+        ctx.params.direction === "descending" ? "descending" : "ascending",
+        column,
+        ctx.settings.customLocale || undefined,
+      ),
+    };
+  },
 };
 
 export const shuffleLinesCommand: CommandDefinition = {

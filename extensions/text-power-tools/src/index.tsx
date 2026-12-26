@@ -6,7 +6,5 @@ interface IndexLaunchContext {
 }
 
 export default function Command(props: LaunchProps<{ launchContext?: IndexLaunchContext }>) {
-  return (
-    <CommandBrowser navigationTitle="Text Power Tools (All 59)" initialInput={props.launchContext?.initialInput} />
-  );
+  return <CommandBrowser initialInput={props.launchContext?.initialInput} />;
 }

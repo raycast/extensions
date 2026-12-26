@@ -1,13 +1,6 @@
-import { CommandDefinition } from "../types";
+import { MAX_LOREM_COUNT, parseCount } from "../params";
 import { generateLoremIpsum } from "../transforms/generateLorem";
-
-function parseCount(raw: string | undefined, fallback = 5): number {
-  const n = raw === undefined || raw === "" ? fallback : Number.parseInt(raw, 10);
-  if (Number.isNaN(n) || n < 1) {
-    throw new Error("Count must be a positive integer.");
-  }
-  return n;
-}
+import { CommandDefinition } from "../types";
 
 export const generateLoremIpsumCommand: CommandDefinition = {
   id: "textPowerTools.generateLoremIpsum",
@@ -31,7 +24,7 @@ export const generateLoremIpsumCommand: CommandDefinition = {
   execute: (ctx) => ({
     output: generateLoremIpsum(
       ctx.params.kind === "sentence" ? "sentence" : "paragraph",
-      parseCount(ctx.params.count, 1),
+      parseCount(ctx.params.count, 1, MAX_LOREM_COUNT),
       ctx.settings,
     ),
   }),

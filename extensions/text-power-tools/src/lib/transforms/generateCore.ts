@@ -1,4 +1,6 @@
-import { randomUUID } from "crypto";
+import { randomInt, randomUUID } from "crypto";
+import { MAX_RANDOM_STRING_LENGTH, normalizeCount } from "../params";
+import { normalizeLocale } from "../text";
 import { TransformSettings, joinLines, splitLinesPreserveEmpty } from "../types";
 
 const HEX_LOWER = "0123456789abcdef";
@@ -330,7 +332,7 @@ function pickRandom<T>(arr: readonly T[]): T {
 }
 
 export function generateFakeNames(kind: "firstName" | "lastName" | "fullName", locale: string, count: number): string {
-  const n = Math.max(1, Math.min(1000, Math.floor(count || 1)));
+  const n = normalizeCount(count);
   const firsts = FAKE_FIRST_NAMES[locale] ?? FAKE_FIRST_NAMES.en;
   const lasts = FAKE_LAST_NAMES[locale] ?? FAKE_LAST_NAMES.en;
   const items: string[] = [];
@@ -354,26 +356,28 @@ export function generateRandomFromList(rawList: string, count: number): string {
   if (items.length === 0) {
     throw new Error("Please enter at least one comma-separated item.");
   }
-  const n = Math.max(1, Math.min(1000, Math.floor(count || 1)));
+  const n = normalizeCount(count);
   return joinLines(Array.from({ length: n }, () => pickRandom(items)));
 }
 
 export function generateRandomCharWords(table: string, minLength: number, maxLength: number, count: number): string {
-  if (Number.isNaN(minLength) || Number.isNaN(maxLength) || minLength < 1) {
+  if (table.length === 0) {
+    throw new Error("Character table cannot be empty.");
+  }
+  if (!Number.isInteger(minLength) || !Number.isInteger(maxLength) || minLength < 1) {
     throw new Error("Minimum and maximum length must be positive integers.");
   }
   if (maxLength < minLength) {
     throw new Error("Maximum length cannot be lower than minimum length.");
   }
-  const n = Math.max(1, Math.min(1000, Math.floor(count || 1)));
+  if (maxLength > MAX_RANDOM_STRING_LENGTH) {
+    throw new Error(`Length cannot exceed ${MAX_RANDOM_STRING_LENGTH}.`);
+  }
+  const n = normalizeCount(count);
   const out: string[] = [];
   for (let i = 0; i < n; i++) {
-    const len =
-      maxLength === minLength ? minLength : Math.floor(Math.random() * (maxLength - minLength + 1)) + minLength;
-    let word = "";
-    for (let j = 0; j < len; j++) {
-      word += table[Math.floor(Math.random() * table.length)];
-    }
+    const len = maxLength === minLength ? minLength : randomInt(minLength, maxLength + 1);
+    const word = Array.from({ length: len }, () => table[randomInt(0, table.length)]).join("");
     out.push(word);
   }
   return joinLines(out);
@@ -386,7 +390,7 @@ export function getHexCharTable(settings: TransformSettings): string {
 export type GuidFormat = "withDash" | "noDash";
 
 export function generateGuids(format: GuidFormat, count: number): string {
-  const n = Math.max(1, Math.min(1000, Math.floor(count || 1)));
+  const n = normalizeCount(count);
   return joinLines(
     Array.from({ length: n }, () => {
       const id = randomUUID();
@@ -429,16 +433,13 @@ export function compressIpv6(parts: string[]): string {
 }
 
 export function generateRandomIps(type: "ipv4" | "ipv6", count: number): string {
-  const n = Math.max(1, Math.min(1000, Math.floor(count || 1)));
+  const n = normalizeCount(count);
   return joinLines(
     Array.from({ length: n }, () => {
       if (type === "ipv4") {
         return [1, 2, 3, 4].map(() => Math.floor(Math.random() * 256)).join(".");
       }
-      const parts = Array.from({ length: 8 }, () => {
-        const part = [1, 2, 3, 4].map(() => HEX_LOWER[Math.floor(Math.random() * 16)]).join("");
-        return part.replace(/^0+([1-9a-f]*[0-9a-f])$/, "$1");
-      });
+      const parts = Array.from({ length: 8 }, () => Math.floor(Math.random() * 0x10000).toString(16));
       return compressIpv6(parts);
     }),
   );
@@ -448,7 +449,7 @@ export function insertFact(
   what: "date" | "localDate" | "time" | "localTime" | "timestamp" | "localTimestamp" | "utcTimestamp" | "unixTimestamp",
   settings: TransformSettings,
 ): string {
-  const locale = settings.customLocale || undefined;
+  const locale = normalizeLocale(settings.customLocale);
   switch (what) {
     case "date":
       return new Date().toLocaleDateString("en-US");
@@ -481,19 +482,22 @@ export function insertLineNumbers(input: string, padWithZero: boolean): string {
   );
 }
 
-export function getDayNames(locale: string | undefined, format: "long" | "short" | "narrow"): string[] {
-  const formatter = new Intl.DateTimeFormat(locale || undefined, { weekday: format });
+export function getDayNames(locale: string | undefined, format: "long" | "short"): string[] {
+  const formatter = new Intl.DateTimeFormat(normalizeLocale(locale), { weekday: format, timeZone: "UTC" });
   // 2024-01-01 is a Monday
   return Array.from({ length: 7 }, (_, i) => formatter.format(new Date(Date.UTC(2024, 0, 1 + i))));
 }
 
-export function getMonthNames(locale: string | undefined, format: "long" | "short" | "narrow"): string[] {
-  const formatter = new Intl.DateTimeFormat(locale || undefined, { month: format });
+export function getMonthNames(locale: string | undefined, format: "long" | "short"): string[] {
+  const formatter = new Intl.DateTimeFormat(normalizeLocale(locale), { month: format, timeZone: "UTC" });
   return Array.from({ length: 12 }, (_, i) => formatter.format(new Date(Date.UTC(2024, i, 1))));
 }
 
 export function repeatSequence(items: readonly string[], count: number): string {
-  const n = Math.max(1, Math.min(1000, Math.floor(count || items.length)));
+  if (items.length === 0) {
+    throw new Error("Sequence cannot be empty.");
+  }
+  const n = normalizeCount(count);
   return joinLines(Array.from({ length: n }, (_, i) => items[i % items.length]));
 }
 
@@ -503,7 +507,11 @@ export function spreadPaste(
   options: { repeat: boolean; skipEmpty: boolean },
 ): string {
   const targetLines = splitLinesPreserveEmpty(input);
-  const rawClipLines = splitLinesPreserveEmpty(clipboard);
+  let normalizedClipboard = clipboard.replace(/\r\n/g, "\n");
+  if (normalizedClipboard.endsWith("\n")) {
+    normalizedClipboard = normalizedClipboard.slice(0, -1);
+  }
+  const rawClipLines = splitLinesPreserveEmpty(normalizedClipboard);
   const clipLines = options.skipEmpty ? rawClipLines.filter((l) => l !== "") : rawClipLines;
   if (clipLines.length === 0) {
     return input;

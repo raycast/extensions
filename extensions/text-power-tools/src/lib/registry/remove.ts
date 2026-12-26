@@ -1,4 +1,5 @@
-import { CommandDefinition, joinLines, splitLinesPreserveEmpty } from "../types";
+import { parseIntParam } from "../params";
+import { CommandDefinition } from "../types";
 import {
   keepOnly,
   keepRandomLines,
@@ -11,14 +12,6 @@ import {
   replaceNewLinesAndWhitespaceWithSingleSpace,
   replaceWhitespaceWithSingleSpace,
 } from "../transforms/remove";
-
-function parseIntParam(raw: string | undefined, fallback: number, label: string): number {
-  const val = raw === undefined || raw === "" ? fallback : Number.parseInt(raw, 10);
-  if (Number.isNaN(val)) {
-    throw new Error(`${label} must be a valid integer.`);
-  }
-  return val;
-}
 
 export const repeatTextCommand: CommandDefinition = {
   id: "textPowerTools.repeatText",
@@ -34,6 +27,7 @@ export const repeatTextCommand: CommandDefinition = {
 
 export const removeDuplicatesCommand: CommandDefinition = {
   id: "textPowerTools.removeDuplicates",
+  lineBased: true,
   title: "Remove Duplicate Lines",
   category: "Remove",
   kind: "transform",
@@ -70,6 +64,7 @@ export const removeDuplicatesCommand: CommandDefinition = {
 
 export const keepDuplicateOrUniqueLinesCommand: CommandDefinition = {
   id: "textPowerTools.keepDuplicateOrUniqueLines",
+  lineBased: true,
   title: "Keep Duplicates or Unique Lines",
   category: "Remove",
   kind: "transform",
@@ -112,6 +107,7 @@ export const keepDuplicateOrUniqueLinesCommand: CommandDefinition = {
 
 export const removeEmptyOrBlankLinesCommand: CommandDefinition = {
   id: "textPowerTools.removeEmptyOrBlankLines",
+  lineBased: true,
   title: "Remove Empty / Blank Lines",
   category: "Remove",
   kind: "transform",
@@ -171,7 +167,7 @@ export const cleanWhitespaceCommand: CommandDefinition = {
   execute: (ctx) => {
     switch (ctx.params.mode) {
       case "removeWhitespace":
-        return { output: joinLines(splitLinesPreserveEmpty(ctx.input).map((l) => l.replace(/\s/g, ""))) };
+        return { output: ctx.input.replace(/\s+/g, "") };
       case "removeNewLines":
         return { output: removeNewLines(ctx.input, false) };
       case "trimAndRemoveNewLines":
@@ -186,6 +182,7 @@ export const cleanWhitespaceCommand: CommandDefinition = {
 
 export const keepRandomLinesCommand: CommandDefinition = {
   id: "textPowerTools.keepRandomLines",
+  lineBased: true,
   title: "Keep Random Lines",
   category: "Remove",
   kind: "transform",
@@ -201,7 +198,7 @@ export const keepRandomLinesCommand: CommandDefinition = {
         { title: "Percentage (1–99%)", value: "percentage" },
       ],
     },
-    { name: "amount", label: "Amount", type: "number", defaultValue: "5", required: false },
+    { name: "amount", label: "Amount", type: "number", placeholder: "5 (or 50 for %)", required: false },
   ],
   execute: (ctx) => {
     const unit = ctx.params.unit === "percentage" ? "percentage" : "integer";

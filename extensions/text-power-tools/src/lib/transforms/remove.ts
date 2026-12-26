@@ -1,4 +1,5 @@
 import stripAnsi from "strip-ansi";
+import { MAX_OUTPUT_CHARS } from "../params";
 import { joinLines, splitLinesPreserveEmpty } from "../types";
 
 export function removeNewLines(input: string, trimWhitespace: boolean): string {
@@ -41,20 +42,36 @@ export function keepOnly(
 ): string {
   const lines = splitLinesPreserveEmpty(input);
   const result: string[] = [];
-  const counter = new Map<string, number>();
-  let lastNormalized: string | null = null;
 
+  if (options.onlyAdjacent) {
+    let runStart = 0;
+    while (runStart < lines.length) {
+      const key = options.caseSensitive ? lines[runStart] : lines[runStart].toLocaleLowerCase();
+      let runEnd = runStart + 1;
+      while (runEnd < lines.length) {
+        const nextKey = options.caseSensitive ? lines[runEnd] : lines[runEnd].toLocaleLowerCase();
+        if (nextKey !== key) {
+          break;
+        }
+        runEnd++;
+      }
+      const runLength = runEnd - runStart;
+      if (options.what === "duplicates" && runLength >= 2) {
+        result.push(lines[runStart + 1]);
+      }
+      runStart = runEnd;
+    }
+    return joinLines(result);
+  }
+
+  const counter = new Map<string, number>();
   for (const line of lines) {
     const norm = options.caseSensitive ? line : line.toLocaleLowerCase();
-    if (options.onlyAdjacent && norm !== lastNormalized) {
-      counter.clear();
-    }
     const next = (counter.get(norm) ?? 0) + 1;
     counter.set(norm, next);
     if (options.what === "duplicates" && next === 2) {
       result.push(line);
     }
-    lastNormalized = norm;
   }
 
   if (options.what === "uniques") {
@@ -70,7 +87,7 @@ export function keepOnly(
 }
 
 export function keepRandomLines(input: string, amount: number, unit: "integer" | "percentage"): string {
-  if (!Number.isFinite(amount) || Number.isNaN(amount)) {
+  if (!Number.isFinite(amount)) {
     throw new Error("Line count must be a valid number.");
   }
   if (unit === "percentage" && (amount < 1 || amount > 99)) {
@@ -81,10 +98,6 @@ export function keepRandomLines(input: string, amount: number, unit: "integer" |
   }
 
   const allLines = splitLinesPreserveEmpty(input);
-  if (allLines.length === 0) {
-    return "";
-  }
-
   const countToKeep = unit === "percentage" ? Math.floor(allLines.length * (amount / 100)) : Math.floor(amount);
   if (countToKeep <= 0) {
     return "";
@@ -94,8 +107,10 @@ export function keepRandomLines(input: string, amount: number, unit: "integer" |
   }
 
   const kept = new Set<number>();
-  while (kept.size < countToKeep) {
-    kept.add(Math.floor(Math.random() * allLines.length));
+  const n = allLines.length;
+  for (let j = n - countToKeep; j < n; j++) {
+    const t = Math.floor(Math.random() * (j + 1));
+    kept.add(kept.has(t) ? j : t);
   }
 
   return joinLines(
@@ -135,6 +150,9 @@ export function removeAnsiEscapeCodes(input: string): string {
 export function repeatText(input: string, count: number): string {
   if (!Number.isInteger(count) || count < 2) {
     throw new Error("Repeat count must be an integer of at least 2.");
+  }
+  if (input.length * count > MAX_OUTPUT_CHARS) {
+    throw new Error("Result would be too large to generate.");
   }
   return input.repeat(count);
 }

@@ -1,8 +1,9 @@
 import { LoremIpsum } from "lorem-ipsum";
+import { MAX_LOREM_COUNT, normalizeCount } from "../params";
 import { TransformSettings, joinLines } from "../types";
 
 export function generateLoremIpsum(kind: "sentence" | "paragraph", count: number, settings: TransformSettings): string {
-  const n = Math.max(1, Math.min(100, Math.floor(count || 1)));
+  const n = normalizeCount(count, MAX_LOREM_COUNT);
   const lorem = new LoremIpsum({
     wordsPerSentence: {
       min: settings.loremIpsumMinWordsPerSentence,

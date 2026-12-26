@@ -131,6 +131,7 @@ export const jsonEscapeCommand: CommandDefinition = {
 
 export const convertToJsonStringCommand: CommandDefinition = {
   id: "textPowerTools.convertToJsonString",
+  lineBased: true,
   title: "Convert Lines to JSON Strings",
   category: "Encoder",
   kind: "transform",

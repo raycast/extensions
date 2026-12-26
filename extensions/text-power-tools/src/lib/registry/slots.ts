@@ -16,7 +16,6 @@ export const pasteTextSlotCommand: CommandDefinition = {
       options: [1, 2, 3, 4, 5].map((n) => ({ title: `Slot ${n}`, value: String(n) })),
     },
   ],
-  execute: (ctx) => ({ output: ctx.params.slotContent ?? "" }),
 };
 
 export const setTextSlotCommand: CommandDefinition = {
@@ -36,10 +35,6 @@ export const setTextSlotCommand: CommandDefinition = {
     },
     { name: "content", label: "Content (blank = selection)", type: "text", required: false },
   ],
-  execute: (ctx) => ({
-    output: ctx.params.content || ctx.input,
-    message: `Saved to text slot ${ctx.params.slot || "1"}`,
-  }),
 };
 
 export const SLOT_COMMANDS: CommandDefinition[] = [pasteTextSlotCommand, setTextSlotCommand];

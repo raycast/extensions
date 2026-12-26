@@ -1,13 +1,15 @@
 import { Action, ActionPanel, Clipboard, Detail, Icon, Keyboard, Toast, showHUD, showToast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useMemo, useState } from "react";
+import { getSafeFence } from "../lib/text";
 import { CommandDefinition, ExecutionResult } from "../lib/types";
-import { pasteResultPreservingClipboard } from "./executor";
+import { deliverResult } from "./executor";
 
 interface ResultViewProps {
   command: CommandDefinition;
   result: ExecutionResult;
   input?: string;
-  onUseAsInput?: (text: string) => void | Promise<void>;
+  onUseAsInput?: (text: string) => void | boolean | Promise<void | boolean>;
   onChangeParameters?: () => void;
 }
 
@@ -53,7 +55,10 @@ function detectLanguage(command: CommandDefinition, output: string): HighlightLa
   }
 
   // Content-based detection
-  if ((trimmed.startsWith("{") && trimmed.endsWith("}")) || (trimmed.startsWith("[") && trimmed.endsWith("]"))) {
+  if (
+    trimmed.length <= 200_000 &&
+    ((trimmed.startsWith("{") && trimmed.endsWith("}")) || (trimmed.startsWith("[") && trimmed.endsWith("]")))
+  ) {
     try {
       JSON.parse(trimmed);
       return "json";
@@ -62,44 +67,46 @@ function detectLanguage(command: CommandDefinition, output: string): HighlightLa
     }
   }
 
-  if (/^<\?xml\b/i.test(trimmed)) {
+  const sample = trimmed.length > 16_384 ? trimmed.slice(0, 16_384) : trimmed;
+
+  if (/^<\?xml\b/i.test(sample)) {
     return "xml";
   }
   if (
-    /^<!DOCTYPE html>/i.test(trimmed) ||
-    /<(html|head|body|div|span|section|article|main|table|form|button|a|p)\b/i.test(trimmed)
+    /^<!DOCTYPE html>/i.test(sample) ||
+    /<(html|head|body|div|span|section|article|main|table|form|button|a|p)\b/i.test(sample)
   ) {
     return "html";
   }
-  if (/^<[a-zA-Z][\w:-]*(\s[^>]*)?>[\s\S]*<\/[a-zA-Z][\w:-]*>$/.test(trimmed)) {
+  if (/^<[a-zA-Z][\w:-]*(\s[^>]*)?>[\s\S]*<\/[a-zA-Z][\w:-]*>$/.test(sample)) {
     return "xml";
   }
-  if (/^(diff --git|---\s|@@\s)/m.test(trimmed)) {
+  if (/^(diff --git|---\s|@@\s)/m.test(sample)) {
     return "diff";
   }
-  if (/^\s*(SELECT|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|CREATE\s+TABLE|ALTER\s+TABLE)\b/i.test(trimmed)) {
+  if (/^\s*(SELECT|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|CREATE\s+TABLE|ALTER\s+TABLE)\b/i.test(sample)) {
     return "sql";
   }
-  if (/^#!\/(usr\/bin\/env\s+)?(ba|z|k)?sh\b/.test(trimmed)) {
+  if (/^#!\/(usr\/bin\/env\s+)?(ba|z|k)?sh\b/.test(sample)) {
     return "bash";
   }
-  if (/\b(interface|type)\s+[A-Z]\w*\s*[={]|:\s*(string|number|boolean|unknown)\b/.test(trimmed)) {
+  if (/\b(interface|type)\s+[A-Z]\w*\s*[={]|:\s*(string|number|boolean|unknown)\b/.test(sample)) {
     return "typescript";
   }
-  if (/\b(const|let|var|function|export|import)\b/.test(trimmed) && /[;{}]/.test(trimmed)) {
+  if (/\b(const|let|var|function|export|import)\b/.test(sample) && /[;{}]/.test(sample)) {
     return "javascript";
   }
-  if (/\bdef\s+\w+\s*\(.*\)\s*:|\bclass\s+\w+.*:/.test(trimmed)) {
+  if (/\bdef\s+\w+\s*\(.*\)\s*:|\bclass\s+\w+.*:/.test(sample)) {
     return "python";
   }
-  if (/^\s*[.#]?[a-zA-Z_-][\w-]*\s*\{[\s\S]*:[\s\S]*;\s*\}/m.test(trimmed)) {
+  if (/^\s*[.#]?[a-zA-Z_-][\w-]*\s*\{[^{}]*:[^{}]*;\s*\}/m.test(sample)) {
     return "css";
   }
-  if (trimmed.includes("\n") && /^#{1,6}\s+\S+/m.test(trimmed)) {
+  if (sample.includes("\n") && /^#{1,6}\s+\S+/m.test(sample)) {
     return "markdown";
   }
-  if (trimmed.includes("\n")) {
-    const lines = trimmed.split(/\r?\n/).filter((l) => l.trim().length > 0);
+  if (sample.includes("\n")) {
+    const lines = sample.split(/\r?\n/).filter((l) => l.trim().length > 0);
     const yamlMatches = lines.filter((l) => /^\s*[a-zA-Z0-9_-]+:\s*.+$/.test(l)).length;
     if (lines.length >= 2 && yamlMatches / lines.length >= 0.6) {
       return "yaml";
@@ -107,12 +114,6 @@ function detectLanguage(command: CommandDefinition, output: string): HighlightLa
   }
 
   return "text";
-}
-
-function getSafeFence(content: string): string {
-  const matches = content.match(/`+/g);
-  const maxLen = matches ? Math.max(...matches.map((m) => m.length)) : 2;
-  return "`".repeat(Math.max(3, maxLen + 1));
 }
 
 export function ResultView({ command, result, input, onUseAsInput, onChangeParameters }: ResultViewProps) {
@@ -146,15 +147,45 @@ export function ResultView({ command, result, input, onUseAsInput, onChangeParam
       }
       actions={
         <ActionPanel>
-          <Action
-            title="Paste Result"
-            icon={Icon.Document}
-            onAction={async () => {
-              await pasteResultPreservingClipboard(result);
-              await showHUD(result.message ?? `Pasted: ${command.title}`);
-            }}
-          />
-          <Action.CopyToClipboard title="Copy Result to Clipboard" content={display} />
+          {result.copyOnly ? (
+            <Action
+              title="Copy Result to Clipboard"
+              icon={Icon.Clipboard}
+              onAction={async () => {
+                try {
+                  await deliverResult(command, result, "copy", { useHUD: true });
+                } catch (err) {
+                  await showFailureToast(err, { title: "Failed to copy result" });
+                }
+              }}
+            />
+          ) : (
+            <>
+              <Action
+                title="Paste Result"
+                icon={Icon.Document}
+                onAction={async () => {
+                  try {
+                    await deliverResult(command, result, "paste", { useHUD: true });
+                  } catch (err) {
+                    await showFailureToast(err, { title: "Failed to paste result" });
+                  }
+                }}
+              />
+              <Action
+                title="Copy Result to Clipboard"
+                icon={Icon.Clipboard}
+                shortcut={Keyboard.Shortcut.Common.Copy}
+                onAction={async () => {
+                  try {
+                    await deliverResult(command, result, "copy", { useHUD: true });
+                  } catch (err) {
+                    await showFailureToast(err, { title: "Failed to copy result" });
+                  }
+                }}
+              />
+            </>
+          )}
           {onChangeParameters ? (
             <Action
               title="Change Parameters"
@@ -167,24 +198,44 @@ export function ResultView({ command, result, input, onUseAsInput, onChangeParam
             <Action
               title="Use Result as Input"
               icon={Icon.ArrowClockwise}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "u" }}
+              shortcut={{
+                macOS: { modifiers: ["cmd", "shift"], key: "u" },
+                Windows: { modifiers: ["ctrl", "shift"], key: "u" },
+              }}
               onAction={async () => {
-                await onUseAsInput(display);
-                await showToast({ style: Toast.Style.Success, title: "Result loaded as input" });
+                try {
+                  const ok = await onUseAsInput(display);
+                  if (ok !== false) {
+                    await showToast({ style: Toast.Style.Success, title: "Result loaded as input" });
+                  }
+                } catch (err) {
+                  await showFailureToast(err, { title: "Failed to load result as input" });
+                }
               }}
             />
           ) : null}
-          {result.clipboardText !== undefined ? (
+          {result.clipboardText !== undefined && !result.copyOnly ? (
             <Action
               title="Copy Matched Text to Clipboard"
               icon={Icon.Clipboard}
               onAction={async () => {
-                await Clipboard.copy(result.clipboardText ?? "");
-                await showHUD("Copied matched text to clipboard");
+                try {
+                  await Clipboard.copy(result.clipboardText ?? "");
+                  await showHUD("Copied matched text to clipboard");
+                } catch (err) {
+                  await showFailureToast(err, { title: "Failed to copy matched text" });
+                }
               }}
             />
           ) : null}
-          <ActionPanel.Submenu title="Syntax Highlight" icon={Icon.Code} shortcut={{ modifiers: ["cmd"], key: "l" }}>
+          <ActionPanel.Submenu
+            title="Syntax Highlight"
+            icon={Icon.Code}
+            shortcut={{
+              macOS: { modifiers: ["cmd"], key: "l" },
+              Windows: { modifiers: ["ctrl"], key: "l" },
+            }}
+          >
             {LANGUAGES.map((lang) => (
               <Action
                 key={lang}

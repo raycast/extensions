@@ -1,14 +1,7 @@
-import { Continent } from "../continents";
-import { CommandDefinition } from "../types";
+import { CONTINENT_BOUNDARIES, Continent, isContinent } from "../continents";
+import { parseCount } from "../params";
 import { generateRandomCoordinates } from "../transforms/generateCoordinates";
-
-function parseCount(raw: string | undefined, fallback = 5): number {
-  const n = raw === undefined || raw === "" ? fallback : Number.parseInt(raw, 10);
-  if (Number.isNaN(n) || n < 1) {
-    throw new Error("Count must be a positive integer.");
-  }
-  return n;
-}
+import { CommandDefinition } from "../types";
 
 export const generateRandomCoordinatesCommand: CommandDefinition = {
   id: "textPowerTools.generateRandomCoordinates",
@@ -35,7 +28,15 @@ export const generateRandomCoordinatesCommand: CommandDefinition = {
   ],
   execute: (ctx) => {
     const region = ctx.params.region;
-    const continent = region && region !== "global" ? (region as Continent) : undefined;
+    let continent: Continent | undefined;
+    if (region && region !== "global") {
+      if (!isContinent(region)) {
+        throw new Error(
+          `Unknown region: "${region}". Valid regions: global, ${Object.keys(CONTINENT_BOUNDARIES).join(", ")}.`,
+        );
+      }
+      continent = region;
+    }
     return { output: generateRandomCoordinates(continent, parseCount(ctx.params.count)) };
   },
 };
