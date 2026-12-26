@@ -17,3 +17,5 @@ For screen scans, allow Raycast under **System Settings â†’ Privacy & Security â
 Both codes decode to `Smart QR OK`.
 
 ![Inverted QR code](media/inverted.png) ![Tilted QR code](media/try.png)
+
+![Raycast confirmation after scanning either example](media/result.png)
