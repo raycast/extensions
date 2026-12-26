@@ -15,6 +15,7 @@
 - Write the extension name as "macshot", like the app does
 - Rename `Show History` to `Open History in macshot`
 - Improve command descriptions, and add subtitles and keywords so commands are easier to find
+- Requires Raycast 2.18.1 or later
 
 ## [New feature] - 2026-07-06
 
