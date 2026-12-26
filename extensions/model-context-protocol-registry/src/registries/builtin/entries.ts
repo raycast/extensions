@@ -57,6 +57,26 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://trustline.app/api/mcp",
   },
   {
+    name: "iptorch",
+    title: "IPtorch",
+    description:
+      "Prior-art and invalidity search for mechanical patents. Search US granted patents from 1976 and European Patent Office publications from December 1978, read claims and descriptions, and order a claim chart that quotes the passage for each claim limitation. Semantic search and patent text are free; invalidity searches are charged to your IPtorch balance, with an estimate on request. Official server run by IPtorch. An IPtorch account and API key are required.",
+    icon: "https://iptorch.com/apple-touch-icon.png",
+    homepage: "https://iptorch.com/agents",
+    apiKeyUrl: "https://iptorch.com/account#api-keys",
+    configuration: {
+      command: "npx",
+      args: ["-y", "iptorch-mcp"],
+      env: {
+        IPTORCH_API_KEY: "ipt_YOUR_KEY",
+      },
+    },
+    remoteUrl: "https://iptorch.com/mcp",
+    headers: {
+      Authorization: "Bearer ipt_YOUR_KEY",
+    },
+  },
+  {
     name: "spatial-compiler",
     title: "Spatial Compiler",
     description:
