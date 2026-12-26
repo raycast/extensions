@@ -10195,7 +10195,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "askserp",
     title: "AskSERP",
     description:
-      "Read your own Google Search Console, Google Analytics 4 and Bing Webmaster data from your AI assistant: search performance, URL inspection, sitemaps, Analytics reports and Bing crawl health. Read-only. Closed source and paid: 15 free lookups, then a paid plan. Official server run by AskSERP. Hosted Streamable HTTP server at https://mcp.askserp.com/mcp, connected through `mcp-remote` with OAuth sign-in with Google (Google's review of the app is pending, so sign-in shows a warning page for now).",
+      "Read your own Google Search Console, Google Analytics 4 and Bing Webmaster data from your AI assistant: search performance, URL inspection, sitemaps, Analytics reports and Bing crawl health. Data comes from the official Google Search Console, Google Analytics Admin and Data, and Bing Webmaster APIs; page speed checks use the PageSpeed Insights API. Read-only. Closed source and paid: 15 free lookups, then a paid plan. Official server run by AskSERP. Hosted Streamable HTTP server at https://mcp.askserp.com/mcp, connected through `mcp-remote` with OAuth sign-in with Google (Google's review of the app is pending, so sign-in shows a warning page for now).",
     homepage: "https://askserp.com/docs",
     configuration: {
       command: "npx",
