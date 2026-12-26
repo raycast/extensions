@@ -20,7 +20,7 @@ interface Version {
 
 async function modrinth<T>(path: string) {
   const response = await fetch(`https://api.modrinth.com/v2/${path}`, {
-    headers: { "User-Agent": "raycast-extension" },
+    headers: { "User-Agent": "raycast/extensions (extensions/oneclient)" },
     signal: AbortSignal.timeout(30_000),
   });
   if (!response.ok) throw new Error(`Modrinth answered with ${response.status}`);
