@@ -68,10 +68,13 @@ export function readQuilt(json: Buffer): Metadata {
 export function readForge(toml: Buffer, loader: number): Metadata {
   const tables = toml
     .toString()
-    .replace(/^\s*#.*$/gm, "")
-    .split(/^\s*(?=\[)/m);
+    .split(/[\r\n\u2028\u2029]/)
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith("#"))
+    .join("\n")
+    .split(/^(?=\[)/m);
   const value = (table: string, key: string) =>
-    text(table.match(new RegExp(`^\\s*${key}\\s*=\\s*(["'])(.*?)\\1`, "m"))?.[2]);
+    text(table.match(new RegExp(`^${key}\\s*=\\s*(["'])(.*?)\\1`, "m"))?.[2]);
   const mods = tables.filter((t) => /^\[\[\s*mods\s*\]\]/.test(t));
   const minecraft = tables.find((t) => /^\[\[\s*dependencies/.test(t) && value(t, "modId") === "minecraft");
   const range = minecraft && value(minecraft, "versionRange");

@@ -20,6 +20,7 @@ export interface Zip {
 const inflate = promisify(inflateRaw) as (data: Buffer, options: { maxOutputLength: number }) => Promise<Buffer>;
 const DAMAGED = "The file is damaged or not fully downloaded";
 const MAX_LIST = 64 * 1024 * 1024;
+const MAX_READ = 16 * 1024 * 1024;
 
 async function bytes(file: FileHandle, length: number, position: number) {
   const { buffer, bytesRead } = await file.read(Buffer.alloc(length), 0, length, position);
@@ -73,6 +74,7 @@ export async function withZip<T>(path: string, work: (zip: Zip) => Promise<T>) {
       names: all.map((e) => e.name),
       read: async (name) => {
         const entry = all.find((e) => e.name === name);
+        if (entry && Math.max(entry.packed, entry.size) > MAX_READ) throw new Error("The file is too large to check");
         return entry && content(file, entry);
       },
       verify: async () => {

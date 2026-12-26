@@ -11,7 +11,7 @@ function fabricRange(range: string) {
 }
 
 function inMaven(range: string, version: SemVer) {
-  const parts = range.match(/[[(][^\])]*[\])]/g);
+  const parts = range.match(/[[(][^[(\])]*[\])]/g);
   if (!parts) return undefined;
   return parts.some((part) => {
     const [low, high = low] = part
