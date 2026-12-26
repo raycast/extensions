@@ -943,7 +943,7 @@
     {
       "id": "kia",
       "title": "Kinesis Analytics",
-      "match": "kia Kinesis Analytics",
+      "match": "kia Kinesis Analytics Managed Service for Apache Flink",
       "arg": "/flink/home",
       "autocomplete": "Kinesis Analytics",
       "icon": {
