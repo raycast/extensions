@@ -1,6 +1,6 @@
 # Bitwarden Changelog
 
-## [Fix Default Folder] - {PR_MERGE_DATE}
+## [Fix Default Folder] - 2026-12-26
 
 - Fix the `Create Login` and `Edit Item` forms selecting the first folder instead of `No Folder`
 
