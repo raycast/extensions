@@ -1,7 +1,7 @@
 import { getPreferenceValues } from "@raycast/api";
 import { HttpError } from "../lib/http";
 import { metricName, skillName } from "../lib/skills";
-import { getPlayer, getWeeklyGains, playerProfileUrl, weeklySummary } from "../lib/wom";
+import { getPlayer, getWeeklyGains, PlayerGains, playerProfileUrl, weeklySummary } from "../lib/wom";
 
 type Input = {
   /**
@@ -30,7 +30,13 @@ export default async function tool(input: Input) {
   const data = player.latestSnapshot?.data;
   if (!data) throw new Error(`Wise Old Man has no stats for "${username}" yet.`);
 
-  const gains = await getWeeklyGains(username).catch(() => undefined);
+  let gains: PlayerGains | undefined;
+  let gainsError: string | undefined;
+  try {
+    gains = await getWeeklyGains(username);
+  } catch (error) {
+    gainsError = `Couldn't load this week's gains from Wise Old Man: ${error instanceof Error ? error.message : error}`;
+  }
   const week = weeklySummary(gains);
   const rankOrNull = (rank: number) => (rank > 0 ? rank : null);
 
@@ -61,16 +67,18 @@ export default async function tool(input: Input) {
         .filter((a) => a.score > 0)
         .map((a) => [metricName(a.metric), { score: a.score, rank: rankOrNull(a.rank) }]),
     ),
-    gainedThisWeek: gains && {
-      xp: week.xp,
-      levels: week.levels,
-      xpBySkill: Object.fromEntries(week.topSkills.map((s) => [skillName(s.metric), s.experience.gained])),
-      bossKills: Object.fromEntries(
-        Object.values(gains.bosses)
-          .filter((b) => b.kills.gained > 0)
-          .map((b) => [metricName(b.metric), b.kills.gained]),
-      ),
-    },
+    gainedThisWeek: gains
+      ? {
+          xp: week.xp,
+          levels: week.levels,
+          xpBySkill: Object.fromEntries(week.topSkills.map((s) => [skillName(s.metric), s.experience.gained])),
+          bossKills: Object.fromEntries(
+            Object.values(gains.bosses)
+              .filter((b) => b.kills.gained > 0)
+              .map((b) => [metricName(b.metric), b.kills.gained]),
+          ),
+        }
+      : gainsError,
     lastUpdated: player.updatedAt,
     profileUrl: playerProfileUrl(player.username),
   };

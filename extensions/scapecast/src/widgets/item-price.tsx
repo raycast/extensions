@@ -28,6 +28,8 @@ const RANGES: Record<Settings["range"], Range> = {
   "1y": { days: 365, step: "24h", label: "1y" },
 };
 
+const HISTORY_FAILED = "Couldn't load price history. Use Reload Prices to try again.";
+
 type Entry = {
   item: Item;
   sprite: string | null;
@@ -37,6 +39,7 @@ type Entry = {
   points: Widget.Charts.Point[];
   start: number;
   span: string;
+  historyFailed: boolean;
 };
 
 async function loadEntries(itemNames: string, range: Range) {
@@ -57,8 +60,12 @@ async function loadEntries(itemNames: string, range: Range) {
 
   const entries = await Promise.all(
     items.slice(0, MAX_ITEMS).map(async (item): Promise<Entry> => {
-      const [series, sprite] = await Promise.all([getTimeseries(item.id, range.step).catch(() => []), getSprite(item)]);
-      const points = series
+      const [series, sprite] = await Promise.all([
+        getTimeseries(item.id, range.step).catch(() => null),
+        getSprite(item),
+      ]);
+      const historyFailed = series == null;
+      const points = (series ?? [])
         .filter((p) => p.timestamp * 1000 >= rangeStart && p.avgHighPrice != null)
         .map((p) => ({ time: p.timestamp * 1000, value: p.avgHighPrice }));
       const buy = latest[item.id]?.high ?? null;
@@ -67,7 +74,7 @@ async function loadEntries(itemNames: string, range: Range) {
       // Items with less history than the range (e.g. new releases) get a shorter chart, labelled with its real span.
       const start = points[0]?.time ?? rangeStart;
       const span = start - rangeStart > range.days * DAY * 0.1 ? formatSpan(Date.now() - start) : range.label;
-      return { item, sprite, buy, sell: latest[item.id]?.low ?? null, change, points, start, span };
+      return { item, sprite, buy, sell: latest[item.id]?.low ?? null, change, points, start, span, historyFailed };
     }),
   );
   return { entries, notFound };
@@ -76,6 +83,7 @@ async function loadEntries(itemNames: string, range: Range) {
 export default function ItemPriceWidget() {
   const settings = getPreferenceValues<Settings>();
   const range = RANGES[settings.range] ?? RANGES["1d"];
+  // Errors are shown on the card rather than as toasts.
   const { data, isLoading, error, revalidate } = usePromise(loadEntries, [settings.items, range], {
     onError: () => undefined,
   });
@@ -125,7 +133,7 @@ export default function ItemPriceWidget() {
               { icon: spriteIcon(entry), text: formatShort(entry.buy), tooltip: priceTooltip(entry) },
               {
                 text: { value: formatPercent(entry.change), color: changeColor(entry.change) },
-                tooltip: `Change over ${entry.span}`,
+                tooltip: entry.historyFailed ? HISTORY_FAILED : `Change over ${entry.span}`,
               },
             ]}
             actions={<ItemActions entry={entry} />}
@@ -150,7 +158,11 @@ export default function ItemPriceWidget() {
           icon={spriteIcon(entry)}
           fraction={rangePosition(entry)}
           color={changeColor(entry.change)}
-          tooltip={`${priceTooltip(entry)}. The ring shows where the price sits between its ${entry.span} low and high.`}
+          tooltip={
+            entry.historyFailed
+              ? `${priceTooltip(entry)}. ${HISTORY_FAILED}`
+              : `${priceTooltip(entry)}. The ring shows where the price sits between its ${entry.span} low and high.`
+          }
           actions={<ItemActions entry={entry} />}
         />
       ))}

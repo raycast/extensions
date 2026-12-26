@@ -19,6 +19,7 @@ const MAX_COMBAT_LEVEL = 126;
 
 export default function MyAccountWidget() {
   const username = (getPreferenceValues<Preferences>().defaultUsername ?? "").trim();
+  // Errors are shown on the card rather than as toasts.
   const player = usePromise(getPlayer, [username], { execute: username.length > 0, onError: () => undefined });
   const gains = usePromise(getWeeklyGains, [username], { execute: player.data != null, onError: () => undefined });
 

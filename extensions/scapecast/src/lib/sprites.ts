@@ -52,6 +52,7 @@ async function loadSprite(key: string, sourceUrl: string): Promise<string | null
     }
     return fileUrl(path);
   } catch {
+    // Callers fall back to the item's standard wiki icon.
     return null;
   }
 }
