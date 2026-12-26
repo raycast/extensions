@@ -14,6 +14,8 @@ export interface Snapshot {
   fetchedAt: number;
   // The last time every source answered
   completeAt?: number;
+  // Sources that failed during the last load
+  warning?: string;
 }
 
 export function readSnapshot(): Snapshot | undefined {
@@ -33,14 +35,19 @@ export function saveSnapshot(fresh: Parcel[], warnings: string[]): Snapshot {
     parcels = [...fresh, ...previous.parcels.filter((parcel) => !numbers.has(parcel.number))];
   }
 
-  const snapshot = { parcels, fetchedAt: now, completeAt: isPartial ? previous?.completeAt : now };
+  const snapshot = {
+    parcels,
+    fetchedAt: now,
+    completeAt: isPartial ? previous?.completeAt : now,
+    warning: isPartial ? warnings.join("; ") : undefined,
+  };
   cache.set(KEY, JSON.stringify(snapshot));
   return snapshot;
 }
 
-async function withDeadline<T>(task: Promise<T>): Promise<T> {
+export async function withDeadline<T>(task: Promise<T>, ms: number): Promise<T> {
   const timer = new AbortController();
-  const deadline = sleep(DEADLINE, undefined, { signal: timer.signal }).then(() => {
+  const deadline = sleep(ms, undefined, { signal: timer.signal }).then(() => {
     throw new Error("Nova Poshta did not answer in time");
   });
   try {
@@ -53,11 +60,12 @@ async function withDeadline<T>(task: Promise<T>): Promise<T> {
 // Returns recent data from the cache; never throws, so old parcels stay visible on failure
 export async function loadSnapshot(maxAge: number): Promise<{ snapshot?: Snapshot; error?: string }> {
   const cached = readSnapshot();
-  if (cached && Date.now() - cached.fetchedAt < maxAge) return { snapshot: cached };
+  if (cached && Date.now() - cached.fetchedAt < maxAge) return { snapshot: cached, error: cached.warning };
 
   try {
-    const { parcels, warnings } = await withDeadline(fetchParcels());
-    return { snapshot: saveSnapshot(parcels, warnings) };
+    const { parcels, warnings } = await withDeadline(fetchParcels(), DEADLINE);
+    const snapshot = saveSnapshot(parcels, warnings);
+    return { snapshot, error: snapshot.warning };
   } catch (error) {
     return { snapshot: cached, error: error instanceof Error ? error.message : String(error) };
   }

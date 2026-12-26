@@ -14,7 +14,7 @@ import { usePromise } from "@raycast/utils";
 import { useRef } from "react";
 import { fetchWarehouse } from "../api/details";
 import { Parcel } from "../api/parcels";
-import { loadSnapshot, readSnapshot } from "../api/snapshot";
+import { loadSnapshot, readSnapshot, withDeadline } from "../api/snapshot";
 import { statusBadge } from "../card/statuses";
 import { activeParcels, dueLabel, parcelTitle, pointLabel } from "../utils/active";
 import { pointKind } from "../utils/point";
@@ -22,13 +22,17 @@ import { STAGES } from "../utils/stages";
 
 // Cached parcels younger than this are shown without calling the API
 const MAX_AGE = 10 * 60 * 1000;
+const MAPS_DEADLINE = 20_000;
 
 function openMyParcels(parcel?: Parcel) {
   return launchCommand({ name: "my-parcels", type: LaunchType.UserInitiated, context: { parcel } });
 }
 
 async function openInMaps(parcel: Parcel) {
-  const warehouse = await fetchWarehouse(parcel.warehouseRef, parcel.settlementRef, parcel.warehouseNumber);
+  const warehouse = await withDeadline(
+    fetchWarehouse(parcel.warehouseRef, parcel.settlementRef, parcel.warehouseNumber),
+    MAPS_DEADLINE,
+  );
   if (!warehouse?.latitude || !warehouse.longitude) throw new Error("The delivery point has no location");
   await open(`https://www.google.com/maps/search/?api=1&query=${warehouse.latitude},${warehouse.longitude}`);
 }
@@ -44,8 +48,12 @@ export default function ActiveParcels() {
 
   const snapshot = data?.snapshot ?? readSnapshot();
   const parcels = activeParcels(snapshot?.parcels ?? [], direction);
-  const updated = snapshot
-    ? new Date(snapshot.fetchedAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+  const updated = snapshot?.completeAt
+    ? new Date(snapshot.completeAt).toLocaleTimeString("en-US", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      })
     : undefined;
 
   const refresh = (
@@ -84,7 +92,7 @@ export default function ActiveParcels() {
             id={parcel.number}
             icon={{
               value: { source: `status-${badge.icon ?? "clock"}.svg`, tintColor: color },
-              tooltip: `${badge.label} · updated at ${updated}`,
+              tooltip: updated ? `${badge.label} · updated at ${updated}` : badge.label,
             }}
             title={parcelTitle(parcel, hideNames)}
             subtitle={pointLabel(parcel)}

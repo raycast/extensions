@@ -121,6 +121,8 @@ export default function Command({ launchContext }: LaunchProps<{ launchContext?:
     date: Math.max(0, ...columns.map((column) => listTextWidth(column.date))),
   };
 
+  const loadError = error ?? (showArchive ? archive.error : undefined);
+
   const commonActions = (
     <>
       <Action
@@ -152,11 +154,11 @@ export default function Command({ launchContext }: LaunchProps<{ launchContext?:
       }
     >
       <List.EmptyView
-        icon={error ? Icon.Warning : Icon.Box}
-        title={error ? "Could not load parcels" : "No parcels found"}
+        icon={loadError ? Icon.Warning : Icon.Box}
+        title={loadError ? (error ? "Could not load parcels" : "Could not load the archive") : "No parcels found"}
         description={
-          error
-            ? error.message
+          loadError
+            ? loadError.message
             : showArchive
               ? "The archive is empty too"
               : "Choose Archive in the menu to see older ones"
