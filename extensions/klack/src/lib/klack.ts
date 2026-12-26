@@ -14,18 +14,24 @@ const TIMEOUT_MS = 10_000;
 let binary: Promise<string> | undefined;
 
 async function findApp(): Promise<string> {
-  const app = (await getApplications()).find((a) => a.bundleId === KLACK_BUNDLE_ID);
+  const apps = (await getApplications()).filter((a) => a.bundleId === KLACK_BUNDLE_ID);
 
-  if (!app) {
+  if (apps.length === 0) {
     throw new KlackError(
       "not-installed",
       "Install Klack from tryklack.com or the Mac App Store to use this extension.",
     );
   }
 
-  writeCachedAppPath(app.path);
+  for (const app of apps) {
+    if (await hasCli(app.path)) {
+      writeCachedAppPath(app.path);
 
-  return app.path;
+      return app.path;
+    }
+  }
+
+  throw new KlackError("needs-update", "Install Klack 2.3 or later from tryklack.com or the Mac App Store.");
 }
 
 async function hasCli(appPath: string): Promise<boolean> {
@@ -42,11 +48,7 @@ async function hasCli(appPath: string): Promise<boolean> {
 
 async function findBinary(): Promise<string> {
   const cachedPath = readCachedAppPath();
-  const appPath = cachedPath && existsSync(cachedPath) ? cachedPath : await findApp();
-
-  if (!(await hasCli(appPath))) {
-    throw new KlackError("needs-update", "Install Klack 2.3 or later from tryklack.com or the Mac App Store.");
-  }
+  const appPath = cachedPath && existsSync(cachedPath) && (await hasCli(cachedPath)) ? cachedPath : await findApp();
 
   return join(appPath, "Contents", "MacOS", "Klack");
 }
