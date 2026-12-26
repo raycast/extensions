@@ -222,12 +222,12 @@ export function parcelCard({ parcel, extras, pointImage, appearance, now }: Card
 
   // Status badge
   const badge = statusBadge(parcel.statusCode, isPostomat, parcel.status);
-  const badgeText = badge.icon ? 88 : 28;
+  const badgeText = badge.icon ? 77 : 28;
   const [badgeLabel] = wrap(badge.label, 36, 560, 1);
-  const badgeWidth = badgeText + textWidth(badgeLabel, 36) + 28;
+  const badgeWidth = badgeText + textWidth(badgeLabel, 36) * 0.89 + 26;
   const color: string = tones[badge.tone as Tone];
   out.push(rect(0, 0, badgeWidth, 72, 14, color, 0.16));
-  if (badge.icon) out.push(icon(badge.icon, 26, 15, 42, color));
+  if (badge.icon) out.push(icon(badge.icon, 15, 15, 42, color));
   out.push(text(badgeText, 48, badgeLabel, { size: 36, color }));
 
   const inProgress = parcel.stage === "transit" || parcel.stage === "created";
