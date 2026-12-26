@@ -10191,6 +10191,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://api.tickwire.io/mcp",
   },
+  {
+    name: "strata-solana-tools",
+    title: "Strata Solana Tools",
+    description:
+      "Solana token due diligence for AI agents: mint and freeze authority, Token-2022 extensions, top-10 holder share, a 0-100 risk score, DEX market data, wallet portfolios and text readability. Read-only, no account or API key; free tier 500 calls per IP per day, then 0.01 USDC per call via x402, or $9/month for 50,000 calls. Hosted Streamable HTTP server at https://strataagent.pythonanywhere.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://strataagent.pythonanywhere.com/icon.png",
+    homepage: "https://github.com/qhuanwrites/strata-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://strataagent.pythonanywhere.com/mcp"],
+    },
+    remoteUrl: "https://strataagent.pythonanywhere.com/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
