@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "scapecast",
   "title": "Scapecast for RuneScape",
-  "description": "Old School RuneScape tools: wiki search, Grand Exchange prices, player stats and more.",
+  "description": "Check Old School RuneScape Grand Exchange prices, look up player stats and search the wiki, with widgets and AI tools.",
   "keywords": [
     "osrs",
     "runescape",
