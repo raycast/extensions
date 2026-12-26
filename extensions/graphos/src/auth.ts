@@ -77,7 +77,7 @@ async function refresh(refreshToken: string, clientId: string): Promise<string |
 
 export class SignInCancelledError extends Error {}
 
-export const SIGN_IN_REQUIRED = "Open Search Graphs in Raycast to sign in with GraphOS, then try again.";
+export const SIGN_IN_REQUIRED = "Open Explore Graphs in Raycast to sign in with GraphOS, then try again.";
 
 let refreshing: Promise<string | undefined> | undefined;
 

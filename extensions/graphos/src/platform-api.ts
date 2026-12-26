@@ -27,12 +27,12 @@ export const GRAPH_API_KEY_ERROR = "Graph API keys aren't supported. Use a Perso
 
 const AUTH_ERRORS = new Set(["AUTH_ERROR", "UNAUTHENTICATED", "INVALID_API_KEY", "API_KEY_MISSING_OR_INVALID"]);
 
-export const UNCONFIRMED_WRITE = "GraphOS didn't confirm the save. Check the collection before trying again.";
+export const UNCONFIRMED_WRITE = "GraphOS didn't confirm the change. Refresh the list before trying again.";
 
 async function request<T>(body: string, mode: "read" | "write"): Promise<T | undefined> {
   const write = mode === "write";
   const background = backgroundRequest.getStore() === true;
-  if (write && background) throw new Error("Raycast AI cannot save operations.");
+  if (write && background) throw new Error("Raycast AI cannot save changes to GraphOS.");
   const response = await fetch(ENDPOINT, {
     method: "POST",
     headers: {
@@ -67,7 +67,7 @@ async function request<T>(body: string, mode: "read" | "write"): Promise<T | und
     throw new Error(
       denied
         ? "You do not have permission to read this data in GraphOS."
-        : "GraphOS could not load this data. Try the same request in Search Graphs for details.",
+        : "GraphOS could not load this data. Try the same request in Explore Graphs for details.",
     );
   }
   if (errors?.length) {
@@ -98,7 +98,7 @@ function checkApiKey() {
 export async function mutatePlatformApi<T>(mutation: string, variables: Record<string, unknown>): Promise<T> {
   checkApiKey();
   const data = await request<T>(JSON.stringify({ query: mutation, variables }), "write");
-  if (data === undefined) throw new Error("GraphOS rejected the save. Check your sign-in before trying again.");
+  if (data === undefined) throw new Error("GraphOS rejected the change. Check your sign-in before trying again.");
   return data;
 }
 
