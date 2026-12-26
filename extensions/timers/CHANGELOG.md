@@ -1,6 +1,6 @@
 # Timers Changelog
 
-## [Fix silent timers] - {PR_MERGE_DATE}
+## [Fix silent timers] - 2026-12-26
 
 - Fix timers never ringing when their name contains an apostrophe, such as "Mom's cake"
 - Fix custom timers set to "Speak Timer Name" staying silent, and custom timers with their own sound speaking their name instead when "Speak Timer Name" is the default sound
