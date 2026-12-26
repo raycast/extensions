@@ -885,12 +885,13 @@ export default function ProcessList() {
     const canRestartProcess = hasRestartLaunchPath(process);
     const isRunByService = getServiceAncestry(process) !== undefined;
     const icon = fileIcon(process);
+    const subtitle = subtitleString(process);
     return (
       <List.Item
         key={process.id}
         id={String(process.id)}
         title={process.processName}
-        subtitle={subtitleString(process)}
+        subtitle={{ value: subtitle, tooltip: subtitle }}
         icon={icon}
         accessories={[
           {
