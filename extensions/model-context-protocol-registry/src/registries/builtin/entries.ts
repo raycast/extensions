@@ -10191,6 +10191,45 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://api.tickwire.io/mcp",
   },
+  {
+    name: "iprwise",
+    title: "IPRwise",
+    description:
+      "Trademark, patent and design research: IP rules for 191 countries with official sources, filing routes, statutory deadlines, official fees, WIPO Madrid refusals, EPO and USPTO records, and IP attorney search. 36 read-only tools. Requires a free IPRwise account and OAuth sign-in. Reference information, not legal advice.",
+    icon: "https://raw.githubusercontent.com/asimokat/iprwise-eklenti/main/assets/iprwise-512.png",
+    homepage: "https://www.iprwise.com/ai",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.iprwise.com/mcp"],
+    },
+    remoteUrl: "https://www.iprwise.com/mcp",
+  },
+  {
+    name: "imzala",
+    title: "imzala.net",
+    description:
+      "Turkish case law and legislation: search and read 11.7M Yargıtay, Danıştay, Constitutional Court and regional court decisions, read current statutes article by article, verify citations, calculate legal deadlines, interest and fees, and search TÜRKPATENT bulletins. Requires an imzala.net account and OAuth sign-in; paid service with a 14-day trial. Sources, not legal advice.",
+    icon: "https://raw.githubusercontent.com/asimokat/imzala-eklenti/main/assets/logo-400.png",
+    homepage: "https://imzala.net/yapay-zeka",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.imzala.net/mcp"],
+    },
+    remoteUrl: "https://mcp.imzala.net/mcp",
+  },
+  {
+    name: "imzala-musavir",
+    title: "imzala Mali Müşavir",
+    description:
+      "Turkish tax and accounting research for SMMM and YMM offices: GİB tax rulings (özelge), tax legislation and case law, invoice checks, VAT and ledger reconciliation, trial balance anomaly checks. Requires an imzala.net account and OAuth sign-in. The professional assessment stays with the accountant.",
+    icon: "https://raw.githubusercontent.com/asimokat/imzala-musavir-eklenti/main/assets/musavir-icon-512.png",
+    homepage: "https://musavir.imzala.net/yapay-zeka",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.imzala.net/musavir/mcp"],
+    },
+    remoteUrl: "https://mcp.imzala.net/musavir/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
