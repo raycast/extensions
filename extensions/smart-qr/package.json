@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "smart-qr",
   "title": "Smart QR",
-  "description": "A QR code scanner that just works",
+  "description": "Scan QR codes near the pointer, in a screen selection, or from a clipboard image and copy the decoded text.",
   "icon": "icon.png",
   "author": "elvismao",
   "license": "MIT",
