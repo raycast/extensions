@@ -1,5 +1,10 @@
 # Timers Changelog
 
+## [Fix silent timers] - 2026-12-26
+
+- Fix timers never ringing when their name contains an apostrophe, such as "Mom's cake"
+- Fix custom timers set to "Speak Timer Name" staying silent, and custom timers with their own sound speaking their name instead when "Speak Timer Name" is the default sound
+
 ## [Menu Bar and Timer Selection] - 2026-12-24
 
 - Choose to show seconds in the menu bar only when less than a minute remains.
