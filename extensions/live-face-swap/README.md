@@ -2,6 +2,8 @@
 
 Pick a look for your next webcam session in Raycast. Browse 12 portraits, six video styles, and six outfits, then open [Live Face Swap](https://live-face-swap.net/) with your selection ready.
 
+> **Browsing presets in Raycast is free.** Generating video on the Live Face Swap website requires [paid credits or a subscription plan](https://live-face-swap.net/pricing), except during eligible free trials.
+
 ## Browse Presets
 
 Search for a name or a visual detail such as `fox`, `neon`, or `blue jacket`. Use the dropdown to narrow your search to Face Swap, Restyle, or Try-On.
@@ -25,4 +27,4 @@ With the extension enabled in Raycast AI, try “Find a black and white video st
 
 The catalog and thumbnails are bundled with the extension. Browsing requires no account or API key. Favorites and recent preset IDs are stored in Raycast's local storage. The AI tool searches only the bundled catalog and cannot read your favorites or history.
 
-The extension does not access your camera, microphone, or photos. The website opens with Standard selected. You control camera access and generation separately in the browser. Generation may require sign-in and [credits](https://live-face-swap.net/pricing). Only use media you have permission to use.
+The extension does not access your camera, microphone, or photos. The website opens with Standard selected. You control camera access and generation separately in the browser. Sign in on the website to generate video. Only use media you have permission to use.
