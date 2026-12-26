@@ -1,6 +1,6 @@
 # Smart QR Changelog
 
-## Initial Version - {PR_MERGE_DATE}
+## [Initial Version] - {PR_MERGE_DATE}
 
 - Scan near the pointer, within a selection, or from a clipboard image.
 - Choose between multiple decoded values.

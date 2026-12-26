@@ -3,3 +3,8 @@ dist/
 raycast-env.d.ts
 .DS_Store
 *.log
+
+swift/.build/
+swift/.swiftpm/
+swift/.raycast-swift-build/
+.raycast-build-*/

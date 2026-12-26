@@ -1,22 +1,32 @@
-import { closeMainWindow, environment, showHUD } from "@raycast/api";
-import { execFile } from "node:child_process";
+import { Clipboard, closeMainWindow, showHUD } from "@raycast/api";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chmodSync, statSync } from "node:fs";
+import { capture, chooseResult } from "swift:../swift";
 import decode from "./decode.mjs";
 
-function native(mode: string, input = ""): Promise<Buffer> {
-  const binary = join(environment.assetsPath, "scanner");
-  if (!(statSync(binary).mode & 0o100)) chmodSync(binary, 0o755);
-  return new Promise((resolve, reject) => {
-    const child = execFile(
-      binary,
-      [mode],
-      { encoding: "buffer", maxBuffer: 144_000_016 },
-      (error, stdout) => (error ? reject(error) : resolve(stdout)),
-    );
-    child.stdin?.on("error", reject);
-    child.stdin?.end(input);
-  });
+function preview(value: string) {
+  if (/^wifi:/i.test(value.trimStart())) return "Wi-Fi settings";
+  if (/^otpauth(-migration)?:/i.test(value.trimStart()))
+    return "authenticator settings";
+  const line = Array.from(value.trim().replace(/\s+/g, " "));
+  return (
+    line.slice(0, 40).join("") + (line.length > 40 ? "…" : "") || "blank text"
+  );
+}
+
+async function scan(mode: string) {
+  const directory = await mkdtemp(join(tmpdir(), "smart-qr-"));
+  try {
+    const status = await capture(mode, directory);
+    if (status !== "ok") {
+      if (status) await showHUD(status);
+      return;
+    }
+    return decode(await readFile(join(directory, "frame")));
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 }
 
 export async function run(mode: string) {
@@ -24,17 +34,18 @@ export async function run(mode: string) {
     await closeMainWindow();
     if (mode !== "clipboard")
       await new Promise((resolve) => setTimeout(resolve, 200));
-    const image = await native(mode);
-    if (!image.length) return;
-    if (image.length < 16 || image.readUInt32LE(0) > 6000) {
-      await showHUD(image.toString().trim());
-      return;
-    }
-    const values = decode(image);
-    const feedback = await native("copy", JSON.stringify(values));
-    if (feedback.length) await showHUD(feedback.toString().trim());
-  } catch (error) {
-    console.error(error instanceof Error ? error.message : "Smart QR failed");
-    await showHUD("掃描失敗，請重新建置 Smart QR 或檢查截圖權限");
+    const values = await scan(mode);
+    if (!values) return;
+    if (!values.length)
+      return await showHUD(
+        "No QR code found. Try selecting the code with its border.",
+      );
+    const index =
+      values.length === 1 ? 0 : await chooseResult(values.map(preview));
+    if (index < 0) return;
+    await Clipboard.copy(values[index]);
+    await showHUD("Copied " + preview(values[index]));
+  } catch {
+    await showHUD("Could not scan or copy the QR code");
   }
 }
