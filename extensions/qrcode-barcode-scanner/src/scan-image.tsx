@@ -14,7 +14,7 @@ import {
   List,
   openExtensionPreferences,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { usePromise } from "@raycast/utils";
 import {
   allTexts,
   findQrscan,
@@ -94,7 +94,24 @@ export function scoreTag(score: Score): { value: string; color: Color } {
   return { value: `Score ${score.value} · ${score.grade}`, color };
 }
 
-export function ScanView({ state }: { state: ScanState }) {
+/** The action of a screen without codes: the same scan, with the image and the preferences of now. */
+function scanAgain(onRetry: () => void) {
+  return (
+    <Action
+      title="Scan Again"
+      icon={Icon.ArrowClockwise}
+      shortcut={Keyboard.Shortcut.Common.Refresh}
+      onAction={onRetry}
+    />
+  );
+}
+
+/** The other way out of such a screen: the profile, the time limit and the path of qrscan. */
+const preferencesAction = (
+  <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+);
+
+export function ScanView({ state, onRetry }: { state: ScanState; onRetry: () => void }) {
   if (state.kind === "loading") return <List isLoading searchBarPlaceholder={PLACEHOLDER} />;
   if (state.kind === "missing") {
     return (
@@ -107,7 +124,8 @@ export function ScanView({ state }: { state: ScanState }) {
             <ActionPanel>
               <Action.CopyToClipboard title="Copy Install Command" content={INSTALL_COMMAND} />
               <Action.OpenInBrowser title="Open Install Guide" url={INSTALL_GUIDE} />
-              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+              {preferencesAction}
+              {scanAgain(onRetry)}
             </ActionPanel>
           }
         />
@@ -117,7 +135,12 @@ export function ScanView({ state }: { state: ScanState }) {
   if (state.kind === "none") {
     return (
       <List searchBarPlaceholder={PLACEHOLDER}>
-        <List.EmptyView icon={Icon.Image} title="No image to scan" description={state.reason} />
+        <List.EmptyView
+          icon={Icon.Image}
+          title="No image to scan"
+          description={state.reason}
+          actions={<ActionPanel>{scanAgain(onRetry)}</ActionPanel>}
+        />
       </List>
     );
   }
@@ -128,6 +151,12 @@ export function ScanView({ state }: { state: ScanState }) {
           icon={Icon.Warning}
           title={`${state.name} could not be read as an image`}
           description={state.message}
+          actions={
+            <ActionPanel>
+              {scanAgain(onRetry)}
+              {preferencesAction}
+            </ActionPanel>
+          }
         />
       </List>
     );
@@ -135,7 +164,17 @@ export function ScanView({ state }: { state: ScanState }) {
   if (state.kind === "failed") {
     return (
       <List searchBarPlaceholder={PLACEHOLDER}>
-        <List.EmptyView icon={Icon.Warning} title="The scan failed" description={state.message} />
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="The scan failed"
+          description={state.message}
+          actions={
+            <ActionPanel>
+              {scanAgain(onRetry)}
+              {preferencesAction}
+            </ActionPanel>
+          }
+        />
       </List>
     );
   }
@@ -148,11 +187,10 @@ export function ScanView({ state }: { state: ScanState }) {
           title="No QR code or barcode found"
           description={result.budgetExhausted ? budgetNote(result) : `qrscan found no code in ${name}.`}
           actions={
-            result.budgetExhausted ? (
-              <ActionPanel>
-                <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
-              </ActionPanel>
-            ) : undefined
+            <ActionPanel>
+              {preferencesAction}
+              {scanAgain(onRetry)}
+            </ActionPanel>
           }
         />
       </List>
@@ -194,16 +232,14 @@ export function ScanView({ state }: { state: ScanState }) {
   );
 }
 
+/** What the view shows: a scan that runs again hides the result of the one before. */
+function currentState(isLoading: boolean, data?: ScanState, error?: Error): ScanState {
+  if (isLoading) return { kind: "loading" };
+  if (error) return { kind: "failed", message: error.message };
+  return data ?? { kind: "loading" };
+}
+
 export default function Command() {
-  const [state, setState] = useState<ScanState>({ kind: "loading" });
-  useEffect(() => {
-    let live = true;
-    void loadScan().then((next) => {
-      if (live) setState(next);
-    });
-    return () => {
-      live = false;
-    };
-  }, []);
-  return <ScanView state={state} />;
+  const { data, error, isLoading, revalidate } = usePromise(loadScan);
+  return <ScanView state={currentState(isLoading, data, error)} onRetry={revalidate} />;
 }
