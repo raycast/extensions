@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Chroma Audio MCP Server] - {PR_MERGE_DATE}
+
+- Add Chroma Audio to the official registry: search 38 native Win64 VST3/VST2 and Universal macOS AU/VST3 studio plugins, build mixing and mastering chains, browse 5 permanently free plugins and Chroma Pocket, and fetch published SHA-256 verification proofs. Hosted Streamable HTTP server at https://chroma-cdn.chromaaudio.workers.dev/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Pochi MCP Server] - 2026-12-24
 
 - Add Pochi to the official registry: schedule and publish social posts to Instagram, Threads, Facebook, YouTube and TikTok (TikTok as drafts), write captions and read post insights. Hosted Streamable HTTP server at https://pochi.icery.tw/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
