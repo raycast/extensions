@@ -14,8 +14,10 @@ const CREDENTIAL_TABLE = `CREATE TABLE credential (
 );`;
 
 const originalAuthPath = process.env.TEST_OPENCODE_AUTH_PATH;
+const originalDb = process.env.OPENCODE_DB;
 
-type Credential = { integration: string; key: string; active: number | null; created: number };
+// A credential without a key is one that another tool manages.
+type Credential = { integration: string; key?: string; active: number | null; created: number };
 
 function useOpencodeDir(
   t: TestContext,
@@ -29,6 +31,8 @@ function useOpencodeDir(
 ) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "opencode-auth-"));
   process.env.TEST_OPENCODE_AUTH_PATH = path.join(dir, "auth.json");
+  // Otherwise the tests read the developer's own database and print its keys when they fail.
+  delete process.env.OPENCODE_DB;
 
   if (options.authJson) {
     const entries = Object.entries(options.authJson).map(([id, key]) => [id, { type: "api", key }]);
@@ -45,7 +49,14 @@ function useOpencodeDir(
     }
     const insert = database.prepare("INSERT INTO credential VALUES (?, ?, 'API key', ?, NULL, NULL, ?, ?, ?)");
     options.credentials.forEach(({ integration, key, active, created }, index) =>
-      insert.run(`cred_${index}`, integration, JSON.stringify({ type: "key", key }), active, created, created),
+      insert.run(
+        `cred_${index}`,
+        integration,
+        JSON.stringify(key ? { type: "key", key } : { type: "external", methodID: "cli" }),
+        active,
+        created,
+        created,
+      ),
     );
   }
   // SQLite removes the -wal file when the last connection closes, as when OpenCode quits.
@@ -55,6 +66,8 @@ function useOpencodeDir(
     if (options.running) database.close();
     if (originalAuthPath === undefined) delete process.env.TEST_OPENCODE_AUTH_PATH;
     else process.env.TEST_OPENCODE_AUTH_PATH = originalAuthPath;
+    if (originalDb === undefined) delete process.env.OPENCODE_DB;
+    else process.env.OPENCODE_DB = originalDb;
     fs.rmSync(dir, { recursive: true, force: true });
   });
   return dir;
@@ -108,6 +121,17 @@ test("uses the credential selected in OpenCode, or the newest one when none is m
   assert.equal(readOpencodeAuthToken("deepseek"), "newest");
 });
 
+test("does not replace a selected login that has no token with another account", (t) => {
+  useOpencodeDir(t, {
+    authJson: { "kimi-for-coding": "outdated" },
+    credentials: [
+      { integration: "kimi-code-plan-cn", active: 1, created: 1 },
+      { integration: "kimi-for-coding", key: "inactive", active: 0, created: 2 },
+    ],
+  });
+  assert.equal(readOpencodeAuthToken("kimi-for-coding"), null);
+});
+
 test("prefers the database over an outdated auth.json", (t) => {
   useOpencodeDir(t, {
     authJson: { synthetic: "outdated" },
@@ -137,6 +161,38 @@ test("ignores auth.json after a logout once OpenCode has imported it", (t) => {
   assert.equal(readOpencodeAuthToken("deepseek"), "current");
 });
 
+test("does not fall back to auth.json while the database can't be read", (t) => {
+  const dir = useOpencodeDir(t, {
+    imported: true,
+    authJson: { synthetic: "logged-out" },
+    credentials: [{ integration: "deepseek", key: "current", active: 1, created: 1 }],
+  });
+  const dbPath = path.join(dir, "opencode.db");
+  const lock = new DatabaseSync(dbPath);
+  try {
+    // An exclusive lock only keeps readers out in WAL mode when it is taken with this locking mode.
+    lock.exec("PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE; UPDATE credential SET label = 'locked';");
+    assert.equal(readOpencodeAuthToken("synthetic"), null);
+    assert.equal(readOpencodeAuthToken("deepseek"), null);
+  } finally {
+    lock.close();
+  }
+  assert.equal(readOpencodeAuthToken("synthetic"), null);
+  assert.equal(readOpencodeAuthToken("deepseek"), "current");
+
+  fs.writeFileSync(dbPath, "not a database");
+  assert.equal(readOpencodeAuthToken("synthetic"), null);
+});
+
+test("still reads auth.json for a credential table from before OpenCode stored the integration", (t) => {
+  const dir = useOpencodeDir(t, { authJson: { synthetic: "v1-key" } });
+  const database = new DatabaseSync(path.join(dir, "opencode.db"));
+  database.exec("CREATE TABLE migration (id TEXT PRIMARY KEY, time_completed INTEGER NOT NULL)");
+  database.exec(CREDENTIAL_TABLE.replace("integration_id text, ", ""));
+  database.close();
+  assert.equal(readOpencodeAuthToken("synthetic"), "v1-key");
+});
+
 test("is not affected by large credentials of other integrations", (t) => {
   useOpencodeDir(t, {
     imported: true,
@@ -149,11 +205,6 @@ test("is not affected by large credentials of other integrations", (t) => {
 });
 
 test("follows OPENCODE_DB, relative to the data directory or absolute", (t) => {
-  const previous = process.env.OPENCODE_DB;
-  t.after(() => {
-    if (previous === undefined) delete process.env.OPENCODE_DB;
-    else process.env.OPENCODE_DB = previous;
-  });
   const dir = useOpencodeDir(t, {
     dbName: "work.db",
     credentials: [{ integration: "synthetic", key: "work", active: 1, created: 1 }],

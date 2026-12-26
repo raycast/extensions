@@ -33,6 +33,9 @@ const RENAMED_PROVIDER_KEYS: Record<string, string> = {
 // OpenCode records this once it has copied auth.json into the database. From then on it ignores the file.
 const LEGACY_IMPORT_MIGRATION = "20260805200742_import_legacy_credentials";
 
+// SQLite errors for a database from before that import, which has no credentials in the form read here.
+const LEGACY_DB_ERROR = /no such table: (migration|credential)|no such column: c\.integration_id/;
+
 // Same order OpenCode uses to pick the selected credential of an integration. The LEFT JOIN keeps one row with a null
 // value when nothing matches, so `imported` is always returned.
 function credentialQuery(integrationIds: string[]): string {
@@ -40,7 +43,8 @@ function credentialQuery(integrationIds: string[]): string {
   return `SELECT m.imported, c.value
     FROM (SELECT EXISTS (SELECT 1 FROM migration WHERE id = '${LEGACY_IMPORT_MIGRATION}') AS imported) m
     LEFT JOIN credential c ON c.integration_id IN (${ids})
-    ORDER BY c.active DESC, c.time_created DESC, c.id DESC;`;
+    ORDER BY c.active DESC, c.time_created DESC, c.id DESC
+    LIMIT 1;`;
 }
 
 interface OpencodeCredentialRow {
@@ -49,12 +53,12 @@ interface OpencodeCredentialRow {
 }
 
 // Not executeSQL from @raycast/utils: it imports @raycast/api, which auth modules can't load in the Node tests.
-function queryCredentialRows(dbPath: string, query: string): OpencodeCredentialRow[] {
+function queryCredential(dbPath: string, query: string): OpencodeCredentialRow {
   if (process.platform === "win32") {
     const { DatabaseSync } = createRequire(process.execPath)("node:sqlite") as typeof import("node:sqlite");
     const database = new DatabaseSync(dbPath, { readOnly: true });
     try {
-      return database.prepare(query).all() as unknown as OpencodeCredentialRow[];
+      return database.prepare(query).get() as unknown as OpencodeCredentialRow;
     } finally {
       database.close();
     }
@@ -66,33 +70,30 @@ function queryCredentialRows(dbPath: string, query: string): OpencodeCredentialR
   const output = execFileSync("/usr/bin/sqlite3", ["-init", "/dev/null", "-readonly", "-json", source, query], {
     encoding: "utf-8",
     timeout: 1000,
-    stdio: ["ignore", "pipe", "ignore"],
+    stdio: ["ignore", "pipe", "pipe"],
   });
-  return output.trim() ? (JSON.parse(output) as OpencodeCredentialRow[]) : [];
+  return (JSON.parse(output) as OpencodeCredentialRow[])[0];
 }
 
 /**
  * Reads a credential from the database OpenCode 2.x uses instead of auth.json.
- * Returns null when OpenCode has no such login, and undefined when auth.json is still the source of truth.
+ * Returns null when OpenCode has no usable login or the database can't be read right now, and undefined when auth.json
+ * is still the source of truth.
  */
 function readOpencodeDbToken(providerKey: string): string | null | undefined {
   const dbPath = getOpencodeDbPath();
   if (!fs.existsSync(dbPath)) return undefined;
   try {
     const keys = [RENAMED_PROVIDER_KEYS[providerKey], providerKey].filter(Boolean);
-    const rows = queryCredentialRows(dbPath, credentialQuery(keys));
-    // The selected login comes first, whichever of the two names it was saved under.
-    for (const { value } of rows) {
-      if (!value) continue;
-      const entry = JSON.parse(value) as OpencodeAuthEntry;
-      const token = (entry.key ?? entry.access ?? "").trim();
-      if (token) return token;
-    }
-    return rows[0]?.imported ? null : undefined;
-  } catch {
-    // Older OpenCode 1.x databases have no credential table. Those logins are in auth.json.
+    const { imported, value } = queryCredential(dbPath, credentialQuery(keys));
+    if (value === null) return imported ? null : undefined;
+    // The selected login can have no token, e.g. when another tool manages it. Another account must not replace it.
+    const entry = JSON.parse(value) as OpencodeAuthEntry;
+    return (entry.key ?? entry.access ?? "").trim() || null;
+  } catch (error) {
+    // After any other error, such as a locked database, auth.json could bring back a login that was removed.
     // The error is not logged because it can carry query output, which holds API keys.
-    return undefined;
+    return LEGACY_DB_ERROR.test(String(error)) ? undefined : null;
   }
 }
 
