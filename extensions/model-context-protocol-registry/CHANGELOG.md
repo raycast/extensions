@@ -2,7 +2,7 @@
 
 ## [Add OpenAlternative MCP Server] - {PR_MERGE_DATE}
 
-- Add OpenAlternative to the official registry: find ranked open source alternatives to proprietary software by licence policy, declared Docker Compose service count, and latest release platform. Hosted Streamable HTTP server at https://openalternative.org/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add OpenAlternative to the official registry: find ranked open source alternatives to proprietary software by license policy, declared Docker Compose service count, and latest release platform. Hosted Streamable HTTP server at https://openalternative.org/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
 ## [Add Pochi MCP Server] - 2026-12-24
 
