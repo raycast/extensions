@@ -144,8 +144,9 @@ export function ItemActionSections({ item, price, first }: { item: Item; price?:
     <>
       <ActionPanel.Section>
         {first}
-        <Action.OpenInBrowser title="Open on Wiki" url={itemWikiUrl(item)} />
+        <Action.OpenInBrowser icon={Icon.Globe} title="Open on Wiki" url={itemWikiUrl(item)} />
         <Action.OpenInBrowser
+          icon={Icon.Globe}
           title="Open on Prices Site"
           url={itemPricesUrl(item)}
           shortcut={Keyboard.Shortcut.Common.OpenWith}
@@ -154,6 +155,7 @@ export function ItemActionSections({ item, price, first }: { item: Item; price?:
       <ActionPanel.Section>
         {price?.high != null && (
           <Action.CopyToClipboard
+            icon={Icon.Clipboard}
             title="Copy Buy Price"
             content={String(price.high)}
             shortcut={{ modifiers: ["cmd"], key: "b" }}
@@ -161,12 +163,13 @@ export function ItemActionSections({ item, price, first }: { item: Item; price?:
         )}
         {price?.low != null && (
           <Action.CopyToClipboard
+            icon={Icon.Clipboard}
             title="Copy Sell Price"
             content={String(price.low)}
             shortcut={{ modifiers: ["cmd", "shift"], key: "b" }}
           />
         )}
-        <Action.CopyToClipboard title="Copy Item ID" content={String(item.id)} />
+        <Action.CopyToClipboard icon={Icon.Clipboard} title="Copy Item ID" content={String(item.id)} />
       </ActionPanel.Section>
     </>
   );

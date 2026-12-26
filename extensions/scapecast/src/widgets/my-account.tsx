@@ -47,7 +47,9 @@ export default function MyAccountWidget() {
           launchCommand({ name: "lookup-player", type: LaunchType.UserInitiated, arguments: { username } })
         }
       />
-      {username && <Action.OpenInBrowser title="Open on Wise Old Man" url={playerProfileUrl(username)} />}
+      {username && (
+        <Action.OpenInBrowser icon={Icon.Globe} title="Open on Wise Old Man" url={playerProfileUrl(username)} />
+      )}
       {username && <Action title="Reload" icon={Icon.ArrowClockwise} onAction={reload} />}
       <Action title="Set Your Username" icon={Icon.Gear} onAction={openExtensionPreferences} />
     </ActionPanel>

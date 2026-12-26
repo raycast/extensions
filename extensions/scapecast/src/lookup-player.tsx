@@ -95,6 +95,7 @@ function PlayerGrid({ username, pushed = false }: { username: string; pushed?: b
           onAction={update}
         />
         <Action.OpenInBrowser
+          icon={Icon.Globe}
           title="Open on Wise Old Man"
           url={playerProfileUrl(username)}
           shortcut={Keyboard.Shortcut.Common.Open}
@@ -237,7 +238,7 @@ function PlayerPicker() {
                 onAction={() => removeRecent(name)}
               />
             )}
-            <Action.OpenInBrowser title="Open on Wise Old Man" url={playerProfileUrl(name)} />
+            <Action.OpenInBrowser icon={Icon.Globe} title="Open on Wise Old Man" url={playerProfileUrl(name)} />
           </ActionPanel>
         }
       />

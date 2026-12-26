@@ -49,9 +49,10 @@ export default function SearchWiki(props: LaunchProps) {
             actions={
               <ActionPanel>
                 <ActionPanel.Section>
-                  <Action.OpenInBrowser url={page.url} />
-                  <Action.CopyToClipboard title="Copy URL" content={page.url} />
+                  <Action.OpenInBrowser icon={Icon.Globe} url={page.url} />
+                  <Action.CopyToClipboard icon={Icon.Clipboard} title="Copy URL" content={page.url} />
                   <Action.CopyToClipboard
+                    icon={Icon.Clipboard}
                     title="Copy as Markdown Link"
                     content={`[${page.title}](${page.url})`}
                     shortcut={Keyboard.Shortcut.Common.Copy}

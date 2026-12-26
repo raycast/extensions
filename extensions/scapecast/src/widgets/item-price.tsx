@@ -103,6 +103,7 @@ export default function ItemPriceWidget() {
       <Action title="Reload Prices" icon={Icon.ArrowClockwise} onAction={revalidate} />
       <Action
         title="Open Search Grand Exchange"
+        icon={Icon.Coins}
         onAction={() => launchCommand({ name: "search-grand-exchange", type: LaunchType.UserInitiated })}
       />
     </ActionPanel>
@@ -163,12 +164,13 @@ function ItemActions({ entry: { item, buy } }: { entry: Entry }) {
     <ActionPanel>
       <Action
         title="Open in Search Grand Exchange"
+        icon={Icon.Coins}
         onAction={() =>
           launchCommand({ name: "search-grand-exchange", type: LaunchType.UserInitiated, fallbackText: item.name })
         }
       />
-      <Action.OpenInBrowser title="Open on Prices Site" url={itemPricesUrl(item)} />
-      {buy != null && <Action.CopyToClipboard title="Copy Buy Price" content={String(buy)} />}
+      <Action.OpenInBrowser icon={Icon.Globe} title="Open on Prices Site" url={itemPricesUrl(item)} />
+      {buy != null && <Action.CopyToClipboard icon={Icon.Clipboard} title="Copy Buy Price" content={String(buy)} />}
     </ActionPanel>
   );
 }

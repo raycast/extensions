@@ -258,22 +258,22 @@
     "instructions": "These tools are for Old School RuneScape (OSRS), not RuneScape 3. Prices are in gp: the instant-buy price is what a player pays to buy straight away, and the instant-sell price is what they get selling straight away. Write large amounts the way players do (e.g. 1.2M, 450K) alongside exact figures when useful. For game knowledge (quests, bosses, items, locations, mechanics), search the wiki and read the relevant page rather than answering from memory, and link the wiki pages you used. Player stats come from Wise Old Man and may be a little out of date; mention when they were last updated if it matters.",
     "evals": [
       {
-        "input": "@scapecast what's a twisted bow worth right now?"
+        "input": "@scapecast what's a twisted bow worth right now?", "expected": [{ "callsTool": "get-item-price" }]
       },
       {
-        "input": "@scapecast is it profitable to high alch rune platebodies?"
+        "input": "@scapecast is it profitable to high alch rune platebodies?", "expected": [{ "callsTool": "get-item-price" }]
       },
       {
-        "input": "@scapecast what's Lynx Titan's Slayer level?"
+        "input": "@scapecast what's Lynx Titan's Slayer level?", "expected": [{ "callsTool": "get-player-stats" }]
       },
       {
-        "input": "@scapecast how much XP did I gain this week?"
+        "input": "@scapecast how much XP did I gain this week?", "expected": [{ "callsTool": "get-player-stats" }]
       },
       {
-        "input": "@scapecast how do I get to Zanaris?"
+        "input": "@scapecast how do I get to Zanaris?", "expected": [{ "callsTool": "search-wiki" }]
       },
       {
-        "input": "@scapecast what are the requirements for Dragon Slayer II?"
+        "input": "@scapecast what are the requirements for Dragon Slayer II?", "expected": [{ "callsTool": "read-wiki-page" }]
       }
     ]
   },
