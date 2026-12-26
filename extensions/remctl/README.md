@@ -48,7 +48,7 @@ A bundled **Daily Review** skill walks through overdue, today, and flagged remin
 
 - **Default List**: where Quick Add and the capture commands put new reminders.
 - **Reminders Features**: turn off to keep the extension's forms and actions to Apple's public Reminders features, without sections, synced tags, subtasks, or list appearance. Raycast AI tools can still use them.
-- **RemCTL Path** and **Python**: only needed if RemCTL isn't installed in its usual place (`~/bin/remctl`).
+- **RemCTL Path** and **Python**: only needed if RemCTL isn't installed in its usual place (`~/.local/bin/remctl`, or `~/bin/remctl` for older installs).
 
 ## Privacy
 

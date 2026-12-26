@@ -19,6 +19,9 @@ export class RemctlError extends Error {
 /** Where people install RemCTL. */
 export const INSTALL_URL = "https://github.com/viticci/remctl#install";
 
+/** Where RemCTL puts its command, then where it did before 2.12.0. */
+const DEFAULT_PATHS = ["~/.local/bin/remctl", "~/bin/remctl"];
+
 type Resolved = { python: string; script: string };
 let resolved: Resolved | undefined;
 
@@ -28,7 +31,7 @@ function expand(path: string) {
 
 /**
  * The protected Python the Capability Host recorded at install time. Every install has one.
- * Since 2.7.3 `~/bin/remctl` links into the client folder, which holds the host marker;
+ * Since 2.7.3 the command is a link into the client folder, which holds the host marker;
  * older installs keep the marker next to the script.
  */
 function hostPython(script: string): string | undefined {
@@ -51,7 +54,8 @@ function hostPython(script: string): string | undefined {
 export function resolveRemctl(): Resolved {
   if (resolved) return resolved;
   const prefs = getPreferenceValues<Preferences>();
-  const script = expand(prefs.remctlPath?.trim() || "~/bin/remctl");
+  const paths = (prefs.remctlPath?.trim() ? [prefs.remctlPath.trim()] : DEFAULT_PATHS).map(expand);
+  const script = paths.find((path) => existsSync(path)) ?? paths[0];
   if (!existsSync(script)) {
     throw new RemctlError(
       `RemCTL isn't installed at ${script}. Install it from ${INSTALL_URL}, or set its path in the extension's preferences.`,
