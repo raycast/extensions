@@ -897,7 +897,7 @@ export default function ProcessList() {
           {
             text: formatCpu(process.cpu),
             icon: { source: "cpu.svg", tintColor: Color.PrimaryText },
-            tooltip: `% CPU: ${process.cpu.toFixed(2)}%`,
+            tooltip: `CPU: ${process.cpu.toFixed(2)}%`,
           },
           {
             text: formatMemory(process.mem),
@@ -914,7 +914,7 @@ export default function ProcessList() {
                 {
                   text: formatCpu(process.gpu),
                   icon: { source: "gpu.svg", tintColor: Color.PrimaryText },
-                  tooltip: `% GPU: ${process.gpu.toFixed(1)}%`,
+                  tooltip: `GPU: ${process.gpu.toFixed(1)}%`,
                 },
               ]),
         ]}
