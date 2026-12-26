@@ -4,11 +4,25 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { Kind } from "./jar";
 
 export type Link =
-  | { type: "page"; url: string; name: string; modpack: boolean; version?: string }
+  | { type: "page"; url: string; name: string; kind: Kind; version?: string }
   | { type: "file"; url: string; name: string };
 
+const PAGES: Record<string, Kind> = {
+  mod: "mod",
+  plugin: "mod",
+  resourcepack: "resourcepack",
+  shader: "shader",
+  datapack: "datapack",
+  modpack: "modpack",
+  "mc-mods": "mod",
+  "texture-packs": "resourcepack",
+  shaders: "shader",
+  "data-packs": "datapack",
+  modpacks: "modpack",
+};
 const CONTENT = /\.(jar|zip|mrpack)$/i;
 function decode(text: string) {
   try {
@@ -29,8 +43,8 @@ export function parseLink(text = ""): Link | undefined {
     (host === "curseforge.com" &&
       pathname.match(/^\/minecraft\/(mc-mods|texture-packs|shaders|data-packs|modpacks)\/([^/]+)/));
   if (page) {
-    const [, kind, name, version] = page;
-    return { type: "page", url, name, modpack: kind.startsWith("modpack"), version: version && decode(version) };
+    const [, section, name, version] = page;
+    return { type: "page", url, name, kind: PAGES[section], version: version && decode(version) };
   }
   if (/(^|\.)github(usercontent)?\.com$/.test(host)) return undefined;
   if (CONTENT.test(pathname)) return { type: "file", url, name: basename(decode(pathname)) };

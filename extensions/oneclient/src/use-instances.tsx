@@ -8,7 +8,7 @@ import { cancelLaunch, launch } from "./launch";
 import { Account } from "./redact";
 
 export type State =
-  "Running" | "Stopped" | "Starting" | "Cancelling" | "Stopping" | "Downloading" | "Repairing" | "Unknown";
+  "Running" | "Stopped" | "Starting" | "Canceling" | "Stopping" | "Downloading" | "Repairing" | "Unknown";
 
 async function getStatus() {
   const [instances, games, stages] = await Promise.all([
@@ -62,8 +62,8 @@ export function useInstances(onData?: (all: Status[]) => void) {
     });
   const cancel = (instance: Instance) => {
     const own = launches.current.get(instance.id);
-    if (!own) return void run(instance, "Cancelling", () => cancelLaunch(instance));
-    setBusy((all) => ({ ...all, [instance.id]: "Cancelling" }));
+    if (!own) return void run(instance, "Canceling", () => cancelLaunch(instance));
+    setBusy((all) => ({ ...all, [instance.id]: "Canceling" }));
     own.abort();
   };
   const end = (instance: Instance, game: Game) => run(instance, "Stopping", () => stop(game));

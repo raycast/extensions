@@ -85,19 +85,13 @@ const useAdd =
 
 interface InstallInProps {
   instances: Instance[];
-  source: string;
+  install: (instance: Instance) => Promise<unknown>;
   add: ReturnType<typeof useAdd>;
-  replaces?: Content;
 }
 
-function InstallIn({ instances, source, add, replaces }: InstallInProps) {
+function InstallIn({ instances, install, add }: InstallInProps) {
   const action = (i: Instance, title: string) => (
-    <Action
-      key={i.id}
-      title={title}
-      icon={Icon.Download}
-      onAction={() => add(i.name, () => (replaces ? swap(replaces, source) : addPackage(i, source)), i)}
-    />
+    <Action key={i.id} title={title} icon={Icon.Download} onAction={() => add(i.name, () => install(i), i)} />
   );
   if (instances.length < 2) return instances.map((i) => action(i, `Install in ${i.name}`));
   return (
@@ -161,7 +155,7 @@ function ProjectItem({ project, instances, installed, scope }: ProjectProps) {
               }
             />
           ) : (
-            <InstallIn instances={fitting.filter((i) => !has(i))} source={source} add={add} />
+            <InstallIn instances={fitting.filter((i) => !has(i))} install={(i) => addPackage(i, source)} add={add} />
           )}
           <Action.OpenInBrowser url={url} />
         </ActionPanel>
@@ -207,22 +201,21 @@ function LinkItem({ link, instances, scope }: { link: Link; instances: Instance[
               }}
             />
           )}
-          {link.type === "page" && link.modpack && url.includes("modrinth.com/") && (
+          {link.type === "page" && link.kind === "modpack" && url.includes("modrinth.com/") && (
             <OpenPack source={{ project: name, version: link.version }} scope={scope} />
           )}
-          {link.type === "page" && link.modpack && !url.includes("modrinth.com/") && (
+          {link.type === "page" && link.kind === "modpack" && !url.includes("modrinth.com/") && (
             <Action
               title="Install as New Instance"
               icon={Icon.Plus}
               onAction={() => add("New instance", () => oneclient("import", "modpack", url))}
             />
           )}
-          {link.type === "page" && !link.modpack && (
+          {link.type === "page" && link.kind !== "modpack" && (
             <InstallIn
               instances={scope.instance ? [scope.instance] : instances}
-              source={url}
+              install={(i) => (scope.replaces ? swap(scope.replaces, link) : addPackage(i, url))}
               add={add}
-              replaces={scope.replaces}
             />
           )}
           <Action.OpenInBrowser url={url} />

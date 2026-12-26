@@ -54,7 +54,7 @@ export function InstanceList({ command, folder }: { command: Command } & Start) 
   });
 
   const shown = data
-    ?.filter(({ state, game }) => command !== "stop" || game || ["Starting", "Cancelling", "Stopping"].includes(state))
+    ?.filter(({ state, game }) => command !== "stop" || game || ["Starting", "Canceling", "Stopping"].includes(state))
     .sort((a, b) => (command === "launch" ? 1 : -1) * (Number(!!a.game) - Number(!!b.game)));
 
   return (

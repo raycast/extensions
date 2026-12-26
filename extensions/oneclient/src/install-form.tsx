@@ -139,6 +139,12 @@ export function InstallForm({ paths, instance, replaces, onDone }: Props) {
 
   const submit = async (values: Form.Values) => {
     if (submitted.current) return;
+    const other = replaces && usable.find((d) => kindOf(d) !== replaces.kind);
+    if (other) {
+      const wanted = KIND_TITLES[replaces.kind].toLowerCase();
+      await showToast({ style: Toast.Style.Failure, title: `${title(other)} is not a ${wanted}` });
+      return;
+    }
     const jobs: Job[] = usable.flatMap((d, i) =>
       options(d)
         .filter((o) => (values[`targets-${i}`] as string[]).includes(o.value))

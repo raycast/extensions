@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { cluster } from "./cli";
 import { mapSome, remember } from "./downloads";
 import { byGameDir, Instance } from "./instances";
-import { Contents, Kind, KINDS, Metadata, readContents } from "./jar";
+import { Contents, Kind, KIND_TITLES, KINDS, Metadata, readContents } from "./jar";
 import { databasePath, dataDir } from "./paths";
 
 export interface Content extends Metadata {
@@ -189,12 +189,18 @@ export async function addPackage(instance: Instance, ...sources: string[]) {
   return failed;
 }
 
-export async function swap({ instance, hash, path, world, file }: Content, source: string) {
+export async function swap(
+  { instance, kind, hash, path, world, file }: Content,
+  { url, ...link }: { url: string; kind: Kind },
+) {
+  if (link.kind !== kind) {
+    throw new Error(`It is a ${KIND_TITLES[link.kind].toLowerCase()}, not a ${KIND_TITLES[kind].toLowerCase()}`);
+  }
   const active = async () =>
     new Set((await getContent([instance])).filter((c) => c.enabled).map((c) => c.hash ?? c.path));
   const before = await active();
-  if (hash) await addPackage(instance, source);
-  else await cluster(instance, "package", "add", "--world", world!, source);
+  if (hash) await addPackage(instance, url);
+  else await cluster(instance, "package", "add", "--world", world!, url);
   const after = await active();
   if ([...after].every((key) => before.has(key))) throw new Error("It is already installed");
   if (!after.has(hash ?? path)) return;

@@ -20,15 +20,15 @@ interface Options {
   signal?: AbortSignal;
 }
 
-class Cancelled extends Error {}
+class Canceled extends Error {}
 
 function orCancel<T>(work: Promise<T>, signal?: AbortSignal) {
   if (!signal) return work;
-  const cancelled = new Promise<never>((_, reject) => {
-    if (signal.aborted) reject(new Cancelled());
-    signal.addEventListener("abort", () => reject(new Cancelled()), { once: true });
+  const canceled = new Promise<never>((_, reject) => {
+    if (signal.aborted) reject(new Canceled());
+    signal.addEventListener("abort", () => reject(new Canceled()), { once: true });
   });
-  return Promise.race([work, cancelled]);
+  return Promise.race([work, canceled]);
 }
 
 async function updateMods(instance: Instance, say: (status: string) => void) {
@@ -118,9 +118,9 @@ export async function launch(instance: Instance, options: Options = {}) {
   let started = false;
   let inApp = false;
   signal?.addEventListener("abort", () => {
-    toast.title = `Cancelling ${name}`;
+    toast.title = `Canceling ${name}`;
     toast.message = started && inApp ? "It stops as soon as it starts" : undefined;
-    options.onStatus?.("Cancelling");
+    options.onStatus?.("Canceling");
   });
   try {
     if (await findGame(instance)) {
@@ -141,7 +141,7 @@ export async function launch(instance: Instance, options: Options = {}) {
             message: `You last played ${name} as ${last.name}. OneClient closes first, or it would ask this again in its window.`,
             primaryAction: { title: `Launch as ${player.name}` },
           });
-          if (!confirmed) throw new Cancelled();
+          if (!confirmed) throw new Canceled();
           say("Closing OneClient");
           await orCancel(closeApp(), signal);
           inApp = false;
@@ -179,14 +179,14 @@ export async function launch(instance: Instance, options: Options = {}) {
     }
     await showHUD(outdated ? `${name} is running, but some mods could not be updated` : `${name} is running`);
   } catch (error) {
-    if (!(error instanceof Cancelled) && !signal?.aborted) {
+    if (!(error instanceof Canceled) && !signal?.aborted) {
       await showFailureToast(error, { title: `Could not launch ${name}` });
       return;
     }
     try {
       if (started) await killStarted(instance);
       toast.style = Toast.Style.Success;
-      toast.title = `Cancelled launching ${name}`;
+      toast.title = `Canceled launching ${name}`;
       toast.message = undefined;
     } catch (error) {
       await showFailureToast(error, { title: `Could not stop ${name}` });
@@ -233,14 +233,14 @@ export async function offerRestart(toast: Toast, instances: Instance[]) {
 export async function cancelLaunch(instance: Instance) {
   const toast = await showToast({
     style: Toast.Style.Animated,
-    title: `Cancelling ${instance.name}`,
+    title: `Canceling ${instance.name}`,
     message: "It stops as soon as it starts",
   });
   try {
     while ((await getStages()).has(instance.id)) await setTimeout(500);
     await killStarted(instance);
     toast.style = Toast.Style.Success;
-    toast.title = `Cancelled launching ${instance.name}`;
+    toast.title = `Canceled launching ${instance.name}`;
     toast.message = undefined;
   } catch (error) {
     await showFailureToast(error, { title: `Could not stop ${instance.name}` });
