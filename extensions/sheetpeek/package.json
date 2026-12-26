@@ -1,0 +1,56 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "sheetpeek",
+  "title": "SheetPeek",
+  "description": "Inspect local CSV, TSV, JSONL, and Parquet files from Finder or recent folders, with schema inference, row previews, and SQL or JSON Schema export.",
+  "icon": "command-icon.png",
+  "author": "bearcatty",
+  "categories": [
+    "Developer Tools",
+    "Data"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "inspect-table",
+      "title": "Inspect Local Table",
+      "description": "Browse Finder-selected and recent local CSV, TSV, JSONL, and Parquet files with schema inference and sample rows.",
+      "mode": "view"
+    },
+    {
+      "name": "inspect-finder-selection",
+      "title": "Inspect Selected Table in Finder",
+      "description": "Immediately inspect the currently selected tabular file in Finder in a full detail view.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "extraDirectory",
+      "type": "directory",
+      "required": false,
+      "title": "Additional Data Directory",
+      "description": "Optional extra folder to scan alongside Downloads, Desktop, and Documents."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.2.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.8.0"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit"
+  }
+}
