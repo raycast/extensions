@@ -1,61 +1,149 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "yamli",
-  "title": "Yamli",
-  "description": "Convert Arabic typed in Latin letters (Arabizi) into Arabic script with Yamli, and copy or paste the result.",
-  "icon": "extension_icon.png",
+  "title": "Yomli",
+  "description": "Type Arabic with Latin letters (Arabizi, Franco), then copy it or paste it into any app, offline.",
+  "icon": "icon.png",
   "author": "menisy",
+  "license": "MIT",
   "categories": [
     "Productivity"
   ],
-  "license": "MIT",
-  "commands": [
-    {
-      "name": "yamli",
-      "title": "Yamli",
-      "subtitle": "English to Arabic Transliteration",
-      "description": "Convert English-Arabic transliteration to Arabic text using Yamli",
-      "mode": "view"
-    }
+  "platforms": [
+    "macOS"
+  ],
+  "keywords": [
+    "yamli",
+    "arabic",
+    "arabizi",
+    "franco",
+    "transliteration",
+    "egyptian"
   ],
   "preferences": [
     {
-      "name": "display_number_shortcuts",
-      "title": "Display Number Shortcuts",
-      "label": "Display (⌘ 1, ⌘ 2, etc.) next to suggestions",
-      "description": "Display (⌘ 1, ⌘ 2, etc.) next to suggestions",
-      "type": "checkbox",
+      "name": "dialect",
+      "type": "dropdown",
+      "title": "Dialect",
+      "description": "Which Arabic is suggested first",
       "required": false,
-      "default": false
+      "default": "egyptian",
+      "data": [
+        {
+          "title": "Egyptian first",
+          "value": "egyptian"
+        },
+        {
+          "title": "Standard Arabic (MSA) first",
+          "value": "msa"
+        },
+        {
+          "title": "Both equally",
+          "value": "both"
+        }
+      ]
     }
   ],
-  "dependencies": {
-    "@raycast/api": "^1.91.2",
-    "@raycast/utils": "^2.3.3",
-    "node-fetch": "^2.6.7"
-  },
-  "devDependencies": {
-    "@raycast/eslint-config": "^1.0.11",
-    "@types/node": "20.8.10",
-    "@types/node-fetch": "^2.6.12",
-    "@types/react": "19.0.10",
-    "eslint": "^8.57.0",
-    "prettier": "^3.3.3",
-    "typescript": "^5.4.5"
-  },
+  "commands": [
+    {
+      "name": "yamli",
+      "title": "Type Arabic",
+      "keywords": [
+        "yamli",
+        "yomli",
+        "arabizi",
+        "franco",
+        "transliteration"
+      ],
+      "description": "Type with Latin letters, pick the Arabic, then copy it or paste it into the front app.",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "spaceCommits",
+          "type": "checkbox",
+          "title": "Space Bar",
+          "label": "Space writes the first choice",
+          "description": "When off, Space keeps the word as typed and ↵ picks.",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "candidateCount",
+          "type": "dropdown",
+          "title": "Number of Choices",
+          "description": "How many choices are listed for a word",
+          "required": false,
+          "default": "9",
+          "data": [
+            {
+              "title": "5",
+              "value": "5"
+            },
+            {
+              "title": "7",
+              "value": "7"
+            },
+            {
+              "title": "9",
+              "value": "9"
+            }
+          ]
+        },
+        {
+          "name": "showShortcuts",
+          "type": "checkbox",
+          "title": "Shortcut Hints",
+          "label": "Show ⌘0 to ⌘8 next to the choices",
+          "description": "Whether each choice shows its shortcut",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "ollamaModel",
+          "type": "textfield",
+          "title": "Local AI Model",
+          "placeholder": "qwen3:8b",
+          "description": "Optional. The name of an Ollama model on this Mac, for Polish with Local AI. Leave empty to turn it off.",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "transliterate-selection",
+      "title": "Transliterate Selection",
+      "description": "Replace the selected Latin text with Arabic. Uses the clipboard when nothing is selected.",
+      "mode": "no-view"
+    },
+    {
+      "name": "transliterate-clipboard",
+      "title": "Transliterate Clipboard",
+      "description": "Turn the Latin text on the clipboard into Arabic, ready to paste.",
+      "mode": "no-view"
+    },
+    {
+      "name": "dictionary",
+      "title": "Yomli Dictionary",
+      "description": "See, change, back up and delete the words Yomli has learned from your picks.",
+      "mode": "view"
+    }
+  ],
   "scripts": {
     "build": "ray build",
     "dev": "ray develop",
-    "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "fix-lint": "ray lint --fix",
     "publish": "npx @raycast/api@latest publish"
   },
-  "overrides": {
-    "brace-expansion@1": "1.1.21",
-    "brace-expansion@2": "2.1.7",
-    "brace-expansion@5": "5.0.12",
-    "minimatch@>=9 <11": "^11.0.13",
-    "flat-cache@3": "4.0.1"
+  "dependencies": {
+    "@raycast/api": "2.18.1",
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.0",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3"
   }
 }
