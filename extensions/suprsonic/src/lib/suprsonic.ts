@@ -12,6 +12,8 @@ export const PRO_TRIAL_URL =
 
 const STORAGE_KEY_API = "suprsonic.apiKey";
 const STORAGE_KEY_DEVICE = "suprsonic.pendingDevice";
+const STORAGE_KEY_IGNORED_PREF = "suprsonic.ignoredPrefKey";
+const STORAGE_KEY_IGNORED_DISK = "suprsonic.ignoredDiskKey";
 const DEVICE_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code";
 
 export interface BillingLinks {
@@ -72,29 +74,41 @@ function writeDiskKey(apiKey: string): void {
   }
 }
 
-function removeDiskKey(): void {
-  try {
-    fs.unlinkSync(diskKeyPath());
-  } catch {
-    // Missing or unwritable disk key file is ignored.
-  }
-}
-
 export async function resolveApiKey(): Promise<string> {
+  const prefs = getPreferenceValues<Preferences>();
+  const fromPref = prefs.apiKey?.trim();
+  const ignoredPref = (
+    await LocalStorage.getItem<string>(STORAGE_KEY_IGNORED_PREF)
+  )?.trim();
+  if (fromPref && fromPref !== ignoredPref) {
+    return fromPref;
+  }
   const fromStorage = (
     await LocalStorage.getItem<string>(STORAGE_KEY_API)
   )?.trim();
   if (fromStorage) return fromStorage;
-  const prefs = getPreferenceValues<Preferences>();
-  const fromPref = prefs.apiKey?.trim();
-  if (fromPref) return fromPref;
-  return readDiskKey();
+  const fromDisk = readDiskKey();
+  const ignoredDisk = (
+    await LocalStorage.getItem<string>(STORAGE_KEY_IGNORED_DISK)
+  )?.trim();
+  if (fromDisk && fromDisk !== ignoredDisk) {
+    return fromDisk;
+  }
+  return "";
 }
 
 export async function saveApiKey(apiKey: string): Promise<void> {
   const clean = apiKey.trim();
   await LocalStorage.setItem(STORAGE_KEY_API, clean);
   await LocalStorage.removeItem(STORAGE_KEY_DEVICE);
+  await LocalStorage.removeItem(STORAGE_KEY_IGNORED_DISK);
+  const prefs = getPreferenceValues<Preferences>();
+  const fromPref = prefs.apiKey?.trim();
+  if (fromPref && fromPref !== clean) {
+    await LocalStorage.setItem(STORAGE_KEY_IGNORED_PREF, fromPref);
+  } else {
+    await LocalStorage.removeItem(STORAGE_KEY_IGNORED_PREF);
+  }
   writeDiskKey(clean);
 }
 
@@ -103,7 +117,11 @@ export async function clearStoredApiKey(): Promise<{
 }> {
   await LocalStorage.removeItem(STORAGE_KEY_API);
   await LocalStorage.removeItem(STORAGE_KEY_DEVICE);
-  removeDiskKey();
+  await LocalStorage.removeItem(STORAGE_KEY_IGNORED_PREF);
+  const fromDisk = readDiskKey();
+  if (fromDisk) {
+    await LocalStorage.setItem(STORAGE_KEY_IGNORED_DISK, fromDisk);
+  }
   const prefs = getPreferenceValues<Preferences>();
   return { hasPreferenceKey: Boolean(prefs.apiKey?.trim()) };
 }

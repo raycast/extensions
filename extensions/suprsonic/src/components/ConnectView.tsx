@@ -67,7 +67,7 @@ export function ConnectView({ onConnected }: ConnectViewProps) {
         if (active) {
           setSession(null);
           await showFailureToast(err, {
-            title: "Sign-in cancelled or expired",
+            title: "Sign-in canceled or expired",
           });
         }
       }

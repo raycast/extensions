@@ -1,6 +1,8 @@
 import {
   Action,
   ActionPanel,
+  Alert,
+  confirmAlert,
   Detail,
   Icon,
   openExtensionPreferences,
@@ -51,6 +53,16 @@ export default function AccountStatusCommand() {
   ].join("\n");
 
   async function handleSignOut() {
+    const confirmed = await confirmAlert({
+      title: "Sign Out of Suprsonic?",
+      message:
+        "Disconnects your Suprsonic account in Raycast without modifying your local CLI key file.",
+      primaryAction: {
+        title: "Sign Out",
+        style: Alert.ActionStyle.Destructive,
+      },
+    });
+    if (!confirmed) return;
     try {
       const { hasPreferenceKey } = await clearStoredApiKey();
       const remaining = await resolveApiKey();
