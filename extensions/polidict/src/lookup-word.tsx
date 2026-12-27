@@ -1,4 +1,4 @@
-import { Action, ActionPanel, AI, environment, Icon, List, showToast, Toast, Keyboard } from "@raycast/api";
+import { Action, ActionPanel, AI, environment, Icon, List, showToast, Toast } from "@raycast/api";
 import React, { useState } from "react";
 import { useLookup, useUserProfile } from "./hooks";
 import { createApiClient } from "./api";
@@ -177,7 +177,7 @@ function LookupWordContent({
             <Action
               icon={Icon.SpeakerHigh}
               title="Play Speech"
-              shortcut={Keyboard.Shortcut.Common.Save}
+              shortcut={{ modifiers: ["cmd"], key: "s" }}
               onAction={() => playSpeech(resultItem.text, resultItem.speechUrl ?? undefined)}
             />
             {!hasDefinitions && lookupResult.suggestedDefinitions && resultItem.id && (
@@ -232,7 +232,7 @@ function LookupWordContent({
             <Action
               icon={Icon.SpeakerHigh}
               title="Play Speech"
-              shortcut={Keyboard.Shortcut.Common.Save}
+              shortcut={{ modifiers: ["cmd"], key: "s" }}
               onAction={() => playSpeech(resultItem.text, resultItem.speechUrl ?? undefined)}
             />
             <Action icon={Icon.Document} title="Add Text Only" onAction={() => addTextOnly(resultItem.text)} />
@@ -287,7 +287,7 @@ function LookupWordContent({
             <Action
               icon={Icon.SpeakerHigh}
               title="Play Speech"
-              shortcut={Keyboard.Shortcut.Common.Save}
+              shortcut={{ modifiers: ["cmd"], key: "s" }}
               onAction={() => playSpeech(resultItem.text)}
             />
             <Action icon={Icon.Document} title="Add Text Only" onAction={() => addTextOnly(resultItem.text)} />

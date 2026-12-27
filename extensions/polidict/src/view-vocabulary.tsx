@@ -293,7 +293,7 @@ function ViewVocabularyContent({
                     <Action
                       icon={Icon.SpeakerHigh}
                       title="Play Speech"
-                      shortcut={Keyboard.Shortcut.Common.Save}
+                      shortcut={{ modifiers: ["cmd"], key: "s" }}
                       onAction={() => playSpeech(item.text, item.speechUrl)}
                     />
                     {item.imageUrl && (

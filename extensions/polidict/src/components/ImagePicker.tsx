@@ -63,7 +63,7 @@ export function ImagePicker({ initialSearchText, languageCode, meaning, onSelect
   // The language and meaning describe the word itself, not another text typed into the search.
   const isWord = searchText.trim() === initialSearchText.trim();
 
-  const { data, isLoading, error } = useCachedPromise(
+  const { data, isLoading, error, revalidate } = useCachedPromise(
     async (query: string, imageSource: ImageSource | "ALL", wordLanguageCode?: string, wordMeaning?: string) => {
       if (!query || query.length < 2) return null;
 
@@ -199,8 +199,15 @@ export function ImagePicker({ initialSearchText, languageCode, meaning, onSelect
             searchText.length < 2
               ? "Enter at least 2 characters"
               : error
-                ? "Sorry, we couldn’t search for photos. Please try again later."
+                ? "Sorry, we couldn’t search for photos. Press ↵ to try again."
                 : "Try a different search term or source"
+          }
+          actions={
+            error && searchText.length >= 2 ? (
+              <ActionPanel>
+                <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              </ActionPanel>
+            ) : undefined
           }
         />
       ) : null}

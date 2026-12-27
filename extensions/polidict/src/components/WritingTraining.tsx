@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation, Keyboard } from "@raycast/api";
+import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
 import { useRef, useState } from "react";
 import type {
   GenericTrainingResult,
@@ -156,7 +156,7 @@ export function WritingTraining({ items, userLanguage, onComplete, progress }: W
                 <Action
                   title="I Was Right"
                   icon={Icon.CheckCircle}
-                  shortcut={Keyboard.Shortcut.Common.Refresh}
+                  shortcut={{ modifiers: ["cmd"], key: "r" }}
                   onAction={handleOverride}
                 />
               )}
