@@ -1,6 +1,6 @@
 # Baltic Firms Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-27
 
 - Search companies registered in Lithuania, Latvia and Estonia by name, registration code or VAT code, with a country filter
 - See status, legal form, address, VAT codes, industry, employees, revenue and profit next to each result
