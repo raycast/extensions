@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add AppScreens MCP Server] - 2026-12-27
+## [Add AppScreens MCP Server] - {PR_MERGE_DATE}
 
 - Added AppScreens to the Raycast MCP Registry for creating editable App Store and Google Play screenshots. Connect over Streamable HTTP with OAuth or use `mcp-remote` in clients that require a local proxy.
 
