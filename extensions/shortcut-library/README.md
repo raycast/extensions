@@ -6,18 +6,20 @@ Raycast extension to manage and fuzzy-search your own custom keyboard shortcuts,
 
 - **Browse** shortcuts in a grouped, fuzzy-searchable list. Type keys (`hyper o g`), an action name (`ghostty`), or a tag (`terminal`) to filter.
 - **Active App** section shows shortcuts for the frontmost app at the top; single chords can be sent to the active app on macOS.
-- **Add / Edit** shortcuts with an in-place form, optional app picker, and macOS hotkey recorder; duplicate or delete individual rows.
+- **Add / Edit** shortcuts with an in-place form, optional app picker, searchable tag picker (existing + create new), special keys, modifier palette, and macOS hotkey recorder; duplicate or delete individual rows.
+- **Save Shortcut** command opens the add form directly.
 - **Pin** shortcuts to keep them in a dedicated section and reorder adjacent pins.
 - **Filter** by category or tag from the ⌘P menu.
 - **Import & merge** a JSON file or pasted text. Rows that match on `title` + `keys` are skipped, so existing data stays intact.
 - **Discover** active app menu shortcuts (macOS, requires Accessibility permission) and macOS menu shortcut customizations (`NSUserKeyEquivalents`). See below.
-- **Export** the full collection to the clipboard or a dated JSON file in `~/Downloads`.
+- **Export** the full collection to the clipboard or a timestamped JSON file in `~/Downloads`.
 
 ## Commands
 
 | Command            | Description                                                                                   |
 | ------------------ | --------------------------------------------------------------------------------------------- |
 | Browse Shortcuts   | Grouped, fuzzy-searchable list. `⌘N` add, `⌘E` edit, `⌘K` for all actions.                    |
+| Save Shortcut      | Opens the Add Shortcut form directly.                                                         |
 | Discover Shortcuts | Browse active app menu shortcuts (run/add) or scan and import System Settings menu overrides. |
 
 ## Discovering shortcuts

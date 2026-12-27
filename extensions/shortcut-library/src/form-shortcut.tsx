@@ -19,6 +19,10 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { useEffect, useRef, useState } from "react";
 import { categoryExists, distinctCategories, generateId, loadShortcuts, resolveCategory, saveShortcuts } from "./data";
+import { appendKeyToken, formatKeyInput } from "./key-input";
+import { ModifierActions } from "./modifier-shortcuts";
+import { SpecialKeyMenu } from "./special-key-menu";
+import { addTag, filterTags, findTag, toggleTag } from "./tags";
 import { UNCATEGORIZED } from "./types";
 import type { NewShortcut, Shortcut } from "./types";
 
@@ -38,6 +42,8 @@ export interface ShortcutDraft {
 }
 
 const NO_APP = "__none__";
+const TAG_NONE = "__none__";
+const TAG_CREATE = "__create__";
 const appKey = (app: Application) => app.bundleId ?? app.name;
 const isMac = process.platform === "darwin";
 const runFile = promisify(execFile);
@@ -48,7 +54,7 @@ export function ShortcutForm({
   draft,
 }: {
   existing?: Shortcut;
-  mutate: () => void;
+  mutate?: () => void;
   draft?: ShortcutDraft;
 }) {
   const existingId = existing?.id ?? draft?.existingId;
@@ -70,6 +76,7 @@ export function ShortcutForm({
   const [category, setCategory] = useState<string>(draft?.category ?? existing?.category ?? UNCATEGORIZED);
   const [categoryFilter, setCategoryFilter] = useState("");
   const [categoryPicked, setCategoryPicked] = useState(Boolean(draft));
+  const [tagQuery, setTagQuery] = useState("");
   const [app, setApp] = useState(draft?.app ?? existing?.app ?? "");
   const [appBundleId, setAppBundleId] = useState(draft?.appBundleId ?? existing?.appBundleId ?? "");
   const appTouched = useRef(Boolean(draft));
@@ -128,7 +135,12 @@ export function ShortcutForm({
   const canCreate = typed.length > 0 && !categoryExists(existingCategories, typed);
   const showCurrent = !visibleCategories.includes(category);
 
-  const { handleSubmit, itemProps, setValue, values } = useForm<FormValues>({
+  const trimmedTagQuery = tagQuery.trim();
+  const visibleTagOptions = filterTags([...knownTags, ...tags], tagQuery);
+  const canCreateTag = trimmedTagQuery.length > 0 && !findTag([...knownTags, ...tags], trimmedTagQuery);
+  const tagSummary = tags.length > 0 ? tags.join(", ") : "No tags";
+
+  const { handleSubmit, itemProps, setValue, values, focus } = useForm<FormValues>({
     initialValues: {
       keys: draft?.keys ?? existing?.keys ?? "",
       title: draft?.title ?? existing?.title ?? "",
@@ -160,11 +172,16 @@ export function ShortcutForm({
       }
 
       await saveShortcuts(items);
-      mutate();
+      mutate?.();
       showToast({ style: Toast.Style.Success, title: existing ? "Shortcut updated" : "Shortcut added" });
       pop();
     },
   });
+
+  function appendKey(key: string) {
+    setValue("keys", appendKeyToken(itemProps.keys.value ?? "", key));
+    focus("keys");
+  }
 
   function buildDraft(keys = values.keys): ShortcutDraft {
     return {
@@ -242,11 +259,22 @@ export function ShortcutForm({
               onAction={recordHotkey}
             />
           )}
+          <SpecialKeyMenu onInsert={appendKey} />
+          {isMac && <ModifierActions onAppend={appendKey} />}
         </ActionPanel>
       }
       navigationTitle={editing ? "Edit Shortcut" : "Add Shortcut"}
     >
-      <Form.TextField title="Keys" placeholder="Hyper + O + G" {...itemProps.keys} />
+      <Form.TextField
+        title="Keys"
+        placeholder="Hyper + O + G"
+        info={isMac ? "Hold ⌘ and press 1–5 to append: 1 ⌃ · 2 ⌥ · 3 ⌘ · 4 ⇧ · 5 ⇪" : undefined}
+        {...itemProps.keys}
+        onBlur={(event) => {
+          itemProps.keys.onBlur?.(event);
+          setValue("keys", formatKeyInput(itemProps.keys.value ?? ""));
+        }}
+      />
       <Form.TextField title="Title" placeholder="Title" {...itemProps.title} />
       <Form.Dropdown
         id="app"
@@ -302,11 +330,47 @@ export function ShortcutForm({
         {showCurrent && <Form.Dropdown.Item key={category} value={category} title={category} />}
         {canCreate && <Form.Dropdown.Item key="__create" value={typed} title={`Create new: ${typed}`} />}
       </Form.Dropdown>
-      <Form.TagPicker id="tags" title="Tags" value={tags} onChange={setTags} placeholder="Tags">
-        {knownTags.map((t) => (
-          <Form.TagPicker.Item key={t} value={t} title={t} />
+      <Form.Dropdown
+        id="tags"
+        title="Tags"
+        placeholder="Search or create tag"
+        filtering={false}
+        value={TAG_NONE}
+        onSearchTextChange={setTagQuery}
+        onChange={(value) => {
+          if (value === TAG_NONE) return;
+          if (value === TAG_CREATE) {
+            const next = addTag(tags, trimmedTagQuery);
+            setTags(next);
+            if (next !== tags) {
+              setKnownTags((prev) =>
+                findTag(prev, trimmedTagQuery) ? prev : [...prev, trimmedTagQuery].sort((a, b) => a.localeCompare(b))
+              );
+            }
+          } else {
+            setTags(toggleTag(tags, value));
+          }
+          setTagQuery("");
+        }}
+      >
+        <Form.Dropdown.Item value={TAG_NONE} title={tagSummary} />
+        {visibleTagOptions.map((tag) => (
+          <Form.Dropdown.Item
+            key={tag}
+            value={tag}
+            title={tag}
+            icon={findTag(tags, tag) ? Icon.CheckCircle : Icon.Circle}
+          />
         ))}
-      </Form.TagPicker>
+        {canCreateTag && (
+          <Form.Dropdown.Item
+            key={TAG_CREATE}
+            value={TAG_CREATE}
+            title={`Create new tag: "${trimmedTagQuery}"`}
+            icon={Icon.Plus}
+          />
+        )}
+      </Form.Dropdown>
     </Form>
   );
 }

@@ -127,7 +127,7 @@
       "description": "Color for keycap chips; No Color uses the default neutral style",
       "type": "dropdown",
       "required": false,
-      "default": "teal",
+      "default": "none",
       "data": [
         {
           "title": "No Color",
@@ -186,6 +186,12 @@
       "mode": "view"
     },
     {
+      "name": "save-shortcut",
+      "title": "Save Shortcut",
+      "description": "Add a keyboard shortcut to your library",
+      "mode": "view"
+    },
+    {
       "name": "discover-shortcuts",
       "title": "Discover Shortcuts",
       "description": "Browse active app menu shortcuts and scan macOS menu shortcut customizations",
@@ -211,6 +217,6 @@
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "publish": "npx @raycast/api@latest publish",
-    "test": "tsx --test tests/schema.test.ts tests/discover.test.ts tests/scanner.test.ts tests/apps.test.ts tests/key-chord.test.ts tests/key-display.test.ts"
+    "test": "tsx --test tests/schema.test.ts tests/discover.test.ts tests/scanner.test.ts tests/apps.test.ts tests/key-chord.test.ts tests/key-display.test.ts tests/tags.test.ts tests/key-input.test.ts tests/exporting.test.ts"
   }
 }
