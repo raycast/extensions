@@ -206,7 +206,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "elemusic-create",
     title: "eleMusic Create",
     description:
-      "Convert text to MIDI with editable tracks and synchronized WAV stems for your DAW. Plan original songs or albums and review credit estimates before approving paid audio generation. MIDI composition uses no Studio Credits. Sign in via OAuth with an eleMusic Create account (18+).",
+      "Convert text to MIDI and synced WAV stems for your DAW. Plan songs or albums. MIDI composition uses no Studio Credits. Review credit estimates before approving paid audio generation. Unlocking an existing full track or ringtone can also cost credits. Sign in via OAuth with a Create account (18+).",
     icon: "https://create.elemusiclabs.com/apple-touch-icon.png",
     homepage: "https://create.elemusiclabs.com/mcp-setup",
     configuration: {
