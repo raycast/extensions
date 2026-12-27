@@ -1,0 +1,59 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "zuvosign",
+  "title": "ZuvoSign",
+  "description": "Send PDFs for signature, follow your signature requests and send reminders with ZuvoSign.",
+  "icon": "icon.png",
+  "author": "zuvosign",
+  "categories": ["Productivity", "Documentation"],
+  "keywords": ["e-signature", "esign", "sign", "pdf", "contract", "signature"],
+  "license": "MIT",
+  "platforms": ["macOS", "Windows"],
+  "version": "1.0.0",
+  "commands": [
+    {
+      "name": "send-pdf",
+      "title": "Send PDF for Signature",
+      "subtitle": "ZuvoSign",
+      "description": "Sends a PDF for signature. Uses the PDF selected in Finder or File Explorer, or one you choose.",
+      "mode": "view"
+    },
+    {
+      "name": "my-requests",
+      "title": "My Signature Requests",
+      "subtitle": "ZuvoSign",
+      "description": "Lists your signature requests and their status. Send a reminder or download the signed PDF.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "type": "password",
+      "required": true,
+      "title": "API Key",
+      "description": "A key from ZuvoSign, Developers, API keys, with the read, files, write and send scopes. It starts with zs_live_ or zs_test_.",
+      "placeholder": "zs_live_..."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "2.18.1",
+    "@raycast/utils": "2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "eslint": "9.39.5",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist -o dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
