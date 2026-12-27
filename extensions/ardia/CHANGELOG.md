@@ -1,6 +1,6 @@
 # Ardia Changelog
 
-## [Close Raycast After Activating a Tab] - {PR_MERGE_DATE}
+## [Close Raycast After Activating a Tab] - 2026-12-27
 
 - Search Tabs and Search Tabs and History now close the Raycast window after activating a tab, also when Ardia is already the frontmost app
 
