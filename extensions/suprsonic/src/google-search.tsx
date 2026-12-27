@@ -89,11 +89,14 @@ export default function GoogleSearchCommand() {
 
   function handleQueryChange(next: string) {
     setQuery(next);
-    latestQueryRef.current = next.trim();
-    if (next.trim() !== searchedQuery) {
+    const trimmed = next.trim();
+    latestQueryRef.current = trimmed;
+    if (inFlightQueryRef.current && trimmed !== inFlightQueryRef.current) {
       requestSeqRef.current += 1;
       inFlightQueryRef.current = null;
       setIsSearching(false);
+    }
+    if (trimmed !== searchedQuery) {
       setHits([]);
     }
   }
