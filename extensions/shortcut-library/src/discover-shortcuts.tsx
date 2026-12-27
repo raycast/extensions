@@ -1,6 +1,7 @@
 import {
   Action,
   ActionPanel,
+  Alert,
   closeMainWindow,
   confirmAlert,
   getPreferenceValues,
@@ -162,10 +163,13 @@ export default function Command({ onChanged, navigationTitle }: { onChanged?: ()
       return;
     }
     onChanged?.();
+    const imported = outcome.added.length > 0;
     showToast({
       style: Toast.Style.Success,
-      title: `Imported ${outcome.added.length} shortcut${outcome.added.length === 1 ? "" : "s"}`,
-      message: outcome.removed.length > 0 ? `${outcome.removed.length} outdated replaced` : undefined,
+      title: imported
+        ? `Imported ${outcome.added.length} shortcut${outcome.added.length === 1 ? "" : "s"}`
+        : `Removed ${outcome.removed.length} outdated shortcut${outcome.removed.length === 1 ? "" : "s"}`,
+      message: imported && outcome.removed.length > 0 ? `${outcome.removed.length} outdated removed` : undefined,
     });
     pop();
   }
@@ -173,14 +177,21 @@ export default function Command({ onChanged, navigationTitle }: { onChanged?: ()
   async function importAll() {
     if (!scan) return;
     const outcome = applyDiscovery(scan.existing, incoming, true, scan.readFiles);
+    const removesOnly = outcome.added.length === 0 && outcome.removed.length > 0;
+    const removesAnything = outcome.removed.length > 0;
+    const unreadableNote =
+      scan.failedApps.length > 0
+        ? `\n\n${scan.failedApps.length} preference file(s) unreadable — shortcuts imported from them won't be touched.`
+        : "";
     const confirmed = await confirmAlert({
-      title: "Import discovered shortcuts?",
-      message: `${outcome.added.length} to add, ${outcome.removed.length} outdated to remove.${
-        scan.failedApps.length > 0
-          ? `\n\n${scan.failedApps.length} preference file(s) unreadable — shortcuts imported from them won't be touched.`
-          : ""
-      }`,
-      primaryAction: { title: "Import" },
+      title: removesOnly ? "Remove outdated shortcuts?" : "Import discovered shortcuts?",
+      message: removesOnly
+        ? `${outcome.removed.length} outdated shortcut${outcome.removed.length === 1 ? "" : "s"} will be removed from Shortcut Library.${unreadableNote}`
+        : `${outcome.added.length} to add, ${outcome.removed.length} outdated to remove.${unreadableNote}`,
+      primaryAction: {
+        title: removesOnly ? "Remove" : removesAnything ? "Import & Remove" : "Import",
+        style: removesAnything ? Alert.ActionStyle.Destructive : Alert.ActionStyle.Default,
+      },
     });
     if (!confirmed) return;
     await commit(outcome);
@@ -302,6 +313,7 @@ export default function Command({ onChanged, navigationTitle }: { onChanged?: ()
                   <Action
                     title={incoming.length > 0 ? "Import All" : "Remove Outdated Shortcuts"}
                     icon={incoming.length > 0 ? Icon.Download : Icon.Trash}
+                    style={incoming.length > 0 ? Action.Style.Regular : Action.Style.Destructive}
                     onAction={() => importAll()}
                   />
                 </ActionPanel>
