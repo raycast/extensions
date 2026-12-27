@@ -1,6 +1,6 @@
 # T3 Code Changelog
 
-## [Open in T3 Code] - {PR_MERGE_DATE}
+## [Open in T3 Code] - 2026-12-27
 
 - Open a folder from Finder in its most recent active thread. If the folder has no project or active thread, the command creates what’s missing.
 
