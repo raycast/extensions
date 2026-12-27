@@ -21,17 +21,24 @@ private func sharedObject(_ library: Library, _ className: String, _ accessor: S
   return instance
 }
 
+// BOOL is C bool ("B") on Apple silicon and signed char ("c") on Intel.
+private func isBoolEncoding(_ encoding: UnsafePointer<CChar>) -> Bool {
+  ["B", "c"].contains(String(cString: encoding))
+}
+
 private func readBool(_ target: NSObject, _ name: String) throws -> Bool {
   let selector = NSSelectorFromString(name)
   guard let method = class_getInstanceMethod(type(of: target), selector),
-    method_getNumberOfArguments(method) == 2,
-    let encoding = method_getTypeEncoding(method), String(cString: encoding).hasPrefix("B")
+    method_getNumberOfArguments(method) == 2
   else {
     throw unavailable()
   }
-  typealias Get = @convention(c) (AnyObject, Selector) -> Bool
+  let returnType = method_copyReturnType(method)
+  defer { free(returnType) }
+  guard isBoolEncoding(returnType) else { throw unavailable() }
+  typealias Get = @convention(c) (AnyObject, Selector) -> ObjCBool
   let get = unsafeBitCast(method_getImplementation(method), to: Get.self)
-  return get(target, selector)
+  return get(target, selector).boolValue
 }
 
 private func writeBool(_ target: NSObject, _ name: String, _ value: Bool) throws {
@@ -44,10 +51,10 @@ private func writeBool(_ target: NSObject, _ name: String, _ value: Bool) throws
     throw unavailable()
   }
   defer { free(argumentType) }
-  guard String(cString: argumentType) == "B" else { throw unavailable() }
-  typealias Set = @convention(c) (AnyObject, Selector, Bool) -> Void
+  guard isBoolEncoding(argumentType) else { throw unavailable() }
+  typealias Set = @convention(c) (AnyObject, Selector, ObjCBool) -> Void
   let set = unsafeBitCast(method_getImplementation(method), to: Set.self)
-  set(target, selector, value)
+  set(target, selector, ObjCBool(value))
 }
 
 extension Setting {
