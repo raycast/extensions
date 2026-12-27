@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "endurance-hunters",
   "title": "Endurance Hunters",
-  "description": "Plan a race with timed aid station stops and copy kilometer splits into a note or spreadsheet. Works offline.",
+  "description": "Plan running pace and aid station stops for a target finish time and copy arrival and departure splits to a spreadsheet.",
   "icon": "pace.png",
   "author": "igor_dream",
   "license": "MIT",
@@ -16,8 +16,8 @@
   "commands": [
     {
       "name": "calculate-pace",
-      "title": "Calculate Pace and Splits",
-      "description": "Calculate moving pace, aid station departures and a fractional finish for a target time.",
+      "title": "Plan Race Splits and Stops",
+      "description": "Budget regular or individual aid station stops and calculate running splits for a target finish time.",
       "mode": "view",
       "arguments": [
         {

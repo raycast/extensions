@@ -35,7 +35,7 @@ export default function Command({ arguments: { distance, time, stops } }: Props)
       actions={
         <ActionPanel>
           <Action.CopyToClipboard title="Copy Pace and Splits" content={report} />
-          <Action.CopyToClipboard title="Copy Rows for Spreadsheet" content={result.table} />
+          <Action.CopyToClipboard title="Copy Spreadsheet Rows in Seconds" content={result.table} />
           <Action.OpenInBrowser title="Open Endurance Hunters Tools" url={toolsURL} />
         </ActionPanel>
       }
