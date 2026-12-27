@@ -9510,7 +9510,13 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "depot",
     title: "Depot",
     description:
-      "Investigate failed container builds and CI runs, compare usage, and search the Depot docs from your AI assistant. Official server run by Depot. Hosted Streamable HTTP server at https://mcp.depot.dev/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Depot account is required.",
+      "Investigate failed container builds and CI runs, compare usage, and search the Depot docs from your AI assistant. It can also retry failed CI jobs, which count toward your Depot CI usage. Official server run by Depot. Hosted Streamable HTTP server at https://mcp.depot.dev/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Depot account is required.",
+    icon: {
+      source: {
+        light: "https://depot.dev/favicon-light/apple-touch-icon.png",
+        dark: "https://depot.dev/favicon-dark/apple-touch-icon.png",
+      },
+    },
     homepage: "https://depot.dev/docs/mcp",
     configuration: {
       command: "npx",
