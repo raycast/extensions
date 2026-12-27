@@ -10191,6 +10191,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://api.tickwire.io/mcp",
   },
+  {
+    name: "videofy",
+    title: "Videofy",
+    description:
+      "Make short motion-graphics marketing videos from one sentence and your product's web address in Videofy, and read your apps, plans and finished videos. The connection starts read-only; you switch on making videos on the sign-in page. Making a video uses credits; the free plan includes 600 a month. Official server run by Devino Solutions. Hosted Streamable HTTP server at https://app.videofy.now/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration, no API key to paste.",
+    icon: "https://raw.githubusercontent.com/DevinoSolutions/mcp-servers/main/videofy/assets/logo.png",
+    homepage: "https://videofy.now/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.videofy.now/api/mcp"],
+    },
+    remoteUrl: "https://app.videofy.now/api/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
@@ -11125,17 +11138,5 @@ export const COMMUNITY_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://myjoyu.com/mcp"],
     },
     remoteUrl: "https://myjoyu.com/mcp",
-  },
-  {
-    name: "videofy",
-    title: "Videofy",
-    description:
-      "Make short motion-graphics marketing videos from one sentence and your product's web address in Videofy, and read your apps, plans and finished videos. The connection starts read-only; you switch on making videos on the sign-in page. Official server run by Devino Solutions. Hosted remote Streamable HTTP server through `mcp-remote`; OAuth 2.1 sign-in with dynamic client registration, no API key to paste.",
-    icon: "https://raw.githubusercontent.com/DevinoSolutions/mcp-servers/main/videofy/assets/logo.png",
-    homepage: "https://videofy.now/docs/mcp",
-    configuration: {
-      command: "npx",
-      args: ["-y", "mcp-remote", "https://app.videofy.now/api/mcp"],
-    },
   },
 ];
