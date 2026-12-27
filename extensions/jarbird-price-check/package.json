@@ -1,0 +1,46 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "jarbird-price-check",
+  "title": "Jarbird Price Check",
+  "description": "Compare live OpenRouter list and :batch prices against Jarbird admitted relay spot rates for Claude, GPT, and Gemini models (no API key required).",
+  "icon": "extension-icon.png",
+  "author": "jarbird-router-ops",
+  "license": "MIT",
+  "categories": [
+    "Developer Tools",
+    "Web"
+  ],
+  "commands": [
+    {
+      "name": "price-check",
+      "title": "Check Live Model Prices",
+      "subtitle": "Jarbird",
+      "description": "Search live OpenRouter vs. Jarbird model spreads, cache rates, and admitted relay status.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.103.7",
+    "@raycast/utils": "^2.2.2"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.1.1",
+    "@types/node": "24.10.1",
+    "@types/react": "19.2.7",
+    "eslint": "^9.39.1",
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "platforms": [
+    "macOS",
+    "Windows"
+  ]
+}
