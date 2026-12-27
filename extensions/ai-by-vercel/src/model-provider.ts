@@ -44,7 +44,6 @@ export function createModelProvider(options: CatalogOptions) {
       temperature: model.capabilities?.temperature?.supported ? request.temperature : undefined,
       tools: toAiTools(request.tools),
       toolChoice: request.toolChoice,
-      maxRetries: 0,
     });
   };
   return { getModels, streamCompletion };

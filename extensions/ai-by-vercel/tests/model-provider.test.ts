@@ -426,17 +426,69 @@ describe("ai-by-vercel model provider", () => {
       expect(body.messages[2]).toMatchObject({ role: "tool", tool_call_id: "call-1", content: '{"temperature":20}' });
   });
 
-  it("surfaces inference failures without retrying", async () => {
-    const fetcher = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(
-        Response.json({ error: { message: "Rate limited", type: "rate_limit_exceeded" } }, { status: 429 }),
-      );
+  it("keeps Token Pass and reasoning effort on a retry before the first output", async () => {
+    const overloaded = sse([
+      { type: "stream-start", warnings: [] },
+      { type: "error", error: { message: "Service unavailable", statusCode: 503 } },
+    ]);
+    overloaded.headers.set("retry-after", "0");
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ data: [featured] }))
+      .mockResolvedValueOnce(overloaded)
+      .mockResolvedValueOnce(completion());
+    const provider = createModelProvider({ apiKey: "test-key", tokenPassOnly: true, fetch: fetcher });
+    const [pass] = await provider.getModels();
+    const parts = await collect(
+      await provider.streamCompletion(pass, {
+        messages: [{ role: "user", content: [{ type: "text", text: "Hi" }] }],
+        providerOptions: { raycast: { reasoningEffort: "high" } },
+      }),
+    );
+    expect(parts.filter((part) => part.type === "text-delta")).toMatchObject([{ text: "Hello" }]);
+    expect(parts.some((part) => part.type === "error")).toBe(false);
+    const requests = fetcher.mock.calls.slice(1);
+    expect(requests).toHaveLength(2);
+    for (const [, init] of requests) {
+      expect(new Headers(init?.headers).get("ai-language-model-id")).toBe(featured.id);
+      expect(JSON.parse(String(init?.body))).toMatchObject({
+        providerOptions: { gateway: { only: ["token-pass"] } },
+        reasoning: "high",
+      });
+    }
+  });
+
+  it.each([
+    { status: 429, type: "rate_limit_exceeded", attempts: 3 },
+    { status: 401, type: "authentication_error", attempts: 1 },
+  ])("surfaces HTTP $status after $attempts attempt(s)", async ({ status, type, attempts }) => {
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () =>
+      Response.json({ error: { message: "Request failed", type } }, { status, headers: { "retry-after": "0" } }),
+    );
     const parts = await collect(
       await createModelProvider({ apiKey: "test-key", fetch: fetcher }).streamCompletion(model, {
         messages: [{ role: "user", content: [{ type: "text", text: "Hi" }] }],
       }),
     );
+    expect(parts.some((part) => part.type === "error")).toBe(true);
+    expect(fetcher).toHaveBeenCalledTimes(attempts);
+  });
+
+  it("does not retry after streaming text", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      sse([
+        { type: "stream-start", warnings: [] },
+        { type: "text-start", id: "t" },
+        { type: "text-delta", id: "t", delta: "Partial" },
+        { type: "error", error: { message: "Service unavailable", statusCode: 503 } },
+      ]),
+    );
+    const provider = createModelProvider({ apiKey: "test-key", fetch: fetcher });
+    const parts = await collect(
+      await provider.streamCompletion(model, {
+        messages: [{ role: "user", content: [{ type: "text", text: "Hi" }] }],
+      }),
+    );
+    expect(parts.some((part) => part.type === "text-delta")).toBe(true);
     expect(parts.some((part) => part.type === "error")).toBe(true);
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
