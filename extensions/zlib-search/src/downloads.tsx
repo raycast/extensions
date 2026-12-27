@@ -77,6 +77,15 @@ export default function Command() {
     refresh();
   }
 
+  // Keep these first where there is nothing else to open: ⏎ and ⌘⏎ run the
+  // first two actions, which must never cancel or remove anything.
+  const copyActions = (download: Download) => (
+    <>
+      <Action.CopyToClipboard title="Copy Title" content={download.name} />
+      <Action.CopyToClipboard title="Copy Book Id" content={download.bookId} />
+    </>
+  );
+
   const finishedActions = (download: Download) => (
     <ActionPanel.Section>
       <Action
@@ -119,6 +128,7 @@ export default function Command() {
             accessories={[{ text: progressText(download) }]}
             actions={
               <ActionPanel>
+                {copyActions(download)}
                 <Action
                   title="Cancel Download"
                   icon={Icon.XMarkCircle}
@@ -186,6 +196,7 @@ export default function Command() {
                       content={download.error}
                     />
                   ) : null}
+                  {copyActions(download)}
                 </ActionPanel.Section>
                 {finishedActions(download)}
               </ActionPanel>
