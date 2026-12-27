@@ -1,10 +1,44 @@
 import { Action, ActionPanel, Color, getPreferenceValues, Icon, Widget } from "@raycast/api";
-import { showFailureToast, withAccessToken } from "@raycast/utils";
-import { provider } from "../lib/oauth";
-import { CopilotUsage } from "../services/copilot";
-import { useCopilotUsage } from "../hooks/useCopilotUsage";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { client, provider } from "../lib/oauth";
+import { CopilotUsage, fetchCopilotUsage } from "../services/copilot";
 
 type Quota = CopilotUsage["chatMessages"];
+
+async function fetchWidgetUsage(): Promise<CopilotUsage | undefined> {
+  const tokens = await client.getTokens();
+  if (!tokens?.accessToken) {
+    return undefined;
+  }
+
+  let token = tokens.accessToken;
+  if (tokens.refreshToken && tokens.isExpired()) {
+    // OAuthService's refresh flow can fall back to interactive authorization.
+    const response = await fetch(provider.refreshTokenUrl ?? provider.tokenUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        client_id: provider.clientId,
+        refresh_token: tokens.refreshToken,
+        grant_type: "refresh_token",
+      }),
+    });
+    if (!response.ok) {
+      throw new Error(`Failed to refresh GitHub token: ${response.status} ${response.statusText}`);
+    }
+    const refreshedTokens = provider.tokenRefreshResponseParser(await response.json());
+    if (typeof refreshedTokens.access_token !== "string" || !refreshedTokens.access_token) {
+      throw new Error("Failed to refresh GitHub token: no access token returned");
+    }
+    await client.setTokens({
+      ...refreshedTokens,
+      refresh_token: refreshedTokens.refresh_token ?? tokens.refreshToken,
+    });
+    token = refreshedTokens.access_token;
+  }
+
+  return fetchCopilotUsage(token);
+}
 
 function getUsageColor(percentageUsed: number): Color {
   if (percentageUsed >= 90) {
@@ -60,7 +94,7 @@ function UsageGaugeItem(props: { id: string; title: string; icon: string; quota:
 
 function CopilotUsageWidget() {
   const preferences = getPreferenceValues<Preferences.Widgets.CopilotUsage>();
-  const { usage, isLoading, error, revalidate } = useCopilotUsage();
+  const { data: usage, isLoading, error, revalidate } = usePromise(fetchWidgetUsage, []);
 
   async function connectGitHub() {
     try {
@@ -125,4 +159,4 @@ function CopilotUsageWidget() {
   );
 }
 
-export default withAccessToken(provider)(CopilotUsageWidget);
+export default CopilotUsageWidget;
