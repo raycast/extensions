@@ -1,6 +1,6 @@
 # Cleanshot X Changelog
 
-## [CleanShot X 5.0.3 parameters] - {PR_MERGE_DATE}
+## [CleanShot X 5.0.3 parameters] - 2026-12-27
 
 - Capture Fullscreen can now pick a display (1 = main) and show or hide the cursor
 - Self Timer can now set the countdown length (1–99 seconds) and show or hide the cursor
