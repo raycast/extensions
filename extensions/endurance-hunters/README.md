@@ -9,6 +9,15 @@ digits and a distance of 0.0001–1000 km. Enter time as minutes and seconds or
 hours, minutes and seconds. Each split is calculated from the original duration
 at constant speed and rounded to the nearest second.
 
+## Plan aid station stops
+
+Enter `5/20` in the optional third field to pause for 20 seconds every 5 km.
+Use whole kilometers and between 1 and 900 seconds. Stops count toward the
+target time, including one before a partial last kilometer. There is no stop
+at the finish. For a marathon in 3:30:00, eight stops leave 3:27:20 for running.
+The table shows time from the start at arrival and departure for each marker.
+
+**Copy Rows for Spreadsheet** copies tab-separated values for a spreadsheet.
 The command runs locally. **Copy Pace and Splits** copies the Markdown table.
 Only **Open Endurance Hunters Tools** launches the browser. It opens
 [the tools page](https://endurance-hunters.ru/en/tools) without passing inputs

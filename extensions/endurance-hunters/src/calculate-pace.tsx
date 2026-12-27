@@ -3,10 +3,10 @@ import { calculate, toolsURL } from "./pace";
 
 type Props = LaunchProps<{ arguments: Arguments.CalculatePace }>;
 
-export default function Command({ arguments: { distance, time } }: Props) {
+export default function Command({ arguments: { distance, time, stops } }: Props) {
   let result;
   try {
-    result = calculate(distance.trim(), time.trim());
+    result = calculate(distance.trim(), time.trim(), stops?.trim());
   } catch (error) {
     return (
       <Detail
@@ -14,14 +14,19 @@ export default function Command({ arguments: { distance, time } }: Props) {
       />
     );
   }
-  const rows = result.splits.map((split) => `| ${split.distance} | ${split.elapsed} |`);
+  const planned = result.breaks !== "0:00";
+  const rows = result.splits.map((split) =>
+    "depart" in split
+      ? `| ${split.distance} | ${split.elapsed} | ${split.depart} |`
+      : `| ${split.distance} | ${split.elapsed} |`,
+  );
   const report = [
     `# ${result.pace} / km`,
     "",
-    "Average pace · Even splits",
+    planned ? `Moving pace · ${result.breaks} stopped in total` : "Average pace · Even splits",
     "",
-    "| Distance (km) | Elapsed time |",
-    "| ---: | ---: |",
+    planned ? "| Distance (km) | Arrival | Departure |" : "| Distance (km) | Elapsed time |",
+    planned ? "| ---: | ---: | ---: |" : "| ---: | ---: |",
     ...rows,
   ].join("\n");
   return (
@@ -30,6 +35,7 @@ export default function Command({ arguments: { distance, time } }: Props) {
       actions={
         <ActionPanel>
           <Action.CopyToClipboard title="Copy Pace and Splits" content={report} />
+          <Action.CopyToClipboard title="Copy Rows for Spreadsheet" content={result.table} />
           <Action.OpenInBrowser title="Open Endurance Hunters Tools" url={toolsURL} />
         </ActionPanel>
       }
