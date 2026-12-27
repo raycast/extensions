@@ -4,7 +4,7 @@ import { SettingsProfileOpenBehaviour, Tab } from "../types/interfaces";
 import { getAppExecutablePath, getApplicationName, isWindows } from "../utils/appUtils";
 import { geNotInstalledMessage } from "../utils/messageUtils";
 import { DEFAULT_PROFILE_ID } from "../constants";
-import { runAppleScript } from "@raycast/utils";
+import { runAppleScript, showFailureToast } from "@raycast/utils";
 import { activateWindowsTab, getActiveWindowsTabUrl, launchWindowsEdge } from "../utils/windowsUtils";
 
 export async function getOpenTabs(): Promise<Tab[]> {
@@ -12,9 +12,9 @@ export async function getOpenTabs(): Promise<Tab[]> {
 
   if (isWindows) {
     if (!environment.canAccess(BrowserExtension)) return [];
-    // Throws when no browser is connected, which must not keep the user from opening a new tab
-    const tabs = await BrowserExtension.getTabs().catch((error) => {
-      console.error(error);
+    // Report the failure as a toast instead of throwing, so New Tab stays usable without the open tabs
+    const tabs = await BrowserExtension.getTabs().catch(async (error) => {
+      await showFailureToast(error, { title: "Could not load open tabs" });
       return [];
     });
     return tabs.map((tab, index) => new Tab(tab.title || tab.url, tab.url, tab.favicon ?? "", 0, index));

@@ -39,7 +39,7 @@ export default function Command() {
         <List.EmptyView
           icon={Icon.Window}
           title="No Tabs Found"
-          description="Searching tabs on Windows requires the Raycast browser extension in Microsoft Edge."
+          description="Make sure Microsoft Edge has open tabs and the Raycast browser extension is installed and connected."
           actions={
             <ActionPanel>
               <Action.OpenInBrowser
