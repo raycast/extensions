@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Detail, LaunchProps } from "@raycast/api";
 import { calculate, toolsURL } from "./pace";
 
-type Props = LaunchProps<{ arguments: { distance: string; time: string } }>;
+type Props = LaunchProps<{ arguments: Arguments.CalculatePace }>;
 
 export default function Command({ arguments: { distance, time } }: Props) {
   let result;
