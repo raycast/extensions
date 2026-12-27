@@ -48,7 +48,7 @@ The extension works immediately with no account required:
 
 ## Privacy & Data Handling
 
-Only the company name, 8-digit `BRN / UBI`, `BRC` string, or legacy `CR No.` that you actively submit is transmitted over HTTPS to `https://www.86hc.com`. Zero telemetry, zero analytics cookies, and zero third-party data resale.
+In **Search HK Company**, search text is transmitted over HTTPS to `https://www.86hc.com` automatically as you type (throttled once at least 2 characters are entered). In **Check W-8BEN-E BRN/UBI** and **Check Form NAR1 Deadline & Late Fees**, only the company name, 8-digit `BRN / UBI`, `BRC` string, or legacy `CR No.` that you provide as a command argument or submit in the form is transmitted. Zero telemetry, zero analytics cookies, and zero third-party data resale.
 
 - Privacy Policy: [86hc.com/en/privacy-policy](https://www.86hc.com/en/privacy-policy)
 - Terms of Service: [86hc.com/en/terms-of-service](https://www.86hc.com/en/terms-of-service)
