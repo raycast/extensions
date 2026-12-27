@@ -6,46 +6,67 @@ import {
   Icon,
   showToast,
   Toast,
+  useNavigation,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { ConnectView } from "./components/ConnectView";
 import { CreditsExhaustedView } from "./components/CreditsExhaustedView";
-import {
-  BillingLinks,
-  callAgent,
-  resolveApiKey,
-  SuprsonicApiError,
-} from "./lib/suprsonic";
+import { callAgent, resolveApiKey, SuprsonicApiError } from "./lib/suprsonic";
+
+function CompanyDetailView({
+  domain,
+  data,
+  onBack,
+}: {
+  domain: string;
+  data: Record<string, unknown>;
+  onBack: () => void;
+}) {
+  const json = JSON.stringify(data, null, 2);
+  const name = String(data.name || data.company_name || domain);
+  const desc = String(data.description || data.summary || "");
+  const markdown = [
+    "# " + name,
+    "",
+    ...(desc ? [desc, ""] : []),
+    "```json",
+    json,
+    "```",
+  ].join("\n");
+  return (
+    <Detail
+      markdown={markdown}
+      navigationTitle={name}
+      actions={
+        <ActionPanel>
+          <Action.CopyToClipboard title="Copy JSON" content={json} />
+          <Action.OpenInBrowser
+            title="Open Website"
+            url={`https://${domain}`}
+          />
+          <Action
+            title="Enrich Another Company"
+            icon={Icon.Building}
+            onAction={onBack}
+          />
+        </ActionPanel>
+      }
+    />
+  );
+}
 
 export default function EnrichCompanyCommand() {
+  const { push, pop } = useNavigation();
   const {
     data: apiKey,
     isLoading: checkingKey,
     revalidate,
   } = usePromise(resolveApiKey, []);
   const [isLoading, setIsLoading] = useState(false);
-  const [companyData, setCompanyData] = useState<{
-    domain: string;
-    data: Record<string, unknown>;
-  } | null>(null);
-  const [billingErr, setBillingErr] = useState<{
-    message: string;
-    links?: BillingLinks;
-  } | null>(null);
 
   if (!checkingKey && !apiKey) {
     return <ConnectView onConnected={revalidate} />;
-  }
-
-  if (billingErr) {
-    return (
-      <CreditsExhaustedView
-        message={billingErr.message}
-        links={billingErr.links}
-        onRetry={() => setBillingErr(null)}
-      />
-    );
   }
 
   async function handleSubmit(values: { domain: string }) {
@@ -54,9 +75,8 @@ export default function EnrichCompanyCommand() {
       .replace(/^https?:\/\//i, "")
       .replace(/\/.*$/, "");
     if (!domain || !domain.includes(".")) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Enter a valid company domain (e.g. stripe.com)",
+      await showFailureToast("Enter a valid company domain (e.g. stripe.com)", {
+        title: "Invalid Domain",
       });
       return;
     }
@@ -69,55 +89,27 @@ export default function EnrichCompanyCommand() {
       const { data } = await callAgent<Record<string, unknown>>("companies", {
         domain,
       });
-      setCompanyData({ domain, data });
       toast.style = Toast.Style.Success;
       toast.title = `Enriched ${domain}`;
+      push(<CompanyDetailView domain={domain} data={data} onBack={pop} />);
     } catch (err) {
       if (err instanceof SuprsonicApiError && err.status === 402) {
-        setBillingErr({ message: err.message, links: err.billingLinks });
+        push(
+          <CreditsExhaustedView
+            message={err.message}
+            links={err.billingLinks}
+            onRetry={() => {
+              pop();
+              void handleSubmit(values);
+            }}
+          />,
+        );
         return;
       }
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Enrichment failed",
-        message: err instanceof Error ? err.message : String(err),
-      });
+      await showFailureToast(err, { title: "Enrichment failed" });
     } finally {
       setIsLoading(false);
     }
-  }
-
-  if (companyData) {
-    const json = JSON.stringify(companyData.data, null, 2);
-    const name = String(
-      companyData.data.name ||
-        companyData.data.company_name ||
-        companyData.domain,
-    );
-    const desc = String(
-      companyData.data.description || companyData.data.summary || "",
-    );
-    const markdown = `# ${name}\n\n${desc ? `${desc}\n\n` : ""}\`\`\`json\n${json}\n\`\`\``;
-    return (
-      <Detail
-        markdown={markdown}
-        navigationTitle={name}
-        actions={
-          <ActionPanel>
-            <Action.CopyToClipboard title="Copy JSON" content={json} />
-            <Action.OpenInBrowser
-              title="Open Website"
-              url={`https://${companyData.domain}`}
-            />
-            <Action
-              title="Enrich Another Company"
-              icon={Icon.Building}
-              onAction={() => setCompanyData(null)}
-            />
-          </ActionPanel>
-        }
-      />
-    );
   }
 
   return (

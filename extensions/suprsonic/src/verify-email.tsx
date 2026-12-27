@@ -6,54 +6,73 @@ import {
   Icon,
   showToast,
   Toast,
+  useNavigation,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { ConnectView } from "./components/ConnectView";
 import { CreditsExhaustedView } from "./components/CreditsExhaustedView";
-import {
-  BillingLinks,
-  callAgent,
-  resolveApiKey,
-  SuprsonicApiError,
-} from "./lib/suprsonic";
+import { callAgent, resolveApiKey, SuprsonicApiError } from "./lib/suprsonic";
+
+function EmailVerdictView({
+  email,
+  data,
+  onBack,
+}: {
+  email: string;
+  data: Record<string, unknown>;
+  onBack: () => void;
+}) {
+  const json = JSON.stringify(data, null, 2);
+  const status = String(
+    data.status || data.result || data.verdict || "checked",
+  );
+  const markdown = [
+    "# " + email,
+    "",
+    `Status: **${status}**`,
+    "",
+    "```json",
+    json,
+    "```",
+  ].join("\n");
+  return (
+    <Detail
+      markdown={markdown}
+      navigationTitle={`Email Verification: ${email}`}
+      actions={
+        <ActionPanel>
+          <Action.CopyToClipboard title="Copy Verdict JSON" content={json} />
+          <Action.CopyToClipboard title="Copy Email Address" content={email} />
+          <Action
+            title="Verify Another Email"
+            icon={Icon.Envelope}
+            onAction={onBack}
+          />
+        </ActionPanel>
+      }
+    />
+  );
+}
 
 export default function VerifyEmailCommand() {
+  const { push, pop } = useNavigation();
   const {
     data: apiKey,
     isLoading: checkingKey,
     revalidate,
   } = usePromise(resolveApiKey, []);
   const [isLoading, setIsLoading] = useState(false);
-  const [verdict, setVerdict] = useState<{
-    email: string;
-    data: Record<string, unknown>;
-  } | null>(null);
-  const [billingErr, setBillingErr] = useState<{
-    message: string;
-    links?: BillingLinks;
-  } | null>(null);
 
   if (!checkingKey && !apiKey) {
     return <ConnectView onConnected={revalidate} />;
   }
 
-  if (billingErr) {
-    return (
-      <CreditsExhaustedView
-        message={billingErr.message}
-        links={billingErr.links}
-        onRetry={() => setBillingErr(null)}
-      />
-    );
-  }
-
   async function handleSubmit(values: { email: string }) {
     const email = values.email.trim();
     if (!email || !email.includes("@")) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Enter a valid email address",
+      await showFailureToast("Enter a valid email address", {
+        title: "Invalid Email",
       });
       return;
     }
@@ -67,53 +86,27 @@ export default function VerifyEmailCommand() {
         "email-verify",
         { email },
       );
-      setVerdict({ email, data });
       toast.style = Toast.Style.Success;
       toast.title = "Verification complete";
+      push(<EmailVerdictView email={email} data={data} onBack={pop} />);
     } catch (err) {
       if (err instanceof SuprsonicApiError && err.status === 402) {
-        setBillingErr({ message: err.message, links: err.billingLinks });
+        push(
+          <CreditsExhaustedView
+            message={err.message}
+            links={err.billingLinks}
+            onRetry={() => {
+              pop();
+              void handleSubmit(values);
+            }}
+          />,
+        );
         return;
       }
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Verification failed",
-        message: err instanceof Error ? err.message : String(err),
-      });
+      await showFailureToast(err, { title: "Verification failed" });
     } finally {
       setIsLoading(false);
     }
-  }
-
-  if (verdict) {
-    const json = JSON.stringify(verdict.data, null, 2);
-    const status = String(
-      verdict.data.status ||
-        verdict.data.result ||
-        verdict.data.verdict ||
-        "checked",
-    );
-    const markdown = `# ${verdict.email}\n\nStatus: **${status}**\n\n\`\`\`json\n${json}\n\`\`\``;
-    return (
-      <Detail
-        markdown={markdown}
-        navigationTitle={`Email Verification: ${verdict.email}`}
-        actions={
-          <ActionPanel>
-            <Action.CopyToClipboard title="Copy Verdict JSON" content={json} />
-            <Action.CopyToClipboard
-              title="Copy Email Address"
-              content={verdict.email}
-            />
-            <Action
-              title="Verify Another Email"
-              icon={Icon.Envelope}
-              onAction={() => setVerdict(null)}
-            />
-          </ActionPanel>
-        }
-      />
-    );
   }
 
   return (

@@ -7,17 +7,13 @@ import {
   Icon,
   showToast,
   Toast,
+  useNavigation,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { ConnectView } from "./components/ConnectView";
 import { CreditsExhaustedView } from "./components/CreditsExhaustedView";
-import {
-  BillingLinks,
-  callAgent,
-  resolveApiKey,
-  SuprsonicApiError,
-} from "./lib/suprsonic";
+import { callAgent, resolveApiKey, SuprsonicApiError } from "./lib/suprsonic";
 
 interface VideoInfoResult {
   title?: string;
@@ -25,7 +21,40 @@ interface VideoInfoResult {
   transcript?: string;
 }
 
+function TranscriptResultView({
+  title,
+  text,
+  url,
+  onBack,
+}: {
+  title: string;
+  text: string;
+  url: string;
+  onBack: () => void;
+}) {
+  const markdown = `# ${title}\n\n${text}`;
+  return (
+    <Detail
+      markdown={markdown}
+      navigationTitle={title}
+      actions={
+        <ActionPanel>
+          <Action.CopyToClipboard title="Copy Transcript" content={text} />
+          <Action.Paste title="Paste Transcript" content={text} />
+          <Action.OpenInBrowser title="Open Video" url={url} />
+          <Action
+            title="Fetch Another Video"
+            icon={Icon.Video}
+            onAction={onBack}
+          />
+        </ActionPanel>
+      }
+    />
+  );
+}
+
 export default function VideoTranscriptCommand() {
+  const { push, pop } = useNavigation();
   const {
     data: apiKey,
     isLoading: checkingKey,
@@ -38,28 +67,9 @@ export default function VideoTranscriptCommand() {
     }, []);
 
   const [isLoading, setIsLoading] = useState(false);
-  const [transcript, setTranscript] = useState<{
-    title: string;
-    text: string;
-    url: string;
-  } | null>(null);
-  const [billingErr, setBillingErr] = useState<{
-    message: string;
-    links?: BillingLinks;
-  } | null>(null);
 
   if (!checkingKey && !apiKey) {
     return <ConnectView onConnected={revalidate} />;
-  }
-
-  if (billingErr) {
-    return (
-      <CreditsExhaustedView
-        message={billingErr.message}
-        links={billingErr.links}
-        onRetry={() => setBillingErr(null)}
-      />
-    );
   }
 
   async function handleSubmit(values: {
@@ -69,9 +79,8 @@ export default function VideoTranscriptCommand() {
   }) {
     const url = values.url.trim();
     if (!url) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Enter a YouTube or TikTok video URL",
+      await showFailureToast("Enter a YouTube or TikTok video URL", {
+        title: "Missing Video URL",
       });
       return;
     }
@@ -94,56 +103,39 @@ export default function VideoTranscriptCommand() {
             data.transcript ||
             "";
       if (!text.trim()) {
-        toast.style = Toast.Style.Failure;
-        toast.title = "No captions available for this video";
-        toast.message = "0 credits charged.";
+        await showFailureToast("0 credits charged.", {
+          title: "No captions available for this video",
+        });
         return;
       }
-      setTranscript({
-        title: data.title || "Video Transcript",
-        text: text.trim(),
-        url,
-      });
       toast.style = Toast.Style.Success;
       toast.title = "Transcript ready";
+      push(
+        <TranscriptResultView
+          title={data.title || "Video Transcript"}
+          text={text.trim()}
+          url={url}
+          onBack={pop}
+        />,
+      );
     } catch (err) {
       if (err instanceof SuprsonicApiError && err.status === 402) {
-        setBillingErr({ message: err.message, links: err.billingLinks });
+        push(
+          <CreditsExhaustedView
+            message={err.message}
+            links={err.billingLinks}
+            onRetry={() => {
+              pop();
+              void handleSubmit(values);
+            }}
+          />,
+        );
         return;
       }
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Transcript failed",
-        message: err instanceof Error ? err.message : String(err),
-      });
+      await showFailureToast(err, { title: "Transcript failed" });
     } finally {
       setIsLoading(false);
     }
-  }
-
-  if (transcript) {
-    const markdown = `# ${transcript.title}\n\n${transcript.text}`;
-    return (
-      <Detail
-        markdown={markdown}
-        navigationTitle={transcript.title}
-        actions={
-          <ActionPanel>
-            <Action.CopyToClipboard
-              title="Copy Transcript"
-              content={transcript.text}
-            />
-            <Action.Paste title="Paste Transcript" content={transcript.text} />
-            <Action.OpenInBrowser title="Open Video" url={transcript.url} />
-            <Action
-              title="Fetch Another Video"
-              icon={Icon.Video}
-              onAction={() => setTranscript(null)}
-            />
-          </ActionPanel>
-        }
-      />
-    );
   }
 
   // A field takes its default once, when it first appears, so the form waits for the clipboard.

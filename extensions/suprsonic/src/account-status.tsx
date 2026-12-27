@@ -7,7 +7,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { ConnectView } from "./components/ConnectView";
 import {
   BASE_URL,
@@ -50,6 +50,31 @@ export default function AccountStatusCommand() {
     "Failed API calls cost 0 credits. Your key also works in the Suprsonic Homebrew CLI, VS Code extension, and Hosted MCP server (`https://suprsonic.ai/v1/mcp`).",
   ].join("\n");
 
+  async function handleSignOut() {
+    try {
+      const { hasPreferenceKey } = await clearStoredApiKey();
+      const remaining = await resolveApiKey();
+      if (hasPreferenceKey || remaining) {
+        await showToast({
+          style: Toast.Style.Animated,
+          title: "Clear API Key in Preferences to finish signing out",
+          message:
+            "Cleared browser and CLI keys; remove the key saved in Extension Preferences.",
+        });
+        await openExtensionPreferences();
+        revalidate();
+        return;
+      }
+      await showToast({
+        style: Toast.Style.Success,
+        title: "Signed out of Suprsonic",
+      });
+      revalidate();
+    } catch (err) {
+      await showFailureToast(err, { title: "Could not sign out" });
+    }
+  }
+
   return (
     <Detail
       isLoading={isLoading}
@@ -82,17 +107,10 @@ export default function AccountStatusCommand() {
             onAction={openExtensionPreferences}
           />
           <Action
-            title="Sign out of Raycast"
+            title="Sign out"
             icon={Icon.Logout}
             style={Action.Style.Destructive}
-            onAction={async () => {
-              await clearStoredApiKey();
-              await showToast({
-                style: Toast.Style.Success,
-                title: "Signed out of Suprsonic in Raycast",
-              });
-              revalidate();
-            }}
+            onAction={handleSignOut}
           />
         </ActionPanel>
       }

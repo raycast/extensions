@@ -8,7 +8,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import {
   checkDeviceSignInOnce,
@@ -66,10 +66,8 @@ export function ConnectView({ onConnected }: ConnectViewProps) {
         clearInterval(timer);
         if (active) {
           setSession(null);
-          await showToast({
-            style: Toast.Style.Failure,
+          await showFailureToast(err, {
             title: "Sign-in cancelled or expired",
-            message: err instanceof Error ? err.message : String(err),
           });
         }
       }
@@ -92,11 +90,7 @@ export function ConnectView({ onConnected }: ConnectViewProps) {
         message: "Approve in your browser, then return here.",
       });
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could not start sign-in",
-        message: err instanceof Error ? err.message : String(err),
-      });
+      await showFailureToast(err, { title: "Could not start sign-in" });
     } finally {
       setIsWorking(false);
     }
@@ -121,11 +115,7 @@ export function ConnectView({ onConnected }: ConnectViewProps) {
       }
     } catch (err) {
       setSession(null);
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Sign-in expired",
-        message: err instanceof Error ? err.message : String(err),
-      });
+      await showFailureToast(err, { title: "Sign-in expired" });
     } finally {
       setIsWorking(false);
     }

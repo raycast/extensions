@@ -72,14 +72,22 @@ function writeDiskKey(apiKey: string): void {
   }
 }
 
+function removeDiskKey(): void {
+  try {
+    fs.unlinkSync(diskKeyPath());
+  } catch {
+    // Missing or unwritable disk key file is ignored.
+  }
+}
+
 export async function resolveApiKey(): Promise<string> {
-  const prefs = getPreferenceValues<Preferences>();
-  const fromPref = prefs.apiKey?.trim();
-  if (fromPref) return fromPref;
   const fromStorage = (
     await LocalStorage.getItem<string>(STORAGE_KEY_API)
   )?.trim();
   if (fromStorage) return fromStorage;
+  const prefs = getPreferenceValues<Preferences>();
+  const fromPref = prefs.apiKey?.trim();
+  if (fromPref) return fromPref;
   return readDiskKey();
 }
 
@@ -90,9 +98,14 @@ export async function saveApiKey(apiKey: string): Promise<void> {
   writeDiskKey(clean);
 }
 
-export async function clearStoredApiKey(): Promise<void> {
+export async function clearStoredApiKey(): Promise<{
+  hasPreferenceKey: boolean;
+}> {
   await LocalStorage.removeItem(STORAGE_KEY_API);
   await LocalStorage.removeItem(STORAGE_KEY_DEVICE);
+  removeDiskKey();
+  const prefs = getPreferenceValues<Preferences>();
+  return { hasPreferenceKey: Boolean(prefs.apiKey?.trim()) };
 }
 
 export async function getPendingDeviceSession(): Promise<PendingDeviceSession | null> {

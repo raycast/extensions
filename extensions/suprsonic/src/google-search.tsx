@@ -6,17 +6,13 @@ import {
   List,
   showToast,
   Toast,
+  useNavigation,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { ConnectView } from "./components/ConnectView";
 import { CreditsExhaustedView } from "./components/CreditsExhaustedView";
-import {
-  BillingLinks,
-  callAgent,
-  resolveApiKey,
-  SuprsonicApiError,
-} from "./lib/suprsonic";
+import { callAgent, resolveApiKey, SuprsonicApiError } from "./lib/suprsonic";
 
 interface SearchHit {
   title?: string;
@@ -73,31 +69,26 @@ function ScrapedArticleView({ url, title }: { url: string; title: string }) {
 }
 
 export default function GoogleSearchCommand() {
+  const { push, pop } = useNavigation();
   const {
     data: apiKey,
     isLoading: checkingKey,
     revalidate,
   } = usePromise(resolveApiKey, []);
   const [query, setQuery] = useState("");
+  const [searchedQuery, setSearchedQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [isSearching, setIsSearching] = useState(false);
-  const [billingErr, setBillingErr] = useState<{
-    message: string;
-    links?: BillingLinks;
-  } | null>(null);
 
   if (!checkingKey && !apiKey) {
     return <ConnectView onConnected={revalidate} />;
   }
 
-  if (billingErr) {
-    return (
-      <CreditsExhaustedView
-        message={billingErr.message}
-        links={billingErr.links}
-        onRetry={() => setBillingErr(null)}
-      />
-    );
+  function handleQueryChange(next: string) {
+    setQuery(next);
+    if (next.trim() !== searchedQuery) {
+      setHits([]);
+    }
   }
 
   async function runSearch(searchQuery: string) {
@@ -111,6 +102,7 @@ export default function GoogleSearchCommand() {
         mode: "serp",
       });
       const items = data.results || data.organic_results || [];
+      setSearchedQuery(clean);
       setHits(items);
       if (items.length === 0) {
         await showToast({
@@ -120,14 +112,19 @@ export default function GoogleSearchCommand() {
       }
     } catch (err) {
       if (err instanceof SuprsonicApiError && err.status === 402) {
-        setBillingErr({ message: err.message, links: err.billingLinks });
+        push(
+          <CreditsExhaustedView
+            message={err.message}
+            links={err.billingLinks}
+            onRetry={() => {
+              pop();
+              void runSearch(clean);
+            }}
+          />,
+        );
         return;
       }
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Search failed",
-        message: err instanceof Error ? err.message : String(err),
-      });
+      await showFailureToast(err, { title: "Search failed" });
     } finally {
       setIsSearching(false);
     }
@@ -136,8 +133,9 @@ export default function GoogleSearchCommand() {
   return (
     <List
       isLoading={checkingKey || isSearching}
+      filtering={false}
       searchText={query}
-      onSearchTextChange={setQuery}
+      onSearchTextChange={handleQueryChange}
       searchBarPlaceholder="Type a Google search query and press Enter..."
       actions={
         <ActionPanel>

@@ -7,17 +7,13 @@ import {
   Icon,
   showToast,
   Toast,
+  useNavigation,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { ConnectView } from "./components/ConnectView";
 import { CreditsExhaustedView } from "./components/CreditsExhaustedView";
-import {
-  BillingLinks,
-  callAgent,
-  resolveApiKey,
-  SuprsonicApiError,
-} from "./lib/suprsonic";
+import { callAgent, resolveApiKey, SuprsonicApiError } from "./lib/suprsonic";
 
 interface ScrapeResult {
   markdown?: string;
@@ -26,7 +22,37 @@ interface ScrapeResult {
   title?: string;
 }
 
+function ScrapeResultView({
+  markdown,
+  url,
+  onBack,
+}: {
+  markdown: string;
+  url: string;
+  onBack: () => void;
+}) {
+  return (
+    <Detail
+      markdown={markdown}
+      navigationTitle={`Markdown: ${url}`}
+      actions={
+        <ActionPanel>
+          <Action.CopyToClipboard title="Copy Markdown" content={markdown} />
+          <Action.Paste title="Paste Markdown" content={markdown} />
+          <Action.OpenInBrowser title="Open Original URL" url={url} />
+          <Action
+            title="Scrape Another URL"
+            icon={Icon.Globe}
+            onAction={onBack}
+          />
+        </ActionPanel>
+      }
+    />
+  );
+}
+
 export default function ScrapeUrlCommand() {
+  const { push, pop } = useNavigation();
   const {
     data: apiKey,
     isLoading: checkingKey,
@@ -39,38 +65,20 @@ export default function ScrapeUrlCommand() {
     }, []);
 
   const [isLoading, setIsLoading] = useState(false);
-  const [resultMd, setResultMd] = useState<string | null>(null);
-  const [lastUrl, setLastUrl] = useState("");
-  const [billingErr, setBillingErr] = useState<{
-    message: string;
-    links?: BillingLinks;
-  } | null>(null);
 
   if (!checkingKey && !apiKey) {
     return <ConnectView onConnected={revalidate} />;
   }
 
-  if (billingErr) {
-    return (
-      <CreditsExhaustedView
-        message={billingErr.message}
-        links={billingErr.links}
-        onRetry={() => setBillingErr(null)}
-      />
-    );
-  }
-
   async function handleSubmit(values: { url: string; mode: string }) {
     const url = values.url.trim();
     if (!/^https?:\/\//i.test(url)) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Enter a valid http:// or https:// URL",
+      await showFailureToast("Enter a valid http:// or https:// URL", {
+        title: "Invalid URL",
       });
       return;
     }
     setIsLoading(true);
-    setLastUrl(url);
     try {
       const toast = await showToast({
         style: Toast.Style.Animated,
@@ -84,43 +92,27 @@ export default function ScrapeUrlCommand() {
         data.content ||
         data.html ||
         JSON.stringify(data, null, 2);
-      setResultMd(md);
       toast.style = Toast.Style.Success;
       toast.title = "Scraped to Markdown";
+      push(<ScrapeResultView markdown={md} url={url} onBack={pop} />);
     } catch (err) {
       if (err instanceof SuprsonicApiError && err.status === 402) {
-        setBillingErr({ message: err.message, links: err.billingLinks });
+        push(
+          <CreditsExhaustedView
+            message={err.message}
+            links={err.billingLinks}
+            onRetry={() => {
+              pop();
+              void handleSubmit(values);
+            }}
+          />,
+        );
         return;
       }
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Scrape failed",
-        message: err instanceof Error ? err.message : String(err),
-      });
+      await showFailureToast(err, { title: "Scrape failed" });
     } finally {
       setIsLoading(false);
     }
-  }
-
-  if (resultMd !== null) {
-    return (
-      <Detail
-        markdown={resultMd}
-        navigationTitle={`Markdown: ${lastUrl}`}
-        actions={
-          <ActionPanel>
-            <Action.CopyToClipboard title="Copy Markdown" content={resultMd} />
-            <Action.Paste title="Paste Markdown" content={resultMd} />
-            <Action.OpenInBrowser title="Open Original URL" url={lastUrl} />
-            <Action
-              title="Scrape Another URL"
-              icon={Icon.Globe}
-              onAction={() => setResultMd(null)}
-            />
-          </ActionPanel>
-        }
-      />
-    );
   }
 
   // A field takes its default once, when it first appears, so the form waits for the clipboard.
