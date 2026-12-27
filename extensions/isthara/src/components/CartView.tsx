@@ -44,7 +44,10 @@ async function loadCart(session: Session): Promise<CartData> {
     getCart(session.token, session.userId),
     getPoints(session.token, session.userId),
   ]);
-  const court = cart?.foodCourtId && cart.itemsList.length ? await getFoodCourt(cart.foodCourtId) : undefined;
+  const court =
+    cart?.foodCourtId && cart.itemsList.length
+      ? await getFoodCourt(cart.foodCourtId).catch(() => undefined)
+      : undefined;
   return {
     cart,
     points,

@@ -123,17 +123,19 @@ export function changeCart(session: Session, foodCourtId: string, change: CartCh
 let queue: Promise<unknown> = Promise.resolve();
 
 async function applyChange(session: Session, foodCourtId: string, change: CartChange): Promise<Cart> {
-  const current = (await getCart(session.token, session.userId)) ?? emptyCart(session, foodCourtId);
+  // Court information improves the cart but is only mandatory at checkout.
+  const [stored, court] = await Promise.all([
+    getCart(session.token, session.userId),
+    change.kind === "add" ? getFoodCourt(foodCourtId).catch(() => undefined) : undefined,
+  ]);
+  const current = stored ?? emptyCart(session, foodCourtId);
   let cart: Cart = { ...current, itemsList: [...current.itemsList] };
 
   if (change.kind === "clear") {
     cart.itemsList = [];
   } else if (change.kind === "add") {
-    if (cart.foodCourtId !== foodCourtId || !cart.itemsList.length) {
-      const fc = await getFoodCourt(foodCourtId);
-      if (cart.foodCourtId !== foodCourtId) cart = emptyCart(session, foodCourtId);
-      if (deliveryOnly(fc)) cart.orderType = "DELIVERY";
-    }
+    if (cart.foodCourtId !== foodCourtId) cart = emptyCart(session, foodCourtId);
+    if (court && deliveryOnly(court)) cart.orderType = "DELIVERY";
     cart.foodCourtId = foodCourtId;
     const existing = findLine(cart, change.item.id, change.options);
     const idx = existing ? cart.itemsList.indexOf(existing) : -1;
