@@ -1,6 +1,6 @@
 # Video Downloader Changelog
 
-## [Instagram and YouTube Fixes] - {PR_MERGE_DATE}
+## [Instagram and YouTube Fixes] - 2026-12-27
 
 - Instagram posts and reels now download as H.264 by default, so they play in QuickTime and get a Finder preview
 - Downloading a video again in a different format saves it under its own name, such as `[1078p VP9]`, instead of saying it was already downloaded
