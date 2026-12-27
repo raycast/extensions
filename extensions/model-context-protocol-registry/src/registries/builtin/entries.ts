@@ -10191,6 +10191,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://api.tickwire.io/mcp",
   },
+  {
+    name: "raisekit",
+    title: "RaiseKit: Find Investors",
+    description:
+      "Fundraising CRM for founders raising investment: find and match investors, keep the fundraising pipeline current, prep investor meetings, and draft follow-ups the founder approves. Official server run by RaiseKit. Hosted Streamable HTTP server at https://raisekit.co/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in. A RaiseKit account is required (https://raisekit.co).",
+    icon: "https://raw.githubusercontent.com/pareen/raisekit-claude-plugin/main/icon.png",
+    homepage: "https://raisekit.co/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://raisekit.co/api/mcp"],
+    },
+    remoteUrl: "https://raisekit.co/api/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
