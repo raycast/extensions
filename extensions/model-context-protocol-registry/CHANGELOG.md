@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Noticias CapitalTorreon MCP Server] - {PR_MERGE_DATE}
+
+- Add Noticias CapitalTorreon to the official registry: world news from 3,000+ outlets and daily science papers explained in Spanish, with story timelines, search, rising topics, an agenda of what is coming and a daily summary. Hosted Streamable HTTP server at https://noticias.capitaltorreon.com/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Pochi MCP Server] - 2026-12-24
 
 - Add Pochi to the official registry: schedule and publish social posts to Instagram, Threads, Facebook, YouTube and TikTok (TikTok as drafts), write captions and read post insights. Hosted Streamable HTTP server at https://pochi.icery.tw/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

@@ -5087,6 +5087,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://shopwithin.co/mcp",
   },
   {
+    name: "noticias-capitaltorreon",
+    title: "Noticias CapitalTorreon",
+    description:
+      "World news from 3,000+ outlets and daily science papers, explained in Spanish with a link to every source. Read today's big stories, the full timeline of a story across the outlets that covered it, search, rising topics, what is scheduled to happen next and a ready-to-send daily summary. 22 tools: reading needs nothing; the few that save preferences, notes or webhooks use a key the server hands out on the spot. Official server run by Noticias CapitalTorreon. Hosted Streamable HTTP server at https://noticias.capitaltorreon.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key.",
+    icon: "https://noticias.capitaltorreon.com/icono-512.png",
+    homepage: "https://noticias.capitaltorreon.com/agentes",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://noticias.capitaltorreon.com/mcp"],
+    },
+    remoteUrl: "https://noticias.capitaltorreon.com/mcp",
+  },
+  {
     name: "tesseract",
     title: "Tesseract",
     description:
