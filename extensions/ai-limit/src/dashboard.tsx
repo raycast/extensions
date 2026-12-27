@@ -43,6 +43,7 @@ import {
   formatWindowValue,
   getDisplayName,
   getQuotaColor,
+  getShortDisplayName,
   getUsageKey,
 } from "./utils/format";
 
@@ -204,15 +205,32 @@ export default function DashboardCommand() {
         const hasManual = Boolean(overrides[usageKey]);
         const isWidgetAccount = widgetAccounts[provider.id] === usageKey;
 
+        const displayName = getDisplayName(provider);
+        const fullTitle = provider.plan ? `${displayName} · ${provider.plan}` : displayName;
+        const keywords = [
+          provider.name,
+          displayName,
+          provider.plan,
+          primary?.label,
+          primary?.fullLabel,
+          ...(provider.metadata?.map((m) => m.label) ?? []),
+        ].filter((word): word is string => Boolean(word));
+
         const accessories: List.Item.Accessory[] = [];
         if (primary) {
+          // The left column is narrow next to the detail pane: show the window name as a subtitle
+          // and keep only a short value in the accessory so neither part gets truncated.
           const val = formatWindowValue(primary, showRemaining);
-          const suffix = primary.unit === "usd" ? "" : showRemaining ? " left" : " used";
+          const usedOnlyUsd = primary.unit === "usd" && primary.remaining === undefined && primary.used !== undefined;
+          const tagValue = usedOnlyUsd ? formatCurrency(primary.used!) : val;
+          const tooltipSuffix =
+            primary.unit === "usd" ? (usedOnlyUsd ? "" : " remaining") : showRemaining ? " left" : " used";
           accessories.push({
             tag: {
-              value: `${primary.label}: ${val}${suffix}`,
+              value: tagValue,
               color: getQuotaColor(primary),
             },
+            tooltip: `${primary.fullLabel}: ${val}${tooltipSuffix}`,
           });
         } else if (provider.status === "unconfigured") {
           accessories.push({ text: "Not set" });
@@ -226,8 +244,9 @@ export default function DashboardCommand() {
           <List.Item
             key={usageKey}
             id={usageKey}
-            title={getDisplayName(provider)}
-            subtitle={provider.plan}
+            title={{ value: getShortDisplayName(provider), tooltip: fullTitle }}
+            subtitle={primary ? { value: primary.label, tooltip: primary.fullLabel } : undefined}
+            keywords={keywords}
             icon={statusIcon(provider)}
             accessories={accessories}
             detail={
@@ -399,7 +418,7 @@ export default function DashboardCommand() {
               <List.Item
                 key={a.key}
                 id={a.key}
-                title={`${PROVIDER_META[a.providerId].name} — ${a.label}`}
+                title={`${PROVIDER_META[a.providerId].shortName} ${a.label}`}
                 icon={{ source: Icon.EyeDisabled, tintColor: Color.SecondaryText }}
                 accessories={[{ text: "Disabled" }]}
                 detail={<List.Item.Detail markdown={`# ${a.label}\n\nThis account is disabled and is not polled.`} />}
