@@ -1,0 +1,99 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "domain-name-finder",
+  "title": "Domain Name Finder",
+  "description": "Check if a domain name is available in 50 endings with its price, check a list of names you selected, and find available names for a business or app.",
+  "icon": "extension-icon.png",
+  "author": "findadomain",
+  "categories": [
+    "Web",
+    "Developer Tools",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "keywords": [
+    "domain",
+    "domain name",
+    "domain availability",
+    "domain checker",
+    "business name generator",
+    "name ideas",
+    "startup name",
+    ".com",
+    ".ai",
+    "register domain"
+  ],
+  "commands": [
+    {
+      "name": "check-domain",
+      "title": "Check Domain Name",
+      "description": "Type a name and see in which endings it is still free, with the price.",
+      "mode": "view",
+      "keywords": [
+        "domain",
+        "available",
+        "whois",
+        "register",
+        "tld"
+      ],
+      "arguments": [
+        {
+          "name": "name",
+          "type": "text",
+          "placeholder": "name or name.com",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "check-selected-names",
+      "title": "Check Selected Names",
+      "description": "Check the names in the text you selected in any app, or copied: which ones are still free as a domain.",
+      "mode": "view",
+      "keywords": [
+        "bulk",
+        "list",
+        "domain",
+        "chatgpt",
+        "names"
+      ]
+    },
+    {
+      "name": "find-names",
+      "title": "Find Available Names",
+      "description": "Describe a business, an app or a project and get names whose domain is still free.",
+      "mode": "view",
+      "keywords": [
+        "business name",
+        "startup name",
+        "generator",
+        "brand",
+        "ideas"
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.1",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
