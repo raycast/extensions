@@ -51,8 +51,8 @@
       "type": "textfield",
       "required": false,
       "default": "openai/gpt-oss-120b",
-      "placeholder": "zai/glm-5.4, moonshotai/kimi-k3",
-      "description": "For Ask and Compare’s full catalog, enter IDs like\nzai/glm-5.4, moonshotai/kimi-k3"
+      "placeholder": "openai/gpt-oss-120b,anthropic/claude-haiku-4.5",
+      "description": "Show these models first in Ask and Compare when using the full catalog.\nEnter one or more model IDs in your preferred order, separated by commas, e.g. \"openai/gpt-oss-120b,anthropic/claude-haiku-4.5\".\nBrowse https://vercel.com/ai-gateway/models"
     },
     {
       "name": "tokenPassOnly",
