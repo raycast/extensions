@@ -216,6 +216,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://pochi.icery.tw/mcp",
   },
   {
+    name: "overchat",
+    title: "Overchat",
+    description:
+      "Generate and edit images and videos from your assistant with 60 AI models (GPT Image 2.6, Nano Banana 3, Seedance 2.6, Kling 4.0 and more), run ready-made presets and tools such as face swap, and keep the same character in every image. Official server run by Overchat. Hosted Streamable HTTP server at https://api.overchat.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. An Overchat account is required; it works on the free plan, and generations use Overchat credits. By default, connections have no daily credit limit; you can set one for each app in Settings.",
+    icon: "https://cdn.prod.website-files.com/673728fe79d73c09073776cb/67375314778c5748e79cfb70_Header%20Icon%20Container.png",
+    homepage: "https://overchat.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.overchat.ai/mcp"],
+    },
+    remoteUrl: "https://api.overchat.ai/mcp",
+  },
+  {
     name: "agentsplit",
     title: "AgentSplit",
     description: "Split expenses using your agent. Free, open-source group ledger with multi-currency balances.",
