@@ -1,9 +1,8 @@
 # Bear Blog Changelog
 
-## [Bear Blog Icon and Dependency Updates] - {PR_MERGE_DATE}
+## [New Bear Blog Icon] - {PR_MERGE_DATE}
 
-- Use the Bear Blog website icon in both light and dark themes.
-- Update the Raycast SDK, dependencies, and development tools.
+- The extension now uses the Bear Blog website icon and switches between black and white to match your Raycast theme.
 
 ## [Blog Overview and Blog Drafts Widgets] - 2026-12-13
 
