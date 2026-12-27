@@ -4830,6 +4830,25 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.fal.ai/mcp-relay",
   },
   {
+    name: "flatkey",
+    title: "Flatkey",
+    description:
+      "Make images, edit images with reference pictures, and turn text or images into video from your AI assistant with GPT Image, Gemini (Nano Banana), Seedream, Seedance, Kling, Wan, MiniMax and Grok models on one Flatkey API key. 5 tools: generate_image, generate_video, get_video, list_models and get_credits. Official server run by Flatkey. Hosted Streamable HTTP server at https://console.flatkey.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; Flatkey API key from https://console.flatkey.ai/keys as an `Authorization: Bearer` header. Reference images go in as public links and results come back as links. Each image and video is paid from the account's prepaid balance; connecting, listing models and checking a job or the balance are free. Replace YOUR_FLATKEY_API_KEY; keep the Bearer prefix.",
+    icon: "https://raw.githubusercontent.com/flatkey-ai/flatkey-mcp/main/docs/icon.png",
+    homepage: "https://flatkey.ai/mcp?utm_source=raycast&utm_medium=listing&utm_campaign=flatkey_mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://console.flatkey.ai/mcp", "--header", "Authorization:${FLATKEY_AUTH_HEADER}"],
+      env: {
+        FLATKEY_AUTH_HEADER: "Bearer YOUR_FLATKEY_API_KEY",
+      },
+    },
+    remoteUrl: "https://console.flatkey.ai/mcp",
+    headers: {
+      Authorization: "Bearer YOUR_FLATKEY_API_KEY",
+    },
+  },
+  {
     name: "extensiondash",
     title: "ExtensionDash",
     description:
