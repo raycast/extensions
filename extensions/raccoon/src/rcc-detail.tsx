@@ -9,7 +9,8 @@ import {
 	openExtensionPreferences,
 } from "@raycast/api";
 import { useState } from "react";
-import { MissingRcc, REPO_URL } from "./missing-rcc";
+import { RccPathError } from "./find-rcc";
+import { RccProblem, REPO_URL } from "./rcc-problem";
 import type { RccCommand } from "./commands";
 import { IDLE_TIMEOUT_MS } from "./idle-timer";
 import {
@@ -23,7 +24,6 @@ import {
 	withSudoHint,
 } from "./markdown";
 import { isFailure } from "./exit";
-import { RccNotFoundError } from "./rcc";
 import { useRccStream } from "./use-rcc-stream";
 
 /** What to say about a run that ended badly, with whatever stderr explained. */
@@ -40,7 +40,7 @@ export function RccDetail({ command }: { command: RccCommand }) {
 	const [args, setArgs] = useState(command.args);
 	const { output, stdoutOutput, stderrOutput, exit, isLoading, error, gaveUp, reload, stop } = useRccStream(args);
 
-	if (error instanceof RccNotFoundError) return <MissingRcc />;
+	if (error instanceof RccPathError) return <RccProblem error={error} />;
 
 	// Three states, not two: a command that ends without printing anything used
 	// to leave "Running" on the screen for good.

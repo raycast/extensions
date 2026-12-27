@@ -13,9 +13,10 @@ import { useRccExec } from "./use-rcc-exec";
 import { JSON_TIMEOUT_MS, readJson } from "./json-out.ts";
 import type { ReactNode } from "react";
 import { findCommand } from "./commands";
-import { MissingRcc, REPO_URL } from "./missing-rcc";
+import { RccPathError } from "./find-rcc";
+import { RccProblem, REPO_URL } from "./rcc-problem";
 import { RccDetail } from "./rcc-detail";
-import { pathFor, RccNotFoundError, resolveRcc, RUNTIME_PATH } from "./rcc";
+import { pathFor, resolveRcc, RUNTIME_PATH } from "./rcc";
 
 /**
  * The scaffolding every list view repeats: resolve rcc, run it with --json,
@@ -89,7 +90,7 @@ export function RccList<T>({
 
 	const actions = <ActionPanel>{sharedActions}</ActionPanel>;
 
-	if (resolveError instanceof RccNotFoundError) return <MissingRcc />;
+	if (resolveError instanceof RccPathError) return <RccProblem error={resolveError} />;
 
 	// A PATH that could not be read is not a PATH with nothing on it: the
 	// screen says so instead of auditing the wrong one.

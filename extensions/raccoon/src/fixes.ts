@@ -130,13 +130,17 @@ export function startBackup(): string {
 }
 
 /**
- * The port list as root. lsof shows a non-root caller only its own sockets
- * and does not say so: sshd on 22 is invisible from the list a port check
- * exists to produce. This is the one screen whose answer needs the other
- * half, and the other half needs a terminal to ask for the password.
+ * Every user's ports. lsof shows a non-root caller only its own sockets and
+ * does not say so: sshd on 22 is invisible from the list a port check exists to
+ * produce. This is the one screen whose answer needs the other half, and the
+ * other half needs a terminal to ask for the password.
+ *
+ * Only Apple's lsof runs as root, by absolute path and with fixed arguments.
+ * Never rcc: its scripts sit in folders this user can write to, so running them
+ * as root would hand root to anything able to edit them.
  */
-export function portsAsRoot(rcc: string): string {
-	return `sudo ${q(rcc)} ports`;
+export function everyUsersPorts(): string {
+	return "sudo /usr/sbin/lsof -nP -iTCP -iUDP";
 }
 
 /** Show every place a name resolves from, in PATH order. */

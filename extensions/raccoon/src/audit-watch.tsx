@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Alert, Color, Icon, Keyboard, List, Toast, confirmAlert, showToast } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { type Frequency, HOW_OFTEN, readSchedule, scheduleSection, WHEN } from "./audit-schedule";
-import { runRcc } from "./rcc";
+import { runAuditSchedule } from "./rcc";
 
 /**
  * `rcc audit watch` — a scheduled audit, as something you can see and change.
@@ -37,7 +37,7 @@ export default function Command() {
 		// that was refused still read as scheduled - and the screen behind it
 		// then said "Not scheduled", having asked launchd itself.
 		try {
-			await runRcc(["audit", "schedule", frequency]);
+			await runAuditSchedule([frequency]);
 		} catch (error) {
 			await showFailureToast(error, {
 				title: `Could not schedule the audit ${frequency}`,
@@ -65,7 +65,7 @@ export default function Command() {
 		});
 		if (!confirmed) return;
 		try {
-			await runRcc(["audit", "schedule", "remove"]);
+			await runAuditSchedule(["remove"]);
 		} catch (error) {
 			await showFailureToast(error, {
 				title: "Could not remove the scheduled audit",

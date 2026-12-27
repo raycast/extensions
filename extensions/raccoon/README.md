@@ -54,14 +54,42 @@ should leave a record of what it removed.
 
 ## Setup
 
-This extension drives the `rcc` command-line tool. Install it once:
+Nothing to install. The extension includes the `rcc` scripts it needs, and
+downloads nothing.
+
+If you already have `rcc`, yours is used instead. The first one that works wins:
+
+1. the **Raccoon CLI** preference, when you set it;
+2. Homebrew;
+3. `~/.local/bin`;
+4. the included copy.
+
+An `rcc` older than 1.0.1 is passed over for the included copy, and the screen
+says so. A path in the preference that does not work is reported, not skipped.
+
+Homebrew is optional. It adds `rcc` to your terminal, with its interactive menu:
 
 ```sh
 brew install thousandflowers/tap/rcc
 ```
 
-The extension finds `rcc` in the usual Homebrew locations. If yours lives
-somewhere else, set the **Raccoon CLI** preference to its full path.
+## The included copy
+
+The included copy is **rcc 1.0.4**, from tag [`v1.0.4`](https://github.com/thousandflowers/Raccoon/tree/v1.0.4) (commit `37a28cf`).
+
+They are plain shell scripts you can read in `assets/rcc`, identical to the ones
+in that tag. Nothing is compiled, and the terminal menu is left out. To rebuild
+them from a tag, or to check them against the one they came from:
+
+```sh
+scripts/bundle-rcc.sh v1.0.4
+scripts/bundle-rcc.sh --check
+```
+
+The extension runs them from a copy in its Raycast support folder, never from
+its own. A scheduled audit uses that copy too, so it keeps working across
+updates. Remove the schedule before you uninstall the extension: the copy goes
+away with it.
 
 ## Administrator rights
 

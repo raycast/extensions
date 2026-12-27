@@ -23,9 +23,10 @@ import {
 	pressure,
 	weight,
 } from "./memory-json";
-import { MissingRcc, REPO_URL } from "./missing-rcc";
+import { RccPathError } from "./find-rcc";
+import { RccProblem, REPO_URL } from "./rcc-problem";
 import { RccDetail } from "./rcc-detail";
-import { RccNotFoundError, resolveRcc, RUNTIME_PATH } from "./rcc";
+import { resolveRcc, RUNTIME_PATH } from "./rcc";
 
 const TINT: Record<Weight, Color> = {
 	light: Color.Green,
@@ -57,7 +58,7 @@ export default function Command() {
 		parseOutput: readJson("memory", parseMemory),
 	});
 
-	if (resolveError instanceof RccNotFoundError) return <MissingRcc />;
+	if (resolveError instanceof RccPathError) return <RccProblem error={resolveError} />;
 
 	// Anything else that went wrong finding rcc is shown, not swallowed: an
 	// empty screen here reads as a clean result, which on a report about this

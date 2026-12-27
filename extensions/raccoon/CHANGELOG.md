@@ -1,5 +1,13 @@
 # Raccoon Changelog
 
+## [Works Out of the Box] - {PR_MERGE_DATE}
+
+- Raccoon no longer needs `rcc` installed: the extension includes its scripts, from tag v1.0.4. Homebrew is optional.
+- An `rcc` you installed is still used first. One older than 1.0.1 is passed over for the included copy, and the screen says so.
+- A Raccoon CLI path that does not work is reported instead of ignored.
+- An audit scheduled with the included copy keeps working when the extension is updated.
+- "List Every User's Ports" runs macOS's own `lsof` as administrator, not `rcc`.
+
 ## [Fewer False Alarms] - 2026-11-18
 
 - Environment no longer lists what belongs to macOS as a problem: its cryptex PATH entries, and broken symlinks on the sealed system volume, which nothing can remove.

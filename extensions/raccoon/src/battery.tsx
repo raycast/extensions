@@ -23,9 +23,10 @@ import {
 import { openSettings, SETTINGS } from "./fixes";
 import { ResolveActions } from "./resolve";
 import { findCommand } from "./commands";
-import { MissingRcc, REPO_URL } from "./missing-rcc";
+import { RccPathError } from "./find-rcc";
+import { RccProblem, REPO_URL } from "./rcc-problem";
 import { RccDetail } from "./rcc-detail";
-import { RccNotFoundError, resolveRcc, RUNTIME_PATH } from "./rcc";
+import { resolveRcc, RUNTIME_PATH } from "./rcc";
 
 /** The only three colours, plus the absence of one. Nothing decorative. */
 const TINT: Record<Health, Color> = {
@@ -121,7 +122,7 @@ export default function Command() {
 		parseOutput: readJson("battery", parseBattery),
 	});
 
-	if (resolveError instanceof RccNotFoundError) return <MissingRcc />;
+	if (resolveError instanceof RccPathError) return <RccProblem error={resolveError} />;
 
 	// Anything else that went wrong finding rcc is shown, not swallowed: an
 	// empty screen here reads as a clean result, which on a report about this

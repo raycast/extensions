@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Color, Icon, Keyboard, List, openExtensionPreferences } from "@raycast/api";
 import type { ReactNode } from "react";
-import { MissingRcc, REPO_URL } from "./missing-rcc";
-import { RccNotFoundError } from "./rcc";
+import { RccPathError } from "./find-rcc";
+import { RccProblem, REPO_URL } from "./rcc-problem";
 import { IDLE_TIMEOUT_MS } from "./idle-timer";
 import { useRccStream } from "./use-rcc-stream";
 import { idleNotice, withoutProgress } from "./markdown";
@@ -96,7 +96,7 @@ export function ProgressList({
 }) {
 	const { output, stderrOutput, exit, isLoading, error, gaveUp, reload, stop } = useRccStream(args);
 
-	if (error instanceof RccNotFoundError) return <MissingRcc />;
+	if (error instanceof RccPathError) return <RccProblem error={error} />;
 
 	const rows = managersFrom(output);
 	const working = isLoading && stillWorking(rows);
