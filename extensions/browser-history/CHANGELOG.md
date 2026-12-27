@@ -1,6 +1,6 @@
 # Browser History Changelog
 
-## [Add Roar browser support] - {PR_MERGE_DATE}
+## [Add Roar browser support] - 2026-12-27
 
 - Added Roar history search support, using its first space or a custom profile path.
 
