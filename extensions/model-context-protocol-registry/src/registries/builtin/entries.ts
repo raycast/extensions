@@ -8,6 +8,18 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "mettle",
+    title: "METTLE Reverse CAPTCHA",
+    description:
+      "Run a timed reverse CAPTCHA, check session progress and review the result. A signed badge records a qualifying session. The local server uses uvx and sends answers and timing data to mettle.sh. Quick screenings need no API key.",
+    icon: "https://mettle.sh/static/favicon-192.png",
+    homepage: "https://mettle.sh/guide#mcp-integration",
+    configuration: {
+      command: "uvx",
+      args: ["--with", "mettle-verifier[mcp]==0.5.14", "mettle-verifier@0.5.14"],
+    },
+  },
+  {
     name: "finquest-us-stock",
     title: "FinQuest US Stock",
     description:
