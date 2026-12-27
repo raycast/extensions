@@ -1,5 +1,5 @@
 import type { Asset, Collection, Field, NoheadRecord, RecordData } from "@nohead/sdk"
-import { formatLength, resizedUrl } from "./assets"
+import { formatLength, playedUrl, resizedUrl } from "./assets"
 import { dateValue, numberValue } from "./format"
 import { coverField, liveFields, recordTitle, titleField } from "./fields"
 
@@ -138,19 +138,19 @@ const FENCED_OR_VIDEO =
   /^(?=~|`+[^`\n]*$)(([`~])\2{2,})[^]*?(?:^ {0,3}\1\2*[ \t]*$|(?![^]))|^!\[(.*)\]\((https:\/\/media\.nohead\.io\/[^)\s]+)\)$/gm
 
 /**
- * Rich text to read in Raycast, which can't play a video and would show a
- * broken image: its poster over a link to play it, or, where `embedded` has
- * none, only a link. Only to read: written back, these would take the
- * video's place.
+ * Rich text to read in Raycast: a video plays where it can, else shows its
+ * poster, over a link to play it with sound and controls, or, where
+ * `embedded` has neither, is only a link. Only to read: written back, these
+ * would take the video's place.
  */
 function showVideos(markdown: string, embedded: unknown): string {
   const assets = Array.isArray(embedded) ? embedded.filter(isAsset) : []
   return markdown.replace(FENCED_OR_VIDEO, (block, _fence, _mark, alt?: string, url?: string) => {
     if (!url) return block
     const video = assets.find((asset) => asset.media_url === url)
-    const poster = video && resizedUrl(video, 1600)
+    const shown = video && (playedUrl(video) ?? resizedUrl(video, 1600))
     const length = video?.duration_ms ? ` (${formatLength(video.duration_ms)})` : ""
-    return poster ? `![${alt}](${poster})\n\n[Play video${length}](${url})` : `[${alt || "Video"}${length}](${url})`
+    return shown ? `![${alt}](${shown})\n\n[Play video${length}](${url})` : `[${alt || "Video"}${length}](${url})`
   })
 }
 

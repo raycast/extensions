@@ -26,13 +26,30 @@ export function assetMarkdown(asset: Asset): string | null {
   return shown ? `![${text}](${url})` : `[${text}](${url})`
 }
 
+/** The videos WebKit plays where a page has an image. It doesn't play WebM there. */
+const PLAYED_TYPES = new Set(["video/mp4", "video/x-m4v", "video/quicktime"])
+
+/** The largest video to play, as WebKit shows nothing until it has it all. */
+const PLAYED_BYTES = 20 * 1024 * 1024
+
 /**
- * What an asset's preview shows: the image, or a video's poster, at most
- * 1600 pixels wide, or the preview Nohead made of it; else just its name.
+ * A video's URL where Raycast plays it in place of an image in Markdown,
+ * muted and looping: on a Mac, which draws Markdown with WebKit. Raycast's
+ * documentation doesn't mention it. On Windows it would be a broken image.
+ */
+export function playedUrl(asset: Asset): string | null {
+  const plays = process.platform === "darwin" && PLAYED_TYPES.has(asset.content_type) && asset.byte_size <= PLAYED_BYTES
+  return plays ? asset.media_url : null
+}
+
+/**
+ * What an asset's preview shows: the image, a video playing where it can,
+ * or its poster, at most 1600 pixels wide, or the preview Nohead made of
+ * it; else just its name.
  */
 export function previewMarkdown(asset: Asset): string {
   const text = linkText(asset)
-  const src = resizedUrl(asset, 1600) ?? asset.image_url ?? asset.preview_url
+  const src = playedUrl(asset) ?? resizedUrl(asset, 1600) ?? asset.image_url ?? asset.preview_url
   return src ? `![${text}](${src})` : `# ${asset.filename}`
 }
 

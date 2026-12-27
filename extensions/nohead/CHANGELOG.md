@@ -2,9 +2,10 @@
 
 ## [Videos] - {PR_MERGE_DATE}
 
-- A video in a record's rich text shows a frame of it, over a link to play it.
+- A video in a record's rich text has a link under it to play it with sound. On a Mac, an MP4, M4V or MOV of up to 20 MB plays in place, without sound; others, and those on Windows, show a frame of it.
+- A video's details play it the same way.
 - The asset grid and a video's details show its length, and @nohead knows it.
-- A video's preview shows a frame of it at up to 1600 pixels wide, as an image's does, and its thumbnail is a square crop.
+- A video that doesn't play in its details shows a frame at up to 1600 pixels wide, as an image does, and a video's thumbnail is a square crop.
 - The asset grid shows a new video's picture a few seconds after its upload, without a refresh.
 - A video's dimensions are left out where Nohead only knows those of its scaled-down picture.
 - Copy Markdown of a video (MP4, M4V, MOV or WebM) writes `![…](…)`, as for an image: in a record form's rich text here, it becomes the video. Other files still copy as links.
