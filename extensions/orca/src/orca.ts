@@ -54,6 +54,10 @@ export type OrcaWorktree = {
   branch?: string;
   /** Orca's unread dot. It marks the whole worktree, not one pane in it. */
   unread?: boolean | null;
+  /** The bot it belongs to: its home folder, or a worktree the bot created or took over. */
+  bot?: string | null;
+  /** Set only on the bot's home folder, where its own chats live. */
+  botHome?: boolean | null;
   agents?: OrcaAgent[];
 };
 
@@ -73,11 +77,52 @@ export type AgentRow = OrcaTerminal & {
    * `orca_session_id:` address, which `orca terminal switch` does not take.
    */
   chat?: true;
+  /** The bot whose home the chat is in, by the name `orca bot` commands take. */
+  bot?: string;
 };
 
 /** An agent that finished and has not been looked at since. */
 export function isUnseen(row: AgentRow): boolean {
   return row.state === "done" && row.unread === true;
+}
+
+/**
+ * Orca's CLI marks a whole worktree as read, which is where a terminal row's
+ * dot comes from. A chat has a dot of its own that no command clears: marking
+ * its worktree would leave the chat unread and clear its neighbours instead.
+ */
+export function canMarkAsRead(row: AgentRow): boolean {
+  return row.unread === true && !row.chat;
+}
+
+/**
+ * The Orca command that shows a row's agent, or null when there is none. A
+ * chat has no pane to switch to, so its worktree is opened instead. A bot's
+ * chat lives in a folder workspace, which `worktree activate` refuses, but
+ * `bot chats open` shows the chat itself.
+ */
+export function focusArgs(row: AgentRow): string[] | null {
+  if (!row.chat)
+    return ["terminal", "switch", "--terminal", row.handle, "--json"];
+  if (row.bot && row.orcaSessionId)
+    return [
+      "bot",
+      "chats",
+      "open",
+      row.orcaSessionId,
+      "--bot",
+      row.bot,
+      "--focus",
+      "--json",
+    ];
+  if (row.worktreeId.startsWith("folder:")) return null;
+  return [
+    "worktree",
+    "activate",
+    "--worktree",
+    `id:${row.worktreeId}`,
+    "--json",
+  ];
 }
 
 /** Which agents the list shows. The dropdown in the list switches it. */
@@ -162,6 +207,7 @@ function chatRow(agent: OrcaAgent, worktree: OrcaWorktree): AgentRow {
     : {};
   return {
     chat: true,
+    ...(worktree.botHome && worktree.bot ? { bot: worktree.bot } : {}),
     handle: agent.address ?? agent.paneKey,
     worktreePath: worktree.path,
     worktreeId: worktree.worktreeId ?? "",
@@ -331,6 +377,13 @@ export function buildSections(
     .sort((a, b) => recency(b.items[0]) - recency(a.items[0]));
 
   return [...nonEmpty(sections), ...projects];
+}
+
+/** What needs you, in the list's order: blocked agents, then the ones that finished unseen. */
+export function attentionRows(rows: AgentRow[]): AgentRow[] {
+  return buildSections(rows)
+    .filter(({ kind }) => kind === "waiting" || kind === "unseen")
+    .flatMap(({ items }) => items);
 }
 
 /** Orca prefixes pane titles with a status glyph; it is noise outside the app. */

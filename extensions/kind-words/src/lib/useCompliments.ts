@@ -29,6 +29,11 @@ export function useCompliments() {
     () => new Set(saved.items.filter((s) => s.kind === "compliment").map((s) => s.sourceId)),
     [saved.items],
   );
+  /** Saved lines that an update took out of the library. */
+  const retired = useMemo(() => {
+    const ids = new Set(all.map((c) => c.id));
+    return saved.items.filter((s) => s.kind === "compliment" && !ids.has(s.sourceId ?? ""));
+  }, [all, saved.items]);
 
   async function setHidden(id: string, hide: boolean) {
     let changed = false;
@@ -72,6 +77,8 @@ export function useCompliments() {
     savedIds,
     isSaved: (item: ComplimentItem) => savedIds.has(item.id),
     toggleSaved: (item: ComplimentItem) => saved.toggle(savedCompliment(item)),
+    retired,
+    removeSaved: saved.remove,
     setHidden,
     saveCustom: (entry: Omit<CustomCompliment, "id"> & { id?: string }) =>
       oneAtATime(async () => {

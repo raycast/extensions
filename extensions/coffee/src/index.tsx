@@ -35,6 +35,7 @@ const menuSleepOptions = (
   [
     { key: "preventDisplay", title: "Prevent Display Sleep" },
     { key: "allowScreenSaver", title: "Allow Screen Saver", macOnly: true },
+    { key: "allowDisplaySleepWhenLocked", title: "Allow Display Sleep When Locked", macOnly: true },
     { key: "preventSystem", title: "Prevent System Sleep" },
     { key: "preventDisk", title: "Prevent Disk Sleep", macOnly: true },
   ] satisfies { key: SleepOption; title: string; macOnly?: boolean }[]
@@ -306,7 +307,8 @@ export default function Command(props: LaunchProps) {
             {menuSleepOptions.map(({ key, title }) => {
               const options = sleepOptions.error ? undefined : sleepOptions.data;
               if (!options) return <MenuBarExtra.Item key={key} title={title} />;
-              const needsDisplay = key === "allowScreenSaver" && !options.preventDisplay;
+              const needsDisplay =
+                (key === "allowScreenSaver" || key === "allowDisplaySleepWhenLocked") && !options.preventDisplay;
               const enabled = !needsDisplay && options[key];
               return (
                 <MenuBarExtra.Item

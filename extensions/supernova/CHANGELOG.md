@@ -1,5 +1,7 @@
 # Supernova.io Changelog
 
+## [Maintenance Release] - 2026-12-23
+
 ## [Initial Release] - 2022-08-25
 
 - Added option to login with specific design system

@@ -61,7 +61,7 @@ export function ComplimentForm({ existing, onSave }: ComplimentFormProps) {
       <Form.TextArea
         {...itemProps.text}
         title="Compliment"
-        placeholder="Your reviews make my code easier to read a month later"
+        placeholder="You make this team better"
         info="Write it the way you'd send it. It shows up in Random and Quick Compliment."
       />
       <Form.Dropdown {...itemProps.tone} title="Tone">

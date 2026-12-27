@@ -56,6 +56,8 @@ export interface Item {
    * alias's address, a Wi-Fi network's name, an identity's full name. Never a secret.
    */
   summary?: string;
+  /** Whether the item has attachments, as its vault's list says. Their names are never part of `Item`. */
+  hasAttachments?: boolean;
   /** The folder of its vault the item is in, if any. */
   folderId?: string;
   /** The item's folder and the ones it's in, from the vault's root down, once their names are known. */
@@ -73,6 +75,14 @@ export interface Folder {
 export interface FolderRef {
   id: string;
   name: string;
+}
+
+/** A file attached to an item: what tells it apart, never its contents. */
+export interface Attachment {
+  id: string;
+  name: string;
+  /** In bytes. */
+  size?: number;
 }
 
 export interface CustomField {
@@ -93,6 +103,8 @@ export interface ItemDetail extends Item {
   totpUri?: string;
   /** The filled fields of a card, identity, alias, SSH key or Wi-Fi network, by ID (see item-fields.ts). */
   fields?: Record<string, string>;
+  /** The item's attachments, kept in memory only like the rest of its details. */
+  attachments?: Attachment[];
 }
 
 export interface PasswordOptions {

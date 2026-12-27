@@ -4,7 +4,7 @@ import { existsSync, unlinkSync, writeFileSync, accessSync, constants, chmodSync
 import { LOCAL_STORAGE_KEY, DEFAULT_SERVER_URL, CACHE_KEYS } from "~/constants/general";
 import { VaultState, VaultStatus } from "~/types/general";
 import { PasswordGeneratorOptions } from "~/types/passwords";
-import { Folder, Item, ItemType, Login } from "~/types/vault";
+import { Folder, Item, ItemType, Reprompt } from "~/types/vault";
 import { getPasswordGeneratingArgs } from "~/utils/passwords";
 import { getServerUrlPreference } from "~/utils/preferences";
 import {
@@ -25,7 +25,7 @@ import { decompressFile, removeFilesThatStartWith, unlinkAllSync, waitForFileAva
 import { download } from "~/utils/network";
 import { captureException } from "~/utils/development";
 import { ReceivedSend, Send, SendCreatePayload, SendType } from "~/types/send";
-import { prepareSendPayload } from "~/api/bitwarden.helpers";
+import { encodePayload, prepareSendPayload } from "~/api/bitwarden.helpers";
 import { Cache } from "~/utils/cache";
 import { platform } from "~/utils/platform";
 
@@ -478,31 +478,24 @@ export class Bitwarden {
 
   async createLoginItem(options: CreateLoginItemOptions): Promise<MaybeError<Item>> {
     try {
-      const { error: itemTemplateError, result: itemTemplate } = await this.getTemplate<Item>("item");
-      if (itemTemplateError) throw itemTemplateError;
+      const item = {
+        type: ItemType.LOGIN,
+        name: options.name,
+        folderId: options.folderId || null,
+        notes: null,
+        favorite: false,
+        reprompt: Reprompt.NO,
+        fields: [],
+        passwordHistory: [],
+        login: {
+          username: options.username || null,
+          password: options.password,
+          totp: null,
+          uris: options.uri ? [{ match: null, uri: options.uri }] : [],
+        },
+      };
 
-      const { error: loginTemplateError, result: loginTemplate } = await this.getTemplate<Login>("item.login");
-      if (loginTemplateError) throw loginTemplateError;
-
-      itemTemplate.name = options.name;
-      itemTemplate.type = ItemType.LOGIN;
-      itemTemplate.folderId = options.folderId || null;
-      itemTemplate.login = loginTemplate;
-      itemTemplate.notes = null;
-
-      loginTemplate.username = options.username || null;
-      loginTemplate.password = options.password;
-      loginTemplate.totp = null;
-      loginTemplate.fido2Credentials = undefined;
-
-      if (options.uri) {
-        loginTemplate.uris = [{ match: null, uri: options.uri }];
-      }
-
-      const { result: encodedItem, error: encodeError } = await this.encode(JSON.stringify(itemTemplate));
-      if (encodeError) throw encodeError;
-
-      const { stdout } = await this.exec(["create", "item", encodedItem], { resetVaultTimeout: true });
+      const { stdout } = await this.exec(["create", "item", encodePayload(item)], { resetVaultTimeout: true });
       return { result: JSON.parse<Item>(stdout) };
     } catch (execError) {
       captureException("Failed to create login item", execError);
@@ -518,9 +511,7 @@ export class Bitwarden {
       const { result: current, error: getError } = await this.getItem(id);
       if (getError) throw getError;
 
-      const { result: encodedItem, error: encodeError } = await this.encode(JSON.stringify(applyEdits(current)));
-      if (encodeError) throw encodeError;
-
+      const encodedItem = encodePayload(applyEdits(current));
       // passed through stdin so the item never shows up in the command line of a captured error
       const { stdout } = await this.exec(["edit", "item", id], { input: encodedItem, resetVaultTimeout: true });
       return { result: JSON.parse<Item>(stdout) };
@@ -559,14 +550,7 @@ export class Bitwarden {
 
   async createFolder(name: string): Promise<MaybeError> {
     try {
-      const { error, result: folder } = await this.getTemplate("folder");
-      if (error) throw error;
-
-      folder.name = name;
-      const { result: encodedFolder, error: encodeError } = await this.encode(JSON.stringify(folder));
-      if (encodeError) throw encodeError;
-
-      await this.exec(["create", "folder", encodedFolder], { resetVaultTimeout: true });
+      await this.exec(["create", "folder", encodePayload({ name })], { resetVaultTimeout: true });
       return { result: undefined };
     } catch (execError) {
       captureException("Failed to create folder", execError);
@@ -630,18 +614,6 @@ export class Bitwarden {
     }
   }
 
-  async encode(input: string): Promise<MaybeError<string>> {
-    try {
-      const { stdout } = await this.exec(["encode"], { input, resetVaultTimeout: false });
-      return { result: stdout };
-    } catch (execError) {
-      captureException("Failed to encode", execError);
-      const { error } = await this.handleCommonErrors(execError);
-      if (!error) throw execError;
-      return { error };
-    }
-  }
-
   async generatePassword(options?: PasswordGeneratorOptions, abortController?: AbortController): Promise<string> {
     const args = options ? getPasswordGeneratingArgs(options) : [];
     const { stdout } = await this.exec(["generate", ...args], { abortController, resetVaultTimeout: false });
@@ -667,10 +639,7 @@ export class Bitwarden {
       );
       if (templateError) throw templateError;
 
-      const payload = prepareSendPayload(template, values);
-      const { result: encodedPayload, error: encodeError } = await this.encode(JSON.stringify(payload));
-      if (encodeError) throw encodeError;
-
+      const encodedPayload = encodePayload(prepareSendPayload(template, values));
       const { stdout } = await this.exec(["send", "create", encodedPayload], { resetVaultTimeout: true });
 
       return { result: JSON.parse<Send>(stdout) };
@@ -684,10 +653,7 @@ export class Bitwarden {
 
   async editSend(values: SendCreatePayload): Promise<MaybeError<Send>> {
     try {
-      const { result: encodedPayload, error: encodeError } = await this.encode(JSON.stringify(values));
-      if (encodeError) throw encodeError;
-
-      const { stdout } = await this.exec(["send", "edit", encodedPayload], { resetVaultTimeout: true });
+      const { stdout } = await this.exec(["send", "edit", encodePayload(values)], { resetVaultTimeout: true });
       return { result: JSON.parse<Send>(stdout) };
     } catch (execError) {
       captureException("Failed to delete send", execError);

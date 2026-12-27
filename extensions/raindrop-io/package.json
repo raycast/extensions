@@ -20,7 +20,8 @@
     "luiscarlospando",
     "janrokita",
     "lemikeone",
-    "twio142"
+    "twio142",
+    "0xdhrv"
   ],
   "pastContributors": [
     "sh-cho",
@@ -172,9 +173,9 @@
       "type": "checkbox",
       "required": false,
       "title": "Collections",
-      "description": "Always use the last selected collection instead of All Bookmarks.",
+      "description": "Remember the last browsing filter and the last collection used to save bookmarks separately.",
       "default": false,
-      "label": "Use always the last selected collection"
+      "label": "Use the last selected collection"
     },
     {
       "name": "additionalItemToDisplayInList",
