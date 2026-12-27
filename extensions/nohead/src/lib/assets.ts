@@ -27,13 +27,47 @@ export function assetMarkdown(asset: Asset): string | null {
 }
 
 /**
- * What an asset's preview shows: the image, at most 1600 pixels wide, or
- * the preview Nohead made of it; else just its name.
+ * What an asset's preview shows: the image, or a video's poster, at most
+ * 1600 pixels wide, or the preview Nohead made of it; else just its name.
  */
 export function previewMarkdown(asset: Asset): string {
   const text = linkText(asset)
-  const src = asset.image_url ? (resizedUrl(asset, 1600) ?? asset.image_url) : asset.preview_url
+  const src = resizedUrl(asset, 1600) ?? asset.image_url ?? asset.preview_url
   return src ? `![${text}](${src})` : `# ${asset.filename}`
+}
+
+/** The longest side of a video's poster, which is scaled down to it. */
+const POSTER_SIZE = 2000
+
+/**
+ * An asset's width and height in pixels, where they're known. A video's are
+ * its poster's: at the poster's longest, the video itself may be larger.
+ */
+export function dimensions(asset: Asset): { width: number; height: number } | null {
+  const { width, height } = asset
+  if (!width || !height) return null
+  if (asset.content_type.startsWith("video/") && Math.max(width, height) >= POSTER_SIZE) return null
+  return { width, height }
+}
+
+/** How long after its upload a video can still be expected to get a preview. */
+const PREVIEW_EXPECTED_FOR = 60_000
+
+/**
+ * Whether one of these is a video uploaded in the last minute whose preview
+ * isn't there yet: Nohead makes it after the upload. A video it can't read
+ * never gets one.
+ */
+export function awaitsPreview(assets: Asset[]): boolean {
+  return assets.some(
+    (asset) =>
+      asset.content_type.startsWith("video/") &&
+      asset.media_url &&
+      !asset.preview_url &&
+      asset.uploaded_at &&
+      // Whichever way this computer's clock is off.
+      Math.abs(Date.now() - Date.parse(asset.uploaded_at)) < PREVIEW_EXPECTED_FOR
+  )
 }
 
 const RESIZE_WIDTHS = [400, 800, 1200, 1600]
@@ -57,21 +91,24 @@ function transformed(url: string, options: Parameters<typeof imageUrl>[1]): stri
   }
 }
 
+/** An image, or a video's poster, resized, as WebP. */
 export function resizedUrl(asset: Asset, width: number): string | null {
-  if (!asset.image_url) return null
+  const url = asset.image_url ?? asset.poster_url
+  if (!url) return null
   // Never larger than the image itself.
   const fitted = asset.width ? Math.min(width, asset.width) : width
-  return transformed(asset.image_url, { width: fitted, format: "webp" })
+  return transformed(url, { width: fitted, format: "webp" })
 }
 
 /**
- * An image as a small square, cropped to fill it, for an icon; else the
- * preview Nohead made of the file, if any.
+ * An image, or the preview Nohead made of a video, as a small square, cropped
+ * to fill it, for an icon; else the file's preview as it is, if any.
  */
 export function thumbnailUrl(asset: Asset): string | null {
+  const url = asset.image_url ?? asset.preview_url
   const square =
-    asset.image_url &&
-    transformed(asset.image_url, {
+    url &&
+    transformed(url, {
       width: 64,
       height: 64,
       fit: "cover",
@@ -93,19 +130,17 @@ export function formatBytes(bytes: number): string {
   return `${value.toFixed(value < 10 ? 1 : 0)} ${units[unit]}`
 }
 
-/**
- * Whether an asset field takes a file of this type: its `accepted_types`
- * name MIME types or `type/*` wildcards, and none means any file.
- */
-export function accepts(types: string[] | undefined, contentType: string): boolean {
-  if (!types?.length) return true
-  return types.some((type) => (type.endsWith("/*") ? contentType.startsWith(type.slice(0, -1)) : type === contentType))
+/** A video's length as players show it: 1:22, or 1:02:03. */
+export function formatLength(ms: number): string {
+  const seconds = Math.max(1, Math.round(ms / 1000))
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor(seconds / 60) % 60
+  const two = (n: number) => String(n).padStart(2, "0")
+  return hours ? `${hours}:${two(minutes)}:${two(seconds % 60)}` : `${minutes}:${two(seconds % 60)}`
 }
 
-/**
- * Whether an asset can be chosen for a field taking these types (any, when
- * none): an upload still pending, or one that failed, is refused on save.
- */
-export function choosable(asset: Asset, types?: string[]): boolean {
-  return asset.status === "ready" && accepts(types, asset.content_type)
+/** What an asset's grid item says under its name: its size, then a video's length. */
+export function assetSize(asset: Asset): string {
+  const size = formatBytes(asset.byte_size)
+  return asset.duration_ms ? `${size} · ${formatLength(asset.duration_ms)}` : size
 }

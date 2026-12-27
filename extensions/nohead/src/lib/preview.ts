@@ -1,4 +1,5 @@
 import type { Asset, Collection, Field, NoheadRecord, RecordData } from "@nohead/sdk"
+import { formatLength, resizedUrl } from "./assets"
 import { dateValue, numberValue } from "./format"
 import { coverField, liveFields, recordTitle, titleField } from "./fields"
 
@@ -10,13 +11,22 @@ const MAX_EXPAND = 5
 
 /**
  * The relation and asset fields to expand when loading a record to read,
- * its cover first, and, while there's room, the covers of the records they
+ * its cover first, and, while there's room, with `richText`, the rich text
+ * fields, for their videos' posters, then the covers of the records they
  * point at.
  */
-export function expandable(fields: Field[], collections: Collection[] = []): string[] {
+export function expandable(
+  fields: Field[],
+  collections: Collection[] = [],
+  { richText = false }: { richText?: boolean } = {}
+): string[] {
   const cover = coverField(fields)
   const pointers = liveFields(fields).filter((f) => f.type === "relation" || f.type === "asset")
-  const chosen = (cover ? [cover, ...pointers.filter((f) => f.id !== cover.id)] : pointers).slice(0, MAX_EXPAND)
+  const bodies = richText ? liveFields(fields).filter((f) => f.type === "rich_text") : []
+  const chosen = [...(cover ? [cover, ...pointers.filter((f) => f.id !== cover.id)] : pointers), ...bodies].slice(
+    0,
+    MAX_EXPAND
+  )
   let room = MAX_EXPAND - chosen.length
   return chosen.map((field) => {
     if (field.type !== "relation" || room === 0) return field.key
@@ -129,13 +139,19 @@ const FENCED_OR_VIDEO =
 
 /**
  * Rich text to read in Raycast, which can't play a video and would show a
- * broken image: a link to it instead. Only to read: written back, a link
- * would take the video's place.
+ * broken image: its poster over a link to play it, or, where `embedded` has
+ * none, only a link. Only to read: written back, these would take the
+ * video's place.
  */
-function linkVideos(markdown: string): string {
-  return markdown.replace(FENCED_OR_VIDEO, (block, _fence, _mark, alt?: string, url?: string) =>
-    url ? `[${alt || "Video"}](${url})` : block
-  )
+function showVideos(markdown: string, embedded: unknown): string {
+  const assets = Array.isArray(embedded) ? embedded.filter(isAsset) : []
+  return markdown.replace(FENCED_OR_VIDEO, (block, _fence, _mark, alt?: string, url?: string) => {
+    if (!url) return block
+    const video = assets.find((asset) => asset.media_url === url)
+    const poster = video && resizedUrl(video, 1600)
+    const length = video?.duration_ms ? ` (${formatLength(video.duration_ms)})` : ""
+    return poster ? `![${alt}](${poster})\n\n[Play video${length}](${url})` : `[${alt || "Video"}${length}](${url})`
+  })
 }
 
 /** Fields read as a body rather than a line. */
@@ -190,7 +206,7 @@ export function recordPreview(
           ? `\`\`\`json\n${JSON.stringify(value, null, 2)}\n\`\`\``
           : field.type === "long_text"
             ? plainText(String(value))
-            : linkVideos(String(value))
+            : showVideos(String(value), (record.expanded as Record<string, unknown> | undefined)?.[field.key])
       // Unnamed, as an article's parts: a rule between each and the last.
       body.push(body.length > 1 ? `---\n\n${text}` : text)
       continue
