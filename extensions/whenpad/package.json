@@ -1,0 +1,89 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "whenpad",
+  "title": "WhenPad",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Capture tasks in natural language, review Today and Echoes, search notes, and move or complete tasks offline with WhenPad for Mac.",
+  "icon": "whenpad.png",
+  "author": "jesc",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "name": "quick-capture",
+      "title": "Quick Capture",
+      "subtitle": "WhenPad",
+      "description": "Add a task to WhenPad with a live preview of its title and date.",
+      "mode": "view",
+      "keywords": [
+        "add",
+        "new",
+        "task"
+      ]
+    },
+    {
+      "name": "show-today",
+      "title": "Show Today and Echoes",
+      "subtitle": "WhenPad",
+      "description": "Review Today, bring upcoming tasks forward, punt tasks or switch horizons.",
+      "mode": "view",
+      "keywords": [
+        "today",
+        "echoes",
+        "tasks",
+        "agenda",
+        "tomorrow",
+        "week",
+        "month",
+        "quarter",
+        "year",
+        "purgatory",
+        "punt"
+      ]
+    },
+    {
+      "name": "search-tasks",
+      "title": "Search Tasks",
+      "subtitle": "WhenPad",
+      "description": "Search open tasks by title or note across all horizons.",
+      "mode": "view",
+      "keywords": [
+        "find",
+        "notes",
+        "filter"
+      ]
+    }
+  ],
+  "scripts": {
+    "dev": "ray develop -I",
+    "build": "ray build -e dist -o dist",
+    "test": "npm run build && node --test test/*.test.cjs",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix"
+  },
+  "dependencies": {
+    "@raycast/api": "2.18.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "react-test-renderer": "19.3.1",
+    "typescript": "5.9.3"
+  },
+  "preferences": [
+    {
+      "name": "key",
+      "type": "password",
+      "required": true,
+      "title": "WhenPad Access Key",
+      "description": "Open WhenPad 1.0.18 or later in Applications. In Settings → Privacy → Raycast, choose Enable and copy key."
+    }
+  ]
+}
