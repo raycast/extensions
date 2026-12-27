@@ -53,12 +53,12 @@ type ListCalsResult =
  * would surface as an empty array — indistinguishable from "this Mac has no calendars" —
  * and every command would quietly show nothing rather than explaining why.
  */
-export async function listCalendars(): Promise<CalendarItem[]> {
+export async function listCalendars(timeout = 15000): Promise<CalendarItem[]> {
   const bin = helperPath();
 
   let stdout: string;
   try {
-    ({ stdout } = await execFileAsync(bin, ["calendars"], { timeout: 15000 }));
+    ({ stdout } = await execFileAsync(bin, ["calendars"], { timeout }));
   } catch (e) {
     // Non-zero exit still carries the JSON envelope on stdout.
     const payload = (e as { stdout?: string }).stdout;

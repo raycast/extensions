@@ -1,8 +1,8 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "plainday",
-  "title": "Plainday",
-  "description": "Browse your Mac calendars by keyboard, create events in plain English, join meetings, and time Obsidian tasks with the Plainday plugin.",
+  "title": "Plainday - Calendar and Timer for Obsidian",
+  "description": "Explore your Mac calendars, create events in plain English, launch meeting notes, and run task timers using the Obsidian Plainday plugin.",
   "icon": "plainday.png",
   "author": "frankreporting",
   "categories": [

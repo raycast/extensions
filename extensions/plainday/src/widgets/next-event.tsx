@@ -31,6 +31,9 @@ import { VaultFolderError } from "../vault-folder.ts";
 const OBSIDIAN_WAIT_MS = 20000;
 const LOG_NOTE_MS = 27000;
 
+// Raycast stops a card's refresh after 30 seconds too. Reading the events can take 15 of those.
+const CALENDARS_MS = 10000;
+
 type Loaded = { events: CalEvent[] } | { problem: { title: string; subtitle: string; denied: boolean } };
 
 // The choice made in Navigate Calendar. A new Cache each time, so a choice made since is seen.
@@ -42,7 +45,7 @@ function readScope(): string {
 async function load(scope: string): Promise<Loaded> {
   try {
     const sets = scope.startsWith("set:") ? await loadCalendarSets() : [];
-    const calendars = scope.startsWith("cal:") ? await listCalendars() : [];
+    const calendars = scope.startsWith("cal:") ? await listCalendars(CALENDARS_MS) : [];
     const valid = scopeIsValid(scope, sets, calendars) ? scope : "all";
     return { events: await loadUpcoming(idsForArg(scopeToArg(valid, sets))) };
   } catch (error) {
