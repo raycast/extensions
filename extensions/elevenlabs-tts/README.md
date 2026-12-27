@@ -25,8 +25,13 @@
 ## 📋 Requirements
 
 - Raycast v1.50.0+
-- ElevenLabs API key (most voices need a paid plan)
+- ElevenLabs API key. 18 of the 20 voices need a [paid ElevenLabs plan](https://elevenlabs.io/pricing) (see below)
 - macOS 10.15+
+
+### Voices and plans
+
+- **Paid plan required:** Sawyer (the default), Alicia, Baxter, Caleb, Callum, Darian, Eddie, Elara, Eldrin, Elowen, Finley, Florence, Jade, Lawrence, Maisie, Talia, Warren and Wyatt. These come from the ElevenLabs Voice Library, which [free plans cannot use over the API](https://elevenlabs.io/docs/overview/capabilities/voices).
+- **May work on a free plan:** Aria and Charlotte, which are older ElevenLabs voices.
 
 ## Usage
 
