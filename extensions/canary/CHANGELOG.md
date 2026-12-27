@@ -1,5 +1,9 @@
 # PR Canary Changelog
 
+## [Request Review in Slack] - {PR_MERGE_DATE}
+
+- Request a review with ⌘⇧R: posts the pull request's title and link to a Slack channel as you (set the Slack Review Channel preference)
+
 ## [Merge and Auto-Merge] - 2026-12-26
 
 - Merge a pull request, add it to the merge queue, or turn auto-merge on or off with ⌘⇧M

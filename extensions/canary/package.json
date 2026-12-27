@@ -74,6 +74,14 @@
       "placeholder": "https://your-company.atlassian.net"
     },
     {
+      "name": "slackChannel",
+      "title": "Slack Review Channel",
+      "description": "Optional. The Slack channel where Request Review posts the pull request: its name, ID or link. Use the ID or link for a private channel.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "#pull-requests or C0123ABCD"
+    },
+    {
       "name": "personalAccessToken",
       "title": "Personal Access Token",
       "description": "Optional. Use a GitHub token instead of signing in with OAuth, e.g. when your organization restricts third-party OAuth apps. Needs read access to pull requests, and write access to pull requests and contents to merge them; authorize it for SSO if required.",

@@ -19,6 +19,7 @@ The extension reads your pull requests and their descriptions through the GitHub
 | **Canary URL Prefix**     | Opens the URL in the PR description that starts with this prefix, e.g. `https://dashboard.`. Leave empty to use the first URL whose path or host starts with `pr-<number>` of that pull request, e.g. `https://dashboard.example.com/pr-123/login`. |
 | **Extra Link URL Prefix** | Optional. A second link to pull from the PR description, e.g. your deploy dashboard.                                                                                                                                                                |
 | **Jira URL**              | Optional. Your Jira site, e.g. `https://your-company.atlassian.net`. The ticket key (like `ABC-123`) is read from the PR title, or else the branch name. Until it's set, **Open Jira Ticket** opens these preferences.                              |
+| **Slack Review Channel**  | Optional. The channel where **Request Review** posts: its name, ID or link. Use the ID or link for a private channel.                                                                                                                               |
 | **Personal Access Token** | Optional. Used instead of the GitHub sign-in. Needs read access to pull requests, and write access to pull requests and contents to merge them (classic tokens: `repo`). Stored in Raycast's preferences.                                           |
 | **Latest Commit Check**   | On by default. Colors the **canary** tag yellow when the canary doesn't run the pull request's latest commit (see below).                                                                                                                           |
 | **Canary Version Path**   | The file on the canary that returns the commit it runs, looked up in each folder of the canary URL. Empty means `index.html`.                                                                                                                       |
@@ -97,7 +98,10 @@ Press ⌘K on a pull request to see them all.
 | Open Jira Ticket      | ⌘⇧J      |
 | Copy Canary URL       | ⌘C       |
 | Copy Pull Request URL | ⌘⇧C      |
+| Request Review        | ⌘⇧R      |
 | Merge / Auto-Merge    | ⌘⇧M      |
+
+**⌘⇧R** (**Request Review**) posts the pull request's title, linked to it, to the **Slack Review Channel**. It posts right away, without a confirmation. The first time, it asks you to sign in with Slack (`chat:write` scope), and the message is posted as you. Your workspace may need to approve Raycast's Slack app.
 
 **⌘⇧M** does what the pull request is ready for:
 
