@@ -188,7 +188,12 @@ function EventCreated({ result, copied, title, when, calendar }: Created) {
           <ActionPanel>
             <Action.OpenInBrowser title="Join Google Meet" icon={Icon.Video} url={link} />
             {doneAction}
-            <Action.CopyToClipboard title="Copy Meet Link" content={link} shortcut={Keyboard.Shortcut.Common.Copy} />
+            <Action.CopyToClipboard
+              title="Copy Meet Link"
+              icon={Icon.Link}
+              content={link}
+              shortcut={Keyboard.Shortcut.Common.Copy}
+            />
             {openInGoogle}
           </ActionPanel>
         ) : (

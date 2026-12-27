@@ -598,11 +598,13 @@ function EventActions({ e, day, inFullDetail }: { e: CalEvent; day: Date; inFull
       <ActionPanel.Section>
         <Action.CopyToClipboard
           title="Copy Event Details"
+          icon={Icon.Clipboard}
           content={details}
           shortcut={{ modifiers: ["cmd", "opt", "shift"], key: "c" }}
         />
         <Action.CopyToClipboard
           title="Copy Event Title"
+          icon={Icon.Clipboard}
           content={e.title}
           shortcut={Keyboard.Shortcut.Common.CopyName}
         />
@@ -650,7 +652,9 @@ export default function NavigateCalendar() {
   const [selectedKey, setSelectedKey] = useState(() => dayKey(today));
   const [storedScope, setScope] = useCachedState<string>(SCOPE_KEY, "all");
 
-  const { data: calendars } = useCachedPromise(loadCalendarList, ["calendars"], { onError: () => undefined });
+  const { data: calendars, revalidate: reloadCalendars } = useCachedPromise(loadCalendarList, ["calendars"], {
+    onError: () => undefined,
+  });
   const { data: sets, revalidate: reloadSets } = useCachedPromise(loadSetList, ["sets"], {
     onError: () => undefined,
   });
@@ -813,13 +817,18 @@ export default function NavigateCalendar() {
     : { firstRow: dayKey(listDays[0]), selected: selectedKey };
 
   const reloadRef = useRef<() => void>(() => undefined);
+  // Try Again and Refresh: the list of calendars too, which fails along with the events when access is off
+  function reloadAll() {
+    reloadRef.current();
+    reloadCalendars();
+  }
   const { data, isLoading, error, revalidate } = useCachedPromise(loadWindow, [windowKey, scopeArg], {
     keepPreviousData: true,
     onError: (e) => {
       if (e instanceof CalendarAccessError || e instanceof HelperMissingError) return; // shown in the empty view instead
       void showFailureToast(e, {
         title: "Couldn't load events",
-        primaryAction: { title: "Try Again", onAction: () => reloadRef.current() },
+        primaryAction: { title: "Try Again", onAction: () => reloadAll() },
       });
     },
   });
@@ -946,7 +955,7 @@ export default function NavigateCalendar() {
               {denied && (
                 <Action.Open title="Open Calendar Privacy Settings" icon={Icon.Gear} target={CALENDAR_PRIVACY_URL} />
               )}
-              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={() => reloadRef.current()} />
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={reloadAll} />
             </ActionPanel>
           }
         />
@@ -1098,7 +1107,7 @@ export default function NavigateCalendar() {
                 shortcut={SHORTCUTS.showDay}
                 onAction={() => showDayInCalendar(d)}
               />
-              <Action title="Refresh" icon={Icon.ArrowClockwise} shortcut={SHORTCUTS.refresh} onAction={revalidate} />
+              <Action title="Refresh" icon={Icon.ArrowClockwise} shortcut={SHORTCUTS.refresh} onAction={reloadAll} />
             </ActionPanel.Section>
           </ActionPanel>
         }
