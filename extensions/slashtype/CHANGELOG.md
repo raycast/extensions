@@ -1,5 +1,10 @@
 # Slashtype Changelog
 
+## [Easier Import and Connecting Later] - {PR_MERGE_DATE}
+
+- Import Raycast Snippets has an Export Snippets from Raycast action, so the file it asks for is one step away.
+- A connection approved in the browser is kept for a day: reopen the command later and it finishes by itself, where it used to ask for a new code after 20 minutes.
+
 ## [Clarify Pairing Instructions] - 2026-12-26
 
 - Updated the Connect command instructions so users know to type the shown pairing code on slashtype.co before pressing Connect Raycast.

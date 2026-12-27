@@ -127,7 +127,13 @@ function ImportForm(props: { onImported?: () => void }) {
         </ActionPanel>
       }
     >
-      <Form.Description text="Run Export Snippets in Raycast. Use Actions to check one export or merge two in your browser. To add snippets, choose the file here and submit. Existing keywords are skipped." />
+      <Form.Description
+        text={
+          IS_WINDOWS
+            ? "Run Export Snippets in Raycast and save the file. Then choose it here and submit. Keywords already in your library are skipped."
+            : "First choose Export Snippets from Raycast in Actions and save the file. Then open this command again, choose that file and submit. Keywords already in your library are skipped."
+        }
+      />
       <Form.FilePicker
         title="Snippets File"
         allowMultipleSelection={false}

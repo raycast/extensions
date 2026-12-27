@@ -7,6 +7,8 @@ import {
   clearPendingPairing,
   DESKTOP_DOWNLOAD,
   DESKTOP_DOWNLOAD_TITLE,
+  EXPORT_SNIPPETS_COMMAND,
+  IS_WINDOWS,
   loadPendingPairing,
   MERGE_EXPORTS_PAGE,
   saveKey,
@@ -47,7 +49,7 @@ function markdown(step: Step): string {
         "",
         `## ${step.pairing.code}`,
         "",
-        "This view goes on by itself once you have connected. The code works for 20 minutes.",
+        "This view goes on by itself once you have connected. Type the code within 20 minutes. If you close Raycast after connecting, open this command again within a day and it finishes by itself.",
       ].join("\n");
     case "ended":
       return ["# The code ran out", "", "Raycast was not connected in time. Press **Return** for a fresh code."].join(
@@ -61,6 +63,13 @@ function markdown(step: Step): string {
 export function ExportActions() {
   return (
     <>
+      {!IS_WINDOWS && (
+        <Action
+          title="Export Snippets from Raycast"
+          icon={Icon.Upload}
+          onAction={() => open(EXPORT_SNIPPETS_COMMAND)}
+        />
+      )}
       <Action.OpenInBrowser title="Check Export in Browser" icon={Icon.Globe} url={CHECK_EXPORT_PAGE} />
       <Action.OpenInBrowser title="Merge Two Exports in Browser" icon={Icon.Globe} url={MERGE_EXPORTS_PAGE} />
     </>
