@@ -1,4 +1,4 @@
-import { Action, ActionPanel, AI, environment, Icon, List, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, AI, environment, Icon, List, showToast, Toast, Keyboard } from "@raycast/api";
 import React, { useState } from "react";
 import { useLookup, useUserProfile } from "./hooks";
 import { createApiClient } from "./api";
@@ -131,6 +131,9 @@ function LookupWordContent({
   const items: React.JSX.Element[] = [];
   const resultItem = lookupResult?.item;
   const isExisting = lookupResult?.source === "existing";
+  // The result can be another word that differs from the query by its accents.
+  const isQueryExisting =
+    isExisting && normalizeText(resultItem?.text ?? "").toLowerCase() === normalizeText(searchText).toLowerCase();
 
   if (resultItem && isExisting) {
     const hasDefinitions = resultItem.definitions.length > 0;
@@ -174,7 +177,7 @@ function LookupWordContent({
             <Action
               icon={Icon.SpeakerHigh}
               title="Play Speech"
-              shortcut={{ modifiers: ["cmd"], key: "s" }}
+              shortcut={Keyboard.Shortcut.Common.Save}
               onAction={() => playSpeech(resultItem.text, resultItem.speechUrl ?? undefined)}
             />
             {!hasDefinitions && lookupResult.suggestedDefinitions && resultItem.id && (
@@ -229,7 +232,7 @@ function LookupWordContent({
             <Action
               icon={Icon.SpeakerHigh}
               title="Play Speech"
-              shortcut={{ modifiers: ["cmd"], key: "s" }}
+              shortcut={Keyboard.Shortcut.Common.Save}
               onAction={() => playSpeech(resultItem.text, resultItem.speechUrl ?? undefined)}
             />
             <Action icon={Icon.Document} title="Add Text Only" onAction={() => addTextOnly(resultItem.text)} />
@@ -284,7 +287,7 @@ function LookupWordContent({
             <Action
               icon={Icon.SpeakerHigh}
               title="Play Speech"
-              shortcut={{ modifiers: ["cmd"], key: "s" }}
+              shortcut={Keyboard.Shortcut.Common.Save}
               onAction={() => playSpeech(resultItem.text)}
             />
             <Action icon={Icon.Document} title="Add Text Only" onAction={() => addTextOnly(resultItem.text)} />
@@ -340,7 +343,7 @@ function LookupWordContent({
     );
   }
 
-  if (searchText.length >= 2 && !isExisting) {
+  if (searchText.length >= 2 && !isQueryExisting) {
     items.push(
       <List.Item
         key="add-new"

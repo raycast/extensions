@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation, Keyboard } from "@raycast/api";
 import { useState } from "react";
 import { createApiClient } from "../api";
 import { FIELD_LIMITS, MAX_EXAMPLES_PER_DEFINITION } from "../constants";
@@ -146,7 +146,7 @@ export function DefinitionForm({
             <Action
               title="Suggest Example"
               icon={Icon.Wand}
-              shortcut={{ modifiers: ["cmd"], key: "e" }}
+              shortcut={Keyboard.Shortcut.Common.Edit}
               onAction={() => handleSuggest("EXAMPLE")}
             />
           )}
