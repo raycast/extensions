@@ -1,5 +1,12 @@
 # Raycast ElevenLabs TTS Changelog
 
+## [Replace Expiring Voices] - {PR_MERGE_DATE}
+
+### Changed
+
+- Replaced the 18 voices that ElevenLabs removes on December 31, 2026, including the default, Brian. A saved choice moves to its replacement automatically
+- The new voices need a paid ElevenLabs plan
+
 ## [Stop Speaking] - 2026-09-25
 
 ### Added

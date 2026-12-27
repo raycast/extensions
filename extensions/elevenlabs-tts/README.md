@@ -25,7 +25,7 @@
 ## 📋 Requirements
 
 - Raycast v1.50.0+
-- ElevenLabs API key
+- ElevenLabs API key (most voices need a paid plan)
 - macOS 10.15+
 
 ## Usage

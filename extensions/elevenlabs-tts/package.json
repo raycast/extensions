@@ -49,87 +49,87 @@
       "description": "Select the voice to use",
       "type": "dropdown",
       "required": true,
-      "default": "nPczCjzI2devNBz1zQrb",
+      "default": "8dEUmyPMdDdK91vboYih",
       "data": [
         {
-          "title": "Brian (Deep, American, Narration)",
-          "value": "nPczCjzI2devNBz1zQrb"
+          "title": "Sawyer (Midnight Storyteller)",
+          "value": "8dEUmyPMdDdK91vboYih"
         },
         {
-          "title": "Alice (Confident, British)",
-          "value": "Xb7hH8MSUJpSbSDYk0k2"
+          "title": "Alicia (Polished Global Anchor)",
+          "value": "BFd5oBc2DDna33pSi4Gf"
         },
         {
           "title": "Aria (Expressive, American)",
           "value": "9BWtsMINqrJLrRacOk9x"
         },
         {
-          "title": "Bill (Trustworthy, American)",
-          "value": "pqHfZKP75CvOlQylNhV4"
+          "title": "Baxter (Dry Calm Aussie)",
+          "value": "jSuBIjxMKhqIfb0wCK1F"
         },
         {
-          "title": "Callum (Intense, Transatlantic)",
-          "value": "N2lVS1w4EtoT3dr4eOWO"
+          "title": "Caleb (Trusted Guide)",
+          "value": "AaOhDHYJ1XLZk74lXhdE"
         },
         {
-          "title": "Charlie (Natural, Australian)",
-          "value": "IKne3meq5aSn9XLyUdCD"
+          "title": "Callum (Husky Trickster)",
+          "value": "5OSluWlAJntR1KG2pWaB"
         },
         {
           "title": "Charlotte (Seductive, Swedish)",
           "value": "XB0fDUnXU5powFXDhCwa"
         },
         {
-          "title": "Chris (Casual, American)",
-          "value": "iP95p4xoKVk53GoZ742B"
+          "title": "Darian (Warm Grounded Storyteller)",
+          "value": "gOupLcAkjEnguROwi4oS"
         },
         {
-          "title": "Daniel (Authoritative, British)",
-          "value": "onwK4e9ZLuTAKqWW03F9"
+          "title": "Eddie (Natural and Helpful)",
+          "value": "l7kNoIfnJKPg7779LI2t"
         },
         {
-          "title": "Eric (Friendly, American)",
-          "value": "cjVigY5qzO86Huf0OWal"
+          "title": "Elara (Crisp Pro Narrator)",
+          "value": "WQP7cQUF5aAS6Axh5yaa"
         },
         {
-          "title": "George (Warm, British)",
-          "value": "JBFqnCBsd6RMkjVDRZzb"
+          "title": "Eldrin (Crisp British Baritone)",
+          "value": "6WwXjDDEMyNmFG95zycZ"
         },
         {
-          "title": "Jessica (Expressive, American)",
-          "value": "cgSgspJ2msm6clMCkdW9"
+          "title": "Elowen (Upbeat Modern Narrator)",
+          "value": "dvbL7qkNGZY1IqPGZAjM"
         },
         {
-          "title": "Laura (Upbeat, American)",
-          "value": "FGY2WhTYpPnrIDTdsKH5"
+          "title": "Finley (Articulate Anchor)",
+          "value": "fnYMz3F5gMEDGMWcH1ex"
         },
         {
-          "title": "Liam (Articulate, American)",
-          "value": "TX3LPaxmHKxFdv7VOQHJ"
+          "title": "Florence (Atmospheric Storyteller)",
+          "value": "22N9cF8z0o7y23njdyaY"
         },
         {
-          "title": "Lily (Warm, British)",
-          "value": "pFZP5JQG7iQjIQuC4Bku"
+          "title": "Jade (Upbeat and Natural)",
+          "value": "g7LVvkPWALzPxOQbF6OE"
         },
         {
-          "title": "Matilda (Friendly, American)",
-          "value": "XrExE9yKIg1WjnnlVkGX"
+          "title": "Lawrence (Bright and Informative)",
+          "value": "ktkP7Nsj67dw2zcplQYt"
         },
         {
-          "title": "River (Confident, American)",
-          "value": "SAz9YHcvj6GT2YYXdXww"
+          "title": "Maisie (Friendly Casual Neighbor)",
+          "value": "QtY3JBOUKEB5xzrRfOKc"
         },
         {
-          "title": "Roger (Confident, American)",
-          "value": "CwhRBWXzGAHq8TQ4Fs17"
+          "title": "Talia (Warm Soft Guide)",
+          "value": "OZ0L6eISlOejga3XjDFt"
         },
         {
-          "title": "Sarah (Soft, American)",
-          "value": "EXAVITQu4vr4xnSDxMaL"
+          "title": "Warren (Effortless and Cool)",
+          "value": "7QN34D2r3hCNwbOYIeK0"
         },
         {
-          "title": "Will (Friendly, American)",
-          "value": "bIHbv24MWmeRgasZH58o"
+          "title": "Wyatt (Seasoned Mentor)",
+          "value": "FrS6cKLB1wg4WYgPa9GW"
         }
       ]
     },
