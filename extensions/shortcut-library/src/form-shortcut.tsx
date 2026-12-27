@@ -267,7 +267,6 @@ export function ShortcutForm({
           {isMac && (
             <Action
               title="Record Hotkey"
-              icon={Icon.CircleFilled}
               shortcut={{
                 macOS: { modifiers: ["cmd"], key: "r" },
                 Windows: { modifiers: ["ctrl", "shift"], key: "r" },

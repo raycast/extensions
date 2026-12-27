@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon } from "@raycast/api";
+import { Action, ActionPanel } from "@raycast/api";
 
 const specialKeyGroups = [
   {
@@ -32,7 +32,6 @@ export function SpecialKeyMenu({ onInsert }: { onInsert: (key: string) => void }
   return (
     <ActionPanel.Submenu
       title="Insert Special Key"
-      icon={Icon.Keyboard}
       shortcut={{ macOS: { modifiers: ["cmd"], key: "s" }, Windows: { modifiers: ["ctrl", "shift"], key: "k" } }}
     >
       {specialKeyGroups.map(({ title, keys }) => (
