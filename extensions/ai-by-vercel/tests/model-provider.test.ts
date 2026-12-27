@@ -6,6 +6,7 @@ import { commonEfforts, createCatalog, selectedModel } from "../src/catalog";
 
 const gateway = true;
 const baseUrl = "https://ai-gateway.vercel.sh/v4/ai";
+const raycast = { locale: "en-US", currentDate: "2026-12-27", sessionId: "test-session" };
 const model: AI.RegisteredModel = {
   id: "openai/gpt-oss-120b",
   title: "Chat",
@@ -199,7 +200,7 @@ describe("ai-by-vercel model provider", () => {
     expect(only.id).not.toBe(regular.id);
     const request = {
       messages: [{ role: "user" as const, content: [{ type: "text" as const, text: "Hello" }] }],
-      providerOptions: { raycast: { reasoningEffort: "high" } },
+      providerOptions: { raycast: { ...raycast, reasoningEffort: "high" } },
     };
     expect(() => strict.streamCompletion(regular, request)).toThrow("Token Pass");
     await collect(await provider.streamCompletion(regular, request));
@@ -275,7 +276,7 @@ describe("ai-by-vercel model provider", () => {
     const provider = createModelProvider(options);
     const request = {
       messages: [{ role: "user" as const, content: [{ type: "text" as const, text: "Hi" }] }],
-      providerOptions: { raycast: { reasoningEffort: effort } },
+      providerOptions: { raycast: { ...raycast, reasoningEffort: effort } },
     };
     expect(() => provider.streamCompletion(model, request)).toThrow("Select a Token Pass model");
     await collect(await provider.streamCompletion(pass, request));
@@ -307,6 +308,7 @@ describe("ai-by-vercel model provider", () => {
     const provider = createModelProvider({ apiKey: "test-key", fetch: fetcher });
     const parts = await collect(
       await provider.streamCompletion(model, {
+        providerOptions: { raycast },
         system: "Be concise",
         temperature: 0.3,
         messages: [
@@ -355,6 +357,7 @@ describe("ai-by-vercel model provider", () => {
     const provider = createModelProvider({ apiKey: "test-key", fetch: fetcher });
     const parts = await collect(
       await provider.streamCompletion(model, {
+        providerOptions: { raycast },
         messages: [{ role: "user", content: [{ type: "text", text: "Weather?" }] }],
         toolChoice: "required",
         tools: {
@@ -395,6 +398,7 @@ describe("ai-by-vercel model provider", () => {
     const provider = createModelProvider({ apiKey: "test-key", fetch: fetcher });
     await collect(
       await provider.streamCompletion(model, {
+        providerOptions: { raycast },
         messages: [
           { role: "user", content: [{ type: "text", text: "Weather?" }] },
           {
@@ -441,7 +445,7 @@ describe("ai-by-vercel model provider", () => {
     const parts = await collect(
       await provider.streamCompletion(pass, {
         messages: [{ role: "user", content: [{ type: "text", text: "Hi" }] }],
-        providerOptions: { raycast: { reasoningEffort: "high" } },
+        providerOptions: { raycast: { ...raycast, reasoningEffort: "high" } },
       }),
     );
     expect(parts.filter((part) => part.type === "text-delta")).toMatchObject([{ text: "Hello" }]);
@@ -466,6 +470,7 @@ describe("ai-by-vercel model provider", () => {
     );
     const parts = await collect(
       await createModelProvider({ apiKey: "test-key", fetch: fetcher }).streamCompletion(model, {
+        providerOptions: { raycast },
         messages: [{ role: "user", content: [{ type: "text", text: "Hi" }] }],
       }),
     );
@@ -485,6 +490,7 @@ describe("ai-by-vercel model provider", () => {
     const provider = createModelProvider({ apiKey: "test-key", fetch: fetcher });
     const parts = await collect(
       await provider.streamCompletion(model, {
+        providerOptions: { raycast },
         messages: [{ role: "user", content: [{ type: "text", text: "Hi" }] }],
       }),
     );
@@ -544,6 +550,7 @@ it("forwards image attachments without downloading them", async () => {
   const fetcher = vi.fn<typeof fetch>().mockResolvedValue(completion());
   await collect(
     await createModelProvider({ apiKey: "test-key", fetch: fetcher }).streamCompletion(model, {
+      providerOptions: { raycast },
       messages: [
         {
           role: "user",
@@ -576,6 +583,7 @@ it("omits temperature for models that do not support it", async () => {
     await createModelProvider({ apiKey: "test-key", fetch: fetcher }).streamCompletion(
       { ...model, capabilities: { temperature: { supported: false } } },
       {
+        providerOptions: { raycast },
         temperature: 0.5,
         messages: [{ role: "user", content: [{ type: "text", text: "Hi" }] }],
       },
