@@ -1,6 +1,6 @@
 # Worth Your Time Changelog
 
-## [Clearer Errors and Ratings] - {PR_MERGE_DATE}
+## [Clearer Errors and Ratings] - 2026-12-27
 
 - Show plain error messages for a wrong API key, a missing taste profile, rate limits, and lost connections.
 - Offer every star rating in the Watchlist list actions, not only the top five.
