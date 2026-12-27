@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "adport",
   "title": "Adport",
-  "description": "Read ad spend and ROAS and review campaign changes.",
+  "description": "Check today's ad spend and return on ad spend by currency. Requires an Adport account.",
   "icon": "adport.png",
   "author": "ynnickw20",
   "categories": [
@@ -23,11 +23,13 @@
       "type": "password",
       "required": true,
       "title": "Read-only Adport API Key",
-      "description": "Use a project key with tools:read access."
+      "description": "Use a project key with tools:read access.",
+      "placeholder": "Paste your read-only project key"
     }
   ],
   "dependencies": {
     "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
     "react": "^19.0.0"
   },
   "devDependencies": {
@@ -38,5 +40,9 @@
   "scripts": {
     "build": "ray build -e dist",
     "dev": "ray develop"
-  }
+  },
+  "platforms": [
+    "macOS",
+    "Windows"
+  ]
 }

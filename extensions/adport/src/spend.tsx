@@ -1,63 +1,62 @@
 import { Action, ActionPanel, Detail, getPreferenceValues } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { usePromise } from "@raycast/utils";
+import { useRef } from "react";
+
 export default function Spend() {
-  const [text, setText] = useState("");
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch("https://app.adport.dev/api/v1/tools/report", {
-      method: "POST",
-      redirect: "error",
-      signal: controller.signal,
-      headers: {
-        Authorization:
-          "Bearer " + getPreferenceValues<{ apiKey: string }>().apiKey,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        date_range: "today",
-        level: "account",
-        limit: 1000,
-        metrics: ["spend", "conversion_value", "roas"],
-      }),
-    })
-      .then(async (r) => {
-        if (!r.ok) throw Error();
-        const { summary, warnings } = await r.json();
-        const rows = summary.groups.map(
-          ({
-            currency,
-            metrics,
-          }: {
-            currency: string | null;
-            metrics: { spend: number | null; roas: number | null };
-          }) =>
-            "## " +
-            (currency ?? "Unknown currency") +
-            "  ·  " +
-            (metrics.spend?.toFixed(2) ?? "N/A") +
-            " spent  ·  ROAS " +
-            (metrics.roas?.toFixed(2) ?? "N/A"),
-        );
-        setText(
-          [
-            "# Today",
-            ...(!summary.complete || warnings.length
-              ? ["Check Adport for incomplete data or warnings."]
-              : []),
-            ...rows,
-          ].join("\n\n") + (rows.length ? "" : "\n\nNo data."),
-        );
-      })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          setText("Could not load spend. Check your project key.");
+  const abortable = useRef<AbortController | null>(null);
+  const { apiKey } = getPreferenceValues<Preferences>();
+  const { data, error, isLoading } = usePromise(
+    async () => {
+      const r = await fetch("https://app.adport.dev/api/v1/tools/report", {
+        method: "POST",
+        redirect: "error",
+        signal: abortable.current?.signal,
+        headers: {
+          Authorization: "Bearer " + apiKey,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          date_range: "today",
+          level: "account",
+          limit: 1000,
+          metrics: ["spend", "conversion_value", "roas"],
+        }),
       });
-    return () => controller.abort();
-  }, []);
+      if (!r.ok)
+        throw new Error("Check your Adport project key and try again.");
+      const { summary, warnings } = await r.json();
+      const rows = summary.groups.map(
+        ({
+          currency,
+          metrics,
+        }: {
+          currency: string | null;
+          metrics: { spend: number | null; roas: number | null };
+        }) =>
+          "## " +
+          (currency ?? "Unknown currency") +
+          "  ·  " +
+          (metrics.spend?.toFixed(2) ?? "N/A") +
+          " spent  ·  ROAS " +
+          (metrics.roas?.toFixed(2) ?? "N/A"),
+      );
+      return (
+        [
+          "# Today",
+          ...(!summary.complete || warnings.length
+            ? ["Check Adport for incomplete data or warnings."]
+            : []),
+          ...rows,
+        ].join("\n\n") + (rows.length ? "" : "\n\nNo data.")
+      );
+    },
+    [],
+    { abortable, failureToastOptions: { title: "Could not load ad spend" } },
+  );
   return (
     <Detail
-      isLoading={!text}
-      markdown={text}
+      isLoading={isLoading}
+      markdown={error ? "Could not load spend. Check your project key." : data}
       actions={
         <ActionPanel>
           <Action.OpenInBrowser
