@@ -1,5 +1,14 @@
 import React, { useEffect, useState } from "react";
-import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Alert,
+  Color,
+  Icon,
+  Keyboard,
+  List,
+  confirmAlert,
+} from "@raycast/api";
 import {
   Download,
   cancelDownload,
@@ -56,11 +65,24 @@ export default function Command() {
     refresh();
   }
 
+  async function clearAll() {
+    const confirmed = await confirmAlert({
+      title: "Clear finished downloads?",
+      message:
+        "This removes all completed and failed downloads from this list. It doesn't delete the files themselves.",
+      primaryAction: { title: "Clear", style: Alert.ActionStyle.Destructive },
+    });
+    if (!confirmed) return;
+    clearFinished(dir);
+    refresh();
+  }
+
   const finishedActions = (download: Download) => (
     <ActionPanel.Section>
       <Action
         title="Remove from List"
         icon={Icon.Trash}
+        style={Action.Style.Destructive}
         shortcut={{
           macOS: { modifiers: ["cmd"], key: "backspace" },
           Windows: { modifiers: ["ctrl"], key: "backspace" },
@@ -70,14 +92,12 @@ export default function Command() {
       <Action
         title="Clear Finished"
         icon={Icon.Trash}
+        style={Action.Style.Destructive}
         shortcut={{
           macOS: { modifiers: ["cmd", "shift"], key: "backspace" },
           Windows: { modifiers: ["ctrl", "shift"], key: "backspace" },
         }}
-        onAction={() => {
-          clearFinished(dir);
-          refresh();
-        }}
+        onAction={clearAll}
       />
     </ActionPanel.Section>
   );
