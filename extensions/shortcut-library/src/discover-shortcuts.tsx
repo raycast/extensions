@@ -5,7 +5,6 @@ import {
   closeMainWindow,
   confirmAlert,
   environment,
-  getFrontmostApplication,
   getPreferenceValues,
   List,
   showToast,
@@ -21,7 +20,10 @@ import { discoverMenuShortcuts } from "./scanner";
 import type { DiscoveredApp } from "./scanner";
 import { applyDiscovery, isSameDiscoverItem } from "./discover";
 import type { Shortcut } from "./types";
+import { getActiveApplication } from "./active-app";
+import { isShortcutForApp } from "./apps";
 import { generateId, isDuplicate, loadShortcuts, saveShortcuts } from "./data";
+import { normalizeKeyPart } from "./schema";
 import { keyAccessories } from "./key-display";
 import type { KeycapColor, KeyDisplayMode } from "./key-display";
 
@@ -69,6 +71,7 @@ export default function Command({ onChanged }: { onChanged?: () => void }) {
   useEffect(() => {
     if (!isMac) return;
     let alive = true;
+    const controller = new AbortController();
 
     Promise.all([discoverMenuShortcuts(), loadShortcuts()])
       .then(([result, existing]) => {
@@ -82,11 +85,12 @@ export default function Command({ onChanged }: { onChanged?: () => void }) {
 
     (async () => {
       try {
-        const app = await getFrontmostApplication();
-        if (!app.bundleId || app.bundleId === "com.raycast.macos") {
+        const app = await getActiveApplication();
+        if (!app?.bundleId) {
           throw new Error("Focus an application, then reopen this command.");
         }
         const { stdout } = await runFile("/usr/bin/osascript", ["-l", "JavaScript", menuScript, app.bundleId], {
+          signal: controller.signal,
           timeout: 20000,
           maxBuffer: 4 * 1024 * 1024,
         });
@@ -94,12 +98,13 @@ export default function Command({ onChanged }: { onChanged?: () => void }) {
         if ("error" in result) throw new Error(result.error);
         if (alive) setMenuState({ app, items: result.items });
       } catch (e) {
-        if (alive) setMenuError((e as Error).message);
+        if (alive && !controller.signal.aborted) setMenuError((e as Error).message);
       }
     })();
 
     return () => {
       alive = false;
+      controller.abort();
     };
   }, [isMac]);
 
@@ -120,9 +125,7 @@ export default function Command({ onChanged }: { onChanged?: () => void }) {
     Boolean(
       scan?.existing.some(
         (e) =>
-          e.source === "discover" &&
-          isSameDiscoverItem(e, s) &&
-          e.keys.toLowerCase().replace(/\s+/g, " ").trim() !== s.keys.toLowerCase().replace(/\s+/g, " ").trim()
+          e.source === "discover" && isSameDiscoverItem(e, s) && normalizeKeyPart(e.keys) !== normalizeKeyPart(s.keys)
       )
     );
 
@@ -160,7 +163,7 @@ export default function Command({ onChanged }: { onChanged?: () => void }) {
         keys: item.keys,
         tags: path ? [path] : undefined,
       };
-      const sameApp = saved.filter((s) => s.category?.trim().toLowerCase() === menuState.app.name.trim().toLowerCase());
+      const sameApp = saved.filter((s) => isShortcutForApp(s, menuState.app));
       const exists = isDuplicate(shortcut, sameApp);
       const next = exists ? saved : [...saved, shortcut];
       if (!exists) await saveShortcuts(next);
@@ -179,7 +182,16 @@ export default function Command({ onChanged }: { onChanged?: () => void }) {
   }
 
   async function commit(outcome: ReturnType<typeof applyDiscovery>) {
-    await saveShortcuts(outcome.next);
+    if (outcome.added.length === 0 && outcome.removed.length === 0) {
+      await showToast({ style: Toast.Style.Failure, title: "Nothing to import" });
+      return;
+    }
+    try {
+      await saveShortcuts(outcome.next);
+    } catch (e) {
+      await showToast({ style: Toast.Style.Failure, title: "Could not save shortcuts", message: (e as Error).message });
+      return;
+    }
     setState((prev) => (prev ? { ...prev, existing: outcome.next } : prev));
     onChanged?.();
     showToast({
@@ -279,14 +291,11 @@ export default function Command({ onChanged }: { onChanged?: () => void }) {
                   accessories={keyAccessories(s.keys, keyDisplay, keycapColor)}
                   actions={
                     <ActionPanel>
-                      <Action title="Import All" onAction={importAll} />
                       <Action
                         title={`Import "${s.title}"`}
-                        onAction={() => {
-                          const outcome = applyDiscovery(scan.existing, [s], false);
-                          return commit(outcome);
-                        }}
+                        onAction={() => commit(applyDiscovery(scan.existing, [s], false))}
                       />
+                      <Action title="Import All" onAction={importAll} />
                     </ActionPanel>
                   }
                 />
@@ -296,14 +305,16 @@ export default function Command({ onChanged }: { onChanged?: () => void }) {
           {incoming.length === 0 && (
             <List.EmptyView title="No menu shortcut customizations found" description="Nothing to import right now" />
           )}
-          <List.Item
-            title={`Import All (${incoming.length})`}
-            actions={
-              <ActionPanel>
-                <Action title="Import All" onAction={() => importAll()} />
-              </ActionPanel>
-            }
-          />
+          {incoming.length > 0 && (
+            <List.Item
+              title={`Import All (${incoming.length})`}
+              actions={
+                <ActionPanel>
+                  <Action title="Import All" onAction={() => importAll()} />
+                </ActionPanel>
+              }
+            />
+          )}
         </>
       )}
     </List>

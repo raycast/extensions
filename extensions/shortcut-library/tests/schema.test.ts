@@ -96,6 +96,8 @@ test("isDuplicate matches on normalized title+keys", () => {
   const existing = [{ id: "1", category: "Cat", title: "Ghostty", keys: "Hyper + O", tags: [] }];
   assert.ok(isDuplicate({ id: "2", title: " ghostty ", keys: "hyper + o" }, existing));
   assert.ok(!isDuplicate({ id: "2", title: "Other", keys: "Hyper + O" }, existing));
+  const canonical = [{ id: "1", category: "Cat", title: "Save", keys: "⇧⌘S" }];
+  assert.ok(isDuplicate({ id: "2", title: "save", keys: "Cmd + Shift + S" }, canonical));
 });
 
 test("mergeShortcuts skips duplicates within and across batches", () => {

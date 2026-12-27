@@ -5,7 +5,6 @@ import {
   environment,
   Form,
   getApplications,
-  getFrontmostApplication,
   Icon,
   launchCommand,
   LaunchType,
@@ -18,6 +17,7 @@ import { execFile } from "node:child_process";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { useEffect, useRef, useState } from "react";
+import { getActiveApplication } from "./active-app";
 import { categoryExists, distinctCategories, generateId, loadShortcuts, resolveCategory, saveShortcuts } from "./data";
 import { appendKeyToken, formatKeyInput } from "./key-input";
 import { ModifierActions } from "./modifier-shortcuts";
@@ -61,7 +61,14 @@ export function ShortcutForm({
   const editing = existingId !== undefined;
   const { pop } = useNavigation();
   const recorder = useRef<AbortController | null>(null);
-  useEffect(() => () => recorder.current?.abort(), []);
+  const mounted = useRef(true);
+  useEffect(
+    () => () => {
+      mounted.current = false;
+      recorder.current?.abort();
+    },
+    []
+  );
 
   const initialTags = draft?.tags ?? existing?.tags ?? [];
   const [tags, setTags] = useState<string[]>(initialTags);
@@ -82,25 +89,27 @@ export function ShortcutForm({
   const appTouched = useRef(Boolean(draft));
 
   useEffect(() => {
-    loadShortcuts().then((items) => {
-      const tagSet = new Set<string>();
-      for (const s of items) {
-        if (s.id !== existingId) {
-          for (const t of s.tags ?? []) tagSet.add(t);
+    loadShortcuts()
+      .then((items) => {
+        const tagSet = new Set<string>();
+        for (const s of items) {
+          if (s.id !== existingId) {
+            for (const t of s.tags ?? []) tagSet.add(t);
+          }
         }
-      }
-      setKnownTags([...new Set([...initialTags, ...tagSet])].sort());
-      setKnownCategories(distinctCategories(items));
-    });
+        setKnownTags([...new Set([...initialTags, ...tagSet])].sort());
+        setKnownCategories(distinctCategories(items));
+      })
+      .catch(() => undefined);
   }, [existingId]);
 
   const { data: appChoices } = usePromise(
     async (existingId: string | undefined) => {
       const [installed, frontmost] = await Promise.all([
         getApplications().catch(() => [] as Application[]),
-        !existingId ? getFrontmostApplication().catch(() => undefined) : Promise.resolve(undefined),
+        !existingId ? getActiveApplication() : Promise.resolve(undefined),
       ]);
-      const active = frontmost?.bundleId === "com.raycast.macos" ? undefined : frontmost;
+      const active = frontmost;
       const apps = new Map<string, Application>();
       for (const item of [...installed, ...(active ? [active] : [])]) {
         apps.set(appKey(item), item);
@@ -161,20 +170,28 @@ export function ShortcutForm({
         tags: cleaned.length > 0 ? cleaned : undefined,
       };
 
-      const items = await loadShortcuts();
-      if (existingId) {
-        const idx = items.findIndex((i) => i.id === existingId);
-        if (idx >= 0) {
-          items[idx] = { ...items[idx], ...shortcut, id: existingId, source: undefined, sourceFile: undefined };
+      try {
+        const items = await loadShortcuts();
+        if (existingId) {
+          const idx = items.findIndex((i) => i.id === existingId);
+          if (idx >= 0) {
+            items[idx] = { ...items[idx], ...shortcut, id: existingId, source: undefined, sourceFile: undefined };
+          }
+        } else {
+          items.push({ ...shortcut, id: generateId() });
         }
-      } else {
-        items.push({ ...shortcut, id: generateId() });
-      }
 
-      await saveShortcuts(items);
-      mutate?.();
-      showToast({ style: Toast.Style.Success, title: existing ? "Shortcut updated" : "Shortcut added" });
-      pop();
+        await saveShortcuts(items);
+        mutate?.();
+        showToast({ style: Toast.Style.Success, title: existing ? "Shortcut updated" : "Shortcut added" });
+        pop();
+      } catch (e) {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: "Could not save shortcut",
+          message: (e as Error).message,
+        });
+      }
     },
   });
 
@@ -221,23 +238,29 @@ export function ShortcutForm({
       );
       const keys = stdout.trim();
       if (keys === ":timeout") {
-        if (!(await resumeForm(currentDraft))) {
+        if (mounted.current) {
           await showToast({ style: Toast.Style.Failure, title: "Recording timed out" });
+        } else {
+          await resumeForm(currentDraft);
         }
       } else if (keys) {
-        if (!(await resumeForm({ ...currentDraft, keys }))) {
+        if (mounted.current) {
           setValue("keys", keys);
           await showToast({ style: Toast.Style.Success, title: `Recorded ${keys}` });
+        } else {
+          await resumeForm({ ...currentDraft, keys });
         }
       }
     } catch {
       if (!controller.signal.aborted) {
-        if (!(await resumeForm(currentDraft))) {
+        if (mounted.current) {
           await showToast({
             style: Toast.Style.Failure,
             title: "Could not record hotkey",
             message: "Try again or type it in Keys.",
           });
+        } else {
+          await resumeForm(currentDraft);
         }
       }
     } finally {
@@ -267,8 +290,8 @@ export function ShortcutForm({
     >
       <Form.TextField
         title="Keys"
-        placeholder="Hyper + O + G"
-        info={isMac ? "Hold ⌘ and press 1–5 to append: 1 ⌃ · 2 ⌥ · 3 ⌘ · 4 ⇧ · 5 ⇪" : undefined}
+        placeholder="⌘T or Hyper + O"
+        info={isMac ? "Hold ⌘ and press 1–4 to append: 1 ⌃ · 2 ⌥ · 3 ⌘ · 4 ⇧" : undefined}
         {...itemProps.keys}
         onBlur={(event) => {
           itemProps.keys.onBlur?.(event);
@@ -317,6 +340,7 @@ export function ShortcutForm({
         value={category}
         onChange={(value) => {
           setCategory(value);
+          setCategoryFilter("");
           setCategoryPicked(true);
         }}
         onSearchTextChange={(text) => {

@@ -1,6 +1,6 @@
 import { UNCATEGORIZED } from "./types";
 import type { Shortcut } from "./types";
-import { normalizeShortcut, mergeShortcuts } from "./schema";
+import { normalizeKeyPart, normalizeShortcut, mergeShortcuts } from "./schema";
 
 export const SOURCE_DISCOVER = "discover" as const;
 
@@ -30,9 +30,10 @@ const SPECIAL_KEYS: Record<string, string> = {
   "\uF72B": "End",
   "\uF72C": "Page Up",
   "\uF72D": "Page Down",
+  "\uF727": "Help",
 };
 
-for (let i = 0xf704; i <= 0xf716; i++) {
+for (let i = 0xf704; i <= 0xf717; i++) {
   SPECIAL_KEYS[String.fromCharCode(i)] = `F${i - 0xf703}`;
 }
 
@@ -143,5 +144,5 @@ export function applyDiscovery(
 }
 
 function entryKey(s: Pick<Shortcut, "title" | "keys">): string {
-  return `${normalizeKey(s.title)}|${normalizeKey(s.keys)}`;
+  return `${normalizeKey(s.title)}|${normalizeKeyPart(s.keys)}`;
 }

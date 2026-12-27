@@ -60,7 +60,11 @@ function parseChordTokens(chord: string): KeyToken[] {
   const trimmed = chord.trim();
   if (!trimmed) return [];
 
-  const rawParts = /\s\+\s/.test(trimmed) ? trimmed.split(/\s+\+\s+/) : [trimmed];
+  const rawParts = /\s\+\s/.test(trimmed)
+    ? trimmed.split(/\s+\+\s+/)
+    : trimmed.includes("+") && !trimmed.endsWith("+")
+      ? trimmed.split("+").map((part) => part.trim())
+      : [trimmed];
   const tokens: KeyToken[] = [];
 
   for (const raw of rawParts) {

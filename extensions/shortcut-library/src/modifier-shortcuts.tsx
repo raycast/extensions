@@ -5,7 +5,6 @@ const modifiers = [
   { key: "2", symbol: "⌥", name: "Option" },
   { key: "3", symbol: "⌘", name: "Command" },
   { key: "4", symbol: "⇧", name: "Shift" },
-  { key: "5", symbol: "⇪", name: "Caps Lock" },
 ] as const;
 
 export function ModifierActions({ onAppend }: { onAppend: (symbol: string) => void }) {

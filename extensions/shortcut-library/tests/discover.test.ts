@@ -18,6 +18,8 @@ test("decodeKeyEquivalent handles special keys", () => {
   assert.equal(decodeKeyEquivalent("^\r"), "Ctrl + Return");
   assert.equal(decodeKeyEquivalent("@\uF704"), "Cmd + F1");
   assert.equal(decodeKeyEquivalent("@\uF70F"), "Cmd + F12");
+  assert.equal(decodeKeyEquivalent("@\uF717"), "Cmd + F20");
+  assert.equal(decodeKeyEquivalent("@\uF727"), "Cmd + Help");
 });
 
 test("decodeKeyEquivalent rejects garbage", () => {

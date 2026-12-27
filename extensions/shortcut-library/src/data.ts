@@ -24,7 +24,18 @@ export async function loadShortcuts(): Promise<Shortcut[]> {
   try {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) throw new Error("Expected a list of shortcuts");
-    return parsed.map(normalizeShortcut);
+    const normalized = parsed.map(normalizeShortcut);
+    const needsRepair = parsed.some(
+      (item) =>
+        !(
+          typeof item === "object" &&
+          item !== null &&
+          typeof (item as { id?: unknown }).id === "string" &&
+          (item as { id: string }).id.length > 0
+        )
+    );
+    if (needsRepair) await LocalStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+    return normalized;
   } catch {
     await LocalStorage.setItem(CORRUPT_KEY, raw);
     throw new Error(`Stored shortcuts were unreadable. Raw payload backed up under ${CORRUPT_KEY}.`);

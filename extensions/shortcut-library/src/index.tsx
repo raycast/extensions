@@ -9,7 +9,6 @@ import {
   confirmAlert,
   environment,
   getApplications,
-  getFrontmostApplication,
   getPreferenceValues,
   Icon,
   Keyboard,
@@ -32,6 +31,7 @@ import { ShortcutForm } from "./form-shortcut";
 import type { ShortcutDraft } from "./form-shortcut";
 import { ImportForm } from "./import";
 import DiscoverShortcuts from "./discover-shortcuts";
+import { getActiveApplication } from "./active-app";
 import { isShortcutForApp, resolveShortcutApp, shortcutAppLabel } from "./apps";
 import { exportFileName } from "./exporting";
 import { appendKeyToken } from "./key-input";
@@ -48,6 +48,7 @@ type AppDisplay = "icon-text" | "icon" | "text" | "none";
 type AppPosition = "before-title" | "before-tags" | "after-tags";
 type TagsPlacement = "left" | "right";
 type TagsDisplay = "chip" | "text";
+type SectionOrder = "active-first" | "pinned-first";
 
 export default function Command({ launchContext }: LaunchProps) {
   const isMac = platform() === "darwin";
@@ -56,33 +57,37 @@ export default function Command({ launchContext }: LaunchProps) {
   const preferences = getPreferenceValues<{
     showActiveApp?: boolean;
     appDisplay?: AppDisplay;
-    appPosition?: AppPosition | "left";
+    appPosition?: AppPosition;
     tagsPlacement?: TagsPlacement;
     tagsDisplay?: TagsDisplay;
     keyDisplay?: KeyDisplayMode;
     keycapColor?: KeycapColor;
+    sectionOrder?: SectionOrder;
   }>();
   const showActiveApp = preferences.showActiveApp ?? true;
   const appDisplay = preferences.appDisplay ?? "icon";
-  const appPosition: AppPosition =
-    preferences.appPosition === "left" ? "before-title" : (preferences.appPosition ?? "before-title");
+  const appPosition: AppPosition = preferences.appPosition ?? "before-title";
   const tagsPlacement = preferences.tagsPlacement ?? "right";
   const tagsDisplay = preferences.tagsDisplay ?? "chip";
   const keyDisplay = preferences.keyDisplay ?? "plain";
   const keycapColor = preferences.keycapColor ?? "none";
+  const sectionOrder = preferences.sectionOrder ?? "active-first";
   const [filter, setFilter] = useState<string>("all");
   const [searchText, setSearchText] = useState("");
   const isSearching = searchText.trim().length > 0;
   const running = useRef(false);
   const { isLoading, data: shortcutsData, error, revalidate } = usePromise(loadShortcuts);
   const { data: installedApps } = usePromise(async () => getApplications().catch(() => []), []);
-  const { data: activeApp, isLoading: loadingActiveApp } = usePromise(
-    async () => (isMac ? getFrontmostApplication().catch(() => undefined) : undefined),
-    [],
-    { execute: isMac && showActiveApp }
-  );
+  const {
+    data: activeApp,
+    isLoading: loadingActiveApp,
+    revalidate: revalidateActiveApp,
+  } = usePromise(async () => (isMac ? getActiveApplication() : undefined), [], {
+    execute: isMac && showActiveApp,
+  });
   const shortcuts = shortcutsData ?? [];
-  const apps = [...(installedApps ?? []), ...(activeApp ? [activeApp] : [])];
+  const frontmostApp = activeApp;
+  const apps = [...(installedApps ?? []), ...(frontmostApp ? [frontmostApp] : [])];
   const resumed = useRef(false);
 
   useEffect(() => {
@@ -95,7 +100,10 @@ export default function Command({ launchContext }: LaunchProps) {
   const tagOptions = collectTags(shortcuts);
   const tagColors = buildTagColors(shortcuts);
 
-  const reload = revalidate;
+  const reload = () => {
+    revalidate();
+    if (isMac && showActiveApp) revalidateActiveApp();
+  };
 
   const visible =
     filter === "all"
@@ -104,10 +112,22 @@ export default function Command({ launchContext }: LaunchProps) {
         ? shortcuts.filter((s) => s.category === filter.slice(4))
         : shortcuts.filter((s) => (s.tags ?? []).includes(filter.slice(4)));
 
-  const active = showActiveApp && activeApp ? visible.filter((s) => isShortcutForApp(s, activeApp)) : [];
-  const rest = active.length > 0 ? visible.filter((s) => !isShortcutForApp(s, activeApp)) : visible;
-  const pinned = rest.filter((s) => s.pinned);
-  const unpinned = rest.filter((s) => !s.pinned);
+  const activeCandidates =
+    showActiveApp && frontmostApp ? visible.filter((s) => isShortcutForApp(s, frontmostApp)) : [];
+  let active: Shortcut[];
+  let pinned: Shortcut[];
+  let unpinned: Shortcut[];
+  if (sectionOrder === "pinned-first") {
+    pinned = visible.filter((s) => s.pinned);
+    const nonPinned = visible.filter((s) => !s.pinned);
+    active = activeCandidates.filter((s) => !s.pinned);
+    unpinned = active.length > 0 ? nonPinned.filter((s) => !isShortcutForApp(s, frontmostApp)) : nonPinned;
+  } else {
+    active = activeCandidates;
+    const rest = active.length > 0 ? visible.filter((s) => !isShortcutForApp(s, frontmostApp)) : visible;
+    pinned = rest.filter((s) => s.pinned);
+    unpinned = rest.filter((s) => !s.pinned);
+  }
 
   async function runShortcut(app: Application, chord: NonNullable<ReturnType<typeof parseKeyChord>>) {
     if (!app.bundleId || running.current) return;
@@ -195,8 +215,8 @@ export default function Command({ launchContext }: LaunchProps) {
         ]}
         actions={
           <ActionPanel>
-            {chord && activeApp?.bundleId && (
-              <Action title="Send Shortcut to Active App" onAction={() => runShortcut(activeApp, chord)} />
+            {chord && frontmostApp?.bundleId && (
+              <Action title="Send Shortcut to Active App" onAction={() => runShortcut(frontmostApp, chord)} />
             )}
             <Action.Push
               title="Add Shortcut"
@@ -208,7 +228,30 @@ export default function Command({ launchContext }: LaunchProps) {
               shortcut={Keyboard.Shortcut.Common.Edit}
               target={<ShortcutForm existing={s} mutate={reload} />}
             />
-            <Action title="Duplicate Shortcut" onAction={() => duplicateShortcut(s, reload)} />
+            <Action
+              title={s.pinned ? "Unpin Shortcut" : "Pin Shortcut"}
+              shortcut={appActionShortcut("p")}
+              onAction={() => runStorageAction("Could not update pin", () => togglePin(s.id, reload))}
+            />
+            {pinnedPrevId && (
+              <Action
+                title="Move Pin Earlier"
+                shortcut={appActionShortcut("arrowUp")}
+                onAction={() => runStorageAction("Could not move pin", () => movePin(s.id, pinnedPrevId, reload))}
+              />
+            )}
+            {pinnedNextId && (
+              <Action
+                title="Move Pin Later"
+                shortcut={appActionShortcut("arrowDown")}
+                onAction={() => runStorageAction("Could not move pin", () => movePin(s.id, pinnedNextId, reload))}
+              />
+            )}
+            <Action
+              title="Duplicate Shortcut"
+              shortcut={Keyboard.Shortcut.Common.Duplicate}
+              onAction={() => runStorageAction("Could not duplicate shortcut", () => duplicateShortcut(s, reload))}
+            />
             <Action
               title="Delete Shortcut"
               shortcut={{
@@ -216,28 +259,11 @@ export default function Command({ launchContext }: LaunchProps) {
                 Windows: { key: "delete", modifiers: ["shift"] },
               }}
               style={Action.Style.Destructive}
-              onAction={() => deleteShortcut(s.id, s.title, reload)}
+              onAction={() =>
+                runStorageAction("Could not delete shortcut", () => deleteShortcut(s.id, s.title, reload))
+              }
             />
-            <Action
-              title={s.pinned ? "Unpin Shortcut" : "Pin Shortcut"}
-              shortcut={appActionShortcut("p")}
-              onAction={() => togglePin(s.id, reload)}
-            />
-            {pinnedPrevId && (
-              <Action
-                title="Move Pin Earlier"
-                shortcut={appActionShortcut("arrowUp")}
-                onAction={() => movePin(s.id, pinnedPrevId, reload)}
-              />
-            )}
-            {pinnedNextId && (
-              <Action
-                title="Move Pin Later"
-                shortcut={appActionShortcut("arrowDown")}
-                onAction={() => movePin(s.id, pinnedNextId, reload)}
-              />
-            )}
-            <ActionPanel.Section>
+            <ActionPanel.Section title="Library">
               {isMac && (
                 <Action.Push
                   title="Discover Shortcuts"
@@ -245,14 +271,23 @@ export default function Command({ launchContext }: LaunchProps) {
                   target={<DiscoverShortcuts onChanged={reload} />}
                 />
               )}
-              <SpecialKeyMenu onInsert={(key) => setSearchText((query) => appendKeyToken(query, key))} />
               <Action.Push title="Import from JSON…" target={<ImportForm mutate={reload} />} />
+              <SpecialKeyMenu onInsert={(key) => setSearchText((query) => appendKeyToken(query, key))} />
               <Action title="Copy All as Markdown" onAction={() => copyAllAsMarkdown(shortcuts)} />
               <Action title="Export to ~/Downloads" onAction={() => exportToDownloads(shortcuts)} />
               <Action
+                title={`Delete Category "${s.category ?? UNCATEGORIZED}"`}
+                style={Action.Style.Destructive}
+                onAction={() =>
+                  runStorageAction("Could not delete category", () =>
+                    deleteCategory(s.category ?? UNCATEGORIZED, reload)
+                  )
+                }
+              />
+              <Action
                 title="Delete All Shortcuts"
                 style={Action.Style.Destructive}
-                onAction={() => deleteAllShortcuts(reload)}
+                onAction={() => runStorageAction("Could not delete shortcuts", () => deleteAllShortcuts(reload))}
               />
             </ActionPanel.Section>
           </ActionPanel>
@@ -260,6 +295,25 @@ export default function Command({ launchContext }: LaunchProps) {
       />
     );
   }
+
+  const activeSection =
+    active.length > 0 && frontmostApp ? (
+      <List.Section key="__active" title={`Active App · ${frontmostApp.name}`} subtitle={`${active.length}`}>
+        {active.map((s) => renderShortcut(s, { active: true }))}
+      </List.Section>
+    ) : null;
+
+  const pinnedSection =
+    pinned.length > 0 ? (
+      <List.Section key="__pinned" title="Pinned" subtitle={`${pinned.length}`}>
+        {pinned.map((s, index) =>
+          renderShortcut(s, {
+            pinnedPrevId: !isSearching && index > 0 ? pinned[index - 1].id : undefined,
+            pinnedNextId: !isSearching && index + 1 < pinned.length ? pinned[index + 1].id : undefined,
+          })
+        )}
+      </List.Section>
+    ) : null;
 
   return (
     <List
@@ -298,21 +352,10 @@ export default function Command({ launchContext }: LaunchProps) {
         />
       ) : (
         <>
-          {active.length > 0 && activeApp && (
-            <List.Section key="__active" title={`Active App · ${activeApp.name}`} subtitle={`${active.length}`}>
-              {active.map((s) => renderShortcut(s, { active: true }))}
-            </List.Section>
-          )}
-          {pinned.length > 0 && (
-            <List.Section key="__pinned" title="Pinned" subtitle={`${pinned.length}`}>
-              {pinned.map((s, index) =>
-                renderShortcut(s, {
-                  pinnedPrevId: !isSearching && index > 0 ? pinned[index - 1].id : undefined,
-                  pinnedNextId: !isSearching && index + 1 < pinned.length ? pinned[index + 1].id : undefined,
-                })
-              )}
-            </List.Section>
-          )}
+          {sectionOrder === "pinned-first" && pinnedSection}
+          {sectionOrder === "pinned-first" && activeSection}
+          {sectionOrder === "active-first" && activeSection}
+          {sectionOrder === "active-first" && pinnedSection}
           {grouped.map(({ category, items }) => (
             <List.Section key={category} title={category} subtitle={`${items.length}`}>
               {items.map((s) => renderShortcut(s))}
@@ -350,7 +393,11 @@ function groupByCategory(items: Shortcut[]): { category: string; items: Shortcut
     if (list) list.push(s);
     else map.set(cat, [s]);
   }
-  return [...map.entries()].map(([category, list]) => ({ category, items: list }));
+  return [...map.entries()]
+    .map(([category, list]) => ({ category, items: list }))
+    .sort((a, b) =>
+      a.category === UNCATEGORIZED ? -1 : b.category === UNCATEGORIZED ? 1 : a.category.localeCompare(b.category)
+    );
 }
 
 const TAG_PASTELS: string[] = ["#f6c6d0", "#f9d3a3", "#b5e0b5", "#a9cfec", "#d6c3ec", "#f2b8b0", "#bcd9d8"];
@@ -364,6 +411,14 @@ function buildTagColors(items: Shortcut[]): Map<string, string> {
 
 function tagAccessories(s: Shortcut, colors: Map<string, string>): { tag: { value: string; color: string } }[] {
   return (s.tags ?? []).map((t) => ({ tag: { value: t, color: colors.get(t) ?? TAG_PASTELS[0] } }));
+}
+
+async function runStorageAction(title: string, action: () => Promise<void>) {
+  try {
+    await action();
+  } catch (e) {
+    await showToast({ style: Toast.Style.Failure, title, message: (e as Error).message });
+  }
 }
 
 function appActionShortcut(key: Keyboard.KeyEquivalent): Keyboard.Shortcut {
@@ -409,6 +464,24 @@ async function deleteShortcut(id: string, title: string, reload: () => void) {
   await saveShortcuts(items);
   reload();
   showToast({ style: Toast.Style.Success, title: "Shortcut deleted" });
+}
+
+async function deleteCategory(category: string, reload: () => void) {
+  const items = await loadShortcuts();
+  const doomed = items.filter((s) => (s.category ?? UNCATEGORIZED) === category);
+  if (doomed.length === 0) return;
+  const confirmed = await confirmAlert({
+    title: `Delete category "${category}"?`,
+    message: `This will delete all ${doomed.length} shortcut${doomed.length === 1 ? "" : "s"} in "${category}". This cannot be undone.`,
+    primaryAction: { style: Alert.ActionStyle.Destructive, title: "Delete Category" },
+  });
+  if (!confirmed) return;
+  await saveShortcuts(items.filter((s) => (s.category ?? UNCATEGORIZED) !== category));
+  reload();
+  showToast({
+    style: Toast.Style.Success,
+    title: `Deleted ${doomed.length} shortcut${doomed.length === 1 ? "" : "s"} from "${category}"`,
+  });
 }
 
 async function deleteAllShortcuts(reload: () => void) {

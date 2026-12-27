@@ -164,6 +164,24 @@
       ]
     },
     {
+      "name": "sectionOrder",
+      "title": "Sections: Order",
+      "description": "Order of the Pinned and Active App sections",
+      "type": "dropdown",
+      "required": false,
+      "default": "active-first",
+      "data": [
+        {
+          "title": "Active App First",
+          "value": "active-first"
+        },
+        {
+          "title": "Pinned First",
+          "value": "pinned-first"
+        }
+      ]
+    },
+    {
       "name": "showActiveApp",
       "title": "Active App",
       "description": "Show shortcuts for the frontmost app at the top of the list",
@@ -186,8 +204,8 @@
       "mode": "view"
     },
     {
-      "name": "save-shortcut",
-      "title": "Save Shortcut",
+      "name": "add-shortcut",
+      "title": "Add Shortcut",
       "description": "Add a keyboard shortcut to your library",
       "mode": "view"
     },

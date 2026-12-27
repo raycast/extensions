@@ -1,3 +1,4 @@
+import { formatKeys } from "./key-display";
 import { UNCATEGORIZED } from "./types";
 import type { Shortcut } from "./types";
 
@@ -95,8 +96,8 @@ export interface MergeResult {
   skipped: number;
 }
 
-function normalizeKeyPart(v: string): string {
-  return v.toLowerCase().replace(/\s+/g, " ").trim();
+export function normalizeKeyPart(v: string): string {
+  return formatKeys(v).toLowerCase().replace(/\s+/g, " ").trim();
 }
 
 export function isDuplicate(candidate: Shortcut, existing: Shortcut[]): boolean {

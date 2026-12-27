@@ -41,8 +41,7 @@ function recordedKey(event) {
   const raw = ObjC.unwrap(event.charactersByApplyingModifiers(0)) || "";
   const code = raw.charCodeAt(0);
   if (code >= 0xf704 && code <= 0xf726) return "F" + (code - 0xf703);
-  if (code >= 32 && !(code >= 127 && code < 160) && !/[\uf700-\uf8ff]/.test(raw))
-    return /^[a-z]$/.test(raw) ? raw.toUpperCase() : raw;
+  if (code >= 33 && code <= 126) return /^[a-z]$/.test(raw) ? raw.toUpperCase() : raw;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- osascript calls run by convention.
