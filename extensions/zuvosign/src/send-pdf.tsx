@@ -10,7 +10,7 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { readFile, stat } from "node:fs/promises";
 import { basename } from "node:path";
 import { call } from "./lib/api";
@@ -31,6 +31,8 @@ export default function SendPdf() {
   const [title, setTitle] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  // Set at once, unlike state, so a second key press during a send cannot send the document twice.
+  const sending = useRef(false);
   const { pop } = useNavigation();
 
   // A PDF selected in Finder or File Explorer is used at once.
@@ -53,7 +55,8 @@ export default function SendPdf() {
     ];
     const problems = checkForm({ file: v.file[0], title: v.title, signers, message: v.message });
     setErrors(problems);
-    if (Object.keys(problems).length) return;
+    if (Object.keys(problems).length || sending.current) return;
+    sending.current = true;
     setBusy(true);
     const toast = await showToast({ style: Toast.Style.Animated, title: send ? "Sending…" : "Making the draft…" });
     try {
@@ -84,6 +87,7 @@ export default function SendPdf() {
       toast.title = "Not sent";
       toast.message = e instanceof Error ? e.message : String(e);
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }

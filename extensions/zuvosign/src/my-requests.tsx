@@ -1,4 +1,15 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, List, Toast, showInFinder, showToast } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Color,
+  Icon,
+  Keyboard,
+  List,
+  Toast,
+  openExtensionPreferences,
+  showInFinder,
+  showToast,
+} from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { writeFile } from "node:fs/promises";
@@ -11,7 +22,7 @@ const TONE = { blue: Color.Blue, green: Color.Green, red: Color.Red, grey: Color
 
 export default function MyRequests() {
   const [status, setStatus] = useState<"" | Status>("");
-  const { data, isLoading, revalidate } = useCachedPromise(
+  const { data, error, isLoading, revalidate } = useCachedPromise(
     async (s: string) =>
       (await call<{ data: Envelope[] }>("GET", `/envelopes?limit=50${s ? `&status=${s}` : ""}`)).data,
     [status],
@@ -35,10 +46,11 @@ export default function MyRequests() {
     const t = await showToast({ style: Toast.Style.Animated, title: "Downloading…" });
     try {
       const pdf = await call<Buffer>("GET", `/envelopes/${encodeURIComponent(e.id)}/download?file=signed`);
-      const path = join(homedir(), "Downloads", downloadName(e.title));
+      let path = join(homedir(), "Downloads", downloadName(e.title));
       await writeFile(path, pdf, { flag: "wx" }).catch(async (err: NodeJS.ErrnoException) => {
         if (err.code !== "EEXIST") throw err;
-        await writeFile(path.replace(/\.pdf$/, ` ${Date.now()}.pdf`), pdf, { flag: "wx" });
+        path = path.replace(/\.pdf$/, ` ${Date.now()}.pdf`);
+        await writeFile(path, pdf, { flag: "wx" });
       });
       t.style = Toast.Style.Success;
       t.title = "Saved in Downloads";
@@ -63,11 +75,25 @@ export default function MyRequests() {
         </List.Dropdown>
       }
     >
-      <List.EmptyView
-        icon={Icon.Document}
-        title="No requests here"
-        description="Send a PDF with Send PDF for Signature."
-      />
+      {error ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Could not load your requests"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.Document}
+          title="No requests here"
+          description="Send a PDF with Send PDF for Signature."
+        />
+      )}
       {(data ?? []).map((e) => {
         const st = statusOf(e.status);
         const who = waitingFor(e);
@@ -87,7 +113,10 @@ export default function MyRequests() {
                   <Action
                     title="Send Reminder"
                     icon={Icon.Bell}
-                    shortcut={Keyboard.Shortcut.Common.Refresh}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "r" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "r" },
+                    }}
                     onAction={() => remind(e)}
                   />
                 )}

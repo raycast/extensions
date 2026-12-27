@@ -9,7 +9,6 @@
   "keywords": ["e-signature", "esign", "sign", "pdf", "contract", "signature"],
   "license": "MIT",
   "platforms": ["macOS", "Windows"],
-  "version": "1.0.0",
   "commands": [
     {
       "name": "send-pdf",
