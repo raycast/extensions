@@ -81,6 +81,10 @@ export async function resolveApiKey(): Promise<string> {
     await LocalStorage.getItem<string>(STORAGE_KEY_IGNORED_PREF)
   )?.trim();
   if (fromPref && fromPref !== ignoredPref) {
+    if (ignoredPref) {
+      await LocalStorage.removeItem(STORAGE_KEY_IGNORED_PREF);
+      await LocalStorage.removeItem(STORAGE_KEY_API);
+    }
     return fromPref;
   }
   const fromStorage = (

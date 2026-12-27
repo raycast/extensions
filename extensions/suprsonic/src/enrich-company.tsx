@@ -9,7 +9,7 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ConnectView } from "./components/ConnectView";
 import { CreditsExhaustedView } from "./components/CreditsExhaustedView";
 import { callAgent, resolveApiKey, SuprsonicApiError } from "./lib/suprsonic";
@@ -64,6 +64,7 @@ export default function EnrichCompanyCommand() {
     revalidate,
   } = usePromise(resolveApiKey, []);
   const [isLoading, setIsLoading] = useState(false);
+  const inFlightRef = useRef(false);
 
   if (!checkingKey && !apiKey) {
     return <ConnectView onConnected={revalidate} />;
@@ -80,6 +81,8 @@ export default function EnrichCompanyCommand() {
       });
       return;
     }
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     setIsLoading(true);
     try {
       const toast = await showToast({
@@ -108,6 +111,7 @@ export default function EnrichCompanyCommand() {
       }
       await showFailureToast(err, { title: "Enrichment failed" });
     } finally {
+      inFlightRef.current = false;
       setIsLoading(false);
     }
   }

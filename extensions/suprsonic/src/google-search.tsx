@@ -9,7 +9,7 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ConnectView } from "./components/ConnectView";
 import { CreditsExhaustedView } from "./components/CreditsExhaustedView";
 import { callAgent, resolveApiKey, SuprsonicApiError } from "./lib/suprsonic";
@@ -79,6 +79,7 @@ export default function GoogleSearchCommand() {
   const [searchedQuery, setSearchedQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const inFlightRef = useRef(false);
 
   if (!checkingKey && !apiKey) {
     return <ConnectView onConnected={revalidate} />;
@@ -92,8 +93,10 @@ export default function GoogleSearchCommand() {
   }
 
   async function runSearch(searchQuery: string) {
+    if (inFlightRef.current) return;
     const clean = searchQuery.trim();
     if (!clean) return;
+    inFlightRef.current = true;
     setIsSearching(true);
     try {
       const { data } = await callAgent<SearchResponse>("search", {
@@ -126,6 +129,7 @@ export default function GoogleSearchCommand() {
       }
       await showFailureToast(err, { title: "Search failed" });
     } finally {
+      inFlightRef.current = false;
       setIsSearching(false);
     }
   }
