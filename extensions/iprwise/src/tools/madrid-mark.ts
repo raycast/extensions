@@ -1,4 +1,4 @@
-import { askForModel } from '../lib/ask';
+import { askForModel } from "../lib/ask";
 
 type Input = {
   /** International registration number, for example "1823456". Preferred over query. */
@@ -14,5 +14,5 @@ type Input = {
  * representative, dates, classes, designated offices, provisional refusals and their reply days.
  */
 export default function tool(input: Input) {
-  return askForModel('madrid_mark', input);
+  return askForModel("madrid_mark", input);
 }

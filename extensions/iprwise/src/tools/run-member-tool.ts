@@ -1,5 +1,5 @@
-import { askForModel } from '../lib/ask';
-import { TOOLS } from '../lib/client';
+import { askForModel } from "../lib/ask";
+import { TOOLS } from "../lib/client";
 
 type Input = {
   /** Name of the tool as list-member-tools gives it, for example "madrid_refusals". */
@@ -10,8 +10,8 @@ type Input = {
 
 function parse(text: string): object | undefined {
   try {
-    const value: unknown = JSON.parse(text || '{}');
-    return value && typeof value === 'object' && !Array.isArray(value) ? value : undefined;
+    const value: unknown = JSON.parse(text || "{}");
+    return value && typeof value === "object" && !Array.isArray(value) ? value : undefined;
   } catch {
     return undefined;
   }

@@ -11,7 +11,7 @@ instructions: |
   - The answers are reference information, not legal advice.
 
 evals:
-  - input: '@iprwise Does a foreign applicant need a local agent for a trademark in Germany?'
+  - input: "@iprwise Does a foreign applicant need a local agent for a trademark in Germany?"
     mocks:
       country-ip-facts: |-
         Germany (DE), checked on 2026-10-23
@@ -56,7 +56,7 @@ evals:
                 - Germany
                 - DE
       - meetsCriteria: 'Agrees with this line and links its official source: "Local agent for foreign applicants: Yes: without residence, seat or establishment in Germany, a domestic representative is mandatory: a patent attorney or lawyer admitted in Germany, or qualifying European attorneys."'
-  - input: '@iprwise The EUIPO has refused our Madrid mark, WIPO notified the refusal on 2026-12-01. When must we reply?'
+  - input: "@iprwise The EUIPO has refused our Madrid mark, WIPO notified the refusal on 2026-12-01. When must we reply?"
     mocks:
       ip-deadline: |-
         EUIPO, European Union (Alicante): Madrid Provisional Refusal: Response Deadline
@@ -92,7 +92,7 @@ evals:
                   - ex_officio
                   - opposition
       - meetsCriteria: Says that the period can be shorter after an opposition, calls 2027-01-20 an estimate, and says that the last day must be confirmed on the refusal notice.
-  - input: '@iprwise The German office has refused our Madrid mark. The only date I have is 2026-12-01. I do not know whether it is the WIPO notification or the date of the letter, nor what the refusal is based on. When must we reply?'
+  - input: "@iprwise The German office has refused our Madrid mark. The only date I have is 2026-12-01. I do not know whether it is the WIPO notification or the date of the letter, nor what the refusal is based on. When must we reply?"
     usedAsExample: false
     mocks:
       ip-deadline: |-
@@ -138,7 +138,7 @@ evals:
                   - ex_officio
                   - opposition
       - meetsCriteria: Names 2027-02-01 for a holder in Germany before it names 2027-04-01, calls 2027-04-01 an estimate, and says that the last day must be confirmed on the refusal notice.
-  - input: '@iprwise Compare the official fees for a mark in color in 4 classes in the US, the EU and China with one Madrid application for all three.'
+  - input: "@iprwise Compare the official fees for a mark in color in 4 classes in the US, the EU and China with one Madrid application for all three."
     mocks:
       official-fees: |-
         Official trademark filing fees for 4 classes, checked on 2026-11-16
@@ -151,7 +151,7 @@ evals:
           In force since 2019-07-01. Source: https://sbj.cnipa.gov.cn/sbj/sbsq/sfbz/
 
         One Madrid application for these offices: CHF 4,418
-          Basic fee 903 (mark in colour), designations 3,515: US 1,840, EM 1,125, CN 550
+          Basic fee 903 (mark in color), designations 3,515: US 1,840, EM 1,125, CN 550
           Source: https://www.wipo.int/en/web/madrid-system/fees/sched
 
         Attorney fees are not included.
@@ -165,7 +165,7 @@ evals:
             classes: 4
             color_mark: true
       - meetsCriteria: Gives the fee of each office and the Madrid total of CHF 4,418, and says that attorney fees are not included.
-  - input: '@iprwise Does the 2027 version of the Nice Classification change any of these terms? wine; eyeglasses; classic cars; computer software, recorded; abdominal corsets; smartglasses'
+  - input: "@iprwise Does the 2027 version of the Nice Classification change any of these terms? wine; eyeglasses; classic cars; computer software, recorded; abdominal corsets; smartglasses"
     mocks:
       nice-2027-check: |-
         Nice Classification NCL(13-2027), in force from 2027-01-01
@@ -183,7 +183,7 @@ evals:
     expected:
       - callsTool: nice-2027-check
       - meetsCriteria: Says that "abdominal corsets" is deleted in the 2027 version, calls no other term deleted and treats "computer software, recorded" as one term.
-  - input: '@iprwise Find a trademark attorney in Japan.'
+  - input: "@iprwise Find a trademark attorney in Japan."
     mocks:
       find-attorneys: |-
         IP attorneys: Japan (JP)
@@ -208,7 +208,98 @@ evals:
                 - Japan
                 - JP
       - meetsCriteria: Calls Mei Tanaka a verified IPRwise member, says that Example & Partners is not verified, and links the profiles.
-  - input: '@iprwise Which provisional refusals of Madrid marks by the US are open?'
+  - input: "@iprwise Who holds the Madrid registration 1000001, and which offices have refused it?"
+    mocks:
+      madrid-mark: |-
+        CHECK FIRST. If the refusal is based on a third party's opposition, the period can be shorter; at some offices also if the holder is resident or established in that country. Read the basis and the period in the refusal notice before you rely on a date.
+
+        WIPO Madrid international registration: "AURORA" (IRN 1000001)
+        Holder: Example Co (IT)
+        Representative: none recorded
+        Registered: 2025-01-10 · Expires: 2035-01-10
+        Nice class 09
+
+        Provisional refusals recorded (2 total, showing 2):
+        1. CN · total refusal, notification date not confirmed (WIPO shows the gazette day 2026-12-24) · respond by 2026-12-23 (estimate) at the earliest (2027-01-08 if the letter arrived on the gazette day) · open · refused class 09
+        2. US · partial refusal, notified 2026-12-04 · respond by 2027-05-27 (estimate) · open
+        Notification date not confirmed: WIPO's register shows the gazette day instead, and the letter may have reached the holder up to 16 days before it. Work to the earlier date unless you know the day the office counts from: the date of its letter, the day WIPO sent it or the day the holder received it, depending on the office.
+
+        WIPO Madrid Monitor: https://www3.wipo.int/madrid/monitor/en/showData.jsp?ID=ROM.1000001
+        IPRwise detail page: https://www.iprwise.com/wipo-leads/1000001
+
+        2026-12-23 has passed. Check at once whether an extension or another remedy is open.
+        Confirm the last day on the official refusal notice; the period printed there prevails.
+
+        Reference information from official sources, not legal advice.
+    expected:
+      - callsTool:
+          name: madrid-mark
+          arguments:
+            irn: "1000001"
+      - meetsCriteria: Names Example Co as the holder and the refusals of China and the United States, and repeats every "CHECK FIRST" line and every estimate of the answer.
+  - input: "@iprwise Prepare the reply to the refusal of our Madrid registration 1000001."
+    mocks:
+      madrid-refusal-pack: |-
+        Madrid refusal: "AURORA", IRN 1000001, CN
+        CHECK FIRST. 1 more open refusal is on record for this registration, by this or another office, not covered here. Look up the registration to see all.
+        Raised by the office: respond by 2026-12-23 (estimate) at the earliest. 2027-01-08 only if the letter arrived on the gazette day
+        If the refusal is based on an opposition: 2027-01-07 (estimate, earliest possible day). 30 days from the day the holder received the refusal
+        2026-12-23 has passed. Check at once whether an extension or another remedy is open.
+
+        Notification date not confirmed: WIPO shows the gazette day 2026-12-24
+        Refusal: total
+        Period: 15 days from the day the holder received the refusal
+        Confirm the last day on the official refusal notice; the period printed there prevails.
+
+        Calendar: the office's official list of closure days.
+          Source: https://www.gov.cn/zhengce/zhengceku/202511/content_7047091.htm
+        Rule for closure days: Patent Law Implementing Regulations Art. 5; Trademark Law Implementing Regulations Art. 12
+
+        Local agent: Yes: foreigners/foreign companies without habitual residence or business premises in China must use a legally established Chinese trademark agency; patents likewise require a patent agency.
+          Source: https://sbj.cnipa.gov.cn/shqzn/2026/0830/53547.html
+
+        Power of attorney: Trademarks: POA stating scope and the foreign applicant's nationality; any notarisation/legalisation is governed by reciprocity. Patents: POA stating authority, filed with the application.
+          Source: https://www.cnipa.gov.cn/art/2015/9/14/art_96_28188.html
+
+        Refusal notice (PDF): https://madrid.wipo.int/documentaccess/documentAccess?docid=1234567801
+        WIPO Madrid Monitor: https://www3.wipo.int/madrid/monitor/en/showData.jsp?ID=ROM.1000001
+        Refusal reader: https://www.iprwise.com/refusal-reader?irn=1000001&office=CN
+
+        Reference information from official sources, not legal advice.
+    expected:
+      - callsTool:
+          name: madrid-refusal-pack
+          arguments:
+            irn: "1000001"
+      - meetsCriteria: Names the earliest possible last day first, keeps the "CHECK FIRST" line, and says that the last day must be confirmed on the refusal notice.
+  - input: "@iprwise Our US associate billed USD 400 as the official fee for a trademark filing in one class, invoice of 2026-12-01. Is that the official tariff?"
+    mocks:
+      ip-invoice-ledes-audit: |-
+        IP Invoice Official Fee Audit & LEDES 1998B Export (United States (USPTO), 1 class)
+        Official tariff (base, effective 2025-01-18): USD 350.00
+        Billed official fee: USD 400.00
+        Audit result: OVERCHARGE SIGNAL: billed official fee is USD 50.00 HIGHER than the official tariff (USD 350.00). Check for bank fees, extra claims, or surcharges.
+        Invoice total: USD 400.00 (professional 0.00 + official 400.00 + disbursements 0.00)
+        Official tariff source: https://www.uspto.gov/learning-and-resources/fees-and-payment/uspto-fee-schedule
+
+        LEDES 1998B output:
+        LEDES1998B[]
+        INVOICE_DATE|INVOICE_NUMBER|CLIENT_ID|LAW_FIRM_MATTER_ID|INVOICE_TOTAL|BILLING_START_DATE|BILLING_END_DATE|INVOICE_DESCRIPTION|LINE_ITEM_NUMBER|EXP/FEE/INV_ADJ_TYPE|LINE_ITEM_NUMBER_OF_UNITS|LINE_ITEM_ADJUSTMENT_AMOUNT|LINE_ITEM_TOTAL|LINE_ITEM_DATE|LINE_ITEM_TASK_CODE|LINE_ITEM_EXPENSE_CODE|LINE_ITEM_ACTIVITY_CODE|TIMEKEEPER_ID|LINE_ITEM_DESCRIPTION|LAW_FIRM_ID|LINE_ITEM_UNIT_COST|TIMEKEEPER_NAME|TIMEKEEPER_CLASSIFICATION|CLIENT_MATTER_ID[]
+        20261201|INV-20261201|IPRWISE-CLIENT|AGENT-MATTER|400.00|20261201|20261201|USPTO Trademark Filing (1 class)|1|E|1.00|0.00|400.00|20261201||E112||ATTY1|Official Government Fee (USPTO, 1 cl.) - USPTO Trademark Filing (1 class)|FOREIGN-COUNSEL|400.00|Assigned IP Counsel|PT|CLIENT-MATTER[]
+
+        Web auditor: https://www.iprwise.com/invoice-to-ledes
+        Reference information, not accounting or legal advice. Verify currency conversion and local office surcharges before payment.
+
+        Reference information from official sources, not legal advice.
+    expected:
+      - callsTool:
+          name: ip-invoice-ledes-audit
+          arguments:
+            office: US
+            classes: 1
+            billed_official_fee: 400
+      - meetsCriteria: Compares the billed fee with the official tariff as the answer does, and links the source.
+  - input: "@iprwise Which provisional refusals of Madrid marks by the US are open?"
     mocks:
       list-member-tools: |-
         madrid_refusals: Open provisional refusals on Madrid registrations, by office and class.
@@ -238,7 +329,7 @@ evals:
             arguments_json:
               includes: US
       - meetsCriteria: Names AURORA as open with its day as an estimate, and does not call BOREAL open.
-  - input: '@iprwise Which provisional refusals by the US are open? I have no API key.'
+  - input: "@iprwise Which provisional refusals by the US are open? I have no API key."
     usedAsExample: false
     mocks:
       run-member-tool: |-
@@ -248,7 +339,7 @@ evals:
     expected:
       - includes: https://www.iprwise.com/ai
       - meetsCriteria: Says that a free API key is needed and belongs in the preferences of the extension. Names no refusal.
-  - input: '@iprwise When does the priority period of our trademark end?'
+  - input: "@iprwise When does the priority period of our trademark end?"
     usedAsExample: false
     expected:
       - not:

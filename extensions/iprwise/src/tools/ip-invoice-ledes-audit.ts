@@ -1,8 +1,8 @@
-import { askForModel } from '../lib/ask';
+import { askForModel } from "../lib/ask";
 
 type Input = {
   /** Office of the filing. EM is the European Union. */
-  office: 'US' | 'EM' | 'GB' | 'TR' | 'DE' | 'JP' | 'CN' | 'KR' | 'CA' | 'AU' | 'BR' | 'CH' | 'IN';
+  office: "US" | "EM" | "GB" | "TR" | "DE" | "JP" | "CN" | "KR" | "CA" | "AU" | "BR" | "CH" | "IN";
   /** Number of Nice classes filed, from 1 to 45. */
   classes: number;
   /** Official fee on the invoice, without the attorney fee. */
@@ -32,5 +32,5 @@ type Input = {
  * LEDES 1998B billing lines.
  */
 export default function tool(input: Input) {
-  return askForModel('ip_invoice_ledes_audit', input);
+  return askForModel("ip_invoice_ledes_audit", input);
 }

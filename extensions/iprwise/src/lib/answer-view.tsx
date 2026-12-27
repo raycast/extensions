@@ -7,15 +7,15 @@ import {
   List,
   openExtensionPreferences,
   useNavigation,
-} from '@raycast/api';
-import type { ReactNode } from 'react';
-import { type Answer, type Attorney, type Attorneys, SITE } from './client';
-import { NOTE, toMarkdown } from './core';
+} from "@raycast/api";
+import type { ReactNode } from "react";
+import { type Answer, type Attorney, type Attorneys, SITE } from "./client";
+import { NOTE, toMarkdown } from "./core";
 
 /** Raycast reads \( \[ and $$ as the start of a formula, so signs are written as character references. */
 const markdown = (text: string) =>
   toMarkdown(text).replace(/<https?:[^>]*>|\\(.)|[$&]/g, (hit, sign: string = hit) =>
-    hit.startsWith('<') ? hit : `&#${sign.charCodeAt(0)};`,
+    hit.startsWith("<") ? hit : `&#${sign.charCodeAt(0)};`,
   );
 
 /** Copy, open in browser and new search, after the actions of the chosen row. */
@@ -33,7 +33,7 @@ function Actions({ text, children }: { text: string; children?: ReactNode }) {
       {links.length > 1 && (
         <ActionPanel.Submenu title="Open Link…" icon={Icon.Link} shortcut={Keyboard.Shortcut.Common.Open}>
           {links.map((url) => (
-            <Action.OpenInBrowser key={url} title={url.replace(/^https?:\/\//, '')} url={url} />
+            <Action.OpenInBrowser key={url} title={url.replace(/^https?:\/\//, "")} url={url} />
           ))}
         </ActionPanel.Submenu>
       )}
@@ -49,7 +49,7 @@ function AttorneyList({ answer, text }: { answer: Attorneys; text: string }) {
           key={profileUrl ?? i}
           icon={Icon.Person}
           title={name}
-          subtitle={[firm, city].filter(Boolean).join(', ')}
+          subtitle={[firm, city].filter(Boolean).join(", ")}
           accessories={titles ? [{ text: titles }] : []}
           keywords={[firm, city, titles].flatMap((x) => x?.match(/[\p{L}\d]+/gu) ?? [])}
           actions={
@@ -69,22 +69,22 @@ function AttorneyList({ answer, text }: { answer: Attorneys; text: string }) {
     >
       <List.EmptyView
         icon={Icon.MagnifyingGlass}
-        title={items.length ? 'Nobody matches this filter' : 'No record for this search yet'}
+        title={items.length ? "Nobody matches this filter" : "No record for this search yet"}
         actions={<Actions text={text} />}
       />
       {section(
-        'Verified IPRwise members',
+        "Verified IPRwise members",
         items.filter((x) => x.verified === true),
       )}
       {section(
-        'Directory records from public sources, not verified',
+        "Directory records from public sources, not verified",
         items.filter((x) => x.verified !== true),
       )}
       {items.length > 0 && directoryUrl && (
         <List.Section title="Whole directory">
           <List.Item
             icon={Icon.Globe}
-            title={directoryUrl.replace(/^https:\/\//, '')}
+            title={directoryUrl.replace(/^https:\/\//, "")}
             subtitle={NOTE}
             actions={
               <Actions text={text}>
@@ -100,7 +100,7 @@ function AttorneyList({ answer, text }: { answer: Attorneys; text: string }) {
 
 /** `text` is the answer as answerText writes it. The order of its days and warnings must stay as it is. */
 export function AnswerView({ title, answer, text }: { title: string; answer: Answer; text: string }) {
-  if (answer.type === 'attorneys') return <AttorneyList answer={answer} text={text} />;
+  if (answer.type === "attorneys") return <AttorneyList answer={answer} text={text} />;
   return <Detail navigationTitle={title} markdown={markdown(text)} actions={<Actions text={text} />} />;
 }
 

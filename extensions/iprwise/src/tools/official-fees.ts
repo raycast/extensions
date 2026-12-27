@@ -1,4 +1,4 @@
-import { askForModel } from '../lib/ask';
+import { askForModel } from "../lib/ask";
 
 type Input = {
   /** Two-letter office codes out of US, EM (European Union), GB, DE, TR, JP, CN, KR, IN, AU, CA, BR and CH. */
@@ -18,5 +18,5 @@ type Input = {
  * with the source and the date of each tariff. Attorney fees are not included.
  */
 export default function tool(input: Input) {
-  return askForModel('official_fees', input);
+  return askForModel("official_fees", input);
 }

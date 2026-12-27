@@ -1,4 +1,4 @@
-import type { Field } from './core';
+import type { Field } from "./core";
 
 export interface Tool {
   name: string;
@@ -21,7 +21,7 @@ export interface Attorney {
 }
 
 export interface Attorneys {
-  type: 'attorneys';
+  type: "attorneys";
   country: string;
   iso: string;
   items: Attorney[];
@@ -29,7 +29,7 @@ export interface Attorneys {
 }
 
 /** What runTool gives. Only the attorneys are read field by field, answerText turns every answer into text. */
-export type Answer = Attorneys | { type: 'country' | 'deadline' | 'refusal' | 'fees' | 'nice2027' | 'madrid' | 'tool' };
+export type Answer = Attorneys | { type: "country" | "deadline" | "refusal" | "fees" | "nice2027" | "madrid" | "tool" };
 
 export const SITE: string;
 export const TOOLS: Tool[];

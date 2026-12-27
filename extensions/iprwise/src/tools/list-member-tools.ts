@@ -1,13 +1,13 @@
-import { TOOLS } from '../lib/client';
-import { type Field, fieldHint } from '../lib/core';
+import { TOOLS } from "../lib/client";
+import { type Field, fieldHint } from "../lib/core";
 
 /** What a field takes, in the terms of the JSON object for run-member-tool. */
 function takes(field: Field): string {
-  if (field.enum) return `one of ${field.enum.join(', ')}`;
-  if (field.type === 'array') return `list of ${field.items ? takes(field.items) : 'text'}`;
-  if (field.type === 'object') return `{${Object.keys(field.properties ?? {}).join(', ')}}`;
-  if (field.type === 'boolean') return 'true or false';
-  return fieldHint('', field) || 'text';
+  if (field.enum) return `one of ${field.enum.join(", ")}`;
+  if (field.type === "array") return `list of ${field.items ? takes(field.items) : "text"}`;
+  if (field.type === "object") return `{${Object.keys(field.properties ?? {}).join(", ")}}`;
+  if (field.type === "boolean") return "true or false";
+  return fieldHint("", field) || "text";
 }
 
 /**
@@ -22,9 +22,9 @@ export default function tool() {
         `${name}: ${summary}`,
         ...Object.entries(properties).map(
           ([id, field]) =>
-            `  ${id} (${required.includes(id) ? 'required, ' : ''}${takes(field)}): ${field.description ?? ''}`,
+            `  ${id} (${required.includes(id) ? "required, " : ""}${takes(field)}): ${field.description ?? ""}`,
         ),
-      ].join('\n'),
+      ].join("\n"),
     )
-    .join('\n\n');
+    .join("\n\n");
 }

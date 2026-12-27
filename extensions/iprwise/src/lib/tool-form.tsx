@@ -1,10 +1,11 @@
-import { Action, ActionPanel, Form, Icon, Toast, showToast, useNavigation } from '@raycast/api';
-import { useEffect, useRef, useState } from 'react';
-import { AnswerView, KeyView } from './answer-view';
-import { ask, messageOf } from './ask';
-import { KeyNeeded, TOOLS, type Tool } from './client';
-import { answerText } from './core';
-import { type Question, collect, questionsFor, settle } from './questions';
+import { Action, ActionPanel, Form, Icon, useNavigation } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+import { useEffect, useRef, useState } from "react";
+import { AnswerView, KeyView } from "./answer-view";
+import { ask, messageOf } from "./ask";
+import { KeyNeeded, TOOLS, type Tool } from "./client";
+import { answerText } from "./core";
+import { type Question, collect, questionsFor, settle } from "./questions";
 
 interface ItemProps {
   question: Question;
@@ -73,7 +74,7 @@ export function ToolForm({ name, all = false }: { name: string; all?: boolean })
     } catch (err) {
       if (!isCurrent()) return;
       if (err instanceof KeyNeeded) push(<KeyView message={messageOf(err)} />);
-      else await showToast({ style: Toast.Style.Failure, title: 'No Answer', message: messageOf(err) });
+      else await showFailureToast(err, { title: "No Answer", message: messageOf(err) });
     } finally {
       if (isCurrent()) setIsLoading(false);
     }

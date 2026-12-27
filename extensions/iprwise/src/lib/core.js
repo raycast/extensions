@@ -399,7 +399,7 @@ function feesText(d) {
     out.push(
       '',
       `One Madrid application for these offices: ${m.currency} ${money(m.total)}`,
-      `  Basic fee ${money(m.basic)} (${d.colorMark ? 'mark in colour' : 'mark not in colour'})${
+      `  Basic fee ${money(m.basic)} (${d.colorMark ? 'mark in color' : 'mark not in color'})${
         m.supplementary ? `, supplementary fee ${money(m.supplementary)}` : ''
       }, designations ${money(m.designationTotal)}: ${m.rows.map((row) => `${row.code} ${money(row.fee)}`).join(', ')}`,
       `  Source: ${m.source}`,

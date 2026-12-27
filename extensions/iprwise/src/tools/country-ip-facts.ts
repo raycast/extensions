@@ -1,4 +1,4 @@
-import { askForModel } from '../lib/ask';
+import { askForModel } from "../lib/ask";
 
 type Input = {
   /** Country name in English or two-letter ISO code, for example "Viet Nam" or "VN". */
@@ -10,5 +10,5 @@ type Input = {
  * non-use periods, local agent and power of attorney, filing language, treaties.
  */
 export default function tool(input: Input) {
-  return askForModel('country_ip_facts', input);
+  return askForModel("country_ip_facts", input);
 }

@@ -1,4 +1,4 @@
-import { askForModel } from '../lib/ask';
+import { askForModel } from "../lib/ask";
 
 type Input = {
   /** International registration number, for example "1823456". Either irn or office is needed. */
@@ -24,5 +24,5 @@ type Input = {
  * local attorneys and links to the notice. The order of the days in the answer matters: the earliest comes first.
  */
 export default function tool(input: Input) {
-  return askForModel('madrid_refusal_pack', input);
+  return askForModel("madrid_refusal_pack", input);
 }

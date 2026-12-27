@@ -1,8 +1,8 @@
-import type { Answer } from './client';
+import type { Answer } from "./client";
 
 /** One field of a tool as the server describes it (JSON Schema). */
 export interface Field {
-  type: 'string' | 'integer' | 'number' | 'boolean' | 'array' | 'object';
+  type: "string" | "integer" | "number" | "boolean" | "array" | "object";
   description?: string;
   enum?: string[];
   items?: Field;

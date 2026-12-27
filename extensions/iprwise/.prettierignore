@@ -1,2 +1,4 @@
 # Written by a script
+src/lib/client.js
+src/lib/core.js
 src/lib/tools.json

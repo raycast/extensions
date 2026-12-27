@@ -245,7 +245,15 @@ const OPEN = {
   nice_2027_check: { ask: askNice },
   official_fees: {
     takes: inputs('offices', 'classes', 'madrid', 'color_mark'),
-    ask: (get, a) => get('fees', { offices: [].concat(a.offices).join(','), classes: a.classes, color: a.color_mark }),
+    // The lookup always gives the Madrid total. It is left out for those who said that they do not want it.
+    ask: async (get, a) => {
+      const answer = await get('fees', {
+        offices: [].concat(a.offices).join(','),
+        classes: a.classes,
+        color: a.color_mark,
+      });
+      return a.madrid === false ? { ...answer, madridQuote: null } : answer;
+    },
   },
 };
 

@@ -1,4 +1,4 @@
-import { askForModel } from '../lib/ask';
+import { askForModel } from "../lib/ask";
 
 type Input = {
   /** Goods and services, up to 200, one term per entry and in the exact wording. A comma stays inside a term. */
@@ -10,5 +10,5 @@ type Input = {
  * 1 January 2027): new, deleted, reworded, unchanged or not in the list, with class and 2027 wording.
  */
 export default function tool(input: Input) {
-  return askForModel('nice_2027_check', input);
+  return askForModel("nice_2027_check", input);
 }

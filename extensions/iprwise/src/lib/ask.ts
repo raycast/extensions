@@ -1,6 +1,6 @@
-import { getPreferenceValues } from '@raycast/api';
-import { KeyNeeded, runTool } from './client';
-import { answerText } from './core';
+import { getPreferenceValues } from "@raycast/api";
+import { KeyNeeded, runTool } from "./client";
+import { answerText } from "./core";
 
 /** Every request of the extension goes through here. The key is sent only when the tool needs one. */
 export function ask(tool: string, input: object) {
