@@ -1,6 +1,6 @@
 # Custom AI Chat
 
-Chat with OpenAI-compatible models right from Raycast, with or without an API key — use a cloud provider, local server, or proxy, keep every conversation's context separate, test connections, track usage, and monitor model health with dashboard widgets.
+Chat with OpenAI-compatible models right from Raycast, with or without an API key — use a cloud provider, local server, or proxy, keep every conversation's context separate, translate selected text in a panel or in place, test connections, track usage, and monitor model health with dashboard widgets.
 
 Bring your own model, pay your own provider, and stay in control of your data.
 
@@ -19,6 +19,8 @@ Bring your own model, pay your own provider, and stay in control of your data.
 - **Test model connectivity** — run a quick connection test per model or across a whole group; results are cached (validity window is configurable) and shown next to each model
 - **Track usage** — requests and tokens are counted per model, used for sorting groups and shown in the widgets
 - **Dashboard widgets** — two Root Search widgets: Model Availability (availability ring + usage) and Usage by Provider (per-provider group status), both configurable and clickable
+- **Translate selected text** — **AI Translate** shows the original above the streaming translation in a detail view; **AI Translate in Place** replaces the selected text directly in the original app
+- **Configure all commands in one place** — **Manage Commands** lets you set Ask AI's layout and launch behavior, plus the model, languages, and prompt for selected text commands
 
 ## Installation
 
@@ -39,13 +41,15 @@ That's it. To add more models, open **Manage Models** and use **Add Model** (⌘
 
 **Keep multiple threads going.** Each conversation is independent. Use ↑/↓ to browse them; the one you used most recently stays at the top. Start a fresh one with ⌘N.
 
-**Browse all chats or focus on one.** The extension has two views: a list of all conversations and a detail view of a single chat. Press ⌘⇧V (Toggle View) to switch between them anytime. Set **Default Layout** in the extension preferences to All Chats, Single Chat, or Last used.
+**Browse all chats or focus on one.** The extension has two views: a list of all conversations and a detail view of a single chat. Press ⌘⇧V (Toggle View) to switch between them anytime. Set **Default Layout** for Ask AI in Manage Commands to All Chats, Single Chat, or Last used.
 
 **Connect to a local server or proxy.** Point the Base URL at any OpenAI-compatible local server or proxy. Leave the API Key empty if it needs no credentials, or fill it in if it does — either way, nothing leaves your machine unless you choose a remote endpoint.
 
 **Regenerate a reply.** Open the Action Panel and choose **Regenerate Response** to retry the last question with the current model.
 
 **Check which models work.** Press ⌘⇧T (or choose **Test All Connections**) to test every model and refresh the cached results. A green mark means reachable, red means failed; results expire after the configured validity window and are re-tested automatically when stale.
+
+**Translate text you've selected.** Select text in any app and run **AI Translate** to see the original above the streaming translation in a detail view, with actions to copy, retry, or cancel. Pass a target language as an argument to override the configured languages for that run. To replace the selection directly instead, run **AI Translate in Place** — it re-checks the original app and selected text before replacing, so a changed selection is never overwritten. Both commands share their language, prompt, and model settings, which you can edit in **Manage Commands**.
 
 ## Widgets
 
@@ -99,8 +103,11 @@ A test sends a tiny non-streaming request to each model and caches the result lo
 **What do the widgets show?**
 Model Availability shows the fraction of models currently available plus usage; Usage by Provider lists each provider group with its own health bar. Stale test results dim the display. Use each widget's **On click** preference to test connections or jump straight into Ask AI / Manage Models.
 
+**How do I choose the translation language?**
+Open **Manage Commands** and edit **AI Translate** (or **AI Translate in Place** — both share the same settings). Set a **Primary language** and an optional **Secondary language** for two-way translation, or leave the secondary empty to always translate into the primary. You can also pass a target language as an argument when launching either command to override the configured languages for that run.
+
 **Can I change the default layout or launch behavior?**
-Yes — extension preferences include **Default Layout** (All Chats / Single Chat / Last used), **Launch Behavior** (last/new conversation when opened directly), and **Question Launch Behavior** (new/last conversation when a question is passed in), plus the config file path and test validity window.
+Yes — open **Manage Commands** and edit **Ask AI** to set **Default Layout** (All Chats / Single Chat / Last used), **Launch Behavior** (last/new conversation when opened directly), and **Question Launch Behavior** (new/last conversation when a question is passed in). Extension preferences also hold the config file path and connection test validity window.
 
 ## Privacy
 

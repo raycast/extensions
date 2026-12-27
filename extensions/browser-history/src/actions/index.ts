@@ -49,6 +49,12 @@ export async function openNewTab(browser: SupportedBrowsers, url: string): Promi
     case SupportedBrowsers.ChatGPTAtlas:
       appName = "ChatGPT Atlas";
       break;
+    case SupportedBrowsers.Zen:
+      appName = "app.zen-browser.zen";
+      break;
+    case SupportedBrowsers.Roar:
+      appName = "Roar";
+      break;
     default:
       throw new Error(`Unsupported browser: ${browser}`);
   }
