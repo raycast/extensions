@@ -5,7 +5,7 @@ import { withJumpseatAuthorization } from "./command-authorization";
 
 const mocks = vi.hoisted(() => ({
   start: vi.fn(),
-  environment: { launchType: "userInitiated", commandMode: "view" },
+  environment: { launchType: "userInitiated", entryPointMode: "view" },
 }));
 vi.mock("./oauth", () => ({
   startJumpseatCommand: mocks.start,
@@ -35,7 +35,7 @@ let renderer: ReactTestRenderer;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.resetAllMocks();
-  mocks.environment.commandMode = "view";
+  mocks.environment.entryPointMode = "view";
   mocks.environment.launchType = "userInitiated";
 });
 afterEach(async () => {
@@ -46,7 +46,7 @@ afterEach(async () => {
 it.each(["menu-bar", "view"])(
   "waits for explicit retry after a rejected %s sign-in",
   async (mode) => {
-    mocks.environment.commandMode = mode;
+    mocks.environment.entryPointMode = mode;
     mocks.start
       .mockRejectedValueOnce(new Error("cancelled"))
       .mockResolvedValue(undefined);
@@ -74,7 +74,7 @@ it.each(["menu-bar", "view"])(
 );
 
 it("keeps a signed-out background menu quiet", async () => {
-  mocks.environment.commandMode = "menu-bar";
+  mocks.environment.entryPointMode = "menu-bar";
   mocks.environment.launchType = "background";
   mocks.start.mockRejectedValue(new Error("signed out"));
   await act(async () => {

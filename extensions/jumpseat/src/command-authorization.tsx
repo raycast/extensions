@@ -47,7 +47,7 @@ export function withJumpseatAuthorization(Command: ComponentType) {
     }
 
     if (state === "ready") return <Command />;
-    if (environment.commandMode === "menu-bar") {
+    if (environment.entryPointMode === "menu-bar") {
       if (state === "loading")
         return <MenuBarExtra isLoading tooltip="Next Jumpseat flight" />;
       if (environment.launchType === LaunchType.Background) return null;
