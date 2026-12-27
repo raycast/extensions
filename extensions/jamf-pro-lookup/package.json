@@ -10,8 +10,8 @@
     "macOS"
   ],
   "categories": [
-    "Developer Tools",
-    "System"
+    "System",
+    "Developer Tools"
   ],
   "keywords": [
     "jamf",
@@ -120,7 +120,7 @@
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/node": "^26.6.5",
+    "@types/node": "^22.20.8",
     "@types/react": "^19.3.0",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
@@ -128,11 +128,9 @@
   },
   "scripts": {
     "build": "ray build",
-    "dev": "npm run guard && ray develop",
-    "lint": "npm run guard && ray lint",
+    "dev": "ray develop",
+    "lint": "ray lint",
     "fix-lint": "ray lint --fix",
-    "publish": "npm run guard && npx @raycast/api@latest publish",
-    "guard": "node scripts/check-no-write-verbs.mjs",
-    "prebuild": "npm run guard"
+    "publish": "npx @raycast/api@latest publish"
   }
 }

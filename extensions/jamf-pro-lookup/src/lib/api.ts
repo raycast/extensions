@@ -140,6 +140,9 @@ function rsqlSafe(q: string): string {
   return q.replace(/["\\]/g, "").trim();
 }
 
+/** Most buildings or departments a search adds to its filter, per type. */
+const MAX_LOCATION_IDS = 25;
+
 export interface LocationMatch {
   /** Building ids whose name matched the query (resolved via /api/v1/buildings). */
   buildingIds?: string[];
@@ -168,12 +171,13 @@ export function buildSearchFilter(query: string, loc: LocationMatch = {}): strin
       `userAndLocation.room=="${wild}"`,
     );
   }
-  // Ids are compared unquoted, so only numeric ones are allowed.
-  for (const id of new Set(loc.buildingIds ?? [])) {
+  // Ids are compared unquoted, so only numeric ones are allowed. A short query
+  // can match hundreds of locations, so cap them to keep the URL a sane length.
+  for (const id of [...new Set(loc.buildingIds ?? [])].slice(0, MAX_LOCATION_IDS)) {
     const n = numericId(id);
     if (n) clauses.push(`userAndLocation.buildingId==${n}`);
   }
-  for (const id of new Set(loc.departmentIds ?? [])) {
+  for (const id of [...new Set(loc.departmentIds ?? [])].slice(0, MAX_LOCATION_IDS)) {
     const n = numericId(id);
     if (n) clauses.push(`userAndLocation.departmentId==${n}`);
   }
@@ -182,9 +186,24 @@ export function buildSearchFilter(query: string, loc: LocationMatch = {}): strin
 }
 
 export interface SearchOptions extends LocationMatch {
-  pageSize?: number;
-  signal?: AbortSignal;
+  /** Only return computers in this site (matched by name). */
+  siteName?: string;
 }
+
+/** Search results plus whether more matches exist than were returned. */
+export interface SearchResult<T> {
+  items: T[];
+  /** More matches exist than were returned. */
+  capped: boolean;
+  /** A site search stopped at SITE_SCAN_LIMIT before checking every computer. */
+  scanIncomplete?: boolean;
+}
+
+/** Rows a search returns. */
+export const RESULT_LIMIT = 50;
+/** With a site selected, how many computers to scan for matches at most. */
+export const SITE_SCAN_LIMIT = 1000;
+const SITE_SCAN_PAGE = 200;
 
 /**
  * Search computers via server-side RSQL filter. Returns up to pageSize rows.
@@ -193,20 +212,46 @@ export interface SearchOptions extends LocationMatch {
 export async function searchComputers(
   query: string,
   opts: SearchOptions = {},
-): Promise<ComputerInventory[]> {
+): Promise<SearchResult<ComputerInventory>> {
   const filter = buildSearchFilter(query, {
     buildingIds: opts.buildingIds,
     departmentIds: opts.departmentIds,
   });
-  if (!filter) return [];
-  const page = await jamfGet<ComputerInventoryPage>("/api/v1/computers-inventory", {
-    section: LIST_SECTIONS,
-    "page-size": opts.pageSize ?? 50,
-    page: 0,
-    sort: "general.name:asc",
-    filter,
-  });
-  return scrubSecrets(page.results ?? []).map(projectComputerRow);
+  if (!filter) return { items: [], capped: false };
+  const fetchPage = (page: number, size: number) =>
+    jamfGet<ComputerInventoryPage>("/api/v1/computers-inventory", {
+      section: LIST_SECTIONS,
+      "page-size": size,
+      page,
+      // id breaks ties so paging never repeats or skips same-named computers.
+      sort: "general.name:asc,id:asc",
+      filter,
+    });
+
+  if (!opts.siteName) {
+    const page = await fetchPage(0, RESULT_LIMIT);
+    const items = scrubSecrets(page.results ?? []).map(projectComputerRow);
+    return { items, capped: (page.totalCount ?? items.length) > items.length };
+  }
+
+  // computers-inventory can't filter by site, so scan pages and filter here,
+  // up to SITE_SCAN_LIMIT computers.
+  const matches: ComputerInventory[] = [];
+  let scanned = 0;
+  let total = Infinity;
+  for (let page = 0; scanned < Math.min(total, SITE_SCAN_LIMIT); page++) {
+    const res = await fetchPage(page, SITE_SCAN_PAGE);
+    const rows = scrubSecrets(res.results ?? []).map(projectComputerRow);
+    total = res.totalCount ?? scanned + rows.length;
+    scanned += rows.length;
+    matches.push(...rows.filter((c) => c.general?.site?.name === opts.siteName));
+    if (rows.length < SITE_SCAN_PAGE || matches.length > RESULT_LIMIT) break;
+  }
+  return {
+    items: matches.slice(0, RESULT_LIMIT),
+    capped: matches.length > RESULT_LIMIT,
+    scanIncomplete: scanned < total,
+  };
 }
 
 /** Most recently checked-in computers (no query) — the empty-search fallback. */
@@ -351,6 +396,7 @@ const DETAIL_SECTIONS = [
   "USER_AND_LOCATION",
   "GROUP_MEMBERSHIPS",
   "CONFIGURATION_PROFILES",
+  "PURCHASING",
   "EXTENSION_ATTRIBUTES",
 ];
 
@@ -367,11 +413,7 @@ function projectComputerDetail(c: ComputerInventory): ComputerInventory {
   // so gather them from every section into one de-duplicated list.
   const seen = new Set<string>();
   const allEas = [c, g, h, os, loc, (c as { purchasing?: object }).purchasing]
-    .flatMap(
-      (part) =>
-        (part as { extensionAttributes?: InventoryExtensionAttribute[] })?.extensionAttributes ??
-        [],
-    )
+    .flatMap((part) => (part as { extensionAttributes?: InventoryExtensionAttribute[] })?.extensionAttributes ?? [])
     .filter((ea) => {
       const key = ea.definitionId ?? ea.name ?? "";
       if (!key || seen.has(key)) return false;
@@ -456,9 +498,7 @@ export async function getCommandQueue(id: string): Promise<{
   failed: CommandEntry[];
   completed: CommandEntry[];
 }> {
-  const res = await jamfGet<ComputerHistoryResponse>(
-    `/JSSResource/computerhistory/id/${pathId(id)}/subset/Commands`,
-  );
+  const res = await jamfGet<ComputerHistoryResponse>(`/JSSResource/computerhistory/id/${pathId(id)}/subset/Commands`);
   const cmds = res.computer_history?.commands ?? {};
   // Keep what the queue shows; drops the issuing admin's username and the like.
   const slim = (list?: CommandEntry[]) =>
@@ -503,19 +543,17 @@ export async function getComputerGroups(): Promise<ComputerGroupSummary[]> {
  * detail for the full drill-in.
  */
 export async function getComputerGroupMembers(id: string): Promise<ClassicGroupMember[]> {
-  const res = await jamfGet<ClassicComputerGroupResponse>(
-    `/JSSResource/computergroups/id/${pathId(id)}`,
-  );
+  const res = await jamfGet<ClassicComputerGroupResponse>(`/JSSResource/computergroups/id/${pathId(id)}`);
   const members = scrubSecrets(res.computer_group?.computers ?? []).map((m) => ({
     id: m.id,
     name: m.name,
     serial_number: m.serial_number,
   }));
   // The classic payload has no username; enrich from inventory (batched by id).
-  // If that lookup fails, still show the members, just without users.
-  const users = await getComputerUsersByIds(members.map((m) => String(m.id ?? ""))).catch(
-    () => new Map<string, { username?: string; realName?: string }>(),
-  );
+  // If that lookup fails, still show the members, flagged so the UI says the
+  // user is unknown rather than unassigned.
+  const users = await getComputerUsersByIds(members.map((m) => String(m.id ?? ""))).catch(() => undefined);
+  if (!users) return members.map((m) => ({ ...m, userLookupFailed: true }));
   return members.map((m) => {
     const u = users.get(String(m.id ?? ""));
     return { ...m, username: u?.username, realName: u?.realName };
@@ -527,9 +565,7 @@ export async function getComputerGroupMembers(id: string): Promise<ClassicGroupM
  * (USER_AND_LOCATION only). Batched with an RSQL OR-filter to keep URLs sane;
  * up to four batches run at once. Read-only. Missing ids simply don't appear in the map.
  */
-async function getComputerUsersByIds(
-  ids: string[],
-): Promise<Map<string, { username?: string; realName?: string }>> {
+async function getComputerUsersByIds(ids: string[]): Promise<Map<string, { username?: string; realName?: string }>> {
   const unique = [...new Set(ids.map(numericId).filter((s): s is string => !!s))];
   const CHUNK = 100;
   const chunks: string[][] = [];
@@ -739,9 +775,7 @@ export async function getMobileDeviceGroups(): Promise<ComputerGroupSummary[]> {
 
 /** Member devices of a mobile group via the classic endpoint (smart AND static). */
 export async function getMobileDeviceGroupMembers(id: string): Promise<ClassicMobileGroupMember[]> {
-  const res = await jamfGet<ClassicMobileDeviceGroupResponse>(
-    `/JSSResource/mobiledevicegroups/id/${pathId(id)}`,
-  );
+  const res = await jamfGet<ClassicMobileDeviceGroupResponse>(`/JSSResource/mobiledevicegroups/id/${pathId(id)}`);
   const raw = res.mobile_device_group?.mobile_devices ?? [];
   // Normalize {mobile_device:{…}} vs {…}.
   return scrubSecrets(raw.map((m) => m.mobile_device ?? m)).map((m) => ({
@@ -795,29 +829,25 @@ export function buildMobileSearchFilter(query: string): string | undefined {
 }
 
 /** Search iPhones/iPads/Apple TVs. Returns up to pageSize rows, scrubbed. */
-export async function searchMobileDevices(
-  query: string,
-  opts: { pageSize?: number } = {},
-): Promise<MobileDeviceInventory[]> {
+export async function searchMobileDevices(query: string): Promise<SearchResult<MobileDeviceInventory>> {
   const filter = buildMobileSearchFilter(query);
-  if (!filter) return [];
+  if (!filter) return { items: [], capped: false };
   const page = await jamfGet<MobileDeviceInventoryPage>("/api/v2/mobile-devices/detail", {
     section: MOBILE_LIST_SECTIONS,
-    "page-size": opts.pageSize ?? 50,
+    "page-size": RESULT_LIMIT,
     page: 0,
     sort: "displayName:asc",
     filter,
   });
-  return scrubSecrets(page.results ?? []).map(projectMobileRow);
+  const items = scrubSecrets(page.results ?? []).map(projectMobileRow);
+  return { items, capped: (page.totalCount ?? items.length) > items.length };
 }
 
 /**
  * Full sectioned detail for one mobile device. There is no per-id sectioned
  * endpoint, so we filter the collection by mobileDeviceId and take the first.
  */
-export async function getMobileDeviceDetail(
-  id: string,
-): Promise<MobileDeviceInventory | undefined> {
+export async function getMobileDeviceDetail(id: string): Promise<MobileDeviceInventory | undefined> {
   const page = await jamfGet<MobileDeviceInventoryPage>("/api/v2/mobile-devices/detail", {
     section: MOBILE_DETAIL_SECTIONS,
     "page-size": 1,

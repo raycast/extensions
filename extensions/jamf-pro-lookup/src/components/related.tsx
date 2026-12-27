@@ -36,11 +36,7 @@ export function ProfilesList({
       actions={
         <ActionPanel>
           {p.displayName ? (
-            <Action.CopyToClipboard
-              title="Copy Profile Name"
-              content={p.displayName}
-              icon={Icon.Document}
-            />
+            <Action.CopyToClipboard title="Copy Profile Name" content={p.displayName} icon={Icon.Document} />
           ) : null}
           {p.profileIdentifier ? (
             <Action.CopyToClipboard
@@ -78,13 +74,7 @@ export function ProfilesList({
  * Filterable list of a computer's group memberships, split into Smart and
  * Static sections. Each group links out to its record in the console.
  */
-export function GroupsList({
-  computerName,
-  groups,
-}: {
-  computerName: string;
-  groups: InventoryGroupMembership[];
-}) {
+export function GroupsList({ computerName, groups }: { computerName: string; groups: InventoryGroupMembership[] }) {
   const smart = groups.filter((g) => g.smartGroup);
   const staticGroups = groups.filter((g) => !g.smartGroup);
 
@@ -124,15 +114,10 @@ export function GroupsList({
               title="Open Group in Jamf Pro"
               url={computerGroupConsoleUrl(g.groupId, !!g.smartGroup)}
               icon={Icon.Globe}
-              shortcut={{ modifiers: ["cmd"], key: "return" }}
             />
           ) : null}
           {g.groupName ? (
-            <Action.CopyToClipboard
-              title="Copy Group Name"
-              content={g.groupName}
-              icon={Icon.TwoPeople}
-            />
+            <Action.CopyToClipboard title="Copy Group Name" content={g.groupName} icon={Icon.TwoPeople} />
           ) : null}
         </ActionPanel>
       }
@@ -140,10 +125,7 @@ export function GroupsList({
   );
 
   return (
-    <List
-      navigationTitle={`Group Memberships of ${computerName}`}
-      searchBarPlaceholder="Filter groups by name…"
-    >
+    <List navigationTitle={`Group Memberships of ${computerName}`} searchBarPlaceholder="Filter groups by name…">
       <List.EmptyView icon={Icon.TwoPeople} title="No group memberships" />
       {smart.length ? (
         <List.Section title="Smart Groups" subtitle={`${smart.length}`}>

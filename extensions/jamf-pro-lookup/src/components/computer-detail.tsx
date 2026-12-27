@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Color, Detail, Icon } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
+import { ErrorActions } from "./error-view";
 import { getBaseUrl } from "../lib/jamf";
 import { getComputerDetail, getCommandQueue } from "../lib/api";
 import { getBuildings, getDepartments, idNameMap } from "../lib/locations";
@@ -93,8 +94,7 @@ function boolColor(v: boolean | undefined, warnWhenFalse = false): Color {
 
 function fileVaultStatus(c: ComputerInventory): string | undefined {
   return (
-    c.operatingSystem?.fileVault2Status ??
-    c.diskEncryption?.bootPartitionEncryptionDetails?.partitionFileVault2State
+    c.operatingSystem?.fileVault2Status ?? c.diskEncryption?.bootPartitionEncryptionDetails?.partitionFileVault2State
   );
 }
 
@@ -103,10 +103,8 @@ export function ComputerDetail({ initial }: { initial: ComputerRef }) {
     data: computer,
     isLoading: detailLoading,
     error,
-  } = useCachedPromise(
-    (_tenant: string, arg: string) => getComputerDetail(arg),
-    [getBaseUrl(), initial.id],
-  );
+    revalidate,
+  } = useCachedPromise((_tenant: string, arg: string) => getComputerDetail(arg), [getBaseUrl(), initial.id]);
 
   const { data: queue, isLoading: queueLoading } = useCachedPromise(
     (_tenant: string, arg: string) => getCommandQueue(arg),
@@ -119,21 +117,11 @@ export function ComputerDetail({ initial }: { initial: ComputerRef }) {
 
   // Resolve numeric building/department ids → names. Degrade to ids on failure.
   const swallow = { initialData: [] as never[], onError: () => undefined };
-  const { data: buildings } = useCachedPromise(
-    (_tenant: string) => getBuildings(),
-    [getBaseUrl()],
-    swallow,
-  );
-  const { data: departments } = useCachedPromise(
-    (_tenant: string) => getDepartments(),
-    [getBaseUrl()],
-    swallow,
-  );
+  const { data: buildings } = useCachedPromise((_tenant: string) => getBuildings(), [getBaseUrl()], swallow);
+  const { data: departments } = useCachedPromise((_tenant: string) => getDepartments(), [getBaseUrl()], swallow);
   const buildingId = computer?.userAndLocation?.buildingId;
   const departmentId = computer?.userAndLocation?.departmentId;
-  const buildingName = buildingId
-    ? (idNameMap(buildings).get(String(buildingId)) ?? `#${buildingId}`)
-    : undefined;
+  const buildingName = buildingId ? (idNameMap(buildings).get(String(buildingId)) ?? `#${buildingId}`) : undefined;
   const departmentName = departmentId
     ? (idNameMap(departments).get(String(departmentId)) ?? `#${departmentId}`)
     : undefined;
@@ -177,9 +165,7 @@ export function ComputerDetail({ initial }: { initial: ComputerRef }) {
               title="Assigned User"
               icon={Icon.Person}
               text={
-                realName
-                  ? `${realName}${loc?.username ? ` (${loc.username})` : ""}`
-                  : (loc?.username ?? "Unassigned")
+                realName ? `${realName}${loc?.username ? ` (${loc.username})` : ""}` : (loc?.username ?? "Unassigned")
               }
             />
             <Detail.Metadata.Label title="Serial Number" text={orDash(h?.serialNumber)} />
@@ -204,16 +190,8 @@ export function ComputerDetail({ initial }: { initial: ComputerRef }) {
                 color={boolColor(g?.mdmCapable?.capable)}
               />
             </Detail.Metadata.TagList>
-            <Detail.Metadata.Label
-              title="Group Memberships"
-              icon={Icon.TwoPeople}
-              text={`${groupCount}`}
-            />
-            <Detail.Metadata.Label
-              title="Configuration Profiles"
-              icon={Icon.Document}
-              text={`${profileCount}`}
-            />
+            <Detail.Metadata.Label title="Group Memberships" icon={Icon.TwoPeople} text={`${groupCount}`} />
+            <Detail.Metadata.Label title="Configuration Profiles" icon={Icon.Document} text={`${profileCount}`} />
             <Detail.Metadata.Separator />
 
             <Detail.Metadata.Label
@@ -231,19 +209,11 @@ export function ComputerDetail({ initial }: { initial: ComputerRef }) {
             {buildingName || departmentName || loc?.room || g?.site?.name ? (
               <>
                 <Detail.Metadata.Separator />
-                {g?.site?.name ? (
-                  <Detail.Metadata.Label title="Site" icon={Icon.Globe} text={g.site.name} />
-                ) : null}
+                {g?.site?.name ? <Detail.Metadata.Label title="Site" icon={Icon.Globe} text={g.site.name} /> : null}
                 {buildingName ? (
-                  <Detail.Metadata.Label
-                    title="Building"
-                    icon={Icon.Building}
-                    text={buildingName}
-                  />
+                  <Detail.Metadata.Label title="Building" icon={Icon.Building} text={buildingName} />
                 ) : null}
-                {departmentName ? (
-                  <Detail.Metadata.Label title="Department" text={departmentName} />
-                ) : null}
+                {departmentName ? <Detail.Metadata.Label title="Department" text={departmentName} /> : null}
                 {loc?.room ? <Detail.Metadata.Label title="Room" text={loc.room} /> : null}
               </>
             ) : null}
@@ -261,9 +231,7 @@ export function ComputerDetail({ initial }: { initial: ComputerRef }) {
               </Detail.Metadata.TagList>
             ) : null}
             <Detail.Metadata.TagList title="Gatekeeper">
-              <Detail.Metadata.TagList.Item
-                {...statusTag(sec?.gatekeeperStatus, GATEKEEPER_LABELS)}
-              />
+              <Detail.Metadata.TagList.Item {...statusTag(sec?.gatekeeperStatus, GATEKEEPER_LABELS)} />
             </Detail.Metadata.TagList>
             <Detail.Metadata.TagList title="SIP">
               <Detail.Metadata.TagList.Item {...statusTag(sec?.sipStatus)} />
@@ -271,16 +239,10 @@ export function ComputerDetail({ initial }: { initial: ComputerRef }) {
             <Detail.Metadata.TagList title="Activation Lock">
               <Detail.Metadata.TagList.Item
                 text={
-                  sec?.activationLockEnabled === undefined
-                    ? "—"
-                    : sec.activationLockEnabled
-                      ? "Enabled"
-                      : "Disabled"
+                  sec?.activationLockEnabled === undefined ? "—" : sec.activationLockEnabled ? "Enabled" : "Disabled"
                 }
                 color={
-                  sec?.activationLockEnabled === undefined
-                    ? Color.SecondaryText
-                    : boolColor(!sec.activationLockEnabled)
+                  sec?.activationLockEnabled === undefined ? Color.SecondaryText : boolColor(!sec.activationLockEnabled)
                 }
               />
             </Detail.Metadata.TagList>
@@ -297,6 +259,7 @@ export function ComputerDetail({ initial }: { initial: ComputerRef }) {
       }
       actions={
         <ActionPanel>
+          {error ? <ErrorActions onRetry={revalidate} /> : null}
           <CommonActions computer={ref} />
           <ActionPanel.Section title="Browse">
             {groupCount > 0 ? (
@@ -304,9 +267,7 @@ export function ComputerDetail({ initial }: { initial: ComputerRef }) {
                 title={`Group Memberships (${groupCount})`}
                 icon={Icon.TwoPeople}
                 shortcut={{ modifiers: ["cmd", "shift"], key: "g" }}
-                target={
-                  <GroupsList computerName={name} groups={computer?.groupMemberships ?? []} />
-                }
+                target={<GroupsList computerName={name} groups={computer?.groupMemberships ?? []} />}
               />
             ) : null}
             {profileCount > 0 ? (
@@ -314,12 +275,7 @@ export function ComputerDetail({ initial }: { initial: ComputerRef }) {
                 title={`Configuration Profiles (${profileCount})`}
                 icon={Icon.Document}
                 shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
-                target={
-                  <ProfilesList
-                    computerName={name}
-                    profiles={computer?.configurationProfiles ?? []}
-                  />
-                }
+                target={<ProfilesList computerName={name} profiles={computer?.configurationProfiles ?? []} />}
               />
             ) : null}
           </ActionPanel.Section>
@@ -383,14 +339,10 @@ function buildMarkdown(
   }
 
   // Extension Attributes — org-defined, high-signal, tabular.
-  const eas = (c.extensionAttributes ?? c.general?.extensionAttributes ?? []).filter(
-    (ea) => ea.name,
-  );
+  const eas = (c.extensionAttributes ?? c.general?.extensionAttributes ?? []).filter((ea) => ea.name);
   if (eas.length) {
     parts.push("## Extension Attributes");
-    parts.push(
-      extensionAttributesMarkdown(eas.map((ea) => ({ name: ea.name, values: ea.values ?? [] }))),
-    );
+    parts.push(extensionAttributesMarkdown(eas.map((ea) => ({ name: ea.name, values: ea.values ?? [] }))));
   }
 
   return parts.filter(Boolean).join("\n\n");

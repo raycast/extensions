@@ -1,5 +1,6 @@
-import { Color, Detail, Icon } from "@raycast/api";
+import { ActionPanel, Color, Detail, Icon } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
+import { ErrorActions } from "./components/error-view";
 import {
   getJamfProVersion,
   getJamfProInformation,
@@ -22,13 +23,14 @@ export default function JamfServerInfo() {
     data: version,
     isLoading: vLoading,
     error: vError,
+    revalidate,
   } = useCachedPromise((_tenant: string) => getJamfProVersion(), [getBaseUrl()]);
-  const { data: info } = useCachedPromise(
+  const { data: info, isLoading: infoLoading } = useCachedPromise(
     (_tenant: string) => getJamfProInformation(),
     [getBaseUrl()],
     swallow,
   );
-  const { data: org } = useCachedPromise(
+  const { data: org, isLoading: orgLoading } = useCachedPromise(
     (_tenant: string) => getActivationOrganization(),
     [getBaseUrl()],
     swallow,
@@ -38,7 +40,7 @@ export default function JamfServerInfo() {
     [getBaseUrl()],
     swallow,
   );
-  const { data: managed } = useCachedPromise(
+  const { data: managed, isLoading: managedLoading } = useCachedPromise(
     (_tenant: string) => getManagedComputerCount(),
     [getBaseUrl()],
     swallow,
@@ -48,22 +50,22 @@ export default function JamfServerInfo() {
     [getBaseUrl()],
     swallow,
   );
-  const { data: groups } = useCachedPromise(
+  const { data: groups, isLoading: groupsLoading } = useCachedPromise(
     (_tenant: string) => getGroupCounts(),
     [getBaseUrl()],
     swallow,
   );
-  const { data: policies } = useCachedPromise(
+  const { data: policies, isLoading: policiesLoading } = useCachedPromise(
     (_tenant: string) => getPolicyCount(),
     [getBaseUrl()],
     swallow,
   );
-  const { data: profiles } = useCachedPromise(
+  const { data: profiles, isLoading: profilesLoading } = useCachedPromise(
     (_tenant: string) => getConfigurationProfileCount(),
     [getBaseUrl()],
     swallow,
   );
-  const { data: users } = useCachedPromise(
+  const { data: users, isLoading: usersLoading } = useCachedPromise(
     (_tenant: string) => getUserCount(),
     [getBaseUrl()],
     swallow,
@@ -74,12 +76,9 @@ export default function JamfServerInfo() {
 
   // Unmanaged is only meaningful once both totals are in.
   const unmanaged =
-    typeof computers === "number" && typeof managed === "number"
-      ? Math.max(computers - managed, 0)
-      : undefined;
+    typeof computers === "number" && typeof managed === "number" ? Math.max(computers - managed, 0) : undefined;
 
-  const computerGroups =
-    groups !== undefined ? groups.computerSmart + groups.computerStatic : undefined;
+  const computerGroups = groups !== undefined ? groups.computerSmart + groups.computerStatic : undefined;
   const mobileGroups = groups !== undefined ? groups.mobileSmart + groups.mobileStatic : undefined;
 
   const markdown = vError
@@ -90,9 +89,7 @@ export default function JamfServerInfo() {
         codeSpan(server),
         ``,
         `## Inventory`,
-        (managed !== undefined
-          ? `- **${num(managed)}** managed computers`
-          : `- **${num(computers)}** computers`) +
+        (managed !== undefined ? `- **${num(managed)}** managed computers` : `- **${num(computers)}** computers`) +
           (unmanaged ? ` · ${num(unmanaged)} unmanaged` : ``),
         `- **${num(mobiles)}** mobile devices`,
         ``,
@@ -116,14 +113,30 @@ export default function JamfServerInfo() {
     count === undefined
       ? "—"
       : `${count.toLocaleString()}` +
-        (smart !== undefined
-          ? ` (${smart.toLocaleString()} smart · ${(count - smart).toLocaleString()} static)`
-          : ``);
+        (smart !== undefined ? ` (${smart.toLocaleString()} smart · ${(count - smart).toLocaleString()} static)` : ``);
 
   return (
     <Detail
-      isLoading={vLoading || cLoading || mLoading}
+      isLoading={
+        vLoading ||
+        cLoading ||
+        mLoading ||
+        infoLoading ||
+        orgLoading ||
+        managedLoading ||
+        groupsLoading ||
+        policiesLoading ||
+        profilesLoading ||
+        usersLoading
+      }
       markdown={markdown}
+      actions={
+        vError ? (
+          <ActionPanel>
+            <ErrorActions onRetry={revalidate} />
+          </ActionPanel>
+        ) : undefined
+      }
       metadata={
         vError ? undefined : (
           <Detail.Metadata>
@@ -146,11 +159,7 @@ export default function JamfServerInfo() {
             <Detail.Metadata.Label title="Mobile Devices" icon={Icon.Mobile} text={num(mobiles)} />
             <Detail.Metadata.Separator />
             <Detail.Metadata.Label title="Policies" icon={Icon.Gear} text={num(policies)} />
-            <Detail.Metadata.Label
-              title="Configuration Profiles"
-              icon={Icon.Document}
-              text={num(profiles)}
-            />
+            <Detail.Metadata.Label title="Configuration Profiles" icon={Icon.Document} text={num(profiles)} />
             <Detail.Metadata.Label
               title="Computer Groups"
               icon={Icon.TwoPeople}

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise } from "@raycast/utils";
+import { ListErrorView } from "./components/error-view";
 import { getBaseUrl } from "./lib/jamf";
-import { searchComputers, getRecentComputers } from "./lib/api";
-import { getBuildings, getDepartments, getSites, matchIds } from "./lib/locations";
-import { getRecents, pushRecent, withRecent, type RecentDevice } from "./lib/recents";
+import { searchComputers, getRecentComputers, SITE_SCAN_LIMIT } from "./lib/api";
+import { EMPTY_LOCATIONS, getLocations, matchIds } from "./lib/locations";
+import { useRecents, type RecentDevice } from "./lib/recents";
 import { CommonActions, type ComputerRef } from "./components/actions";
 import { ComputerDetail } from "./components/computer-detail";
 import { formatDate, relativeFromNow, orDash, stripNamePrefix } from "./lib/format";
@@ -48,65 +49,60 @@ function fromRecent(r: RecentDevice): ComputerInventory {
 export default function SearchComputers() {
   const [query, setQuery] = useState("");
   const [site, setSite] = useState<string>(ALL_SITES);
-  const [recents, setRecents] = useState<RecentDevice[] | null>(null);
+  const { recents, remember: rememberRecent } = useRecents(NS);
   const trimmed = query.trim();
   const idle = trimmed.length < MIN_QUERY;
 
-  useEffect(() => {
-    getRecents(NS).then(setRecents);
-  }, []);
-
-  const remember = useCallback((c: ComputerInventory) => {
-    const item = toRecent(c);
-    setRecents((prev) => withRecent(prev ?? [], item));
-    void pushRecent(NS, item);
-  }, []);
+  const remember = useCallback((c: ComputerInventory) => rememberRecent(toRecent(c)), [rememberRecent]);
 
   // Location reference data (for building/department search + site dropdown).
-  const swallow = { initialData: [] as never[], onError: () => undefined };
-  const { data: buildings } = useCachedPromise(
-    (_tenant: string) => getBuildings(),
+  // Searching still works without it, so failures get one toast, not an error.
+  const { data: locations, isLoading: locationsLoading } = useCachedPromise(
+    (_tenant: string) => getLocations(),
     [getBaseUrl()],
-    swallow,
+    {
+      initialData: EMPTY_LOCATIONS,
+    },
   );
-  const { data: departments } = useCachedPromise(
-    (_tenant: string) => getDepartments(),
-    [getBaseUrl()],
-    swallow,
-  );
-  const { data: sites } = useCachedPromise(
-    (_tenant: string) => getSites(),
-    [getBaseUrl()],
-    swallow,
-  );
+  const buildings = locations.buildings;
+  const departments = locations.departments;
+  const sites = locations.sites;
+  const locationError = locations.error;
+  // Only toast after a fresh load, not for an error replayed from the cache.
+  useEffect(() => {
+    if (locationError && !locationsLoading) {
+      void showFailureToast(new Error(locationError), { title: "Some location data couldn't load" });
+    }
+  }, [locationError, locationsLoading]);
   const buildingIds = useMemo(() => matchIds(buildings, trimmed), [buildings, trimmed]);
   const departmentIds = useMemo(() => matchIds(departments, trimmed), [departments, trimmed]);
 
-  const { data, isLoading, error } = useCachedPromise(
-    async (
-      _tenant: string,
-      q: string,
-      bIds: string[],
-      dIds: string[],
-    ): Promise<ComputerInventory[]> =>
-      q.length >= MIN_QUERY ? searchComputers(q, { buildingIds: bIds, departmentIds: dIds }) : [],
-    [getBaseUrl(), trimmed, buildingIds, departmentIds],
+  const { data, isLoading, error, revalidate } = useCachedPromise(
+    async (_tenant: string, q: string, bIds: string[], dIds: string[], siteName: string) =>
+      q.length >= MIN_QUERY
+        ? searchComputers(q, { buildingIds: bIds, departmentIds: dIds, siteName: siteName || undefined })
+        : { items: [], capped: false, scanIncomplete: false },
+    [getBaseUrl(), trimmed, buildingIds, departmentIds, site],
     { keepPreviousData: true },
   );
 
   const hasRecents = (recents?.length ?? 0) > 0;
   const wantCheckedIn = idle && recents !== null && !hasRecents;
-  const { data: checkedIn, isLoading: ciLoading } = useCachedPromise(
-    (_tenant: string) => getRecentComputers(),
-    [getBaseUrl()],
-    {
-      execute: wantCheckedIn,
-      initialData: [] as ComputerInventory[],
-      onError: () => undefined,
-    },
-  );
+  const {
+    data: checkedIn,
+    isLoading: ciLoading,
+    error: ciError,
+    revalidate: retryCheckedIn,
+  } = useCachedPromise((_tenant: string) => getRecentComputers(), [getBaseUrl()], {
+    execute: wantCheckedIn,
+    initialData: [] as ComputerInventory[],
+    onError: () => undefined,
+  });
 
-  const results = (data ?? []).filter((c) => site === ALL_SITES || c.general?.site?.name === site);
+  const results = data?.items ?? [];
+  const capped = data?.capped ?? false;
+  const scanIncomplete = data?.scanIncomplete ?? false;
+  const scanned = SITE_SCAN_LIMIT.toLocaleString();
   const siteSuffix = site === ALL_SITES ? "" : ` in ${site}`;
   const busy = idle ? recents === null || (wantCheckedIn && ciLoading) : isLoading;
 
@@ -133,20 +129,29 @@ export default function SearchComputers() {
       }
     >
       {error ? (
-        <List.EmptyView
-          icon={{ source: Icon.Warning, tintColor: Color.Red }}
-          title="Search failed"
-          description={error.message}
-        />
+        <ListErrorView title="Search failed" error={error} onRetry={revalidate} />
       ) : !idle ? (
         results.length === 0 && !isLoading ? (
           <List.EmptyView
             icon={Icon.MagnifyingGlass}
             title="No computers found"
-            description={`Nothing matched “${trimmed}”${siteSuffix}.`}
+            description={
+              scanIncomplete
+                ? `Nothing matched “${trimmed}”${siteSuffix} in the first ${scanned} computers checked. Try a more specific search.`
+                : `Nothing matched “${trimmed}”${siteSuffix}.`
+            }
           />
         ) : (
-          <List.Section title={`Computers${siteSuffix}`} subtitle={`${results.length}`}>
+          <List.Section
+            title={`Computers${siteSuffix}`}
+            subtitle={
+              capped
+                ? `First ${results.length} — refine your search for more`
+                : scanIncomplete
+                  ? `${results.length} found in the first ${scanned} checked`
+                  : `${results.length}`
+            }
+          >
             {results.map(row)}
           </List.Section>
         )
@@ -154,6 +159,8 @@ export default function SearchComputers() {
         <List.Section title="Recently Viewed" subtitle={`${recents?.length ?? 0}`}>
           {(recents ?? []).map((r) => row(fromRecent(r)))}
         </List.Section>
+      ) : ciError ? (
+        <ListErrorView title="Couldn't load recently checked-in Macs" error={ciError} onRetry={retryCheckedIn} />
       ) : (checkedIn?.length ?? 0) > 0 ? (
         <List.Section title="Recently Checked In" subtitle={`${checkedIn?.length ?? 0}`}>
           {(checkedIn ?? []).map(row)}

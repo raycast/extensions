@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
+import { ListErrorView } from "./components/error-view";
 import { getBaseUrl } from "./lib/jamf";
 import { searchMobileDevices, getRecentMobileDevices, mobileDeviceId } from "./lib/api";
-import { getRecents, pushRecent, withRecent, type RecentDevice } from "./lib/recents";
+import { useRecents, type RecentDevice } from "./lib/recents";
 import { MobileCommonActions, type MobileRef } from "./components/actions";
 import { MobileDeviceDetail } from "./components/mobile-detail";
 import { formatDate, relativeFromNow, orDash, stripNamePrefix } from "./lib/format";
@@ -56,45 +57,37 @@ function fromRecent(r: RecentDevice): MobileDeviceInventory {
 
 export default function SearchMobileDevices() {
   const [query, setQuery] = useState("");
-  const [recents, setRecents] = useState<RecentDevice[] | null>(null);
+  const { recents, remember: rememberRecent } = useRecents(NS);
   const trimmed = query.trim();
   const idle = trimmed.length < MIN_QUERY;
 
-  useEffect(() => {
-    getRecents(NS).then(setRecents);
-  }, []);
+  const remember = useCallback((d: MobileDeviceInventory) => rememberRecent(toRecent(d)), [rememberRecent]);
 
-  const remember = useCallback((d: MobileDeviceInventory) => {
-    const item = toRecent(d);
-    setRecents((prev) => withRecent(prev ?? [], item));
-    void pushRecent(NS, item);
-  }, []);
-
-  const { data, isLoading, error } = useCachedPromise(
-    async (_tenant: string, q: string): Promise<MobileDeviceInventory[]> =>
-      q.length >= MIN_QUERY ? searchMobileDevices(q) : [],
+  const { data, isLoading, error, revalidate } = useCachedPromise(
+    async (_tenant: string, q: string) =>
+      q.length >= MIN_QUERY ? searchMobileDevices(q) : { items: [], capped: false },
     [getBaseUrl(), trimmed],
     { keepPreviousData: true },
   );
 
   const hasRecents = (recents?.length ?? 0) > 0;
   const wantCheckedIn = idle && recents !== null && !hasRecents;
-  const { data: checkedIn, isLoading: ciLoading } = useCachedPromise(
-    (_tenant: string) => getRecentMobileDevices(),
-    [getBaseUrl()],
-    {
-      execute: wantCheckedIn,
-      initialData: [] as MobileDeviceInventory[],
-      onError: () => undefined,
-    },
-  );
+  const {
+    data: checkedIn,
+    isLoading: ciLoading,
+    error: ciError,
+    revalidate: retryCheckedIn,
+  } = useCachedPromise((_tenant: string) => getRecentMobileDevices(), [getBaseUrl()], {
+    execute: wantCheckedIn,
+    initialData: [] as MobileDeviceInventory[],
+    onError: () => undefined,
+  });
 
-  const results = data ?? [];
+  const results = data?.items ?? [];
+  const capped = data?.capped ?? false;
   const busy = idle ? recents === null || (wantCheckedIn && ciLoading) : isLoading;
 
-  const row = (d: MobileDeviceInventory) => (
-    <MobileRow key={mobileDeviceId(d)} device={d} onOpen={remember} />
-  );
+  const row = (d: MobileDeviceInventory) => <MobileRow key={mobileDeviceId(d)} device={d} onOpen={remember} />;
 
   return (
     <List
@@ -105,11 +98,7 @@ export default function SearchMobileDevices() {
       searchBarPlaceholder="Name, serial, asset tag, UDID, or user…"
     >
       {error ? (
-        <List.EmptyView
-          icon={{ source: Icon.Warning, tintColor: Color.Red }}
-          title="Search failed"
-          description={error.message}
-        />
+        <ListErrorView title="Search failed" error={error} onRetry={revalidate} />
       ) : !idle ? (
         results.length === 0 && !isLoading ? (
           <List.EmptyView
@@ -118,7 +107,10 @@ export default function SearchMobileDevices() {
             description={`Nothing matched “${trimmed}”.`}
           />
         ) : (
-          <List.Section title="Mobile Devices" subtitle={`${results.length}`}>
+          <List.Section
+            title="Mobile Devices"
+            subtitle={capped ? `First ${results.length} — refine your search for more` : `${results.length}`}
+          >
             {results.map(row)}
           </List.Section>
         )
@@ -126,6 +118,8 @@ export default function SearchMobileDevices() {
         <List.Section title="Recently Viewed" subtitle={`${recents?.length ?? 0}`}>
           {(recents ?? []).map((r) => row(fromRecent(r)))}
         </List.Section>
+      ) : ciError ? (
+        <ListErrorView title="Couldn't load recently inventoried devices" error={ciError} onRetry={retryCheckedIn} />
       ) : (checkedIn?.length ?? 0) > 0 ? (
         <List.Section title="Recently Inventoried" subtitle={`${checkedIn?.length ?? 0}`}>
           {(checkedIn ?? []).map(row)}

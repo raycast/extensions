@@ -1,11 +1,12 @@
-import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
+import { ListErrorView } from "./components/error-view";
 import { getBaseUrl } from "./lib/jamf";
 import { getConfigurationProfiles, configurationProfileConsoleUrl } from "./lib/api";
 import { ConfigProfileDetail } from "./components/config-profile-detail";
 
 export default function SearchConfigurationProfiles() {
-  const { data, isLoading, error } = useCachedPromise(
+  const { data, isLoading, error, revalidate } = useCachedPromise(
     (_tenant: string) => getConfigurationProfiles(),
     [getBaseUrl()],
   );
@@ -14,11 +15,7 @@ export default function SearchConfigurationProfiles() {
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Filter configuration profiles by name…">
       {error ? (
-        <List.EmptyView
-          icon={{ source: Icon.Warning, tintColor: Color.Red }}
-          title="Failed to load profiles"
-          description={error.message}
-        />
+        <ListErrorView title="Failed to load profiles" error={error} onRetry={revalidate} />
       ) : !isLoading && profiles.length === 0 ? (
         <List.EmptyView
           icon={Icon.Document}
@@ -46,13 +43,8 @@ export default function SearchConfigurationProfiles() {
                       title="Open in Jamf Pro"
                       url={configurationProfileConsoleUrl(id)}
                       icon={Icon.Globe}
-                      shortcut={{ modifiers: ["cmd"], key: "return" }}
                     />
-                    <Action.CopyToClipboard
-                      title="Copy Profile Name"
-                      content={name}
-                      icon={Icon.Document}
-                    />
+                    <Action.CopyToClipboard title="Copy Profile Name" content={name} icon={Icon.Document} />
                   </ActionPanel>
                 }
               />

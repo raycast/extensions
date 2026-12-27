@@ -50,10 +50,37 @@ export async function getSites(): Promise<NamedEntity[]> {
 export function matchIds(list: NamedEntity[], query: string): string[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
-  return list.filter((e) => e.name?.toLowerCase().includes(q)).map((e) => String(e.id));
+  // Exact and prefix matches first, so they survive the search's per-type cap.
+  const rank = (name: string) => (name === q ? 0 : name.startsWith(q) ? 1 : 2);
+  return list
+    .filter((e) => e.name?.toLowerCase().includes(q))
+    .sort((a, b) => rank(a.name.toLowerCase()) - rank(b.name.toLowerCase()))
+    .map((e) => String(e.id));
 }
 
 /** id → name lookup for resolving inventory's numeric building/department ids. */
 export function idNameMap(list: NamedEntity[]): Map<string, string> {
   return new Map(list.map((e) => [String(e.id), e.name]));
+}
+
+/** Buildings, departments and sites, plus the first failure message if any part failed. */
+export interface Locations {
+  buildings: NamedEntity[];
+  departments: NamedEntity[];
+  sites: NamedEntity[];
+  error?: string;
+}
+
+export const EMPTY_LOCATIONS: Locations = { buildings: [], departments: [], sites: [] };
+
+/** Load all three lookups together; a failed part comes back empty. */
+export async function getLocations(): Promise<Locations> {
+  const [b, d, s] = await Promise.allSettled([getBuildings(), getDepartments(), getSites()]);
+  const failed = [b, d, s].find((r): r is PromiseRejectedResult => r.status === "rejected");
+  return {
+    buildings: b.status === "fulfilled" ? b.value : [],
+    departments: d.status === "fulfilled" ? d.value : [],
+    sites: s.status === "fulfilled" ? s.value : [],
+    error: failed ? String(failed.reason instanceof Error ? failed.reason.message : failed.reason) : undefined,
+  };
 }

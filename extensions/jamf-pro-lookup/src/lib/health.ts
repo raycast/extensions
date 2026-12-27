@@ -18,8 +18,7 @@ export function computerHealthFlags(c: ComputerInventory): string[] {
   const g = c.general;
 
   const fileVault =
-    c.operatingSystem?.fileVault2Status ??
-    c.diskEncryption?.bootPartitionEncryptionDetails?.partitionFileVault2State;
+    c.operatingSystem?.fileVault2Status ?? c.diskEncryption?.bootPartitionEncryptionDetails?.partitionFileVault2State;
   if (fileVault && /not[_ ]?encrypted|unencrypted|decrypt|disabled/i.test(fileVault)) {
     flags.push("FileVault off");
   }

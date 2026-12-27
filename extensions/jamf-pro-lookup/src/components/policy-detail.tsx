@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Color, Detail, Icon } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
+import { ErrorActions } from "./error-view";
 import { getBaseUrl } from "../lib/jamf";
 import { getPolicyDetail, policyConsoleUrl } from "../lib/api";
 import { ScopeGroupActions } from "./group-members";
@@ -27,6 +28,7 @@ export function PolicyDetail({ id, name }: { id: string; name: string }) {
     data: policy,
     isLoading,
     error,
+    revalidate,
   } = useCachedPromise((_tenant: string, arg: string) => getPolicyDetail(arg), [getBaseUrl(), id]);
 
   const g = policy?.general;
@@ -57,10 +59,7 @@ export function PolicyDetail({ id, name }: { id: string; name: string }) {
             </Detail.Metadata.TagList>
             <Detail.Metadata.Label title="Frequency" text={orDash(g?.frequency)} />
             <Detail.Metadata.Label title="Category" text={orDash(g?.category?.name)} />
-            <Detail.Metadata.Label
-              title="Triggers"
-              text={triggers.length ? triggers.join(", ") : noTriggers}
-            />
+            <Detail.Metadata.Label title="Triggers" text={triggers.length ? triggers.join(", ") : noTriggers} />
             <Detail.Metadata.TagList title="Self Service">
               <Detail.Metadata.TagList.Item
                 text={selfService ? "Available" : "Not Available"}
@@ -76,12 +75,8 @@ export function PolicyDetail({ id, name }: { id: string; name: string }) {
       }
       actions={
         <ActionPanel>
-          <Action.OpenInBrowser
-            title="Open in Jamf Pro"
-            url={policyConsoleUrl(id)}
-            icon={Icon.Globe}
-            shortcut={{ modifiers: ["cmd"], key: "return" }}
-          />
+          {error ? <ErrorActions onRetry={revalidate} /> : null}
+          <Action.OpenInBrowser title="Open in Jamf Pro" url={policyConsoleUrl(id)} icon={Icon.Globe} />
           <Action.CopyToClipboard title="Copy Policy Name" content={name} icon={Icon.Document} />
           <ScopeGroupActions scope={policy?.scope} />
         </ActionPanel>
@@ -90,19 +85,12 @@ export function PolicyDetail({ id, name }: { id: string; name: string }) {
   );
 }
 
-function buildMarkdown(
-  name: string,
-  policy: Policy | undefined,
-  triggers: string[],
-  noTriggers: string,
-): string {
+function buildMarkdown(name: string, policy: Policy | undefined, triggers: string[], noTriggers: string): string {
   if (!policy) return `# ${escapeInline(name)}\n\nLoading…`;
   const parts: string[] = [`# ${escapeInline(name)}`];
 
   parts.push("## Triggers");
-  parts.push(
-    triggers.length ? triggers.map((t) => `- ${escapeInline(t)}`).join("\n") : `_${noTriggers}._`,
-  );
+  parts.push(triggers.length ? triggers.map((t) => `- ${escapeInline(t)}`).join("\n") : `_${noTriggers}._`);
 
   parts.push(scopeMarkdown(policy.scope));
 

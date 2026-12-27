@@ -9,4 +9,4 @@
 - Search Policies and Configuration Profiles, with cross-navigation from a scope to its group members.
 - Jamf Server Info: version, organization, managed vs. unmanaged computer split, mobile device count, catalog scale (policies, configuration profiles, smart/static groups, inventory users), and feature flags.
 - Triage-first computer detail: health headline, MDM command queue, and extension attributes.
-- Read-only: a build-time guard blocks write requests, and recovery keys, LAPS passwords, and profile payloads are never shown.
+- Read-only: only GET requests are sent (plus the OAuth token request), recovery keys and LAPS passwords are never requested, and configuration profile payloads are dropped on arrival and never shown or cached.

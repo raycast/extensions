@@ -35,10 +35,7 @@ export function scopeMarkdown(scope?: PolicyScope): string {
   if (!scope) return "";
   const parts: string[] = ["## Scope"];
   if (scope.all_computers || scope.all_jss_users) {
-    const all = [
-      scope.all_computers && "**all computers**",
-      scope.all_jss_users && "**all users**",
-    ];
+    const all = [scope.all_computers && "**all computers**", scope.all_jss_users && "**all users**"];
     parts.push(`Targeted at ${all.filter(Boolean).join(" and ")}.`);
   } else {
     const targets = [

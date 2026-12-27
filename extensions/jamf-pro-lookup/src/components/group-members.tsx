@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
+import { ListErrorView } from "./error-view";
 import { getBaseUrl } from "../lib/jamf";
 import { getComputerGroupMembers } from "../lib/api";
 import { CommonActions, type ComputerRef } from "./actions";
@@ -15,9 +16,7 @@ const MAX_SCOPE_ACTIONS = 12;
  * are no named target groups. Meant to sit inside an ActionPanel.
  */
 export function ScopeGroupActions({ scope }: { scope?: PolicyScope }) {
-  const groups = (scope?.computer_groups ?? [])
-    .filter((g) => g.id != null && g.name)
-    .slice(0, MAX_SCOPE_ACTIONS);
+  const groups = (scope?.computer_groups ?? []).filter((g) => g.id != null && g.name).slice(0, MAX_SCOPE_ACTIONS);
   if (!groups.length) return null;
   return (
     <ActionPanel.Section title="Scoped Groups">
@@ -26,9 +25,7 @@ export function ScopeGroupActions({ scope }: { scope?: PolicyScope }) {
           key={String(g.id)}
           title={`Members of ${g.name}`}
           icon={Icon.TwoPeople}
-          target={
-            <GroupMembersList group={{ id: String(g.id), name: g.name ?? "", smart: false }} />
-          }
+          target={<GroupMembersList group={{ id: String(g.id), name: g.name ?? "", smart: false }} />}
         />
       ))}
     </ActionPanel.Section>
@@ -37,7 +34,7 @@ export function ScopeGroupActions({ scope }: { scope?: PolicyScope }) {
 
 /** Member computers of a group, filterable by name or serial. */
 export function GroupMembersList({ group }: { group: ComputerGroupSummary }) {
-  const { data, isLoading, error } = useCachedPromise(
+  const { data, isLoading, error, revalidate } = useCachedPromise(
     (_tenant: string, arg: string) => getComputerGroupMembers(arg),
     [getBaseUrl(), group.id],
   );
@@ -50,11 +47,7 @@ export function GroupMembersList({ group }: { group: ComputerGroupSummary }) {
       searchBarPlaceholder="Filter members by name or serial…"
     >
       {error ? (
-        <List.EmptyView
-          icon={{ source: Icon.Warning, tintColor: Color.Red }}
-          title="Failed to load members"
-          description={error.message}
-        />
+        <ListErrorView title="Failed to load members" error={error} onRetry={revalidate} />
       ) : !isLoading && members.length === 0 ? (
         <List.EmptyView icon={Icon.Desktop} title="No member computers" />
       ) : (
@@ -82,27 +75,23 @@ function MemberRow({ member }: { member: ClassicGroupMember }) {
       icon={Icon.Desktop}
       title={orDash(stripNamePrefix(member.name))}
       subtitle={orDash(member.serial_number)}
-      keywords={[member.name ?? "", member.serial_number ?? "", member.username ?? ""].filter(
-        Boolean,
-      )}
+      keywords={[member.name ?? "", member.serial_number ?? "", member.username ?? ""].filter(Boolean)}
       accessories={[
         {
           icon: userLabel ? Icon.Person : { source: Icon.Person, tintColor: Color.SecondaryText },
           text: userLabel
             ? { value: userLabel, color: Color.PrimaryText }
-            : { value: "Unassigned", color: Color.SecondaryText },
+            : { value: member.userLookupFailed ? "Unknown" : "Unassigned", color: Color.SecondaryText },
           tooltip: member.username
             ? `Assigned user: ${member.realName ? `${member.realName} (${member.username})` : member.username}`
-            : "No assigned user",
+            : member.userLookupFailed
+              ? "Couldn't load the assigned user"
+              : "No assigned user",
         },
       ]}
       actions={
         <ActionPanel>
-          <Action.Push
-            title="View Details"
-            icon={Icon.Sidebar}
-            target={<ComputerDetail initial={ref} />}
-          />
+          <Action.Push title="View Details" icon={Icon.Sidebar} target={<ComputerDetail initial={ref} />} />
           <CommonActions computer={ref} />
         </ActionPanel>
       }

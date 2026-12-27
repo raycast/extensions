@@ -12,7 +12,7 @@ import { getPreferenceValues } from "@raycast/api";
 export function stripNamePrefix(name?: string): string {
   const raw = (name ?? "").trim();
   if (!raw) return raw;
-  const prefix = (getPreferenceValues<{ hideNamePrefix?: string }>().hideNamePrefix ?? "").trim();
+  const prefix = (getPreferenceValues<Preferences>().hideNamePrefix ?? "").trim();
   if (prefix && raw.toLowerCase().startsWith(prefix.toLowerCase())) {
     return raw.slice(prefix.length).trim() || raw;
   }
@@ -79,7 +79,7 @@ export function truncate(value?: string | null, max = 40): string {
   return s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s;
 }
 
-/** Every line-break form markdown recognises, including a lone carriage return. */
+/** Every line-break form markdown recognizes, including a lone carriage return. */
 const LINE_BREAKS = /\s*[\r\n\u2028\u2029]+\s*/g;
 
 /**
@@ -119,9 +119,7 @@ export function fenceSafe(s: string): string {
  * truncated; names and values are escaped so arbitrary org-defined EA content
  * renders literally. Newlines are collapsed to keep each attribute one line.
  */
-export function extensionAttributesMarkdown(
-  attrs: Array<{ name?: string; values: string[] }>,
-): string {
+export function extensionAttributesMarkdown(attrs: Array<{ name?: string; values: string[] }>): string {
   return attrs
     .map((ea) => {
       const value = escapeInline(
@@ -138,7 +136,5 @@ export function extensionAttributesMarkdown(
 /** True if a FileVault/OS status string reads as "on/encrypted". */
 export function isEncrypted(status?: string): boolean {
   if (!status) return false;
-  return (
-    /encrypted|enabled|valid/i.test(status) && !/not|un|decrypt|disabled|invalid|some/i.test(status)
-  );
+  return /encrypted|enabled|valid/i.test(status) && !/not|un|decrypt|disabled|invalid|some/i.test(status);
 }

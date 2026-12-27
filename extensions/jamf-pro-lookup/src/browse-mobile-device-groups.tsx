@@ -1,12 +1,13 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
+import { ListErrorView } from "./components/error-view";
 import { getBaseUrl } from "./lib/jamf";
 import { getMobileDeviceGroups, mobileDeviceGroupConsoleUrl } from "./lib/api";
 import { MobileGroupMembersList } from "./components/mobile-group-members";
 import type { ComputerGroupSummary } from "./lib/types";
 
 export default function BrowseMobileDeviceGroups() {
-  const { data, isLoading, error } = useCachedPromise(
+  const { data, isLoading, error, revalidate } = useCachedPromise(
     (_tenant: string) => getMobileDeviceGroups(),
     [getBaseUrl()],
   );
@@ -17,11 +18,7 @@ export default function BrowseMobileDeviceGroups() {
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Filter mobile device groups by name…">
       {error ? (
-        <List.EmptyView
-          icon={{ source: Icon.Warning, tintColor: Color.Red }}
-          title="Failed to load groups"
-          description={error.message}
-        />
+        <ListErrorView title="Failed to load groups" error={error} onRetry={revalidate} />
       ) : !isLoading && groups.length === 0 ? (
         <List.EmptyView
           icon={Icon.TwoPeople}
@@ -65,22 +62,13 @@ function GroupRow({ group }: { group: ComputerGroupSummary }) {
       }
       actions={
         <ActionPanel>
-          <Action.Push
-            title="View Members"
-            icon={Icon.Sidebar}
-            target={<MobileGroupMembersList group={group} />}
-          />
+          <Action.Push title="View Members" icon={Icon.Sidebar} target={<MobileGroupMembersList group={group} />} />
           <Action.OpenInBrowser
             title="Open Group in Jamf Pro"
             url={mobileDeviceGroupConsoleUrl(group.id, group.smart)}
             icon={Icon.Globe}
-            shortcut={{ modifiers: ["cmd"], key: "return" }}
           />
-          <Action.CopyToClipboard
-            title="Copy Group Name"
-            content={group.name}
-            icon={Icon.TwoPeople}
-          />
+          <Action.CopyToClipboard title="Copy Group Name" content={group.name} icon={Icon.TwoPeople} />
         </ActionPanel>
       }
     />

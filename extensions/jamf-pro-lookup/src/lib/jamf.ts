@@ -10,9 +10,8 @@
  *    status only, and key-bearing fields are stripped by scrubSecrets.
  * 3. Tokens, the client secret and Authorization headers are never logged.
  *    Requests need https (plain http only to localhost in development mode),
- *    redirects are
- *    refused, and a cached token is only reused for the tenant and client ID
- *    it was issued to.
+ *    redirects are refused, and a cached token is only reused for the tenant
+ *    and client ID it was issued to.
  * 4. No Raycast AI tools are registered.
  * 5. From USER_AND_LOCATION only the username and real name are shown. Email,
  *    phone and position are dropped before results are cached (api.ts).
@@ -20,15 +19,9 @@
 
 import { environment, getPreferenceValues, LocalStorage } from "@raycast/api";
 
-interface Prefs {
-  jamfUrl: string;
-  clientId: string;
-  clientSecret: string;
-}
-
 interface CachedToken {
   accessToken: string;
-  /** epoch ms at which we should stop trusting this token */
+  /** epoch ms at which we stop reusing this token (already includes the safety margin) */
   expiresAt: number;
   /** Tenant and client the token was issued for, so it's never sent elsewhere. */
   baseUrl?: string;
@@ -36,9 +29,7 @@ interface CachedToken {
 }
 
 const TOKEN_STORAGE_KEY = "jamf.oauth.token.v2";
-/** Pre-v2 tokens weren't tied to a tenant; removed on the next token fetch. */
-const LEGACY_TOKEN_KEY = "jamf.oauth.token.v1";
-/** Refresh this many ms before the real expiry to avoid edge-of-expiry 401s. */
+/** Refresh up to this many ms before expiry (less for short-lived tokens). */
 const EXPIRY_SKEW_MS = 60_000;
 
 /** Thrown for API/auth failures; `status` is the HTTP status when known. */
@@ -56,7 +47,7 @@ export class JamfError extends Error {
  * trailing slash. Falls back to the trimmed preference if it doesn't parse.
  */
 export function getBaseUrl(): string {
-  const raw = getPreferenceValues<Prefs>().jamfUrl.trim();
+  const raw = getPreferenceValues<Preferences>().jamfUrl.trim();
   try {
     const url = new URL(raw);
     return `${url.origin}${url.pathname}`.replace(/\/+$/, "");
@@ -76,19 +67,16 @@ const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 function getApiBaseUrl(): string {
   let url: URL;
   try {
-    url = new URL(getPreferenceValues<Prefs>().jamfUrl.trim());
+    url = new URL(getPreferenceValues<Preferences>().jamfUrl.trim());
   } catch {
     throw new JamfError("The Jamf Pro URL in preferences isn't a valid URL.");
   }
-  const devLocal =
-    environment.isDevelopment && url.protocol === "http:" && LOCAL_HOSTS.has(url.hostname);
+  const devLocal = environment.isDevelopment && url.protocol === "http:" && LOCAL_HOSTS.has(url.hostname);
   if (url.protocol !== "https:" && !devLocal) {
     throw new JamfError("The Jamf Pro URL must start with https://.");
   }
   if (url.username || url.password || url.search || url.hash) {
-    throw new JamfError(
-      "The Jamf Pro URL should be just the server address, e.g. https://your-tenant.jamfcloud.com.",
-    );
+    throw new JamfError("The Jamf Pro URL should be just the server address, e.g. https://your-tenant.jamfcloud.com.");
   }
   return getBaseUrl();
 }
@@ -110,14 +98,10 @@ async function safeFetch(url: string, init: RequestInit): Promise<Response> {
     const host = new URL(url).host;
     const cause = err instanceof Error && err.cause instanceof Error ? err.cause.message : "";
     if (/certificate|cert_|self[- ]signed|unable to verify/i.test(cause)) {
-      throw new JamfError(
-        `${host} presented a TLS certificate that couldn't be verified. Check the Jamf Pro URL.`,
-      );
+      throw new JamfError(`${host} presented a TLS certificate that couldn't be verified. Check the Jamf Pro URL.`);
     }
     if (/redirect/i.test(cause)) {
-      throw new JamfError(
-        `${host} answered with a redirect, which the extension refuses. Check the Jamf Pro URL.`,
-      );
+      throw new JamfError(`${host} answered with a redirect, which the extension refuses. Check the Jamf Pro URL.`);
     }
     throw new JamfError(`Couldn't connect to ${host}. Check the Jamf Pro URL and your network.`);
   }
@@ -129,11 +113,11 @@ let inFlightToken: Promise<string> | null = null;
 async function readCachedToken(): Promise<string | null> {
   const raw = await LocalStorage.getItem<string>(TOKEN_STORAGE_KEY);
   if (!raw) return null;
-  const clientId = getPreferenceValues<Prefs>().clientId.trim();
+  const clientId = getPreferenceValues<Preferences>().clientId.trim();
   try {
     const parsed = JSON.parse(raw) as CachedToken;
     const sameTenant = parsed.baseUrl === getBaseUrl() && parsed.clientId === clientId;
-    if (sameTenant && parsed.accessToken && parsed.expiresAt - EXPIRY_SKEW_MS > Date.now()) {
+    if (sameTenant && parsed.accessToken && parsed.expiresAt > Date.now()) {
       return parsed.accessToken;
     }
   } catch {
@@ -144,7 +128,7 @@ async function readCachedToken(): Promise<string | null> {
 
 /** Fetch a fresh OAuth token via client-credentials and cache it. */
 async function fetchToken(): Promise<string> {
-  const prefs = getPreferenceValues<Prefs>();
+  const prefs = getPreferenceValues<Preferences>();
   const clientId = prefs.clientId.trim();
   const clientSecret = prefs.clientSecret.trim();
   const base = getApiBaseUrl();
@@ -156,7 +140,7 @@ async function fetchToken(): Promise<string> {
   });
 
   const res = await safeFetch(`${base}/api/oauth/token`, {
-    // jamf-guard-allow: the token endpoint is the only non-GET request.
+    // The token endpoint is the only non-GET request.
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body,
@@ -164,10 +148,7 @@ async function fetchToken(): Promise<string> {
 
   if (!res.ok) {
     if (res.status === 400 || res.status === 401) {
-      throw new JamfError(
-        "Authentication failed. Check the Client ID and Client Secret in preferences.",
-        res.status,
-      );
+      throw new JamfError("Authentication failed. Check the Client ID and Client Secret in preferences.", res.status);
     }
     throw new JamfError(`Token request failed (HTTP ${res.status}).`, res.status);
   }
@@ -183,14 +164,16 @@ async function fetchToken(): Promise<string> {
   }
 
   const expiresInMs = (json.expires_in ?? 300) * 1000;
+  // Stop reusing the token a little before it expires; a fixed 60 s margin
+  // would mean never reusing tokens that only live 60 s or less.
+  const skewMs = Math.min(EXPIRY_SKEW_MS, expiresInMs / 4);
   const cached: CachedToken = {
     accessToken: json.access_token,
-    expiresAt: Date.now() + expiresInMs,
+    expiresAt: Date.now() + expiresInMs - skewMs,
     baseUrl: base,
     clientId,
   };
   await LocalStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify(cached));
-  await LocalStorage.removeItem(LEGACY_TOKEN_KEY);
   // Never log json or cached: both contain the bearer token.
   return json.access_token;
 }
@@ -216,7 +199,7 @@ async function invalidateToken(): Promise<void> {
 /**
  * Endpoints that return FileVault recovery keys, recovery lock or LAPS
  * passwords, or the device lock PIN. The extension never needs them, so requests to them are refused
- * even if the API role would allow it. The guard checks the same pattern.
+ * even if the API role would allow it.
  */
 export const SECRET_ENDPOINT_PATTERN =
   /filevault|recovery-?key|recovery-lock|local-admin-password|laps|device-lock-pin|\/password\b/i;

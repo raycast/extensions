@@ -1,5 +1,6 @@
 import { ActionPanel, Color, Detail, Icon } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
+import { ErrorActions } from "./error-view";
 import { getBaseUrl } from "../lib/jamf";
 import { getMobileDeviceDetail } from "../lib/api";
 import { getSites, idNameMap } from "../lib/locations";
@@ -43,10 +44,8 @@ export function MobileDeviceDetail({ initial }: { initial: MobileRef }) {
     data: device,
     isLoading,
     error,
-  } = useCachedPromise(
-    (_tenant: string, arg: string) => getMobileDeviceDetail(arg),
-    [getBaseUrl(), initial.id],
-  );
+    revalidate,
+  } = useCachedPromise((_tenant: string, arg: string) => getMobileDeviceDetail(arg), [getBaseUrl(), initial.id]);
 
   const { data: sites } = useCachedPromise((_tenant: string) => getSites(), [getBaseUrl()], {
     initialData: [] as never[],
@@ -54,6 +53,8 @@ export function MobileDeviceDetail({ initial }: { initial: MobileRef }) {
   });
 
   const g = device?.general;
+  // Some devices (e.g. Apple TV) report a security section with no values.
+  const hasSecurityData = Object.values(device?.security ?? {}).some((v) => v !== undefined && v !== null);
   const h = device?.hardware;
   const sec = device?.security;
   const net = device?.network;
@@ -73,8 +74,7 @@ export function MobileDeviceDetail({ initial }: { initial: MobileRef }) {
     ? `# ${escapeInline(name)}\n\n> **Failed to load inventory.**\n\n\`\`\`\n${fenceSafe(error.message)}\n\`\`\`\n\nThe API Role may be missing the **Read Mobile Devices** privilege.`
     : buildMarkdown(name, device, isLoading);
 
-  const battery =
-    typeof h?.batteryLevel === "number" && h.batteryLevel > 0 ? `${h.batteryLevel}%` : undefined;
+  const battery = typeof h?.batteryLevel === "number" && h.batteryLevel > 0 ? `${h.batteryLevel}%` : undefined;
   const storage =
     h?.capacityMb && h.capacityMb > 0
       ? `${typeof h.usedSpacePercentage === "number" ? `${h.usedSpacePercentage}% used · ` : ""}${
@@ -130,41 +130,35 @@ export function MobileDeviceDetail({ initial }: { initial: MobileRef }) {
             {loc?.building || loc?.department || loc?.room || siteName ? (
               <>
                 <Detail.Metadata.Separator />
-                {siteName ? (
-                  <Detail.Metadata.Label title="Site" icon={Icon.Globe} text={siteName} />
-                ) : null}
+                {siteName ? <Detail.Metadata.Label title="Site" icon={Icon.Globe} text={siteName} /> : null}
                 {loc?.building ? (
-                  <Detail.Metadata.Label
-                    title="Building"
-                    icon={Icon.Building}
-                    text={loc.building}
-                  />
+                  <Detail.Metadata.Label title="Building" icon={Icon.Building} text={loc.building} />
                 ) : null}
-                {loc?.department ? (
-                  <Detail.Metadata.Label title="Department" text={loc.department} />
-                ) : null}
+                {loc?.department ? <Detail.Metadata.Label title="Department" text={loc.department} /> : null}
                 {loc?.room ? <Detail.Metadata.Label title="Room" text={loc.room} /> : null}
               </>
             ) : null}
             <Detail.Metadata.Separator />
 
-            <Detail.Metadata.TagList title="Security">
-              <Detail.Metadata.TagList.Item
-                text={sec?.activationLockEnabled ? "Activation Lock On" : "Activation Lock Off"}
-                color={sec?.activationLockEnabled ? Color.Orange : Color.SecondaryText}
-              />
-              <Detail.Metadata.TagList.Item text={passcodeText(sec)} color={passcodeColor(sec)} />
-              <Detail.Metadata.TagList.Item
-                text={sec?.dataProtected ? "Data Protection" : "No Data Protection"}
-                color={sec?.dataProtected ? Color.Green : Color.Red}
-              />
-              {sec?.jailBreakDetected ? (
-                <Detail.Metadata.TagList.Item text="Jailbreak Detected" color={Color.Red} />
-              ) : null}
-              {sec?.lostModeEnabled ? (
-                <Detail.Metadata.TagList.Item text="Lost Mode" color={Color.Orange} />
-              ) : null}
-            </Detail.Metadata.TagList>
+            {!hasSecurityData ? (
+              <Detail.Metadata.Label title="Security" text="—" />
+            ) : (
+              <Detail.Metadata.TagList title="Security">
+                <Detail.Metadata.TagList.Item
+                  text={sec?.activationLockEnabled ? "Activation Lock On" : "Activation Lock Off"}
+                  color={sec?.activationLockEnabled ? Color.Orange : Color.SecondaryText}
+                />
+                <Detail.Metadata.TagList.Item text={passcodeText(sec)} color={passcodeColor(sec)} />
+                <Detail.Metadata.TagList.Item
+                  text={sec?.dataProtected ? "Data Protection" : "No Data Protection"}
+                  color={sec?.dataProtected ? Color.Green : Color.Red}
+                />
+                {sec?.jailBreakDetected ? (
+                  <Detail.Metadata.TagList.Item text="Jailbreak Detected" color={Color.Red} />
+                ) : null}
+                {sec?.lostModeEnabled ? <Detail.Metadata.TagList.Item text="Lost Mode" color={Color.Orange} /> : null}
+              </Detail.Metadata.TagList>
+            )}
 
             {net?.currentCarrierNetwork ? (
               <>
@@ -177,6 +171,7 @@ export function MobileDeviceDetail({ initial }: { initial: MobileRef }) {
       }
       actions={
         <ActionPanel>
+          {error ? <ErrorActions onRetry={revalidate} /> : null}
           <MobileCommonActions device={ref} />
         </ActionPanel>
       }
@@ -193,11 +188,7 @@ function passcodeColor(sec?: MobileDeviceInventory["security"]): Color {
   return sec.passcodeCompliant ? Color.Green : Color.Yellow;
 }
 
-function buildMarkdown(
-  name: string,
-  d: MobileDeviceInventory | undefined,
-  isLoading: boolean,
-): string {
+function buildMarkdown(name: string, d: MobileDeviceInventory | undefined, isLoading: boolean): string {
   if (!d) {
     return isLoading
       ? `# ${escapeInline(name)}\n\nLoading inventory…`
@@ -215,9 +206,7 @@ function buildMarkdown(
   const eas = (d.extensionAttributes ?? []).filter((ea) => ea.name);
   if (eas.length) {
     parts.push("## Extension Attributes");
-    parts.push(
-      extensionAttributesMarkdown(eas.map((ea) => ({ name: ea.name, values: toValues(ea.value) }))),
-    );
+    parts.push(extensionAttributesMarkdown(eas.map((ea) => ({ name: ea.name, values: toValues(ea.value) }))));
   }
 
   return parts.join("\n\n");

@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Color, Detail, Icon } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
+import { ErrorActions } from "./error-view";
 import { getBaseUrl } from "../lib/jamf";
 import { getConfigurationProfileDetail, configurationProfileConsoleUrl } from "../lib/api";
 import { ScopeGroupActions } from "./group-members";
@@ -14,10 +15,8 @@ export function ConfigProfileDetail({ id, name }: { id: string; name: string }) 
     data: profile,
     isLoading,
     error,
-  } = useCachedPromise(
-    (_tenant: string, arg: string) => getConfigurationProfileDetail(arg),
-    [getBaseUrl(), id],
-  );
+    revalidate,
+  } = useCachedPromise((_tenant: string, arg: string) => getConfigurationProfileDetail(arg), [getBaseUrl(), id]);
 
   const g = profile?.general;
   const selfService = g?.distribution_method === "Make Available in Self Service";
@@ -43,32 +42,19 @@ export function ConfigProfileDetail({ id, name }: { id: string; name: string }) 
             </Detail.Metadata.TagList>
             <Detail.Metadata.Label title="User Removable" text={yesNo(g?.user_removable)} />
             <Detail.Metadata.Label title="Category" text={orDash(g?.category?.name)} />
-            <Detail.Metadata.Label
-              title="Redeploy on Update"
-              text={orDash(g?.redeploy_on_update)}
-            />
+            <Detail.Metadata.Label title="Redeploy on Update" text={orDash(g?.redeploy_on_update)} />
             <Detail.Metadata.Label title="UUID" text={orDash(g?.uuid)} />
             <Detail.Metadata.Separator />
-            <Detail.Metadata.Label
-              title="Scope"
-              icon={Icon.Person}
-              text={scopeSummary(profile?.scope)}
-            />
+            <Detail.Metadata.Label title="Scope" icon={Icon.Person} text={scopeSummary(profile?.scope)} />
           </Detail.Metadata>
         ) : undefined
       }
       actions={
         <ActionPanel>
-          <Action.OpenInBrowser
-            title="Open in Jamf Pro"
-            url={configurationProfileConsoleUrl(id)}
-            icon={Icon.Globe}
-            shortcut={{ modifiers: ["cmd"], key: "return" }}
-          />
+          {error ? <ErrorActions onRetry={revalidate} /> : null}
+          <Action.OpenInBrowser title="Open in Jamf Pro" url={configurationProfileConsoleUrl(id)} icon={Icon.Globe} />
           <Action.CopyToClipboard title="Copy Profile Name" content={name} icon={Icon.Document} />
-          {g?.uuid ? (
-            <Action.CopyToClipboard title="Copy UUID" content={g.uuid} icon={Icon.Fingerprint} />
-          ) : null}
+          {g?.uuid ? <Action.CopyToClipboard title="Copy UUID" content={g.uuid} icon={Icon.Fingerprint} /> : null}
           <ScopeGroupActions scope={profile?.scope} />
         </ActionPanel>
       }

@@ -1,30 +1,20 @@
-import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
+import { ListErrorView } from "./components/error-view";
 import { getBaseUrl } from "./lib/jamf";
 import { getPolicies, policyConsoleUrl } from "./lib/api";
 import { PolicyDetail } from "./components/policy-detail";
 
 export default function SearchPolicies() {
-  const { data, isLoading, error } = useCachedPromise(
-    (_tenant: string) => getPolicies(),
-    [getBaseUrl()],
-  );
+  const { data, isLoading, error, revalidate } = useCachedPromise((_tenant: string) => getPolicies(), [getBaseUrl()]);
   const policies = (data ?? []).filter((p) => p.name);
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Filter policies by name…">
       {error ? (
-        <List.EmptyView
-          icon={{ source: Icon.Warning, tintColor: Color.Red }}
-          title="Failed to load policies"
-          description={error.message}
-        />
+        <ListErrorView title="Failed to load policies" error={error} onRetry={revalidate} />
       ) : !isLoading && policies.length === 0 ? (
-        <List.EmptyView
-          icon={Icon.Cog}
-          title="No policies"
-          description="The API Role may be missing Read Policies."
-        />
+        <List.EmptyView icon={Icon.Cog} title="No policies" description="The API Role may be missing Read Policies." />
       ) : (
         <List.Section title="Policies" subtitle={`${policies.length}`}>
           {policies.map((p) => {
@@ -42,17 +32,8 @@ export default function SearchPolicies() {
                       icon={Icon.Sidebar}
                       target={<PolicyDetail id={id} name={name} />}
                     />
-                    <Action.OpenInBrowser
-                      title="Open in Jamf Pro"
-                      url={policyConsoleUrl(id)}
-                      icon={Icon.Globe}
-                      shortcut={{ modifiers: ["cmd"], key: "return" }}
-                    />
-                    <Action.CopyToClipboard
-                      title="Copy Policy Name"
-                      content={name}
-                      icon={Icon.Document}
-                    />
+                    <Action.OpenInBrowser title="Open in Jamf Pro" url={policyConsoleUrl(id)} icon={Icon.Globe} />
+                    <Action.CopyToClipboard title="Copy Policy Name" content={name} icon={Icon.Document} />
                   </ActionPanel>
                 }
               />

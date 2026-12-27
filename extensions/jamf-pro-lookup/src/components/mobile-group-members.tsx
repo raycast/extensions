@@ -1,5 +1,6 @@
-import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
+import { ListErrorView } from "./error-view";
 import { getBaseUrl } from "../lib/jamf";
 import { getMobileDeviceGroupMembers } from "../lib/api";
 import { MobileCommonActions, type MobileRef } from "./actions";
@@ -9,7 +10,7 @@ import type { ClassicMobileGroupMember, ComputerGroupSummary } from "../lib/type
 
 /** Member devices of a mobile device group, filterable by name or serial. */
 export function MobileGroupMembersList({ group }: { group: ComputerGroupSummary }) {
-  const { data, isLoading, error } = useCachedPromise(
+  const { data, isLoading, error, revalidate } = useCachedPromise(
     (_tenant: string, arg: string) => getMobileDeviceGroupMembers(arg),
     [getBaseUrl(), group.id],
   );
@@ -22,11 +23,7 @@ export function MobileGroupMembersList({ group }: { group: ComputerGroupSummary 
       searchBarPlaceholder="Filter members by name or serial…"
     >
       {error ? (
-        <List.EmptyView
-          icon={{ source: Icon.Warning, tintColor: Color.Red }}
-          title="Failed to load members"
-          description={error.message}
-        />
+        <ListErrorView title="Failed to load members" error={error} onRetry={revalidate} />
       ) : !isLoading && members.length === 0 ? (
         <List.EmptyView icon={Icon.Mobile} title="No member devices" />
       ) : (
@@ -55,11 +52,7 @@ function MemberRow({ member }: { member: ClassicMobileGroupMember }) {
       keywords={[member.name ?? "", member.serial_number ?? ""].filter(Boolean)}
       actions={
         <ActionPanel>
-          <Action.Push
-            title="View Details"
-            icon={Icon.Sidebar}
-            target={<MobileDeviceDetail initial={ref} />}
-          />
+          <Action.Push title="View Details" icon={Icon.Sidebar} target={<MobileDeviceDetail initial={ref} />} />
           <MobileCommonActions device={ref} />
         </ActionPanel>
       }

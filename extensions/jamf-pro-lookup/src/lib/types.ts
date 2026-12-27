@@ -300,6 +300,8 @@ export interface ClassicGroupMember {
   /** Enriched from computers-inventory (USER_AND_LOCATION); not in the classic payload. */
   username?: string;
   realName?: string;
+  /** True when the assigned-user lookup failed, so "no user" isn't shown as fact. */
+  userLookupFailed?: boolean;
 }
 
 export interface ClassicComputerGroupResponse {

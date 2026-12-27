@@ -1,4 +1,4 @@
-import { Action, Icon } from "@raycast/api";
+import { Action, Icon, Keyboard } from "@raycast/api";
 import { computerConsoleUrl, mobileDeviceConsoleUrl } from "../lib/api";
 
 export interface ComputerRef {
@@ -19,18 +19,13 @@ export function CommonActions({ computer }: { computer: ComputerRef }) {
   const url = computerConsoleUrl(computer.id);
   return (
     <>
-      <Action.OpenInBrowser
-        title="Open in Jamf Pro"
-        url={url}
-        icon={Icon.Globe}
-        shortcut={{ modifiers: ["cmd"], key: "return" }}
-      />
+      <Action.OpenInBrowser title="Open in Jamf Pro" url={url} icon={Icon.Globe} />
       {computer.name ? (
         <Action.CopyToClipboard
           title="Copy Computer Name"
           content={computer.name}
           icon={Icon.Desktop}
-          shortcut={{ modifiers: ["cmd", "shift"], key: "n" }}
+          shortcut={Keyboard.Shortcut.Common.CopyName}
         />
       ) : null}
       {computer.serialNumber ? (
@@ -50,11 +45,7 @@ export function CommonActions({ computer }: { computer: ComputerRef }) {
         />
       ) : null}
       {computer.username ? (
-        <Action.CopyToClipboard
-          title="Copy Username"
-          content={computer.username}
-          icon={Icon.Person}
-        />
+        <Action.CopyToClipboard title="Copy Username" content={computer.username} icon={Icon.Person} />
       ) : null}
       <Action.CopyToClipboard title="Copy Jamf Pro Link" content={url} icon={Icon.Link} />
     </>
@@ -74,18 +65,13 @@ export function MobileCommonActions({ device }: { device: MobileRef }) {
   const url = mobileDeviceConsoleUrl(device.id);
   return (
     <>
-      <Action.OpenInBrowser
-        title="Open in Jamf Pro"
-        url={url}
-        icon={Icon.Globe}
-        shortcut={{ modifiers: ["cmd"], key: "return" }}
-      />
+      <Action.OpenInBrowser title="Open in Jamf Pro" url={url} icon={Icon.Globe} />
       {device.name ? (
         <Action.CopyToClipboard
           title="Copy Device Name"
           content={device.name}
           icon={Icon.Mobile}
-          shortcut={{ modifiers: ["cmd", "shift"], key: "n" }}
+          shortcut={Keyboard.Shortcut.Common.CopyName}
         />
       ) : null}
       {device.serialNumber ? (
@@ -105,11 +91,7 @@ export function MobileCommonActions({ device }: { device: MobileRef }) {
         />
       ) : null}
       {device.username ? (
-        <Action.CopyToClipboard
-          title="Copy Username"
-          content={device.username}
-          icon={Icon.Person}
-        />
+        <Action.CopyToClipboard title="Copy Username" content={device.username} icon={Icon.Person} />
       ) : null}
       <Action.CopyToClipboard title="Copy Jamf Pro Link" content={url} icon={Icon.Link} />
     </>

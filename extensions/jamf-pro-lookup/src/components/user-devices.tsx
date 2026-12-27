@@ -1,9 +1,10 @@
-import { Color, Icon, List } from "@raycast/api";
+import { Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { getBaseUrl } from "../lib/jamf";
 import { getComputersForUser, getMobileDevicesForUser, mobileDeviceId } from "../lib/api";
 import { ComputerRow } from "../search-computers";
 import { MobileRow } from "../search-mobile-devices";
+import { ListErrorItem, ListErrorView } from "./error-view";
 
 /** A user's assigned computers and mobile devices, from live inventory. */
 export function UserDevices({ username }: { username: string }) {
@@ -12,15 +13,13 @@ export function UserDevices({ username }: { username: string }) {
     data: computers,
     isLoading: cLoading,
     error: cError,
-  } = useCachedPromise(
-    (_tenant: string, arg: string) => getComputersForUser(arg),
-    [getBaseUrl(), username],
-    swallow,
-  );
+    revalidate: retryComputers,
+  } = useCachedPromise((_tenant: string, arg: string) => getComputersForUser(arg), [getBaseUrl(), username], swallow);
   const {
     data: mobiles,
     isLoading: mLoading,
     error: mError,
+    revalidate: retryMobiles,
   } = useCachedPromise(
     (_tenant: string, arg: string) => getMobileDevicesForUser(arg),
     [getBaseUrl(), username],
@@ -32,15 +31,15 @@ export function UserDevices({ username }: { username: string }) {
   const isLoading = cLoading || mLoading;
   const realName = comps[0]?.userAndLocation?.realname ?? mobs[0]?.userAndLocation?.realName;
   const title = realName ? `${realName} (${username})` : username;
+  const retryAll = () => {
+    retryComputers();
+    retryMobiles();
+  };
 
   return (
     <List isLoading={isLoading} navigationTitle={title} searchBarPlaceholder="Filter devices…">
       {!isLoading && comps.length === 0 && mobs.length === 0 && (cError || mError) ? (
-        <List.EmptyView
-          icon={{ source: Icon.Warning, tintColor: Color.Red }}
-          title="Failed to load devices"
-          description={(cError ?? mError)?.message}
-        />
+        <ListErrorView title="Failed to load devices" error={(cError ?? mError) as Error} onRetry={retryAll} />
       ) : !isLoading && comps.length === 0 && mobs.length === 0 ? (
         <List.EmptyView
           icon={Icon.Devices}
@@ -49,6 +48,17 @@ export function UserDevices({ username }: { username: string }) {
         />
       ) : (
         <>
+          {/* One lookup can fail while the other succeeds; say so instead of hiding it. */}
+          {cError || mError ? (
+            <List.Section title="Errors">
+              {cError ? (
+                <ListErrorItem title="Couldn't load computers" error={cError} onRetry={retryComputers} />
+              ) : null}
+              {mError ? (
+                <ListErrorItem title="Couldn't load mobile devices" error={mError} onRetry={retryMobiles} />
+              ) : null}
+            </List.Section>
+          ) : null}
           {comps.length > 0 && (
             <List.Section title="Computers" subtitle={`${comps.length}`}>
               {comps.map((c) => (
