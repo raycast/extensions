@@ -230,7 +230,8 @@ export default function Command({ launchContext }: LaunchProps) {
             />
             {pinnedPrevId && (
               <Action
-                title="Move Pin up"
+                // eslint-disable-next-line @raycast/prefer-title-case -- "Up" is the final word, matching Raycast Quicklinks "Move Up".
+                title="Move Pin Up"
                 shortcut={movePinShortcut("arrowUp")}
                 onAction={() => runStorageAction("Could not move pin", () => movePin(s.id, pinnedPrevId, reload))}
               />
