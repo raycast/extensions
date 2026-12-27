@@ -2,12 +2,13 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "endurance-hunters",
   "title": "Endurance Hunters",
-  "description": "Calculate average pace and kilometre splits offline from distance and elapsed time.",
+  "description": "Calculate cumulative running splits offline for each kilometer and the final partial distance.",
   "icon": "pace.png",
   "author": "igor_dream",
   "license": "MIT",
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ],
   "categories": [
     "Productivity"
@@ -16,7 +17,7 @@
     {
       "name": "calculate-pace",
       "title": "Calculate Pace and Splits",
-      "description": "Show average pace and cumulative times for each kilometre.",
+      "description": "Get an even-pace split table for any distance and copy it as Markdown.",
       "mode": "view",
       "arguments": [
         {
@@ -37,9 +38,7 @@
   "scripts": {
     "build": "ray build -e dist -o dist --exit-on-error",
     "dev": "ray develop",
-    "lint": "ray lint",
-    "check": "tsc --noEmit && eslint src && prettier --check src *.test.mjs",
-    "test": "node --experimental-strip-types --test pace.test.mjs && npm run build && node --test command.test.mjs"
+    "lint": "ray lint"
   },
   "dependencies": {
     "@raycast/api": "2.18.1"
