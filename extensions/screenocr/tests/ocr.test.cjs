@@ -399,14 +399,58 @@ test("macOS OCR retains selected languages and the original raw Swift contract",
   await mac
     .load("src/recognize-text.tsx")
     .default({ launchContext: { callbackLaunchOptions: callbackOptions } });
-  const swift = mac.calls.find(([name]) => name === "swift");
-  assert.equal(swift[1], "recognizeText");
-  assert.deepEqual(swift[2][6], ["fr-FR", "en-US"]);
+  const [capture, recognition] = mac.calls.filter(([name]) => name === "swift");
+  assert.deepEqual(capture.slice(1), ["captureImage", [false, false, true]]);
+  assert.equal(recognition[1], "recognizeCapture");
+  assert.equal(recognition[2][0], "capture-id");
+  assert.deepEqual(recognition[2][5], ["fr-FR", "en-US"]);
   assert.deepEqual(outputs(mac), []);
   assert.deepEqual(
     mac.calls.find(([name]) => name === "callback"),
     ["callback", callbackOptions, { text: "Known text" }],
   );
+});
+
+test("macOS OCR shows progress only after the capture, then the result", async () => {
+  const mac = createHost({ platform: "darwin" });
+  await mac.load("src/recognize-text.tsx").default({});
+  assert.deepEqual(
+    mac.calls.map(([name, detail]) =>
+      name === "swift" ? detail : name === "toast" ? detail.style : name,
+    ),
+    [
+      "close",
+      "captureImage",
+      "animated",
+      "recognizeCapture",
+      "toast-hide",
+      "copy",
+      "success",
+    ],
+  );
+});
+
+test("macOS OCR reports a failed capture and stays silent when cancelled", async () => {
+  for (const [result, failures] of [
+    [{ status: "error", message: "could not create image" }, 1],
+    [{ status: "cancelled" }, 0],
+  ]) {
+    const mac = createHost({
+      platform: "darwin",
+      swiftResults: { captureImage: JSON.stringify(result) },
+    });
+    await mac.load("src/recognize-text.tsx").default({});
+    assert.deepEqual(swiftCalls(mac), ["captureImage"]);
+    assert.deepEqual(outputs(mac), []);
+    assert.equal(
+      mac.calls.filter(([name]) => name === "failure").length,
+      failures,
+    );
+    assert.equal(
+      mac.calls.some(([name]) => name === "toast"),
+      false,
+    );
+  }
 });
 
 const swiftCalls = (host) =>
@@ -562,7 +606,10 @@ for (const [swiftResult, entry] of [
   [cancelledPayload, "src/detect-barcode.tsx"],
 ]) {
   test(`${entry} treats a cancelled macOS capture silently`, async () => {
-    const mac = createHost({ platform: "darwin", swiftResult });
+    const mac = createHost({
+      platform: "darwin",
+      swiftResults: { captureImage: swiftResult, detectBarcode: swiftResult },
+    });
     await mac.load(entry).default({});
     assert.deepEqual(
       mac.calls.filter(([name]) => name !== "swift" && name !== "close"),

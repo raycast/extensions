@@ -39,16 +39,30 @@ export const showFailureToast = async (
 
 export const RECOGNIZING_TOAST_TITLE = "Recognizing…";
 
-// Caller must hide the returned toast; undefined when toasts are disabled.
-export const showRecognizingToast = async (): Promise<Toast | undefined> => {
+export const SLOW_RECOGNITION_MS = 3000;
+export const SLOW_RECOGNITION_MESSAGE =
+  "macOS is preparing the text model. This can take up to a minute after an update.";
+
+// Shows progress while work runs, unless disabled here or in preferences.
+export const withRecognizingToast = async <T>(
+  enabled: boolean,
+  work: () => Promise<T>,
+): Promise<T> => {
   const preference = getPreferenceValues<Preferences>();
-  if (!preference.showToast) return undefined;
-  return showToast({
+  if (!enabled || !preference.showToast) return work();
+
+  // Progress is best effort: a toast failure must not lose the recognition.
+  const toast = await showToast({
     style: Toast.Style.Animated,
     title: RECOGNIZING_TOAST_TITLE,
-  });
-};
-
-export const hideToast = async (toast: Toast | undefined) => {
-  await toast?.hide();
+  }).catch(() => undefined);
+  const slowTimer = setTimeout(() => {
+    if (toast) toast.message = SLOW_RECOGNITION_MESSAGE;
+  }, SLOW_RECOGNITION_MS);
+  try {
+    return await work();
+  } finally {
+    clearTimeout(slowTimer);
+    await toast?.hide().catch(() => undefined);
+  }
 };

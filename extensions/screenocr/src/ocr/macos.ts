@@ -1,7 +1,9 @@
 import { Clipboard, getPreferenceValues } from "@raycast/api";
 import { getUserSelectedLanguages } from "../hooks";
 import * as swiftBridge from "swift:../../swift";
+import { withRecognizingToast } from "../utils";
 import {
+  parseCaptureResult,
   parseClipboardChangeCount,
   parseRestoreResult,
   parseSnapshotId,
@@ -10,10 +12,11 @@ import {
 import { RecognitionOutcome } from "./types";
 
 const {
+  captureImage: captureImageSwift,
   clipboardChangeCount: clipboardChangeCountSwift,
   detectBarcode: detectBarcodeSwift,
   recognizeClipboard: recognizeClipboardSwift,
-  recognizeText: recognizeTextSwift,
+  recognizeCapture: recognizeCaptureSwift,
   restoreClipboard: restoreClipboardSwift,
   snapshotClipboard: snapshotClipboardSwift,
 } = swiftBridge;
@@ -22,24 +25,36 @@ const PASTE_SETTLE_MS = 400;
 
 export const recognizeText = async (
   isFullScreen = false,
+  showProgress = true,
 ): Promise<RecognitionOutcome> => {
   const preference = getPreferenceValues<Preferences>();
 
   try {
     const languages = await getUserSelectedLanguages();
 
-    const recognizedText = await recognizeTextSwift(
-      isFullScreen,
-      preference.keepImage,
-      preference.ocrMode === "fast",
-      preference.languageCorrection,
-      preference.ignoreLineBreaks,
-      preference.customWordsList ? preference.customWordsList.split(",") : [],
-      languages.map((lang) => lang.value),
-      Boolean(preference.playSound),
+    const capture = parseCaptureResult(
+      await captureImageSwift(
+        isFullScreen,
+        preference.keepImage,
+        Boolean(preference.playSound),
+      ),
     );
+    if (!("id" in capture)) return capture;
 
-    return parseSwiftResult(recognizedText);
+    return await withRecognizingToast(showProgress, async () =>
+      parseSwiftResult(
+        await recognizeCaptureSwift(
+          capture.id,
+          preference.ocrMode === "fast",
+          preference.languageCorrection,
+          preference.ignoreLineBreaks,
+          preference.customWordsList
+            ? preference.customWordsList.split(",")
+            : [],
+          languages.map((lang) => lang.value),
+        ),
+      ),
+    );
   } catch (error) {
     console.error(error);
     return { status: "error", message: "Failed to recognize text" };

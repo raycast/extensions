@@ -75,7 +75,8 @@ function createHost(options = {}) {
     },
     "swift:../../swift": Object.fromEntries(
       [
-        "recognizeText",
+        "captureImage",
+        "recognizeCapture",
         "recognizeClipboard",
         "detectBarcode",
         "snapshotClipboard",
@@ -92,6 +93,8 @@ function createHost(options = {}) {
             );
           if (options.swiftResults?.[name] !== undefined)
             return options.swiftResults[name];
+          if (name === "captureImage")
+            return JSON.stringify({ status: "captured", id: "capture-id" });
           if (name === "snapshotClipboard")
             return JSON.stringify({ status: "snapshot", id: "snapshot-id" });
           if (name === "restoreClipboard")

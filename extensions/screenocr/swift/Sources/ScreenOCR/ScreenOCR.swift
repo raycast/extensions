@@ -25,24 +25,19 @@ func encodeResult(_ result: BridgeResult) -> String {
 let screenRecordingPermissionMessage =
   "Screen Recording permission is required. Enable it for Raycast in System Settings > Privacy & Security > Screen Recording."
 
+let captureFailedMessage = "The screen could not be captured."
+
 enum CaptureResult {
   case image(CGImage)
   case cancelled
   case permissionDenied
-  case failed
+  case failed(String)
 }
 
+// Capture and recognition are separate calls so the extension can show progress
+// once the selection is done, without the progress toast ending up in the image.
 @raycast
-func recognizeText(
-  fullscreen: Bool,
-  keepImage: Bool,
-  fast: Bool,
-  languageCorrection: Bool,
-  ignoreLineBreaks: Bool,
-  customWordsList: [String],
-  languages: [String],
-  playSound: Bool
-) async -> String {
+func captureImage(fullscreen: Bool, keepImage: Bool, playSound: Bool) async -> String {
   let capture = fullscreen
     ? await captureScreen(keepImage: keepImage)
     : captureSelectedArea(keepImage: keepImage, playSound: playSound)
@@ -52,18 +47,50 @@ func recognizeText(
     return encodeResult(BridgeResult(status: "cancelled"))
   case .permissionDenied:
     return encodeResult(BridgeResult(status: "error", message: screenRecordingPermissionMessage))
-  case .failed:
-    return encodeResult(BridgeResult(status: "error", message: "failed to capture image"))
-  case .image(let capturedImage):
-    return await performOCR(
-      on: capturedImage,
-      fast: fast,
-      languageCorrection: languageCorrection,
-      ignoreLineBreaks: ignoreLineBreaks,
-      customWords: customWordsList,
-      languages: languages
-    )
+  case .failed(let message):
+    return encodeResult(BridgeResult(status: "error", message: message))
+  case .image(let image):
+    let id = UUID().uuidString
+    do {
+      guard let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
+        return encodeResult(BridgeResult(status: "error", message: captureFailedMessage))
+      }
+      try data.write(to: captureURL(id), options: .atomic)
+      return encodeResult(BridgeResult(status: "captured", id: id))
+    } catch {
+      return encodeResult(BridgeResult(status: "error", message: error.localizedDescription))
+    }
   }
+}
+
+// Recognizes an image saved by captureImage and always deletes its file.
+@raycast
+func recognizeCapture(
+  id: String,
+  fast: Bool,
+  languageCorrection: Bool,
+  ignoreLineBreaks: Bool,
+  customWordsList: [String],
+  languages: [String]
+) async -> String {
+  guard UUID(uuidString: id) != nil else {
+    return encodeResult(BridgeResult(status: "error", message: "invalid capture id"))
+  }
+  let url = captureURL(id)
+  let data = try? Data(contentsOf: url)
+  try? FileManager.default.removeItem(at: url)
+  guard let data, let image = NSBitmapImageRep(data: data)?.cgImage else {
+    return encodeResult(BridgeResult(status: "error", message: "The captured image could not be read."))
+  }
+
+  return await performOCR(
+    on: image,
+    fast: fast,
+    languageCorrection: languageCorrection,
+    ignoreLineBreaks: ignoreLineBreaks,
+    customWords: customWordsList,
+    languages: languages
+  )
 }
 
 @raycast
@@ -103,16 +130,35 @@ func performOCR(
   customWords: [String],
   languages: [String]
 ) async -> String {
-  var request = RecognizeTextRequest()
-  request.recognitionLevel = fast ? .fast : .accurate
-  request.usesLanguageCorrection = languageCorrection
-  request.customWords = customWords
-  request.recognitionLanguages = (languages.isEmpty ? ["en-US"] : languages)
+  let recognitionLanguages = (languages.isEmpty ? ["en-US"] : languages)
     .map { Locale.Language(identifier: $0) }
 
+  func recognize(_ level: RecognizeTextRequest.RecognitionLevel) async throws -> [RecognizedTextObservation] {
+    var request = RecognizeTextRequest()
+    request.recognitionLevel = level
+    request.usesLanguageCorrection = languageCorrection
+    request.customWords = customWords
+    request.recognitionLanguages = recognitionLanguages
+    let configured = request
+    return try await withDeadline(seconds: recognitionDeadline) {
+      try await configured.perform(on: image)
+    }
+  }
+
   do {
+    // Muted across both attempts: an abandoned accurate request may still log.
     let observations = try await silencingStdout {
-      try await request.perform(on: image)
+      do {
+        return try await recognize(fast ? .fast : .accurate)
+      } catch {
+        // The accurate model runs on the Neural Engine and can fail or stall while
+        // macOS compiles it. The fast model does not need that step, so use it when
+        // it supports every selected language, and otherwise report the first error.
+        guard !fast, fastRecognitionSupports(recognitionLanguages),
+          let fallback = try? await recognize(.fast)
+        else { throw error }
+        return fallback
+      }
     }
     let separator = ignoreLineBreaks ? " " : "\n"
     let text = observations
@@ -127,6 +173,42 @@ func performOCR(
   }
 }
 
+func fastRecognitionSupports(_ languages: [Locale.Language]) -> Bool {
+  var request = RecognizeTextRequest()
+  request.recognitionLevel = .fast
+  let supported = Set(request.supportedRecognitionLanguages.map(\.maximalIdentifier))
+  return languages.allSatisfy { supported.contains($0.maximalIdentifier) }
+}
+
+// Compiling the accurate model after an install or update can take most of a
+// minute, so this only catches recognition that is really stuck.
+let recognitionDeadline: TimeInterval = 90
+
+struct RecognitionTimeoutError: LocalizedError {
+  var errorDescription: String? { "Text recognition timed out. Please try again." }
+}
+
+// Returns when body finishes or the deadline passes. A stuck Vision request
+// ignores cancellation, so it is abandoned and ends when this process exits.
+func withDeadline<T: Sendable>(
+  seconds: TimeInterval, _ body: @escaping @Sendable () async throws -> T
+) async throws -> T {
+  let (stream, continuation) = AsyncThrowingStream<T, any Error>.makeStream()
+  Task {
+    do {
+      continuation.yield(try await body())
+      continuation.finish()
+    } catch {
+      continuation.finish(throwing: error)
+    }
+  }
+  DispatchQueue.global().asyncAfter(deadline: .now() + seconds) {
+    continuation.finish(throwing: RecognitionTimeoutError())
+  }
+  for try await value in stream { return value }
+  throw RecognitionTimeoutError()
+}
+
 @raycast
 func detectBarcode(keepImage: Bool, playSound: Bool) async -> String {
   switch captureSelectedArea(keepImage: keepImage, playSound: playSound) {
@@ -134,8 +216,8 @@ func detectBarcode(keepImage: Bool, playSound: Bool) async -> String {
     return encodeResult(BridgeResult(status: "cancelled"))
   case .permissionDenied:
     return encodeResult(BridgeResult(status: "error", message: screenRecordingPermissionMessage))
-  case .failed:
-    return encodeResult(BridgeResult(status: "error", message: "failed to capture image"))
+  case .failed(let message):
+    return encodeResult(BridgeResult(status: "error", message: message))
   case .image(let capturedImage):
     do {
       let observations = try await silencingStdout {
@@ -229,12 +311,12 @@ func clipboardSnapshotURL(_ id: String) -> URL {
 
 func captureScreen(keepImage: Bool) async -> CaptureResult {
   guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false) else {
-    return .failed
+    return .failed(captureFailedMessage)
   }
 
   let mainDisplayID = NSScreen.main?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
   guard let display = content.displays.first(where: { $0.displayID == mainDisplayID }) ?? content.displays.first else {
-    return .failed
+    return .failed(captureFailedMessage)
   }
 
   let configuration = SCStreamConfiguration()
@@ -251,7 +333,7 @@ func captureScreen(keepImage: Bool) async -> CaptureResult {
   guard let image = try? await SCScreenshotManager.captureImage(
     contentFilter: filter, configuration: configuration
   ) else {
-    return .failed
+    return .failed(captureFailedMessage)
   }
 
   if keepImage {
@@ -265,45 +347,50 @@ func captureScreen(keepImage: Bool) async -> CaptureResult {
 
 func captureSelectedArea(keepImage: Bool, playSound: Bool) -> CaptureResult {
   let filePath = randomPngPath()
-  let pasteboard = NSPasteboard.general
-  let changeCountBefore = pasteboard.changeCount
+  defer { try? FileManager.default.removeItem(atPath: filePath) }
 
   let task = Process()
-  task.launchPath = "/usr/sbin/screencapture"
-  var arguments = ["-i"]
-  arguments.append(keepImage ? "-c" : filePath)
-  if !playSound {
-    arguments.append("-x")
+  task.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+  task.arguments = ["-i"] + (playSound ? [] : ["-x"]) + [filePath]
+  // Keep screencapture's output away from stdout, which carries the result.
+  let errorPipe = Pipe()
+  task.standardOutput = FileHandle.nullDevice
+  task.standardError = errorPipe
+  do {
+    try task.run()
+  } catch {
+    return .failed(error.localizedDescription)
   }
-  task.arguments = arguments
-  task.launch()
+  let errorOutput = String(decoding: errorPipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+    .trimmingCharacters(in: .whitespacesAndNewlines)
   task.waitUntilExit()
 
-  let image: NSImage?
-  if keepImage {
-    // A cancelled selection leaves the previous clipboard contents in place,
-    // so only a changed pasteboard means a new capture was made.
-    guard pasteboard.changeCount != changeCountBefore else {
-      return screenRecordingAccessMissing() ? .permissionDenied : .cancelled
-    }
-    image = NSImage(pasteboard: pasteboard)
-  } else {
-    defer { try? FileManager.default.removeItem(atPath: filePath) }
-    // screencapture writes no file when the selection is cancelled, but it also
-    // writes nothing when screen access is missing: report that instead.
-    guard FileManager.default.fileExists(atPath: filePath) else {
-      return screenRecordingAccessMissing() ? .permissionDenied : .cancelled
-    }
-    guard let data = try? Data(contentsOf: URL(fileURLWithPath: filePath)) else {
-      return .failed
-    }
-    image = NSImage(data: data)
+  // screencapture writes no file when the selection is cancelled, but also when
+  // it fails. Only a clean, quiet exit counts as the user cancelling.
+  guard FileManager.default.fileExists(atPath: filePath) else {
+    if screenRecordingAccessMissing() { return .permissionDenied }
+    if !errorOutput.isEmpty { return .failed(errorOutput) }
+    return task.terminationReason == .uncaughtSignal ? .failed(captureFailedMessage) : .cancelled
+  }
+  guard let data = try? Data(contentsOf: URL(fileURLWithPath: filePath)),
+    let image = NSImage(data: data),
+    let cgImage = cgImage(from: image)
+  else {
+    return .failed(captureFailedMessage)
   }
 
-  guard let image, let cgImage = cgImage(from: image) else {
-    return .failed
+  if keepImage {
+    let item = NSPasteboardItem()
+    item.setData(data, forType: .png)
+    if let tiff = image.tiffRepresentation { item.setData(tiff, forType: .tiff) }
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.writeObjects([item])
   }
   return .image(cgImage)
+}
+
+func captureURL(_ id: String) -> URL {
+  URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("screenocr-capture-\(id).png")
 }
 
 func screenRecordingAccessMissing() -> Bool {
