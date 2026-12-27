@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
 import {
   Download,
   cancelDownload,
@@ -103,10 +103,7 @@ export default function Command() {
                   title="Cancel Download"
                   icon={Icon.XMarkCircle}
                   style={Action.Style.Destructive}
-                  shortcut={{
-                    macOS: { modifiers: ["cmd"], key: "." },
-                    Windows: { modifiers: ["ctrl"], key: "." },
-                  }}
+                  shortcut={Keyboard.Shortcut.Common.Remove}
                   onAction={() => {
                     cancelDownload(dir, download.key);
                     refresh();

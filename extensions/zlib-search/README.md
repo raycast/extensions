@@ -75,7 +75,7 @@ The search runs through the `zlib` CLI, and its results can differ from the Z-Li
 
 Run the **Downloads** command, or press ⌘J (Ctrl+J on Windows) in Search Books or Download Queue.
 
-- **In Progress** shows the percentage for the current book and any books waiting in a bulk download. Cancel one with ⌘. (Ctrl+.)
+- **In Progress** shows the percentage for the current book and any books waiting in a bulk download. Cancel one with Raycast's Remove shortcut (⌃X on macOS, Ctrl+D on Windows)
 - **Completed** lets you open the file, show it in Finder or copy its path
 - **Failed** shows why a download did not finish
 - **Clear Finished** empties the list. It does not delete any files

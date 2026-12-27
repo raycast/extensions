@@ -203,15 +203,6 @@ export default function Command() {
                       icon={Icon.Download}
                       onAction={() => handleDownloadOne(item)}
                     />
-                    <Action.Push
-                      title="Show Downloads"
-                      icon={Icon.List}
-                      target={<Downloads />}
-                      shortcut={{
-                        macOS: { modifiers: ["cmd"], key: "j" },
-                        Windows: { modifiers: ["ctrl"], key: "j" },
-                      }}
-                    />
                     {item.url ? (
                       <Action.OpenInBrowser
                         url={item.url}
@@ -243,6 +234,15 @@ export default function Command() {
                         },
                       }}
                       onAction={handleClearDownloaded}
+                    />
+                    <Action.Push
+                      title="Show Downloads"
+                      icon={Icon.List}
+                      target={<Downloads />}
+                      shortcut={{
+                        macOS: { modifiers: ["cmd"], key: "j" },
+                        Windows: { modifiers: ["ctrl"], key: "j" },
+                      }}
                     />
                   </ActionPanel>
                 }
