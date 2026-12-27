@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add TopVacaturebank MCP Server] - {PR_MERGE_DATE}
+
+- Add TopVacaturebank to the official registry: search current vacancies in the Netherlands, read vacancies, compare average salaries, and look up job descriptions and employers. Hosted Streamable HTTP server at https://www.topvacaturebank.nl/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Pochi MCP Server] - 2026-12-24
 
 - Add Pochi to the official registry: schedule and publish social posts to Instagram, Threads, Facebook, YouTube and TikTok (TikTok as drafts), write captions and read post insights. Hosted Streamable HTTP server at https://pochi.icery.tw/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

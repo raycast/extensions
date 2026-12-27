@@ -216,6 +216,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://pochi.icery.tw/mcp",
   },
   {
+    name: "topvacaturebank",
+    title: "TopVacaturebank",
+    description:
+      "Search current vacancies in the Netherlands by job and place, read the full vacancy text, compare average monthly salaries, read job descriptions and look up employers on the Dutch job board TopVacaturebank. Can also set up an email search alert, which starts only after you confirm it in the email you receive. Job titles and vacancy texts are mostly in Dutch. Official server run by TopVacaturebank. Hosted Streamable HTTP server at https://www.topvacaturebank.nl/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key.",
+    icon: "https://www.topvacaturebank.nl/favicons/apple-touch-icon.png",
+    homepage: "https://www.topvacaturebank.nl/developers/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.topvacaturebank.nl/mcp"],
+    },
+    remoteUrl: "https://www.topvacaturebank.nl/mcp",
+  },
+  {
     name: "agentsplit",
     title: "AgentSplit",
     description: "Split expenses using your agent. Free, open-source group ledger with multi-currency balances.",
