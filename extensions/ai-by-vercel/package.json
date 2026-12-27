@@ -65,10 +65,10 @@
     }
   ],
   "dependencies": {
-    "@ai-sdk/gateway": "^4.0.105",
+    "@ai-sdk/gateway": "^4.0.181",
     "@raycast/api": "2.5.0",
     "@raycast/utils": "^1.17.0",
-    "ai": "^7.0.129",
+    "ai": "^7.1.21",
     "zod": "^4.6.5"
   },
   "devDependencies": {
