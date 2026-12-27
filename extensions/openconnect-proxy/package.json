@@ -25,9 +25,16 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "proxy-status",
+      "title": "OpenConnect Proxy",
+      "description": "Check the VPN status and connect or disconnect the local SOCKS5 proxy.",
+      "interval": "5m"
+    }
+  ],
   "dependencies": {
-    "@raycast/api": "^2.16.2",
-    "@raycast/utils": "^2.3.3"
+    "@raycast/api": "^2.16.2"
   },
   "scripts": {
     "dev": "ray develop",
@@ -91,5 +98,6 @@
       "default": true,
       "description": "Enable for gateways that ask for Response after Password."
     }
-  ]
+  ],
+  "version": "1.1.0"
 }
