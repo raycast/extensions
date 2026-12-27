@@ -52,7 +52,8 @@ export default function Threads() {
         </ActionPanel>
       }
     >
-      {threads.map((t) => {
+      {/* After a failed refresh, show the error rather than rows that may be out of date. */}
+      {(error ? [] : threads).map((t) => {
         const look = LOOK[t.reason];
         return (
           <Widget.List.Item

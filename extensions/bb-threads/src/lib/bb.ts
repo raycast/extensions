@@ -90,20 +90,22 @@ export async function loadThreads(bbPath: string): Promise<{ threads: BbThread[]
 }
 
 const PAGE = 200; // bb's largest page
-const MAX_PAGES = 25;
+const MAX_PAGES = 10;
+// Raycast stops a widget run after 30 seconds, so all pages together get 20.
+const LOAD_DEADLINE_MS = 20_000;
 
 /** `bb thread list` returns one page at a time, so keep reading until a short page. */
 async function allThreads(bbPath: string): Promise<BbThread[]> {
   const threads: BbThread[] = [];
+  const deadline = Date.now() + LOAD_DEADLINE_MS;
   for (let page = 0; page < MAX_PAGES; page++) {
-    const batch = await runBb<BbThread[]>(bbPath, [
-      "thread",
-      "list",
-      "--limit",
-      String(PAGE),
-      "--offset",
-      String(page * PAGE),
-    ]);
+    const left = deadline - Date.now();
+    if (left <= 0) throw new BbError("bb took too long to answer");
+    const batch = await runBb<BbThread[]>(
+      bbPath,
+      ["thread", "list", "--limit", String(PAGE), "--offset", String(page * PAGE)],
+      Math.min(10_000, left),
+    );
     threads.push(...batch);
     if (batch.length < PAGE) break;
   }
