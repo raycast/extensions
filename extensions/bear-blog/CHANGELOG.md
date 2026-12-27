@@ -1,5 +1,10 @@
 # Bear Blog Changelog
 
+## [Bear Blog Icon and Dependency Updates] - {PR_MERGE_DATE}
+
+- Use the Bear Blog website icon in both light and dark themes.
+- Update the Raycast SDK, dependencies, and development tools.
+
 ## [Blog Overview and Blog Drafts Widgets] - 2026-12-13
 
 - Add Blog Overview to see published, draft, and scheduled counts and open the corresponding list.
