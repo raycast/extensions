@@ -1,6 +1,6 @@
 # Sun/Moon Times Changelog
 
-## [v1.4.0] - {PR_MERGE_DATE}
+## [v1.4.0] - 2026-12-27
 
 -   Add a native Root Search widget with daily sunrise, sunset, moonrise, and moonset for favorite cities
 -   Keep widget favorites synchronized and show each city's events for its own local calendar day
