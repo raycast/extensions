@@ -34,6 +34,7 @@ Enjoy using DeepSeeker! 🚀
 - [x] 🚀 Results Stream in real time
 - [x] ⌘ Supports custom keybinding for each action
 - [x] 📄 Custom prompt for each action
+- [x] 🔎 Use text from the Raycast search bar when launched as a fallback command (can be turned off in settings)
 - [x] 💸 Set token price in settings
 - [x] 🌐 Support Translate and Looking Up Words
 - [x] 🎨 Multiple models support (Deepseek, OpenAI, Gemini)

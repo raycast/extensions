@@ -1,5 +1,10 @@
 # DeepSeeker - Quick Actions Changelog
 
+## [Search Bar Text for More Commands] - {PR_MERGE_DATE}
+
+- Summarize, Rephrase, Translate, Fix, Why, What and both custom commands now use the text from Raycast's search bar when launched as fallback commands
+- Add a `Search Bar Text` preference (on by default) to turn this off and always use the selected text
+
 ## [Current DeepSeek Models] - 2026-11-15
 
 - Use the current DeepSeek model IDs, `deepseek-flash` and `deepseek-v4-pro`. DeepSeek rejects `deepseek-chat` and `deepseek-reasoner`, and saved preferences that still hold them are mapped to the new models
