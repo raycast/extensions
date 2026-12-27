@@ -220,10 +220,6 @@ export default function Command({ launchContext }: LaunchProps) {
               <Action
                 title="Send Shortcut to Active App"
                 icon={Icon.ArrowNe}
-                shortcut={{
-                  macOS: { modifiers: ["cmd"], key: "return" },
-                  Windows: { modifiers: ["ctrl"], key: "return" },
-                }}
                 onAction={() => runShortcut(frontmostApp, chord)}
               />
             )}
