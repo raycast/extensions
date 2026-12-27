@@ -64,7 +64,7 @@ export default function Command({ onChanged }: { onChanged?: () => void }) {
   const isMac = platform() === "darwin";
   const preferences = getPreferenceValues<{ keyDisplay?: KeyDisplayMode; keycapColor?: KeycapColor }>();
   const keyDisplay = preferences.keyDisplay ?? "plain";
-  const keycapColor = preferences.keycapColor ?? "teal";
+  const keycapColor = preferences.keycapColor ?? "none";
 
   useEffect(() => {
     if (!isMac) return;

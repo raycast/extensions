@@ -20,7 +20,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { writeFileSync } from "fs";
+import { writeFile } from "node:fs/promises";
 import { homedir, platform } from "os";
 import { join } from "path";
 import { execFile } from "node:child_process";
@@ -33,9 +33,12 @@ import type { ShortcutDraft } from "./form-shortcut";
 import { ImportForm } from "./import";
 import DiscoverShortcuts from "./discover-shortcuts";
 import { isShortcutForApp, resolveShortcutApp, shortcutAppLabel } from "./apps";
+import { exportFileName } from "./exporting";
+import { appendKeyToken } from "./key-input";
 import { parseKeyChord } from "./key-chord";
 import { keyAccessories } from "./key-display";
 import type { KeycapColor, KeyDisplayMode } from "./key-display";
+import { SpecialKeyMenu } from "./special-key-menu";
 import { UNCATEGORIZED } from "./types";
 import type { Shortcut } from "./types";
 
@@ -66,12 +69,12 @@ export default function Command({ launchContext }: LaunchProps) {
   const tagsPlacement = preferences.tagsPlacement ?? "right";
   const tagsDisplay = preferences.tagsDisplay ?? "chip";
   const keyDisplay = preferences.keyDisplay ?? "plain";
-  const keycapColor = preferences.keycapColor ?? "teal";
+  const keycapColor = preferences.keycapColor ?? "none";
   const [filter, setFilter] = useState<string>("all");
   const [searchText, setSearchText] = useState("");
   const isSearching = searchText.trim().length > 0;
   const running = useRef(false);
-  const { isLoading, data: shortcutsData, revalidate } = usePromise(loadShortcuts);
+  const { isLoading, data: shortcutsData, error, revalidate } = usePromise(loadShortcuts);
   const { data: installedApps } = usePromise(async () => getApplications().catch(() => []), []);
   const { data: activeApp, isLoading: loadingActiveApp } = usePromise(
     async () => (isMac ? getFrontmostApplication().catch(() => undefined) : undefined),
@@ -242,8 +245,9 @@ export default function Command({ launchContext }: LaunchProps) {
                   target={<DiscoverShortcuts onChanged={reload} />}
                 />
               )}
+              <SpecialKeyMenu onInsert={(key) => setSearchText((query) => appendKeyToken(query, key))} />
               <Action.Push title="Import from JSON…" target={<ImportForm mutate={reload} />} />
-              <Action.CopyToClipboard title="Copy All as Markdown" content={toMarkdown(shortcuts)} />
+              <Action title="Copy All as Markdown" onAction={() => copyAllAsMarkdown(shortcuts)} />
               <Action title="Export to ~/Downloads" onAction={() => exportToDownloads(shortcuts)} />
               <Action
                 title="Delete All Shortcuts"
@@ -266,7 +270,17 @@ export default function Command({ launchContext }: LaunchProps) {
       searchBarPlaceholder="Search shortcuts... (keys, title, or tag)"
       searchBarAccessory={filterDropdown}
     >
-      {isLoading || loadingActiveApp ? null : shortcuts.length === 0 ? (
+      {error ? (
+        <List.EmptyView
+          title="Could Not Load Shortcuts"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      ) : isLoading || loadingActiveApp ? null : shortcuts.length === 0 ? (
         <List.EmptyView
           title="No shortcuts yet"
           description="Add your first custom shortcut"
@@ -410,10 +424,37 @@ async function deleteAllShortcuts(reload: () => void) {
 }
 
 async function exportToDownloads(items: Shortcut[]) {
-  const path = join(homedir(), "Downloads", `shortcuts-${new Date().toISOString().slice(0, 10)}.json`);
-  writeFileSync(path, JSON.stringify(items, null, 2), "utf8");
-  await Clipboard.copy(JSON.stringify(items, null, 2));
-  showHUD(`Exported ${items.length} shortcuts to ${path}`);
+  const path = join(homedir(), "Downloads", exportFileName());
+  const json = JSON.stringify(items, null, 2);
+  try {
+    await writeFile(path, json, { encoding: "utf8", flag: "wx" });
+  } catch (e) {
+    await showToast({ style: Toast.Style.Failure, title: "Could not export shortcuts", message: (e as Error).message });
+    return;
+  }
+  try {
+    await Clipboard.copy(json);
+  } catch (e) {
+    await showToast({
+      style: Toast.Style.Failure,
+      title: `Saved to ${path}, but clipboard copy failed`,
+      message: (e as Error).message,
+    });
+    return;
+  }
+  await showHUD(`Exported ${items.length} shortcuts to ${path}`);
+}
+
+async function copyAllAsMarkdown(items: Shortcut[]) {
+  try {
+    await Clipboard.copy(toMarkdown(items));
+    await showToast({
+      style: Toast.Style.Success,
+      title: `Copied ${items.length} ${items.length === 1 ? "shortcut" : "shortcuts"} as Markdown`,
+    });
+  } catch (e) {
+    await showToast({ style: Toast.Style.Failure, title: "Could not copy Markdown", message: (e as Error).message });
+  }
 }
 
 function toMarkdown(items: Shortcut[]): string {

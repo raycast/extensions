@@ -122,7 +122,7 @@ export function formatKeys(keys: string): string {
   return alternatives.map((chords) => chords.map(formatChord).join(", ")).join(" / ");
 }
 
-export function keyAccessories(keys: string, mode: KeyDisplayMode, color: KeycapColor = "teal") {
+export function keyAccessories(keys: string, mode: KeyDisplayMode, color: KeycapColor = "none") {
   if (mode === "plain") {
     return [{ text: { value: formatKeys(keys), color: SECONDARY_TEXT } }];
   }
@@ -132,7 +132,7 @@ export function keyAccessories(keys: string, mode: KeyDisplayMode, color: Keycap
     return [{ text: { value: keys.trim(), color: SECONDARY_TEXT } }];
   }
 
-  const keyColor = color in KEYCAP_COLORS ? KEYCAP_COLORS[color] : KEYCAP_COLORS.teal;
+  const keyColor = color in KEYCAP_COLORS ? KEYCAP_COLORS[color] : KEYCAP_COLORS.none;
   const accessories: ({ tag: { value: string; color?: string } } | { text: { value: string; color: Color } })[] = [];
   const keyAccessory = (value: string) => ({ tag: keyColor ? { value, color: keyColor } : { value } });
 
