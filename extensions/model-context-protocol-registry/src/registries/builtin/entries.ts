@@ -203,6 +203,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://mcp.getsphere.xyz/mcp",
   },
   {
+    name: "elemusic-create",
+    title: "eleMusic Create",
+    description:
+      "Convert text to MIDI with editable tracks and synchronized WAV stems for your DAW. Plan original songs or albums and review credit estimates before approving paid audio generation. MIDI composition uses no Studio Credits. Sign in via OAuth with an eleMusic Create account (18+).",
+    icon: "https://create.elemusiclabs.com/apple-touch-icon.png",
+    homepage: "https://create.elemusiclabs.com/mcp-setup",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote@0.19.1", "https://create.elemusiclabs.com/mcp"],
+    },
+    remoteUrl: "https://create.elemusiclabs.com/mcp",
+  },
+  {
     name: "pochi",
     title: "Pochi",
     description:
