@@ -1,11 +1,13 @@
 export interface FormValues {
   question: string;
-  model?: string;
+  model: string;
+  effort?: string;
 }
 
 export interface CompareFormValues {
   question: string;
   models: string[];
+  effort?: string;
 }
 
 export interface Message {

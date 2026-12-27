@@ -6,7 +6,8 @@
   "icon": "extension-icon.png",
   "author": "ridemountainpig",
   "contributors": [
-    "carneiro"
+    "carneiro",
+    "narallee"
   ],
   "platforms": [
     "macOS",
@@ -38,15 +39,6 @@
   ],
   "preferences": [
     {
-      "name": "tokenPassOnly",
-      "title": "Token Pass",
-      "type": "checkbox",
-      "label": "Use Token Pass only",
-      "description": "Limit Raycast AI and both Ask commands to Token Pass models without fallback to paid providers. Run Refresh Vercel AI Models after changing this setting.",
-      "required": false,
-      "default": false
-    },
-    {
       "title": "AI Gateway API Key",
       "name": "AI_GATEWAY_API_KEY",
       "type": "password",
@@ -54,19 +46,29 @@
       "description": "The API key for the Vercel AI Gateway API"
     },
     {
-      "title": "AI Model",
+      "title": "Pinned Models",
       "name": "AI_MODEL",
       "type": "textfield",
       "required": false,
       "default": "openai/gpt-oss-120b",
-      "description": "The AI model to use can be specified by adding one or multiple models, separated by commas like this: \"openai/gpt-oss-120b,anthropic/claude-haiku-4.5\". You can find available models at: https://vercel.com/ai-gateway/models"
+      "placeholder": "zai/glm-5.4, moonshotai/kimi-k3",
+      "description": "For Ask and Compare’s full catalog, enter IDs like\nzai/glm-5.4, moonshotai/kimi-k3"
+    },
+    {
+      "name": "tokenPassOnly",
+      "title": "Token Pass",
+      "type": "checkbox",
+      "label": "Use Token Pass only",
+      "description": "Limit Raycast AI, Ask, and Compare to Token Pass models without fallback to paid providers.",
+      "required": false,
+      "default": false
     }
   ],
   "dependencies": {
-    "@ai-sdk/gateway": "^4.0.81",
+    "@ai-sdk/gateway": "^4.0.105",
     "@raycast/api": "2.5.0",
     "@raycast/utils": "^1.17.0",
-    "ai": "^7.0.0",
+    "ai": "^7.0.129",
     "zod": "^4.6.5"
   },
   "devDependencies": {

@@ -1,7 +1,8 @@
 import { Action, ActionPanel, Form, Icon } from "@raycast/api";
-import { getPreferenceValues } from "@raycast/api";
-import { commandModels } from "../token-pass";
-import type { FormValues, AIPreferences } from "../types";
+import { useState } from "react";
+import { useModels } from "../hooks/useModels";
+import type { FormValues } from "../types";
+import { ReasoningField } from "./ReasoningField";
 
 interface QuestionFormProps {
   navigationTitle: string;
@@ -27,21 +28,18 @@ export function QuestionForm({
   onCancel,
   additionalDescription,
 }: QuestionFormProps) {
-  const preferences = getPreferenceValues<AIPreferences>();
-  const availableModels = commandModels(preferences);
-
-  const isSingleModel = availableModels.length === 1;
-  const modelToDisplay =
-    defaultModel && (!preferences.tokenPassOnly || availableModels.includes(defaultModel))
-      ? defaultModel
-      : availableModels[0];
+  const { data: models = [], isLoading, error, revalidate } = useModels();
+  const [selection, setSelection] = useState(defaultModel);
+  const active = selection === undefined ? models[0] : models.find((model) => model.id === selection);
 
   return (
     <Form
       navigationTitle={navigationTitle}
+      isLoading={isLoading}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Ask Question" icon={Icon.Message} onSubmit={onSubmit} />
+          {active && <Action.SubmitForm title="Ask Question" icon={Icon.Message} onSubmit={onSubmit} />}
+          {error && <Action title="Retry Loading Models" icon={Icon.ArrowClockwise} onAction={revalidate} />}
           {onCancel && <Action title="Cancel" icon={Icon.XMarkCircle} onAction={onCancel} />}
         </ActionPanel>
       }
@@ -53,18 +51,16 @@ export function QuestionForm({
         defaultValue={defaultQuestion}
         autoFocus
       />
-      {isSingleModel ? (
-        <Form.Description title="Model" text={modelToDisplay} />
-      ) : (
-        <Form.Dropdown id="model" title="Model" defaultValue={modelToDisplay} storeValue={!preferences.tokenPassOnly}>
-          {availableModels.map((model) => (
-            <Form.Dropdown.Item key={model} value={model} title={model} />
+      {error && <Form.Description text={error.message} />}
+      {models.length > 0 && (
+        <Form.Dropdown id="model" title="Model" value={active?.id ?? ""} onChange={setSelection} storeValue={false}>
+          {!active && <Form.Dropdown.Item value="" title="Select a Model" />}
+          {models.map(({ id, title }) => (
+            <Form.Dropdown.Item key={id} value={id} title={title} />
           ))}
         </Form.Dropdown>
       )}
-      {!preferences.tokenPassOnly && (
-        <Form.Description text="Get the available models at: https://vercel.com/ai-gateway/models and add them to your preferences." />
-      )}
+      {active && <ReasoningField models={[active]} />}
       {additionalDescription && (
         <Form.Description title={additionalDescription.title} text={additionalDescription.text} />
       )}

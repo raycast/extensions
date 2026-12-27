@@ -1,5 +1,12 @@
 # AI by Vercel Changelog
 
+## [Dynamic Token Pass Models and Reasoning Effort] - {PR_MERGE_DATE}
+
+- Discover the team's Token Pass models during Raycast background refresh and share them with both Ask commands.
+- Register **(Vercel)** and **(Vercel Token Pass)** separately. The ordinary entry keeps Gateway defaults. The subscription entry always restricts routing to Token Pass.
+- Choose a model's supported reasoning effort in Raycast AI, Ask, and Compare. Start with **High** when supported.
+- Rename **AI Model** to **Pinned Models** and show how to pin multiple models in Ask and Compare.
+
 ## [Token Pass] - 2026-12-20
 
 - Identify Vercel models and Token Pass eligibility in the Raycast AI model picker.

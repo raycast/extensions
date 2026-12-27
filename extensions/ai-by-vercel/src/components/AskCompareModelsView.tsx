@@ -1,8 +1,10 @@
-import { List, showToast, Toast, Action, ActionPanel, Form, Icon, getPreferenceValues } from "@raycast/api";
+import { List, showToast, Toast, Action, ActionPanel, Form, Icon } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { useState, useEffect, useCallback } from "react";
-import { commandModels } from "../token-pass";
-import type { CompareFormValues, Message, AIPreferences, ModelStatus } from "../types";
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { modelTitle } from "../catalog";
+import { useModels } from "../hooks/useModels";
+import { ReasoningField } from "./ReasoningField";
+import type { CompareFormValues, Message, ModelStatus } from "../types";
 import { askMultipleModels } from "../services/ai";
 import { STREAMING_CURSOR } from "../constants";
 
@@ -29,8 +31,7 @@ export function AskCompareModelsView() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [progressIconIndex, setProgressIconIndex] = useState(0);
 
-  const preferences = getPreferenceValues<AIPreferences>();
-  const availableModels = commandModels(preferences);
+  const { data: availableModels = [], isLoading, error, revalidate } = useModels();
 
   useEffect(() => {
     if (!isGenerating) return;
@@ -42,7 +43,10 @@ export function AskCompareModelsView() {
     return () => clearInterval(interval);
   }, [isGenerating]);
 
-  const handleSubmit = useCallback(async (values: CompareFormValues) => {
+  const titles = useMemo(() => new Map(availableModels.map(({ id, title }) => [id, title])), [availableModels]);
+  const titleFor = (id: string) => titles.get(id) ?? modelTitle(id);
+
+  async function handleSubmit(values: CompareFormValues) {
     const userQuestion = values.question.trim();
 
     if (!userQuestion) {
@@ -56,7 +60,6 @@ export function AskCompareModelsView() {
     }
 
     setQuestion(userQuestion);
-    setSelectedModels(values.models);
     setViewState("result");
     setIsGenerating(true);
     setProgressIconIndex(0);
@@ -67,10 +70,10 @@ export function AskCompareModelsView() {
     setResponses(initialResponses);
     setModelStatuses(initialStatuses);
 
-    await generateComparison(userQuestion, values.models);
-  }, []);
+    await generateComparison(userQuestion, values.models, values.effort);
+  }
 
-  async function generateComparison(userQuestion: string, models: string[]) {
+  async function generateComparison(userQuestion: string, models: string[], effort?: string) {
     const toast = await showToast({
       style: Toast.Style.Animated,
       title: "Generating responses...",
@@ -79,16 +82,21 @@ export function AskCompareModelsView() {
     try {
       const messages: Message[] = [{ role: "user", content: userQuestion }];
 
-      const results = await askMultipleModels(messages, models, (model, text) => {
-        setResponses((prev) => ({ ...prev, [model]: text }));
-      });
+      const results = await askMultipleModels(
+        messages,
+        models,
+        (model, text) => {
+          setResponses((prev) => ({ ...prev, [model]: text }));
+        },
+        effort,
+      );
 
       const { statuses, responses, errors } = results.reduce(
         (acc, result) => {
           acc.statuses[result.model] = result.status;
           acc.responses[result.model] = result.status === "error" ? "" : result.response;
           if (result.status === "error") {
-            acc.errors.push(result.model);
+            acc.errors.push(titleFor(result.model));
           }
           return acc;
         },
@@ -158,27 +166,31 @@ export function AskCompareModelsView() {
     return (
       <Form
         navigationTitle="Compare Models"
+        isLoading={isLoading}
         actions={
           <ActionPanel>
-            <Action.SubmitForm title="Compare" icon={Icon.Stars} onSubmit={handleSubmit} />
+            {availableModels.length > 0 && (
+              <Action.SubmitForm title="Compare" icon={Icon.Stars} onSubmit={handleSubmit} />
+            )}
+            {error && <Action title="Retry Loading Models" icon={Icon.ArrowClockwise} onAction={revalidate} />}
           </ActionPanel>
         }
       >
         <Form.TextArea id="question" title="Question" placeholder="Enter your question here..." autoFocus />
+        {error && <Form.Description text={error.message} />}
         <Form.TagPicker
           id="models"
           title="Select Models"
           placeholder="Select models to compare"
-          storeValue={!preferences.tokenPassOnly}
+          value={selectedModels}
+          onChange={setSelectedModels}
+          storeValue={false}
         >
-          {availableModels.map((model) => (
-            <Form.TagPicker.Item key={model} value={model} title={model} />
+          {availableModels.map(({ id, title }) => (
+            <Form.TagPicker.Item key={id} value={id} title={title} />
           ))}
         </Form.TagPicker>
-        <Form.Description text="Select one or more models to compare their responses" />
-        {!preferences.tokenPassOnly && (
-          <Form.Description text="Get the available models at: https://vercel.com/ai-gateway/models and add them to your preferences." />
-        )}
+        <ReasoningField models={availableModels.filter((model) => selectedModels.includes(model.id))} />
       </Form>
     );
   }
@@ -198,9 +210,9 @@ export function AskCompareModelsView() {
           <List.Item
             key={model}
             icon={getModelIcon(status)}
-            title={model}
+            title={titleFor(model)}
             subtitle={getModelSubtitle(status)}
-            detail={<List.Item.Detail markdown={getModelMarkdown(model, status, response)} />}
+            detail={<List.Item.Detail markdown={getModelMarkdown(titleFor(model), status, response)} />}
             actions={
               <ActionPanel>
                 <Action title="New Comparison" icon={Icon.Plus} onAction={handleReset} />
@@ -211,7 +223,7 @@ export function AskCompareModelsView() {
                 />
                 <Action.CopyToClipboard
                   title="Copy All Responses"
-                  content={selectedModels.map((m) => `${m}:\n${responses[m]}\n`).join("\n")}
+                  content={selectedModels.map((m) => `${titleFor(m)}:\n${responses[m]}\n`).join("\n")}
                   shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
                 />
               </ActionPanel>

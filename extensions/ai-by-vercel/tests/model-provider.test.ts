@@ -1,13 +1,13 @@
 import { ReadableStream } from "node:stream/web";
 import type { AI } from "@raycast/api";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createModelProvider } from "../src/model-provider";
-import { commandModels } from "../src/token-pass";
+import { commonEfforts, createCatalog } from "../src/catalog";
 
 const gateway = true;
 const baseUrl = "https://ai-gateway.vercel.sh/v4/ai";
 const model: AI.RegisteredModel = {
-  id: "openai/gpt-oss-120b",
+  id: "standard/openai/gpt-oss-120b",
   title: "Chat",
   capabilities: {
     temperature: { supported: true },
@@ -94,45 +94,174 @@ async function collect(stream: AI.ModelStream) {
 }
 
 describe("ai-by-vercel model provider", () => {
-  it("limits discovery and command choices to featured models, excluding fast variants", async () => {
-    const featured = { id: "zai/glm-5.3", name: "GLM 5.3", type: "language", tags: ["open-weights", "tool-use"] };
-    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
-      Response.json({ data: [featured, { ...featured, id: "zai/glm-5.3-fast" }, { ...featured, id: model.id }] }),
-    );
-    const provider = createModelProvider({ apiKey: "test-key", tokenPassOnly: true, fetch: fetcher });
+  const agentUrl = "https://ai-gateway.vercel.sh/coding-agent/v1/models";
+  const featured = {
+    id: "future/new-model",
+    name: "New Model",
+    type: "language",
+    tags: ["tool-use"],
+    token_pass: true,
+    reasoning_options: [{ type: "toggle" }, { type: "effort", values: ["low", "high", "max", "future"] }],
+  };
+
+  it("shares live pass additions and removals across Raycast, Ask, and Compare", async () => {
+    const replacement = { ...featured, id: "future/newer-model" };
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ data: [
+        featured,
+        { ...featured, id: "future/model-fast", token_pass: "true" },
+        { ...featured, id: "zai/glm-5.3", token_pass: false },
+        { ...featured, id: "future/image", type: "image" },
+        { id: model.id, type: "language", name: "Unmarked" },
+      ] }))
+      .mockResolvedValueOnce(Response.json({ data: [replacement] }));
+    const options = { apiKey: "test-key", tokenPassOnly: true, fetch: fetcher, cache: new Map<string, string>() };
+    const provider = createModelProvider(options);
     expect(await provider.getModels()).toMatchObject([
-      { id: featured.id, title: "GLM 5.3 (Vercel · Token Pass)", capabilities: { tools: { supported: true } } },
+      { id: featured.id, title: "New Model (Vercel Token Pass)", capabilities: {
+        tools: { supported: true },
+        reasoningEffort: { options: ["low", "high", "max"], default: "high" },
+      } },
     ]);
-    const choices = commandModels({ tokenPassOnly: true, AI_MODEL: model.id });
-    expect(choices).toContain(featured.id);
-    expect(choices).not.toContain(model.id);
-    expect(commandModels({ tokenPassOnly: false, AI_MODEL: "a, b" })).toEqual(["a", "b"]);
-  });
-
-  it("distinguishes eligible DeepSeek models from paid variants in the full catalog", async () => {
-    const id = "deepseek/deepseek-v4.1-flash";
-    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
-      Response.json({
-        data: [
-          { id, name: "DeepSeek V4.1 Flash", type: "language" },
-          { id: `${id}-fast`, name: "DeepSeek V4.1 Flash Fast", type: "language" },
-        ],
-      }),
-    );
-    expect(await createModelProvider({ apiKey: "test-key", fetch: fetcher }).getModels()).toMatchObject([
-      { id, title: "DeepSeek V4.1 Flash (Vercel · Token Pass)" },
-      { id: `${id}-fast`, title: "DeepSeek V4.1 Flash Fast (Vercel)" },
+    const commands = createCatalog(options);
+    expect(await commands.commandModels(model.id)).toEqual([
+      { id: featured.id, title: "New Model (Vercel Token Pass)", efforts: ["low", "high", "max"] },
     ]);
-  });
-
-  it("restricts SDK routing to Token Pass and blocks stale selections before sending", async () => {
-    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(completion());
-    const provider = createModelProvider({ apiKey: "test-key", tokenPassOnly: true, fetch: fetcher });
-    const request = { messages: [{ role: "user" as const, content: [{ type: "text" as const, text: "Hi" }] }] };
-    expect(() => provider.streamCompletion(model, request)).toThrow("Select a Token Pass model");
-    await collect(await provider.streamCompletion({ ...model, id: "moonshotai/kimi-k3" }, request));
     expect(fetcher).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body)).providerOptions.gateway.only).toEqual(["token-pass"]);
+    expect(fetcher.mock.calls[0][0]).toBe(agentUrl);
+    expect(new Headers(fetcher.mock.calls[0][1]?.headers).get("authorization")).toBe("Bearer test-key");
+    expect([...options.cache.entries()].flat().join("")).not.toContain("test-key");
+    expect(() => createCatalog({ ...options, apiKey: "different" }).requestOptions(featured.id)).toThrow("Token Pass");
+    await provider.getModels();
+    expect((await commands.commandModels("")).map(m => m.id)).toEqual([replacement.id]);
+    expect(() => commands.requestOptions(featured.id)).toThrow("Token Pass");
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("registers both routes independently and keeps paired models together in preferred order", async () => {
+    const regular = { ...featured, token_pass: false, reasoning_options: [{ type: "effort", values: ["medium"] }] };
+    const paid = { ...regular, id: "other/paid", name: "Other", reasoning_options: [{ type: "budget_tokens", min: 10 }] };
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async url => Response.json({
+      data: String(url) === agentUrl ? [featured] : [regular, paid],
+    }));
+    const options = { apiKey: "test-key", fetch: fetcher, cache: new Map<string, string>() };
+    const models = await createModelProvider(options).getModels();
+    expect(models.map(m => m.title)).toEqual(["New Model (Vercel)", "Other (Vercel)", "New Model (Vercel Token Pass)"]);
+    expect(new Set(models.map(m => m.id)).size).toBe(3);
+    expect(models.map(m => m.capabilities?.reasoningEffort?.default)).toEqual(["medium", undefined, "high"]);
+    const commands = createCatalog(options);
+    const choices = await commands.commandModels("other/paid, future/new-model");
+    expect(choices.map(m => m.title)).toEqual([models[1].title, models[0].title, models[2].title]);
+    expect(commands.requestOptions(models[2].id, "medium").reasoning).toBeUndefined();
+    expect(commands.requestOptions(models[0].id, "medium").reasoning).toBe("medium");
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("preserves the pass ID across modes and sends the original ID with distinct routing through the SDK", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async url =>
+      String(url).endsWith("/models") ? Response.json({ data: [featured] }) : completion(),
+    );
+    const options = { apiKey: "test-key", fetch: fetcher, cache: new Map<string, string>() };
+    const provider = createModelProvider(options);
+    const [regular, pass] = await provider.getModels();
+    const strict = createModelProvider({ ...options, tokenPassOnly: true });
+    const [only] = await strict.getModels();
+    expect(only.id).toBe(pass.id);
+    expect(only.id).toBe(featured.id);
+    const request = {
+      messages: [{ role: "user" as const, content: [{ type: "text" as const, text: "Hello" }] }],
+      providerOptions: { raycast: { reasoningEffort: "high" } },
+    };
+    expect(() => strict.streamCompletion(regular, request)).toThrow("Token Pass");
+    await collect(await provider.streamCompletion(regular, request));
+    await collect(await provider.streamCompletion(pass, request));
+    await collect(await strict.streamCompletion(only, request));
+    const calls = fetcher.mock.calls.slice(3);
+    expect(calls).toHaveLength(3);
+    for (const [, init] of calls) {
+      expect(new Headers(init?.headers).get("ai-language-model-id")).toBe(featured.id);
+      expect(JSON.parse(String(init?.body)).reasoning).toBe("high");
+    }
+    const bodies = calls.map(([, init]) => JSON.parse(String(init?.body)));
+    expect(bodies[0].providerOptions?.gateway).toBeUndefined();
+    expect(bodies[1].providerOptions.gateway).toEqual({ only: ["token-pass"] });
+    expect(bodies[2].providerOptions.gateway).toEqual({ only: ["token-pass"] });
+  });
+
+  it("never converts a removed subscription selection into the ordinary route", async () => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ data: [featured] }))
+      .mockResolvedValueOnce(Response.json({ data: [featured] }))
+      .mockResolvedValueOnce(Response.json({ data: [featured] }))
+      .mockResolvedValueOnce(Response.json({ data: [] }));
+    const catalog = createCatalog({ apiKey: "test-key", fetch: fetcher });
+    const [regular, pass] = await catalog.refresh();
+    expect((await catalog.refresh()).map(m => m.id)).toEqual([regular.id]);
+    expect(() => catalog.requestOptions(pass.id)).toThrow("Token Pass");
+    expect(catalog.requestOptions(regular.id).providerOptions).toBeUndefined();
+  });
+
+  it("keeps normal mode usable if the agent endpoint is down and never falls back in pass mode", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async url => String(url) === agentUrl
+      ? Response.json({}, { status: 503 })
+      : Response.json({ data: [{ ...featured, token_pass: undefined }] }));
+    const options = { apiKey: "test-key", fetch: fetcher };
+    expect(await createModelProvider(options).getModels()).toMatchObject([{ title: "New Model (Vercel)" }]);
+    await expect(createCatalog({ ...options, tokenPassOnly: true }).commandModels("")).rejects.toThrow("HTTP 503");
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
+  it("loads the same catalog without native AI and only offers common reasoning levels for comparisons", async () => {
+    const other = { ...featured, id: "another/model", reasoning_options: [{ type: "effort", values: ["medium", "high"] }] };
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ data: [featured, other] }));
+    const catalog = createCatalog({ apiKey: "test-key", fetch: fetcher, tokenPassOnly: true });
+    const models = await catalog.commandModels("");
+    expect(commonEfforts(models)).toEqual(["high"]);
+    expect(commonEfforts([])).toEqual([]);
+    expect(catalog.requestOptions(other.id, "max").reasoning).toBeUndefined();
+    expect(catalog.requestOptions(other.id, "high")).toEqual({modelId: other.id, providerOptions: {gateway: {only: ["token-pass"]}}, reasoning: "high"});
+  });
+
+  it.each([
+    { levels: ["none", "low", "high", "max"], initial: "high" },
+    { levels: ["low", "medium", "high", "xhigh", "max"], initial: "high" },
+    { levels: ["low", "medium", "max"], initial: "medium" },
+    { levels: ["none", "low"], initial: "low" },
+    { levels: ["max"], initial: "max" },
+  ])("registers only supported levels and selects $initial for $levels", async ({ levels, initial }) => {
+    const entry = { ...featured, reasoning_options: [{ type: "effort", values: levels }] };
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ data: [entry] }));
+    const [registered] = await createModelProvider({ apiKey: "test-key", tokenPassOnly: true, fetch: fetcher }).getModels();
+    expect(registered.capabilities?.reasoningEffort).toEqual({ supported: true, options: levels, default: initial });
+  });
+
+  it.each(["low", "high", "max", undefined])("keeps strict routing with %s reasoning through the real SDK", async effort => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ data: [featured] }))
+      .mockResolvedValueOnce(completion());
+    const options = { apiKey: "test-key", tokenPassOnly: true, fetch: fetcher, cache: new Map<string, string>() };
+    await createModelProvider(options).getModels();
+    const provider = createModelProvider(options);
+    const request = {
+      messages: [{ role: "user" as const, content: [{ type: "text" as const, text: "Hi" }] }],
+      providerOptions: { raycast: { reasoningEffort: effort } },
+    };
+    expect(() => provider.streamCompletion(model, request)).toThrow("Select a Token Pass model");
+    await collect(await provider.streamCompletion({ id: featured.id, title: featured.name }, request));
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    const body = JSON.parse(String(fetcher.mock.calls[1][1]?.body));
+    expect(body.providerOptions.gateway.only).toEqual(["token-pass"]);
+    expect(body.reasoning).toBe(effort);
+  });
+
+  it("drops previously marked IDs when a refreshed team has no active Token Pass", async () => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ data: [featured] }))
+      .mockResolvedValueOnce(Response.json({ data: [{ ...featured, token_pass: undefined }] }));
+    const catalog = createCatalog({ apiKey: "test-key", tokenPassOnly: true, fetch: fetcher });
+    await catalog.refresh();
+    await expect(catalog.refresh()).rejects.toThrow("No matching Token Pass");
+    expect(() => catalog.requestOptions(featured.id)).toThrow("Token Pass");
   });
 
   it("fails refresh on a missing key or empty selection", async () => {
@@ -315,7 +444,7 @@ it("discovers chat models with catalog capabilities and excludes other output ty
   );
   expect(await createModelProvider({ apiKey: "test-key", fetch: fetcher }).getModels()).toMatchObject([
     {
-      id: "vendor/chat",
+      id: "standard/vendor/chat",
       title: "Chat (Vercel)",
       contextWindow: 32000,
       capabilities: {
@@ -370,4 +499,62 @@ it("omits temperature for models that do not support it", async () => {
     ),
   );
   expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body)).temperature).toBeUndefined();
+});
+
+describe("Ask and Compare", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.doUnmock("../src/gateway-settings");
+    vi.resetModules();
+  });
+
+  it("compares both routes of a single model and keeps the selected ID for follow-ups", async () => {
+    const settings = { apiKey: "test-key", tokenPassOnly: false, cache: new Map<string, string>() };
+    const entry = { id: "vendor/test", name: "Test", type: "language", token_pass: true };
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async url =>
+      String(url).endsWith("/models") ? Response.json({ data: [entry] }) : completion(),
+    );
+    vi.doMock("../src/gateway-settings", () => ({ gatewaySettings: () => settings }));
+    vi.stubGlobal("fetch", fetcher);
+    const { streamAIResponse, askMultipleModels } = await import("../src/services/ai");
+    const messages = [{ role: "user" as const, content: "Test" }];
+    const choices = await createCatalog(settings).commandModels("");
+    expect(choices.map(m => m.title)).toEqual(["Test (Vercel)", "Test (Vercel Token Pass)"]);
+    const ids = choices.map(m => m.id);
+    const ask = await streamAIResponse(messages, vi.fn(), ids[0]);
+    expect(ask.model).toBe(ids[0]);
+    const results = await askMultipleModels(messages, ids, vi.fn());
+    expect(results.map(r => r.model)).toEqual(ids);
+    expect(results.map(r => r.status)).toEqual(["completed", "completed"]);
+    const calls = fetcher.mock.calls.slice(2);
+    expect(calls.map(([, init]) => new Headers(init?.headers).get("ai-language-model-id"))).toEqual([entry.id, entry.id, entry.id]);
+    const routes = calls.map(([, init]) => JSON.parse(String(init?.body)).providerOptions?.gateway);
+    expect(routes).toEqual([undefined, undefined, { only: ["token-pass"] }]);
+  });
+
+  it("sends each selection with its effort and only Token Pass, blocking removed IDs", async () => {
+    const settings = { apiKey: "pass-test", tokenPassOnly: true, cache: new Map<string, string>() };
+    const entries = ["test/model-a", "test/model-b"].map(id => ({
+      id, name: id, type: "language", token_pass: true,
+      reasoning_options: [{ type: "effort", values: ["low", "max"] }],
+    }));
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async url =>
+      String(url).endsWith("/models") ? Response.json({ data: entries }) : completion(),
+    );
+    vi.doMock("../src/gateway-settings", () => ({ gatewaySettings: () => settings }));
+    vi.stubGlobal("fetch", fetcher);
+    const { streamAIResponse, askMultipleModels } = await import("../src/services/ai");
+    const messages = [{ role: "user" as const, content: "Test" }];
+    const options = await createCatalog(settings).commandModels("");
+    const ids = options.map(({ id }) => id);
+    const ask = await streamAIResponse(messages, vi.fn(), ids[0], "low");
+    expect(ask.fullResponse).toBe("Hello");
+    const compare = await askMultipleModels(messages, [...ids, "test/removed"], vi.fn(), "max");
+    expect(compare.map(r => r.status)).toEqual(["completed", "completed", "error"]);
+    expect(compare[2].error?.message).toContain("Token Pass");
+    expect(fetcher).toHaveBeenCalledTimes(4);
+    const requests = fetcher.mock.calls.slice(1).map(([, init]) => JSON.parse(String(init?.body)));
+    expect(requests.map(body => body.reasoning)).toEqual(["low", "max", "max"]);
+    for (const body of requests) expect(body.providerOptions.gateway.only).toEqual(["token-pass"]);
+  });
 });
