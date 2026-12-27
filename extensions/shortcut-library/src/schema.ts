@@ -37,9 +37,19 @@ export function normalizeShortcut(value: unknown): Shortcut {
     title,
     keys,
     tags: tags.length > 0 ? tags : undefined,
+    pinned: src.pinned === true || undefined,
     source: src.source === "discover" ? "discover" : undefined,
     sourceFile: typeof src.sourceFile === "string" && src.sourceFile.length > 0 ? src.sourceFile : undefined,
   };
+}
+
+export function swapPinnedShortcuts(items: Shortcut[], id: string, neighborId: string): Shortcut[] {
+  const from = items.findIndex((s) => s.pinned && s.id === id);
+  const to = items.findIndex((s) => s.pinned && s.id === neighborId);
+  if (from < 0 || to < 0 || from === to) return items;
+  const reordered = [...items];
+  [reordered[from], reordered[to]] = [items[to], items[from]];
+  return reordered;
 }
 
 export function validateShortcut(value: unknown): string | undefined {

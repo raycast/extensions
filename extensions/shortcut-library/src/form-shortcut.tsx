@@ -2,14 +2,21 @@ import {
   Action,
   ActionPanel,
   type Application,
+  environment,
   Form,
   getApplications,
   getFrontmostApplication,
+  Icon,
+  launchCommand,
+  LaunchType,
   showToast,
   Toast,
   useNavigation,
 } from "@raycast/api";
 import { useForm, FormValidation, usePromise } from "@raycast/utils";
+import { execFile } from "node:child_process";
+import { join } from "node:path";
+import { promisify } from "node:util";
 import { useEffect, useRef, useState } from "react";
 import { categoryExists, distinctCategories, generateId, loadShortcuts, resolveCategory, saveShortcuts } from "./data";
 import { UNCATEGORIZED } from "./types";
@@ -20,35 +27,65 @@ interface FormValues {
   title: string;
 }
 
+export interface ShortcutDraft {
+  existingId?: string;
+  category: string;
+  app: string;
+  appBundleId: string;
+  title: string;
+  keys: string;
+  tags: string[];
+}
+
 const NO_APP = "__none__";
 const appKey = (app: Application) => app.bundleId ?? app.name;
+const isMac = process.platform === "darwin";
+const runFile = promisify(execFile);
 
-export function ShortcutForm({ existing, mutate }: { existing?: Shortcut; mutate: () => void }) {
-  const editing = existing !== undefined;
+export function ShortcutForm({
+  existing,
+  mutate,
+  draft,
+}: {
+  existing?: Shortcut;
+  mutate: () => void;
+  draft?: ShortcutDraft;
+}) {
+  const existingId = existing?.id ?? draft?.existingId;
+  const editing = existingId !== undefined;
   const { pop } = useNavigation();
+  const recorder = useRef<AbortController | null>(null);
+  useEffect(() => () => recorder.current?.abort(), []);
 
-  const [tags, setTags] = useState<string[]>(existing?.tags ?? []);
-  const [knownTags, setKnownTags] = useState<string[]>(existing?.tags ?? []);
-  const [knownCategories, setKnownCategories] = useState<string[]>(existing?.category ? [existing.category] : []);
-  const [category, setCategory] = useState<string>(existing?.category ?? UNCATEGORIZED);
+  const initialTags = draft?.tags ?? existing?.tags ?? [];
+  const [tags, setTags] = useState<string[]>(initialTags);
+  const [knownTags, setKnownTags] = useState<string[]>(initialTags);
+  const [knownCategories, setKnownCategories] = useState<string[]>(
+    draft?.category
+      ? [draft.category, ...(existing?.category ? [existing.category] : [])]
+      : existing?.category
+        ? [existing.category]
+        : []
+  );
+  const [category, setCategory] = useState<string>(draft?.category ?? existing?.category ?? UNCATEGORIZED);
   const [categoryFilter, setCategoryFilter] = useState("");
-  const [categoryPicked, setCategoryPicked] = useState(false);
-  const [app, setApp] = useState(existing?.app ?? "");
-  const [appBundleId, setAppBundleId] = useState(existing?.appBundleId ?? "");
-  const appTouched = useRef(false);
+  const [categoryPicked, setCategoryPicked] = useState(Boolean(draft));
+  const [app, setApp] = useState(draft?.app ?? existing?.app ?? "");
+  const [appBundleId, setAppBundleId] = useState(draft?.appBundleId ?? existing?.appBundleId ?? "");
+  const appTouched = useRef(Boolean(draft));
 
   useEffect(() => {
     loadShortcuts().then((items) => {
       const tagSet = new Set<string>();
       for (const s of items) {
-        if (s.id !== existing?.id) {
+        if (s.id !== existingId) {
           for (const t of s.tags ?? []) tagSet.add(t);
         }
       }
-      setKnownTags([...new Set([...(existing?.tags ?? []), ...tagSet])].sort());
+      setKnownTags([...new Set([...initialTags, ...tagSet])].sort());
       setKnownCategories(distinctCategories(items));
     });
-  }, [existing?.id]);
+  }, [existingId]);
 
   const { data: appChoices } = usePromise(
     async (existingId: string | undefined) => {
@@ -66,7 +103,7 @@ export function ShortcutForm({ existing, mutate }: { existing?: Shortcut; mutate
         active,
       };
     },
-    [existing?.id]
+    [existingId]
   );
   const apps = appChoices?.apps ?? [];
 
@@ -91,10 +128,10 @@ export function ShortcutForm({ existing, mutate }: { existing?: Shortcut; mutate
   const canCreate = typed.length > 0 && !categoryExists(existingCategories, typed);
   const showCurrent = !visibleCategories.includes(category);
 
-  const { handleSubmit, itemProps } = useForm<FormValues>({
+  const { handleSubmit, itemProps, setValue, values } = useForm<FormValues>({
     initialValues: {
-      keys: existing?.keys ?? "",
-      title: existing?.title ?? "",
+      keys: draft?.keys ?? existing?.keys ?? "",
+      title: draft?.title ?? existing?.title ?? "",
     },
     validation: {
       title: FormValidation.Required,
@@ -113,9 +150,11 @@ export function ShortcutForm({ existing, mutate }: { existing?: Shortcut; mutate
       };
 
       const items = await loadShortcuts();
-      if (existing) {
-        const idx = items.findIndex((i) => i.id === existing.id);
-        items[idx] = { ...existing, ...shortcut, id: existing.id, source: undefined, sourceFile: undefined };
+      if (existingId) {
+        const idx = items.findIndex((i) => i.id === existingId);
+        if (idx >= 0) {
+          items[idx] = { ...items[idx], ...shortcut, id: existingId, source: undefined, sourceFile: undefined };
+        }
       } else {
         items.push({ ...shortcut, id: generateId() });
       }
@@ -127,11 +166,82 @@ export function ShortcutForm({ existing, mutate }: { existing?: Shortcut; mutate
     },
   });
 
+  function buildDraft(keys = values.keys): ShortcutDraft {
+    return {
+      existingId,
+      category: resolveCategory(category, categoryPicked, typed, existingCategories),
+      app,
+      appBundleId,
+      title: values.title,
+      keys,
+      tags,
+    };
+  }
+
+  async function resumeForm(draftNext: ShortcutDraft) {
+    try {
+      await launchCommand({
+        name: "index",
+        type: LaunchType.UserInitiated,
+        context: { resumeDraft: draftNext },
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function recordHotkey() {
+    if (recorder.current) return;
+    const controller = new AbortController();
+    recorder.current = controller;
+    const currentDraft = buildDraft();
+    try {
+      const { stdout } = await runFile(
+        "/usr/bin/osascript",
+        ["-l", "JavaScript", join(environment.assetsPath, "record-hotkey.js")],
+        { signal: controller.signal, timeout: 20000 }
+      );
+      const keys = stdout.trim();
+      if (keys === ":timeout") {
+        if (!(await resumeForm(currentDraft))) {
+          await showToast({ style: Toast.Style.Failure, title: "Recording timed out" });
+        }
+      } else if (keys) {
+        if (!(await resumeForm({ ...currentDraft, keys }))) {
+          setValue("keys", keys);
+          await showToast({ style: Toast.Style.Success, title: `Recorded ${keys}` });
+        }
+      }
+    } catch {
+      if (!controller.signal.aborted) {
+        if (!(await resumeForm(currentDraft))) {
+          await showToast({
+            style: Toast.Style.Failure,
+            title: "Could not record hotkey",
+            message: "Try again or type it in Keys.",
+          });
+        }
+      }
+    } finally {
+      recorder.current = null;
+    }
+  }
+
   return (
     <Form
       actions={
         <ActionPanel>
           <Action.SubmitForm title={editing ? "Save Shortcut" : "Add Shortcut"} onSubmit={handleSubmit} />
+          {isMac && (
+            <Action
+              title="Record Hotkey"
+              icon={Icon.CircleFilled}
+              // eslint-disable-next-line @raycast/prefer-common-shortcut, @raycast/no-ambiguous-platform-shortcut
+              shortcut={{ modifiers: ["cmd"], key: "r" }}
+              onAction={recordHotkey}
+            />
+          )}
         </ActionPanel>
       }
       navigationTitle={editing ? "Edit Shortcut" : "Add Shortcut"}

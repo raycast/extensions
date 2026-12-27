@@ -8,6 +8,7 @@ import {
   normalizeShortcut,
   parseJsonImport,
   resolveCategory,
+  swapPinnedShortcuts,
   validateShortcut,
 } from "../src/schema";
 
@@ -31,6 +32,25 @@ test("normalizeShortcut survives garbage input", () => {
     assert.equal(typeof s.id, "string");
     assert.ok(s.id.length > 0);
   }
+});
+
+test("normalizeShortcut keeps pinned flag", () => {
+  assert.equal(normalizeShortcut({ title: "A", keys: "K", pinned: true }).pinned, true);
+  assert.equal(normalizeShortcut({ title: "A", keys: "K", pinned: false }).pinned, undefined);
+});
+
+test("swapPinnedShortcuts swaps adjacent pinned entries only", () => {
+  const items = [
+    normalizeShortcut({ id: "a", title: "A", keys: "A", pinned: true }),
+    normalizeShortcut({ id: "b", title: "B", keys: "B", pinned: true }),
+    normalizeShortcut({ id: "c", title: "C", keys: "C" }),
+  ];
+  const swapped = swapPinnedShortcuts(items, "a", "b");
+  assert.deepEqual(
+    swapped.map((s) => s.id),
+    ["b", "a", "c"]
+  );
+  assert.equal(swapPinnedShortcuts(items, "a", "c"), items);
 });
 
 test("validateShortcut flags missing title/keys", () => {

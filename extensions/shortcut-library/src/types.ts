@@ -6,6 +6,7 @@ export interface Shortcut {
   title: string;
   keys: string;
   tags?: string[];
+  pinned?: boolean;
   source?: "discover";
   sourceFile?: string;
 }
