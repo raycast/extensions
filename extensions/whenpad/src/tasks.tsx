@@ -11,18 +11,17 @@ import {
   Toast,
   Keyboard,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useRef, useState } from "react";
 import QuickCapture from "./quick-capture";
-import { denied, horizons, request, Row, UnconfirmedWrite, usePad, verifiedApp } from "./whenpad";
+import { denied, failureMessage, horizons, request, Row, UnconfirmedWrite, usePad, verifiedApp } from "./whenpad";
 
 async function openTask(row: Row) {
   try {
     await open("whenpad://item/" + encodeURIComponent(row.id), await verifiedApp());
   } catch {
-    await showToast({
-      style: Toast.Style.Failure,
+    await showFailureToast("Check that a compatible WhenPad app is in Applications.", {
       title: "Couldn’t open WhenPad",
-      message: "Check that a compatible WhenPad app is in Applications.",
     });
   }
 }
@@ -111,9 +110,9 @@ export function taskList(mode: "browse" | "search") {
         const neighbor = rows[index + 1] ?? rows[index - 1];
         setSelected((current) => (current === row.id ? (neighbor?.id ?? null) : current));
       } catch (error) {
-        if ((error as Error).message === denied) clear();
-        await showToast({
-          style: Toast.Style.Failure,
+        const message = failureMessage(error);
+        if (message === denied) clear();
+        await showFailureToast(message, {
           title:
             error instanceof UnconfirmedWrite
               ? target
@@ -122,7 +121,6 @@ export function taskList(mode: "browse" | "search") {
               : target
                 ? "Task not moved"
                 : "Task not completed",
-          message: (error as Error).message,
         });
         return;
       } finally {

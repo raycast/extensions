@@ -43,7 +43,14 @@ type Request =
 
 export const denied = "Copy a new key from WhenPad → Settings → Privacy → Raycast, then update Extension Preferences.";
 const unavailable = "Check that a compatible WhenPad app is in Applications and your local pad is available.";
-export class UnconfirmedWrite extends Error {}
+class PadError extends Error {}
+export class UnconfirmedWrite extends PadError {}
+
+// Raycast can include the error in a public issue. Only share our own fixed messages,
+// never native errors, item URLs or stacks.
+export function failureMessage(error: unknown): string {
+  return error instanceof PadError ? error.message : unavailable;
+}
 
 function run(file: string, args: string[], signal?: AbortSignal, input?: string): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -68,14 +75,14 @@ export async function verifiedApp(signal?: AbortSignal): Promise<string> {
     await run("/usr/bin/codesign", ["--verify", "-R=" + requirement, app], signal);
     return app;
   } catch {
-    throw new Error(unavailable);
+    throw new PadError(unavailable);
   }
 }
 
 export async function request(payload: Request, signal?: AbortSignal): Promise<Response> {
   const key = getPreferenceValues<Preferences>().key.trim();
-  if (Buffer.byteLength(key) !== 72) throw new Error(denied);
-  if ("text" in payload && payload.text.length > 4096) throw new Error("Use 4,096 characters or fewer.");
+  if (Buffer.byteLength(key) !== 72) throw new PadError(denied);
+  if ("text" in payload && payload.text.length > 4096) throw new PadError("Use 4,096 characters or fewer.");
   const bundle = await verifiedApp(signal);
   const writing = payload.op === "add" || payload.op === "complete" || payload.op === "move";
   let result: Response;
@@ -94,12 +101,12 @@ export async function request(payload: Request, signal?: AbortSignal): Promise<R
     }
   } catch {
     if (writing) throw new UnconfirmedWrite("Check your pad before trying again.");
-    throw new Error(unavailable);
+    throw new PadError(unavailable);
   }
-  if (result.error === "denied") throw new Error(denied);
-  if (result.error === "changed") throw new Error("This task changed. Review the refreshed list.");
-  if (result.error === "invalid") throw new Error("Check the task text and try again.");
-  if (result.error) throw new Error(unavailable);
+  if (result.error === "denied") throw new PadError(denied);
+  if (result.error === "changed") throw new PadError("This task changed. Review the refreshed list.");
+  if (result.error === "invalid") throw new PadError("Check the task text and try again.");
+  if (result.error) throw new PadError(unavailable);
   return result;
 }
 
@@ -134,7 +141,7 @@ export function usePad(op: "preview" | "browse" | "search", text: string, option
           );
           if (!signal.aborted) setState({ id, option, result });
         } catch (error) {
-          if (!signal.aborted) setState({ id, option, error: (error as Error).message });
+          if (!signal.aborted) setState({ id, option, error: failureMessage(error) });
         }
       },
       text ? 180 : 0,

@@ -10,8 +10,9 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
-import { horizons, request, UnconfirmedWrite, usePad } from "./whenpad";
+import { failureMessage, horizons, request, UnconfirmedWrite, usePad } from "./whenpad";
 
 export default function QuickCapture({ returnToToday }: { returnToToday?: () => void }) {
   const { pop } = useNavigation();
@@ -47,10 +48,8 @@ export default function QuickCapture({ returnToToday }: { returnToToday?: () => 
           bucket: values.bucket === "auto" ? undefined : values.bucket,
         });
       } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
+        await showFailureToast(failureMessage(error), {
           title: error instanceof UnconfirmedWrite ? "Couldn’t confirm save" : "Task not saved",
-          message: (error as Error).message,
         });
         return;
       }
