@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add METTLE Reverse CAPTCHA] - 2026-12-27
+## [Add METTLE Reverse CAPTCHA] - {PR_MERGE_DATE}
 
 - Add METTLE to the official registry for timed agent screenings, session progress and signed badges. Quick screenings run through uvx and contact mettle.sh without an API key.
 
