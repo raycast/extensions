@@ -1,6 +1,16 @@
-import { Action, ActionPanel, Form, showToast, Toast, useNavigation } from "@raycast/api";
-import { useForm, FormValidation } from "@raycast/utils";
-import { useEffect, useState } from "react";
+import {
+  Action,
+  ActionPanel,
+  type Application,
+  Form,
+  getApplications,
+  getFrontmostApplication,
+  showToast,
+  Toast,
+  useNavigation,
+} from "@raycast/api";
+import { useForm, FormValidation, usePromise } from "@raycast/utils";
+import { useEffect, useRef, useState } from "react";
 import { categoryExists, distinctCategories, generateId, loadShortcuts, resolveCategory, saveShortcuts } from "./data";
 import { UNCATEGORIZED } from "./types";
 import type { NewShortcut, Shortcut } from "./types";
@@ -9,6 +19,9 @@ interface FormValues {
   keys: string;
   title: string;
 }
+
+const NO_APP = "__none__";
+const appKey = (app: Application) => app.bundleId ?? app.name;
 
 export function ShortcutForm({ existing, mutate }: { existing?: Shortcut; mutate: () => void }) {
   const editing = existing !== undefined;
@@ -20,6 +33,9 @@ export function ShortcutForm({ existing, mutate }: { existing?: Shortcut; mutate
   const [category, setCategory] = useState<string>(existing?.category ?? UNCATEGORIZED);
   const [categoryFilter, setCategoryFilter] = useState("");
   const [categoryPicked, setCategoryPicked] = useState(false);
+  const [app, setApp] = useState(existing?.app ?? "");
+  const [appBundleId, setAppBundleId] = useState(existing?.appBundleId ?? "");
+  const appTouched = useRef(false);
 
   useEffect(() => {
     loadShortcuts().then((items) => {
@@ -33,6 +49,40 @@ export function ShortcutForm({ existing, mutate }: { existing?: Shortcut; mutate
       setKnownCategories(distinctCategories(items));
     });
   }, [existing?.id]);
+
+  const { data: appChoices } = usePromise(
+    async (existingId: string | undefined) => {
+      const [installed, frontmost] = await Promise.all([
+        getApplications().catch(() => [] as Application[]),
+        !existingId ? getFrontmostApplication().catch(() => undefined) : Promise.resolve(undefined),
+      ]);
+      const active = frontmost?.bundleId === "com.raycast.macos" ? undefined : frontmost;
+      const apps = new Map<string, Application>();
+      for (const item of [...installed, ...(active ? [active] : [])]) {
+        apps.set(appKey(item), item);
+      }
+      return {
+        apps: [...apps.values()].sort((a, b) => (a.localizedName ?? a.name).localeCompare(b.localizedName ?? b.name)),
+        active,
+      };
+    },
+    [existing?.id]
+  );
+  const apps = appChoices?.apps ?? [];
+
+  useEffect(() => {
+    if (existing || appTouched.current) return;
+    const active = appChoices?.active;
+    if (!active) return;
+    setApp(active.name);
+    setAppBundleId(active.bundleId ?? "");
+  }, [appChoices, existing]);
+
+  const selectedApp = app
+    ? apps.find((item) => (appBundleId ? item.bundleId === appBundleId : [item.name, item.localizedName].includes(app)))
+    : undefined;
+  const selectedAppKey = selectedApp ? appKey(selectedApp) : app ? appBundleId || app : NO_APP;
+  const missingApp = app && !selectedApp;
 
   const typed = categoryFilter.trim();
   const query = typed.toLowerCase();
@@ -55,6 +105,8 @@ export function ShortcutForm({ existing, mutate }: { existing?: Shortcut; mutate
 
       const shortcut: NewShortcut = {
         category: resolveCategory(category, categoryPicked, typed, existingCategories),
+        app: app.trim() || undefined,
+        appBundleId: appBundleId.trim() || undefined,
         title: values.title.trim(),
         keys: values.keys.trim(),
         tags: cleaned.length > 0 ? cleaned : undefined,
@@ -86,6 +138,39 @@ export function ShortcutForm({ existing, mutate }: { existing?: Shortcut; mutate
     >
       <Form.TextField title="Keys" placeholder="Hyper + O + G" {...itemProps.keys} />
       <Form.TextField title="Title" placeholder="Title" {...itemProps.title} />
+      <Form.Dropdown
+        id="app"
+        title="App"
+        placeholder="Optional app"
+        value={selectedAppKey}
+        onChange={(value) => {
+          appTouched.current = true;
+          if (value === NO_APP) {
+            setApp("");
+            setAppBundleId("");
+            return;
+          }
+          const chosen = apps.find((item) => appKey(item) === value);
+          if (chosen) {
+            setApp(chosen.name);
+            setAppBundleId(chosen.bundleId ?? "");
+          } else {
+            setApp(value);
+            setAppBundleId("");
+          }
+        }}
+      >
+        <Form.Dropdown.Item value={NO_APP} title="None" />
+        {apps.map((item) => (
+          <Form.Dropdown.Item
+            key={appKey(item)}
+            value={appKey(item)}
+            title={item.localizedName ?? item.name}
+            icon={{ fileIcon: item.path }}
+          />
+        ))}
+        {missingApp && <Form.Dropdown.Item key={selectedAppKey} value={selectedAppKey} title={app} />}
+      </Form.Dropdown>
       <Form.Dropdown
         id="category"
         title="Category"

@@ -67,7 +67,7 @@ export function parseAppPreferences(json: unknown, appName: string, sourceFile?:
     const title = rawTitle.trim();
     const keys = decodeKeyEquivalent(rawCode);
     if (!title || !keys) continue;
-    out.push(normalizeShortcut({ category: appName, title, keys, source: SOURCE_DISCOVER, sourceFile }));
+    out.push(normalizeShortcut({ category: appName, app: appName, title, keys, source: SOURCE_DISCOVER, sourceFile }));
   }
   return out.sort((a, b) => a.title.localeCompare(b.title));
 }

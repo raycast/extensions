@@ -5,6 +5,9 @@ import {
   Clipboard,
   Color,
   confirmAlert,
+  getApplications,
+  getFrontmostApplication,
+  getPreferenceValues,
   Keyboard,
   List,
   showHUD,
@@ -20,20 +23,41 @@ import { distinctCategories, generateId, loadShortcuts, saveShortcuts } from "./
 import { ShortcutForm } from "./form-shortcut";
 import { ImportForm } from "./import";
 import DiscoverShortcuts from "./discover-shortcuts";
+import { isShortcutForApp, resolveShortcutApp, shortcutAppLabel } from "./apps";
 import { UNCATEGORIZED } from "./types";
 import type { Shortcut } from "./types";
 
+const APP_TAG_COLOR = "#a9cfec";
+type AppDisplay = "icon-text" | "icon" | "text" | "none";
+type AppPosition = "before-title" | "before-tags" | "after-tags";
+
 export default function Command() {
+  const isMac = platform() === "darwin";
+  const preferences = getPreferenceValues<{
+    showActiveApp?: boolean;
+    appDisplay?: AppDisplay;
+    appPosition?: AppPosition | "left";
+  }>();
+  const showActiveApp = preferences.showActiveApp ?? true;
+  const appDisplay = preferences.appDisplay ?? "icon-text";
+  const appPosition: AppPosition =
+    preferences.appPosition === "left" ? "before-title" : (preferences.appPosition ?? "before-title");
   const [filter, setFilter] = useState<string>("all");
   const { isLoading, data: shortcutsData, revalidate } = usePromise(loadShortcuts);
+  const { data: installedApps } = usePromise(async () => getApplications().catch(() => []), []);
+  const { data: activeApp, isLoading: loadingActiveApp } = usePromise(
+    async () => (isMac ? getFrontmostApplication().catch(() => undefined) : undefined),
+    [],
+    { execute: isMac && showActiveApp }
+  );
   const shortcuts = shortcutsData ?? [];
+  const apps = [...(installedApps ?? []), ...(activeApp ? [activeApp] : [])];
 
   const categories = distinctCategories(shortcuts);
   const tagOptions = collectTags(shortcuts);
   const tagColors = buildTagColors(shortcuts);
 
   const reload = revalidate;
-  const isMac = platform() === "darwin";
 
   const visible =
     filter === "all"
@@ -41,6 +65,9 @@ export default function Command() {
       : filter.startsWith("cat:")
         ? shortcuts.filter((s) => s.category === filter.slice(4))
         : shortcuts.filter((s) => (s.tags ?? []).includes(filter.slice(4)));
+
+  const active = showActiveApp && activeApp ? visible.filter((s) => isShortcutForApp(s, activeApp)) : [];
+  const rest = active.length > 0 ? visible.filter((s) => !isShortcutForApp(s, activeApp)) : visible;
 
   const filterDropdown = (
     <List.Dropdown tooltip="Filter by category or tag" value={filter} onChange={setFilter}>
@@ -62,15 +89,84 @@ export default function Command() {
     </List.Dropdown>
   );
 
-  const grouped = groupByCategory(visible);
+  const grouped = groupByCategory(rest);
+
+  function renderShortcut(s: Shortcut) {
+    const app = resolveShortcutApp(s, apps);
+    const appLabel = shortcutAppLabel(s, app);
+    const showApp = Boolean(appLabel && appDisplay !== "none");
+    const showAppIcon = appDisplay === "icon-text" || appDisplay === "icon";
+    const showAppText = appDisplay === "icon-text" || appDisplay === "text";
+    const showLeftIcon = showApp && appPosition === "before-title" && showAppIcon && app;
+    const leftSubtitle = showApp && appPosition === "before-title" && showAppText ? appLabel : undefined;
+    const rightAccessory =
+      showApp && appPosition !== "before-title" && (!showAppIcon || showAppText || app)
+        ? {
+            ...(showAppText ? { tag: { value: appLabel, color: APP_TAG_COLOR } } : {}),
+            ...(showAppIcon && app ? { icon: { fileIcon: app.path } } : {}),
+            tooltip: appLabel,
+          }
+        : undefined;
+
+    return (
+      <List.Item
+        key={s.id}
+        title={s.title}
+        subtitle={leftSubtitle}
+        icon={showLeftIcon && app && appLabel ? { value: { fileIcon: app.path }, tooltip: appLabel } : undefined}
+        keywords={[s.keys, s.title, s.category ?? "", s.app ?? "", ...(s.tags ?? [])]}
+        accessories={[
+          ...(appPosition === "before-tags" && rightAccessory ? [rightAccessory] : []),
+          ...tagAccessories(s, tagColors),
+          ...(appPosition === "after-tags" && rightAccessory ? [rightAccessory] : []),
+          { text: { value: s.keys, color: Color.SecondaryText } },
+        ]}
+        actions={
+          <ActionPanel>
+            <Action.Push
+              title="Add Shortcut"
+              shortcut={Keyboard.Shortcut.Common.New}
+              target={<ShortcutForm mutate={reload} />}
+            />
+            <Action.Push
+              title="Edit Shortcut"
+              shortcut={Keyboard.Shortcut.Common.Edit}
+              target={<ShortcutForm existing={s} mutate={reload} />}
+            />
+            <Action title="Duplicate Shortcut" onAction={() => duplicateShortcut(s, reload)} />
+            <Action
+              title="Delete Shortcut"
+              shortcut={{
+                macOS: { key: "x", modifiers: ["ctrl"] },
+                Windows: { key: "delete", modifiers: ["shift"] },
+              }}
+              style={Action.Style.Destructive}
+              onAction={() => deleteShortcut(s.id, s.title, reload)}
+            />
+            <ActionPanel.Section>
+              {isMac && <Action.Push title="Discover Shortcuts" target={<DiscoverShortcuts />} />}
+              <Action.Push title="Import from JSON…" target={<ImportForm mutate={reload} />} />
+              <Action.CopyToClipboard title="Copy All as Markdown" content={toMarkdown(shortcuts)} />
+              <Action title="Export to ~/Downloads" onAction={() => exportToDownloads(shortcuts)} />
+              <Action
+                title="Delete All Shortcuts"
+                style={Action.Style.Destructive}
+                onAction={() => deleteAllShortcuts(reload)}
+              />
+            </ActionPanel.Section>
+          </ActionPanel>
+        }
+      />
+    );
+  }
 
   return (
     <List
-      isLoading={isLoading}
+      isLoading={isLoading || loadingActiveApp}
       searchBarPlaceholder="Search shortcuts... (keys, title, or tag)"
       searchBarAccessory={filterDropdown}
     >
-      {isLoading && !shortcutsData ? null : shortcuts.length === 0 ? (
+      {isLoading || loadingActiveApp ? null : shortcuts.length === 0 ? (
         <List.EmptyView
           title="No shortcuts yet"
           description="Add your first custom shortcut"
@@ -88,56 +184,14 @@ export default function Command() {
         />
       ) : (
         <>
+          {active.length > 0 && activeApp && (
+            <List.Section key="__active" title={`Active App · ${activeApp.name}`} subtitle={`${active.length}`}>
+              {active.map((s) => renderShortcut(s))}
+            </List.Section>
+          )}
           {grouped.map(({ category, items }) => (
             <List.Section key={category} title={category} subtitle={`${items.length}`}>
-              {items.map((s) => {
-                return (
-                  <List.Item
-                    key={s.id}
-                    title={s.title}
-                    keywords={[s.keys, s.title, s.category ?? "", ...(s.tags ?? [])]}
-                    accessories={[
-                      ...tagAccessories(s, tagColors),
-                      { text: { value: s.keys, color: Color.SecondaryText } },
-                    ]}
-                    actions={
-                      <ActionPanel>
-                        <Action.Push
-                          title="Add Shortcut"
-                          shortcut={Keyboard.Shortcut.Common.New}
-                          target={<ShortcutForm mutate={reload} />}
-                        />
-                        <Action.Push
-                          title="Edit Shortcut"
-                          shortcut={Keyboard.Shortcut.Common.Edit}
-                          target={<ShortcutForm existing={s} mutate={reload} />}
-                        />
-                        <Action title="Duplicate Shortcut" onAction={() => duplicateShortcut(s, reload)} />
-                        <Action
-                          title="Delete Shortcut"
-                          shortcut={{
-                            macOS: { key: "x", modifiers: ["ctrl"] },
-                            Windows: { key: "delete", modifiers: ["shift"] },
-                          }}
-                          style={Action.Style.Destructive}
-                          onAction={() => deleteShortcut(s.id, s.title, reload)}
-                        />
-                        <ActionPanel.Section>
-                          {isMac && <Action.Push title="Discover Shortcuts" target={<DiscoverShortcuts />} />}
-                          <Action.Push title="Import from JSON…" target={<ImportForm mutate={reload} />} />
-                          <Action.CopyToClipboard title="Copy All as Markdown" content={toMarkdown(shortcuts)} />
-                          <Action title="Export to ~/Downloads" onAction={() => exportToDownloads(shortcuts)} />
-                          <Action
-                            title="Delete All Shortcuts"
-                            style={Action.Style.Destructive}
-                            onAction={() => deleteAllShortcuts(reload)}
-                          />
-                        </ActionPanel.Section>
-                      </ActionPanel>
-                    }
-                  />
-                );
-              })}
+              {items.map((s) => renderShortcut(s))}
             </List.Section>
           ))}
           <List.Item

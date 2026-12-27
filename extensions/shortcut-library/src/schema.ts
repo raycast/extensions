@@ -31,6 +31,9 @@ export function normalizeShortcut(value: unknown): Shortcut {
   return {
     id: typeof src.id === "string" && src.id.length > 0 ? src.id : generateId(),
     category: typeof src.category === "string" && src.category.trim().length > 0 ? src.category.trim() : UNCATEGORIZED,
+    app: typeof src.app === "string" && src.app.trim().length > 0 ? src.app.trim() : undefined,
+    appBundleId:
+      typeof src.appBundleId === "string" && src.appBundleId.trim().length > 0 ? src.appBundleId.trim() : undefined,
     title,
     keys,
     tags: tags.length > 0 ? tags : undefined,

@@ -14,6 +14,65 @@
   "categories": [
     "Productivity"
   ],
+  "preferences": [
+    {
+      "name": "showActiveApp",
+      "title": "Show Active App Section",
+      "description": "Show shortcuts for the frontmost app at the top of the list",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "label": "Show active app shortcuts"
+    },
+    {
+      "name": "appDisplay",
+      "title": "App Display",
+      "description": "How to show the app beside each shortcut",
+      "type": "dropdown",
+      "required": false,
+      "default": "icon-text",
+      "data": [
+        {
+          "title": "Icon and Text",
+          "value": "icon-text"
+        },
+        {
+          "title": "Icon Only",
+          "value": "icon"
+        },
+        {
+          "title": "Text Only",
+          "value": "text"
+        },
+        {
+          "title": "Don't Show",
+          "value": "none"
+        }
+      ]
+    },
+    {
+      "name": "appPosition",
+      "title": "App Placement",
+      "description": "Where to show the app on shortcut rows",
+      "type": "dropdown",
+      "required": false,
+      "default": "before-title",
+      "data": [
+        {
+          "title": "Before Title",
+          "value": "before-title"
+        },
+        {
+          "title": "Before Tags",
+          "value": "before-tags"
+        },
+        {
+          "title": "After Tags",
+          "value": "after-tags"
+        }
+      ]
+    }
+  ],
   "license": "MIT",
   "platforms": [
     "macOS",
@@ -52,6 +111,6 @@
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "publish": "npx @raycast/api@latest publish",
-    "test": "tsx --test tests/schema.test.ts tests/discover.test.ts tests/scanner.test.ts"
+    "test": "tsx --test tests/schema.test.ts tests/discover.test.ts tests/scanner.test.ts tests/apps.test.ts"
   }
 }
