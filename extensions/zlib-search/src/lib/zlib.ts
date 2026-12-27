@@ -240,7 +240,7 @@ export async function runBulkDownload(
     });
     try {
       if (!record) throw new Error("This book is already downloading.");
-      if (!isStillWaiting(dir, record.key)) throw new Error("Cancelled");
+      if (!isStillWaiting(dir, record.key)) throw new Error("Canceled");
       await downloadBook(zlibPath, book, downloadDir, execEnv, record);
       result = { book, success: true };
     } catch (err) {

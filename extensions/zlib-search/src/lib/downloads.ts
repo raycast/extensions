@@ -273,7 +273,7 @@ export function runDownload(
       const finishedAt = Date.now();
 
       if (current?.status === "cancelled") {
-        fail(new Error("Cancelled"));
+        fail(new Error("Canceled"));
         return;
       }
       if (result) {

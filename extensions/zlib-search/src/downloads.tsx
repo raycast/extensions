@@ -175,7 +175,7 @@ export default function Command() {
             icon={{ source: Icon.XMarkCircle, tintColor: Color.Red }}
             title={download.name}
             subtitle={
-              download.status === "cancelled" ? "Cancelled" : download.error
+              download.status === "cancelled" ? "Canceled" : download.error
             }
             actions={
               <ActionPanel>
