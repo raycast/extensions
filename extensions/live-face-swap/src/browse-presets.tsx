@@ -84,7 +84,12 @@ export default function BrowsePresets() {
               }}
               onAction={() => toggleFavorite(preset)}
             />
-            <Action.CopyToClipboard title="Copy Preset Link" content={url} shortcut={Keyboard.Shortcut.Common.Copy} />
+            <Action.CopyToClipboard
+              title="Copy Preset Link"
+              icon={Icon.Clipboard}
+              content={url}
+              shortcut={Keyboard.Shortcut.Common.Copy}
+            />
             {recent.length > 0 && (
               <Action
                 title="Clear Recently Opened"
