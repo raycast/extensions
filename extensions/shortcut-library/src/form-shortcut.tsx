@@ -2,7 +2,6 @@ import {
   Action,
   ActionPanel,
   type Application,
-  environment,
   Form,
   getApplications,
   Icon,
@@ -12,15 +11,13 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { useForm, FormValidation, usePromise } from "@raycast/utils";
-import { execFile } from "node:child_process";
-import { join } from "node:path";
-import { promisify } from "node:util";
+import { useForm, FormValidation, usePromise, runAppleScript, showFailureToast } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { getActiveApplication } from "./active-app";
 import { categoryExists, distinctCategories, generateId, loadShortcuts, resolveCategory, saveShortcuts } from "./data";
 import { appendKeyToken, formatKeyInput } from "./key-input";
 import { ModifierActions } from "./modifier-shortcuts";
+import { RECORD_HOTKEY_SCRIPT } from "./scripts/record-hotkey";
 import { SpecialKeyMenu } from "./special-key-menu";
 import { addTag, filterTags, findTag, toggleTag } from "./tags";
 import { UNCATEGORIZED } from "./types";
@@ -46,16 +43,17 @@ const TAG_NONE = "__none__";
 const TAG_CREATE = "__create__";
 const appKey = (app: Application) => app.bundleId ?? app.name;
 const isMac = process.platform === "darwin";
-const runFile = promisify(execFile);
 
 export function ShortcutForm({
   existing,
   mutate,
   draft,
+  root = false,
 }: {
   existing?: Shortcut;
   mutate?: () => void;
   draft?: ShortcutDraft;
+  root?: boolean;
 }) {
   const existingId = existing?.id ?? draft?.existingId;
   const editing = existingId !== undefined;
@@ -186,11 +184,7 @@ export function ShortcutForm({
         showToast({ style: Toast.Style.Success, title: existing ? "Shortcut updated" : "Shortcut added" });
         pop();
       } catch (e) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Could not save shortcut",
-          message: (e as Error).message,
-        });
+        await showFailureToast(e, { title: "Could not save shortcut" });
       }
     },
   });
@@ -220,7 +214,8 @@ export function ShortcutForm({
         context: { resumeDraft: draftNext },
       });
       return true;
-    } catch {
+    } catch (e) {
+      await showFailureToast(e, { title: "Could not reopen form" });
       return false;
     }
   }
@@ -231,15 +226,15 @@ export function ShortcutForm({
     recorder.current = controller;
     const currentDraft = buildDraft();
     try {
-      const { stdout } = await runFile(
-        "/usr/bin/osascript",
-        ["-l", "JavaScript", join(environment.assetsPath, "record-hotkey.js")],
-        { signal: controller.signal, timeout: 20000 }
-      );
+      const stdout = await runAppleScript(RECORD_HOTKEY_SCRIPT, [], {
+        language: "JavaScript",
+        signal: controller.signal,
+        timeout: 20000,
+      });
       const keys = stdout.trim();
       if (keys === ":timeout") {
         if (mounted.current) {
-          await showToast({ style: Toast.Style.Failure, title: "Recording timed out" });
+          await showFailureToast(new Error("Recording timed out"), { title: "Recording timed out" });
         } else {
           await resumeForm(currentDraft);
         }
@@ -251,14 +246,10 @@ export function ShortcutForm({
           await resumeForm({ ...currentDraft, keys });
         }
       }
-    } catch {
+    } catch (e) {
       if (!controller.signal.aborted) {
         if (mounted.current) {
-          await showToast({
-            style: Toast.Style.Failure,
-            title: "Could not record hotkey",
-            message: "Try again or type it in Keys.",
-          });
+          await showFailureToast(e, { title: "Could not record hotkey" });
         } else {
           await resumeForm(currentDraft);
         }
@@ -277,8 +268,10 @@ export function ShortcutForm({
             <Action
               title="Record Hotkey"
               icon={Icon.CircleFilled}
-              // eslint-disable-next-line @raycast/prefer-common-shortcut, @raycast/no-ambiguous-platform-shortcut
-              shortcut={{ modifiers: ["cmd"], key: "r" }}
+              shortcut={{
+                macOS: { modifiers: ["cmd"], key: "r" },
+                Windows: { modifiers: ["ctrl", "shift"], key: "r" },
+              }}
               onAction={recordHotkey}
             />
           )}
@@ -286,7 +279,7 @@ export function ShortcutForm({
           {isMac && <ModifierActions onAppend={appendKey} />}
         </ActionPanel>
       }
-      navigationTitle={editing ? "Edit Shortcut" : "Add Shortcut"}
+      navigationTitle={root ? undefined : editing ? "Edit Shortcut" : "Add Shortcut"}
     >
       <Form.TextField
         title="Keys"

@@ -18,6 +18,8 @@ test("formatKeys keeps key names, symbols, and alternatives intact", () => {
   assert.equal(formatKeys("Cmd + Page Up"), "⌘ + Page Up");
   assert.equal(formatKeys("⌘+S"), "⌘S");
   assert.equal(formatKeys("Cmd+Shift+S"), "⇧⌘S");
+  assert.equal(formatKeys("⌃ ⌘ S"), "⌃⌘S");
+  assert.equal(formatKeys("⌘ Page Up"), "⌘ + Page Up");
 });
 
 test("keyAccessories returns plain text or keycap tags", () => {

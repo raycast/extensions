@@ -7,7 +7,6 @@ import {
   closeMainWindow,
   Color,
   confirmAlert,
-  environment,
   getApplications,
   getPreferenceValues,
   Icon,
@@ -22,10 +21,8 @@ import {
 import { writeFile } from "node:fs/promises";
 import { homedir, platform } from "os";
 import { join } from "path";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import { useEffect, useRef, useState } from "react";
-import { usePromise } from "@raycast/utils";
+import { runAppleScript, showFailureToast, usePromise } from "@raycast/utils";
 import { distinctCategories, generateId, loadShortcuts, saveShortcuts, swapPinnedShortcuts } from "./data";
 import { ShortcutForm } from "./form-shortcut";
 import type { ShortcutDraft } from "./form-shortcut";
@@ -37,36 +34,21 @@ import { exportFileName } from "./exporting";
 import { appendKeyToken } from "./key-input";
 import { parseKeyChord } from "./key-chord";
 import { keyAccessories } from "./key-display";
-import type { KeycapColor, KeyDisplayMode } from "./key-display";
+import { RUN_KEY_CHORD_SCRIPT } from "./scripts/run-key-chord";
 import { SpecialKeyMenu } from "./special-key-menu";
 import { UNCATEGORIZED } from "./types";
 import type { Shortcut } from "./types";
 
 const APP_TAG_COLOR = "#a9cfec";
-const runFile = promisify(execFile);
-type AppDisplay = "icon-text" | "icon" | "text" | "none";
-type AppPosition = "before-title" | "before-tags" | "after-tags";
-type TagsPlacement = "left" | "right";
-type TagsDisplay = "chip" | "text";
-type SectionOrder = "active-first" | "pinned-first";
 
 export default function Command({ launchContext }: LaunchProps) {
   const isMac = platform() === "darwin";
   const { push } = useNavigation();
   const resumeDraft = (launchContext as { resumeDraft?: ShortcutDraft } | undefined)?.resumeDraft;
-  const preferences = getPreferenceValues<{
-    showActiveApp?: boolean;
-    appDisplay?: AppDisplay;
-    appPosition?: AppPosition;
-    tagsPlacement?: TagsPlacement;
-    tagsDisplay?: TagsDisplay;
-    keyDisplay?: KeyDisplayMode;
-    keycapColor?: KeycapColor;
-    sectionOrder?: SectionOrder;
-  }>();
+  const preferences = getPreferenceValues<Preferences.Index>();
   const showActiveApp = preferences.showActiveApp ?? true;
   const appDisplay = preferences.appDisplay ?? "icon";
-  const appPosition: AppPosition = preferences.appPosition ?? "before-title";
+  const appPosition = preferences.appPosition ?? "before-title";
   const tagsPlacement = preferences.tagsPlacement ?? "right";
   const tagsDisplay = preferences.tagsDisplay ?? "chip";
   const keyDisplay = preferences.keyDisplay ?? "plain";
@@ -112,6 +94,7 @@ export default function Command({ launchContext }: LaunchProps) {
         ? shortcuts.filter((s) => s.category === filter.slice(4))
         : shortcuts.filter((s) => (s.tags ?? []).includes(filter.slice(4)));
 
+  const allPinned = visible.filter((s) => s.pinned);
   const activeCandidates =
     showActiveApp && frontmostApp ? visible.filter((s) => isShortcutForApp(s, frontmostApp)) : [];
   let active: Shortcut[];
@@ -134,14 +117,13 @@ export default function Command({ launchContext }: LaunchProps) {
     running.current = true;
     try {
       await closeMainWindow();
-      const { stdout } = await runFile(
-        "/usr/bin/osascript",
-        ["-l", "JavaScript", join(environment.assetsPath, "run-key-chord.js"), app.bundleId, JSON.stringify(chord)],
-        { timeout: 10000 }
-      );
+      const stdout = await runAppleScript(RUN_KEY_CHORD_SCRIPT, [app.bundleId, JSON.stringify(chord)], {
+        language: "JavaScript",
+        timeout: 10000,
+      });
       if (stdout.trim()) await showHUD(stdout.trim());
     } catch (e) {
-      await showToast({ style: Toast.Style.Failure, title: "Could not run shortcut", message: (e as Error).message });
+      await showFailureToast(e, { title: "Could not run shortcut" });
     } finally {
       running.current = false;
     }
@@ -169,9 +151,15 @@ export default function Command({ launchContext }: LaunchProps) {
 
   const grouped = groupByCategory(unpinned);
 
-  function renderShortcut(s: Shortcut, opts: { active?: boolean; pinnedPrevId?: string; pinnedNextId?: string } = {}) {
-    const chord = opts.active ? parseKeyChord(s.keys) : undefined;
-    const { pinnedPrevId, pinnedNextId } = opts;
+  function renderShortcut(s: Shortcut) {
+    const activeShortcut = Boolean(showActiveApp && frontmostApp && isShortcutForApp(s, frontmostApp));
+    const chord = activeShortcut ? parseKeyChord(s.keys) : undefined;
+    const pinnedIndex = s.pinned ? allPinned.findIndex((item) => item.id === s.id) : -1;
+    const pinnedPrevId = !isSearching && pinnedIndex > 0 ? allPinned[pinnedIndex - 1].id : undefined;
+    const pinnedNextId =
+      !isSearching && pinnedIndex >= 0 && pinnedIndex + 1 < allPinned.length
+        ? allPinned[pinnedIndex + 1].id
+        : undefined;
     const app = resolveShortcutApp(s, apps);
     const appLabel = shortcutAppLabel(s, app);
     const showApp = Boolean(appLabel && appDisplay !== "none");
@@ -236,14 +224,14 @@ export default function Command({ launchContext }: LaunchProps) {
             {pinnedPrevId && (
               <Action
                 title="Move Pin Earlier"
-                shortcut={appActionShortcut("arrowUp")}
+                shortcut={movePinShortcut("arrowUp")}
                 onAction={() => runStorageAction("Could not move pin", () => movePin(s.id, pinnedPrevId, reload))}
               />
             )}
             {pinnedNextId && (
               <Action
                 title="Move Pin Later"
-                shortcut={appActionShortcut("arrowDown")}
+                shortcut={movePinShortcut("arrowDown")}
                 onAction={() => runStorageAction("Could not move pin", () => movePin(s.id, pinnedNextId, reload))}
               />
             )}
@@ -268,7 +256,7 @@ export default function Command({ launchContext }: LaunchProps) {
                 <Action.Push
                   title="Discover Shortcuts"
                   shortcut={appActionShortcut("b")}
-                  target={<DiscoverShortcuts onChanged={reload} />}
+                  target={<DiscoverShortcuts onChanged={reload} navigationTitle="Discover Shortcuts" />}
                 />
               )}
               <Action.Push title="Import from JSON…" target={<ImportForm mutate={reload} />} />
@@ -299,19 +287,14 @@ export default function Command({ launchContext }: LaunchProps) {
   const activeSection =
     active.length > 0 && frontmostApp ? (
       <List.Section key="__active" title={`Active App · ${frontmostApp.name}`} subtitle={`${active.length}`}>
-        {active.map((s) => renderShortcut(s, { active: true }))}
+        {active.map((s) => renderShortcut(s))}
       </List.Section>
     ) : null;
 
   const pinnedSection =
     pinned.length > 0 ? (
       <List.Section key="__pinned" title="Pinned" subtitle={`${pinned.length}`}>
-        {pinned.map((s, index) =>
-          renderShortcut(s, {
-            pinnedPrevId: !isSearching && index > 0 ? pinned[index - 1].id : undefined,
-            pinnedNextId: !isSearching && index + 1 < pinned.length ? pinned[index + 1].id : undefined,
-          })
-        )}
+        {pinned.map((s) => renderShortcut(s))}
       </List.Section>
     ) : null;
 
@@ -346,7 +329,12 @@ export default function Command({ launchContext }: LaunchProps) {
                 target={<ShortcutForm mutate={reload} />}
               />
               <Action.Push title="Import from JSON…" target={<ImportForm mutate={reload} />} />
-              {isMac && <Action.Push title="Discover Shortcuts" target={<DiscoverShortcuts onChanged={reload} />} />}
+              {isMac && (
+                <Action.Push
+                  title="Discover Shortcuts"
+                  target={<DiscoverShortcuts onChanged={reload} navigationTitle="Discover Shortcuts" />}
+                />
+              )}
             </ActionPanel>
           }
         />
@@ -417,12 +405,19 @@ async function runStorageAction(title: string, action: () => Promise<void>) {
   try {
     await action();
   } catch (e) {
-    await showToast({ style: Toast.Style.Failure, title, message: (e as Error).message });
+    await showFailureToast(e, { title });
   }
 }
 
 function appActionShortcut(key: Keyboard.KeyEquivalent): Keyboard.Shortcut {
   return { macOS: { modifiers: ["opt", "cmd"], key }, Windows: { modifiers: ["ctrl", "shift"], key } };
+}
+
+function movePinShortcut(key: Keyboard.KeyEquivalent): Keyboard.Shortcut {
+  return {
+    macOS: { modifiers: ["opt", "shift", "cmd"], key },
+    Windows: { modifiers: ["ctrl", "shift", "alt"], key },
+  };
 }
 
 async function togglePin(id: string, reload: () => void) {
@@ -502,17 +497,13 @@ async function exportToDownloads(items: Shortcut[]) {
   try {
     await writeFile(path, json, { encoding: "utf8", flag: "wx" });
   } catch (e) {
-    await showToast({ style: Toast.Style.Failure, title: "Could not export shortcuts", message: (e as Error).message });
+    await showFailureToast(e, { title: "Could not export shortcuts" });
     return;
   }
   try {
     await Clipboard.copy(json);
   } catch (e) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: `Saved to ${path}, but clipboard copy failed`,
-      message: (e as Error).message,
-    });
+    await showFailureToast(e, { title: `Saved to ${path}, but clipboard copy failed` });
     return;
   }
   await showHUD(`Exported ${items.length} shortcuts to ${path}`);
@@ -526,7 +517,7 @@ async function copyAllAsMarkdown(items: Shortcut[]) {
       title: `Copied ${items.length} ${items.length === 1 ? "shortcut" : "shortcuts"} as Markdown`,
     });
   } catch (e) {
-    await showToast({ style: Toast.Style.Failure, title: "Could not copy Markdown", message: (e as Error).message });
+    await showFailureToast(e, { title: "Could not copy Markdown" });
   }
 }
 

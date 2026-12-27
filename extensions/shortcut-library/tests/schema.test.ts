@@ -98,6 +98,8 @@ test("isDuplicate matches on normalized title+keys", () => {
   assert.ok(!isDuplicate({ id: "2", title: "Other", keys: "Hyper + O" }, existing));
   const canonical = [{ id: "1", category: "Cat", title: "Save", keys: "⇧⌘S" }];
   assert.ok(isDuplicate({ id: "2", title: "save", keys: "Cmd + Shift + S" }, canonical));
+  const spaced = [{ id: "1", category: "Cat", title: "Save", keys: "⌃⌘S" }];
+  assert.ok(isDuplicate({ id: "2", title: "save", keys: "⌃ ⌘ S" }, spaced));
 });
 
 test("mergeShortcuts skips duplicates within and across batches", () => {

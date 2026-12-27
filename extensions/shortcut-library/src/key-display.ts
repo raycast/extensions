@@ -43,6 +43,8 @@ const MODIFIER_ALIASES: Record<string, string> = {
   keypad: "Keypad",
 };
 
+const MULTI_WORD_KEYS = new Set(["forward delete", "page up", "page down", "caps lock"]);
+
 interface KeyToken {
   value: string;
   modifier: boolean;
@@ -66,13 +68,29 @@ function parseChordTokens(chord: string): KeyToken[] {
       ? trimmed.split("+").map((part) => part.trim())
       : [trimmed];
   const tokens: KeyToken[] = [];
+  const queue = [...rawParts];
 
-  for (const raw of rawParts) {
-    const part = raw.trim();
+  while (queue.length > 0) {
+    const part = queue.shift()!.trim();
     if (!part) continue;
     const normalized = normalizeModifier(part);
     if (normalized) {
       tokens.push({ value: normalized, modifier: true });
+      continue;
+    }
+    if (/\s/.test(part) && !MULTI_WORD_KEYS.has(part.toLowerCase())) {
+      const words = part.split(/\s+/);
+      const split: string[] = [];
+      for (let i = 0; i < words.length; i++) {
+        const pair = `${words[i]} ${words[i + 1] ?? ""}`.trim();
+        if (i + 1 < words.length && MULTI_WORD_KEYS.has(pair.toLowerCase())) {
+          split.push(pair);
+          i++;
+        } else {
+          split.push(words[i]);
+        }
+      }
+      queue.unshift(...split);
       continue;
     }
     let rest = part;

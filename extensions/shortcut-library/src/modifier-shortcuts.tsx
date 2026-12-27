@@ -15,7 +15,7 @@ export function ModifierActions({ onAppend }: { onAppend: (symbol: string) => vo
           key={key}
           icon={Icon.Plus}
           title={`Append ${symbol} (${name})`}
-          shortcut={{ modifiers: ["cmd"], key }}
+          shortcut={{ macOS: { modifiers: ["cmd"], key }, Windows: { modifiers: ["ctrl", "shift"], key } }}
           onAction={() => onAppend(symbol)}
         />
       ))}

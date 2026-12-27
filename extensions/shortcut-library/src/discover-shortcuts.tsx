@@ -1,38 +1,27 @@
 import {
   Action,
   ActionPanel,
-  type Application,
   closeMainWindow,
   confirmAlert,
-  environment,
   getPreferenceValues,
   List,
   showToast,
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { execFile } from "node:child_process";
-import { join } from "node:path";
-import { promisify } from "node:util";
-import { useEffect, useRef, useState } from "react";
+import { runAppleScript, showFailureToast, usePromise } from "@raycast/utils";
 import { platform } from "os";
-import { discoverMenuShortcuts } from "./scanner";
-import type { DiscoveredApp } from "./scanner";
-import { applyDiscovery, isSameDiscoverItem } from "./discover";
-import type { Shortcut } from "./types";
+import { useRef, useState } from "react";
 import { getActiveApplication } from "./active-app";
 import { isShortcutForApp } from "./apps";
 import { generateId, isDuplicate, loadShortcuts, saveShortcuts } from "./data";
+import { applyDiscovery, isSameDiscoverItem } from "./discover";
 import { normalizeKeyPart } from "./schema";
+import type { Shortcut } from "./types";
 import { keyAccessories } from "./key-display";
 import type { KeycapColor, KeyDisplayMode } from "./key-display";
-
-interface ScanState {
-  apps: DiscoveredApp[];
-  failedApps: string[];
-  readFiles: string[];
-  existing: Shortcut[];
-}
+import { discoverMenuShortcuts } from "./scanner";
+import { READ_MENU_SHORTCUTS_SCRIPT } from "./scripts/read-menu-shortcuts";
 
 interface MenuItem {
   title: string;
@@ -42,75 +31,57 @@ interface MenuItem {
   keys: string;
 }
 
-interface MenuState {
-  app: Application;
-  items: MenuItem[];
-}
-
 type Source = "menu" | "overrides";
 
-const runFile = promisify(execFile);
-const menuScript = join(environment.assetsPath, "read-menu-shortcuts.js");
 const menuPath = (item: MenuItem) => item.titles.slice(0, -1).join(" → ");
 
-export default function Command({ onChanged }: { onChanged?: () => void }) {
+export default function Command({ onChanged, navigationTitle }: { onChanged?: () => void; navigationTitle?: string }) {
   const { pop } = useNavigation();
   const [source, setSource] = useState<Source>("menu");
   const [searchText, setSearchText] = useState("");
-  const [state, setState] = useState<ScanState>();
-  const [error, setError] = useState<string>();
-  const [menuState, setMenuState] = useState<MenuState>();
-  const [menuError, setMenuError] = useState<string>();
   const running = useRef(false);
   const saving = useRef(false);
+  const abortable = useRef<AbortController | null>(null);
   const isMac = platform() === "darwin";
-  const preferences = getPreferenceValues<{ keyDisplay?: KeyDisplayMode; keycapColor?: KeycapColor }>();
-  const keyDisplay = preferences.keyDisplay ?? "plain";
-  const keycapColor = preferences.keycapColor ?? "none";
+  const preferences = getPreferenceValues<Preferences.DiscoverShortcuts>();
+  const keyDisplay: KeyDisplayMode = preferences.keyDisplay;
+  const keycapColor: KeycapColor = preferences.keycapColor;
 
-  useEffect(() => {
-    if (!isMac) return;
-    let alive = true;
-    const controller = new AbortController();
+  const {
+    data: menuState,
+    error: menuError,
+    isLoading: menuLoading,
+    revalidate: revalidateMenu,
+  } = usePromise(
+    async () => {
+      const app = await getActiveApplication();
+      if (!app?.bundleId) throw new Error("Focus an application, then reopen this command.");
+      const stdout = await runMenuItemScript(app.bundleId, undefined, abortable.current?.signal);
+      const result: { items: MenuItem[] } | { error: string } = JSON.parse(stdout);
+      if ("error" in result) throw new Error(result.error);
+      return { app, items: result.items };
+    },
+    [],
+    { execute: isMac, abortable }
+  );
 
-    Promise.all([discoverMenuShortcuts(), loadShortcuts()])
-      .then(([result, existing]) => {
-        if (alive) {
-          setState({ apps: result.apps, failedApps: result.failedApps, readFiles: result.readFiles, existing });
-        }
-      })
-      .catch((e: Error) => {
-        if (alive) setError(e.message);
-      });
-
-    (async () => {
-      try {
-        const app = await getActiveApplication();
-        if (!app?.bundleId) {
-          throw new Error("Focus an application, then reopen this command.");
-        }
-        const { stdout } = await runFile("/usr/bin/osascript", ["-l", "JavaScript", menuScript, app.bundleId], {
-          signal: controller.signal,
-          timeout: 20000,
-          maxBuffer: 4 * 1024 * 1024,
-        });
-        const result: { items: MenuItem[] } | { error: string } = JSON.parse(stdout);
-        if ("error" in result) throw new Error(result.error);
-        if (alive) setMenuState({ app, items: result.items });
-      } catch (e) {
-        if (alive && !controller.signal.aborted) setMenuError((e as Error).message);
-      }
-    })();
-
-    return () => {
-      alive = false;
-      controller.abort();
-    };
-  }, [isMac]);
+  const {
+    data: scan,
+    error: scanError,
+    isLoading: scanLoading,
+    revalidate: revalidateScan,
+  } = usePromise(
+    async () => {
+      const [result, existing] = await Promise.all([discoverMenuShortcuts(), loadShortcuts()]);
+      return { apps: result.apps, failedApps: result.failedApps, readFiles: result.readFiles, existing };
+    },
+    [],
+    { execute: isMac }
+  );
 
   if (!isMac) {
     return (
-      <List navigationTitle="Discover Shortcuts">
+      <List navigationTitle={navigationTitle}>
         <List.EmptyView
           title="Discover is macOS-only"
           description="App menu shortcut scanning relies on macOS preferences. Use Import from JSON to bring shortcuts in here."
@@ -119,30 +90,28 @@ export default function Command({ onChanged }: { onChanged?: () => void }) {
     );
   }
 
-  const scan = state;
   const incoming = scan?.apps.flatMap((a) => a.shortcuts) ?? [];
+  const pendingDiscovery = scan ? applyDiscovery(scan.existing, incoming, true, scan.readFiles) : undefined;
+  const hasPendingDiscovery = Boolean(
+    pendingDiscovery && (pendingDiscovery.added.length > 0 || pendingDiscovery.removed.length > 0)
+  );
   const replaces = (s: Shortcut) =>
     Boolean(
       scan?.existing.some(
-        (e) =>
-          e.source === "discover" && isSameDiscoverItem(e, s) && normalizeKeyPart(e.keys) !== normalizeKeyPart(s.keys)
+        (e) => e.source === "discover" && isSameDiscoverItem(e, s) && normalizeKeyDifference(e.keys, s.keys)
       )
     );
 
-  async function runMenuItem(item: MenuItem) {
+  async function runMenuAction(item: MenuItem) {
     if (!menuState?.app.bundleId || running.current) return;
     running.current = true;
     try {
       await closeMainWindow();
-      const { stdout } = await runFile(
-        "/usr/bin/osascript",
-        ["-l", "JavaScript", menuScript, menuState.app.bundleId, JSON.stringify(item)],
-        { timeout: 10000 }
-      );
+      const stdout = await runMenuItemScript(menuState.app.bundleId, item);
       const result = JSON.parse(stdout);
       if (result.error) throw new Error(result.error);
     } catch (e) {
-      await showToast({ style: Toast.Style.Failure, title: "Could not run menu item", message: (e as Error).message });
+      await showFailureToast(e, { title: "Could not run menu item" });
     } finally {
       running.current = false;
     }
@@ -165,9 +134,8 @@ export default function Command({ onChanged }: { onChanged?: () => void }) {
       };
       const sameApp = saved.filter((s) => isShortcutForApp(s, menuState.app));
       const exists = isDuplicate(shortcut, sameApp);
-      const next = exists ? saved : [...saved, shortcut];
-      if (!exists) await saveShortcuts(next);
-      setState((prev) => (prev ? { ...prev, existing: next } : prev));
+      if (!exists) await saveShortcuts([...saved, shortcut]);
+      await revalidateScan();
       onChanged?.();
       await showToast({
         style: Toast.Style.Success,
@@ -175,7 +143,7 @@ export default function Command({ onChanged }: { onChanged?: () => void }) {
         message: `${menuState.app.name} · ${item.title}`,
       });
     } catch (e) {
-      await showToast({ style: Toast.Style.Failure, title: "Could not add shortcut", message: (e as Error).message });
+      await showFailureToast(e, { title: "Could not add shortcut" });
     } finally {
       saving.current = false;
     }
@@ -183,16 +151,15 @@ export default function Command({ onChanged }: { onChanged?: () => void }) {
 
   async function commit(outcome: ReturnType<typeof applyDiscovery>) {
     if (outcome.added.length === 0 && outcome.removed.length === 0) {
-      await showToast({ style: Toast.Style.Failure, title: "Nothing to import" });
+      await showFailureToast(new Error("Nothing to import"), { title: "Nothing to import" });
       return;
     }
     try {
       await saveShortcuts(outcome.next);
     } catch (e) {
-      await showToast({ style: Toast.Style.Failure, title: "Could not save shortcuts", message: (e as Error).message });
+      await showFailureToast(e, { title: "Could not save shortcuts" });
       return;
     }
-    setState((prev) => (prev ? { ...prev, existing: outcome.next } : prev));
     onChanged?.();
     showToast({
       style: Toast.Style.Success,
@@ -230,7 +197,7 @@ export default function Command({ onChanged }: { onChanged?: () => void }) {
 
   return (
     <List
-      navigationTitle="Discover Shortcuts"
+      navigationTitle={navigationTitle}
       searchBarPlaceholder={
         source === "menu" ? "Search menu actions, paths, or keys…" : "Filter discovered shortcuts..."
       }
@@ -238,11 +205,19 @@ export default function Command({ onChanged }: { onChanged?: () => void }) {
       searchText={searchText}
       onSearchTextChange={setSearchText}
       filtering
-      isLoading={source === "menu" ? !menuState && !menuError : !state && !error}
+      isLoading={source === "menu" ? menuLoading : scanLoading}
     >
       {source === "menu" ? (
         menuError ? (
-          <List.EmptyView title="Cannot Read Menu" description={menuError} />
+          <List.EmptyView
+            title="Cannot Read Menu"
+            description={menuError.message}
+            actions={
+              <ActionPanel>
+                <Action title="Retry" onAction={revalidateMenu} />
+              </ActionPanel>
+            }
+          />
         ) : !menuState ? (
           <List.EmptyView title="Reading Active App Menu…" />
         ) : menuState.items.length === 0 ? (
@@ -260,15 +235,23 @@ export default function Command({ onChanged }: { onChanged?: () => void }) {
               accessories={keyAccessories(item.keys, keyDisplay, keycapColor)}
               actions={
                 <ActionPanel>
-                  <Action title="Run Menu Item" onAction={() => runMenuItem(item)} />
+                  <Action title="Run Menu Item" onAction={() => runMenuAction(item)} />
                   <Action title="Add to Shortcut Library" onAction={() => addMenuShortcut(item)} />
                 </ActionPanel>
               }
             />
           ))
         )
-      ) : error ? (
-        <List.EmptyView title="Scan failed" description={error} />
+      ) : scanError ? (
+        <List.EmptyView
+          title="Scan failed"
+          description={scanError.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" onAction={revalidateScan} />
+            </ActionPanel>
+          }
+        />
       ) : !scan ? (
         <List.EmptyView
           title="Scanning apps…"
@@ -302,15 +285,22 @@ export default function Command({ onChanged }: { onChanged?: () => void }) {
               ))}
             </List.Section>
           ))}
-          {incoming.length === 0 && (
+          {incoming.length === 0 && !hasPendingDiscovery && (
             <List.EmptyView title="No menu shortcut customizations found" description="Nothing to import right now" />
           )}
-          {incoming.length > 0 && (
+          {(incoming.length > 0 || hasPendingDiscovery) && (
             <List.Item
-              title={`Import All (${incoming.length})`}
+              title={
+                incoming.length > 0
+                  ? `Import All (${incoming.length})`
+                  : `Remove ${pendingDiscovery?.removed.length ?? 0} Outdated Shortcuts`
+              }
               actions={
                 <ActionPanel>
-                  <Action title="Import All" onAction={() => importAll()} />
+                  <Action
+                    title={incoming.length > 0 ? "Import All" : "Remove Outdated Shortcuts"}
+                    onAction={() => importAll()}
+                  />
                 </ActionPanel>
               }
             />
@@ -319,4 +309,17 @@ export default function Command({ onChanged }: { onChanged?: () => void }) {
       )}
     </List>
   );
+}
+
+async function runMenuItemScript(bundleId: string, item?: MenuItem, signal?: AbortSignal): Promise<string> {
+  const args = item ? [bundleId, JSON.stringify(item)] : [bundleId];
+  return runAppleScript(READ_MENU_SHORTCUTS_SCRIPT, args, {
+    language: "JavaScript",
+    timeout: 20000,
+    signal,
+  });
+}
+
+function normalizeKeyDifference(a: string, b: string): boolean {
+  return normalizeKeyPart(a) !== normalizeKeyPart(b);
 }
