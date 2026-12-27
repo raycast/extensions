@@ -1,6 +1,6 @@
 # Agent Usage Changelog
 
-## [Fix Claude "HTTP 429" caused by a stale Keychain login] - {PR_MERGE_DATE}
+## [Fix Claude "HTTP 429" caused by a stale Keychain login] - 2026-12-27
 
 - Read the Claude Code Keychain item of the current macOS user first, so a leftover login stored under another account no longer hides the active one and fails with "HTTP 429"
 
