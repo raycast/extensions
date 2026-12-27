@@ -1,0 +1,1628 @@
+[
+  {
+    "name": "attorney_profile",
+    "title": "Attorney directory profile",
+    "summary": "One public directory profile, with its verification status.",
+    "open": false,
+    "description": "One public IPRwise directory profile by its slug (from find_attorneys): name, firm, role, practice, city, country, website and whether it is a verified IPRwise member, with the profile link where the user can send an instruction. Removed profiles are never returned.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150,
+          "description": "Profile slug, for example \"jane-doe-2\""
+        }
+      },
+      "required": [
+        "slug"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "brand_expansions",
+    "title": "Brand expansions (Madrid)",
+    "summary": "Brands that extend their protection to new countries through Madrid.",
+    "open": false,
+    "description": "Brands expanding abroad, from WIPO's daily Madrid data as on iprwise.com/brand-expansion-alerts: new international registrations and subsequent designations (a registered brand adding countries), with holder, representative, classes and countries. Filter by designated office, kind or a word.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "all",
+            "new_registration",
+            "subsequent_designation"
+          ],
+          "description": "Default all"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "description": "Rows to return (default 20, at most 50)"
+        },
+        "office": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2,
+          "description": "Only filings that designate this office"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5000,
+          "description": "Skip this many rows (from the previous answer)"
+        },
+        "query": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Word in mark, holder or registration number"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "competitor_filings",
+    "title": "Competitor Madrid filings",
+    "summary": "Recent Madrid filings and the Madrid portfolio of a company or brand.",
+    "open": false,
+    "description": "Madrid activity of a company or brand, as on iprwise.com/competitor-watch: recent new international registrations and subsequent designations (last 60 days) plus its Madrid portfolio, with the countries designated and a country count.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Rows to return (default 25, at most 100)"
+        },
+        "query": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Holder (company) or brand name"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "country_ip_facts",
+    "title": "Country IP facts",
+    "summary": "Office, statute, terms, opposition and non-use periods, local agent and power of attorney rules of a country.",
+    "open": true,
+    "description": "Key IP facts for one country, each with its official source link and a short verbatim quote from that source: IP office, main law, trademark term, opposition period, non-use cancellation, patent and utility model terms, design protection, whether foreign applicants need a local agent, power of attorney formalities and filing language. Covers 191 countries, checked against official sources by IPRwise. Call it before stating any term, deadline or formality, and cite the source link it returns.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "country": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Country name in English (\"Viet Nam\", \"Türkiye\") or two-letter ISO code (\"VN\")"
+        }
+      },
+      "required": [
+        "country"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "domain_gaps",
+    "title": "Domain gaps for new Madrid marks",
+    "summary": "Brands new in your country whose local domain name looks free.",
+    "open": false,
+    "description": "International (Madrid) trademark registrations that newly designated the member's own office in the last 28 days where the corresponding local country-code domain appears unregistered/free, as on iprwise.com/domain-gaps: mark name, IRN, unregistered local domains, Nice classes, holder, foreign representative, WIPO Madrid Monitor link and the iprwise.com/domain-gaps tool link. Member tool: works for signed-in IPRwise members and shows exactly what the member sees on the site: only the office of the country in their IPRwise profile, and for members not yet verified the first 10 rows with the total. Administrators may pass an optional office code.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Rows to return (default 20, at most 100)"
+        },
+        "office": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2,
+          "description": "Administrator only: two-letter WIPO office code; regular members always see the office of their IPRwise profile country"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "epo_patent_dossier",
+    "title": "EPO patent dossier, INPADOC family & legal status",
+    "summary": "Patent family and legal status of a publication, from the EPO.",
+    "open": false,
+    "description": "Retrieves a complete patent dossier for any global publication number (e.g. \"EP1000000A1\", \"WO/2026/074187\", \"US10123456B2\", \"TR202012345A2\") from the official EPO Open Patent Services API (OPS v3.2) behind iprwise.com/epo-patent-search: (1) bibliographic data, applicants, inventors, filing/priority dates, IPC/CPC classes, and abstract; (2) INPADOC worldwide patent family members and major-hub jurisdiction coverage / gap snapshot; and (3) INPADOC legal status events (grants, national phase entries, validations, annuity lapses, withdrawals) with the official Espacenet link.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "include_family": {
+          "type": "boolean",
+          "description": "Include INPADOC worldwide patent family and territory coverage snapshot (default true)"
+        },
+        "include_legal": {
+          "type": "boolean",
+          "description": "Include INPADOC legal status events and active/lapse signals (default true)"
+        },
+        "max_legal_events": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 40,
+          "description": "Maximum recent legal events to return (default 12)"
+        },
+        "publication_number": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40,
+          "description": "Patent publication number, for example \"EP1000000A1\", \"WO/2026/074187\", \"US10123456B2\", or \"TR202012345A2\""
+        }
+      },
+      "required": [
+        "publication_number"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "epo_patent_search",
+    "title": "EPO global patent search (OPS)",
+    "summary": "Worldwide patent search, from the EPO.",
+    "open": false,
+    "description": "Searches global published patent documents (EP, WIPO PCT WO, US, TR, DE, CN, JP, KR and 100+ authorities) via the official European Patent Office Open Patent Services API (OPS v3.2 / INPADOC) behind iprwise.com/epo-patent-search. Filter by keywords in title/abstract (query), applicant/company name (applicant), inventor name (inventor), IPC/CPC classification (ipc), two-letter publication authority (country), publication date range (date_from, date_to), or a raw EPO CQL expression (cql). Returns bibliographic summaries, INPADOC family IDs, and direct official Espacenet links.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "applicant": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Applicant / company / assignee name, for example \"Aselsan\" or \"Siemens\""
+        },
+        "country": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2,
+          "description": "Two-letter publication authority prefix, for example \"EP\", \"WO\", \"US\", \"TR\", \"DE\", \"CN\", \"JP\", \"KR\""
+        },
+        "cql": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 240,
+          "description": "Optional raw EPO OPS CQL query"
+        },
+        "date_from": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 10,
+          "description": "Earliest publication date (YYYY-MM-DD or YYYYMMDD)"
+        },
+        "date_to": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 10,
+          "description": "Latest publication date (YYYY-MM-DD or YYYYMMDD)"
+        },
+        "inventor": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Inventor surname or full name"
+        },
+        "ipc": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30,
+          "description": "IPC or CPC classification symbol, for example \"H04W\" or \"A61K 31/00\""
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 25,
+          "description": "Rows to return (default 10, at most 25)"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1975,
+          "description": "Zero-based result offset for pagination (default 0, up to 1975)"
+        },
+        "query": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Keywords in patent title or abstract, for example \"solid state battery\""
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "filing_routes",
+    "title": "International filing routes",
+    "summary": "Paris, PCT, Madrid, Hague and regional routes of up to 25 countries.",
+    "open": false,
+    "description": "Which international and regional routes reach each country, from the official membership lists: Paris Convention (priority), PCT, Madrid Protocol, Hague Agreement, EU, Benelux, EPO (member, extension or validation state), EAPO, OAPI and ARIPO (Harare, Banjul). Gives the date each membership took effect and flags accessions that are not yet in force. Pass all countries of a filing plan in one call (up to 25).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "countries": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80,
+            "description": "Country name in English (\"Viet Nam\", \"Türkiye\") or two-letter ISO code (\"VN\")"
+          },
+          "minItems": 1,
+          "maxItems": 25,
+          "description": "Countries to compare"
+        }
+      },
+      "required": [
+        "countries"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "find_attorneys",
+    "title": "Find IP attorneys",
+    "summary": "IP attorneys and firms in a country, verified IPRwise members first.",
+    "open": true,
+    "description": "Lists IP attorneys and firms in a country from the IPRwise directory (more than 25,000 records compiled from public sources such as the EPO list of professional representatives). IPRwise members whose identity and professional registration IPRwise has checked are listed first. Optional filters: practice and city. Each entry has a profile link on iprwise.com; give the user those links. Up to 25 entries per call; use offset for more.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "City name in English, for example \"Hanoi\""
+        },
+        "country": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Country name in English (\"Viet Nam\", \"Türkiye\") or two-letter ISO code (\"VN\")"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 25,
+          "description": "Entries per call (default 10)"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 200,
+          "description": "Skip this many directory records (from the previous answer; at most 200)"
+        },
+        "practice": {
+          "type": "string",
+          "enum": [
+            "any",
+            "trademark",
+            "patent",
+            "european_patent"
+          ],
+          "description": "any (default), trademark, patent (includes European patent attorneys) or european_patent"
+        }
+      },
+      "required": [
+        "country"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "goods_services_terms",
+    "title": "Goods and services wording offices cut",
+    "summary": "Goods and services wording that offices cut or objected to in Madrid designations.",
+    "open": false,
+    "description": "Goods and services wording that an office cut or limited when deciding on Madrid designations, by Nice class, from WIPO data as on iprwise.com/goods-terms. Without an office it lists the offices with data; with an office and no class it lists the classes. Use it before drafting a specification for that office.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "class": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 45,
+          "description": "Nice class"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 150,
+          "description": "Rows to return (default 40, at most 150)"
+        },
+        "office": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2,
+          "description": "Two-letter WIPO office code, for example \"US\", \"EM\" (European Union), \"GB\", \"CN\", \"TR\""
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "hague_designs",
+    "title": "Hague international designs",
+    "summary": "Hague design registrations that designate an office.",
+    "open": false,
+    "description": "International industrial design registrations (Hague System) that designate an office, from WIPO's weekly Hague bulletin as on iprwise.com/hague-designs: registration number, product, number of designs, Locarno class, holder, representative, registration and expiry dates, designated countries. Views: recent (newest registrations), expiring (protection ends within 90 days), unrepresented (no representative recorded, as on iprwise.com/hague-unrepresented), refused (designs the office refused).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60,
+          "description": "Rows to return (default 20, at most 60)"
+        },
+        "office": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2,
+          "description": "Designated office, for example \"TR\", \"EM\", \"US\", \"JP\""
+        },
+        "view": {
+          "type": "string",
+          "enum": [
+            "recent",
+            "expiring",
+            "unrepresented",
+            "refused"
+          ],
+          "description": "Default recent"
+        }
+      },
+      "required": [
+        "office"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "ip_deadline",
+    "title": "IP deadline calculator",
+    "summary": "Last day of a statutory period at 12 offices, moved past closure days.",
+    "open": true,
+    "description": "Calculates the last day of a statutory IP period at an office, with the legal rule and the closure calendar source. Events: paris_tm (trademark priority, 6 months), paris_pt (patent priority, 12 months), pct (national phase, 30 or 31 months by office), uspto_oa_3, epo_r71_4, madrid_ref_2 (reply to a WIPO Madrid provisional refusal: each office has its own period, for example 15 days at CNIPA, 2 months at EUIPO, 6 months at USPTO; also give start_date_type and refusal_basis when known, they change the last day), tm_renewal_6, custom (give months). Offices: USPTO, EPO, EUIPO, TR (TÜRKPATENT), WIPO, UKIPO, DPMA, JPO, CNIPA, KIPO, CIPO, IPAU; EPO and WIPO have no madrid_ref_2. As on iprwise.com/deadline-calculator, the months are added to the start date (end-of-month rule), then the date moves past weekends and the office's official closure days. Where an office has not published its closure days for a year, only weekends are skipped and the answer says so.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "enum": [
+            "paris_tm",
+            "paris_pt",
+            "pct",
+            "uspto_oa_3",
+            "epo_r71_4",
+            "madrid_ref_2",
+            "tm_renewal_6",
+            "custom"
+          ],
+          "description": "Kind of period"
+        },
+        "months": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 240,
+          "description": "Number of months, only for event \"custom\""
+        },
+        "office": {
+          "type": "string",
+          "enum": [
+            "USPTO",
+            "EPO",
+            "EUIPO",
+            "TR",
+            "WIPO",
+            "UKIPO",
+            "DPMA",
+            "JPO",
+            "CNIPA",
+            "KIPO",
+            "CIPO",
+            "IPAU"
+          ],
+          "description": "Office code"
+        },
+        "refusal_basis": {
+          "type": "string",
+          "enum": [
+            "ex_officio",
+            "opposition"
+          ],
+          "description": "Only for madrid_ref_2: refusal raised by the office itself (ex_officio, default) or based on a third party's opposition"
+        },
+        "start_date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "description": "Start date YYYY-MM-DD: first filing date for priority, priority date for PCT, notification date for responses, expiry date for renewal grace"
+        },
+        "start_date_type": {
+          "type": "string",
+          "enum": [
+            "wipo_notification",
+            "office_letter"
+          ],
+          "description": "Only for madrid_ref_2: is start_date the WIPO notification date (default) or the date printed on the office's refusal letter"
+        }
+      },
+      "required": [
+        "office",
+        "event",
+        "start_date"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "ip_invoice_ledes_audit",
+    "title": "IP invoice official fee auditor & LEDES 1998B export",
+    "summary": "The official fee on a foreign associate's invoice against the tariff, with LEDES 1998B lines.",
+    "open": true,
+    "description": "Audits a foreign IP associate invoice's billed official government trademark fee against IPRwise's verified official tariffs across 13 IP offices (US, EM, GB, TR, DE, JP, CN, KR, CA, AU, BR, CH, IN), flags exact matches or overcharge/undercharge differences, and generates ready-to-import LEDES 1998B billing lines as on iprwise.com/invoice-to-ledes.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "agent_ref": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "billed_official_fee": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Official government fee amount billed on the invoice"
+        },
+        "classes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 45,
+          "description": "Number of Nice classes filed (1-45)"
+        },
+        "client_ref": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "currency": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 6,
+          "description": "Optional ISO currency code (defaults to the office official currency)"
+        },
+        "disbursements": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Optional other disbursements on the invoice"
+        },
+        "invoice_date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "description": "YYYY-MM-DD"
+        },
+        "invoice_number": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "mark_or_title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "office": {
+          "type": "string",
+          "enum": [
+            "US",
+            "EM",
+            "GB",
+            "TR",
+            "DE",
+            "JP",
+            "CN",
+            "KR",
+            "CA",
+            "AU",
+            "BR",
+            "CH",
+            "IN"
+          ],
+          "description": "IP office code (US, EM, GB, TR, DE, JP, CN, KR, CA, AU, BR, CH, IN)"
+        },
+        "professional_fee": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Optional professional attorney fee on the invoice"
+        },
+        "tariff_option": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Optional filing tariff option ID (e.g. \"base\", \"freeform\", \"online\")"
+        }
+      },
+      "required": [
+        "office",
+        "classes",
+        "billed_official_fee"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "ip_news",
+    "title": "IP office news (IP Radar)",
+    "summary": "Official announcements of IP offices, with effective dates.",
+    "open": false,
+    "description": "Recent official announcements from IP offices collected by IPRwise IP Radar: fee changes, new laws and rules, treaty accessions, practice and e-filing changes, decisions, events and warnings. Each item has the office, publication date, a summary, the effective date where one applies (with the quote that states it) and the official source link. Filter by office (country, or WIPO, EUIPO, EPO), by type, or only changes that take effect from today on. Summaries in en, tr, de, fr, es, it, pt, zh-Hans or zh-Hant.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "language": {
+          "type": "string",
+          "enum": [
+            "en",
+            "tr",
+            "de",
+            "fr",
+            "es",
+            "it",
+            "pt",
+            "zh-Hans",
+            "zh-Hant"
+          ],
+          "description": "Language of titles and summaries (default en)"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "description": "Items to return (default 10)"
+        },
+        "office": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Country name or ISO code, or WIPO, EUIPO, EPO"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "any",
+            "fee_change",
+            "membership",
+            "law",
+            "practice",
+            "systems",
+            "decision",
+            "event",
+            "warning",
+            "other"
+          ],
+          "description": "Kind of announcement (default any)"
+        },
+        "upcoming_only": {
+          "type": "boolean",
+          "description": "Only items whose effective date is today or later"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "madrid_goods_services",
+    "title": "WIPO MGS: goods and services wording and translations",
+    "summary": "Wording and translations in WIPO's Madrid Goods and Services Manager.",
+    "open": false,
+    "description": "Looks up goods and services live in WIPO's Madrid Goods & Services Manager (MGS). For each English term or Nice basic number (for example \"310129\") it returns the Nice class, the basic number, every MGS spelling (some entries have two, and both are accepted wording), the official wording in another MGS language (Turkish \"tr\", Chinese \"zh\", German \"de\", Spanish \"es\", Russian \"ru\", Japanese \"jp\", Korean \"kr\" and 18 more), whether an office (for example \"TR\", \"US\", \"EM\") accepts each spelling, and a ready list per class for the specification. Use it to put a specification into a filing language with the office-prepared wording instead of translating it yourself. Terms must be MGS wording; others come back with the closest MGS wordings. Up to 30 terms per call; a list separated by semicolons is split automatically.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "class": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 45,
+          "description": "Only match English terms in this Nice class"
+        },
+        "language": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 7,
+          "description": "MGS language for the wording besides English, for example \"tr\", \"zh\", \"de\", \"fr\", \"es\", \"ru\", \"jp\" (Japanese), \"kr\" (Korean), \"br\" (Brazilian Portuguese)"
+        },
+        "office": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2,
+          "description": "Office whose acceptance to show for each spelling, for example \"TR\", \"US\", \"EM\" (European Union), \"CN\""
+        },
+        "terms": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "minItems": 1,
+          "maxItems": 30,
+          "description": "English MGS terms or Nice basic numbers (6 digits, for example \"050029\")"
+        }
+      },
+      "required": [
+        "terms"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "madrid_logo_search",
+    "title": "WIPO Madrid figurative / logo mark search",
+    "summary": "Figurative Madrid marks by Vienna Classification code.",
+    "open": false,
+    "description": "Searches WIPO Madrid figurative trademarks by Vienna Classification codes (e.g. \"26.01.03\", \"03.01\"), optional Nice classes, designated offices, and archive scope (\"35d\", \"210d\", or full \"archive\"), matching iprwise.com/logo-watch. Returns matching marks, Vienna codes, classes, designated offices, and direct WIPO Madrid Monitor links. Member tool: works for signed-in IPRwise members and shows exactly what the member sees on the site: only the office of the country in their IPRwise profile, and for members not yet verified the first 10 rows with the total.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "classes": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 45
+          },
+          "maxItems": 20,
+          "description": "Optional Nice classes (1-45)"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "description": "Rows to return (default 20, at most 50)"
+        },
+        "offices": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 2,
+            "description": "Two-letter WIPO office code, for example \"US\", \"EM\" (European Union), \"GB\", \"CN\", \"TR\""
+          },
+          "maxItems": 20,
+          "description": "Optional designated office codes"
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "35d",
+            "210d",
+            "archive"
+          ],
+          "description": "Search window: 35d (new), 210d (7-month stored logo archive, default), or archive (full historical registry)"
+        },
+        "vienna_codes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 8
+          },
+          "minItems": 1,
+          "maxItems": 12,
+          "description": "Vienna Classification codes such as \"26.01.03\" or \"26.01\""
+        }
+      },
+      "required": [
+        "vienna_codes"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "madrid_mark",
+    "title": "WIPO Madrid mark & IRN lookup",
+    "summary": "A Madrid registration by number, with its refusals, or a search by mark name.",
+    "open": true,
+    "description": "Looks up a specific international (Madrid) trademark registration by its IRN (e.g. \"1823456\") or searches WIPO Madrid registrations by mark name prefix (2 to 80 characters), using IPRwise's live WIPO Madrid database behind iprwise.com/wipo-leads/<irn> and iprwise.com/monitor. For an IRN, returns mark name, holder, representative, registration and expiry dates, Nice classes, designated offices with status, and any recorded provisional refusals with response deadlines, plus links to WIPO Madrid Monitor and iprwise.com.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "irn": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "International registration number, for example \"1823456\" (optional \"IRN\" or \"ROM.\" prefix is stripped)"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20,
+          "description": "Rows to return (default 10, at most 20)"
+        },
+        "query": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Mark name prefix search in WIPO Madrid records (2 to 80 characters)"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "madrid_office_leads",
+    "title": "Madrid lists for your office",
+    "summary": "Daily Madrid lists for your office: lapsed marks, transformation, priority, declarations, ownership.",
+    "open": false,
+    "description": "Daily lists from WIPO's Madrid data for the member's own office, as on the iprwise.com tools pages: lapsed (marks that just lost protection there: not renewed, refused for good, invalidated, renounced, basic mark fell); transformation (international registrations cancelled after the basic mark fell, 3 months to file national applications keeping the date); priority (new international registrations that have not designated the office while the 6-month Paris priority is still open); declarations (US Section 71 and Philippine use declarations coming due); ownership_changes (holder and representative changes; with query, all offices); inbound_firms (foreign firms sending the most marks into the office, with their clients). Member tool: works for signed-in IPRwise members and shows exactly what the member sees on the site: only the office of the country in their IPRwise profile, and for members not yet verified the first 10 rows with the total.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "change_type": {
+          "type": "string",
+          "enum": [
+            "holder",
+            "representative"
+          ],
+          "description": "ownership_changes only"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "REN2",
+            "REN3",
+            "R18NT",
+            "FDNT",
+            "FINT",
+            "INNT",
+            "RNN",
+            "RAN",
+            "CBNT"
+          ],
+          "description": "lapsed only: not renewed (REN2), dropped at renewal (REN3), refusal confirmed (R18NT), refused by later decision (FDNT), final refusal (FINT), invalidated (INNT), renounced (RNN), cancelled by holder (RAN), basic mark fell (CBNT)"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Rows to return (default 20, at most 100)"
+        },
+        "list": {
+          "type": "string",
+          "enum": [
+            "lapsed",
+            "transformation",
+            "priority",
+            "declarations",
+            "ownership_changes",
+            "inbound_firms"
+          ],
+          "description": "Which list"
+        },
+        "query": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "ownership_changes only: firm or holder name (searches all offices)"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "open",
+            "grace",
+            "soon"
+          ],
+          "description": "declarations only: window open, grace period or opens soon"
+        }
+      },
+      "required": [
+        "list"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "madrid_office_scorecard",
+    "title": "Madrid office scorecard",
+    "summary": "How an office treats Madrid designations: refusals, outcomes, time to decision.",
+    "open": false,
+    "description": "How an office treats international (Madrid) trademark designations, from WIPO data as on iprwise.com/office-scorecard: provisional refusals recorded (total or partial) and how they ended (protection, partial protection, final refusal), median days from refusal to closure, first decisions in the last year with the median days to decide, and refusal rates by Nice class. Without an office it ranks all offices.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 150,
+          "description": "Rows to return (default 40, at most 150)"
+        },
+        "office": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2,
+          "description": "Two-letter WIPO office code, for example \"US\", \"EM\" (European Union), \"GB\", \"CN\", \"TR\""
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "madrid_portfolio",
+    "title": "Representative Madrid portfolio",
+    "summary": "Madrid portfolio, open refusals and renewals of a representative.",
+    "open": false,
+    "description": "A representative's Madrid portfolio, as on iprwise.com/madrid-portfolio: number of marks, open provisional refusals with response deadlines (nearest first), renewals due in 12 months and US or Philippine use declarations due. Give the representative name as WIPO records it; if several names match, the tool lists them. Member tool: works for signed-in IPRwise members and shows exactly what the member sees on the site: only the office of the country in their IPRwise profile, and for members not yet verified the first 10 rows with the total.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Rows to return (default 20, at most 100)"
+        },
+        "representative": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200,
+          "description": "Representative (firm) name"
+        }
+      },
+      "required": [
+        "representative"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "madrid_refusal_pack",
+    "title": "WIPO Madrid refusal 3-in-1 solution pack",
+    "summary": "Answer pack for a Madrid refusal: last day, refused terms, local agent rules, local counsel.",
+    "open": true,
+    "description": "Builds a complete 3-in-1 action pack for a WIPO Madrid provisional refusal in one call: (1) official WIPO refusal PDF link, response period of 111 offices, and closure-aware statutory deadline across the 12 supported offices (USPTO, EPO, EUIPO, TR, WIPO, UKIPO, DPMA, JPO, CNIPA, KIPO, CIPO, IPAU) plus official filing fee reference; (2) Nice 13-2027 goods/services audit and live WIPO MGS accepted wording suggestions when refused_terms are supplied; and (3) sourced local agent/POA rules, KYC-verified local IPRwise IP attorneys, and ready create-task/refusal-reader links.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "irn": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24,
+          "description": "Optional WIPO Madrid International Registration Number (e.g. \"1823456\")"
+        },
+        "notification_date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "description": "Optional WIPO notification date (YYYY-MM-DD) to override or calculate the rollover deadline"
+        },
+        "office": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2,
+          "description": "Two-letter WIPO office code (e.g. \"US\", \"EM\", \"TR\", \"CN\"). Required if irn is omitted or has multiple refusals."
+        },
+        "refused_terms": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 250
+          },
+          "minItems": 1,
+          "maxItems": 20,
+          "description": "Optional refused goods/services terms to check against Nice 13-2027 and WIPO MGS"
+        },
+        "target_language": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 7,
+          "description": "Optional MGS target language code (e.g. \"tr\", \"de\", \"fr\", \"es\", \"zh\")"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "madrid_refusals",
+    "title": "Madrid provisional refusals",
+    "summary": "Open provisional refusals on Madrid registrations, by office and class.",
+    "open": false,
+    "description": "Provisional refusals that offices notified on international (Madrid) trademark registrations, from WIPO data as on iprwise.com/wipo-leads and iprwise.com/class-specific-refusals: mark, refusing office, total or partial, notification date, response deadline (the same office rule as the IPRwise weekly bulletin), holder, representative, office of origin and number of designated countries. By default only open refusals whose deadline has not passed, newest notification first. Filter by refusing office, Nice class, office of origin, total or partial, or number of designations. Refused classes are shown only where WIPO records them.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "class": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 45,
+          "description": "Only marks in this Nice class"
+        },
+        "include_closed": {
+          "type": "boolean",
+          "description": "Also show refusals already closed by a final decision"
+        },
+        "include_expired": {
+          "type": "boolean",
+          "description": "Also show refusals whose response deadline has passed"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Rows to return (default 20, at most 100)"
+        },
+        "min_designations": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 130,
+          "description": "Only marks designating at least this many countries"
+        },
+        "office": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2,
+          "description": "Refusing (designated) office, for example \"TR\", \"CN\", \"US\", \"EM\""
+        },
+        "origin_office": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2,
+          "description": "Only marks from this office of origin"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "total",
+            "partial"
+          ],
+          "description": "Total or partial refusal"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "madrid_renewals",
+    "title": "Madrid renewals due",
+    "summary": "Madrid registrations near renewal or in the grace period.",
+    "open": false,
+    "description": "International registrations that expire in the next 6 or 12 months, or that expired in the last 6 months and are in the renewal grace period, from WIPO data as on iprwise.com/expiring-trademarks. Member tool: works for signed-in IPRwise members and shows exactly what the member sees on the site: only the office of the country in their IPRwise profile, and for members not yet verified the first 10 rows with the total.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Rows to return (default 20, at most 100)"
+        },
+        "window": {
+          "type": "string",
+          "enum": [
+            "next6",
+            "next12",
+            "grace"
+          ],
+          "description": "Default next6"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "madrid_top_representatives",
+    "title": "Top Madrid representatives",
+    "summary": "Most active Madrid representatives of the last 30 days.",
+    "open": false,
+    "description": "Ranking of representatives (law firms) by new Madrid filings and subsequent designations in the last 30 days, from WIPO data as on iprwise.com/wipo-attorney-leaderboard: firm, country, number of marks, latest filing, main clients. Optionally only firms of one country.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "country": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2,
+          "description": "Only firms based in this country (two-letter code)"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Rows to return (default 20, at most 100)"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "mark_watch_matches",
+    "title": "Similar mark watch matches",
+    "summary": "New Madrid marks similar to the marks on your IPRwise watch list.",
+    "open": false,
+    "description": "Matches for the member's own similar-mark watch list on iprwise.com/mark-watch: newly published Madrid marks similar to each watched term, with the opposition deadline per office. The list itself is edited on the site. Member tool: works for signed-in IPRwise members and shows exactly what the member sees on the site: only the office of the country in their IPRwise profile, and for members not yet verified the first 10 rows with the total.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Rows to return (default 20, at most 100)"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "nice_2027_check",
+    "title": "Nice Classification 2027 check",
+    "summary": "Goods and services terms against the 2027 version of the Nice Classification.",
+    "open": true,
+    "description": "Checks goods and services terms against the 2027 version of the Nice Classification (NCL 13-2027, in force from 1 January 2027), using WIPO's official revision file: whether each term is new, deleted, reworded or unchanged, with the class, the WIPO basic number and the 2027 wording where one applies (no entry moves to another class in 2027). Terms must match the wording of the Nice alphabetical list or a class heading; other terms are reported as not found. Up to 200 terms per call; a term list separated by semicolons is split automatically.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "terms": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "minItems": 1,
+          "maxItems": 200,
+          "description": "Goods and services terms"
+        }
+      },
+      "required": [
+        "terms"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "non_use_candidates",
+    "title": "Non-use cancellation candidates",
+    "summary": "Madrid registrations old enough for a non-use cancellation.",
+    "open": false,
+    "description": "International (Madrid) registrations old enough to be attacked for non-use in a jurisdiction (EU 5 years, US 3, CN 3, GB 5, TR 5, and DE, FR, JP, KR, AU, CA, IN, BR, CH, IT, ES, MX), ranked by a vulnerability score, with the statute, as on iprwise.com/non-use-cancellation. Search a mark or holder (3+ characters searches all Madrid marks). A candidate is not proof of non-use.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "classes": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 45
+          },
+          "maxItems": 10,
+          "description": "Only marks in these Nice classes"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "description": "Rows to return (default 15, at most 50)"
+        },
+        "min_age_years": {
+          "type": "integer",
+          "minimum": 3,
+          "maximum": 50,
+          "description": "Minimum years of protection (default: the statutory period)"
+        },
+        "office": {
+          "type": "string",
+          "enum": [
+            "EM",
+            "US",
+            "CN",
+            "GB",
+            "TR",
+            "DE",
+            "FR",
+            "JP",
+            "KR",
+            "AU",
+            "CA",
+            "IN",
+            "BR",
+            "CH",
+            "IT",
+            "ES",
+            "MX"
+          ],
+          "description": "Jurisdiction (default EM, the EU)"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5000,
+          "description": "Skip this many rows (from the previous answer)"
+        },
+        "query": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Mark or holder name"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "official_fees",
+    "title": "Official trademark filing fees",
+    "summary": "Official trademark filing fees at 13 offices and for a Madrid application.",
+    "open": true,
+    "description": "Official (government) trademark filing fees from the single fee table behind iprwise.com/fee-estimator, each office with its source page and tariff date: national filing fees for US, EM (EU), GB, TR, DE, JP, CN, KR, CA, AU, BR, CH, IN, and optionally the Madrid route total in CHF with WIPO's formula (basic fee, individual or complementary fee per designated office, supplementary class fee). Attorney fees are not included.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "classes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 45,
+          "description": "Number of Nice classes (default 1)"
+        },
+        "color_mark": {
+          "type": "boolean",
+          "description": "Madrid only: the mark is claimed in colour (higher basic fee)"
+        },
+        "madrid": {
+          "type": "boolean",
+          "description": "Also compute the Madrid route total for these offices as designations"
+        },
+        "offices": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 2
+          },
+          "minItems": 1,
+          "maxItems": 13,
+          "description": "Office codes, for example [\"US\",\"EM\",\"CN\"]"
+        },
+        "origin_agreement_state": {
+          "type": "boolean",
+          "description": "Madrid only: the office of origin is also bound by the Madrid Agreement (Art. 9sexies changes some fees)"
+        }
+      },
+      "required": [
+        "offices"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "open_tasks",
+    "title": "Open cross-border IP tasks",
+    "summary": "Open cross-border IP work posted on IPRwise.",
+    "open": false,
+    "description": "Lists real, currently open cross-border IP instructions posted on the IPRwise marketplace (excluding demo/example tasks and expired deadlines): public title, target jurisdiction or office, IP category, public budget or bidding status, deadline, proposal count, NDA requirement status, and the direct iprwise.com/tasks/<id> link where verified attorneys can sign any required NDA and submit a proposal. Confidential NDA details, client names, emails and attachments are never exposed.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": [
+            "trademark",
+            "patent",
+            "design",
+            "litigation",
+            "search",
+            "other"
+          ],
+          "description": "Optional IP category filter: trademark, patent, design, litigation, search, or other"
+        },
+        "country": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Optional target country name or two-letter ISO/WIPO office code, for example \"TR\", \"US\", \"EM\", \"Germany\""
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 25,
+          "description": "Rows to return (default 15, at most 25)"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "pct_applicant_tracker",
+    "title": "PCT applicant and inventor tracker",
+    "summary": "PCT and Madrid profile of an applicant or inventor.",
+    "open": false,
+    "description": "Profile of a PCT applicant (company, university) or inventor, as on iprwise.com/inventor-tracker: number of PCT applications and Madrid marks, open refusals, main IPC and Nice classes, recent applications and marks; other matching names are listed with a slug to call again.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Company or inventor name"
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Slug from a previous answer"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "pct_national_phase_leads",
+    "title": "PCT national phase deadlines",
+    "summary": "PCT applications close to national phase entry at an office.",
+    "open": false,
+    "description": "PCT applications whose national phase entry deadline at a target office falls in the coming days (default 120), from WIPO PATENTSCOPE weekly gazettes as on iprwise.com/pct-leads: publication number, title, applicant, receiving office, IPC, priority date and deadline (30 or 31 months, late-entry limit where allowed). Filter by target office (EP, US, CN, JP, KR, TR, GB, DE, CA, AU, IN ...), receiving office, IPC section or class, or a word.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ipc": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4,
+          "description": "IPC section letter or class, for example \"A\" or \"H04\""
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50,
+          "description": "Rows to return (default 15, at most 50)"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5000,
+          "description": "Skip this many rows (from the previous answer)"
+        },
+        "query": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Word in title or applicant"
+        },
+        "receiving_office": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2,
+          "description": "PCT receiving office of the applications"
+        },
+        "target_office": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 2,
+          "description": "Office where national phase would be entered, for example \"EP\", \"US\", \"TR\""
+        },
+        "window_days": {
+          "type": "integer",
+          "minimum": 15,
+          "maximum": 240,
+          "description": "Days ahead to look (default 120)"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "uspto_ids_sb08",
+    "title": "USPTO PTO/SB/08 IDS citation formatter",
+    "summary": "Citations sorted into the four sections of USPTO form SB/08.",
+    "open": false,
+    "description": "Categorizes, deduplicates, and formats patent and non-patent literature citations into the four official section orders of USPTO form PTO/SB/08a-b (U.S. Patents, U.S. Patent Application Publications, Foreign Patent Documents, and Non-Patent Literature Documents) as on iprwise.com/ids-extractor. Zero AI cost, working copy only.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "citations": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "description": "List of cited references to categorize and deduplicate",
+          "items": {
+            "type": "object",
+            "properties": {
+              "document_number": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400,
+                "description": "Patent number (e.g. \"US 10,846,129 B2\", \"EP 3 792 814 A1\") or NPL citation text"
+              },
+              "date": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 160,
+                "description": "Patentee, applicant, or author name"
+              },
+              "country_code": {
+                "type": "string",
+                "maxLength": 4
+              },
+              "kind_code": {
+                "type": "string",
+                "maxLength": 6
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "us_patent",
+                  "us_pub",
+                  "foreign_patent",
+                  "npl"
+                ]
+              },
+              "relevant_passages": {
+                "type": "string",
+                "maxLength": 240
+              }
+            },
+            "required": [
+              "document_number"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "citations"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "uspto_patent_dossier",
+    "title": "USPTO Patent File Wrapper dossier, assignments & continuity",
+    "summary": "Assignments, continuity and file history of a US patent or application.",
+    "open": false,
+    "description": "Retrieves a complete U.S. Patent File Wrapper dossier for any U.S. application number (e.g. \"16/123,456\", \"16123456\") or granted patent number (e.g. \"US10123456B2\", \"D912345\") via the official USPTO Open Data Portal API behind iprwise.com/uspto-lookup: metadata & examiner/art unit, recorded patent assignments (reel/frame, conveyance, assignors/assignees), parent/child continuity, prosecution transactions, and optional file wrapper document list.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "include_assignments": {
+          "type": "boolean",
+          "description": "Include recorded USPTO patent assignments (default true)"
+        },
+        "include_continuity": {
+          "type": "boolean",
+          "description": "Include parent/child continuity relationships (default true)"
+        },
+        "include_documents": {
+          "type": "boolean",
+          "description": "Include recent file wrapper document list (default false)"
+        },
+        "include_transactions": {
+          "type": "boolean",
+          "description": "Include recent prosecution history transactions (default true)"
+        },
+        "max_transactions": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 25,
+          "description": "Maximum prosecution transactions to return (default 10)"
+        },
+        "number": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 40,
+          "description": "U.S. application number (\"16/123,456\", \"16123456\") or granted patent number (\"US10123456B2\", \"D912345\")"
+        }
+      },
+      "required": [
+        "number"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "uspto_patent_search",
+    "title": "USPTO Patent File Wrapper search (ODP)",
+    "summary": "US patents and applications in the USPTO file wrapper data.",
+    "open": false,
+    "description": "Searches U.S. patent applications and granted patents via the official USPTO Open Data Portal Patent File Wrapper API (api.uspto.gov/api/v1) behind iprwise.com/uspto-lookup. Filter by keywords (query), applicant/assignee, inventor, CPC symbol, patent_number, application_number, status, or filing date range. Returns normalized application records and direct Patent Center links.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "applicant": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "First applicant or company name"
+        },
+        "application_number": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 24,
+          "description": "U.S. application number, e.g. \"16123456\""
+        },
+        "cpc": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 30,
+          "description": "CPC classification prefix, e.g. \"H04W\" or \"G06N\""
+        },
+        "date_from": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 10,
+          "description": "Earliest filing date (YYYY-MM-DD)"
+        },
+        "date_to": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 10,
+          "description": "Latest filing date (YYYY-MM-DD)"
+        },
+        "inventor": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "First inventor name"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 25,
+          "description": "Rows to return (default 10, at most 25)"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000,
+          "description": "Zero-based pagination offset (default 0)"
+        },
+        "patent_number": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 24,
+          "description": "U.S. granted patent number, e.g. \"10123456\" or \"D912345\""
+        },
+        "query": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160,
+          "description": "Keywords in title or Patent File Wrapper metadata"
+        },
+        "status": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "USPTO status phrase, e.g. \"Patented Case\" or \"Abandoned\""
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "uspto_trademark_proceedings",
+    "title": "USPTO trademark decisions & TTAB / TMA proceedings search",
+    "summary": "USPTO expungement, reexamination, petition and TTAB proceedings.",
+    "open": false,
+    "description": "Searches U.S. Trademark Decisions & Proceedings — including Trademark Modernization Act Expungement/Reexamination (ExpungReexam), Petitions to the Director (PetitionsToDirector), and Administrative / TTAB proceedings (Administrative) — via the official USPTO Open Data Portal API behind iprwise.com/uspto-lookup.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": [
+            "ExpungReexam",
+            "PetitionsToDirector",
+            "Administrative"
+          ],
+          "description": "Proceeding category: ExpungReexam, PetitionsToDirector, or Administrative"
+        },
+        "date_from": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 10,
+          "description": "Earliest decision date (YYYY-MM-DD)"
+        },
+        "date_to": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 10,
+          "description": "Latest decision date (YYYY-MM-DD)"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 25,
+          "description": "Rows to return (default 10, at most 25)"
+        },
+        "mark": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Mark literal text to search"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000,
+          "description": "Zero-based pagination offset (default 0)"
+        },
+        "query": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Keywords in decision/proceeding records"
+        },
+        "registration_number": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 16,
+          "description": "Optional USPTO Registration Number"
+        },
+        "serial_number": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 16,
+          "description": "Optional 8-digit USPTO Serial Number"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "uspto_trademark_status",
+    "title": "USPTO TSDR U.S. trademark status & prosecution history",
+    "summary": "Live status, owner, goods and history of a US trademark.",
+    "open": false,
+    "description": "Retrieves live U.S. federal trademark status, owner(s), attorney of record, Nice classes, goods/services, filing/publication/registration/renewal dates, and recent prosecution history by USPTO Serial Number (8 digits, e.g. \"78787878\") or Registration Number (e.g. \"rn5123456\" / \"5123456\") via the official USPTO TSDR API behind iprwise.com/uspto-lookup, with direct official TSDR, TTABVUE, and Assignment links.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "serial",
+            "registration"
+          ],
+          "description": "Optional disambiguation when passing raw digits"
+        },
+        "max_events": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 25,
+          "description": "Maximum prosecution history events to return (default 8)"
+        },
+        "number": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 32,
+          "description": "USPTO Serial Number (8 digits, e.g. \"78787878\" or \"sn78787878\") or Registration Number (5-7 digits, e.g. \"5123456\" or \"rn5123456\")"
+        }
+      },
+      "required": [
+        "number"
+      ],
+      "additionalProperties": false
+    }
+  }
+]

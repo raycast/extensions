@@ -1,0 +1,217 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "iprwise",
+  "title": "IPRwise",
+  "description": "Look up trademark and patent deadlines, official fees, country rules, Madrid refusals, Nice 2027 changes and local IP attorneys.",
+  "icon": "icon.png",
+  "author": "asimokat",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Productivity",
+    "Documentation"
+  ],
+  "keywords": [
+    "trademark",
+    "patent",
+    "intellectual property",
+    "WIPO",
+    "Madrid",
+    "Nice classification",
+    "deadline"
+  ],
+  "license": "MIT",
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "API Key",
+      "description": "Optional. Commands for deadlines, fees, country rules, Madrid, Nice 2027 and attorneys work without it. The tools listed under \"With an API key\" need one. Create it with a free account at https://www.iprwise.com/ai",
+      "type": "password",
+      "placeholder": "iprw_key_…",
+      "required": false
+    }
+  ],
+  "commands": [
+    {
+      "name": "country-ip-facts",
+      "title": "Country IP Rules",
+      "subtitle": "IPRwise",
+      "description": "Terms, opposition and non-use periods, local agent and power of attorney rules of a country, each with its official source.",
+      "mode": "view",
+      "keywords": [
+        "trademark",
+        "patent",
+        "opposition",
+        "power of attorney",
+        "treaty"
+      ]
+    },
+    {
+      "name": "ip-deadline",
+      "title": "Calculate IP Deadline",
+      "subtitle": "IPRwise",
+      "description": "The last day of a priority, PCT, response or renewal period at 12 offices, moved past weekends and closure days.",
+      "mode": "view",
+      "keywords": [
+        "trademark",
+        "patent",
+        "priority",
+        "PCT",
+        "office action",
+        "renewal"
+      ]
+    },
+    {
+      "name": "madrid-refusal",
+      "title": "Answer Madrid Refusal",
+      "subtitle": "IPRwise",
+      "description": "The last day to answer a WIPO Madrid provisional refusal, the refused terms, local agent rules and local attorneys.",
+      "mode": "view",
+      "keywords": [
+        "trademark",
+        "WIPO",
+        "provisional refusal",
+        "deadline"
+      ]
+    },
+    {
+      "name": "madrid-registration",
+      "title": "Find Madrid Registration",
+      "subtitle": "IPRwise",
+      "description": "Holder, representative, designated offices, refusals and reply days of an international trademark registration.",
+      "mode": "view",
+      "keywords": [
+        "trademark",
+        "WIPO",
+        "IRN",
+        "international mark"
+      ]
+    },
+    {
+      "name": "trademark-fees",
+      "title": "Compare Trademark Fees",
+      "subtitle": "IPRwise",
+      "description": "Official trademark filing fees at 13 offices next to the cost of one WIPO Madrid application.",
+      "mode": "view",
+      "keywords": [
+        "official fee",
+        "tariff",
+        "WIPO",
+        "Madrid"
+      ]
+    },
+    {
+      "name": "nice-2027-check",
+      "title": "Check Nice 2027 Terms",
+      "subtitle": "IPRwise",
+      "description": "Find goods and services terms that the 2027 version of the Nice Classification deletes or rewords.",
+      "mode": "view",
+      "keywords": [
+        "trademark",
+        "Nice classification",
+        "goods and services"
+      ]
+    },
+    {
+      "name": "ip-attorneys",
+      "title": "Find IP Attorneys",
+      "subtitle": "IPRwise",
+      "description": "Trademark and patent attorneys in a country, verified IPRwise members first.",
+      "mode": "view",
+      "keywords": [
+        "trademark",
+        "patent",
+        "lawyer",
+        "local agent"
+      ]
+    },
+    {
+      "name": "all-tools",
+      "title": "Search IP Tools",
+      "subtitle": "IPRwise",
+      "description": "Every IPRwise tool with all its fields: EPO and USPTO patent records, US trademark status, Madrid refusals and renewals, IP news and more.",
+      "mode": "view",
+      "keywords": [
+        "EPO",
+        "USPTO",
+        "TTAB",
+        "PCT",
+        "Hague",
+        "trademark status"
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "country-ip-facts",
+      "title": "Country IP Rules",
+      "description": "Checked IP rules of one country with their official sources: office, main law, terms, opposition and non-use periods, local agent, power of attorney, treaties."
+    },
+    {
+      "name": "ip-deadline",
+      "title": "IP Deadline",
+      "description": "Last day of a statutory period at one of 12 IP offices, moved past weekends and closure days, with the rule and the source."
+    },
+    {
+      "name": "madrid-refusal-pack",
+      "title": "Madrid Refusal",
+      "description": "What is needed to answer a WIPO Madrid provisional refusal: last day, refused terms, local agent rules, local attorneys, link to the notice."
+    },
+    {
+      "name": "madrid-mark",
+      "title": "Madrid Registration",
+      "description": "An international (Madrid) trademark registration by number or mark name, with its refusals and reply days."
+    },
+    {
+      "name": "official-fees",
+      "title": "Official Fees",
+      "description": "Official trademark filing fees at up to 13 offices and the cost of one WIPO Madrid application, with source and date."
+    },
+    {
+      "name": "nice-2027-check",
+      "title": "Nice 2027 Check",
+      "description": "Goods and services terms against the 2027 version of the Nice Classification: new, deleted, reworded or unchanged."
+    },
+    {
+      "name": "find-attorneys",
+      "title": "IP Attorneys",
+      "description": "IP attorneys and firms in a country, verified IPRwise members first, with links to their profiles."
+    },
+    {
+      "name": "ip-invoice-ledes-audit",
+      "title": "Invoice Fee Check",
+      "description": "Official trademark fee on the invoice of a foreign associate against the official tariff, with LEDES 1998B billing lines."
+    },
+    {
+      "name": "list-member-tools",
+      "title": "List Tools with API Key",
+      "description": "Names and fields of the IPRwise tools that need the user's API key: EPO and USPTO patent records, US trademark status, Madrid lists, IP news and more."
+    },
+    {
+      "name": "run-member-tool",
+      "title": "Run Tool with API Key",
+      "description": "Runs one of the tools of list-member-tools with its fields as a JSON object."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.1.1",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
