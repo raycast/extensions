@@ -1,0 +1,128 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "plainday",
+  "title": "Plainday",
+  "description": "The official companion to the Plainday Obsidian plugin: a task timer and a keyboard-driven mini-calendar, with widgets for each.",
+  "icon": "plainday.png",
+  "author": "frankreporting",
+  "categories": [
+    "Productivity"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "license": "MIT",
+  "preferences": [
+    {
+      "name": "vault",
+      "title": "Vault",
+      "description": "The folder of the Obsidian vault that runs the Plainday plugin. The timer needs it; the calendar works without it. Choosing one also adds actions to Navigate Calendar and Next Event that open an event's log note, and to Navigate Calendar for the day's daily, weekly and monthly notes.",
+      "type": "directory",
+      "required": false
+    }
+  ],
+  "commands": [
+    {
+      "name": "navigate-calendar",
+      "title": "Navigate Calendar",
+      "icon": "calendar.png",
+      "description": "Keyboard-navigable month view of your Mac's calendars, with each day's events",
+      "mode": "view",
+      "preferences": [
+        {
+          "name": "defaultDuration",
+          "title": "Default event length",
+          "description": "Used when a new event has a start time but no end or duration",
+          "type": "dropdown",
+          "required": false,
+          "default": "30",
+          "data": [
+            {
+              "title": "15 minutes",
+              "value": "15"
+            },
+            {
+              "title": "30 minutes",
+              "value": "30"
+            },
+            {
+              "title": "45 minutes",
+              "value": "45"
+            },
+            {
+              "title": "60 minutes",
+              "value": "60"
+            }
+          ]
+        },
+        {
+          "name": "googleClientId",
+          "title": "Google client ID",
+          "description": "Only for Create with Google Meet (⌘↵ in New Event), which needs a Google calendar and an OAuth client ID from your own Google Cloud project: type iOS, bundle ID com.raycast. The README has the steps.",
+          "type": "textfield",
+          "placeholder": "123456789012-abc123.apps.googleusercontent.com",
+          "required": false,
+          "default": ""
+        }
+      ]
+    },
+    {
+      "name": "timer",
+      "title": "Timer",
+      "icon": "timer.png",
+      "subtitle": "No timer running",
+      "description": "Shows the running timer; select it to stop the timer, or to start one when none is running",
+      "mode": "no-view",
+      "interval": "1m"
+    },
+    {
+      "name": "start-timer",
+      "title": "Start Timer",
+      "icon": "timer.png",
+      "description": "Start a timer on one of today's open tasks or events, stopping the one that's running",
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "timer",
+      "title": "Timer",
+      "description": "The running timer's task and project, with the time counting up; click it to stop the timer, or to start one when none is running",
+      "interval": "10s"
+    },
+    {
+      "name": "next-event",
+      "title": "Next Event",
+      "description": "The event that's on now or the next one, from the calendars Navigate Calendar shows; click it to join the meeting, or to open it in Calendar when it has no link",
+      "interval": "1m"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.2",
+    "chrono-node": "^2.10.1",
+    "moment": "^2.30.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^1.0.11",
+    "@types/node": "22.19.17",
+    "@types/react": "19.3.0",
+    "eslint": "^8.57.0",
+    "prettier": "^3.3.3",
+    "typescript": "^5.4.5"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run test:timer && npm run test:calendar",
+    "test:timer": "node --test test/*.test.mts",
+    "test:calendar": "sh scripts/test-calendar.sh",
+    "lint:code": "eslint --ext .ts,.tsx,.mts src test scripts && prettier --check src test scripts",
+    "publish": "npx @raycast/api@latest publish",
+    "sync-logic": "node scripts/sync-logic.mts",
+    "install:quiet": "ray build -e dev -I -o \"$HOME/.config/raycast/extensions/plainday\""
+  }
+}
