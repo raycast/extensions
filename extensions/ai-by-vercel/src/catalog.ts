@@ -5,8 +5,8 @@ import { z } from "zod";
 const gateway = "https://ai-gateway.vercel.sh";
 const agentCatalog = gateway + "/coding-agent/v1/models";
 const fullCatalog = gateway + "/v1/models";
-// Keep existing Token Pass selections on their original IDs when both routes are visible.
-const standardPrefix = "standard/";
+// Existing Raycast selections and Ask conversations store the unmodified Gateway ID.
+const tokenPassPrefix = "token-pass/";
 const efforts = ["none", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
 type Effort = (typeof efforts)[number];
 
@@ -38,11 +38,17 @@ export interface ModelChoice {
 }
 
 function gatewayModelId(id: string) {
-  return id.startsWith(standardPrefix) ? id.slice(standardPrefix.length) : id;
+  return id.startsWith(tokenPassPrefix) ? id.slice(tokenPassPrefix.length) : id;
 }
 
 export function modelTitle(id: string, name = gatewayModelId(id)) {
-  return `${name} (${id.startsWith(standardPrefix) ? "Vercel" : "Vercel Token Pass"})`;
+  return `${name} (${id.startsWith(tokenPassPrefix) ? "Vercel Token Pass" : "Vercel"})`;
+}
+
+export function selectedModel(models: ModelChoice[], id?: string) {
+  if (id === undefined) return models[0];
+  // Older chats stored bare IDs even in Token Pass only mode. Never substitute a paid route for a pass selection.
+  return models.find((model) => model.id === id) ?? models.find((model) => model.id === tokenPassPrefix + id);
 }
 
 type CatalogEntry = z.infer<typeof catalogSchema>["data"][number];
@@ -56,7 +62,7 @@ function registerModels(entries: CatalogEntry[], route: "standard" | "token-pass
         (!model.modalities || (model.modalities.output.length === 1 && model.modalities.output[0] === "text")),
     )
     .map((model) => {
-      const id = route === "standard" ? standardPrefix + model.id : model.id;
+      const id = route === "token-pass" ? tokenPassPrefix + model.id : model.id;
       const values = model.reasoning_options?.find((option) => option.type === "effort")?.values;
       return {
         ...model,
@@ -98,7 +104,7 @@ export function createCatalog({
   if (!key) throw new Error("Add your AI Gateway API key in extension preferences.");
 
   // Raycast loads the provider and the commands separately. Scope their shared snapshot to the active key and mode.
-  const cacheKey = `models-v2-${tokenPassOnly ? "pass" : "all"}-${createHash("sha256").update(key).digest("hex")}`;
+  const cacheKey = `models-v3-${tokenPassOnly ? "pass" : "all"}-${createHash("sha256").update(key).digest("hex")}`;
   function read(): { updated: number; choices: ModelChoice[] } | undefined {
     const value = cache.get(cacheKey);
     return value ? JSON.parse(value) : undefined;
@@ -140,12 +146,12 @@ export function createCatalog({
 
   function requestOptions(id: string, effort?: string) {
     const choice = read()?.choices.find((model) => model.id === id);
-    const standard = id.startsWith(standardPrefix);
-    if (standard && tokenPassOnly) throw new Error("Select a Token Pass model or refresh the model list.");
-    if (!standard && !choice) throw new Error("This Token Pass model is unavailable. Refresh the model list.");
+    const isTokenPass = id.startsWith(tokenPassPrefix);
+    if (tokenPassOnly && !isTokenPass) throw new Error("Select a Token Pass model or refresh the model list.");
+    if (isTokenPass && !choice) throw new Error("This Token Pass model is unavailable. Refresh the model list.");
     return {
       modelId: gatewayModelId(id),
-      providerOptions: standard ? undefined : { gateway: { only: ["token-pass"] } },
+      providerOptions: isTokenPass ? { gateway: { only: ["token-pass"] } } : undefined,
       reasoning: choice?.efforts.find((level) => level === effort),
     };
   }

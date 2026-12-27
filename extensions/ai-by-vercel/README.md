@@ -13,7 +13,9 @@ A Raycast extension that integrates the capabilities of Vercel AI Gateway direct
 
 1. Install the extension from Raycast Store
 2. Open [AI Gateway API Keys](https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys&title=AI+Gateway+API+Keys) and click **Create key**.
-3. Configure your preferred AI model(s) in extension preferences
+3. Enter your API key in extension preferences and optionally pin your preferred models.
+
+To use these models in Raycast AI, you need Raycast Pro. Enable model access under **Settings → Extensions → AI by Vercel**. Both Ask commands work with your AI Gateway key alone.
 
 ## Configuration
 
@@ -32,7 +34,7 @@ With an active [Vercel Token Pass](https://vercel.com/docs/ai-gateway/token-pass
 
 This mode routes requests exclusively to `token-pass`. If the allowance runs out or the provider is unavailable, requests fail without falling back to paid providers. For an account-level safeguard, use a key with **Restrict to Token Pass only** enabled. To restore the full catalog, disable the preference and refresh again. Standard keys can then use AI Gateway credits.
 
-Raycast refreshes the models available to your key in the background when **Enable AI Models** is on. Both Ask commands can also fetch the catalog when it is off.
+Raycast refreshes the models available to your key in the background when model access is enabled. Both Ask commands can also fetch the catalog when it is off.
 
 ## Reasoning Effort
 

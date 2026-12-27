@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Form, Icon } from "@raycast/api";
 import { useState } from "react";
+import { selectedModel } from "../catalog";
 import { useModels } from "../hooks/useModels";
 import type { FormValues } from "../types";
 import { ReasoningField } from "./ReasoningField";
@@ -30,7 +31,7 @@ export function QuestionForm({
 }: QuestionFormProps) {
   const { data: models = [], isLoading, error, revalidate } = useModels();
   const [selection, setSelection] = useState(defaultModel);
-  const active = selection === undefined ? models[0] : models.find((model) => model.id === selection);
+  const active = selectedModel(models, selection);
 
   return (
     <Form

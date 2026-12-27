@@ -23,12 +23,6 @@ export interface Conversation {
   model: string;
 }
 
-export interface AIPreferences {
-  tokenPassOnly: boolean;
-  AI_GATEWAY_API_KEY: string;
-  AI_MODEL: string;
-}
-
 export type ModelStatus = "generating" | "completed" | "error";
 
 export interface ModelResponse {

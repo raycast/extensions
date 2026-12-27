@@ -2,12 +2,12 @@ import { ReadableStream } from "node:stream/web";
 import type { AI } from "@raycast/api";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createModelProvider } from "../src/model-provider";
-import { commonEfforts, createCatalog } from "../src/catalog";
+import { commonEfforts, createCatalog, selectedModel } from "../src/catalog";
 
 const gateway = true;
 const baseUrl = "https://ai-gateway.vercel.sh/v4/ai";
 const model: AI.RegisteredModel = {
-  id: "standard/openai/gpt-oss-120b",
+  id: "openai/gpt-oss-120b",
   title: "Chat",
   capabilities: {
     temperature: { supported: true },
@@ -104,6 +104,33 @@ describe("ai-by-vercel model provider", () => {
     reasoning_options: [{ type: "toggle" }, { type: "effort", values: ["low", "high", "max", "future"] }],
   };
 
+  it("keeps existing Raycast selections and saved Ask model IDs on normal Gateway routing", async () => {
+    const ordinary = { id: model.id, name: "Chat", type: "language" };
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => Response.json({ data: [ordinary, featured] }));
+    const options = { apiKey: "test-key", fetch: fetcher, cache: new Map<string, string>() };
+    const registered = await createModelProvider(options).getModels();
+    const catalog = createCatalog(options);
+    const choices = await catalog.commandModels("");
+    for (const { id } of [ordinary, featured]) {
+      expect(registered.find((entry) => entry.id === id)?.title).toMatch(/\(Vercel\)$/);
+      expect(selectedModel(choices, id)?.title).toMatch(/\(Vercel\)$/);
+      expect(catalog.requestOptions(id)).toMatchObject({ modelId: id, providerOptions: undefined });
+    }
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("continues an old Ask conversation on the same eligible model in Token Pass only mode", async () => {
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ data: [featured] }));
+    const catalog = createCatalog({ apiKey: "test-key", tokenPassOnly: true, fetch: fetcher });
+    const choices = await catalog.commandModels("");
+    expect(selectedModel(choices, featured.id)).toEqual(choices[0]);
+    expect(selectedModel(choices, model.id)).toBeUndefined();
+    expect(catalog.requestOptions(choices[0].id)).toMatchObject({
+      modelId: featured.id,
+      providerOptions: { gateway: { only: ["token-pass"] } },
+    });
+  });
+
   it("shares live pass additions and removals across Raycast, Ask, and Compare", async () => {
     const replacement = { ...featured, id: "future/newer-model" };
     const fetcher = vi.fn<typeof fetch>()
@@ -117,24 +144,25 @@ describe("ai-by-vercel model provider", () => {
       .mockResolvedValueOnce(Response.json({ data: [replacement] }));
     const options = { apiKey: "test-key", tokenPassOnly: true, fetch: fetcher, cache: new Map<string, string>() };
     const provider = createModelProvider(options);
-    expect(await provider.getModels()).toMatchObject([
-      { id: featured.id, title: "New Model (Vercel Token Pass)", capabilities: {
+    const registered = await provider.getModels();
+    expect(registered).toMatchObject([
+      { id: "token-pass/future/new-model", title: "New Model (Vercel Token Pass)", capabilities: {
         tools: { supported: true },
         reasoningEffort: { options: ["low", "high", "max"], default: "high" },
       } },
     ]);
     const commands = createCatalog(options);
     expect(await commands.commandModels(model.id)).toEqual([
-      { id: featured.id, title: "New Model (Vercel Token Pass)", efforts: ["low", "high", "max"] },
+      { id: registered[0].id, title: "New Model (Vercel Token Pass)", efforts: ["low", "high", "max"] },
     ]);
     expect(fetcher).toHaveBeenCalledTimes(1);
     expect(fetcher.mock.calls[0][0]).toBe(agentUrl);
     expect(new Headers(fetcher.mock.calls[0][1]?.headers).get("authorization")).toBe("Bearer test-key");
     expect([...options.cache.entries()].flat().join("")).not.toContain("test-key");
-    expect(() => createCatalog({ ...options, apiKey: "different" }).requestOptions(featured.id)).toThrow("Token Pass");
+    expect(() => createCatalog({ ...options, apiKey: "different" }).requestOptions(registered[0].id)).toThrow("Token Pass");
     await provider.getModels();
-    expect((await commands.commandModels("")).map(m => m.id)).toEqual([replacement.id]);
-    expect(() => commands.requestOptions(featured.id)).toThrow("Token Pass");
+    expect((await commands.commandModels("")).map(m => m.id)).toEqual(["token-pass/future/newer-model"]);
+    expect(() => commands.requestOptions(registered[0].id)).toThrow("Token Pass");
     expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
@@ -167,7 +195,8 @@ describe("ai-by-vercel model provider", () => {
     const strict = createModelProvider({ ...options, tokenPassOnly: true });
     const [only] = await strict.getModels();
     expect(only.id).toBe(pass.id);
-    expect(only.id).toBe(featured.id);
+    expect(regular.id).toBe(featured.id);
+    expect(only.id).not.toBe(regular.id);
     const request = {
       messages: [{ role: "user" as const, content: [{ type: "text" as const, text: "Hello" }] }],
       providerOptions: { raycast: { reasoningEffort: "high" } },
@@ -196,7 +225,9 @@ describe("ai-by-vercel model provider", () => {
       .mockResolvedValueOnce(Response.json({ data: [] }));
     const catalog = createCatalog({ apiKey: "test-key", fetch: fetcher });
     const [regular, pass] = await catalog.refresh();
-    expect((await catalog.refresh()).map(m => m.id)).toEqual([regular.id]);
+    const remaining = await catalog.refresh();
+    expect(remaining.map(m => m.id)).toEqual([regular.id]);
+    expect(selectedModel(remaining, pass.id)).toBeUndefined();
     expect(() => catalog.requestOptions(pass.id)).toThrow("Token Pass");
     expect(catalog.requestOptions(regular.id).providerOptions).toBeUndefined();
   });
@@ -218,8 +249,8 @@ describe("ai-by-vercel model provider", () => {
     const models = await catalog.commandModels("");
     expect(commonEfforts(models)).toEqual(["high"]);
     expect(commonEfforts([])).toEqual([]);
-    expect(catalog.requestOptions(other.id, "max").reasoning).toBeUndefined();
-    expect(catalog.requestOptions(other.id, "high")).toEqual({modelId: other.id, providerOptions: {gateway: {only: ["token-pass"]}}, reasoning: "high"});
+    expect(catalog.requestOptions(models[1].id, "max").reasoning).toBeUndefined();
+    expect(catalog.requestOptions(models[1].id, "high")).toEqual({modelId: other.id, providerOptions: {gateway: {only: ["token-pass"]}}, reasoning: "high"});
   });
 
   it.each([
@@ -240,14 +271,14 @@ describe("ai-by-vercel model provider", () => {
       .mockResolvedValueOnce(Response.json({ data: [featured] }))
       .mockResolvedValueOnce(completion());
     const options = { apiKey: "test-key", tokenPassOnly: true, fetch: fetcher, cache: new Map<string, string>() };
-    await createModelProvider(options).getModels();
+    const [pass] = await createModelProvider(options).getModels();
     const provider = createModelProvider(options);
     const request = {
       messages: [{ role: "user" as const, content: [{ type: "text" as const, text: "Hi" }] }],
       providerOptions: { raycast: { reasoningEffort: effort } },
     };
     expect(() => provider.streamCompletion(model, request)).toThrow("Select a Token Pass model");
-    await collect(await provider.streamCompletion({ id: featured.id, title: featured.name }, request));
+    await collect(await provider.streamCompletion(pass, request));
     expect(fetcher).toHaveBeenCalledTimes(2);
     const body = JSON.parse(String(fetcher.mock.calls[1][1]?.body));
     expect(body.providerOptions.gateway.only).toEqual(["token-pass"]);
@@ -259,9 +290,9 @@ describe("ai-by-vercel model provider", () => {
       .mockResolvedValueOnce(Response.json({ data: [featured] }))
       .mockResolvedValueOnce(Response.json({ data: [{ ...featured, token_pass: undefined }] }));
     const catalog = createCatalog({ apiKey: "test-key", tokenPassOnly: true, fetch: fetcher });
-    await catalog.refresh();
+    const [pass] = await catalog.refresh();
     await expect(catalog.refresh()).rejects.toThrow("No matching Token Pass");
-    expect(() => catalog.requestOptions(featured.id)).toThrow("Token Pass");
+    expect(() => catalog.requestOptions(pass.id)).toThrow("Token Pass");
   });
 
   it("fails refresh on a missing key or empty selection", async () => {
@@ -444,7 +475,7 @@ it("discovers chat models with catalog capabilities and excludes other output ty
   );
   expect(await createModelProvider({ apiKey: "test-key", fetch: fetcher }).getModels()).toMatchObject([
     {
-      id: "standard/vendor/chat",
+      id: "vendor/chat",
       title: "Chat (Vercel)",
       contextWindow: 32000,
       capabilities: {
