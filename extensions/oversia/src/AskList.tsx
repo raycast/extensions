@@ -10,10 +10,23 @@ function badge(a: Ask): List.Item.Accessory {
 
 /** Shared list for waiting and answered asks. Answering always happens in Oversia, never in Raycast. */
 export function AskList(props: { status: "waiting" | "answered"; empty: string }) {
-  const { data, isLoading, revalidate } = usePromise(listAsks, [props.status]);
+  const { data, isLoading, error, revalidate } = usePromise(listAsks, [props.status]);
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search asks">
-      <List.EmptyView icon={Icon.CheckCircle} title={props.empty} />
+      {error ? (
+        <List.EmptyView
+          icon={{ source: Icon.Warning, tintColor: Color.Red }}
+          title="Could not load your asks"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView icon={Icon.CheckCircle} title={props.empty} />
+      )}
       {(data ?? []).map((a) => (
         <List.Item
           key={a.id}
@@ -30,7 +43,7 @@ export function AskList(props: { status: "waiting" | "answered"; empty: string }
                 <Action.OpenInBrowser title="Answer in Oversia" url={a.answer_url} icon={Icon.CheckCircle} />
               )}
               {a.receipt_url && <Action.OpenInBrowser title="Open Receipt" url={a.receipt_url} icon={Icon.Receipt} />}
-              <Action.CopyToClipboard title="Copy Ask ID" content={a.id} />
+              <Action.CopyToClipboard title="Copy Ask ID" content={a.id} icon={Icon.Clipboard} />
               <Action
                 title="Refresh"
                 icon={Icon.ArrowClockwise}
