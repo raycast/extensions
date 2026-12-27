@@ -1,6 +1,6 @@
 # macshot Changelog
 
-## [History Browser, Translation and Fixes] - {PR_MERGE_DATE}
+## [History Browser, Translation and Fixes] - 2026-12-27
 
 - Add `Recent Captures` command to browse captures and copy, edit, paste, save or preview them, and copy or save several at once
 - Add `Open from Clipboard` command
