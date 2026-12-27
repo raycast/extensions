@@ -1,0 +1,42 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "adport",
+  "title": "Adport",
+  "description": "Read ad spend and ROAS and review campaign changes.",
+  "icon": "adport.png",
+  "author": "ynnickw20",
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "spend",
+      "title": "Check Ad Spend",
+      "description": "Show today's spend and return by currency",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "type": "password",
+      "required": true,
+      "title": "Read-only Adport API Key",
+      "description": "Use a project key with tools:read access."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop"
+  }
+}
