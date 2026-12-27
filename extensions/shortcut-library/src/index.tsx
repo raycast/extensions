@@ -23,7 +23,7 @@ import { homedir, platform } from "os";
 import { join } from "path";
 import { useEffect, useRef, useState } from "react";
 import { runAppleScript, showFailureToast, usePromise } from "@raycast/utils";
-import { distinctCategories, generateId, loadShortcuts, saveShortcuts, swapPinnedShortcuts } from "./data";
+import { distinctCategories, generateId, loadShortcuts, saveShortcuts, movePinnedShortcut } from "./data";
 import { ShortcutForm } from "./form-shortcut";
 import type { ShortcutDraft } from "./form-shortcut";
 import { ImportForm } from "./import";
@@ -94,7 +94,6 @@ export default function Command({ launchContext }: LaunchProps) {
         ? shortcuts.filter((s) => s.category === filter.slice(4))
         : shortcuts.filter((s) => (s.tags ?? []).includes(filter.slice(4)));
 
-  const allPinned = visible.filter((s) => s.pinned);
   const activeCandidates =
     showActiveApp && frontmostApp ? visible.filter((s) => isShortcutForApp(s, frontmostApp)) : [];
   let active: Shortcut[];
@@ -151,15 +150,23 @@ export default function Command({ launchContext }: LaunchProps) {
 
   const grouped = groupByCategory(unpinned);
 
+  const activePinned = active.filter((s) => s.pinned);
+
+  function moveNeighbors(s: Shortcut) {
+    if (isSearching || !s.pinned) return {};
+    const peers = pinned.some((item) => item.id === s.id) ? pinned : activePinned;
+    const index = peers.findIndex((item) => item.id === s.id);
+    if (index < 0) return {};
+    return {
+      prevId: index > 0 ? peers[index - 1].id : undefined,
+      nextId: index + 1 < peers.length ? peers[index + 1].id : undefined,
+    };
+  }
+
   function renderShortcut(s: Shortcut) {
     const activeShortcut = Boolean(showActiveApp && frontmostApp && isShortcutForApp(s, frontmostApp));
     const chord = activeShortcut ? parseKeyChord(s.keys) : undefined;
-    const pinnedIndex = s.pinned ? allPinned.findIndex((item) => item.id === s.id) : -1;
-    const pinnedPrevId = !isSearching && pinnedIndex > 0 ? allPinned[pinnedIndex - 1].id : undefined;
-    const pinnedNextId =
-      !isSearching && pinnedIndex >= 0 && pinnedIndex + 1 < allPinned.length
-        ? allPinned[pinnedIndex + 1].id
-        : undefined;
+    const { prevId: pinnedPrevId, nextId: pinnedNextId } = moveNeighbors(s);
     const app = resolveShortcutApp(s, apps);
     const appLabel = shortcutAppLabel(s, app);
     const showApp = Boolean(appLabel && appDisplay !== "none");
@@ -223,14 +230,14 @@ export default function Command({ launchContext }: LaunchProps) {
             />
             {pinnedPrevId && (
               <Action
-                title="Move Pin Earlier"
+                title="Move Pin up"
                 shortcut={movePinShortcut("arrowUp")}
                 onAction={() => runStorageAction("Could not move pin", () => movePin(s.id, pinnedPrevId, reload))}
               />
             )}
             {pinnedNextId && (
               <Action
-                title="Move Pin Later"
+                title="Move Pin Down"
                 shortcut={movePinShortcut("arrowDown")}
                 onAction={() => runStorageAction("Could not move pin", () => movePin(s.id, pinnedNextId, reload))}
               />
@@ -432,7 +439,7 @@ async function togglePin(id: string, reload: () => void) {
 
 async function movePin(id: string, neighborId: string, reload: () => void) {
   const items = await loadShortcuts();
-  const reordered = swapPinnedShortcuts(items, id, neighborId);
+  const reordered = movePinnedShortcut(items, id, neighborId);
   if (reordered === items) return;
   await saveShortcuts(reordered);
   reload();

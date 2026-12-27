@@ -20,6 +20,11 @@ test("formatKeys keeps key names, symbols, and alternatives intact", () => {
   assert.equal(formatKeys("Cmd+Shift+S"), "⇧⌘S");
   assert.equal(formatKeys("⌃ ⌘ S"), "⌃⌘S");
   assert.equal(formatKeys("⌘ Page Up"), "⌘ + Page Up");
+  assert.equal(formatKeys("⌘Page Up"), "⌘ + Page Up");
+  assert.equal(formatKeys("⌘Page Down"), "⌘ + Page Down");
+  assert.equal(formatKeys("⌘Forward Delete"), "⌘ + Forward Delete");
+  assert.equal(formatKeys("⌘Caps Lock"), "⌘ + Caps Lock");
+  assert.equal(formatKeys("⌘+"), "⌘+");
 });
 
 test("keyAccessories returns plain text or keycap tags", () => {
@@ -56,4 +61,6 @@ test("keyAccessories supports no keycap color", () => {
   assert.deepEqual(blue, [{ tag: { value: "⌘", color: "#7cc4fa" } }, { tag: { value: "T", color: "#7cc4fa" } }]);
   const unspaced = keyAccessories("⌘+S", "keycaps", "none");
   assert.deepEqual(unspaced, [{ tag: { value: "⌘" } }, { tag: { value: "S" } }]);
+  const pageUp = keyAccessories("⌘Page Up", "keycaps", "none");
+  assert.deepEqual(pageUp, [{ tag: { value: "⌘" } }, { tag: { value: "Page Up" } }]);
 });

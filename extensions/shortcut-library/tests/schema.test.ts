@@ -8,7 +8,7 @@ import {
   normalizeShortcut,
   parseJsonImport,
   resolveCategory,
-  swapPinnedShortcuts,
+  movePinnedShortcut,
   validateShortcut,
 } from "../src/schema";
 
@@ -39,18 +39,34 @@ test("normalizeShortcut keeps pinned flag", () => {
   assert.equal(normalizeShortcut({ title: "A", keys: "K", pinned: false }).pinned, undefined);
 });
 
-test("swapPinnedShortcuts swaps adjacent pinned entries only", () => {
+test("movePinnedShortcut reorders pinned entries by visible neighbor", () => {
   const items = [
     normalizeShortcut({ id: "a", title: "A", keys: "A", pinned: true }),
     normalizeShortcut({ id: "b", title: "B", keys: "B", pinned: true }),
     normalizeShortcut({ id: "c", title: "C", keys: "C" }),
   ];
-  const swapped = swapPinnedShortcuts(items, "a", "b");
+  const moved = movePinnedShortcut(items, "a", "b");
   assert.deepEqual(
-    swapped.map((s) => s.id),
+    moved.map((s) => s.id),
     ["b", "a", "c"]
   );
-  assert.equal(swapPinnedShortcuts(items, "a", "c"), items);
+  assert.equal(movePinnedShortcut(items, "a", "c"), items);
+
+  const pins = [
+    normalizeShortcut({ id: "a", title: "A", keys: "A", pinned: true }),
+    normalizeShortcut({ id: "b", title: "B", keys: "B", pinned: true }),
+    normalizeShortcut({ id: "c", title: "C", keys: "C", pinned: true }),
+  ];
+  const downPastHidden = movePinnedShortcut(pins, "a", "c");
+  assert.deepEqual(
+    downPastHidden.map((s) => s.id),
+    ["b", "c", "a"]
+  );
+  const upPastHidden = movePinnedShortcut(pins, "c", "a");
+  assert.deepEqual(
+    upPastHidden.map((s) => s.id),
+    ["c", "a", "b"]
+  );
 });
 
 test("validateShortcut flags missing title/keys", () => {
@@ -100,6 +116,8 @@ test("isDuplicate matches on normalized title+keys", () => {
   assert.ok(isDuplicate({ id: "2", title: "save", keys: "Cmd + Shift + S" }, canonical));
   const spaced = [{ id: "1", category: "Cat", title: "Save", keys: "⌃⌘S" }];
   assert.ok(isDuplicate({ id: "2", title: "save", keys: "⌃ ⌘ S" }, spaced));
+  const pageUp = [{ id: "1", category: "Cat", title: "Scroll", keys: "Cmd + Page Up" }];
+  assert.ok(isDuplicate({ id: "2", title: "scroll", keys: "⌘Page Up" }, pageUp));
 });
 
 test("mergeShortcuts skips duplicates within and across batches", () => {

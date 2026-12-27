@@ -13,7 +13,7 @@ export {
   mergeShortcuts,
   isDuplicate,
   resolveCategory,
-  swapPinnedShortcuts,
+  movePinnedShortcut,
 } from "./schema";
 
 const CORRUPT_KEY = `${STORAGE_KEY}.corrupt`;

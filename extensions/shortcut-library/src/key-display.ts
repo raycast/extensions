@@ -43,7 +43,8 @@ const MODIFIER_ALIASES: Record<string, string> = {
   keypad: "Keypad",
 };
 
-const MULTI_WORD_KEYS = new Set(["forward delete", "page up", "page down", "caps lock"]);
+const MULTI_WORD_KEY_RE = /^(?:forward\s+delete|page\s+up|page\s+down|caps\s+lock)(?=$|[+\s])/i;
+const MODIFIER_WORD_RE = /^(?:command|cmd|super|meta|control|ctrl|option|opt|alt|shift|hyper|keypad)(?=$|[+\s])/i;
 
 interface KeyToken {
   value: string;
@@ -59,46 +60,48 @@ function isModifier(value: string): boolean {
 }
 
 function parseChordTokens(chord: string): KeyToken[] {
-  const trimmed = chord.trim();
-  if (!trimmed) return [];
-
-  const rawParts = /\s\+\s/.test(trimmed)
-    ? trimmed.split(/\s+\+\s+/)
-    : trimmed.includes("+") && !trimmed.endsWith("+")
-      ? trimmed.split("+").map((part) => part.trim())
-      : [trimmed];
+  let rest = chord.trim();
   const tokens: KeyToken[] = [];
-  const queue = [...rawParts];
 
-  while (queue.length > 0) {
-    const part = queue.shift()!.trim();
-    if (!part) continue;
-    const normalized = normalizeModifier(part);
-    if (normalized) {
-      tokens.push({ value: normalized, modifier: true });
+  while (rest.length > 0) {
+    if (/^\s/.test(rest)) {
+      rest = rest.replace(/^\s+/, "");
       continue;
     }
-    if (/\s/.test(part) && !MULTI_WORD_KEYS.has(part.toLowerCase())) {
-      const words = part.split(/\s+/);
-      const split: string[] = [];
-      for (let i = 0; i < words.length; i++) {
-        const pair = `${words[i]} ${words[i + 1] ?? ""}`.trim();
-        if (i + 1 < words.length && MULTI_WORD_KEYS.has(pair.toLowerCase())) {
-          split.push(pair);
-          i++;
-        } else {
-          split.push(words[i]);
-        }
+    if (rest.startsWith("+")) {
+      const remainder = rest.slice(1).trimStart();
+      if (remainder.length === 0) {
+        tokens.push({ value: "+", modifier: false });
+        rest = "";
+      } else {
+        rest = remainder;
       }
-      queue.unshift(...split);
       continue;
     }
-    let rest = part;
-    while (rest.length > 1 && isModifier(rest[0])) {
+    if (isModifier(rest[0])) {
       tokens.push({ value: normalizeModifier(rest[0])!, modifier: true });
       rest = rest.slice(1);
+      continue;
     }
-    if (rest) tokens.push({ value: rest, modifier: isModifier(rest) });
+    const modifierWord = MODIFIER_WORD_RE.exec(rest);
+    if (modifierWord) {
+      tokens.push({ value: normalizeModifier(modifierWord[0])!, modifier: true });
+      rest = rest.slice(modifierWord[0].length);
+      continue;
+    }
+    const multiWordKey = MULTI_WORD_KEY_RE.exec(rest);
+    if (multiWordKey) {
+      tokens.push({ value: multiWordKey[0].replace(/\s+/g, " "), modifier: false });
+      rest = rest.slice(multiWordKey[0].length);
+      continue;
+    }
+    const key = /^[^\s+]+/.exec(rest);
+    if (!key) {
+      rest = rest.slice(1);
+      continue;
+    }
+    tokens.push({ value: key[0], modifier: false });
+    rest = rest.slice(key[0].length);
   }
 
   return tokens;

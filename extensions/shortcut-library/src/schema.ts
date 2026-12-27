@@ -44,12 +44,14 @@ export function normalizeShortcut(value: unknown): Shortcut {
   };
 }
 
-export function swapPinnedShortcuts(items: Shortcut[], id: string, neighborId: string): Shortcut[] {
+export function movePinnedShortcut(items: Shortcut[], id: string, neighborId: string): Shortcut[] {
   const from = items.findIndex((s) => s.pinned && s.id === id);
   const to = items.findIndex((s) => s.pinned && s.id === neighborId);
   if (from < 0 || to < 0 || from === to) return items;
-  const reordered = [...items];
-  [reordered[from], reordered[to]] = [items[to], items[from]];
+  const moved = items[from];
+  const reordered = items.filter((_, index) => index !== from);
+  const neighborIndex = reordered.findIndex((s) => s.id === neighborId);
+  reordered.splice(from < to ? neighborIndex + 1 : neighborIndex, 0, moved);
   return reordered;
 }
 
