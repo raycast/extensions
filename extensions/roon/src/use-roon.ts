@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { connectRoon, type Control, type Roon } from "./roon";
 import { open, showFailure, withRoon } from "./run";
-import { loadLast, loadZone, saveLast, store, turn } from "./store";
+import { loadLast, loadRecent, loadZone, saveLast, saveRecent, store, turn } from "./store";
 import { emptyState, type LastSeen, pickZone, remaining } from "./view";
 
 export const connect = () => open("connect");
 
 export function useRoon({ polite = false } = {}) {
   const [preferred, setPreferred] = useState<string>();
+  const [recent, setRecent] = useState<string>();
   const [roon, setRoon] = useState<Roon>();
   const [last, setLast] = useState<LastSeen>();
   // Another command is using the connection, so Roon is reachable and what that command saved is current.
@@ -33,9 +34,10 @@ export function useRoon({ polite = false } = {}) {
     }, 8000);
     const start = async () => {
       // Not useLocalStorage: the zone has to be known before the connection opens, or a control could go to another zone.
-      const name = await loadZone();
+      const [name, recentName] = await Promise.all([loadZone(), loadRecent()]);
       if (unmounted) return () => undefined;
       setPreferred(name);
+      setRecent(recentName);
       return connectRoon({ store, turn, polite, onChange, onElsewhere: polite ? onElsewhere : undefined });
     };
     const onElsewhere = async () => {
@@ -78,13 +80,20 @@ export function useRoon({ polite = false } = {}) {
   }, [roon, isElsewhere, last]);
 
   const zones = roon?.zones ?? (remaining(last, Date.now()) ? last?.zones : undefined);
-  const zone = zones && pickZone(zones, preferred);
+  const zone = zones && pickZone(zones, preferred, recent);
+  const current = roon && zone?.display_name;
+  useEffect(() => {
+    if (!current) return;
+    setRecent(current);
+    saveRecent(current);
+  }, [current]);
   const send = (command: Control) => () =>
     (roon ? roon.control(zone!, command) : withRoon((next) => next.control(zone!, command))).catch(showFailure);
 
   return {
     roon,
     preferred,
+    recent,
     setPreferred,
     isConnected: !!roon || isElsewhere,
     zone,

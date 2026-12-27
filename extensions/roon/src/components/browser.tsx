@@ -10,6 +10,7 @@ import {
   PAGE,
   playlistCovers,
   itemId,
+  searcher,
 } from "../browse";
 import { findCovers, type LibraryPictures, libraryPictures } from "../covers";
 import { ACTION_ICONS, iconFor, isService } from "../icons";
@@ -22,12 +23,14 @@ import { NotConnected } from "./not-connected";
 type Shared = {
   api: BrowseApi;
   session: BrowseSession;
+  search: ReturnType<typeof searcher>;
   imageUrl: Roon["imageUrl"];
   library: () => Promise<LibraryPictures>;
-  zoneName: () => string | undefined;
+  zone: () => Zone | undefined;
 };
 type Connected = { shared: Shared; isOffline: boolean; isConnected: boolean };
-type Level = { list?: BrowseList; items: BrowseItem[] };
+// Search results come with the session they belong to.
+type Level = { list?: BrowseList; items: BrowseItem[]; session?: BrowseSession };
 
 // Roon's own names for what can be done with music besides playing it now.
 const MORE_ACTIONS: { name: string; title: string; done: string; key: Keyboard.KeyEquivalent }[] = [
@@ -40,10 +43,10 @@ type Empty = { title: string; description: string };
 type BrowserProps = { hierarchy: Hierarchy; placeholder: string; initialText?: string; empty?: Empty };
 
 export function Browser({ hierarchy, placeholder, initialText, empty }: BrowserProps) {
-  const { roon, preferred, isLoading } = useRoon();
+  const { roon, preferred, recent, isLoading } = useRoon();
   const zone = useRef<Zone | undefined>(undefined);
   // Kept while the connection is lost, so that playing something then reports that and not a missing zone.
-  if (roon) zone.current = targetZone(roon.zones, preferred);
+  if (roon) zone.current = targetZone(roon.zones, preferred, recent);
 
   const connected = useRef(false);
   connected.current ||= !!roon;
@@ -53,9 +56,11 @@ export function Browser({ hierarchy, placeholder, initialText, empty }: BrowserP
     () => {
       if (!roon) return undefined;
       let library: Promise<LibraryPictures> | undefined;
+      const newSession = () => new BrowseSession(roon, hierarchy, () => zone.current?.zone_id);
       return {
         api: roon,
-        session: new BrowseSession(roon, hierarchy, () => zone.current?.zone_id),
+        session: newSession(),
+        search: searcher(newSession),
         imageUrl: roon.imageUrl,
         // Loaded once, and only when a list needs it.
         library: () =>
@@ -63,7 +68,7 @@ export function Browser({ hierarchy, placeholder, initialText, empty }: BrowserP
             library = undefined;
             throw error;
           })),
-        zoneName: () => zone.current?.display_name,
+        zone: () => zone.current,
       };
     },
     // `roon` changes with every zone update, but its functions stay valid, so the browsing position is kept.
@@ -109,7 +114,7 @@ function Search({ initialText = "", ...props }: Omit<BrowserProps, "hierarchy"> 
       query={query}
       isTyping={text.trim() !== query}
       onQuery={setText}
-      load={async ({ session }, isStale) => (query ? session.root(query, isStale) : { items: [] })}
+      load={async ({ search }, isStale) => (query ? search(query, isStale) : { items: [] })}
     />
   );
 }
@@ -174,7 +179,9 @@ function LevelView(props: {
     };
   }, [shared, query, attempt]);
 
-  const { list, items } = level;
+  const { list, items, session } = level;
+  // What is on screen keeps working while the next search runs.
+  const own = useMemo(() => shared && session && { ...shared, session }, [shared, session]) ?? shared;
   const [covers, setCovers] = useState(new Map<string, string>());
   const hasPlaylists = !inService && list?.title.toLowerCase() === "playlists";
   useEffect(() => {
@@ -195,13 +202,13 @@ function LevelView(props: {
   // Goes up when the user comes back to this list, to look for the covers still missing.
   const [returns, setReturns] = useState(0);
   useEffect(() => {
-    if (!shared || !list || hasPlaylists) return;
+    if (!own || !list || hasPlaylists) return;
     let stale = false;
     findCovers(
-      shared.api,
-      shared.session,
+      own.api,
+      own.session,
       { list, items: items.filter((item) => !covers.has(itemId(item))) },
-      shared.library,
+      own.library,
       (next) => {
         if (!stale) setCovers((current) => new Map([...current, ...next]));
       },
@@ -210,14 +217,14 @@ function LevelView(props: {
     return () => {
       stale = true;
     };
-  }, [shared, items, hasPlaylists, returns]);
+  }, [own, items, hasPlaylists, returns]);
   const isComplete = !list || items.length >= list.count;
   const extend = async (fetch: (list: BrowseList) => Promise<BrowseItem[]>) => {
     if (!list || isComplete || isLoading) return;
     setIsLoading(true);
     try {
       const more = await fetch(list);
-      setLevel((current) => (current.list === list ? { list, items: [...current.items, ...more] } : current));
+      setLevel((current) => (current.list === list ? { ...current, items: [...current.items, ...more] } : current));
       setFailure(undefined);
     } catch (error) {
       failedFilter.current = filter;
@@ -232,23 +239,32 @@ function LevelView(props: {
   // A filter over the loaded part alone would miss everything further down, so filtering loads the whole list.
   useEffect(() => {
     // After a failure, the next change of the text tries again.
-    if (filter.trim() && filter !== failedFilter.current)
-      extend((current) => shared!.session.rest(current, items.length));
+    if (filter.trim() && filter !== failedFilter.current) extend((current) => own!.session.rest(current, items.length));
   }, [filter, isLoading]);
 
   const loadMore = () => {
     setVisible(visible + PAGE);
-    if (!filter.trim()) extend((current) => shared!.session.more(current.level, items.length));
+    if (!filter.trim()) extend((current) => own!.session.more(current.level, items.length));
+  };
+
+  // Roon closes a list of actions or stations once one has been run, so the next one needs the list again.
+  const reopen = async () => {
+    setIsLoading(true);
+    // If that fails the old list stays, because what the user asked for has worked.
+    await load(own!, () => false).then(setLevel, () => undefined);
+    setIsLoading(false);
   };
 
   const play = async (item: BrowseItem, wanted?: string, done?: string) => {
-    const zoneName = shared!.zoneName();
-    if (!zoneName) return showFailure("Choose a zone with Select Zone first");
+    // Read once, so that the message names the zone the music goes to.
+    const zone = own!.zone();
+    if (!zone) return showFailure("Choose a zone with Select Zone first");
     const toast = await showToast({ style: Toast.Style.Animated, title: item.title });
     try {
-      const action = await shared!.session.play(item, list!.level, wanted);
+      const action = await own!.session.play(item, list!.level, zone.zone_id, wanted);
       toast.style = Toast.Style.Success;
-      toast.message = `${done ?? action} in ${zoneName}`;
+      toast.message = `${done ?? action} in ${zone.display_name}`;
+      if (item.hint === "action" && list!.level) await reopen();
     } catch (error) {
       await showFailure(error);
     }
@@ -267,7 +283,7 @@ function LevelView(props: {
         onPop={() => setReturns((count) => count + 1)}
         target={
           <LevelView
-            shared={shared}
+            shared={own}
             title={item.title}
             inService={inService || isService(item)}
             load={({ session }) => session.open(item, list!.level)}
@@ -324,7 +340,8 @@ function LevelView(props: {
     >
       {shown.map((item, index) => (
         <List.Item
-          key={`${item.item_key}-${index}`}
+          // Not the item key, which changes when the list is loaded again, and the selection would go back to the top.
+          key={`${itemId(item)}-${index}`}
           title={item.title}
           subtitle={item.subtitle ?? undefined}
           accessories={hasNoAlbums ? [{ text: "No albums in your library" }] : undefined}

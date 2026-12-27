@@ -23,6 +23,11 @@ const ZONE_KEY = "zone";
 export const loadZone = async () => (await LocalStorage.getItem<string>(ZONE_KEY)) || undefined;
 export const saveZone = (name: string | undefined) => LocalStorage.setItem(ZONE_KEY, name ?? "");
 
+// The zone that was in use last. In Automatic mode it stays the current one after its music has been paused.
+const RECENT_KEY = "recent-zone";
+export const loadRecent = async () => (await LocalStorage.getItem<string>(RECENT_KEY)) || undefined;
+export const saveRecent = (name: string) => LocalStorage.setItem(RECENT_KEY, name);
+
 const TURN_FILE = join(environment.supportPath, "turn.json");
 
 // A file, because it has to be read and written at once. An entry expires, since Raycast may end a command any time.

@@ -4,6 +4,7 @@ import { refreshMenuBar, showFailure } from "./run";
 import { saveZone } from "./store";
 import { useRoon } from "./use-roon";
 import { volumeLabel, type Zone } from "./view";
+import { isMuted } from "./volume";
 
 const STATES = { playing: "Playing", loading: "Loading", paused: "Paused", stopped: undefined };
 
@@ -60,7 +61,7 @@ export default function SelectZone() {
             { text: STATES[zone.state] },
             {
               text: zone.outputs?.map(volumeLabel).join(", "),
-              icon: zone.outputs?.every((output) => output.volume?.is_muted) ? Icon.SpeakerOff : Icon.SpeakerHigh,
+              icon: isMuted(zone) ? Icon.SpeakerOff : Icon.SpeakerHigh,
               tooltip: "Volume",
             },
             ...(preferred === zone.display_name ? selected : []),

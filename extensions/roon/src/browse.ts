@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 export type Hierarchy = "browse" | "search" | "playlists" | "internet_radio";
 
 export type BrowseItem = {
@@ -64,7 +66,7 @@ export class BrowseSession {
   private api: BrowseApi;
   private hierarchy: Hierarchy;
   private zoneId: () => string | undefined;
-  private key = `raycast-${Date.now()}`;
+  private key = `raycast-${randomUUID()}`;
 
   constructor(api: BrowseApi, hierarchy: Hierarchy, zoneId: () => string | undefined = () => undefined) {
     this.api = api;
@@ -103,11 +105,11 @@ export class BrowseSession {
     return result;
   }
 
-  private async popTo(level: number) {
+  private async popTo(level: number, options: Partial<BrowseOptions> = {}) {
     this.level ??= (
       await this.api.load({ hierarchy: this.hierarchy, multi_session_key: this.key, offset: 0, count: 1 })
     ).list.level;
-    if (this.level > level) await this.send({ pop_levels: this.level - level });
+    if (this.level > level) await this.send({ ...options, pop_levels: this.level - level });
   }
 
   private async page(level: number, offset: number, count = PAGE) {
@@ -120,10 +122,8 @@ export class BrowseSession {
     }));
   }
 
-  // A request that is outdated by the time its turn comes is not sent.
-  root(input?: string, isStale = () => false) {
+  root(input?: string) {
     return this.inTurn<Opened>(async () => {
-      if (isStale()) return { items: [] };
       const opened = withoutNoResults(await this.openWith({ pop_all: true, input }));
       // Roon's profile and display settings, which have nothing to play.
       return this.hierarchy === "browse" ? without(opened, (item) => item.title === "Settings") : opened;
@@ -174,17 +174,19 @@ export class BrowseSession {
   }
 
   // Runs an action of a playable item, which Roon offers one or more levels below it: the main one, or the one
-  // asked for and no other. Returns its name.
-  play(item: BrowseItem, from: number, wanted?: string) {
+  // asked for and no other. Returns its name. The zone is the one from the start, because in Automatic mode the
+  // current one can change between the requests.
+  play(item: BrowseItem, from: number, zoneId: string, wanted?: string) {
+    const target = { zone_or_output_id: zoneId };
     // Repeating an action that Roon has already run would, for example, queue an album twice.
     let isSent = false;
     return this.inTurn(
       async () => {
-        await this.popTo(from);
+        await this.popTo(from, target);
         let next: BrowseItem | undefined = item;
         for (let depth = 0; next && depth < 6; depth++) {
           isSent = next.hint === "action";
-          const { list, items } = await this.openWith({ item_key: next.item_key ?? undefined });
+          const { list, items } = await this.openWith({ ...target, item_key: next.item_key ?? undefined });
           if (next.hint === "action") {
             this.level = undefined;
             return next.title;
@@ -202,6 +204,21 @@ export class BrowseSession {
     const { list, message } = await this.send(options);
     return { list, message, items: list ? await this.page(list.level, 0) : [] };
   }
+}
+
+// Every text gets a session of its own, because a new search in the same one would close the results that are still on
+// screen. Searches wait for each other, and one that is outdated by the time its turn comes is not sent.
+export function searcher(newSession: () => BrowseSession) {
+  let previous: Promise<unknown> = Promise.resolve();
+  return (text: string, isStale: () => boolean): Promise<Opened & { session?: BrowseSession }> => {
+    const result = previous.then(async () => {
+      if (isStale()) return { items: [] };
+      const session = newSession();
+      return { ...(await session.root(text)), session };
+    });
+    previous = result.catch(() => undefined);
+    return result;
+  };
 }
 
 export const itemId = ({ title, subtitle }: BrowseItem) => `${title}\n${subtitle ?? ""}`;

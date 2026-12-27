@@ -1,7 +1,7 @@
 import { environment, launchCommand, LaunchType, showHUD } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { connectRoon, type Roon } from "./roon";
-import { loadZone, saveLast, store, turn } from "./store";
+import { loadRecent, loadZone, saveLast, saveRecent, store, turn } from "./store";
 import { pickZone, type Zone } from "./view";
 
 export async function withRoon<T>(task: (roon: Roon) => Promise<T>): Promise<T> {
@@ -37,8 +37,9 @@ export async function runOnZone(task: (roon: Roon, zone: Zone) => Promise<string
   try {
     const message = await withRoon(async (roon) => {
       const name = await loadZone();
-      const zone = pickZone(roon.zones, name);
+      const zone = pickZone(roon.zones, name, await loadRecent());
       if (!zone) throw new Error(name ? `Zone "${name}" not found` : "Nothing is playing");
+      await saveRecent(zone.display_name);
       return task(roon, zone);
     });
     await showHUD(message);

@@ -2,13 +2,21 @@ import { Action, ActionPanel, Detail, Icon, Keyboard } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { open, showFailure } from "./run";
 import { connect, useRoon } from "./use-roon";
-import { escapeMarkdown, formatTime, nextRepeat, REPEAT_LABELS, splitTitle, volumeLabel } from "./view";
-import { adjustable, isMuted as isZoneMuted } from "./volume";
+import {
+  escapeMarkdown,
+  formatTime,
+  isPlaying as isZonePlaying,
+  nextRepeat,
+  REPEAT_LABELS,
+  splitTitle,
+  volumeLabel,
+} from "./view";
+import { isMuted as isZoneMuted, mutable, stepVolume, toggleMute } from "./volume";
 
 export default function NowPlaying() {
   const { roon, zone, isConnected, isLoading, empty } = useRoon();
   const playing = zone?.now_playing;
-  const isPlaying = zone?.state === "playing";
+  const isPlaying = isZonePlaying(zone);
 
   // The position moves on without a zone update, so it is read again every second.
   const [, refresh] = useState(0);
@@ -83,18 +91,22 @@ export default function NowPlaying() {
                   icon={isPlaying ? Icon.Pause : Icon.Play}
                   onAction={run(() => roon.control(zone, "playpause"))}
                 />
-                <Action
-                  title="Next Track"
-                  icon={Icon.Forward}
-                  shortcut={{ modifiers: ["opt"], key: "arrowRight" }}
-                  onAction={run(() => roon.control(zone, "next"))}
-                />
-                <Action
-                  title="Previous Track"
-                  icon={Icon.Rewind}
-                  shortcut={{ modifiers: ["opt"], key: "arrowLeft" }}
-                  onAction={run(() => roon.control(zone, "previous"))}
-                />
+                {zone.is_next_allowed === false ? null : (
+                  <Action
+                    title="Next Track"
+                    icon={Icon.Forward}
+                    shortcut={{ modifiers: ["opt"], key: "arrowRight" }}
+                    onAction={run(() => roon.control(zone, "next"))}
+                  />
+                )}
+                {zone.is_previous_allowed === false ? null : (
+                  <Action
+                    title="Previous Track"
+                    icon={Icon.Rewind}
+                    shortcut={{ modifiers: ["opt"], key: "arrowLeft" }}
+                    onAction={run(() => roon.control(zone, "previous"))}
+                  />
+                )}
                 {zone.is_seek_allowed ? (
                   <>
                     <Action
@@ -119,21 +131,23 @@ export default function NowPlaying() {
                       title="Increase Volume"
                       icon={Icon.SpeakerUp}
                       shortcut={{ modifiers: ["opt"], key: "arrowUp" }}
-                      onAction={run(() => Promise.all(adjustable(zone).map((output) => roon.stepVolume(output, 1))))}
+                      onAction={run(() => stepVolume(roon, zone, 1))}
                     />
                     <Action
                       title="Decrease Volume"
                       icon={Icon.SpeakerDown}
                       shortcut={{ modifiers: ["opt"], key: "arrowDown" }}
-                      onAction={run(() => Promise.all(adjustable(zone).map((output) => roon.stepVolume(output, -1))))}
+                      onAction={run(() => stepVolume(roon, zone, -1))}
                     />
-                    <Action
-                      title={isMuted ? "Unmute" : "Mute"}
-                      icon={isMuted ? Icon.SpeakerOn : Icon.SpeakerOff}
-                      // Option with a letter alone is often taken by macOS or other apps.
-                      shortcut={{ modifiers: ["opt", "shift"], key: "m" }}
-                      onAction={run(() => Promise.all(adjustable(zone).map((output) => roon.mute(output, !isMuted))))}
-                    />
+                    {mutable(zone).length ? (
+                      <Action
+                        title={isMuted ? "Unmute" : "Mute"}
+                        icon={isMuted ? Icon.SpeakerOn : Icon.SpeakerOff}
+                        // Option with a letter alone is often taken by macOS or other apps.
+                        shortcut={{ modifiers: ["opt", "shift"], key: "m" }}
+                        onAction={run(() => toggleMute(roon, zone))}
+                      />
+                    ) : null}
                   </>
                 ) : null}
                 <Action

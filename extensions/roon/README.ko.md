@@ -55,7 +55,7 @@ Roon Labs와 관계없는 비공식 확장입니다. Roon은 Roon Labs LLC의 �
 | Toggle Play or Pause, Next Track, Previous Track | 재생 조작 |
 | Rewind, Fast Forward | 15초씩 이동 |
 | Toggle Shuffle, Toggle Repeat | 반복은 끔, 대기열, 한 곡 순서로 전환 |
-| Increase Volume, Decrease Volume, Toggle Mute, Set Volume | 존에 속한 모든 출력에 적용 |
+| Increase Volume, Decrease Volume, Toggle Mute, Set Volume | 존에 속한 모든 출력의 볼륨 조절 |
 | Connect to Roon | 최초 한 번 승인 |
 
 - 목록에서 `Enter`를 누르면 아티스트와 앨범은 열리고 곡은 재생됩니다. 대기열에 추가, 라디오 시작 같은 나머지 동작은 `⌘K`에 있습니다.
@@ -63,10 +63,11 @@ Roon Labs와 관계없는 비공식 확장입니다. Roon은 Roon Labs LLC의 �
 - 아티스트와 작곡가에서 `Play Now`를 누르면 셔플로 재생합니다. Roon이 그 자리에서는 일반 재생을 제공하지 않습니다.
 - `Set Volume`은 0~100이나 데시벨처럼 Roon이 그 존에 표시하는 단위를 씁니다.
 - 볼륨이 고정된 존에서는 볼륨 명령이 동작하지 않습니다.
+- 볼륨을 올리고 내리기만 되는 출력도 있습니다. `Toggle Mute`는 그런 출력을 건너뛰고, 그런 출력이 있는 존에서는 `Set Volume`이 동작하지 않습니다.
 
 ### 어느 존을 쓰나
 
-기본으로는 재생 중인 존을 고르고, 없으면 곡이 올라와 있는 첫 번째 존을 고릅니다. 명령과 위젯이 모두 같습니다.
+기본으로는 재생 중인 존을 고르고, 없으면 마지막으로 쓴 존을 고릅니다. 그래서 멈췄다 다시 틀어도 같은 방에서 이어집니다. 명령과 위젯이 모두 같습니다.
 `Select Zone`에서 존을 고르면 `Automatic`으로 되돌릴 때까지 그 존만 씁니다. 그 존이 없어도 다른 존으로 바꾸지 않으므로, 다른 방의 음악을 실수로 조작하지 않습니다.
 비어 있는 존이 여러 개면 새 음악을 틀기 전에 존을 골라야 합니다.
 

@@ -1,3 +1,4 @@
+import { runOnZone } from "./run";
 import { stepVolume } from "./volume";
 
-export default () => stepVolume(-1, "Volume Down");
+export default () => runOnZone((roon, zone) => stepVolume(roon, zone, -1));

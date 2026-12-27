@@ -15,7 +15,7 @@ declare module "node-roon-api-transport" {
     control(zoneId: string, command: string, done: Done): void;
     seek(zoneId: string, how: "relative" | "absolute", seconds: number, done: Done): void;
     change_settings(zoneId: string, settings: Partial<Settings>, done: Done): void;
-    change_volume(output: Output, how: "absolute" | "relative_step", value: number, done: Done): void;
+    change_volume(output: Output, how: "absolute" | "relative" | "relative_step", value: number, done: Done): void;
     mute(output: Output, how: "mute" | "unmute", done: Done): void;
     transfer_zone(fromId: string, toId: string, done: Done): void;
     play_from_here(zoneId: string, queueItemId: number, done: (message: { name: string } | undefined) => void): void;

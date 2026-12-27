@@ -55,7 +55,7 @@ This is an unofficial extension, not affiliated with or endorsed by Roon Labs. R
 | Toggle Play or Pause, Next Track, Previous Track | Playback |
 | Rewind, Fast Forward | Move by 15 seconds |
 | Toggle Shuffle, Toggle Repeat | Repeat switches between off, queue and track |
-| Increase Volume, Decrease Volume, Toggle Mute, Set Volume | Applies to every output in the zone |
+| Increase Volume, Decrease Volume, Toggle Mute, Set Volume | Volume of all outputs in the zone |
 | Connect to Roon | Authorize the extension, once |
 
 - In a list, `Enter` opens an artist or album and plays a track. `⌘K` shows the rest.
@@ -63,10 +63,11 @@ This is an unofficial extension, not affiliated with or endorsed by Roon Labs. R
 - `Play Now` on an artist or composer shuffles their music, because Roon offers no plain play there.
 - `Set Volume` uses the scale Roon shows for the zone, such as 0 to 100 or decibels.
 - Volume commands do not work on zones with a fixed volume.
+- Some outputs only have volume up and down. `Toggle Mute` leaves them out, and `Set Volume` does not work in a zone that has one.
 
 ### Which zone is used
 
-By default, commands and the widget use a zone that is playing, or else the first zone with a track loaded.
+By default, commands and the widget use a zone that is playing, or else the one that was used last, so you can pause and resume in the same room.
 A zone chosen in `Select Zone` is used for everything until you choose `Automatic` again. If that zone is missing, nothing falls back to another zone, so you cannot control music in another room by mistake.
 If several zones are empty, choose one before you start new music.
 

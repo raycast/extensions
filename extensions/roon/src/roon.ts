@@ -12,7 +12,7 @@ export type Roon = BrowseApi & {
   seekBy: (zone: Zone, seconds: number) => Promise<void>;
   changeSettings: (zone: Zone, settings: Partial<Settings>) => Promise<void>;
   setVolume: (output: Output, value: number) => Promise<void>;
-  stepVolume: (output: Output, steps: number) => Promise<void>;
+  stepVolume: (output: Output, steps: 1 | -1) => Promise<void>;
   mute: (output: Output, muted: boolean) => Promise<void>;
   transfer: (from: Zone, to: Zone) => Promise<void>;
   playFromHere: (zone: Zone, item: QueueItem) => Promise<void>;
@@ -52,7 +52,11 @@ function createApi(transport: RoonApiTransport, browser: RoonApiBrowse): Omit<Ap
     seekBy: (zone, seconds) => done((cb) => transport.seek(zone.zone_id, "relative", seconds, cb)),
     changeSettings: (zone, settings) => done((cb) => transport.change_settings(zone.zone_id, settings, cb)),
     setVolume: (output, value) => done((cb) => transport.change_volume(output, "absolute", value, cb)),
-    stepVolume: (output, steps) => done((cb) => transport.change_volume(output, "relative_step", steps, cb)),
+    // An output with only plus and minus has no step size.
+    stepVolume: (output, steps) => {
+      const how = output.volume?.type === "incremental" ? "relative" : "relative_step";
+      return done((cb) => transport.change_volume(output, how, steps, cb));
+    },
     mute: (output, muted) => done((cb) => transport.mute(output, muted ? "mute" : "unmute", cb)),
     transfer: (from, to) => done((cb) => transport.transfer_zone(from.zone_id, to.zone_id, cb)),
     playFromHere: (zone, item) =>

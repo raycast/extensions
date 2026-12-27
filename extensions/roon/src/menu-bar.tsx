@@ -5,8 +5,19 @@ import { cover } from "./icons";
 import { open, showFailure } from "./run";
 import { saveZone } from "./store";
 import { connect, useRoon } from "./use-roon";
-import { cut, menuTitle, nextRepeat, type QueueItem, REPEAT_LABELS, shortTitle, splitTitle, volumeLabel } from "./view";
-import { adjustable, isMuted } from "./volume";
+import {
+  canPlay,
+  cut,
+  isPlaying as isZonePlaying,
+  menuTitle,
+  nextRepeat,
+  type QueueItem,
+  REPEAT_LABELS,
+  shortTitle,
+  splitTitle,
+  volumeLabel,
+} from "./view";
+import { isMuted, mutable, stepVolume, toggleMute } from "./volume";
 
 const SETTLE = 2500;
 const QUEUE_WAIT = 4000;
@@ -21,7 +32,7 @@ export default function MenuBar() {
   const { roon, zone, preferred, setPreferred, isConnected, isLoading, empty } = useRoon({ polite: isBackground });
   const playing = zone?.now_playing;
   const track = playing?.three_line;
-  const isPlaying = zone?.state === "playing";
+  const isPlaying = isZonePlaying(zone);
   const outputs = zone?.outputs ?? [];
   const loop = zone?.settings?.loop ?? "disabled";
   const shuffle = !!zone?.settings?.shuffle;
@@ -102,23 +113,29 @@ export default function MenuBar() {
       {roon && zone ? (
         <>
           <MenuBarExtra.Section>
-            <MenuBarExtra.Item
-              title={isPlaying ? "Pause" : "Play"}
-              icon={isPlaying ? Icon.Pause : Icon.Play}
-              onAction={run(() => roon.control(zone, "playpause"))}
-            />
-            <MenuBarExtra.Item
-              title="Next Track"
-              icon={Icon.Forward}
-              shortcut={{ modifiers: ["cmd"], key: "arrowRight" }}
-              onAction={run(() => roon.control(zone, "next"))}
-            />
-            <MenuBarExtra.Item
-              title="Previous Track"
-              icon={Icon.Rewind}
-              shortcut={{ modifiers: ["cmd"], key: "arrowLeft" }}
-              onAction={run(() => roon.control(zone, "previous"))}
-            />
+            {canPlay(zone) ? (
+              <MenuBarExtra.Item
+                title={isPlaying ? "Pause" : "Play"}
+                icon={isPlaying ? Icon.Pause : Icon.Play}
+                onAction={run(() => roon.control(zone, "playpause"))}
+              />
+            ) : null}
+            {zone.is_next_allowed === false ? null : (
+              <MenuBarExtra.Item
+                title="Next Track"
+                icon={Icon.Forward}
+                shortcut={{ modifiers: ["cmd"], key: "arrowRight" }}
+                onAction={run(() => roon.control(zone, "next"))}
+              />
+            )}
+            {zone.is_previous_allowed === false ? null : (
+              <MenuBarExtra.Item
+                title="Previous Track"
+                icon={Icon.Rewind}
+                shortcut={{ modifiers: ["cmd"], key: "arrowLeft" }}
+                onAction={run(() => roon.control(zone, "previous"))}
+              />
+            )}
           </MenuBarExtra.Section>
           <MenuBarExtra.Section>
             {next.length ? (
@@ -146,22 +163,21 @@ export default function MenuBar() {
                   title="Increase Volume"
                   icon={Icon.SpeakerUp}
                   shortcut={{ modifiers: ["cmd"], key: "arrowUp" }}
-                  onAction={run(() => Promise.all(adjustable(zone).map((output) => roon.stepVolume(output, 1))))}
+                  onAction={run(() => stepVolume(roon, zone, 1))}
                 />
                 <MenuBarExtra.Item
                   title="Decrease Volume"
                   icon={Icon.SpeakerDown}
                   shortcut={{ modifiers: ["cmd"], key: "arrowDown" }}
-                  onAction={run(() => Promise.all(adjustable(zone).map((output) => roon.stepVolume(output, -1))))}
+                  onAction={run(() => stepVolume(roon, zone, -1))}
                 />
-                <MenuBarExtra.Item
-                  title={isMuted(zone) ? "Unmute" : "Mute"}
-                  icon={isMuted(zone) ? Icon.SpeakerOn : Icon.SpeakerOff}
-                  onAction={run(() => {
-                    const muted = !isMuted(zone);
-                    return Promise.all(adjustable(zone).map((output) => roon.mute(output, muted)));
-                  })}
-                />
+                {mutable(zone).length ? (
+                  <MenuBarExtra.Item
+                    title={isMuted(zone) ? "Unmute" : "Mute"}
+                    icon={isMuted(zone) ? Icon.SpeakerOn : Icon.SpeakerOff}
+                    onAction={run(() => toggleMute(roon, zone))}
+                  />
+                ) : null}
               </MenuBarExtra.Submenu>
             ) : null}
             <MenuBarExtra.Item

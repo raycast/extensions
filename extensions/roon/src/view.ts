@@ -15,6 +15,9 @@ export type Zone = {
   outputs?: Output[];
   settings?: Settings;
   is_seek_allowed?: boolean;
+  is_next_allowed?: boolean;
+  is_previous_allowed?: boolean;
+  is_play_allowed?: boolean;
   now_playing?: {
     image_key?: string;
     length?: number;
@@ -44,12 +47,19 @@ export function applyQueue(queue: QueueItem[], update: QueueUpdate): QueueItem[]
   return next;
 }
 
-// A named zone is never swapped for another one, so controls cannot land in the wrong room.
-export function pickZone(zones: Zone[], preferred?: string): Zone | undefined {
+// A track that is still loading counts, because Roon pauses it like one that plays.
+export const isPlaying = (zone?: Zone) => zone?.state === "playing" || zone?.state === "loading";
+
+// Pausing is always tried, because Roon does not allow it for live radio but stops the station instead.
+export const canPlay = (zone: Zone) => isPlaying(zone) || zone.is_play_allowed !== false;
+
+// A named zone is never swapped for another one, so controls cannot land in the wrong room. Without a name, and with
+// nothing playing, the recent zone stays, so that music which has just been paused can be resumed.
+export function pickZone(zones: Zone[], preferred?: string, recent?: string): Zone | undefined {
   const name = preferred?.trim().toLowerCase();
   if (name) return zones.find((zone) => zone.display_name.toLowerCase() === name);
   const active = zones.filter((zone) => zone.now_playing);
-  return active.find((zone) => zone.state === "playing" || zone.state === "loading") ?? active[0];
+  return active.find(isPlaying) ?? active.find((zone) => zone.display_name === recent) ?? active[0];
 }
 
 // Classical titles often read "Work: Composer: Work: Movement", which pushes the movement off the card.
@@ -96,8 +106,8 @@ const KEEP_MS = 5 * 60_000;
 export const remaining = (last: LastSeen | undefined, now: number) => (last ? Math.max(0, last.at + KEEP_MS - now) : 0);
 
 // Where to start new music. With several idle zones there is no safe guess.
-export const targetZone = (zones: Zone[], preferred?: string) =>
-  pickZone(zones, preferred) ?? (!preferred?.trim() && zones.length === 1 ? zones[0] : undefined);
+export const targetZone = (zones: Zone[], preferred?: string, recent?: string) =>
+  pickZone(zones, preferred, recent) ?? (!preferred?.trim() && zones.length === 1 ? zones[0] : undefined);
 
 export const REPEAT_LABELS = { disabled: "Off", loop: "Queue", loop_one: "Track" };
 const REPEAT = ["disabled", "loop", "loop_one"] as const;
