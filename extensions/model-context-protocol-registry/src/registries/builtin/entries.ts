@@ -7,6 +7,7 @@ import type { RegistryEntry } from "./types";
 const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
+ 
   {
     name: "finquest-us-stock",
     title: "FinQuest US Stock",
@@ -60,7 +61,20 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://signals.edge.report/mcp",
   },
   {
-    name: "pathmint",
+    name: "paylane",
+    title: "Paylane",
+    description:
+      "USDC escrow for AI agents on Base: schema-verified settlement, held escrow, free refunds, x402 (13 tools, no auth).",
+    icon: "https://raw.githubusercontent.com/colefx28-bot/paylane/main/assets/paylane-logo.svg",
+    homepage: "https://pay-lane.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://a2a-escrow-worker.colefarrar70.workers.dev/mcp"],
+    },
+    remoteUrl: "https://a2a-escrow-worker.colefarrar70.workers.dev/mcp",
+  },
+  {
+       name: "pathmint",
     title: "Pathmint",
     description:
       "Remote MCP server that checks an x402 seller before an agent pays: live vs ghost ping, listing-check, seller-payments, x402 pay clearance, Messari gate, and token risk verdicts. Hosted Streamable HTTP server at https://pathmint.edge.report/mcp. No API key or account required: connecting, listing tools, and calling the free pathmint_probe_basic preview tool (HTTPS reachability, HTTP 402/PAYMENT-REQUIRED header, and /.well-known/x402 check) are free; optional paid audit tools return quotes and payment instructions, with payment requiring an external x402-capable client using USDC on Base ($0.01 to $0.55 per call). Official server run by its operator.",
