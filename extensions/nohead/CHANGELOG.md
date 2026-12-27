@@ -1,22 +1,15 @@
 # Nohead Changelog
 
-## [Only uploaded assets] - {PR_MERGE_DATE}
+## [Videos] - {PR_MERGE_DATE}
 
-- Assets shows uploaded files only, no longer uploads that are unfinished or failed.
-
-## [Video previews] - {PR_MERGE_DATE}
-
-- A video's preview shows a frame of it at up to 1600 pixels wide, as an image's does, and its thumbnail is a square crop.
-- The asset grid shows a new video's picture a few seconds after its upload, without a refresh.
 - A video in a record's rich text shows a frame of it, over a link to play it.
 - The asset grid and a video's details show its length, and @nohead knows it.
+- A video's preview shows a frame of it at up to 1600 pixels wide, as an image's does, and its thumbnail is a square crop.
+- The asset grid shows a new video's picture a few seconds after its upload, without a refresh.
 - A video's dimensions are left out where Nohead only knows those of its scaled-down picture.
-
-## [Videos in rich text] - {PR_MERGE_DATE}
-
-- A record's rich text shows its videos as links to play them.
 - Copy Markdown of a video (MP4, M4V, MOV or WebM) writes `![…](…)`, as for an image: in a record form's rich text here, it becomes the video. Other files still copy as links.
 - @nohead knows that rich text shows videos, and can put one in a record.
+- Assets shows uploaded files only, no longer uploads that are unfinished or failed.
 
 ## [Record view, asset pickers and sign-out] - 2026-12-13
 
