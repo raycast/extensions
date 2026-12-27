@@ -1,6 +1,6 @@
 # Visual Studio Code - Project Manager Changelog
 
-## [Windows Support] - {PR_MERGE_DATE}
+## [Windows Support] - 2026-12-27
 
 - Added Windows support (closes #30245)
 
