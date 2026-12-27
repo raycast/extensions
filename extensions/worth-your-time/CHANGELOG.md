@@ -1,5 +1,9 @@
 # Worth Your Time Changelog
 
+## [New Watchlist Screenshot] - {PR_MERGE_DATE}
+
+- Add a screenshot of the Watchlist command with its current labels.
+
 ## [Clearer Errors and Ratings] - 2026-12-27
 
 - Show plain error messages for a wrong API key, a missing taste profile, rate limits, and lost connections.
