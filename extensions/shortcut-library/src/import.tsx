@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Form, showToast, Toast, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
 import { showFailureToast, useForm } from "@raycast/utils";
 import { useState } from "react";
 import { existsSync, lstatSync, readFileSync } from "fs";
@@ -24,7 +24,7 @@ export function ImportForm({ mutate }: { mutate: () => void }) {
       isLoading={importing}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Import & Merge" onSubmit={handleSubmit} />
+          <Action.SubmitForm title="Import & Merge" icon={Icon.Download} onSubmit={handleSubmit} />
         </ActionPanel>
       }
       navigationTitle="Import Shortcuts"

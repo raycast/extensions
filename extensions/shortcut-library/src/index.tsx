@@ -210,21 +210,32 @@ export default function Command({ launchContext }: LaunchProps) {
         ]}
         actions={
           <ActionPanel>
-            {chord && frontmostApp?.bundleId && (
-              <Action title="Send Shortcut to Active App" onAction={() => runShortcut(frontmostApp, chord)} />
-            )}
             <Action.Push
               title="Add Shortcut"
+              icon={Icon.Plus}
               shortcut={Keyboard.Shortcut.Common.New}
               target={<ShortcutForm mutate={reload} />}
             />
+            {chord && frontmostApp?.bundleId && (
+              <Action
+                title="Send Shortcut to Active App"
+                icon={Icon.ArrowNe}
+                shortcut={{
+                  macOS: { modifiers: ["cmd"], key: "return" },
+                  Windows: { modifiers: ["ctrl"], key: "return" },
+                }}
+                onAction={() => runShortcut(frontmostApp, chord)}
+              />
+            )}
             <Action.Push
               title="Edit Shortcut"
+              icon={Icon.Pencil}
               shortcut={Keyboard.Shortcut.Common.Edit}
               target={<ShortcutForm existing={s} mutate={reload} />}
             />
             <Action
               title={s.pinned ? "Unpin Shortcut" : "Pin Shortcut"}
+              icon={s.pinned ? Icon.PinDisabled : Icon.Pin}
               shortcut={appActionShortcut("p")}
               onAction={() => runStorageAction("Could not update pin", () => togglePin(s.id, reload))}
             />
@@ -232,6 +243,7 @@ export default function Command({ launchContext }: LaunchProps) {
               <Action
                 // eslint-disable-next-line @raycast/prefer-title-case -- "Up" is the final word, matching Raycast Quicklinks "Move Up".
                 title="Move Pin Up"
+                icon={Icon.ArrowUp}
                 shortcut={movePinShortcut("arrowUp")}
                 onAction={() => runStorageAction("Could not move pin", () => movePin(s.id, pinnedPrevId, reload))}
               />
@@ -239,17 +251,20 @@ export default function Command({ launchContext }: LaunchProps) {
             {pinnedNextId && (
               <Action
                 title="Move Pin Down"
+                icon={Icon.ArrowDown}
                 shortcut={movePinShortcut("arrowDown")}
                 onAction={() => runStorageAction("Could not move pin", () => movePin(s.id, pinnedNextId, reload))}
               />
             )}
             <Action
               title="Duplicate Shortcut"
+              icon={Icon.Duplicate}
               shortcut={Keyboard.Shortcut.Common.Duplicate}
               onAction={() => runStorageAction("Could not duplicate shortcut", () => duplicateShortcut(s, reload))}
             />
             <Action
               title="Delete Shortcut"
+              icon={Icon.Trash}
               shortcut={{
                 macOS: { key: "x", modifiers: ["ctrl"] },
                 Windows: { key: "delete", modifiers: ["shift"] },
@@ -263,16 +278,26 @@ export default function Command({ launchContext }: LaunchProps) {
               {isMac && (
                 <Action.Push
                   title="Discover Shortcuts"
+                  icon={Icon.Compass}
                   shortcut={appActionShortcut("b")}
                   target={<DiscoverShortcuts onChanged={reload} navigationTitle="Discover Shortcuts" />}
                 />
               )}
-              <Action.Push title="Import from JSON…" target={<ImportForm mutate={reload} />} />
+              <Action.Push title="Import from JSON…" icon={Icon.Download} target={<ImportForm mutate={reload} />} />
               <SpecialKeyMenu onInsert={(key) => setSearchText((query) => appendKeyToken(query, key))} />
-              <Action title="Copy All as Markdown" onAction={() => copyAllAsMarkdown(shortcuts)} />
-              <Action title="Export to ~/Downloads" onAction={() => exportToDownloads(shortcuts)} />
+              <Action
+                title="Copy All as Markdown"
+                icon={Icon.Clipboard}
+                onAction={() => copyAllAsMarkdown(shortcuts)}
+              />
+              <Action
+                title="Export to ~/Downloads"
+                icon={Icon.SaveDocument}
+                onAction={() => exportToDownloads(shortcuts)}
+              />
               <Action
                 title={`Delete Category "${s.category ?? UNCATEGORIZED}"`}
+                icon={Icon.Trash}
                 style={Action.Style.Destructive}
                 onAction={() =>
                   runStorageAction("Could not delete category", () =>
@@ -282,6 +307,7 @@ export default function Command({ launchContext }: LaunchProps) {
               />
               <Action
                 title="Delete All Shortcuts"
+                icon={Icon.Trash}
                 style={Action.Style.Destructive}
                 onAction={() => runStorageAction("Could not delete shortcuts", () => deleteAllShortcuts(reload))}
               />
@@ -321,7 +347,7 @@ export default function Command({ launchContext }: LaunchProps) {
           description={error.message}
           actions={
             <ActionPanel>
-              <Action title="Retry" onAction={revalidate} />
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
             </ActionPanel>
           }
         />
@@ -333,13 +359,15 @@ export default function Command({ launchContext }: LaunchProps) {
             <ActionPanel>
               <Action.Push
                 title="Add Shortcut"
+                icon={Icon.Plus}
                 shortcut={Keyboard.Shortcut.Common.New}
                 target={<ShortcutForm mutate={reload} />}
               />
-              <Action.Push title="Import from JSON…" target={<ImportForm mutate={reload} />} />
+              <Action.Push title="Import from JSON…" icon={Icon.Download} target={<ImportForm mutate={reload} />} />
               {isMac && (
                 <Action.Push
                   title="Discover Shortcuts"
+                  icon={Icon.Compass}
                   target={<DiscoverShortcuts onChanged={reload} navigationTitle="Discover Shortcuts" />}
                 />
               )}
@@ -363,6 +391,7 @@ export default function Command({ launchContext }: LaunchProps) {
               <ActionPanel>
                 <Action.Push
                   title="Add Shortcut"
+                  icon={Icon.Plus}
                   shortcut={Keyboard.Shortcut.Common.New}
                   target={<ShortcutForm mutate={reload} />}
                 />

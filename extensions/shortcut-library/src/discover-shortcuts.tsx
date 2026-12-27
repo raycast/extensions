@@ -4,6 +4,7 @@ import {
   closeMainWindow,
   confirmAlert,
   getPreferenceValues,
+  Icon,
   List,
   showToast,
   Toast,
@@ -214,7 +215,7 @@ export default function Command({ onChanged, navigationTitle }: { onChanged?: ()
             description={menuError.message}
             actions={
               <ActionPanel>
-                <Action title="Retry" onAction={revalidateMenu} />
+                <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidateMenu} />
               </ActionPanel>
             }
           />
@@ -235,8 +236,8 @@ export default function Command({ onChanged, navigationTitle }: { onChanged?: ()
               accessories={keyAccessories(item.keys, keyDisplay, keycapColor)}
               actions={
                 <ActionPanel>
-                  <Action title="Run Menu Item" onAction={() => runMenuAction(item)} />
-                  <Action title="Add to Shortcut Library" onAction={() => addMenuShortcut(item)} />
+                  <Action title="Run Menu Item" icon={Icon.Play} onAction={() => runMenuAction(item)} />
+                  <Action title="Add to Shortcut Library" icon={Icon.Plus} onAction={() => addMenuShortcut(item)} />
                 </ActionPanel>
               }
             />
@@ -248,7 +249,7 @@ export default function Command({ onChanged, navigationTitle }: { onChanged?: ()
           description={scanError.message}
           actions={
             <ActionPanel>
-              <Action title="Retry" onAction={revalidateScan} />
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidateScan} />
             </ActionPanel>
           }
         />
@@ -276,9 +277,10 @@ export default function Command({ onChanged, navigationTitle }: { onChanged?: ()
                     <ActionPanel>
                       <Action
                         title={`Import "${s.title}"`}
+                        icon={Icon.Download}
                         onAction={() => commit(applyDiscovery(scan.existing, [s], false))}
                       />
-                      <Action title="Import All" onAction={importAll} />
+                      <Action title="Import All" icon={Icon.Download} onAction={importAll} />
                     </ActionPanel>
                   }
                 />
@@ -299,6 +301,7 @@ export default function Command({ onChanged, navigationTitle }: { onChanged?: ()
                 <ActionPanel>
                   <Action
                     title={incoming.length > 0 ? "Import All" : "Remove Outdated Shortcuts"}
+                    icon={incoming.length > 0 ? Icon.Download : Icon.Trash}
                     onAction={() => importAll()}
                   />
                 </ActionPanel>

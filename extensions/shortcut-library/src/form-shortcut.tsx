@@ -263,10 +263,15 @@ export function ShortcutForm({
     <Form
       actions={
         <ActionPanel>
-          <Action.SubmitForm title={editing ? "Save Shortcut" : "Add Shortcut"} onSubmit={handleSubmit} />
+          <Action.SubmitForm
+            title={editing ? "Save Shortcut" : "Add Shortcut"}
+            icon={editing ? Icon.CheckCircle : Icon.Plus}
+            onSubmit={handleSubmit}
+          />
           {isMac && (
             <Action
               title="Record Hotkey"
+              icon={Icon.CircleFilled}
               shortcut={{
                 macOS: { modifiers: ["cmd"], key: "r" },
                 Windows: { modifiers: ["ctrl", "shift"], key: "r" },

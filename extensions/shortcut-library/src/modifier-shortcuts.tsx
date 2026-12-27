@@ -1,4 +1,4 @@
-import { Action, ActionPanel } from "@raycast/api";
+import { Action, ActionPanel, Icon } from "@raycast/api";
 
 const modifiers = [
   { key: "1", symbol: "⌃", name: "Control" },
@@ -13,6 +13,7 @@ export function ModifierActions({ onAppend }: { onAppend: (symbol: string) => vo
       {modifiers.map(({ key, name, symbol }) => (
         <Action
           key={key}
+          icon={Icon.Plus}
           title={`Append ${symbol} (${name})`}
           shortcut={{ macOS: { modifiers: ["cmd"], key }, Windows: { modifiers: ["ctrl", "shift"], key } }}
           onAction={() => onAppend(symbol)}
