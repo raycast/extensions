@@ -1,6 +1,6 @@
 # Lidnight Changelog
 
-## [Search Keywords] - {PR_MERGE_DATE}
+## [Search Keywords] - 2026-12-27
 
 - Find **Start Keep Awake** and **Stop Keep Awake** by typing words like caffeinate, prevent sleep, or clamshell, and find the limits commands by typing usage, quota, or reset.
 
