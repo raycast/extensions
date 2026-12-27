@@ -7,8 +7,7 @@ import type { RegistryEntry } from "./types";
 const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
- 
-  {
+    {
     name: "finquest-us-stock",
     title: "FinQuest US Stock",
     description:
