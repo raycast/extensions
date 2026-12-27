@@ -9507,6 +9507,18 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "depot",
+    title: "Depot",
+    description:
+      "Investigate failed container builds and CI runs, compare usage, and search the Depot docs from your AI assistant. Official server run by Depot. Hosted Streamable HTTP server at https://mcp.depot.dev/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Depot account is required.",
+    homepage: "https://depot.dev/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.depot.dev/mcp"],
+    },
+    remoteUrl: "https://mcp.depot.dev/mcp",
+  },
+  {
     name: "linear",
     title: "Linear",
     description:
