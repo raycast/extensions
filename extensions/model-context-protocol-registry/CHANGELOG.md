@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Skip The Rest MCP Server] - {PR_MERGE_DATE}
+
+- Add Skip The Rest to the official registry: finds online software for small teams, works out what it costs for their number of people and compares tools side by side, with the maker's own page behind each price. Hosted Streamable HTTP server at https://skiptherest.com/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Pochi MCP Server] - 2026-12-24
 
 - Add Pochi to the official registry: schedule and publish social posts to Instagram, Threads, Facebook, YouTube and TikTok (TikTok as drafts), write captions and read post insights. Hosted Streamable HTTP server at https://pochi.icery.tw/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
