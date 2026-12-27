@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
 import { useFetch } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import {
@@ -96,7 +96,9 @@ export default function Command() {
           <List.Item
             key={row.id}
             title={row.id}
-            subtitle={row.hasDiscount ? `${formatPerMillion(row.spotIn)} / ${formatPerMillion(row.spotOut)}` : "List-capped"}
+            subtitle={
+              row.hasDiscount ? `${formatPerMillion(row.spotIn)} / ${formatPerMillion(row.spotOut)}` : "List-capped"
+            }
             accessories={[
               {
                 tag: {
@@ -153,19 +155,22 @@ export default function Command() {
                 <Action.CopyToClipboard
                   title="Copy Model ID"
                   content={row.id}
-                  shortcut={{ modifiers: ["cmd"], key: "c" }}
+                  shortcut={{
+                    macOS: { modifiers: ["cmd"], key: "c" },
+                    Windows: { modifiers: ["ctrl"], key: "c" },
+                  }}
                 />
                 <Action.OpenInBrowser title="Open Jarbird Pricing" url={JARBIRD_PRICING_URL} />
                 <Action.OpenInBrowser
                   title="Open Model Docs"
                   url={`https://jarbird.com/docs/models/${row.id}/`}
-                  shortcut={{ modifiers: ["cmd"], key: "o" }}
+                  shortcut={Keyboard.Shortcut.Common.Open}
                 />
                 <Action.OpenInBrowser title="Open Safety & ZDR Docs" url={JARBIRD_SAFETY_URL} />
                 <Action
                   title="Refresh Live Sightings"
                   icon={Icon.ArrowClockwise}
-                  shortcut={{ modifiers: ["cmd"], key: "r" }}
+                  shortcut={Keyboard.Shortcut.Common.Refresh}
                   onAction={revalidate}
                 />
               </ActionPanel>
