@@ -1,0 +1,7 @@
+#!/bin/sh
+# Prints what it received, so the tests can check arguments, stdin and environment.
+case "$1" in
+  sleep) exec sleep 5 ;;
+  fail) echo "Error: $(cat)" >&2; exit 1 ;;
+esac
+printf '%s\n' "args:$*" "stdin:$(cat)" "key:$RELIC_API_KEY" "home:$HOME"

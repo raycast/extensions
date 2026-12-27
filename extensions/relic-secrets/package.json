@@ -1,0 +1,106 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "relic-secrets",
+  "description": "Search, copy, and save end-to-end encrypted secrets and personal credentials with the Relic CLI.",
+  "categories": [
+    "Developer Tools",
+    "Security"
+  ],
+  "keywords": [
+    "api key",
+    "dotenv",
+    "env",
+    "environment variables",
+    "password",
+    "secrets",
+    "vault"
+  ],
+  "license": "MIT",
+  "author": "icanvardar",
+  "scripts": {
+    "build": "ray build -e dist -o dist",
+    "dev": "ray develop",
+    "lint": "oxlint . && eslint .",
+    "lint:fix": "oxlint . --fix && eslint . --fix",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
+    "check-types": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/bun": "^1.4.2",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "6.0.3"
+  },
+  "icon": "icon.png",
+  "commands": [
+    {
+      "name": "search-secrets",
+      "title": "Search Secrets",
+      "subtitle": "Relic",
+      "description": "Find a project secret and copy or paste its value.",
+      "mode": "view"
+    },
+    {
+      "name": "save-secret",
+      "title": "Save Secret",
+      "subtitle": "Relic",
+      "description": "Add a secret to a project environment.",
+      "mode": "view"
+    },
+    {
+      "name": "search-vault",
+      "title": "Search Vault",
+      "subtitle": "Relic",
+      "description": "Find a personal vault item and see which ones expire soon.",
+      "mode": "view"
+    },
+    {
+      "name": "add-vault-item",
+      "title": "Add Vault Item",
+      "subtitle": "Relic",
+      "description": "Save an API key, login, secret, or note to your personal vault.",
+      "mode": "view"
+    }
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "preferences": [
+    {
+      "name": "primaryAction",
+      "title": "Primary Action",
+      "description": "What Return does on a secret in Search Secrets.",
+      "type": "dropdown",
+      "required": false,
+      "default": "copy",
+      "data": [
+        {
+          "title": "Copy Value",
+          "value": "copy"
+        },
+        {
+          "title": "Paste Value",
+          "value": "paste"
+        }
+      ]
+    },
+    {
+      "name": "cliPath",
+      "title": "Relic CLI Path",
+      "description": "Absolute path to the relic executable. Leave empty to look in the usual install locations.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "/opt/homebrew/bin/relic"
+    }
+  ],
+  "title": "Relic"
+}
