@@ -1,6 +1,6 @@
 # Folder Search Changelog
 
-## [Cloud Folder Search Fix] - {PR_MERGE_DATE}
+## [Cloud Folder Search Fix] - 2026-12-27
 
 - Preserve iCloud Drive and all File Provider folders with Filter Library Folders enabled, and count only eligible folders toward Maximum Results.
 
