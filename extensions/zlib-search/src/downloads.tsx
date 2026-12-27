@@ -1,0 +1,181 @@
+import React, { useEffect, useState } from "react";
+import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
+import {
+  Download,
+  cancelDownload,
+  clearFinished,
+  listDownloads,
+  removeDownload,
+} from "./lib/downloads";
+import { downloadsDir } from "./lib/zlib";
+
+const REFRESH_MS = 1000;
+
+function progressIcon(download: Download) {
+  if (download.status === "waiting") return Icon.Clock;
+  const percent = download.percent ?? 0;
+  const source =
+    percent >= 75
+      ? Icon.CircleProgress75
+      : percent >= 50
+        ? Icon.CircleProgress50
+        : percent >= 25
+          ? Icon.CircleProgress25
+          : Icon.CircleProgress;
+  return { source, tintColor: Color.Blue };
+}
+
+function progressText(download: Download) {
+  if (download.status === "waiting") return "Waiting";
+  if (download.percent === undefined) {
+    return download.transferred ?? "Starting…";
+  }
+  return `${download.percent}% · ${download.transferred}`;
+}
+
+export default function Command() {
+  const dir = downloadsDir();
+  const [downloads, setDownloads] = useState(() => listDownloads(dir));
+  const refresh = () => setDownloads(listDownloads(dir));
+
+  useEffect(() => {
+    const timer = setInterval(refresh, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, []);
+
+  const inProgress = downloads
+    .filter((d) => d.status === "downloading" || d.status === "waiting")
+    .reverse();
+  const completed = downloads.filter((d) => d.status === "completed");
+  const failed = downloads.filter(
+    (d) => d.status === "failed" || d.status === "cancelled",
+  );
+
+  function remove(key: string) {
+    removeDownload(dir, key);
+    refresh();
+  }
+
+  const finishedActions = (download: Download) => (
+    <ActionPanel.Section>
+      <Action
+        title="Remove from List"
+        icon={Icon.Trash}
+        shortcut={{
+          macOS: { modifiers: ["cmd"], key: "backspace" },
+          Windows: { modifiers: ["ctrl"], key: "backspace" },
+        }}
+        onAction={() => remove(download.key)}
+      />
+      <Action
+        title="Clear Finished"
+        icon={Icon.Trash}
+        shortcut={{
+          macOS: { modifiers: ["cmd", "shift"], key: "backspace" },
+          Windows: { modifiers: ["ctrl", "shift"], key: "backspace" },
+        }}
+        onAction={() => {
+          clearFinished(dir);
+          refresh();
+        }}
+      />
+    </ActionPanel.Section>
+  );
+
+  return (
+    <List searchBarPlaceholder="Filter downloads…">
+      <List.EmptyView
+        icon={Icon.Download}
+        title="No downloads yet"
+        description="Books you download will show up here."
+      />
+      <List.Section title="In Progress" subtitle={`${inProgress.length}`}>
+        {inProgress.map((download) => (
+          <List.Item
+            key={download.key}
+            icon={progressIcon(download)}
+            title={download.name}
+            subtitle={download.authors?.join(", ") ?? ""}
+            accessories={[{ text: progressText(download) }]}
+            actions={
+              <ActionPanel>
+                <Action
+                  title="Cancel Download"
+                  icon={Icon.XMarkCircle}
+                  style={Action.Style.Destructive}
+                  shortcut={{
+                    macOS: { modifiers: ["cmd"], key: "." },
+                    Windows: { modifiers: ["ctrl"], key: "." },
+                  }}
+                  onAction={() => {
+                    cancelDownload(dir, download.key);
+                    refresh();
+                  }}
+                />
+              </ActionPanel>
+            }
+          />
+        ))}
+      </List.Section>
+      <List.Section title="Completed" subtitle={`${completed.length}`}>
+        {completed.map((download) => (
+          <List.Item
+            key={download.key}
+            icon={{ source: Icon.CheckCircle, tintColor: Color.Green }}
+            title={download.name}
+            subtitle={download.authors?.join(", ") ?? ""}
+            accessories={[
+              download.extension ? { tag: download.extension } : {},
+              download.size ? { text: download.size } : {},
+              download.finishedAt
+                ? { date: new Date(download.finishedAt) }
+                : {},
+            ]}
+            actions={
+              <ActionPanel>
+                <ActionPanel.Section>
+                  {download.path ? (
+                    <>
+                      <Action.Open title="Open File" target={download.path} />
+                      <Action.ShowInFinder path={download.path} />
+                      <Action.CopyToClipboard
+                        title="Copy File Path"
+                        content={download.path}
+                      />
+                    </>
+                  ) : null}
+                </ActionPanel.Section>
+                {finishedActions(download)}
+              </ActionPanel>
+            }
+          />
+        ))}
+      </List.Section>
+      <List.Section title="Failed" subtitle={`${failed.length}`}>
+        {failed.map((download) => (
+          <List.Item
+            key={download.key}
+            icon={{ source: Icon.XMarkCircle, tintColor: Color.Red }}
+            title={download.name}
+            subtitle={
+              download.status === "cancelled" ? "Cancelled" : download.error
+            }
+            actions={
+              <ActionPanel>
+                <ActionPanel.Section>
+                  {download.error ? (
+                    <Action.CopyToClipboard
+                      title="Copy Error"
+                      content={download.error}
+                    />
+                  ) : null}
+                </ActionPanel.Section>
+                {finishedActions(download)}
+              </ActionPanel>
+            }
+          />
+        ))}
+      </List.Section>
+    </List>
+  );
+}

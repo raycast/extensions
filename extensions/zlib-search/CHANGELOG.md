@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Downloads View] - {PR_MERGE_DATE}
+
+### Added
+
+- New **Downloads** command showing books that are downloading (with progress), completed and failed, with actions to cancel, open the file, or show it in Finder
+- **Show Downloads** action (⌘J) in Search Books and Download Queue
+- Download toasts show the percentage
+
+### Changed
+
+- A download keeps being tracked if you close the command that started it, and a book that finishes that way is marked Downloaded in the queue
+
 ## [File Format Filter] - 2026-12-06
 
 ### Added

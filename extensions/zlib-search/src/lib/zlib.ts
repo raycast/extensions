@@ -1,7 +1,16 @@
 import { execFile } from "child_process";
 import { promisify } from "util";
 import { existsSync } from "fs";
-import { showToast, Toast } from "@raycast/api";
+import { join } from "path";
+import { environment, showToast, Toast } from "@raycast/api";
+import {
+  DownloadRecord,
+  createDownload,
+  isActive,
+  isStillWaiting,
+  listDownloads,
+  runDownload,
+} from "./downloads";
 
 export const execFileAsync = promisify(execFile);
 
@@ -107,15 +116,75 @@ export interface QueueItem extends Book {
 
 export const QUEUE_STORAGE_KEY = "download-queue";
 
+export function downloadsDir(): string {
+  return join(environment.supportPath, "downloads");
+}
+
+/** Downloads one book, tracked so it shows up in the Downloads command. */
 export async function downloadBook(
   zlibPath: string,
-  book: Pick<Book, "id">,
+  book: Book,
   downloadDir: string,
   execEnv: NodeJS.ProcessEnv,
-): Promise<void> {
-  await execFileAsync(zlibPath, ["download", book.id, "--dir", downloadDir], {
-    env: execEnv,
+  record?: DownloadRecord,
+): Promise<string> {
+  const dir = downloadsDir();
+  if (!record && isActive(dir, book.id)) {
+    throw new Error("This book is already downloading.");
+  }
+  return runDownload(
+    dir,
+    record ?? createDownload(dir, book),
+    zlibPath,
+    downloadDir,
+    execEnv,
+  );
+}
+
+/** Calls `onPercent` while the CLI reports progress; returns a stop function. */
+function watchProgress(
+  bookId: string,
+  onPercent: (percent: number) => void,
+): () => void {
+  const timer = setInterval(() => {
+    const active = listDownloads(downloadsDir()).find(
+      (d) => d.bookId === bookId && d.status === "downloading",
+    );
+    if (active?.percent !== undefined) onPercent(active.percent);
+  }, 1000);
+  return () => clearInterval(timer);
+}
+
+/** Downloads one book with a progress toast. Resolves true if it was saved. */
+export async function downloadWithToast(
+  zlibPath: string,
+  book: Book,
+  downloadDir: string,
+  execEnv: NodeJS.ProcessEnv,
+): Promise<boolean> {
+  const toast = await showToast({
+    style: Toast.Style.Animated,
+    title: `Downloading ${truncate(book.name)}`,
+    message: "Starting…",
   });
+  const stopWatching = watchProgress(book.id, (percent) => {
+    toast.message = `${percent}%`;
+  });
+
+  try {
+    await downloadBook(zlibPath, book, downloadDir, execEnv);
+    toast.style = Toast.Style.Success;
+    toast.title = "Downloaded";
+    toast.message = book.name;
+    return true;
+  } catch (err) {
+    toast.style = Toast.Style.Failure;
+    toast.title = "Download failed";
+    toast.message = err instanceof Error ? err.message : String(err);
+    return false;
+  } finally {
+    stopWatching();
+  }
 }
 
 export interface BulkDownloadResult {
@@ -151,14 +220,28 @@ export async function runBulkDownload(
     message: truncate(books[0].name),
   });
 
+  // List every book as waiting up front, so the Downloads command shows the
+  // whole batch and lets individual books be cancelled before they start.
+  const dir = downloadsDir();
+  const batchId = `batch-${Date.now()}`;
+  const records = books.map((book) =>
+    isActive(dir, book.id) ? undefined : createDownload(dir, book, batchId),
+  );
+
   for (let i = 0; i < books.length; i++) {
     const book = books[i];
+    const record = records[i];
     toast.title = `Downloading ${i + 1} of ${books.length}`;
     toast.message = truncate(book.name);
 
     let result: BulkDownloadResult;
+    const stopWatching = watchProgress(book.id, (percent) => {
+      toast.message = `${percent}% · ${truncate(book.name)}`;
+    });
     try {
-      await downloadBook(zlibPath, book, downloadDir, execEnv);
+      if (!record) throw new Error("This book is already downloading.");
+      if (!isStillWaiting(dir, record.key)) throw new Error("Cancelled");
+      await downloadBook(zlibPath, book, downloadDir, execEnv, record);
       result = { book, success: true };
     } catch (err) {
       result = {
@@ -166,6 +249,8 @@ export async function runBulkDownload(
         success: false,
         error: err instanceof Error ? err.message : String(err),
       };
+    } finally {
+      stopWatching();
     }
     results.push(result);
     onEachResult?.(result);

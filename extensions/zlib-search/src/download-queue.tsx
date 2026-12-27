@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import {
   ActionPanel,
   Action,
@@ -6,8 +6,6 @@ import {
   Icon,
   Color,
   getPreferenceValues,
-  showToast,
-  Toast,
   confirmAlert,
   Alert,
 } from "@raycast/api";
@@ -16,11 +14,13 @@ import {
   QueueItem,
   QUEUE_STORAGE_KEY,
   buildExecEnv,
-  downloadBook,
+  downloadWithToast,
   resolveZlibPath,
   runBulkDownload,
-  truncate,
+  downloadsDir,
 } from "./lib/zlib";
+import { listDownloads } from "./lib/downloads";
+import Downloads from "./downloads";
 
 export default function Command() {
   const prefs = getPreferenceValues<Preferences>();
@@ -29,10 +29,31 @@ export default function Command() {
   const execEnv = buildExecEnv(prefs.zlibDomain);
 
   const {
-    value: queue = [],
+    value: storedQueue = [],
     setValue: setQueue,
     isLoading,
   } = useLocalStorage<QueueItem[]>(QUEUE_STORAGE_KEY, []);
+
+  // A download can finish after the command that started it was closed, so
+  // count completed downloads as well as the stored flag.
+  const completed = listDownloads(downloadsDir()).filter(
+    (d) => d.status === "completed",
+  );
+  const queue = storedQueue.map((item) => ({
+    ...item,
+    downloaded:
+      item.downloaded ||
+      completed.some(
+        (d) => d.bookId === item.id && (d.finishedAt ?? 0) > item.queuedAt,
+      ),
+  }));
+  const finishedElsewhere = queue.some(
+    (item, i) => item.downloaded !== storedQueue[i].downloaded,
+  );
+
+  useEffect(() => {
+    if (finishedElsewhere) setQueue(queue);
+  }, [finishedElsewhere]);
 
   const pending = queue.filter((item) => !item.downloaded);
   const downloaded = queue.filter((item) => item.downloaded);
@@ -50,28 +71,8 @@ export default function Command() {
   }
 
   async function handleDownloadOne(item: QueueItem) {
-    const toast = await showToast({
-      style: Toast.Style.Animated,
-      title: `Downloading ${truncate(item.name)}`,
-      message: "0s",
-    });
-    const startedAt = Date.now();
-    const elapsedTimer = setInterval(() => {
-      toast.message = `${Math.round((Date.now() - startedAt) / 1000)}s`;
-    }, 1000);
-
-    try {
-      await downloadBook(zlibPath, item, downloadDir, execEnv);
-      toast.style = Toast.Style.Success;
-      toast.title = "Downloaded";
-      toast.message = item.name;
+    if (await downloadWithToast(zlibPath, item, downloadDir, execEnv)) {
       markDownloaded(item.id);
-    } catch (err) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Download failed";
-      toast.message = err instanceof Error ? err.message : String(err);
-    } finally {
-      clearInterval(elapsedTimer);
     }
   }
 
@@ -160,6 +161,15 @@ export default function Command() {
                       title="Copy to Clipboard"
                       content={item.id}
                     />
+                    <Action.Push
+                      title="Show Downloads"
+                      icon={Icon.List}
+                      target={<Downloads />}
+                      shortcut={{
+                        macOS: { modifiers: ["cmd"], key: "j" },
+                        Windows: { modifiers: ["ctrl"], key: "j" },
+                      }}
+                    />
                     <Action
                       title="Remove from Queue"
                       icon={Icon.Trash}
@@ -192,6 +202,15 @@ export default function Command() {
                       title="Download Again"
                       icon={Icon.Download}
                       onAction={() => handleDownloadOne(item)}
+                    />
+                    <Action.Push
+                      title="Show Downloads"
+                      icon={Icon.List}
+                      target={<Downloads />}
+                      shortcut={{
+                        macOS: { modifiers: ["cmd"], key: "j" },
+                        Windows: { modifiers: ["ctrl"], key: "j" },
+                      }}
                     />
                     {item.url ? (
                       <Action.OpenInBrowser

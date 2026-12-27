@@ -4,7 +4,6 @@ import {
   Action,
   List,
   showToast,
-  Toast,
   getPreferenceValues,
   Icon,
   Color,
@@ -15,15 +14,15 @@ import {
   QueueItem,
   QUEUE_STORAGE_KEY,
   buildExecEnv,
-  downloadBook,
+  downloadWithToast,
   fileFormatArgs,
   matchesFileFormats,
   parseFileFormats,
   resolveZlibPath,
   runBulkDownload,
-  truncate,
   websiteSearchUrl,
 } from "./lib/zlib";
+import Downloads from "./downloads";
 
 interface SearchResult {
   books: Book[];
@@ -91,30 +90,7 @@ export default function Command() {
   const isQueued = (id: string) => queue.some((item) => item.id === id);
 
   async function handleDownload(book: Book) {
-    const toast = await showToast({
-      style: Toast.Style.Animated,
-      title: `Downloading ${truncate(book.name)}`,
-      message: "0s",
-    });
-
-    const startedAt = Date.now();
-    const elapsedTimer = setInterval(() => {
-      const seconds = Math.round((Date.now() - startedAt) / 1000);
-      toast.message = `${seconds}s`;
-    }, 1000);
-
-    try {
-      await downloadBook(zlibPath, book, downloadDir, execEnv);
-      toast.style = Toast.Style.Success;
-      toast.title = "Downloaded";
-      toast.message = book.name;
-    } catch (err) {
-      toast.style = Toast.Style.Failure;
-      toast.title = "Download failed";
-      toast.message = err instanceof Error ? err.message : String(err);
-    } finally {
-      clearInterval(elapsedTimer);
-    }
+    await downloadWithToast(zlibPath, book, downloadDir, execEnv);
   }
 
   function toggleSelected(book: Book) {
@@ -177,6 +153,19 @@ export default function Command() {
           icon={Icon.MagnifyingGlass}
           title="Search Z-Library"
           description="Type a title, author, or keyword to search."
+          actions={
+            <ActionPanel>
+              <Action.Push
+                title="Show Downloads"
+                icon={Icon.List}
+                target={<Downloads />}
+                shortcut={{
+                  macOS: { modifiers: ["cmd"], key: "j" },
+                  Windows: { modifiers: ["ctrl"], key: "j" },
+                }}
+              />
+            </ActionPanel>
+          }
         />
       ) : (
         <>
@@ -218,6 +207,15 @@ export default function Command() {
                       <Action.CopyToClipboard
                         title="Copy to Clipboard"
                         content={book.id}
+                      />
+                      <Action.Push
+                        title="Show Downloads"
+                        icon={Icon.List}
+                        target={<Downloads />}
+                        shortcut={{
+                          macOS: { modifiers: ["cmd"], key: "j" },
+                          Windows: { modifiers: ["ctrl"], key: "j" },
+                        }}
                       />
                     </ActionPanel.Section>
                     <ActionPanel.Section title="Selection">
