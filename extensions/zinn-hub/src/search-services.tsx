@@ -5,6 +5,7 @@ import { searchListings } from "./zinnhub";
 export default function Command() {
   return (
     <SearchList
+      kind="services"
       search={searchListings}
       placeholder="Search services, for example logo design"
       all={(q) => (q ? `/search/?q=${q}` : "/search/")}

@@ -5,6 +5,7 @@ import { searchJobs } from "./zinnhub";
 export default function Command() {
   return (
     <SearchList
+      kind="jobs"
       search={searchJobs}
       placeholder="Search jobs by title, skill or company"
       start="Newest Jobs"

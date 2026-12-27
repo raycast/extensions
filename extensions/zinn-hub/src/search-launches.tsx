@@ -5,6 +5,7 @@ import { searchLaunches } from "./zinnhub";
 export default function Command() {
   return (
     <SearchList
+      kind="launches"
       search={searchLaunches}
       placeholder="Search launches by name or tagline"
       start="Launched Today"

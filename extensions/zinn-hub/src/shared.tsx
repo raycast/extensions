@@ -33,6 +33,8 @@ export const picture = (source: string | undefined, fallback: Icon): Image.Image
 
 /** The one list all three searches use: results while typing, a section title with the count, clear empty and error texts. */
 export function SearchList<T extends { id: string }>(props: {
+  /** Part of the cache key: the commands share one cache, and the same words must not bring another command's rows. */
+  kind: "services" | "launches" | "jobs";
   search: (q: string, signal?: AbortSignal) => Promise<Found<T>>;
   row: (item: T) => React.ReactNode;
   placeholder: string;
@@ -42,8 +44,8 @@ export function SearchList<T extends { id: string }>(props: {
   const [query, setQuery] = useState("");
   const abortable = useRef<AbortController | null>(null);
   const { data, error, isLoading, revalidate } = useCachedPromise(
-    (q: string) => props.search(q, abortable.current?.signal),
-    [query.trim()],
+    (_kind: string, q: string) => props.search(q, abortable.current?.signal),
+    [props.kind, query.trim()],
     { abortable, keepPreviousData: true },
   );
   // After a failed search the old results go, so the error and Try Again are seen.
