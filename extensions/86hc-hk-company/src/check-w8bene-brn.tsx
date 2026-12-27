@@ -78,6 +78,8 @@ function W8BenELookupResolver({ identifier, isRootView = false }: { identifier: 
   if (normalized.isMainlandUscc) {
     errorMessage =
       "This looks like an 18-character Mainland China USCC. IRS Form W-8BEN-E Foreign TIN verification here applies to Hong Kong 8-digit BRN/UBI records.";
+  } else if (normalized.query.length < 2) {
+    errorMessage = "Enter at least 2 characters (company name, 8-digit BRN/UBI, or legacy 7-digit CR No.) to verify.";
   } else if (error) {
     if (error instanceof ApiError) {
       errorMessage = error.message;
@@ -152,9 +154,12 @@ function W8BenELookupResolver({ identifier, isRootView = false }: { identifier: 
 export default function CheckW8BenECommand(props: LaunchProps<{ arguments: Arguments.CheckW8BeneBrn }>) {
   const { push } = useNavigation();
   const initialArg = String(props.arguments?.identifier || "").trim();
-  const [identifierError, setIdentifierError] = useState<string | undefined>();
+  const hasTooShortArg = initialArg.length > 0 && initialArg.length < 2;
+  const [identifierError, setIdentifierError] = useState<string | undefined>(
+    hasTooShortArg ? "Enter at least 2 characters (name, 8-digit BRN, or CR No.)." : undefined,
+  );
 
-  if (initialArg) {
+  if (initialArg.length >= 2) {
     return <W8BenELookupResolver identifier={initialArg} isRootView />;
   }
 
@@ -183,6 +188,7 @@ export default function CheckW8BenECommand(props: LaunchProps<{ arguments: Argum
       <Form.TextField
         id="identifier"
         title="Company or Identifier"
+        defaultValue={initialArg}
         placeholder="e.g. HC BUSINESS LIMITED, 66820292, or 2442486"
         error={identifierError}
         onChange={() => setIdentifierError(undefined)}

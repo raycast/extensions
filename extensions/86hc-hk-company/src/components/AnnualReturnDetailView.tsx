@@ -66,6 +66,25 @@ export function AnnualReturnDetailView({ identifier, isRootView = false }: Annua
     );
   }
 
+  if (normalized.query.length < 2) {
+    return (
+      <Detail
+        markdown={[
+          "# Identifier Too Short",
+          "",
+          "Enter at least 2 characters (company name, 8-digit BRN/UBI, or legacy 7-digit CR No.) to check the Form NAR1 schedule.",
+        ].join("\n")}
+        navigationTitle={isRootView ? undefined : "Form NAR1 Deadline & Late Fees"}
+        actions={
+          <ActionPanel>
+            <Action.OpenInBrowser title="Open Annual Return Guide" url={ANNUAL_RETURN_HUB_URL} icon={Icon.Globe} />
+            <Action title="Open Extension Preferences" onAction={openExtensionPreferences} icon={Icon.Gear} />
+          </ActionPanel>
+        }
+      />
+    );
+  }
+
   if (error) {
     const isQuota = error instanceof ApiError && error.httpStatus === 402;
     const isNotFound = error instanceof ApiError && error.code === "company_not_found";

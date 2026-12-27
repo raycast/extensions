@@ -14,9 +14,12 @@ import { ANNUAL_RETURN_HUB_URL } from "./lib/constants";
 export default function CheckNar1DeadlineCommand(props: LaunchProps<{ arguments: Arguments.CheckNar1Deadline }>) {
   const { push } = useNavigation();
   const initialArg = String(props.arguments?.identifier || "").trim();
-  const [identifierError, setIdentifierError] = useState<string | undefined>();
+  const hasTooShortArg = initialArg.length > 0 && initialArg.length < 2;
+  const [identifierError, setIdentifierError] = useState<string | undefined>(
+    hasTooShortArg ? "Enter at least 2 characters (name, 8-digit BRN, or CR No.)." : undefined,
+  );
 
-  if (initialArg) {
+  if (initialArg.length >= 2) {
     return <AnnualReturnDetailView identifier={initialArg} isRootView />;
   }
 
@@ -45,6 +48,7 @@ export default function CheckNar1DeadlineCommand(props: LaunchProps<{ arguments:
       <Form.TextField
         id="identifier"
         title="Company or Identifier"
+        defaultValue={initialArg}
         placeholder="e.g. HC BUSINESS LIMITED, 66820292, or 2442486"
         error={identifierError}
         onChange={() => setIdentifierError(undefined)}

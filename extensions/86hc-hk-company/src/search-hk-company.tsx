@@ -31,14 +31,16 @@ export default function SearchHkCompanyCommand() {
   );
 
   const trimmedQuery = searchText.trim();
-  const errorMessage = error ? error.message || "Search failed." : null;
-  const items = shouldFetch && !errorMessage && data?.query === normalized.query ? data.companies : [];
+  const hasCurrentData = data?.query === normalized.query;
+  const errorMessage = shouldFetch && !isLoading && error ? error.message || "Search failed." : null;
+  const isQueryPending = shouldFetch && (isLoading || (!errorMessage && !hasCurrentData));
+  const items = shouldFetch && !errorMessage && hasCurrentData ? data.companies : [];
   const quotaUrl =
     error instanceof ApiError ? error.topupUrl || error.freeApiKeyUrl || FREE_API_KEY_URL : FREE_API_KEY_URL;
 
   return (
     <List
-      isLoading={shouldFetch && isLoading}
+      isLoading={isQueryPending}
       onSearchTextChange={setSearchText}
       throttle
       searchBarPlaceholder="Enter HK company name, 8-digit BRN/UBI, or legacy CR No."
@@ -84,7 +86,7 @@ export default function SearchHkCompanyCommand() {
         />
       )}
 
-      {!usccNotice && shouldFetch && !errorMessage && !isLoading && items.length === 0 && (
+      {!usccNotice && shouldFetch && !errorMessage && !isQueryPending && items.length === 0 && (
         <List.EmptyView
           icon={Icon.Building}
           title="No Matching Companies"
