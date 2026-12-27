@@ -5,6 +5,7 @@ import {
   Action,
   ActionPanel,
   Icon,
+  Keyboard,
   List,
   closeMainWindow,
   open,
@@ -62,7 +63,7 @@ export default function Command() {
     <Action
       title="Open Daily Note in Obsidian"
       icon={Icon.Document}
-      shortcut={{ modifiers: ["cmd"], key: "o" }}
+      shortcut={Keyboard.Shortcut.Common.Open}
       onAction={() => open(v.url(today))}
     />
   ) : null;

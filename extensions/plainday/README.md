@@ -28,7 +28,6 @@ It also has two widgets, cards above Root Search: [**Timer**](#the-timer-widget)
 ## Navigate Calendar
 
 - One row per day, flowing continuously across months, with a month grid (today ringed in red, the selected day in a solid circle, each circle holding the day's calendar-colored dots, week numbers, light and dark mode, always six weeks tall) and, in the detail pane under it, the date and that day's events in columns
-- Next Up countdown in the window title
 - Calendar sets (named groups of calendars) and single-calendar filters, picked from the dropdown by the search bar (⌘P), which also shows the month you're on ("Work · Oct 2026")
 - Search event titles, calendars and locations within ±12 months of where you are. Matching days are listed in date order at full width (date, event, calendar, start time), and a search opens on the first match on or after the day you were on, so ↑ goes back in time and ↓ forward. Clearing the search returns to that day, or stays on the match you moved to. Today, Go to Date and the day, week and month keys leave the search and land on the day you picked
 - Create events from one line of text, with a live preview, `/` calendar picking and conflicts shown for that day, or with a Google Meet link (⌘↵)
@@ -50,6 +49,7 @@ It also has two widgets, cards above Root Search: [**Timer**](#the-timer-widget)
 | ⌘⏎ | Join the day's next meeting |
 | ⌘N | New event (one line: `Lunch Fri 12:30-1:30 at Blossom /home`) |
 | ⌘↵ (in New Event) | Create it in Google Calendar with a Google Meet link |
+| ⇧⌘C / ⌥⌘C / ⌥⇧⌘C (on an event) | Copy its meeting link / title / details |
 | ⇧⌘N / ⌘E / ⌃X | New / edit / delete calendar set |
 | ⇧⌘L | Open log note |
 | ⇧⌘D / ⇧⌘W / ⇧⌘M | Open daily / weekly / monthly note |
@@ -58,14 +58,14 @@ New Event reads times the short way too: `4p`, `9a`, `6-7am`, `11-12pm`. With no
 
 ### Google Meet
 
-⌘↵ in New Event creates the event in Google Calendar with a Google Meet link, rather than through Calendar. It works on any Google calendar in Calendar. Create mode then shows the link and copies it; ↵ joins. The month view shows the event once Calendar syncs it from Google.
+⌘↵ in New Event creates the event in Google Calendar with a Google Meet link, rather than through Calendar. It works on any Google calendar in Calendar. A confirmation then shows the link and copies it; ↵ joins. The month view shows the event once Calendar syncs it from Google.
 
 It needs a Google Cloud OAuth client, set up once:
 
 1. In a Google Cloud project, enable the **Google Calendar API**.
 2. Set up the OAuth consent screen with Audience **External**, and publish it to **In production**. (In Testing, Google signs you out after 7 days.)
 3. Add the scope `https://www.googleapis.com/auth/calendar.events`.
-4. Create an OAuth client ID of type **iOS** with bundle ID `com.raycast`, and paste it into Navigate Calendar's **Google client ID** setting.
+4. Create an OAuth client ID of type **iOS** with bundle ID `com.raycast`, and paste it into Navigate Calendar's **Google Client ID** setting.
 
 The first ⌘↵ on a calendar from each Google account asks you to sign in to that account. Pick the account that owns the calendar: the created event shows which account made it. Google shows an "unverified app" warning the first time, and asks which access to allow; leave calendar events checked. Events are created with no guests and no invitations. If a sign-in doesn't come back (a closed browser tab, or a Workspace that blocks the app), press Cancel on the toast.
 
@@ -88,7 +88,7 @@ A card above Root Search with the event that's on now, or the next one: its titl
 - **Click the card, or press `↵` on it,** to join the meeting. With no meeting link, the event opens in Calendar.
 - **`⌘K` on the card** has *Join Meeting*, *Open in Calendar* and *Open Log Note* (`⇧⌘L`).
 - **It shows the calendars Navigate Calendar is set to:** pick a set or a single calendar in its dropdown (⌘P), and the card follows.
-- **Which event:** the one Next Up names in Navigate Calendar's title. All-day, declined and canceled events are skipped, and an event that's on now stays until the next one is 10 minutes away. It looks a week ahead.
+- **Which event:** the timed event that's on now, or the next to start. All-day, declined and canceled events are skipped, and an event that's on now stays until the next one is 10 minutes away. It looks a week ahead.
 - **Open Log Note with Obsidian closed** opens the vault first. If that takes longer than about 20 seconds, the card says to try again, since Raycast gives a card's action 30 seconds.
 
 ## Timer and Start Timer

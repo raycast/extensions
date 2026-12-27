@@ -12,9 +12,9 @@ import { VaultError } from "./time-entries/vault";
 export default async function Command(props: LaunchProps<{ launchContext?: { asked?: boolean } }>) {
   const v = vault();
   const selected = props.launchType === LaunchType.UserInitiated;
-  const refreshes = await rowRefreshes();
-  if (!refreshes && countsAsRefresh(props.launchContext)) await noteRowRefreshes();
   try {
+    const refreshes = await rowRefreshes();
+    if (!refreshes && countsAsRefresh(props.launchContext)) await noteRowRefreshes();
     const timer = v.running();
     if (!selected) {
       await updateCommandMetadata({ subtitle: subtitle(timer) });

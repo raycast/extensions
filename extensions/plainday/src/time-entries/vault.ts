@@ -1,85 +1,20 @@
 // Everything that reads or writes the vault. The time-entry logic is Obsidian PM's `timeReport.js`,
-// the class its ⌘T command (Toggle time entry) uses: the extension carries its own copy in `assets/`,
-// synced from obsidian-pm's `main` (`npm run sync-logic`), and loads it with `vm` the way CustomJS and
-// obsidian-pm's tests load it. Its note-editing methods don't touch Obsidian, so they run here
-// unchanged, and the vault needs only its daily notes and Daily Notes settings. No Raycast APIs in
-// this file: the tests run it in plain Node, with the same copy.
+// the class its ⌘T command (Toggle time entry) uses: the extension carries its own copy beside this file,
+// synced from obsidian-pm's `main` (`npm run sync-logic`), and builds it in. Its note-editing methods
+// don't touch Obsidian, so they run here unchanged, and the vault needs only its daily notes and Daily
+// Notes settings. No Raycast APIs in this file: the tests run it in plain Node, with the same copy.
 import fs from "node:fs";
 import path from "node:path";
-import vm from "node:vm";
 import moment from "moment";
 import { vaultFolderProblem } from "../vault-folder.ts";
-
-// The copy's file name in the extension's assets folder
-export const LOGIC = "timeReport.js";
-
-// timeReport.js as a script for vm. Since obsidian-pm's OBS-271 it's a module: its imports, one per
-// line, then `export default class TimeReport`. Each import line becomes a `var` that reads its names
-// from the sandbox's globals, on the same line, and `export default` goes. A copy from before is a
-// script already, and comes back as it is.
-export function scriptOf(source: string): string {
-  const lines = source.split("\n");
-  const at = lines.findIndex((l) => /^export default class [A-Za-z_$][\w$]*/.test(l));
-  if (at < 0) return source;
-  return lines
-    .map((line, i) => {
-      if (i === at) return line.replace(/^export default /, "");
-      if (i > at) return line;
-      const named = /^import \{([^}]*)\} from "[^"]+";\s*$/.exec(line);
-      const all = /^import \* as ([A-Za-z_$][\w$]*) from "[^"]+";\s*$/.exec(line);
-      const names = named
-        ? named[1]
-            .split(",")
-            .map((n) => n.trim())
-            .filter(Boolean)
-        : all
-          ? [all[1]]
-          : null;
-      if (names) return `var ${names.map((n) => `${n} = globalThis.${n}`).join(", ")};`;
-      if (/^(import|export)\b/.test(line))
-        throw new Error(`timeReport.js:${i + 1}: a line the timer can't read: ${line.trim()}`);
-      return line;
-    })
-    .join("\n");
-}
+import { setNoteMark } from "./host.ts";
+import TimeReport from "./timeReport.js";
 
 // How far back to look for a timer left running in an earlier day's note. ⌘T looks through every
 // daily note; the Timer row refreshes every minute, so it reads only the last month.
 export const RECENT_DAYS = 31;
 // Start times read like "3:00pm", the way ⌘T writes them
 const TIME_FORMAT = "h:mma";
-
-// The TimeReport methods used here (see timeReport.js for what each does)
-interface Logic {
-  lines(text: string): string[];
-  scan(lines: string[]): { visible: string[] };
-  classify(line: string): { kind: string; body: string; entry?: string[] };
-  openLines(lines: string[]): number[];
-  anchorLine(lines: string[], line: number): number;
-  itemLabel(line: string): string;
-  lineLinks(body: string): { marks: { target: string }[] };
-  trailLink(text: string): RegExpMatchArray | null;
-  minutes(time: string): number | null;
-  taskChoices(lines: string[]): { line: number; label: string }[];
-  toggleText(text: string, line: number, now: string, daysAgo?: number, canStart?: boolean): Toggle;
-}
-
-interface Toggle {
-  action?: "start" | "stop";
-  content?: string;
-  summary?: string;
-  error?: string;
-  jump?: { line: number; ch: number };
-  pick?: boolean;
-  choose?: unknown[];
-}
-
-// The patterns on the TimeReport class itself: a block ID that ends a line, and a mark among the links
-// that end it
-interface Patterns {
-  BLOCK_ID: RegExp;
-  TRAIL_MARK: RegExp;
-}
 
 // A running time entry: `line` is the entry's line in the note at `path` (vault-relative). `task` is
 // its task as ⌘T's dropdown shows it; `title` is that without the marks that end the line (⭕, 📝, 🆓);
@@ -101,11 +36,10 @@ export interface Task {
   label: string;
 }
 
-// settings: the vault folder isn't there or isn't a vault; install: the extension's own copy of
-// timeReport.js is missing; note: no daily note for today; changed: the note changed under us;
+// settings: the vault folder isn't there or isn't a vault; note: no daily note for today; changed: the note changed under us;
 // long: a stop now would make an entry of 12 hours or more; logic: an error from timeReport.js,
 // shown as it is
-export type ErrorKind = "settings" | "install" | "note" | "changed" | "long" | "logic";
+export type ErrorKind = "settings" | "note" | "changed" | "long" | "logic";
 
 export class VaultError extends Error {
   kind: ErrorKind;
@@ -129,15 +63,12 @@ const NOTE_MARK_BEFORE = "⋯";
 
 export class Vault {
   root: string;
-  logicFile: string;
   clock: () => moment.Moment;
-  private loaded?: Logic;
-  private mark = DEFAULT_NOTE_MARK;
+  private report = new TimeReport();
 
-  // root: the vault folder; logicFile: the extension's copy of timeReport.js
-  constructor(root: string, logicFile: string, clock: () => moment.Moment = () => moment()) {
+  // root: the vault folder
+  constructor(root: string, clock: () => moment.Moment = () => moment()) {
     this.root = root;
-    this.logicFile = logicFile;
     this.clock = clock;
   }
 
@@ -154,32 +85,11 @@ export class Vault {
     return { folder: (opts.folder ?? "").replace(/\/$/, ""), format: opts.format || "YYYY-MM-DD" };
   }
 
-  // The extension's timeReport.js, loaded once: the copy changes only with a reinstall, and each
-  // command run makes a new Vault. It's a module since obsidian-pm's OBS-271, read here as the
-  // script it was before (scriptOf). The sandbox's `plainday` holds only the vault's note mark
-  // (noteMark, read again each time), and `customJS`, the name before, nothing, so the class's
-  // optional reads of Obsidian PM's other classes (`plainday?.…`) find none here, written with
-  // `globalThis.` or without; what it imports from Obsidian (`moment`, `parseYaml`) is undefined
-  // too, and it reads the text itself instead.
-  logic(): Logic {
-    this.mark = this.noteMark();
-    if (!this.loaded) {
-      let source: string;
-      try {
-        source = fs.readFileSync(this.logicFile, "utf8");
-      } catch {
-        throw new VaultError("install", "The extension is missing its timeReport.js: install it again");
-      }
-      const TimeReport = vm.runInContext(
-        scriptOf(source) + "\n;TimeReport",
-        vm.createContext({
-          plainday: { Settings: { get: () => ({ marks: { note: this.mark } }) } },
-          customJS: undefined,
-        }),
-      );
-      this.loaded = new TimeReport() as Logic;
-    }
-    return this.loaded;
+  // The time-entry logic, with the vault's note mark read again each time. The mark is one for the whole
+  // process, so ask for the logic just before using it.
+  private logic(): TimeReport {
+    setNoteMark(this.noteMark());
+    return this.report;
   }
 
   // The mark the vault's Plainday settings have for a line's own note, by Plainday's rule: a settings
@@ -290,7 +200,7 @@ export class Vault {
 
   // ---------------------------------------------------------------- helpers
 
-  private timersIn(logic: Logic, text: string, rel: string, daysAgo: number): Timer[] {
+  private timersIn(logic: TimeReport, text: string, rel: string, daysAgo: number): Timer[] {
     const lines = logic.lines(text);
     const { visible } = logic.scan(lines);
     const now = this.clock();
@@ -319,8 +229,8 @@ export class Vault {
 
   // A line without the links and marks that end it, walked as timeReport.js's lineLinks walks them, so a
   // mark added there comes with the next sync
-  private withoutMarks(logic: Logic, line: string): string {
-    const { BLOCK_ID, TRAIL_MARK } = logic.constructor as unknown as Patterns;
+  private withoutMarks(logic: TimeReport, line: string): string {
+    const { BLOCK_ID, TRAIL_MARK } = TimeReport;
     let rest = line.trimEnd().replace(BLOCK_ID, "").trimEnd();
     for (;;) {
       const end = logic.trailLink(rest) ?? rest.match(TRAIL_MARK);
@@ -330,7 +240,7 @@ export class Vault {
   }
 
   // The task's line: where `tasks()` saw it if it's still there, else the one line with its label
-  private findTask(logic: Logic, text: string, task: Task): number {
+  private findTask(logic: TimeReport, text: string, task: Task): number {
     const choices = logic.taskChoices(logic.lines(text));
     if (choices.some((c) => c.line === task.line && c.label === task.label)) return task.line;
     const same = choices.filter((c) => c.label === task.label);

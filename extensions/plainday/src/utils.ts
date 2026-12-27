@@ -21,6 +21,9 @@ export class CalendarAccessError extends Error {
   }
 }
 
+/** System Settings › Privacy & Security › Calendars, where Raycast's access is turned on. */
+export const CALENDAR_PRIVACY_URL = "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars";
+
 /** Raised when the EventKit helper isn't in the build (Raycast compiles it from `swift/`). */
 export class HelperMissingError extends Error {
   constructor() {

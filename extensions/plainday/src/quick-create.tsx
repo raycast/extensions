@@ -4,7 +4,9 @@ import {
   Clipboard,
   Color,
   confirmAlert,
+  Detail,
   environment,
+  Keyboard,
   getPreferenceValues,
   Icon,
   List,
@@ -130,19 +132,79 @@ const EXAMPLES = [
   "Call re: budget tomorrow 3pm /work",
 ];
 
-/** An event created in Google with ⌘↵, shown until Done. */
+/** An event created in Google with ⌘↵, as its confirmation shows it. */
 interface Created {
   result: CreatedMeet;
   copied: boolean;
   title: string;
   when: string;
   calendar: string;
-  start: Date;
+}
+
+/** The confirmation after ⌘↵: the event's Meet link, to join or copy. */
+function EventCreated({ result, copied, title, when, calendar }: Created) {
+  const { pop } = useNavigation();
+  const link = result.meetLink;
+  const meetLine = link
+    ? `📹 **Google Meet:** [${link.replace(/^https:\/\//, "")}](${link})${copied ? "  \n_Copied to the clipboard_" : ""}`
+    : result.meet === "pending"
+      ? "⏳ Google is still adding the Meet link. Open the event in Google Calendar to see it."
+      : "⚠️ Google created the event without a Meet link.";
+  const markdown = [
+    `### ✅ ${mdEscape(title)}`,
+    "",
+    `**${when}**`,
+    "",
+    meetLine,
+    "",
+    "---",
+    "",
+    "_The month view shows the event once Calendar syncs it from Google._",
+  ].join("\n");
+  const openInGoogle = (
+    <Action.OpenInBrowser
+      title="Open in Google Calendar"
+      icon={Icon.Globe}
+      url={withAuthUser(result.event.htmlLink, result.event.creator?.email)}
+      shortcut={Keyboard.Shortcut.Common.Open}
+    />
+  );
+  // Second in both panels, so Raycast gives it ⌘↵ itself
+  const doneAction = <Action title="Done" icon={Icon.Checkmark} onAction={pop} />;
+  return (
+    <Detail
+      navigationTitle="Event Created"
+      markdown={markdown}
+      metadata={
+        <Detail.Metadata>
+          <Detail.Metadata.Label title="Calendar" text={calendar} />
+          {result.event.creator?.email && (
+            <Detail.Metadata.Label title="Created as" text={result.event.creator.email} />
+          )}
+        </Detail.Metadata>
+      }
+      actions={
+        link ? (
+          <ActionPanel>
+            <Action.OpenInBrowser title="Join Google Meet" icon={Icon.Video} url={link} />
+            {doneAction}
+            <Action.CopyToClipboard title="Copy Meet Link" content={link} shortcut={Keyboard.Shortcut.Common.Copy} />
+            {openInGoogle}
+          </ActionPanel>
+        ) : (
+          <ActionPanel>
+            {openInGoogle}
+            {doneAction}
+          </ActionPanel>
+        )
+      }
+    />
+  );
 }
 
 export function QuickCreate({ day, onCreated }: { day: Date; onCreated: (d: Date) => void }) {
   const { pop } = useNavigation();
-  const prefs = getPreferenceValues<{ defaultDuration?: string }>();
+  const prefs = getPreferenceValues<Preferences.NavigateCalendar>();
   const defaultMinutes = Number(prefs.defaultDuration) || 30;
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
@@ -311,7 +373,7 @@ export function QuickCreate({ day, onCreated }: { day: Date; onCreated: (d: Date
       if (e instanceof GoogleSetupError) {
         toast.title = e.empty ? "Google isn't set up" : "The Google client ID doesn't look right";
         toast.message =
-          "Nothing was created. Set the Google client ID in Navigate Calendar's settings (see the README).";
+          "Nothing was created. Set the Google Client ID in Navigate Calendar's settings (see the README).";
         toast.primaryAction = { title: "Open Preferences", onAction: () => openCommandPreferences() };
       } else if (e instanceof GoogleSignInError) {
         toast.title = "Couldn't sign in to Google";
@@ -364,20 +426,20 @@ export function QuickCreate({ day, onCreated }: { day: Date; onCreated: (d: Date
         // shown as not copied; the link is still in the preview
       }
     }
+    toast.style = Toast.Style.Success;
+    toast.title = result.meetLink ? "Created with Google Meet" : "Created without a Meet link";
+    toast.message = copied ? "Link copied" : undefined;
+    release(a);
+    void refreshSources();
+    if (!viewOpen.current) return; // left while it was sending: the toast says it's created
+    onCreated(parsed.start);
     setCreated({
       result,
       copied,
       title: parsed.title,
       when: whenText(),
       calendar: `${cal.title} · ${cal.source}`,
-      start: parsed.start,
     });
-    toast.style = Toast.Style.Success;
-    toast.title = result.meetLink ? "Created with Google Meet" : "Created without a Meet link";
-    toast.message = copied ? "Link copied" : undefined;
-    release(a);
-    setSaving(false);
-    void refreshSources();
   }
 
   function whenText(): string {
@@ -431,88 +493,8 @@ export function QuickCreate({ day, onCreated }: { day: Date; onCreated: (d: Date
     return lines.join("\n");
   }
 
-  if (created) {
-    const { result } = created;
-    const link = result.meetLink;
-    const done = () => {
-      onCreated(created.start);
-      pop();
-    };
-    const meetLine = link
-      ? `📹 **Google Meet:** [${link.replace(/^https:\/\//, "")}](${link})${created.copied ? "  \n_Copied to the clipboard_" : ""}`
-      : result.meet === "pending"
-        ? "⏳ Google is still adding the Meet link. Open the event in Google Calendar to see it."
-        : "⚠️ Google created the event without a Meet link.";
-    const markdown = [
-      `### ✅ ${mdEscape(created.title)}`,
-      "",
-      `**${created.when}**`,
-      "",
-      meetLine,
-      "",
-      "---",
-      "",
-      "_The month view shows the event once Calendar syncs it from Google._",
-    ].join("\n");
-    const openInGoogle = (
-      <Action.OpenInBrowser
-        title="Open in Google Calendar"
-        icon={Icon.Globe}
-        url={withAuthUser(result.event.htmlLink, result.event.creator?.email)}
-        shortcut={{ modifiers: ["cmd"], key: "o" }}
-      />
-    );
-    const doneAction = (
-      <Action title="Done" icon={Icon.Checkmark} shortcut={{ modifiers: ["cmd"], key: "return" }} onAction={done} />
-    );
-    return (
-      <List
-        navigationTitle="Event Created"
-        searchText={text}
-        onSearchTextChange={() => undefined}
-        filtering={false}
-        isShowingDetail
-      >
-        <List.Item
-          title={created.title}
-          subtitle={created.when}
-          icon={{ source: Icon.CheckCircle, tintColor: Color.Green }}
-          detail={
-            <List.Item.Detail
-              markdown={markdown}
-              metadata={
-                <List.Item.Detail.Metadata>
-                  <List.Item.Detail.Metadata.Label title="Calendar" text={created.calendar} />
-                  {result.event.creator?.email && (
-                    <List.Item.Detail.Metadata.Label title="Created as" text={result.event.creator.email} />
-                  )}
-                </List.Item.Detail.Metadata>
-              }
-            />
-          }
-          actions={
-            link ? (
-              <ActionPanel>
-                <Action.OpenInBrowser title="Join Google Meet" icon={Icon.Video} url={link} />
-                {doneAction}
-                <Action.CopyToClipboard
-                  title="Copy Meet Link"
-                  content={link}
-                  shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
-                />
-                {openInGoogle}
-              </ActionPanel>
-            ) : (
-              <ActionPanel>
-                {openInGoogle}
-                {doneAction}
-              </ActionPanel>
-            )
-          }
-        />
-      </List>
-    );
-  }
+  // In New Event's place, so going back leads to the calendar and not to the text already used
+  if (created) return <EventCreated {...created} />;
 
   return (
     <List
@@ -573,12 +555,8 @@ export function QuickCreate({ day, onCreated }: { day: Date; onCreated: (d: Date
           actions={
             <ActionPanel>
               <Action title="Create Event" icon={Icon.Plus} onAction={create} />
-              <Action
-                title="Create with Google Meet"
-                icon={Icon.Video}
-                shortcut={{ modifiers: ["cmd"], key: "return" }}
-                onAction={createWithMeet}
-              />
+              {/* Second, so Raycast gives it ⌘↵ itself */}
+              <Action title="Create with Google Meet" icon={Icon.Video} onAction={createWithMeet} />
             </ActionPanel>
           }
         />

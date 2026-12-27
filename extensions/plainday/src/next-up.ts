@@ -1,10 +1,9 @@
-// What's next on the calendar: the rule, Navigate Calendar's window title, and what the Next Event
-// widget's card says. No Raycast APIs in this file: the tests run it in plain Node.
+// What's next on the calendar: the rule, and what the Next Event widget's card says.
+// No Raycast APIs in this file: the tests run it in plain Node.
 import { addDays, formatTime, isDeclined, sameDay } from "./event-basics";
 import type { CalEvent } from "./events";
-import { dateSpan, ellipsize, formatDate } from "./text";
+import { dateSpan, formatDate } from "./text";
 
-const NEXT_TITLE_MAX = 30;
 const NOTHING_NEXT = "Nothing coming up this week";
 const DAY_MS = 24 * 60 * 60000;
 
@@ -36,20 +35,6 @@ function duration(ms: number): string {
   const h = Math.floor(mins / 60);
   const m = mins % 60;
   return m ? `${h}h ${m}m` : `${h}h`;
-}
-
-/** Navigate Calendar's title: "Now: … · ends in 20m" while a timed event runs, else "Next: … · in 1h 42m". */
-export function nextUpTitle(events: CalEvent[] | undefined, now: Date): string | undefined {
-  if (!events) return undefined;
-  const up = nextUp(events, now);
-  if (!up) return NOTHING_NEXT;
-  const title = ellipsize(up.event.title || "(No title)", NEXT_TITLE_MAX);
-  if (up.state === "now")
-    return `Now: ${title} · ends in ${duration(new Date(up.event.end).getTime() - now.getTime())}`;
-  const start = new Date(up.event.start);
-  if (sameDay(start, now)) return `Next: ${title} · in ${duration(start.getTime() - now.getTime())}`;
-  const when = sameDay(start, addDays(now, 1)) ? "tomorrow" : formatDate(start, { weekday: "short" });
-  return `Next: ${title} · ${when} ${formatTime(start)}`;
 }
 
 /** The widget's card: the event's title, and under it its time and how long until it starts or ends. */

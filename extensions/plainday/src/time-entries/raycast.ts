@@ -1,22 +1,19 @@
 // What both commands share: the vault from the extension's settings, the Timer row's subtitle,
 // and how a VaultError is shown
-import path from "node:path";
 import {
   LaunchType,
   LocalStorage,
-  environment,
   getPreferenceValues,
   launchCommand,
   open,
   openExtensionPreferences,
   showHUD,
 } from "@raycast/api";
-import { LOGIC, Timer, Vault, VaultError } from "./vault";
+import { Timer, Vault, VaultError } from "./vault";
 
-// The vault from the settings, with the extension's own copy of timeReport.js (assets/, which Raycast
-// installs with the extension)
+// The vault from the settings
 export function vault(): Vault {
-  return new Vault(getPreferenceValues<{ vault?: string }>().vault ?? "", path.join(environment.assetsPath, LOGIC));
+  return new Vault(getPreferenceValues<Preferences>().vault ?? "");
 }
 
 // The Timer row's subtitle for the timer that's running (today's first), or none

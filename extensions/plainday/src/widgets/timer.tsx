@@ -8,6 +8,7 @@ import {
   Action,
   ActionPanel,
   Icon,
+  Keyboard,
   LaunchType,
   Widget,
   launchCommand,
@@ -83,7 +84,7 @@ export default function TimerWidget() {
             <Action
               title="Open Daily Note in Obsidian"
               icon={Icon.Document}
-              shortcut={{ modifiers: ["cmd"], key: "o" }}
+              shortcut={Keyboard.Shortcut.Common.Open}
               onAction={() => open(v.url(today))}
             />
           )}

@@ -23,13 +23,15 @@ import { createdLogMessage } from "../log-script";
 import { openLogNote, vaultIsSet } from "../obsidian";
 import { SCOPE_KEY, idsForArg, scopeIsValid, scopeToArg, storedScope } from "../scope";
 import { everySecond } from "../time-entries/watch";
-import { CalendarAccessError, HelperMissingError, listCalendars } from "../utils";
+import { CALENDAR_PRIVACY_URL, CalendarAccessError, HelperMissingError, listCalendars } from "../utils";
 import { VaultFolderError } from "../vault-folder.ts";
 
-// Raycast stops a card's action after 30 seconds. This leaves time to open the note once Obsidian is up.
+// Raycast stops a card's action after 30 seconds. All of it gets 27, and Obsidian 20 of those to open,
+// which leaves time to open the note once it's up.
 const OBSIDIAN_WAIT_MS = 20000;
+const LOG_NOTE_MS = 27000;
 
-type Loaded = { events: CalEvent[] } | { problem: { title: string; subtitle: string } };
+type Loaded = { events: CalEvent[] } | { problem: { title: string; subtitle: string; denied: boolean } };
 
 // The choice made in Navigate Calendar. A new Cache each time, so a choice made since is seen.
 function readScope(): string {
@@ -44,20 +46,21 @@ async function load(scope: string): Promise<Loaded> {
     const valid = scopeIsValid(scope, sets, calendars) ? scope : "all";
     return { events: await loadUpcoming(idsForArg(scopeToArg(valid, sets))) };
   } catch (error) {
+    const denied = error instanceof CalendarAccessError && error.kind === "denied";
     const title =
       error instanceof HelperMissingError
         ? "Calendar helper missing"
-        : error instanceof CalendarAccessError && error.kind === "denied"
+        : denied
           ? "No calendar access"
           : "Couldn't read your calendars";
-    return { problem: { title, subtitle: error instanceof Error ? error.message : String(error) } };
+    return { problem: { title, subtitle: error instanceof Error ? error.message : String(error), denied } };
   }
 }
 
 async function runLogNote(e: CalEvent) {
   const toast = await showToast({ style: Toast.Style.Animated, title: "Opening log note…" });
   try {
-    const r = await openLogNote(e, dayKey(new Date(e.start)), OBSIDIAN_WAIT_MS);
+    const r = await openLogNote(e, dayKey(new Date(e.start)), OBSIDIAN_WAIT_MS, LOG_NOTE_MS);
     if (r.status === "created") await showHUD(createdLogMessage(r));
     else await toast.hide();
   } catch (error) {
@@ -114,11 +117,25 @@ export default function NextEventWidget() {
   const up = loaded && "events" in loaded ? nextUp(loaded.events, now) : undefined;
   const card = nextEventCard(up, now);
   const link = up && meetingLink(up.event);
+
+  async function retry() {
+    const result = await load(scope);
+    setNow(new Date());
+    setLoaded(result);
+  }
+
   return (
     <Widget.Stats
       isLoading={!loaded}
       actions={
-        up && (
+        problem ? (
+          <ActionPanel>
+            {problem.denied && (
+              <Action.Open title="Open Calendar Privacy Settings" icon={Icon.Gear} target={CALENDAR_PRIVACY_URL} />
+            )}
+            <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={retry} />
+          </ActionPanel>
+        ) : up ? (
           <ActionPanel>
             {link && <Action.OpenInBrowser title="Join Meeting" icon={Icon.Video} url={link} />}
             <Action title="Open in Calendar" icon={Icon.Calendar} onAction={() => open(calendarAppUrl(up.event))} />
@@ -131,7 +148,7 @@ export default function NextEventWidget() {
               />
             )}
           </ActionPanel>
-        )
+        ) : undefined
       }
     >
       {up && <Widget.Stats.Item value={card.title} title={card.subtitle ?? ""} tooltip={card.title} />}

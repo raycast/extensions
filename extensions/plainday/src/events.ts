@@ -644,18 +644,3 @@ export function calendarAppUrl(e: CalEvent): string {
   }
   return `ical://ekevent/${id}?method=show&options=more`;
 }
-
-/** Open Calendar.app's day view on `d`. Sets day 1 first so month changes never overflow. */
-export async function showDayInCalendar(d: Date): Promise<void> {
-  const script = `tell application "Calendar"
-  activate
-  set t to current date
-  set day of t to 1
-  set year of t to ${d.getFullYear()}
-  set month of t to ${d.getMonth() + 1}
-  set day of t to ${d.getDate()}
-  switch view to day view
-  view calendar at t
-end tell`;
-  await execFileAsync("osascript", ["-e", script]);
-}

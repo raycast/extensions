@@ -67,7 +67,7 @@ export class GoogleCreateError extends Error {
 export class GoogleSetupError extends Error {
   readonly empty: boolean;
   constructor(empty: boolean) {
-    super(empty ? "No Google client ID in Navigate Calendar's settings" : "The Google client ID doesn't look right");
+    super(empty ? "No Google Client ID in Navigate Calendar's settings" : "The Google client ID doesn't look right");
     this.name = "GoogleSetupError";
     this.empty = empty;
   }

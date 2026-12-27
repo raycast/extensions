@@ -18,7 +18,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { useCachedPromise, useCachedState, usePromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise, useCachedState, usePromise } from "@raycast/utils";
 import * as chrono from "chrono-node";
 import { existsSync } from "fs";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -42,7 +42,6 @@ import {
   isDeclined,
   isVisibleColor,
   listEvents,
-  loadUpcoming,
   mdEscape,
   meetingLink,
   monthGrid,
@@ -51,14 +50,13 @@ import {
   RenderCell,
   renderMonthImages,
   sameDay,
-  showDayInCalendar,
   transparentIcon,
   watchCalendars,
   weekNumber,
 } from "./events";
+import { showDayInCalendar } from "./calendar-app";
 import { CalendarSet, CalendarSetForm, deleteCalendarSet, loadCalendarSets } from "./calendar-sets";
 import { GRID_WEEKS, gridSize } from "./detail-layout";
-import { nextUpTitle } from "./next-up";
 import { createdLogMessage } from "./log-script";
 import { openLogNote, openPeriodicNote, PeriodicKind, vaultIsSet } from "./obsidian";
 import { QuickCreate } from "./quick-create";
@@ -80,14 +78,13 @@ import {
   type ShownList,
 } from "./search-selection";
 import { CalendarItem } from "./types";
-import { CalendarAccessError, HelperMissingError, listCalendars } from "./utils";
+import { CALENDAR_PRIVACY_URL, CalendarAccessError, HelperMissingError, listCalendars } from "./utils";
 
 const MAX_EVENTS_IN_OVERVIEW = 12;
 /** Grid entries remembered across launches (scope × appearance × month). */
 const MAX_SAVED_GRIDS = 12;
 
 const SHORTCUTS = {
-  joinNext: { modifiers: ["cmd"], key: "return" },
   today: { modifiers: ["cmd"], key: "t" },
   // Not ⌥↑/⌥↓: Raycast reserves those for page up/down in every list (⌘↑/⌘↓ jump sections),
   // so an action bound to them never fires and the list scrolls a page instead.
@@ -97,13 +94,13 @@ const SHORTCUTS = {
   nextDay: { modifiers: ["shift"], key: "arrowRight" },
   prevMonth: { modifiers: ["opt"], key: "arrowLeft" },
   nextMonth: { modifiers: ["opt"], key: "arrowRight" },
-  showDay: { modifiers: ["cmd"], key: "o" },
+  showDay: Keyboard.Shortcut.Common.Open,
   fullDetails: { modifiers: ["cmd"], key: "i" },
-  refresh: { modifiers: ["cmd"], key: "r" },
-  newEvent: { modifiers: ["cmd"], key: "n" },
+  refresh: Keyboard.Shortcut.Common.Refresh,
+  newEvent: Keyboard.Shortcut.Common.New,
   newSet: { modifiers: ["cmd", "shift"], key: "n" },
-  editSet: { modifiers: ["cmd"], key: "e" },
-  deleteSet: { modifiers: ["ctrl"], key: "x" },
+  editSet: Keyboard.Shortcut.Common.Edit,
+  deleteSet: Keyboard.Shortcut.Common.Remove,
   goToDate: { modifiers: ["cmd"], key: "g" },
   logNote: { modifiers: ["cmd", "shift"], key: "l" },
   dailyNote: { modifiers: ["cmd", "shift"], key: "d" },
@@ -179,10 +176,6 @@ async function renderAll(specs: GridSpec[], scopeArg: string, dark: boolean) {
 /** Position of `d` in its own month's grid image, which starts on the Sunday on or before the 1st. */
 function gridIndex(d: Date): number {
   return firstOfMonth(d).getDay() + d.getDate() - 1;
-}
-
-async function loadUpcomingFor(scopeArg: string): Promise<CalEvent[]> {
-  return loadUpcoming(idsForArg(scopeArg));
 }
 
 // The tag argument keeps these out of each other's useCachedPromise cache slot (keyed on args).
@@ -264,7 +257,7 @@ function GoToDate({ onPick }: { onPick: (d: Date) => void }) {
     >
       <List.EmptyView
         icon={Icon.Calendar}
-        title="Not a date I recognise"
+        title="Not a date I recognize"
         description="Try “oct 10”, “next fri”, “in 3 weeks”"
       />
       {rows.map((r) => (
@@ -379,8 +372,8 @@ function metadataTitle(e: CalEvent): string {
  */
 function DayMetadata({ day, events }: { day: Date; events: CalEvent[] }) {
   const shown = events.slice(0, MAX_EVENTS_IN_OVERVIEW);
-  // Metadata has no heading of its own, so the date is its first row. (Raycast 2.5.2 draws no
-  // Metadata.Separator, so nothing sets it off beyond the row shading.)
+  // Metadata has no heading of its own, so the date is its first row. (Raycast 2.5.2 draws no Metadata.Separator,
+  // so nothing sets it off beyond the row shading.)
   const date = formatDate(day, { weekday: "long", month: "short", day: "numeric", year: "numeric" });
   return (
     <List.Item.Detail.Metadata>
@@ -589,7 +582,7 @@ function EventActions({ e, day, inFullDetail }: { e: CalEvent; day: Date; inFull
           shortcut={SHORTCUTS.fullDetails}
           target={
             <Detail
-              navigationTitle={e.title || "(No title)"}
+              navigationTitle="Event Details"
               markdown={eventDetail(e, day)}
               actions={<EventActions e={e} day={day} inFullDetail />}
             />
@@ -606,19 +599,19 @@ function EventActions({ e, day, inFullDetail }: { e: CalEvent; day: Date; inFull
         <Action.CopyToClipboard
           title="Copy Event Details"
           content={details}
-          shortcut={{ modifiers: ["cmd"], key: "." }}
+          shortcut={{ modifiers: ["cmd", "opt", "shift"], key: "c" }}
         />
         <Action.CopyToClipboard
           title="Copy Event Title"
           content={e.title}
-          shortcut={{ modifiers: ["cmd", "shift"], key: "." }}
+          shortcut={Keyboard.Shortcut.Common.CopyName}
         />
         {link && (
           <Action.CopyToClipboard
             title="Copy Meeting Link"
             content={link}
             icon={Icon.Link}
-            shortcut={{ modifiers: ["cmd", "shift"], key: "c" }}
+            shortcut={Keyboard.Shortcut.Common.Copy}
           />
         )}
       </ActionPanel.Section>
@@ -672,7 +665,6 @@ export default function NavigateCalendar() {
   const selected = parseDayKey(selectedKey);
   const month = firstOfMonth(selected);
   const monthKey = dayKey(month);
-  const monthTitle = formatDate(month, { month: "long", year: "numeric" });
   const todayKey = dayKey(today);
   // While searching, the three-month window stays where it was: moving it as results get
   // selected is what made the old filter wander through time on its own.
@@ -820,11 +812,15 @@ export default function NavigateCalendar() {
       }
     : { firstRow: dayKey(listDays[0]), selected: selectedKey };
 
+  const reloadRef = useRef<() => void>(() => undefined);
   const { data, isLoading, error, revalidate } = useCachedPromise(loadWindow, [windowKey, scopeArg], {
     keepPreviousData: true,
     onError: (e) => {
       if (e instanceof CalendarAccessError || e instanceof HelperMissingError) return; // shown in the empty view instead
-      showToast({ style: Toast.Style.Failure, title: "Couldn't load events", message: e.message });
+      void showFailureToast(e, {
+        title: "Couldn't load events",
+        primaryAction: { title: "Try Again", onAction: () => reloadRef.current() },
+      });
     },
   });
   // While the next window loads, the previous one (same scope) still covers most of the list and
@@ -894,29 +890,12 @@ export default function NavigateCalendar() {
   const gridFor = (d: Date) => gridCache.current?.get(`${scopeArg}|${dark}|${dayKey(firstOfMonth(d))}`);
   const currentGrid = gridFor(selected);
 
-  // Next Up: its own small query so it stays correct while browsing other months.
-  const [now, setNow] = useState(() => new Date());
-  const { data: upcoming, revalidate: revalidateUpcoming } = useCachedPromise(loadUpcomingFor, [scopeArg], {
-    keepPreviousData: true,
-    onError: () => undefined, // month query already reports access problems
-  });
   // Live updates: reload when the calendar database changes (an event added, moved, deleted or
   // canceled in any app, or arriving by sync) while the window is open
-  const reloadRef = useRef<() => void>(() => undefined);
   reloadRef.current = () => {
     revalidate();
-    revalidateUpcoming();
   };
   useEffect(() => watchCalendars(() => reloadRef.current()), []);
-
-  useEffect(() => {
-    const tick = setInterval(() => setNow(new Date()), 30 * 1000);
-    const refetch = setInterval(() => revalidateUpcoming(), 5 * 60 * 1000);
-    return () => {
-      clearInterval(tick);
-      clearInterval(refetch);
-    };
-  }, []);
 
   function go(target: Date) {
     select(dayKey(target));
@@ -925,7 +904,6 @@ export default function NavigateCalendar() {
   function onEventCreated(d: Date) {
     go(d);
     revalidate();
-    revalidateUpcoming();
   }
 
   function goMonth(delta: number) {
@@ -950,17 +928,28 @@ export default function NavigateCalendar() {
     await showToast({ style: Toast.Style.Success, title: "Set deleted", message: set.name });
   }
 
-  if (error instanceof CalendarAccessError) {
+  if (error instanceof CalendarAccessError || error instanceof HelperMissingError || (error && !data)) {
+    const denied = error instanceof CalendarAccessError && error.kind === "denied";
+    const title = denied
+      ? "No calendar access"
+      : error instanceof HelperMissingError
+        ? "Calendar helper missing"
+        : "Couldn't load events";
     return (
-      <List>
-        <List.EmptyView icon={Icon.Lock} title="No calendar access" description={error.message} />
-      </List>
-    );
-  }
-  if (error instanceof HelperMissingError) {
-    return (
-      <List>
-        <List.EmptyView icon={Icon.Warning} title="Calendar helper missing" description={error.message} />
+      <List isLoading={isLoading} searchBarPlaceholder="Search…">
+        <List.EmptyView
+          icon={denied ? Icon.Lock : Icon.Warning}
+          title={title}
+          description={error.message}
+          actions={
+            <ActionPanel>
+              {denied && (
+                <Action.Open title="Open Calendar Privacy Settings" icon={Icon.Gear} target={CALENDAR_PRIVACY_URL} />
+              )}
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={() => reloadRef.current()} />
+            </ActionPanel>
+          }
+        />
       </List>
     );
   }
@@ -1041,20 +1030,20 @@ export default function NavigateCalendar() {
         actions={
           <ActionPanel>
             <Action.Push title="Show Events" icon={Icon.List} target={<DayEvents day={d} events={events} />} />
+            {/* Second, so Raycast gives it ⌘↵ itself */}
+            {nextMeeting && (
+              <Action.OpenInBrowser
+                title={`Join ${nextMeeting.title || "Meeting"}`}
+                icon={Icon.Video}
+                url={meetingLink(nextMeeting) as string}
+              />
+            )}
             <Action.Push
               title="New Event…"
               icon={Icon.Plus}
               shortcut={SHORTCUTS.newEvent}
               target={<QuickCreate day={d} onCreated={onEventCreated} />}
             />
-            {nextMeeting && (
-              <Action.OpenInBrowser
-                title={`Join ${nextMeeting.title || "Meeting"}`}
-                icon={Icon.Video}
-                url={meetingLink(nextMeeting) as string}
-                shortcut={SHORTCUTS.joinNext}
-              />
-            )}
             <PeriodicNoteActions day={d} events={events} />
             <ActionPanel.Section title="Navigate">
               <Action title="Today" icon={Icon.Sun} shortcut={SHORTCUTS.today} onAction={() => go(today)} />
@@ -1130,7 +1119,6 @@ export default function NavigateCalendar() {
       searchText={searchText}
       onSearchTextChange={onSearchTextChange}
       isShowingDetail={!searching}
-      navigationTitle={nextUpTitle(upcoming, now) ?? monthTitle}
       searchBarPlaceholder="Search…"
       selectedItemId={listSelection(selectedKey, searching, results.length)}
       onSelectionChange={onSelectionChange}

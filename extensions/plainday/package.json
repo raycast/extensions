@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "plainday",
   "title": "Plainday",
-  "description": "The official companion to the Plainday Obsidian plugin: a task timer and a keyboard-driven mini-calendar, with widgets for each.",
+  "description": "Browse your Mac calendars by keyboard, create events in plain English, join meetings, and time Obsidian tasks with the Plainday plugin.",
   "icon": "plainday.png",
   "author": "frankreporting",
   "categories": [
@@ -25,13 +25,14 @@
     {
       "name": "navigate-calendar",
       "title": "Navigate Calendar",
+      "subtitle": "Plainday",
       "icon": "calendar.png",
       "description": "Keyboard-navigable month view of your Mac's calendars, with each day's events",
       "mode": "view",
       "preferences": [
         {
           "name": "defaultDuration",
-          "title": "Default event length",
+          "title": "Default Event Length",
           "description": "Used when a new event has a start time but no end or duration",
           "type": "dropdown",
           "required": false,
@@ -57,7 +58,7 @@
         },
         {
           "name": "googleClientId",
-          "title": "Google client ID",
+          "title": "Google Client ID",
           "description": "Only for Create with Google Meet (⌘↵ in New Event), which needs a Google calendar and an OAuth client ID from your own Google Cloud project: type iOS, bundle ID com.raycast. The README has the steps.",
           "type": "textfield",
           "placeholder": "123456789012-abc123.apps.googleusercontent.com",
@@ -78,6 +79,7 @@
     {
       "name": "start-timer",
       "title": "Start Timer",
+      "subtitle": "Plainday",
       "icon": "timer.png",
       "description": "Start a timer on one of today's open tasks or events, stopping the one that's running",
       "mode": "view"
@@ -104,10 +106,10 @@
     "moment": "^2.30.1"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^1.0.11",
+    "@raycast/eslint-config": "^2.2.0",
     "@types/node": "22.19.17",
     "@types/react": "19.3.0",
-    "eslint": "^8.57.0",
+    "eslint": "^9.39.5",
     "prettier": "^3.3.3",
     "typescript": "^5.4.5"
   },
@@ -116,13 +118,6 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "typecheck": "tsc --noEmit",
-    "test": "npm run test:timer && npm run test:calendar",
-    "test:timer": "node --test test/*.test.mts",
-    "test:calendar": "sh scripts/test-calendar.sh",
-    "lint:code": "eslint --ext .ts,.tsx,.mts src test scripts && prettier --check src test scripts",
-    "publish": "npx @raycast/api@latest publish",
-    "sync-logic": "node scripts/sync-logic.mts",
-    "install:quiet": "ray build -e dev -I -o \"$HOME/.config/raycast/extensions/plainday\""
+    "publish": "npx @raycast/api@latest publish"
   }
 }

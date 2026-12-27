@@ -51,9 +51,9 @@ export async function waitForVault(vault: string, waitMs: number, host: VaultHos
     if (state === "off") throw new Error("Plainday isn't on in this vault");
     return state === "ready";
   };
+  const deadline = host.now() + waitMs;
   if ((await host.running()) && (await ready())) return;
   await host.open();
-  const deadline = host.now() + waitMs;
   while (host.now() < deadline) {
     await host.sleep(750);
     if (await ready(Math.min(5000, Math.max(1000, deadline - host.now())))) return;

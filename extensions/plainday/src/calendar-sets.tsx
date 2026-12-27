@@ -55,7 +55,7 @@ export function CalendarSetForm({
 
   return (
     <Form
-      navigationTitle={existing ? `Edit “${existing.name}”` : "New Calendar Set"}
+      navigationTitle={existing ? "Edit Calendar Set" : "New Calendar Set"}
       actions={
         <ActionPanel>
           <Action.SubmitForm

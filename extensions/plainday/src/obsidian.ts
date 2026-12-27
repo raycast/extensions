@@ -28,7 +28,7 @@ function cliPath(): string {
   return found;
 }
 
-const vaultSetting = () => getPreferenceValues<{ vault?: string }>().vault;
+const vaultSetting = () => getPreferenceValues<Preferences>().vault;
 
 function vaultName(): string {
   return vaultNameOf(vaultSetting());
@@ -40,15 +40,21 @@ export const vaultIsSet = (): boolean => !!vaultSetting();
 /**
  * Runs `script` (an async function body receiving `args`) inside Obsidian and returns its result.
  * The code travels base64-encoded: the CLI rewrites \n and \t in argument values, which would
- * break any string or regex in the script. `waitMs` is how long Obsidian gets to open.
+ * break any string or regex in the script. `waitMs` is how long Obsidian gets to
+ * open, and `totalMs` how long all of it may take.
  */
-async function runInObsidian<T>(script: string, args: unknown, waitMs = 30000): Promise<T> {
+async function runInObsidian<T>(script: string, args: unknown, waitMs = 30000, totalMs = waitMs + 20000): Promise<T> {
+  const deadline = Date.now() + totalMs;
   await ensureObsidianReady(waitMs);
   const program = `(async (args) => {\n${script}\n})(${JSON.stringify(args)}).then((r) => JSON.stringify(r))`;
   const b64 = Buffer.from(program, "utf8").toString("base64");
   const code = `eval(new TextDecoder().decode(Uint8Array.from(atob("${b64}"), (c) => c.charCodeAt(0))))`;
   const { stdout } = await execFileAsync(cliPath(), [`vault=${vaultName()}`, "eval", `code=${code}`], {
-    timeout: 20000,
+    timeout: Math.min(20000, Math.max(1000, deadline - Date.now())),
+  }).catch((e) => {
+    // Stopped by the timeout. Obsidian carries on with the script, so the note may be there already.
+    if (e.killed) throw new Error("Obsidian is taking a while. Check for the note there before trying again.");
+    throw e;
   });
   const out = stdout.trim().replace(/^=>\s*/, "");
   if (/^Error\b/i.test(out) || !out) throw new Error(out || "Obsidian returned nothing");
@@ -123,9 +129,10 @@ export async function openLogNote(
   e: { title: string; start: string; allDay: boolean },
   date: string,
   waitMs?: number,
+  totalMs?: number,
 ): Promise<LogResult> {
   const args = { date, title: e.title, start: e.start, allDay: e.allDay };
-  const result = await runInObsidian<LogResult>(LOG_SCRIPT, args, waitMs);
+  const result = await runInObsidian<LogResult>(LOG_SCRIPT, args, waitMs, totalMs);
   await activateObsidian();
   return result;
 }

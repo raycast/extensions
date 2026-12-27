@@ -24,7 +24,7 @@ export {
 } from "./google-flow";
 
 function clientId(): string {
-  return (getPreferenceValues<{ googleClientId?: string }>().googleClientId ?? "").trim();
+  return (getPreferenceValues<Preferences.NavigateCalendar>().googleClientId ?? "").trim();
 }
 
 /** One saved token per Google account, keyed by the account's EventKit source. */
