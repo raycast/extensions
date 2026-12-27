@@ -201,7 +201,7 @@ export function CartView({ navigationTitle }: { navigationTitle?: string }) {
 
   // Delivery needs an address on Isthara regardless of the points balance.
   const placeAction = delivery ? (
-    <Action.OpenInBrowser title="Complete Delivery on Isthara" url={WEBSITE_CART} />
+    <Action.OpenInBrowser title="Complete Delivery on Isthara" icon={Icon.Globe} url={WEBSITE_CART} />
   ) : enough ? (
     <Action title={`Place Order · ${rupees(total)}`} icon={Icon.CheckCircle} onAction={order} />
   ) : (

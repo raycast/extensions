@@ -119,8 +119,16 @@ export function orderTypeTitle(t: string | null | undefined): string {
   return t === "PICK_UP" ? "Pick Up" : t === "DELIVERY" ? "Delivery" : "Dine In";
 }
 
+// Keep only order modes observed during this command. Checkout still requires fresh details.
+const knownModes = new Map<string, NonNullable<FoodCourt["orderType"]>>();
+
+export function lastOrderModes(foodCourtId: string) {
+  return knownModes.get(foodCourtId);
+}
+
 export async function getFoodCourt(foodCourtId: string): Promise<FoodCourt> {
   const res = await request<Envelope<FoodCourt>>("GET", `/foodcourt/foodCourt/ist/${seg(foodCourtId)}`);
+  if (res.data?.orderType?.some((mode) => mode.active !== false)) knownModes.set(foodCourtId, res.data.orderType);
   return res.data;
 }
 

@@ -1,5 +1,5 @@
-import { friendlyCourtName } from "./foodcourts";
-import { deliveryOnly, getFoodCourt, getCart, putCart } from "./api";
+import { cachedFoodCourts, friendlyCourtName } from "./foodcourts";
+import { deliveryOnly, getFoodCourt, lastOrderModes, orderTypesOf, getCart, putCart } from "./api";
 import { Session } from "./session";
 import { Cart, CartItem, MenuItem, OrderedOption } from "./types";
 import { randomUUID } from "node:crypto";
@@ -77,7 +77,6 @@ function emptyCart(session: Session, foodCourtId: string): Cart {
     foodCourtId,
     userName: session.name ?? null,
     mobile: session.mobile ?? null,
-    orderType: "DINE_IN",
     platform: "WEB",
     orderNote: null,
     itemsList: [],
@@ -122,11 +121,22 @@ export function changeCart(session: Session, foodCourtId: string, change: CartCh
 
 let queue: Promise<unknown> = Promise.resolve();
 
+async function addOrderType(foodCourtId: string) {
+  const court = await getFoodCourt(foodCourtId).catch(() => undefined);
+  const modes = { foodCourtId, orderType: lastOrderModes(foodCourtId) ?? court?.orderType };
+  if (deliveryOnly(modes)) return "DELIVERY";
+  const types = orderTypesOf(modes);
+  if (types.length) return types.includes("DINE_IN") ? "DINE_IN" : "PICK_UP";
+  // A positive delivery label is useful. An absent label proves nothing.
+  const list = await cachedFoodCourts().catch(() => []);
+  return list.some((c) => c.id === foodCourtId && c.deliveryOnly) ? "DELIVERY" : undefined;
+}
+
 async function applyChange(session: Session, foodCourtId: string, change: CartChange): Promise<Cart> {
   // Court information improves the cart but is only mandatory at checkout.
-  const [stored, court] = await Promise.all([
+  const [stored, mode] = await Promise.all([
     getCart(session.token, session.userId),
-    change.kind === "add" ? getFoodCourt(foodCourtId).catch(() => undefined) : undefined,
+    change.kind === "add" ? addOrderType(foodCourtId) : undefined,
   ]);
   const current = stored ?? emptyCart(session, foodCourtId);
   let cart: Cart = { ...current, itemsList: [...current.itemsList] };
@@ -135,7 +145,9 @@ async function applyChange(session: Session, foodCourtId: string, change: CartCh
     cart.itemsList = [];
   } else if (change.kind === "add") {
     if (cart.foodCourtId !== foodCourtId) cart = emptyCart(session, foodCourtId);
-    if (court && deliveryOnly(court)) cart.orderType = "DELIVERY";
+    if (mode === "DELIVERY") cart.orderType = mode;
+    else if (!cart.orderType && mode) cart.orderType = mode;
+    else if (!mode && !cart.itemsList.length && cart.orderType === "DINE_IN") delete cart.orderType;
     cart.foodCourtId = foodCourtId;
     const existing = findLine(cart, change.item.id, change.options);
     const idx = existing ? cart.itemsList.indexOf(existing) : -1;
