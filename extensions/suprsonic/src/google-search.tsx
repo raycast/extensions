@@ -79,7 +79,9 @@ export default function GoogleSearchCommand() {
   const [searchedQuery, setSearchedQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [isSearching, setIsSearching] = useState(false);
-  const inFlightRef = useRef(false);
+  const requestSeqRef = useRef(0);
+  const inFlightQueryRef = useRef<string | null>(null);
+  const latestQueryRef = useRef("");
 
   if (!checkingKey && !apiKey) {
     return <ConnectView onConnected={revalidate} />;
@@ -87,16 +89,22 @@ export default function GoogleSearchCommand() {
 
   function handleQueryChange(next: string) {
     setQuery(next);
+    latestQueryRef.current = next.trim();
     if (next.trim() !== searchedQuery) {
+      requestSeqRef.current += 1;
+      inFlightQueryRef.current = null;
+      setIsSearching(false);
       setHits([]);
     }
   }
 
   async function runSearch(searchQuery: string) {
-    if (inFlightRef.current) return;
     const clean = searchQuery.trim();
     if (!clean) return;
-    inFlightRef.current = true;
+    if (inFlightQueryRef.current === clean) return;
+    const reqId = requestSeqRef.current + 1;
+    requestSeqRef.current = reqId;
+    inFlightQueryRef.current = clean;
     setIsSearching(true);
     try {
       const { data } = await callAgent<SearchResponse>("search", {
@@ -104,6 +112,9 @@ export default function GoogleSearchCommand() {
         num_results: 10,
         mode: "serp",
       });
+      if (requestSeqRef.current !== reqId || latestQueryRef.current !== clean) {
+        return;
+      }
       const items = data.results || data.organic_results || [];
       setSearchedQuery(clean);
       setHits(items);
@@ -114,6 +125,7 @@ export default function GoogleSearchCommand() {
         });
       }
     } catch (err) {
+      if (requestSeqRef.current !== reqId) return;
       if (err instanceof SuprsonicApiError && err.status === 402) {
         push(
           <CreditsExhaustedView
@@ -129,8 +141,10 @@ export default function GoogleSearchCommand() {
       }
       await showFailureToast(err, { title: "Search failed" });
     } finally {
-      inFlightRef.current = false;
-      setIsSearching(false);
+      if (requestSeqRef.current === reqId) {
+        inFlightQueryRef.current = null;
+        setIsSearching(false);
+      }
     }
   }
 
