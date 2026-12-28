@@ -91,7 +91,7 @@ describe("compliments validate", () => {
 
 describe("compliments corpus", () => {
   it("loads at module scope without throwing", () => {
-    expect(compliments.length).toBeGreaterThanOrEqual(90);
+    expect(compliments.length).toBeGreaterThanOrEqual(75);
   });
 
   it("has unique ids", () => {

@@ -12,7 +12,9 @@ const MASKED_SECRET = "••••••••••••";
 /** Detail.Metadata and List.Item.Detail.Metadata are the same component. */
 type Metadata = typeof Detail.Metadata;
 
-function labelText(value: Exclude<PanelValue, { kind: "websites" }>): string | { value: string; color?: Color } {
+function labelText(
+  value: Exclude<PanelValue, { kind: "websites" | "attachments" }>,
+): string | { value: string; color?: Color } {
   switch (value.kind) {
     case "text":
       return value.text;
@@ -49,6 +51,20 @@ function renderRow(Metadata: Metadata, row: PanelRow, icon?: Image.ImageLike, is
             text={website.label}
             color={isDimmed ? Color.SecondaryText : undefined}
             onAction={() => open(website.url)}
+          />
+        ))}
+      </Metadata.TagList>
+    );
+  }
+  // Labels only: an attachment is downloaded from the item's actions, never by a click here.
+  if (row.value.kind === "attachments") {
+    return (
+      <Metadata.TagList key={row.id} title={row.title}>
+        {row.value.labels.map((label, index) => (
+          <Metadata.TagList.Item
+            key={`${label}-${index}`}
+            text={label}
+            color={isDimmed ? Color.SecondaryText : undefined}
           />
         ))}
       </Metadata.TagList>

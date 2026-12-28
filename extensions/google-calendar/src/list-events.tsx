@@ -5,6 +5,7 @@ import { formatRecurrence } from "./lib/utils";
 import useCalendars from "./hooks/useCalendars";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import EventActions from "./components/EventActions";
+import { eventSearchKeywords } from "./lib/event-search";
 import { ListedEvent } from "./lib/all-calendars";
 import CalendarSelector from "./components/CalendarSelector";
 import {
@@ -255,7 +256,7 @@ function Command(props: LaunchProps) {
     <List
       isLoading={isLoading || calendarsIsLoading}
       pagination={isMounted ? pagination : undefined}
-      searchBarPlaceholder="Search events…"
+      searchBarPlaceholder="Search by event, attendee, domain, or description…"
       searchBarAccessory={
         isDropdownReady ? (
           <CalendarSelector
@@ -311,6 +312,7 @@ function Command(props: LaunchProps) {
                   return (
                     <List.Item
                       key={event.calendarId ? `${event.calendarId}-${event.id}` : event.id}
+                      keywords={eventSearchKeywords(event)}
                       icon={getIcon(event)}
                       title={event.summary ?? "Untitled Event"}
                       subtitle={formatEventTime(event, section)}

@@ -54,6 +54,23 @@ function buildHeaders(values: FormValues): string[] {
   return headers;
 }
 
+function isAllowedDownloadUri(uri: string): boolean {
+  if (isMagnetUri(uri)) return true;
+  try {
+    const protocol = new URL(uri).protocol.toLowerCase();
+    return protocol === "http:" || protocol === "https:" || protocol === "ftp:";
+  } catch {
+    return false;
+  }
+}
+
+function isSafeOutputFilename(name: string): boolean {
+  if (!name) return true;
+  if (name === "." || name === "..") return false;
+  if (name.includes("..") && /[\\/]/.test(name)) return false;
+  return !/[<>:"/\\|?*]/.test(name);
+}
+
 export default function AddDownload({
   fromTasks = false,
 }: { fromTasks?: boolean } = {}) {
@@ -116,12 +133,10 @@ export default function AddDownload({
 
       if (!foundTorrent) {
         try {
-          const clipboard = await Clipboard.readText();
+          const clipboard = (await Clipboard.readText())?.trim();
           if (
             clipboard &&
-            (clipboard.startsWith("http://") ||
-              clipboard.startsWith("https://") ||
-              isMagnetUri(clipboard))
+            (/^(https?|ftp):\/\//i.test(clipboard) || isMagnetUri(clipboard))
           ) {
             setSourceType("link");
             setUrls(clipboard);
@@ -160,12 +175,13 @@ export default function AddDownload({
       directory,
       out,
       split,
-      userAgent,
-      referer,
-      cookie,
-      authorization,
-      proxy,
-      checksum,
+      showAdvanced,
+      userAgent: showAdvanced ? userAgent : "",
+      referer: showAdvanced ? referer : "",
+      cookie: showAdvanced ? cookie : "",
+      authorization: showAdvanced ? authorization : "",
+      proxy: showAdvanced ? proxy : "",
+      checksum: showAdvanced ? checksum : "",
       seed,
       pause,
       navigate,
@@ -236,6 +252,71 @@ export default function AddDownload({
         title: "Enter at least one URL or magnet link",
       });
       return;
+    }
+
+    const invalidUri = lines.find((line) => !isAllowedDownloadUri(line));
+    if (invalidUri) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Unsupported URL",
+        message:
+          "Only http://, https://, ftp://, and magnet: links are allowed.",
+      });
+      return;
+    }
+
+    const headerFields = [
+      values.out,
+      values.userAgent,
+      values.referer,
+      values.cookie,
+      values.authorization,
+      values.proxy,
+      values.checksum,
+    ];
+    if (headerFields.some((field) => /[\r\n]/.test(field))) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Invalid header or option",
+        message: "Request options must not contain line breaks.",
+      });
+      return;
+    }
+
+    if (values.out.trim() && !isSafeOutputFilename(values.out.trim())) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Invalid file name",
+        message: "Rename must be a plain file name without path separators.",
+      });
+      return;
+    }
+
+    const hasSensitiveHeaders = Boolean(
+      values.cookie.trim() || values.authorization.trim(),
+    );
+    if (hasSensitiveHeaders) {
+      const origins = new Set<string>();
+      for (const line of lines) {
+        if (isMagnetUri(line)) {
+          await showToast({
+            style: Toast.Style.Failure,
+            title: "Remove Cookie/Authorization for magnets",
+            message: "Sensitive HTTP headers cannot be sent with magnet links.",
+          });
+          return;
+        }
+        origins.add(new URL(line).origin);
+      }
+      if (origins.size > 1) {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: "Multiple origins with credentials",
+          message:
+            "Cookie/Authorization headers can only be sent to a single origin at a time.",
+        });
+        return;
+      }
     }
 
     const netdisk = lines.find((line) => isNetdiskUrl(line));
