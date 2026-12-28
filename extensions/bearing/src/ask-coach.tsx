@@ -49,7 +49,7 @@ export default function AskCoach() {
       setSelected(reply.id);
       await toast.hide();
     } catch (e) {
-      setText(message); // so it can be sent again
+      setText((typed) => typed || message); // so it can be sent again, unless a follow-up is already typed
       await showFailureToast(e, { title: "Your coach couldn't answer" });
     } finally {
       busy.current = false;

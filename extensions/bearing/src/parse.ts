@@ -97,14 +97,13 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
       .split(/\s+/)
       .map(esc)
       .join(String.raw`[\s/›>-]+`);
+  // A "#" tag wins over a class that is only named: "Biology essay #Math" is for Math.
   for (const n of names) {
-    // "#Biology", "for Biology", "in Biology" is cut from the title; a plain "Biology essay" keeps the word.
-    const marked = text.match(new RegExp(String.raw`\s(?:#|(?:for|in|@)\s+#?)${word(n.key)}(?=[\s,.;!?])`, "i"));
-    const plain = marked ?? text.match(new RegExp(String.raw`(?<=[\s#])${word(n.key)}(?=[\s,.;!?])`, "i"));
-    if (plain) {
+    const tag = text.match(new RegExp(String.raw`\s(?:(?:for|in|@)\s+)?#${word(n.key)}(?=[\s,.;!?])`, "i"));
+    if (tag) {
       out.area = n.area;
       out.sub_project = n.sub;
-      if (marked) cut(marked);
+      cut(tag);
       break;
     }
   }
@@ -117,6 +116,18 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
       out.area = hits[0].area;
       out.sub_project = hits[0].sub;
       cut(tag);
+    }
+  }
+  // After a class tag, only that class's sub-projects are still looked for.
+  for (const n of out.sub_project ? [] : names.filter((n) => !out.area || (n.area === out.area && n.sub))) {
+    // "for Biology", "in Biology" is cut from the title; a plain "Biology essay" keeps the word.
+    const marked = text.match(new RegExp(String.raw`\s(?:for|in|@)\s+${word(n.key)}(?=[\s,.;!?])`, "i"));
+    const plain = marked ?? text.match(new RegExp(String.raw`(?<=\s)${word(n.key)}(?=[\s,.;!?])`, "i"));
+    if (plain) {
+      out.area = n.area;
+      out.sub_project = n.sub;
+      if (marked) cut(marked);
+      break;
     }
   }
 
@@ -142,7 +153,21 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
       [0, 1, 2]
         .map((i) => new Date(today.getFullYear(), today.getMonth() + i, day))
         .find((d) => d.getDate() === day && d >= today)!;
+    // The 31st of a shorter month is its last day.
+    const inMonth = (which: string, day: string) => {
+      const m = today.getMonth() + (/next/i.test(which) ? 1 : 0);
+      return new Date(today.getFullYear(), m, Math.min(Number(day), new Date(today.getFullYear(), m + 1, 0).getDate()));
+    };
     const own: [RegExp, (m: RegExpMatchArray) => Date][] = [
+      // Before "next month" alone: "the 15th of next month", "next month on the 15th".
+      [
+        /\s(?:the\s+)?(3[01]|[12]\d|[1-9])(?:st|nd|rd|th)\s+(?:of\s+)?(next|this)\s+month(?=[\s,.;!?])/i,
+        (m) => inMonth(m[2], m[1]),
+      ],
+      [
+        /\s(next|this)\s+month,?\s+(?:on\s+)?the\s+(3[01]|[12]\d|[1-9])(?:st|nd|rd|th)(?=\s*(?:$|[,.;!?#]|at\s))/i,
+        (m) => inMonth(m[1], m[2]),
+      ],
       [/\stonight(?=[\s,.;!?])/i, () => today],
       [/\s(?:eow|end of (?:the )?week)(?=[\s,.;!?])/i, () => ahead(5)],
       [/\s(?:this )?weekend(?=[\s,.;!?])/i, () => ahead(6)],
@@ -175,13 +200,24 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
       ((/^on\s/i.test(day) || /\s(?:on|by)(?:\s+the)?\s*$/i.test(text.slice(0, at))) &&
         GOES_ON.test(text.slice(at + day.length).replace(DESCRIBES, ""))) ||
       /^\s*(?:tom|tmr|tmw|2mo)/i.test(day);
-    for (const [re, date] of own) {
+    // "due tomorrow" or "by Friday" wins over a day that is part of the task: "send Friday agenda due tomorrow".
+    const marked = (at: number, day = "") =>
+      new RegExp(String.raw`(?:\sdue|${BY})(?:\s+(?:on|by))?(?:\s+the)?\s*$`, "i").test(text.slice(0, at)) ||
+      /^\s(?:due|by)\s/i.test(day);
+    const dated = (r: chrono.ParsedResult) => (["day", "weekday", "month"] as const).some((c) => r.start.isCertain(c));
+    const mine = own.flatMap(([re, date]) => {
       const m = text.match(re);
-      if (m && (/\s(?:tonight|the\s+\d+\w+)$/i.test(m[0]) || named(m.index!, m[0]))) {
-        out.due = date(m);
-        cutDate(m.index!, m[0].length);
-        break;
-      }
+      return m && (/\s(?:tonight|the\s+\d+\w+)$/i.test(m[0]) || named(m.index!, m[0]))
+        ? [{ date: date(m), index: m.index!, text: m[0], marked: marked(m.index!, m[0]) }]
+        : [];
+    });
+    const pick = mine.find((m) => m.marked) ?? mine[0];
+    if (
+      pick &&
+      (pick.marked || !chrono.parse(text, now, { forwardDate: true }).some((r) => dated(r) && marked(r.index)))
+    ) {
+      out.due = pick.date;
+      cutDate(pick.index, pick.text.length);
     }
     text = text.replace(
       /(\d\s*[ap]m|\d:\d\d|\bnoon|\bat\s+(?:1[0-2]|[1-9])|\b(?:mon|tues|wednes|thurs|fri|satur|sun|to)day|\btomorrow)(?=ish\b)/gi,
@@ -204,27 +240,49 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
         (/^(mon|wed|sat|sun)$/i.test(r.text) && beside(r.index, r.text.length)) // "by eod Wed"
       );
     });
-    const dated = (r: chrono.ParsedResult) => (["day", "weekday", "month"] as const).some((c) => r.start.isCertain(c));
-    const on = out.due ? undefined : hits.find((r) => dated(r) && named(r.index, r.text));
+    const days = out.due ? [] : hits.filter((r) => dated(r) && named(r.index, r.text));
+    const on = days.find((r) => marked(r.index)) ?? days[0];
+    // "pay rent the 1st", with no "on" or "due", only where nothing else is a date and no noun can follow.
+    const bare =
+      out.due || on
+        ? null
+        : text.match(
+            new RegExp(
+              String.raw`(?<!\b(?:and|or|vs|than))\sthe\s+(3[01]|[12]\d|[1-9])(?:st|nd|rd|th)(?=\s*(?:$|[.;!?#@${EOD}]|at\s|\d{1,2}(?::\d\d|\s*[ap]m)|noon\b))`,
+              "i",
+            ),
+          );
+    if (bare) out.due = nth(Number(bare[1]));
     if (eod && !on) out.due ??= today;
     // The time can sit apart from the date: "call at 5pm with Sam on Friday".
     const at = on?.start.isCertain("hour") ? on : hits.find((r) => r !== on && r.start.isCertain("hour") && !dated(r));
+    if (on) out.due = new Date(on.start.get("year")!, on.start.get("month")! - 1, on.start.get("day")!);
     if (at) {
-      let h = at.start.get("hour")!;
-      const vague = !at.start.isCertain("meridiem") && !/\b0\d/.test(at.text);
-      // "at 3" is the afternoon, and "tonight at 8" the evening.
-      if (vague && h > 0 && (h < 7 || (h < 12 && /\b(tonight|evening)\b/i.test(raw)))) h += 12;
+      const hour = at.start.get("hour")!;
       const min = at.start.get("minute") ?? 0;
-      out.time = `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+      // A leading zero is a 24-hour clock ("08:00"), but the minutes of "8:00" aren't one.
+      const vague = !at.start.isCertain("meridiem") && !/(?<![:\d])0\d:|\bat\s+0\d\b/i.test(at.text);
+      const morning = raw.match(/\bmorning\b/i); // "tomorrow morning at 5", not "write morning brief at 5"
+      const am = !!morning && GOES_ON.test(raw.slice(morning.index! + morning[0].length));
+      // "at 3" is the afternoon, and "tonight at 8" the evening.
+      const pm = vague && !am && hour > 0 && (hour < 7 || (hour < 12 && /\b(tonight|evening)\b/i.test(raw)));
+      const day = out.due ?? today;
+      const when = new Date(day.getFullYear(), day.getMonth(), day.getDate(), pm ? hour + 12 : hour, min);
+      if (at.start.isCertain("timezoneOffset")) {
+        // "5pm PST" is saved as that moment on this clock, which can be another day.
+        const [y, m, d] = (["year", "month", "day"] as const).map((c) => at.start.get(c)!);
+        when.setTime(when.getTime() + at.start.date().getTime() - new Date(y, m - 1, d, hour, min).getTime());
+      }
       // A time alone means its next occurrence.
-      if (!on && !out.due) out.due = plus(h * 60 + min > now.getHours() * 60 + now.getMinutes() ? 0 : 1);
+      if (!out.due) {
+        when.setDate(when.getDate() - 1);
+        while (when <= now) when.setDate(when.getDate() + 1);
+      }
+      out.due = new Date(when.getFullYear(), when.getMonth(), when.getDate());
+      out.time = `${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")}`;
     }
-    if (on) {
-      const d = on.start.date();
-      out.due = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    }
-    for (const r of [...new Set([on, at])].filter((r) => r !== undefined).sort((x, y) => y.index - x.index))
-      cutDate(r.index, r.text.length);
+    const cuts = [on, at, bare && { index: bare.index!, text: bare[0] }].filter((r) => !!r);
+    for (const r of [...new Set(cuts)].sort((x, y) => y.index - x.index)) cutDate(r.index, r.text.length);
     if (eod) cutDate(text.indexOf(EOD), 1);
   }
 

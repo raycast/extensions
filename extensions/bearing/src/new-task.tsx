@@ -33,7 +33,12 @@ export function TaskForm({ task, onSaved }: { task?: Task; onSaved?: () => void 
         : await once(() =>
             act(
               "Adding",
-              async () => call("add_task", v.area || v.due ? args : { ...args, ...(await addParsed(args.title)) }),
+              async () => {
+                if (v.area || v.due) return call("add_task", args);
+                const typed = await addParsed(args.title);
+                // A priority picked in the form wins over one in the name.
+                return call("add_task", { ...args, ...typed, ...(args.priority !== 1 && { priority: args.priority }) });
+              },
               `Added ${args.title}`,
             ),
           );

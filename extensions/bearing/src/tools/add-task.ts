@@ -1,6 +1,6 @@
 import { Tool } from "@raycast/api";
-import { call } from "../bearing";
-import { addParsed } from "../parse";
+import { call, key, priorities } from "../bearing";
+import { addParsed, parse } from "../parse";
 
 type Input = {
   /** The task in plain words, as the user said it, like "Biology essay due next Friday p1". Bearing reads the date, priority and class out of it. */
@@ -17,19 +17,33 @@ type Input = {
   notes?: string;
 };
 
-export const confirmation: Tool.Confirmation<Input> = async (input) => ({
-  message: "Add this task to Bearing?",
-  info: [
-    { name: "Task", value: input.text },
-    ...(input.due ? [{ name: "Due", value: [input.due, input.time].filter(Boolean).join(" ") }] : []),
-    ...(input.area ? [{ name: "Class or project", value: input.area }] : []),
-  ],
-});
-
-/** Adds a task to Bearing. */
-export default async ({ text, ...set }: Input) => {
+/** What gets saved: the task read from text, with the given fields on top. */
+const toSave = async ({ text, ...set }: Input) => {
   const args = await addParsed(text);
   if (set.area && set.area !== args.area) delete args.sub_project; // a sub-project read from text belongs to the other class
   for (const [k, v] of Object.entries(set)) if (v !== undefined && v !== "") args[k] = v;
-  return call("add_task", args);
+  if (args.time && !args.due) {
+    // A time alone means its next occurrence, unless the task repeats ("gym every Monday").
+    const { due } = parse(`${text} at ${args.time}`);
+    if (due) args.due = key(due);
+  }
+  return args;
 };
+
+export const confirmation: Tool.Confirmation<Input> = async (input) => {
+  const t = await toSave(input);
+  const info: [string, unknown][] = [
+    ["Task", t.title],
+    ["Due", [t.due, t.time].filter(Boolean).join(" ")],
+    ["Priority", priorities.find((p) => p.value === t.priority)?.title ?? t.priority],
+    ["Class or project", [t.area, t.sub_project].filter(Boolean).join(" › ")],
+    ["Notes", t.notes],
+  ];
+  return {
+    message: "Add this task to Bearing?",
+    info: info.filter(([, value]) => value).map(([name, value]) => ({ name, value: String(value) })),
+  };
+};
+
+/** Adds a task to Bearing. */
+export default async (input: Input) => call("add_task", await toSave(input));
