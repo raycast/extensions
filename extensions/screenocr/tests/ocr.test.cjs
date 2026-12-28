@@ -424,6 +424,7 @@ test("macOS OCR shows progress only after the capture, then the result", async (
       "animated",
       "recognizeCapture",
       "toast-hide",
+      "rm",
       "copy",
       "success",
     ],
@@ -451,6 +452,19 @@ test("macOS OCR reports a failed capture and stays silent when cancelled", async
       false,
     );
   }
+});
+
+test("macOS OCR deletes the capture when the helper fails to start", async () => {
+  const mac = createHost({
+    platform: "darwin",
+    swiftErrors: { recognizeCapture: new Error("spawn failed") },
+  });
+  await mac.load("src/recognize-text.tsx").default({});
+  assert.deepEqual(
+    mac.calls.filter(([name]) => name === "rm"),
+    [["rm", "screenocr-capture-capture-id.png"]],
+  );
+  assert.equal(mac.calls.filter(([name]) => name === "failure").length, 1);
 });
 
 const swiftCalls = (host) =>

@@ -1,3 +1,6 @@
+import { rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Clipboard, getPreferenceValues } from "@raycast/api";
 import { getUserSelectedLanguages } from "../hooks";
 import * as swiftBridge from "swift:../../swift";
@@ -23,11 +26,17 @@ const {
 
 const PASTE_SETTLE_MS = 400;
 
+const removeCapture = (id: string) =>
+  rm(join(tmpdir(), `screenocr-capture-${id}.png`), { force: true }).catch(
+    () => undefined,
+  );
+
 export const recognizeText = async (
   isFullScreen = false,
   showProgress = true,
 ): Promise<RecognitionOutcome> => {
   const preference = getPreferenceValues<Preferences>();
+  let captureId: string | undefined;
 
   try {
     const languages = await getUserSelectedLanguages();
@@ -40,6 +49,7 @@ export const recognizeText = async (
       ),
     );
     if (!("id" in capture)) return capture;
+    captureId = capture.id;
 
     return await withRecognizingToast(showProgress, async () =>
       parseSwiftResult(
@@ -58,6 +68,10 @@ export const recognizeText = async (
   } catch (error) {
     console.error(error);
     return { status: "error", message: "Failed to recognize text" };
+  } finally {
+    // The helper deletes the capture when it reads it. This covers a helper that
+    // never started.
+    if (captureId) await removeCapture(captureId);
   }
 };
 

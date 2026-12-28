@@ -63,6 +63,10 @@ function createHost(options = {}) {
         if (options.callbackError) throw options.callbackError;
       },
     },
+    "node:fs/promises": {
+      ...fs.promises,
+      rm: async (file) => calls.push(["rm", path.basename(file)]),
+    },
     "node:child_process": {
       execFile: (executable, args, settings, callback) => {
         calls.push(["process", executable, args, settings]);
@@ -87,6 +91,7 @@ function createHost(options = {}) {
         async (...args) => {
           calls.push(["swift", name, args]);
           if (options.swiftError) throw options.swiftError;
+          if (options.swiftErrors?.[name]) throw options.swiftErrors[name];
           if (options.swiftDelayMs)
             await new Promise((resolve) =>
               setTimeout(resolve, options.swiftDelayMs),

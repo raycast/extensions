@@ -25,6 +25,7 @@ func encodeResult(_ result: BridgeResult) -> String {
 let screenRecordingPermissionMessage =
   "Screen Recording permission is required. Enable it for Raycast in System Settings > Privacy & Security > Screen Recording."
 
+let keepImageFailedMessage = "The captured image could not be copied to the clipboard."
 let captureFailedMessage = "The screen could not be captured."
 
 enum CaptureResult {
@@ -38,6 +39,7 @@ enum CaptureResult {
 // once the selection is done, without the progress toast ending up in the image.
 @raycast
 func captureImage(fullscreen: Bool, keepImage: Bool, playSound: Bool) async -> String {
+  removeStaleCaptures()
   let capture = fullscreen
     ? await captureScreen(keepImage: keepImage)
     : captureSelectedArea(keepImage: keepImage, playSound: playSound)
@@ -51,15 +53,13 @@ func captureImage(fullscreen: Bool, keepImage: Bool, playSound: Bool) async -> S
     return encodeResult(BridgeResult(status: "error", message: message))
   case .image(let image):
     let id = UUID().uuidString
-    do {
-      guard let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
-        return encodeResult(BridgeResult(status: "error", message: captureFailedMessage))
-      }
-      try data.write(to: captureURL(id), options: .atomic)
-      return encodeResult(BridgeResult(status: "captured", id: id))
-    } catch {
-      return encodeResult(BridgeResult(status: "error", message: error.localizedDescription))
+    guard let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]),
+      FileManager.default.createFile(
+        atPath: captureURL(id).path, contents: data, attributes: [.posixPermissions: 0o600])
+    else {
+      return encodeResult(BridgeResult(status: "error", message: "The captured image could not be saved."))
     }
+    return encodeResult(BridgeResult(status: "captured", id: id))
   }
 }
 
@@ -83,14 +83,16 @@ func recognizeCapture(
     return encodeResult(BridgeResult(status: "error", message: "The captured image could not be read."))
   }
 
-  return await performOCR(
-    on: image,
-    fast: fast,
-    languageCorrection: languageCorrection,
-    ignoreLineBreaks: ignoreLineBreaks,
-    customWords: customWordsList,
-    languages: languages
-  )
+  return await respondingOnPrivateStdout {
+    await performOCR(
+      on: image,
+      fast: fast,
+      languageCorrection: languageCorrection,
+      ignoreLineBreaks: ignoreLineBreaks,
+      customWords: customWordsList,
+      languages: languages
+    )
+  }
 }
 
 @raycast
@@ -112,14 +114,16 @@ func recognizeClipboard(
     return encodeResult(BridgeResult(status: "error", message: "The clipboard image could not be decoded."))
   }
 
-  return await performOCR(
-    on: cgImage,
-    fast: fast,
-    languageCorrection: languageCorrection,
-    ignoreLineBreaks: ignoreLineBreaks,
-    customWords: customWordsList,
-    languages: languages
-  )
+  return await respondingOnPrivateStdout {
+    await performOCR(
+      on: cgImage,
+      fast: fast,
+      languageCorrection: languageCorrection,
+      ignoreLineBreaks: ignoreLineBreaks,
+      customWords: customWordsList,
+      languages: languages
+    )
+  }
 }
 
 func performOCR(
@@ -133,32 +137,34 @@ func performOCR(
   let recognitionLanguages = (languages.isEmpty ? ["en-US"] : languages)
     .map { Locale.Language(identifier: $0) }
 
-  func recognize(_ level: RecognizeTextRequest.RecognitionLevel) async throws -> [RecognizedTextObservation] {
+  func recognize(
+    _ level: RecognizeTextRequest.RecognitionLevel, within seconds: TimeInterval
+  ) async throws -> [RecognizedTextObservation] {
     var request = RecognizeTextRequest()
     request.recognitionLevel = level
     request.usesLanguageCorrection = languageCorrection
     request.customWords = customWords
     request.recognitionLanguages = recognitionLanguages
     let configured = request
-    return try await withDeadline(seconds: recognitionDeadline) {
+    return try await withDeadline(seconds: seconds) {
       try await configured.perform(on: image)
     }
   }
 
   do {
-    // Muted across both attempts: an abandoned accurate request may still log.
-    let observations = try await silencingStdout {
-      do {
-        return try await recognize(fast ? .fast : .accurate)
-      } catch {
-        // The accurate model runs on the Neural Engine and can fail or stall while
-        // macOS compiles it. The fast model does not need that step, so use it when
-        // it supports every selected language, and otherwise report the first error.
-        guard !fast, fastRecognitionSupports(recognitionLanguages),
-          let fallback = try? await recognize(.fast)
-        else { throw error }
-        return fallback
-      }
+    let observations: [RecognizedTextObservation]
+    do {
+      observations = try await recognize(fast ? .fast : .accurate, within: recognitionDeadline)
+    } catch {
+      // The accurate model runs on the Neural Engine and can fail or stall while
+      // macOS compiles it. The fast model does not need that step, so use it when
+      // it supports every selected language. If that finds nothing either, report the
+      // first error rather than claiming the image has no text.
+      guard !fast, fastRecognitionSupports(recognitionLanguages),
+        let fallback = try? await recognize(.fast, within: fallbackDeadline),
+        !fallback.isEmpty
+      else { throw error }
+      observations = fallback
     }
     let separator = ignoreLineBreaks ? " " : "\n"
     let text = observations
@@ -182,7 +188,9 @@ func fastRecognitionSupports(_ languages: [Locale.Language]) -> Bool {
 
 // Compiling the accurate model after an install or update can take most of a
 // minute, so this only catches recognition that is really stuck.
-let recognitionDeadline: TimeInterval = 90
+let recognitionDeadline: TimeInterval = 80
+// Together with the limit above, recognition ends within 90 seconds.
+let fallbackDeadline: TimeInterval = 10
 
 struct RecognitionTimeoutError: LocalizedError {
   var errorDescription: String? { "Text recognition timed out. Please try again." }
@@ -219,17 +227,17 @@ func detectBarcode(keepImage: Bool, playSound: Bool) async -> String {
   case .failed(let message):
     return encodeResult(BridgeResult(status: "error", message: message))
   case .image(let capturedImage):
-    do {
-      let observations = try await silencingStdout {
-        try await DetectBarcodesRequest().perform(on: capturedImage)
+    return await respondingOnPrivateStdout {
+      do {
+        let observations = try await DetectBarcodesRequest().perform(on: capturedImage)
+        let values = observations.compactMap(\.payloadString)
+        guard !values.isEmpty else {
+          return encodeResult(BridgeResult(status: "no-text"))
+        }
+        return encodeResult(BridgeResult(status: "recognized", text: values.joined(separator: "\n")))
+      } catch {
+        return encodeResult(BridgeResult(status: "error", message: error.localizedDescription))
       }
-      let values = observations.compactMap(\.payloadString)
-      guard !values.isEmpty else {
-        return encodeResult(BridgeResult(status: "no-text"))
-      }
-      return encodeResult(BridgeResult(status: "recognized", text: values.joined(separator: "\n")))
-    } catch {
-      return encodeResult(BridgeResult(status: "error", message: error.localizedDescription))
     }
   }
 }
@@ -337,16 +345,16 @@ func captureScreen(keepImage: Bool) async -> CaptureResult {
   }
 
   if keepImage {
-    let pasteboardImage = NSImage(cgImage: image, size: .zero)
-    NSPasteboard.general.clearContents()
-    NSPasteboard.general.writeObjects([pasteboardImage])
+    guard copyToPasteboard(NSImage(cgImage: image, size: .zero)) else {
+      return .failed(keepImageFailedMessage)
+    }
   }
 
   return .image(image)
 }
 
 func captureSelectedArea(keepImage: Bool, playSound: Bool) -> CaptureResult {
-  let filePath = randomPngPath()
+  let filePath = captureURL(UUID().uuidString).path
   defer { try? FileManager.default.removeItem(atPath: filePath) }
 
   let task = Process()
@@ -366,11 +374,13 @@ func captureSelectedArea(keepImage: Bool, playSound: Bool) -> CaptureResult {
   task.waitUntilExit()
 
   // screencapture writes no file when the selection is cancelled, but also when
-  // it fails. Only a clean, quiet exit counts as the user cancelling.
+  // it fails. Escape exits with status 1 and prints nothing, while failures that
+  // share that status print a message, so stderr is what tells them apart.
   guard FileManager.default.fileExists(atPath: filePath) else {
     if screenRecordingAccessMissing() { return .permissionDenied }
     if !errorOutput.isEmpty { return .failed(errorOutput) }
-    return task.terminationReason == .uncaughtSignal ? .failed(captureFailedMessage) : .cancelled
+    let exitedNormally = task.terminationReason == .exit && [0, 1].contains(task.terminationStatus)
+    return exitedNormally ? .cancelled : .failed(captureFailedMessage)
   }
   guard let data = try? Data(contentsOf: URL(fileURLWithPath: filePath)),
     let image = NSImage(data: data),
@@ -380,17 +390,40 @@ func captureSelectedArea(keepImage: Bool, playSound: Bool) -> CaptureResult {
   }
 
   if keepImage {
+    // Prepare the image first so a failure here leaves the clipboard untouched.
     let item = NSPasteboardItem()
-    item.setData(data, forType: .png)
-    if let tiff = image.tiffRepresentation { item.setData(tiff, forType: .tiff) }
-    NSPasteboard.general.clearContents()
-    NSPasteboard.general.writeObjects([item])
+    guard item.setData(data, forType: .png),
+      let tiff = image.tiffRepresentation, item.setData(tiff, forType: .tiff),
+      copyToPasteboard(item)
+    else {
+      return .failed(keepImageFailedMessage)
+    }
   }
   return .image(cgImage)
 }
 
+func copyToPasteboard(_ object: any NSPasteboardWriting) -> Bool {
+  NSPasteboard.general.clearContents()
+  return NSPasteboard.general.writeObjects([object])
+}
+
 func captureURL(_ id: String) -> URL {
   URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("screenocr-capture-\(id).png")
+}
+
+// Deletes captures left behind when Raycast or a helper was stopped before
+// recognition. The age limit protects captures another command is still using.
+func removeStaleCaptures(olderThan age: TimeInterval = 600) {
+  let directory = URL(fileURLWithPath: NSTemporaryDirectory())
+  let files = try? FileManager.default.contentsOfDirectory(
+    at: directory, includingPropertiesForKeys: [.contentModificationDateKey])
+  for file in files ?? []
+  where file.lastPathComponent.hasPrefix("screenocr-capture-") && file.pathExtension == "png" {
+    let modified = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+    if let modified, modified < Date(timeIntervalSinceNow: -age) {
+      try? FileManager.default.removeItem(at: file)
+    }
+  }
 }
 
 func screenRecordingAccessMissing() -> Bool {
@@ -410,22 +443,25 @@ func cgImage(from image: NSImage) -> CGImage? {
   return image.cgImage(forProposedRect: &proposedRect, context: nil, hints: nil)
 }
 
-func randomPngPath() -> String {
-  "\(NSTemporaryDirectory())/\(UUID().uuidString).png"
-}
-
 // On macOS 26 the Vision text models log to stdout, which the Raycast bridge
-// uses to read a command's return value. Mute fd 1 while Vision runs.
-func silencingStdout<T>(_ body: () async throws -> T) async rethrows -> T {
+// uses to read a command's return value. An abandoned request can log until the
+// process exits, so fd 1 stays muted for good and the result goes to a private
+// copy of it. The bridge's own print of the return value is discarded.
+func respondingOnPrivateStdout(_ body: () async -> String) async -> String {
   fflush(stdout)
   let original = dup(1)
   let devNull = open("/dev/null", O_WRONLY)
-  dup2(devNull, 1)
-  close(devNull)
-  defer {
-    fflush(stdout)
-    dup2(original, 1)
-    close(original)
+  guard original >= 0, devNull >= 0, dup2(devNull, 1) >= 0 else {
+    if original >= 0 { close(original) }
+    if devNull >= 0 { close(devNull) }
+    return encodeResult(BridgeResult(status: "error", message: "Text recognition could not be started."))
   }
-  return try await body()
+  close(devNull)
+
+  let result = await body()
+  // The bridge expects the returned string encoded as JSON.
+  if let data = try? JSONEncoder().encode(result) {
+    try? FileHandle(fileDescriptor: original, closeOnDealloc: true).write(contentsOf: data)
+  }
+  return result
 }

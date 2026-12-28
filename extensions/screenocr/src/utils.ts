@@ -40,8 +40,10 @@ export const showFailureToast = async (
 export const RECOGNIZING_TOAST_TITLE = "Recognizing…";
 
 export const SLOW_RECOGNITION_MS = 3000;
-export const SLOW_RECOGNITION_MESSAGE =
-  "macOS is preparing the text model. This can take up to a minute after an update.";
+export const SLOW_RECOGNITION_MESSAGE = "Still recognizing text…";
+// Only the accurate model needs preparing.
+export const SLOW_ACCURATE_RECOGNITION_MESSAGE =
+  "Still recognizing text… macOS may be preparing the text model, which can take up to a minute after an update.";
 
 // Shows progress while work runs, unless disabled here or in preferences.
 export const withRecognizingToast = async <T>(
@@ -57,7 +59,11 @@ export const withRecognizingToast = async <T>(
     title: RECOGNIZING_TOAST_TITLE,
   }).catch(() => undefined);
   const slowTimer = setTimeout(() => {
-    if (toast) toast.message = SLOW_RECOGNITION_MESSAGE;
+    if (!toast) return;
+    toast.message =
+      preference.ocrMode === "fast"
+        ? SLOW_RECOGNITION_MESSAGE
+        : SLOW_ACCURATE_RECOGNITION_MESSAGE;
   }, SLOW_RECOGNITION_MS);
   try {
     return await work();
