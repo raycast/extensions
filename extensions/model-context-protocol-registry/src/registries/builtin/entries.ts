@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "everynursejob",
+    title: "EveryNurseJob",
+    description:
+      "Search open US nursing and healthcare jobs read directly from employers' career sites (hospitals, nursing homes, and dialysis centers). Filter by profession, specialty, shift, distance, listed pay, license, and new-graduate eligibility, read job details, and compare openings across four read-only tools (`search_jobs`, `get_job`, `get_filters`, `show_job_cards`). Official server run by EveryNurseJob. Hosted Streamable HTTP server at https://everynursejob.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; public read-only access with no account or API key required.",
+    icon: "https://everynursejob.com/apple-touch-icon.png",
+    homepage: "https://everynursejob.com/api-docs/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://everynursejob.com/mcp"],
+    },
+    remoteUrl: "https://everynursejob.com/mcp",
+  },
+  {
     name: "seonix",
     title: "Seonix",
     description:

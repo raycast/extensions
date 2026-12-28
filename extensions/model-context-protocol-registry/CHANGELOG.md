@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add EveryNurseJob MCP Server] - {PR_MERGE_DATE}
+
+- Add EveryNurseJob to the official registry: search open US nursing and healthcare jobs from employers' career sites by specialty, shift, distance, listed pay, license, and new-graduate eligibility. Hosted Streamable HTTP server at https://everynursejob.com/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Seonix MCP Server] - 2026-12-28
 
 - Add Seonix to the official registry: SEO for your own website, from the site audit and Search Console data to writing and publishing articles. Hosted Streamable HTTP server at https://api.seonix.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in.
