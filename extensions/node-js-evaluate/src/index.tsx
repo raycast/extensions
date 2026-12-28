@@ -87,6 +87,7 @@ export default function EvaluateCode() {
                   />
                   <Action.Push
                     title="Open in Snippet Editor"
+                    onPush={() => clearTimeout(pending.current)}
                     icon={Icon.Terminal}
                     target={<RunSnippet initialLanguage={language} initialCode={code} />}
                   />

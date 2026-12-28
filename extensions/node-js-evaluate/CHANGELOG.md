@@ -5,7 +5,8 @@
 - Renamed Node.js Evaluate to Evaluate - Code Runner, with a new prism icon. Existing Evaluate Code shortcuts still work.
 - Choose a language to evaluate expressions or use Run Code Snippet for multiline code.
 - Added cancellation, timeouts and output limits. Live evaluation remains opt-in and JavaScript-only.
-- Fixed `null`, nested BigInts and duplicate execution of throwing expressions.
+- Keep expression mode when moving to the snippet editor. Printed output no longer gets an extra `undefined` or `None`.
+- Fixed `null`, nested BigInts, Maps, Sets, regular expressions and duplicate execution of throwing expressions.
 
 ## [Update] - 2023-01-19
 

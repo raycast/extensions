@@ -97,3 +97,39 @@ test("stop a running child", async () => {
   setTimeout(() => controller.abort(), 100);
   assert.equal((await result).output, "Cancelled");
 });
+for (const [source, expected] of [
+  ['new Map([["answer", 42]])', /Map\(1\).*answer.*=> 42/],
+  ["new Set([1, 2, 3])", /Set\(3\).*1, 2, 3/],
+  ["/raycast/i", /\/raycast\/i/],
+  ["({ original: undefined, nested: new Set([2]) })", /original: undefined, nested: Set\(1\) \{ 2 \}/],
+]) {
+  test(`JavaScript preserves ${source}`, async () => {
+    const result = await run("javascript", source);
+    assert.equal(result.error, false);
+    assert.match(result.output, expected);
+  });
+}
+
+for (const [language, code] of [
+  ["javascript", "console.log(42)"],
+  ["typescript", "console.log(42 as number)"],
+  ["python", "print(42)"],
+]) {
+  test(`${language}: printing does not append an empty return value`, async () => {
+    assert.deepEqual(await run(language, code), { output: "42", type: "Output", error: false });
+  });
+}
+
+test("keep both printed output and a meaningful return value", async () => {
+  assert.equal((await run("javascript", 'console.log("count"); 0')).output, "count\n0");
+  assert.equal((await run("python", '(print("count"), 0)[1]')).output, "count\n0");
+  assert.equal((await run("python", "None")).output, "None");
+});
+
+test("preserve plain JSON and trailing newlines in string results", async () => {
+  assert.deepEqual(JSON.parse((await run("javascript", "({ ok: true, n: [null, 2] })")).output), {
+    ok: true,
+    n: [null, 2],
+  });
+  for (const language of ["javascript", "python"]) assert.equal((await run(language, '"abc\\n"')).output, "abc\n");
+});

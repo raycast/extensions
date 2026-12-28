@@ -12,6 +12,7 @@ export default function RunSnippet({
 }) {
   const { push } = useNavigation();
   const [language, setLanguage] = useState(initialLanguage);
+  const [expression, setExpression] = useState(Boolean(initialCode));
   const [error, setError] = useState<string>();
   const { busy, run, cancel } = useRunner();
   async function submit(values: { code: string; language: Language }) {
@@ -19,7 +20,11 @@ export default function RunSnippet({
       setError("Enter some code to run.");
       return;
     }
-    const request: Request = { ...values, mode: "snippet" };
+    const request: Request = {
+      language: values.language,
+      code: values.code,
+      mode: expression ? "expression" : "snippet",
+    };
     const result = await run(request);
     if (result) push(<ResultView request={request} result={result} />);
   }
@@ -31,7 +36,11 @@ export default function RunSnippet({
           {busy ? (
             <Action title="Cancel Run" icon={Icon.Stop} onAction={cancel} />
           ) : (
-            <Action.SubmitForm title="Run Snippet" icon={Icon.Play} onSubmit={submit} />
+            <Action.SubmitForm
+              title={expression ? "Evaluate Code" : "Run Snippet"}
+              icon={Icon.Play}
+              onSubmit={submit}
+            />
           )}
         </ActionPanel>
       }
@@ -55,19 +64,37 @@ export default function RunSnippet({
         autoFocus
         defaultValue={initialCode}
         error={error}
+        onBlur={({ target }) => setError(target.value?.trim() ? undefined : "Enter some code to run.")}
         onChange={() => {
           cancel();
           setError(undefined);
         }}
         placeholder={
-          language === "go" ? "fmt.Println(6 * 7)" : language === "python" ? "print(6 * 7)" : "console.log(6 * 7)"
+          expression
+            ? "6 * 7"
+            : language === "go"
+              ? "fmt.Println(6 * 7)"
+              : language === "python"
+                ? "print(6 * 7)"
+                : "console.log(6 * 7)"
         }
+      />
+      <Form.Checkbox
+        id="expression"
+        label="Evaluate as an expression"
+        value={expression}
+        onChange={(value) => {
+          cancel();
+          setExpression(value);
+        }}
       />
       <Form.Description
         text={
-          language === "go"
-            ? "Enter a function body with fmt available, or a complete package main. Only run trusted code."
-            : "Print the values you want to see. Code runs locally with your permissions. Only run trusted code."
+          expression
+            ? "The result is shown automatically. Turn this off for programs that print output. Only run trusted code."
+            : language === "go"
+              ? "Enter a function body with fmt available, or a complete package main. Only run trusted code."
+              : "Print the values you want to see. Code runs locally with your permissions. Only run trusted code."
         }
       />
     </Form>

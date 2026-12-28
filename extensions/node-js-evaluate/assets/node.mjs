@@ -1,4 +1,4 @@
-import { readFileSync, writeSync } from "node:fs";
+import { readFileSync, createWriteStream } from "node:fs";
 import { Script } from "node:vm";
 import { inspect } from "node:util";
 import { createRequire, stripTypeScriptTypes } from "node:module";
@@ -15,19 +15,24 @@ function compile(code, expression) {
   return new Script(code, { filename: "snippet" });
 }
 
+// Keep JSON copyable for plain data. Do not silently turn Maps into {} or omit undefined fields.
+function jsonValue(_, value) {
+  if (typeof value === "bigint") return `${value}n`;
+  if (typeof value === "number" && !Number.isFinite(value)) return String(value);
+  if (value === null || ["string", "number", "boolean"].includes(typeof value)) return value;
+  if (typeof value !== "object") throw new TypeError("Not a JSON value");
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== null && proto !== Object.prototype && !Array.isArray(value)) throw new TypeError("Non-plain object");
+  if (Object.getOwnPropertySymbols(value).length) throw new TypeError("Symbol keys");
+  return value;
+}
+
 function format(value) {
-  if (typeof value === "string") return value;
   if (value === null || typeof value !== "object") return String(value);
   try {
-    return (
-      JSON.stringify(
-        value,
-        (_, v) => (typeof v === "bigint" ? `${v}n` : typeof v === "number" && !Number.isFinite(v) ? String(v) : v),
-        2,
-      ) ?? String(value)
-    );
+    return JSON.stringify(value, jsonValue, 2);
   } catch {
-    return inspect(value, { depth: 6, customInspect: false });
+    return inspect(value, { depth: 6, customInspect: false, colors: false });
   }
 }
 
@@ -48,8 +53,13 @@ async function run() {
     value = await compile(code, expression).runInThisContext();
   }
   if (expression) {
-    writeSync(3, Object.prototype.toString.call(value).slice(8, -1).toLowerCase());
-    process.stdout.write(format(value));
+    // Keep the result separate from console output, including when the value is undefined.
+    const type = Object.prototype.toString
+      .call(value)
+      .slice(8, -1)
+      .toLowerCase()
+      .replace(/[\r\n]/g, " ");
+    createWriteStream(null, { fd: 3 }).end(`${type}\n${format(value)}`);
   }
 }
 

@@ -123,9 +123,14 @@ export async function evaluate(
         const text = Buffer.concat(stdout).toString();
         const diagnostics = Buffer.concat(stderr).toString().trimEnd();
         if (status !== 0) return resolve(failure(diagnostics || text || `Process stopped (${killedBy ?? status})`));
-        const type = Buffer.concat(metadata).toString();
-        const output = type && request.language !== "python" ? text : text.replace(/\n$/, "");
-        resolve({ output: [output, diagnostics].filter(Boolean).join("\n"), type: type || "Output", error: false });
+        const metadataText = Buffer.concat(metadata).toString();
+        const separator = metadataText.indexOf("\n");
+        const type = separator < 0 ? "" : metadataText.slice(0, separator);
+        const value = separator < 0 ? "" : metadataText.slice(separator + 1);
+        // print() and console.log() have no useful return value when there is already output.
+        const printedOnly = Boolean(text || diagnostics) && (type === "undefined" || type === "NoneType");
+        const output = [text.replace(/\n$/, ""), diagnostics, printedOnly ? "" : value].filter(Boolean).join("\n");
+        resolve({ output, type: printedOnly || !type ? "Output" : type, error: false });
       });
       child.stdin.end(request.language === "go" ? undefined : request.code);
     });

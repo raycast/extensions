@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "node-js-evaluate",
   "title": "Evaluate - Code Runner",
-  "description": "Evaluate expressions and run JavaScript (Node.js), TypeScript, Python and Go snippets locally on your Mac.",
+  "description": "Run JavaScript (Node.js), TypeScript, Python and Go snippets or evaluate expressions locally on your Mac.",
   "icon": "command-icon.png",
   "author": "Selfish",
   "license": "MIT",
@@ -23,7 +23,7 @@
         "go",
         "golang",
         "eval",
-        "repl"
+        "expression"
       ],
       "mode": "view"
     },
@@ -66,7 +66,7 @@
     "@raycast/eslint-config": "^2.2.0",
     "@types/node": "^26.6.5",
     "@types/react": "^19.3.0",
-    "eslint": "^9.39.1",
+    "eslint": "^10.17.0",
     "prettier": "^3.6.2",
     "typescript": "~5.9.3"
   },

@@ -13,21 +13,39 @@ Choose a language in the search bar, enter an expression and press Return. Try `
 - **Python:** `sum(n*n for n in range(5))`
 - **Go:** `len([]int{2, 3, 5})`
 
+![Python expression and deduplicated result in the web preview](media/python-expression.jpg)
+
+_These screenshots show a web preview running the extension commands. The native Raycast layout differs._
+
 The optional **Live Evaluation** preference runs JavaScript as you type, including pasted or incomplete code. It is off by default. Changing languages does not run code. TypeScript, Python, Go and multiline snippets always require an explicit run.
 
 ## Run Code Snippet
 
-Open this command directly or choose **Open in Snippet Editor** from Evaluate Code. Select a language, enter code and choose **Run Snippet**. Use `console.log`, `print` or `fmt.Println` for output. Each run starts fresh in a temporary directory; no variables carry over.
+Choose a language, enter code and select **Run Snippet**. Use `console.log`, `print` or `fmt.Println` for output. Each run starts fresh in a temporary directory; no variables carry over.
+
+Choose **Open in Snippet Editor** from Evaluate Code to keep editing the same expression. **Evaluate as an expression** stays on so `6 * 7` still gives `42`. Turn it off for programs that print their own output.
 
 In Go, write a function body with `fmt` already imported:
 
 ```go
-for i := 1; i <= 4; i++ {
-    fmt.Println(i * i)
+for n := 1; n <= 5; n++ {
+    fmt.Printf("%d² = %d\n", n, n*n)
 }
 ```
 
+![Web preview of a multiline Go loop in Run Code Snippet](media/go-editor.jpg)
+
 For other standard library imports, enter a complete `package main` program. The first Go run may take longer while Go builds its cache.
+
+TypeScript example:
+
+```ts
+const prices: number[] = [10, 25, 40];
+const discounted = prices.map((p) => p * 0.8);
+console.log(discounted.join(" · "));
+```
+
+![Web preview showing TypeScript code, its output and Copy Result](media/typescript-result.jpg)
 
 ## Runtimes
 
