@@ -200,7 +200,10 @@ function AmplifyBranch({ branch, app, webhooks }: { branch: Branch; app: App; we
                 await startAmplifyBuild(app.appId, branch.branchName);
               }
             }}
-            shortcut={{ modifiers: ["cmd"], key: "b" }}
+            shortcut={{
+              Windows: { modifiers: ["ctrl"], key: "b" },
+              macOS: { modifiers: ["cmd"], key: "b" },
+            }}
           />
           <AwsAction.Console
             url={resourceToConsoleLink(`${app.appId}/branches/${branch.branchName}`, "AWS::Amplify::Branch")}
@@ -318,14 +321,20 @@ function AmplifyEnvironmentVariables({ appId }: { appId: string }) {
                   icon={Icon.Trash}
                   style={Action.Style.Destructive}
                   onAction={() => deleteEnvironmentVariable(appId, key, environmentVariables)}
-                  shortcut={{ modifiers: ["cmd"], key: "delete" }}
+                  shortcut={{
+                    Windows: { modifiers: ["ctrl"], key: "delete" },
+                    macOS: { modifiers: ["cmd"], key: "delete" },
+                  }}
                 />
                 <ActionPanel.Section>
                   <Action.Push
                     title="Add New Variable"
                     icon={Icon.Plus}
                     target={<AddEnvironmentVariable appId={appId} allVariables={environmentVariables} />}
-                    shortcut={{ modifiers: ["cmd"], key: "n" }}
+                    shortcut={{
+                      Windows: { modifiers: ["ctrl"], key: "n" },
+                      macOS: { modifiers: ["cmd"], key: "n" },
+                    }}
                   />
                   <Action.CopyToClipboard
                     title="Copy All as JSON"
@@ -643,15 +652,22 @@ function AmplifyBuildJob({
                 // Error is already handled in downloadAmplifyBuildLogs
               }
             }}
-            shortcut={{ modifiers: ["cmd"], key: "d" }}
+            shortcut={{
+              Windows: { modifiers: ["ctrl"], key: "d" },
+              macOS: { modifiers: ["cmd"], key: "d" },
+            }}
           />
+
           {isRunning && (
             <Action
               title="Cancel Build"
               icon={Icon.Stop}
               style={Action.Style.Destructive}
               onAction={onCancel}
-              shortcut={{ modifiers: ["cmd"], key: "." }}
+              shortcut={{
+                Windows: { modifiers: ["ctrl"], key: "." },
+                macOS: { modifiers: ["cmd"], key: "." },
+              }}
             />
           )}
           {isFailed && (
@@ -659,7 +675,10 @@ function AmplifyBuildJob({
               title="Retry Build"
               icon={Icon.RotateClockwise}
               onAction={onRetry}
-              shortcut={{ modifiers: ["cmd"], key: "r" }}
+              shortcut={{
+                Windows: { modifiers: ["ctrl"], key: "r" },
+                macOS: { modifiers: ["cmd"], key: "r" },
+              }}
             />
           )}
           <Action
@@ -670,7 +689,10 @@ function AmplifyBuildJob({
                 await startAmplifyBuild(app.appId, branch.branchName);
               }
             }}
-            shortcut={{ modifiers: ["cmd"], key: "b" }}
+            shortcut={{
+              Windows: { modifiers: ["ctrl"], key: "b" },
+              macOS: { modifiers: ["cmd"], key: "b" },
+            }}
           />
           <ActionPanel.Section>
             <Action.CopyToClipboard title="Copy Job ID" content={job.jobId || ""} />
@@ -733,7 +755,10 @@ function AmplifyBuildDetails({ job, app, branch }: { job: JobSummary; app: App; 
                     // Error is already handled in downloadAmplifyBuildLogs
                   }
                 }}
-                shortcut={{ modifiers: ["cmd"], key: "d" }}
+                shortcut={{
+                  Windows: { modifiers: ["ctrl"], key: "d" },
+                  macOS: { modifiers: ["cmd"], key: "d" },
+                }}
               />
             </ActionPanel>
           }
@@ -864,8 +889,12 @@ function AmplifyCustomHeaders({ app }: { app: App }) {
                   title="Add Custom Rule"
                   icon={Icon.Plus}
                   target={app.appId ? <AddCustomRule appId={app.appId} currentRules={customRules} /> : <></>}
-                  shortcut={{ modifiers: ["cmd"], key: "n" }}
+                  shortcut={{
+                    Windows: { modifiers: ["ctrl"], key: "n" },
+                    macOS: { modifiers: ["cmd"], key: "n" },
+                  }}
                 />
+
                 <Action.CopyToClipboard title="Copy Rule as JSON" content={JSON.stringify(rule, null, 2)} />
                 <Action.OpenInBrowser title="Open in AWS Console" url={headersConsoleUrl} icon={Icon.Globe} />
               </ActionPanel>

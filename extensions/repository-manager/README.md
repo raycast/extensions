@@ -5,7 +5,7 @@ A Raycast extension for macOS and Windows for managing all your local Git reposi
 ## Features
 
 ### Repository Management
-- **Project Discovery**: Automatically finds and lists all Git repositories in your configured directories
+- **Project Discovery**: Finds Git repositories, linked worktrees, and initialized submodules in your projects folder
 - **Project Details**: View comprehensive information about each repository
 - **Quick Actions**: Open projects in your preferred editor, terminal, or browser
 - **Favorites**: Mark frequently used repositories as favorites for quick access
@@ -26,7 +26,7 @@ A Raycast extension for macOS and Windows for managing all your local Git reposi
 ## Requirements
 
 ### Basic Requirements
-- A valid Git repository (checks for `.git` folder presence)
+- A Git checkout with a `.git` directory or a valid `.git` file, including linked worktrees and initialized submodules
 - Git installed and accessible from command line
 
 ### Optional Requirements
@@ -110,8 +110,11 @@ Configure what happens when you use the "Start Development" action:
 
 ## Performance Features
 
-### Projects Caching
-Since the extension performs extensive file system operations, enable project caching in extension preferences to improve performance. The cache can be manually cleared using the "Clear Cache" command (`⌘` + `⇧` + `⌫` on macOS, `Ctrl` + `Shift` + `Backspace` on Windows).
+### Instant Loading
+With "Remember Repositories Between Launches" enabled (the default), the repository list and Git status from the previous run are shown immediately, then refreshed in the background. New or deleted repositories show up automatically, and "Refresh Repositories" (`⌘` + `R` on macOS, `Ctrl` + `R` on Windows) re-scans the folder and Git status on demand.
+
+### Worktrees and Submodules
+Git worktrees and checked-out submodules are listed with their own icon and tag, and can be filtered from the list filter (`⌘` + `P` on macOS, `Ctrl` + `P` on Windows) under "Type". Worktrees kept inside their main repository (e.g. `.worktrees/feature`) are included, while worktrees outside the projects folder are not. Use the "Include Git Worktrees" and "Include Git Submodules" preferences to leave either out of the list.
 
 ### Window Management
 On macOS, enable window resizing/positioning in extension preferences for automatic window management when opening projects (works with editor windows).
@@ -151,4 +154,4 @@ The extension provides quick access to:
 1. Ensure Git is installed and accessible from your terminal
 2. For code statistics, install tokei using your preferred method
 3. Configure your preferred editor and terminal in Raycast settings
-4. Enable caching for better performance with large numbers of repositories
+4. Keep "Remember Repositories Between Launches" enabled for instant loading with large numbers of repositories

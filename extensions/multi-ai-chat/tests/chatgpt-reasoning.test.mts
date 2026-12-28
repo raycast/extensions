@@ -77,7 +77,8 @@ test("sends only in tabs opened after the snapshot, at the chosen level", async 
   );
   assert.deepEqual(calls[3].selection.claimed, ["8"]);
   assert.ok(calls[1].pageScript.includes(JSON.stringify(prompt)));
-  assert.ok(calls[1].pageScript.includes('"Extra High"'));
+  assert.ok(calls[1].pageScript.includes("const target = 4;"));
+  assert.ok(calls[1].pageScript.includes('"max"'));
 });
 
 test("counts only opened ChatGPT tabs", async () => {
@@ -183,5 +184,121 @@ test("without a reasoning level, sends without opening the model picker", async 
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(run(window, document, performance), "sent");
   assert.equal(clicks, 1);
-  assert.ok(!queried.some((selector) => selector.includes("model")));
+  assert.ok(!queried.some((selector) => selector.includes("reasoning")));
+});
+
+// A chatgpt.com composer whose reasoning slider has the given levels; menu
+// labels are left out because the page script must not depend on them.
+function fakeChatGPT(prompt: string, efforts: string[], start: number) {
+  let open = false;
+  let index = start;
+  let clicks = 0;
+  const sendButton = { disabled: false, click: () => clicks++ };
+  const input = {
+    innerText: prompt,
+    closest: () => ({ querySelector: () => sendButton }),
+  };
+  const trigger = {
+    focus() {},
+    dispatchEvent: (event: { key: string }) => {
+      if (event.key === "Enter") open = true;
+    },
+    getAttribute: () => efforts[index],
+  };
+  const slider = {
+    focus() {},
+    dispatchEvent: (event: { key: string }) => {
+      if (event.key === "ArrowRight")
+        index = Math.min(index + 1, efforts.length - 1);
+      if (event.key === "ArrowLeft") index = Math.max(index - 1, 0);
+    },
+  };
+  const value = {
+    getAttribute: (name: string) =>
+      String(
+        {
+          "aria-valuenow": index,
+          "aria-valuemin": 0,
+          "aria-valuemax": efforts.length - 1,
+        }[name],
+      ),
+  };
+  const document = {
+    activeElement: {
+      dispatchEvent: (event: { key: string }) => {
+        if (event.key === "Escape") open = false;
+      },
+    },
+    querySelector: (selector: string) =>
+      ({
+        'form [contenteditable="true"]': input,
+        'form button[data-composer-navigation-target="reasoning"]': trigger,
+        '[role="menu"] [data-reasoning-slider]': open ? slider : null,
+        '[role="menu"] [data-reasoning-slider] [aria-valuenow]': open
+          ? value
+          : null,
+      })[selector] ?? null,
+  };
+  return { document, level: () => index, clicks: () => clicks };
+}
+
+async function runPageScript(
+  page: ReturnType<typeof fakeChatGPT>,
+  effort: Parameters<typeof buildReasoningPageScript>[2],
+) {
+  const url = "https://chatgpt.com/?q=oi";
+  const script = buildReasoningPageScript(
+    "oi",
+    [url],
+    effort,
+    "run-1",
+    Date.now() + 20_000,
+  );
+  // Only the key matters to the fake page.
+  const KeyboardEvent = function (_type: string, init: { key: string }) {
+    return { key: init.key };
+  };
+  const run = new Function(
+    "window",
+    "document",
+    "performance",
+    "KeyboardEvent",
+    `return ${script}`,
+  ) as (...args: unknown[]) => string;
+  const args = [
+    {},
+    page.document,
+    { getEntriesByType: () => [{ name: url }] },
+    KeyboardEvent,
+  ];
+  assert.equal(run(...args), "pending");
+  for (let i = 0; i < 100 && run(...args) === "pending"; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  return run(...args);
+}
+
+const SLIDER = ["none", "medium", "high", "max", "medium"];
+
+test("selects Instant and Pro by slider position, whatever the UI language", async () => {
+  const instant = fakeChatGPT("oi", SLIDER, 3);
+  assert.equal(await runPageScript(instant, "instant"), "sent");
+  assert.equal(instant.level(), 0);
+  assert.equal(instant.clicks(), 1);
+
+  const pro = fakeChatGPT("oi", SLIDER, 1);
+  assert.equal(await runPageScript(pro, "pro"), "sent");
+  assert.equal(pro.level(), 4);
+});
+
+test("keeps the user's level when the slider lacks the chosen one", async () => {
+  // Without Pro, and without Instant (so positions shift).
+  const noPro = fakeChatGPT("oi", SLIDER.slice(0, 4), 2);
+  assert.equal(await runPageScript(noPro, "pro"), "sent-default");
+  assert.equal(noPro.level(), 2);
+
+  const noInstant = fakeChatGPT("oi", SLIDER.slice(1), 0);
+  assert.equal(await runPageScript(noInstant, "medium"), "sent-default");
+  assert.equal(noInstant.level(), 0);
+  assert.equal(noInstant.clicks(), 1);
 });

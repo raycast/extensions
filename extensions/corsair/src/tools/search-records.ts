@@ -20,8 +20,8 @@ type Item = {
 
 // Mention search icons are built-in icons, not image URLs, so the kind of record picks one.
 function kindIcon(hit: SearchHit): string {
-  const app = hit.pointer.plugin;
-  const kind = `${hit.pointer.entityType} ${hit.what ?? ""}`.toLowerCase();
+  const app = hit.app;
+  const kind = `${hit.kind} ${hit.what ?? ""}`.toLowerCase();
   if (app === "gmail" || kind.includes("email")) return Icon.Envelope;
   if (kind.includes("message") || kind.includes("chat")) return Icon.Message;
   if (kind.includes("event") || app === "googlecalendar") return Icon.Calendar;
@@ -34,16 +34,14 @@ function kindIcon(hit: SearchHit): string {
 
 export default withAccessToken(corsairAuth)(async function searchRecords(input: Input): Promise<Item[]> {
   const reply = await search({ query: input.query ?? "", limit: 15 });
-  return (reply.hits ?? [])
-    .filter((hit) => hit.open?.id)
-    .map((hit) => {
-      const who = personName(hit.thread?.latest?.who ?? hit.who?.from);
-      const when = relativeTime(hit.thread?.latest?.at ?? hit.when?.at ?? hit.occurredAt);
-      return {
-        title: hit.title || "Untitled",
-        uri: `corsair://record/${encodeURIComponent(hit.open!.id)}`,
-        description: [appName(hit.pointer.plugin), who, when].filter(Boolean).join(" · "),
-        icon: kindIcon(hit),
-      };
-    });
+  return reply.hits.map((hit) => {
+    const who = personName(hit.thread?.latest?.who ?? hit.who?.from);
+    const when = relativeTime(hit.thread?.latest?.at ?? hit.when?.at);
+    return {
+      title: hit.title || "Untitled",
+      uri: `corsair://record/${encodeURIComponent(hit.id)}`,
+      description: [appName(hit.app), who, when].filter(Boolean).join(" · "),
+      icon: kindIcon(hit),
+    };
+  });
 });

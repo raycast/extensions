@@ -7,7 +7,7 @@ import { NyxeApiError } from "./api";
 export interface ErrorDescription {
   title: string;
   message?: string;
-  /** Offer to open Settings → API tokens in Nyxe (a token problem). */
+  /** Offer to open Settings → Connected apps → API tokens in Nyxe (a token problem). */
   offerTokens: boolean;
 }
 
@@ -23,7 +23,7 @@ export function describeError(err: unknown): ErrorDescription {
       case "insufficient_scope":
         return {
           title: `Token is missing the ${err.scope ?? "required"} scope`,
-          message: "Create a token with that access in Nyxe → Settings → API tokens.",
+          message: "Create a token with that access in Nyxe → Settings → Connected apps → API tokens.",
           offerTokens: true,
         };
       case "rate_limited":

@@ -281,3 +281,48 @@ test('combined note update sends one write and warns when backend failure may fo
   assert.equal(calls.length, 1);
   assert.equal(calls[0][0], 'updateNote');
 });
+
+function configuredClient(preferences) {
+  return loadSource('src/api/axios.ts', {
+    '@raycast/api': { getPreferenceValues: () => preferences },
+  }).default;
+}
+
+test('AnkiConnect uses the configured host and port independently', async () => {
+  for (const [preferences, expected] of [
+    [{}, '127.0.0.1:8765'],
+    [{ port: '1234' }, '127.0.0.1:1234'],
+    [{ host: ' anki.local ' }, 'anki.local:8765'],
+    [{ host: '::1', port: '8080' }, '[::1]:8080'],
+    [{ host: '[::1]' }, '[::1]:8765'],
+  ]) {
+    const response = await configuredClient(preferences).post(
+      '/',
+      {},
+      { adapter: async config => ({ data: config.baseURL }) }
+    );
+    assert.equal(response.data, `http://${expected}/`);
+  }
+});
+
+test('invalid AnkiConnect settings fail before making a request', async () => {
+  for (const host of ['http://example.org', 'user@host', 'host:4567', 'a/b', 'a b', 'host?x']) {
+    await assert.rejects(configuredClient({ host }).post('/'), /hostname/);
+  }
+  for (const port of ['0', '65536', '123/a']) {
+    await assert.rejects(configuredClient({ port }).post('/'), /between/);
+  }
+});
+
+test('shared AnkiConnect client reaches a custom local server', async t => {
+  const server = require('node:http').createServer((req, res) => res.end(req.headers.host));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const port = String(server.address().port);
+  const response = await configuredClient({ host: 'localhost', port }).post(
+    '/',
+    {},
+    { proxy: false, family: 4 }
+  );
+  assert.equal(response.data, `localhost:${port}`);
+});

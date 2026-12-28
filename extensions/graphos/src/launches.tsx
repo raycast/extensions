@@ -1,125 +1,14 @@
 import { Action, ActionPanel, Color, Detail, Icon, Keyboard, List } from "@raycast/api";
 import { codeBlock } from "./markdown";
 import { usePlatformList } from "./use-platform-list";
-import { queryVariant, studioUrl } from "./variant";
-
-const LAUNCH_HISTORY = /* GraphQL */ `
-  query LaunchHistory($graphRef: ID!) {
-    me {
-      __typename
-    }
-    variant(ref: $graphRef) {
-      __typename
-      ... on InvalidRefFormat {
-        message
-      }
-      ... on GraphVariant {
-        permissions {
-          canQueryLaunches
-        }
-        launchSummaries(limit: 25, offset: 0, orderBy: CREATED_DESC) {
-          id
-          status
-          createdAt
-          subgraphChanges {
-            name
-            type
-          }
-        }
-      }
-    }
-  }
-`;
-const LAUNCH_DETAILS = /* GraphQL */ `
-  query LaunchDetails($graphRef: ID!, $id: ID!) {
-    me {
-      __typename
-    }
-    variant(ref: $graphRef) {
-      __typename
-      ... on InvalidRefFormat {
-        message
-      }
-      ... on GraphVariant {
-        launch(id: $id) {
-          isPublished
-          status
-          publication {
-            publishedAt
-          }
-          build {
-            result {
-              __typename
-              ... on BuildFailure {
-                errorMessages {
-                  code
-                  message
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-`;
-const SCHEMA_CHANGES = /* GraphQL */ `
-  query SchemaChanges($graphRef: ID!, $id: ID!, $historical: Boolean!) {
-    me {
-      __typename
-    }
-    variant(ref: $graphRef) {
-      __typename
-      ... on InvalidRefFormat {
-        message
-      }
-      ... on GraphVariant {
-        latestPublication @skip(if: $historical) {
-          ...Changes
-        }
-        launch(id: $id) @include(if: $historical) {
-          publication {
-            ...Changes
-          }
-        }
-      }
-    }
-  }
-  fragment Changes on SchemaPublication {
-    publishedAt
-    diffToPrevious {
-      changes {
-        severity
-        category
-        description
-        code
-      }
-    }
-  }
-`;
+import { changes, history, launchDetails } from "./launch-data";
+import { studioUrl } from "./variant";
 
 const states = {
   LAUNCH_COMPLETED: { title: "Completed", icon: { source: Icon.CheckCircle, tintColor: Color.Green } },
   LAUNCH_FAILED: { title: "Failed", icon: { source: Icon.XMarkCircle, tintColor: Color.Red } },
   LAUNCH_INITIATED: { title: "In progress", icon: { source: Icon.Clock, tintColor: Color.Orange } },
 };
-type Launch = {
-  id: string;
-  createdAt: string;
-  status: keyof typeof states;
-  subgraphChanges: { name: string; type: string }[] | null;
-};
-
-async function history(graphRef: string) {
-  const { permissions, launchSummaries } = await queryVariant<{
-    permissions: { canQueryLaunches: boolean };
-    launchSummaries: Launch[] | null;
-  }>(LAUNCH_HISTORY, graphRef);
-  if (!permissions.canQueryLaunches || !launchSummaries)
-    throw new Error("Launch history is not available for this variant.");
-  return launchSummaries;
-}
-
 export function Launches({ graphRef }: { graphRef: string }) {
   const { data, isLoading, errorView, revalidate } = usePlatformList(history, [graphRef], "Couldn't load launches");
   if (errorView) return errorView;
@@ -159,7 +48,7 @@ export function Launches({ graphRef }: { graphRef: string }) {
                 <Action.Push
                   title="View Launch"
                   icon={Icon.List}
-                  target={<LaunchDetails graphRef={graphRef} launch={launch} />}
+                  target={<LaunchDetails graphRef={graphRef} launchId={launch.id} navigationTitle={graphRef} />}
                 />
                 <Action.CopyToClipboard title="Copy Launch ID" content={launch.id} />
                 {refresh}
@@ -172,28 +61,18 @@ export function Launches({ graphRef }: { graphRef: string }) {
   );
 }
 
-type LaunchData = {
-  status: Launch["status"];
-  isPublished: boolean | null;
-  publication: { publishedAt: string } | null;
-  build: {
-    result:
-      | { __typename: "BuildSuccess" }
-      | { __typename: "BuildFailure"; errorMessages: { code: string | null; message: string }[] }
-      | null;
-  } | null;
-};
-
-async function launchDetails(graphRef: string, id: string) {
-  const { launch } = await queryVariant<{ launch: LaunchData | null }>(LAUNCH_DETAILS, graphRef, { id });
-  if (!launch) throw new Error("This launch is no longer available.");
-  return launch;
-}
-
-function LaunchDetails({ graphRef, launch }: { graphRef: string; launch: Launch }) {
+export function LaunchDetails({
+  graphRef,
+  launchId,
+  navigationTitle,
+}: {
+  graphRef: string;
+  launchId: string;
+  navigationTitle?: string;
+}) {
   const { data, isLoading, errorView, revalidate } = usePlatformList(
     launchDetails,
-    [graphRef, launch.id],
+    [graphRef, launchId],
     "Couldn't load launch",
   );
   if (errorView) return errorView;
@@ -204,6 +83,7 @@ function LaunchDetails({ graphRef, launch }: { graphRef: string; launch: Launch 
       ? build.errorMessages.map(({ code, message }) => [code, message].filter(Boolean).join(": ")).filter(Boolean)
       : [];
   const sections = [`## ${states[data.status].title}`];
+  if (!navigationTitle) sections.push(codeBlock(graphRef));
   if (errors.length) {
     sections.push("### Build Errors", ...errors.slice(0, 5).map((message) => codeBlock(message)));
     if (errors.length > 5) {
@@ -216,20 +96,20 @@ function LaunchDetails({ graphRef, launch }: { graphRef: string; launch: Launch 
         : "GraphOS did not return error details for this launch.",
     );
   }
-  sections.push(new Date(launch.createdAt).toLocaleString());
+  sections.push(new Date(data.createdAt).toLocaleString());
   if (data.isPublished === true) {
     sections.push(
       data.publication ? `Published ${new Date(data.publication.publishedAt).toLocaleString()}` : "Published",
     );
   } else sections.push(data.isPublished === false ? "Not published" : "Publication status unavailable");
-  if (launch.subgraphChanges?.length)
+  if (data.subgraphChanges?.length)
     sections.push(
       "### Subgraph changes",
-      codeBlock(launch.subgraphChanges.map((c) => c.type + " · " + c.name).join("\n")),
+      codeBlock(data.subgraphChanges.map((c) => c.type + " · " + c.name).join("\n")),
     );
   return (
     <Detail
-      navigationTitle={graphRef}
+      navigationTitle={navigationTitle}
       markdown={sections.join("\n\n")}
       isLoading={isLoading}
       actions={
@@ -245,7 +125,7 @@ function LaunchDetails({ graphRef, launch }: { graphRef: string; launch: Launch 
             <Action.Push
               title="View Schema Changes"
               icon={Icon.List}
-              target={<SchemaChanges graphRef={graphRef} launchId={launch.id} />}
+              target={<SchemaChanges graphRef={graphRef} launchId={launchId} />}
             />
           )}
           <Action.OpenInBrowser title="Open Variant in Studio" url={studioUrl(graphRef)} />
@@ -259,17 +139,6 @@ function LaunchDetails({ graphRef, launch }: { graphRef: string; launch: Launch 
       }
     />
   );
-}
-
-type Change = { description: string; code: string; category: string; severity: "FAILURE" | "NOTICE" };
-type Publication = { publishedAt: string; diffToPrevious: { changes: Change[] } | null };
-
-async function changes(graphRef: string, id?: string) {
-  const variant = await queryVariant<{
-    latestPublication?: Publication | null;
-    launch?: { publication: Publication | null } | null;
-  }>(SCHEMA_CHANGES, graphRef, { id: id ?? "", historical: !!id });
-  return (id ? variant.launch?.publication : variant.latestPublication) ?? null;
 }
 
 export function SchemaChanges({ graphRef, launchId }: { graphRef: string; launchId?: string }) {

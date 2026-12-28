@@ -1,79 +1,162 @@
-import { JSX } from "react/jsx-runtime";
+import type { ReactNode } from "react";
 import {
   Action,
   ActionPanel,
-  Color,
   Clipboard,
   closeMainWindow,
+  Color,
   getPreferenceValues,
   Icon,
+  Keyboard,
   List,
   open,
-  showToast,
   showHUD,
+  showToast,
   Toast,
-  Keyboard,
 } from "@raycast/api";
-import { getFavicon } from "@raycast/utils";
+import { getFavicon, showFailureToast } from "@raycast/utils";
 
-import { arrayToEntry, processPlaceholders } from "../utils/placeholder-processor";
-import { getTOTPCode } from "../utils/totp";
+import { getGroupLabel, isExpired } from "../entries/entry-listing";
+import { fillTotp } from "../keepassxc/placeholder-processor";
+import { getTotpCode } from "../keepassxc/totp";
+import type { Entry as KeePassEntry } from "../keepassxc/xml-entries-parser";
+import { truncate } from "../utils/text";
 import { isValidUrl } from "../utils/url-checker";
-import { getEntryId } from "../utils/entry-helper";
-import { PinLoader } from "../utils/pin-loader";
 
-// Whether to show favicons in the UI
-const userInterfaceFavicon = getPreferenceValues().userInterfaceFavicon;
+/** Whether to show favicons in the UI */
+const userInterfaceFavicon = getPreferenceValues<Preferences.Search>().userInterfaceFavicon;
+
+interface EntryProps {
+  entry: KeePassEntry;
+  /** The name of the database of the entry, shown if set */
+  databaseName?: string;
+  isPinned: boolean;
+  /** A function pinning or unpinning the entry */
+  onTogglePin: () => void;
+  /** The actions of the list (e.g. creating an entry), shown after the entry's ones */
+  listActions: ReactNode;
+}
 
 /**
- * Component representing a single KeePass entry
+ * Pastes a value in the frontmost application and closes Raycast, or shows
+ * why it couldn't paste
  *
- * @param {Object} props - The component props
- * @param {string[]} props.entry - The entry data
- * @param {Set<string>} props.pinnedIds - The set of pinned entry IDs
- * @param {(newPinnedIds: Set<string>) => void} props.setPinnedIds - A function to update the pinned IDs
- * @returns {JSX.Element} - The rendered entry component
+ * @param value - The value to paste
  */
-export default function Entry({
-  entry,
-  pinnedIds,
-  setPinnedIds,
-}: {
-  entry: string[];
-  pinnedIds: Set<string>;
-  setPinnedIds: (newPinnedIds: Set<string>) => void;
-}): JSX.Element {
-  const entryId = getEntryId(entry);
-  const isPinned = pinnedIds.has(entryId);
+const pasteAndClose = async (value: string): Promise<void> => {
+  try {
+    await Clipboard.paste(value);
+    await closeMainWindow();
+  } catch (error) {
+    showFailureToast(error, {
+      title: "Couldn't Paste",
+      // error 4: Raycast lacks the Accessibility permission (macOS)
+      ...(String(error).includes("Keyboard.Shortcut.Virtualization.Error error 4") && {
+        message: "Raycast needs the Accessibility permission",
+        primaryAction: {
+          title: "Open Accessibility Settings",
+          onAction: () => open("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"),
+        },
+      }),
+    });
+  }
+};
+
+/**
+ * List item of an entry, with its actions
+ */
+function Entry({ entry, databaseName, isPinned, onTogglePin, listActions }: EntryProps) {
+  /**
+   * Creates an action handler running `action` on a field of the entry, with
+   * its `{TOTP}` placeholder filled, or showing an error if the field is empty
+   *
+   * @param field - The field of the entry
+   * @param name - The name of the field, for the error message
+   * @param action - The action to run on the value of the field
+   * @returns The action handler
+   */
+  const withField = (field: keyof KeePassEntry, name: string, action: (value: string) => void) => (): void => {
+    if (entry[field] === "") {
+      showToast(Toast.Style.Failure, "Error", `No ${name} Set`);
+    } else {
+      action(fillTotp(entry[field], entry.totpUrl));
+    }
+  };
+
+  /**
+   * Creates an action handler running `action` on the current TOTP code, or
+   * showing an error if there is no TOTP or its URL is invalid
+   *
+   * @param action - The action to run on the code
+   * @returns The action handler
+   */
+  const withTotpCode = (action: (code: string) => void) =>
+    withField("totpUrl", "TOTP", (totpUrl) => {
+      try {
+        action(getTotpCode(totpUrl));
+      } catch {
+        showToast(Toast.Style.Failure, "Error", "Invalid TOTP URL");
+      }
+    });
+
+  // an expired entry shows a heartbeat, and its status icons are gray (Raycast can't color the title and subtitle)
+  const expired = isExpired(entry);
+
+  /**
+   * Gets the color of the icon showing whether a field is set: green if it is, gray otherwise or if the entry expired
+   *
+   * @param value - The value of the field
+   * @returns The color of the icon
+   */
+  const statusColor = (value: string): Color => (value !== "" && !expired ? Color.Green : Color.SecondaryText);
+
+  // the username and the group get the width of the database tag when it's hidden (a single database)
+  const secondaryLength = databaseName ? 12 : 18;
 
   return (
     <List.Item
-      key={entryId}
-      title={entry[1]}
+      title={{ value: truncate(entry.title, 22), tooltip: `Title: ${entry.title}` }}
       icon={
         userInterfaceFavicon
-          ? isValidUrl(entry[4])
-            ? getFavicon(entry[4], { fallback: Icon.QuestionMarkCircle })
+          ? isValidUrl(entry.url)
+            ? getFavicon(entry.url, { fallback: Icon.QuestionMarkCircle })
             : { source: Icon.QuestionMarkCircle, tintColor: Color.SecondaryText }
           : undefined
       }
-      subtitle={{ value: entry[2], tooltip: "Username" }}
+      subtitle={{ value: truncate(entry.username, secondaryLength), tooltip: `Username: ${entry.username}` }}
       accessories={[
+        expired
+          ? {
+              icon: { source: Icon.Heartbeat, tintColor: Color.Blue },
+              tooltip: `Expired on ${new Date(entry.expiryTime).toLocaleString()}`,
+            }
+          : {},
         isPinned ? { icon: { source: Icon.Star, tintColor: Color.Yellow }, tooltip: "Pinned" } : {},
-        entry[0] !== ""
-          ? { tag: { value: entry[0], color: Color.SecondaryText }, icon: Icon.Folder, tooltip: "Folder" }
+        databaseName
+          ? {
+              tag: { value: truncate(databaseName, 12), color: Color.SecondaryText },
+              icon: Icon.HardDrive,
+              tooltip: `Database: ${databaseName}`,
+            }
+          : {},
+        entry.group !== ""
+          ? {
+              tag: { value: getGroupLabel(entry.group, secondaryLength), color: Color.SecondaryText },
+              icon: Icon.Folder,
+              tooltip: `Group: ${entry.group}`,
+            }
           : {},
         {
-          icon: { source: Icon.Clock, tintColor: entry[6] !== "" ? Color.Green : Color.SecondaryText },
-          tooltip: entry[6] !== "" ? "TOTP Set" : "TOTP Unset",
+          icon: { source: Icon.Clock, tintColor: statusColor(entry.totpUrl) },
+          tooltip: entry.totpUrl !== "" ? "TOTP Set" : "TOTP Unset",
         },
         {
-          icon: { source: Icon.Key, tintColor: entry[3] !== "" ? Color.Green : Color.SecondaryText },
-          tooltip: entry[3] !== "" ? "Password Set" : "Password Unset",
+          icon: { source: Icon.Key, tintColor: statusColor(entry.password) },
+          tooltip: entry.password !== "" ? "Password Set" : "Password Unset",
         },
         {
-          icon: { source: Icon.Link, tintColor: entry[4] !== "" ? Color.Green : Color.SecondaryText },
-          tooltip: entry[4] !== "" ? "URL Set" : "URL Unset",
+          icon: { source: Icon.Link, tintColor: statusColor(entry.url) },
+          tooltip: entry.url !== "" ? "URL Set" : "URL Unset",
         },
       ]}
       actions={
@@ -82,43 +165,19 @@ export default function Entry({
             <Action
               title="Paste Password"
               icon={Icon.BlankDocument}
-              onAction={() => {
-                if (entry[3] !== "") {
-                  const processedPassword = processPlaceholders(entry[3], arrayToEntry(entry));
-                  Clipboard.paste(processedPassword).then(() => closeMainWindow());
-                } else {
-                  showToast(Toast.Style.Failure, "Error", "No Password Set");
-                }
-              }}
+              onAction={withField("password", "Password", pasteAndClose)}
             />
             <Action
               title="Paste Username"
               icon={Icon.BlankDocument}
               shortcut={{ modifiers: ["shift"], key: "enter" }}
-              onAction={() => {
-                if (entry[2] !== "") {
-                  const processedUsername = processPlaceholders(entry[2], arrayToEntry(entry));
-                  Clipboard.paste(processedUsername).then(() => closeMainWindow());
-                } else {
-                  showToast(Toast.Style.Failure, "Error", "No Username Set");
-                }
-              }}
+              onAction={withField("username", "Username", pasteAndClose)}
             />
             <Action
               title="Paste TOTP"
               icon={Icon.BlankDocument}
               shortcut={{ modifiers: ["opt"], key: "enter" }}
-              onAction={() => {
-                if (entry[6] !== "") {
-                  try {
-                    Clipboard.paste(getTOTPCode(entry[6])).then(() => closeMainWindow());
-                  } catch {
-                    showToast(Toast.Style.Failure, "Error", "Invalid TOTP URL");
-                  }
-                } else {
-                  showToast(Toast.Style.Failure, "Error", "No TOTP Set");
-                }
-              }}
+              onAction={withTotpCode(pasteAndClose)}
             />
             <Action
               title="Paste URL"
@@ -127,14 +186,7 @@ export default function Entry({
                 macOS: { modifiers: ["ctrl"], key: "enter" },
                 Windows: { modifiers: ["ctrl"], key: "enter" },
               }}
-              onAction={() => {
-                if (entry[4] !== "") {
-                  const processedUrl = processPlaceholders(entry[4], arrayToEntry(entry));
-                  Clipboard.paste(processedUrl).then(() => closeMainWindow());
-                } else {
-                  showToast(Toast.Style.Failure, "Error", "No URL Set");
-                }
-              }}
+              onAction={withField("url", "URL", pasteAndClose)}
             />
           </ActionPanel.Section>
           <ActionPanel.Section title="Copy">
@@ -142,54 +194,37 @@ export default function Entry({
               title="Copy Password"
               icon={Icon.Clipboard}
               shortcut={{ macOS: { modifiers: ["cmd"], key: "g" }, Windows: { modifiers: ["ctrl"], key: "g" } }}
-              onAction={() => {
-                if (entry[3] !== "") {
-                  const processedPassword = processPlaceholders(entry[3], arrayToEntry(entry));
-                  Clipboard.copy(processedPassword, { concealed: true });
-                  showHUD("Password has been copied to clipboard");
-                } else showToast(Toast.Style.Failure, "Error", "No Password Set");
-              }}
+              onAction={withField("password", "Password", (password) => {
+                Clipboard.copy(password, { concealed: true });
+                showHUD("Password has been copied to clipboard");
+              })}
             />
             <Action
               title="Copy Username"
               icon={Icon.Clipboard}
               shortcut={{ macOS: { modifiers: ["cmd"], key: "b" }, Windows: { modifiers: ["ctrl"], key: "b" } }}
-              onAction={() => {
-                if (entry[2] !== "") {
-                  const processedUsername = processPlaceholders(entry[2], arrayToEntry(entry));
-                  Clipboard.copy(processedUsername);
-                  showHUD("Username has been copied to clipboard");
-                } else showToast(Toast.Style.Failure, "Error", "No Username Set");
-              }}
+              onAction={withField("username", "Username", (username) => {
+                Clipboard.copy(username);
+                showHUD("Username has been copied to clipboard");
+              })}
             />
             <Action
               title="Copy TOTP"
               icon={Icon.Clipboard}
               shortcut={{ macOS: { modifiers: ["cmd"], key: "t" }, Windows: { modifiers: ["ctrl"], key: "t" } }}
-              onAction={() => {
-                if (entry[6] !== "") {
-                  try {
-                    Clipboard.copy(getTOTPCode(entry[6]), { concealed: true });
-                    showHUD("TOTP has been copied to clipboard");
-                  } catch {
-                    showToast(Toast.Style.Failure, "Error", "Invalid TOTP URL");
-                  }
-                } else showToast(Toast.Style.Failure, "Error", "No TOTP Set");
-              }}
+              onAction={withTotpCode((code) => {
+                Clipboard.copy(code, { concealed: true });
+                showHUD("TOTP has been copied to clipboard");
+              })}
             />
             <Action
               title="Copy URL"
               icon={Icon.Clipboard}
               shortcut={{ macOS: { modifiers: ["cmd"], key: "u" }, Windows: { modifiers: ["ctrl"], key: "u" } }}
-              onAction={() => {
-                if (entry[4] !== "") {
-                  const processedUrl = processPlaceholders(entry[4], arrayToEntry(entry));
-                  Clipboard.copy(processedUrl);
-                  showHUD("URL has been copied to clipboard");
-                } else {
-                  showToast(Toast.Style.Failure, "Error", "No URL Set");
-                }
-              }}
+              onAction={withField("url", "URL", (url) => {
+                Clipboard.copy(url);
+                showHUD("URL has been copied to clipboard");
+              })}
             />
           </ActionPanel.Section>
           <Action
@@ -199,31 +234,19 @@ export default function Entry({
               macOS: { modifiers: ["shift", "cmd"], key: "u" },
               Windows: { modifiers: ["shift", "ctrl"], key: "u" },
             }}
-            onAction={() => {
-              if (entry[4] !== "") {
-                open(entry[4]);
-              } else {
-                showToast(Toast.Style.Failure, "Error", "No URL Set");
-              }
-            }}
+            onAction={withField("url", "URL", open)}
           />
           <Action
             title={isPinned ? "Unpin Entry" : "Pin Entry"}
             icon={isPinned ? Icon.StarDisabled : Icon.Star}
             shortcut={Keyboard.Shortcut.Common.Save}
-            onAction={() => {
-              const newPinnedIds = new Set(pinnedIds);
-              if (newPinnedIds.has(entryId)) {
-                newPinnedIds.delete(entryId);
-              } else {
-                newPinnedIds.add(entryId);
-              }
-              setPinnedIds(newPinnedIds);
-              PinLoader.savePinnedIds(newPinnedIds);
-            }}
+            onAction={onTogglePin}
           />
+          {listActions}
         </ActionPanel>
       }
     />
   );
 }
+
+export { Entry };

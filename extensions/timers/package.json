@@ -10,7 +10,9 @@
     "pernielsentikaer",
     "lokot0k",
     "mitchwu",
-    "a-laughlin"
+    "a-laughlin",
+    "madeyexz",
+    "0xdhrv"
   ],
   "pastContributors": [
     "marcjulian"
@@ -295,6 +297,15 @@
       "default": true
     },
     {
+      "name": "hideTimerSeconds",
+      "type": "checkbox",
+      "required": false,
+      "title": "Timer Menu Bar",
+      "description": "Show rounded-up minutes until less than one minute remains. Stopwatches are unaffected.",
+      "label": "Show seconds only in the final minute",
+      "default": false
+    },
+    {
       "name": "copyOnSwStop",
       "type": "checkbox",
       "required": false,
@@ -346,7 +357,7 @@
   "devDependencies": {
     "@raycast/eslint-config": "^2.1.1",
     "@types/node": "~20.14.10",
-    "@types/react": "^18.3.3",
+    "@types/react": "19.0.10",
     "eslint": "^8.56.0",
     "typescript": "^5.5.3"
   },
@@ -500,5 +511,8 @@
         ]
       }
     ]
-  }
+  },
+  "platforms": [
+    "macOS"
+  ]
 }

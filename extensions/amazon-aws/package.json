@@ -24,7 +24,8 @@
     "davzoku",
     "marco_deleu",
     "espenbye",
-    "sebastian_maliszczak"
+    "sebastian_maliszczak",
+    "ChinmayPalaye"
   ],
   "pastContributors": [
     "JonathanWbn"
@@ -142,7 +143,10 @@
           "required": true,
           "title": "Script or command",
           "description": "Script or command to execute for the chosen <profile>",
-          "default": "/bin/zsh -l -c \"assume -c <profile>\""
+          "default": {
+            "macOS": "/bin/zsh -l -c \"assume -c <profile>\"",
+            "Windows": "assume.exe -c \"<profile>\""
+          }
         }
       ]
     },
@@ -367,6 +371,7 @@
     "publish": "npx @raycast/api@latest publish"
   },
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ]
 }

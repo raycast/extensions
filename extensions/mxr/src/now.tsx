@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Color, Icon, type LaunchProps, List } from "@raycast/api";
 import { useMailList } from "./components/useMailList";
 import { useState } from "react";
-import { getNow, markDone, tickOffTodo } from "./bridge/modes";
+import { dismissBreakthrough, getNow, markDone, tickOffTodo } from "./bridge/modes";
 import type { NowData } from "./bridge/types";
 import { AccountDropdown } from "./components/AccountDropdown";
 import { senderFace } from "./components/faces";
@@ -15,6 +15,7 @@ import { ReadAction } from "./components/ThreadDetail";
 import { itemErrors, runPreviewed } from "./components/previewed";
 import { arrival } from "./components/time";
 import { useWebBase, web } from "./components/web";
+import Inbox from "./inbox";
 import Updates from "./updates";
 import { keyFor } from "./components/keys";
 
@@ -35,11 +36,16 @@ function Now({ launchContext }: LaunchProps<{ launchContext: { itemId: string } 
       <Action.OpenInBrowser title="Open in mxr" url={`${webBase}${path}`} shortcut={keyFor("now.open-email")} />
     );
   const now: NowData | undefined = data;
+  const itemId = launchContext?.itemId;
+  const flagged = now?.people.rows.some(({ row }) => row.thread_id === itemId)
+    ? undefined
+    : now?.breakthroughs?.find((item) => item.thread_id === itemId);
+  const selectedItemId = flagged ? `breakthrough-${flagged.message_id}` : itemId;
 
   return (
     <List
       isLoading={isLoading || search.isLoading || sync.syncing}
-      selectedItemId={now ? launchContext?.itemId : undefined}
+      selectedItemId={now ? selectedItemId : undefined}
       searchBarPlaceholder="Filter Now and search all mail"
       searchBarAccessory={<AccountDropdown onChange={setAccount} />}
       actions={
@@ -50,17 +56,104 @@ function Now({ launchContext }: LaunchProps<{ launchContext: { itemId: string } 
       {...search.listProps}
     >
       {error && !data && <MailLoadError error={error} retry={revalidate} />}
-      {now && now.item_count === 0 && !search.searching && (
-        <List.EmptyView
-          icon={Icon.CheckCircle}
-          title={now.empty_state ?? "Nothing needs you"}
-          description={now.not_now ?? undefined}
-          actions={
-            <ActionPanel>
-              <SyncAction sync={sync} />
-            </ActionPanel>
+      {now &&
+        now.item_count === 0 &&
+        (now.breakthroughs ?? []).length === 0 &&
+        (now.unaccounted?.unread_count ?? 0) === 0 &&
+        !search.searching && (
+          <List.EmptyView
+            icon={Icon.CheckCircle}
+            title={now.empty_state ?? "Nothing needs you"}
+            description={now.not_now ?? undefined}
+            actions={
+              <ActionPanel>
+                <SyncAction sync={sync} />
+              </ActionPanel>
+            }
+          />
+        )}
+      {(now?.breakthroughs ?? []).length > 0 && (
+        <List.Section
+          title="Needs Attention"
+          subtitle={
+            (now?.breakthrough_total ?? 0) > (now?.breakthroughs?.length ?? 0)
+              ? `${now?.breakthrough_total} flagged`
+              : undefined
           }
-        />
+        >
+          {(now?.breakthroughs ?? [])
+            .filter((item) => keep(item.sender_name, item.sender_email, item.subject, item.why))
+            .map((item) => {
+              const mode =
+                item.home === "messages"
+                  ? "messages"
+                  : item.home === "todos" || item.home === "todo"
+                    ? "todo"
+                    : item.home === "reading"
+                      ? "reading"
+                      : "updates";
+              return (
+                <List.Item
+                  key={`breakthrough-${item.message_id}`}
+                  id={`breakthrough-${item.message_id}`}
+                  icon={senderFace(item.sender_name, item.sender_email)}
+                  title={item.sender_name ?? item.sender_email}
+                  subtitle={item.subject}
+                  accessories={[
+                    {
+                      tag: {
+                        value: item.level === "urgent" ? "Urgent" : "Important",
+                        color: item.level === "urgent" ? Color.Red : Color.Orange,
+                      },
+                      tooltip: item.why,
+                    },
+                    ...badge(item.account_id),
+                    { text: item.why },
+                    arrival(item.date),
+                  ]}
+                  actions={
+                    <ActionPanel>
+                      <ReadAction
+                        threadId={item.thread_id}
+                        webPath={web.thread(mode, item.thread_id)}
+                        onChange={revalidate}
+                      />
+                      {open(web.thread(mode, item.thread_id))}
+                      <Action
+                        title="Done Here"
+                        icon={Icon.Checkmark}
+                        shortcut={keyFor("now.done")}
+                        onAction={() =>
+                          runPreviewed({
+                            title: "Done here?",
+                            confirm: "Done Here",
+                            preview: () => markDone(mode, [item.thread_id], true),
+                            commit: () => markDone(mode, [item.thread_id], false),
+                            describe: (done) => done.items.map((row) => row.copy).join("\n"),
+                            failures: (done) => itemErrors(done.items),
+                            undoId: (done) => done.mutation_id,
+                            done: "Done here",
+                            refresh: revalidate,
+                          })
+                        }
+                      />
+                      <Action
+                        title="Dismiss Alert"
+                        icon={Icon.BellDisabled}
+                        onAction={async () => {
+                          await dismissBreakthrough(item.message_id, item.thread_id);
+                          revalidate();
+                        }}
+                      />
+                      <ActionPanel.Section>
+                        <SyncAction sync={sync} />
+                      </ActionPanel.Section>
+                    </ActionPanel>
+                  }
+                />
+              );
+            })}
+        </List.Section>
       )}
       <List.Section title="People" subtitle={now?.headline}>
         {now?.people.rows
@@ -237,6 +330,34 @@ function Now({ launchContext }: LaunchProps<{ launchContext: { itemId: string } 
             ))}
         </List.Section>
       )}
+      {now?.unaccounted &&
+        now.unaccounted.unread_count > 0 &&
+        keep(
+          `${now.unaccounted.unread_count} other unread`,
+          ...(now.unaccounted.sample_senders ?? []),
+          ...(now.unaccounted.sample_subjects ?? []),
+        ) && (
+          <List.Section title="Everything Else in Inbox">
+            <List.Item
+              icon={Icon.Tray}
+              title={`${now.unaccounted.unread_count} other unread ${now.unaccounted.unread_count === 1 ? "email" : "emails"}`}
+              subtitle={
+                now.unaccounted.sample_senders && now.unaccounted.sample_senders.length > 0
+                  ? now.unaccounted.sample_senders.join(", ")
+                  : "Open full Inbox"
+              }
+              actions={
+                <ActionPanel>
+                  <Action.Push title="Open Inbox" icon={Icon.Tray} target={<Inbox />} />
+                  {open(web.inbox())}
+                  <ActionPanel.Section>
+                    <SyncAction sync={sync} />
+                  </ActionPanel.Section>
+                </ActionPanel>
+              }
+            />
+          </List.Section>
+        )}
       <SearchSection search={search} badge={badge} sync={sync} onChange={revalidate} />
     </List>
   );

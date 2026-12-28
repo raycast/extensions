@@ -32,6 +32,7 @@ import { booleanIcon, colorIcon, colorIconUsingHex } from "../../utilities/icons
 import { appendUnitToValue } from "../../utilities/units"
 import tinycolor = require("tinycolor2")
 import { TokenDetailViewProps, TokenValueViewProps } from "../../definitions/props"
+import { JSX } from "react"
 
 // --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- ---
 // MARK: - Definitions

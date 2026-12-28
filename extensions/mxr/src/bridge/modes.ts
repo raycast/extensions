@@ -99,3 +99,9 @@ export function saveForLater(itemKey: string, dryRun: boolean): Promise<Reply<"R
 export function undoMutation(mutationId: string): Promise<unknown> {
   return request("/api/v1/mail/mutations/undo", { body: { mutation_id: mutationId } });
 }
+
+export function dismissBreakthrough(messageId: string, threadId: string): Promise<unknown> {
+  return request("/api/v1/mail/now/breakthroughs/dismiss", {
+    body: { message_ids: [messageId], thread_ids: [threadId] },
+  });
+}

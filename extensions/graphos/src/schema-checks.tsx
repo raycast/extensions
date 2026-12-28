@@ -1,100 +1,17 @@
 import { Action, ActionPanel, Color, Detail, Form, Icon, Keyboard, List, useNavigation } from "@raycast/api";
 import { useState } from "react";
 import { codeBlock } from "./markdown";
-import { queryPlatformApi } from "./platform-api";
+import {
+  CHECK_LIMIT,
+  errorMessages,
+  fetchCheckDetails,
+  fetchChecks,
+  taskName,
+  type Check,
+  type Task,
+} from "./check-data";
 import { usePlatformList } from "./use-platform-list";
 import { studioUrl } from "./variant";
-
-const SCHEMA_CHECKS = /* GraphQL */ `
-  query SchemaChecks($graphId: ID!, $filter: CheckFilterInput!, $limit: Int!) {
-    me {
-      __typename
-    }
-    graph(id: $graphId) {
-      checkWorkflows(filter: $filter, limit: $limit, offset: 0) {
-        id
-        createdAt
-        status
-        implementingServiceName
-        gitContext {
-          commit
-        }
-        tasks {
-          __typename
-          id
-          status
-          targetURL
-          ... on LintCheckTask {
-            lint: result {
-              stats {
-                errorsCount
-                warningsCount
-              }
-            }
-          }
-          ... on OperationsCheckTask {
-            operations: result {
-              numberOfCheckedOperations
-              totalNumberOfAffectedOperations
-            }
-          }
-        }
-      }
-    }
-  }
-`;
-
-const CHECK_ERRORS = /* GraphQL */ `
-  query SchemaCheckErrors($graphId: ID!, $checkId: ID!) {
-    me {
-      __typename
-    }
-    graph(id: $graphId) {
-      checkWorkflow(id: $checkId) {
-        tasks {
-          id
-          ... on CompositionCheckTask {
-            composition: result {
-              errors {
-                code
-                message
-              }
-            }
-          }
-          ... on LintCheckTask {
-            lint: result {
-              diagnostics {
-                coordinate
-                level
-                message
-              }
-            }
-          }
-          ... on OperationsCheckTask {
-            operations: result {
-              changes {
-                code
-                severity
-                description
-              }
-            }
-          }
-          ... on CustomCheckTask {
-            custom: result {
-              violations {
-                rule
-                level
-                message
-              }
-            }
-          }
-        }
-      }
-    }
-  }
-`;
-
-const CHECK_LIMIT = 25;
 
 const statuses = {
   PASSED: { title: "Passed", icon: { source: Icon.CheckCircle, tintColor: Color.Green } },
@@ -103,39 +20,7 @@ const statuses = {
   BLOCKED: { title: "Blocked", icon: { source: Icon.MinusCircle, tintColor: Color.SecondaryText } },
 };
 
-type Task = {
-  __typename: string;
-  id: string;
-  status: keyof typeof statuses;
-  targetURL: string | null;
-  lint?: { stats: { errorsCount: number; warningsCount: number } } | null;
-  operations?: { numberOfCheckedOperations: number; totalNumberOfAffectedOperations: number } | null;
-};
-
-type Check = {
-  id: string;
-  createdAt: string;
-  status: Exclude<Task["status"], "BLOCKED">;
-  implementingServiceName: string | null;
-  gitContext: { commit: string | null } | null;
-  tasks: Task[];
-};
-
 type Variant = { graphId: string; variantName: string };
-
-async function fetchChecks(graphId: string, variantName: string, branch: string) {
-  const { graph } = await queryPlatformApi<{ graph: { checkWorkflows: Check[] } | null }>(SCHEMA_CHECKS, {
-    graphId,
-    filter: { variants: [variantName], branches: branch ? [branch] : undefined },
-    limit: CHECK_LIMIT,
-  });
-  if (!graph) throw new Error(`Can't find or access ${graphId}.`);
-  return { branch, checks: graph.checkWorkflows };
-}
-
-function taskName(task: Task) {
-  return task.__typename.replace(/CheckTask$/, "");
-}
 
 function taskSummary(task: Task) {
   const status = statuses[task.status].title;
@@ -150,38 +35,6 @@ function taskSummary(task: Task) {
   return status;
 }
 
-type TaskErrors = {
-  id: string;
-  composition?: { errors: { code: string | null; message: string }[] } | null;
-  lint?: { diagnostics: { coordinate: string; level: string; message: string }[] } | null;
-  operations?: { changes: { code: string; severity: string; description: string }[] } | null;
-  custom?: { violations: { rule: string; level: string; message: string }[] } | null;
-};
-
-async function fetchCheckErrors(graphId: string, checkId: string) {
-  const { graph } = await queryPlatformApi<{ graph: { checkWorkflow: { tasks: TaskErrors[] } | null } | null }>(
-    CHECK_ERRORS,
-    { graphId, checkId },
-  );
-  if (!graph?.checkWorkflow) throw new Error("This check is no longer available.");
-  return graph.checkWorkflow.tasks;
-}
-
-function errorMessages(result: TaskErrors) {
-  return [
-    ...(result.composition?.errors.map(({ code, message }) => (code ? `${code}: ${message}` : message)) ?? []),
-    ...(result.lint?.diagnostics
-      .filter(({ level }) => level === "ERROR")
-      .map(({ coordinate, message }) => (coordinate ? `${coordinate}: ${message}` : message)) ?? []),
-    ...(result.operations?.changes
-      .filter(({ severity }) => severity === "FAILURE")
-      .map(({ code, description }) => `${code}: ${description}`) ?? []),
-    ...(result.custom?.violations
-      .filter(({ level }) => level === "ERROR")
-      .map(({ rule, message }) => `${rule}: ${message}`) ?? []),
-  ].filter((message) => message.trim());
-}
-
 function taskStudioActions(tasks: Task[], graphRef: string) {
   const links = tasks.flatMap((task) => {
     const url = task.targetURL ? URL.parse(task.targetURL) : null;
@@ -191,19 +44,26 @@ function taskStudioActions(tasks: Task[], graphRef: string) {
   return links.length > 0 ? links : <Action.OpenInBrowser title="Open Variant in Studio" url={studioUrl(graphRef)} />;
 }
 
-function CheckErrors({ graphId, graphRef, check }: { graphId: string; graphRef: string; check: Check }) {
+export function CheckDetails({
+  graphRef,
+  checkId,
+  navigationTitle,
+}: {
+  graphRef: string;
+  checkId: string;
+  navigationTitle?: string;
+}) {
   const { data, isLoading, errorView } = usePlatformList(
-    fetchCheckErrors,
-    [graphId, check.id],
-    "Couldn't load check errors",
+    fetchCheckDetails,
+    [graphRef, checkId],
+    "Couldn't load schema check",
   );
   if (errorView) return errorView;
   if (!data) return <Detail isLoading />;
 
-  const failed = check.tasks.filter((task) => task.status === "FAILED");
+  const failed = data.tasks.filter((task) => task.status === "FAILED");
   const diagnostics = failed.flatMap((task) => {
-    const result = data.find(({ id }) => id === task.id);
-    const messages = result ? errorMessages(result) : [];
+    const messages = errorMessages(task);
     return messages.length ? [{ task, messages }] : [];
   });
   const copy = diagnostics.map(({ task, messages }) => [taskName(task), ...messages].join("\n")).join("\n\n");
@@ -212,6 +72,10 @@ function CheckErrors({ graphId, graphRef, check }: { graphId: string; graphRef: 
     codeBlock(messages.slice(0, 5).join("\n\n")),
     ...(messages.length > 5 ? [`Showing 5 of ${messages.length} errors. Choose Copy Errors for the full list.`] : []),
   ]);
+  if (!navigationTitle) sections.unshift(codeBlock(graphRef));
+  if (!failed.length) {
+    sections.push(...data.tasks.map((task) => codeBlock(`${taskName(task)}: ${taskSummary(task)}`)));
+  }
   const missing = failed.filter((task) => !diagnostics.some((item) => item.task.id === task.id));
   if (missing.length) {
     sections.push(
@@ -221,15 +85,16 @@ function CheckErrors({ graphId, graphRef, check }: { graphId: string; graphRef: 
   }
   return (
     <Detail
-      navigationTitle="Check Errors"
+      navigationTitle={navigationTitle}
       isLoading={isLoading}
-      markdown={["## Schema check failed", ...sections].join("\n\n")}
+      markdown={[`## Schema check ${statuses[data.status].title.toLowerCase()}`, ...sections].join("\n\n")}
       actions={
         <ActionPanel>
           {copy && (
             <Action.CopyToClipboard title="Copy Errors" content={copy} shortcut={Keyboard.Shortcut.Common.Copy} />
           )}
-          {taskStudioActions(failed, graphRef)}
+          {taskStudioActions(failed.length ? failed : data.tasks, graphRef)}
+          <Action.CopyToClipboard title="Copy Check ID" content={checkId} />
         </ActionPanel>
       }
     />
@@ -258,7 +123,7 @@ function BranchFilter({ branch, onApply }: { branch: string; onApply: (branch: s
   );
 }
 
-export function SchemaChecks({ graphId, variantName }: Variant) {
+export function SchemaChecks({ graphId, variantName, navigationTitle }: Variant & { navigationTitle?: string }) {
   const [branch, setBranch] = useState("");
   const {
     data: result,
@@ -290,7 +155,7 @@ export function SchemaChecks({ graphId, variantName }: Variant) {
   return (
     <List
       key={branch}
-      navigationTitle={graphRef}
+      navigationTitle={navigationTitle}
       isLoading={isLoading}
       isShowingDetail={Boolean(data?.length)}
       searchBarPlaceholder="Search recent checks by status, subgraph, commit, or ID"
@@ -303,26 +168,19 @@ export function SchemaChecks({ graphId, variantName }: Variant) {
           actions={<ActionPanel>{actions}</ActionPanel>}
         />
       )}
-      <List.Section title={branch || "All branches"} subtitle={`Latest ${CHECK_LIMIT} checks`}>
+      <List.Section
+        title={branch || (navigationTitle ? "All branches" : graphRef)}
+        subtitle={`Latest ${CHECK_LIMIT} checks`}
+      >
         {data?.map((check) => (
-          <CheckRow key={check.id} check={check} graphId={graphId} graphRef={graphRef} actions={actions} />
+          <CheckRow key={check.id} check={check} graphRef={graphRef} actions={actions} />
         ))}
       </List.Section>
     </List>
   );
 }
 
-function CheckRow({
-  check,
-  graphId,
-  graphRef,
-  actions,
-}: {
-  check: Check;
-  graphId: string;
-  graphRef: string;
-  actions: React.ReactNode;
-}) {
+function CheckRow({ check, graphRef, actions }: { check: Check; graphRef: string; actions: React.ReactNode }) {
   const { title, icon } = statuses[check.status];
   const commit = check.gitContext?.commit;
   const subgraph = check.implementingServiceName;
@@ -367,7 +225,7 @@ function CheckRow({
             <Action.Push
               title="View Check Errors"
               icon={Icon.XMarkCircle}
-              target={<CheckErrors graphId={graphId} graphRef={graphRef} check={check} />}
+              target={<CheckDetails graphRef={graphRef} checkId={check.id} navigationTitle={graphRef} />}
             />
           )}
           {taskStudioActions(tasks, graphRef)}
