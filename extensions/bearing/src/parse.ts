@@ -158,6 +158,8 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
       const m = today.getMonth() + (/next/i.test(which) ? 1 : 0);
       return new Date(today.getFullYear(), m, Math.min(Number(day), new Date(today.getFullYear(), m + 1, 0).getDate()));
     };
+    // What can follow "the 15th" when it is a date, not "the 15th draft".
+    const ENDS = String.raw`(?=\s*(?:$|[,.;!?#@${EOD}]|(?:at|by|for|in|with|from|before|after|and)\s|\d{1,2}(?::\d\d|\s*[ap]m)|noon\b))`;
     const own: [RegExp, (m: RegExpMatchArray) => Date][] = [
       // Before "next month" alone: "the 15th of next month", "next month on the 15th".
       [
@@ -165,7 +167,10 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
         (m) => inMonth(m[2], m[1]),
       ],
       [
-        /\s(next|this)\s+month,?\s+(?:on\s+)?the\s+(3[01]|[12]\d|[1-9])(?:st|nd|rd|th)(?=\s*(?:$|[,.;!?#]|at\s))/i,
+        new RegExp(
+          String.raw`\s(next|this)\s+month,?\s+(?:on\s+)?the\s+(3[01]|[12]\d|[1-9])(?:st|nd|rd|th)${ENDS}`,
+          "i",
+        ),
         (m) => inMonth(m[1], m[2]),
       ],
       [/\stonight(?=[\s,.;!?])/i, () => today],
@@ -179,7 +184,7 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
       [
         // Only as a date: "due the 5th at 9am", not "the 2nd draft" or "the 15th of June", which chrono reads.
         new RegExp(
-          String.raw`(?:\s(?:on|due|before|until|till)|${BY}|(?<=${VISIT}\sby))\s+the\s+(3[01]|[12]\d|[1-9])(?:st|nd|rd|th)(?=\s*(?:$|[,.;!?#@${EOD}]|(?:at|by|for|in|with|from|before|after|and)\s|\d{1,2}(?::\d\d|\s*[ap]m)|noon\b))`,
+          String.raw`(?:\s(?:on|due|before|until|till)|${BY}|(?<=${VISIT}\sby))\s+the\s+(3[01]|[12]\d|[1-9])(?:st|nd|rd|th)${ENDS}`,
           "i",
         ),
         (m) => nth(Number(m[1])),

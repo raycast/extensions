@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Form, Icon, popToRoot, useNavigation } from "@raycast/api";
 import { useCachedPromise, useForm } from "@raycast/utils";
+import { useRef } from "react";
 import { act, call, dueAt, key, priorities, read, Task, timeOf, useOnce } from "./bearing";
 import { addParsed, Overview } from "./parse";
 
@@ -9,6 +10,7 @@ type Values = { title: string; area: string; due: Date | null; priority: string;
 export function TaskForm({ task, onSaved }: { task?: Task; onSaved?: () => void }) {
   const { pop } = useNavigation();
   const once = useOnce();
+  const picked = useRef(false); // the user chose a priority, even if it was Normal again
   const { data, isLoading } = useCachedPromise(() => read<Overview>("get_overview"));
   const { handleSubmit, itemProps } = useForm<Values>({
     initialValues: {
@@ -37,7 +39,7 @@ export function TaskForm({ task, onSaved }: { task?: Task; onSaved?: () => void 
                 if (v.area || v.due) return call("add_task", args);
                 const typed = await addParsed(args.title);
                 // A priority picked in the form wins over one in the name.
-                return call("add_task", { ...args, ...typed, ...(args.priority !== 1 && { priority: args.priority }) });
+                return call("add_task", { ...args, ...typed, ...(picked.current && { priority: args.priority }) });
               },
               `Added ${args.title}`,
             ),
@@ -70,7 +72,14 @@ export function TaskForm({ task, onSaved }: { task?: Task; onSaved?: () => void 
         ))}
       </Form.Dropdown>
       <Form.DatePicker {...itemProps.due} title="Due" />
-      <Form.Dropdown {...itemProps.priority} title="Priority">
+      <Form.Dropdown
+        {...itemProps.priority}
+        title="Priority"
+        onChange={(v) => {
+          if (v !== itemProps.priority.value) picked.current = true;
+          itemProps.priority.onChange?.(v);
+        }}
+      >
         {priorities.map((p) => (
           <Form.Dropdown.Item
             key={p.value}
