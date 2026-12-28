@@ -21,7 +21,7 @@ export default function Command() {
   const [type, setType] = useState("episode");
 
   const { isLoading, data } = useFetch<Nts>(
-    `${API_URL}/${API_PATH.SEARCH}?q=${query}&version=2&offset=0&limit=48&${type}`
+    `${API_URL}/${API_PATH.SEARCH}?q=${encodeURIComponent(query)}&version=2&offset=0&limit=48&${type}`
   );
 
   const capitalize = (str: string) => {
