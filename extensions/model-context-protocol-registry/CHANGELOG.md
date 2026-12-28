@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Update Agentrooms Description] - {PR_MERGE_DATE}
+## [Update Agentrooms Description] - 2026-12-28
 
 - Agentrooms' entry now matches its homepage: an office for your AI agents, with rooms where they message each other and share notes and files. The address and sign-in are unchanged.
 
