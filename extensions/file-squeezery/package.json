@@ -1,0 +1,70 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "file-squeezery",
+  "title": "File Squeezery",
+  "description": "Look up photo, signature, and upload size limits for exams, visas, and websites, and check if a file fits.",
+  "icon": "icon.png",
+  "author": "austin1-cmd",
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Productivity",
+    "Web"
+  ],
+  "keywords": [
+    "photo size",
+    "signature",
+    "visa",
+    "passport",
+    "exam",
+    "upload limit",
+    "compress",
+    "PDF"
+  ],
+  "commands": [
+    {
+      "name": "search-photo-sizes",
+      "title": "Search Photo Sizes",
+      "subtitle": "File Squeezery",
+      "description": "Find the photo and signature size an exam, visa, or ID form accepts, and check a file against it.",
+      "mode": "view"
+    },
+    {
+      "name": "search-upload-limits",
+      "title": "Search Upload Limits",
+      "subtitle": "File Squeezery",
+      "description": "See the biggest file Discord, Gmail, WhatsApp, and other services accept.",
+      "mode": "view"
+    },
+    {
+      "name": "find-file-tool",
+      "title": "Find File Tool",
+      "subtitle": "File Squeezery",
+      "description": "Find a free browser tool to compress, convert, crop, or redact a file.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "test": "node test/live.mjs",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
