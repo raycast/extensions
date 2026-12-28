@@ -34,7 +34,7 @@ async function rollBack(app: ContainerApp, done: () => void): Promise<void> {
       await showToast({
         style: Toast.Style.Failure,
         title: "Nothing to roll back to",
-        message: "This app has no earlier release that deployed successfully.",
+        message: "No earlier release is confirmed to have gone live. Older ones are in the dashboard.",
       });
       return;
     }

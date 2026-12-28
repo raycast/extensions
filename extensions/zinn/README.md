@@ -2,10 +2,21 @@
 
 Your [Zinn Deploy](https://zinndeploy.com) apps and [Zinn Hosting](https://zinndigital.com) sites, one keystroke away.
 
+## Free and paid plans
+
+The extension is free. It shows what is in your Zinn account:
+
+- **Zinn Deploy** includes one free app per account. More apps need a paid plan:
+  [Zinn Deploy pricing](https://zinndeploy.com/pricing).
+- **Zinn Hosting** has paid plans, some with a free trial:
+  [Zinn Hosting pricing](https://zinndigital.com/pricing).
+
 ## Commands
 
 - **Search Apps** (Zinn Deploy): every app with its status and current release. Open the live URL, read the
-  latest logs from every instance, copy the address, or roll back to the previous good release in one step.
+  latest logs from every instance, copy the address, or roll back to the previous release in one step.
+  Rollback only offers releases created since 28 December 2026 that are confirmed to have gone live; for older
+  ones, use the app's page in the dashboard.
 - **Search Sites** (Zinn Hosting): search your WordPress, WooCommerce, PHP and static sites by domain. Open the
   site, its WordPress admin, or its page in the Zinn dashboard.
 

@@ -277,20 +277,24 @@ export function appDashboardUrl(app?: Pick<ContainerApp, "id">): string {
 }
 
 /**
- * The `detail` the API gives a release that a newer deploy replaced before it ever ran. Its status
- * still reads "superseded", but it was never applied, so it is no rollback target.
+ * Since this moment the API marks a release "live" only once its own instances are ready, and
+ * "superseded" with an empty `detail` only when it was live before. Earlier records do not carry
+ * that proof: some were replaced before they ran and say nothing about it.
  */
-export const SUPERSEDED_UNRUN_DETAIL = "superseded before it ran";
+export const GO_LIVE_PROVEN_SINCE = Date.parse("2026-12-28T03:00:00Z");
 
-/** A release that actually went live: it is live now, or it was live and a newer one replaced it. */
-export function wentLive(r: Pick<ContainerRelease, "status" | "detail">): boolean {
-  if (r.status === "live") return true;
-  return r.status === "superseded" && r.detail?.trim() !== SUPERSEDED_UNRUN_DETAIL;
+/**
+ * Positive proof that a release went live: it is live, or it was live and a newer one replaced it.
+ * Anything else (an older record, an unreadable date, any `detail` at all) is not proof.
+ */
+export function wentLive(r: Pick<ContainerRelease, "status" | "detail" | "created_at">): boolean {
+  if (!(Date.parse(r.created_at) >= GO_LIVE_PROVEN_SINCE)) return false;
+  return r.status === "live" || (r.status === "superseded" && r.detail?.trim() === "");
 }
 
 /**
  * The release a one-click rollback goes back to: the newest release older than the current one
- * that went live (never a pending, failed or never-applied one). `null` when there is none.
+ * that is proven to have gone live (see `wentLive`). `null` when there is none.
  */
 export function previousRelease(
   releases: ContainerRelease[],
