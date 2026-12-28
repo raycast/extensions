@@ -1,6 +1,6 @@
 # Google Chrome Changelog
 
-## [Fix New Tab Search] - {PR_MERGE_DATE}
+## [Fix New Tab Search] - 2026-12-28
 
 - Searching from New Tab keeps special characters such as `&`, `#`, `+` and quotes instead of cutting the search short or failing.
 - Searching from New Tab works when Open Tab In Profile is set to Current Profile or Original Profile, instead of opening a blank tab.
