@@ -1,6 +1,6 @@
 # LocalSend Changelog
 
-## [Fix Devices Not Being Discovered] - {PR_MERGE_DATE}
+## [Fix Devices Not Being Discovered] - 2026-12-28
 
 - Fixed discovery finding no devices when they reply over HTTP, as current LocalSend versions do, instead of over UDP ([#28586](https://github.com/raycast/extensions/issues/28586))
 
