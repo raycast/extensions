@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Update Cloche MCP Server] - {PR_MERGE_DATE}
+## [Update Cloche MCP Server] - 2026-12-28
 
 - Update the Cloche description to reflect its company security and data controls while retaining app publishing, sharing, data access and free-plan details.
 
