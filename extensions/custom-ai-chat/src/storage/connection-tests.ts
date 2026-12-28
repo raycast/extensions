@@ -2,6 +2,7 @@ import { environment, getPreferenceValues } from "@raycast/api";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { isRecord } from "../lib/guards";
+import { writeJsonAtomic } from "./atomic";
 
 const FILE_NAME = "connection-tests.json";
 export const DEFAULT_TTL_MS = 24 * 60 * 60 * 1000;
@@ -63,16 +64,7 @@ export async function loadTestCache(): Promise<TestCache> {
 }
 
 export async function saveTestCache(cache: TestCache): Promise<void> {
-  const target = getPath();
-  const temp = `${target}.${process.pid}.tmp`;
-  await fs.mkdir(environment.supportPath, { recursive: true });
-  try {
-    await fs.writeFile(temp, JSON.stringify(cache, null, 2), "utf8");
-    await fs.rename(temp, target);
-  } catch (error) {
-    await fs.rm(temp, { force: true }).catch(() => undefined);
-    throw error;
-  }
+  await writeJsonAtomic(getPath(), cache);
 }
 
 /** Run a read-modify-write against the cache atomically within this process. */

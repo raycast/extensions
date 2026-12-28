@@ -1,145 +1,86 @@
 import {
   Action,
   ActionPanel,
+  Application,
   closeMainWindow,
   Detail,
   environment,
   getPreferenceValues,
   Icon,
+  Keyboard,
   List,
+  open,
+  openExtensionPreferences,
 } from "@raycast/api";
-import { useFrecencySorting } from "@raycast/utils";
-import { exec } from "child_process";
-import { existsSync, lstatSync, readFileSync } from "fs";
-import { homedir } from "os";
-import config from "parse-git-config";
+import { showFailureToast, useFrecencySorting } from "@raycast/utils";
 import { dirname } from "path";
-import { useState, useEffect, ReactElement, Fragment } from "react";
+import { Fragment, ReactElement, useMemo, useState } from "react";
 import tildify from "tildify";
-import { CachedProjectEntry, Preferences, ProjectEntry } from "./types";
-
-const preferences: Preferences = getPreferenceValues();
-
-const gitClientPath = preferences.gitClientApp?.path || "";
-const gitClientInstalled = existsSync(gitClientPath);
-
-const terminalPath = preferences.terminalApp?.path || "";
-const terminalInstalled = existsSync(terminalPath);
-
-const { vscodeApp } = preferences;
-const vscodeAppNameShort = vscodeApp?.name.replace(/^Visual Studio /, "") || "";
-const vscodeAppCLI = `${vscodeApp?.path}/Contents/Resources/app/bin/code`;
-
-const STORAGE = `${homedir()}/Library/Application Support/${vscodeAppNameShort}/User/globalStorage/alefragnani.project-manager`;
-
-const remotePrefix = "vscode-remote://";
-
-function getProjectEntries(storagePath: string): ProjectEntry[] {
-  const savedProjectsFile = `${storagePath}/projects.json`;
-  const cachedProjectsFiles = [
-    `${storagePath}/projects_cache_git.json`,
-    `${storagePath}/projects_cache_any.json`,
-    `${storagePath}/projects_cache_vscode.json`,
-  ];
-
-  let projectEntries: ProjectEntry[] = [];
-  if (existsSync(savedProjectsFile)) {
-    const savedProjects: ProjectEntry[] = JSON.parse(readFileSync(savedProjectsFile).toString());
-    projectEntries.push(...savedProjects);
-  }
-
-  cachedProjectsFiles.forEach((cachedFile) => {
-    if (existsSync(cachedFile)) {
-      const cachedEntries: CachedProjectEntry[] = JSON.parse(readFileSync(cachedFile).toString());
-      cachedEntries.forEach(({ name, fullPath }) => {
-        if (projectEntries.find(({ rootPath }) => rootPath === fullPath)) {
-          return;
-        }
-        projectEntries.push({ id: fullPath, name, rootPath: fullPath, tags: [], enabled: true });
-      });
-    }
-  });
-
-  if (preferences.hideProjectsWithoutTag) {
-    projectEntries = projectEntries.filter(({ tags }) => Array.isArray(tags) && tags.length);
-  }
-
-  if (preferences.hideProjectsNotEnabled) {
-    projectEntries = projectEntries.filter((e) => e.enabled);
-  }
-
-  return projectEntries;
-}
-
-function getProjectTags(projectEntries: ProjectEntry[]): string[] {
-  return projectEntries?.reduce((tags: string[], project: ProjectEntry) => {
-    project.tags?.forEach((tag) => {
-      if (!tags.includes(tag)) {
-        tags.push(tag);
-      }
-    });
-
-    return tags.sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
-  }, []);
-}
-
-const filterProjectsByTag = (projects: ProjectEntry[], selectedTag: string): ProjectEntry[] => {
-  return projects.filter((project) => (selectedTag ? project.tags?.find((tag) => tag === selectedTag) : true));
-};
-
-function getProjectsLocationPath(): { path: string; error?: string } {
-  const path = preferences.projectManagerDataPath;
-  if (!path) {
-    return { path: STORAGE };
-  }
-
-  if (!existsSync(path)) {
-    return { path, error: `Projects Location path does not exist: ${path}` };
-  }
-
-  const stat = lstatSync(path);
-  if (stat.isDirectory()) {
-    return { path };
-  }
-  if (stat.isFile()) {
-    return { path: dirname(path) };
-  }
-
-  return { path, error: `Projects Location path is not a directory: ${path}` };
-}
-
-function getProjectsGroupedByTag(projects: ProjectEntry[]): Map<string, ProjectEntry[]> {
-  const groupedProjects = new Map<string, ProjectEntry[]>();
-
-  projects.forEach((project: ProjectEntry) => {
-    const tags = project.tags?.length > 0 ? project.tags : ["[no tags]"];
-    tags.forEach((tag) => {
-      const projects: ProjectEntry[] = [];
-      if (groupedProjects.has(tag)) {
-        projects.push(...(groupedProjects.get(tag) || []));
-      }
-      projects.push(project);
-      groupedProjects.set(tag, projects);
-    });
-  });
-
-  return new Map([...groupedProjects.entries()].sort());
-}
+import { ProjectEntry } from "./types";
+import {
+  filterAndSortProjects,
+  filterProjectsByTag,
+  getDefaultStoragePath,
+  getEditorAppNameShort,
+  getProjectEntries,
+  getProjectsGroupedByTag,
+  getProjectsLocationPath,
+  getProjectTags,
+  isAppInstalled,
+  isGitRepo,
+  isRemoteProject,
+  isWindows,
+  isWindowsTerminalApp,
+  openInWindowsTerminal,
+  runEditorCLI,
+} from "./utils";
 
 type FrecencyReturnType<T extends { id: string }> = ReturnType<typeof useFrecencySorting<T>>;
 type FrecencyUpdateType<T extends { id: string }> = Pick<FrecencyReturnType<T>, "visitItem" | "resetRanking">;
 
+interface AppContext {
+  vscodeApp: Application;
+  vscodeAppNameShort: string;
+  storagePath: string;
+  terminalApp?: Application;
+  terminalInstalled: boolean;
+  gitClientApp?: Application;
+  gitClientInstalled: boolean;
+}
+
+async function openTargetInEditor(vscodeApp: Application, target: string): Promise<void> {
+  if (isRemoteProject(target)) {
+    const flag = target.endsWith(".code-workspace") ? "--file-uri" : "--folder-uri";
+    const ranCli = await runEditorCLI(vscodeApp, [flag, target]);
+    if (!ranCli) {
+      throw new Error(`Could not locate CLI for ${vscodeApp.name}`);
+    }
+    return;
+  }
+
+  const ranCli = await runEditorCLI(vscodeApp, [target]);
+  if (!ranCli) {
+    await open(target, vscodeApp);
+  }
+}
+
 function getProjectsGroupedByTagAsElements(
   projectEntries: ProjectEntry[],
   updateFrecency: FrecencyUpdateType<ProjectEntry>,
+  context: AppContext,
 ): ReactElement[] {
   const projectsGrouped = getProjectsGroupedByTag(projectEntries);
   const elements: ReactElement[] = [];
   projectsGrouped.forEach((value, key) => {
     elements.push(
       <List.Section key={key} title={key}>
-        {value?.map((project, index) => (
-          <ProjectListItem key={project.rootPath + index} item={project} updateFrecency={updateFrecency} />
+        {value.map((project, index) => (
+          <ProjectListItem
+            key={project.rootPath + index}
+            item={project}
+            updateFrecency={updateFrecency}
+            context={context}
+          />
         ))}
       </List.Section>,
     );
@@ -148,38 +89,101 @@ function getProjectsGroupedByTagAsElements(
 }
 
 export default function Command() {
+  const preferences = getPreferenceValues<Preferences>();
+  const { vscodeApp } = preferences;
+  const defaultStoragePath = getDefaultStoragePath(vscodeApp);
+  const { path: projectsLocationPath, error: projectsLocationError } = getProjectsLocationPath(
+    preferences.projectManagerDataPath,
+    defaultStoragePath,
+  );
+
   if (!vscodeApp) {
-    return ExtensionError(
-      "Please configure the **Search Project Manager** Raycast extension " +
-        "to choose which version of Visual Studio Code to use.",
+    return (
+      <ExtensionError
+        detail={
+          "Please configure the **Search Project Manager** Raycast extension " +
+          "to choose which version of Visual Studio Code to use."
+        }
+        vscodeApp={vscodeApp}
+        projectsLocationPath={projectsLocationPath}
+        defaultStoragePath={defaultStoragePath}
+        hasCustomLocation={Boolean(preferences.projectManagerDataPath)}
+      />
     );
   }
 
-  const { path: projectsLocationPath, error: projectsLocationError } = getProjectsLocationPath();
   if (projectsLocationError) {
-    return ExtensionError(
-      "## Invalid Projects Location" +
-        "\n\n```\n" +
-        projectsLocationPath +
-        "\n```\n\n" +
-        "Please review the **Projects Location** setting in the extension configuration. " +
-        "\n\n" +
-        "This setting should only be set if Projects Location is also customized in the VS Code Project Manager extension settings.",
+    return (
+      <ExtensionError
+        detail={
+          "## Invalid Projects Location" +
+          "\n\n```\n" +
+          projectsLocationPath +
+          "\n```\n\n" +
+          "Please review the **Projects Location** setting in the extension configuration. " +
+          "\n\n" +
+          "This setting should only be set if Projects Location is also customized in the VS Code Project Manager extension settings."
+        }
+        vscodeApp={vscodeApp}
+        projectsLocationPath={projectsLocationPath}
+        defaultStoragePath={defaultStoragePath}
+        hasCustomLocation={Boolean(preferences.projectManagerDataPath)}
+      />
     );
   }
 
-  const projectEntries = getProjectEntries(projectsLocationPath);
-  const projectTags = getProjectTags(projectEntries);
+  const projectEntries = getProjectEntries(projectsLocationPath, {
+    hideProjectsWithoutTag: preferences.hideProjectsWithoutTag,
+    hideProjectsNotEnabled: preferences.hideProjectsNotEnabled,
+  });
 
+  if (projectEntries.length === 0) {
+    return (
+      <ExtensionError
+        detail={
+          "To use this extension, the VS Code Extension " +
+          "[Project Manager](https://marketplace.visualstudio.com/items?itemName=alefragnani.project-manager) " +
+          "is required and at least one project must be saved in the Project Manager."
+        }
+        vscodeApp={vscodeApp}
+        projectsLocationPath={projectsLocationPath}
+        defaultStoragePath={defaultStoragePath}
+        hasCustomLocation={Boolean(preferences.projectManagerDataPath)}
+      />
+    );
+  }
+
+  const context: AppContext = {
+    vscodeApp,
+    vscodeAppNameShort: getEditorAppNameShort(vscodeApp),
+    storagePath: projectsLocationPath,
+    terminalApp: preferences.terminalApp,
+    terminalInstalled: isAppInstalled(preferences.terminalApp),
+    gitClientApp: preferences.gitClientApp,
+    gitClientInstalled: isAppInstalled(preferences.gitClientApp),
+  };
+
+  return (
+    <ProjectList
+      projectEntries={projectEntries}
+      groupProjectsByTag={preferences.groupProjectsByTag}
+      context={context}
+    />
+  );
+}
+
+function ProjectList({
+  projectEntries,
+  groupProjectsByTag,
+  context,
+}: {
+  projectEntries: ProjectEntry[];
+  groupProjectsByTag: boolean;
+  context: AppContext;
+}) {
+  const projectTags = useMemo(() => getProjectTags(projectEntries), [projectEntries]);
   const [selectedTag, setSelectedTag] = useState("");
-
-  if (!projectEntries || projectEntries.length === 0) {
-    return ExtensionError(
-      "To use this extension, the VS Code Extension " +
-        "[Project Manager](https://marketplace.visualstudio.com/items?itemName=alefragnani.project-manager) " +
-        "is required and at least one project must be saved in the Project Manager.",
-    );
-  }
+  const [searchText, setSearchText] = useState("");
 
   const {
     data: sortedProjects,
@@ -189,50 +193,29 @@ export default function Command() {
     key: (item: ProjectEntry) => item.rootPath,
     sortUnvisited: (a: ProjectEntry, b: ProjectEntry) => a.name.localeCompare(b.name),
   });
+
+  const filteredProjects = useMemo(
+    () => filterAndSortProjects(sortedProjects, searchText),
+    [sortedProjects, searchText],
+  );
+
   const updateFrecency = { visitItem, resetRanking };
-
-  const [searchText, setSearchText] = useState("");
-  const [filteredProjects, filterProjects] = useState(sortedProjects);
-
-  useEffect(() => {
-    // Update project list, using frecency-sorted projects
-    const searchRgx = new RegExp([...searchText].map(escapeRegex).join(".*"), "i");
-
-    const sortedProjectsSearch = sortedProjects
-      // Include all in-exact matches in search results
-      .filter((item) => searchRgx.test(item.name))
-      // Float exact matches to the top, preserving original order
-      .sort((a, b) => {
-        const aName = a.name.toLowerCase();
-        const bName = b.name.toLowerCase();
-        const search = searchText.toLowerCase();
-
-        if (aName === search) {
-          if (aName === bName) return 0;
-          return -1;
-        }
-        if (bName === search) return 1;
-
-        return +bName.includes(search) - +aName.includes(search);
-      });
-
-    filterProjects(sortedProjectsSearch);
-  }, [searchText]);
-
   const elements: ReactElement[] = [];
-  if (preferences.groupProjectsByTag && !selectedTag) {
-    // don't group if filtering
-    const groupedProjects = getProjectsGroupedByTagAsElements(filteredProjects, updateFrecency);
-    elements.push(...groupedProjects);
+
+  if (groupProjectsByTag && !selectedTag) {
+    elements.push(...getProjectsGroupedByTagAsElements(filteredProjects, updateFrecency, context));
   } else {
     filterProjectsByTag(filteredProjects, selectedTag).forEach((project, index) => {
-      elements.push(<ProjectListItem key={project.rootPath + index} item={project} updateFrecency={updateFrecency} />);
+      elements.push(
+        <ProjectListItem
+          key={project.rootPath + index}
+          item={project}
+          updateFrecency={updateFrecency}
+          context={context}
+        />,
+      );
     });
   }
-
-  const handleChangeTag = (tag: string) => {
-    setSelectedTag(tag);
-  };
 
   return (
     <List
@@ -241,9 +224,9 @@ export default function Command() {
       searchBarPlaceholder="Search projects ..."
       searchBarAccessory={
         projectTags.length ? (
-          <List.Dropdown tooltip="Tags filter" onChange={handleChangeTag} defaultValue={undefined}>
+          <List.Dropdown tooltip="Tags filter" onChange={setSelectedTag} defaultValue="">
             <List.Dropdown.Section>
-              <List.Dropdown.Item key="0" title="All Tags" value={""} />
+              <List.Dropdown.Item key="0" title="All Tags" value="" />
             </List.Dropdown.Section>
             <List.Dropdown.Section title="Tags">
               {projectTags.map((tag, tagIndex) => (
@@ -262,15 +245,27 @@ export default function Command() {
 function ProjectListItem({
   item,
   updateFrecency,
+  context,
 }: {
   item: ProjectEntry;
   updateFrecency: FrecencyUpdateType<ProjectEntry>;
+  context: AppContext;
 }) {
   const { name, rootPath, tags } = item;
   const { visitItem, resetRanking } = updateFrecency;
+  const {
+    vscodeApp,
+    vscodeAppNameShort,
+    storagePath,
+    terminalApp,
+    terminalInstalled,
+    gitClientApp,
+    gitClientInstalled,
+  } = context;
   const path = rootPath;
   const prettyPath = tildify(path);
   const subtitle = dirname(prettyPath);
+
   return (
     <List.Item
       title={name}
@@ -281,56 +276,91 @@ function ProjectListItem({
       actions={
         <ActionPanel>
           <ActionPanel.Section>
-            {isRemoteProject(path) ? (
+            {isRemoteProject(path) || isWindows ? (
               <Action
-                title={`Open in ${vscodeApp.name} (Remote)`}
+                title={
+                  isRemoteProject(path)
+                    ? `Open in ${vscodeApp.name} (Remote)`
+                    : `Open in ${vscodeAppNameShort || vscodeApp.name}`
+                }
                 icon={{ fileIcon: vscodeApp.path }}
-                onAction={() => {
-                  visitItem(item);
-                  exec(`"${vscodeAppCLI}" --remote ${parseRemoteURL(path)}`);
-                  closeMainWindow();
+                onAction={async () => {
+                  try {
+                    await openTargetInEditor(vscodeApp, path);
+                    visitItem(item);
+                    await closeMainWindow();
+                  } catch (error) {
+                    await showFailureToast(error, { title: `Failed to open in ${vscodeApp.name}` });
+                  }
                 }}
               />
             ) : (
               <Action.Open
-                title={`Open in ${vscodeAppNameShort}`}
+                title={`Open in ${vscodeAppNameShort || vscodeApp.name}`}
                 icon={{ fileIcon: vscodeApp.path }}
                 target={path}
-                application={vscodeApp.path}
+                application={vscodeApp}
                 onOpen={() => visitItem(item)}
               />
             )}
-            {terminalInstalled && (
+            {terminalInstalled &&
+              terminalApp &&
+              (isWindows && isWindowsTerminalApp(terminalApp) ? (
+                <Action
+                  title="Open in Terminal"
+                  key="terminal"
+                  icon={{ fileIcon: terminalApp.path }}
+                  shortcut={{
+                    macOS: { modifiers: ["cmd"], key: "t" },
+                    Windows: { modifiers: ["ctrl"], key: "t" },
+                  }}
+                  onAction={async () => {
+                    try {
+                      await openInWindowsTerminal(terminalApp, path);
+                      visitItem(item);
+                      await closeMainWindow();
+                    } catch (error) {
+                      await showFailureToast(error, { title: "Failed to open in Terminal" });
+                    }
+                  }}
+                />
+              ) : (
+                <Action.Open
+                  title="Open in Terminal"
+                  key="terminal"
+                  icon={{ fileIcon: terminalApp.path }}
+                  shortcut={{
+                    macOS: { modifiers: ["cmd"], key: "t" },
+                    Windows: { modifiers: ["ctrl"], key: "t" },
+                  }}
+                  target={path}
+                  application={terminalApp}
+                  onOpen={() => visitItem(item)}
+                />
+              ))}
+            {gitClientInstalled && gitClientApp && isGitRepo(path) && (
               <Action.Open
-                title="Open in Terminal"
-                key="terminal"
-                icon={{ fileIcon: terminalPath }}
-                shortcut={{ modifiers: ["cmd"], key: "t" }}
-                target={path}
-                application={terminalPath}
-                onOpen={() => visitItem(item)}
-              />
-            )}
-            {gitClientInstalled && isGitRepo(path) && (
-              <Action.Open
-                title="Open in Git client"
+                title="Open in Git Client"
                 key="git-client"
-                icon={{ fileIcon: gitClientPath }}
-                shortcut={{ modifiers: ["cmd"], key: "g" }}
+                icon={{ fileIcon: gitClientApp.path }}
+                shortcut={{
+                  macOS: { modifiers: ["cmd"], key: "g" },
+                  Windows: { modifiers: ["ctrl"], key: "g" },
+                }}
                 target={path}
-                application={gitClientPath}
+                application={gitClientApp}
                 onOpen={() => visitItem(item)}
               />
             )}
             <Action.ShowInFinder path={path} />
-            <Action.OpenWith path={path} shortcut={{ modifiers: ["cmd"], key: "o" }} onOpen={() => visitItem(item)} />
+            <Action.OpenWith path={path} shortcut={Keyboard.Shortcut.Common.OpenWith} onOpen={() => visitItem(item)} />
           </ActionPanel.Section>
           <ActionPanel.Section>
-            <Action.CopyToClipboard title="Copy Name" content={name} shortcut={{ modifiers: ["cmd"], key: "." }} />
+            <Action.CopyToClipboard title="Copy Name" content={name} shortcut={Keyboard.Shortcut.Common.CopyName} />
             <Action.CopyToClipboard
               title="Copy Path"
               content={prettyPath}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "." }}
+              shortcut={Keyboard.Shortcut.Common.CopyPath}
             />
           </ActionPanel.Section>
           <ActionPanel.Section>
@@ -339,27 +369,42 @@ function ProjectListItem({
               icon={Icon.ArrowCounterClockwise}
               onAction={() => resetRanking(item)}
             />
-            <Action.Trash paths={[path]} shortcut={{ modifiers: ["ctrl"], key: "x" }} />
+            <Action.Trash paths={[path]} shortcut={Keyboard.Shortcut.Common.Remove} />
           </ActionPanel.Section>
-          <DevelopmentActionSection />
+          <DevelopmentActionSection storagePath={storagePath} vscodeApp={vscodeApp} />
         </ActionPanel>
       }
     />
   );
 }
 
-function ExtensionError(detail: string) {
-  const { path } = getProjectsLocationPath();
-
+function ExtensionError({
+  detail,
+  vscodeApp,
+  projectsLocationPath,
+  defaultStoragePath,
+  hasCustomLocation,
+}: {
+  detail: string;
+  vscodeApp?: Application;
+  projectsLocationPath: string;
+  defaultStoragePath: string;
+  hasCustomLocation: boolean;
+}) {
   return (
     <Detail
       markdown={detail}
+      actions={
+        <ActionPanel>
+          <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+        </ActionPanel>
+      }
       metadata={
         <Detail.Metadata>
           <Detail.Metadata.Label title="VS Code App" text={vscodeApp?.name || "(unset)"} />
           <Detail.Metadata.Label
-            title={`Projects Location${path ? "" : " (Default)"}`}
-            text={tildify(path || STORAGE)}
+            title={`Projects Location${hasCustomLocation ? "" : " (Default)"}`}
+            text={tildify(projectsLocationPath || defaultStoragePath)}
           />
         </Detail.Metadata>
       }
@@ -367,36 +412,35 @@ function ExtensionError(detail: string) {
   );
 }
 
-function DevelopmentActionSection() {
+function DevelopmentActionSection({ storagePath, vscodeApp }: { storagePath: string; vscodeApp: Application }) {
   return environment.isDevelopment ? (
     <ActionPanel.Section title="Development">
-      <Action.Open
-        title="Open projects.json File in Code"
-        icon="command-icon.png"
-        target={STORAGE}
-        application="Visual Studio Code"
+      {isWindows ? (
+        <Action
+          title="Open Projects.json File in Code"
+          icon="command-icon.png"
+          onAction={async () => {
+            try {
+              await openTargetInEditor(vscodeApp, storagePath);
+              await closeMainWindow();
+            } catch (error) {
+              await showFailureToast(error, { title: `Failed to open in ${vscodeApp.name}` });
+            }
+          }}
+        />
+      ) : (
+        <Action.Open
+          title="Open Projects.json File in Code"
+          icon="command-icon.png"
+          target={storagePath}
+          application={vscodeApp}
+        />
+      )}
+      <Action.ShowInFinder
+        title={isWindows ? "Show Projects.json File in File Explorer" : "Show Projects.json File in Finder"}
+        path={storagePath}
       />
-      <Action.ShowInFinder title="Show projects.json File in Finder" path={STORAGE} />
-      <Action.CopyToClipboard title="Copy projects.json File Path" content={STORAGE} />
+      <Action.CopyToClipboard title="Copy Projects.json File Path" content={storagePath} />
     </ActionPanel.Section>
   ) : null;
-}
-
-function isGitRepo(path: string): boolean {
-  const gitConfig = config.sync({ cwd: path, path: ".git/config", expandKeys: true });
-  return !!gitConfig.core;
-}
-
-function isRemoteProject(path: string): boolean {
-  return path.startsWith(remotePrefix);
-}
-
-function parseRemoteURL(path: string): string {
-  path = path.slice(remotePrefix.length);
-  const index = path.indexOf("/");
-  return path.slice(0, index) + " " + path.slice(index) + "/";
-}
-
-function escapeRegex(x: string): string {
-  return x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

@@ -7,6 +7,7 @@ Start and track [GitHub Copilot coding agent](https://docs.github.com/en/enterpr
 - **Create Task**: Kick off a Copilot coding agent job for a chosen repository and base branch using your prompt. The agent works in the background, opens a pull request and tags you for review.
 - **View Tasks**: Track the progress of tasks you've given to Copilot, with access to live agent logs. Available as a Raycast command, and from the menu bar.
 - **Copilot Usage**: View the remaining usage included in your GitHub Copilot subscription, including code completions, chat messages, and premium requests. Track your consumption and see when your allowance resets.
+- **Copilot Usage Widget**: Track usage on your dashboard. If signed out, choose **Connect GitHub** in the widget's actions; background updates never prompt you to sign in.
 - **Copilot Models**: Use the models available to your Copilot account in Raycast AI Chat, Quick AI, and AI Commands. Auto lets Copilot choose a model for you.
 - **AI Assistant**: Use the AI tools to help create tasks, search repositories, and get repository information through natural language.
 

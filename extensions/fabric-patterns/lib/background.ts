@@ -19,6 +19,29 @@ import type { RunStatus } from "./result";
 
 const run = promisify(execFile);
 
+/** What Run Again puts back in the run form: a run's choices, never its input or its variables' values. */
+export type RunSettings = Pick<
+  RunSpec,
+  "pattern" | "profile" | "strategy" | "context" | "session" | "model" | "vendor" | "thinking" | "search"
+> & {
+  /** The chain's file, for a chain run. */
+  chain?: string;
+};
+
+/** Picks each setting by name, so nothing else in a spec can reach the record. */
+export const settingsOf = (s: RunSpec): RunSettings => ({
+  pattern: s.pattern,
+  chain: s.workflow?.path,
+  profile: s.profile,
+  strategy: s.strategy,
+  context: s.context,
+  session: s.session,
+  model: s.model,
+  vendor: s.vendor,
+  thinking: s.thinking,
+  search: s.search,
+});
+
 export interface RunMeta {
   id: string;
   pattern: string;
@@ -32,6 +55,8 @@ export interface RunMeta {
   model?: string;
   /** Where it ran: a Result view run is recorded when it ends (ISC-131); absent means background. */
   kind?: "foreground";
+  /** Absent in records from before it was kept, which can't be run again. */
+  settings?: RunSettings;
 }
 
 export type BgStatus = RunStatus;
@@ -60,14 +85,19 @@ export const STATUS_LABEL: Record<BgStatus, string> = {
 /** Copy Error Output is offered only for a failed run that printed something: a successful run's stderr holds only fabric's "Output also written to…" note. */
 export const canCopyError = (r: RunRecord) => r.status === "failed" && !!r.stderr.trim();
 
+/** Run Again is offered for a run that is over and whose settings were kept. */
+export const canRunAgain = (r: RunRecord) => r.status !== "running" && !!r.settings;
+
 const FILE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_. -]*\.md$/;
 const ID = /^[0-9]{8}-[0-9]{6}-[a-z0-9]{6}$/;
 const WRAPPER = "fabric-bg.sh";
 
+/** "20261225-190730": a start time as an id carries it. */
+const utcStamp = (iso: string) => iso.replace(/[-:]/g, "").slice(0, 15).replace("T", "-");
+
+/** Starts with the start time in UTC, so ids sort in start order whatever the Mac's clock or time zone does (ISC-140.8). */
 function newId(now: Date): string {
-  const p = (n: number) => String(n).padStart(2, "0");
-  const d = `${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}`;
-  const t = `${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`;
+  const [d, t] = now.toISOString().replace(/[-:]/g, "").split(/[T.]/);
   return `${d}-${t}-${Math.random().toString(36).slice(2, 8).padEnd(6, "0")}`;
 }
 
@@ -113,6 +143,7 @@ export function recordFinished(
     pattern: string;
     inputLabel: string;
     model?: string;
+    settings?: RunSettings;
     startedAt: Date;
     result: { code: number | null; stdout: string; stderr: string; aborted: boolean };
   },
@@ -136,6 +167,7 @@ export function recordFinished(
     finalName: "",
     kind: "foreground",
     ...(o.model ? { model: o.model } : {}),
+    settings: o.settings,
   };
   file("meta.json", JSON.stringify(meta));
   return id;
@@ -201,6 +233,7 @@ export async function startBackground(o: StartOptions): Promise<RunMeta> {
     finalDir,
     finalName: o.finalName,
     model: modelUsed(o.spec),
+    settings: settingsOf(o.spec),
   };
   writeFileSync(join(runDir, "meta.json"), JSON.stringify(meta), { mode: 0o600 });
   return meta;
@@ -311,17 +344,29 @@ export function recentRuns(
   const cutoff = now.getTime() - maxAgeDays * 86_400_000;
   const ids = runIds(runsDir).sort().reverse();
   const out: RunRecord[] = [];
+  // Set once a record's id isn't its UTC start: it is from before ISC-140.8, and east of UTC it sorts above newer runs.
+  let localIds = false;
+  const nthStart = () =>
+    out
+      .map((r) => r.startedAt)
+      .sort()
+      .reverse()[n - 1];
   for (const id of ids) {
-    if (out.length >= n) break;
+    // Among UTC ids the first `n` are the newest. With a local one, read on until no id can start later than the `n`th.
+    if (out.length >= n && (!localIds || id.slice(0, 15) < utcStamp(nthStart()))) break;
     if (skip.has(id)) continue;
     const r = readOne(runsDir, id);
     if (!r || r.status === "running") continue;
-    // Ids start with their start time and are read newest first, so the first expired run means every older
-    // one is expired too: stop there rather than reread the whole history each minute (Greptile, #34323).
-    if (Date.parse(r.startedAt) < cutoff) break;
+    // Stop early rather than reread the whole history each minute, but not at the first expired run: ids from
+    // versions before UTC ids (ISC-140.8) carry local time, so one from before a clock change or a flight west can sort above a later
+    // run. A further day covers all but the longest flights (ISC-140.7).
+    const startedAt = Date.parse(r.startedAt);
+    if (startedAt < cutoff - 86_400_000) break;
+    if (startedAt < cutoff) continue;
+    if (id.slice(0, 15) !== utcStamp(r.startedAt)) localIds = true;
     if (include === "all" || r.kind !== "foreground") out.push(r);
   }
-  return out.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  return out.sort((a, b) => b.startedAt.localeCompare(a.startedAt)).slice(0, n);
 }
 
 /**

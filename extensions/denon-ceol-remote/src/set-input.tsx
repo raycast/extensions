@@ -1,5 +1,6 @@
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { hasHost, ReceiverSetup } from "./lib/setup";
+import { finishCommand } from "./lib/feedback";
 import { refreshMenu } from "./lib/menu-refresh";
 import {
   Action,
@@ -18,6 +19,7 @@ import {
   DENON_INPUT_OPTIONS,
   DenonInput,
   formatInputCommand,
+  inputLabel,
 } from "./lib/format";
 import {
   getFavoriteInputs,
@@ -101,7 +103,7 @@ export function InputPicker({ current, onSwitch, onFavorites }: PickerProps) {
           "Input change unconfirmed",
           "Check the receiver before trying again.",
         );
-      else await showToast(Toast.Style.Success, "Input changed");
+      else await finishCommand(`Input · ${inputLabel(actual)}`);
     } catch (error) {
       await showFailureToast(error, { title: "Could not switch input" });
     } finally {
@@ -126,7 +128,7 @@ export function InputPicker({ current, onSwitch, onFavorites }: PickerProps) {
   return (
     <List
       isLoading={loading}
-      searchBarPlaceholder="Search inputs · ⌘F to toggle favorite"
+      searchBarPlaceholder="Search inputs · ⌘F to add or remove a favorite"
     >
       {Object.entries(groups).map(([title, values]) => (
         <List.Section key={title} title={title}>
