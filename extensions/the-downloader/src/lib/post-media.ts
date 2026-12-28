@@ -95,14 +95,17 @@ function listedFiles(url: string): number {
 /** Most of a listing read. Its JSON carries every file's metadata, more than `runWithWatchdog` keeps of a stream. */
 const MAX_LISTING_CHARS = 32 * 1024 * 1024;
 
+/** gallery-dl's words for a site that wants a login. */
+const WANTS_LOGIN = /\b(?:40[13]|log ?in|auth\w*|cookies?)\b/i;
+
 /** gallery-dl prints nothing until its list is complete, so this is how long a site has to answer. */
 const LISTING_MS = 45_000;
 
 /**
  * Ask gallery-dl what the link holds. Undefined when it isn't installed, doesn't know the site or gave no answer; only
  * an abort throws. The link is read without a login first: most posts are public, and pasting a link shouldn't use the
- * account. The login (`cookiesFromBrowser`) is only for a post of a known site that can't be read without one, never
- * for a page of any other site. The URL must already be validated and normalized.
+ * account. The login (`cookiesFromBrowser`) is only for what can't be read without one: a post of a known site, or a
+ * link of another whose site wants one. The URL must already be validated and normalized.
  */
 export async function readPostMedia(
   binaryPath: string,
@@ -135,7 +138,8 @@ export async function readPostMedia(
     return countPostMedia(next ? await list(next, cookies) : json, limit);
   };
   const open = await read();
-  if (!open?.unread || !options.cookiesFromBrowser || !isPhotoPost(url)) return open;
+  if (!open?.unread || !options.cookiesFromBrowser) return open;
+  if (!isPhotoPost(url) && !WANTS_LOGIN.test(open.unread)) return open;
   const loggedIn = await read(options.cookiesFromBrowser);
   return loggedIn && !loggedIn.unread ? loggedIn : open;
 }

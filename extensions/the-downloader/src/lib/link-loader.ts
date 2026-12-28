@@ -15,8 +15,9 @@ import { loadArchivedPage } from "./sources/archive.js";
 import { loadPageLink } from "./sources/page.js";
 import { loadPostLink } from "./sources/post.js";
 import { loadVideoLink } from "./sources/video.js";
-import { CHAT_LOGIN_HINT, errorSummary, isNoMediaError, needsLogin } from "./run.js";
+import { AI_LOGIN_HINT, LOGIN_HINT, errorSummary, isNoMediaError, needsLogin } from "./run.js";
 import { isValidUrl, normalizeUrl } from "./url.js";
+import { Visitor, type VisitorSpec } from "./visitor.js";
 
 // The one way into a link for the chat and the AI tools: validate the URL,
 // route it to the video, post or page reader, and keep the result for a few
@@ -74,11 +75,17 @@ export function visibleChats<Chat extends { key: string; kind?: LinkKind }>(chat
  * link) or has no readable text — the Internet Archive's copy. A login, a
  * paywall or a legal block never falls back (page.ts offers no archive fix
  * for them), and neither does a refused local address: it isn't a LinkLoadError.
+ * With `visitor`, the page is read as that person.
  */
-async function readPage(url: string, signal: AbortSignal | undefined, fallback: boolean): Promise<LinkContext> {
+async function readPage(
+  url: string,
+  signal: AbortSignal | undefined,
+  fallback: boolean,
+  visitor: Visitor | undefined,
+): Promise<LinkContext> {
   let live: LinkContext;
   try {
-    live = await loadPageLink(url, { signal });
+    live = await loadPageLink(url, { signal, visitor });
   } catch (error) {
     if (!fallback || !(error instanceof LinkLoadError) || error.fix !== "archive") throw error;
     return loadArchivedPage(url, { signal }).catch(() => {
@@ -109,18 +116,26 @@ export function isPostWithoutVideo(url: string, message: string): boolean {
  */
 async function readVideo(
   url: string,
-  options: { signal?: AbortSignal; language: string; login?: ReturnType<typeof postLogin>; archiveFallback: boolean },
+  options: {
+    signal?: AbortSignal;
+    language: string;
+    login?: ReturnType<typeof postLogin>;
+    archiveFallback: boolean;
+    visitor?: Visitor;
+    /** The person's browser, for a video kept from guests (see `orWithLogin`). */
+    loginIfRefused?: string;
+  },
 ): Promise<LinkContext> {
   const { signal, language } = options;
   const page = url.replace(/#.*$/, "");
   try {
-    const ctx = await loadVideoLink(url, { signal, language });
+    const ctx = await loadVideoLink(url, { signal, language, loginIfRefused: options.loginIfRefused });
     // Its page's own key, whichever reader answered: a chat started when the page was read goes on.
     return isVideoPage(url) ? { ...ctx, key: page } : ctx;
   } catch (error) {
     if (signal?.aborted || error instanceof LinkLoadError || !(error instanceof Error)) throw error;
     // Without yt-dlp, or where it can't read the talk, the page still says what it is about.
-    if (isVideoPage(url)) return readPage(page, signal, options.archiveFallback);
+    if (isVideoPage(url)) return readPage(page, signal, options.archiveFallback, options.visitor);
     if (isPostWithoutVideo(url, error.message)) {
       if (options.login?.warning) throw new LinkLoadError(`Cookies from Browser: ${options.login.warning}`, "login");
       try {
@@ -132,12 +147,11 @@ async function readVideo(
         /* not readable as a post either — report the video error below */
       }
     }
-    // The video is read without the browser's cookies here, so a site that wants a login
-    // isn't answered with the preference (it changes nothing for the chat) but with Download, which uses it.
+    // The AI tools read a video without the browser's cookies, so a site that wants a login isn't answered with the
+    // preference there (it changes nothing for them) but with what uses it.
     if (needsLogin(error.message)) {
-      throw new LinkLoadError(errorSummary(error.message, 500, { loginHint: CHAT_LOGIN_HINT }), "login", {
-        cause: error,
-      });
+      const loginHint = options.visitor ? LOGIN_HINT : AI_LOGIN_HINT;
+      throw new LinkLoadError(errorSummary(error.message, 500, { loginHint }), "login", { cause: error });
     }
     const summary = errorSummary(error.message);
     if (summary === error.message) throw error;
@@ -160,6 +174,11 @@ export async function loadLinkContext(
     archived?: boolean;
     /** Pages: when the live page refuses or has no text, try the Internet Archive's copy (for the AI tools). */
     archiveFallback?: boolean;
+    /**
+     * Read a page or a video as this person, with their browser's login. Only for a link they opened themselves: a
+     * link an AI tool is given may come from a text it read, and mustn't show it what only the person can see.
+     */
+    visitor?: VisitorSpec;
   } = {},
 ): Promise<LinkContext> {
   // The AI tools pass whatever the model sent: anything but text is refused the same way.
@@ -180,7 +199,10 @@ export async function loadLinkContext(
   const language = kind === "video" ? options.language?.trim() || "auto" : archived ? "archive" : "-";
   const login = kind === "page" ? undefined : postLogin();
   if (kind === "post" && login?.warning) throw new LinkLoadError(`Cookies from Browser: ${login.warning}`, "login");
-  const key = `v2|${kind}|${language}|${url}`;
+  const visitor = options.visitor && new Visitor(options.visitor);
+  // What a person was shown is kept apart from what the AI tools may read.
+  const person = kind === "page" && !archived && options.visitor?.browser ? "|person" : "";
+  const key = `v2|${kind}|${language}|${url}${person}`;
   const cacheable = !login?.spec && !login?.warning;
   if (cacheable && !options.force) {
     const raw = cache.get(key);
@@ -196,18 +218,27 @@ export async function loadLinkContext(
 
   const ctx =
     kind === "video"
-      ? await readVideo(url, { signal: options.signal, language, login, archiveFallback: !!options.archiveFallback })
+      ? await readVideo(url, {
+          signal: options.signal,
+          language,
+          login,
+          archiveFallback: !!options.archiveFallback,
+          visitor,
+          loginIfRefused: options.visitor?.browser,
+        })
       : kind === "post"
         ? await loadPostLink(url, { signal: options.signal, cookiesFromBrowser: login?.spec || undefined })
         : archived
           ? await loadArchivedPage(url, { signal: options.signal })
-          : await readPage(url, options.signal, !!options.archiveFallback);
+          : await readPage(url, options.signal, !!options.archiveFallback, visitor);
 
   // Without a body, read again next time: captions may have been rate-limited, or a login added since.
   const result = ctx.kind === "post" ? { ...ctx, key: postScope(login?.spec ?? "") + ctx.key } : ctx;
   // Nor is a page kept that stood in for a video: with yt-dlp installed since, its transcript can be read.
   const standIn = kind === "video" && ctx.kind === "page";
-  if (cacheable && hasBody(result) && !standIn) {
+  // Nor a page read with a login: it is nobody else's, and the next person at this computer may have signed out.
+  const personal = person !== "" && (await visitor?.signedIn(parsed, options.signal));
+  if (cacheable && hasBody(result) && !standIn && !personal) {
     try {
       // An archived copy the tools fell back to is kept apart from the live page.
       cache.set(ctx.archive ? `v2|${kind}|archive|${url}` : key, JSON.stringify(result));

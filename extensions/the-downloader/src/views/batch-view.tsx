@@ -33,7 +33,7 @@ import { openCommand } from "../lib/command-actions.js";
 import { settleOnStart } from "../lib/jobs/env.js";
 import type { MediaChoice } from "../lib/jobs/batch-jobs.js";
 import { resolveBrowser } from "../lib/browsers.js";
-import { ytdlpConfigUsed } from "../lib/config.js";
+import { probeLogin, ytdlpConfigUsed } from "../lib/config.js";
 import { mayHoldImages } from "../lib/detect.js";
 import { batchMaxLinks, rangeLimit } from "../lib/limits.js";
 import { LinkChecks, LinkFound, checkLink, foundLabel } from "../lib/link-check.js";
@@ -136,6 +136,7 @@ function checkPicked(url: string, signal: AbortSignal): Promise<LinkFound> {
             forceIpv4,
             denoPath: fs.existsSync(deno) ? deno : undefined,
             useConfig: ytdlpConfigUsed(),
+            loginIfRefused: probeLogin(url).loginIfRefused,
           }
         : undefined,
     },

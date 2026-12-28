@@ -43,7 +43,7 @@ import { plural, progressMessage } from "./lib/format.js";
 import { removeSpotdlLeftovers } from "./lib/removed-spotdl.js";
 import { preparePlaylistArchive } from "./lib/playlist-archive.js";
 import { playlistOutcome } from "./lib/playlist-outcome.js";
-import { DownloaderConfig, VideoExtras, getConfig, getVideoExtras, ytdlpConfigUsed } from "./lib/config.js";
+import { DownloaderConfig, VideoExtras, getConfig, getVideoExtras, probeLogin, ytdlpConfigUsed } from "./lib/config.js";
 import { customName, forMedia } from "./lib/file-name.js";
 import { destinationIssue, freeBytes } from "./lib/destination.js";
 import { failureActions, openCommand } from "./lib/command-actions.js";
@@ -407,6 +407,7 @@ async function downloadWith(
           forceIpv4,
           denoPath: fs.existsSync(deno) ? deno : undefined,
           useConfig: ytdlpConfigUsed(),
+          loginIfRefused: probeLogin(url).loginIfRefused,
         }),
     ]);
     toast.primaryAction = undefined;
@@ -743,6 +744,7 @@ async function downloadWith(
         signal,
         timeoutMs: getIdleTimeoutMs(),
         cookiesFromBrowser: extras.cookiesFromBrowser,
+        loginIfRefused: extras.loginIfRefused,
         extractors: galleryVideoExtractors(url),
         useConfig: extras.useConfig,
       });

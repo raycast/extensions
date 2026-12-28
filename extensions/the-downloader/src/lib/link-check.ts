@@ -21,7 +21,14 @@ export type LinkFound = {
 /** The tools to ask, each left out where it can't be of use. */
 export type LinkCheckTools = {
   gallery?: { binaryPath: string; cookiesFromBrowser?: string };
-  video?: { binaryPath: string; forceIpv4?: boolean; denoPath?: string; useConfig?: boolean };
+  video?: {
+    binaryPath: string;
+    forceIpv4?: boolean;
+    denoPath?: string;
+    useConfig?: boolean;
+    cookiesFromBrowser?: string;
+    loginIfRefused?: string;
+  };
 };
 
 /** Ask gallery-dl and yt-dlp what the link holds. Neither's failure is one here; only an abort rejects. */
@@ -42,6 +49,7 @@ export async function checkLink(
           forceIpv4: video.forceIpv4,
           denoPath: video.denoPath,
           useConfig: video.useConfig,
+          loginIfRefused: video.loginIfRefused ?? video.cookiesFromBrowser,
         })
       : undefined,
   ]);

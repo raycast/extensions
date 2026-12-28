@@ -637,7 +637,7 @@
       "name": "videoCookies",
       "title": "Video: Browser Cookies",
       "label": "Use Cookies from Browser for Videos",
-      "description": "Give yt-dlp the browser chosen under Cookies from Browser too, for videos that need your login. Off by default: a site can limit an account that downloads a lot. A video on an image gallery site (an Instagram reel, a Reddit video) uses that browser without it.",
+      "description": "Use the browser chosen under Cookies from Browser for every video, from the start. Off by default: a video is then asked for without your login first, and with it only when the site wants one, since a site can limit an account that downloads a lot. A video on an image gallery site (an Instagram reel, a Reddit video) always uses it.",
       "type": "checkbox",
       "default": false,
       "required": false
@@ -731,7 +731,7 @@
     {
       "name": "cookiesFromBrowser",
       "title": "Cookies from Browser",
-      "description": "Use this browser's logins for Instagram, Reddit and other sites that need one (Download and Chat) — and for videos too when Video: Browser Cookies is on.",
+      "description": "Ask sites as you, with the logins of this browser: for posts and galleries (Instagram, Reddit, X…), pages and files, and a video its site keeps from guests. Each site gets only its own cookies. On Windows choose Firefox, Zen, Floorp or LibreWolf: Chrome and most browsers built on it don't let other apps read their cookies there. Raycast AI reads pages and videos without your logins.",
       "type": "dropdown",
       "default": "",
       "required": false,

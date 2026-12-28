@@ -12,4 +12,4 @@ Review the list before choosing **Install All Required Tools**. You can also ins
 
 ### Optional
 
-- **Cookies from Browser** — for sites that need a login (Instagram, Reddit and others), pick a browser you're signed into.
+- **Cookies from Browser** — pick a browser you're signed into, and sites are asked as you: posts, galleries, pages, files, and videos that need a login. On Windows use Firefox, Zen, Floorp or LibreWolf.

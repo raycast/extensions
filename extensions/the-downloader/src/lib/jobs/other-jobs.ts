@@ -9,9 +9,11 @@ import type {
   TranscriptJobSpec,
   WebsiteJobSpec,
 } from "./files.js";
-import { initOf, reservationOf } from "./video-job.js";
+import { initOf, laterLogin, reservationOf } from "./video-job.js";
+import { visitorSpec } from "../config.js";
 import { isYouTube } from "../detect.js";
 import type { RateLimitCheck } from "../rate-limit.js";
+import type { VisitorSpec } from "../visitor.js";
 
 // The orders for the kinds that are not videos, built from what each command already has. Like videoJob, only plain
 // data goes into them: the worker sets up its own abort signal and callbacks.
@@ -19,6 +21,12 @@ import type { RateLimitCheck } from "../rate-limit.js";
 /** On unless turned off; a preference Raycast has not stored yet reads as unset. */
 function notifyWhenFinished(): boolean {
   return getPreferenceValues<ExtensionPreferences>().notifyWhenFinished !== false;
+}
+
+/** Who a page or a file is asked for as, where that can be told. */
+function visitor(): { visitor?: VisitorSpec } {
+  const spec = visitorSpec();
+  return spec ? { visitor: spec } : {};
 }
 
 /** The words for a gallery that needs a login, from the browser set under Cookies from Browser. */
@@ -61,6 +69,7 @@ export function websiteJob(o: {
     save: o.save,
     linked: o.linked,
     titles: o.titles,
+    ...visitor(),
     notify: notifyWhenFinished(),
   };
 }
@@ -74,7 +83,7 @@ export function thumbnailJob(o: {
     kind: "thumbnail",
     init: initOf(o.init),
     binaryPath: o.binaryPath,
-    options: o.options,
+    options: { ...o.options, ...laterLogin(o.options.url, o.options.cookiesFromBrowser) },
     notify: notifyWhenFinished(),
   };
 }
@@ -101,6 +110,7 @@ export function transcriptJob(o: {
     language: o.language,
     tools: o.tools,
     cookiesFromBrowser: o.cookiesFromBrowser,
+    ...laterLogin(o.init.url, o.cookiesFromBrowser),
     ...(o.local ? { local: o.local } : {}),
     ...(reservation ? { reservation } : {}),
     // The session the audio download counts in, for the cooldown a refusal of it starts.
@@ -124,6 +134,7 @@ export function fileJob(o: {
     url: o.init.url,
     folder: o.init.folder,
     titles: o.titles,
+    ...visitor(),
     ...(o.politeWaitMs ? { politeWaitMs: o.politeWaitMs } : {}),
     ...(o.page ? { page: o.page } : {}),
     notify: notifyWhenFinished(),

@@ -7,7 +7,7 @@ import { sanitizeVideoTitle } from "./video-title.js";
 import { runtimeFor } from "./js-runtime.js";
 import { captionsUnlisted, fetchLoomCaptions, vttToSrt } from "./loom.js";
 import { LiveStreamError, fetchVideoInfo, isLiveStream, outputTemplateIn, ytDlpLead } from "./ytdlp.js";
-import { OnSpawn, runWithWatchdog } from "./run.js";
+import { OnSpawn, orWithLogin, runWithWatchdog } from "./run.js";
 import { ytdlpTarget } from "./url.js";
 
 // Transcripts without Raycast: every tool path and setting comes in `TranscriptTools`, so the detached
@@ -30,6 +30,10 @@ export type TranscriptRunOptions = {
   signal?: AbortSignal;
   /** A browser spec whose logins yt-dlp uses (Video: Browser Cookies, in the Download form only). */
   cookiesFromBrowser?: string;
+  /** The browser whose login is used once the site has refused a guest (see `orWithLogin`). */
+  loginIfRefused?: string;
+  /** Called with that login when it is used: whatever else is fetched of the video needs it too. */
+  onLogin?: (cookiesFromBrowser: string) => void;
   /** Called with the pid of each yt-dlp run: the metadata probe, then the caption download. */
   onSpawn?: OnSpawn;
 };
@@ -231,7 +235,8 @@ export async function fetchSubtitlesWith(
   o: TranscriptRunOptions = {},
 ): Promise<{ video: Video; srt: string; language: string }> {
   const { ytdlPath, ffmpegPath, forceIpv4, idleMs } = tools;
-  const { signal, cookiesFromBrowser } = o;
+  const { signal } = o;
+  let { cookiesFromBrowser } = o;
 
   // Validate yt-dlp exists
   if (!fs.existsSync(ytdlPath)) {
@@ -250,13 +255,17 @@ export async function fetchSubtitlesWith(
   // print [debug]/[warning] lines before the JSON), --no-warnings/--quiet/
   // --no-playlist, the Deno runtime, and an abortable timeout — none of which
   // the previous bare `JSON.parse(execa stdout)` had.
-  const video = await fetchVideoInfo(ytdlPath, url, forceIpv4, deno, {
-    signal,
-    timeoutMs: idleMs,
-    cookiesFromBrowser,
-    onSpawn: o.onSpawn,
-    useConfig: tools.useConfig,
+  const video = await orWithLogin(o, (login) => {
+    cookiesFromBrowser = login;
+    return fetchVideoInfo(ytdlPath, url, forceIpv4, deno, {
+      signal,
+      timeoutMs: idleMs,
+      cookiesFromBrowser: login,
+      onSpawn: o.onSpawn,
+      useConfig: tools.useConfig,
+    });
   });
+  if (cookiesFromBrowser && cookiesFromBrowser !== o.cookiesFromBrowser) o.onLogin?.(cookiesFromBrowser);
 
   // A stream has no captions to read until it is a video.
   if (isLiveStream(video)) {
@@ -341,8 +350,8 @@ export async function fetchSubtitlesWith(
 }
 
 /**
- * The video's transcript as plain text. `cookiesFromBrowser` is for the
- * Download form, where Video: Browser Cookies applies; the AI tools never pass it.
+ * The video's transcript as plain text. `cookiesFromBrowser` and `loginIfRefused`
+ * are for the Download form and Chat About Link; the AI tools never pass them.
  */
 export async function extractTranscriptWith(
   tools: TranscriptTools,

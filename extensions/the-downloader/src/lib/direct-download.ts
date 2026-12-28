@@ -7,6 +7,7 @@ import { downloadFileName, freeFilePath } from "./download-name.js";
 import { lacksHardLinks } from "./hard-links.js";
 import { AbortError, PausedError } from "./run.js";
 import { BlockedAddressError, HttpError, type SafeFetchOptions, decoder, openFileResponse } from "./safe-fetch.js";
+import type { Visitor } from "./visitor.js";
 
 // A link straight to a file, downloaded by the extension itself through `safe-fetch`'s guard: written to
 // `<name>.part` in the download folder and renamed once whole, with a note in the job folder that lets a pause, a
@@ -85,6 +86,8 @@ export type FileDownloadOptions = {
   releaseSignal?: AbortSignal;
   /** For tests and the manual check: how names resolve and which addresses may be reached (see `safe-fetch`). */
   fetch?: Pick<SafeFetchOptions, "resolve" | "allowAddress" | "userAgent">;
+  /** The person to ask as once the site has kept the file from a guest. Most files are open: they need no login. */
+  visitor?: Visitor;
   /** A wait before the first request (a batch's same-site downloads, F9). Ends at once on a stop or a pause. */
   politeWaitMs?: number;
   /** The part the download writes to, as soon as it exists; undefined once the file has its final name. */
@@ -191,6 +194,11 @@ function removeQuietly(file: string): void {
   } catch {
     /* still locked, or gone */
   }
+}
+
+/** True for an answer that someone signed in may get another one instead of: a private file is also "not found". */
+function keptFromGuests(error: unknown): boolean {
+  return error instanceof WebPageAnswerError || (error instanceof HttpError && [401, 403, 404].includes(error.status));
 }
 
 /** `bytes a-b/total` (total may be `*`); undefined when it isn't one. */
@@ -323,6 +331,8 @@ export async function downloadDirectFile(o: FileDownloadOptions): Promise<{ file
 
   // Ask once with Range; when the answer cannot be continued (a changed file, a range elsewhere) once more without.
   let fresh = false;
+  // Set once a guest was refused and the person's browser has cookies for the link's site.
+  let visitor: Visitor | undefined;
 
   const attempt = async (onBytes: (n: number) => void): Promise<Attempt> => {
     const have = note ? (sizeOf(note.partPath) ?? 0) : 0;
@@ -341,14 +351,14 @@ export async function downloadDirectFile(o: FileDownloadOptions): Promise<{ file
     for (const s of signals) s.addEventListener("abort", stop);
     if (signals.some((s) => s.aborted)) controller.abort();
     let handle: fsp.FileHandle | undefined;
-    let body: import("node:http").IncomingMessage | undefined;
+    let body: import("node:stream").Readable | undefined;
     try {
       arm();
       let response;
       try {
         response = await openFileResponse(
           o.url,
-          o.fetch ?? {},
+          { ...o.fetch, ...(visitor ? { visitor: { headers: visitor.headers.bind(visitor) } } : {}) },
           controller.signal,
           ranged && note ? { range: `bytes=${have}-`, ifRange: validatorOf(note) } : {},
         );
@@ -531,6 +541,12 @@ export async function downloadDirectFile(o: FileDownloadOptions): Promise<{ file
     } catch (error) {
       const stop = ended();
       if (stop) throw stop;
+      if (!visitor && o.visitor && keptFromGuests(error)) {
+        const signedIn = await o.visitor.signedIn(link, AbortSignal.any(signals)).catch(() => false);
+        if (signedIn) visitor = o.visitor;
+        // Asked again, or, after a stop, ended by the loop's own check.
+        if (signedIn || signals.some((s) => s.aborted)) continue;
+      }
       const started = note !== undefined && (sizeOf(note.partPath) ?? 0) > 0;
       if (!isRetryable(error, started)) throw fail(error);
       lastError = error;

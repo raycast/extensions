@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { isVideoPage } from "../lib/detect.js";
 import { runtimeFor } from "../lib/tool-setup.js";
-import { CHAT_LOGIN_HINT, errorSummary } from "../lib/run.js";
+import { AI_LOGIN_HINT, errorSummary } from "../lib/run.js";
 import { linkInfoForAI } from "../lib/link-chat.js";
 import { isPostWithoutVideo, linkKindOf, loadLinkContext } from "../lib/link-loader.js";
 import { videoToLink } from "../lib/sources/video.js";
@@ -49,7 +49,7 @@ export default async function tool(input: Input) {
     if (isPostWithoutVideo(url, message) || isVideoPage(url)) return undefined;
     throw new Error(
       errorSummary(message, 500, {
-        loginHint: CHAT_LOGIN_HINT,
+        loginHint: AI_LOGIN_HINT,
         videoSite: true,
       }),
     );

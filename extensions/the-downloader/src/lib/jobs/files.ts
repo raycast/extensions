@@ -9,6 +9,7 @@ import type { FinishTarget } from "../live-finish.js";
 import type { MarkdownSaveResult, PageMarkdown } from "../page-markdown.js";
 import type { LocalStep } from "../local-transcript.js";
 import type { NoTranscriptReason, TranscriptTools } from "../transcript-core.js";
+import type { VisitorSpec } from "../visitor.js";
 import type { CleanupState, ThumbnailDownloadArgs, VideoDownloadArgs, VideoDownloadResult } from "../ytdlp.js";
 
 // This module ends up in the worker bundle, so it only imports types from the download modules and nothing that
@@ -221,6 +222,8 @@ export type WebsiteJobSpec = JobSpecBase & {
   save:
     | { mode: "markdown"; localImages: boolean }
     | { mode: "html"; binaryPath: string; noJavaScript: boolean; idleMs: number };
+  /** Who the page is asked for as (see `Visitor`). */
+  visitor?: VisitorSpec;
   /** Save the files the page links to: `files` when the form listed and picked them, otherwise the page is read for them. */
   linked?: { files?: LinkedFile[] };
   titles: JobTitles;
@@ -237,6 +240,8 @@ export type TranscriptJobSpec = JobSpecBase & {
   language: string;
   tools: Omit<TranscriptTools, "scratchRoot">;
   cookiesFromBrowser?: string;
+  /** The browser whose login is used once the site has refused a guest (see `orWithLogin`). */
+  loginIfRefused?: string;
   /**
    * Only the Download form's Transcript, with Transcript: Transcribe Locally Without Captions on, on a Mac with Apple
    * Silicon: a video without any captions (`NoTranscriptError` with reason `none`) is transcribed on this Mac from its
@@ -254,6 +259,8 @@ export type FileJobSpec = JobSpecBase & {
   url: string;
   folder: string;
   titles: JobTitles;
+  /** Who the file is asked for as when the site keeps it from guests (see `Visitor`). */
+  visitor?: VisitorSpec;
   /** A batch's same-site file waits this long first (with the limits on), as its videos do through yt-dlp's sleeps. */
   politeWaitMs?: number;
   /**

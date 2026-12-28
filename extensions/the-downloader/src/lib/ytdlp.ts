@@ -20,6 +20,7 @@ import {
   RunResult,
   eitherSignal,
   killProcessTree,
+  orWithLogin,
   runWithWatchdog,
 } from "./run.js";
 import {
@@ -114,6 +115,8 @@ type ProbeOptions = {
   /** Only these yt-dlp extractors (see `extractorArgs`). */
   extractors?: string;
   cookiesFromBrowser?: string;
+  /** The browser whose login is used once the site has refused a guest (see `orWithLogin`). */
+  loginIfRefused?: string;
   /** Called with yt-dlp's pid, so a worker that dies mid-probe leaves a process the next command can end. */
   onSpawn?: OnSpawn;
   /**
@@ -238,6 +241,11 @@ export async function fetchVideoInfo(
   denoPath?: string,
   opts?: ProbeOptions,
 ): Promise<Video> {
+  if (opts?.loginIfRefused) {
+    return orWithLogin(opts, (cookiesFromBrowser) =>
+      fetchVideoInfo(ytdlPath, url, forceIpv4, denoPath, { ...opts, cookiesFromBrowser, loginIfRefused: undefined }),
+    );
+  }
   const target = ytdlpTarget(url, opts?.cookiesFromBrowser);
   const args = [
     ...ytDlpLead(opts?.useConfig),
@@ -321,6 +329,7 @@ export type MediaUrlOptions = {
   ffmpegPath?: string;
   denoPath?: string;
   cookiesFromBrowser?: string;
+  loginIfRefused?: string;
   forceIpv4?: boolean;
   extractors?: string;
   knownSitesOnly?: boolean;
@@ -365,7 +374,9 @@ export function buildMediaUrlArgs(o: MediaUrlOptions): string[] {
 export async function fetchMediaUrls(ytdlPath: string, o: MediaUrlOptions): Promise<string[]> {
   let stdout: string;
   try {
-    stdout = await runForJson(ytdlPath, buildMediaUrlArgs(o), o, isSiteBlockError);
+    stdout = await orWithLogin(o, (cookiesFromBrowser) =>
+      runForJson(ytdlPath, buildMediaUrlArgs({ ...o, cookiesFromBrowser }), o, isSiteBlockError),
+    );
   } catch (error) {
     throw mediaUrlFailure(error);
   }
@@ -460,15 +471,13 @@ export async function fetchPlaylist(
   opts?: ProbeOptions & { limit?: number },
 ): Promise<PlaylistInfo> {
   const limit = opts?.limit ?? PLAYLIST_PICK_LIMIT;
-  const args = buildPlaylistArgs({
-    url,
-    forceIpv4,
-    denoPath,
-    cookiesFromBrowser: opts?.cookiesFromBrowser,
-    limit,
-    useConfig: opts?.useConfig,
-  });
-  return parsePlaylist(extractDumpJson<unknown>(await runForJson(ytdlPath, args, opts)), limit);
+  const list = (cookiesFromBrowser?: string) =>
+    runForJson(
+      ytdlPath,
+      buildPlaylistArgs({ url, forceIpv4, denoPath, cookiesFromBrowser, limit, useConfig: opts?.useConfig }),
+      opts,
+    );
+  return parsePlaylist(extractDumpJson<unknown>(await orWithLogin(opts ?? {}, list)), limit);
 }
 
 const LIVE_STATUSES = new Set(["is_live", "is_upcoming", "post_live"]);
@@ -549,6 +558,8 @@ export type VideoDownloadArgs = {
   extractors?: string;
   /** A browser spec whose logins yt-dlp uses for videos that need a login. */
   cookiesFromBrowser?: string;
+  /** The browser whose login is used once the site has refused a guest (see `orWithLogin`). */
+  loginIfRefused?: string;
   /** Write the title, artist, date and chapters into the file, and the thumbnail as its cover where the format has one. */
   embedMetadata?: boolean;
   /** Which segments to cut out with SponsorBlock's community data (YouTube only; yt-dlp asks sponsor.ajay.app). */
@@ -1352,6 +1363,11 @@ export async function runVideoDownload(
   onProgress: (percent: number) => void,
   onEvent?: (event: YtdlpEvent) => void,
 ): Promise<VideoDownloadResult> {
+  if (options.loginIfRefused) {
+    return orWithLogin(options, (cookiesFromBrowser) =>
+      runVideoDownload(binaryPath, { ...options, cookiesFromBrowser, loginIfRefused: undefined }, onProgress, onEvent),
+    );
+  }
   if (options.live) return runLiveRecording(binaryPath, options, options.live, onEvent);
   let filePath = "";
   const files: string[] = [];
@@ -1834,6 +1850,8 @@ export type ThumbnailDownloadArgs = {
   abortSignal?: AbortSignal;
   /** A browser spec whose logins yt-dlp uses. */
   cookiesFromBrowser?: string;
+  /** The browser whose login is used once the site has refused a guest (see `orWithLogin`). */
+  loginIfRefused?: string;
   forceIpv4?: boolean;
   /** Called once with the tool's pid right after it is spawned, so the worker can end it later. */
   onSpawn?: (pid: number) => void;
@@ -1875,6 +1893,11 @@ export async function runThumbnailDownload(
   binaryPath: string,
   options: ThumbnailDownloadArgs,
 ): Promise<ThumbnailResult> {
+  if (options.loginIfRefused) {
+    return orWithLogin(options, (cookiesFromBrowser) =>
+      runThumbnailDownload(binaryPath, { ...options, cookiesFromBrowser, loginIfRefused: undefined }),
+    );
+  }
   let filePath = "";
   const handleLine = (line: string) => {
     const match = /Writing .*?thumbnail.*? to:\s*(.+)$/.exec(line.trim());

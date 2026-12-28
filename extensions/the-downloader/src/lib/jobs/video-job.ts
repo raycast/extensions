@@ -1,4 +1,5 @@
 import { getPreferenceValues } from "@raycast/api";
+import { getVideoExtras } from "../config.js";
 import { isYouTube } from "../detect.js";
 import type { DownloadInit } from "../download-session.js";
 import type { RateLimitCheck } from "../rate-limit.js";
@@ -28,6 +29,12 @@ function plainOptions(options: VideoDownloadArgs): VideoJobSpec["options"] {
     kept[key] = value;
   }
   return kept as VideoJobSpec["options"];
+}
+
+/** The login a run of yt-dlp gets once the site has refused a guest: none when it has one from the start. */
+export function laterLogin(url: string, cookiesFromBrowser: string | undefined): { loginIfRefused?: string } {
+  const { loginIfRefused } = cookiesFromBrowser ? {} : getVideoExtras(url);
+  return loginIfRefused ? { loginIfRefused } : {};
 }
 
 /** Only the fields of a download's start, so a session's snapshot can be passed as well. */
@@ -67,7 +74,7 @@ export function videoJob(o: {
     kind: "video",
     init: initOf(o.init),
     binaryPath: o.binaryPath,
-    options: plainOptions(o.options),
+    options: { ...plainOptions(o.options), ...laterLogin(o.options.url, o.options.cookiesFromBrowser) },
     ...(o.gif ? { gif: true } : {}),
     list: o.list,
     noun: o.noun,

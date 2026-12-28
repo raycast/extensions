@@ -6,8 +6,9 @@ import { lastSegment, safeFileName } from "./download-name.js";
 import { markdownLinks, rewriteLinkTargets } from "./markdown-text.js";
 import { ASSETS_FOLDER, assetLink, replaceFile, reserveAssetsDir } from "./page-markdown.js";
 import { AbortError } from "./run.js";
-import { safeDownload, safeFetch } from "./safe-fetch.js";
+import { type AsVisitor, safeDownload, safeFetch } from "./safe-fetch.js";
 import { TEXT_TYPES, isMarkdownFile, slimHtml } from "./sources/page.js";
+import type { Visitor } from "./visitor.js";
 
 // The files a web page links to — a paper's PDF, its slides, a data archive —
 // saved beside the page. monolith and the Markdown mode keep what a page
@@ -121,9 +122,13 @@ export function findLinkedFilesInMarkdown(markdown: string, fileUrl: string): Li
  * `findLinkedFiles`) or a Markdown file's. A plain text file has no links to
  * read. Rejects when the link is neither.
  */
-export async function loadLinkedFiles(url: string, options: { signal?: AbortSignal } = {}): Promise<LinkedFile[]> {
+export async function loadLinkedFiles(
+  url: string,
+  options: { signal?: AbortSignal; visitor?: AsVisitor } = {},
+): Promise<LinkedFile[]> {
   const response = await safeFetch(url, {
     signal: options.signal,
+    visitor: options.visitor,
     accept: ["text/html", "application/xhtml+xml"],
     acceptAlso: TEXT_TYPES,
   });
@@ -143,6 +148,7 @@ export type LinkedFilesProgress = { index: number; total: number; name: string }
 
 type SaveOptions = {
   signal?: AbortSignal;
+  visitor?: AsVisitor;
   /** Collects the files as they are saved, so a caller can take back exactly those. */
   written?: string[];
   /**
@@ -194,6 +200,7 @@ export async function saveLinkedFiles(
     try {
       const { bytes } = await safeDownload(file.url, path.join(dir, name), {
         signal: options.signal,
+        visitor: options.visitor,
         maxBytes: Math.min(MAX_LINKED_FILE_BYTES, left),
         refuse: ["text/html", "application/xhtml+xml"],
       });
@@ -265,7 +272,11 @@ function removeIfEmpty(folder: string): void {
 export async function attachLinkedFiles(
   page: SavedPage,
   files: LinkedFile[] | undefined,
-  options: Pick<SaveOptions, "signal" | "onProgress" | "onWritten"> & { pageUrl?: string } = {},
+  options: Pick<SaveOptions, "signal" | "onProgress" | "onWritten"> & {
+    pageUrl?: string;
+    /** The person to read the page as, and its files. */
+    visitor?: Visitor;
+  } = {},
 ): Promise<LinkedFilesResult> {
   const folder = path.dirname(page.filePath);
   const written: string[] = [];
@@ -278,7 +289,8 @@ export async function attachLinkedFiles(
   try {
     if (!files) {
       try {
-        files = options.pageUrl ? await loadLinkedFiles(options.pageUrl, { signal: options.signal }) : [];
+        const { pageUrl, signal, visitor } = options;
+        files = pageUrl ? await loadLinkedFiles(pageUrl, { signal, visitor }) : [];
       } catch (error) {
         if (options.signal?.aborted) throw new AbortError();
         return { saved: 0, total: 0, failed: [], unlisted: error instanceof Error ? error.message : String(error) };
@@ -290,7 +302,8 @@ export async function attachLinkedFiles(
       reserved = reserveAssetsDir(folder, path.basename(page.filePath, path.extname(page.filePath)));
     }
     const assets = page.assets ?? (reserved as { dir: string; name: string });
-    const { saved, failed } = await saveLinkedFiles(files, assets.dir, { ...options, written });
+    const visitor = await options.visitor?.partsOf(options.pageUrl ?? files[0].url, options.signal);
+    const { saved, failed } = await saveLinkedFiles(files, assets.dir, { ...options, visitor, written });
     if (saved.size === 0) {
       // Nothing to keep: no empty folders left behind.
       dropOwnFolders();

@@ -3,7 +3,7 @@ import { parseHTML } from "linkedom";
 import { decodeHtml } from "../charset.js";
 import { htmlToMarkdownBlocks } from "../html-markdown.js";
 import { LinkContext, LinkFact, LinkLoadError, mapLinks } from "../link-context.js";
-import { HttpError, safeFetch } from "../safe-fetch.js";
+import { type AsVisitor, HttpError, safeFetch } from "../safe-fetch.js";
 
 // Web pages and articles: fetched with safeFetch (never the local network),
 // decoded with their own charset, the main text found by Mozilla Readability
@@ -560,17 +560,21 @@ export function readTextFile(text: string, url: string, markdown: boolean, now =
   return { ctx, articleHtml: "", markdown: paragraphs.length ? `${body}\n` : undefined };
 }
 
+/** `visitor`: read the page as this person (see `SafeFetchOptions.visitor`). */
+type PageOptions = { signal?: AbortSignal; visitor?: AsVisitor };
+
 /** Fetch and read a web page. The URL must already be validated and normalized. */
-export async function loadPageLink(url: string, options: { signal?: AbortSignal }): Promise<LinkContext> {
+export async function loadPageLink(url: string, options: PageOptions): Promise<LinkContext> {
   return (await loadPageArticle(url, options)).ctx;
 }
 
 /** `loadPageLink`, keeping the article's HTML. */
-export async function loadPageArticle(url: string, options: { signal?: AbortSignal }): Promise<PageArticle> {
+export async function loadPageArticle(url: string, options: PageOptions): Promise<PageArticle> {
   let response;
   try {
     response = await safeFetch(url, {
       signal: options.signal,
+      visitor: options.visitor,
       accept: ["text/html", "application/xhtml+xml"],
       acceptAlso: TEXT_TYPES,
       maxBytes: MAX_BYTES,

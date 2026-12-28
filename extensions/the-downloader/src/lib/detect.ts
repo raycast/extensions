@@ -162,7 +162,8 @@ const X_PROFILE_PATH = new RegExp(
  * in, so it is a gallery that uses the login of Cookies from Browser.
  */
 export function isXProfile(url: string): boolean {
-  if (!matches(hostnameOf(url), ["x.com", "twitter.com"])) return false;
+  // Not the other subdomains: help.x.com and docs.x.com are ordinary pages.
+  if (!/^(?:mobile\.)?(?:x|twitter)\.com$/.test(hostnameOf(url))) return false;
   return X_PROFILE_PATH.test(new URL(normalizeUrl(url)).pathname);
 }
 

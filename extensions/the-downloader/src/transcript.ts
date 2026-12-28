@@ -2,6 +2,7 @@ import os from "node:os";
 import { environment } from "@raycast/api";
 import { forceIpv4, getDenoPath, getffmpegPath, getIdleTimeoutMs, getytdlPath } from "./utils.js";
 import { ytdlpConfigUsed } from "./lib/config.js";
+import type { LoginChoice } from "./lib/run.js";
 import { NoTranscriptError, TranscriptTools, fetchSubtitlesWith, srtToSegments } from "./lib/transcript-core.js";
 import { Video } from "./types.js";
 
@@ -48,17 +49,23 @@ export async function fetchSubtitles(
   url: string,
   requested: string,
   signal?: AbortSignal,
-  cookiesFromBrowser?: string,
+  login: LoginChoice = {},
 ): Promise<{ video: Video; srt: string; language: string }> {
-  return fetchSubtitlesWith(transcriptTools(), url, requested, { signal, cookiesFromBrowser });
+  return fetchSubtitlesWith(transcriptTools(), url, requested, { signal, ...login });
 }
 
 /**
  * The transcript as timestamped segments, plus the metadata fetched on the way.
  * `language` defaults to the video's own language, falling back to English.
+ * `login` is for a video kept from guests (see `orWithLogin`).
  */
-export async function fetchTranscriptSegments(url: string, language = "auto", signal?: AbortSignal) {
-  const { video, srt, language: found } = await fetchSubtitles(url, language, signal);
+export async function fetchTranscriptSegments(
+  url: string,
+  language = "auto",
+  signal?: AbortSignal,
+  login: LoginChoice = {},
+) {
+  const { video, srt, language: found } = await fetchSubtitles(url, language, signal, login);
   const segments = srtToSegments(srt);
   if (segments.length === 0) {
     throw new NoTranscriptError("This video's captions have no usable text.", video);

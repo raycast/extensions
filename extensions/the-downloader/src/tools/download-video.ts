@@ -163,6 +163,7 @@ async function run(input: Input) {
       knownSitesOnly: true,
       extractors,
       cookiesFromBrowser,
+      loginIfRefused: extras.loginIfRefused,
       useConfig: extras.useConfig,
     });
   } catch (error) {

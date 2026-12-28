@@ -5,12 +5,13 @@ import { htmlToMarkdown } from "./html-markdown.js";
 import { LinkLoadError } from "./link-context.js";
 import { imageExtension } from "./link-images.js";
 import { resolveMarkdownLinks } from "./markdown-text.js";
-import { safeFetch } from "./safe-fetch.js";
+import { type AsVisitor, safeFetch } from "./safe-fetch.js";
 import { webpageFilename } from "./monolith.js";
 import { AbortError } from "./run.js";
 import { loadArchivedArticle } from "./sources/archive.js";
 import { PageArticle, loadPageArticle, markdownFileTitle } from "./sources/page.js";
 import { uniqueFilePath } from "./unique-path.js";
+import type { Visitor } from "./visitor.js";
 import { safeDeviceName } from "./platform-paths.js";
 
 // The Markdown save mode for webpages: the article Reader View would show
@@ -118,9 +119,9 @@ function withoutArchiveAdvice(message: string): string {
  * of it. A login, a paywall or a legal block never falls back: page.ts offers
  * no archive for those, as that is the site's own decision.
  */
-async function loadArticle(url: string, signal?: AbortSignal): Promise<PageArticle> {
+async function loadArticle(url: string, signal?: AbortSignal, visitor?: AsVisitor): Promise<PageArticle> {
   try {
-    return await loadPageArticle(url, { signal });
+    return await loadPageArticle(url, { signal, visitor });
   } catch (error) {
     if (!(error instanceof LinkLoadError) || error.fix !== "archive") throw error;
     try {
@@ -138,10 +139,10 @@ async function loadArticle(url: string, signal?: AbortSignal): Promise<PageArtic
  * page has no readable text (a login, a JavaScript app): there's nothing to
  * convert, and the Complete mode keeps such a page as it is.
  */
-async function loadReadableArticle(url: string, signal?: AbortSignal): Promise<PageArticle> {
+async function loadReadableArticle(url: string, signal?: AbortSignal, visitor?: AsVisitor): Promise<PageArticle> {
   let page: PageArticle;
   try {
-    page = await loadArticle(url, signal);
+    page = await loadArticle(url, signal, visitor);
   } catch (error) {
     // Stop is a cancel, not a failure: the reader's own "request was stopped" would show as one.
     if (signal?.aborted) throw new AbortError();
@@ -155,9 +156,15 @@ async function loadReadableArticle(url: string, signal?: AbortSignal): Promise<P
   return page;
 }
 
-/** Fetch `url` and write its article as Markdown (see `loadReadableArticle`). Images stay links to the web. */
-export async function loadPageMarkdown(url: string, options: { signal?: AbortSignal } = {}): Promise<PageMarkdown> {
-  const page = await loadReadableArticle(url, options.signal);
+/**
+ * Fetch `url`, as `visitor` if there is one, and write its article as Markdown (see `loadReadableArticle`). Images stay
+ * links to the web.
+ */
+export async function loadPageMarkdown(
+  url: string,
+  options: { signal?: AbortSignal; visitor?: AsVisitor } = {},
+): Promise<PageMarkdown> {
+  const page = await loadReadableArticle(url, options.signal, options.visitor);
   return { markdown: pageMarkdown(page), title: page.ctx.title, url: page.ctx.url, archive: page.ctx.archive };
 }
 
@@ -193,7 +200,12 @@ export async function saveImages(
   urls: string[],
   dir: string,
   /** `written` collects the files as they are saved, so a caller can take back exactly those; `onWritten` hears of each. */
-  options: { signal?: AbortSignal; written?: string[]; onWritten?: (file: string) => void } = {},
+  options: {
+    signal?: AbortSignal;
+    visitor?: AsVisitor;
+    written?: string[];
+    onWritten?: (file: string) => void;
+  } = {},
 ): Promise<Map<string, string>> {
   const list = urls.slice(0, MAX_PAGE_IMAGES);
   const saved = new Map<string, string>();
@@ -205,6 +217,7 @@ export async function saveImages(
       try {
         const response = await safeFetch(list[index], {
           signal: options.signal,
+          visitor: options.visitor,
           accept: ["image/"],
           maxBytes: MAX_IMAGE_BYTES,
         });
@@ -256,13 +269,15 @@ export async function savePageAsMarkdown(
   options: {
     signal?: AbortSignal;
     localImages?: boolean;
+    /** The person to read the page as, and its images that are on the page's own site. */
+    visitor?: Visitor;
     /** Called with each file this save creates (the note, then each image), as it is created. */
     onWritten?: (file: string) => void;
   } = {},
 ): Promise<MarkdownSaveResult> {
   let page: Awaited<ReturnType<typeof loadReadableArticle>>;
   try {
-    page = await loadReadableArticle(url, options.signal);
+    page = await loadReadableArticle(url, options.signal, options.visitor);
   } catch (error) {
     // A link that is a file, not a page (a PDF, an archive): the Download form saves those as they are.
     if (error instanceof Error && error.message.startsWith(NOT_A_PAGE)) {
@@ -307,7 +322,13 @@ export async function savePageAsMarkdown(
   try {
     const assets = reserveAssetsDir(folder, path.basename(filePath, ".md"));
     dir = assets.dir;
-    const saved = await saveImages(urls, dir, { signal: options.signal, written, onWritten: options.onWritten });
+    const visitor = await options.visitor?.partsOf(page.ctx.url, options.signal);
+    const saved = await saveImages(urls, dir, {
+      signal: options.signal,
+      visitor,
+      written,
+      onWritten: options.onWritten,
+    });
     if (saved.size > 0) {
       const local = (address: string) => {
         const file = saved.get(address);

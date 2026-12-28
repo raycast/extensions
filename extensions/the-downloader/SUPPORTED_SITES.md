@@ -28,7 +28,7 @@ Full list: <https://codeberg.org/mikf/gallery-dl/src/branch/master/docs/supporte
 
 Any URL that isn't a video or gallery source, and where gallery-dl finds no images and yt-dlp no video of the site's own, is saved by [monolith](https://github.com/Y2Z/monolith) as a single self-contained `.html` file — every image, stylesheet, and script embedded, so the page opens offline exactly as it looked online.
 
-Or pick the **Markdown** save mode: the article's text (what a browser's Reader View shows) with its links, images, lists, code and tables, as a `.md` file. It needs no extra tool, but only works for pages that have readable text without JavaScript or a login.
+Or pick the **Markdown** save mode: the article's text (what a browser's Reader View shows) with its links, images, lists, code and tables, as a `.md` file. It needs no extra tool, but only works for pages that have readable text without JavaScript. A page behind a login is read with yours when **Cookies from Browser** is set.
 
 ## Not supported
 
@@ -36,4 +36,4 @@ Spotify links are not supported: The Downloader doesn't download music from Spot
 
 Sites that require an in-app login or OAuth sign-in are not supported.
 
-For login-gated image galleries, you can still authenticate by setting **Cookies from Browser** in the extension preferences — gallery-dl will reuse your browser's session cookies, and so does yt-dlp for a video on those sites. Turn on **Video: Browser Cookies** to do the same for other videos.
+Where you are signed in with your browser, set **Cookies from Browser** in the extension preferences: galleries, posts, pages and files are then asked for with that browser's session cookies, and so is a video its site keeps from guests. Turn on **Video: Browser Cookies** to use them for every video from the start.

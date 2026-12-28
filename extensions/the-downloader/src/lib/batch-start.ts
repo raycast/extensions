@@ -87,7 +87,7 @@ export async function startBatch(links: BatchLink[], media: MediaChoice, settlin
   if (cap !== undefined && links.length > cap) return refuse("Too Many Links", batchCapText(cap));
   const settings = readBatchSettings();
 
-  const missing = toolsNeeded(links, settings).find((tool) => !tool.path || !fs.existsSync(tool.path));
+  const missing = toolsNeeded(links, settings, media).find((tool) => !tool.path || !fs.existsSync(tool.path));
   if (missing) {
     return refuse(`${missing.name} Is Not Installed`, "Open The Downloader to install it, then download again.", {
       title: "Set Up The Downloader",
@@ -102,12 +102,12 @@ export async function startBatch(links: BatchLink[], media: MediaChoice, settlin
       .map((link) => settings.extrasOf(link.url).cookieWarning)
       .find(Boolean);
   if (cookieWarning) return refuse("Cookies from Browser", cookieWarning, preferencesAction);
-  for (const { folder, allowNew } of foldersFor(links, settings)) {
+  for (const { folder, allowNew } of foldersFor(links, settings, media)) {
     const issue = await destinationIssue(folder, undefined, allowNew);
     if (issue) return refuse("Check Download Folder", issue, preferencesAction);
   }
   // Outdated tools are the usual cause of failed downloads: offered once for the whole batch, before any job exists.
-  await ensureFreshTools(freshToolsFor(links, settings));
+  await ensureFreshTools(freshToolsFor(links, settings, media));
   const toast = await showToast({ style: Toast.Style.Animated, title: `Queueing ${plural(links.length, "link")}` });
   await settling;
 

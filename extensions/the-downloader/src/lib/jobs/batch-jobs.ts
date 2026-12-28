@@ -1,4 +1,4 @@
-import { type BatchLink, batchCapText } from "../batch.js";
+import { type BatchLink, type BatchLinkType, batchCapText } from "../batch.js";
 import type { DownloaderConfig, VideoExtras } from "../config.js";
 import { galleryVideoExtractors, isYouTube, mayHoldImages } from "../detect.js";
 import { defaultPageSave, videoFormatLabel } from "../download-parts.js";
@@ -57,6 +57,17 @@ export function mediaTypeOf(settings: BatchSettings, media: MediaChoice): "video
   return media === "prefs" ? (settings.config.videoMediaType === "audio" ? "audio" : "video") : media;
 }
 
+/** Whether a link's images are wanted, where it may have some. Audio Only asks for sound: a post's photos are not it. */
+function takesImages(url: string, media: MediaChoice): boolean {
+  return media !== "audio" && mayHoldImages(url);
+}
+
+/** What a link is downloaded as: what it turned out to be once the tools were asked, else what its address says. */
+function kindOf({ url, type, found }: BatchLink, media: MediaChoice): BatchLinkType {
+  if (type === "webpage" && found === "video") return "video";
+  return found === "gallery" && takesImages(url, media) ? "gallery" : type;
+}
+
 /**
  * The wait before a batch's direct file asks its site (F9), in ms: 1 to 3 s at random with the limits on, as a batch's
  * videos and galleries wait through their tools' own sleeps; none with the limits off. `random` is for tests.
@@ -111,8 +122,8 @@ export function batchJob(o: {
     titles: { done: "Downloaded", failed: "Download Failed" },
     loginHint: galleryLoginHint(settings.galleryBrowser.label || undefined),
   };
-  // Audio Only asks for sound: a post's photos are not it.
-  const mayBeImages = mayHoldImages(url) && o.media !== "audio";
+  const mayBeImages = takesImages(url, o.media);
+  const kind = kindOf(link, o.media);
   const images = mayBeImages && link.found !== "video" ? { images: gallery } : {};
   const video = (rateCheck: RateLimitCheck, siteOnly = false) => {
     const mediaType = mediaTypeOf(settings, o.media);
@@ -161,10 +172,10 @@ export function batchJob(o: {
     return { video: { init, binaryPath, options, list, noun, verb } };
   };
   const job = ((): NewJob => {
-    if (link.type === "gallery" || (mayBeImages && link.found === "gallery")) {
+    if (kind === "gallery") {
       return galleryJob({ init: { kind: "gallery", url, folder: settings.folder }, ...gallery });
     }
-    if (link.type === "file") {
+    if (kind === "file") {
       return fileJob({
         init: { kind: "file", url, folder: settings.folder },
         titles: { done: "File Downloaded", failed: "Download Failed" },
@@ -173,8 +184,8 @@ export function batchJob(o: {
         page: pageSave(settings),
       });
     }
-    if (link.type === "webpage" && link.found === "video") return video(o.rateCheck, true);
-    if (link.type === "webpage") {
+    if (kind === "video" && link.type === "webpage") return video(o.rateCheck, true);
+    if (kind === "webpage") {
       const page = pageSave(settings);
       return {
         ...websiteJob({
@@ -197,9 +208,10 @@ export function batchJob(o: {
 export function toolsNeeded(
   links: BatchLink[],
   settings: BatchSettings,
+  media: MediaChoice,
 ): { name: string; path: string; executable: string; optional?: boolean }[] {
   const tools: { name: string; path: string; executable: string }[] = [];
-  const types = new Set(links.map((link) => link.type));
+  const types = new Set(links.map((link) => kindOf(link, media)));
   if (types.has("video")) {
     tools.push(
       { name: "yt-dlp", path: settings.tools.ytdlp, executable: "yt-dlp" },
@@ -220,21 +232,26 @@ export function toolsNeeded(
 }
 
 /** What `ensureFreshTools` is asked about once for the whole batch: every tool its links run (Deno with yt-dlp). */
-export function freshToolsFor(links: BatchLink[], settings: BatchSettings): string[] {
-  const names = toolsNeeded(links, settings).map((tool) => tool.executable);
+export function freshToolsFor(links: BatchLink[], settings: BatchSettings, media: MediaChoice): string[] {
+  const names = toolsNeeded(links, settings, media).map((tool) => tool.executable);
   if (names.includes("yt-dlp") && !names.includes("deno")) names.push("deno");
   return names;
 }
 
 /** The folders the picked links are saved to, each checked once: the Markdown folder may not exist yet. */
-export function foldersFor(links: BatchLink[], settings: BatchSettings): { folder: string; allowNew: boolean }[] {
+export function foldersFor(
+  links: BatchLink[],
+  settings: BatchSettings,
+  media: MediaChoice,
+): { folder: string; allowNew: boolean }[] {
   const folders = new Map<string, boolean>();
   const markdown = isMarkdownMode(settings.config.webpageSaveMode);
   for (const link of links) {
+    const kind = kindOf(link, media);
     // A file link may turn out to be a page, saved where pages go.
-    if ((link.type === "webpage" || link.type === "file") && markdown) {
+    if ((kind === "webpage" || kind === "file") && markdown) {
       if (!folders.has(settings.markdownFolder)) folders.set(settings.markdownFolder, true);
-      if (link.type === "file") folders.set(settings.folder, folders.get(settings.folder) ?? false);
+      if (kind === "file") folders.set(settings.folder, folders.get(settings.folder) ?? false);
     } else {
       folders.set(settings.folder, false);
     }

@@ -48,6 +48,7 @@ import {
   hasBody,
   linkifyTimestamps,
 } from "../lib/link-context.js";
+import { visitorSpec } from "../lib/config.js";
 import { fetchImages, imageDecision, imageQuestion } from "../lib/link-images.js";
 import { linkKindOf, loadLinkContext } from "../lib/link-loader.js";
 import { errorText, escapeMarkdown, withoutImages } from "../lib/format.js";
@@ -497,6 +498,7 @@ export function LinkChat({ url, initialQuestion, root }: { url: string; initialQ
         language: prefs.transcriptLanguage,
         force,
         archived: fromArchive,
+        visitor: visitorSpec(),
       });
       // A newer load (Reload, Read Archived Copy) has started: its result is the one to show.
       if (controller.signal.aborted) return undefined;

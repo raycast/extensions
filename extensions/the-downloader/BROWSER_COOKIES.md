@@ -1,10 +1,22 @@
 # Cookies from Browser
 
-Some image galleries require you to be logged in — whole X profiles, private subreddits, Patreon posts, certain Pixiv works, and so on. The Downloader can borrow cookies from a browser you're already logged into, so gallery-dl sees the same content you do.
+Some things are only there for people who are logged in — whole X profiles, private subreddits, Patreon posts, a members' article, an age-restricted video. The Downloader can borrow cookies from a browser you're already logged into, so sites show it the same content they show you. It is off until you choose a browser.
 
 ## Videos
 
-A video on an image gallery site (an Instagram reel, a Reddit or Pinterest video) uses the same browser as the site's images, and only on that site. Other videos don't use your browser's cookies unless you turn on **Video: Browser Cookies**. With it on, yt-dlp gets the same browser for videos that need your login. It is off by default because a site can limit an account that downloads a lot — turn it on when a video asks you to sign in. A download asked for through Raycast AI follows the same settings as the Download command, and asks before it starts; reading a video for a summary or an answer uses no cookies.
+A video on an image gallery site (an Instagram reel, a Reddit or Pinterest video) uses the same browser as the site's images. Any other video is asked for without your login first. Only when the site refuses a guest (an age-restricted, private or members-only video) is it asked for once more with your login. This way your account isn't used for videos anyone can get: a site can limit an account that downloads a lot. Turn on **Video: Browser Cookies** to use your login for every video from the start.
+
+## Pages and files
+
+A page you save (Markdown or HTML), copy as Markdown or open in Chat About Link is asked for as your browser asks for it: under Firefox's name and with your browser's cookies for that site. A page's images and linked files get the same cookies when they are on the page's own site. A site that still refuses is asked through yt-dlp, which connects the way Firefox does. Some sites refuse any app all the same, or do after a few pages in a row: open those in your browser.
+
+A direct file is asked for without your login first, and with it when the site refuses or answers with a web page.
+
+## What your cookies are used for
+
+- Each site gets only its own cookies. They are read by yt-dlp or gallery-dl on your computer when they are needed, and The Downloader doesn't keep them. While a page is saved as HTML, that site's cookies are in a temporary file, which is removed right after.
+- **Raycast AI reads pages and videos without your login.** A link an AI follows may come from a text it read, and shouldn't open what only you can see. A post (Instagram, Reddit, X…) is read with it, since those sites show a guest next to nothing. A download asked for through Raycast AI follows the same settings as the Download command, and asks before it starts.
+- Without a browser chosen, or when its cookies can't be read, pages and files are asked for as a guest.
 
 ## Pick your browser
 
@@ -14,11 +26,15 @@ Chrome, Chromium, Firefox, Safari, Edge, Brave, Opera, Vivaldi, LibreWolf, Arc, 
 
 That's it for most people — the extension finds the right profile automatically.
 
-If the browser isn't installed (or hasn't been opened yet, so it has no cookies on disk), the download stops with a toast like _"No Arc profile with cookies was found"_. Install/open the browser, or switch to **Custom**.
+If the browser isn't installed (or hasn't been opened yet, so it has no cookies on disk), a gallery download stops with a toast like _"No Arc profile with cookies was found"_. Install/open the browser, or switch to **Custom**.
+
+## Windows: use Firefox or a browser built on it
+
+On Windows, Chrome and most browsers built on it lock their cookies so that no other app can read them, yt-dlp and gallery-dl included. Sign in to the site in Firefox, Zen, Floorp or LibreWolf and pick that one.
 
 ## macOS: Chrome-family browsers and the Keychain
 
-On macOS, Chrome, Chromium, Edge, Brave, Opera, Vivaldi and Arc encrypt their cookies with a key that the browser keeps in your Keychain (for example _"Chrome Safe Storage"_). To read those cookies, gallery-dl asks macOS for that key, and macOS shows a prompt where you choose **Allow** or **Deny**. The Downloader itself never reads or writes the Keychain, and nothing is asked unless you pick one of these browsers.
+On macOS, Chrome, Chromium, Edge, Brave, Opera, Vivaldi and Arc encrypt their cookies with a key that the browser keeps in your Keychain (for example _"Chrome Safe Storage"_). To read those cookies, gallery-dl and yt-dlp ask macOS for that key, and macOS shows a prompt where you choose **Allow** or **Deny**. The Downloader itself never reads or writes the Keychain, and nothing is asked unless you pick one of these browsers.
 
 Firefox (and Zen, Floorp, LibreWolf) and Safari don't use the Keychain for cookies, so they never trigger this prompt. On Windows there is no Keychain prompt for any browser.
 

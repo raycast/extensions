@@ -1,4 +1,5 @@
 import { spawn, ChildProcess } from "node:child_process";
+import type { Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import { SITE_BLOCK_MESSAGE, isSiteBlock } from "./site-block.js";
 
@@ -79,20 +80,18 @@ export const NO_FORMATS_MESSAGE =
 export const DRM_MESSAGE = "This video is DRM-protected by the site, so it can't be downloaded.";
 
 /**
- * What takes the place of yt-dlp's `Use --cookies, --cookies-from-browser…` advice.
- * Cookies from Browser alone covers a video on a gallery site (an Instagram reel,
- * a Reddit video); any other video needs Video: Browser Cookies as well.
+ * What takes the place of yt-dlp's `Use --cookies, --cookies-from-browser…` advice. Also shown when the login was
+ * used and wasn't enough: then the browser isn't signed in to the site.
  */
 export const LOGIN_HINT =
-  "To use your login, choose the browser you're signed in with under Cookies from Browser in the extension's preferences, and for a video site turn on Video: Browser Cookies too.";
+  "This needs your login: sign in to the site in your browser, and choose that browser under Cookies from Browser in the extension's preferences.";
 
 /**
- * The same where no login is ever used: Chat About Link and the Raycast AI
- * tools read a video without the browser's cookies, so turning the preference
- * on changes nothing for them. Download does use it.
+ * The same where no login is ever used: the Raycast AI tools read a video
+ * without the browser's cookies, since the AI may have picked the link itself.
  */
-export const CHAT_LOGIN_HINT =
-  "Chat About Link and Raycast AI read a video without your login, so they can't open this one. The Download command can: choose your browser under Cookies from Browser in the extension's preferences (and for a video site turn on Video: Browser Cookies), then download it there.";
+export const AI_LOGIN_HINT =
+  "Raycast AI reads a video without your login, so it can't open this one. Chat About Link and Download can: sign in to the site in your browser, and choose that browser under Cookies from Browser in the extension's preferences.";
 
 /**
  * True when the tool failed because the site wants a login (yt-dlp's `Use --cookies…` advice).
@@ -107,6 +106,41 @@ export function needsLogin(text: string): boolean {
   );
 }
 
+/**
+ * True when a site kept its video from a guest and someone signed in may get it: it asks for a login, says who may see
+ * it, or refuses its page. Not a page of an unknown site (yt-dlp's generic reader), which refuses programs, and not
+ * the video file itself, which is refused for other reasons.
+ */
+export function refusesGuest(text: string): boolean {
+  if (isSiteBlock(text) || cookieIssue(text)) return false;
+  const line = failureLine(text);
+  return (
+    needsLogin(text) ||
+    /\bmembers[- ]only\b|\bprivate (?:video|account|profile)\b|\b(?:video|account|profile|post) is private\b|\bregistered users\b/i.test(
+      line,
+    ) ||
+    (/Unable to download (?!video data).*HTTP Error 40[13]\b/i.test(line) && !/\[generic\]/.test(line))
+  );
+}
+
+/** Which login a run of yt-dlp has: from the start, or once the site has refused a guest. Both are browser specs. */
+export type LoginChoice = { cookiesFromBrowser?: string; loginIfRefused?: string };
+
+/**
+ * `run` as a guest, and once more with the login in `loginIfRefused` when the site keeps this from guests. With
+ * `cookiesFromBrowser` it has the login from the start and runs once.
+ */
+export async function orWithLogin<T>(o: LoginChoice, run: (cookiesFromBrowser?: string) => Promise<T>): Promise<T> {
+  try {
+    return await run(o.cookiesFromBrowser);
+  } catch (error) {
+    if (o.cookiesFromBrowser || !o.loginIfRefused || error instanceof AbortError || error instanceof PausedError)
+      throw error;
+    if (!refusesGuest(error instanceof Error ? error.message : String(error))) throw error;
+    return run(o.loginIfRefused);
+  }
+}
+
 export function cookieIssue(text: string): string | undefined {
   if (isSiteBlock(text) || !/\bcookies?\b|cookies\.sqlite/i.test(text)) return;
   if (/could not copy .*cookie database|database is locked|sharing violation|used by another process/i.test(text)) {
@@ -117,7 +151,9 @@ export function cookieIssue(text: string): string | undefined {
       text,
     )
   ) {
-    return "Can't read the browser's cookies. Check permissions or choose another profile under Cookies from Browser in preferences.";
+    return /DPAPI/i.test(text)
+      ? "Windows keeps this browser's cookies from other apps. Sign in to the site in Firefox or a browser built on it (Zen, Floorp, LibreWolf), and choose that one under Cookies from Browser in preferences."
+      : "Can't read the browser's cookies. Check permissions or choose another profile under Cookies from Browser in preferences.";
   }
   if (
     /(?:could not find|cannot find|no such file).*?(?:profile|cookies?)|(?:profile|cookie database).*?not found/i.test(
@@ -197,6 +233,8 @@ export type RunOptions = {
   idleScale?: () => number;
   /** Environment for the child. Defaults to the parent's `process.env`. */
   env?: NodeJS.ProcessEnv;
+  /** What the child reads from its stdin, which is closed otherwise. */
+  input?: string;
   /** Working directory for the child. Defaults to the parent's. */
   cwd?: string;
   /** Called per stdout chunk so callers can parse incremental progress. Stdout's tail is also returned on close. */
@@ -372,7 +410,8 @@ export function runWithWatchdog(binary: string, args: string[], options: RunOpti
     }
     const isPosix = process.platform !== "win32";
     const child = spawn(binary, args, {
-      stdio: ["ignore", "pipe", "pipe"],
+      // Typed as closed, which it is but for `input`: the other two are pipes either way.
+      stdio: [(options.input === undefined ? "ignore" : "pipe") as "ignore", "pipe", "pipe"],
       // The Python tools (yt-dlp, gallery-dl) write a pipe in Windows'
       // ANSI code page unless told otherwise, dropping the characters it lacks
       // from titles and saved paths; this side reads UTF-8.
@@ -386,6 +425,12 @@ export function runWithWatchdog(binary: string, args: string[], options: RunOpti
       // Windows has no POSIX process groups; fall back to a direct child kill.
       detached: isPosix,
     });
+    if (options.input !== undefined) {
+      const stdin = child.stdin as Writable | null;
+      // A tool that ends before it has read everything closes the pipe: its exit tells what happened.
+      stdin?.on("error", () => undefined);
+      stdin?.end(options.input);
+    }
     // No pid means the spawn failed; the `error` event below reports that.
     reportSpawn(child, options.onSpawn);
     let stdout = "";

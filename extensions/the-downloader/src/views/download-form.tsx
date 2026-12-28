@@ -85,7 +85,7 @@ import { playlistFolderIn, preparePlaylistArchive } from "../lib/playlist-archiv
 import { playlistOutcome } from "../lib/playlist-outcome.js";
 import { audioLanguages, languageSuffix, takesAudioLanguage } from "../lib/audio-language.js";
 import { parseSubtitleValue, subtitleTracks, subtitleValue } from "../lib/subtitles.js";
-import { getVideoExtras, ytdlpConfigUsed } from "../lib/config.js";
+import { getVideoExtras, probeLogin, visitorSpec, ytdlpConfigUsed } from "../lib/config.js";
 import { mediaUrlCopied } from "../lib/media-url.js";
 import { copyMediaUrls } from "../lib/media-url-copy.js";
 import { SITE_BLOCK_MESSAGE, isSiteBlock } from "../lib/site-block.js";
@@ -129,6 +129,7 @@ import { resolveBrowser } from "../lib/browsers.js";
 import { AbortError, errorSummary, isNoMediaError } from "../lib/run.js";
 import { ABOUT_URL, SUPPORTED_SITES_URL } from "../lib/docs.js";
 import { archiveNote, imagesNote, loadPageMarkdown, obsidianUrl } from "../lib/page-markdown.js";
+import { Visitor } from "../lib/visitor.js";
 import { DownloadInit, DownloadSession, DownloadSnapshot } from "../lib/download-session.js";
 import {
   AlreadyRunningError,
@@ -175,7 +176,7 @@ import {
   maxHeight,
   qualityTitle,
 } from "../lib/estimate.js";
-import { formatCount, qualityName } from "../lib/media-info.js";
+import { formatCount, isPreviewOnly, qualityName } from "../lib/media-info.js";
 import { formatClock, plural, progressMessage } from "../lib/format.js";
 import { transcriptJobTools } from "../transcript.js";
 import {
@@ -383,6 +384,12 @@ const SPONSORBLOCK_INFO = [
 ].join("\n");
 
 /** Put the page's article on the clipboard as Markdown, without saving a file. */
+/** The person of the chosen browser, to read the link they gave as (see `Visitor`). */
+function thePerson(): Visitor | undefined {
+  const spec = visitorSpec();
+  return spec && new Visitor(spec);
+}
+
 async function copyPageAsMarkdown(url: string) {
   const controller = new AbortController();
   const toast = await showToast({
@@ -391,7 +398,7 @@ async function copyPageAsMarkdown(url: string) {
     primaryAction: { title: "Stop", onAction: () => controller.abort() },
   });
   try {
-    const page = await loadPageMarkdown(url, { signal: controller.signal });
+    const page = await loadPageMarkdown(url, { signal: controller.signal, visitor: thePerson() });
     await Clipboard.copy(page.markdown);
     toast.style = Toast.Style.Success;
     toast.title = "Copied as Markdown";
@@ -627,9 +634,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     async (u: string, fetchIt: boolean): Promise<{ url: string; video?: Video; error?: Error } | undefined> => {
       if (!fetchIt) return undefined;
       const denoPath = getDenoPath();
-      const site = detectSource(u);
-      const cookiesFromBrowser =
-        site === "video" || site === "gallery" ? getVideoExtras(u).cookiesFromBrowser : undefined;
+      const { cookiesFromBrowser, loginIfRefused } = probeLogin(u);
       try {
         if (isYouTube(u)) {
           const cooldown = await checkYouTubeCooldown({ url: u, cookiesFromBrowser });
@@ -644,10 +649,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           {
             signal: metaAbortable.current?.signal,
             timeoutMs: getIdleTimeoutMs(),
-            // Browser logins only for a known video or gallery site. Any other page is
-            // probed too — whatever is picked — and reading the browser's cookie
-            // store for every pasted article would bring up its Keychain prompt.
             cookiesFromBrowser,
+            loginIfRefused,
             // A gallery link is read by its own site's extractors (see `galleryVideoExtractors`).
             extractors: galleryVideoExtractors(u),
             useConfig: ytdlpConfigUsed(),
@@ -727,12 +730,13 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       );
   const ytdlpBound = resolveTool(source, filetype) === "yt-dlp";
   // Until it is known whether a post is a video or images, the preselected Video is a guess, and Image could be either
-  // a thumbnail or the post's images. A page of a site without a list here can turn out to be images or a video too.
+  // a thumbnail or the post's images. A page of a site without a list here can turn out to be images or a video too,
+  // and once its video is found it can still be images with one.
   const metaPending = shouldFetchMeta && (metaLoading || probed?.url !== url);
   const undecided =
     validUrl &&
     ((detected === "video" && postPending && (!filetypeTouched || filetype === "image")) ||
-      (detected === "webpage" && !filetypeTouched && filetype === "website" && (postPending || metaPending)));
+      (detected === "webpage" && !filetypeTouched && (postPending || (filetype === "website" && metaPending))));
 
   // A webpage saved with its linked files: read the page for them, so they can be picked.
   const wantLinked = validUrl && filetype === "website" && withLinked;
@@ -749,7 +753,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       if (!fetchIt) return undefined;
       const signal = linkedAbortable.current?.signal;
       try {
-        return { url: u, files: await loadLinkedFiles(normalizeUrl(u), { signal }) };
+        return { url: u, files: await loadLinkedFiles(normalizeUrl(u), { signal, visitor: thePerson() }) };
       } catch (error) {
         if (signal?.aborted) throw error;
         // Without the list they are looked for again when the page is saved, as the form says then.
@@ -769,9 +773,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     async (u: string, fetchIt: boolean): Promise<{ url: string; list?: PlaylistInfo } | undefined> => {
       if (!fetchIt) return undefined;
       const denoPath = getDenoPath();
-      const site = detectSource(u);
-      const cookiesFromBrowser =
-        site === "video" || site === "gallery" ? getVideoExtras(u).cookiesFromBrowser : undefined;
+      const { cookiesFromBrowser, loginIfRefused } = probeLogin(u);
       try {
         if (isYouTube(u)) {
           const cooldown = await checkYouTubeCooldown({ url: u, cookiesFromBrowser });
@@ -786,6 +788,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
             signal: listAbortable.current?.signal,
             timeoutMs: getIdleTimeoutMs(),
             cookiesFromBrowser,
+            loginIfRefused,
             limit: playlistPickLimit(),
             useConfig: ytdlpConfigUsed(),
           },
@@ -975,6 +978,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       detailsText = [
         video.uploader ?? video.channel,
         video.duration ? formatClock(video.duration) : undefined,
+        isPreviewOnly(video) ? "only a preview, as the site offers it" : undefined,
         views ? `${views} views` : undefined,
         best ? `up to ${best}` : undefined,
         postMedia?.photos ? `also ${plural(postMedia.photos, "image")}, under Image` : undefined,
@@ -1324,7 +1328,19 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     }
   }
 
-  latestSubmit.current = handleSubmit;
+  // A submit that waited, or that Pick Items sends back, starts with what these fields say now.
+  latestSubmit.current = (values, pick, settled) =>
+    handleSubmit(
+      {
+        ...values,
+        ...{ quality, container, codec, exactFormat, galleryMedia, saveMode, partMinutes },
+        saveAsGif: gifSelected,
+        audioLanguage: language,
+        linkedFiles: withLinked,
+      },
+      pick,
+      settled,
+    );
 
   /**
    * Pick Items, for a gallery link as Image: refuses what Download refuses before anything is asked of the site (a
@@ -2407,6 +2423,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           ffmpegPath: getffmpegPath(),
           denoPath: fs.existsSync(denoPath) ? denoPath : undefined,
           cookiesFromBrowser: extras.cookiesFromBrowser,
+          loginIfRefused: extras.loginIfRefused,
           forceIpv4: extras.forceIpv4,
           extractors: galleryVideoExtractors(link),
           useConfig: extras.useConfig,

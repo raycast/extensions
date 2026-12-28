@@ -68,6 +68,7 @@ export function slimVideo(video: Video): Video {
     protocol: f.protocol,
     resolution: f.resolution,
     tbr: f.tbr,
+    width: f.width,
     height: f.height,
     fps: f.fps,
     filesize: f.filesize,
@@ -222,13 +223,14 @@ export function videoToLink(url: string, video: Video, transcript: VideoTranscri
  */
 export async function loadVideoLink(
   url: string,
-  options: { signal?: AbortSignal; language?: string },
+  options: { signal?: AbortSignal; language?: string; loginIfRefused?: string },
 ): Promise<LinkContext> {
   try {
     const { video, segments, language } = await fetchTranscriptSegments(
       url,
       options.language || "auto",
       options.signal,
+      { loginIfRefused: options.loginIfRefused },
     );
     return videoToLink(url, video, { segments, language });
   } catch (error) {

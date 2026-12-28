@@ -56,7 +56,9 @@ import {
   transcribeLocally,
 } from "../lib/local-transcript.js";
 import { runtimeFor } from "../lib/js-runtime.js";
+import { videoOnlySelector } from "../lib/video-format.js";
 import { sanitizeVideoTitle } from "../lib/video-title.js";
+import { Visitor } from "../lib/visitor.js";
 import type { Video } from "../types.js";
 import {
   CleanupState,
@@ -617,7 +619,7 @@ async function gifSource(spec: VideoJobSpec, ctx: RunnerContext, work: string): 
     {
       ...options,
       outputTemplate: outputTemplateIn(source, path.basename(options.outputTemplate)),
-      format: "bestvideo[height<=480]/best[height<=480]/worstvideo/worst#mkv",
+      format: `${videoOnlySelector("480")}#mkv`,
       playlist: { items: [1] },
       useConfig: false,
       embedMetadata: false,
@@ -764,6 +766,7 @@ async function runWebsite(spec: WebsiteJobSpec, ctx: RunnerContext, deps?: Runne
     }
   };
 
+  const visitor = spec.visitor && new Visitor(spec.visitor, ctx.onSpawn);
   let saved: Pick<MarkdownSaveResult, "filePath" | "assets"> & Partial<MarkdownSaveResult>;
   if (spec.save.mode === "html") {
     const outputPath = reserveWebpagePath(spec.folder, spec.url);
@@ -776,11 +779,14 @@ async function runWebsite(spec: WebsiteJobSpec, ctx: RunnerContext, deps?: Runne
       idleMs: spec.save.idleMs,
       abortSignal: signal,
       onSpawn: ctx.onSpawn,
+      visitor,
+      workDir: ctx.dir,
     });
   } else {
     saved = await (deps?.savePageAsMarkdown ?? savePageAsMarkdown)(spec.url, spec.folder, {
       signal,
       localImages: spec.save.localImages,
+      visitor,
       onWritten,
     });
   }
@@ -791,6 +797,7 @@ async function runWebsite(spec: WebsiteJobSpec, ctx: RunnerContext, deps?: Runne
         spec.linked.files,
         {
           signal,
+          visitor,
           pageUrl: spec.url,
           onWritten,
           onProgress: ({ index, total, name }) => session.working(`Linked file ${index} of ${total}: ${name}`),
@@ -813,13 +820,21 @@ async function runThumbnail(spec: ThumbnailJobSpec, ctx: RunnerContext): Promise
 async function runTranscript(spec: TranscriptJobSpec, ctx: RunnerContext, deps?: RunnerDeps): Promise<TranscriptValue> {
   // A job that may go on to the audio says each step; a caption transcript shows as it always did.
   ctx.session.working(spec.local ? "Reading the captions" : undefined);
+  // The login the video was read with: its audio needs the same.
+  let { cookiesFromBrowser } = spec;
   // The captions are fetched into the job folder, so nothing is left in a shared folder if the worker dies.
   try {
     const { transcript, title } = await extractTranscriptWith(
       { ...spec.tools, scratchRoot: ctx.dir },
       spec.url,
       spec.language,
-      { signal: ctx.signal, cookiesFromBrowser: spec.cookiesFromBrowser, onSpawn: ctx.onSpawn },
+      {
+        signal: ctx.signal,
+        cookiesFromBrowser,
+        loginIfRefused: spec.loginIfRefused,
+        onLogin: (login) => (cookiesFromBrowser = login),
+        onSpawn: ctx.onSpawn,
+      },
     );
     return { filePath: saveTranscript(spec.folder, title, transcript), title };
   } catch (error) {
@@ -838,7 +853,7 @@ async function runTranscript(spec: TranscriptJobSpec, ctx: RunnerContext, deps?:
     ) {
       throw error;
     }
-    return runLocalTranscript(spec, spec.local, error.video, ctx, deps);
+    return runLocalTranscript({ ...spec, cookiesFromBrowser }, spec.local, error.video, ctx, deps);
   }
 }
 
@@ -951,6 +966,7 @@ async function downloadFile(spec: FileJobSpec, ctx: RunnerContext, deps?: Runner
     releaseSignal: ctx.releaseSignal,
     fetch: deps?.fileFetch,
     timing: deps?.fileTiming,
+    visitor: spec.visitor && new Visitor(spec.visitor, ctx.onSpawn),
     politeWaitMs: spec.politeWaitMs,
     onPart: (part) => ctx.onCleanupState({ ...emptyCleanup(), parts: part ? [part] : [] }),
     onName: (name) => session.retitle(name),
