@@ -38,12 +38,13 @@ export function matchingQuestion(
   };
 }
 
-/** A missed word comes back until it is answered right; those retries must not count as recall. */
+/** Only a first answer can count as recall: missed words come back, and a missed pair brings back its whole board. */
 export function withoutPassedRetries(items: GenericTrainingResultItem[]): GenericTrainingResultItem[] {
-  const missed = new Set<string>();
+  const answered = new Set<string>();
   return items.filter(({ question, answers, trainingType }) => {
     const key = JSON.stringify([trainingType, question.learningItemId, question.definitionId]);
-    if (answers.length === 0) missed.add(key);
-    return answers.length === 0 || !missed.has(key);
+    const isRetry = answered.has(key);
+    answered.add(key);
+    return answers.length === 0 || !isRetry;
   });
 }

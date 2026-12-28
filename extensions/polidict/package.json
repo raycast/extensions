@@ -27,7 +27,7 @@
     {
       "name": "lookup-word",
       "title": "Lookup Word",
-      "description": "Search for words and get definitions from blueprints or AI",
+      "description": "Search for words and get definitions from Polidict's dictionary or AI",
       "keywords": [
         "lookup",
         "word",
