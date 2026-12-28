@@ -3,6 +3,7 @@
 ## [Verify Selected Volume] - {PR_MERGE_DATE}
 
 - Run a diagnostic check on a mounted APFS volume and view its output without requesting repairs.
+- Hide the macOS Recovery mount from the volume list.
 
 ## [Fixes] - 2024-08-27
 
