@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add AutoGPT MCP Server] - {PR_MERGE_DATE}
+
+- Add AutoGPT to the official registry: find, build, run and schedule AutoGPT agents, read their results, and manage triggers, folders and workspace files. Hosted Streamable HTTP server at https://mcp.agpt.co/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. An AutoGPT account with an active plan is required (7-day trial, card needed), and runs use credits.
+
 ## [Update Cloche MCP Server] - 2026-12-28
 
 - Update the Cloche description to reflect its company security and data controls while retaining app publishing, sharing, data access and free-plan details.

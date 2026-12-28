@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "autogpt",
+    title: "AutoGPT",
+    description:
+      "Find, build and run your AutoGPT agents from your AI assistant. Search the marketplace and your library, create and edit agents, run them or put them on a schedule, read their results, and manage triggers, folders and workspace files. A run uses AutoGPT credits and does whatever the agent was built to do in the accounts it's connected to. The tools can also delete schedules, folders and files, and share a run's results on a public page. Official server run by AutoGPT. Hosted Streamable HTTP server at https://mcp.agpt.co/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in (PKCE, dynamic client registration and client ID metadata documents) or an AutoGPT API key. An AutoGPT account with an active plan is required (7-day trial, card needed; https://agpt.co/pricing).",
+    icon: "https://agpt.co/favicon.png",
+    homepage: "https://agpt.co/docs/platform/api-and-integrations/api-guide/mcp-server",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.agpt.co/mcp"],
+    },
+    remoteUrl: "https://mcp.agpt.co/mcp",
+  },
+  {
     name: "contentstudio",
     title: "ContentStudio",
     description:
