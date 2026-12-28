@@ -1,6 +1,6 @@
 # Messages 2FA Changelog
 
-## [Fix verification code detection] - {PR_MERGE_DATE}
+## [Fix verification code detection] - 2026-12-28
 
 - Recognize codes following sign-in instructions before filtering out phone numbers.
 - Skip ZIP codes in US mailing addresses when looking for a code.
