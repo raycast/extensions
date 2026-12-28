@@ -1,5 +1,5 @@
 /* The sentence in the search bar. The bar only reports its whole text, sometimes late. */
-import { joinArabic } from "../engine/index.ts";
+import type { Engine } from "../engine/index.ts";
 import { markedBar, unmarked } from "./direction.ts";
 
 /** A finished word: what was typed and what is written for it. `taught` is the pick it made. */
@@ -159,9 +159,13 @@ export function undo(draft: Draft): { draft: Draft; undone?: Token } {
 }
 
 /** The Arabic to paste, with `last` instead of the current word if given. */
-export function sentence({ tokens, current, after }: Draft, last = current): string {
-  const words = [...tokens.map((token) => token.arabic), last, ...after.map((t) => t.arabic)];
-  return joinArabic(words.filter(Boolean));
+export function sentence(
+  { join }: Pick<Engine, "join">,
+  { tokens, current, source, after }: Draft,
+  last = current,
+): string {
+  const words = [...tokens, { raw: source, arabic: last }, ...after];
+  return join(words.filter((word) => word.arabic).map(({ raw, arabic }) => ({ latin: raw, arabic })));
 }
 
 export function typed({ tokens, source, after }: Draft): string {

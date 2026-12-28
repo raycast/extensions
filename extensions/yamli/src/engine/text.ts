@@ -18,8 +18,8 @@ const KEPT = [
   `${HOST}${DOMAIN_ENDS}(?![a-z0-9])${PORT}(?:[?#]\\S*${END})?`,
   `(?:\\d{1,3}\\.){3}\\d{1,3}${PORT}/(?:\\S*${END})?`,
   `[@#](?:[\\p{L}\\p{N}_.]*[\\p{L}\\p{N}_])?`,
-  // 1,000 and 3.5 keep their separators.
-  `(?<![\\p{L}\\p{N}])\\d+(?:[.,]\\d+)+(?![\\p{L}\\p{N}])`,
+  // 1,000 and 3.5kg keep their separators.
+  `(?<![\\p{L}\\p{N}])\\d+(?:[.,]\\d+)+[a-z]{0,3}(?![\\p{L}\\p{N}])`,
 ].join("|");
 
 const WORD = `[\\p{Script=Latin}\\u0300-\\u036f0-9'’‘ʼ$]+`;
@@ -36,18 +36,39 @@ const LATIN_ARTICLE = /^(?:el|al|il|ell)$/i;
 const OWN_ARTICLE = /^(?:el|al|il|[eai]([b-df-hj-np-tv-z3-9])\1)/i;
 const ARABIC_LETTER = /^[\u0621-\u064A]/;
 
+/** A word of a sentence: what was typed and what is written for it. */
+export interface JoinWord {
+  latin: string;
+  arabic: string;
+}
+
+/**
+ * The word with a standalone ال before it. التزام has ال among its own letters and
+ * takes another; الباب (elbab) does not. `isWord` tells whether what follows a word's
+ * ال is a word by itself.
+ */
+function withArticle({ latin, arabic }: JoinWord, isWord: (word: string) => boolean): string {
+  const own =
+    arabic.startsWith(ARTICLE) &&
+    OWN_ARTICLE.test(latin) &&
+    // Without the punctuation after it.
+    isWord(/^[\u0621-\u064A]*/.exec(arabic.slice(ARTICLE.length))![0]);
+  return own ? arabic : ARTICLE + arabic;
+}
+
 /** Joins words with single spaces, writing a standalone ال as part of the word after it. */
-export function joinArabic(words: readonly string[]): string {
-  const joined: string[] = [];
-  for (let i = words.length - 1; i >= 0; i--) {
-    const next = joined[0];
-    if (words[i] !== ARTICLE || next === undefined || !ARABIC_LETTER.test(next)) {
-      joined.unshift(words[i]!);
-    } else if (!next.startsWith(ARTICLE)) {
-      joined[0] = ARTICLE + next;
+export function joinArabic(words: readonly JoinWord[], isWord: (word: string) => boolean): string {
+  let text = "";
+  let next: JoinWord | undefined;
+  for (const word of [...words].reverse()) {
+    if (word.arabic === ARTICLE && next && ARABIC_LETTER.test(next.arabic)) {
+      next = { latin: word.latin + next.latin, arabic: withArticle(next, isWord) };
+      continue;
     }
+    if (next) text = ` ${next.arabic}${text}`;
+    next = word;
   }
-  return joined.join(" ");
+  return (next?.arabic ?? "") + text;
 }
 
 interface Word {
@@ -118,11 +139,8 @@ export function transliterateText(
       article = true;
       return;
     }
-    // التزام has ال among its own letters and takes another; الباب (elbab) does not.
-    const doubled =
-      converted.startsWith(ARTICLE) && !(OWN_ARTICLE.test(word) && isWord(converted.slice(ARTICLE.length)));
-    const joined = doubled ? ARTICLE + converted : joinArabic([ARTICLE, converted]);
-    result += open + (article ? joined : converted) + close;
+    const written = { latin: word, arabic: converted };
+    result += open + (article ? withArticle(written, isWord) : converted) + close;
     article = false;
   });
   return result + text.slice(end);

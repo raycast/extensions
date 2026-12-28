@@ -55,6 +55,9 @@ export default function Command() {
       (yomli) => {
         update({ yomli });
         read(yomli, EMPTY, latest.current.text);
+        if (yomli.unreadable() === undefined) return;
+        const message = "New picks are not kept. Open Yomli Dictionary to fix this.";
+        return showFailure("Could Not Read Your Words", message);
       },
       (error: unknown) => {
         update({ failure: error instanceof Error ? error.message : String(error) });
@@ -110,16 +113,16 @@ export default function Command() {
 
   /** Writes choice `index` and returns the sentence, with the pick saved. */
   const finish = async (index: number): Promise<string> => {
-    const text = sentence(write(index));
+    const next = write(index);
     await save();
-    return text;
+    return yomli ? sentence(yomli.engine, next) : "";
   };
   const paste = (index: number): Promise<void> => give.paste(() => finish(index));
   const copy = (index: number): Promise<void> => give.copy(() => finish(index));
 
   const { yomli, failure, draft, text, retry } = state;
   const choices = yomli && draft.current ? choicesFor(yomli.engine, draft.source, limit) : [];
-  const written = yomli && !draft.current ? sentence(draft) : "";
+  const written = yomli && !draft.current ? sentence(yomli.engine, draft) : "";
   const start = startOf(choices);
   // New ids for each word, so that the selection goes back to the first Arabic choice.
   const id = (index: number): string => `${draft.source}:${index}`;
@@ -141,7 +144,7 @@ export default function Command() {
   const copyAction = (index: number) => (
     <Action title="Copy Sentence" shortcut={{ modifiers: ["cmd"], key: "c" }} onAction={() => copy(index)} />
   );
-  const otherActions = (index: number) => (
+  const otherActions = ({ engine }: Yomli, index: number) => (
     <>
       <Action title="Undo Last Word" shortcut={{ modifiers: ["cmd"], key: "z" }} onAction={undoWord} />
       {model && (
@@ -150,7 +153,7 @@ export default function Command() {
           shortcut={{ modifiers: ["cmd", "shift"], key: "a" }}
           target={
             <PolishView
-              arabic={sentence(draft, choices[index]?.text)}
+              arabic={sentence(engine, draft, choices[index]?.text)}
               typed={typed(draft)}
               dialect={dialect}
               model={model}
@@ -176,8 +179,8 @@ export default function Command() {
       selectedItemId={choices.length > 0 && !retry ? id(start) : undefined}
       onSelectionChange={onSelectionChange}
     >
-      {choices.length > 0 ? (
-        <List.Section title={marked(sentence(draft, choices[start]!.text))}>
+      {yomli && choices.length > 0 ? (
+        <List.Section title={marked(sentence(yomli.engine, draft, choices[start]!.text))}>
           {choices.map((choice, index) => (
             <List.Item
               key={id(index)}
@@ -191,7 +194,7 @@ export default function Command() {
                   <Action title="Write This Word" onAction={() => write(index)} />
                   {pasteAction(index)}
                   {copyAction(index)}
-                  {otherActions(index)}
+                  {otherActions(yomli, index)}
                   <ActionPanel.Section>
                     {choices.map(({ typed }, other) => (
                       <Action
@@ -210,7 +213,7 @@ export default function Command() {
             />
           ))}
         </List.Section>
-      ) : written ? (
+      ) : yomli && written ? (
         <List.Item
           title={marked(written)}
           subtitle="↵ to copy, ⌘↵ to paste"
@@ -218,7 +221,7 @@ export default function Command() {
             <ActionPanel>
               {copyAction(0)}
               {pasteAction(0)}
-              {otherActions(0)}
+              {otherActions(yomli, 0)}
             </ActionPanel>
           }
         />

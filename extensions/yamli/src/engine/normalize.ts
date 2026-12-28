@@ -17,3 +17,19 @@ export function normalizeLatin(input: string): string {
 export function collapseDoubles(latin: string): string {
   return latin.replace(/(.)\1+/g, "$1");
 }
+
+const AMOUNT = new RegExp(
+  [
+    // 0 and 1 stand for no letter.
+    "^(?=.*\\p{L}).*[01]",
+    "^\\d+(?:[kcm]m|kg|mg|[kmgt]b|pm|usd|egp|sar|aed|eur|gbp)$",
+    // After one digit, as in 3am (عام), these may be a word.
+    "^\\d{2,}(?:[a-z]|am|ml|st|nd|rd|th|mins?|secs?|hrs?)$",
+  ].join("|"),
+  "iu",
+);
+
+/** Whether the digits of `word` are a number, as in 100USD and 10am, not letters as in 7abibi. */
+export function isAmount(word: string): boolean {
+  return AMOUNT.test(word);
+}

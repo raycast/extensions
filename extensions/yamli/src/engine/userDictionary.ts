@@ -1,5 +1,5 @@
 /* What the user picked before, kept through a storage adapter. */
-import { collapseDoubles, normalizeLatin } from "./normalize.ts";
+import { collapseDoubles, isAmount, normalizeLatin } from "./normalize.ts";
 
 /** Synchronous; adapters may cache async storage. */
 export interface PickStore {
@@ -13,7 +13,8 @@ type Picks = Map<string, Map<string, [count: number, lastUsed: number]>>;
 function keyOf(latin: string): string {
   const word = latin.trim();
   // A number is its own key: normalising would drop 0 and 1.
-  return /^\d+$/.test(word) ? word : collapseDoubles(normalizeLatin(word));
+  if (/^\d+$/.test(word)) return word;
+  return isAmount(word) ? word.toLowerCase() : collapseDoubles(normalizeLatin(word));
 }
 
 function invalid(): TypeError {
@@ -25,7 +26,7 @@ function objectEntries(value: unknown): [string, unknown][] {
   return Object.entries(value);
 }
 
-const isAmount = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
+const isCount = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
 
 /** Adds `from` to `into`, keeping the higher count and the later time, so a repeat changes nothing. */
 function merge(into: Picks, key: string, arabic: string, count: number, lastUsed: number): void {
@@ -33,17 +34,6 @@ function merge(into: Picks, key: string, arabic: string, count: number, lastUsed
   if (!words) into.set(key, (words = new Map()));
   const old = words.get(arabic);
   words.set(arabic, [Math.max(count, old?.[0] ?? 0), Math.max(lastUsed, old?.[1] ?? 0)]);
-}
-
-/** Whether `json` is data of a later format, which must not be written over. */
-function isNewer(json: string): boolean {
-  try {
-    const data: unknown = JSON.parse(json);
-    const version = (data as { version?: unknown } | null)?.version;
-    return typeof version === "number" && version > 1;
-  } catch {
-    return false;
-  }
 }
 
 /** Reads the whole of `json` or throws a TypeError. */
@@ -59,7 +49,7 @@ function parse(json: string): Picks {
   const parsed: Picks = new Map();
   for (const [latin, words] of objectEntries(picks)) {
     for (const [arabic, pick] of objectEntries(words)) {
-      if (!Array.isArray(pick) || pick.length !== 2 || !pick.every(isAmount)) throw invalid();
+      if (!Array.isArray(pick) || pick.length !== 2 || !pick.every(isCount)) throw invalid();
       // A pick was made at least once; its time may be the clock's zero.
       if (pick[0] === 0) throw invalid();
       const key = keyOf(latin);
@@ -73,12 +63,11 @@ export class UserDictionary {
   private picks: Picks = new Map();
   private readonly store: PickStore | undefined;
   private readonly now: () => number;
-  /** The store holds data of a later format: learning stays in memory. */
-  private keep = false;
+  private locked = false;
 
   /**
-   * Loads what the store holds; unreadable or corrupt data loads as empty. Data of
-   * a later format is left in the store until `clear`.
+   * Loads what the store holds. Data that cannot be read, being damaged or of a later
+   * format, loads as empty and is left in the store until `clear`.
    */
   constructor(store?: PickStore, now: () => number = Date.now) {
     this.store = store;
@@ -86,16 +75,21 @@ export class UserDictionary {
     this.reload();
   }
 
+  /** The store holds data that cannot be read: learning stays in memory. */
+  get unreadable(): boolean {
+    return this.locked;
+  }
+
   /** Goes back to what the store holds, for when a change could not be stored. */
   reload(): void {
     this.picks = new Map();
-    this.keep = false;
+    this.locked = false;
     try {
       const data = this.store?.load();
-      this.keep = !!data && isNewer(data);
-      if (data && !this.keep) this.picks = parse(data);
+      if (data) this.picks = parse(data);
     } catch {
-      // Learning starts again; the engine must keep working.
+      // The engine must keep working, but what is stored may still be recovered.
+      this.locked = true;
     }
   }
 
@@ -131,7 +125,7 @@ export class UserDictionary {
   /** Forgets everything, in the store too, whatever it holds. */
   clear(): void {
     this.picks.clear();
-    this.keep = false;
+    this.locked = false;
     this.save();
   }
 
@@ -152,7 +146,7 @@ export class UserDictionary {
   }
 
   private save(): void {
-    if (this.keep) return;
+    if (this.locked) return;
     try {
       this.store?.save(this.export());
     } catch {

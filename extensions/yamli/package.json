@@ -48,6 +48,7 @@
     {
       "name": "yamli",
       "title": "Type Arabic",
+      "subtitle": "Yomli",
       "keywords": [
         "yamli",
         "yomli",
@@ -111,18 +112,21 @@
     {
       "name": "transliterate-selection",
       "title": "Transliterate Selection",
+      "subtitle": "Yomli",
       "description": "Replace the selected Latin text with Arabic. Uses the clipboard when nothing is selected.",
       "mode": "no-view"
     },
     {
       "name": "transliterate-clipboard",
       "title": "Transliterate Clipboard",
+      "subtitle": "Yomli",
       "description": "Turn the Latin text on the clipboard into Arabic, ready to paste.",
       "mode": "no-view"
     },
     {
       "name": "dictionary",
       "title": "Yomli Dictionary",
+      "subtitle": "Yomli",
       "description": "See, change, back up and delete the words Yomli has learned from your picks.",
       "mode": "view"
     }

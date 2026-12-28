@@ -1,5 +1,5 @@
 /* The choices for one typed word, with the punctuation around it. */
-import type { CandidateSource, Engine } from "../engine/index.ts";
+import { type CandidateSource, type Engine, isAmount } from "../engine/index.ts";
 
 /** `text` is what gets written, punctuation included; `pick` is what the engine learns, if anything. */
 export interface Choice {
@@ -7,6 +7,8 @@ export interface Choice {
   source: CandidateSource;
   /** The word exactly as typed. It is the first row, above the Arabic. */
   typed?: true;
+  /** The row to write unless another is picked: what transliteration writes. */
+  start?: true;
   pick?: { latin: string; arabic: string };
 }
 
@@ -35,14 +37,12 @@ export function isLearnable(word: string): boolean {
   return split(word)?.core === word && !/^\d+$/.test(word);
 }
 
-/**
- * The row to write unless another is picked: the first Arabic one, or the only one.
- * A number has no row for the word as typed, and stays first.
- */
+/** The index of the `start` row. */
 export function startOf(choices: Choice[]): number {
-  if (!choices[0]?.typed) return 0;
-  const arabic = choices.findIndex(({ typed, text }) => !typed && !/\p{Script=Latin}/u.test(text));
-  return arabic > 0 ? arabic : Math.min(1, choices.length - 1);
+  return Math.max(
+    0,
+    choices.findIndex((choice) => choice.start),
+  );
 }
 
 /** The rows in the order they are listed. */
@@ -55,17 +55,26 @@ export function choicesFor(engine: Engine, word: string, limit: number): Choice[
     const after = engine.transliterate(trail);
     // The engine writes a number without looking at picks, so none is learned for it.
     const number = /^\d+$/.test(core);
-    const choices = engine.suggest(core, { limit }).map(({ text, source }): Choice => {
-      if (number) return { text: before + text + after, source };
+    const choices = engine.suggest(core, { limit }).map(({ text, source }, index): Choice => {
+      const start = index === 0 && ({ start: true } as const);
+      if (number) return { text: before + text + after, source, ...start };
       const pick = { latin: core, arabic: text };
-      // The engine may have learned to leave the word Latin.
-      if (text === core) return { text: word, source: "latin", typed: true, pick };
-      return { text: before + text + after, source, pick };
+      if (text !== core) return { text: before + text + after, source, pick, ...start };
+      // An amount like 10am stays as typed without being learned.
+      return {
+        text: word,
+        source: "latin",
+        typed: true,
+        ...(!isAmount(core) && { pick }),
+        ...start,
+      };
     });
     return [...choices.filter(({ typed }) => typed), ...choices.filter(({ typed }) => !typed)];
   }
-  const choices: Choice[] = [{ text: word, source: "latin", typed: true }];
   const written = engine.transliterate(word);
-  if (written !== word) choices.push({ text: written, source: "generated" });
-  return choices;
+  if (written === word) return [{ text: word, source: "latin", typed: true, start: true }];
+  return [
+    { text: word, source: "latin", typed: true },
+    { text: written, source: "generated", start: true },
+  ];
 }

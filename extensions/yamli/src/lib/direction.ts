@@ -7,18 +7,28 @@ const MARK = "\u200E";
 
 export const unmarked = (text: string): string => text.replaceAll(MARK, "");
 
-const endsInArabic = (text: string): boolean => /\p{Script=Arabic}/u.test(text.match(/\p{L}(?=\P{L}*$)/u)?.[0] ?? "");
+/** Letters, or other signs with the space before them, or space. */
+const RUN = /\p{L}+|\s*[^\s\p{L}]+|\s+/gu;
+
+/** `text` for display, and whether its last letter is Arabic. One pass, for a long paste. */
+function mark(text: string): { shown: string; arabic: boolean } {
+  let shown = "";
+  let arabic = false;
+  const runs = unmarked(text).match(RUN) ?? [];
+  runs.forEach((run, i) => {
+    if (/^\p{L}/u.test(run)) arabic = /\p{Script=Arabic}$/u.test(run);
+    else if (arabic && /\d/.test(run) && /^\p{Script=Latin}/u.test(runs[i + 1] ?? "")) shown += MARK;
+    shown += run;
+  });
+  return { shown, arabic };
+}
 
 /** `text` for display, with a mark before each Latin word that starts with a digit after Arabic. */
-export function marked(text: string): string {
-  return unmarked(text).replace(
-    /\s*[^\s\p{L}]*\d[^\s\p{L}]*(?=\p{Script=Latin})/gu,
-    (start, offset: number, whole: string) => (endsInArabic(whole.slice(0, offset)) ? MARK + start : start),
-  );
-}
+export const marked = (text: string): string => mark(text).shown;
 
 /** `marked` for the search bar, ready for a word that starts with a digit at the end. */
 export function markedBar(text: string): string {
-  const [, words, space] = /^(.*?)(\s*)$/s.exec(marked(text))!;
-  return space && endsInArabic(words!) ? words + MARK + space : words! + space;
+  const { shown, arabic } = mark(text);
+  const words = shown.trimEnd();
+  return arabic && words !== shown ? words + MARK + shown.slice(words.length) : shown;
 }

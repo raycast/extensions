@@ -7,6 +7,8 @@ export const PICKS_KEY = "yomli.picks";
 
 export interface Yomli {
   engine: Engine;
+  /** What is stored, if it cannot be read. It stays as it is, and nothing is saved, until `clear`. */
+  unreadable(): string | undefined;
   /** Resolves when all picks so far are stored; rejects once if storing failed. */
   saved(): Promise<void>;
   /**
@@ -76,5 +78,7 @@ export async function loadYomli(): Promise<Yomli> {
     return changed;
   }
 
-  return { engine, saved, change };
+  const unreadable = (): string | undefined => (engine.user.unreadable ? stored : undefined);
+
+  return { engine, unreadable, saved, change };
 }

@@ -1,9 +1,9 @@
 /* Ranking and list composition: picks, overrides, search hits and spelling variants. */
 import { Lexicon } from "./lexicon.ts";
-import { normalizeLatin } from "./normalize.ts";
+import { isAmount, normalizeLatin } from "./normalize.ts";
 import { lookupOverride, splitProclitic } from "./overrides.ts";
 import { createSearcher, type Hit } from "./search.ts";
-import { transliterateText } from "./text.ts";
+import { joinArabic, transliterateText, type JoinWord } from "./text.ts";
 import type { Dialect } from "./types.ts";
 import { UserDictionary, type PickStore } from "./userDictionary.ts";
 import { spellings, type Spelling } from "./variants.ts";
@@ -32,6 +32,8 @@ export interface Engine {
   suggest(word: string, options?: { limit?: number; dialect?: Dialect }): Candidate[];
   /** Remembers that `arabic` was chosen for `latin`. */
   pick(latin: string, arabic: string): void;
+  /** The words of a sentence with single spaces, a standalone ال as part of the word after it. */
+  join(words: readonly JoinWord[]): string;
   /** Running text with each Arabizi word replaced by its top candidate. */
   transliterate(text: string): string;
 }
@@ -127,12 +129,15 @@ export function createEngine(options: EngineOptions): Engine {
     const latin: Candidate = { text: input, source: "latin", score: LATIN_SCORE };
     const learned = user.lookup(input).map((pick) => pick.arabic);
 
+    const picked = learned.map((text): Candidate => ({ text, source: "learned", score: 1 }));
     if (/^\d+$/.test(input)) {
       const indic = input.replace(/\d/g, (digit) => String.fromCharCode(0x660 + Number(digit)));
       const list: Candidate[] = [latin, { text: indic, source: "generated", score: LATIN_SCORE }];
-      const picked = learned.map((text): Candidate => ({ text, source: "learned", score: 1 }));
       return unique([...picked, ...list]).slice(0, limit);
     }
+    const amount = isAmount(input);
+    // Read as letters, 100USD would lose its number.
+    if (amount && /[01]/.test(input)) return unique([...picked, latin]).slice(0, limit);
 
     const { ranked, best, held } = rank(searcher.search(normalizeLatin(input), dialect), lexicon);
     const top = ranked[0]?.score ?? LATIN_SCORE;
@@ -160,8 +165,10 @@ export function createEngine(options: EngineOptions): Engine {
     const kept = new Set([...keep].slice(0, room));
     const list = all.filter((candidate) => kept.has(candidate.text));
     if (list.length < limit && !kept.has(input)) list.push(latin);
-    return list;
+    return amount ? unique([...picked, latin, ...list]).slice(0, limit) : list;
   };
+
+  const isWord = (word: string): boolean => lexicon.indexOf(word) >= 0;
 
   const engine: Engine = {
     dialect: options.dialect ?? "both",
@@ -172,12 +179,11 @@ export function createEngine(options: EngineOptions): Engine {
     pick(latin, arabic) {
       user.record(latin, arabic);
     },
+    join(words) {
+      return joinArabic(words, isWord);
+    },
     transliterate(text) {
-      return transliterateText(
-        text,
-        (word) => engine.suggest(word, { limit: 1 })[0]!.text,
-        (word) => lexicon.indexOf(word) >= 0,
-      );
+      return transliterateText(text, (word) => engine.suggest(word, { limit: 1 })[0]!.text, isWord);
     },
   };
   return engine;

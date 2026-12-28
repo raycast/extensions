@@ -23,7 +23,7 @@ Yomli is the new name of Yamli. **Type Arabic** is the old Yamli command.
 
 | Key | Action |
 |---|---|
-| Space | Write the first Arabic choice |
+| Space | Write the choice Yomli starts on |
 | ↵ | Write the selected choice. With no word in progress, copy the sentence. |
 | ⌘1 to ⌘8 | Write that Arabic choice |
 | ⌘0 | Write the word as you typed it |
@@ -33,7 +33,7 @@ Yomli is the new name of Yamli. **Type Arabic** is the old Yamli command.
 | ⌘Z | Undo the last word |
 | ⌘⇧A | Polish with Local AI, if you set a model |
 
-The top row is the word as you typed it. The first Arabic choice below it is selected, so ↑ then ↵ keeps the word in Latin letters. A number starts on its own digits.
+The top row is the word as you typed it. Yomli starts on the first Arabic choice below it, so ↑ then ↵ keeps the word in Latin letters. Once you have kept a word that way, Yomli starts on the word as typed. Numbers and amounts, like `100USD` and `10am`, also stay as typed.
 
 Yomli remembers what you pick with ↵ or ⌘0 to ⌘8 and ranks it higher next time. Pasting or copying with a word still in progress counts as picking the selected choice. Space teaches it nothing.
 

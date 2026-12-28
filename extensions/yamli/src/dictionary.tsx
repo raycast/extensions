@@ -7,6 +7,7 @@ import {
   Alert,
   confirmAlert,
   Form,
+  Icon,
   Keyboard,
   List,
   showInFinder,
@@ -169,9 +170,9 @@ async function writeDownload(json: string): Promise<string> {
   }
 }
 
-async function exportWords({ engine }: Yomli): Promise<void> {
+async function exportWords({ engine, unreadable }: Yomli): Promise<void> {
   try {
-    const file = await writeDownload(engine.user.export());
+    const file = await writeDownload(unreadable() ?? engine.user.export());
     await showToast({
       style: Toast.Style.Success,
       title: "Exported to Downloads",
@@ -225,6 +226,43 @@ export default function Command() {
     await keep({ yomli, refresh }, "All Words Deleted", ({ user }) => user.clear());
   };
 
+  const exportAction = (
+    <Action
+      title="Export to Downloads"
+      shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
+      onAction={() => exportWords(yomli)}
+    />
+  );
+  const removeAllAction = (
+    <Action
+      title="Delete All Words"
+      style={Action.Style.Destructive}
+      shortcut={Keyboard.Shortcut.Common.RemoveAll}
+      onAction={removeAll}
+    />
+  );
+
+  if (yomli.unreadable() !== undefined) {
+    return (
+      <List searchBarPlaceholder={SEARCH}>
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Could Not Read Your Words"
+          description={
+            "They are still stored, and new picks are not kept, so nothing is lost.\n" +
+            "Export them to repair the file. Then delete all words and import it."
+          }
+          actions={
+            <ActionPanel>
+              {exportAction}
+              {removeAllAction}
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
+  }
+
   const addAction = (
     <Action.Push
       title="Add Word"
@@ -272,17 +310,8 @@ export default function Command() {
                   onAction={() => remove(word)}
                 />
                 {importAction}
-                <Action
-                  title="Export to Downloads"
-                  shortcut={{ modifiers: ["cmd", "shift"], key: "e" }}
-                  onAction={() => exportWords(yomli)}
-                />
-                <Action
-                  title="Delete All Words"
-                  style={Action.Style.Destructive}
-                  shortcut={Keyboard.Shortcut.Common.RemoveAll}
-                  onAction={removeAll}
-                />
+                {exportAction}
+                {removeAllAction}
               </ActionPanel>
             }
           />
