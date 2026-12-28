@@ -39,6 +39,10 @@ export interface WidgetTicket {
   name: string;
   /** GLPI status id. Used for the item icon and the "Change Status..." action. */
   statusId: number;
+  /** UUID of the selected GLPI server this ticket was loaded from. Ticket ids are per-server, so
+   * status changes refuse to apply when the selection no longer matches (the widget still renders
+   * the last complete card while a reload after a server switch is running). */
+  serverUuid: string;
 }
 
 /**
@@ -165,7 +169,12 @@ export async function fetchTicketsWidgetData(): Promise<TicketsWidgetData> {
       endpoint: server.endpoint,
       servers: serversInfo.servers,
       selectedServer: serversInfo.selectedServer,
-      tickets: tickets.slice(0, WIDGET_MAX_ITEMS).map((t) => ({ id: t.id, name: t.name, statusId: t.status.id })),
+      tickets: tickets.slice(0, WIDGET_MAX_ITEMS).map((t) => ({
+        id: t.id,
+        name: t.name,
+        statusId: t.status.id,
+        serverUuid: server.uuid,
+      })),
     };
   } catch (e) {
     return classifyWidgetError(e, serversInfo);

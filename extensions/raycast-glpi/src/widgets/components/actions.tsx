@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Icon, LaunchType, launchCommand } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
-import { clientGlpi } from "@services/glpi";
+import { initClientGlpi } from "@services/glpi";
 import * as React from "react";
 import { glpiIconTicketStatus } from "@ui/components/icons/glpi";
 import { glpiTitleTicketStatus } from "@ui/components/titles/glpi";
@@ -74,6 +74,12 @@ export function ActionChangeSelectedServer({
  * "Change Status..." submenu.
  *
  * Mirrors the "Tickets" command status submenu.
+ *
+ * Ticket ids are per-server, and Raycast keeps rendering the last complete card while a reload
+ * after a server switch runs: displayed tickets can come from a superseded server. The change is
+ * therefore tied to `ticket.serverUuid`: refused when it no longer matches the selected server,
+ * and applied through a client re-initialized for that same server (the selection may drift again
+ * between rendering this action and pressing it).
  */
 export function ActionChangeStatus({
   ticket,
@@ -86,13 +92,30 @@ export function ActionChangeStatus({
 
   /**
    * Patch ticket status and revalidate widget data.
+   *
+   * Refuses when the selected server no longer matches the one the ticket was loaded from,
+   * then patches through that server's own client: never against whichever server the shared
+   * `clientGlpi` happened to be initialized for during a switch reload.
    */
   const onAction = React.useCallback(
     async (id: number) => {
-      if (!clientGlpi) return;
-
       try {
-        await clientGlpi.patchAssistanceTicket(ticket.id, { status: { id: id } });
+        const selectedUuid = await localStorage.getSelectedGlpiServer();
+        if (selectedUuid !== ticket.serverUuid)
+          throw new Error(
+            "The selected GLPI server changed since this ticket was loaded. Refresh before changing statuses.",
+          );
+
+        const config = await localStorage.getGlpiServerConfig();
+        const server = config?.find((v) => v.uuid === ticket.serverUuid);
+        if (!server)
+          throw new Error(
+            "This ticket's GLPI server is no longer configured. Refresh to reload the available servers.",
+          );
+
+        /* Re-initialize from the ticket's own server config, so the patch stays on the right server even if the selection drifted since this render. */
+        const client = initClientGlpi(server.endpoint, server.clientid, server.clientsecret);
+        await client.patchAssistanceTicket(ticket.id, { status: { id: id } });
         onDone();
       } catch (e) {
         const error = e instanceof Error ? e : new Error("Error changing ticket status.", { cause: e });
