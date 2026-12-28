@@ -6,6 +6,9 @@
   "icon": "twingate-icon.png",
   "author": "guy_scher",
   "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
   "version": "1.0.0",
   "categories": [
     "Developer Tools",
