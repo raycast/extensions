@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Update Cloche MCP Server] - 2026-12-28
+
+- Update the Cloche description to reflect its company security and data controls while retaining app publishing, sharing, data access and free-plan details.
+
 ## [Add ContentStudio MCP Server] - 2026-12-28
 
 - Add ContentStudio to the official registry for social media scheduling, publishing, approval workflows, inbox replies, analytics and AI media generation. Hosted Streamable HTTP with OAuth sign-in; a paid plan or 7-day card-free trial is required, with inbox and approval features on Advanced or higher.

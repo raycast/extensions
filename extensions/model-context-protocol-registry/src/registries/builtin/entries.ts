@@ -2776,7 +2776,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "cloche",
     title: "Cloche",
     description:
-      "Publish a client-side app with Cloche and share it with a link. Your agent can publish a new app or update one, check whether it is live, choose who can open it, and read and change the records an app keeps.",
+      "Publish and share client-side apps built with AI, with controls for company security and data policies. Your agent can publish or update apps, check their status, manage visibility and sharing links, and read or change app records. Apps start private unless shared; public or link sharing can expose shared records. Connected service data normally follows each viewer's permissions, but owners can share a saved copy with all app viewers. Publishing approval can be configured by organizations. Official hosted server run by Cloche; sign in with a Cloche account. One builder and three apps are free without a card, with paid capacity for additional builders and apps (https://cloche.dev/pricing/). See https://cloche.dev/docs/sharing/ and https://cloche.dev/docs/data/ for access and data controls.",
     icon: "https://raw.githubusercontent.com/cloche-it/plugin/main/assets/logo.png",
     homepage: "https://cloche.dev",
     configuration: {
