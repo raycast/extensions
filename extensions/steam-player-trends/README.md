@@ -16,7 +16,7 @@ A [Raycast](https://raycast.com) extension for macOS and Windows.
 
 - **Live player counts** for any game on the Steam store
 - **Trend arrows** that compare each count with its last 48 hours
-- **Pinned Games widget** with 3 of your games, refreshed every minute
+- **Pinned Games widget** with 3 of your games, refreshed every minute while you can see it
 - **Recent searches** that are remembered for next time
 - **Quick links** to a game's SteamDB charts and Steam store page
 

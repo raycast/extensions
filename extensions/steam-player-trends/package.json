@@ -52,7 +52,7 @@
       "name": "pinned-games",
       "title": "Pinned Games",
       "description": "Live player counts of the games you pin",
-      "interval": "1m",
+      "interval": "10m",
       "preferences": [
         {
           "name": "order",
