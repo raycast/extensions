@@ -2,7 +2,7 @@
 
 ## [Add Lyxar MCP Server] - {PR_MERGE_DATE}
 
-- Add Lyxar to the official registry: tasks, decisions, work plans, documents and diagrams shared by teams and AI agents. Hosted Streamable HTTP server at https://www.lyxar.ai/api/mcp with OAuth sign-in and an `mcp-remote` fallback for other clients. A Lyxar account is required; the free plan includes MCP access.
+- Add Lyxar to the official registry: tasks, decisions, work plans, documents and diagrams shared by teams and AI agents. Hosted Streamable HTTP server at https://www.lyxar.ai/api/mcp with OAuth sign-in and an `mcp-remote` fallback for other clients. A Lyxar account is required. The free plan includes 500 MCP requests a day per account; standalone update checks and lease renewals count on a separate counter of 288 a day. Past a limit the server answers HTTP 429; paid plans raise the limits.
 
 ## [Add Nest MCP Server] - 2026-12-28
 
