@@ -1,6 +1,6 @@
 # Kill Process Changelog
 
-## [Update tooltip] - {PR_MERGE_DATE}
+## [Update tooltip] - 2026-12-28
 
 - Update subtitle/accessory tooltip
 
