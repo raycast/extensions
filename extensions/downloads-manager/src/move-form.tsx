@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Form, showToast, Toast, useNavigation } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { basename } from "node:path";
 import { useRef, useState } from "react";
 import { moveDownload } from "./move";
@@ -19,7 +20,7 @@ export function MoveForm({ paths, onMoved }: { paths: string[]; onMoved?: (paths
     setBusy(true);
     const moved: string[] = [];
     const failed: string[] = [];
-    let reason = "";
+    let firstError: unknown;
     try {
       for (const path of pending) {
         try {
@@ -27,17 +28,16 @@ export function MoveForm({ paths, onMoved }: { paths: string[]; onMoved?: (paths
           moved.push(path);
         } catch (error) {
           failed.push(path);
-          reason ||= error instanceof Error ? error.message : String(error);
+          if (failed.length === 1) firstError = error;
         }
       }
       setPending(failed);
       if (moved.length) onMoved?.(moved);
       if (failed.length) {
-        await showToast(
-          Toast.Style.Failure,
-          failed.length === 1 ? "Could Not Move Item" : "Could Not Move " + failed.length + " Items",
-          basename(failed[0]) + ": " + reason,
-        );
+        await showFailureToast(firstError, {
+          title: failed.length === 1 ? "Could Not Move Item" : "Could Not Move " + failed.length + " Items",
+          message: basename(failed[0]) + ": " + (firstError instanceof Error ? firstError.message : String(firstError)),
+        });
       } else {
         if (onMoved) pop();
         await showToast(Toast.Style.Success, "Moved to " + basename(folder[0]));
@@ -49,7 +49,6 @@ export function MoveForm({ paths, onMoved }: { paths: string[]; onMoved?: (paths
   }
   return (
     <Form
-      navigationTitle="Move Downloads"
       isLoading={busy}
       actions={
         pending.length ? (
