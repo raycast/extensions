@@ -175,6 +175,8 @@ export class TwingateApi {
       }
 
       const allResources: ResourceListItem[] = [];
+      const seenResourceIds = new Set<string>();
+      const seenCursors = new Set<string>();
       let hasNextPage = true;
       let cursor: string | null = null;
       let pageCount = 0;
@@ -230,9 +232,34 @@ export class TwingateApi {
           };
         });
 
-        allResources.push(...resources);
-        hasNextPage = data.resources.pageInfo.hasNextPage;
-        cursor = data.resources.pageInfo.endCursor;
+        const previousCount = allResources.length;
+        for (const resource of resources) {
+          if (!seenResourceIds.has(resource.id)) {
+            seenResourceIds.add(resource.id);
+            allResources.push(resource);
+          }
+        }
+
+        const { hasNextPage: nextPage, endCursor } = data.resources.pageInfo;
+        // Don't trust hasNextPage alone: a missing or repeating cursor, or a
+        // page without new resources, would keep this loop running forever.
+        if (
+          !nextPage ||
+          !endCursor ||
+          seenCursors.has(endCursor) ||
+          allResources.length === previousCount
+        ) {
+          if (nextPage) {
+            DebugLogger.error(
+              "Stopping resource pagination: pageInfo did not advance",
+              { pageCount, endCursor, resourceCount: resources.length },
+            );
+          }
+          hasNextPage = false;
+        } else {
+          seenCursors.add(endCursor);
+          cursor = endCursor;
+        }
 
         DebugLogger.debug(`Page ${pageCount} processed`, {
           newResourceCount: resources.length,

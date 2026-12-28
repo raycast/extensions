@@ -1,17 +1,6 @@
 import { Keyboard } from "@raycast/api";
 
-export type ParsedShortcut =
-  | {
-      modifiers: Keyboard.KeyModifier[];
-      key: Keyboard.KeyEquivalent;
-    }
-  | {
-      windows: {
-        modifiers: Keyboard.KeyModifier[];
-        key: Keyboard.KeyEquivalent;
-      };
-      macOS: { modifiers: Keyboard.KeyModifier[]; key: Keyboard.KeyEquivalent };
-    };
+export type ParsedShortcut = Keyboard.Shortcut;
 
 /**
  * Parse a shortcut string (e.g. "cmd+shift+c") into Raycast's keyboard shortcut format
