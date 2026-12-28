@@ -1,0 +1,129 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "emmet-everywhere",
+  "title": "Emmet Everywhere",
+  "description": "Expand Emmet abbreviations into HTML, preview the result, then paste it into any app or copy it to the clipboard.",
+  "icon": "icon.png",
+  "author": "uwe.stange",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Developer Tools"
+  ],
+  "keywords": [
+    "emmet",
+    "html",
+    "abbreviation",
+    "snippet",
+    "zen coding"
+  ],
+  "commands": [
+    {
+      "name": "expand-abbreviation",
+      "title": "Expand Emmet Abbreviation",
+      "description": "Type an Emmet abbreviation, preview the HTML, then paste it into the frontmost app or copy it.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "output",
+      "title": "Output",
+      "description": "What happens with the expanded HTML when you press Enter again",
+      "type": "dropdown",
+      "required": false,
+      "default": "paste",
+      "data": [
+        {
+          "title": "Paste into Frontmost App",
+          "value": "paste"
+        },
+        {
+          "title": "Copy to Clipboard",
+          "value": "copy"
+        },
+        {
+          "title": "Paste and Copy",
+          "value": "both"
+        }
+      ]
+    },
+    {
+      "name": "indentation",
+      "title": "Indentation",
+      "description": "Indentation used in the generated HTML",
+      "type": "dropdown",
+      "required": false,
+      "default": "tab",
+      "data": [
+        {
+          "title": "Tab",
+          "value": "tab"
+        },
+        {
+          "title": "1 Space",
+          "value": "1"
+        },
+        {
+          "title": "2 Spaces",
+          "value": "2"
+        },
+        {
+          "title": "3 Spaces",
+          "value": "3"
+        },
+        {
+          "title": "4 Spaces",
+          "value": "4"
+        },
+        {
+          "title": "5 Spaces",
+          "value": "5"
+        },
+        {
+          "title": "6 Spaces",
+          "value": "6"
+        },
+        {
+          "title": "7 Spaces",
+          "value": "7"
+        },
+        {
+          "title": "8 Spaces",
+          "value": "8"
+        }
+      ]
+    },
+    {
+      "name": "placeCursor",
+      "title": "Cursor",
+      "label": "Place cursor at the first edit point",
+      "description": "Moves the cursor to the first empty tag or attribute after pasting by simulating arrow keys. Requires Accessibility and Automation permissions for Raycast. The position may be off if the editor wraps long lines or reformats pasted code, and long HTML can take a moment.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    }
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
+    "emmet": "^2.4.11"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "<6.1"
+  }
+}

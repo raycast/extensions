@@ -1,5 +1,9 @@
 # shell Changelog
 
+## [Pin Commands] - 2026-12-25
+
+- Pin frequently used commands above both histories and unpin them with the same action.
+
 ## [Fix external terminal for fallback command] - 2026-11-20
 
 - Run the command in the chosen external terminal when Shell is used as a fallback command and `Use External Terminal` is on.

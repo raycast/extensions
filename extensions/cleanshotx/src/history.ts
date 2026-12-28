@@ -19,7 +19,6 @@ const COCOA_EPOCH_OFFSET = 978_307_200;
 
 const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".heic", ".gif", ".tiff", ".webp"]);
 
-/** How many recent captures are used to locate the folder CleanShot saves to. */
 const SAVE_DIRECTORY_SAMPLE_SIZE = 15;
 
 /** What plutil reports when the key it was asked to extract does not exist. */
@@ -34,14 +33,13 @@ export interface Capture {
   createdAt: Date;
   app?: string;
   windowTitle?: string;
-  bundleId?: string;
   isImage: boolean;
 }
 
 interface HistoryEntry {
   url?: string | null;
   creationDate?: number;
-  appMetadata?: { app?: string; window?: string; bundleID?: string } | null;
+  appMetadata?: { app?: string; window?: string } | null;
 }
 
 /**
@@ -49,8 +47,7 @@ interface HistoryEntry {
  *
  * The history is a JSON array stored as a binary blob inside CleanShot's preferences. It is read
  * through `defaults`, which asks the preferences daemon rather than the file on disk, so a capture
- * taken moments ago is already visible. Extracting the blob inside the pipe keeps the rest of the
- * preference domain, which holds CleanShot account details, out of this process.
+ * taken moments ago is already visible.
  *
  * A history that does not exist yet is an empty list. Preferences that cannot be read, or a history
  * in a format this extension does not understand, throw instead of looking like an empty history.
@@ -70,10 +67,14 @@ export async function getCaptures(): Promise<Capture[]> {
   // means CleanShot changed its format.
   if (entries.length > 0 && !entries.some(isHistoryEntry)) throw new Error(UNSUPPORTED_HISTORY_MESSAGE);
 
-  return entries
+  const captures = entries
     .flatMap((entry) => toCapture(entry as HistoryEntry))
     .filter((capture) => existsSync(capture.path))
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+
+  // Reopening a saved file in CleanShot adds a second entry for it. Keep the most recent one.
+  const seen = new Set<string>();
+  return captures.filter(({ path }) => !seen.has(path) && seen.add(path));
 }
 
 const saveDirectoryCache = new Cache({ namespace: "cleanshotx-save-directory" });
@@ -103,8 +104,6 @@ export async function getSaveDirectory(captures: Capture[]): Promise<string | un
 
   const query = filenames.map((filename) => `kMDItemFSName == "${filename}"`).join(" || ");
 
-  // The home folder is searched first because that is where captures usually are. Only when nothing
-  // is there does the search widen to everything Spotlight indexes, such as an external drive.
   const directory =
     mostCommon(await findSavedCaptureDirectories(["-onlyin", homedir(), query])) ??
     mostCommon(await findSavedCaptureDirectories([query]));
@@ -188,7 +187,6 @@ function toCapture(entry: HistoryEntry): Capture[] {
       createdAt: new Date((entry.creationDate + COCOA_EPOCH_OFFSET) * 1000),
       app: entry.appMetadata?.app || undefined,
       windowTitle: entry.appMetadata?.window || undefined,
-      bundleId: entry.appMetadata?.bundleID || undefined,
       isImage: IMAGE_EXTENSIONS.has(extname(path).toLowerCase()),
     },
   ];

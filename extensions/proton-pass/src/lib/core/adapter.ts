@@ -1,4 +1,5 @@
 import {
+  normalizeAttachments,
   normalizeFolder,
   normalizeItem,
   normalizeItemDetail,
@@ -111,6 +112,27 @@ export function itemViewArgs(shareId: string, itemId: string): string[] {
   return ["item", "view", `--share-id=${shareId}`, `--item-id=${itemId}`, "--output", "json"];
 }
 
+/** Like the IDs, the file's path stays attached to its flag. */
+export function attachmentDownloadArgs(
+  shareId: string,
+  itemId: string,
+  attachmentId: string,
+  outputPath: string,
+): string[] {
+  return [
+    "item",
+    "attachment",
+    "download",
+    `--share-id=${shareId}`,
+    `--item-id=${itemId}`,
+    `--attachment-id=${attachmentId}`,
+    `--output=${outputPath}`,
+  ];
+}
+
+/** How long a download may take: the other commands get a minute, which a large file on a slow connection outlasts. */
+const DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
+
 export function itemTotpArgs(shareId: string, itemId: string): string[] {
   return ["item", "totp", `--share-id=${shareId}`, `--item-id=${itemId}`, "--output", "json"];
 }
@@ -214,6 +236,11 @@ export interface PassCliAdapter {
   listFolders(shareId: string): Promise<Folder[]>;
   getItem(shareId: string, itemId: string, vaultName?: string): Promise<ItemDetail>;
   getTotpCodes(shareId: string, itemId: string): Promise<Record<string, string>>;
+  /**
+   * Saves an attachment, decrypted, in the file at `outputPath`. pass-cli creates that file, or empties the one that's
+   * there, before it downloads: a download that fails leaves it behind.
+   */
+  downloadAttachment(shareId: string, itemId: string, attachmentId: string, outputPath: string): Promise<void>;
 }
 
 /**
@@ -238,9 +265,9 @@ export function createPassCliAdapter(
   execOptions: ExecCliOptions = {},
   hooks: PassCliAdapterHooks = {},
 ): PassCliAdapter {
-  async function run(args: readonly string[]): Promise<string> {
+  async function run(args: readonly string[], timeout?: number): Promise<string> {
     try {
-      const { stdout } = await execCli(command, args, execOptions);
+      const { stdout } = await execCli(command, args, timeout ? { ...execOptions, timeout } : execOptions);
       if (ACCOUNT_COMMANDS.has(args[0])) hooks.onSessionUsed?.();
       return stdout.trim();
     } catch (error) {
@@ -360,7 +387,14 @@ export function createPassCliAdapter(
     },
     getItem: async (shareId, itemId, vaultName) => {
       const data = parseJson(await run(itemViewArgs(shareId, itemId)), "item view");
-      return normalizeItemDetail(unwrapItemResponse(data), vaultName, shareId);
+      return {
+        ...normalizeItemDetail(unwrapItemResponse(data), vaultName, shareId),
+        // Printed beside the item, not in it.
+        attachments: normalizeAttachments(isRecord(data) ? data.attachments : undefined),
+      };
+    },
+    downloadAttachment: async (shareId, itemId, attachmentId, outputPath) => {
+      await run(attachmentDownloadArgs(shareId, itemId, attachmentId, outputPath), DOWNLOAD_TIMEOUT_MS);
     },
     getTotpCodes: async (shareId, itemId) => {
       const data = parseJson(await run(itemTotpArgs(shareId, itemId)), "item totp");
