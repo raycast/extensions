@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Color, Icon, List, Toast, showToast, useNavigation } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useRef } from "react";
 import { isDeviceApprovalEnabled, listPendingDevices, prefs, readWasStale, setDeviceAuthorized } from "./api/tscli";
 import { RichDevice } from "./device-detail";
@@ -158,11 +158,10 @@ export default function DeviceApproval() {
                       }
                     } catch (e) {
                       forceRefresh.current = false;
-                      await showToast({
-                        style: Toast.Style.Failure,
-                        title: "Refresh failed",
-                        message: failureText(e),
-                      });
+                      // Store `failure-toasts` rule: foreground caught errors go through
+                      // showFailureToast (repo convention in the write forms), not a
+                      // hand-built Failure toast.
+                      await showFailureToast(e, { title: "Refresh failed", message: failureText(e) });
                     }
                   }}
                 />
