@@ -71,6 +71,12 @@
           "placeholder": "URL"
         }
       ]
+    },
+    {
+      "name": "random-bookmark",
+      "title": "Open Random Bookmark",
+      "description": "Open a random web bookmark from across your library.",
+      "mode": "no-view"
     }
   ],
   "tools": [
