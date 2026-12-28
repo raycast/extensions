@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Icon, List, confirmAlert, Alert } from "@raycast/api";
+import { modelTitle } from "../catalog";
 import type { Conversation } from "../types";
 import { formatConversationForCopy } from "../utils/conversation";
 import { ConversationDetailView } from "./ConversationDetailView";
@@ -24,7 +25,7 @@ export function ConversationListItem({
       icon={Icon.Message}
       title={conversation.title}
       subtitle={new Date(conversation.timestamp).toLocaleString()}
-      accessories={[{ text: `${conversation.messages.length / 2} messages` }, { text: conversation.model }]}
+      accessories={[{ text: `${conversation.messages.length / 2} messages` }, { text: modelTitle(conversation.model) }]}
       actions={
         <ActionPanel>
           <Action.Push

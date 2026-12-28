@@ -1,5 +1,5 @@
 import { List } from "@raycast/api";
-import { usePromise, withAccessToken } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { retainAirlineBrands } from "./airline-brand";
 import {
@@ -8,7 +8,7 @@ import {
   type OwnFlightsCursor,
 } from "./api";
 import { type FlightListEntry, FlightsList } from "./flights-list";
-import { getJumpseatAccessToken, jumpseatOAuthClient } from "./oauth";
+import { withJumpseatAuthorization } from "./command-authorization";
 
 const ACTIVE_REFRESH_INTERVAL_MS = 60_000;
 
@@ -117,7 +117,4 @@ function UpcomingFlightsCommand() {
   );
 }
 
-export default withAccessToken({
-  authorize: getJumpseatAccessToken,
-  client: jumpseatOAuthClient,
-})(UpcomingFlightsCommand);
+export default withJumpseatAuthorization(UpcomingFlightsCommand);
