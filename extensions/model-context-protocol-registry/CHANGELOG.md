@@ -4,6 +4,10 @@
 
 - Add SkipCalls to the official registry: review AI phone receptionist calls and transcripts, update the greeting and transfer numbers, book appointments and send texts to callers. Hosted server at https://be.skipcalls.com/mcp with OAuth sign-in, connected through `mcp-remote`. A paid SkipCalls plan is required. Monthly Starter has a 7-day free trial that needs a card and becomes a paid subscription unless you cancel before it ends.
 
+## [Update MakersMCP MCP Server] - 2026-12-28
+
+- Update MakersMCP to `npx -y makersmcp@0.5.0`, the newest release, with the security fixes of 0.2.9 and 0.2.10 in it, and name three new kits, easysfxkit, easycarouselkit and easypresskit, in the description.
+
 ## [Add Pochi MCP Server] - 2026-12-24
 
 - Add Pochi to the official registry: schedule and publish social posts to Instagram, Threads, Facebook, YouTube and TikTok (TikTok as drafts), write captions and read post insights. Hosted Streamable HTTP server at https://pochi.icery.tw/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
