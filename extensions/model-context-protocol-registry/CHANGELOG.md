@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Posthuman MCP Server] - 2026-12-28
+
+- Add Posthuman to the official registry: schedule, move, cancel and check social media posts on one shared calendar. Hosted Streamable HTTP server at https://justposthuman.com/api/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Access is limited to connected accounts through official APIs or open protocols, without scraping, browser session cookies or bot-protection bypass. A Posthuman account is required; the free plan includes 2 accounts and 20 posts a month excluding X. The paid plan starts at $19 a month and includes X, which has a separate monthly allowance.
+
 ## [Add SkipCalls MCP Server] - 2026-12-28
 
 - Add SkipCalls to the official registry: review AI phone receptionist calls and transcripts, update the greeting and transfer numbers, book appointments and send texts to callers. Hosted server at https://be.skipcalls.com/mcp with OAuth sign-in, connected through `mcp-remote`. A paid SkipCalls plan is required. Monthly Starter has a 7-day free trial that needs a card and becomes a paid subscription unless you cancel before it ends.
