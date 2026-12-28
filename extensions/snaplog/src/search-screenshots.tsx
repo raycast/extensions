@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Action, ActionPanel, Clipboard, List, Toast, open, showInFinder, showToast, Keyboard } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { existsSync } from "node:fs";
@@ -13,7 +13,7 @@ import {
   revealCapture,
   runProcess,
 } from "./snaplog.js";
-import type { Capture, SearchReply } from "./snaplog.js";
+import type { Capture, SearchReply, SearchSession } from "./snaplog.js";
 
 const DATE_FORMATTER = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -57,11 +57,15 @@ function invokeSnaplog(args: string[]): Promise<string> {
 export default function SearchScreenshots() {
   const [query, setQuery] = useState("");
   const [lastReply, setLastReply] = useState<SearchReply | undefined>(undefined);
-  const session = useMemo(() => createPersistentSearchSession(), []);
+  const session = useRef<SearchSession | null>(null);
 
-  useEffect(() => () => session.close(), [session]);
+  useEffect(() => {
+    const current = createPersistentSearchSession();
+    session.current = current;
+    return () => current.close();
+  }, []);
   const { data, error, isLoading, revalidate } = usePromise(
-    async (value: string) => ({ query: value, reply: await session.search(value) }),
+    async (value: string) => ({ query: value, reply: await session.current?.search(value) }),
     [query],
     {
       onData: (result) => {
