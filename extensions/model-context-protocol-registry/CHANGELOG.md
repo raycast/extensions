@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Post Social MCP Server] - {PR_MERGE_DATE}
+## [Add Post Social MCP Server] - 2026-12-28
 
 - Add Post Social to the official registry: schedule, publish and track social posts on Instagram, Facebook Pages, Threads, TikTok, YouTube, LinkedIn, Bluesky and X. Hosted Streamable HTTP server at https://www.postsocial.xyz/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only access is available; read and post access supports direct publishing and automated messages, including email collection. The first two connected accounts and 100 automated DM recipients per month are free; additional accounts, excess automated DMs and X posts incur charges.
 
