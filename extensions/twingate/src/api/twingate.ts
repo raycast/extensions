@@ -1,4 +1,4 @@
-import { GraphQLClient } from "graphql-request";
+import { ClientError, GraphQLClient } from "graphql-request";
 import { getPreferenceValues } from "@raycast/api";
 import { ResourceListItem } from "../types.js";
 import { DebugLogger } from "../utils/debug";
@@ -49,6 +49,19 @@ const RESOURCES_QUERY = `
     }
   }
 `;
+
+const MAX_RATE_LIMIT_RETRIES = 3;
+
+// Twingate allows 60 reads per minute by default, so large networks get
+// throttled while loading. Returns how long to wait, or undefined for any
+// other error.
+function getRateLimitDelay(error: unknown): number | undefined {
+  if (!(error instanceof ClientError) || error.response.status !== 429) {
+    return undefined;
+  }
+  const seconds = Number(error.message.match(/available in (\d+) second/)?.[1]);
+  return (Math.min(seconds || 30, 60) + 1) * 1000;
+}
 
 export class TwingateApi {
   private client: GraphQLClient;
@@ -190,10 +203,7 @@ export class TwingateApi {
           first: 100,
         });
 
-        const data = (await this.client.request(RESOURCES_QUERY, {
-          first: 100,
-          after: cursor,
-        })) as {
+        const data = (await this.requestResourcesPage(cursor)) as {
           resources: {
             edges: Array<{
               node: {
@@ -285,6 +295,24 @@ export class TwingateApi {
         originalError: error,
       });
       throw this.handleApiError(error);
+    }
+  }
+
+  private async requestResourcesPage(cursor: string | null): Promise<unknown> {
+    for (let retries = 0; ; retries++) {
+      try {
+        return await this.client.request(RESOURCES_QUERY, {
+          first: 100,
+          after: cursor,
+        });
+      } catch (error) {
+        const delay = getRateLimitDelay(error);
+        if (delay === undefined || retries >= MAX_RATE_LIMIT_RETRIES) {
+          throw error;
+        }
+        DebugLogger.info("Rate limited, waiting before retrying", { delay });
+        await new Promise((resolve) => setTimeout(resolve, delay));
+      }
     }
   }
 
