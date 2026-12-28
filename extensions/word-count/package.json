@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "word-count",
   "title": "Word Count",
-  "description": "Count characters, letters, words, sentences, and paragraphs in text or Mac screenshots. See word and letter counts in an overlay.",
+  "description": "Count characters, letters, words, sentences, and paragraphs in text or Mac screenshots, and see word and letter counts in an overlay.",
   "icon": "word-count.png",
   "access": "public",
   "author": "itsmingjie",
