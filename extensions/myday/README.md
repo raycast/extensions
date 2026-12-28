@@ -2,7 +2,7 @@
 
 ![A day in MyDay: the 24-hour timeline with Sleep, Work, Play, People and Move](media/myday-timeline.png)
 
-Where did your 24 hours go? [MyDay](https://trymyday.com) is a time log for your Mac. It logs your day without you tracking anything: no timers to start, nothing to fill in. It sorts your time into Work, Play, People, Move and Sleep, and your work into projects, with little setup. These widgets show it above Raycast's search.
+Where did your 24 hours go? [MyDay](https://trymyday.com/download?utm_source=raycast&utm_medium=store) is a time log for your Mac. It logs your day without you tracking anything: no timers to start, nothing to fill in. It sorts your time into Work, Play, People, Move and Sleep, and your work into projects, with little setup. These widgets show it above Raycast's search.
 
 Your day stays 100% on your Mac. MyDay has no account, and these widgets make no network calls.
 
@@ -18,7 +18,7 @@ A wide card shows up to four rings at once and a narrow one fewer. Page through 
 
 ## Setup
 
-You need the MyDay app on your Mac, from [trymyday.com](https://trymyday.com). The widgets find it by themselves. If you keep it outside Applications, pick it in the extension's preferences.
+You need the MyDay app on your Mac, from [trymyday.com](https://trymyday.com/download?utm_source=raycast&utm_medium=store). The widgets find it by themselves. Until it's there, they show a made-up day, marked "Sample". If you keep it outside Applications, pick it in the extension's preferences.
 
 ## Privacy
 

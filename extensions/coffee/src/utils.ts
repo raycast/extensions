@@ -181,6 +181,7 @@ export async function startCaffeinate(
     const sleepOptions = await getSleepOptions();
     const started = await startMacCaffeinate(generateArgs(sleepOptions, timeout !== null, extraArgs), reason, {
       allowScreenSaver: sleepOptions.preventDisplay && sleepOptions.allowScreenSaver,
+      allowDisplaySleepWhenLocked: sleepOptions.preventDisplay && sleepOptions.allowDisplaySleepWhenLocked,
       onlyIfStopped: options?.onlyIfStopped,
     });
     if (!started) return { sessionId: null };

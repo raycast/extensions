@@ -95,6 +95,7 @@ function loadModelForm() {
           Dropdown: Object.assign(function Dropdown() {}, { Item() {} }),
         }),
         Icon: { SaveDocument: "save" },
+        getPreferenceValues: () => ({ reasoningEffort: "none" }),
         useNavigation: () => nav,
       },
       "@raycast/utils": {
@@ -114,7 +115,8 @@ function loadModelForm() {
         const base = path.resolve(path.dirname(filename), id);
         for (const ext of ["", ".ts", ".tsx", ".js", ".cjs", ".json"]) {
           const candidate = base + ext;
-          if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return origLoad(candidate, formModule, false);
+          if (fs.existsSync(candidate) && fs.statSync(candidate).isFile())
+            return origLoad(candidate, formModule, false);
         }
       }
       return origLoad(id, formModule, false);

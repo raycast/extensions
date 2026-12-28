@@ -9,6 +9,7 @@ import {
   confirmAlert,
   useNavigation,
   Keyboard,
+  closeMainWindow,
 } from "@raycast/api";
 import { ErrorView } from "./error-view";
 import { useCachedPromise } from "@raycast/utils";
@@ -174,6 +175,7 @@ function GroupTabs({ group, onDone }: { group: Group; onDone: () => void }) {
                   act("Activate tab", async () => {
                     await call("windows.focus", { window: t.window });
                     await ardia(["tabs", "activate", t.id]);
+                    await closeMainWindow();
                   })
                 }
               />
