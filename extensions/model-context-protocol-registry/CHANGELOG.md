@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add ContentStudio MCP Server] - {PR_MERGE_DATE}
+## [Add ContentStudio MCP Server] - 2026-12-28
 
 - Add ContentStudio to the official registry for social media scheduling, publishing, approval workflows, inbox replies, analytics and AI media generation. Hosted Streamable HTTP with OAuth sign-in; a paid plan or 7-day card-free trial is required, with inbox and approval features on Advanced or higher.
 
