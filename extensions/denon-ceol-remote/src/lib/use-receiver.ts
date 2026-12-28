@@ -13,6 +13,7 @@ import {
   DenonInput,
   DenonStatus,
 } from "./format";
+import { volumeMessage } from "./feedback";
 import { getFavoriteInputs } from "./input-favorites";
 import { getControlPreferences } from "./preferences";
 
@@ -21,7 +22,11 @@ import { createReceiverQueue, createVolumeBatch } from "./volume-batch";
 
 type Action = DenonCommand | "toggleMute" | number;
 
-export function useReceiver({ menu = false, snapshot = false } = {}) {
+export function useReceiver({
+  menu = false,
+  snapshot = false,
+  callerConfirmsWrite = false,
+} = {}) {
   const [status, setStatus] = useState<DenonStatus | null>(() =>
     menu ? loadMenuStatus() : null,
   );
@@ -65,8 +70,15 @@ export function useReceiver({ menu = false, snapshot = false } = {}) {
           command,
         );
         setStatus(status);
-        if (menu) saveMenuStatus(status);
-        else if (action) await refreshMenu(status);
+        if (menu) {
+          saveMenuStatus(status);
+          if (
+            command === DENON_COMMANDS.volumeUp ||
+            command === DENON_COMMANDS.volumeDown
+          ) {
+            await showHUD(volumeMessage(status.volume));
+          }
+        } else if (action) await refreshMenu(status);
         if (!muteConfirmed) {
           await reportFailure(
             "Receiver did not confirm the mute change",
@@ -76,6 +88,7 @@ export function useReceiver({ menu = false, snapshot = false } = {}) {
           );
         }
         setError(null);
+        return { sent, status };
       } catch (caught) {
         const message =
           caught instanceof Error
@@ -86,7 +99,8 @@ export function useReceiver({ menu = false, snapshot = false } = {}) {
           setStatus(null);
           setError(message);
         }
-        if (menu && !action) return false;
+        if ((menu && !action) || (sent && callerConfirmsWrite))
+          return { sent, status: null };
         await reportFailure(
           sent
             ? "Sent, but status unavailable"
@@ -98,9 +112,9 @@ export function useReceiver({ menu = false, snapshot = false } = {}) {
         );
       }
       // A failed status refresh does not undo a successful write.
-      return sent;
+      return { sent, status: null };
     },
-    [menu, reportFailure],
+    [menu, reportFailure, callerConfirmsWrite],
   );
 
   const pending = useRef(0);
@@ -126,7 +140,7 @@ export function useReceiver({ menu = false, snapshot = false } = {}) {
   useEffect(() => batch.cancel, [batch]);
 
   const update = useCallback(
-    (action?: DenonCommand | "toggleMute") => request(() => execute(action)),
+    (action?: Action) => request(() => execute(action)),
     [request, execute],
   );
 
