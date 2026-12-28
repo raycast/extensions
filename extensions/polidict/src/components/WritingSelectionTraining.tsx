@@ -144,7 +144,8 @@ export function WritingSelectionTraining({ items, userLanguage, onComplete, prog
 
   const currentAnswer = selectedLetters.join("");
   const definition = formatDefinitionText(payload.definition);
-  const isComplete = selectedLetters.length === payload.answer.length;
+  // Text left over from an unfinished tile is not part of the answer that gets checked.
+  const isComplete = !pendingText && selectedLetters.length === payload.answer.length;
 
   const giveUpAction = (
     <Action

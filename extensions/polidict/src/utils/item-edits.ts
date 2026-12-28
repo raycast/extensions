@@ -55,3 +55,9 @@ export function savableExtras(result: { comment?: string | null; imageUrl?: stri
       imageUrl && /^https?:\/\//.test(imageUrl) && imageUrl.length <= FIELD_LIMITS.IMAGE_URL_MAX ? imageUrl : undefined,
   };
 }
+
+/** Accents count, but not how they are encoded: "é" can be one character or two. */
+export function isSameWord(a: string, b: string): boolean {
+  const key = (text: string) => text.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+  return key(a) === key(b);
+}

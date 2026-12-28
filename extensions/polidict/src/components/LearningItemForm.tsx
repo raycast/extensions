@@ -33,7 +33,7 @@ import type {
   UnsavedLearningItem,
 } from "../types";
 import { learningItemsLimitError, limitToast, formatRaycastError, normalizeText } from "../utils";
-import { isLongEnoughToLookUp, keepMeaningIds } from "../utils/item-edits";
+import { isLongEnoughToLookUp, isSameWord, keepMeaningIds } from "../utils/item-edits";
 
 interface LearningItemFormProps {
   currentLanguage: SupportedLanguage;
@@ -85,8 +85,7 @@ export function LearningItemForm({
   const [described, setDescribed] = useState({ text, meaning });
   const meaningText = described.meaning === meaning ? described.text : text;
   if (described.meaning !== meaning) setDescribed({ text, meaning });
-  const describesText =
-    !meaningText.trim() || normalizeText(meaningText).toLowerCase() === normalizeText(text).toLowerCase();
+  const describesText = !meaningText.trim() || isSameWord(meaningText, text);
   const [imageUrl, setImageUrl] = useState<string | undefined>(initialValues?.imageUrl ?? existingItem?.imageUrl);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoadingAI, setIsLoadingAI] = useState(false);

@@ -6,7 +6,7 @@ import { LearningItemForm } from "./components/LearningItemForm";
 import { CurrentLanguageActions } from "./components/CurrentLanguageActions";
 import { formatDefinitionsMarkdown } from "./components/DefinitionsList";
 import type { ItemDefinition, LookupItem, UnsavedLearningItem } from "./types";
-import { isLongEnoughToLookUp, savableExtras } from "./utils/item-edits";
+import { isLongEnoughToLookUp, isSameWord, savableExtras } from "./utils/item-edits";
 import { learningItemsLimitError, limitToast, formatRaycastError, normalizeText, playSpeech } from "./utils";
 import { CommandShell, type CommandShellContext } from "./core/command-shell";
 import {
@@ -135,8 +135,7 @@ function LookupWordContent({
   const resultItem = lookupResult?.item;
   const isExisting = lookupResult?.source === "existing";
   // The result can be another word that differs from the query by its accents.
-  const isQueryExisting =
-    isExisting && normalizeText(resultItem?.text ?? "").toLowerCase() === normalizeText(searchText).toLowerCase();
+  const isQueryExisting = isExisting && isSameWord(resultItem?.text ?? "", searchText);
 
   if (resultItem && isExisting) {
     const hasDefinitions = resultItem.definitions.length > 0;
