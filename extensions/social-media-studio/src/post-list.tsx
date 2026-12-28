@@ -90,7 +90,7 @@ function EditPost({ post, onSaved }: { post: Post; onSaved: () => void }) {
         </ActionPanel>
       }
     >
-      <Form.TextArea title="Post" {...itemProps.text} />
+      <Form.TextArea title="Post" placeholder="What do you want to share?" {...itemProps.text} />
       <Form.DatePicker
         title="Schedule"
         info={scheduled ? undefined : "Pick a time to schedule the post again. Empty saves the text only."}
