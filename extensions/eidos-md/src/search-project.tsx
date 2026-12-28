@@ -416,7 +416,10 @@ function EntryDetail(props: { entry: Entry; root: string; snippet?: string }) {
     if (entry.summary) parts.push(entry.summary);
   }
 
-  const properties = Object.entries(entry.properties).filter(
+  // the block of Eidos's own fields (`eidos: { variant: … }`) is shown as the fields in it, not as one raw value
+  const { eidos, ...own } = entry.properties;
+  const nested = typeof eidos === "object" && eidos !== null && !Array.isArray(eidos);
+  const properties = Object.entries(nested ? { ...eidos, ...own } : entry.properties).filter(
     ([key, value]) =>
       !["id", "title", "summary"].includes(key) &&
       value !== null &&

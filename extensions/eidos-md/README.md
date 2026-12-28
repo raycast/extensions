@@ -3,7 +3,7 @@
 Open your [Eidos](https://eidosmd.com) projects in Eidos MD and search inside one, from Raycast, on macOS and Windows.
 
 - **Open Project** lists the projects this computer knows: the ones Eidos MD opened lately, the ones in your projects folder (Documents/Eidos unless you chose another), and the folders you add in **Project Folders**, beside the Eidos workspaces the app knows. Pinned ones come first, then the projects starred in Eidos MD, the workspaces, and the rest; the menu beside the search bar shows all, only projects, or only workspaces. Enter opens one in Eidos MD; ⌘↵ searches a project. A workspace is found by the names of its projects too. Each row wears the project's or workspace's own look, as Eidos MD's Launcher draws it.
-- **Pin** keeps a project or workspace at the top, and **Move Up** and **Move Down** order the pins. Pinned projects also come first in **Search Project**'s menu. Pins are kept in Raycast; nothing of Eidos MD's changes.
+- **Pin** keeps a project or workspace at the top, and **Move up** and **Move Down** order the pins. Pinned projects also come first in **Search Project**'s menu. Pins are kept in Raycast; nothing of Eidos MD's changes.
 - **Project Folders** keeps the folders that hold your projects, as Raycast keeps its Script Folders: add one or several, remove one, each searched two levels down.
 - **Search Project** finds a blueprint, a top-level doc, a draft, or a task by its id, its title, or a property as you type, and finds the words inside the blueprints once you pause. Enter opens it in Eidos MD at its own page.
 

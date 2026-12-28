@@ -187,7 +187,7 @@ export function PinActions(props: {
       />
       {pinned && canMovePin(shown, target, -1) ? (
         <Action
-          title="Move Up"
+          title="Move up"
           icon={Icon.ArrowUp}
           shortcut={Keyboard.Shortcut.Common.MoveUp}
           onAction={() => setPins(movePin(pins, shown, target, -1))}

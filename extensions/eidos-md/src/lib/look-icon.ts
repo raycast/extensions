@@ -94,7 +94,9 @@ export function lucideShapes(icon: string | null): string | null {
   for (const child of children) {
     if (!Array.isArray(child) || typeof child[0] !== "string" || !/^[a-z]+$/.test(child[0])) continue;
     const attributes = Object.entries(typeof child[1] === "object" && child[1] !== null ? child[1] : {})
-      .filter(([key, value]) => /^[a-z-]+$/i.test(key) && (typeof value === "string" || typeof value === "number"))
+      .filter(
+        ([key, value]) => /^[a-z][a-z0-9-]*$/i.test(key) && (typeof value === "string" || typeof value === "number"),
+      )
       .map(([key, value]) => ` ${key}="${escapeXml(String(value))}"`)
       .join("");
     parts.push(`<${child[0]}${attributes}/>`);
