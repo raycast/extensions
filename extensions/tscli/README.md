@@ -4,7 +4,7 @@ Manage your Tailscale tailnet from Raycast through the **Tailscale API**, via th
 
 ## Features
 
-- **Devices** — list/search all devices or just yours; rich detail (machine name, FQDN and OS hostname side by side, subnet routes, posture attributes); copy Tailscale IP / MagicDNS name / SSH & Mosh commands; clear "This machine" marker on your own device; edit machine names (auto-generated from the OS hostname or custom, validated against Tailscale naming rules); enable advertised routes; expire device keys; bulk-remove disconnected devices.
+- **Devices** — list/search all devices or just yours; rich detail (machine name, FQDN and OS hostname side by side, subnet routes, posture attributes); copy Tailscale IP / MagicDNS name / SSH & Mosh commands; clear "This machine" marker on your own device; edit machine names (auto-generated from the OS hostname or custom, validated against Tailscale naming rules); enable advertised routes; expire device keys; bulk-remove disconnected devices; approve or reject devices awaiting access when the Admin Console's Device Approval is enabled.
 - **Tailnet management** — DNS (MagicDNS, nameservers, search paths, split DNS), access keys, policy/ACL file (edit with a pre-edit archive and one-action rollback), tailnet settings, contacts, users, webhooks, OAuth apps.
 - **Multi-tailnet** — switch the tailnet every command operates on.
 - **Menu bar + widgets** — live status and device widgets with an adjustable background refresh cadence.

@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Detail, Icon, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
+import type { ReactNode } from "react";
 import { getDataplane, peerForDevice } from "./api/surge";
 import {
   getDeviceByNodeId,
@@ -63,16 +64,19 @@ export default function DeviceDetail() {
   );
 }
 
-function RichDevice({
+export function RichDevice({
   nodeId,
   fallback,
   selfId,
   reload,
+  extraActions,
 }: {
   nodeId: string;
   fallback: Device;
   selfId?: string;
   reload?: () => void;
+  /** Call-site-specific actions (e.g. Approve/Reject from the device-approval queue). */
+  extraActions?: ReactNode;
 }) {
   const { data, isLoading, error } = usePromise(async () => {
     const [full, posture, routes, dp, invites] = await Promise.all([
@@ -154,6 +158,7 @@ function RichDevice({
       markdown={md}
       actions={
         <ActionPanel>
+          {extraActions}
           {d.ipv4 && <Action.CopyToClipboard title="Copy IPv4" content={d.ipv4} icon={Icon.Network} />}
           <Action.CopyToClipboard title="Copy FQDN" content={d.name} icon={Icon.Globe} />
           <Action.Push

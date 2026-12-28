@@ -943,12 +943,36 @@ export async function setDeviceTags(deviceId: string, tags: string[]): Promise<s
   return await runDeviceWrite(args, "set device tags");
 }
 
-/** Tailnet access approval (N2 authorize): POST authorization with approved bool. */
+/**
+ * Tailnet access approval (N2 authorize). Verified chain: tscli wraps SDK v2
+ * `SetAuthorized` → `POST device/{id}/authorized {"authorized":bool}` (code-verified),
+ * the same call the admin console uses to approve/deny; scope `devices:core`
+ * ("authorize or remove machines").
+ */
 export async function setDeviceAuthorized(deviceId: string, approve: boolean): Promise<string> {
   return await runDeviceWrite(
     ["set", "device", "authorization", "--device", deviceId, `--approve=${approve}`],
     approve ? "authorize device" : "unauthorize device",
   );
+}
+
+/**
+ * Device-approval queue for the dedicated command: pending == `authorized === false`
+ * (verified: the STANDARD `list devices` view already carries `authorized`; no `--all`
+ * needed). Reuses the cached full list, so this stays a cache hit alongside All Devices.
+ */
+export async function listPendingDevices(opts: { force?: boolean; ttlMs?: number } = {}): Promise<Device[]> {
+  const devices = await listDevices(opts);
+  return devices.filter((d) => d.authorized === false);
+}
+
+/**
+ * Admin-console "Device Approval" toggle: verified `get settings` flat key
+ * `devicesApprovalOn` (bool) — read under the granted `feature_settings:read`.
+ */
+export async function isDeviceApprovalEnabled(): Promise<boolean> {
+  const s = await getTailnetSettings();
+  return s.devicesApprovalOn === true;
 }
 
 /** Immediately expire the device key — device drops off and needs re-auth (destructive). */
