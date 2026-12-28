@@ -247,7 +247,7 @@
     {
       "name": "cliPath",
       "title": "CLI Path",
-      "description": "Path to the capture-cli executable bundled with Capture 3.4.1 or later.",
+      "description": "Path to the capture-cli executable bundled with Capture 3.11 or later.",
       "type": "textfield",
       "required": true,
       "default": "/Applications/Capture.app/Contents/Helpers/CaptureCLI.app/Contents/MacOS/capture-cli"
