@@ -46,8 +46,20 @@ export const DEFAULT_OIDS: OidConfig = {
   displayMessage4Oid: "1.3.6.1.2.1.43.16.5.1.2.1.4",
 };
 
-/** Host Resources MIB hrPrinterDetectedErrorState: paper, toner, door, jam and offline flags. */
-export const DETECTED_ERROR_STATE_OID = "1.3.6.1.2.1.25.3.5.1.2.1";
+const PRINTER_STATUS_BASE_OID = "1.3.6.1.2.1.25.3.5.1.1";
+const DETECTED_ERROR_STATE_BASE_OID = "1.3.6.1.2.1.25.3.5.1.2";
+
+/**
+ * Host Resources MIB hrPrinterDetectedErrorState, for the same printer index as the configured hrPrinterStatus OID.
+ * A custom status OID outside that table doesn't tell the index, so the default one is used.
+ */
+export const getDetectedErrorStateOid = (printerGeneralStatusOid: string): string => {
+  const statusOid = printerGeneralStatusOid.trim();
+  const index = statusOid.startsWith(`${PRINTER_STATUS_BASE_OID}.`)
+    ? statusOid.slice(PRINTER_STATUS_BASE_OID.length + 1)
+    : "1";
+  return `${DETECTED_ERROR_STATE_BASE_OID}.${index}`;
+};
 
 export interface RawOidPreferences extends Partial<OidConfig> {
   /** Preference key retained for existing custom display-line-1 OIDs. */

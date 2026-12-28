@@ -19,7 +19,7 @@ function loadModule(name, dependencies) {
 function setup(acceptedVersions, values = {}) {
   const constants = loadModule("constants", {});
   const oidValues = new Map(
-    Object.entries(values).map(([key, value]) => [constants.DEFAULT_OIDS[key] ?? constants[key], value]),
+    Object.entries(values).map(([key, value]) => [constants.DEFAULT_OIDS[key] ?? key, value]),
   );
   const sessions = [];
   const snmp = {
@@ -60,7 +60,7 @@ function setup(acceptedVersions, values = {}) {
     },
   };
   const { fetchPrinterStats } = loadModule("snmp-client", { "net-snmp": snmp, "./constants": constants });
-  return { fetchPrinterStats, sessions };
+  return { fetchPrinterStats, sessions, defaultOids: constants.DEFAULT_OIDS };
 }
 
 for (const [label, supported, expected] of [
@@ -130,10 +130,31 @@ for (const [bytes, expected] of [
   [[0x04], ["Paper jam"]],
   [[0x42, 0x00], ["Out of paper", "Offline"]],
   [[], []],
+  [[0x00, 0x80], ["Input tray missing"]],
+  [[0x00, 0x40], ["Output tray missing"]],
+  [[0x00, 0x20], ["Supply missing"]],
+  [[0x00, 0x10], ["Output tray almost full"]],
+  [[0x00, 0x08], ["Output tray full"]],
+  [[0x00, 0x04], ["Input tray empty"]],
+  [[0x00, 0x02], ["Maintenance overdue"]],
+  [[0x00, 0x01], []],
+  [[0x04, 0x08], ["Paper jam", "Output tray full"]],
 ]) {
   test(`detected errors [${bytes}]: ${expected.join(", ") || "none"}`, async () => {
-    const { fetchPrinterStats } = setup([1], { DETECTED_ERROR_STATE_OID: Buffer.from(bytes) });
+    const { fetchPrinterStats } = setup([1], { "1.3.6.1.2.1.25.3.5.1.2.1": Buffer.from(bytes) });
     const stats = await fetchPrinterStats("printer");
     assert.deepEqual(Array.from(stats.alerts), expected);
+  });
+}
+
+for (const [statusOid, errorStateOid] of [
+  ["1.3.6.1.2.1.25.3.5.1.1.1", "1.3.6.1.2.1.25.3.5.1.2.1"],
+  ["1.3.6.1.2.1.25.3.5.1.1.3", "1.3.6.1.2.1.25.3.5.1.2.3"],
+  ["1.3.6.1.4.1.253.8.1", "1.3.6.1.2.1.25.3.5.1.2.1"],
+]) {
+  test(`status OID ${statusOid} reads alerts from ${errorStateOid}`, async () => {
+    const { fetchPrinterStats, defaultOids } = setup([1], { [errorStateOid]: Buffer.from([0x04]) });
+    const stats = await fetchPrinterStats("printer", "public", { ...defaultOids, printerGeneralStatusOid: statusOid });
+    assert.deepEqual(Array.from(stats.alerts), ["Paper jam"]);
   });
 }

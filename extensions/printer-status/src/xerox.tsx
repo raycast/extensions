@@ -26,7 +26,7 @@ const getMarkdown = (stats: PrinterStats, title: string): string => {
   const gauges = getSupplyGauges(stats);
   const summary = gauges.map((gauge) => `${gauge.title} ${formatPercent(gauge.percent)}`).join(", ");
   return [
-    `# ${title}`,
+    `# ${escapeMarkdown(title)}`,
     ...stats.displayMessages.map(({ message }) => escapeMarkdown(message)),
     `![${summary}](${getGaugesImage(gauges, environment.appearance)})`,
   ].join("\n\n");

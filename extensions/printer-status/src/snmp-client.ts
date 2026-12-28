@@ -1,5 +1,5 @@
 import snmp from "net-snmp";
-import { DEFAULT_OIDS, DETECTED_ERROR_STATE_OID, OidConfig } from "./constants";
+import { DEFAULT_OIDS, getDetectedErrorStateOid, OidConfig } from "./constants";
 
 export interface PrinterStats {
   pageCount: string | null;
@@ -78,7 +78,7 @@ const formatPrinterGeneralStatus = (vb: snmp.Varbind | undefined): string | null
   return statuses[value] || value;
 };
 
-// Host Resources MIB hrPrinterDetectedErrorState, a bit string that starts at the most significant bit.
+// Host Resources MIB hrPrinterDetectedErrorState, a bit string whose bytes each start at the most significant bit.
 const DETECTED_ERRORS = [
   "Low on paper",
   "Out of paper",
@@ -88,12 +88,20 @@ const DETECTED_ERRORS = [
   "Paper jam",
   "Offline",
   "Service requested",
+  "Input tray missing",
+  "Output tray missing",
+  "Supply missing",
+  "Output tray almost full",
+  "Output tray full",
+  "Input tray empty",
+  "Maintenance overdue",
 ];
 
 const parseDetectedErrors = (vb: snmp.Varbind | undefined): string[] => {
-  if (!vb || snmp.isVarbindError(vb) || !Buffer.isBuffer(vb.value) || vb.value.length === 0) return [];
-  const flags = vb.value[0];
-  return DETECTED_ERRORS.filter((_, index) => flags & (0x80 >> index));
+  if (!vb || snmp.isVarbindError(vb) || !Buffer.isBuffer(vb.value)) return [];
+  const bytes = vb.value;
+  // Printers may send only the first byte. A missing byte reads as no flags.
+  return DETECTED_ERRORS.filter((_, index) => bytes[index >> 3] & (0x80 >> (index & 7)));
 };
 
 const formatWasteTonerBottleUsed = (
@@ -262,7 +270,7 @@ export async function fetchPrinterStats(
     oidConfig.displayMessage2Oid,
     oidConfig.displayMessage3Oid,
     oidConfig.displayMessage4Oid,
-    DETECTED_ERROR_STATE_OID,
+    getDetectedErrorStateOid(oidConfig.printerGeneralStatusOid),
   ];
 
   try {

@@ -9,10 +9,10 @@ const { outputText } = ts.transpileModule(source, { compilerOptions: { module: t
 const names = new Proxy({}, { get: (_, name) => name });
 const statusModule = {};
 new Function("exports", "require", outputText)(statusModule, () => ({ Color: names, Icon: names }));
-const getLabel = (printerGeneralStatus, alerts) =>
-  statusModule.getPrinterStatus({ printerGeneralStatus, alerts }).label;
+const getStatus = (printerGeneralStatus, alerts) => statusModule.getPrinterStatus({ printerGeneralStatus, alerts });
+const getLabel = (printerGeneralStatus, alerts) => getStatus(printerGeneralStatus, alerts).label;
 
-for (const alert of ["Out of paper", "Out of toner", "Door open", "Paper jam", "Offline"]) {
+for (const alert of ["Out of paper", "Out of toner", "Door open", "Paper jam", "Offline", "Supply missing", "Output tray full"]) {
   test(`${alert} overrides every general status`, () => {
     for (const status of ["idle", "printing", "warmup", "other", null]) {
       assert.equal(getLabel(status, ["Low on toner", alert]), "Needs Attention");
@@ -26,7 +26,21 @@ test("low supplies don't hide the general status", () => {
   assert.equal(getLabel("other", ["Low on toner"]), "Standby or Unavailable");
 });
 
-test("a service request only blocks a printer that isn't idle or printing", () => {
-  assert.equal(getLabel("idle", ["Service requested"]), "Ready");
-  assert.equal(getLabel("other", ["Service requested"]), "Needs Attention");
+for (const alert of ["Service requested", "Input tray missing", "Output tray missing", "Input tray empty"]) {
+  test(`${alert} only blocks a printer that isn't idle or printing`, () => {
+    assert.equal(getLabel("idle", [alert]), "Ready");
+    assert.equal(getLabel("other", [alert]), "Needs Attention");
+  });
+}
+
+test("a custom status is shown as reported", () => {
+  assert.equal(getLabel("Calibrating  colors\n", []), "Calibrating colors");
+  assert.equal(getStatus("Calibrating colors", []).tintColor, "SecondaryText");
+  assert.equal(getStatus("Fuser error 010-397", []).label, "Fuser error 010-397");
+  assert.equal(getStatus("Fuser error 010-397", []).tintColor, "Red");
+  assert.equal(getLabel("Tray 2 stuck", ["Paper jam"]), "Needs Attention: Tray 2 stuck");
+});
+
+test("an unknown or missing status stays unknown", () => {
+  for (const status of ["unknown", null, " "]) assert.equal(getLabel(status, []), "Status Unknown");
 });

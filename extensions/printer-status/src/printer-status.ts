@@ -10,15 +10,45 @@ const STATUSES: Record<string, { label: string; icon: Icon; tintColor: Color }> 
 };
 
 // Alerts that stop the printer, whatever general status it reports. Low supplies don't.
-const BLOCKING_ALERTS = ["Out of paper", "Out of toner", "Door open", "Paper jam", "Offline"];
+const BLOCKING_ALERTS = [
+  "Out of paper",
+  "Out of toner",
+  "Door open",
+  "Paper jam",
+  "Offline",
+  "Supply missing",
+  "Output tray full",
+];
+
+// These only stop the printer when it also leaves its idle or printing status. Another tray may still work, for example.
+const BLOCKING_ALERTS_WHEN_OTHER = [
+  "Service requested",
+  "Input tray missing",
+  "Output tray missing",
+  "Input tray empty",
+];
+
+/** Text returned by a custom status OID, or null for the standard statuses. */
+const getCustomStatus = (printerGeneralStatus: string | null): string | null => {
+  if (!printerGeneralStatus || printerGeneralStatus === "unknown" || printerGeneralStatus in STATUSES) return null;
+  return printerGeneralStatus.replace(/\s+/g, " ").trim() || null;
+};
 
 export const getPrinterStatus = ({ printerGeneralStatus, alerts }: PrinterStats) => {
-  // A service request only stops the printer when it also leaves its idle or printing status.
+  const customStatus = getCustomStatus(printerGeneralStatus);
   const isBlocked = alerts.some(
-    (alert) => BLOCKING_ALERTS.includes(alert) || (alert === "Service requested" && printerGeneralStatus === "other"),
+    (alert) =>
+      BLOCKING_ALERTS.includes(alert) ||
+      (printerGeneralStatus === "other" && BLOCKING_ALERTS_WHEN_OTHER.includes(alert)),
   );
   if (isBlocked) {
-    return { label: "Needs Attention", icon: Icon.Warning, tintColor: Color.Red };
+    const label = customStatus ? `Needs Attention: ${customStatus}` : "Needs Attention";
+    return { label, icon: Icon.Warning, tintColor: Color.Red };
+  }
+  if (customStatus) {
+    return /error|jam/i.test(customStatus)
+      ? { label: customStatus, icon: Icon.Warning, tintColor: Color.Red }
+      : { label: customStatus, icon: Icon.Info, tintColor: Color.SecondaryText };
   }
   return (
     STATUSES[printerGeneralStatus ?? ""] ?? {
