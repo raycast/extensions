@@ -10300,6 +10300,120 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
   {
+    name: "mambalabs-keepa-price-history",
+    title: "Keepa Price History MCP",
+    description:
+      "Amazon price and sales rank history per ASIN: current prices, 30, 90, and 180 day averages, lows, and highs. Data comes from the official Keepa API (https://keepa.com/#!api). Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). Also needs your own Keepa API key with an active Keepa API plan, passed as the api_key tool input; each product uses your Keepa tokens. Runs on Apify, billed per event to your own Apify account (pricing on the actor page, https://apify.com/mambalabs/keepa-price-history); the Apify free plan includes 5 USD of monthly usage. Not in the GTM Suite, which has no ecommerce price data. MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-keepa-price-history",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-keepa-price-history"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-meta-ad-library-monitor",
+    title: "Meta Ad Library Monitor MCP",
+    description:
+      "Search the Meta Ad Library for a company and return one row per ad with creative text, delivery dates, platforms, and the snapshot URL. Data comes from the official Meta Ad Library API (https://www.facebook.com/ads/library/api/). Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). Also needs your own Meta access token (META_ACCESS_TOKEN) with Ad Library API access. Runs on Apify, billed per event to your own Apify account (pricing on the actor page, https://apify.com/mambalabs/meta-ad-library-monitor); the Apify free plan includes 5 USD of monthly usage. Not in the GTM Suite, which does not read ad libraries. MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-meta-ad-library-monitor",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-meta-ad-library-monitor"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+        META_ACCESS_TOKEN: "YOUR_META_ACCESS_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-new-company-registrations-feed",
+    title: "New Company Registrations Feed MCP",
+    description:
+      "Newly registered companies from four official business registers: UK Companies House API, Norway Brreg open API, Finland PRH open data API, and France BODACC open data. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). UK results need your own free Companies House API key (COMPANIES_HOUSE_API_KEY, https://developer.company-information.service.gov.uk); without it the UK register is skipped. Runs on Apify, billed per event to your own Apify account (pricing on the actor page, https://apify.com/mambalabs/new-company-registrations-feed); the Apify free plan includes 5 USD of monthly usage. Not in the GTM Suite, which looks up known companies but has no new registration feed. MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-new-company-registrations-feed",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-new-company-registrations-feed"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+        COMPANIES_HOUSE_API_KEY: "YOUR_COMPANIES_HOUSE_API_KEY",
+      },
+    },
+  },
+  {
+    name: "mambalabs-recent-funding-rounds-feed",
+    title: "Recent Funding Rounds Feed MCP",
+    description:
+      "New private funding rounds from SEC Form D filings, filtered by date, state, industry, and size. Data comes from SEC EDGAR, the SEC public filing system (https://www.sec.gov/search-filings/edgar-application-programming-interfaces). Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). Runs on Apify, billed per event to your own Apify account (pricing on the actor page, https://apify.com/mambalabs/recent-funding-rounds-feed); the Apify free plan includes 5 USD of monthly usage. The GTM Suite reads funding press; this reads the primary SEC filings as a dated feed. MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-recent-funding-rounds-feed",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-recent-funding-rounds-feed"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-remote-job-boards-feed",
+    title: "Remote Job Boards Feed MCP",
+    description:
+      "Remote jobs with title, company, who can apply, salary, and apply link. Data comes from the public Remote OK API (https://remoteok.com/api), the Himalayas jobs API (https://himalayas.app/jobs/api), and the We Work Remotely RSS feeds, each linked back to its source as those boards ask. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). Runs on Apify, billed per event to your own Apify account (pricing on the actor page, https://apify.com/mambalabs/remote-job-boards-feed); the Apify free plan includes 5 USD of monthly usage. The GTM Suite scans company job boards for one account; this is a keyword feed across remote job boards. MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-remote-job-boards-feed",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-remote-job-boards-feed"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-ticketmaster-event-prices",
+    title: "Ticketmaster Event Prices MCP",
+    description:
+      "Ticketmaster events with date, venue, status, and face value price range. Data comes from the official Ticketmaster Discovery API (https://developer.ticketmaster.com). Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). Also needs your own free Ticketmaster Discovery API key, passed as the api_key tool input. Runs on Apify, billed per event to your own Apify account (pricing on the actor page, https://apify.com/mambalabs/ticketmaster-event-prices); the Apify free plan includes 5 USD of monthly usage. Not in the GTM Suite, which has no event data. MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-ticketmaster-event-prices",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-ticketmaster-event-prices"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-website-traffic-rank-estimator",
+    title: "Website Traffic Rank Estimator MCP",
+    description:
+      "Popularity rank and trend for a domain, as a rank band, not a visit count. Data comes from the Tranco list API (https://tranco-list.eu), the Cloudflare Radar API, and the Chrome UX Report API. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). Runs on Apify, billed per event to your own Apify account (pricing on the actor page, https://apify.com/mambalabs/website-traffic-rank-estimator); the Apify free plan includes 5 USD of monthly usage. Not in the GTM Suite, which has no domain popularity rank. MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-website-traffic-rank-estimator",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-website-traffic-rank-estimator"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
     name: "crawler",
     title: "Crawler",
     description:
