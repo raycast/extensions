@@ -1,4 +1,5 @@
-import { LocalStorage } from "@raycast/api";
+import { environment, LaunchType, LocalStorage } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { fetchCount, type History, recordCount } from "./steam";
 
 // Runs in the background on the manifest interval: saves the current count of every pinned and recent game.
@@ -16,10 +17,14 @@ export default async function RecordCounts() {
   });
   await Promise.all(stale.map(([key]) => LocalStorage.removeItem(key)));
   // allSettled: one game failing (offline, no stats) must not stop the others.
-  await Promise.allSettled(
+  const results = await Promise.allSettled(
     [...ids].map(async (id) => {
       const count = await fetchCount(id);
       if (count !== undefined) await recordCount(id, count);
     }),
   );
+  const failed = results.filter((r) => r.status === "rejected");
+  // Only when run by hand: an offline computer would otherwise raise this every 10 minutes.
+  if (failed.length && environment.launchType === LaunchType.UserInitiated)
+    await showFailureToast(failed[0].reason, { title: `Couldn't save ${failed.length} of ${ids.size} games` });
 }

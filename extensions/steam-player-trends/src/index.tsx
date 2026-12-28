@@ -168,7 +168,7 @@ export default function Command() {
     />
   );
   const searching = query.trim().length > 1;
-  const { data, isLoading, error } = useFetch<SearchResponse>(
+  const { data, isLoading, error, revalidate } = useFetch<SearchResponse>(
     `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(query)}&cc=us&l=en`,
     { execute: searching, keepPreviousData: true },
   );
@@ -199,7 +199,12 @@ export default function Command() {
         <List.EmptyView
           icon={Icon.Warning}
           title="Couldn't search Steam"
-          description="Check your internet connection and try again."
+          description={`Check your internet connection and try again. ${error.message}`}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
         />
       ) : searching ? (
         results.map(item)

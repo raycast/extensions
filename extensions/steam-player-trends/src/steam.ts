@@ -24,10 +24,15 @@ export const playersUrl = (appid: number) =>
 
 export const noCountTooltip = "Steam has no player count for this, or couldn't be reached";
 
-// Undefined when Steam answers with an error, as it does for apps without player stats; throws when offline.
+// Without a limit, one stalled request would keep the whole widget loading until Raycast gives up on it.
+const timeout = () => AbortSignal.timeout(10_000);
+
+// Undefined for apps without player stats, which Steam answers with 404; throws on any other failure.
 export async function fetchCount(appid: number) {
-  const res = await fetch(playersUrl(appid));
-  return res.ok ? ((await res.json()) as PlayersResponse).response.player_count : undefined;
+  const res = await fetch(playersUrl(appid), { signal: timeout() });
+  if (res.status === 404) return undefined;
+  if (!res.ok) throw new Error(`Steam answered with error ${res.status}`);
+  return ((await res.json()) as PlayersResponse).response.player_count;
 }
 
 // Sorts the most played game first and games without a count last.
@@ -47,6 +52,7 @@ export async function communityIconUrl(appid: number): Promise<string | undefine
   };
   const res = await fetch(
     `https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`,
+    { signal: timeout() },
   );
   if (!res.ok) return undefined; // not saved, so it's tried again next time
   const json = (await res.json()) as { response?: { store_items?: { assets?: { community_icon?: string } }[] } };
