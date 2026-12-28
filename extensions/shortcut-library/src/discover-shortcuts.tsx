@@ -301,8 +301,8 @@ export default function Command({ onChanged, navigationTitle }: { onChanged?: ()
                   accessories={keyAccessories(s.keys, keyDisplay, keycapColor)}
                   actions={
                     <ActionPanel>
-                      <Action title={`Import "${s.title}"`} icon={Icon.Download} onAction={() => importShortcut(s)} />
                       <Action title="Import All" icon={Icon.Download} onAction={importAll} />
+                      <Action title={`Import "${s.title}"`} icon={Icon.Download} onAction={() => importShortcut(s)} />
                     </ActionPanel>
                   }
                 />
