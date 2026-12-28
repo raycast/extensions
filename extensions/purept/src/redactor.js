@@ -14,6 +14,7 @@ const COMPOUND_SENSITIVE_STEMS = [
   "session_id",
   "session-id",
   "sessionid",
+  "sessid",
   "api_key",
   "apikey",
   "password",
@@ -31,6 +32,8 @@ const DELIMITED_SENSITIVE_KEYS = new Set([
   "sid",
   "sig",
   "sign",
+  "signature",
+  "session",
   "pass",
 ]);
 
@@ -48,6 +51,8 @@ const EXPLICIT_SECRET_PATH_LABELS = new Set([
   "session_id",
   "session-id",
   "sessionid",
+  "sessid",
+  "session",
   "token",
   "key",
   "apikey",
@@ -59,7 +64,10 @@ const EXPLICIT_SECRET_PATH_LABELS = new Set([
   "pwd",
   "sig",
   "sign",
+  "signature",
 ]);
+
+const DOWNLOAD_PATH_LABELS = new Set(["download", "dl", "rss", "feed"]);
 
 const BENIGN_ROUTING_WORDS = new Set([
   "tracker",
@@ -147,18 +155,18 @@ const SCHEMELESS_HOST_URL_RE = new RegExp(
 );
 const SCHEMELESS_PATH_RE = /(?<![A-Za-z0-9._~:/-])\/(?:[^\s'"<>?#)]+)/g;
 const ENCODED_KEY_VALUE_RE =
-  /(%3F|%26)([a-z0-9_-]+)%3D((?:(?!%26|%23)[^\s&;"'#])+)/gi;
+  /(%3F|%26)([a-z0-9_-]+(?:\.[a-z0-9_-]+)*)%3D((?:(?!%26|%23)[^\s&;"'#])+)/gi;
 const AUTH_HEADER_RE =
   /(\bauthorization\s*:\s*(?:(?:bearer|basic|token)\s+)?)([^\s,;"']+)/gi;
 const BEARER_TOKEN_RE = /(\b(?:bearer|basic)\s+)([A-Za-z0-9._~+/=-]{8,})/gi;
 const JSON_KEY_VALUE_RE =
-  /(["'])([a-z0-9_-]+)\1(\s*:\s*)(?:(["'])((?:\\.|(?!\4)[^\\])*)\4|([A-Za-z0-9._~+/=-]+))/gi;
+  /(["'])([a-z0-9_-]+(?:\.[a-z0-9_-]+)*)\1(\s*:\s*)(?:(["'])((?:\\.|(?!\4)[^\\])*)\4|([A-Za-z0-9._~+/=-]+))/gi;
 const COLON_KEY_VALUE_RE =
-  /(?:^|(?<=[\s([{"',;]))([a-zA-Z0-9_-]+)(\s*:\s*)(?:(['"])((?:\\.|(?!\3)[^\\])+)\3|([^\s"',);\]{}#]+))/g;
+  /(?:^|(?<=[\s([{"',;]))([a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*)(\s*:\s*)(?:(['"])((?:\\.|(?!\3)[^\\])+)\3|([^\s"',);\]{}#]+))/g;
 const SPACE_KEY_VALUE_RE =
-  /(?:^|(?<=[\s([{"',;]))([a-zA-Z0-9_-]+)([ \t]+)(?:(['"])((?:\\.|(?!\3)[^\\])+)\3|([^\s"',);\]{}#:=]+))/g;
+  /(?:^|(?<=[\s([{"',;]))([a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*)([ \t]+)(?:(['"])((?:\\.|(?!\3)[^\\])+)\3|([^\s"',);\]{}#:=]+))/g;
 const KEY_VALUE_RE =
-  /((?:^|[?&\s,(;[{:'"])(?:(?:set-)?cookie\s*=\s*)?([a-z0-9_-]+)\s*=\s*)(?:(['"])((?:\\.|(?!\3)[^\\])*)\3|([^&\s"',);\]{}#]+))/gi;
+  /((?:^|[?&\s,(;[{:'"])(?:(?:set-)?cookie\s*=\s*)?([a-z0-9_-]+(?:\.[a-z0-9_-]+)*)\s*=\s*)(?:(['"])((?:\\.|(?!\3)[^\\])*)\3|([^&\s"',);\]{}#]+))/gi;
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -205,7 +213,7 @@ function isSensitiveParamName(rawKey) {
   if (COMPOUND_SENSITIVE_STEMS.some((stem) => lower.includes(stem))) {
     return true;
   }
-  const parts = lower.split(/[_-]+/);
+  const parts = lower.split(/[_.-]+/);
   return parts.some((part) => DELIMITED_SENSITIVE_KEYS.has(part));
 }
 
@@ -395,7 +403,7 @@ function redactPath(path, isKnownTrackerURL) {
       }
     }
 
-    // Rule 4: High-entropy token preceding an endpoint, or in a known tracker URL.
+    // Rule 4: High-entropy token preceding an endpoint, following a download/feed label, or in a known tracker URL.
     let hasFollowingEndpoint = false;
     for (let j = index + 1; j < segments.length; j++) {
       if (isEndpointSegment(segments[j].toLowerCase())) {
@@ -403,8 +411,17 @@ function redactPath(path, isKnownTrackerURL) {
         break;
       }
     }
+    let hasPrecedingDownloadLabel = false;
+    for (let j = 0; j < index; j++) {
+      if (DOWNLOAD_PATH_LABELS.has(segments[j].toLowerCase())) {
+        hasPrecedingDownloadLabel = true;
+        break;
+      }
+    }
     if (
-      (hasFollowingEndpoint || isKnownTrackerURL) &&
+      (hasFollowingEndpoint ||
+        hasPrecedingDownloadLabel ||
+        isKnownTrackerURL) &&
       isHighEntropyToken(segment)
     ) {
       shouldRedact[index] = true;

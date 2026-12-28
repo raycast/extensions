@@ -94,20 +94,32 @@ export default function AddTorrentCommand() {
       return;
     }
 
+    let deepLink: string;
     try {
-      const deepLink = buildAddTorrentURL({
+      deepLink = buildAddTorrentURL({
         url: trimmed,
         dir: downloadDir || undefined,
         labels: labels || undefined,
         paused,
       });
-      await open(deepLink);
     } catch (err) {
       await showFailureToast(
         new Error(
           redactSensitiveText(err instanceof Error ? err.message : String(err)),
         ),
         { title: "Invalid deep-link parameters" },
+      );
+      return;
+    }
+
+    try {
+      await open(deepLink);
+    } catch (err) {
+      await showFailureToast(
+        new Error(
+          redactSensitiveText(err instanceof Error ? err.message : String(err)),
+        ),
+        { title: "Could not open PurePT" },
       );
     }
   }

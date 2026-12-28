@@ -8,7 +8,7 @@ import {
   open,
   openExtensionPreferences,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import {
   RedactedStatusReport,
   formatSpeed,
@@ -32,6 +32,19 @@ export default function StatusCommand() {
       }),
     [prefs.cliPath, prefs.defaultServer],
   );
+
+  async function openPurePT(url: string) {
+    try {
+      await open(url);
+    } catch (err) {
+      await showFailureToast(
+        new Error(
+          redactSensitiveText(err instanceof Error ? err.message : String(err)),
+        ),
+        { title: "Could not open PurePT" },
+      );
+    }
+  }
 
   const errorMessage = error
     ? redactSensitiveText(
@@ -64,7 +77,7 @@ export default function StatusCommand() {
               <Action
                 title="Open PurePT"
                 icon={Icon.AppWindow}
-                onAction={() => void open(buildOpenURL())}
+                onAction={() => openPurePT(buildOpenURL())}
               />
             </ActionPanel>
           }
@@ -108,7 +121,7 @@ export default function StatusCommand() {
                   <Action
                     title="Open PurePT"
                     icon={Icon.AppWindow}
-                    onAction={() => void open(buildOpenURL())}
+                    onAction={() => openPurePT(buildOpenURL())}
                   />
                 </ActionPanel>
               }
@@ -123,7 +136,7 @@ export default function StatusCommand() {
                     <Action
                       title="Open PurePT"
                       icon={Icon.AppWindow}
-                      onAction={() => void open(buildOpenURL())}
+                      onAction={() => openPurePT(buildOpenURL())}
                     />
                     <Action
                       title="Refresh"
@@ -154,7 +167,7 @@ export default function StatusCommand() {
                   <Action
                     title="Open Errors in PurePT"
                     icon={Icon.ExclamationMark}
-                    onAction={() => void open(buildErrorsURL())}
+                    onAction={() => openPurePT(buildErrorsURL())}
                   />
                   <Action
                     title="Refresh"
@@ -164,7 +177,7 @@ export default function StatusCommand() {
                   <Action
                     title="Open PurePT"
                     icon={Icon.AppWindow}
-                    onAction={() => void open(buildOpenURL())}
+                    onAction={() => openPurePT(buildOpenURL())}
                   />
                 </ActionPanel>
               }
@@ -185,7 +198,7 @@ export default function StatusCommand() {
                     <Action
                       title="Open PurePT"
                       icon={Icon.AppWindow}
-                      onAction={() => void open(buildOpenURL())}
+                      onAction={() => openPurePT(buildOpenURL())}
                     />
                     <Action
                       title="Refresh"
