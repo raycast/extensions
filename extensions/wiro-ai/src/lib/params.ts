@@ -9,6 +9,8 @@ export const FILE_TYPES = new Set(["fileinput", "multifileinput", "combinefilein
 const SELECT_TYPES = new Set(["select", "selectwithcover"]);
 const NUMBER_TYPES = new Set(["number", "float", "range"]);
 const TEXT_TYPES = new Set(["text", "textarea"]);
+/** Several values in one text, such as the sizes "1024x1024;1920x1080" of Smart Resize. */
+const LIST_TYPE = "multi-input";
 
 export type MediaKind = "image" | "video" | "audio" | "file";
 
@@ -234,7 +236,7 @@ function toField(item: ToolParameter, advanced: boolean): ModelField | undefined
     };
   }
 
-  if (TEXT_TYPES.has(type)) {
+  if (TEXT_TYPES.has(type) || type === LIST_TYPE) {
     return {
       id: item.id,
       kind: "text",
@@ -243,7 +245,8 @@ function toField(item: ToolParameter, advanced: boolean): ModelField | undefined
       placeholder: item.placeholder?.trim() || title,
       required,
       advanced,
-      defaultValue: "",
+      // A list's default is a setting; the default of a text is a sample.
+      defaultValue: type === LIST_TYPE ? String(item.defaultvalue ?? "") : "",
       options: [],
       integer: false,
       multiline: type === "textarea",
@@ -318,6 +321,24 @@ export function hiddenDefaults(
     }
   }
   return values;
+}
+
+/**
+ * The settings a run is billed with: the ones it sends, and the default of each setting it leaves
+ * out, such as a number field that was emptied. Wiro AI fills those in before it prices the run.
+ * As there, inputs get no default, and neither do texts, whose defaults are samples.
+ */
+export function billedParams(
+  model: Pick<WiroModel, "parameters">,
+  params: Record<string, unknown>,
+): Record<string, unknown> {
+  const defaults: Record<string, unknown> = {};
+  for (const item of allParameters(model)) {
+    if (isFileParameter(item) || TEXT_TYPES.has(String(item.type).toLowerCase()) || item.id.includes("input")) continue;
+    const fallback = item.defaultvalue;
+    if (fallback !== undefined && fallback !== null && fallback !== "") defaults[item.id] = fallback;
+  }
+  return { ...defaults, ...params };
 }
 
 /** Checks one form value; returns an error message or undefined. */

@@ -117,8 +117,8 @@
     },
     {
       "name": "chunkColumns",
-      "title": "Fallback Chunk Columns",
-      "description": "Used by the native mosaic fallback, and by the heatmap when its image cannot be rendered.",
+      "title": "Chunk Heatmap Columns",
+      "description": "Number of columns used by the PNG chunk heatmap.",
       "type": "dropdown",
       "required": false,
       "default": "48",
@@ -153,7 +153,7 @@
   ],
   "scripts": {
     "dev": "ray develop",
-    "build": "ray build -e dist -o dist",
+    "build": "ray build -e dist",
     "build:install": "ray build -t release",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",

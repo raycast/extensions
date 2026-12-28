@@ -2,10 +2,21 @@ import { execFile } from "node:child_process";
 import * as fs from "node:fs";
 import * as http from "node:http";
 import * as https from "node:https";
+import * as os from "node:os";
+import * as path from "node:path";
 import { promisify } from "node:util";
 import { isUsableUserStatusResponse } from "./parser.ts";
 
 const execFileAsync = promisify(execFile);
+
+/**
+ * Placeholder token for bare `agy` processes. Current CLIs reject it, so the
+ * real session token is read from the CLI daemon file instead.
+ */
+export const CLI_DUMMY_TOKEN = "cli-dummy-token";
+
+/** The agy CLI daemon dir; `cli_<port>.json` files carry pid, ports and the real CSRF token. */
+export const CLI_DAEMON_DIR = path.join(os.homedir(), ".gemini", "antigravity-cli", "daemon");
 
 const GET_USER_STATUS_PATH = "/exa.language_server_pb.LanguageServerService/GetUserStatus";
 const GET_COMMAND_MODEL_CONFIGS_PATH = "/exa.language_server_pb.LanguageServerService/GetCommandModelConfigs";
@@ -76,7 +87,7 @@ export async function fetchAntigravityRawStatus(
   preferredSource: AntigravityProbeSource = "GetUserStatus",
   timeoutMs = DEFAULT_TIMEOUT_MS,
 ): Promise<AntigravityProbeResult> {
-  const processInfo = await detectProcessInfo(timeoutMs);
+  const processInfo = applyCliDaemonCredentials(await detectProcessInfo(timeoutMs));
   const ports = await detectListeningPorts(processInfo.pid, timeoutMs);
   const connectPort = await findWorkingPort(ports, processInfo.csrfToken, timeoutMs);
 
@@ -636,7 +647,7 @@ function createAntigravityProcessCandidate(
       return null;
     }
 
-    csrfToken = "cli-dummy-token";
+    csrfToken = CLI_DUMMY_TOKEN;
   }
 
   return {
@@ -647,6 +658,56 @@ function createAntigravityProcessCandidate(
       command,
     },
     source,
+  };
+}
+
+interface CliDaemonInfo {
+  httpPort: number | null;
+  csrfToken: string;
+}
+
+/**
+ * Read the agy CLI daemon file for a pid. Current CLIs reject the dummy token,
+ * but their daemon dir (`~/.gemini/antigravity-cli/daemon/cli_<port>.json`)
+ * carries the real session CSRF token — querying the local server with it
+ * returns the session's real quota windows (weekly + 5h, both pools), which the
+ * OAuth endpoints do not always expose.
+ */
+export function readCliDaemonInfo(pid: number, daemonDir: string = CLI_DAEMON_DIR): CliDaemonInfo | null {
+  let files: string[];
+  try {
+    files = fs.readdirSync(daemonDir).filter((file) => /^cli_\d+\.json$/.test(file));
+  } catch {
+    return null;
+  }
+
+  for (const file of files) {
+    try {
+      const info = JSON.parse(fs.readFileSync(path.join(daemonDir, file), "utf-8")) as Record<string, unknown>;
+      if (info.pid === pid && typeof info.csrfToken === "string" && info.csrfToken.length > 0) {
+        return { csrfToken: info.csrfToken, httpPort: typeof info.httpPort === "number" ? info.httpPort : null };
+      }
+    } catch {
+      // Skip unreadable or stale daemon files.
+    }
+  }
+  return null;
+}
+
+/** Upgrade a CLI-fallback process candidate from the dummy token to the daemon's real session token. */
+export function applyCliDaemonCredentials(
+  processInfo: DetectedProcessInfo,
+  daemonDir: string = CLI_DAEMON_DIR,
+): DetectedProcessInfo {
+  if (processInfo.csrfToken !== CLI_DUMMY_TOKEN) return processInfo;
+
+  const daemon = readCliDaemonInfo(processInfo.pid, daemonDir);
+  if (!daemon) return processInfo;
+
+  return {
+    ...processInfo,
+    csrfToken: daemon.csrfToken,
+    extensionPort: daemon.httpPort ?? processInfo.extensionPort,
   };
 }
 
@@ -671,7 +732,7 @@ function isAntigravityAppCommandLine(command: string): boolean {
 function isAntigravityCliFallbackCommandLine(command: string): boolean {
   // The supported app path exposes a language_server_* process with a real CSRF token.
   // The CLI fallback exposes the same local API either from the bare `agy` binary (which
-  // omits the flag and accepts the dummy token used here) or from a language_server_*
+  // omits the flag; see applyCliDaemonCredentials for its token) or from a language_server_*
   // binary installed under an antigravity-cli directory.
   //
   // Both checks look at the *executable* only, never at arguments: an unrelated helper the

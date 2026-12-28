@@ -38,7 +38,16 @@ const LAUNCH_DETAILS = /* GraphQL */ `
         message
       }
       ... on GraphVariant {
+        permissions {
+          canQueryLaunches
+        }
         launch(id: $id) {
+          id
+          createdAt
+          subgraphChanges {
+            name
+            type
+          }
           isPublished
           status
           publication {
@@ -95,7 +104,7 @@ const SCHEMA_CHANGES = /* GraphQL */ `
   }
 `;
 
-export type Launch = {
+type Launch = {
   id: string;
   createdAt: string;
   status: "LAUNCH_COMPLETED" | "LAUNCH_FAILED" | "LAUNCH_INITIATED";
@@ -112,8 +121,7 @@ export async function history(graphRef: string) {
   return launchSummaries;
 }
 
-type LaunchData = {
-  status: Launch["status"];
+type LaunchData = Launch & {
   isPublished: boolean | null;
   publication: { publishedAt: string } | null;
   build: {
@@ -125,7 +133,11 @@ type LaunchData = {
 };
 
 export async function launchDetails(graphRef: string, id: string) {
-  const { launch } = await queryVariant<{ launch: LaunchData | null }>(LAUNCH_DETAILS, graphRef, { id });
+  const { permissions, launch } = await queryVariant<{
+    permissions: { canQueryLaunches: boolean };
+    launch: LaunchData | null;
+  }>(LAUNCH_DETAILS, graphRef, { id });
+  if (!permissions.canQueryLaunches) throw new Error("Launch history is not available for this variant.");
   if (!launch) throw new Error("This launch is no longer available.");
   return launch;
 }

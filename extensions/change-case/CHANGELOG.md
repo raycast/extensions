@@ -1,5 +1,11 @@
 # Change Case Changelog
 
+## [Preserve text formatting] - 2026-12-23
+
+- Keep blank lines, indentation, and trailing whitespace in commands and quicklinks.
+- Preserve punctuation and spacing automatically in Lower Case, Upper Case, and Capital Case. The Preserve Punctuation setting is no longer needed.
+- Show indentation and literal Markdown characters in the preview.
+
 ## [Fix Sentence Case] - 2026-12-07
 
 - Make Sentence Case convert ALL CAPS and Title Case text (e.g. `OBSCENITY CHARGES OVER NEW PLAY` → `Obscenity charges over new play`), including when Preserve Casing is enabled

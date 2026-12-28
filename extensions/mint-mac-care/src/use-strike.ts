@@ -17,6 +17,8 @@ export type Strike = {
   begin: (total: number, token?: string) => void;
   /** The run has answered: strike every row in `done` not struck yet, then call `onSettled`. */
   end: (done: string[], onSettled?: () => void) => void;
+  /** Rows whose file is no longer there (cleaned in Mint, removed in Finder): no longer listed, without a strike. */
+  vanish: (ids: string[]) => void;
   /** Start over (a new scan). */
   reset: () => void;
 };
@@ -119,6 +121,10 @@ export function useStrike(): Strike {
     finishIfDrained();
   }, []);
 
+  const vanish = useCallback((ids: string[]) => {
+    if (ids.length) setGone((current) => new Set([...current, ...ids]));
+  }, []);
+
   const reset = useCallback(() => {
     stopTimers();
     queue.current = [];
@@ -130,5 +136,5 @@ export function useStrike(): Strike {
     setActive(false);
   }, []);
 
-  return { struck, gone, active, begin, end, reset };
+  return { struck, gone, active, begin, end, vanish, reset };
 }

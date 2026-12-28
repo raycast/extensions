@@ -114,3 +114,18 @@ export function escapeMarkdown(value: string): string {
 export function noteToMarkdown(note: string): string {
   return escapeMarkdown(note).replace(/\r?\n/g, "  \n");
 }
+
+const FILE_SIZE_UNITS = ["B", "KB", "MB", "GB"];
+
+/** "512 B", "84 KB", "1.2 MB": each unit is 1,024 of the one before, and megabytes and gigabytes below 10 get a decimal. */
+export function formatFileSize(bytes: number): string {
+  let value = bytes;
+  let unit = 0;
+  const rounded = () => (unit > 1 && value < 9.95 ? Math.round(value * 10) / 10 : Math.round(value));
+  // On what will show: 1,048,575 bytes are "1 MB", not "1024 KB".
+  while (rounded() >= 1024 && unit < FILE_SIZE_UNITS.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return `${rounded()} ${FILE_SIZE_UNITS[unit]}`;
+}

@@ -7,7 +7,7 @@ Control the [Ardia](https://ardia.dev/) browser from Raycast: tabs, tab groups, 
 - macOS with Ardia installed and running
 - Ardia's command line tool (`ardia`) installed, with "Let the ardia command control Ardia" enabled in Ardia's settings
 
-If `ardia` is not in `~/.local/bin`, `/opt/homebrew/bin` or `/usr/local/bin`, set its path in the extension preferences.
+The extension looks for `ardia` in `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, Ardia's application support folder and your login shell's PATH. If it is somewhere else, set its path in the extension preferences.
 
 ## Commands
 

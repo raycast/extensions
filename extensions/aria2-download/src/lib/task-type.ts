@@ -1,9 +1,4 @@
-import {
-  formatEta,
-  formatPercent,
-  getFileNameFromPath,
-  parseBytes,
-} from "./format";
+import { formatPercent, getFileNameFromPath, parseBytes } from "./format";
 import { isMagnetUri, isNetdiskUrl } from "./netdisk";
 import { Aria2Task, TaskKind } from "./types";
 
@@ -31,7 +26,13 @@ export function getTaskName(task: Aria2Task): string {
   if (uri) {
     try {
       const parsed = new URL(uri);
-      const name = getFileNameFromPath(decodeURIComponent(parsed.pathname));
+      let decodedPath = parsed.pathname;
+      try {
+        decodedPath = decodeURIComponent(parsed.pathname);
+      } catch {
+        // Keep raw pathname when percent-encoding is malformed.
+      }
+      const name = getFileNameFromPath(decodedPath);
       if (name && name !== "/") return name;
       if (parsed.protocol === "magnet:")
         return `Magnet ${task.gid.slice(0, 6)}`;
@@ -40,10 +41,6 @@ export function getTaskName(task: Aria2Task): string {
     }
   }
   return `Download ${task.gid.slice(0, 6)}`;
-}
-
-export function getTaskDirectory(task: Aria2Task): string {
-  return task.dir ?? "";
 }
 
 export function getTaskProgress(task: Aria2Task): number {
@@ -56,10 +53,6 @@ export function isMetadataTask(task: Aria2Task): boolean {
     task.bittorrent !== undefined &&
     parseBytes(task.totalLength) <= 0
   );
-}
-
-export function getTaskEta(task: Aria2Task): string {
-  return formatEta(task.totalLength, task.completedLength, task.downloadSpeed);
 }
 
 export function getTaskKindLabel(kind: TaskKind): string {

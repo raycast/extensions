@@ -4,7 +4,7 @@ export function cleanName(name: string | undefined): string {
 
 /** Words that are only capitalized because they open a sentence. Anything else might be a name, like Friday or Raycast. */
 const OPENER =
-  /^(A|All|An|Before|Every|Everyone|Everything|Good|Great|Happy|He|Her|His|How|If|It|It's|Many|My|Nice|No|Nobody|One|Our|Quick|Sending|She|Something|Thank|Thanks|That|The|Their|There|These|They|This|Those|We|Welcome|Well|What|When|You|Wishing|Working|You're|Your)(?=[\s,.-]|$)/;
+  /^(A|All|An|Before|Every|Good|Great|Happy|Her|His|If|Many|My|Nice|No|Our|Quick|Sending|Thank|Thanks|The|Their|These|Those|Welcome|Well|Wishing|Working|Your|(Everyone|Everything|He|How|It|Nobody|One|She|Something|That|There|They|This|We|What|When|You)('(d|ll|re|s|ve))?)(?=[\s,.-]|$)/;
 
 /** For text that moves into the middle of a sentence. */
 export function lowerOpener(text: string): string {

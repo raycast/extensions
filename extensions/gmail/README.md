@@ -40,7 +40,7 @@ Raycast extension to manage your Gmail inbox.
 ## Features
 
 - Check mails
-- Manage unread mails
+- See unread messages across labels in **List Unread** and **Unread Menu**. Choose **Open Unread in Browser** from the menu bar to see all results beyond the first 50.
 - Manage Drafts
 - Open specific mail on gmail.com
 
