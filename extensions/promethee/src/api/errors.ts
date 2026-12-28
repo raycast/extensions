@@ -36,6 +36,11 @@ export interface PresentedError {
   description?: string;
 }
 
+export function needsSignIn(error: unknown): boolean {
+  const kind = describeError(error).kind;
+  return kind === "unauthenticated" || kind === "cancelled" || kind === "oauth";
+}
+
 export function describeError(error: unknown): PresentedError {
   if (error instanceof PrometheeError) {
     if (error.kind === "offline") {

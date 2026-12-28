@@ -2,19 +2,25 @@ import { Action, ActionPanel, Alert, Form, confirmAlert, popToRoot, showToast, T
 import { useState } from "react";
 
 import { NOTE_TEXT_MAX } from "./api/config";
+import { needsSignIn } from "./api/errors";
 import { addDailyNote, fetchProfile } from "./api/promethee";
-import { showError } from "./components/feedback";
+import { ErrorList, showError } from "./components/feedback";
 import { dateToIso, isoToLocalNoon, todayIso } from "./lib/dates";
 import { useAsyncData } from "./lib/use-async";
 
 export default function Command() {
-  const profile = useAsyncData("me", () => fetchProfile());
+  const [nonce, setNonce] = useState(0);
+  const profile = useAsyncData(`me:${nonce}`, () => fetchProfile());
   const today = todayIso(profile.data?.timezone);
   const [text, setText] = useState("");
   const [date, setDate] = useState<Date | null>(null);
   const [mode, setMode] = useState<"append" | "replace">("append");
   const [busy, setBusy] = useState(false);
   const selected = date ?? isoToLocalNoon(today);
+
+  if (profile.error && needsSignIn(profile.error)) {
+    return <ErrorList error={profile.error} onRetry={() => setNonce((value) => value + 1)} />;
+  }
 
   async function submit() {
     const trimmed = text.trim();

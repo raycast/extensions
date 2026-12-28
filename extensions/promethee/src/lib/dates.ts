@@ -67,13 +67,26 @@ export function dateToIso(date: Date | null | undefined): string | undefined {
   return `${year}-${month}-${day}`;
 }
 
+export function localTimeZone(): string {
+  try {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (zone) {
+      new Intl.DateTimeFormat("en-US", { timeZone: zone }).format(0);
+      return zone;
+    }
+  } catch {
+    // Fall through to UTC only when the runtime cannot report a local zone.
+  }
+  return "UTC";
+}
+
 export function safeTimeZone(timeZone: string | undefined): string {
-  if (!timeZone) return "UTC";
+  if (!timeZone) return localTimeZone();
   try {
     new Intl.DateTimeFormat("en-US", { timeZone }).format(0);
     return timeZone;
   } catch {
-    return "UTC";
+    return localTimeZone();
   }
 }
 

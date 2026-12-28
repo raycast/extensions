@@ -6,3 +6,5 @@
 - Sign in with OAuth PKCE and Promethee's MCP server
 - Show a notice when plan history is limited
 - Keep tokens in Raycast's secure OAuth storage
+- Show Connect Promethee when Create Task or Add Daily Note needs an account
+- Use the local date for daily notes when the profile timezone is unavailable

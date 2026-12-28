@@ -1,11 +1,11 @@
 import { Action, ActionPanel, Icon, List, showToast, Toast } from "@raycast/api";
 
-import { describeError } from "../api/errors";
+import { describeError, needsSignIn } from "../api/errors";
 import { connect, disconnectAccount } from "../api/promethee";
 
 export function ErrorList({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   const info = describeError(error);
-  const connectFirst = info.kind === "unauthenticated" || info.kind === "cancelled" || info.kind === "oauth";
+  const connectFirst = needsSignIn(error);
   return (
     <List>
       <List.EmptyView

@@ -2,12 +2,13 @@ import { Action, ActionPanel, Form, popToRoot, showToast, Toast, useNavigation }
 import { useRef, useState } from "react";
 
 import { PROJECT_NAME_MAX, TASK_TEXT_MAX } from "../api/config";
+import { needsSignIn } from "../api/errors";
 import { createProject, createTask, fetchProjects, updateTask } from "../api/promethee";
 import type { Project, Task, UpdateTaskInput } from "../api/types";
 import { AttemptId } from "../lib/attempt";
 import { dateToIso, isoToLocalNoon } from "../lib/dates";
 import { useAsyncData } from "../lib/use-async";
-import { showError } from "./feedback";
+import { ErrorList, showError } from "./feedback";
 
 const NONE = "none";
 const NEW = "new";
@@ -26,7 +27,8 @@ export function TaskForm({
   const navigation = useNavigation();
   const taskIds = useRef(new AttemptId());
   const projectIds = useRef(new AttemptId());
-  const projects = useAsyncData("projects", () => fetchProjects());
+  const [nonce, setNonce] = useState(0);
+  const projects = useAsyncData(`projects:${nonce}`, () => fetchProjects());
   const [project, setProject] = useState(task?.projectId ?? NONE);
   const [text, setText] = useState(task?.text ?? initialText ?? "");
   const [newProject, setNewProject] = useState("");
@@ -113,6 +115,10 @@ export function TaskForm({
     } finally {
       setBusy(false);
     }
+  }
+
+  if (projects.error && needsSignIn(projects.error)) {
+    return <ErrorList error={projects.error} onRetry={() => setNonce((value) => value + 1)} />;
   }
 
   return (
