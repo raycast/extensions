@@ -1,6 +1,6 @@
 # Klack Changelog
 
-## [Klack CLI Support] - {PR_MERGE_DATE}
+## [Klack CLI Support] - 2026-12-28
 
 - Switched from AppleScript to Klack's built-in command-line tool, which requires Klack 2.3 or later
 - Added support for the new Aqua Pop switch set
