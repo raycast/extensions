@@ -9,6 +9,7 @@ import {
   formatTime24,
 } from "../core/formatters";
 import { resolveSoundPath } from "../core/sounds";
+import { notifyWindows, spawnWindowsSoundPreview } from "./windows-hud";
 import {
   autoSnoozeOrMissAlarm,
   dismissAlarm,
@@ -29,6 +30,10 @@ import type { Alarm, AlarmSettings, RunnerLock } from "../core/types";
 const NOTIFY_SCRIPT =
   "on run argv\ndisplay notification (item 1 of argv) with title (item 2 of argv)\nend run";
 export function notify(text: string, title = "Alarm") {
+  if (process.platform === "win32") {
+    notifyWindows(text, title);
+    return;
+  }
   void runAppleScript(NOTIFY_SCRIPT, [text, title]).catch(() => undefined);
 }
 export function notifyChanges(
@@ -201,11 +206,13 @@ export function stopSoundPreview() {
 export function previewSound(sound: string, volume: number) {
   stopSoundPreview();
 
-  const child = spawn(
-    "/usr/bin/afplay",
-    ["-v", String(volume), "-t", "4", resolveSoundPath(sound)],
-    { stdio: "ignore" },
-  );
+  const soundPath = resolveSoundPath(sound);
+  const child =
+    process.platform === "win32"
+      ? spawnWindowsSoundPreview(soundPath, volume)
+      : spawn("/usr/bin/afplay", ["-v", String(volume), "-t", "4", soundPath], {
+          stdio: "ignore",
+        });
   preview = child;
   const clear = () => {
     if (preview === child) preview = null;

@@ -52,10 +52,12 @@ export async function mutate(change: (rows: Alarm[]) => Alarm[]) {
     return change(rows);
   });
   // A running HUD observes the store directly. Relaunching its command could interrupt it.
-  if (environment.entryPointName !== "menu-bar-alarms" && !ringing) {
-    // The menu bar may be disabled. The alarm is already safely stored.
+  const backgroundMonitor =
+    process.platform === "win32" ? "check-alarms" : "menu-bar-alarms";
+  if (environment.entryPointName !== backgroundMonitor && !ringing) {
+    // The background monitor or menu bar may be disabled. The alarm is already safely stored.
     await launchCommand({
-      name: "menu-bar-alarms",
+      name: backgroundMonitor,
       type: LaunchType.Background,
     }).catch(() => undefined);
   }

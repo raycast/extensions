@@ -144,7 +144,10 @@ export default function Command({
         // eslint-disable-next-line @raycast/prefer-title-case -- Capitalize both words of the phrasal verb.
         title={a.enabled ? "Turn Off Alarm" : "Turn On Alarm"}
         icon={Icon.Switch}
-        shortcut={{ modifiers: ["cmd"], key: "t" }}
+        shortcut={{
+          macOS: { modifiers: ["cmd"], key: "t" },
+          Windows: { modifiers: ["ctrl"], key: "t" },
+        }}
         onAction={() => change(toggleAlarm)}
       />
     );
@@ -171,7 +174,10 @@ export default function Command({
               title="Snooze"
               icon={Icon.Clock}
               // eslint-disable-next-line @raycast/prefer-common-shortcut -- Snooze is not the Save action.
-              shortcut={{ modifiers: ["cmd"], key: "s" }}
+              shortcut={{
+                macOS: { modifiers: ["cmd"], key: "s" },
+                Windows: { modifiers: ["ctrl"], key: "s" },
+              }}
             >
               {[
                 settings.defaultSnoozeMinutes,
@@ -190,7 +196,10 @@ export default function Command({
             <Action
               title="Skip Next"
               icon={Icon.Forward}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "k" }}
+              shortcut={{
+                macOS: { modifiers: ["cmd", "shift"], key: "k" },
+                Windows: { modifiers: ["ctrl", "shift"], key: "k" },
+              }}
               onAction={() => change(skipNextOccurrence)}
             />
           )}
@@ -235,7 +244,10 @@ export default function Command({
             <Action
               icon={Icon.Alarm}
               title={`Create "${[formatTime24(parsed.value), parsed.value.title].filter(Boolean).join(" ")}"`}
-              shortcut={{ modifiers: ["cmd", "shift"], key: "return" }}
+              shortcut={{
+                macOS: { modifiers: ["cmd", "shift"], key: "return" },
+                Windows: { modifiers: ["ctrl", "shift"], key: "return" },
+              }}
               onAction={create}
             />
           )}

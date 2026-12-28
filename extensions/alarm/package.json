@@ -5,7 +5,8 @@
   "icon": "extension-icon.png",
   "description": "Create bilingual English & Chinese alarms, recurring schedules, and persistent Auto-Snooze reminders with a floating glass HUD and smart menu bar.",
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ],
   "license": "MIT",
   "categories": [
@@ -49,7 +50,16 @@
       "name": "menu-bar-alarms",
       "title": "Alarm Menu Bar",
       "mode": "menu-bar",
-      "description": "Enable this command for automatic background ringing and quick access to upcoming alarms.",
+      "description": "Enable this command on macOS for automatic background ringing and quick access to upcoming alarms.",
+      "icon": "extension-icon.png",
+      "interval": "10s",
+      "subtitle": "Alarm"
+    },
+    {
+      "name": "check-alarms",
+      "title": "Alarm Monitor",
+      "mode": "no-view",
+      "description": "Enable background ringing and live next-alarm status in Raycast search on Windows (or on macOS without Alarm Menu Bar).",
       "icon": "extension-icon.png",
       "interval": "10s",
       "subtitle": "Alarm"
@@ -280,7 +290,7 @@
     {
       "name": "menuBarDisplayMode",
       "title": "Menu Bar Display",
-      "description": "Smart shows minutes within an hour, otherwise the 24-hour time.",
+      "description": "macOS menu bar format. Smart shows minutes within an hour, otherwise the 24-hour time.",
       "required": false,
       "default": "smart",
       "type": "dropdown",
@@ -302,7 +312,7 @@
     {
       "name": "hideMenuBarWhenEmpty",
       "title": "Menu Bar",
-      "description": "Hide the menu bar icon when no alarms are enabled.",
+      "description": "Hide the macOS menu bar icon when no alarms are enabled.",
       "required": false,
       "default": false,
       "type": "checkbox",
