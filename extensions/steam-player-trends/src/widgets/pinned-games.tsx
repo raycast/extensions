@@ -48,7 +48,7 @@ async function loadPinnedGames() {
   const mostPlayers = getPreferenceValues<Preferences.Widgets.PinnedGames>().order === "players";
   const games = await Promise.all((mostPlayers ? pins : pins.slice(0, 3)).map(loadGame));
   if (mostPlayers) games.sort(byPlayers);
-  return { json, games: games.slice(0, 3), loadedAt: Date.now() };
+  return { json, games: games.slice(0, 3) };
 }
 
 // Opens the search command, where pins can be added, removed and reordered.
@@ -64,11 +64,13 @@ export default function PinnedGames() {
   const { data, isLoading, error, revalidate } = usePromise(loadPinnedGames);
 
   // Raycast keeps a visible widget running instead of reloading it, so check every second
-  // whether the search command changed the pins, and reload when it did or the counts are a minute old.
+  // whether the search command changed the pins, and reload when it did or the last load is a minute old.
+  // A failed load leaves no data, so it's only tried again after the minute.
   useEffect(() => {
-    if (!data || isLoading) return;
+    if (isLoading) return;
+    const loadedAt = Date.now();
     const timer = setInterval(async () => {
-      if (Date.now() - data.loadedAt > 60_000 || (await readPinned()) !== data.json) revalidate();
+      if (Date.now() - loadedAt > 60_000 || (data && (await readPinned()) !== data.json)) revalidate();
     }, 1000);
     return () => clearInterval(timer);
   }, [data, isLoading]);
@@ -80,6 +82,7 @@ export default function PinnedGames() {
       actions={
         <ActionPanel>
           {data?.games[0] && <Action.OpenInBrowser title="Open in SteamDB" url={steamDbUrl(data.games[0].game.id)} />}
+          {error && <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />}
           {configureAction}
         </ActionPanel>
       }
