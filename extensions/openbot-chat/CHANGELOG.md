@@ -1,6 +1,6 @@
 # OpenBot Chat Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-28
 
 - Send a message from the Raycast search bar straight to the main OpenBot agent with Quick Message OpenBot
 - Use the Default Agent preference, or the first authorized agent when that preference is empty
