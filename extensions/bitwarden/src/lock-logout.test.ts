@@ -1,10 +1,12 @@
 import { confirmAlert, getPreferenceValues, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { execa } from "execa";
 import { cleanupPostLock, cleanupPostLogout } from "~/context/session";
 import { SessionStorage } from "~/context/session/utils";
 import lockVaultCommand from "~/lock-vault";
 import logoutVaultCommand from "~/logout-vault";
 
+jest.mock("@raycast/utils", () => ({ showFailureToast: jest.fn() }));
 jest.mock("execa", () => ({ execa: jest.fn() }));
 jest.mock("~/context/session", () => ({ cleanupPostLock: jest.fn(), cleanupPostLogout: jest.fn() }));
 
@@ -53,11 +55,10 @@ describe("lock and logout commands", () => {
     await logoutVaultCommand();
 
     expect(cleanupPostLogout).toHaveBeenCalled();
-    expect(showToast).toHaveBeenLastCalledWith(
-      Toast.Style.Failure,
-      "Failed to logout from vault",
-      expect.stringContaining("Bitwarden CLI can't start")
-    );
+    expect(showFailureToast).toHaveBeenCalledWith(expect.anything(), {
+      title: "Failed to logout from vault",
+      message: expect.stringContaining("Bitwarden CLI can't start"),
+    });
     expect(showToast).not.toHaveBeenCalledWith(Toast.Style.Success, expect.anything());
   });
 });

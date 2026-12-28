@@ -1,4 +1,5 @@
 import { Alert, Icon, confirmAlert, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { Bitwarden } from "~/api/bitwarden";
 import { cleanupPostLogout } from "~/context/session";
 import { CLILaunchError, NotLoggedInError, getDisplayableErrorMessage } from "~/utils/errors";
@@ -37,7 +38,10 @@ async function logoutVaultCommand() {
     if (logoutError) throw logoutError;
     await showToast(Toast.Style.Success, "Successfully logged out");
   } catch (error) {
-    await showToast(Toast.Style.Failure, "Failed to logout from vault", getDisplayableErrorMessage(error));
+    await showFailureToast(error, {
+      title: "Failed to logout from vault",
+      message: getDisplayableErrorMessage(error),
+    });
   }
 }
 
