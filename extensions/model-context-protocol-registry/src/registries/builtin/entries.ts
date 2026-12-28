@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "crypto-outlooks",
+    title: "Crypto Outlooks",
+    description:
+      "Crypto market data and openly scored crypto calls for AI agents. Read prices and history for about 100 coins, funding and open interest across major futures exchanges, liquidations, options flow and skew, US spot ETF flows, macro events, news attention and fear & greed. Check open calls (coin, side, entry zone, stop, target), the public record of closed calls with hits and misses alike, and the Bitcoin timestamp proving a call was published before the move. Market data is collected from public sources (exchange public APIs and other publicly available market data) and served read-only; calls and their record are produced by Crypto Outlooks. Official server run by Crypto Outlooks. Hosted Streamable HTTP server at https://mcp.cryptooutlooks.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only, 46 tools, no account or API key needed; a free account adds the full history and higher limits. It does not execute trades and is not investment advice.",
+    icon: "https://mcp.cryptooutlooks.com/icons/icon-rounded.png",
+    homepage: "https://cryptooutlooks.com/agents/features",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.cryptooutlooks.com/mcp"],
+    },
+    remoteUrl: "https://mcp.cryptooutlooks.com/mcp",
+  },
+  {
     name: "post-social",
     title: "Post Social",
     description:
