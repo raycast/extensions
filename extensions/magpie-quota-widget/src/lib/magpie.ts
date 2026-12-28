@@ -24,6 +24,7 @@ const PROVIDERS_STATE_PATH = path.join(
 const PROVIDERS_CONFIG_PATH = path.join(MAGPIE_CONFIG_DIR, "providers.json");
 const QUOTAS_PATH = path.join(MAGPIE_CONFIG_DIR, "quotas.json");
 const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
+const FALLBACK_CACHE_TTL_MS = STALE_AFTER_MS;
 
 export type QuotaDisplayMode = "remaining" | "used";
 
@@ -115,21 +116,23 @@ function hasReset(window: QuotaWindow, nowMs: number) {
 }
 
 function resolveBalance(quota: Quota | undefined, nowMs: number) {
-  // Prefer the exact currency/unit string supplied by Magpie.
-  const direct = quota?.balance?.trim();
-  if (direct) return { value: direct, expired: false };
-
   const wallets = (quota?.windows ?? []).filter(
     (w): w is QuotaWindow & { balance: number } => Number.isFinite(w.balance),
   );
   const wallet = wallets.find((w) => !hasReset(w, nowMs)) ?? wallets[0];
+  const expired = wallet ? hasReset(wallet, nowMs) : false;
+
+  // Prefer the exact currency/unit string supplied by Magpie.
+  const direct = quota?.balance?.trim();
+  if (direct) return { value: direct, expired };
+
   if (!wallet) return;
   const formatted = Number.isInteger(wallet.balance)
     ? String(wallet.balance)
     : wallet.balance.toFixed(2);
   return {
     value: `${formatted} ${wallet.unit ?? ""}`.trim(),
-    expired: hasReset(wallet, nowMs),
+    expired,
   };
 }
 
@@ -255,9 +258,14 @@ function freshness(reading: Reading, now: number, problem?: string) {
   return { isStale: false, tooltip: updated };
 }
 
+interface CachedReading {
+  reading: Reading;
+  cachedAt: number;
+}
+
 /** Keep only display values in memory, scoped to this widget and selection. */
 export function createQuotaReader() {
-  let previous = new Map<string, Reading>();
+  let previous = new Map<string, CachedReading>();
   return function loadMagpieQuotas(
     displayMode: QuotaDisplayMode = "remaining",
     now = Date.now(),
@@ -303,7 +311,7 @@ export function createQuotaReader() {
         err instanceof FileProblem ? err.message : "Cannot load quotas";
     }
 
-    const next = new Map<string, Reading>();
+    const next = new Map<string, CachedReading>();
     const items: ProviderQuotaItem[] = [];
     let failure = fileProblem;
     for (const p of connected) {
@@ -333,8 +341,19 @@ export function createQuotaReader() {
         problem = "Invalid Magpie data for this provider";
         failure = problem;
       }
-      if (problem && identity) reading = previous.get(identity) ?? UNKNOWN;
-      if (identity && reading.kind !== "unknown") next.set(identity, reading);
+      let cachedEntry: CachedReading | undefined;
+      if (problem && identity) {
+        const cached = previous.get(identity);
+        if (cached && now - cached.cachedAt < FALLBACK_CACHE_TTL_MS) {
+          reading = cached.reading;
+          cachedEntry = cached;
+        } else {
+          reading = UNKNOWN;
+        }
+      } else if (identity && reading.kind !== "unknown") {
+        cachedEntry = { reading, cachedAt: now };
+      }
+      if (identity && cachedEntry) next.set(identity, cachedEntry);
       items.push({
         id: p.id,
         name:

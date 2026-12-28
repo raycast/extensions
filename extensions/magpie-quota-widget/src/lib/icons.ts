@@ -9,7 +9,7 @@ const MAGPIE_ICONS_DIR = path.join(os.homedir(), ".config", "magpie", "icons");
 const EXTRACTED_ICONS_DIR = path.join(environment.supportPath, "magpie-icons");
 const STAMP_PATH = path.join(EXTRACTED_ICONS_DIR, ".stamp.json");
 
-const EXTRACTOR_VERSION = 2;
+const EXTRACTOR_VERSION = 3;
 const RETRY_AFTER_MS = 60_000;
 
 interface BinaryStamp {

@@ -55,6 +55,7 @@ async function extractDirectory(
   zipStart: number,
   directoryStart: number,
   outDir: string,
+  extracted: Set<string>,
 ) {
   let count = 0;
   let pos = 0;
@@ -76,6 +77,7 @@ async function extractDirectory(
     const base = /^assets\/icons\/([\w.-]+\.(?:svg|png))$/.exec(name)?.[1];
     if (
       !base ||
+      extracted.has(base) ||
       !size ||
       size > MAX_ICON_SIZE ||
       compressed > MAX_ICON_SIZE ||
@@ -105,6 +107,7 @@ async function extractDirectory(
       ? normalizeSvg(raw.toString("utf8"))
       : raw;
     await writeFile(path.join(outDir, base), icon);
+    extracted.add(base);
     count++;
   }
   return count;
@@ -118,6 +121,8 @@ export async function extractMagpieIcons(
 ) {
   const file = await open(exePath, "r");
   try {
+    const extracted = new Set<string>();
+    let total = 0;
     for (let end = size; end > 0; end -= BLOCK_SIZE) {
       const start = Math.max(0, end - BLOCK_SIZE);
       // Include a ZIP end record that straddles two blocks.
@@ -140,17 +145,17 @@ export async function extractMagpieIcons(
           pos >= length
             ? block.subarray(pos - length, pos)
             : await read(file, directoryStart, length);
-        const count = await extractDirectory(
+        total += await extractDirectory(
           file,
           directory,
           zipStart,
           directoryStart,
           outDir,
+          extracted,
         );
-        if (count) return count;
       }
     }
-    return 0;
+    return total;
   } finally {
     await file.close();
   }

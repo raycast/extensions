@@ -98,7 +98,10 @@ export default function MagpieQuotasWidget() {
   });
 
   const mountedRef = useRef(true);
+  const sessionRef = useRef(0);
   const runIdRef = useRef(0);
+  const inFlightRef = useRef(false);
+  const queuedRef = useRef(false);
   const cancelRetryRef = useRef<(() => void) | undefined>(undefined);
   const cancelIconWaitRef = useRef<(() => void) | undefined>(undefined);
 
@@ -156,29 +159,50 @@ export default function MagpieQuotasWidget() {
   );
 
   const reload = useCallback(async () => {
-    const runId = ++runIdRef.current;
-    cancelRetryRef.current?.();
-    cancelIconWaitRef.current?.();
+    if (inFlightRef.current) {
+      queuedRef.current = true;
+      return;
+    }
+    inFlightRef.current = true;
+    const session = sessionRef.current;
 
     try {
-      let next = readQuotas(displayMode);
-      // Wait for the single partial-write retry before finishing loading so
-      // background refreshes do not save a transient read error.
-      if (next.needsRetry) {
-        const shouldRetry = await waitForRetry(500);
-        if (!shouldRetry || !mountedRef.current || runId !== runIdRef.current) {
-          return;
+      do {
+        queuedRef.current = false;
+        const runId = ++runIdRef.current;
+        let next = readQuotas(displayMode);
+        // Wait for the single partial-write retry before finishing loading so
+        // background refreshes do not save a transient read error.
+        if (next.needsRetry) {
+          const shouldRetry = await waitForRetry(500);
+          if (
+            !shouldRetry ||
+            !mountedRef.current ||
+            session !== sessionRef.current
+          ) {
+            return;
+          }
+          queuedRef.current = false;
+          next = readQuotas(displayMode);
         }
-        next = readQuotas(displayMode);
-      }
 
-      const resolvedIcons = await resolveIconsBounded(next.items, runId);
+        const resolvedIcons = await resolveIconsBounded(next.items, runId);
 
-      if (!mountedRef.current || runId !== runIdRef.current) return;
-      setState({ snapshot: next, icons: resolvedIcons, isLoading: false });
+        if (!mountedRef.current || session !== sessionRef.current) return;
+        setState({ snapshot: next, icons: resolvedIcons, isLoading: false });
+      } while (
+        queuedRef.current &&
+        mountedRef.current &&
+        session === sessionRef.current
+      );
     } catch {
-      if (!mountedRef.current || runId !== runIdRef.current) return;
-      setState((prev) => ({ ...prev, isLoading: false }));
+      if (mountedRef.current && session === sessionRef.current) {
+        setState((prev) => ({ ...prev, isLoading: false }));
+      }
+    } finally {
+      if (session === sessionRef.current) {
+        inFlightRef.current = false;
+      }
     }
   }, [displayMode, readQuotas, resolveIconsBounded, waitForRetry]);
 
@@ -224,6 +248,9 @@ export default function MagpieQuotasWidget() {
 
     return () => {
       mountedRef.current = false;
+      sessionRef.current++;
+      inFlightRef.current = false;
+      queuedRef.current = false;
       cancelRetryRef.current?.();
       cancelIconWaitRef.current?.();
       if (debounceTimer) clearTimeout(debounceTimer);

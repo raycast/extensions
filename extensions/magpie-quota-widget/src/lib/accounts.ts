@@ -49,6 +49,7 @@ export type Quota = QuotaRecord["quota"];
 export interface ActiveAccount {
   user: string;
   key?: ProviderKey;
+  otherKeyIds: Set<string>;
 }
 
 function normalizeUser(value?: string) {
@@ -93,7 +94,17 @@ export function activeAccount(provider: Provider): ActiveAccount | null {
   if (key?.id != null && typeof key.id !== "string") {
     throw new Error("Invalid provider key ID");
   }
-  return { user, key };
+  const otherKeyIds = new Set<string>();
+  for (const candidate of keys) {
+    if (
+      typeof candidate?.id === "string" &&
+      candidate.id &&
+      candidate.id !== key?.id
+    ) {
+      otherKeyIds.add(candidate.id.toLowerCase());
+    }
+  }
+  return { user, key, otherKeyIds };
 }
 
 export function timestamp(value?: string | number | null): number | undefined {
@@ -130,6 +141,20 @@ function matchesAccount(account: ActiveAccount, quota: Quota, suffix: string) {
       balance[1].toLowerCase().startsWith(keyId.toLowerCase())
     );
   }
+  const normalizedSuffix = suffix.toLowerCase();
+  if (
+    account.otherKeyIds.has(normalizedSuffix) &&
+    (!keyId || normalizedSuffix !== keyId.toLowerCase())
+  ) {
+    return false;
+  }
+  if (
+    /^[0-9a-f]{10}$/i.test(suffix) &&
+    normalizeUser(suffix) !== account.user &&
+    (!keyId || normalizedSuffix !== keyId.toLowerCase())
+  ) {
+    return false;
+  }
   if (quota.keyId != null || user) return true;
   if (keyId && suffix === keyId) return true;
   if (account.user) return normalizeUser(suffix) === account.user;
@@ -147,21 +172,33 @@ export function pickQuotaRecord(
   let latest: QuotaRecord | undefined;
   let latestTime = -Infinity;
   for (const [key, record] of Object.entries(quotas)) {
-    const quota = record?.quota;
+    const recordObj =
+      record && typeof record === "object" && !Array.isArray(record)
+        ? record
+        : undefined;
+    const quota = recordObj?.quota;
+    const validQuota =
+      !!quota && typeof quota === "object" && !Array.isArray(quota);
     const scoped = key.startsWith(prefix);
-    if (!scoped && (key.includes("/") || quota?.provider !== providerId)) {
+    if (
+      !scoped &&
+      (key.includes("/") || !validQuota || quota.provider !== providerId)
+    ) {
       continue;
     }
-    if (!quota || typeof quota !== "object" || Array.isArray(quota)) {
-      throw new Error("Invalid quota record");
-    }
-    if (quota.provider && quota.provider !== providerId) continue;
 
     const suffix = scoped
       ? key.slice(prefix.length)
       : key === providerId
         ? ""
         : key;
+    if (!validQuota) {
+      if (matchesAccount(account, {}, suffix)) {
+        throw new Error("Invalid quota record");
+      }
+      continue;
+    }
+    if (quota.provider && quota.provider !== providerId) continue;
     if (!matchesAccount(account, quota, suffix)) continue;
     // An older provider without login/key metadata can have a single unscoped
     // reading. There is no safe way to choose between multiple such records.
