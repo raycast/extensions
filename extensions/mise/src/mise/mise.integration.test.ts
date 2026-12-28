@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer, type AddressInfo, type Socket } from "node:net";
 import { homedir, tmpdir } from "node:os";
@@ -710,6 +711,51 @@ describe("a cancelled task, in an isolated config", () => {
       await rm(root, { recursive: true, force: true });
     }
   });
+});
+
+describe("a cancelled global upgrade, in an isolated config", () => {
+  it(
+    "stops the installer it was running",
+    async (ctx) => {
+      if (!atLeast(loc().version, GLOBAL_FLAG_SINCE)) return ctx.skip(`mise is older than ${GLOBAL_FLAG_SINCE}`);
+      const root = await mkdtemp(join(tmpdir(), "mise-cancel-upgrade-"));
+      const dir = (name: string) => join(root, name);
+      await mkdir(dir("home"));
+      await mkdir(dir("config"));
+      await mkdir(join(dir("data"), "installs", "jq", "1.7.1"), { recursive: true });
+      const postinstall = `touch ${dir("started")}; sleep 3; touch ${dir("finished")}`;
+      await writeFile(
+        join(dir("config"), "config.toml"),
+        `[tools]\njq = { version = "1", postinstall = "${postinstall}" }\n`,
+      );
+      const isolated: MiseLocation = {
+        ...loc(),
+        env: {
+          PATH: loc().env.PATH,
+          MISE_YES: "1",
+          NO_COLOR: "1",
+          HOME: dir("home"),
+          MISE_CONFIG_DIR: dir("config"),
+          MISE_DATA_DIR: dir("data"),
+          MISE_CACHE_DIR: dir("cache"),
+          MISE_STATE_DIR: dir("state"),
+          MISE_CEILING_PATHS: homedir(),
+        },
+      };
+      const controller = new AbortController();
+      try {
+        const run = runMise(isolated, upgrade("jq", { global: true }).args, { signal: controller.signal });
+        await expect.poll(() => existsSync(dir("started")), { timeout: NETWORK_TIMEOUT * 2 }).toBe(true);
+        controller.abort();
+        await run;
+        await new Promise((resolve) => setTimeout(resolve, 4000));
+        expect(existsSync(dir("finished"))).toBe(false);
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+    NETWORK_TIMEOUT * 4,
+  );
 });
 
 describe("a mise waiting on the network, in an isolated config", () => {

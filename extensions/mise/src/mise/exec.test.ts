@@ -20,13 +20,16 @@ describe("mise processes run from the home directory", () => {
   });
 });
 
-// Runs a shell that starts a `sleep`, aborts it, and expects the `sleep` to be gone as well.
-async function expectAbortStopsBoth(start: (args: string[], signal: AbortSignal) => Promise<unknown>) {
+const INNER = 'sleep 60 & echo $! > "$0"; wait';
+
+// Stands in for a mise that runs a second mise that runs an installer: a shell, a shell in a process group of its
+// own (set -m), and a `sleep`. Aborts the first and expects the `sleep` to be gone as well.
+async function expectAbortStopsAll(start: (args: string[], signal: AbortSignal) => Promise<unknown>) {
   const dir = mkdtempSync(join(tmpdir(), "mise-abort-"));
   try {
     const controller = new AbortController();
     const pidFile = join(dir, "pid");
-    const run = start(["-c", 'sleep 60 & echo $! > "$0"; wait', pidFile, "--"], controller.signal);
+    const run = start(["-c", `set -m; sh -c '${INNER}' "$0" & wait`, pidFile, "--"], controller.signal);
     const pid = await vi.waitFor(() => {
       const started = Number(readFileSync(pidFile, "utf8"));
       expect(started).toBeGreaterThan(0);
@@ -42,8 +45,8 @@ async function expectAbortStopsBoth(start: (args: string[], signal: AbortSignal)
 }
 
 describe("miseJson", () => {
-  it("is stopped by the signal of its location, along with the process it started", async () => {
-    const outcome = await expectAbortStopsBoth((args, signal) =>
+  it("is stopped by the signal of its location, along with everything it started", async () => {
+    const outcome = await expectAbortStopsAll((args, signal) =>
       miseJson({ path: "/bin/sh", env, signal }, args, (raw) => raw),
     );
     expect(outcome).toMatchObject({ status: "rejected", reason: { name: "AbortError" } });
@@ -113,8 +116,8 @@ describe("observeCommands", () => {
 });
 
 describe("runMise", () => {
-  it("is stopped by its signal, along with the process it started", async () => {
-    const outcome = await expectAbortStopsBoth((args, signal) => runMise({ path: "/bin/sh", env }, args, { signal }));
+  it("is stopped by its signal, along with everything it started", async () => {
+    const outcome = await expectAbortStopsAll((args, signal) => runMise({ path: "/bin/sh", env }, args, { signal }));
     // The shell can exit by itself once its child is gone, so its exit code varies.
     expect(outcome.status).toBe("fulfilled");
   });

@@ -41,10 +41,23 @@ function report(args: string[], code: number | null, startedAt: number): void {
   observer?.({ args, code, ms: Date.now() - startedAt });
 }
 
-// `mise outdated --global` and `mise upgrade --global` do their work in a second mise, which goes on when
-// only the first is killed. Call this while the first is still there to find the second by.
-function stopSecondMise(pid: number | undefined): void {
-  if (pid !== undefined) spawnSync("/usr/bin/pkill", ["-P", String(pid)]);
+// Stops a mise and everything it started, parents first so that none can move on to its next step. Killing only
+// the first isn't enough: `mise outdated --global` and `mise upgrade --global` work in a second mise, and that one
+// runs installers in process groups of their own.
+function stopTree(root: number | undefined): void {
+  if (root === undefined) return;
+  const { stdout } = spawnSync("/bin/ps", ["-A", "-o", "pid=,ppid="], { encoding: "utf8" });
+  const processes = (stdout ?? "").split("\n").map((line) => line.trim().split(/\s+/).map(Number));
+  const tree = [root];
+  // The loop also visits the children it adds.
+  for (const parent of tree) for (const [pid, ppid] of processes) if (ppid === parent) tree.push(pid);
+  for (const pid of tree) {
+    try {
+      process.kill(pid, "SIGTERM");
+    } catch {
+      // It has exited since.
+    }
+  }
 }
 
 export function miseJson<T>(
@@ -61,8 +74,8 @@ export function miseJson<T>(
   const startedAt = Date.now();
   const signal = options.signal ?? location.signal;
   return new Promise((resolve, reject) => {
-    // Added before execFile's own listener, which kills the first mise.
-    const onAbort = () => stopSecondMise(child.pid);
+    // Added before execFile's own listener, which kills only the first mise.
+    const onAbort = () => stopTree(child.pid);
     signal?.addEventListener("abort", onAbort, { once: true });
     const child = execFile(
       location.path,
@@ -127,8 +140,8 @@ export function runMise(location: MiseLocation, args: string[], options: RunOpti
     });
     const onAbort = () => {
       // `mise run` passes the signal on to everything its tasks started, but only while their shells are alive.
-      if (args[0] !== "run") stopSecondMise(child.pid);
-      child.kill("SIGTERM");
+      if (args[0] === "run") child.kill("SIGTERM");
+      else stopTree(child.pid);
     };
     options.signal?.addEventListener("abort", onAbort, { once: true });
     child.on("error", (error) => {
