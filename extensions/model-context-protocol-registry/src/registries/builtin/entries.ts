@@ -7285,6 +7285,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "zipline",
+    title: "Zipline",
+    description:
+      "List your GitHub Actions runs on Zipline's hosted Linux runners, read job logs, see what a run cost, and rerun or cancel jobs. Official server run by Zipline. Hosted Streamable HTTP server at https://zipline.fast/mcp with OAuth sign-in through GitHub, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Zipline account is required; 12,000 vCPU-minutes a month are free without a card, then $0.001 per vCPU-minute.",
+    icon: "https://zipline.fast/icon-512.png",
+    homepage: "https://zipline.fast/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://zipline.fast/mcp"],
+    },
+    remoteUrl: "https://zipline.fast/mcp",
+  },
+  {
     name: "layiq-jobs",
     title: "LAYIQ Jobs",
     description:
