@@ -10261,6 +10261,326 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
   {
+    name: "mambalabs-keepa-price-history",
+    title: "Keepa Price History MCP",
+    description:
+      "Amazon price and sales rank history per ASIN on your own Keepa API key. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-keepa-price-history",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-keepa-price-history"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-kick-channels-streams",
+    title: "Kick Channels Streams MCP",
+    description:
+      "com channels, live streams, past broadcasts, and clips. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-kick-channels-streams",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-kick-channels-streams"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-local-rank-map-pack-tracker",
+    title: "Local Rank Map Pack Tracker MCP",
+    description:
+      "Google organic position, map pack position, and local finder position of a business for each keyword and location, searched from the location itself, with ratings, competitors, and rank change. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-local-rank-map-pack-tracker",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-local-rank-map-pack-tracker"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-lookalike-company-finder",
+    title: "Lookalike Company Finder MCP",
+    description:
+      "Find companies similar to your best customers or a competitor, ranked by a 0 to 100 similarity score with the evidence behind it. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-lookalike-company-finder",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-lookalike-company-finder"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-manufacturer-supplier-finder",
+    title: "Manufacturer Supplier Finder MCP",
+    description:
+      "Find manufacturers, wholesalers, and distributors for any product in 20 countries, each checked on its own website, with quoted evidence, domain, and a confidence score. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-manufacturer-supplier-finder",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-manufacturer-supplier-finder"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-meta-ad-library-monitor",
+    title: "Meta Ad Library Monitor MCP",
+    description:
+      "Find a company active Facebook and Instagram ads through the Meta Ad Library API. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-meta-ad-library-monitor",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-meta-ad-library-monitor"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-new-company-registrations-feed",
+    title: "New Company Registrations Feed MCP",
+    description:
+      "Find companies newly registered in UK Companies House, Norway Brreg, Finland PRH, and France BODACC, filtered by date, industry code, activity, name, and place: one row per company with number, type, address,. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-new-company-registrations-feed",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-new-company-registrations-feed"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-new-hire-finder",
+    title: "New Hire Finder MCP",
+    description:
+      "Find the people who started a role at a company in the last few months. Give a company domain, the titles you sell to, and a lookback window. Get one flat row per person: name, profile URL, title, start month, prior role, m. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-new-hire-finder",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-new-hire-finder"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-pinterest-brand-presence-mapper",
+    title: "Pinterest Brand Presence Mapper MCP",
+    description:
+      "Resolve a company domain to its Pinterest business account with exact follower, pin and board counts. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-pinterest-brand-presence-mapper",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-pinterest-brand-presence-mapper"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-publication-cadence-tracker",
+    title: "Publication Cadence Tracker MCP",
+    description:
+      "Give it a company domain and it returns how much long-form work that company publishes per month and whether the rate is rising or falling, as flat Clay-ready JSON. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-publication-cadence-tracker",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-publication-cadence-tracker"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-recent-funding-rounds-feed",
+    title: "Recent Funding Rounds Feed MCP",
+    description:
+      "Find US companies that just raised private funding, from SEC Form D filings: company, domain, amount raised and offered, securities, investors count, executives and directors, address, and phone, filtered by date. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-recent-funding-rounds-feed",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-recent-funding-rounds-feed"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-reddit-brand-presence-mapper",
+    title: "Reddit Brand Presence Mapper MCP",
+    description:
+      "Resolve a company domain to its subreddit and sample public mentions of the brand. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-reddit-brand-presence-mapper",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-reddit-brand-presence-mapper"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-remote-job-boards-feed",
+    title: "Remote Job Boards Feed MCP",
+    description:
+      "Remote Job Boards Feed. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-remote-job-boards-feed",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-remote-job-boards-feed"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-review-platform-reputation-enricher",
+    title: "Review Platform Reputation Enricher MCP",
+    description:
+      "Resolve a company domain to its Trustpilot rating, review count and claimed status. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-review-platform-reputation-enricher",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-review-platform-reputation-enricher"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-team-page-people-extractor",
+    title: "Team Page People Extractor MCP",
+    description:
+      "Returns the people a company publishes on its own team, leadership or about page, with names, titles and the source page. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-team-page-people-extractor",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-team-page-people-extractor"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-threads-profile-posts",
+    title: "Threads Profile and Posts MCP",
+    description:
+      "Threads Profile and Posts. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-threads-profile-posts",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-threads-profile-posts"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-ticketmaster-event-prices",
+    title: "Ticketmaster Event Prices MCP",
+    description:
+      "Ticketmaster events with price ranges on your own Discovery API key. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-ticketmaster-event-prices",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-ticketmaster-event-prices"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-us-warn-layoff-notices",
+    title: "Us Warn Layoff Notices MCP",
+    description:
+      "Us Warn Layoff Notices. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-us-warn-layoff-notices",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-us-warn-layoff-notices"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-website-traffic-rank-estimator",
+    title: "Website Traffic Rank Estimator MCP",
+    description:
+      "Get a research grade Tranco popularity rank and trend for any company domain. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-website-traffic-rank-estimator",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-website-traffic-rank-estimator"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-workplace-program-detector",
+    title: "Workplace Program Detector MCP",
+    description:
+      "Detects which people programs a company publishes: employee resource groups, DEI, wellbeing, learning, parental leave and volunteering. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-workplace-program-detector",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-workplace-program-detector"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
     name: "crawler",
     title: "Crawler",
     description:
