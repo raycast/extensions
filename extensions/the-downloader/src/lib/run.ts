@@ -1,5 +1,4 @@
 import { spawn, ChildProcess } from "node:child_process";
-import type { Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
 import { SITE_BLOCK_MESSAGE, isSiteBlock } from "./site-block.js";
 
@@ -233,8 +232,6 @@ export type RunOptions = {
   idleScale?: () => number;
   /** Environment for the child. Defaults to the parent's `process.env`. */
   env?: NodeJS.ProcessEnv;
-  /** What the child reads from its stdin, which is closed otherwise. */
-  input?: string;
   /** Working directory for the child. Defaults to the parent's. */
   cwd?: string;
   /** Called per stdout chunk so callers can parse incremental progress. Stdout's tail is also returned on close. */
@@ -410,8 +407,7 @@ export function runWithWatchdog(binary: string, args: string[], options: RunOpti
     }
     const isPosix = process.platform !== "win32";
     const child = spawn(binary, args, {
-      // Typed as closed, which it is but for `input`: the other two are pipes either way.
-      stdio: [(options.input === undefined ? "ignore" : "pipe") as "ignore", "pipe", "pipe"],
+      stdio: ["ignore", "pipe", "pipe"],
       // The Python tools (yt-dlp, gallery-dl) write a pipe in Windows'
       // ANSI code page unless told otherwise, dropping the characters it lacks
       // from titles and saved paths; this side reads UTF-8.
@@ -425,12 +421,6 @@ export function runWithWatchdog(binary: string, args: string[], options: RunOpti
       // Windows has no POSIX process groups; fall back to a direct child kill.
       detached: isPosix,
     });
-    if (options.input !== undefined) {
-      const stdin = child.stdin as Writable | null;
-      // A tool that ends before it has read everything closes the pipe: its exit tells what happened.
-      stdin?.on("error", () => undefined);
-      stdin?.end(options.input);
-    }
     // No pid means the spawn failed; the `error` event below reports that.
     reportSpawn(child, options.onSpawn);
     let stdout = "";

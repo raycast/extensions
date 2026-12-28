@@ -8,7 +8,7 @@ A video on an image gallery site (an Instagram reel, a Reddit or Pinterest video
 
 ## Pages and files
 
-A page you save (Markdown or HTML), copy as Markdown or open in Chat About Link is asked for as your browser asks for it: under Firefox's name and with your browser's cookies for that site. A page's images and linked files get the same cookies when they are on the page's own site. A site that still refuses is asked through yt-dlp, which connects the way Firefox does. Some sites refuse any app all the same, or do after a few pages in a row: open those in your browser.
+A page you save (Markdown or HTML), copy as Markdown or open in Chat About Link is asked for as your browser asks for it: under Firefox's name and with your browser's cookies for that site. A page's images and linked files get the same cookies when they are on the page's own site. A site that refuses is asked once more under The Downloader's own name, without your cookies. Some sites refuse any app all the same, or do after a few pages in a row: open those in your browser.
 
 A direct file is asked for without your login first, and with it when the site refuses or answers with a web page.
 

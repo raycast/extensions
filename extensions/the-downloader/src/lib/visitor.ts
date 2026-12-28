@@ -3,14 +3,12 @@ import type { OutgoingHttpHeaders } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { findFirefoxProfile } from "./browsers.js";
-import { guardedProxy, withoutProxies } from "./guarded-proxy.js";
 import { AbortError, OnSpawn, runWithWatchdog } from "./run.js";
-import type { AsVisitor, Guard } from "./safe-fetch.js";
+import type { AsVisitor } from "./safe-fetch.js";
 import { ytDlpLead } from "./ytdlp.js";
 
 // A link asked for as the person who opened it: under their browser's name, with the cookies that browser has for the
-// link's own site, and, where a site tells a browser by how it connects, connected as one. yt-dlp does what takes a
-// browser: it reads the cookies and it can connect as Firefox. Free of Raycast, so the worker can ask as well.
+// link's own site. yt-dlp reads the cookies. Free of Raycast, so the worker can ask as well.
 
 /** Who asks. Plain data, for a job's order: the browser is a yt-dlp spec, absent without Cookies from Browser. */
 export type VisitorSpec = { ytdlPath: string; browser?: string };
@@ -116,7 +114,7 @@ function firefoxVersion(profile: string): number | undefined {
 
 /**
  * The name to ask under: Firefox on this system, in the version of the chosen browser when that is Firefox or built on
- * it. For any other browser as well: the connection yt-dlp can make is Firefox's too, and the two have to agree.
+ * it, and in a recent one for any other browser.
  */
 export function browserName(browser: string | undefined, platform: NodeJS.Platform = process.platform): string {
   const spec = /^firefox(?::(?!:)(.+?))?(?:::.*)?$/s.exec(browser ?? "");
@@ -137,11 +135,8 @@ function refererOf(page: URL, part: URL): string | undefined {
   return part.origin === page.origin ? `${page.origin}${page.pathname}${page.search}` : `${page.origin}/`;
 }
 
-/** How long the browser's cookies, and a page read through yt-dlp, may take. */
+/** How long reading the browser's cookies may take. */
 const COOKIES_MS = 20_000;
-const PAGE_MS = 45_000;
-/** Most of a page's text (base64) taken from yt-dlp. */
-const MAX_PAGE_CHARS = 64 * 1024 * 1024;
 
 export class Visitor implements AsVisitor {
   /** The browser's name, as in the `User-Agent` header. */
@@ -239,62 +234,6 @@ export class Visitor implements AsVisitor {
       "sec-fetch-user": "?1",
       ...(cookie ? { cookie } : {}),
     };
-  }
-
-  /**
-   * The page at `url` through yt-dlp connected as Firefox: for a site that tells a browser by its connection, which no
-   * header changes. Undefined when yt-dlp can't read it either, or can't connect that way (a build without curl_cffi).
-   * It follows redirects itself, so it goes through a proxy that lets it out only where `guard` does.
-   */
-  async page(url: string, signal?: AbortSignal, guard?: Guard): Promise<{ url: string; body: Buffer } | undefined> {
-    // With no cookies for the site the browser isn't asked again; it would only take longer, or fail.
-    const browser = (await this.signedIn(new URL(url), signal)) ? this.spec.browser : undefined;
-    if (browser) this.usedLogin = true;
-    let printed = "";
-    let found: { url: string; body: Buffer } | undefined;
-    const enough = new AbortController();
-    const proxy = await guardedProxy(guard);
-    try {
-      await runWithWatchdog(
-        this.spec.ytdlPath,
-        [
-          ...ytDlpLead(),
-          "--force-generic-extractor",
-          "--no-playlist",
-          "--skip-download",
-          "--dump-pages",
-          "--proxy",
-          proxy.url,
-          // Its own name goes with the connection: with another one, sites refuse the two together.
-          "--impersonate",
-          "firefox",
-          ...(browser ? ["--cookies-from-browser", browser] : []),
-          "--",
-          url,
-        ],
-        {
-          idleMs: PAGE_MS,
-          env: { ...withoutProxies(process.env), PYTHONUNBUFFERED: "1" },
-          abortSignal: signal ? AbortSignal.any([signal, enough.signal]) : enough.signal,
-          onSpawn: this.onSpawn,
-          onStdoutChunk: (chunk) => {
-            if (found || enough.signal.aborted) return;
-            printed += chunk;
-            // The page is one long line: it is looked for once a line has ended, not at every part of it.
-            if (!chunk.includes("\n") && printed.length <= MAX_PAGE_CHARS) return;
-            const dump = /^(?:\[[^\]\n]+\] )?Dumping request to (\S+)\r?\n([\w+/=]*)\r?\n/m.exec(printed);
-            if (dump) found = { url: dump[1], body: Buffer.from(dump[2], "base64") };
-            // The first page is the link's: what yt-dlp would look for in it is of no use here.
-            if (dump || printed.length > MAX_PAGE_CHARS) enough.abort();
-          },
-        },
-      );
-    } catch (error) {
-      if (signal?.aborted) throw error;
-    } finally {
-      proxy.close();
-    }
-    return found && found.body.length > 0 ? found : undefined;
   }
 
   /**

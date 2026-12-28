@@ -123,11 +123,6 @@ export type Resolver = (host: string) => Promise<{ address: string; family: 4 | 
 export type AsVisitor = {
   /** The headers that browser sends to `url`; undefined to ask as without it. */
   headers(url: URL, signal: AbortSignal): Promise<http.OutgoingHttpHeaders | undefined>;
-  /**
-   * The page at `url` read another way, once the site has refused it; undefined when that doesn't work either. It
-   * connects only where `guard` lets it, on every redirect too.
-   */
-  page?(url: string, signal: AbortSignal, guard: Guard): Promise<{ url: string; body: Buffer } | undefined>;
 };
 
 export type SafeFetchOptions = {
@@ -171,8 +166,6 @@ export const OWN_USER_AGENT = "Mozilla/5.0 (compatible; TheDownloader; Raycast e
 const knowsOwnName = new Set<string>();
 /** True for an answer that may have to do with the name the request gave. */
 const turnsNameAway = (status: number) => status === 403 || status === 429;
-/** The answers of a site that wants to see a browser, or a login. */
-const turnsVisitorAway = (status: number) => turnsNameAway(status) || status === 401 || status === 503;
 
 const systemResolve: Resolver = async (host) =>
   (await dns.promises.lookup(host, { all: true, verbatim: true })).map((a) => ({
@@ -213,10 +206,7 @@ function formatSize(bytes: number): string {
   return bytes >= 1024 * 1024 ? `${Math.round(bytes / (1024 * 1024))} MB` : `${Math.ceil(bytes / 1024)} KB`;
 }
 
-export type Target = { address: string; family: 4 | 6 };
-
-/** Where to connect to for a host. Rejects with `BlockedAddressError` for one that is or leads to a local address. */
-export type Guard = (host: string) => Promise<Target[]>;
+type Target = { address: string; family: 4 | 6 };
 
 /** The addresses to connect to, after checking the host name and everything it resolves to. */
 async function checkedAddresses(host: string, resolve: Resolver, allow: (ip: string) => boolean): Promise<Target[]> {
@@ -233,20 +223,6 @@ async function checkedAddresses(host: string, resolve: Resolver, allow: (ip: str
   return addresses;
 }
 
-/** The guard outside of tests: anything on the internet, nothing on the local network. */
-export const publicOnly: Guard = (host) => checkedAddresses(host, systemResolve, (ip) => !isBlockedAddress(ip));
-
-/**
- * The lookup of a connection that goes only to addresses that were checked, never to a fresh answer. All of them, so
- * Node can fall back from a dead one (Happy Eyeballs).
- */
-export const pinned =
-  (targets: Target[]): net.LookupFunction =>
-  (_host, options, callback) => {
-    if (options.all) callback(null, targets);
-    else callback(null, targets[0].address, targets[0].family);
-  };
-
 /**
  * Refuses a link whose host is local or resolves to a local or private address,
  * for links handed to another program (yt-dlp) that resolves the name itself.
@@ -259,7 +235,7 @@ export async function assertPublicHost(
 ): Promise<void> {
   const host = new URL(url).hostname.replace(/^\[|\]$/g, "");
   try {
-    await (options.resolve ? checkedAddresses(host, options.resolve, (ip) => !isBlockedAddress(ip)) : publicOnly(host));
+    await checkedAddresses(host, options.resolve ?? systemResolve, (ip) => !isBlockedAddress(ip));
   } catch (error) {
     if (error instanceof BlockedAddressError) throw new BlockedAddressError(host, options.action);
     // Offline or a DNS timeout is not "no such site": pass those on as they are.
@@ -305,7 +281,12 @@ function request(url: URL, targets: Target[], headers: http.OutgoingHttpHeaders,
         path: `${url.pathname}${url.search}`,
         method: "GET",
         headers,
-        lookup: pinned(targets),
+        // Connect only to addresses that were checked — never a fresh lookup. All of
+        // them, so Node can fall back from a dead one (Happy Eyeballs).
+        lookup: (_host, options, callback) => {
+          if (options.all) callback(null, targets);
+          else callback(null, targets[0].address, targets[0].family);
+        },
         signal,
       },
       (response) =>
@@ -374,7 +355,6 @@ async function reach(
 ): Promise<{ hop: Hop; url: URL }> {
   const resolve = options.resolve ?? systemResolve;
   const allow = options.allowAddress ?? ((ip: string) => !isBlockedAddress(ip));
-  const guard: Guard = (host) => checkedAddresses(host, resolve, allow);
   const maxRedirects = options.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
   const acceptHeader = options.accept?.length
     ? `${options.accept.map((a) => (a.endsWith("/") ? `${a}*` : a)).join(", ")}, */*;q=0.1`
@@ -386,7 +366,7 @@ async function reach(
     }
     const host = current.hostname.replace(/^\[|\]$/g, "");
     // The deadline and a stop end the wait too: `signal` stops for both.
-    const targets = await untilStopped(guard(host), signal);
+    const targets = await untilStopped(checkedAddresses(host, resolve, allow), signal);
     if (signal.aborted) throw abortError();
     const { host: site } = current;
     const { visitor } = options;
@@ -410,17 +390,6 @@ async function reach(
       );
     const knownName = known ? OWN_USER_AGENT : USER_AGENT;
     let hop = await ask(asPerson ?? { "user-agent": options.userAgent ?? knownName });
-    if (visitor?.page && turnsVisitorAway(hop.status)) {
-      const page = await aside(() => untilStopped(visitor.page!(current.href, signal, guard), signal));
-      if (page) {
-        hop.body.destroy();
-        const reached = new URL(page.url);
-        // It followed the redirects itself, each of them checked on the way; the address it names is as well.
-        await untilStopped(guard(reached.hostname.replace(/^\[|\]$/g, "")), signal);
-        const body = Readable.from([page.body]);
-        return { hop: { status: 200, contentType: "text/html", headers: {}, body }, url: reached };
-      }
-    }
     if (turnsNameAway(hop.status) && options.userAgent === undefined && (asPerson || !known)) {
       hop.body.destroy();
       const again = await ask({ "user-agent": OWN_USER_AGENT }).catch((error: unknown) => {
