@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ContentStudio MCP Server] - 2026-12-28
+
+- Add ContentStudio to the official registry for social media scheduling, publishing, approval workflows, inbox replies, analytics and AI media generation. Hosted Streamable HTTP with OAuth sign-in; a paid plan or 7-day card-free trial is required, with inbox and approval features on Advanced or higher.
+
 ## [Add Graphify MCP Server] - 2026-12-28
 
 - Add Graphify to the official registry for indexed codebase search, dependency and impact analysis, PR review status, and workspace Memory. Hosted Streamable HTTP with OAuth sign-in; agents can submit notes and change the default workspace. The free plan is limited to three repositories for one developer; shared team context requires Teams or Enterprise.
