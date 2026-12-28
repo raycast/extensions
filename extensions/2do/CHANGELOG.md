@@ -1,6 +1,6 @@
 # 2Do Changelog
 
-## [AI Tools] - {PR_MERGE_DATE}
+## [AI Tools] - 2026-12-28
 
 - Ask Raycast AI about your 2Do tasks: by scope, list, smart list, or search, and the items inside a project or checklist
 - Create tasks, projects, checklists, and their items by describing them, including dates, repeats, tags, and actions
