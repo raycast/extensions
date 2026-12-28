@@ -1,5 +1,5 @@
 # ZuvoSign Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-28
 
 - Send PDF for Signature and My Signature Requests (reminders and signed PDF downloads).
