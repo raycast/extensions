@@ -1,7 +1,27 @@
 import { statSync } from "node:fs";
 import { dirname } from "node:path";
-import { getSelectedFinderItems } from "@raycast/api";
+import { getFrontmostApplication, getSelectedFinderItems } from "@raycast/api";
 import { runAppleScript } from "@raycast/utils";
+
+// WarpDrive (a Finder-style file manager) answers the same two questions over AppleScript:
+// `selected paths` and `current folder` of its active pane, empty for a server.
+async function warpDriveId(): Promise<string | undefined> {
+  try {
+    const front = await getFrontmostApplication();
+    return front.bundleId?.startsWith("com.tarikkavaz.WarpDrive") ? front.bundleId : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function askWarpDrive(id: string, property: "selected paths" | "current folder"): Promise<string[]> {
+  const text = await runAppleScript(`
+    tell application id "${id}" to set answer to ${property}
+    set AppleScript's text item delimiters to linefeed
+    return answer as text
+  `);
+  return text.split("\n").filter((p) => p.length > 0);
+}
 
 function isDir(path: string): boolean {
   try {
@@ -12,7 +32,10 @@ function isDir(path: string): boolean {
 }
 
 // The selected Finder items, exactly as selected; empty when Finder is not frontmost or nothing is selected.
+// WarpDrive in front: its selection instead.
 async function selectedPaths(): Promise<string[]> {
+  const warpDrive = await warpDriveId();
+  if (warpDrive) return askWarpDrive(warpDrive, "selected paths").catch(() => []);
   try {
     return (await getSelectedFinderItems()).map((i) => i.path);
   } catch {
@@ -21,6 +44,11 @@ async function selectedPaths(): Promise<string[]> {
 }
 
 async function frontWindowDir(): Promise<string> {
+  const warpDrive = await warpDriveId();
+  if (warpDrive) {
+    const [folder] = await askWarpDrive(warpDrive, "current folder").catch(() => [] as string[]);
+    if (folder) return folder;
+  }
   const front = await runAppleScript(`
     tell application "Finder"
       if (count of Finder windows) > 0 then
