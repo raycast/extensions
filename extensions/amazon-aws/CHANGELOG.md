@@ -1,6 +1,6 @@
 # Amazon AWS Changelog
 
-## [Fix broken console links] - {PR_MERGE_DATE}
+## [Fix broken console links] - 2026-12-28
 
 - Update console URLs that now lead to "Page not found"
   - CloudSearch
