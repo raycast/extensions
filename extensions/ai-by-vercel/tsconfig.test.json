@@ -3,5 +3,5 @@
   "compilerOptions": {
     "noEmit": true
   },
-  "include": ["tests/**/*.ts", "src/model-provider.ts"]
+  "include": ["tests/**/*.ts", "src/model-provider.ts", "raycast-env.d.ts"]
 }

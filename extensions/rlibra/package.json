@@ -1,0 +1,62 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "rlibra",
+  "title": "Rlibra",
+  "description": "Browse and search 2Libra posts, read and write comments, manage notifications, and react or reward content with this unofficial third-party client.",
+  "icon": "icon.png",
+  "author": "Aboceder",
+  "platforms": ["macOS", "Windows"],
+  "categories": ["News"],
+  "license": "MIT",
+  "keywords": [
+    "2libra",
+    "forum",
+    "posts",
+    "reader",
+    "notifications",
+    "anonymous"
+  ],
+  "commands": [
+    {
+      "name": "browse-posts",
+      "title": "Browse Posts",
+      "subtitle": "Rlibra",
+      "description": "Browse and search 2Libra posts, read comments, and write comments or interact after signing in.",
+      "mode": "view"
+    },
+    {
+      "name": "notifications",
+      "title": "Notifications",
+      "subtitle": "Rlibra",
+      "description": "View and manage your 2Libra notifications.",
+      "mode": "view"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "unread-notifications",
+      "title": "Rlibra Unread",
+      "description": "Browse unread 2Libra notifications when you open Raycast."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
+    "undici": "^7.16.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.13.10",
+    "@types/react": "19.2.14",
+    "eslint": "^10.8.0",
+    "prettier": "^3.9.6",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

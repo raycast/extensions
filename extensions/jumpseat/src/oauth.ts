@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { environment, LocalStorage, OAuth } from "@raycast/api";
+import { environment, LaunchType, LocalStorage, OAuth } from "@raycast/api";
 import { withAuthStorageLock } from "./auth-lock";
 import { getJumpseatConfiguration } from "./config";
 import { clearFlightCache, migrateFlightCache } from "./flight-cache";
@@ -40,7 +40,7 @@ function lockAuthStorage<T>(critical: () => Promise<T>): Promise<T> {
   return withAuthStorageLock(environment.supportPath, critical);
 }
 
-export const jumpseatOAuthClient = new OAuth.PKCEClient({
+const jumpseatOAuthClient = new OAuth.PKCEClient({
   redirectMethod: OAuth.RedirectMethod.Web,
   providerName: "Jumpseat",
   providerIcon: "extension-icon.png",
@@ -105,9 +105,34 @@ interface FreshAuthorizationProtocol {
   issuer?: string;
 }
 
+// All three commands share LocalStorage, including across command restarts.
+function discoveryRateLimitError(until: number) {
+  const seconds = Math.max(1, Math.ceil((until - Date.now()) / 1000));
+  return new JumpseatAuthenticationError(
+    `Too many sign-in requests. Try again in ${seconds} ${seconds === 1 ? "second" : "seconds"}.`,
+  );
+}
+
+function retryAfterDeadline(header: string | null): number {
+  const now = Date.now();
+  if (header) {
+    const until = /^\d+$/.test(header)
+      ? now + Number(header) * 1000
+      : Date.parse(header);
+    if (Number.isFinite(until) && until > now) return until;
+  }
+  // Match the discovery endpoint's one-minute firewall window.
+  return now + 60_000;
+}
+
 async function discoverFreshAuthorizationProtocol(
   configuration: JumpseatConfiguration,
 ): Promise<FreshAuthorizationProtocol> {
+  const retryKey = `jumpseat-discovery-retry:${configuration.authBaseUrl}`;
+  const retryAt = await LocalStorage.getItem<number>(retryKey);
+  if (typeof retryAt === "number" && retryAt > Date.now()) {
+    throw discoveryRateLimitError(retryAt);
+  }
   let response: Response;
   try {
     response = await fetch(
@@ -116,12 +141,20 @@ async function discoverFreshAuthorizationProtocol(
         "/.well-known/oauth-authorization-server",
       ),
       {
-        headers: { Accept: "application/json" },
+        headers: {
+          Accept: "application/json",
+          "User-Agent": "Jumpseat-Raycast",
+        },
         signal: AbortSignal.timeout(AUTH_DISCOVERY_TIMEOUT_MS),
       },
     );
   } catch {
     throw new JumpseatAuthenticationError(AUTH_DISCOVERY_ERROR_MESSAGE);
+  }
+  if (response.status === 429) {
+    const until = retryAfterDeadline(response.headers.get("retry-after"));
+    await LocalStorage.setItem(retryKey, until);
+    throw discoveryRateLimitError(until);
   }
   if (response.status === 404) return { protocol: "legacy" };
   if (!response.ok) {
@@ -137,6 +170,9 @@ async function discoverFreshAuthorizationProtocol(
 async function authorize(
   configuration: JumpseatConfiguration,
 ): Promise<string> {
+  if (environment.launchType !== LaunchType.UserInitiated) {
+    throw new JumpseatAuthenticationError("Open Upcoming Flights to sign in.");
+  }
   const authorizationProtocol =
     await discoverFreshAuthorizationProtocol(configuration);
   const { protocol } = authorizationProtocol;
@@ -478,11 +514,18 @@ export async function refreshJumpseatAccessToken(
   );
 }
 
+// Flight polling and pagination may refresh a grant but must never start sign-in.
 export async function getJumpseatAccessToken(
   configuration = getJumpseatConfiguration(),
+  { interactive = false } = {},
 ): Promise<string> {
   const authorization = await getStoredAuthorization(configuration);
-  if (!authorization?.tokens.accessToken) return authorize(configuration);
+  if (!authorization?.tokens.accessToken) {
+    if (interactive) return authorize(configuration);
+    throw new JumpseatAuthenticationError(
+      "Sign in to Jumpseat to see your flights.",
+    );
+  }
   if (authorization.tokens.isExpired()) {
     return refreshStoredAccessToken(
       configuration,
@@ -492,6 +535,12 @@ export async function getJumpseatAccessToken(
     );
   }
   return authorization.tokens.accessToken;
+}
+
+export async function startJumpseatCommand(): Promise<void> {
+  await getJumpseatAccessToken(getJumpseatConfiguration(), {
+    interactive: true,
+  });
 }
 
 export async function clearJumpseatAuthorization(): Promise<void> {

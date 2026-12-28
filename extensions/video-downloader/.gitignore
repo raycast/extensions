@@ -15,11 +15,16 @@ compiled_raycast_rust
 .DS_Store
 raycast-env.d.ts
 
-# tests stay in the repo, out of the Store payload
+# tests and design docs stay in the repo, out of the Store payload
 test/
+vitest.config.mts
+docs/
 
 # Local PR screen recordings (attach on GitHub; do not commit large binaries)
 /media/pr-demos/*.mp4
 /media/pr-demos/*.mov
 /media/pr-demos/*.m4v
 /media/pr-demos/*.gif
+
+# compound-engineering retro log (local only)
+.context/

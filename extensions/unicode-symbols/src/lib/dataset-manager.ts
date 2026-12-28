@@ -1,7 +1,7 @@
 import fs from "fs";
 import Fuse from "fuse.js";
 import { environment } from "@raycast/api";
-import type { Character, Dataset } from "@/types";
+import type { CharAlias, Character, Dataset } from "@/types";
 import { dataSetName, searchResultLimit } from "@/lib/preferences";
 
 const dataset = JSON.parse(fs.readFileSync(`${environment.assetsPath}/${dataSetName}.json`, "utf-8")) as Dataset;
@@ -87,7 +87,7 @@ function getEnhancedChar(query: string): Character | null {
  * @param query The user query.
  * @returns List of unicode characters that approximately match the user query
  */
-export function getFilteredDataset(query: string | null, filter: string | null): Dataset {
+export function getFilteredDataset(query: string | null, filter: string | null, keywords: CharAlias = {}): Dataset {
   const selectedBlock = filter ? dataset.blocks.find((block) => block.blockName === filter) : null;
   const allCharacters = selectedBlock
     ? dataset.characters.filter(
@@ -106,7 +106,16 @@ export function getFilteredDataset(query: string | null, filter: string | null):
     };
   }
 
-  const splitQuery = query?.trim().split(" ");
+  const trimmed = query.trim();
+  if (!trimmed) {
+    const match = characterByValueMap.get(query);
+    return {
+      selectedBlock: selectedBlock ?? null,
+      blocks: dataset.blocks,
+      characters: match && allCharacters.includes(match) ? [match] : [],
+    };
+  }
+  const splitQuery = trimmed.split(" ");
 
   // Enhanced search patterns for better matching
   let fuseSearchPattern = "";
@@ -136,6 +145,16 @@ export function getFilteredDataset(query: string | null, filter: string | null):
 
   const fuseResults = fuse.search(fuseSearchPattern, { limit: searchResultLimit });
   const characters = fuseResults.map((fuseResult) => ({ ...fuseResult.item, score: fuseResult.score }));
+
+  const keyword = trimmed.toLowerCase();
+  for (const [code, words] of Object.entries(keywords)) {
+    if (!words.some((word) => word.startsWith(keyword))) continue;
+    const match = characterByCodeMap.get(Number(code));
+    if (!match || !allCharacters.includes(match)) continue;
+    const index = characters.findIndex((c) => c.c === match.c);
+    if (index !== -1) characters.splice(index, 1);
+    characters.unshift({ ...match, score: -0.5 });
+  }
 
   if (splitQuery.length === 1) {
     const char = getEnhancedChar(splitQuery[0]);

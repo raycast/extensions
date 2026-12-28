@@ -1,12 +1,12 @@
 import { showFailureToast } from "@raycast/utils";
 import { Action, ActionPanel, Form, Toast, showToast, useNavigation } from "@raycast/api";
 import { useCallback, useRef, useState } from "react";
-import { createEntry, formatDuration, isValidEntry, type Card, type Entry } from "daily-karte";
+import { formatDuration, type Card, type Entry } from "daily-karte";
 import { getSession } from "./auth";
 import { FirestoreClient } from "./lib/firestore";
 import { ErrorView, useLoad } from "./components";
-import { durationInput } from "./lib/forms";
-import type { Versioned, RecordAttempt } from "./lib/firestore";
+import { prepareRecording, saveRecording, type RecordingCandidate, type RecordingFields } from "./lib/forms";
+import type { Versioned } from "./lib/firestore";
 
 export function RecordForm({
   card,
@@ -24,37 +24,20 @@ export function RecordForm({
   const { pop } = useNavigation();
   const [loading, setLoading] = useState(false);
   const busy = useRef(false);
-  const candidate = useRef<{ signature: string; entry: Entry; attempt: RecordAttempt } | undefined>(undefined);
+  const candidate = useRef<RecordingCandidate | undefined>(undefined);
   const initialEnd = useRef(new Date(previous?.record.end ?? Date.now()));
-  async function submit(values: { duration: string; end: Date | null; note: string }) {
+  async function submit(values: RecordingFields) {
     if (busy.current) return;
     busy.current = true;
     setLoading(true);
     try {
-      if (!values.end || values.end.getTime() > Date.now())
-        throw new Error("Choose an ending time that is not in the future.");
-      const duration = durationInput(values.duration);
-      if (values.note.length > 500) throw new Error("Keep the note within 500 characters.");
-      const signature = JSON.stringify([duration, values.end.getTime(), values.note]);
-      if (candidate.current?.signature !== signature)
-        candidate.current = {
-          signature,
-          attempt: {},
-          entry: {
-            ...createEntry(card, {
-              end: values.end.getTime(),
-              duration,
-              note: values.note,
-            }),
-            ...(previous ? { id: previous.record.id, createdAt: previous.record.createdAt } : {}),
-          },
-        };
-      const entry = candidate.current.entry;
-      if (!isValidEntry(entry)) throw new Error("The activity is invalid and was not saved.");
+      candidate.current = prepareRecording({ uid, projectId, card, previous }, values, candidate.current);
       const session = await getSession();
-      if (session.uid !== uid || session.config.projectId !== projectId)
-        throw new Error("The account changed. Reopen Record Activity before saving.");
-      const result = await new FirestoreClient(session).record(entry, previous, candidate.current.attempt);
+      const result = await saveRecording(candidate.current, {
+        uid: session.uid,
+        projectId: session.config.projectId,
+        record: (...args) => new FirestoreClient(session).record(...args),
+      });
       await showToast({
         style: Toast.Style.Success,
         title: previous ? "Activity Updated" : "Activity Recorded",

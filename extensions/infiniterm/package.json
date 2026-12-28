@@ -17,7 +17,7 @@
       "name": "open-in-infiniterm",
       "title": "Open in Infiniterm",
       "subtitle": "Infiniterm",
-      "description": "Open the Finder selection (or the front Finder window) in a workspace you choose, or a new one.",
+      "description": "Open the Finder or WarpDrive selection (or the front window's folder) in a workspace you choose, or a new one.",
       "mode": "view"
     },
     {
@@ -31,14 +31,14 @@
       "name": "open-file",
       "title": "Open File in Infiniterm",
       "subtitle": "Infiniterm",
-      "description": "Open the file selected in Finder as an editor card.",
+      "description": "Open the file selected in Finder or WarpDrive as an editor card.",
       "mode": "no-view"
     },
     {
       "name": "open-diff",
       "title": "Open Git Diff in Infiniterm",
       "subtitle": "Infiniterm",
-      "description": "Show the git changes of the Finder selection (or the front Finder window's folder) as a diff card.",
+      "description": "Show the git changes of the Finder or WarpDrive selection (or the front window's folder) as a diff card.",
       "mode": "no-view"
     },
     {
@@ -80,7 +80,7 @@
       "name": "open-in-current-workspace",
       "title": "Open in Infiniterm (Current Workspace)",
       "subtitle": "Infiniterm",
-      "description": "Open the Finder selection (or the front Finder window) on the workspace on screen.",
+      "description": "Open the Finder or WarpDrive selection (or the front window's folder) on the workspace on screen.",
       "mode": "no-view"
     },
     {

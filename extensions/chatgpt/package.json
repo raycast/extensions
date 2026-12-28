@@ -183,6 +183,45 @@
       "required": true
     },
     {
+      "name": "reasoningEffort",
+      "label": "Reasoning Effort",
+      "description": "Default reasoning effort for chat models that do not override it. Set to None to leave the effort to the model or provider.",
+      "type": "dropdown",
+      "title": "Reasoning Effort",
+      "data": [
+        {
+          "title": "None",
+          "value": "none"
+        },
+        {
+          "title": "Minimal",
+          "value": "minimal"
+        },
+        {
+          "title": "Low",
+          "value": "low"
+        },
+        {
+          "title": "Medium",
+          "value": "medium"
+        },
+        {
+          "title": "High",
+          "value": "high"
+        },
+        {
+          "title": "XHigh",
+          "value": "xhigh"
+        },
+        {
+          "title": "Max",
+          "value": "max"
+        }
+      ],
+      "required": false,
+      "default": "none"
+    },
+    {
       "name": "isAutoSaveConversation",
       "label": "Enable auto-save conversation",
       "description": "Auto-save every conversation that you had with the model",
