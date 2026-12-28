@@ -1,4 +1,7 @@
 import { Cache, OAuth } from "@raycast/api";
+import { existsSync } from "node:fs";
+import { readdir, rm } from "node:fs/promises";
+import { join } from "node:path";
 import { OAuthService } from "@raycast/utils";
 import { apiUrl, getWebUrl } from "./urls";
 
@@ -23,6 +26,18 @@ export async function removeLocalTokens() {
   await client.removeTokens();
 
   new Cache().clear();
+}
+
+export async function removeCachedData() {
+  const directory = new Cache().storageDirectory;
+
+  if (!existsSync(directory)) {
+    return;
+  }
+
+  for (const entry of await readdir(directory)) {
+    await rm(join(directory, entry), { force: true, recursive: true });
+  }
 }
 
 export async function getStoredToken() {

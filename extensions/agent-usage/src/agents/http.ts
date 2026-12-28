@@ -23,6 +23,8 @@ export interface HttpFetchOptions {
   unauthorizedMessage?: string;
   /** When set, HTTP 403 responses are surfaced as an unauthorized error with this message. */
   forbiddenMessage?: string;
+  /** Non-2xx statuses whose JSON body should still be parsed (for example, 402 with a credits payload). */
+  okStatuses?: readonly number[];
 }
 
 export interface HttpFetchError {
@@ -131,6 +133,7 @@ export async function httpFetch(options: HttpFetchOptions): Promise<HttpFetchRes
     timeoutMs = 10000,
     unauthorizedMessage = "Authorization token expired or invalid. Please update it in extension settings.",
     forbiddenMessage,
+    okStatuses,
   } = options;
 
   const controller = new AbortController();
@@ -165,7 +168,7 @@ export async function httpFetch(options: HttpFetchOptions): Promise<HttpFetchRes
       return { data: null, error: { type: "unauthorized", message: forbiddenMessage }, status: response.status };
     }
 
-    if (!response.ok) {
+    if (!response.ok && !okStatuses?.includes(response.status)) {
       return {
         data: null,
         error: { type: "unknown", message: `HTTP ${response.status}: ${response.statusText}` },

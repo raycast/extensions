@@ -18,6 +18,7 @@ export interface SubstackPost {
 
 export interface SubstackApiResponse {
   posts: SubstackPost[];
+  nextCursor: string | null;
 }
 
 export interface PostStats {

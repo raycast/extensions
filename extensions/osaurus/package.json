@@ -23,6 +23,14 @@
       "default": "http://localhost:1337"
     },
     {
+      "name": "accessKey",
+      "title": "Access Key",
+      "description": "Only if Osaurus requires one, as it does with Expose to Network on",
+      "type": "password",
+      "placeholder": "Paste an Osaurus access key",
+      "required": false
+    },
+    {
       "name": "osaurusApp",
       "title": "Osaurus App",
       "description": "Which Osaurus to open when none is running. Empty reopens the last one.",
@@ -43,7 +51,7 @@
       "type": "checkbox",
       "required": false,
       "title": "Strict Redaction",
-      "label": "Also hide URL query strings and fragments in logs",
+      "label": "Also hide emails, URL queries and fragments",
       "description": "Turn on before reproducing an issue, then share only the new log lines.",
       "default": false
     }
@@ -74,23 +82,60 @@
       "mode": "view"
     }
   ],
+  "tools": [
+    {
+      "name": "list-models",
+      "title": "List Models",
+      "description": "List the models installed in Osaurus, with their parameters, quantization, capabilities, and context window."
+    },
+    {
+      "name": "get-server-status",
+      "title": "Get Server Status",
+      "description": "Check whether the Osaurus server is running, and what it is doing: loaded models, active chats and requests, the chip, and memory."
+    },
+    {
+      "name": "search-models",
+      "title": "Search Models",
+      "description": "Search Hugging Face for MLX models Osaurus can run. Returns the repo id, task, download size when known, downloads, and likes. With no query, returns the most downloaded MLX models."
+    },
+    {
+      "name": "download-model",
+      "title": "Download Model",
+      "description": "Start downloading a model from Hugging Face into Osaurus. Use search-models first to find the repo id."
+    },
+    {
+      "name": "start-server",
+      "title": "Start Server",
+      "description": "Start the Osaurus server by opening the Osaurus app."
+    },
+    {
+      "name": "stop-server",
+      "title": "Stop Server",
+      "description": "Stop the Osaurus server by quitting the Osaurus app."
+    },
+    {
+      "name": "restart-server",
+      "title": "Restart Server",
+      "description": "Restart the Osaurus server by quitting and reopening the Osaurus app."
+    }
+  ],
   "ai": {
     "modelProvider": "models"
   },
   "dependencies": {
-    "@ai-sdk/openai-compatible": "^3.0.55",
-    "@chrismessina/raycast-logger": "^1.5.0",
-    "@raycast/api": "^2.5.1",
-    "@raycast/utils": "^2.3.0",
-    "ai": "^7.0.113"
+    "@ai-sdk/openai-compatible": "^3.0.109",
+    "@chrismessina/raycast-logger": "^2.0.0",
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
+    "ai": "^7.1.15"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/node": "22.19.17",
-    "@types/react": "19.0.10",
-    "eslint": "^10.5.0",
-    "prettier": "^3.8.5",
-    "typescript": "^6.0.3"
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3"
   },
   "scripts": {
     "build": "ray build",

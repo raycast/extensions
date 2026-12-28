@@ -1,5 +1,9 @@
 # Swift Package Index Changelog
 
+## [Fix Package Search] - 2026-12-20
+
+- Restored package search after the search proxy stopped returning JSON.
+
 ## [Fixes & Bits] - 2024-03-29
 
 - Fixed extension not working

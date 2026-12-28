@@ -52,7 +52,7 @@ export function notifyCommand(
   const root = process.env.SystemRoot ?? "C:\\Windows";
   return {
     file: path.win32.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
-    args: ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", WINDOWS_SCRIPT],
+    args: ["-NoProfile", "-NonInteractive", "-Command", WINDOWS_SCRIPT],
     env: {
       DOWNLOADER_NOTIFY_TITLE: title.replace(NOT_XML, ""),
       DOWNLOADER_NOTIFY_TEXT: message.replace(NOT_XML, ""),

@@ -78,11 +78,23 @@ function matchesQuery(process: Process, query: string, selection: ProcessSelecti
 }
 
 /**
+ * The rows a search shows for one row. A grouped row that matches stands for its whole group;
+ * one that does not still shows each grouped process that matches, as a row of its own, so a
+ * command inside a terminal's group can be found and ended by itself.
+ */
+function matchingRows(process: Process, query: string, selection: ProcessSelection): Process[] {
+  if (matchesQuery(process, query, selection)) {
+    return [process];
+  }
+  return (process.childProcesses ?? []).filter((child) => matchesQuery(child, query, selection));
+}
+
+/**
  * The processes to show for the current search and sort order, in display order.
  */
 export function selectProcesses(processes: Process[], selection: ProcessSelection): Process[] {
   const query = selection.query.toLowerCase();
-  const matching = query === "" ? [...processes] : processes.filter((item) => matchesQuery(item, query, selection));
+  const matching = query === "" ? [...processes] : processes.flatMap((item) => matchingRows(item, query, selection));
   const compare = compareProcesses(selection.sortBy);
 
   return matching.sort((a, b) => {

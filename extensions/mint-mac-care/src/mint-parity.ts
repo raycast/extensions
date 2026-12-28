@@ -2,10 +2,12 @@
 // everything 1.1.3 does, open in Raycast as it is in MCP): the capability they
 // need, one request wrapper, how a confirmation in Mint's window answers, and
 // the pure shaping of Mint's answers, so node can test it. The views are in
-// mint-trash, mint-conversations, mint-history, mint-handling and mint-rules.
+// mint-trash, mint-conversations, mint-history and mint-handling.
 
 import { formatBytes, formatCompact, plural, runMintSurface } from "./mint-cli";
 import type { MintCLIVersion, MintSurfaceRequest, MintSurfaceResponse } from "./mint-cli";
+import { undoKind } from "./mint-panes";
+import type { UndoBatch } from "./mint-panes";
 
 /**
  * Mint confirms these commands' changes in its own window, never in Raycast
@@ -24,8 +26,6 @@ export type ParityRequest = Omit<MintSurfaceRequest, "schemaVersion"> & {
   level?: "protect" | "needs-review" | "ordinary";
   source?: "conversations" | "compression";
   kept?: boolean;
-  ruleID?: string;
-  rule?: CustomRule;
   limit?: number;
 };
 
@@ -33,8 +33,9 @@ export function runParity<T extends object>(
   cli: string,
   request: ParityRequest,
   timeout?: number,
+  signal?: AbortSignal,
 ): Promise<T & MintSurfaceResponse> {
-  return runMintSurface<T>(cli, request as Omit<MintSurfaceRequest, "schemaVersion">, timeout);
+  return runMintSurface<T>(cli, request as Omit<MintSurfaceRequest, "schemaVersion">, timeout, signal);
 }
 
 /** How a request Mint asked the person to confirm answers when it did not run. */
@@ -291,6 +292,21 @@ export function historyRows(answer: HistoryAnswer | undefined): HistoryRow[] {
   return rows.sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
 }
 
+/**
+ * What a "Can be put back" row says beside its title: the files an organize run moved, the size other runs moved (as
+ * `historyRows` writes it), and nothing for an uninstall. Mint journals an uninstalled item by its own folder entry,
+ * not by what it holds (`OperationJournal.recordUninstallRun`, for Undo's check), so `totalBytes` read 96 B for
+ * Rectangle.app after 10.8 MB went to the Trash (VM walk 2 12-03 W2-D1); the uninstall's own row below says what moved.
+ */
+export function putBackSubtitle(batch: UndoBatch): string | undefined {
+  const kind = undoKind(batch.trigger);
+  if (kind === "organize") return plural(batch.operationCount, "file");
+  if (kind === "uninstall") return undefined;
+  // The activity rows' own formatting, so one size reads the same in both sections (VM walk 2 12-03 W2-D3: "1.3 MB
+  // moved to the Trash" below, "1 MB" here).
+  return formatBytes(batch.totalBytes);
+}
+
 // --- File handling -----------------------------------------------------------
 
 export type HandlingPermission = {
@@ -310,135 +326,6 @@ export function handlingRows(answer: HandlingAnswer | undefined): HandlingPermis
 
 export function handlingTitle(level: HandlingPermission["level"]): string {
   return level === "protect" ? "Protect" : "Needs Review";
-}
-
-// --- Cleanup rules ------------------------------------------------------------
-
-export type RuleFilter = {
-  minSizeMB?: number | null;
-  extensions?: string[] | null;
-  nameKeyword?: string | null;
-  olderThanDays?: number | null;
-  namePrefix?: string | null;
-  namePattern?: string | null;
-  isScreenshot?: boolean | null;
-  semanticQuery?: string | null;
-  nameMatchMode?: string | null;
-  timestampMode?: string | null;
-};
-export type RuleAction = "protected" | "review" | "trash" | "delete";
-export type Rule = {
-  id: string;
-  name: string;
-  subtitle?: string;
-  icon?: string;
-  accentColor?: string;
-  group?: string;
-  enabled: boolean;
-  builtin: boolean;
-  filter: RuleFilter;
-  preferredAction: RuleAction;
-};
-/** Mint decodes `icon` as required (`DeclutterRule.init(from:)`), so every rule Raycast sends carries one. */
-export type CustomRule = Omit<Rule, "builtin" | "icon"> & { builtin: false; icon: string };
-/** A new rule's icon. Nothing in Mint draws a rule's icon today; it only has to be there. */
-export const CUSTOM_RULE_ICON = "line.3.horizontal.decrease.circle";
-export type RulesAnswer = { rules: Rule[] };
-export type RuleScan = {
-  sessionID: string;
-  totalBytes: number;
-  items: Array<{ id: string; path: string; label: string; sizeBytes: number }>;
-};
-
-/** Built-in first, then the person's own, each by name. */
-export function ruleRows(answer: RulesAnswer | undefined): Rule[] {
-  return [...(answer?.rules ?? [])].sort(
-    (a, b) => Number(a.builtin === false) - Number(b.builtin === false) || a.name.localeCompare(b.name),
-  );
-}
-
-export function ruleActionTitle(action: RuleAction): string {
-  switch (action) {
-    case "protected":
-      return "Protect";
-    case "review":
-      return "Review first";
-    case "trash":
-      return "Move to the Trash";
-    case "delete":
-      return "Delete permanently";
-  }
-}
-
-/** What a rule matches, from its filter, as a short line. */
-export function ruleSummary(filter: RuleFilter): string {
-  const parts: string[] = [];
-  if (filter.extensions?.length) parts.push(filter.extensions.map((ext) => `.${ext.replace(/^\./, "")}`).join(" "));
-  if (filter.nameKeyword) parts.push(`name has "${filter.nameKeyword}"`);
-  if (filter.namePrefix) parts.push(`name starts "${filter.namePrefix}"`);
-  if (filter.isScreenshot) parts.push("screenshots");
-  if (filter.minSizeMB) parts.push(`${filter.minSizeMB} MB or larger`);
-  if (filter.olderThanDays) parts.push(`older than ${plural(filter.olderThanDays, "day")}`);
-  return parts.join(" · ") || "Every file";
-}
-
-export type RuleDraft = {
-  name: string;
-  extensions: string;
-  nameKeyword: string;
-  olderThanDays: string;
-  minSizeMB: string;
-  action: RuleAction;
-};
-
-/**
- * A custom rule from the form, or the reason it cannot be one. Mint checks it
- * again and asks the person in its own window before saving. An edit passes
- * the rule as listed (`kept`): what the form does not show (its icon, colour,
- * group, subtitle, and filter criteria such as `namePrefix` or
- * `nameMatchMode`) is sent back as it was, since `rules.update` replaces the
- * whole rule.
- */
-export function customRule(draft: RuleDraft, id: string, kept?: Rule): { rule?: CustomRule; problem?: string } {
-  const name = draft.name.trim();
-  if (!name) return { problem: "Give the rule a name." };
-  const extensions = draft.extensions
-    .split(/[\s,]+/)
-    .map((ext) => ext.trim().replace(/^\./, "").toLowerCase())
-    .filter(Boolean);
-  const days = draft.olderThanDays.trim() ? Number(draft.olderThanDays) : undefined;
-  const size = draft.minSizeMB.trim() ? Number(draft.minSizeMB) : undefined;
-  if (days !== undefined && (!Number.isInteger(days) || days < 1 || days > 3650)) {
-    return { problem: "Older than takes whole days, 1 to 3650." };
-  }
-  if (size !== undefined && (!Number.isFinite(size) || size <= 0)) return { problem: "Size takes a number of MB." };
-  const keyword = draft.nameKeyword.trim();
-  const filter: RuleFilter = { ...(kept?.filter ?? {}) };
-  delete filter.extensions;
-  delete filter.nameKeyword;
-  delete filter.olderThanDays;
-  delete filter.minSizeMB;
-  if (extensions.length) filter.extensions = extensions;
-  if (keyword) filter.nameKeyword = keyword;
-  if (days !== undefined) filter.olderThanDays = days;
-  if (size !== undefined) filter.minSizeMB = size;
-  const matches =
-    Boolean(filter.extensions?.length || filter.nameKeyword || filter.namePrefix || filter.namePattern) ||
-    Boolean(filter.semanticQuery?.trim() || filter.isScreenshot || filter.olderThanDays || filter.minSizeMB);
-  if (!matches) return { problem: "Choose at least one thing the rule matches." };
-  const rule: CustomRule = {
-    id,
-    name,
-    icon: kept?.icon || CUSTOM_RULE_ICON,
-    enabled: true,
-    builtin: false,
-    filter,
-    preferredAction: draft.action,
-  };
-  if (kept?.accentColor) rule.accentColor = kept.accentColor;
-  if (kept?.group) rule.group = kept.group;
-  if (kept?.subtitle) rule.subtitle = kept.subtitle;
-  return { rule };
 }
 
 // --- Access ---------------------------------------------------------------------

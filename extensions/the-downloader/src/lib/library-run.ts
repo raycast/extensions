@@ -18,6 +18,7 @@ import { isReadable } from "./library-text.js";
 import { localTranscriptMaxSeconds, localTranscriptOn } from "./limits.js";
 import { localTool } from "./local-speech.js";
 import { playerCommand, playerPage, startPlayer } from "./play-at.js";
+import { workerFile } from "./worker-file.js";
 
 // The library as the commands use it: its folder, its settings from the preferences, and what is added to it by hand.
 
@@ -33,7 +34,7 @@ function currentSettings(): LibrarySettings {
   return {
     schema: 1,
     on: libraryOn(),
-    worker: { path: path.join(environment.assetsPath, "download-worker.cjs"), execPath: process.execPath },
+    worker: { path: workerFile(environment.assetsPath), execPath: process.execPath },
     tools: {
       ytdlPath: getytdlPath(),
       ffmpegPath: getffmpegPath(),

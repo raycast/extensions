@@ -1,5 +1,10 @@
 # Fetch Youtube Transcript Changelog
 
+## [Faster transcript retrieval] - 2026-12-20
+
+- Fetch the title and captions in one yt-dlp run. Report when the requested language has no captions.
+- Keep spoken numbers and omit subtitle headers, including regional language codes.
+
 ## [Set the yt-dlp path] - 2026-12-17
 
 ### Added

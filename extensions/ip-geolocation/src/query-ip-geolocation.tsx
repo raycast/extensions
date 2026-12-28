@@ -13,7 +13,7 @@ interface IpArgument {
 export default function QueryIpGeolocation(props: { arguments: IpArgument }) {
   const { ipAddress } = props.arguments;
   const [searchContent, setSearchContent] = useState<string>(ipAddress ? ipAddress.trim() : "");
-  const { data, isLoading } = useIpGeolocation(searchContent);
+  const { data, isLoading, error } = useIpGeolocation(searchContent);
 
   const ipGeolocation = useMemo(() => {
     return data || [];
@@ -22,6 +22,9 @@ export default function QueryIpGeolocation(props: { arguments: IpArgument }) {
   const emptyViewTitle = () => {
     if (isLoading) {
       return "Loading...";
+    }
+    if (error) {
+      return "Geolocation Service Unavailable";
     }
     if (ipGeolocation.length === 0 && !isEmpty(searchContent)) {
       return "Invalid Query";

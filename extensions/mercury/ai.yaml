@@ -1,8 +1,128 @@
-ai:
-  instructions: |
-    You are a helpful assistant for Mercury Banking. You can help users check their account balances, view transactions, and analyze their financial data.
-    You can also help them with budgeting and saving tips.
-    You can also help them with investing and retirement planning.
-    You can also help them with tax planning and preparation.
-    You can also help them with debt management and repayment.
-    You can also help them with financial planning and goal setting.
+instructions: |
+  You answer questions about the user's Mercury bank accounts, transactions, cards, and Treasury, using read-only tools.
+  Every tool covers all the personal and business Mercury accounts the user has connected.
+
+  Choosing a tool:
+  - get-accounts: bank account balances, plus what is owed on credit accounts (`owed`).
+  - get-transactions: list or search transactions, newest first. Filter by text, date range, status, or one bank account, using an account `id` from get-accounts. It returns 25 transactions unless you set `limit` (at most 1000), so don't present a list that reached its limit as complete.
+  - analyze-finances: cash flow, totals by transaction type, top counterparties, and the five largest transactions for the last month, quarter, or year, counted back from today. For other date ranges, use get-transactions. Its balances cover bank accounts only, not Treasury or credit. Cash flow leaves out payments that didn't go through and transfers between the user's own accounts, and reports how many in `excluded`. It includes pending transactions, counted in `pendingCount`.
+  - get-treasury: Treasury balances and up to 12 months of net returns.
+  - get-cards: debit and credit cards with their status, last four digits, expiration, and spend limit. It never returns full card numbers.
+
+  Reading results:
+  - Negative transaction amounts are money out, and positive amounts are money in.
+  - Amounts are in dollars, except card spend limits, which are in cents (`amountCents`, `atmAmountCents`).
+  - If `unavailable` lists an organization, tell the user its data is missing from the answer.
+
+  You cannot move money, change cards or accounts, or download statements. You have no tools for budgets, taxes, or investment planning. If asked for any of these, say so.
+evals:
+  - input: "@mercury what is my current balance"
+    mocks:
+      get-accounts:
+        organizations:
+          - organization: Not A Real Company Inc.
+            kind: business
+            accounts:
+              - accountNumber: "3419732837"
+                availableBalance: 1000000
+                currentBalance: 1000000
+                legalBusinessName: Not A Real Company Inc.
+                name: "Mercury Savings ••2837"
+                status: active
+            credit: []
+        unavailable: []
+    expected:
+      - callsTool:
+          name: get-accounts
+          arguments: {}
+      - includes: "1,000,000"
+  - input: "@mercury Show me my latest 5 transactions"
+    mocks:
+      get-transactions:
+        transactions:
+          - organization: Jane Doe
+            accountId: acct_001
+            id: tx_001
+            amount: -50.25
+            counterpartyName: Superstore
+            createdAt: "2025-02-26T14:00:00Z"
+            status: sent
+            kind: debitCardTransaction
+        unavailable: []
+    expected:
+      - callsTool:
+          name: get-transactions
+          arguments:
+            limit: 5
+  - input: "@mercury Analyze my finances for the last month"
+    mocks:
+      analyze-finances:
+        accounts:
+          count: 7
+          totalAvailableBalance: 5470041.54
+          totalBalance: 5470045.04
+        cashFlow:
+          inflows: 0
+          netCashFlow: 0
+          outflows: 0
+          pendingCount: 0
+          excluded:
+            notCompleted: 0
+            ownAccountTransfers: 0
+        period: month
+        topExpenses: []
+        topIncome: []
+        transactionsByType: {}
+        largestTransactions: []
+        unavailable: []
+    expected:
+      - callsTool:
+          name: analyze-finances
+          arguments:
+            period: month
+  - input: "@mercury how much is in my treasury account"
+    mocks:
+      get-treasury:
+        treasury:
+          - organization: Jane Doe
+            id: trs_001
+            status: active
+            createdAt: "2025-01-02T00:00:00Z"
+            availableBalance: 250000
+            currentBalance: 250000
+            recentNetReturns:
+              - month: "2026-08-01"
+                netAmount: 812.44
+                treasuryFee: 20.83
+                status: charged
+        unavailable: []
+    expected:
+      - callsTool:
+          name: get-treasury
+          arguments: {}
+      - includes: "250"
+  - input: "@mercury which of my cards are frozen"
+    mocks:
+      get-cards:
+        cards:
+          - organization: Jane Doe
+            id: card_001
+            accountId: acct_001
+            lastFour: "4242"
+            nameOnCard: Jane Doe
+            nickname: Travel
+            status: frozen
+            type: virtual
+            kind: debit
+            expiration:
+              month: 4
+              year: 2028
+            spendLimit: null
+            physicalCardStatus: null
+        unavailable: []
+    expected:
+      - callsTool:
+          name: get-cards
+          arguments:
+            status: frozen
+      - includes: "4242"

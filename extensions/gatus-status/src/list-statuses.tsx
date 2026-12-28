@@ -1,26 +1,7 @@
-import { List, Icon, Color, ActionPanel, Action, getPreferenceValues } from "@raycast/api";
-import { useFetch } from "@raycast/utils";
+import { List, Icon, ActionPanel, Action } from "@raycast/api";
 import { useEffect } from "react";
 import EndpointDetail from "./endpoint-detail";
-
-interface Preferences {
-  gatusUrl: string;
-  authToken?: string;
-}
-
-interface GatusResult {
-  status?: number;
-  duration: number; // nanoseconds
-  success: boolean;
-  timestamp: string;
-}
-
-interface GatusEndpoint {
-  name: string;
-  key: string;
-  group?: string;
-  results: GatusResult[];
-}
+import { getStatus, statusColors, useStatuses, type GatusEndpoint, type GatusResult } from "./gatus";
 
 function getSubtitle(lastResult?: GatusResult): string {
   if (!lastResult) return "No data";
@@ -29,13 +10,7 @@ function getSubtitle(lastResult?: GatusResult): string {
 }
 
 export default function Command() {
-  const { gatusUrl, authToken } = getPreferenceValues<Preferences>();
-  const baseUrl = gatusUrl.replace(/\/$/, "");
-
-  const { data, isLoading, error, revalidate } = useFetch<GatusEndpoint[]>(`${baseUrl}/api/v1/endpoints/statuses`, {
-    headers: authToken ? { Authorization: `Bearer ${authToken}` } : undefined,
-    keepPreviousData: true,
-  });
+  const { baseUrl, authToken, data, isLoading, error, revalidate } = useStatuses();
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -65,23 +40,23 @@ export default function Command() {
       {[...groups.entries()].map(([groupName, endpoints]) => (
         <List.Section title={groupName} key={groupName}>
           {endpoints.map((endpoint) => {
-            const lastResult = endpoint.results[endpoint.results.length - 1];
-            const isUp = lastResult?.success;
+            const lastResult = endpoint.results?.at(-1);
+            const status = getStatus(endpoint);
 
             return (
               <List.Item
                 key={endpoint.key}
                 icon={{
                   source: Icon.Circle,
-                  tintColor: isUp ? Color.Green : Color.Red,
+                  tintColor: statusColors[status],
                 }}
                 title={endpoint.name}
                 subtitle={getSubtitle(lastResult)}
                 accessories={[
                   {
                     tag: {
-                      value: isUp ? "UP" : "DOWN",
-                      color: isUp ? Color.Green : Color.Red,
+                      value: status,
+                      color: statusColors[status],
                     },
                   },
                 ]}

@@ -19,6 +19,16 @@ function usageWord(mode: PercentageDisplayMode): string {
   return mode === "used" ? "Used" : "Remaining";
 }
 
+/**
+ * Countdown label for a limit row. Buckets without a reset time have no open
+ * window yet — those pools kick off when a session with those models starts,
+ * so say that instead of "unknown". Once a reset time exists, the countdown
+ * shows and counts down normally.
+ */
+function resetLabel(limit: { resetAt: string | null; resetsIn: string }): string {
+  return limit.resetAt ? limit.resetsIn : "Starts on first use";
+}
+
 export function formatAntigravityUsageText(usage: AntigravityUsage | null, error: AntigravityError | null): string {
   const fallback = formatErrorOrNoData("Antigravity", usage, error);
   if (fallback !== null) return fallback;
@@ -67,17 +77,14 @@ export function renderAntigravityDetail(
         quotaGroups.map((group, groupIndex) => (
           <React.Fragment key={`${group.displayName}-${groupIndex}`}>
             <List.Item.Detail.Metadata.Separator />
-            <List.Item.Detail.Metadata.Label
-              title={group.displayName}
-              text={formatGroupDescription(group.description) ?? ""}
-            />
+            <List.Item.Detail.Metadata.Label title={group.displayName} />
             {group.buckets.map((bucket, bucketIndex) => (
               <React.Fragment key={`${bucket.bucketId}-${bucket.window}-${bucketIndex}`}>
                 <List.Item.Detail.Metadata.Label
                   title={`  ${bucket.displayName}`}
                   text={`${generateAsciiBar(toDisplayPercent(bucket.percentLeft, mode), 10)} ${formatPercentDisplay(bucket.percentLeft, mode)}`}
                 />
-                <List.Item.Detail.Metadata.Label title="  Resets In" text={bucket.resetsIn} />
+                <List.Item.Detail.Metadata.Label title="  Resets In" text={resetLabel(bucket)} />
               </React.Fragment>
             ))}
           </React.Fragment>
@@ -94,7 +101,7 @@ export function renderAntigravityDetail(
                 title={usageWord(mode)}
                 text={`${generateAsciiBar(toDisplayPercent(u.secondaryModel.percentLeft, mode))} ${formatPercentDisplay(u.secondaryModel.percentLeft, mode)}`}
               />
-              <List.Item.Detail.Metadata.Label title="Resets In" text={u.secondaryModel.resetsIn} />
+              <List.Item.Detail.Metadata.Label title="Resets In" text={resetLabel(u.secondaryModel)} />
             </>
           )}
           {u.tertiaryModel != null && (
@@ -105,7 +112,7 @@ export function renderAntigravityDetail(
                 title={usageWord(mode)}
                 text={`${generateAsciiBar(toDisplayPercent(u.tertiaryModel.percentLeft, mode))} ${formatPercentDisplay(u.tertiaryModel.percentLeft, mode)}`}
               />
-              <List.Item.Detail.Metadata.Label title="Resets In" text={u.tertiaryModel.resetsIn} />
+              <List.Item.Detail.Metadata.Label title="Resets In" text={resetLabel(u.tertiaryModel)} />
             </>
           )}
         </>
@@ -196,20 +203,13 @@ function renderModelMetadata(
         title={usageWord(mode)}
         text={`${generateAsciiBar(toDisplayPercent(model.percentLeft, mode))} ${formatPercentDisplay(model.percentLeft, mode)}`}
       />
-      <List.Item.Detail.Metadata.Label title="Resets In" text={model.resetsIn} />
+      <List.Item.Detail.Metadata.Label title="Resets In" text={resetLabel(model)} />
     </>
   );
 }
 
 function getQuotaGroups(usage: AntigravityUsage): NonNullable<AntigravityUsage["quotaGroups"]> {
   return usage.quotaGroups?.filter((group) => group.buckets.length > 0) ?? [];
-}
-
-function formatGroupDescription(description: string | undefined): string | null {
-  if (!description) return null;
-
-  const cleaned = description.replace(/^Models within this group:\s*/i, "").trim();
-  return cleaned.length > 0 ? cleaned : null;
 }
 
 function appendQuotaGroups(
@@ -221,15 +221,10 @@ function appendQuotaGroups(
     lines.push("");
     lines.push(group.displayName);
 
-    const description = formatGroupDescription(group.description);
-    if (description) {
-      lines.push(description);
-    }
-
     for (const bucket of group.buckets) {
       lines.push(`${bucket.displayName}: ${formatPercentDisplay(bucket.percentLeft, mode)}`);
       lines.push(generateAsciiBar(toDisplayPercent(bucket.percentLeft, mode), 10));
-      lines.push(`Resets In: ${bucket.resetsIn}`);
+      lines.push(`Resets In: ${resetLabel(bucket)}`);
     }
   }
 }
@@ -249,5 +244,5 @@ function appendModel(
   lines.push(`${title}: ${model.label}`);
   lines.push(`${usageWord(mode)}: ${formatPercentDisplay(model.percentLeft, mode)}`);
   lines.push(generateAsciiBar(toDisplayPercent(model.percentLeft, mode)));
-  lines.push(`Resets In: ${model.resetsIn}`);
+  lines.push(`Resets In: ${resetLabel(model)}`);
 }

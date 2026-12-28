@@ -5,7 +5,7 @@ import { workerExit } from "./exit.js";
 import { runLibrary } from "./library.js";
 import { runJob } from "./run-job.js";
 
-// Entry of the detached download worker, bundled into assets/download-worker.cjs. It is started with
+// Entry of the process that does downloads on its own (see lib/worker-file.ts). It is started with
 // `stdio: "ignore"`, so anything worth reading after a crash goes to worker.log in the job folder. Started with
 // `library <folder>` it reads downloaded files into the library instead.
 
@@ -40,7 +40,7 @@ function log(dir: string, error: unknown): void {
 const library = dir === "library" && !!second;
 
 if (!dir || (!library && (!Number.isInteger(recovery) || recovery < 0 || run === ""))) {
-  process.stderr.write("usage: download-worker <job folder> [recovery attempt | run:<id>] | library <folder>\n");
+  process.stderr.write("usage: <job folder> [recovery attempt | run:<id>] | library <folder>\n");
   process.exit(2);
 }
 

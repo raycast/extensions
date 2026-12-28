@@ -1,7 +1,8 @@
-import { Action, ActionPanel, Form, LaunchType, launchCommand } from "@raycast/api";
+import { Action, ActionPanel, Form, LaunchType, launchCommand, open, openExtensionPreferences } from "@raycast/api";
 import { useForm } from "@raycast/utils";
 import { useEffect } from "react";
 
+import { API_KEYS_URL, formatAPIError } from "./error-handler";
 import useContext from "./useContext";
 import useOptions from "./useOptions";
 import useRecipients from "./useRecipients";
@@ -61,7 +62,20 @@ const CreateAlias = () => {
     },
   });
 
-  const isLoading = !context.data || !options.data || !recipients.data;
+  const isLoading = context.isLoading || options.isLoading || recipients.isLoading;
+
+  // The form can't be built without the domain options and the recipients. Cached data keeps it usable while refreshing.
+  const ready = Boolean(options.data && recipients.data);
+
+  // Only when there is nothing to build the form from does a failed request replace it with how to fix it
+  const error = options.error ?? recipients.error;
+  const formattedError = error && !ready ? formatAPIError(error, "Unable to Load Preferences") : undefined;
+
+  const retry = () => {
+    if (options.error) options.revalidate();
+
+    if (recipients.error) recipients.revalidate();
+  };
 
   useEffect(() => {
     if (options.data?.defaultAliasDomain) {
@@ -77,15 +91,25 @@ const CreateAlias = () => {
   return (
     <Form
       actions={
-        !isLoading && (
+        formattedError ? (
           <ActionPanel>
-            <Action.SubmitForm title="Create Alias" onSubmit={handleSubmit} />
+            <Action title="Open Extension Preferences" onAction={openExtensionPreferences} />
+            <Action title="Create API Key" onAction={() => open(API_KEYS_URL)} />
+            <Action title="Try Again" onAction={retry} />
           </ActionPanel>
+        ) : (
+          ready && (
+            <ActionPanel>
+              <Action.SubmitForm title="Create Alias" onSubmit={handleSubmit} />
+            </ActionPanel>
+          )
         )
       }
       isLoading={isLoading}
     >
-      {isLoading ? (
+      {formattedError ? (
+        <Form.Description title={formattedError.title} text={formattedError.message} />
+      ) : !ready ? (
         <Form.Description text="Loading your preferences..." />
       ) : (
         <>

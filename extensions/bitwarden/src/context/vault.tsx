@@ -1,12 +1,12 @@
 import { getPreferenceValues, showToast, Toast } from "@raycast/api";
-import { createContext, ReactNode, useContext, useMemo, useReducer } from "react";
-import { useVaultItemPublisher } from "~/components/searchVault/context/vaultListeners";
+import { createContext, ReactNode, useContext, useMemo, useReducer, useState } from "react";
+import { createItemLoader } from "~/components/searchVault/utils/itemLoader";
 import { useBitwarden } from "~/context/bitwarden";
 import { useSession } from "~/context/session";
 import { Folder, Item, Vault } from "~/types/vault";
 import { captureException } from "~/utils/development";
 import useVaultCaching from "~/components/searchVault/utils/useVaultCaching";
-import { FailedToLoadVaultItemsError, getDisplayableErrorMessage } from "~/utils/errors";
+import { getDisplayableErrorMessage } from "~/utils/errors";
 import useOnceEffect from "~/utils/hooks/useOnceEffect";
 import { useCachedState } from "@raycast/utils";
 import { CACHE_KEYS, FOLDER_OPTIONS } from "~/constants/general";
@@ -16,6 +16,7 @@ export type VaultState = Vault & {
 };
 
 export type VaultContextType = VaultState & {
+  itemLoader: ReturnType<typeof createItemLoader>;
   isEmpty: boolean;
   syncItems: () => Promise<void>;
   loadItems: (options?: { suppressErrorToast?: boolean }) => Promise<void>;
@@ -41,14 +42,16 @@ export function VaultProvider(props: VaultProviderProps) {
 
   const session = useSession();
   const bitwarden = useBitwarden();
-  const publishItems = useVaultItemPublisher();
   const { getCachedVault, cacheVault } = useVaultCaching();
 
   const [currentFolderId, setCurrentFolderId] = useCachedState<Nullable<string>>(CACHE_KEYS.CURRENT_FOLDER_ID, null);
   const [state, setState] = useReducer(
     (previous: VaultState, next: Partial<VaultState>) => ({ ...previous, ...next }),
-    { ...getInitialState(), ...getCachedVault() }
+    getCachedVault,
+    (readCache) => ({ ...getInitialState(), ...readCache() })
   );
+
+  const [itemLoader] = useState(() => createItemLoader(bitwarden, state.items));
 
   useOnceEffect(() => {
     if (syncOnLaunch) {
@@ -62,22 +65,17 @@ export function VaultProvider(props: VaultProviderProps) {
     try {
       setState({ isLoading: true });
 
-      let items: Item[] = [];
-      let folders: Folder[] = [];
-      try {
-        const [itemsResult, foldersResult] = await Promise.all([bitwarden.listItems(), bitwarden.listFolders()]);
-        if (itemsResult.error) throw itemsResult.error;
-        if (foldersResult.error) throw foldersResult.error;
-        items = itemsResult.result;
-        folders = foldersResult.result;
-        items.sort(favoriteItemsFirstSorter);
-      } catch (error) {
-        publishItems(new FailedToLoadVaultItemsError());
-        throw error;
-      }
-
-      setState({ items, folders });
-      publishItems(items);
+      // Make fresh entries available immediately, even if folders are still loading.
+      const [items, { result: folders, error }] = await Promise.all([
+        itemLoader.loadAll().then((items) => {
+          items.sort(favoriteItemsFirstSorter);
+          setState({ items });
+          return items;
+        }),
+        bitwarden.listFolders(),
+      ]);
+      if (error) throw error;
+      setState({ folders });
       cacheVault(items, folders);
     } catch (error) {
       if (!options?.suppressErrorToast) {
@@ -124,10 +122,15 @@ export function VaultProvider(props: VaultProviderProps) {
     cacheVault(newState.items, newState.folders);
   }
 
+  const visibleItems = useMemo(
+    () => filterItemsByFolderId(state.items, currentFolderId),
+    [state.items, currentFolderId]
+  );
   const memoizedValue: VaultContextType = useMemo(
     () => ({
       ...state,
-      items: filterItemsByFolderId(state.items, currentFolderId),
+      itemLoader,
+      items: visibleItems,
       isEmpty: state.items.length == 0,
       isLoading: state.isLoading || session.isLoading,
       currentFolderId,
@@ -136,7 +139,17 @@ export function VaultProvider(props: VaultProviderProps) {
       setCurrentFolder,
       updateState,
     }),
-    [state, session.isLoading, currentFolderId, syncItems, loadItems, setCurrentFolder, updateState]
+    [
+      state,
+      itemLoader,
+      visibleItems,
+      session.isLoading,
+      currentFolderId,
+      syncItems,
+      loadItems,
+      setCurrentFolder,
+      updateState,
+    ]
   );
 
   return <VaultContext.Provider value={memoizedValue}>{children}</VaultContext.Provider>;

@@ -1,0 +1,200 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "denon-ceol-remote",
+  "title": "Denon CEOL Remote",
+  "description": "Adjust volume, mute audio, switch inputs, control power, and set a sleep timer on your Denon CEOL DRA-N5 or RCD-N8 over your local network.",
+  "icon": "extension_icon.png",
+  "author": "mwielondek",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Media",
+    "Productivity"
+  ],
+  "commands": [
+    {
+      "name": "power-on",
+      "title": "Power On",
+      "subtitle": "Denon CEOL",
+      "description": "Turn on your receiver.",
+      "mode": "no-view"
+    },
+    {
+      "name": "standby",
+      "title": "Standby",
+      "subtitle": "Denon CEOL",
+      "description": "Put your receiver in standby.",
+      "mode": "no-view"
+    },
+    {
+      "name": "volume-up",
+      "title": "Volume Up",
+      "subtitle": "Denon CEOL",
+      "description": "Raise the volume by 1–60 steps.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "steps",
+          "type": "text",
+          "placeholder": "Steps 1–60 (default 1)",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "volume-down",
+      "title": "Volume Down",
+      "subtitle": "Denon CEOL",
+      "description": "Lower the volume by 1–60 steps.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "steps",
+          "type": "text",
+          "placeholder": "Steps 1–60 (default 1)",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "set-volume",
+      "title": "Set Volume",
+      "subtitle": "Denon CEOL",
+      "description": "Enter a level (15) or a change (+4 or -4). Press Return with the field empty to see the current volume.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "level",
+          "type": "text",
+          "placeholder": "15, +4, -4 or ↵ to see volume",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "mute-on",
+      "title": "Mute On",
+      "subtitle": "Denon CEOL",
+      "description": "Mute your receiver.",
+      "mode": "no-view"
+    },
+    {
+      "name": "mute-off",
+      "title": "Mute Off",
+      "subtitle": "Denon CEOL",
+      "description": "Unmute your receiver.",
+      "mode": "no-view"
+    },
+    {
+      "name": "set-input",
+      "title": "Set Input",
+      "subtitle": "Denon CEOL",
+      "description": "Switch inputs and manage favorites.",
+      "mode": "view"
+    },
+    {
+      "name": "set-sleep-timer",
+      "title": "Set Sleep Timer",
+      "subtitle": "Denon CEOL",
+      "description": "Enter 1–120 minutes, or enter off or 0 to cancel.",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "minutes",
+          "type": "text",
+          "placeholder": "1–120 minutes, off or 0",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "status",
+      "title": "Remote",
+      "keywords": [
+        "status",
+        "receiver",
+        "controls"
+      ],
+      "subtitle": "Denon CEOL",
+      "description": "Check the volume, input and power status, and control your receiver.",
+      "mode": "view"
+    },
+    {
+      "name": "discover",
+      "title": "Discover",
+      "subtitle": "Denon CEOL",
+      "description": "Find Denon devices on your network.",
+      "mode": "view"
+    },
+    {
+      "name": "menu-bar",
+      "title": "Menu Bar",
+      "subtitle": "Denon CEOL",
+      "description": "Control your receiver from the menu bar.",
+      "mode": "menu-bar",
+      "interval": "1m"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "host",
+      "title": "Host",
+      "description": "Enter your receiver’s IP address or hostname. Use Discover to find it.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "IP address or hostname"
+    },
+    {
+      "name": "port",
+      "title": "Port",
+      "description": "Denon CEOL uses TCP port 23.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "23",
+      "default": "23"
+    },
+    {
+      "name": "timeoutMs",
+      "title": "Timeout",
+      "description": "Network timeout in milliseconds.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "1500",
+      "default": "1500"
+    },
+    {
+      "name": "maxSetVolume",
+      "title": "Maximum Volume",
+      "description": "Set a limit from 0 to 60.",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "25",
+      "default": "25"
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
+    "bonjour-service": "^1.4.4",
+    "proper-lockfile": "^4.1.2",
+    "react": "^19.3.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/proper-lockfile": "^4.1.4",
+    "@types/react": "19.3.0",
+    "eslint": "^10.4.1",
+    "prettier": "^3.8.4",
+    "typescript": "^6.0.3"
+  }
+}

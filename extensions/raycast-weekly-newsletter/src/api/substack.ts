@@ -1,6 +1,6 @@
 import { Cache } from "@raycast/api";
 import { CACHE_KEY, CACHE_TTL, POSTS_PAGE_SIZE, PUBLICATION_URL } from "../lib/constants";
-import type { SubstackPost } from "../types/post";
+import type { SubstackApiResponse, SubstackPost } from "../types/post";
 
 const cache = new Cache();
 
@@ -11,7 +11,7 @@ const headers = {
 
 type FetchPostsOptions = {
   limit?: number;
-  offset?: number;
+  cursor?: string;
 };
 
 function ensureReadingTime(post: SubstackPost): SubstackPost {
@@ -21,34 +21,34 @@ function ensureReadingTime(post: SubstackPost): SubstackPost {
   };
 }
 
-export async function fetchPosts({ limit = POSTS_PAGE_SIZE, offset = 0 }: FetchPostsOptions = {}): Promise<
-  SubstackPost[]
-> {
-  const cacheKey = `${CACHE_KEY}-${limit}-${offset}`;
+export async function fetchPosts({
+  limit = POSTS_PAGE_SIZE,
+  cursor,
+}: FetchPostsOptions = {}): Promise<SubstackApiResponse> {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (cursor) params.set("cursor", cursor);
+
+  const cacheKey = `${CACHE_KEY}-${params}`;
   const cached = cache.get(cacheKey);
   if (cached) {
-    const { posts, timestamp } = JSON.parse(cached);
+    const { page, timestamp } = JSON.parse(cached);
     if (Date.now() - timestamp < CACHE_TTL) {
-      return (posts as SubstackPost[]).map(ensureReadingTime);
+      return page;
     }
   }
 
-  const response = await fetch(`${PUBLICATION_URL}/api/v1/posts?limit=${limit}&offset=${offset}`, {
-    headers,
-  });
-
+  const response = await fetch(`${PUBLICATION_URL}/api/v1/posts?${params}`, { headers });
   if (!response.ok) {
-    throw new Error(`Failed to fetch posts: ${response.statusText}`);
+    throw new Error(`Failed to fetch posts: ${response.status} ${response.statusText}`);
   }
 
-  const data = (await response.json()) as SubstackPost[];
-  const sortedPosts = data
-    .map(ensureReadingTime)
-    .sort((a, b) => new Date(b.post_date).getTime() - new Date(a.post_date).getTime());
-
-  cache.set(cacheKey, JSON.stringify({ posts: sortedPosts, timestamp: Date.now() }));
-
-  return sortedPosts;
+  const { posts, nextCursor } = (await response.json()) as SubstackApiResponse;
+  const page = {
+    posts: posts.map(ensureReadingTime).sort((a, b) => Date.parse(b.post_date) - Date.parse(a.post_date)),
+    nextCursor,
+  };
+  cache.set(cacheKey, JSON.stringify({ page, timestamp: Date.now() }));
+  return page;
 }
 
 export async function fetchPost(slug: string): Promise<SubstackPost> {

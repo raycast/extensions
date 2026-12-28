@@ -1,3 +1,4 @@
+import { escapeMarkdown } from "@chrismessina/raycast-markdown-kit";
 import { Color, Image } from "@raycast/api";
 
 export function avatarIcon(url: string | null | undefined, fallback: Image.ImageLike): Image.ImageLike {
@@ -8,16 +9,6 @@ export function avatarIcon(url: string | null | undefined, fallback: Image.Image
 export function logoIcon(url: string | null | undefined, fallback: Image.ImageLike): Image.ImageLike {
   if (!url || !/^https?:/.test(url) || url.includes("missing.png")) return fallback;
   return { source: url };
-}
-
-export function escapeMarkdown(text: string): string {
-  return text.replace(/[\\`*_{}[\]()<>#+!|~-]/g, "\\$&");
-}
-
-export function markdownLink(title: string, url: string): string {
-  // Backslashes first, or an existing "\" would cancel the escape added to a bracket.
-  const safeTitle = title.replace(/\\/g, "\\\\").replace(/\]/g, "\\]").replace(/\[/g, "\\[");
-  return `[${safeTitle}](${url})`;
 }
 
 export function relativeDate(iso: string, now = Date.now()): string {
@@ -60,10 +51,7 @@ export function statusTag(status: string): { text: string; color?: Color } {
   return { text: status.charAt(0).toUpperCase() + status.slice(1), color: STATUS_COLORS[status.toLowerCase()] };
 }
 
-// A fenced code block one backtick longer than the longest run in the text,
-// so text that itself contains ``` cannot close the fence early.
-export function codeBlock(text: string, language = ""): string {
-  const longest = [...text.matchAll(/`+/g)].reduce((max, run) => Math.max(max, run[0].length), 0);
-  const fence = "`".repeat(Math.max(3, longest + 1));
-  return `${fence}${language}\n${text}\n${fence}`;
-}
+// Plain text from Bookface (a name, title, role or one-liner) as inline
+// Markdown that renders as written. Prose bodies are already Markdown and stay
+// as they are. A missing value (a column a newer yc dropped) renders as nothing.
+export const plain = (text: string | null | undefined) => (text ? escapeMarkdown(text, { newlines: "space" }) : "");

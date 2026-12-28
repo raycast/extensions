@@ -1,31 +1,47 @@
 # Kind Words
 
-A Raycast extension for picking up a small kindness — a compliment to send, or a gratitude prompt with notes on how to use it.
+Kind Words helps you tell the people you work with that you noticed. You supply the facts. The extension supplies a frame short enough to send. When you have a minute, it can also ask you a gratitude question.
 
 ## Commands
 
+Shortcuts below are for macOS. On Windows, use Ctrl instead of ⌘.
+
+### Write Kind Note
+
+Pick an occasion (thanks, recognition, encouragement, welcome, goodbye or an apology), type what happened, and the note writes itself as you go. Press ⌘R for different wording; your answers stay. You can also edit the note yourself, and it stops following the fields. Press ⌘↵ to paste it where you were typing, or ⌘S to save it.
+
+Type a name after the command in root search (`Write Kind Note Sam`) to address it.
+
 ### Random Compliment
 
-Browse the full library of compliments with one preselected at random. Filter by tone (warm, playful, sincere, specific-skill). Press ⏎ to copy the focused compliment, or ⌘R to reshuffle.
+One compliment at a time, large enough to read. ↵ pastes it, ⌘R shows another, ⌘S saves it. Browse everything with ⌘B, add your own with ⌘N, and hide any you'd never send.
 
 ### Quick Compliment
 
-A no-view command that copies a random compliment straight to your clipboard with a HUD confirmation. Use it when you don't need to browse — just need one to send.
+Pastes a compliment without opening a window. Add a name in root search to address it. It avoids the ones you used recently, as long as there are others to pick from.
 
-### Gratitude Note
+### Reflect
 
-Browse curated gratitude prompts with one preselected at random. Each prompt comes with a short note on when it works and two or three opener examples to start the conversation. Press ⏎ to copy the prompt, ⌘R to reshuffle.
+A gratitude question about a person or an experience, with a nudge to help you answer. Write an answer, then paste the question and answer where you keep notes, or press ⌘S to save them. If it's about someone, you can write them a note from there.
 
-## Why
+### Saved
 
-Saying something kind is often gated less by feeling and more by friction. Kind Words removes a small amount of that friction: it gives you a starting point and a copy-ready phrasing in two keystrokes.
+The compliments, notes, answers and questions you saved, newest first. Paste any of them again, or remove what you no longer need.
 
-## Screenshots
+### Gratitude Question in Menu Bar
 
-![Random Compliment](metadata/kind-words-1.png)
-![Gratitude Note](metadata/kind-words-2.png)
-![Root search](metadata/kind-words-3.png)
+Off by default, and macOS only. Turn it on to see a new question each day in the menu bar.
+
+## Preferences
+
+- **Primary Action**: paste into the app you were using (default) or copy to the clipboard.
+- **Compliments For**: work only (default), work and general, or everyone, including close friends. It applies to your own compliments too.
+- **Raycast AI**: off by default. Turn it on to get a Rewrite with AI action in Write Kind Note. Needs Raycast Pro.
+
+## Raycast AI
+
+Mention `@kind-words` in Raycast AI to write a note from a template, get compliments or get a gratitude question. The AI fills templates with the details you give it and asks when one is missing.
 
 ## Privacy
 
-Everything runs locally. No network calls, no analytics, no tracking. Compliments and prompts ship as static JSON in the extension itself.
+What you save and the compliments you write are stored on this device, in Raycast's local encrypted database. Nothing leaves your machine unless you use an AI feature. Rewrite with AI sends that note to Raycast AI. `@kind-words` sends Raycast AI what its tools return: the built-in templates, compliments and questions, plus compliments you wrote. It never reads what you saved. There are no analytics.

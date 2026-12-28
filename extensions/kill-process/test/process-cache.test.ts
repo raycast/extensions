@@ -57,3 +57,11 @@ test("skips entries that are not usable processes and keeps the rest", () => {
     [10],
   );
 });
+
+test("keeps responsiblePid across cache serialization when valid", () => {
+  const [restored] = parseCachedProcesses(
+    serializeProcesses([process({ id: 10, responsiblePid: 100 }), process({ id: 11, responsiblePid: 1 })]),
+  );
+
+  assert.equal(restored.responsiblePid, 100);
+});

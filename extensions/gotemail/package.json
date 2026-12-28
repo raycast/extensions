@@ -1,0 +1,82 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "gotemail",
+  "title": "GotEmail",
+  "description": "Search, read, reply to and organize mail, write messages, and check unread mail in the menu bar with the GotEmail Mac app installed.",
+  "icon": "extension-icon.png",
+  "author": "uaghazade99",
+  "categories": [
+    "Communication",
+    "Productivity"
+  ],
+  "keywords": [
+    "email",
+    "mail",
+    "inbox",
+    "unread",
+    "gotemail"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "search-mail",
+      "title": "Search Mail",
+      "subtitle": "GotEmail",
+      "description": "Search the mail GotEmail keeps on this Mac, and open, read, archive, mark or star it.",
+      "mode": "view"
+    },
+    {
+      "name": "unread-mail",
+      "title": "Unread Mail",
+      "subtitle": "GotEmail",
+      "description": "The unread mail of all your inboxes.",
+      "mode": "view"
+    },
+    {
+      "name": "new-message",
+      "title": "New Message",
+      "subtitle": "GotEmail",
+      "description": "Write a message; GotEmail shows it to you before it goes.",
+      "mode": "view"
+    },
+    {
+      "name": "unread-menu-bar",
+      "title": "Unread Mail in Menu Bar",
+      "subtitle": "GotEmail",
+      "description": "How much unread mail waits, and the newest, in the menu bar.",
+      "mode": "menu-bar",
+      "interval": "5m"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "cliPath",
+      "type": "file",
+      "required": false,
+      "title": "gotemail Path",
+      "description": "Where the gotemail command is, when not where Homebrew, GotEmail's Settings or the app itself put it. GotEmail.app itself can be chosen too."
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.93.0",
+    "@raycast/utils": "^1.19.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "22.13.10",
+    "@types/react": "19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

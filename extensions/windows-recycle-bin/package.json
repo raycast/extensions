@@ -1,0 +1,72 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "windows-recycle-bin",
+  "title": "Recycle Bin",
+  "description": "Search the Windows Recycle Bin by name or original path, inspect deleted items, open File Explorer, and empty the bin after confirmation.",
+  "icon": "recycle-bin.png",
+  "author": "X73",
+  "platforms": [
+    "Windows"
+  ],
+  "categories": [
+    "System"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "view-recycle-bin",
+      "title": "Search Recycle Bin",
+      "subtitle": "Recycle Bin",
+      "description": "Find deleted files and folders by name or original path and view their details",
+      "mode": "view",
+      "keywords": [
+        "trash",
+        "view",
+        "deleted files"
+      ]
+    },
+    {
+      "name": "open-recycle-bin",
+      "title": "Open Recycle Bin",
+      "subtitle": "Recycle Bin",
+      "description": "Open the Windows Recycle Bin in File Explorer",
+      "mode": "no-view",
+      "keywords": [
+        "trash",
+        "explorer"
+      ]
+    },
+    {
+      "name": "empty-recycle-bin",
+      "title": "Empty Recycle Bin",
+      "subtitle": "Recycle Bin",
+      "description": "Ask for confirmation before permanently deleting your Recycle Bin items on all drives",
+      "mode": "no-view",
+      "keywords": [
+        "trash",
+        "clear"
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.13.0",
+    "prettier": "^3.9.10",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "typecheck": "tsc --noEmit",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "private": true
+}

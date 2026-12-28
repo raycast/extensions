@@ -25,6 +25,7 @@ import type { MinimaxCNUsage } from "../minimaxcn/types.ts";
 import type { MistralUsage } from "../mistral/types.ts";
 import type { OpencodegoUsage } from "../opencode-go/types.ts";
 import type { SyntheticQuotaBucket, SyntheticUsage } from "../synthetic/types.ts";
+import type { VercelTokenPassUsage } from "../vercel-token-pass/types.ts";
 import type { ZaiLimitEntry, ZaiUsage } from "../zai/types.ts";
 import { parseDate } from "./format.ts";
 
@@ -404,6 +405,23 @@ export function getSyntheticWindows(usage: SyntheticUsage): WidgetWindow[] {
     bucket("subscription", "Sub", usage.subscription),
     bucket("search", "Search", usage.search?.hourly),
     bucket("tools", "Tools", usage.freeToolCalls),
+  );
+}
+
+export function getVercelTokenPassWindows(usage: VercelTokenPassUsage): WidgetWindow[] {
+  return windows(
+    {
+      key: "5h",
+      label: "5h",
+      remaining: usage.window?.percentageRemaining,
+      resetsAt: resetFromDate(usage.window?.resetsAt),
+    },
+    {
+      key: "month",
+      label: "Month",
+      remaining: usage.percentageRemaining,
+      resetsAt: resetFromDate(usage.resetsAt),
+    },
   );
 }
 

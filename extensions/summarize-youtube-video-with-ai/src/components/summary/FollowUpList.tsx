@@ -72,10 +72,7 @@ export default function FollowUpList({
       : "";
   };
 
-  const copySelectedAnswer = () => {
-    const selectedQuestion = questions.find((q) => q.id === selectedQuestionId);
-    if (!selectedQuestion) return "";
-
+  const copySelectedAnswer = (selectedQuestion: Question) => {
     return selectedQuestion.id === questions[0]?.id
       ? selectedQuestion.answer
       : `Q: ${selectedQuestion.question}\nA: ${selectedQuestion.answer}`;
@@ -90,16 +87,21 @@ export default function FollowUpList({
       searchText={question}
       searchBarPlaceholder="Ask another question"
       selectedItemId={selectedQuestionId}
-      searchBarAccessory={
-        <ActionPanel>
-          <Action.SubmitForm onSubmit={handleAdditionalQuestion} title="Ask" />
-          <Action.CopyToClipboard title="Copy Selected Answer" content={copySelectedAnswer()} />
-          <Action.CopyToClipboard title="Copy All Q&A" content={copyQuestionsAndAnswers()} />
-        </ActionPanel>
-      }
     >
       {questions.map((q) => (
-        <List.Item key={q.id} title={q.question} detail={<List.Item.Detail markdown={q.answer} />} id={q.id} />
+        <List.Item
+          key={q.id}
+          title={q.question}
+          detail={<List.Item.Detail markdown={q.answer} />}
+          id={q.id}
+          actions={
+            <ActionPanel>
+              <Action onAction={handleAdditionalQuestion} title="Ask" />
+              <Action.CopyToClipboard title="Copy Selected Answer" content={copySelectedAnswer(q)} />
+              <Action.CopyToClipboard title="Copy All Q&A" content={copyQuestionsAndAnswers()} />
+            </ActionPanel>
+          }
+        />
       ))}
     </List>
   );

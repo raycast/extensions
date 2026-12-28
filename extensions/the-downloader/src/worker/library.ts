@@ -3,7 +3,7 @@ import { readQueue } from "../lib/library-queue.js";
 import { textOfFile } from "../lib/library-text.js";
 import { AbortError } from "../lib/run.js";
 
-// The process that reads downloaded files into the library (`download-worker.cjs library <folder>`): see
+// The process that reads downloaded files into the library (a worker started with `library <folder>`): see
 // library-queue.ts for what waits and who starts it.
 
 export async function runLibrary(root: string): Promise<void> {

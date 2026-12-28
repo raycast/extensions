@@ -47,6 +47,7 @@ import {
   useOpenRouterUsage,
   useRaycastUsage,
   useSyntheticAccounts,
+  useVercelTokenPassUsage,
   useZaiAccounts,
 } from "./agents/provider-hooks.ts";
 import type { Accessory, AgentDefinition, AgentId, AgentVisibilityPreferences, UsageState } from "./agents/types.ts";
@@ -98,6 +99,12 @@ import { formatRaycastUsageText, getRaycastAccessory, renderRaycastDetail } from
 import type { RaycastError, RaycastUsage } from "./raycast/types.ts";
 import { formatSyntheticUsageText, getSyntheticAccessory, renderSyntheticDetail } from "./synthetic/renderer.tsx";
 import type { SyntheticError, SyntheticUsage } from "./synthetic/types.ts";
+import {
+  formatVercelTokenPassUsageText,
+  getVercelTokenPassAccessory,
+  renderVercelTokenPassDetail,
+} from "./vercel-token-pass/renderer.tsx";
+import type { VercelTokenPassError, VercelTokenPassUsage } from "./vercel-token-pass/types.ts";
 import { formatZaiUsageText, getZaiAccessory, renderZaiDetail } from "./zai/renderer.tsx";
 import type { ZaiError, ZaiUsage } from "./zai/types.ts";
 
@@ -136,6 +143,7 @@ interface AgentUsageById {
   "opencode-go": OpencodegoUsage;
   openrouter: OpenRouterUsage;
   raycast: RaycastUsage;
+  "vercel-token-pass": VercelTokenPassUsage;
 }
 
 interface AgentErrorById {
@@ -160,6 +168,7 @@ interface AgentErrorById {
   "opencode-go": OpencodegoError;
   openrouter: OpenRouterError;
   raycast: RaycastError;
+  "vercel-token-pass": VercelTokenPassError;
 }
 
 type AgentRegistry = {
@@ -454,6 +463,18 @@ const AGENT_REGISTRY: AgentRegistry = {
     getAccessory: getRaycastAccessory,
     formatUsageText: formatRaycastUsageText,
   },
+  "vercel-token-pass": {
+    id: "vercel-token-pass",
+    name: "Vercel Token Pass",
+    icon: "vercel-token-pass-icon.svg",
+    description: "Vercel AI Gateway Token Pass",
+    isSupported: true,
+    settingsUrl: "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Ftoken-pass",
+    useUsage: useVercelTokenPassUsage,
+    renderDetail: renderVercelTokenPassDetail,
+    getAccessory: getVercelTokenPassAccessory,
+    formatUsageText: formatVercelTokenPassUsageText,
+  },
 };
 
 const AGENT_IDS: AgentId[] = [...DEFAULT_AGENT_ORDER];
@@ -563,6 +584,7 @@ function AgentUsage(props: LaunchProps<{ launchContext: CommandLaunchContext }>)
   const opencodegoState = AGENT_REGISTRY["opencode-go"].useUsage(Boolean(prefs.showOpencodeGo));
   const openrouterState = AGENT_REGISTRY.openrouter.useUsage(Boolean(prefs.showOpenRouter));
   const raycastState = AGENT_REGISTRY.raycast.useUsage(Boolean(prefs.showRaycast));
+  const vercelTokenPassState = AGENT_REGISTRY["vercel-token-pass"].useUsage(Boolean(prefs.showVercelTokenPass));
 
   // Multi-account providers
   const claudeState = useClaudeAccounts(Boolean(prefs.showClaude));
@@ -588,6 +610,11 @@ function AgentUsage(props: LaunchProps<{ launchContext: CommandLaunchContext }>)
     "opencode-go": createAgentView(AGENT_REGISTRY["opencode-go"], opencodegoState, Boolean(prefs.showOpencodeGo)),
     openrouter: createAgentView(AGENT_REGISTRY.openrouter, openrouterState, Boolean(prefs.showOpenRouter)),
     raycast: createAgentView(AGENT_REGISTRY.raycast, raycastState, Boolean(prefs.showRaycast)),
+    "vercel-token-pass": createAgentView(
+      AGENT_REGISTRY["vercel-token-pass"],
+      vercelTokenPassState,
+      Boolean(prefs.showVercelTokenPass),
+    ),
   };
 
   const clinePassAccountedViews = createAccountedViews(

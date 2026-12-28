@@ -6,11 +6,15 @@ A Raycast extension for monitoring system performance on macOS and Windows. Get 
 
 - **Real-time System Monitoring**: View CPU and memory usage that updates every 2 seconds
 - **Visual Metrics**: Custom SVG-based visualizations showing per-core CPU usage and memory consumption
-- **Top Processes**: See the top 10 processes by CPU usage
+- **System Usage Widget**: CPU and memory gauges at the top of Raycast's Root Search. Run "Manage Widgets" to add it
+- **Top Apps and Processes**: See the top 10 by CPU usage, with the processes of each app grouped
+- **Search**: Find any running process by app name, process name or PID
 - **Process Management**:
   - View detailed process information (PID, CPU %, Memory %)
-  - Kill processes directly from Raycast
+  - Kill an app or a process directly from Raycast
   - Copy PIDs to clipboard
+
+![System Usage widget](media/system-usage-widget.png)
 
 ## Installation
 
@@ -92,7 +96,7 @@ lemniscate-monitor/
 
 ### Available Actions
 
-- **Kill Process**: Force quit a running process (⚠️ use with caution)
+- **Kill App** / **Kill Process**: Force quit an app with all its processes, or a single process, after confirmation (⚠️ use with caution)
 - **Copy PID**: Copy the process ID to your clipboard
 
 ## Technologies Used

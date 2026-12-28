@@ -83,6 +83,7 @@ export function Items({ flags }: { flags?: string[] }) {
   const onCategoryChange = (newCategory: string) => {
     if (category !== newCategory) setCategory(newCategory);
   };
+  const isLoading = itemsIsLoading || accountIsLoading;
 
   if (itemsError instanceof CommandLineMissingError || accountError instanceof CommandLineMissingError)
     return <ErrorGuide />;
@@ -91,49 +92,51 @@ export function Items({ flags }: { flags?: string[] }) {
 
   if (loadError) {
     return (
-      <LoadError
-        error={loadError}
-        isLoading={accountIsLoading || itemsIsLoading}
-        onRetry={accountError ? revalidateAccount : revalidateItems}
-      />
+      <LoadError error={loadError} isLoading={isLoading} onRetry={accountError ? revalidateAccount : revalidateItems} />
     );
   }
 
   return (
     <List
       filtering={false}
-      isLoading={itemsIsLoading || accountIsLoading}
+      isLoading={isLoading}
       onSearchTextChange={setSearchText}
-      searchBarAccessory={<Categories onCategoryChange={onCategoryChange} />}
+      // On Windows `op` calls run one at a time, so wait for the items before loading the category
+      // templates; otherwise the category fetch delays the item list.
+      searchBarAccessory={<Categories execute={!isLoading} onCategoryChange={onCategoryChange} />}
     >
       <List.EmptyView
-        description="Any items you have added in 1Password app will be listed here."
+        description={
+          isLoading
+            ? "Fetching your items from 1Password."
+            : "Any items you have added in 1Password app will be listed here."
+        }
         icon="1password-noview.png"
-        title="No items found"
+        title={isLoading ? "Loading items…" : "No items found"}
       />
-      <List.Section subtitle={itemCountSubtitle} title="Items">
-        {visiblePasswords.length
-          ? visiblePasswords.map((item) => (
-              <List.Item
-                accessories={[
-                  item?.favorite
-                    ? { icon: { source: Icon.Stars, tintColor: Color.Yellow }, tooltip: "Favorite item" }
-                    : {},
-                  { text: item.vault?.name },
-                ]}
-                actions={<ItemActionPanel account={account} actions={actionsForItem(item)} item={item} />}
-                icon={{
-                  tooltip: item.category,
-                  value: { source: getCategoryIcon(item.category), tintColor: Color.Blue },
-                }}
-                id={item.id}
-                key={item.id}
-                subtitle={item.additional_information}
-                title={item.title}
-              />
-            ))
-          : null}
-      </List.Section>
+      {visiblePasswords.length ? (
+        <List.Section subtitle={itemCountSubtitle} title="Items">
+          {visiblePasswords.map((item) => (
+            <List.Item
+              accessories={[
+                item?.favorite
+                  ? { icon: { source: Icon.Stars, tintColor: Color.Yellow }, tooltip: "Favorite item" }
+                  : {},
+                { text: item.vault?.name },
+              ]}
+              actions={<ItemActionPanel account={account} actions={actionsForItem(item)} item={item} />}
+              icon={{
+                tooltip: item.category,
+                value: { source: getCategoryIcon(item.category), tintColor: Color.Blue },
+              }}
+              id={item.id}
+              key={item.id}
+              subtitle={item.additional_information}
+              title={item.title}
+            />
+          ))}
+        </List.Section>
+      ) : null}
     </List>
   );
 }

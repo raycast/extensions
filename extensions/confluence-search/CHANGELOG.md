@@ -1,5 +1,9 @@
 # Confluence Changelog
 
+## [Recover from authorization errors] - 2026-12-21
+
+- Retry unauthorized requests once and explain how to sign in again if needed.
+
 ## [Fix README] - 2026-07-22
 
 - Update README to include `Create Whiteboard` command

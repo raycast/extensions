@@ -17,17 +17,17 @@ test("no action claims ⌘↵ for itself", () => {
 test("in each chooser and list that changes something, a read-only action comes before it", () => {
   // [file, the read-only action that takes the second slot, the action that must come after it]
   const panels: Array<[string, string, string]> = [
-    ["mint-trash.tsx", "<Action.ShowInFinder", 'title="Empty the Whole Trash…"'],
-    ["mint-trash.tsx", "<Action.ShowInFinder", "Chosen Item"],
-    ["mint-rules.tsx", "<Action.ShowInFinder path={row.path}", "to the Trash`}"],
     ["mint-uninstall.tsx", "<Action.ShowInFinder path={item.path}", 'title="Move Chosen to Trash"'],
-    ["mint-scan.tsx", "<Action.ShowInFinder path={entry.path}", 'title="Clean Chosen"'],
-    ["mint-scan.tsx", "<Action.ShowInFinder path={entry.path}", 'title="Move Chosen to Trash"'],
-    ["mint-memory.tsx", "<Action.ShowInFinder path={app.bundlePath}", 'title={`Quit ${plural(picked.length, "App")}`}'],
-    ["mint-handling.tsx", "<Action.ShowInFinder path={row.path}", 'title="Treat as Usual…"'],
+    // Free Disk's Choose Items… (2026-11-23): ↵ ticks, ⌘↵ shows in Finder, then ⌘⇧T ticks all. Its buckets' panels
+    // put Open Mint second (`paneActions`, tested in free-disk-panes.test.mts).
+    ["mint-scan.tsx", "<Action.ShowInFinder path={entry.path}", "title={allTitle}"],
+    // Free Memory lists every app (2026-11-20): ↵ chooses, ⌘↵ shows it in Finder, the quit has ⌘⇧X.
+    ["mint-memory.tsx", "<Action.ShowInFinder path={app.bundlePath}", "{quitAction}"],
     ["mint-conversations.tsx", "<Action.ShowInFinder path={archive.path}", "Optimize Archive…"],
-    ["mint-optimize.tsx", 'title={bothHalves ? "Show Every File" : "Show Every Copy"}', "Only`}"],
-    ["mint-autocare.tsx", '<Action title="Open Mint"', 'title="As Files Arrive"'],
+    // Mac Status (2026-11-12): each row opens its command, then Mint, before any Auto Care switch.
+    ["mint-status.tsx", '<Action title="Open Mint"', "<DiskCareToggle"],
+    ["mint-status.tsx", '<Action title="Open Free Memory"', "<MemoryCareActions"],
+    ["mint-status.tsx", '<Action title="Open Mint"', "<FolderCareActions"],
     ["mint-organize.tsx", "<Action.ShowInFinder path={folder.path}", 'title="Change Template"'],
   ];
   for (const [file, reads, changes] of panels) {
@@ -42,18 +42,16 @@ test("in each chooser and list that changes something, a read-only action comes 
 test("an action in a panel's first two places declares no key of its own (Raycast shows ↵ and ⌘↵ there)", () => {
   // [file, where the action's element starts or its title]
   const firstTwo: Array<[string, string]> = [
-    ["mint-trash.tsx", "<Action.ShowInFinder path={item.path}"],
     ["mint-uninstall.tsx", "<Action.ShowInFinder path={item.path}"],
     ["mint-scan.tsx", "<Action.ShowInFinder path={entry.path}"],
     ["mint-memory.tsx", "<Action.ShowInFinder path={app.bundlePath}"],
-    ["mint-scan.tsx", 'title="See by Source"'],
-    ["mint-scan.tsx", 'title="Choose Items"'],
-    ["mint-optimize.tsx", 'title={bothHalves ? "Show Every File" : "Show Every Copy"}'],
+    ["mint-scan.tsx", "title={toggleTitle}"],
+    ["mint-status.tsx", '<Action title="Open Mint"'],
     ["mint-organize.tsx", 'title="See Every File"'],
-    ["mint-memory.tsx", 'title="Choose Apps"'],
+    ["mint-memory.tsx", "title={toggleTitle}"],
     ["mint-uninstall.tsx", 'title="Choose What to Remove"'],
-    ["mint-autocare.tsx", 'title={row.on ? "Change Types…" : "Choose Types…"}'],
-    ["mint-history.tsx", 'title="Refresh"'],
+    // History's own rows (the rows that can be put back take ⌘R third, as refreshKeyed).
+    ["mint-history.tsx", '<Action title="Refresh" icon={Icon.ArrowClockwise} onAction={refresh} />'],
     ["mint-actions.tsx", '<Action title="Refresh"'],
   ];
   for (const [file, marker] of firstTwo) {
@@ -68,13 +66,7 @@ test("an action in a panel's first two places declares no key of its own (Raycas
 
 test("an action whose place depends on what the panel shows takes its key through ownKey", () => {
   assert.match(read("mint-actions.tsx"), /return before >= 2 \? shortcut : undefined;/);
-  for (const file of [
-    "mint-scan.tsx",
-    "mint-memory.tsx",
-    "mint-optimize.tsx",
-    "mint-uninstall.tsx",
-    "mint-organize.tsx",
-  ]) {
+  for (const file of ["mint-scan.tsx", "mint-memory.tsx", "mint-uninstall.tsx", "mint-organize.tsx"]) {
     assert.match(read(file), /shortcut=\{ownKey\(/, file);
   }
   // An optimize action has its own key, never one of Raycast's common shortcuts meant for another action.

@@ -6,10 +6,11 @@ Apply filters and transformations to various image formats, and convert between 
 
 ## Features
 
-- Convert between many different image formats, including WebP, SVG, and AVIF
+- Convert between many different image formats, including WebP, SVG, AVIF, and JXL
   - WebP conversion supported by [cwebp and dwebp](https://developers.google.com/speed/webp/docs/precompiled)
   - SVG conversion supported by [Potrace](https://potrace.sourceforge.net)
   - AVIF conversion supported by [libavif](https://github.com/AOMediaCodec/libavif)
+  - JXL conversion supported by [libjxl](https://github.com/libjxl/libjxl)
 - Rotate, flip, scale, resize, and pad images by applying SIPS commands
 - Apply filters and distortions such as Bokeh Blur, Noir, X-Ray, and more
 - Real time filter previews

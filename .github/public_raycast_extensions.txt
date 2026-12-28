@@ -93,3 +93,4 @@ corsair
 nohead
 bloop
 birdcom
+pyth-prices

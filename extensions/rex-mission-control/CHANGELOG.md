@@ -1,5 +1,28 @@
 # Rex Mission Control Changelog
 
+## [Session Rows, Details Preview, and Fixes] - 2026-12-24
+
+- Show sessions as rows with the session icon when tabs are shown too, so session names look the same in both views, with their tabs indented beneath.
+- Show session details in both views, with each status's tab count, programs and folders, and show tab details as fields, adding App and Path.
+- Add Show Preview (⇧⌘P) to show a tab's latest output in the right panel; it and Show Details (⇧⌘I) each open their view from no panel or the other view, and close the panel when pressed again.
+- Use the extension icon for every command, replacing the separate Rex Doctor, New Session, New Tab, Add Remote Host and Change Theme icons.
+- Switch to the opened session or tab when Rex was running with no window open, instead of only reopening Rex.
+- Match projects to the session named exactly after them, and ignore loose name matches that more than one project could claim, so Rex Projects no longer opens another repo's session.
+- Keep a pane's last known status when Rex briefly fails to report it, so Needs You badges and filter counts don't disappear; Rex Sessions shows an Out of Date row for that host until it reads again.
+
+## [Custom Shortcuts for Rename and Close Session] - 2026-12-21
+
+- Replace the Keyboard Shortcuts preference with **Rename Session Shortcut** and **Close Session Shortcut**: type your own, such as `cmd+opt+r`, or leave them empty for the defaults (`⌘⇧E` and `⌃⇧X`).
+
+## [Session Folders, Command Presets, and Search Rex Session Output] - 2026-12-20
+
+- New Session takes the session name from root search.
+- New sessions on this Mac start in a folder you choose in the New Session form, or in a new folder named after the session. Add New Session Folder preferences for where that is and whether a new folder is the default.
+- New Tab Command is now New Tab Commands: several commands separated by `;;`. New tabs, the New Tab command and Rex Projects use the first; a single command works as before. The New Session form has a Command dropdown with them, the first selected, then Custom… and None, and the chosen command can be edited for that one session. Save Command in Preferences copies the list with a typed command added and opens the preferences to paste it.
+- Add a New Session Name preference that has the New Session form refuse a name another session on the same host already has.
+- Add a Keyboard Shortcuts preference with Tmux Sessioner's keys, for people coming from that extension: `⌘⌥R` renames a session and `⌘⌥X` closes it.
+- Add a Search Rex Session Output command that searches the screen and scrollback of every terminal on this Mac and goes to the pane of the chosen match.
+
 ## [Change Theme Fix] - 2026-12-19
 
 - Change Theme shows only light themes or only dark themes, depending on the one you're choosing. Picking a theme of the other kind used to fail.

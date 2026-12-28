@@ -39,6 +39,9 @@ type Palette = {
   hairline: string;
   accent: string;
   warn: string;
+  /** The primary action is the page's one inversion: its fill, and the ink on it. */
+  inverse: string;
+  onInverse: (alpha: number) => string;
 };
 
 export function palette(appearance: Appearance): Palette {
@@ -56,6 +59,8 @@ export function palette(appearance: Appearance): Palette {
         hairline: ink(0.1),
         accent: "#336E00",
         warn: "#B86A10",
+        inverse: "#161616",
+        onInverse: (alpha) => `rgba(255,255,255,${alpha})`,
       }
     : {
         primary: ink(0.94),
@@ -69,6 +74,8 @@ export function palette(appearance: Appearance): Palette {
         hairline: ink(0.08),
         accent: "#BDFE3A",
         warn: "#FFB561",
+        inverse: "#F2F2EF",
+        onInverse: (alpha) => `rgba(0,0,0,${alpha})`,
       };
 }
 
@@ -302,9 +309,17 @@ function dotOpacity(color: string, p: Palette): number | undefined {
  * tilted 22°, depth drawn as size, never a fainter colour; the back half
  * hidden. `turn` is the sphere's angle: a caller that is working turns it.
  */
-export function orbSVG(cx: number, cy: number, diameter: number, count: number, color: string, turn = 0.6): string {
+export function orbSVG(
+  cx: number,
+  cy: number,
+  diameter: number,
+  count: number,
+  color: string,
+  turn = 0.6,
+  /** The nearest dot's size; by default the app's, for its small planets. */
+  dot = diameter <= 12 ? 1.4 : diameter <= 16 ? 1.6 : diameter <= 22 ? 1.8 : 2.2,
+): string {
   const tilt = (22 * Math.PI) / 180;
-  const dot = diameter <= 12 ? 1.4 : diameter <= 16 ? 1.6 : diameter <= 22 ? 1.8 : 2.2;
   const radius = diameter / 2 - dot * 0.7;
   const dots: string[] = [];
   for (let index = 0; index < count; index += 1) {
@@ -630,7 +645,11 @@ export function scanProgressSVG(input: {
     selectingCompression: "Checking idle files…",
     measuringCompression: "Checking idle files…",
   };
-  const location = copyPhases[phase] ?? phase.split("…", 1)[0].trim();
+  // Never Mint's own words: they follow the app's language and can name a person's folder ("正在搜索
+  // Mint-device-coverage" beside English, Yukun 2026-11-13). Mint's stage codes get the extension's English; any
+  // other phase is said by what is known: files read so far, or that Mint is scanning.
+  const location =
+    copyPhases[phase] ?? (input.files !== undefined || /\d/.test(phase) ? "Reading files…" : "Scanning…");
   // These counters are observations already supplied by Mint, not a new
   // traversal or a denominator. Keep them on the same small location row.
   const entryCount =
@@ -661,6 +680,39 @@ ${dotRow(0, 96, dots, p)}
   };
 }
 
+/**
+ * Another group's look, on top of the pane the person is reading (2026-11-23: Yukun pressed ↵ on Optimizable, moved
+ * to Safe to clean, and its 80-second scan was a small "Scanning…" in a row she was not on). One line: the working
+ * orb, the group and its estimated share, Mint's count of files read, then the bar.
+ */
+export function lookStripSVG(input: {
+  appearance: Appearance;
+  title: string;
+  estimate: number;
+  files?: number;
+  color: string;
+  turn?: number;
+}): { svg: string; height: number } {
+  const p = palette(input.appearance);
+  const w = PANE_WIDTH;
+  const fraction = Number.isFinite(input.estimate) ? Math.min(0.99, Math.max(0, input.estimate)) : 0;
+  const checked =
+    input.files !== undefined && Number.isSafeInteger(input.files) && input.files >= 0
+      ? `${input.files.toLocaleString("en-US")} checked`
+      : "estimated";
+  const line = `${input.title} · ${Math.floor(fraction * 100)}%`;
+  const height = 40;
+  return {
+    svg: `${svgOpen(w, height)}
+${orbSVG(7, 13, 14, 24, input.color, input.turn ?? 0.6)}
+${text(22, 18, fitText(line, w - 22 - monoWidth(checked, 10.5) - 12, 13, 500), p.secondary, 13, { weight: 500 })}
+${caption(w, 18, checked, p.tertiary, "end")}
+${dotMeter(0, 34, w, [{ bytes: Math.max(fraction, 0.005), color: input.color }], p, 1).svg}
+</svg>`,
+    height,
+  };
+}
+
 export type ListRow = {
   title: string;
   detail?: string;
@@ -685,17 +737,29 @@ export function listSVG(input: {
   rows: ListRow[];
   more?: string;
   whole?: WholePart[];
+  /**
+   * A run's share done, 0…1: the bar fills with it in place of the group's share of the whole (2026-11-23: the
+   * still bar under "Deleting · 0 of 104" read as a run that had stopped).
+   */
+  progress?: number;
 }): { svg: string; height: number } {
   const p = palette(input.appearance);
   const w = PANE_WIDTH;
   const color = input.color;
   let meter = "";
-  if (input.whole) {
+  const progress =
+    input.progress !== undefined && Number.isFinite(input.progress)
+      ? Math.min(1, Math.max(0, input.progress))
+      : undefined;
+  if (progress !== undefined) {
+    // At least one lit dot, so a run that has just started already shows where its bar is.
+    meter = dotMeter(0, 74, w, [{ bytes: Math.max(progress, 0.005), color }], p, 1).svg;
+  } else if (input.whole) {
     const lit = input.whole.filter((part) => part.lit).reduce((s, part) => s + Math.max(0, part.bytes), 0);
     const all = input.whole.reduce((s, part) => s + Math.max(0, part.bytes), 0);
     meter = dotMeter(0, 74, w, [{ bytes: lit, color }], p, all).svg;
   }
-  const top = input.whole ? 108 : 90;
+  const top = input.whole || progress !== undefined ? 108 : 90;
   const step = 26;
   const rows = input.rows
     .map((row, index) => {
@@ -745,9 +809,10 @@ export type TrendPoint = { at: number; bytes: number | null };
 
 /**
  * One thing's size over time: its size now, how much it moved in the window,
- * then the island's halftone as a line: one lit dot per moment at its size,
- * in full ink, the window's in the colour, on the unlit grid. A moment Mint
- * did not record is an empty column, never zero.
+ * then a line over every recorded moment with the window shaded, the way the
+ * 2026-09-30 Store picture drew it. Yukun, 2026-11-12, on the dot column that
+ * replaced it on 10-24: "非常牵强"; a line shows the trend at a glance. A moment
+ * Mint did not record is a gap in the line, never zero.
  */
 export function trendSVG(input: {
   appearance: Appearance;
@@ -763,52 +828,71 @@ export function trendSVG(input: {
 }): { svg: string; height: number } {
   const p = palette(input.appearance);
   const w = PANE_WIDTH;
-  const top = 80;
-  const chartHeight = 132;
+  const top = 84;
+  const chartHeight = 150;
   const bottom = top + chartHeight;
   const known = input.points.filter((point) => point.bytes !== null) as Array<{ at: number; bytes: number }>;
+  const first = input.points[0]?.at ?? 0;
+  const last = input.points[input.points.length - 1]?.at ?? first + 1;
+  const span = Math.max(1, last - first);
   const max = Math.max(1, ...known.map((point) => point.bytes));
   const min = Math.min(max, ...known.map((point) => point.bytes));
   // Start the axis a little under the smallest value so a change reads as a change.
   const floor = Math.max(0, min - (max - min) * 0.35);
-  const columns = 60;
-  const values = columnValues(
-    input.points.map((point) => ({ at: point.at, value: point.bytes })),
-    columns,
-  );
-  const first = input.points[0]?.at ?? 0;
-  const last = input.points[input.points.length - 1]?.at ?? first;
-  const columnAt = (column: number) => first + ((last - first) * column) / Math.max(1, columns - 1);
-  const inWindow = (column: number) => input.windowStart === undefined || columnAt(column) >= input.windowStart;
-  const chart = halftone(
-    0,
-    top,
-    w,
-    chartHeight,
-    values,
-    18,
-    p,
-    (column) => (inWindow(column) ? input.color : p.primary),
-    floor,
-    true,
-  );
-  const windowColumn = values.findIndex((_, column) => inWindow(column));
-  const windowMark =
-    input.windowStart !== undefined && input.windowStart > first && input.windowLabel && windowColumn > 0
-      ? caption(
-          Math.min((windowColumn * w) / columns + 2, w - monoWidth(input.windowLabel, 10.5)),
-          top - 8,
-          input.windowLabel,
-          p.tertiary,
-        )
+  // 5 pt in from each side, so the line's ends and the last moment's dot are never cut.
+  const x = (at: number) => ((at - first) / span) * (w - 10) + 5;
+  const y = (bytes: number) => bottom - ((bytes - floor) / Math.max(1, max - floor)) * (chartHeight - 14);
+  const at = (point: { at: number; bytes: number }) => `${x(point.at).toFixed(1)} ${y(point.bytes).toFixed(1)}`;
+
+  // Each unbroken run of recorded moments is one line; a missing moment ends it.
+  const runs: Array<Array<{ at: number; bytes: number }>> = [];
+  let run: Array<{ at: number; bytes: number }> = [];
+  for (const point of input.points) {
+    if (point.bytes === null) {
+      if (run.length) runs.push(run);
+      run = [];
+    } else run.push({ at: point.at, bytes: point.bytes });
+  }
+  if (run.length) runs.push(run);
+
+  const lines = runs
+    .map((segment) => {
+      if (segment.length === 1) {
+        return `<circle cx="${x(segment[0].at).toFixed(1)}" cy="${y(segment[0].bytes).toFixed(1)}" r="2.2" fill="${input.color}"/>`;
+      }
+      const d = segment.map((point, index) => `${index ? "L" : "M"}${at(point)}`).join(" ");
+      const left = x(segment[0].at).toFixed(1);
+      const right = x(segment[segment.length - 1].at).toFixed(1);
+      return `<path d="${d} L${right} ${bottom} L${left} ${bottom} Z" fill="${p.primary}" fill-opacity="0.06"/><path d="${d}" fill="none" stroke="${input.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    })
+    .join("");
+  const end = known[known.length - 1];
+  const endDot = end
+    ? `<circle cx="${x(end.at).toFixed(1)}" cy="${y(end.bytes).toFixed(1)}" r="4" fill="${input.color}"/>`
+    : "";
+  const shadeLeft = input.windowStart !== undefined ? x(input.windowStart) : undefined;
+  const shade =
+    shadeLeft !== undefined && input.windowStart! > first
+      ? `<rect x="${shadeLeft.toFixed(1)}" y="${top - 6}" width="${(w - shadeLeft).toFixed(1)}" height="${chartHeight + 6}" rx="4" fill="${p.surface}"/>${
+          input.windowLabel
+            ? caption(
+                Math.min(shadeLeft + 6, w - monoWidth(input.windowLabel, 10.5)),
+                top + 8,
+                input.windowLabel,
+                p.tertiary,
+              )
+            : ""
+        }`
       : "";
   const height = bottom + 24;
   const svg = `${svgOpen(w, height)}
 ${hero(0, 30, input.value, p, 30)}
 <circle cx="1.7" cy="50" r="1.7" fill="${input.color}"/>${text(10, 54, input.change, p.secondary, 13)}
-${windowMark}
-${caption(0, top - 8, input.format(max), p.tertiary)}
-${chart}
+${shade}
+<line x1="0" y1="${bottom}" x2="${w}" y2="${bottom}" stroke="${p.hairline}"/>
+${caption(w, top - 12, input.format(max), p.tertiary, "end")}
+${lines}
+${endDot}
 ${caption(0, bottom + 18, input.startLabel, p.tertiary)}
 ${caption(w, bottom + 18, input.endLabel, p.tertiary, "end")}
 </svg>`;
@@ -819,7 +903,7 @@ ${caption(w, bottom + 18, input.endLabel, p.tertiary, "end")}
 // The plan wall (2026-11-10): a small copy of Mint's plan page. Left, on a
 // surface, what Mint has done here and its 3-year value with the page's own
 // chart (Mint sends both lines' points, PlanPageRoomChart.Geometry.lines);
-// right, the page's title, what is ready now, and the two plans, each with
+// right, the page's title, what is ready now, and the plans on sale, each with
 // the key that buys it.
 // ---------------------------------------------------------------------------
 
@@ -857,9 +941,9 @@ export type PlanWallInput = {
   unlocks?: Array<{ name: string; free: string; plan: string; planSize: number }>;
 };
 
-const PLAN_LEFT = 318;
-const PLAN_GUTTER = 24;
-const PLAN_RIGHT = 338;
+const PLAN_LEFT = 324;
+const PLAN_GUTTER = 44;
+const PLAN_RIGHT = 312;
 const PLAN_HEIGHT = 316;
 
 /** `terms` broken at its " · " into lines that fit `room` at `size`. */
@@ -910,68 +994,108 @@ export function gapLabelBox(
   return undefined;
 }
 
-function roomChart(value: PlanWallValue, x: number, y: number, width: number, height: number, p: Palette): string {
-  const chart = value.chart;
-  const sx = width / chart.width;
-  const sy = height / chart.height;
-  const at = (point: number[]) => `${round(x + point[0] * sx)},${round(y + point[1] * sy)}`;
-  const mint = chart.mint;
-  const never = chart.never;
-  const gap = [...mint, ...[...never].reverse()].map(at).join(" ");
-  const axisY = y + (chart.axis ?? chart.height - 16) * sy;
-  const mintEnd = mint[mint.length - 1];
-  const neverEnd = never[never.length - 1];
-  const parts = [
-    `<polygon points="${gap}" fill="${p.accent}" fill-opacity="0.16"/>`,
-    `<line x1="${x}" y1="${round(axisY)}" x2="${x + width}" y2="${round(axisY)}" stroke="${p.faint}" stroke-width="0.8"/>`,
-    `<polyline points="${never.map(at).join(" ")}" fill="none" stroke="${p.tertiary}" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="0 4.2"/>`,
-    `<polyline points="${mint.map(at).join(" ")}" fill="none" stroke="${p.primary}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>`,
-    `<circle cx="${round(x + mintEnd[0] * sx)}" cy="${round(y + mintEnd[1] * sy)}" r="2.4" fill="${p.primary}"/>`,
-    `<circle cx="${round(x + neverEnd[0] * sx)}" cy="${round(y + neverEnd[1] * sy)}" r="2.3" fill="none" stroke="${p.secondary}" stroke-width="1.2"/>`,
-    text(x + width - 8, y + mintEnd[1] * sy - 7, value.withMint, p.secondary, 10, { weight: 500, anchor: "end" }),
-    text(x + width - 8, y + neverEnd[1] * sy + 14, value.neverClean, p.tertiary, 10, { weight: 500, anchor: "end" }),
-    caption(x, y + height - 1, value.today, p.tertiary),
-    caption(x + width, y + height - 1, value.threeYears, p.tertiary, "end"),
-  ];
-  // The figure in the gap, in the page's own units, then drawn at this scale.
-  const size = 12;
-  const box = gapLabelBox(mint, never, chart.width, {
-    width: textWidth(value.gapLabel, size, 700) / sx,
-    height: (size * 0.9) / sy,
-  });
-  if (box) {
-    parts.push(
-      text(x + box.x * sx, y + box.y * sy + size * 0.36, value.gapLabel, p.accent, size, {
-        weight: 700,
-        anchor: "middle",
-      }),
-    );
-  }
-  return parts.join("");
+/** A figure with what surrounds it small: a currency sign raised before it ("$114"), a unit after it ("6 GB"). */
+function figure(x: number, y: number, value: string, size: number, ink: string, signInk: string): string {
+  const match = value.match(/^(\D*)([\d.,\s]*\d)(\D*)$/u);
+  if (!match) return text(x, y, value, ink, size, { weight: 300 });
+  const [, sign, amount, after] = match;
+  const small = round(size * 0.46);
+  const lift = round(size * 0.33);
+  const lead = sign
+    ? `<tspan font-size="${small}" fill="${signInk}" dy="${-lift}">${escapeXML(sign)}</tspan><tspan dx="1.5" dy="${lift}">${escapeXML(amount)}</tspan>`
+    : escapeXML(amount);
+  const unit = Math.max(12, round(size * 0.3));
+  const tail = after.trim()
+    ? `<tspan font-size="${unit}" font-weight="400" letter-spacing="0" fill="${signInk}" dx="${round(size * 0.06 + 2)}">${escapeXML(after.trim())}</tspan>`
+    : "";
+  return `<text x="${round(x)}" y="${round(y)}" fill="${ink}" font-size="${size}" font-weight="250" letter-spacing="${round(size * -0.02)}" style="font-variant-numeric: tabular-nums">${lead}${tail}</text>`;
 }
 
-function valuePanel(value: PlanWallValue, p: Palette): string {
-  const w = PLAN_LEFT;
-  const pad = 18;
-  const chipText = value.estimate;
-  const chipWidth = monoWidth(chipText, 9.5) + 14;
-  const footer = value.footer
-    .map((count, index) => {
-      const fx = pad + index * 112;
-      return `${text(fx, 284, count.figure, p.primary, 15)}${caption(fx, 300, count.label, p.tertiary)}`;
-    })
-    .join("");
+/** Equal dots as one stroke, so many of them stay a few kilobytes. */
+function dots(points: Array<[number, number]>, diameter: number, ink: string): string {
+  const d = points.map(([x, y]) => `M${round(x)} ${round(y)}h.01`).join("");
+  return `<path d="${d}" fill="none" stroke="${ink}" stroke-width="${diameter}" stroke-linecap="round"/>`;
+}
+
+/** The fan's grain where it is widest: dots 5.4 pt apart, 2.7 pt across. */
+const FAN_STEP = 5.4;
+const FAN_DOT = 2.8;
+
+/**
+ * The room Mint gives back, as a fan of dots: a column per moment, from the room with Mint (its top dot, in ink)
+ * down to the room when nothing is cleaned. The two lines are the plan page's (PlanPageRoomChart), at the page's
+ * own proportions; the dots grow as the gap does, so the picture opens from today to year 3.
+ */
+function roomFan(value: PlanWallValue, x: number, y: number, width: number, height: number, p: Palette): string {
+  const { mint, never, ...chart } = value.chart;
+  const ceiling = Math.min(...mint.map((point) => point[1]), ...never.map((point) => point[1]));
+  const sx = width / chart.width;
+  const sy = height / ((chart.axis ?? chart.height - 16) - ceiling);
+  const columns = Math.floor((width - FAN_DOT) / FAN_STEP) + 1;
+  const step = (width - FAN_DOT) / (columns - 1);
+  const edges = Array.from({ length: columns }, (_, column) => {
+    const at = column * step + FAN_DOT / 2;
+    const top = (lineYAt(mint, at / sx) - ceiling) * sy;
+    return { x: x + at, top: y + top, bottom: y + Math.max(top, (lineYAt(never, at / sx) - ceiling) * sy) };
+  });
+  // One pitch everywhere, so the rows run on as lines beside the ink one; the gap's edge falls between two rows, and
+  // the last dot is as large as what is left of its row. Dots of one size are one path.
+  const bySize = new Map<number, Array<[number, number]>>();
+  for (const edge of edges) {
+    const gap = edge.bottom - edge.top;
+    for (let row = 1; (row - 1) * FAN_STEP < gap; row++) {
+      const size = Math.round(FAN_DOT * Math.min(1, gap / FAN_STEP - (row - 1)) * 5) / 5;
+      if (size < 0.8) continue;
+      bySize.set(size, [...(bySize.get(size) ?? []), [edge.x, edge.top + row * FAN_STEP]]);
+    }
+  }
+  const back = [...bySize].map(([size, points]) => dots(points, size, p.accent));
+  const end = edges[edges.length - 1];
+  const under = edges[Math.round(columns * 0.6)];
+  const axisY = Math.max(end.bottom, under.bottom + 8) + 19;
   return [
-    surface(0, 0, w, PLAN_HEIGHT, p),
-    text(pad, 30, fitText(value.title, w - 2 * pad - chipWidth - 10, 12.5, 500), p.secondary, 12.5, { weight: 500 }),
-    `<rect x="${round(w - pad - chipWidth)}" y="18" width="${round(chipWidth)}" height="17" rx="8.5" fill="none" stroke="${p.faint}" stroke-width="0.8"/>`,
-    text(w - pad - chipWidth / 2, 30, chipText, p.tertiary, 9.5, { mono: true, anchor: "middle" }),
-    hero(pad, 78, value.worthText, p, 42),
-    text(pad, 100, fitText(value.line, w - 2 * pad, 12), p.secondary, 12),
-    roomChart(value, pad, 116, w - 2 * pad, 112, p),
-    text(pad, 250, fitText(value.sentence, w - 2 * pad, 11), p.tertiary, 11),
-    hairline(pad, 262, w - pad, 262, p),
-    footer,
+    ...back,
+    dots(
+      edges.map((edge): [number, number] => [edge.x, edge.top]),
+      FAN_DOT,
+      p.primary,
+    ),
+    text(x + width, end.top - 9, value.withMint, p.primary, 10.5, { weight: 500, anchor: "end" }),
+    text(under.x, under.bottom + 18, value.neverClean, p.tertiary, 10.5, { weight: 500, anchor: "end" }),
+    caption(x, axisY, value.today, p.tertiary),
+    caption(x + width, axisY, value.threeYears, p.tertiary, "end"),
+  ].join("");
+}
+
+/** What Mint has done here and what that is worth: the figure, the fan, and the plan page's sentence. */
+function valueColumn(value: PlanWallValue, p: Palette): string {
+  const w = PLAN_LEFT;
+  const back = value.gapLabel.match(/^([\d.,]+\s*\S+)\s+(.+)$/u);
+  const figures = [
+    ...(back
+      ? [{ figure: back[1], label: back[2], accent: true }]
+      : [{ figure: value.gapLabel, label: "", accent: true }]),
+    ...value.footer.map((count) => ({ ...count, accent: false })),
+  ];
+  const each = w / 3;
+  return [
+    text(0, 13, fitText(value.title, w - monoWidth(value.estimate, 10.5) - 12, 12.5, 500), p.secondary, 12.5, {
+      weight: 500,
+    }),
+    caption(w, 13, value.estimate, p.tertiary, "end"),
+    figure(0, 70, value.worthText, 58, p.primary, p.tertiary),
+    text(0, 93, fitText(value.line, w, 12), p.secondary, 12),
+    roomFan(value, 0, 124, w, 118, p),
+    ...figures
+      .slice(0, 3)
+      .map((item, index) =>
+        [
+          figure(index * each, 263, item.figure, 20, p.primary, p.tertiary),
+          item.accent ? `<circle cx="${index * each + 1.6}" cy="276.6" r="1.6" fill="${p.accent}"/>` : "",
+          caption(index * each + (item.accent ? 8 : 0), 280, item.label, p.tertiary),
+        ].join(""),
+      ),
+    text(0, 313, fitText(value.sentence, w, 11.5), p.secondary, 11.5),
   ].join("");
 }
 
@@ -983,83 +1107,130 @@ function unlockRow(
   width: number,
   p: Palette,
 ) {
-  const planWidth = Math.max(66, textWidth(row.plan, row.planSize, 600));
+  const planWidth = Math.max(58, textWidth(row.plan, row.planSize, 400));
   const planX = x + width - planWidth;
-  const arrowX = planX - 14;
-  const freeEnd = arrowX - 10;
-  const freeWidth = monoWidth(row.free, 11);
+  const arrowX = planX - 16;
+  const freeEnd = arrowX - 12;
+  const freeWidth = monoWidth(row.free, 10.5);
   return [
     text(x, y, fitText(row.name, freeEnd - freeWidth - 12 - x, 13.5, 500), p.primary, 13.5, { weight: 500 }),
-    text(freeEnd, y, row.free, p.tertiary, 11, { mono: true, anchor: "end" }),
-    `<line x1="${round(freeEnd - freeWidth)}" y1="${round(y - 3.8)}" x2="${round(freeEnd)}" y2="${round(y - 3.8)}" stroke="${p.tertiary}" stroke-width="0.8"/>`,
+    caption(freeEnd, y, row.free, p.tertiary, "end"),
+    `<line x1="${round(freeEnd - freeWidth)}" y1="${round(y - 3.6)}" x2="${round(freeEnd)}" y2="${round(y - 3.6)}" stroke="${p.tertiary}" stroke-width="0.8"/>`,
     text(arrowX, y, "→", p.faint, 11, { anchor: "middle" }),
-    text(planX, y + (row.planSize > 14 ? 1.5 : 0), row.plan, p.primary, row.planSize, { weight: 600 }),
+    text(planX, y + (row.planSize > 14 ? 1.5 : 0), row.plan, p.primary, row.planSize, { weight: 400 }),
+  ].join("");
+}
+
+/** Two line icons in a 14 pt box, 1.2 pt strokes: what the price keeps giving, and the way back. */
+const PLAN_ICONS = {
+  update: "M11.7 5.4A5.1 5.1 0 1 0 12.1 7.6M11.9 2.5V5.5H8.9",
+  refund: "M5.2 2.9 2.5 5.6 5.2 8.3M2.7 5.6H8.6A3.1 3.1 0 0 1 8.6 11.8H5.4",
+} as const;
+
+function planIcon(name: keyof typeof PLAN_ICONS, x: number, y: number, ink: string): string {
+  return `<path transform="translate(${round(x)} ${round(y)})" d="${PLAN_ICONS[name]}" fill="none" stroke="${ink}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+
+/** The key that buys, in its cap. */
+function keyCap(right: number, y: number, key: string, ink: string, line: string): string {
+  const width = Math.max(22, monoWidth(key, 11) + 12);
+  return `<rect x="${round(right - width)}" y="${y}" width="${round(width)}" height="20" rx="6" fill="none" stroke="${line}" stroke-width="0.8"/>${text(right - width / 2, y + 14, key, ink, 11, { mono: true, anchor: "middle" })}`;
+}
+
+type WallPlan = PlanWallInput["plans"][number];
+
+/** One plan alone: the page's one inverted surface, the price on it, and its terms each with its icon. */
+function soloPlan(plan: WallPlan, x: number, y: number, width: number, height: number, p: Palette): string {
+  const pad = 18;
+  const [updates, refund, ...rest] = plan.terms.split(" · ");
+  const size = 11;
+  const termY = y + height - 17;
+  const tail = rest.join(" · ");
+  const words = 36 + textWidth(updates, size) + textWidth(refund ?? "", size) + monoWidth(tail, 10.5);
+  const secondX = x + pad + 18 + textWidth(updates, size) + Math.max(8, (width - 2 * pad - words) / 2);
+  const iconInk = p.onInverse(0.62);
+  return [
+    `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="18" fill="${p.inverse}"/>`,
+    figure(x + pad, y + 52, plan.price, 42, p.onInverse(0.9), p.onInverse(0.5)),
+    text(x + pad, y + 73, plan.line, p.onInverse(0.62), 12.5, { weight: 500 }),
+    keyCap(x + width - pad, y + 18, plan.key, p.onInverse(0.62), p.onInverse(0.24)),
+    hairlineIn(x + pad, y + 87, x + width - pad, p.onInverse(0.1)),
+    planIcon("update", x + pad - 1, termY - 11, iconInk),
+    text(x + pad + 18, termY, updates, p.onInverse(0.72), size),
+    refund ? planIcon("refund", secondX, termY - 11, iconInk) : "",
+    refund ? text(secondX + 18, termY, refund, p.onInverse(0.72), size) : "",
+    tail ? caption(x + width - pad, termY, tail, p.onInverse(0.5), "end") : "",
+  ].join("");
+}
+
+function hairlineIn(x1: number, y: number, x2: number, ink: string): string {
+  return `<line x1="${round(x1)}" y1="${round(y)}" x2="${round(x2)}" y2="${round(y)}" stroke="${ink}" stroke-width="0.8"/>`;
+}
+
+/** One of two plans: the first inverted, the second on the page's surface. */
+function halfPlan(plan: WallPlan, x: number, y: number, width: number, height: number, first: boolean, p: Palette) {
+  const pad = 14;
+  const ink = first ? p.onInverse : undefined;
+  return [
+    first
+      ? `<rect x="${round(x)}" y="${y}" width="${round(width)}" height="${height}" rx="18" fill="${p.inverse}"/>`
+      : surface(x, y, width, height, p),
+    figure(x + pad, y + 42, plan.price, 28, ink?.(0.9) ?? p.primary, ink?.(0.5) ?? p.tertiary),
+    keyCap(x + width - 12, y + 12, plan.key, ink?.(0.62) ?? p.secondary, ink?.(0.24) ?? p.faint),
+    text(x + pad, y + 62, fitText(plan.line, width - 2 * pad, 12, 500), ink?.(0.62) ?? p.secondary, 12, {
+      weight: 500,
+    }),
+    ...wrapTerms(plan.terms, width - 2 * pad, 10.5)
+      .slice(0, 3)
+      .map((line, row) =>
+        text(x + pad, y + 84 + row * 14, fitText(line, width - 2 * pad, 10.5), ink?.(0.62) ?? p.tertiary, 10.5),
+      ),
   ].join("");
 }
 
 function offerColumn(input: PlanWallInput, x: number, width: number, p: Palette): string {
   const parts: string[] = [];
-  parts.push(text(x, 28, fitText(input.title, width, 22, 600), p.primary, 22, { weight: 600 }));
+  parts.push(text(x, 21, fitText(input.title, width, 24), p.primary, 24, { weight: 400 }));
   if (input.status) {
-    parts.push(`<circle cx="${x + 2}" cy="${46.5}" r="2" fill="${p.warn}"/>`);
-    parts.push(text(x + 10, 50, fitText(input.status, width - 10, 12), p.secondary, 12));
+    parts.push(`<circle cx="${x + 2}" cy="${40.5}" r="1.7" fill="${p.warn}"/>`);
+    parts.push(text(x + 10, 44.5, fitText(input.status, width - 10, 12), p.secondary, 12));
   }
-  // What is ready now: the figure, the page's accent label, the meter in the buckets' colours;
+  // What is ready now: the figure, its two buckets, and Mint's planet;
   // nothing when Mint knows of nothing (the page hides "ready now" at 0).
   const ready = input.ready.bytes > 0 || Boolean(input.ready.figure);
   if (ready) {
-    parts.push(hero(x, 100, input.ready.figure ?? input.format(input.ready.bytes), p, 32));
-    parts.push(text(x, 120, input.ready.label, p.accent, 12.5, { weight: 500 }));
-  }
-  if (ready && input.ready.parts.length) {
-    parts.push(dotMeter(x, 138, width, input.ready.parts, p).svg);
-    const cell = width / 2;
+    parts.push(figure(x - 1, 109, input.ready.figure ?? input.format(input.ready.bytes), 48, p.primary, p.tertiary));
+    parts.push(text(x, 128, input.ready.label, p.secondary, 12.5, { weight: 500 }));
+    parts.push(orbSVG(x + width - 50, 114, 100, 340, p.accent, 0.6, 2.7));
     input.ready.parts.forEach((part, index) => {
-      const cx = x + index * cell;
+      const y = 152 + index * 17;
       const value = input.format(part.bytes);
-      parts.push(`<circle cx="${cx + 1.7}" cy="${155.5}" r="1.7" fill="${part.color}" fill-opacity="${LIT_OPACITY}"/>`);
-      parts.push(text(cx + 9, 159, fitText(part.title, cell - 9 - textWidth(value, 12) - 18, 12), p.secondary, 12));
-      parts.push(text(cx + cell - 12, 159, value, p.secondary, 12, { anchor: "end" }));
+      const room = width - 118;
+      parts.push(`<circle cx="${x + 1.7}" cy="${y - 4}" r="1.7" fill="${part.color}"/>`);
+      parts.push(text(x + 10, y, fitText(part.title, room - 18 - textWidth(value, 11.5), 11.5), p.secondary, 11.5));
+      parts.push(text(x + room, y, value, p.primary, 11.5, { anchor: "end" }));
     });
   }
   // Nothing ready (the page hides "ready now" at 0): the page's own rows of what a plan changes,
   // so the column never has a hole above the plans.
   if (!ready && input.unlocks?.length) {
     input.unlocks.slice(0, 2).forEach((row, index) => {
-      const y = 104 + index * 36;
+      const y = 100 + index * 42;
       parts.push(unlockRow(row, x, y, width, p));
-      if (index === 0) parts.push(hairline(x, y + 17, x + width, y + 17, p));
+      if (index === 0) parts.push(hairline(x, y + 20, x + width, y + 20, p));
     });
   }
-  // The plans, as the page's tiles: the price leads, then its line and its terms; the key that buys it.
-  const gap = 10;
-  const tileWidth = (width - gap) / input.plans.length - (input.plans.length > 1 ? gap / input.plans.length : 0);
-  const top = 180;
-  const tileHeight = 120;
-  input.plans.forEach((plan, index) => {
-    const tx = x + index * (tileWidth + gap);
-    const inner = tileWidth - 28;
-    const keyWidth = monoWidth(plan.key, 10) + 10;
-    const priceWidth = textWidth(plan.price, 24, 300) * 0.93;
-    parts.push(
-      `<rect x="${round(tx + 0.4)}" y="${top + 0.4}" width="${round(tileWidth - 0.8)}" height="${tileHeight - 0.8}" rx="13" fill="${p.surface}" stroke="${index === 0 ? p.faint : p.hairline}" stroke-width="${index === 0 ? 1 : 0.6}"/>`,
+  // The plans, last and brightest: the price, its line, its terms, and the key that buys it.
+  const top = 194;
+  const height = PLAN_HEIGHT - top;
+  if (input.plans.length === 1) parts.push(soloPlan(input.plans[0], x, top, width, height, p));
+  else {
+    const gap = 10;
+    const each = (width - gap * (input.plans.length - 1)) / input.plans.length;
+    input.plans.forEach((plan, index) =>
+      parts.push(halfPlan(plan, x + index * (each + gap), top, each, height, index === 0, p)),
     );
-    parts.push(text(tx + 14, top + 34, plan.price, p.primary, 24, { weight: 300 }));
-    if (plan.suffix)
-      parts.push(text(tx + 14 + priceWidth + 3, top + 34, plan.suffix, p.tertiary, 12.5, { weight: 500 }));
-    parts.push(
-      `<rect x="${round(tx + tileWidth - 12 - keyWidth)}" y="${top + 12}" width="${round(keyWidth)}" height="16" rx="4" fill="none" stroke="${p.faint}" stroke-width="0.8"/>`,
-    );
-    parts.push(
-      text(tx + tileWidth - 12 - keyWidth / 2, top + 23.5, plan.key, p.tertiary, 10, { mono: true, anchor: "middle" }),
-    );
-    parts.push(text(tx + 14, top + 54, fitText(plan.line, inner, 12), p.secondary, 12));
-    wrapTerms(plan.terms, inner, 10.5)
-      .slice(0, 3)
-      .forEach((line, row) =>
-        parts.push(text(tx + 14, top + 76 + row * 14, fitText(line, inner, 10.5), p.tertiary, 10.5)),
-      );
-  });
+  }
   return parts.join("");
 }
 
@@ -1075,6 +1246,6 @@ export function planWallSVG(input: PlanWallInput): { svg: string; width: number;
     };
   }
   const width = PLAN_LEFT + PLAN_GUTTER + PLAN_RIGHT;
-  const svg = `${svgOpen(width, PLAN_HEIGHT)}${valuePanel(input.value, p)}${offerColumn(input, PLAN_LEFT + PLAN_GUTTER, PLAN_RIGHT, p)}</svg>`;
+  const svg = `${svgOpen(width, PLAN_HEIGHT)}${valueColumn(input.value, p)}${offerColumn(input, PLAN_LEFT + PLAN_GUTTER, PLAN_RIGHT, p)}</svg>`;
   return { svg, width, height: PLAN_HEIGHT };
 }

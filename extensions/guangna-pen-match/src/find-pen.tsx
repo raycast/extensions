@@ -14,6 +14,7 @@ import {
 import { showFailureToast } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { describeDelta, Match, parseColor, rankByColor, RGB, toHex } from "./color";
+import { isLaunchTimeout } from "./launch";
 import { Pen, PENS } from "./pens";
 
 type LaunchContext = { hex?: string; formattedColor?: string };
@@ -80,6 +81,7 @@ export default function Command(props: LaunchProps<{ launchContext?: LaunchConte
         try {
           await launchCommand({ name: "pick-pen-color", type: LaunchType.UserInitiated });
         } catch (error) {
+          if (isLaunchTimeout(error)) return;
           await showFailureToast(error, { title: "Could not open the color picker" });
         }
       }}

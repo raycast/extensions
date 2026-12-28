@@ -1,8 +1,6 @@
 import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
 
-import { hubLinks } from "../lib/apps";
 import { errorMessage } from "../lib/format";
-import { NeedsRepoError } from "../lib/mcp";
 import { SignInRequiredError } from "../lib/oauth";
 import { CorsairSection } from "./actions";
 
@@ -10,22 +8,6 @@ const signedOut = (error: unknown) => error instanceof SignInRequiredError;
 
 /** A first load that failed, shown in the list so it isn't mistaken for "nothing here". */
 export function ErrorEmptyView({ error, onRetry }: { error: unknown; onRetry: () => void }) {
-  if (error instanceof NeedsRepoError) {
-    return (
-      <List.EmptyView
-        icon={Icon.Folder}
-        title="Not on your Corsair account yet"
-        description={errorMessage(error)}
-        actions={
-          <ActionPanel>
-            <Action.OpenInBrowser title="Open Corsair" url={hubLinks.home} icon={Icon.Link} />
-            <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={onRetry} />
-            <CorsairSection />
-          </ActionPanel>
-        }
-      />
-    );
-  }
   return (
     <List.EmptyView
       icon={{ source: Icon.Warning, tintColor: Color.Orange }}

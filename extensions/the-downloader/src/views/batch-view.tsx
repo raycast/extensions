@@ -363,7 +363,6 @@ export function BatchView({ initialText = "" }: { initialText?: string } = {}) {
       searchText={searchText}
       onSearchTextChange={onSearchTextChange}
       searchBarPlaceholder="Paste links here, or pick from the list"
-      navigationTitle={picked.length > 0 ? `Download Links · ${picked.length} selected` : "Download Links"}
       searchBarAccessory={
         <List.Dropdown tooltip="Video Links As" value={media} onChange={(value) => setMedia(value as MediaChoice)}>
           <List.Dropdown.Item value="prefs" title="As in Preferences" />

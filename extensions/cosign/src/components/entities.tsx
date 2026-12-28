@@ -1,37 +1,41 @@
 import { failToast, onErrorToast } from "@chrismessina/raycast-kit";
+import { escapeMarkdown, link } from "@chrismessina/raycast-markdown-kit";
 import type { ReactNode } from "react";
 import { Action, ActionPanel, Detail, Icon, open, showToast, Toast } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { fetchConversations, fetchOrganization, fetchPerson } from "../lib/api";
-import { absolute, nomineeIdFromPath, nomineeUrl, personUrl, profilePhoto, xProfile } from "../lib/inbox";
+import { fetchConversations, fetchOrganization, fetchPerson, type PersonReference } from "../lib/api";
+import { absolute, escapeMd, organizationIdFromPath, personIdFromPath, personUrl, profilePhoto } from "../lib/inbox";
 import { detailMetadata, favicon, host, type Content, type MetaItem } from "../lib/meta";
-import type { OrganizationDetail, PersonDetail } from "../lib/types";
+import type { OrganizationDetail, PersonDetail, SectionItem } from "../lib/types";
 import { ErrorActions } from "./error-view";
 import { FavoriteAction } from "./favorite";
 import { FundingView } from "./funding";
-import { InvestmentsView } from "./investments";
 import { JobsView } from "./jobs";
 
 const dates = (start: string | null, end: string | null) =>
-  start || end ? ` (${[start, end].filter(Boolean).join(" – ")})` : "";
+  start || end ? ` (${escapeMd([start, end].filter(Boolean).join(" – "))})` : "";
 
-export const personName = (p: PersonDetail) => p.displayName || p.name || xProfile(p.handle).label;
+export const personName = (p: PersonDetail) => p.displayName || p.name || p.handle || "Person";
 
 export function personContent(p: PersonDetail, { photo = false } = {}): Content {
   const featured = p.featured ?? [];
   const experiences = p.experiences ?? [];
   const education = p.education ?? [];
-  const md = [`# ${personName(p)}`];
+  const name = escapeMd(personName(p));
+  const md = [`# ${name}`];
   const image = photo ? profilePhoto(p.imageUrl) : null;
   if (image) md.unshift(image);
-  if (p.headline) md.push(`*${p.headline}*`);
+  if (p.headline) md.push(`*${escapeMd(p.headline)}*`);
   // Cosign writes a bio to follow the name ("leads ecosystem at…"), so a lowercase start gets the name in front.
-  if (p.bio) md.push(/^\p{Ll}/u.test(p.bio) ? `${personName(p)} ${p.bio}` : p.bio);
+  if (p.bio) md.push(`${/^\p{Ll}/u.test(p.bio) ? `${name} ` : ""}${escapeMarkdown(p.bio.trim())}`);
   if (featured.length) {
     md.push(
       "## Featured",
       featured
-        .map((f) => `- [${f.title}](${f.canonicalUrl ?? f.sourceUrl})${f.description ? ` — ${f.description}` : ""}`)
+        .map(
+          (f) =>
+            `- ${link(f.title, f.canonicalUrl ?? f.sourceUrl)}${f.description ? ` — ${escapeMd(f.description)}` : ""}`,
+        )
         .join("\n"),
     );
   }
@@ -41,8 +45,8 @@ export function personContent(p: PersonDetail, { photo = false } = {}): Content 
       experiences
         .map(
           (e) =>
-            `- **${e.position ?? e.title}** · ${e.organizationName}${dates(e.startDate, e.endDate)}${
-              e.description ? `\n  ${e.description}` : ""
+            `- **${escapeMd(e.position ?? e.title)}** · ${escapeMd(e.organizationName)}${dates(e.startDate, e.endDate)}${
+              e.description ? `\n  ${escapeMd(e.description)}` : ""
             }`,
         )
         .join("\n"),
@@ -51,14 +55,22 @@ export function personContent(p: PersonDetail, { photo = false } = {}): Content 
   if (education.length) {
     md.push(
       "## Education",
-      education.map((e) => `- ${[e.school, e.degree, e.graduationYear].filter(Boolean).join(" · ")}`).join("\n"),
+      education
+        .map((e) => `- ${escapeMd([e.school, e.degree, e.graduationYear].filter(Boolean).join(" · "))}`)
+        .join("\n"),
     );
   }
   if (p.cosignedBy.length) {
-    md.push("## Cosigned by", p.cosignedBy.map((c) => `> ${c.quote ?? ""}\n>\n> — ${c.name}`).join("\n\n"));
+    md.push(
+      "## Cosigned by",
+      p.cosignedBy.map((c) => `> ${escapeMd(c.quote ?? "")}\n>\n> — ${escapeMd(c.name)}`).join("\n\n"),
+    );
   }
   if (p.cosigned.length) {
-    md.push("## Cosigned", p.cosigned.map((c) => `> ${c.quote ?? ""}\n>\n> — for ${c.name}`).join("\n\n"));
+    md.push(
+      "## Cosigned",
+      p.cosigned.map((c) => `> ${escapeMd(c.quote ?? "")}\n>\n> — for ${escapeMd(c.name)}`).join("\n\n"),
+    );
   }
 
   const meta: MetaItem[] = [];
@@ -66,34 +78,36 @@ export function personContent(p: PersonDetail, { photo = false } = {}): Content 
   meta.push({ kind: "label", title: "Cosigned by", text: String(p.cosignedByCount) });
   meta.push({ kind: "label", title: "Cosigned", text: String(p.cosignedCount) });
   meta.push({ kind: "separator" });
-  if (p.nomineeId) meta.push({ kind: "link", title: "Cosign", text: "Profile", target: nomineeUrl(p.nomineeId) });
-  const x = xProfile(p.handle);
-  meta.push({ kind: "link", title: "X", text: x.label, target: x.url });
+  const url = personUrl(p.profileUrl, p.personIdentityId);
+  meta.push({ kind: "link", title: "Cosign", text: p.handle ? `@${p.handle}` : "Profile", target: url });
   if (p.websiteUrl) meta.push({ kind: "link", title: "Website", text: host(p.websiteUrl), target: p.websiteUrl });
   if (p.linkedinUrl) meta.push({ kind: "link", title: "LinkedIn", text: "LinkedIn", target: p.linkedinUrl });
   return { markdown: md.join("\n\n"), meta };
 }
 
-const isFounder = (headline: string | null) => /founder/i.test(headline ?? "");
+const isFounder = (person: SectionItem) => /founder/i.test(person.detail ?? "");
+
+const sectionItems = (o: OrganizationDetail, title: string) => o.sections.find((s) => s.title === title)?.items ?? [];
 
 export function organizationContent(o: OrganizationDetail): Content {
-  const md = [`# ${o.name}`];
-  if (o.tagline) md.push(`*${o.tagline}*`);
-  if (o.about) md.push(o.about);
-  const founders = o.people.filter((p) => isFounder(p.headline));
-  const others = o.people.filter((p) => !isFounder(p.headline));
-  const line = (p: OrganizationDetail["people"][number]) => `- **${p.name}**${p.headline ? ` — ${p.headline}` : ""}`;
+  const md = [`# ${escapeMd(o.name)}`];
+  if (o.tagline) md.push(`*${escapeMd(o.tagline)}*`);
+  if (o.about) md.push(escapeMarkdown(o.about.trim()));
+  const people = sectionItems(o, "People");
+  const founders = people.filter(isFounder);
+  const others = people.filter((p) => !isFounder(p));
+  const line = (p: SectionItem) => `- **${escapeMd(p.name)}**${p.detail ? ` — ${escapeMd(p.detail)}` : ""}`;
   if (founders.length) md.push("## Founders", founders.map(line).join("\n"));
   if (others.length) md.push("## People", others.map(line).join("\n"));
 
   const meta: MetaItem[] = [];
-  if (o.industry) meta.push({ kind: "label", title: "Industry", text: o.industry });
-  if (o.headquarters) meta.push({ kind: "label", title: "Headquarters", text: o.headquarters });
-  if (o.size) meta.push({ kind: "label", title: "Size", text: o.size });
-  if (o.lastRound) meta.push({ kind: "label", title: "Last Round", text: o.lastRound });
-  if (o.investors.length) meta.push({ kind: "tags", title: "Investors", tags: o.investors });
+  for (const fact of sectionItems(o, "Details")) {
+    if (fact.detail) meta.push({ kind: "label", title: fact.name, text: fact.detail });
+  }
+  const investors = sectionItems(o, "Investors").map((i) => i.name);
+  if (investors.length) meta.push({ kind: "tags", title: "Investors", tags: [...new Set(investors)] });
   meta.push({ kind: "separator" });
-  if (o.website) meta.push({ kind: "link", title: "Website", text: host(o.website), target: o.website });
+  if (o.websiteUrl) meta.push({ kind: "link", title: "Website", text: host(o.websiteUrl), target: o.websiteUrl });
   meta.push({ kind: "link", title: "Cosign", text: "Profile", target: o.url });
   return { markdown: md.join("\n\n"), meta };
 }
@@ -102,7 +116,7 @@ export function organizationContent(o: OrganizationDetail): Content {
  * Opens the existing Cosign thread with this person, or their profile when there is none. Cosign exposes no compose
  * URL. The inbox is read on press, not when a profile opens, so browsing profiles costs no extra call.
  */
-function MessageAction({ nomineeId }: { nomineeId: string }) {
+function MessageAction({ person: p }: { person: PersonDetail }) {
   return (
     <Action
       title="Message on Cosign"
@@ -111,10 +125,10 @@ function MessageAction({ nomineeId }: { nomineeId: string }) {
         const toast = await showToast({ style: Toast.Style.Animated, title: "Finding your conversation…" });
         try {
           const threads = await fetchConversations();
-          const thread = threads.find((c) => nomineeIdFromPath(c.counterpart.profileUrl) === nomineeId);
+          const thread = threads.find((c) => personIdFromPath(c.counterpart.profileUrl) === p.personIdentityId);
           toast.style = Toast.Style.Success;
           toast.title = thread ? "Opening the conversation" : "No conversation yet; opening the profile";
-          await open(thread ? absolute(thread.url) : nomineeUrl(nomineeId));
+          await open(thread ? absolute(thread.url) : personUrl(p.profileUrl, p.personIdentityId));
         } catch (error) {
           failToast(toast, error, { title: "Couldn’t open the conversation" });
         }
@@ -126,16 +140,23 @@ function MessageAction({ nomineeId }: { nomineeId: string }) {
 export function PersonActions({ person: p, full = false }: { person: PersonDetail; full?: boolean }) {
   const seen = new Set<string>();
   const companies = (p.experiences ?? []).filter((e) => {
-    if (!e.organizationId || seen.has(e.organizationId)) return false;
-    seen.add(e.organizationId);
+    if (!e.organizationIdentityId || seen.has(e.organizationIdentityId)) return false;
+    seen.add(e.organizationIdentityId);
     return true;
   });
   // A person can cosign the same profile more than once; list each once.
-  const key = (c: PersonDetail["cosignedBy"][number]) => c.nomineeId ?? c.handle;
-  const withHandle = (list: PersonDetail["cosignedBy"]) =>
-    list.filter((c, i) => c.handle && list.findIndex((o) => key(o) === key(c)) === i);
+  const cosignPeople = (list: PersonDetail["cosignedBy"]) =>
+    list
+      .filter((c, i) => list.findIndex((o) => o.personIdentityId === c.personIdentityId) === i)
+      .map((c) => (
+        <Action.Push
+          key={c.personIdentityId}
+          title={c.name}
+          target={<PersonView personIdentityId={c.personIdentityId} />}
+        />
+      ));
   const name = personName(p);
-  const url = personUrl(p.nomineeId, p.handle);
+  const url = personUrl(p.profileUrl, p.personIdentityId);
 
   return (
     <>
@@ -144,7 +165,7 @@ export function PersonActions({ person: p, full = false }: { person: PersonDetai
           <Action.Push
             title="Show Full Profile"
             icon={Icon.Person}
-            target={<PersonView {...(p.nomineeId ? { nomineeId: p.nomineeId } : { handle: p.handle })} />}
+            target={<PersonView personIdentityId={p.personIdentityId} />}
           />
         ) : null}
         <Action.OpenInBrowser url={url} />
@@ -155,41 +176,30 @@ export function PersonActions({ person: p, full = false }: { person: PersonDetai
           <Action.OpenInBrowser title="Open LinkedIn" url={p.linkedinUrl} icon={favicon(p.linkedinUrl)} />
         ) : null}
         <Action.CopyToClipboard title="Copy Profile URL" content={url} />
-        {p.nomineeId ? <MessageAction nomineeId={p.nomineeId} /> : null}
-        {p.nomineeId ? <FavoriteAction kind="people" id={p.nomineeId} name={name} /> : null}
+        <MessageAction person={p} />
+        <FavoriteAction kind="people" id={p.personIdentityId} name={name} />
       </ActionPanel.Section>
       <ActionPanel.Section title="Explore">
         {companies.length ? (
           <ActionPanel.Submenu title="Companies" icon={Icon.Building}>
             {companies.map((e) => (
               <Action.Push
-                key={e.organizationId}
+                key={e.organizationIdentityId}
                 title={`${e.organizationName ?? "Company"}${e.position ? ` — ${e.position}` : ""}`}
-                target={<OrganizationView organizationId={e.organizationId!} />}
+                target={<OrganizationView organizationIdentityId={e.organizationIdentityId!} />}
               />
             ))}
           </ActionPanel.Submenu>
         ) : null}
-        {withHandle(p.cosignedBy).length ? (
+        {p.cosignedBy.length ? (
           <ActionPanel.Submenu title="Cosigned by" icon={Icon.TwoPeople}>
-            {withHandle(p.cosignedBy).map((c) => (
-              <Action.Push key={key(c)} title={c.name} target={<PersonView handle={c.handle!} />} />
-            ))}
+            {cosignPeople(p.cosignedBy)}
           </ActionPanel.Submenu>
         ) : null}
-        {withHandle(p.cosigned).length ? (
+        {p.cosigned.length ? (
           <ActionPanel.Submenu title="Cosigned" icon={Icon.TwoPeople}>
-            {withHandle(p.cosigned).map((c) => (
-              <Action.Push key={key(c)} title={c.name} target={<PersonView handle={c.handle!} />} />
-            ))}
+            {cosignPeople(p.cosigned)}
           </ActionPanel.Submenu>
-        ) : null}
-        {p.nomineeId ? (
-          <Action.Push
-            title="Investments"
-            icon={Icon.Coins}
-            target={<InvestmentsView query={{ investorNomineeId: p.nomineeId }} name={name} />}
-          />
         ) : null}
       </ActionPanel.Section>
     </>
@@ -197,16 +207,26 @@ export function PersonActions({ person: p, full = false }: { person: PersonDetai
 }
 
 export function OrganizationActions({ org: o, full = false }: { org: OrganizationDetail; full?: boolean }) {
-  const reachable = o.people.filter((p) => p.handle);
-  const founders = reachable.filter((p) => isFounder(p.headline));
-  const team = reachable.filter((p) => !isFounder(p.headline));
-  const person = (p: OrganizationDetail["people"][number]) => (
+  const reachable = sectionItems(o, "People").filter((p) => p.href);
+  const founders = reachable.filter(isFounder);
+  const team = reachable.filter((p) => !isFounder(p));
+  const investors = sectionItems(o, "Investors").filter((i) => i.href);
+  const person = (p: SectionItem) => (
     <Action.Push
-      key={p.handle}
-      title={p.headline ? `${p.name} — ${p.headline}` : p.name}
-      target={<PersonView handle={p.handle!} />}
+      key={p.key}
+      title={p.detail ? `${p.name} — ${p.detail}` : p.name}
+      target={<PersonView profileUrl={p.href!} />}
     />
   );
+  // read_company takes an id, so an investor linked by any other path opens in the browser.
+  const investor = (i: SectionItem) => {
+    const id = organizationIdFromPath(i.href);
+    return id ? (
+      <Action.Push key={i.key} title={i.name} target={<OrganizationView organizationIdentityId={id} />} />
+    ) : (
+      <Action.OpenInBrowser key={i.key} title={i.name} url={absolute(i.href!)} />
+    );
+  };
 
   return (
     <>
@@ -215,13 +235,13 @@ export function OrganizationActions({ org: o, full = false }: { org: Organizatio
           <Action.Push
             title="Show Full Profile"
             icon={Icon.Building}
-            target={<OrganizationView organizationId={o.organizationId} />}
+            target={<OrganizationView organizationIdentityId={o.organizationIdentityId} />}
           />
         ) : null}
         <Action.OpenInBrowser url={o.url} />
-        {o.website ? <Action.OpenInBrowser title="Open Website" url={o.website} /> : null}
+        {o.websiteUrl ? <Action.OpenInBrowser title="Open Website" url={o.websiteUrl} /> : null}
         <Action.CopyToClipboard title="Copy Profile URL" content={o.url} />
-        <FavoriteAction kind="organizations" id={o.organizationId} name={o.name} />
+        <FavoriteAction kind="organizations" id={o.organizationIdentityId} name={o.name} />
       </ActionPanel.Section>
       <ActionPanel.Section title="Explore">
         {founders.length ? (
@@ -237,18 +257,13 @@ export function OrganizationActions({ org: o, full = false }: { org: Organizatio
         <Action.Push
           title="Funding History"
           icon={Icon.BankNote}
-          target={<FundingView organizationId={o.organizationId} name={o.name} />}
+          target={<FundingView organizationIdentityId={o.organizationIdentityId} name={o.name} />}
         />
-        <Action.Push
-          title="Investors"
-          icon={Icon.Coins}
-          target={<InvestmentsView query={{ companyOrganizationId: o.organizationId }} name={o.name} />}
-        />
-        <Action.Push
-          title="Portfolio"
-          icon={Icon.LineChart}
-          target={<InvestmentsView query={{ investorOrganizationId: o.organizationId }} name={o.name} />}
-        />
+        {investors.length ? (
+          <ActionPanel.Submenu title="Investors" icon={Icon.Coins}>
+            {investors.map(investor)}
+          </ActionPanel.Submenu>
+        ) : null}
         <Action.Push title="Open Roles" icon={Icon.PersonLines} target={<JobsView name={o.name} />} />
       </ActionPanel.Section>
     </>
@@ -283,7 +298,7 @@ function ProfileDetail(props: {
   );
 }
 
-export function PersonView(props: { nomineeId?: string; handle?: string }) {
+export function PersonView(props: PersonReference) {
   const { data, isLoading, error, revalidate } = useCachedPromise(fetchPerson, [props], {
     onError: onErrorToast({ title: "Couldn't load profile" }),
   });
@@ -299,8 +314,8 @@ export function PersonView(props: { nomineeId?: string; handle?: string }) {
   );
 }
 
-export function OrganizationView({ organizationId }: { organizationId: string }) {
-  const { data, isLoading, error, revalidate } = useCachedPromise(fetchOrganization, [organizationId], {
+export function OrganizationView({ organizationIdentityId }: { organizationIdentityId: string }) {
+  const { data, isLoading, error, revalidate } = useCachedPromise(fetchOrganization, [organizationIdentityId], {
     onError: onErrorToast({ title: "Couldn't load profile" }),
   });
   return (

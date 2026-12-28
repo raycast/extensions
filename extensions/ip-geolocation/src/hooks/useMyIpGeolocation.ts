@@ -21,8 +21,8 @@ async function getGeolocation() {
       .catch(() => "");
   }
 
-  const ipGeolocation = await getIPGeolocation(myPublicIpv4);
-  if (ipGeolocation.status === "success") {
+  const ipGeolocation = await getIPGeolocation(myPublicIpv4).catch(() => undefined);
+  if (ipGeolocation?.status === "success") {
     const ipGeolocationReadable = {
       "Local IPv4": `${myInternalIpv4}`,
       "Local IPv6": `${myInternalIpv6}`,
@@ -45,7 +45,7 @@ async function getGeolocation() {
     const ipGeolocationReadable = {
       "Local IPv4": `${myInternalIpv4}`,
       "Local IPv6": `${myInternalIpv6}`,
-      "Public IPv4": `${isEmpty(myPublicIpv4) ? ipGeolocation.query : myPublicIpv4}`,
+      "Public IPv4": myPublicIpv4 || ipGeolocation?.query || "",
       "Public IPv6": `${myPublicIpv6}`,
     };
     return Object.entries(ipGeolocationReadable);

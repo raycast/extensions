@@ -14,6 +14,8 @@ type Input = {
     when?: string;
     /** Deadline, yyyy-mm-dd. Only when the user gives a deadline. */
     due?: string;
+    /** Only when the user states or clearly implies it ("urgent", "top priority", "low priority"). Omit otherwise. */
+    priority?: "highest" | "high" | "medium" | "low" | "lowest";
     /** True when someone else has to act first. Adds #waiting and a default follow-up day. */
     waiting?: boolean;
   }[];

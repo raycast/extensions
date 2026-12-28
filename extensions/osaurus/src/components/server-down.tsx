@@ -16,7 +16,7 @@ export function ServerDownEmptyView({ onReady, actions }: { onReady: () => void;
       <List.EmptyView
         icon={Icon.Plug}
         title="Can't reach the Osaurus server"
-        description={`Nothing answered at ${baseUrl()}. Check that the server is running and reachable, or change Server URL in the extension's preferences.`}
+        description={`Nothing answered at ${baseUrl()}, so check the server or the Server URL preference.`}
         actions={
           <ActionPanel>
             <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={onReady} />
@@ -31,7 +31,7 @@ export function ServerDownEmptyView({ onReady, actions }: { onReady: () => void;
       <List.EmptyView
         icon="extension-icon.png"
         title="Get Osaurus"
-        description="Osaurus runs AI models privately on your Mac. Download it from osaurus.ai, then come back here."
+        description="Osaurus runs AI models privately on your Mac; download it, then come back here."
         actions={
           <ActionPanel>
             <Action.OpenInBrowser title="Download Osaurus" url={OSAURUS_DOWNLOAD_URL} />
@@ -44,7 +44,7 @@ export function ServerDownEmptyView({ onReady, actions }: { onReady: () => void;
     <List.EmptyView
       icon={Icon.Plug}
       title="Osaurus isn't running"
-      description="Press ↵ to open Osaurus. Your models load when its server starts."
+      description="Press ↵ to open Osaurus and load your models."
       actions={
         <ActionPanel>
           <Action title="Open Osaurus" icon={Icon.Play} onAction={() => openOsaurusWithToast(onReady)} />

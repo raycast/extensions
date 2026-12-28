@@ -3,7 +3,6 @@ import {
   Color,
   getPreferenceValues,
   Icon,
-  Keyboard,
   LaunchType,
   LocalStorage,
   MenuBarExtra,
@@ -11,13 +10,12 @@ import {
 } from "@raycast/api";
 import { fakerKey } from "@chrismessina/raycast-faker";
 import { usePromise } from "@raycast/utils";
-import { readSnapshot, refreshSnapshot, Snapshot } from "./balances";
-import { accountLabel, formatCurrency } from "./format";
-import { loadLogins, MercuryLogin } from "./logins";
-import { log, MercuryAuthError, openCommand, toError } from "./mercury";
+import { cashAccounts, loadLoginStates, LoginState } from "./balances";
+import { formatCurrency, formatTime } from "./format";
+import { readExcluded, setIncluded } from "./included";
+import { MercuryAuthError, openCommand } from "./mercury";
 
 const SHOW_BALANCE_KEY = "menu-bar-show-balance";
-const EXCLUDED_KEY = "menu-bar-excluded-accounts";
 
 const INTERVAL_MS: Record<string, number> = {
   "10m": 10 * 60_000,
@@ -25,12 +23,6 @@ const INTERVAL_MS: Record<string, number> = {
   "12h": 12 * 60 * 60_000,
   "24h": 24 * 60 * 60_000,
 };
-
-interface LoginState {
-  login: MercuryLogin;
-  snapshot?: Snapshot;
-  error?: Error;
-}
 
 interface MenuState {
   logins: LoginState[];
@@ -46,58 +38,41 @@ interface MenuState {
 async function load(force: boolean): Promise<MenuState> {
   const { refreshInterval } = getPreferenceValues<Preferences.MenuBarBalance>();
   const maxAge = INTERVAL_MS[refreshInterval] ?? INTERVAL_MS["10m"];
-  const [logins, showBalance, excluded] = await Promise.all([
-    loadLogins(),
+  const logins = await loadLoginStates({ force, maxAge, importKey: true });
+  // Read after the slow part, so a choice made while Mercury answers isn't undone on screen.
+  const [showBalance, excluded] = await Promise.all([
     LocalStorage.getItem<boolean>(fakerKey(SHOW_BALANCE_KEY)),
-    LocalStorage.getItem<string>(fakerKey(EXCLUDED_KEY)),
+    readExcluded(),
   ]);
-
-  const states = await Promise.all(
-    logins.map(async (login): Promise<LoginState> => {
-      const cached = await readSnapshot(login.id);
-      const age = cached ? Date.now() - new Date(cached.updatedAt).getTime() : Infinity;
-      if (!force && age < maxAge && cached?.treasury !== undefined) return { login, snapshot: cached };
-      try {
-        return { login, snapshot: await refreshSnapshot(login) };
-      } catch (error) {
-        log.log("Menu bar refresh failed:", error instanceof Error ? error.message : String(error));
-        return { login, snapshot: cached, error: toError(error) };
-      }
-    }),
-  );
-
-  return {
-    logins: states,
-    showBalance: showBalance ?? false,
-    excluded: excluded ? (JSON.parse(excluded) as string[]) : [],
-  };
+  return { logins, showBalance: showBalance ?? false, excluded };
 }
 
 function compact(amount: number) {
   return amount.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 }
 
-function time(iso: string) {
-  const date = new Date(iso);
-  const sameDay = date.toDateString() === new Date().toDateString();
-  return date.toLocaleString("en-US", sameDay ? { timeStyle: "short" } : { dateStyle: "medium", timeStyle: "short" });
-}
-
 export default function MenuBarBalance() {
   const [force, setForce] = useState(false);
-  const { data: loaded, isLoading, revalidate } = usePromise(load, [force], { onError: () => {} });
-  // Toggles apply instantly; they're saved to LocalStorage for the next launch.
+  const {
+    data: loaded,
+    isLoading,
+    revalidate,
+  } = usePromise(load, [force], {
+    onError: () => {},
+    onData: () => setOverrides((current) => (Object.keys(current).length > 0 ? {} : current)),
+  });
+  // Toggles apply instantly, until the next load reads what was saved (other commands can change it too).
   const [overrides, setOverrides] = useState<Partial<Pick<MenuState, "excluded" | "showBalance">>>({});
   const data = loaded && { ...loaded, ...overrides };
 
   const excluded = new Set(data?.excluded ?? []);
   // Credit is never part of the total: it's money owed, not money held.
   const included = (id: string) => !excluded.has(id);
-  const loginTotal = (snapshot?: Snapshot) =>
-    [...(snapshot?.accounts ?? []), ...(snapshot?.treasury ?? [])]
-      .filter((account) => account.status === "active" && included(account.id))
-      .reduce((sum, account) => sum + account.currentBalance, 0);
-  const total = (data?.logins ?? []).reduce((sum, state) => sum + loginTotal(state.snapshot), 0);
+  const loginTotal = (state: LoginState) =>
+    cashAccounts(state)
+      .filter((account) => included(account.id))
+      .reduce((sum, account) => sum + account.balance, 0);
+  const total = (data?.logins ?? []).reduce((sum, state) => sum + loginTotal(state), 0);
   const updatedAt = (data?.logins ?? [])
     .map((state) => state.snapshot?.updatedAt)
     .filter((value): value is string => Boolean(value))
@@ -114,8 +89,7 @@ export default function MenuBarBalance() {
     (data?.logins.length ?? 0) > 0 && (data?.logins ?? []).every((state) => state.snapshot?.treasury !== undefined);
 
   async function toggleAccount(id: string) {
-    const next = excluded.has(id) ? [...excluded].filter((value) => value !== id) : [...excluded, id];
-    await LocalStorage.setItem(fakerKey(EXCLUDED_KEY), JSON.stringify(next));
+    const next = await setIncluded(id, excluded.has(id));
     setOverrides((current) => ({ ...current, excluded: next }));
   }
 
@@ -159,27 +133,17 @@ export default function MenuBarBalance() {
       {offline && (
         <MenuBarExtra.Item title="Couldn't reach Mercury" icon={{ source: Icon.Warning, tintColor: Color.Orange }} />
       )}
-      {data?.logins.map(({ login, snapshot }) => {
+      {data?.logins.map((state) => {
+        const { login, snapshot } = state;
         if (!snapshot) return null;
-        const accounts = snapshot.accounts.filter((account) => account.status === "active");
-        const treasury = (snapshot.treasury ?? []).filter((account) => account.status === "active");
         const credit = snapshot.credit.filter((account) => account.status === "active");
-        const rows = [
-          ...accounts.map((account) => ({
-            id: account.id,
-            title: accountLabel(account),
-            balance: account.currentBalance,
-            filter: `${login.id}:${account.id}`,
-          })),
-          ...treasury.map((account) => ({
-            id: account.id,
-            title: "Treasury",
-            balance: account.currentBalance,
-            filter: undefined,
-          })),
-        ];
+        const rows = cashAccounts(state);
+        const treasuryLoaded = snapshot.treasury !== undefined;
         return (
-          <MenuBarExtra.Section key={login.id} title={`${login.name} · ${formatCurrency(loginTotal(snapshot))}`}>
+          <MenuBarExtra.Section
+            key={login.id}
+            title={treasuryLoaded ? `${login.name} · ${formatCurrency(loginTotal(state))}` : login.name}
+          >
             {rows.map((row) => (
               <MenuBarExtra.Item
                 key={row.id}
@@ -191,16 +155,19 @@ export default function MenuBarBalance() {
                     title={row.title}
                     subtitle={formatCurrency(row.balance)}
                     icon={included(row.id) ? { source: Icon.CheckCircle, tintColor: Color.Green } : Icon.Circle}
-                    tooltip={included(row.id) ? "Included in the menu bar total" : "Not included in the menu bar total"}
+                    tooltip={
+                      included(row.id) ? "Included in the total and widgets" : "Not included in the total or widgets"
+                    }
                     onAction={() => toggleAccount(row.id)}
                   />
                 }
               />
             ))}
+            {!treasuryLoaded && <MenuBarExtra.Item title="Treasury" subtitle="Not loaded yet" />}
             {credit.map((account) => (
               <MenuBarExtra.Item
                 key={account.id}
-                title="Mercury Credit"
+                title="Credit"
                 subtitle={`${formatCurrency(Math.abs(account.currentBalance))} owed`}
                 tooltip="Credit is never part of the total"
                 onAction={openManageAccounts}
@@ -217,17 +184,9 @@ export default function MenuBarBalance() {
           title={data?.showBalance ? "Hide Balance in Menu Bar" : "Show Balance in Menu Bar"}
           onAction={toggleShowBalance}
         />
-        <MenuBarExtra.Item
-          title="Search Transactions…"
-          shortcut={{ modifiers: ["cmd"], key: "f" }}
-          onAction={() => openTransactions("all")}
-        />
-        <MenuBarExtra.Item
-          title="Refresh"
-          shortcut={Keyboard.Shortcut.Common.Refresh}
-          onAction={() => (force ? revalidate() : setForce(true))}
-        />
-        {updatedAt && <MenuBarExtra.Item title={`Updated ${time(updatedAt)}`} />}
+        <MenuBarExtra.Item title="Search Transactions…" onAction={() => openTransactions("all")} />
+        <MenuBarExtra.Item title="Refresh" onAction={() => (force ? revalidate() : setForce(true))} />
+        {updatedAt && <MenuBarExtra.Item title={`Updated ${formatTime(updatedAt)}`} />}
       </MenuBarExtra.Section>
       <MenuBarExtra.Section>
         <MenuBarExtra.Item title="Preferences…" onAction={openExtensionPreferences} />

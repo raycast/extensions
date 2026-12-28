@@ -58,7 +58,7 @@ import {
 } from "./utils/browserOpening";
 import { getInitialBrowserSelection } from "./utils/browsers";
 // Note: frecency is intentionally misspelled: https://wiki.mozilla.org/User:Jesse/NewFrecency.
-import { createBookmarkSearch } from "./utils/bookmarkSearch";
+import { createBookmarkSearch, searchLiteralBookmarks } from "./utils/bookmarkSearch";
 import { getBookmarkIcon } from "./utils/icons";
 import { BookmarkFrecency, getBookmarkFrecency } from "./utils/frecency";
 import { hasChromiumPermissionError, isFileAccessPermissionError } from "./utils/chromiumProfiles";
@@ -169,9 +169,10 @@ function normalizeStoredBrowsers(browsers: string[]) {
 
 export default function Command() {
   const { data: availableBrowsers, isLoading: isLoadingAvailableBrowsers } = useAvailableBrowsers();
+  const launchableBrowsers = availableBrowsers?.filter((browser) => browser.path) ?? [];
   const availableBrowserIdsKey = availableBrowsers?.map((browser) => browser.browserId).join("|") ?? "__pending__";
 
-  const { showDomain, openBookmarkBrowser, replaceCurrentTab, copyLinkShortcut, searchStrictness } =
+  const { showDomain, openBookmarkBrowser, replaceCurrentTab, copyLinkShortcut, searchStrictness, secondaryBrowser } =
     getPreferenceValues<Preferences>();
 
   const {
@@ -483,7 +484,7 @@ export default function Command() {
   }, [bookmarks, selectedFolderId, folders]);
 
   const fuse = useMemo(
-    () => createBookmarkSearch(folderBookmarks, Number(searchStrictness)),
+    () => (searchStrictness === "literal" ? null : createBookmarkSearch(folderBookmarks, Number(searchStrictness))),
     [folderBookmarks, searchStrictness],
   );
 
@@ -492,6 +493,10 @@ export default function Command() {
   const filteredBookmarks = useMemo(() => {
     if (query === "") {
       return folderBookmarks;
+    }
+
+    if (!fuse) {
+      return searchLiteralBookmarks(folderBookmarks, query);
     }
 
     const searchResults = fuse.search(query);
@@ -821,6 +826,44 @@ export default function Command() {
                   shortcut={COPY_LINK_SHORTCUTS[copyLinkShortcut] ?? COPY_LINK_SHORTCUTS["cmd-c"]}
                   onCopy={() => updateFrecency(item)}
                 />
+
+                {secondaryBrowser ? (
+                  <Action
+                    title={`Open in ${secondaryBrowser.name}`}
+                    icon={{ fileIcon: secondaryBrowser.path }}
+                    shortcut={{
+                      macOS: { modifiers: ["opt"], key: "enter" },
+                      Windows: { modifiers: ["alt"], key: "enter" },
+                    }}
+                    onAction={async () => {
+                      await open(item.url, secondaryBrowser);
+                      await updateFrecency(item);
+                    }}
+                  />
+                ) : null}
+
+                {launchableBrowsers.length > 1 ? (
+                  <ActionPanel.Submenu
+                    title="Open with…"
+                    icon={Icon.Globe}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "enter" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "enter" },
+                    }}
+                  >
+                    {launchableBrowsers.map((browser) => (
+                      <Action
+                        key={browser.browserId}
+                        title={browser.name}
+                        icon={{ fileIcon: browser.path }}
+                        onAction={async () => {
+                          await open(item.url, browser);
+                          await updateFrecency(item);
+                        }}
+                      />
+                    ))}
+                  </ActionPanel.Submenu>
+                ) : null}
 
                 <Action title="Reset Ranking" icon={Icon.ArrowCounterClockwise} onAction={() => removeFrecency(item)} />
 

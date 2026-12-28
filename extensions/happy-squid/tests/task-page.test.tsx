@@ -162,6 +162,15 @@ test("Happy Squid refreshes in the background and its task page requests snapsho
   expect(h.request.mock.calls.every((call) => call[1].action.kind === "snapshot")).toBe(true);
 });
 
+test("after the free weekly task, View Plans opens the pricing page", async () => {
+  h.request.mockResolvedValue({ ok: true, snapshot: { ...idle, weekSpent: true, canStart: false } });
+  await render(<Tasks />);
+  expect(nodes("List.Item").map((node) => node.props.title)).toContain("Weekly task allowance used");
+  expect(nodes("Action.OpenInBrowser").find((node) => node.props.title === "View Plans")?.props.url).toBe(
+    "https://happy-squid.com/pricing",
+  );
+});
+
 test("reopening with a running task shows its details and changes only the subtitle", async () => {
   h.request.mockResolvedValue({ ok: true, snapshot: running });
   await render(<Tasks />);

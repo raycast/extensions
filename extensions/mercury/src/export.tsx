@@ -75,6 +75,22 @@ function timestamp() {
   return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}`;
 }
 
+/** The toast actions for something saved to disk. */
+export function savedPathActions(path: string, show: () => Promise<void> = () => showInFinder(path)) {
+  return {
+    primaryAction: {
+      title: "Show in Finder",
+      shortcut: { modifiers: ["cmd", "shift"], key: "f" },
+      onAction: show,
+    },
+    secondaryAction: {
+      title: "Copy Path",
+      shortcut: Keyboard.Shortcut.Common.CopyPath,
+      onAction: () => Clipboard.copy(path),
+    },
+  } satisfies Pick<Toast.Options, "primaryAction" | "secondaryAction">;
+}
+
 /** Write a file to ~/Downloads with a timestamped name, and offer Show in Finder and Copy Path. */
 export async function saveToDownloads(filenameBase: string, extension: string, content: string, noun: string) {
   try {
@@ -88,16 +104,7 @@ export async function saveToDownloads(filenameBase: string, extension: string, c
       style: Toast.Style.Success,
       title: `Saved ${noun}`,
       message: basename(filePath),
-      primaryAction: {
-        title: "Show in Finder",
-        shortcut: { modifiers: ["cmd", "shift"], key: "f" },
-        onAction: () => showInFinder(filePath),
-      },
-      secondaryAction: {
-        title: "Copy Path",
-        shortcut: Keyboard.Shortcut.Common.CopyPath,
-        onAction: () => Clipboard.copy(filePath),
-      },
+      ...savedPathActions(filePath),
     });
   } catch (error) {
     await showFailureToast(error, { title: `Couldn't save ${noun}`, primaryAction: copyErrorAction(error) });

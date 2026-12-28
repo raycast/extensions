@@ -86,7 +86,7 @@ export function CardList({
           <List.Dropdown.Item title="Inactive" value="inactive" />
           <List.Dropdown.Item title="Suspended" value="suspended" />
           <List.Dropdown.Item title="Expired" value="expired" />
-          <List.Dropdown.Item title="Cancelled" value="cancelled" />
+          <List.Dropdown.Item title="Canceled" value="cancelled" />
           <List.Dropdown.Item title="All Cards" value="all" />
         </List.Dropdown>
       }

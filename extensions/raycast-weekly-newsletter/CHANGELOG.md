@@ -1,5 +1,9 @@
 # Raycast Weekly Newsletter Changelog
 
+## [Latest Posts Widget] - 2026-12-20
+
+- Added a Root Search widget that opens recent issues on Substack and lets you copy their links.
+
 ## [Add Ask AI Raycast Command] - 2026-09-27
 
 - Added AI tools to list recent Raycast Weekly posts and read full posts.

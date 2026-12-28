@@ -2,7 +2,7 @@ import { fetchPosts, getPostUrl } from "../api/substack";
 
 /** List the ten most recent Raycast Weekly newsletter posts. */
 export default async function tool() {
-  const posts = await fetchPosts();
+  const { posts } = await fetchPosts();
 
   return posts.map((post) => ({
     title: post.title,

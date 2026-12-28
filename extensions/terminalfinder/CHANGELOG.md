@@ -1,5 +1,9 @@
 # Terminal Finder Changelog
 
+## [Open in New Window Preference] - 2026-12-20
+
+- Added an optional **Open in New Window** preference to open Finder and Clipboard directories in a new terminal window instead of a tab in an existing window
+
 ## [Add Rex Support] - 2026-12-07
 
 - Added support for [Rex](https://www.superlogical.com/rex) by Superlogical

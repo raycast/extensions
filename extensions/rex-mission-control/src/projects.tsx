@@ -6,11 +6,11 @@ import {
   Keyboard,
   List,
   Toast,
-  getPreferenceValues,
   openCommandPreferences,
   openExtensionPreferences,
   showToast,
 } from "@raycast/api";
+import { commands } from "./lib/commands";
 import { SESSION_ICON, TAB_ICON } from "./lib/icons";
 import { useFrecencySorting } from "@raycast/utils";
 import { Project, projectSession, tilde } from "./lib/model";
@@ -21,8 +21,7 @@ import { useSessions } from "./lib/sessions";
 const key = (project: Project) => `${project.host}:${project.path}`;
 
 export default function Command() {
-  const { command } = getPreferenceValues<Preferences>();
-  const run = command?.trim() || undefined;
+  const run = commands()[0];
   const { hosts, isLoading: loadingSessions, retry } = useSessions();
   const reachable = hosts.filter((h) => h.host && !h.error);
   // A host from last time may be turned off or down by now, so only those heard from are asked

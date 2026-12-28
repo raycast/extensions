@@ -3,7 +3,6 @@ import { FormValidation, useForm } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { DebuggingBugReportingActionSection } from "~/components/actions";
 import RootErrorBoundary from "~/components/RootErrorBoundary";
-import VaultListenersProvider from "~/components/searchVault/context/vaultListeners";
 import { FOLDER_OPTIONS } from "~/constants/general";
 import { BitwardenProvider, useBitwarden } from "~/context/bitwarden";
 import { SessionProvider } from "~/context/session";
@@ -24,11 +23,9 @@ const CreateLoginCommand = () => (
   <RootErrorBoundary>
     <BitwardenProvider>
       <SessionProvider unlock>
-        <VaultListenersProvider>
-          <VaultProvider>
-            <CreateLoginComponent />
-          </VaultProvider>
-        </VaultListenersProvider>
+        <VaultProvider>
+          <CreateLoginComponent />
+        </VaultProvider>
       </SessionProvider>
     </BitwardenProvider>
   </RootErrorBoundary>
@@ -155,7 +152,7 @@ function CreateLoginComponent() {
         {folders.map((folder) => (
           <Form.Dropdown.Item
             key={folder.id}
-            value={folder.id ?? FOLDER_OPTIONS.NO_FOLDER}
+            value={folder.id || FOLDER_OPTIONS.NO_FOLDER}
             title={folder.name}
             icon={Icon.Folder}
           />

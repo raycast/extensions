@@ -5,9 +5,9 @@ Start and manage your [Happy Squid](https://happy-squid.com) tasks without leavi
 ## What you need
 
 - A Happy Squid account, the same one you use in the Happy Squid apps.
-- Happy Squid wherever you want distractions blocked: in your browser, on your Mac or on your phone ([download](https://happy-squid.com/download)). Raycast starts and manages your tasks; the blocking itself happens in Happy Squid.
+- Happy Squid wherever you want distractions blocked: in your browser, on your Mac, or on your phone ([download](https://happy-squid.com/download)). Raycast starts and manages your tasks; the blocking itself happens in Happy Squid.
 
-Tasks you start in Raycast are your Happy Squid tasks everywhere. Your browser, Mac and phone pick them up just as if you'd started them there.
+Tasks you start in Raycast are your Happy Squid tasks everywhere. Your browser, Mac, and phone pick them up just as if you'd started them there.
 
 ## Connecting your account
 
@@ -29,6 +29,8 @@ Raycast gets a sign-in of its own, kept in Raycast's encrypted storage. Signing 
 Choose **New Task**, describe what you're working on and pick how long. Happy Squid checks that the task is productive, just as it does in the apps. An approved task starts right away. If Happy Squid isn't convinced, it tells you why, and you can reply to explain or edit the task.
 
 Your bookmarked and recent tasks are listed underneath, ready to start again.
+
+On the free plan, you can start one task a week for up to an hour. Raycast shares this allowance with the Happy Squid apps. When you reach the limit, choose **View Plans** to see [Happy Squid Pro](https://happy-squid.com/pricing).
 
 ## While a task runs
 

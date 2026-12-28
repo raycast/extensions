@@ -1,7 +1,7 @@
-import path from "node:path";
 import { environment } from "@raycast/api";
 import { downloadsAtOnce } from "../limits.js";
 import { refreshMenuBar } from "../menu-bar-refresh.js";
+import { workerFile } from "../worker-file.js";
 import { syncLibrary } from "../library-run.js";
 import type { JobEnv } from "./client.js";
 import { jobsRoot } from "./files.js";
@@ -13,7 +13,7 @@ import { settleFinishedJobs } from "./settle.js";
 export function jobEnv(): JobEnv {
   return {
     jobsRoot: jobsRoot(environment.supportPath),
-    workerPath: path.join(environment.assetsPath, "download-worker.cjs"),
+    workerPath: workerFile(environment.assetsPath),
     // Every pump a command makes writes it to the jobs folder, where a finishing worker's pump reads it.
     maxAtOnce: downloadsAtOnce(),
     // A job started, stopped or no longer watched: the menu bar shows it now rather than at its next refresh.

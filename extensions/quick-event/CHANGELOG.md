@@ -1,5 +1,9 @@
 # Quick Event Changelog
 
+## [Fix daylight saving time conversions] - 2026-12-20
+
+- Use the time zone offset at the event time, even when the clocks change that day. Keep the default duration at one hour.
+
 ## [Add Reminder Support] - 2026-09-25
 
 - Add support for custom event reminders/alerts using natural language (e.g., "remind me 5 min before", "add reminder for 3 hours before", "with 15m reminder", "remind me at start").

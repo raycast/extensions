@@ -1,7 +1,6 @@
 import { Action, ActionPanel, Detail, Icon, Keyboard, List, Toast, showToast } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { clearPostsCache, fetchPost, fetchPosts, getPostUrl } from "./api/substack";
-import { POSTS_PAGE_SIZE } from "./lib/constants";
 import type { SubstackPost } from "./types/post";
 import { htmlToMarkdown } from "./utils/html-to-markdown";
 
@@ -12,14 +11,11 @@ export default function Command() {
     pagination,
     revalidate,
   } = usePromise(
-    () => async (options: { page: number }) => {
-      const posts = await fetchPosts({
-        limit: POSTS_PAGE_SIZE,
-        offset: options.page * POSTS_PAGE_SIZE,
-      });
-
-      return { data: posts, hasMore: posts.length === POSTS_PAGE_SIZE };
-    },
+    () =>
+      async ({ cursor }: { cursor?: string }) => {
+        const { posts, nextCursor } = await fetchPosts({ cursor });
+        return { data: posts, hasMore: Boolean(nextCursor), cursor: nextCursor };
+      },
     [],
     {
       onError: (error) => {
@@ -64,12 +60,6 @@ function PostListItem({
   });
 
   const accessories: List.Item.Accessory[] = [
-    { icon: Icon.Heart, text: String(post.reaction_count), tooltip: "Likes" },
-    {
-      icon: Icon.Bubble,
-      text: String(post.comment_count),
-      tooltip: "Comments",
-    },
     {
       icon: Icon.Clock,
       text: `${post.reading_time} min`,

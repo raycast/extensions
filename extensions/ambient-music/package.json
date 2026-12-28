@@ -1,0 +1,311 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "ambient-music",
+  "title": "Ambient Music",
+  "description": "Play calm, never-looping generative ambient music and white, pink or brown noise from the menu bar, and create new styles with AI.",
+  "icon": "icon.png",
+  "author": "edheltzel",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Media",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "menu-bar",
+      "title": "Ambient Music Player",
+      "subtitle": "Ambient Music",
+      "description": "Play, stop, set the volume and pick a style from the menu bar. The music keeps playing in the background.",
+      "mode": "menu-bar",
+      "interval": "1m",
+      "keywords": [
+        "music",
+        "focus",
+        "noise",
+        "rain"
+      ]
+    },
+    {
+      "name": "toggle",
+      "title": "Play or Stop Ambient Music",
+      "subtitle": "Ambient Music",
+      "description": "Play or stop the ambient music. Its subtitle always says whether the music is on. Give it a hotkey such as \u2325\u2318P.",
+      "mode": "no-view",
+      "keywords": [
+        "play",
+        "pause",
+        "stop",
+        "toggle"
+      ]
+    },
+    {
+      "name": "styles",
+      "title": "Browse Ambient Music Styles",
+      "subtitle": "Ambient Music",
+      "description": "Browse the 24 styles in four groups, plus Favorites and Yours. Filter by name or noise color, favorite a style, and remove your own.",
+      "mode": "view",
+      "keywords": [
+        "styles",
+        "white noise",
+        "pink noise",
+        "brown noise",
+        "favorites"
+      ]
+    },
+    {
+      "name": "describe",
+      "title": "Create Ambient Music Style",
+      "subtitle": "Ambient Music",
+      "description": "Describe a mood and AI writes a new style for the same instruments, listed under Yours.",
+      "mode": "view",
+      "keywords": [
+        "ai",
+        "create",
+        "custom",
+        "mood"
+      ]
+    },
+    {
+      "name": "play-link",
+      "title": "Play Audio Link",
+      "subtitle": "Ambient Music",
+      "description": "Play a SoundCloud track or playlist, internet radio, or a direct audio link in Ambient Music.",
+      "mode": "view",
+      "keywords": [
+        "soundcloud",
+        "radio",
+        "stream",
+        "url"
+      ]
+    },
+    {
+      "name": "set-volume",
+      "title": "Set Ambient Music Volume",
+      "subtitle": "Ambient Music",
+      "description": "Set the ambient music volume from 0 to 100.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "volume",
+          "placeholder": "0-100",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "agent-signal",
+      "title": "Send Agent Signal",
+      "subtitle": "Ambient Music",
+      "description": "Tell the music what your coding agent is doing. Call it from agent hooks: working makes the music livelier, done and waiting play a chime.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "event",
+          "placeholder": "Event",
+          "type": "dropdown",
+          "required": true,
+          "data": [
+            {
+              "title": "Working",
+              "value": "working"
+            },
+            {
+              "title": "Done",
+              "value": "done"
+            },
+            {
+              "title": "Waiting for You",
+              "value": "waiting"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "create-style",
+      "title": "Create Style",
+      "description": "Create a new ambient music style from a description of a mood, save it under Yours and start playing it."
+    },
+    {
+      "name": "play",
+      "title": "Play or Stop",
+      "description": "Play or stop the ambient music, and optionally switch the style or set the volume."
+    },
+    {
+      "name": "get-styles",
+      "title": "Get Styles",
+      "description": "List every ambient music style with its id, group and description, and what is playing now."
+    }
+  ],
+  "ai": {
+    "instructions": "When the user asks for a new ambient music style or describes a mood, call create-style once with values that match the description: id is kebab-case and unique, label is at most 20 characters, desc is one sentence on how it sounds. Use a low root and a long chord time for calm or dark moods, a higher cutoff for brighter ones, noise with ncol white for hiss, pink for rain or rushing air and brown for a deep roar or surf, and leave drum at 0 unless a pulse is asked for. Then say in one line what you made. To play an existing style, call get-styles first to find its id, then play.",
+    "evals": [
+      {
+        "input": "@ambient-music make me rain on a greenhouse roof with a slow Rhodes and no drums",
+        "expected": [
+          {
+            "callsTool": {
+              "name": "create-style",
+              "arguments": {
+                "drum": 0
+              }
+            }
+          }
+        ],
+        "mocks": {
+          "create-style": {
+            "id": "greenhouse-rain",
+            "label": "Greenhouse rain",
+            "desc": "Soft rain over slow warm chords.",
+            "playing": true
+          }
+        }
+      },
+      {
+        "input": "@ambient-music stop the music",
+        "expected": [
+          {
+            "callsTool": {
+              "name": "play",
+              "arguments": {
+                "playing": false
+              }
+            }
+          }
+        ],
+        "mocks": {
+          "play": {
+            "playing": false,
+            "style": "Slow genesis",
+            "volume": 30
+          }
+        }
+      }
+    ]
+  },
+  "preferences": [
+    {
+      "name": "quality",
+      "title": "Sound Quality",
+      "description": "Performance is lightest on your computer: bells and hiss sound duller and the echo fades sooner. Balanced is close to full detail with a medium echo, at much less work. High quality has full detail and the longest echo, and uses the most CPU and battery.",
+      "type": "dropdown",
+      "required": false,
+      "default": "balanced",
+      "data": [
+        {
+          "title": "Performance",
+          "value": "light"
+        },
+        {
+          "title": "Balanced",
+          "value": "balanced"
+        },
+        {
+          "title": "High Quality",
+          "value": "rich"
+        }
+      ]
+    },
+    {
+      "name": "followAgents",
+      "title": "Behavior",
+      "label": "Follow the agents: livelier while one is working",
+      "description": "The music gets livelier while an agent is working. Agents report in through the Send Agent Signal command.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "chimes",
+      "label": "Chime when something waits for you",
+      "description": "Plays a soft chime when an agent finishes or waits for you.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "pauseAway",
+      "label": "Pause when you're away",
+      "description": "Pauses while the display is asleep, so the music doesn't keep your computer awake, and plays again when you're back.",
+      "type": "checkbox",
+      "required": false,
+      "default": true
+    },
+    {
+      "name": "autoplay",
+      "label": "Start playing when Raycast starts",
+      "description": "If the music was playing when Raycast quit or your Mac restarted, start it again.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    },
+    {
+      "name": "menuBarTitle",
+      "title": "Menu Bar Title",
+      "description": "What the menu bar shows while music plays.",
+      "type": "dropdown",
+      "required": false,
+      "default": "name",
+      "data": [
+        {
+          "title": "Icon and Style Name",
+          "value": "name"
+        },
+        {
+          "title": "Icon Only",
+          "value": "icon"
+        }
+      ]
+    },
+    {
+      "name": "aiProvider",
+      "title": "Describe Your Own With",
+      "description": "Which AI writes a style from your description. Automatic uses Raycast AI. Claude Code and Codex run a command-line tool already installed on this Mac, and only when you pick one here.",
+      "type": "dropdown",
+      "required": false,
+      "default": "auto",
+      "data": [
+        {
+          "title": "Automatic (Raycast AI)",
+          "value": "auto"
+        },
+        {
+          "title": "Claude Code Subscription",
+          "value": "claude"
+        },
+        {
+          "title": "Codex Subscription",
+          "value": "codex"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "eslint": "^10.13.0",
+    "prettier": "^3.9.10",
+    "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}

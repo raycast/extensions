@@ -18,6 +18,7 @@ export const DARK_MODE_INVERTED_LIST_ICONS = [
   "grok-icon.svg",
   "opencode-go-icon.svg",
   "synthetic-icon.svg",
+  "vercel-token-pass-icon.svg",
   "zai-icon.svg",
 ] as const;
 

@@ -283,4 +283,31 @@ describe("UsageLimitDataSchema", () => {
 
     expect(result.limits?.map((entry) => entry.kind)).toEqual(["weekly_all"]);
   });
+
+  it("parses extra usage with its currency, and without it from an older cache", () => {
+    const current = UsageLimitDataSchema.parse({
+      ...windows,
+      extra_usage: {
+        is_enabled: true,
+        used_credits: 558,
+        monthly_limit: 500,
+        currency: "USD",
+        decimal_places: 2,
+        utilization: 100,
+      },
+    });
+    const cached = UsageLimitDataSchema.parse({
+      ...windows,
+      extra_usage: { is_enabled: true, used_credits: 558, monthly_limit: 500 },
+    });
+
+    expect(current.extra_usage).toEqual({
+      is_enabled: true,
+      used_credits: 558,
+      monthly_limit: 500,
+      currency: "USD",
+      decimal_places: 2,
+    });
+    expect(cached.extra_usage?.currency).toBeUndefined();
+  });
 });

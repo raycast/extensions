@@ -1,0 +1,19 @@
+# Node / Raycast extension
+node_modules/
+dist/
+build/
+*.tsbuildinfo
+.raycast/
+npm-debug.log*
+yarn-error.log*
+
+# Environment / local
+.env
+.env.*
+*.local
+.DS_Store
+
+# Editors
+.idea/
+.vscode/
+*.swp

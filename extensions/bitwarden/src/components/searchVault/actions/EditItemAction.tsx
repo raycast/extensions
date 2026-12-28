@@ -2,7 +2,6 @@ import { Icon, Keyboard, useNavigation } from "@raycast/api";
 import ActionWithReprompt from "~/components/actions/ActionWithReprompt";
 import EditItemForm from "~/components/searchVault/editItem/EditItemForm";
 import { useSelectedVaultItem } from "~/components/searchVault/context/vaultItem";
-import { useVaultListeners, VaultListenersContext } from "~/components/searchVault/context/vaultListeners";
 import BitwardenContext, { useBitwarden } from "~/context/bitwarden";
 import { SessionContext, useSession } from "~/context/session";
 import { useVaultContext, VaultContext } from "~/context/vault";
@@ -18,18 +17,15 @@ function EditItemAction() {
   const bitwarden = useBitwarden();
   const session = useSession();
   const vault = useVaultContext();
-  const vaultListeners = useVaultListeners();
   const selectedItem = useSelectedVaultItem();
 
   const showEditForm = () => {
     push(
       <BitwardenContext.Provider value={bitwarden}>
         <SessionContext.Provider value={session}>
-          <VaultListenersContext.Provider value={vaultListeners}>
-            <VaultContext.Provider value={vault}>
-              <EditItemForm itemId={selectedItem.id} />
-            </VaultContext.Provider>
-          </VaultListenersContext.Provider>
+          <VaultContext.Provider value={vault}>
+            <EditItemForm itemId={selectedItem.id} />
+          </VaultContext.Provider>
         </SessionContext.Provider>
       </BitwardenContext.Provider>
     );

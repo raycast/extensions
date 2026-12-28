@@ -132,7 +132,7 @@ function GalleryExtensionListItem(props: {
     <List.Item
       title={{ value: e.displayName, tooltip: e.shortDescription }}
       subtitle={e.publisher?.displayName}
-      icon={iconURI() || "icon.png"}
+      icon={iconURI() || "icon.svg"}
       accessories={[
         {
           tag: alreadyInstalled ? { value: "Installed", color: Color.Blue } : "",

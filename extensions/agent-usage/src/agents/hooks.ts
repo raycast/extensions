@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from "react";
 
 import type { AccountsState, AccountUsageState } from "../accounts/types.ts";
 import { isOpenCodeActiveToken } from "./opencode-active.ts";
+import { readOpencodeAuthToken } from "./opencode-auth.ts";
 import type { CredentialCheck } from "./credential-check.ts";
 import type { UsageState } from "./types.ts";
 import {
@@ -20,7 +21,10 @@ import type { CachedUsagePayload } from "./usage-cache.ts";
 
 // Versioned namespace: bump the suffix whenever the persisted payload shape
 // changes so entries written by older extension versions read as cache misses.
-const usageCache = new Cache({ namespace: "agent-usage-ttl-v3" });
+// v10: drop cached per-model OAuth pool payloads; v9 could contain horizon-guessed
+// window labels and rows from the removed per-model endpoint. v9 also normalized
+// placeholder resets to "Starts on first use"; v8 showed stuck ~5h countdowns.
+const usageCache = new Cache({ namespace: "agent-usage-ttl-v10" });
 
 function getTtlMs(background: boolean): number {
   const prefs = getPreferenceValues<Preferences>();
@@ -204,6 +208,7 @@ export function createAccountsHook<
 
   async function resolve(force: boolean, background: boolean): Promise<Payload> {
     const accounts = await getAccounts();
+    const openCodeToken = openCodeKey ? readOpencodeAuthToken(openCodeKey) : null;
     const authHash = hashAccountAuthKeys(accounts, (account) =>
       JSON.stringify([account.id, resolveAccountAuthKey ? resolveAccountAuthKey(account) : account.token]),
     );
@@ -221,7 +226,7 @@ export function createAccountsHook<
             label: account?.label ?? row.label,
             accountKey: account && options.resolveAccountKey?.(account, row.usage),
             token,
-            isOpenCodeActive: openCodeKey ? isOpenCodeActiveToken(token, openCodeKey) : false,
+            isOpenCodeActive: isOpenCodeActiveToken(token, openCodeToken),
           };
         }),
       };
@@ -252,7 +257,7 @@ export function createAccountsHook<
           token: account.token,
           usage: result.usage,
           error: result.error,
-          isOpenCodeActive: openCodeKey ? isOpenCodeActiveToken(account.token, openCodeKey) : false,
+          isOpenCodeActive: isOpenCodeActiveToken(account.token, openCodeToken),
         };
       }),
     );

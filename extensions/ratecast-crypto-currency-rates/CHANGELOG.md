@@ -1,5 +1,10 @@
 # Ratecast - Crypto and Currency Rates Changelog
 
+## [Fix Gram (formerly Toncoin) rates] - 2026-12-22
+
+- Updated the TON ticker to GRAM and preserved existing watchlist entries.
+- Rejected stale crypto candle data so delisted trading pairs fall back to other data sources.
+
 ## [Initial Version] - 2026-12-11
 
 - Added **Rates: List** widget showing live crypto and fiat prices with 24h changes in Root Search

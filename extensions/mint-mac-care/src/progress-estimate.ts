@@ -54,3 +54,26 @@ export function progressStep(
   }
   return { fraction: Math.max(previous.fraction, scanEstimatedFraction(seconds, expected)), files, phase };
 }
+
+/**
+ * How a run's rows are struck: a tick every `pace` ms, never faster than the
+ * eye can follow (50 ms), and `batch` rows a tick, so a list of any length is
+ * struck in about two seconds. One row a tick held 1,791 files on screen for
+ * 90 s after Mint had finished them in 10 (2026-11-10).
+ */
+export function strikePlan(total: number): { pace: number; batch: number } {
+  const rows = Number.isFinite(total) && total >= 1 ? Math.floor(total) : 1;
+  const pace = Math.round(Math.min(180, Math.max(50, 2000 / rows)));
+  return { pace, batch: Math.max(1, Math.ceil((rows * pace) / 2000)) };
+}
+
+/**
+ * How far a clean is, for its bar: the share of rows Mint has named as removed (`settled` in the request's progress
+ * file), or the forecast from recent cleans, whichever is further. Mint names a row only once it is fully removed,
+ * and asks every row again first (16 s of 59 for 104 rows on 2026-11-23): with the count alone the bar stood still
+ * at "0 of 104" through all of it. Only Mint's answer finishes the bar.
+ */
+export function runFraction(settled: number, total: number, seconds: number, expected: number): number {
+  const counted = total > 0 && settled > 0 ? Math.min(1, settled / total) : 0;
+  return Math.min(CEILING, Math.max(counted, scanEstimatedFraction(seconds, expected)));
+}

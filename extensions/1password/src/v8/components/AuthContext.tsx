@@ -19,14 +19,14 @@ import {
   CommandLineMissingError,
   extractOpErrorMessage,
   getCliPath,
-  getSignInStatus,
-  hasActiveSession,
+  getInitialSignInStatus,
   isWindows,
   signIn,
   useAccounts,
   ZSH_PATH,
   ZshMissingError,
 } from "../utils";
+import { AuthenticationRequired } from "./AuthenticationRequired";
 import { Error as ErrorGuide } from "./Error";
 import { Guide } from "./Guide";
 
@@ -38,22 +38,24 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 interface AuthProviderProps {
   children: ReactNode;
+  // Some commands render a Form rather than a List, so they can keep that shell while auth runs
+  // instead of flashing an empty List first.
+  loadingView?: ReactNode;
 }
 
-export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
+export const AuthProvider: React.FC<AuthProviderProps> = ({ children, loadingView }) => {
   try {
     getCliPath();
   } catch {
     return <Guide />;
   }
 
-  // Lazy: called directly, this would shell out to the CLI on every render.
-  // On macOS the app probe can raise the unlock prompt, so `authenticate` runs it with the window closed.
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() =>
-    isWindows ? getSignInStatus() : hasActiveSession(),
-  );
+  // The CLI check shells out to 1Password, which can take seconds. Run it after the first paint
+  // so the list can show its loading state instead of a blank window while it answers.
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [isCheckingAuth, setIsCheckingAuth] = useState<boolean>(true);
   const [zshMissing] = useState<boolean>(!checkZsh());
-  const [isAuthenticating, setIsAuthenticating] = useState<boolean>(!isAuthenticated);
+  const [isAuthenticating, setIsAuthenticating] = useState<boolean>(false);
   const [accountSelected, setAccountSelected] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState("");
   const { data, error, isLoading } = useAccounts(!accountSelected);
@@ -133,14 +135,35 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
-  // Development mode runs mount effects twice, which would run the whole sign-in flow twice.
+  // Development mode runs mount effects twice. The ref keeps the CLI probe and the sign-in flow
+  // from starting twice; the check's result is still applied on the second effect run.
+  const sessionCheckStarted = useRef(false);
+  useEffect(() => {
+    if (!isCheckingAuth || sessionCheckStarted.current) return;
+    sessionCheckStarted.current = true;
+
+    (async () => {
+      let authenticated = false;
+      try {
+        authenticated = await getInitialSignInStatus();
+      } catch {
+        // Treat an unexpected failure as signed out and let `authenticate` surface the details.
+      }
+
+      setIsAuthenticated(authenticated);
+      // Keep the loading list up while `authenticate` takes over so the sign-in screen never flashes.
+      if (!authenticated) setIsAuthenticating(true);
+      setIsCheckingAuth(false);
+    })();
+  }, [isCheckingAuth]);
+
   const authenticationStarted = useRef(false);
   useEffect(() => {
-    if (!isAuthenticated && !zshMissing && !authenticationStarted.current) {
+    if (!isCheckingAuth && !isAuthenticated && !zshMissing && !authenticationStarted.current) {
       authenticationStarted.current = true;
       authenticate();
     }
-  }, [isAuthenticated, zshMissing]);
+  }, [isAuthenticated, isCheckingAuth, zshMissing]);
 
   if (!accountSelected) {
     return (
@@ -167,31 +190,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   if (zshMissing) return <ErrorGuide />;
 
-  if (isAuthenticating) return <List isLoading />;
+  if (isCheckingAuth || isAuthenticating) return loadingView ?? <List isLoading />;
 
-  if (!isAuthenticated)
-    return (
-      <List>
-        <List.EmptyView
-          actions={
-            <ActionPanel>
-              <Action icon={Icon.Repeat} key="reload-view" onAction={() => authenticate()} title="Reload" />
-              {errorMessage ? (
-                <Action.CopyToClipboard
-                  content={errorMessage}
-                  icon={Icon.Clipboard}
-                  key="copy-error"
-                  title="Copy Error Details"
-                />
-              ) : null}
-            </ActionPanel>
-          }
-          description={errorMessage || "Please authenticate using the requested method to proceed."}
-          icon={Icon.Key}
-          title={"Authentication Required"}
-        />
-      </List>
-    );
+  if (!isAuthenticated) return <AuthenticationRequired errorMessage={errorMessage} onRetry={() => authenticate()} />;
 
   return <AuthContext.Provider value={{ isAuthenticated }}>{children}</AuthContext.Provider>;
 };

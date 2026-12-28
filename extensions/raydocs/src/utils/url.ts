@@ -1,3 +1,22 @@
+import { docsUrl, markdownUrl } from "@/utils/constants";
+
+/** Maps a raw GitHub Markdown URL to its docs page. The Utilities pages live under a different path there. */
+export function toDocsUrl(url: string): string {
+  return url
+    .replace(markdownUrl, docsUrl)
+    .replace(`${docsUrl}/utils-reference`, `${docsUrl}/utilities`)
+    .replace(/\/README\.md$/, "")
+    .replace(/\.md$/, "");
+}
+
+/** A short name for logs, such as `api-reference/oauth.md`. */
+export function toPageName(url: string): string {
+  return url
+    .replace(`${markdownUrl}/`, "")
+    .replace(`${docsUrl}/`, "")
+    .replace(/^https:\/\/.*\//, "");
+}
+
 export function resolveRelativePath(path: string, currentDocUrl: string): string {
   // Handle anchor links
   if (path?.startsWith("#")) {

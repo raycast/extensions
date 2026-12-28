@@ -1,83 +1,86 @@
-import { Form, ActionPanel, Action, showToast, Toast } from "@raycast/api";
-import { useState } from "react";
+import { Action, ActionPanel, Form, Icon, useNavigation } from "@raycast/api";
 import { useForm } from "@raycast/utils";
+import { formatMoney } from "./lib/format";
+import { parseNumber } from "./lib/parse";
+import { YieldInput, snapshotAt } from "./lib/yield";
+import { YieldResult } from "./yield-result";
 
-type Values = {
-  calculationType: string;
+const MAX_YEARS = 100;
+
+interface FormValues {
   principal: string;
+  monthlyContribution: string;
   rate: string;
-  compoundFrequency: string;
-  time: string;
-};
+  compoundsPerYear: string;
+  years: string;
+}
 
-const numberValidation = (value: string | undefined): string | undefined => {
-  if (!value) return "This field is required";
-  const normalizedValue = value.replace(",", ".");
-  if (Number.isNaN(Number(normalizedValue))) {
-    return "Please enter a valid number";
+/** Converts the form to a calculation, or returns `undefined` while it is incomplete or out of range. */
+function toYieldInput(values: FormValues): YieldInput | undefined {
+  const principal = parseNumber(values.principal, "amount");
+  const monthlyContribution = values.monthlyContribution ? parseNumber(values.monthlyContribution, "amount") : 0;
+  const rate = parseNumber(values.rate);
+  const years = parseNumber(values.years);
+  if (!principal || monthlyContribution === undefined || rate === undefined || !years || years > MAX_YEARS) {
+    return undefined;
   }
-  return undefined;
-};
+
+  const compoundsPerYear = Number(values.compoundsPerYear);
+  const input = { principal, monthlyContribution, rate: rate / 100, compoundsPerYear, years };
+  return Number.isFinite(snapshotAt(input, years).balance) ? input : undefined;
+}
 
 export default function Command() {
-  const [result, setResult] = useState<string | null>(null);
-  const { handleSubmit, itemProps, values } = useForm<Values>({
-    onSubmit: (values: Values) => calculateYield(values),
-    initialValues: { calculationType: "apr", compoundFrequency: "12" },
+  const { push } = useNavigation();
+  const { handleSubmit, itemProps, values, setValidationError } = useForm<FormValues>({
+    initialValues: { compoundsPerYear: "1" },
     validation: {
-      principal: numberValidation,
-      rate: numberValidation,
-      time: numberValidation,
+      principal: (value) => (parseNumber(value, "amount") ? undefined : "Enter an amount"),
+      monthlyContribution: (value) =>
+        value && parseNumber(value, "amount") === undefined ? "Enter an amount" : undefined,
+      rate: (value) => (parseNumber(value) === undefined ? "Enter a percentage" : undefined),
+      years: (value) => {
+        const years = parseNumber(value);
+        if (!years) return "Enter a number of years";
+        if (years > MAX_YEARS) return `Maximum is ${MAX_YEARS} years`;
+      },
+    },
+    onSubmit: (submitted) => {
+      const input = toYieldInput(submitted);
+      if (input) push(<YieldResult input={input} />);
+      else setValidationError("rate", "Too high for this duration");
     },
   });
 
-  function calculateYield(values: Values) {
-    const principal = Number(values.principal.replace(",", "."));
-    const rate = Number(values.rate.replace(",", ".")) / 100;
-    const time = Number(values.time.replace(",", "."));
-    const compoundFrequency = Number(values.compoundFrequency);
-
-    let yieldResult: number;
-
-    if (values.calculationType === "apy") {
-      // APY calculation
-      yieldResult = principal * (1 + rate / compoundFrequency) ** (compoundFrequency * time) - principal;
-    } else {
-      // APR calculation
-      yieldResult = principal * rate * time;
-    }
-
-    const formattedResult = yieldResult.toFixed(2);
-    setResult(formattedResult);
-    showToast({ title: "Calculation complete", message: `Result: $${formattedResult}`, style: Toast.Style.Success });
-  }
+  const input = toYieldInput(values);
+  const result = input && snapshotAt(input, input.years);
 
   return (
     <Form
       actions={
         <ActionPanel>
-          <Action.SubmitForm onSubmit={handleSubmit} />
+          <Action.SubmitForm title="Show Growth" icon={Icon.LineChart} onSubmit={handleSubmit} />
+          {result && <Action.CopyToClipboard title="Copy Balance" content={result.balance.toFixed(2)} />}
+          {result && <Action.CopyToClipboard title="Copy Interest" content={result.interest.toFixed(2)} />}
         </ActionPanel>
       }
     >
-      <Form.Description text="Calculate APY (with compound) or APR" />
-      <Form.Dropdown {...itemProps.calculationType} title="Calculation Type">
-        <Form.Dropdown.Item value="apr" title="APR (Simple Interest)" />
-        <Form.Dropdown.Item value="apy" title="APY (Compound Interest)" />
+      <Form.TextField {...itemProps.principal} title="Deposit" placeholder="10,000" />
+      <Form.TextField {...itemProps.monthlyContribution} title="Monthly" placeholder="Optional" />
+      <Form.TextField {...itemProps.rate} title="Rate (%)" placeholder="5" />
+      <Form.Dropdown {...itemProps.compoundsPerYear} title="Type">
+        <Form.Dropdown.Item value="1" title="APY" />
+        <Form.Dropdown.Item value="365" title="APR, Compounded Daily" />
+        <Form.Dropdown.Item value="12" title="APR, Compounded Monthly" />
+        <Form.Dropdown.Item value="4" title="APR, Compounded Quarterly" />
+        <Form.Dropdown.Item value="2" title="APR, Compounded Semiannually" />
+        <Form.Dropdown.Item value="0" title="APR, Simple Interest" />
       </Form.Dropdown>
-      <Form.TextField {...itemProps.principal} title="Principal Amount" placeholder="Enter principal amount" />
-      <Form.TextField {...itemProps.rate} title="Interest Rate (%)" placeholder="Enter annual interest rate" />
-      {values.calculationType === "apy" && (
-        <Form.Dropdown {...itemProps.compoundFrequency} title="Compound Frequency">
-          <Form.Dropdown.Item value="1" title="Annually" />
-          <Form.Dropdown.Item value="2" title="Semi-annually" />
-          <Form.Dropdown.Item value="4" title="Quarterly" />
-          <Form.Dropdown.Item value="12" title="Monthly" />
-          <Form.Dropdown.Item value="365" title="Daily" />
-        </Form.Dropdown>
-      )}
-      <Form.TextField {...itemProps.time} title="Time (years)" placeholder="Enter time in years" />
-      {result && <Form.Description text={`Calculated Yield: $${result}`} />}
+      <Form.TextField {...itemProps.years} title="Years" placeholder="10" />
+      <Form.Description
+        title="Balance"
+        text={result ? `${formatMoney(result.balance)}  (+${formatMoney(result.interest)})` : "–"}
+      />
     </Form>
   );
 }

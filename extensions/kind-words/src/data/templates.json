@@ -1,0 +1,299 @@
+{
+  "occasions": [
+    {
+      "id": "thanks",
+      "title": "Thank Them",
+      "hint": "Thank someone for something they did for you.",
+      "slots": [
+        {
+          "key": "did",
+          "label": "Thanks For",
+          "placeholder": "covering my on-call shift",
+          "repeats": ["thanks for", "thank you for", "for"]
+        },
+        {
+          "key": "result",
+          "label": "What It Changed",
+          "placeholder": "I made it to my kid's recital",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "id": "recognition",
+      "title": "Recognize Their Work",
+      "hint": "Point out something you appreciated in their work.",
+      "slots": [
+        {
+          "key": "work",
+          "label": "Nice Work On",
+          "placeholder": "the checkout redesign",
+          "repeats": ["nice work on"]
+        },
+        {
+          "key": "noticed",
+          "label": "I Noticed",
+          "placeholder": "the error messages explain how to fix the problem",
+          "optional": true,
+          "repeats": ["i noticed", "noticed"]
+        }
+      ]
+    },
+    {
+      "id": "encouragement",
+      "title": "Encourage Them",
+      "hint": "Wish someone well before something they have coming up.",
+      "slots": [
+        {
+          "key": "ahead",
+          "label": "Good Luck With",
+          "placeholder": "your first project update",
+          "repeats": ["good luck with", "with"]
+        },
+        {
+          "key": "offer",
+          "label": "I Can",
+          "placeholder": "help you run through the slides",
+          "optional": true,
+          "repeats": ["i can", "can", "i'll", "i will", "i'm happy to", "happy to"]
+        }
+      ]
+    },
+    {
+      "id": "welcome",
+      "title": "Welcome Them",
+      "hint": "Welcome someone joining your team.",
+      "slots": [
+        {
+          "key": "team",
+          "label": "Welcome To",
+          "placeholder": "the support team",
+          "repeats": ["welcome to", "to"]
+        },
+        {
+          "key": "help",
+          "label": "I Can",
+          "placeholder": "walk you through how we handle tickets",
+          "optional": true,
+          "repeats": ["i can", "can", "i'll", "i will", "i'm happy to", "happy to"]
+        }
+      ]
+    },
+    {
+      "id": "farewell",
+      "title": "Say Goodbye",
+      "hint": "Thank someone leaving the team for something you will remember.",
+      "slots": [
+        {
+          "key": "did",
+          "label": "Thanks For",
+          "placeholder": "helping me learn the ropes on support",
+          "repeats": ["thanks for", "thank you for", "for"]
+        },
+        {
+          "key": "wish",
+          "label": "What You Wish Them",
+          "placeholder": "I hope you enjoy the new role",
+          "optional": true
+        }
+      ]
+    },
+    {
+      "id": "repair",
+      "title": "Make Peace",
+      "hint": "Apologize for your part in a disagreement.",
+      "slots": [
+        {
+          "key": "did",
+          "label": "Sorry For",
+          "placeholder": "cutting you off in the planning meeting",
+          "repeats": ["i'm sorry for", "sorry for", "for"]
+        },
+        {
+          "key": "next",
+          "label": "Next Time I'll",
+          "placeholder": "wait until you've finished before I respond",
+          "optional": true,
+          "repeats": ["next time i'll", "next time i will", "next time", "i'll", "i will"]
+        }
+      ]
+    }
+  ],
+  "templates": [
+    {
+      "id": "thanks-01",
+      "occasion": "thanks",
+      "text": "Thanks for {did}.[ {result}.]"
+    },
+    {
+      "id": "thanks-02",
+      "occasion": "thanks",
+      "text": "Thank you for {did}.[ {result}.]"
+    },
+    {
+      "id": "thanks-03",
+      "occasion": "thanks",
+      "text": "I wanted to say thanks for {did}.[ {result}.]"
+    },
+    {
+      "id": "thanks-04",
+      "occasion": "thanks",
+      "text": "Quick thank-you for {did}.[ {result}.]"
+    },
+    {
+      "id": "thanks-05",
+      "occasion": "thanks",
+      "text": "I'm grateful to you for {did}.[ {result}.]"
+    },
+    {
+      "id": "thanks-06",
+      "occasion": "thanks",
+      "text": "Thanks for {did}.[ {result}.] I appreciate it."
+    },
+    {
+      "id": "thanks-07",
+      "occasion": "thanks",
+      "text": "Many thanks for {did}.[ {result}.]"
+    },
+    {
+      "id": "recognition-01",
+      "occasion": "recognition",
+      "text": "Nice work on {work}.[ I noticed {noticed}.]"
+    },
+    {
+      "id": "recognition-02",
+      "occasion": "recognition",
+      "text": "Thanks for the work you put into {work}.[ I noticed {noticed}.]"
+    },
+    {
+      "id": "recognition-03",
+      "occasion": "recognition",
+      "text": "I appreciate the care you put into {work}.[ I noticed {noticed}.]"
+    },
+    {
+      "id": "recognition-04",
+      "occasion": "recognition",
+      "text": "Great job on {work}.[ I noticed {noticed}.]"
+    },
+    {
+      "id": "recognition-05",
+      "occasion": "recognition",
+      "text": "Well done on {work}.[ I noticed {noticed}.]"
+    },
+    {
+      "id": "recognition-06",
+      "occasion": "recognition",
+      "text": "I wanted to say nice work on {work}.[ I noticed {noticed}.]"
+    },
+    {
+      "id": "encouragement-01",
+      "occasion": "encouragement",
+      "text": "Good luck with {ahead}.[ I can {offer}.]"
+    },
+    {
+      "id": "encouragement-02",
+      "occasion": "encouragement",
+      "text": "Good luck with {ahead}.[ I can {offer}.] Let me know how it goes."
+    },
+    {
+      "id": "encouragement-03",
+      "occasion": "encouragement",
+      "text": "Wishing you well with {ahead}.[ I can {offer}.]"
+    },
+    {
+      "id": "encouragement-04",
+      "occasion": "encouragement",
+      "text": "Good luck with {ahead}.[ I can {offer}.] I'm rooting for you."
+    },
+    {
+      "id": "encouragement-05",
+      "occasion": "encouragement",
+      "text": "Sending good luck for {ahead}.[ I can {offer}.]"
+    },
+    {
+      "id": "encouragement-06",
+      "occasion": "encouragement",
+      "text": "I hope all goes well with {ahead}.[ I can {offer}.]"
+    },
+    {
+      "id": "welcome-01",
+      "occasion": "welcome",
+      "text": "Welcome to {team}.[ I can {help}.]"
+    },
+    {
+      "id": "welcome-02",
+      "occasion": "welcome",
+      "text": "I'm glad you're joining {team}.[ I can {help}.]"
+    },
+    {
+      "id": "welcome-03",
+      "occasion": "welcome",
+      "text": "I'm glad you're part of {team}.[ I can {help}.]"
+    },
+    {
+      "id": "welcome-04",
+      "occasion": "welcome",
+      "text": "Good to have you here. Welcome to {team}.[ I can {help}.]"
+    },
+    {
+      "id": "welcome-05",
+      "occasion": "welcome",
+      "text": "Welcome to {team}.[ I can {help}.] I'm looking forward to working with you."
+    },
+    {
+      "id": "farewell-01",
+      "occasion": "farewell",
+      "text": "Before you go, thank you for {did}.[ {wish}.]"
+    },
+    {
+      "id": "farewell-02",
+      "occasion": "farewell",
+      "text": "It's been good working with you. Thanks for {did}.[ {wish}.]"
+    },
+    {
+      "id": "farewell-03",
+      "occasion": "farewell",
+      "text": "One last thank-you for {did}.[ {wish}.]"
+    },
+    {
+      "id": "farewell-04",
+      "occasion": "farewell",
+      "text": "Thanks for {did}.[ {wish}.]"
+    },
+    {
+      "id": "farewell-05",
+      "occasion": "farewell",
+      "text": "I'm glad we worked together. Thank you for {did}.[ {wish}.]"
+    },
+    {
+      "id": "repair-01",
+      "occasion": "repair",
+      "text": "I'm sorry for {did}.[ Next time I'll {next}.]"
+    },
+    {
+      "id": "repair-02",
+      "occasion": "repair",
+      "text": "I owe you an apology for {did}.[ Next time I'll {next}.]"
+    },
+    {
+      "id": "repair-03",
+      "occasion": "repair",
+      "text": "I apologize for {did}.[ Next time I'll {next}.]"
+    },
+    {
+      "id": "repair-04",
+      "occasion": "repair",
+      "text": "I regret {did}. I'm sorry.[ Next time I'll {next}.]"
+    },
+    {
+      "id": "repair-05",
+      "occasion": "repair",
+      "text": "I want to apologize for {did}.[ Next time I'll {next}.]"
+    },
+    {
+      "id": "repair-06",
+      "occasion": "repair",
+      "text": "I'm sorry for {did}. I should have handled that differently.[ Next time I'll {next}.]"
+    }
+  ]
+}

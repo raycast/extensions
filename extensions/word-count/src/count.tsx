@@ -1,12 +1,12 @@
 import { Action, ActionPanel, Form, Icon } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { count } from "./lib/count";
-import { readFromSelection, readFromClipboard } from "./utils";
+import { formatCount, readFromSelection, readFromClipboard } from "./utils";
 
 export default function Command() {
   const [text, setText] = useState("");
   const [includeWhitespace, setIncludeWhitespace] = useState(true);
-  const [result, setResult] = useState<string>("");
+  const result = count(text, includeWhitespace);
 
   useEffect(() => {
     (async () => {
@@ -19,12 +19,6 @@ export default function Command() {
       setText(content);
     })();
   }, []);
-
-  useEffect(() => {
-    const result = count(text, includeWhitespace);
-    const resultStr = `${result.characters} characters · ${result.words} words \n${result.sentences} sentences · ${result.paragraphs} paragraphs \n${result.reading_time} minutes to read · ${result.speaking_time} minutes to speak`;
-    setResult(resultStr);
-  }, [text, includeWhitespace]);
 
   const actions = (
     <ActionPanel>
@@ -51,7 +45,17 @@ export default function Command() {
 
   return (
     <Form actions={actions}>
-      <Form.Description text={result} />
+      <Form.Description
+        title="Count"
+        text={`${formatCount(result.characters, "character")} · ${formatCount(result.letters, "letter")} · ${formatCount(result.words, "word")}`}
+      />
+      <Form.Description
+        text={`${formatCount(result.sentences, "sentence")} · ${formatCount(result.paragraphs, "paragraph")}`}
+      />
+      <Form.Description
+        title="Time"
+        text={`${formatCount(result.reading_time, "minute")} to read · ${formatCount(result.speaking_time, "minute")} to speak`}
+      />
       <Form.TextArea id="text" title="Text to Count" placeholder="Start typing..." value={text} onChange={setText} />
       <Form.Checkbox
         id="include-whitespace"

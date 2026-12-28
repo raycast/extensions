@@ -1,4 +1,4 @@
-import { getPreferenceValues, Icon, showToast, Toast } from "@raycast/api";
+import { Cache, getPreferenceValues, Icon, showToast, Toast } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { execFile, execFileSync, execSync, type ExecFileSyncOptions } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -125,15 +125,38 @@ const sleepSync = (ms: number) => {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 };
 
+const opStateCache = new Cache();
+const LAST_OP_SUCCESS_KEY = "lastOpSuccessAt";
+// 1Password CLI authorization expires after 10 minutes of inactivity. Leave a small margin so
+// a renewal can still be attempted while the existing authorization is valid.
+const AUTH_SESSION_WINDOW_MS = 10 * 60 * 1000;
+const AUTH_RENEWAL_MARGIN_MS = 30 * 1000;
+
+const recordOpSuccess = () => opStateCache.set(LAST_OP_SUCCESS_KEY, Date.now().toString());
+
+// Only renew from the background while the current authorization is still valid. Once the app has
+// locked (for example when the computer was locked or asleep), 1Password has already revoked that
+// authorization, so a background call could only raise an authorization prompt on its own.
+export const hasFreshAuthSession = () => {
+  const lastSuccess = Number(opStateCache.get(LAST_OP_SUCCESS_KEY));
+  return (
+    Number.isFinite(lastSuccess) &&
+    lastSuccess > 0 &&
+    Date.now() - lastSuccess < AUTH_SESSION_WINDOW_MS - AUTH_RENEWAL_MARGIN_MS
+  );
+};
+
 function execOpSync(args: string[], options: ExecFileSyncOptions = {}) {
   const cliPath = getCliPath();
   for (let attempt = 1; ; attempt++) {
     try {
-      return execFileSync(cliPath, args, {
+      const result = execFileSync(cliPath, args, {
         maxBuffer: OP_MAX_BUFFER,
         ...(windowsEnv ? { env: windowsEnv } : {}),
         ...options,
       });
+      recordOpSuccess();
+      return result;
     } catch (error) {
       if (!isWindows || attempt >= CONNECTION_RETRY_ATTEMPTS || !isDesktopAppConnectionError(getStderr(error))) {
         throw error;
@@ -146,16 +169,18 @@ function execOpSync(args: string[], options: ExecFileSyncOptions = {}) {
 // Concurrent `op` processes make the connection race above more likely, so run them one at a time.
 let opExecutionChain: Promise<unknown> = Promise.resolve();
 
-export function execOp(args: string[]): Promise<string> {
+export function execOp(args: string[], options: { timeout?: number } = {}): Promise<string> {
   const run = async () => {
     const cliPath = getCliPath();
     for (let attempt = 1; ; attempt++) {
       try {
         const { stdout, stderr } = await execFileAsync(cliPath, args, {
           maxBuffer: OP_MAX_BUFFER,
+          ...(options.timeout === undefined ? {} : { timeout: options.timeout }),
           ...(windowsEnv ? { env: windowsEnv } : {}),
         });
         if (stderr) handleErrors(stderr.toString());
+        recordOpSuccess();
         return stdout.toString();
       } catch (error) {
         if (error instanceof ExtensionError) throw error;
@@ -245,7 +270,40 @@ export const authorizeWithApp = () => {
 };
 
 export const getSignInStatus = () => hasActiveSession() || authorizeWithApp();
-export const useOp = <T = Buffer>(args: string[], callback?: (data: T) => T) => {
+
+// Async variants for React render paths. The synchronous probes block the render thread, so
+// commands would show nothing until the CLI answers.
+export const hasActiveSessionAsync = async () => {
+  try {
+    await execOp(["whoami"]);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const authorizeWithAppAsync = async () => {
+  try {
+    await execOp(["account", "get"], { timeout: SIGN_IN_STATUS_TIMEOUT_MS });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+// Initial check for the auth gate. It runs after the first paint so the list can show its loading
+// state instead of a blank window while the CLI answers.
+export const getInitialSignInStatus = async () => {
+  // On macOS the app probe can raise the unlock prompt, so only check the existing session here;
+  // `authenticate` runs the probe with the window closed.
+  if (!isWindows) return hasActiveSessionAsync();
+
+  // On Windows the desktop-app integration has no `op signin` session, so `whoami` always fails.
+  // Probe the app directly to avoid a round trip that cannot succeed.
+  return authorizeWithAppAsync();
+};
+
+export const useOp = <T = Buffer>(args: string[], callback?: (data: T) => T, execute = true) => {
   return useCachedPromise(
     async (...opArgs: string[]) => {
       const data = JSON.parse(await execOp([...opArgs, "--format=json"])) as T;
@@ -253,6 +311,7 @@ export const useOp = <T = Buffer>(args: string[], callback?: (data: T) => T) => 
     },
     args,
     {
+      execute,
       onError: async (e) => {
         await showToast({
           style: Toast.Style.Failure,
@@ -304,22 +363,30 @@ export const usePasswords = (flags: string[] = []) =>
   );
 export const useVaults = () =>
   useOp<Vault[]>(["vault", "list"], (data) => data.sort((a, b) => a.name.localeCompare(b.name)));
-export const useCategories = () =>
-  useOp<Category[]>(["item", "template", "list"], (data) => data.sort((a, b) => a.name.localeCompare(b.name)));
+export const useCategories = (execute = true) =>
+  useOp<Category[]>(["item", "template", "list"], (data) => data.sort((a, b) => a.name.localeCompare(b.name)), execute);
+const accountFromApp = async () => {
+  const account = JSON.parse(await execOp(["account", "get", "--format=json"])) as {
+    domain: string;
+    id: string;
+  };
+  return { account_uuid: account.id, email: "", url: `${account.domain}.1password.com`, user_uuid: "" } as User;
+};
+
 export const useAccount = () =>
   useCachedPromise(
     async () => {
+      // On Windows the desktop-app integration has no `op signin` session, so `whoami` always
+      // fails. Ask the app directly instead of paying for a probe that cannot succeed.
+      if (isWindows) return accountFromApp();
+
       try {
         return JSON.parse(await execOp(["whoami", "--format=json"])) as User;
       } catch (error) {
         // With the 1Password app integration and no `op signin` session, `whoami` fails
         // even though delegated sessions work. Resolve the account through the app instead.
         try {
-          const account = JSON.parse(await execOp(["account", "get", "--format=json"])) as {
-            domain: string;
-            id: string;
-          };
-          return { account_uuid: account.id, email: "", url: `${account.domain}.1password.com`, user_uuid: "" } as User;
+          return await accountFromApp();
         } catch {
           throw error;
         }

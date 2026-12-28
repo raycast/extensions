@@ -1,7 +1,7 @@
 import { showError } from "@chrismessina/raycast-kit";
 import { Clipboard, Color, Icon, launchCommand, LaunchType, MenuBarExtra, open } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
-import { fetchConversations, fetchNetworkRequests } from "./lib/api";
+import { DATA_VERSION, fetchConversations, fetchNetworkRequests } from "./lib/api";
 import { SIGN_IN_REQUIRED } from "./lib/cosign-mcp";
 import { clipboardText } from "./lib/errors";
 import { truncate } from "./lib/format";
@@ -20,20 +20,20 @@ async function openInbox() {
   }
 }
 
-async function load() {
+async function load(dataVersion: string) {
   // One conversation read plus up to five request-page reads per refresh. No thread bodies: the menu bar only needs counts and previews.
   const [conversations, requests] = await Promise.all([fetchConversations(), fetchNetworkRequests()]);
-  return { conversations, requests: requests.page, complete: requests.isDone };
+  return { dataVersion, conversations, requests: requests.page, complete: requests.isDone };
 }
 
 export default function Command() {
-  const { data, isLoading, error } = useCachedPromise(load, [], { keepPreviousData: true });
+  const { data, isLoading, error } = useCachedPromise(load, [DATA_VERSION], { keepPreviousData: true });
   const count = data ? unreadCount(data.conversations, data.requests) : 0;
   const unread = data?.conversations.filter((c) => c.unread) ?? [];
-  const pending = data?.requests.filter((r) => !r.closed) ?? [];
+  const pending = data?.requests ?? [];
   const titles = withHandles([
-    ...pending.map((r) => ({ name: r.name })),
-    ...unread.map((c) => ({ name: c.counterpart.name, handle: c.counterpart.xUsername })),
+    ...pending.map((r) => ({ name: r.display.name })),
+    ...unread.map((c) => ({ name: c.counterpart.name, handle: c.counterpart.cosignHandle })),
   ]);
   const requestTitles = titles.slice(0, pending.length);
   const threadTitles = titles.slice(pending.length);
@@ -58,11 +58,11 @@ export default function Command() {
         <MenuBarExtra.Section title="Connection Requests">
           {pending.map((r, i) => (
             <MenuBarExtra.Item
-              key={r.reviewKey}
-              icon={avatar(r.imageUrl)}
+              key={r.id}
+              icon={avatar(r.display.imageUrl)}
               title={requestTitles[i]}
-              subtitle={preview(requestSubtitle(r))}
-              onAction={() => open(absolute(r.profileUrl))}
+              subtitle={preview(requestSubtitle(r.display))}
+              onAction={() => open(absolute(r.display.path))}
             />
           ))}
         </MenuBarExtra.Section>

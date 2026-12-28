@@ -11,6 +11,7 @@ import { LibraryItem, libraryId, readItem, removeItem, saveItem } from "./librar
 import { FileText, ReadContext, isReadable } from "./library-text.js";
 import type { LocalOrder } from "./local-transcript.js";
 import { AbortError } from "./run.js";
+import { workerEnv } from "./worker-file.js";
 import type { VideoDownloadResult } from "./ytdlp.js";
 
 // What waits to be read into the library, and who reads it: a process of its own, started by whoever adds something,
@@ -178,6 +179,7 @@ export function startReader(root: string): void {
   if (!worker) return;
   const child = spawn(worker.execPath ?? process.execPath, [worker.path, "library", root], {
     detached: true,
+    env: workerEnv(),
     stdio: "ignore",
     windowsHide: true,
   });

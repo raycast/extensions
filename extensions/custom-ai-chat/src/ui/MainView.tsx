@@ -1,23 +1,26 @@
-import { Alert, Form, Toast, confirmAlert, getPreferenceValues, showToast } from "@raycast/api";
-import { showFailureToast, useLocalStorage, usePromise } from "@raycast/utils";
+import { Form } from "@raycast/api";
+import { useLocalStorage, usePromise } from "@raycast/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { loadModelCatalog, loadModelCatalogSync } from "../config/providers";
-import { createConversation } from "../lib/conversation";
-import { resetProvidersConfig } from "../config/providers-writer";
-import type { CatalogResult, Conversation } from "../types";
+import { loadCommandsSync, loadCommands } from "../storage/commands";
+import type { CatalogResult } from "../types";
 import { useChatStream } from "../hooks/useChatStream";
 import { useConnectionTests } from "../hooks/useConnectionTests";
 import { useConversationStore } from "../hooks/useConversationStore";
 import { AddModelForm } from "./AddModelForm";
 import { ConversationDetail } from "./ConversationDetail";
 import { ConversationList } from "./ConversationList";
+import { resetConfigWithConfirm } from "./reset-config";
 import { SetupView } from "./SetupView";
 
 export function MainView({ prompt, draftValues }: { prompt: string; draftValues?: Form.Values }) {
-  const { defaultView, normalLaunchMode, promptLaunchMode } = getPreferenceValues<Preferences>();
-  const defaultViewMode = defaultView ?? "list";
-  const launchMode = normalLaunchMode ?? "last";
-  const promptMode = promptLaunchMode ?? "new";
+  // Synchronous snapshot for first paint; usePromise revalidates in the background.
+  const [syncCommands] = useState(() => loadCommandsSync());
+  const { data: asyncCommands } = usePromise(loadCommands, []);
+  const askAiSettings = (asyncCommands ?? syncCommands).commands.find((c) => c.kind === "conversation");
+  const defaultViewMode = askAiSettings?.defaultView ?? "last";
+  const launchMode = askAiSettings?.launchMode ?? "last";
+  const promptMode = askAiSettings?.promptMode ?? "new";
   const isPromptLaunch = Boolean(prompt?.trim());
 
   // Synchronous snapshot for the first paint; usePromise revalidates in the background.
@@ -78,7 +81,9 @@ export function MainView({ prompt, draftValues }: { prompt: string; draftValues?
     isLoadingSavedConversationId,
     setSavedConversationId,
     launchMode,
+    promptLaunchMode: promptMode,
     isPromptLaunch,
+    retention: askAiSettings?.retention,
     isSending,
     cancelRef,
     onSearchTextClear: clearSearchText,
@@ -93,8 +98,7 @@ export function MainView({ prompt, draftValues }: { prompt: string; draftValues?
     promoteConversation,
     appendToMessage,
     setMessageResult,
-    selectFromList,
-    prependConversation,
+    selectConversation,
     newConversation,
     deleteConversation,
   } = store;
@@ -129,29 +133,12 @@ export function MainView({ prompt, draftValues }: { prompt: string; draftValues?
     models,
     modelKey,
     isModelReady,
+    autoCopyResult: askAiSettings?.autoCopyResult ?? false,
     onSearchTextClear: clearSearchText,
   });
   cancelRef.current = cancel;
 
-  const startOver = useCallback(async () => {
-    const confirmed = await confirmAlert({
-      title: "Reset Configuration?",
-      message:
-        "Your providers.yaml has an invalid structure. Reset restores the default empty config; existing models and API keys will be removed.",
-      primaryAction: { title: "Reset", style: Alert.ActionStyle.Destructive },
-    });
-    if (!confirmed) {
-      return;
-    }
-
-    try {
-      await resetProvidersConfig();
-      await showToast({ style: Toast.Style.Success, title: "Configuration reset" });
-      revalidate();
-    } catch (error) {
-      await showFailureToast(error, { title: "Failed to reset config" });
-    }
-  }, [revalidate]);
+  const startOver = useCallback(() => resetConfigWithConfirm(revalidate), [revalidate]);
 
   const handleModelChange = useCallback(
     (value: string) => {
@@ -162,40 +149,37 @@ export function MainView({ prompt, draftValues }: { prompt: string; draftValues?
 
   const handleSelectionChange = useCallback(
     (id: string) => {
-      selectFromList(id);
+      selectConversation(id);
     },
-    [selectFromList],
+    [selectConversation],
   );
 
   useEffect(() => {
     if (autoSentRef.current || draftValues) {
       return;
     }
+    // The load effect prepares the target (creating and selecting a fresh one
+    // for a "new" prompt launch). Wait for it before sending.
+    if (isLoadingConversations) {
+      return;
+    }
     if (!prompt || !isModelReady) {
       return;
     }
 
-    // Reuse the load-time placeholder empty conversation when present, so a
-    // prompt launch doesn't leave a stray "New Conversation" row behind.
-    // prependConversation moves it to the top and selects it in one update.
-    let target: Conversation;
-    if (promptMode === "new") {
-      target =
-        conversationsSnapshotRef.current.find((conversation) => conversation.messages.length === 0) ??
-        createConversation();
-      prependConversation(target);
-    } else {
-      const selected = conversationsSnapshotRef.current.find(
-        (conversation) => conversation.id === selectedIdSnapshotRef.current,
-      );
-      if (!selected) {
-        return;
-      }
-      target = selected;
+    // The load effect already prepared the target: for "new" it created and
+    // selected a fresh conversation; for "last" it selected the stored one.
+    // Send into the current selection — no prepend here, so Raycast's internal
+    // highlight (captured at first render) never has to follow a new row.
+    const target = conversationsSnapshotRef.current.find(
+      (conversation) => conversation.id === selectedIdSnapshotRef.current,
+    );
+    if (!target) {
+      return;
     }
     autoSentRef.current = true;
     void send(target, prompt);
-  }, [draftValues, isModelReady, prompt, promptMode, send, prependConversation]);
+  }, [draftValues, isModelReady, isLoadingConversations, prompt, send]);
 
   if (draftValues && !draftDismissed) {
     return (
@@ -214,6 +198,15 @@ export function MainView({ prompt, draftValues }: { prompt: string; draftValues?
 
   if (catalog.status !== "ready" || models.length === 0) {
     return <SetupView catalog={catalog} onRetry={() => void revalidate()} onStartOver={() => void startOver()} />;
+  }
+
+  // Wait until history loading finishes before mounting the List. Raycast
+  // captures its internal highlight on List's first render; mounting early with
+  // the sync snapshot makes it latch onto the old row, which it never leaves
+  // even after selectedItemId changes. Returning null here delays that first
+  // render until selectedId already points at the prompt-launch conversation.
+  if (isLoadingConversations) {
+    return null;
   }
 
   // "Last used" mode: wait until the stored view is applied before choosing which view to render.

@@ -9,6 +9,7 @@ import { FinishError, isFinishingTemp, removeRecordingTemps } from "../live-fini
 import { cleanParts, partFiles, unfinishedParts } from "../live-parts.js";
 import { discardCookies } from "../monolith.js";
 import { siteOf } from "../site.js";
+import { workerEnv } from "../worker-file.js";
 import {
   LiveStreamError,
   VideoDownloadResult,
@@ -366,6 +367,7 @@ function removeDir(dir: string): void {
 async function spawnWorker(worker: { path: string; execPath?: string }, args: string[]): Promise<void> {
   const child = spawn(worker.execPath ?? process.execPath, [worker.path, ...args], {
     detached: true,
+    env: workerEnv(),
     stdio: "ignore",
     windowsHide: true,
   });

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { fakerKey } from "@chrismessina/raycast-faker";
 import { LocalStorage } from "@raycast/api";
-import { balancesLock, withFileLock } from "./file-lock";
-import { hasLogin, MercuryLogin } from "./logins";
+import { balancesLock, snapshotKey, withFileLock } from "./file-lock";
+import { accountLabel } from "./format";
+import { hasLogin, loadLogins, MercuryLogin, readLogins } from "./logins";
 import {
   Account,
   CreditAccount,
@@ -27,18 +28,19 @@ export interface Snapshot {
   treasury?: TreasuryAccount[];
   /** When the request that fetched `treasury` started, so an older, slower one can't replace it. */
   treasuryAt?: string;
+  /** When the request for `accounts` started. */
   updatedAt: string;
+  /** When `accounts` arrived. Missing from snapshots saved by older versions. */
+  receivedAt?: string;
 }
 
-const snapshotKey = (loginId: string) => fakerKey(`balances:${loginId}`);
-
 export async function readSnapshot(loginId: string): Promise<Snapshot | undefined> {
-  const raw = await LocalStorage.getItem<string>(snapshotKey(loginId));
+  const raw = await LocalStorage.getItem<string>(fakerKey(snapshotKey(loginId)));
   return raw ? (JSON.parse(raw) as Snapshot) : undefined;
 }
 
 async function writeSnapshot(loginId: string, snapshot: Snapshot) {
-  await LocalStorage.setItem(snapshotKey(loginId), JSON.stringify(snapshot));
+  await LocalStorage.setItem(fakerKey(snapshotKey(loginId)), JSON.stringify(snapshot));
 }
 
 /** Saves in flight per login in this command, queued so they don't poll the file lock against each other. */
@@ -84,7 +86,7 @@ export async function refreshSnapshot(
   // Awaited below; this stops a rejection from going unhandled if accounts fail first.
   treasury.catch(() => {});
   const [accounts, credit] = await Promise.all([getAccounts(login.token), getCreditAccounts(login.token)]);
-  const fresh: Snapshot = { accounts, credit, updatedAt: startedAt };
+  const fresh: Snapshot = { accounts, credit, updatedAt: startedAt, receivedAt: new Date().toISOString() };
   let snapshot =
     (await save(login.id, (saved) =>
       saved && saved.updatedAt > startedAt
@@ -102,7 +104,7 @@ export async function refreshSnapshot(
     )) ?? { ...snapshot, treasury: treasuryAccounts, treasuryAt: startedAt };
     onUpdate(snapshot, "treasury");
   } catch (error) {
-    log.log("Treasury unavailable:", error instanceof Error ? error.message : String(error));
+    log.log("Treasury unavailable", { login: login.name, reason: toError(error).message });
     // A 403 means this organization has no Treasury. Any other failure keeps the newest saved value
     // (undefined if Treasury never answered), so a total never quietly drops Treasury, a newer
     // refresh's result isn't replaced, and the next refresh retries.
@@ -115,6 +117,90 @@ export async function refreshSnapshot(
     onUpdate(snapshot, "treasury");
   }
   return snapshot;
+}
+
+export interface LoginState {
+  login: MercuryLogin;
+  snapshot?: Snapshot;
+  error?: Error;
+}
+
+/** Every login given, with its saved balances. */
+async function withSnapshots(logins: MercuryLogin[]): Promise<LoginState[]> {
+  return Promise.all(logins.map(async (login) => ({ login, snapshot: await readSnapshot(login.id) })));
+}
+
+/** Every login with its saved balances, without asking Mercury. */
+export const readLoginStates = async () => withSnapshots(await readLogins());
+
+/**
+ * Every login's balances for the menu bar and widgets, asking Mercury only for those older than
+ * `maxAge` or missing Treasury. A login that can't be refreshed keeps its saved balances, with the error.
+ */
+export async function loadLoginStates(options: {
+  force: boolean;
+  maxAge: number;
+  timeoutMs?: number;
+  /** Import an API key saved by an old version. Widgets don't: several start at once, and could bring back a removed login. */
+  importKey?: boolean;
+}): Promise<LoginState[]> {
+  return Promise.all(
+    (await withSnapshots(await (options.importKey ? loadLogins() : readLogins()))).map(
+      async ({ login, snapshot }): Promise<LoginState> => {
+        const age = snapshot ? Date.now() - new Date(snapshot.updatedAt).getTime() : Infinity;
+        if (!options.force && age < options.maxAge && snapshot?.treasury !== undefined) return { login, snapshot };
+        try {
+          const refresh = refreshSnapshot(login);
+          return { login, snapshot: await (options.timeoutMs ? withTimeout(refresh, options.timeoutMs) : refresh) };
+        } catch (error) {
+          log.log("Balance refresh failed", { login: login.name, reason: toError(error).message });
+          // Accounts may have been saved before Treasury timed out, so read again.
+          return { login, snapshot: (await readSnapshot(login.id)) ?? snapshot, error: toError(error) };
+        }
+      },
+    ),
+  );
+}
+
+export async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("Mercury took too long to answer")), ms);
+  });
+  try {
+    return await Promise.race([promise, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** One account that holds money. Credit isn't one: it's money owed. */
+export interface CashAccount {
+  id: string;
+  login: MercuryLogin;
+  /** Without the "Mercury" that starts Mercury's own account names. */
+  title: string;
+  balance: number;
+  /** For Search Transactions. Treasury has none, since its entries aren't in that command. */
+  filter?: string;
+}
+
+/** A login's active bank accounts, then Treasury. */
+export function cashAccounts({ login, snapshot }: LoginState): CashAccount[] {
+  return [
+    ...(snapshot?.accounts ?? [])
+      .filter((account) => account.status === "active")
+      .map((account) => ({
+        id: account.id,
+        login,
+        title: accountLabel(account).replace(/^Mercury\s+/i, ""),
+        balance: account.currentBalance,
+        filter: `${login.id}:${account.id}`,
+      })),
+    ...(snapshot?.treasury ?? [])
+      .filter((account) => account.status === "active")
+      .map((account) => ({ id: account.id, login, title: "Treasury", balance: account.currentBalance })),
+  ];
 }
 
 export interface LoginBalances {

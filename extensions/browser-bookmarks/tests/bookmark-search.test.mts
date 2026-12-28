@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createBookmarkSearch, getSearchFolder } from "../src/utils/bookmarkSearch.ts";
+import { createBookmarkSearch, getSearchFolder, searchLiteralBookmarks } from "../src/utils/bookmarkSearch.ts";
 
 const bookmark = (title: string, folder: string, searchFolder?: string) => ({
   title,
@@ -53,4 +53,30 @@ test("stricter thresholds still tolerate a typo on a long query", () => {
 
   assert.deepEqual(search(bookmarks, "dashbaord", 0.4), ["dashboard"]);
   assert.deepEqual(search(bookmarks, "dashbaord", 0.3), ["dashboard"]);
+});
+
+test("literal search puts exact titles first and preserves order within each group", () => {
+  const bookmarks = [
+    bookmark("Work Live Extra", ""),
+    bookmark("Worx Live", ""),
+    bookmark("WORK LIVE", ""),
+    bookmark("Docs", "Work Live"),
+    bookmark("Work Live", ""),
+  ];
+
+  assert.deepEqual(searchLiteralBookmarks(bookmarks, "work live"), [
+    bookmarks[2],
+    bookmarks[4],
+    bookmarks[0],
+    bookmarks[3],
+  ]);
+});
+
+test("literal search matches domains and subfolders without matching the excluded root", () => {
+  const bookmarks = [bookmark("Docs", "Bookmarks Bar/Repos", "Repos")];
+
+  assert.deepEqual(searchLiteralBookmarks(bookmarks, "EXAMPLE."), bookmarks);
+  assert.deepEqual(searchLiteralBookmarks(bookmarks, "repo"), bookmarks);
+  assert.deepEqual(searchLiteralBookmarks(bookmarks, "bar"), []);
+  assert.deepEqual(searchLiteralBookmarks(bookmarks, ".*"), []);
 });

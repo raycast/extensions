@@ -1,11 +1,20 @@
 # Visual Studio Code Changelog
 
+## [Show cached Git branches immediately] - 2026-12-21
+
+- Skip the startup delay for recent projects with a cached branch. Keep new Git lookups staggered.
+
 ## [Add Ask AI Support] - 2026-12-08
 
 - Find recent and pinned projects, open recent projects, and check Git branches for local projects.
 - List installed extensions and their versions, search the marketplace, and open extension pages in the browser.
 - Install and uninstall extensions after confirming the exact extension ID.
 - Search Command Palette entries with the Raycast for VS Code companion extension.
+
+## [Recent Projects Widget] - 2026-12-28
+
+- Added a **Recent Projects** widget that lists your pinned projects, followed by your recent projects, for the build selected in the extension preferences.
+- Clicking a project opens it in the selected build. Local projects can also be revealed in Finder or Explorer, and their path can be copied.
 
 ## [Add Grok Build] - 2026-12-07
 

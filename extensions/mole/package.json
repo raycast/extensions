@@ -7,7 +7,8 @@
   "author": "jlrochin",
   "contributors": [
     "adria_navarrete",
-    "alexi.build"
+    "alexi.build",
+    "abnershang"
   ],
   "platforms": [
     "macOS"
@@ -239,6 +240,14 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "system-health",
+      "title": "System Status",
+      "description": "Monitor resource usage, system health, free disk space, battery, power, and uptime",
+      "interval": "1m"
+    }
+  ],
   "tools": [
     {
       "name": "open-cleanup",
@@ -247,13 +256,13 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.9",
+    "@raycast/api": "^2.18.1",
     "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",
     "@types/node": "22.13.10",
-    "@types/react": "19.0.10",
+    "@types/react": "19.3.0",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
     "typescript": "^5.8.2"

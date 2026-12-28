@@ -21,7 +21,6 @@ import { SessionProvider } from "~/context/session";
 import { useVaultContext, VaultProvider } from "~/context/vault";
 import { Item } from "~/types/vault";
 import { useItemIcon } from "~/components/searchVault/utils/useItemIcon";
-import VaultListenersProvider from "~/components/searchVault/context/vaultListeners";
 import { SENSITIVE_VALUE_PLACEHOLDER } from "~/constants/general";
 import VaultItemContext, { useSelectedVaultItem } from "~/components/searchVault/context/vaultItem";
 import useGetUpdatedVaultItem from "~/components/searchVault/utils/useGetUpdatedVaultItem";
@@ -40,11 +39,9 @@ const AuthenticatorCommand = () => (
   <RootErrorBoundary>
     <BitwardenProvider loadingFallback={<List searchBarPlaceholder="Search items" isLoading />}>
       <SessionProvider unlock>
-        <VaultListenersProvider>
-          <VaultProvider>
-            <AuthenticatorList />
-          </VaultProvider>
-        </VaultListenersProvider>
+        <VaultProvider>
+          <AuthenticatorList />
+        </VaultProvider>
       </SessionProvider>
     </BitwardenProvider>
   </RootErrorBoundary>
@@ -54,8 +51,8 @@ function AuthenticatorList() {
   const vault = useVaultContext();
   const { data: activeTabUrl, isLoading: isActiveTabLoading } = useActiveTab();
 
-  const vaultItems = vault.items.filter((item) => item.login?.totp);
-  const { setSearchText, filteredItems } = useVaultSearch(vaultItems);
+  const vaultItems = useMemo(() => vault.items.filter((item) => item.login?.totp), [vault.items]);
+  const { setSearchText, filteredItems, limit, pagination } = useVaultSearch(vaultItems, vault.currentFolderId);
 
   const itemMatches = useMemo(() => {
     if (!activeTabUrl) return { items: filteredItems, tabItems: [] };
@@ -76,10 +73,15 @@ function AuthenticatorList() {
 
   const isEmpty = itemMatches.items.length === 0 && itemMatches.tabItems.length === 0;
 
-  const otherItemsList = itemMatches.items.map((item) => <ListItem key={item.id} item={item} />);
+  // every rendered item runs its own one second timer, so only the loaded pages are rendered
+  const tabItems = itemMatches.tabItems.slice(0, limit);
+  const otherItemsList = itemMatches.items
+    .slice(0, limit - tabItems.length)
+    .map((item) => <ListItem key={item.id} item={item} />);
 
   return (
     <List
+      pagination={pagination}
       filtering={false}
       onSearchTextChange={setSearchText}
       searchBarPlaceholder="Search items"
@@ -91,10 +93,10 @@ function AuthenticatorList() {
         </ActionPanel>
       }
     >
-      {activeTabUrl && itemMatches.tabItems.length > 0 ? (
+      {activeTabUrl && tabItems.length > 0 ? (
         <>
           <List.Section title={`Active Tab (${activeTabUrl.url.hostname})`}>
-            {itemMatches.tabItems.map((item) => (
+            {tabItems.map((item) => (
               <ListItem key={item.id} item={item} />
             ))}
           </List.Section>

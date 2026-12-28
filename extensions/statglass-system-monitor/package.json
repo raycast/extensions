@@ -1,0 +1,629 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "statglass-system-monitor",
+  "title": "Statglass - System & SSH Monitor",
+  "description": "Monitor CPU, GPU, memory, disk, network, power and sensors on this Mac and your SSH machines.",
+  "icon": "icon.png",
+  "author": "saiharsha_balasubramaniam",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "keywords": [
+    "system monitor",
+    "server monitor",
+    "ssh",
+    "docker",
+    "tailscale",
+    "homelab",
+    "processes",
+    "ports",
+    "alerts",
+    "widgets",
+    "activity monitor",
+    "stats"
+  ],
+  "categories": [
+    "System",
+    "Developer Tools"
+  ],
+  "preferences": [
+    {
+      "name": "motion",
+      "type": "dropdown",
+      "required": false,
+      "title": "Chart Motion",
+      "description": "Smooth redraws charts twice as often as Balanced and uses more CPU. On battery, Smooth switches to Balanced.",
+      "default": "balanced",
+      "data": [
+        {
+          "title": "Smooth",
+          "value": "smooth"
+        },
+        {
+          "title": "Balanced",
+          "value": "balanced"
+        },
+        {
+          "title": "Off",
+          "value": "off"
+        }
+      ]
+    },
+    {
+      "name": "temperatureUnit",
+      "type": "dropdown",
+      "required": false,
+      "title": "Temperature Unit",
+      "description": "Used in the Dashboard, History, widgets and alerts.",
+      "default": "c",
+      "data": [
+        {
+          "title": "Celsius",
+          "value": "c"
+        },
+        {
+          "title": "Fahrenheit",
+          "value": "f"
+        }
+      ]
+    },
+    {
+      "name": "cpuHigh",
+      "type": "dropdown",
+      "required": false,
+      "title": "CPU High At",
+      "description": "Over 30 seconds or more. Short bursts never count.",
+      "default": "85",
+      "data": [
+        {
+          "title": "60%",
+          "value": "60"
+        },
+        {
+          "title": "70%",
+          "value": "70"
+        },
+        {
+          "title": "80%",
+          "value": "80"
+        },
+        {
+          "title": "85%",
+          "value": "85"
+        },
+        {
+          "title": "90%",
+          "value": "90"
+        },
+        {
+          "title": "95%",
+          "value": "95"
+        }
+      ]
+    },
+    {
+      "name": "memoryHigh",
+      "type": "dropdown",
+      "required": false,
+      "title": "Memory High At",
+      "description": "Macs report memory pressure themselves, which is more reliable than a percentage. Linux machines use 90%.",
+      "default": "auto",
+      "data": [
+        {
+          "title": "When the Mac Says So",
+          "value": "auto"
+        },
+        {
+          "title": "70%",
+          "value": "70"
+        },
+        {
+          "title": "75%",
+          "value": "75"
+        },
+        {
+          "title": "80%",
+          "value": "80"
+        },
+        {
+          "title": "85%",
+          "value": "85"
+        },
+        {
+          "title": "90%",
+          "value": "90"
+        },
+        {
+          "title": "95%",
+          "value": "95"
+        }
+      ]
+    },
+    {
+      "name": "diskHigh",
+      "type": "dropdown",
+      "required": false,
+      "title": "Disk High At",
+      "description": "Disks with more than 100 GB free count as less urgent.",
+      "default": "90",
+      "data": [
+        {
+          "title": "70%",
+          "value": "70"
+        },
+        {
+          "title": "75%",
+          "value": "75"
+        },
+        {
+          "title": "80%",
+          "value": "80"
+        },
+        {
+          "title": "85%",
+          "value": "85"
+        },
+        {
+          "title": "90%",
+          "value": "90"
+        },
+        {
+          "title": "95%",
+          "value": "95"
+        }
+      ]
+    },
+    {
+      "name": "temperatureHigh",
+      "type": "dropdown",
+      "required": false,
+      "title": "Temperature High At",
+      "description": "The hottest CPU sensor, over 30 seconds or more.",
+      "default": "95",
+      "data": [
+        {
+          "title": "75 °C (167 °F)",
+          "value": "75"
+        },
+        {
+          "title": "80 °C (176 °F)",
+          "value": "80"
+        },
+        {
+          "title": "85 °C (185 °F)",
+          "value": "85"
+        },
+        {
+          "title": "90 °C (194 °F)",
+          "value": "90"
+        },
+        {
+          "title": "95 °C (203 °F)",
+          "value": "95"
+        },
+        {
+          "title": "100 °C (212 °F)",
+          "value": "100"
+        }
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "name": "dashboard",
+      "title": "Dashboard",
+      "subtitle": "Statglass",
+      "description": "Live system stats with charts for this Mac and your remote machines.",
+      "mode": "view",
+      "keywords": [
+        "cpu",
+        "gpu",
+        "memory",
+        "ram",
+        "disk",
+        "network",
+        "temperature",
+        "battery",
+        "stats",
+        "bluetooth",
+        "ping",
+        "ip"
+      ],
+      "preferences": [
+        {
+          "name": "listRows",
+          "type": "dropdown",
+          "required": false,
+          "title": "Detail List Rows",
+          "description": "How many apps or processes each row lists below its card.",
+          "default": "5",
+          "data": [
+            {
+              "title": "3",
+              "value": "3"
+            },
+            {
+              "title": "5",
+              "value": "5"
+            },
+            {
+              "title": "8",
+              "value": "8"
+            },
+            {
+              "title": "12",
+              "value": "12"
+            },
+            {
+              "title": "20",
+              "value": "20"
+            }
+          ]
+        },
+        {
+          "name": "pingHost",
+          "type": "textfield",
+          "required": false,
+          "title": "Address to Ping",
+          "description": "A domain name or IPv4 address on the internet, pinged once a second while the Ping row is open. 1.1.1.1 belongs to Cloudflare.",
+          "default": "1.1.1.1",
+          "placeholder": "1.1.1.1"
+        },
+        {
+          "name": "publicIp",
+          "type": "dropdown",
+          "required": false,
+          "title": "Public IP Address",
+          "description": "Shown in the Network row. The service you pick sees this Mac's address, as any website does, and nothing else. It is asked at most every 15 minutes, and only while that row is open.",
+          "default": "off",
+          "data": [
+            {
+              "title": "Do Not Show",
+              "value": "off"
+            },
+            {
+              "title": "Ask Cloudflare (cloudflare.com)",
+              "value": "cloudflare"
+            },
+            {
+              "title": "Ask ipify (ipify.org)",
+              "value": "ipify"
+            }
+          ]
+        },
+        {
+          "name": "pane-gpu",
+          "type": "checkbox",
+          "required": false,
+          "label": "GPU",
+          "description": "Usage by app, on machines with a readable GPU.",
+          "default": true,
+          "title": "Optional Rows"
+        },
+        {
+          "name": "pane-ping",
+          "type": "checkbox",
+          "required": false,
+          "label": "Ping",
+          "description": "Round trips to the router, the internet and your machines. This Mac only.",
+          "default": true
+        },
+        {
+          "name": "pane-websites",
+          "type": "checkbox",
+          "required": false,
+          "label": "Websites",
+          "description": "Websites you add: whether they answer, and when their certificates expire. This Mac only.",
+          "default": true
+        },
+        {
+          "name": "pane-power",
+          "type": "checkbox",
+          "required": false,
+          "label": "Power",
+          "description": "Battery, charger, watts and energy use.",
+          "default": true
+        },
+        {
+          "name": "pane-bluetooth",
+          "type": "checkbox",
+          "required": false,
+          "label": "Bluetooth",
+          "description": "Battery levels of connected devices. This Mac only.",
+          "default": true
+        },
+        {
+          "name": "pane-sensors",
+          "type": "checkbox",
+          "required": false,
+          "label": "Sensors",
+          "description": "Temperatures and fan speeds.",
+          "default": true
+        },
+        {
+          "name": "pane-ports",
+          "type": "checkbox",
+          "required": false,
+          "label": "Ports",
+          "description": "Listening ports and the apps behind them.",
+          "default": true
+        },
+        {
+          "name": "pane-services",
+          "type": "checkbox",
+          "required": false,
+          "label": "Services",
+          "description": "Services that failed to start.",
+          "default": true
+        },
+        {
+          "name": "pane-containers",
+          "type": "checkbox",
+          "required": false,
+          "label": "Containers",
+          "description": "Docker or Podman containers, with their logs, start, stop and restart.",
+          "default": true
+        },
+        {
+          "name": "pane-history",
+          "type": "checkbox",
+          "required": false,
+          "label": "History",
+          "description": "The last week, recorded by Check for Problems.",
+          "default": true
+        }
+      ]
+    },
+    {
+      "name": "machines",
+      "title": "Machines",
+      "subtitle": "Statglass",
+      "description": "See every machine's state at once, and add machines found in your SSH settings and Tailscale.",
+      "mode": "view",
+      "keywords": [
+        "ssh",
+        "remote",
+        "server",
+        "tailscale",
+        "host",
+        "linux"
+      ]
+    },
+    {
+      "name": "processes",
+      "title": "Processes",
+      "subtitle": "Statglass",
+      "description": "Search and sort running processes by CPU, memory, GPU or disk use, and end them.",
+      "mode": "view",
+      "keywords": [
+        "kill",
+        "quit",
+        "activity",
+        "task",
+        "cpu",
+        "memory"
+      ],
+      "preferences": [
+        {
+          "name": "firstSort",
+          "type": "dropdown",
+          "required": false,
+          "title": "Start Sorted By",
+          "description": "Opening Processes from a Dashboard row sorts by that row instead.",
+          "default": "cpu",
+          "data": [
+            {
+              "title": "CPU",
+              "value": "cpu"
+            },
+            {
+              "title": "Memory",
+              "value": "memory"
+            },
+            {
+              "title": "GPU",
+              "value": "gpu"
+            },
+            {
+              "title": "Disk",
+              "value": "disk"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "world-clock",
+      "title": "World Clock",
+      "subtitle": "Statglass",
+      "description": "See what time it is in the cities you pick.",
+      "mode": "view",
+      "keywords": [
+        "time",
+        "zone",
+        "timezone",
+        "city"
+      ],
+      "preferences": [
+        {
+          "name": "clockFormat",
+          "type": "dropdown",
+          "required": false,
+          "title": "Time Format",
+          "description": "How times are written.",
+          "default": "12",
+          "data": [
+            {
+              "title": "5:30 PM",
+              "value": "12"
+            },
+            {
+              "title": "17:30",
+              "value": "24"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "check-problems",
+      "title": "Check for Problems",
+      "subtitle": "Statglass",
+      "description": "Checks every minute in the background, records the history, and notifies you when something stays wrong. Run it once to turn it on; turn it off from History in the Dashboard.",
+      "mode": "no-view",
+      "interval": "1m",
+      "keywords": [
+        "alerts",
+        "history",
+        "notifications"
+      ],
+      "preferences": [
+        {
+          "name": "alert-cpu",
+          "type": "checkbox",
+          "required": false,
+          "label": "CPU stays busy",
+          "description": "After two or three busy checks in a row.",
+          "default": true,
+          "title": "Tell Me When"
+        },
+        {
+          "name": "alert-memory",
+          "type": "checkbox",
+          "required": false,
+          "label": "Memory is short",
+          "description": "When the Mac reports memory pressure, or use passes your limit.",
+          "default": true
+        },
+        {
+          "name": "alert-disk",
+          "type": "checkbox",
+          "required": false,
+          "label": "A disk is almost full or failing",
+          "description": "Low free space, or a drive reporting errors.",
+          "default": true
+        },
+        {
+          "name": "alert-temperature",
+          "type": "checkbox",
+          "required": false,
+          "label": "It runs hot",
+          "description": "After two or three hot checks in a row.",
+          "default": true
+        },
+        {
+          "name": "alert-battery",
+          "type": "checkbox",
+          "required": false,
+          "label": "The battery is low",
+          "description": "At 20% or less while unplugged.",
+          "default": true
+        },
+        {
+          "name": "alert-bluetooth",
+          "type": "checkbox",
+          "required": false,
+          "label": "A Bluetooth device runs low",
+          "description": "At 20% or less, and again at 10%. Devices connected to this Mac.",
+          "default": true
+        },
+        {
+          "name": "alert-machine",
+          "type": "checkbox",
+          "required": false,
+          "label": "A machine cannot be read",
+          "description": "After three missed checks in a row, and again when it answers.",
+          "default": true
+        },
+        {
+          "name": "alert-website",
+          "type": "checkbox",
+          "required": false,
+          "label": "A website is down or its certificate expires",
+          "description": "For the websites added in the Dashboard: after three failed checks in a row, and 14, 7, 3 and 1 days before a certificate expires.",
+          "default": true
+        },
+        {
+          "name": "remote",
+          "title": "Remote Machines",
+          "type": "checkbox",
+          "required": false,
+          "label": "Check them too",
+          "description": "Connects to each added machine once a minute over SSH, for alerts, History and the widgets.",
+          "default": true
+        },
+        {
+          "name": "sound",
+          "title": "Sound",
+          "type": "checkbox",
+          "required": false,
+          "label": "Play a sound with each alert",
+          "description": "Plays the Glass sound with each notification.",
+          "default": false
+        }
+      ]
+    }
+  ],
+  "widgets": [
+    {
+      "name": "live-stats",
+      "title": "Live Stats",
+      "description": "Four charts of one machine over the last hour: this Mac live while Raycast is open, or one picked in the Dashboard.",
+      "interval": "2m",
+      "preferences": [
+        {
+          "name": "widgetSet",
+          "type": "dropdown",
+          "required": false,
+          "title": "Live Stats Shows",
+          "description": "The four charts this widget shows. Pick its machine in the Dashboard: ⌘K, Set Live Stats Widget to…",
+          "default": "usage",
+          "data": [
+            {
+              "title": "CPU, Memory, GPU, Download",
+              "value": "usage"
+            },
+            {
+              "title": "CPU, Memory, Download, Upload",
+              "value": "network"
+            },
+            {
+              "title": "CPU, Memory, Temperature, Disk",
+              "value": "health"
+            },
+            {
+              "title": "CPU, Memory, Temperature, Battery",
+              "value": "laptop"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "machine-status",
+      "title": "Machines",
+      "description": "This Mac and your remote machines, as the background check last saw them.",
+      "interval": "2m"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "eslint": "^10.17.0",
+    "prettier": "^3.3.0",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

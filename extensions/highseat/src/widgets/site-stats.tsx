@@ -11,7 +11,7 @@ async function fetchSiteStats(siteId: string | undefined) {
   const site = findSelectedSite(sites, siteId)
   if (!site) return
 
-  const overview = await api.get("/sites/{site}/overview", {
+  const overview = await api.get("/sites/{site}/stats/overview", {
     path: { site: site.id },
     query: { period: "day", compare: "previous" },
   })

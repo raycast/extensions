@@ -88,8 +88,6 @@ export default async function Command(props: { arguments: Arguments.FetchYoutube
       });
     }
   } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    const title = errorMessage.includes("yt-dlp") ? "yt-dlp not found" : "Failed to fetch transcript";
-    await showFailureToast(error, { title });
+    await showFailureToast(error, { title: "Failed to fetch transcript" });
   }
 }

@@ -1,0 +1,103 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "nordpass",
+  "title": "NordPass",
+  "description": "Search your NordPass vault, paste credentials into text boxes, copy secrets, and generate passwords.",
+  "icon": "extension-icon.png",
+  "author": "hayk_safaryan",
+  "categories": [
+    "Security",
+    "Productivity"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "commands": [
+    {
+      "name": "search-vault",
+      "title": "Search Vault",
+      "subtitle": "NordPass",
+      "description": "Search your NordPass vault, paste credentials into the active app, or copy secrets securely.",
+      "mode": "view"
+    },
+    {
+      "name": "generate-password",
+      "title": "Generate Password",
+      "subtitle": "NordPass",
+      "description": "Generate random passwords and passphrases using the NordPass CLI.",
+      "mode": "view"
+    },
+    {
+      "name": "lock-vault",
+      "title": "Lock Vault",
+      "subtitle": "NordPass",
+      "description": "Lock your NordPass CLI vault immediately.",
+      "mode": "no-view"
+    },
+    {
+      "name": "sync-vault",
+      "title": "Sync Vault",
+      "subtitle": "NordPass",
+      "description": "Sync your NordPass CLI vault with NordPass servers.",
+      "mode": "no-view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "cliPath",
+      "type": "textfield",
+      "required": false,
+      "title": "NordPass CLI Path",
+      "description": "Optional full path to the np binary. Leave empty to auto-detect (~/.local/bin/np, /opt/homebrew/bin/np, /usr/local/bin/np, or PATH).",
+      "placeholder": "/Users/you/.local/bin/np"
+    },
+    {
+      "name": "defaultAccount",
+      "type": "textfield",
+      "required": false,
+      "title": "Account Email",
+      "description": "Optional NordPass account email (--account) if you use multiple accounts.",
+      "placeholder": "you@example.com"
+    },
+    {
+      "name": "primaryAction",
+      "type": "dropdown",
+      "required": false,
+      "default": "paste",
+      "title": "Primary Action",
+      "description": "Default action when pressing Enter on a vault item.",
+      "data": [
+        {
+          "title": "Paste into Active App",
+          "value": "paste"
+        },
+        {
+          "title": "Copy to Clipboard",
+          "value": "copy"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "eslint": "^9.39.1",
+    "prettier": "^3.6.2",
+    "react": "^19.2.0",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

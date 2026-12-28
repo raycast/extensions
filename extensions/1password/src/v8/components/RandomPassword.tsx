@@ -143,7 +143,6 @@ export function RandomPassword() {
         </ActionPanel>
       }
       isLoading={isLoading}
-      navigationTitle={"Customize your password"}
     >
       <Form.Description text={`${generatedPassword || "Generating..."}\n\n\n`} title={"🔑 Password"} />
 

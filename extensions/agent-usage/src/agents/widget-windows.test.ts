@@ -9,6 +9,7 @@ import type { KimiUsage } from "../kimi/types.ts";
 import type { MinimaxCNUsage } from "../minimaxcn/types.ts";
 import type { MistralUsage } from "../mistral/types.ts";
 import type { OpencodegoUsage } from "../opencode-go/types.ts";
+import type { VercelTokenPassUsage } from "../vercel-token-pass/types.ts";
 import type { ZaiLimitEntry, ZaiUsage } from "../zai/types.ts";
 import { WIDGET_METRICS } from "./widget-metrics.ts";
 import {
@@ -19,6 +20,7 @@ import {
   getMinimaxCNWindows,
   getMistralWindows,
   getOpencodegoWindows,
+  getVercelTokenPassWindows,
   getZaiWindows,
 } from "./widget-windows.ts";
 
@@ -110,6 +112,46 @@ test("every extractor key is declared in the metric catalog", () => {
   for (const key of ["api", "studio"]) assert.ok(declared("mistral").has(key));
   for (const key of ["standard", "premium"]) assert.ok(declared("droid").has(key));
   for (const key of ["rate", "quota"]) assert.ok(declared("kimi").has(key));
+});
+
+test("Vercel Token Pass exposes its 5-hour window and monthly allowance", () => {
+  const usage: VercelTokenPassUsage = {
+    remaining: 4.5,
+    granted: 5,
+    percentageRemaining: 90,
+    resetsAt: "2027-01-18T08:00:00.000Z",
+    window: {
+      limit: 1,
+      used: 0.25,
+      percentageRemaining: 75,
+      startedAt: "2026-12-19T07:00:00.000Z",
+      resetsAt: "2026-12-19T12:00:00.000Z",
+    },
+  };
+  assert.deepEqual(getVercelTokenPassWindows(usage), [
+    {
+      key: "5h",
+      label: "5h",
+      remaining: 75,
+      resetsAt: Date.parse("2026-12-19T12:00:00.000Z"),
+    },
+    {
+      key: "month",
+      label: "Month",
+      remaining: 90,
+      resetsAt: Date.parse("2027-01-18T08:00:00.000Z"),
+    },
+  ]);
+
+  const plus = { ...usage, window: null };
+  assert.deepEqual(getVercelTokenPassWindows(plus), [
+    {
+      key: "month",
+      label: "Month",
+      remaining: 90,
+      resetsAt: Date.parse("2027-01-18T08:00:00.000Z"),
+    },
+  ]);
 });
 
 test("extractor labels match the catalog's short labels", () => {

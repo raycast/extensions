@@ -32,14 +32,11 @@ export function FavoritesProvider({ children }: FavoritesProviderProps) {
   }, []);
 
   useEffect(() => {
-    // makes sure only and all the existing favorites are in the order array
+    // Add newly discovered Bitwarden favorites without losing local order or favorites in other folders.
     if (!favoriteOrder) return;
-    const cleanFavoriteOrder = items.flatMap((item) => {
-      if (!item.favorite) return [];
-      return !favoriteOrder.some((fid) => fid === item.id) ? [item.id] : [];
-    });
-    if (cleanFavoriteOrder.length === 0) return;
-    setFavoriteOrder(Array.from(new Set(cleanFavoriteOrder)));
+    const ids = new Set(favoriteOrder);
+    for (const item of items) if (item.favorite) ids.add(item.id);
+    if (ids.size !== favoriteOrder.length) setFavoriteOrder(Array.from(ids));
   }, [items, !!favoriteOrder]);
 
   useEffect(() => {
@@ -102,33 +99,16 @@ async function persistFavoriteOrder(order: string[]) {
   }
 }
 
-type FavoriteItem = Item & {
-  listOrder: number;
-};
-
-export type VaultItemsWithFavorites = {
-  favoriteItems: FavoriteItem[];
-  nonFavoriteItems: Item[];
-};
-
 export function useSeparateFavoriteItems(items: Item[]) {
   const { favoriteOrder } = useFavoritesContext();
-
+  const positions = useMemo(() => new Map(favoriteOrder.map((id, i) => [id, i])), [favoriteOrder]);
   return useMemo(() => {
-    const sectionedItems = items.reduce<VaultItemsWithFavorites>(
-      (result, item) => {
-        const favoritePosition = favoriteOrder.indexOf(item.id);
-        if (item.favorite || favoritePosition !== -1) {
-          result.favoriteItems.push({ ...item, listOrder: favoritePosition ?? Number.MAX_SAFE_INTEGER });
-        } else {
-          result.nonFavoriteItems.push(item);
-        }
-        return result;
-      },
-      { favoriteItems: [], nonFavoriteItems: [] }
-    );
-    sectionedItems.favoriteItems.sort((a, b) => a.listOrder - b.listOrder);
-
-    return sectionedItems;
-  }, [items, favoriteOrder]);
+    const favoriteItems: Item[] = [],
+      nonFavoriteItems: Item[] = [];
+    for (const item of items) {
+      (item.favorite || positions.has(item.id) ? favoriteItems : nonFavoriteItems).push(item);
+    }
+    favoriteItems.sort((a, b) => (positions.get(a.id) ?? -1) - (positions.get(b.id) ?? -1));
+    return { favoriteItems, nonFavoriteItems };
+  }, [items, positions]);
 }

@@ -61,7 +61,54 @@ export const STATUS_CATEGORY_COLOR: Record<string, Color> = {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-const turndown = new TurndownService({ headingStyle: "atx", bulletListMarker: "-" });
+// Arca resource embeds (ID-only)
+const WEB_APP_URL = "https://web.getarca.app";
+
+const ARCA_EMBEDS: Record<string, { idAttr: string; label: string; editorPath: string }> = {
+  "document-embed": { idAttr: "data-document-id", label: "Document", editorPath: "/documents/editor" },
+  "mindmap-embed": { idAttr: "data-mindmap-id", label: "Mindmap", editorPath: "/mindmaps/editor" },
+  "project-embed": { idAttr: "data-project-id", label: "Project", editorPath: "/project-tracking/editor" },
+};
+
+function getArcaEmbed(dataType: string | null) {
+  return dataType && Object.prototype.hasOwnProperty.call(ARCA_EMBEDS, dataType) ? ARCA_EMBEDS[dataType] : undefined;
+}
+
+function renderArcaEmbed(node: Element, dataType: string): string {
+  const embed = getArcaEmbed(dataType);
+  if (!embed) return "";
+  const id = node.getAttribute(embed.idAttr) ?? "";
+  if (!id) return "";
+  const url = `${WEB_APP_URL}${embed.editorPath}?id=${encodeURIComponent(id)}`;
+  return `[${embed.label}](${url})\n\n`;
+}
+
+// Mermaid diagram: <div data-type="mermaid" data-code="...">
+function renderMermaid(node: Element): string {
+  const encoded = node.getAttribute("data-code") ?? "";
+  let code = encoded;
+  try {
+    code = decodeURIComponent(encoded);
+  } catch {
+    // use raw value as-is
+  }
+  return `\`\`\`mermaid\n${code}\n\`\`\`\n\n`;
+}
+
+const turndown = new TurndownService({
+  headingStyle: "atx",
+  bulletListMarker: "-",
+  // ID-only embeds and Mermaid blocks are empty divs, so the default blank-node
+  // rule would drop them before custom rules run. Render them here instead.
+  blankReplacement: (_content, node) => {
+    if (node.nodeName === "DIV") {
+      const dataType = node.getAttribute("data-type");
+      if (dataType === "mermaid") return renderMermaid(node);
+      if (dataType && getArcaEmbed(dataType)) return renderArcaEmbed(node, dataType);
+    }
+    return (node as HTMLElement & { isBlock?: boolean }).isBlock ? "\n\n" : "";
+  },
+});
 
 // Task list items: `- [ ] text` or `- [x] text`
 turndown.addRule("taskItem", {
@@ -149,6 +196,20 @@ turndown.addRule("taskMention", {
     }
     return el.textContent || "#?";
   },
+});
+
+function arcaEmbedRule(dataType: string) {
+  turndown.addRule(dataType, {
+    filter: (node) => node.nodeName === "DIV" && (node as Element).getAttribute("data-type") === dataType,
+    replacement: (_, node) => renderArcaEmbed(node as Element, dataType),
+  });
+}
+
+for (const dataType of Object.keys(ARCA_EMBEDS)) arcaEmbedRule(dataType);
+
+turndown.addRule("mermaid", {
+  filter: (node) => node.nodeName === "DIV" && (node as Element).getAttribute("data-type") === "mermaid",
+  replacement: (_, node) => renderMermaid(node as Element),
 });
 
 export function htmlToMarkdown(html: string): string {

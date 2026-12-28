@@ -1,0 +1,706 @@
+[
+  {
+    "section": "options",
+    "key": "focus_follows_mouse",
+    "group": "1. Global Options (`[options]`)",
+    "type": "Boolean",
+    "default": "`true`",
+    "description": "If enabled, the window under the mouse cursor will automatically gain focus."
+  },
+  {
+    "section": "options",
+    "key": "mouse_follows_focus",
+    "group": "1. Global Options (`[options]`)",
+    "type": "Boolean",
+    "default": "`true`",
+    "description": "If enabled, the mouse cursor will warp to the center of the focused window when focus changes via keyboard."
+  },
+  {
+    "section": "options",
+    "key": "horizontal_mouse_warp",
+    "group": "1. Global Options (`[options]`)",
+    "type": "Integer `(-1, 1)`",
+    "default": "Off",
+    "description": "If enabled, the mouse will warp to another screen above or below, when touching the left or right edge. The direction depends on the direction - a negative value will cause the left edge to warp to a screen above and the right edge to a screen below. This allows having horizontal positioning of displays while having them aligned in a virtual layout in macOS settings. The cursor lands at the _opposite_ edge of the target display (preserving cursor flow), with the source's relative Y position. Carries pre-warp horizontal velocity to avoid a \"standing start\", and skips the warp when the equivalent Y has no position on the target \u2014 matching macOS's native side-by-side behavior for displays of unequal height. The warp also applies while a mouse button is held, so a dragged window crosses to the target display. (inspired by https://github.com/mogenson/WarpMouse.spoon)"
+  },
+  {
+    "section": "options",
+    "key": "horizontal_mouse_warp_offset",
+    "group": "1. Global Options (`[options]`)",
+    "type": "Integer (px)",
+    "default": "`0`",
+    "description": "Vertical pixel offset applied to the `horizontal_mouse_warp` landing position, signed by warp direction. Positive values shift the cursor lower when warping to a display _below_ (in macOS arrangement) and higher when warping to one _above_. Use to compensate for physical desk arrangement differing from the macOS arrangement (e.g. portrait monitor sitting physically higher or lower than the laptop)."
+  },
+  {
+    "section": "options",
+    "key": "horizontal_mouse_warp_lowest_below",
+    "group": "1. Global Options (`[options]`)",
+    "type": "Boolean",
+    "default": "`false`",
+    "description": "With `horizontal_mouse_warp` and three or more displays, the lowest display (for example a laptop under a row of monitors) is not part of the warp row. Moving down out of any row display reaches it at the matching position, and moving up from it reaches the row display above that position. The row starts at the display directly above the lowest one, at its macOS position, so place the lowest display in macOS under the part of the row it sits under. Its left and right edges do not warp. The pointer never moves up or down between two row displays, because they sit side by side: past the lowest display it stops at the edge."
+  },
+  {
+    "section": "options",
+    "key": "preset_column_widths",
+    "group": "1. Global Options (`[options]`)",
+    "type": "Array (Float)",
+    "default": "`[0.25, 0.33, 0.5, 0.66, 0.75, 1.0, 1.5, 2.0]`",
+    "description": "Ratios of the screen width used by the `window_resize` command and the menu bar width picker. Values above `1.0` create a horizontally scrollable oversized window."
+  },
+  {
+    "section": "options",
+    "key": "preset_stack_heights",
+    "group": "1. Global Options (`[options]`)",
+    "type": "Array (Float)",
+    "default": "`[0.25, 0.33, 0.5, 0.66, 0.75]`",
+    "description": "Ratios of the viewport height used by the `window_vertical_resize` command. Only applies to windows inside a stack; every window in the column is kept at least 200px tall, so a ratio that would starve a neighbour is clamped."
+  },
+  {
+    "section": "options",
+    "key": "animation_speed",
+    "group": "1. Global Options (`[options]`)",
+    "type": "Float",
+    "default": "_None_",
+    "description": "Speed of window animations. Comfortable range is from 8 to 20. Unset or set to a very high value to effectively disable animations."
+  },
+  {
+    "section": "options",
+    "key": "auto_center",
+    "group": "1. Global Options (`[options]`)",
+    "type": "Boolean",
+    "default": "`false`",
+    "description": "Automatically center the focused window on the screen when switching focus."
+  },
+  {
+    "section": "options",
+    "key": "sliver_height",
+    "group": "1. Global Options (`[options]`)",
+    "type": "Float (0.1\u20131.0)",
+    "default": "`1.0`",
+    "description": "Vertical ratio of off-screen windows kept visible to prevent macOS from relocating them."
+  },
+  {
+    "section": "options",
+    "key": "sliver_width",
+    "group": "1. Global Options (`[options]`)",
+    "type": "Integer (px)",
+    "default": "`5`",
+    "description": "Horizontal width of off-screen windows kept visible."
+  },
+  {
+    "section": "options",
+    "key": "menubar_height",
+    "group": "1. Global Options (`[options]`)",
+    "type": "Integer (px)",
+    "default": "_Auto_",
+    "description": "Manually override the detected macOS menubar height."
+  },
+  {
+    "section": "options",
+    "key": "window_hidden_ratio",
+    "group": "1. Global Options (`[options]`)",
+    "type": "Float (0.0\u20131.0)",
+    "default": "`0.0`",
+    "description": "How much of a window can be hidden before it's forced into view on focus change. `0.0` = eager, `1.0` = lazy."
+  },
+  {
+    "section": "options",
+    "key": "window_resize_cycle",
+    "group": "1. Global Options (`[options]`)",
+    "type": "Boolean",
+    "default": "`true`",
+    "description": "If disabled, `window_resize` and `window_shrink` (and their `window_vertical_*` counterparts) stop at the largest/smallest preset instead of cycling back."
+  },
+  {
+    "section": "options",
+    "key": "mouse_resize_modifier",
+    "group": "1. Global Options (`[options]`)",
+    "type": "String",
+    "default": "_None_",
+    "description": "If enabled allows window resizing using mouse movement. For example `cmd + shift` will allow resizing of the window when holding those keys. Proximity of the pointer to left or right window edge determines which side will be adjusted."
+  },
+  {
+    "section": "options",
+    "key": "remember_display_setups",
+    "group": "1. Global Options (`[options]`)",
+    "type": "Boolean",
+    "default": "`false`",
+    "description": "Remembers the layout of each display setup (the set of connected displays), and restores it when that setup returns: which display each window is on, the order of its columns, stacks and tabs, its virtual workspace and its width. A saved space maps to the space at the same position on the same display."
+  },
+  {
+    "section": "options",
+    "key": "reap_empty_workspaces",
+    "group": "1. Global Options (`[options]`)",
+    "type": "Boolean",
+    "default": "`false`",
+    "description": "If enabled, a virtual workspace without any windows will be removed."
+  },
+  {
+    "section": "options",
+    "key": "disable_native_tabs",
+    "group": "1. Global Options (`[options]`)",
+    "type": "Boolean",
+    "default": "`false`",
+    "description": "If enabled, Paneru will not auto-merge a window into a tab group with an existing same-app sibling that shares its frame. Merging happens when the window is created, and again for a background tab that the window server stops showing while a sibling of the same app holds the same frame \u2014 an app that hides its old tab a moment late would otherwise leave a column nothing can appear in. Use this if you find unrelated windows being grouped together."
+  },
+  {
+    "section": "options",
+    "key": "virtual_workspace_animations",
+    "group": "1. Global Options (`[options]`)",
+    "type": "Boolean",
+    "default": "`false`",
+    "description": "If enabled, Paneru will animate virtual workspace swaps. Off by default, because people use virtual workspaces due to the slow animation of the native macOS workspaces."
+  },
+  {
+    "section": "options",
+    "key": "insert_windows_mid_strip",
+    "group": "1. Global Options (`[options]`)",
+    "type": "Boolean",
+    "default": "`false`",
+    "description": "When moving a window to another virtual workspace, insert it at the column matching its current on-screen position (keeping it where you see it and shifting the rest) instead of appending it to the end of the destination strip."
+  },
+  {
+    "section": "options",
+    "key": "create_virtual_workspace_automatically",
+    "group": "1. Global Options (`[options]`)",
+    "type": "Boolean",
+    "default": "`false`",
+    "description": "Automatically creates a new virtual workspace when using `window_virtual_south `or Southward gesture controls."
+  },
+  {
+    "section": "padding",
+    "key": "top",
+    "group": "2. Padding (`[padding]`)",
+    "type": "Integer (px)",
+    "default": "`0`",
+    "description": "Padding at the top of the screen."
+  },
+  {
+    "section": "padding",
+    "key": "bottom",
+    "group": "2. Padding (`[padding]`)",
+    "type": "Integer (px)",
+    "default": "`0`",
+    "description": "Padding at the bottom of the screen."
+  },
+  {
+    "section": "padding",
+    "key": "left",
+    "group": "2. Padding (`[padding]`)",
+    "type": "Integer (px)",
+    "default": "`0`",
+    "description": "Padding at the left edge."
+  },
+  {
+    "section": "padding",
+    "key": "right",
+    "group": "2. Padding (`[padding]`)",
+    "type": "Integer (px)",
+    "default": "`0`",
+    "description": "Padding at the right edge."
+  },
+  {
+    "section": "swipe",
+    "key": "sensitivity",
+    "group": "3. Swipe & Gestures (`[swipe]`)",
+    "type": "Float (0.1\u20132.0)",
+    "default": "`0.35`",
+    "description": "Multiplier for swipe distance."
+  },
+  {
+    "section": "swipe",
+    "key": "deceleration",
+    "group": "3. Swipe & Gestures (`[swipe]`)",
+    "type": "Float (1.0\u201310.0)",
+    "default": "`4.0`",
+    "description": "Rate at which inertia slows down after a swipe."
+  },
+  {
+    "section": "swipe",
+    "key": "continuous",
+    "group": "3. Swipe & Gestures (`[swipe]`)",
+    "type": "Boolean",
+    "default": "`true`",
+    "description": "If `true`, the windows are allowed to fully move across the desktop, potentially exposing the empty desktop space. If `false`, the window strip will not move further than the left or right most window. This also affects the windows during keyboard focus - if `false` the left or right most windows will snap to the edge of display."
+  },
+  {
+    "section": "swipe.gesture",
+    "key": "fingers_count",
+    "group": "3. Swipe & Gestures (`[swipe]`)",
+    "type": "Integer",
+    "default": "_None_",
+    "description": "Number of fingers for the swipe gesture. Set to 3 or more to enable."
+  },
+  {
+    "section": "swipe.gesture",
+    "key": "direction",
+    "group": "3. Swipe & Gestures (`[swipe]`)",
+    "type": "String",
+    "default": "`\"Natural\"`",
+    "description": "Direction of movement: `\"Natural\"` or `\"Reversed\"`."
+  },
+  {
+    "section": "swipe.gesture",
+    "key": "vertical",
+    "group": "3. Swipe & Gestures (`[swipe]`)",
+    "type": "Boolean",
+    "default": "`true`",
+    "description": "Interpret the vertical gestures with `fingers_count` or ignore them. Enabling this allows using vertical swipe gestures to change virtual desktops."
+  },
+  {
+    "section": "swipe.gesture",
+    "key": "paging",
+    "group": "3. Swipe & Gestures (`[swipe]`)",
+    "type": "Boolean",
+    "default": "`false`",
+    "description": "Focus one adjacent window for each horizontal gesture threshold instead of sliding the strip freely."
+  },
+  {
+    "section": "swipe.gesture",
+    "key": "page_distance_cm",
+    "group": "3. Swipe & Gestures (`[swipe]`)",
+    "type": "Positive float",
+    "default": "`2.0`",
+    "description": "Approximate horizontal finger travel in centimeters required for each page when `paging = true`."
+  },
+  {
+    "section": "swipe.gesture",
+    "key": "haptics",
+    "group": "3. Swipe & Gestures (`[swipe]`)",
+    "type": "Boolean",
+    "default": "`true`",
+    "description": "Emit a haptic pulse after each confirmed paging focus change. Set to `false` to disable pulses."
+  },
+  {
+    "section": "swipe.gesture",
+    "key": "overview_fingers",
+    "group": "3. Swipe & Gestures (`[swipe]`)",
+    "type": "Integer",
+    "default": "_None_",
+    "description": "Number of fingers for the overview gesture: swipe up to open it, down to close. Must be 3 or more and differ from `fingers_count`; unset disables the gesture (the `overview` command and keybinding still work)."
+  },
+  {
+    "section": "overview",
+    "key": "live_previews",
+    "group": "3. Swipe & Gestures (`[swipe]`)",
+    "type": "Integer",
+    "default": "`4`",
+    "description": "Most windows streaming at once, the focused window and its neighbours first. `0` turns live previews off (snapshots only, no ScreenCaptureKit, no recording indicator)."
+  },
+  {
+    "section": "overview",
+    "key": "live_margin",
+    "group": "3. Swipe & Gestures (`[swipe]`)",
+    "type": "Float",
+    "default": "`0.0`",
+    "description": "Keep streaming cards this far past the screen edge, as a fraction of the display height, so cards scrolled just out of view don't stop and restart."
+  },
+  {
+    "section": "swipe.scroll",
+    "key": "modifier",
+    "group": "3. Swipe & Gestures (`[swipe]`)",
+    "type": "String",
+    "default": "`\"alt\"`",
+    "description": "Modifier key(s) required to slide windows with the scroll wheel: `\"alt\"`, `\"rcmd\"`, `\"ralt + cmd\"`, `\"lctrl + lalt + cmd\"`, etc."
+  },
+  {
+    "section": "swipe.scroll",
+    "key": "window_step",
+    "group": "3. Swipe & Gestures (`[swipe]`)",
+    "type": "Boolean",
+    "default": "`false`",
+    "description": "Select one adjacent column per accepted wheel input. This uses the same focus commands as `window_focus_west` and `window_focus_east`."
+  },
+  {
+    "section": "swipe.scroll",
+    "key": "vertical_modifier",
+    "group": "3. Swipe & Gestures (`[swipe]`)",
+    "type": "String",
+    "default": "_None_",
+    "description": "Additional modifier key that, when held together with `modifier`, switches virtual workspaces vertically instead of scrolling horizontally. For example, if `modifier = \"alt\"` and `vertical_modifier = \"shift\"`, then `alt + scroll` slides windows horizontally and `alt + shift + scroll` switches virtual workspace rows."
+  },
+  {
+    "section": "decorations.menu",
+    "key": "enabled",
+    "group": "4. Decorations (`[decorations]`)",
+    "type": "Boolean",
+    "default": "`true`",
+    "description": "Show the Paneru menu bar item unless a saved menu/command choice overrides it. Set to `false` to hide the entire item, including its descriptor, workspace indicator, and menu, freeing its menu bar space. Changes apply without restarting."
+  },
+  {
+    "section": "decorations.menu",
+    "key": "orientation",
+    "group": "4. Decorations (`[decorations]`)",
+    "type": "String",
+    "default": "`'default'`",
+    "description": "Which of the menubar elements appears first, the descriptor `'default'` or the indicator `'flipped'`."
+  },
+  {
+    "section": "decorations.menu",
+    "key": "colors",
+    "group": "4. Decorations (`[decorations]`)",
+    "type": "[String]",
+    "default": "`['#FFFFFF']`",
+    "description": "An array of hex colors defining a linear gradient (left to right) coloring the menubar display. Set a solid color by including only one element."
+  },
+  {
+    "section": "decorations.menu",
+    "key": "angle",
+    "group": "4. Decorations (`[decorations]`)",
+    "type": "Float",
+    "default": "`90.0`",
+    "description": "The angle (in degrees) of the gradient."
+  },
+  {
+    "section": "decorations.menu.descriptor",
+    "key": "style",
+    "group": "4. Decorations (`[decorations]`)",
+    "type": "String",
+    "default": "`'symbol'`",
+    "description": "Composition of the descriptor. Options are any SF Symbol `'symbol'`, any string of text `'text'`, both of those `'both'`, or nothing `'hidden'`"
+  },
+  {
+    "section": "decorations.menu.descriptor",
+    "key": "text",
+    "group": "4. Decorations (`[decorations]`)",
+    "type": "String",
+    "default": "`'VW'`",
+    "description": "Text shown if `'text'` or `'both'` style is selected."
+  },
+  {
+    "section": "decorations.menu.descriptor",
+    "key": "symbol",
+    "group": "4. Decorations (`[decorations]`)",
+    "type": "String",
+    "default": "`'fish.fill'`",
+    "description": "SF Symbol shown if `'symbol'` or `'both'` style is selected. SF Symbol names can be found in the [SF Symbols App](https://developer.apple.com/sf-symbols/), in the Xcode library, or in a variety of places online."
+  },
+  {
+    "section": "decorations.menu.indicator",
+    "key": "style",
+    "group": "4. Decorations (`[decorations]`)",
+    "type": "String",
+    "default": "`'mono'`",
+    "description": "Whether the indicator displays all virtual workspaces `'multi'`, only your current workspace `'mono'`, or your current workspace over how many there are `'paged'` (`2 / 4`)."
+  },
+  {
+    "section": "decorations.menu.indicator",
+    "key": "format",
+    "group": "4. Decorations (`[decorations]`)",
+    "type": "String",
+    "default": "`'default'`",
+    "description": "The format of the character(s) which represent your virtual workspace(s).<br>Options are regular numbers `'default'`, Roman numerals `'roman'`, any pair of Unicode characters `'unicode'`, or the inactive Unicode character with the active workspace shown as its number `'marked'` (`\u00b7 2 \u00b7 \u00b7`)."
+  },
+  {
+    "section": "decorations.menu.indicator",
+    "key": "font_size",
+    "group": "4. Decorations (`[decorations]`)",
+    "type": "Float (2.0 to 24.0)",
+    "default": "`13.0`",
+    "description": "Font size of the indicator in point."
+  },
+  {
+    "section": "decorations.menu.indicator",
+    "key": "active_character",
+    "group": "4. Decorations (`[decorations]`)",
+    "type": "Char",
+    "default": "`'\u2609'`",
+    "description": "The Unicode character which represents an active workspace in the `'unicode'` format."
+  },
+  {
+    "section": "decorations.menu.indicator",
+    "key": "inactive_character",
+    "group": "4. Decorations (`[decorations]`)",
+    "type": "Char",
+    "default": "`'\u25cb'`",
+    "description": "The Unicode character which represents an inactive workspace in the `'unicode'` format."
+  },
+  {
+    "section": "decorations.inactive.dim",
+    "key": "opacity",
+    "group": "4. Decorations (`[decorations]`)",
+    "type": "Float (-1.0 to 1.0)",
+    "default": "`0.0`",
+    "description": "Dimming intensity. `-1.0` is fully black, `1.0` is fully white."
+  },
+  {
+    "section": "decorations.inactive.dim",
+    "key": "opacity_night",
+    "group": "4. Decorations (`[decorations]`)",
+    "type": "Float (-1.0 to 1.0)",
+    "default": "_opacity_",
+    "description": "Dimming intensity used when macOS is in Dark Mode."
+  },
+  {
+    "section": "windows",
+    "key": "title",
+    "group": "6. Window Rules (`[windows]`)",
+    "type": "Regex",
+    "default": "",
+    "description": "**(Required)** Regex pattern to match the window title."
+  },
+  {
+    "section": "windows",
+    "key": "bundle_id",
+    "group": "6. Window Rules (`[windows]`)",
+    "type": "String",
+    "default": "",
+    "description": "Optional Bundle ID to match (e.g., `com.apple.Terminal`)."
+  },
+  {
+    "section": "windows",
+    "key": "role",
+    "group": "6. Window Rules (`[windows]`)",
+    "type": "String",
+    "default": "",
+    "description": "Optional accessibility role to match exactly (e.g., `AXWindow`). A rule with `role` never matches a window that reports none."
+  },
+  {
+    "section": "windows",
+    "key": "subrole",
+    "group": "6. Window Rules (`[windows]`)",
+    "type": "String",
+    "default": "",
+    "description": "Optional accessibility subrole to match exactly (e.g., `AXStandardWindow`, `AXDialog`, `AXFloatingWindow`). A rule with `subrole` never matches a window that reports none."
+  },
+  {
+    "section": "windows",
+    "key": "floating",
+    "group": "6. Window Rules (`[windows]`)",
+    "type": "Boolean",
+    "default": "",
+    "description": "Force the window to be floating/unmanaged."
+  },
+  {
+    "section": "windows",
+    "key": "manage",
+    "group": "6. Window Rules (`[windows]`)",
+    "type": "Boolean",
+    "default": "",
+    "description": "Force Paneru to manage this app/window even if macOS reports the app as unobservable or the window has a non-standard role/subrole."
+  },
+  {
+    "section": "windows",
+    "key": "index",
+    "group": "6. Window Rules (`[windows]`)",
+    "type": "Integer",
+    "default": "",
+    "description": "Preferred position in the strip when spawned."
+  },
+  {
+    "section": "windows",
+    "key": "desktop",
+    "group": "6. Window Rules (`[windows]`)",
+    "type": "Integer (`>= 1`) or `\"all\"`",
+    "default": "",
+    "description": "Native macOS Desktop placement when spawned: sends the window to 1-based Desktop `N` on its display, or `\"all\"` to float and pin it across all current and future Desktops."
+  },
+  {
+    "section": "windows",
+    "key": "dont_focus",
+    "group": "6. Window Rules (`[windows]`)",
+    "type": "Boolean",
+    "default": "",
+    "description": "Prevent the window from taking focus when spawned."
+  },
+  {
+    "section": "windows",
+    "key": "width",
+    "group": "6. Window Rules (`[windows]`)",
+    "type": "Positive Float or `\"complement_focused\"`",
+    "default": "",
+    "description": "Initial width ratio for the window. Values above `1.0` create an oversized, horizontally scrollable window. `\"complement_focused\"` uses `1.0` minus the focused window's width ratio; if there is no focused window or it is at least 95% wide, the new window starts at full width."
+  },
+  {
+    "section": "windows",
+    "key": "grid",
+    "group": "6. Window Rules (`[windows]`)",
+    "type": "String",
+    "default": "",
+    "description": "placement for floating windows: `\"cols:rows:x:y:w:h\"`."
+  },
+  {
+    "section": "windows",
+    "key": "horizontal_padding",
+    "group": "6. Window Rules (`[windows]`)",
+    "type": "Integer",
+    "default": "",
+    "description": "Gaps to the left/right of this window."
+  },
+  {
+    "section": "windows",
+    "key": "vertical_padding",
+    "group": "6. Window Rules (`[windows]`)",
+    "type": "Integer",
+    "default": "",
+    "description": "Gaps to the top/bottom of this window."
+  },
+  {
+    "section": "windows",
+    "key": "bindings_passthrough",
+    "group": "6. Window Rules (`[windows]`)",
+    "type": "Array (String)",
+    "default": "",
+    "description": "Keys that should bypass Paneru and go directly to the app."
+  },
+  {
+    "section": "restore",
+    "key": "enabled",
+    "group": "6. Window Rules (`[windows]`)",
+    "type": "Boolean",
+    "default": "`true`",
+    "description": "Enables session restore on startup."
+  },
+  {
+    "section": "restore",
+    "key": "startup_grace_ms",
+    "group": "6. Window Rules (`[windows]`)",
+    "type": "Integer (ms)",
+    "default": "`2000`",
+    "description": "How long Paneru keeps restore matching active after startup. This gives apps a chance to create windows shortly after Paneru starts."
+  },
+  {
+    "section": "restore",
+    "key": "missing_windows",
+    "group": "6. Window Rules (`[windows]`)",
+    "type": "String",
+    "default": "`\"ignore\"`",
+    "description": "Behavior when a saved window is not present during restore. Currently only `\"ignore\"` is supported, which drops the missing window and compacts the restored layout."
+  },
+  {
+    "section": "decorations.inactive.dim",
+    "key": "opacity",
+    "group": "7. Experimental Features",
+    "type": "Float (0.0 to 1.0)",
+    "default": "`0.0`",
+    "description": "Opacity of the dim overlay. `0.0` is transparent, `1.0` is opaque."
+  },
+  {
+    "section": "decorations.inactive.dim",
+    "key": "color",
+    "group": "7. Experimental Features",
+    "type": "String (Hex)",
+    "default": "`\"#000000\"`",
+    "description": "Hex color for the dim overlay (default: black)."
+  },
+  {
+    "section": "decorations.active.border",
+    "key": "enabled",
+    "group": "7. Experimental Features",
+    "type": "Boolean",
+    "default": "`false`",
+    "description": "Enable the active window border."
+  },
+  {
+    "section": "decorations.active.border",
+    "key": "color",
+    "group": "7. Experimental Features",
+    "type": "String (Hex)",
+    "default": "`\"#FFFFFF\"`",
+    "description": "Hex color for the active window border."
+  },
+  {
+    "section": "decorations.active.border",
+    "key": "color_night",
+    "group": "7. Experimental Features",
+    "type": "String (Hex)",
+    "default": "_color_",
+    "description": "Hex color for the active window border when macOS is in Dark Mode."
+  },
+  {
+    "section": "decorations.active.border",
+    "key": "opacity",
+    "group": "7. Experimental Features",
+    "type": "Float (0.0\u20131.0)",
+    "default": "`1.0`",
+    "description": "Opacity of the active window border."
+  },
+  {
+    "section": "decorations.active.border",
+    "key": "width",
+    "group": "7. Experimental Features",
+    "type": "Float (px)",
+    "default": "`2.0`",
+    "description": "Width of the border in pixels."
+  },
+  {
+    "section": "decorations.active.border",
+    "key": "radius",
+    "group": "7. Experimental Features",
+    "type": "Number/String",
+    "default": "`\"auto\"`",
+    "description": "Corner radius in pixels or `\"auto\"` to match system."
+  },
+  {
+    "section": "decorations.tab_indicator",
+    "key": "enabled",
+    "group": "7. Experimental Features",
+    "type": "Bool",
+    "default": "`true`",
+    "description": "Whether the indicator is drawn on a tabbed column."
+  },
+  {
+    "section": "decorations.tab_indicator",
+    "key": "position",
+    "group": "7. Experimental Features",
+    "type": "String",
+    "default": "`'left'`",
+    "description": "Which edge of the column the indicator sits against: `'left'`, `'right'`, `'top'`, or `'bottom'`."
+  },
+  {
+    "section": "decorations.tab_indicator",
+    "key": "width",
+    "group": "7. Experimental Features",
+    "type": "Float (px)",
+    "default": "`6.0`",
+    "description": "Thickness of the indicator strip."
+  },
+  {
+    "section": "decorations.tab_indicator",
+    "key": "gap",
+    "group": "7. Experimental Features",
+    "type": "Float (px)",
+    "default": "`4.0`",
+    "description": "Gap between the indicator and the column it belongs to."
+  },
+  {
+    "section": "decorations.tab_indicator",
+    "key": "segment_gap",
+    "group": "7. Experimental Features",
+    "type": "Float (px)",
+    "default": "`2.0`",
+    "description": "Gap between adjacent tab segments."
+  },
+  {
+    "section": "decorations.tab_indicator",
+    "key": "active_color",
+    "group": "7. Experimental Features",
+    "type": "String (Hex)",
+    "default": "`\"#5AC8FA\"`",
+    "description": "Color of the active tab's segment."
+  },
+  {
+    "section": "decorations.tab_indicator",
+    "key": "inactive_color",
+    "group": "7. Experimental Features",
+    "type": "String (Hex)",
+    "default": "`\"#666666\"`",
+    "description": "Color of inactive tab segments."
+  },
+  {
+    "section": "decorations",
+    "key": "workspace_menu_status",
+    "group": "4. Decorations",
+    "type": "Boolean",
+    "default": "true",
+    "description": "Show the virtual workspace indicator."
+  },
+  {
+    "section": "decorations",
+    "key": "workspace_popup_status",
+    "group": "4. Decorations",
+    "type": "Boolean",
+    "default": "true",
+    "description": "Show the virtual workspace indicator."
+  }
+]

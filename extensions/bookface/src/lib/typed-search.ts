@@ -1,6 +1,6 @@
 import { Icon, type List } from "@raycast/api";
 import { bookfaceRecordId, markdownLinks, parseCsvRecords, type MarkdownLink } from "./csv";
-import { avatarIcon, companyUrl, logoIcon, relativeDate, specified, userUrl } from "./format";
+import { avatarIcon, companyUrl, logoIcon, plain, relativeDate, specified, userUrl } from "./format";
 import {
   batchMeta,
   batchTag,
@@ -68,8 +68,8 @@ function companyModel(r: Record<string, string>): RecordModel {
   const url = firstLink(r.link)?.url ?? companyUrl(id);
   const industries = specified(r.industries?.split(", "));
   const partners = splitPartners(r.partners);
-  const lines = [`# ${r.name}`];
-  if (r.one_liner) lines.push("", `*${r.one_liner}*`);
+  const lines = [`# ${plain(r.name)}`];
+  if (r.one_liner) lines.push("", `*${plain(r.one_liner)}*`);
   if (r.long_description) lines.push("", r.long_description);
   const founders = userRefs(r["active_founders.link"]);
   if (founders.length) lines.push("", "## Founders", ...founders.map((f) => `- **${recordMarkdownLink(f)}**`));
@@ -116,9 +116,9 @@ function founderModel(r: Record<string, string>): RecordModel {
   const show = (e: string) => {
     const link = firstLink(e);
     const company = refFromLink(link, "company");
-    return `- ${company ? recordMarkdownLink(company) : (link?.text ?? e)}`;
+    return `- ${company ? recordMarkdownLink(company) : plain(link?.text ?? e)}`;
   };
-  const lines = [`# ${name}`];
+  const lines = [`# ${plain(name)}`];
   if (current.length) lines.push("", "## Current", ...current.map(show));
   if (past.length) lines.push("", "## Past", ...past.slice(0, 6).map(show));
   const related = new Map<number, RecordRef>();
@@ -163,7 +163,7 @@ function postModel(r: Record<string, string>): RecordModel {
     url: link?.url ?? `https://bookface.ycombinator.com/posts/${r.id}`,
     icon: avatarIcon(r["user.avatar_thumb"], SEARCH_TYPE_ICONS.post),
     viewTitle: isComment ? "View Comment" : "View Post",
-    markdown: [`# ${title}`, "", r.body ?? ""].join("\n"),
+    markdown: [`# ${plain(title)}`, "", r.body ?? ""].join("\n"),
     metadata: [
       ...(author ? linkMeta("Author", author.text, authorRef ? recordDeeplink(authorRef) : author.url) : []),
       ...label("Posted", posted),
@@ -190,7 +190,7 @@ function dealModel(r: Record<string, string>): RecordModel {
     url: link?.url ?? `https://bookface.ycombinator.com/deals/${r.id}`,
     icon: SEARCH_TYPE_ICONS.deal,
     viewTitle: "View Deal",
-    markdown: `# ${title}`,
+    markdown: `# ${plain(title)}`,
     metadata: label("Company", r.company_name),
     related: [],
     copies: [{ title: "Copy Company Name", content: r.company_name }],
@@ -203,8 +203,8 @@ function libraryModel(r: Record<string, string>): RecordModel {
   const title = r["displayed_attributes.title"];
   const description = r["displayed_attributes.description"];
   const category = r["displayed_attributes.categories"]?.split(", ")[0];
-  const lines = [`# ${title}`];
-  if (description) lines.push("", `*${description}*`);
+  const lines = [`# ${plain(title)}`];
+  if (description) lines.push("", `*${plain(description)}*`);
   if (r["displayed_attributes.excerpt"]) lines.push("", r["displayed_attributes.excerpt"]);
   return {
     kind: "startup_library",
@@ -248,7 +248,7 @@ function staffModel(s: StaffMember): RecordModel {
     url: ref?.url ?? "https://bookface.ycombinator.com/directory",
     icon: Icon.PersonCircle,
     viewTitle: "View Profile",
-    markdown: `# ${s.name}`,
+    markdown: `# ${plain(s.name)}`,
     metadata: [
       ...label("Title", s.title),
       // The staff search exists for YC contact lookups; its email is the work address.

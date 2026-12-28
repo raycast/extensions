@@ -22,6 +22,41 @@
       "mode": "view"
     }
   ],
+  "widgets": [
+    {
+      "name": "gatus-overview",
+      "title": "Gatus Overview",
+      "description": "See how many monitored endpoints are up, down, or unknown.",
+      "interval": "1m"
+    },
+    {
+      "name": "gatus-endpoints",
+      "title": "Gatus Endpoints",
+      "description": "See up to 12 endpoint statuses, with failures first.",
+      "interval": "1m"
+    },
+    {
+      "name": "gatus-service",
+      "title": "Gatus Service",
+      "description": "Monitor the status, uptime, and average response time of one endpoint.",
+      "interval": "1m",
+      "preferences": [
+        {
+          "name": "period",
+          "type": "dropdown",
+          "required": false,
+          "title": "Metrics Period",
+          "description": "Time range for uptime and average response time.",
+          "default": "24h",
+          "data": [
+            { "title": "24 Hours", "value": "24h" },
+            { "title": "7 Days", "value": "7d" },
+            { "title": "30 Days", "value": "30d" }
+          ]
+        }
+      ]
+    }
+  ],
   "preferences": [
     {
       "name": "gatusUrl",
@@ -40,13 +75,13 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.25",
-    "@raycast/utils": "^1.17.0"
+    "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.0.4",
     "@types/node": "22.19.17",
-    "@types/react": "19.0.10",
+    "@types/react": "19.3.0",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
     "typescript": "^5.8.2"
@@ -57,5 +92,8 @@
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "publish": "npx @raycast/api@latest publish"
-  }
+  },
+  "contributors": [
+    "sasivarnan"
+  ]
 }

@@ -206,7 +206,16 @@ export default function RunActionCommand(props: LaunchProps<{ launchContext?: { 
 
   // Single Action Mode (from Quicklink)
   if (launchContext?.actionId) {
-    if (!action) return <List.EmptyView title="Action not found" />;
+    if (!action) {
+      return (
+        <List>
+          <List.EmptyView
+            title="Action Not Found"
+            description="Open Custom Actions and copy a new Quicklink URL for the action you want to run."
+          />
+        </List>
+      );
+    }
     return <ActionInput action={action} />;
   }
 

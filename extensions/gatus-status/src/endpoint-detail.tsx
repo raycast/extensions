@@ -42,7 +42,7 @@ function extractBadgeValue(svg: string): string | null {
   return unique[unique.length - 1];
 }
 
-function useBadgeValue(url: string, headers?: HeadersInit) {
+function useBadgeValue(url: string, headers?: Record<string, string>) {
   const [value, setValue] = useState<string | null>(null);
 
   useEffect(() => {
@@ -77,12 +77,12 @@ export default function EndpointDetail({ endpointKey, endpointName, baseUrl, aut
 
   const results = data?.results ?? [];
   const lastResult = results[results.length - 1];
-  const lastEvent = data?.events[data.events.length - 1];
+  const lastEvent = data?.events?.at(-1);
 
   const markdown = `
 # ${endpointName}
 
-${lastResult?.success ? "🟢 **UP**" : "🔴 **DOWN**"}
+${!lastResult ? "⚪ **UNKNOWN**" : lastResult.success ? "🟢 **UP**" : "🔴 **DOWN**"}
 
 ---
 

@@ -81,11 +81,15 @@ Press **⌘K** for actions on the selected item. **⌘D** opens the reading pane
 
 ![The Inbox actions menu in Raycast](media/actions.jpg)
 
-## Preview a reply
+## Write a reply
 
-Press **⌘R** to reply. The editor shows the original message below your text. Use `**bold**` or `*italic*` for emphasis.
+![A sample reply on the left with recipients, subject and the original message on the right](media/reply.png)
 
-Press **⌘D** to check your reply and the addresses side by side. The original message stays separate from your reply. Press **⌘D** again to keep writing. To send, press **⌘↩** in the editor.
+Press **⌘R** to reply or **⌘⇧R** to reply to everyone. Write on the left. Check the addresses, subject and original message on the right. Resize the window for a longer reply. Use **⌘B** for bold and **⌘I** for italic.
+
+Press **Esc** to keep writing in the Raycast form. **⌘⇧E** opens the side-by-side editor again. In the form, press **⌘D** to preview the reply. Press **⌘D** again to edit.
+
+Press **⌘↩** in either editor to check and send the reply. To start in the form every time, set **Reply Editor** to **Raycast Form** in the extension preferences.
 
 ## Where the data goes
 

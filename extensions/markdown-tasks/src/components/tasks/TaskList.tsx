@@ -6,6 +6,9 @@ import {
   closedToday,
   groupOf,
   sortKey,
+  compareTasks,
+  comparePriorityFirst,
+  sortsByPriority,
   TaskGroup,
   today,
   MarkdownTask,
@@ -23,6 +26,7 @@ import {
   deadlineColor,
   displayTitle,
   notesPreview,
+  priorityAccessory,
   projectTag,
   scheduleItems,
   shortDate,
@@ -59,7 +63,7 @@ function plural(n: number, word: string) {
 }
 
 function accessories(task: MarkdownTask, now: string, showStart: boolean): List.Item.Accessory[] {
-  const out: List.Item.Accessory[] = [];
+  const out: List.Item.Accessory[] = priorityAccessory(task);
   const start = whenOf(task);
   if (showStart && start)
     out.push(
@@ -114,7 +118,7 @@ export function TaskList(props: { list?: TaskListName }) {
   const open = tasks
     .filter((t) => t.status === "open" && matchesProject(t))
     .filter((t) => (projectFilter && !props.list ? true : inList(t, list, settings.inboxNotePath, now)))
-    .sort((a, b) => sortKey(a).localeCompare(sortKey(b)) || a.line - b.line);
+    .sort((a, b) => (sortsByPriority(list) ? comparePriorityFirst(a, b) : compareTasks(a, b)) || a.line - b.line);
 
   const showClosed = showCompletedToday !== false && (list === "today" || !!projectFilter);
   const closed = showClosed ? tasks.filter((t) => closedToday(t, now) && matchesProject(t)) : [];

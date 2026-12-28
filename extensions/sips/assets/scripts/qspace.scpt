@@ -37,6 +37,7 @@ supportedTypes = {
   svg: true,
   pdf: true,
   avif: true,
+  jxl: true,
 };
 
 function requestAutomationPermissionForApplication_(applicationName) {

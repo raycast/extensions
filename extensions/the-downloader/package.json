@@ -1428,6 +1428,36 @@
             }
           }
         ]
+      },
+      {
+        "input": "@the-downloader where in my downloads did someone talk about creatine?",
+        "usedAsExample": false,
+        "mocks": {
+          "search-library": "Found in 1 of 12 downloads for \"creatine\":\n\n## Supplements Explained\nVideo, downloaded 2026-11-02\n- [2:15] Take five grams of creatine every day with water.\n\nWhen you point to a moment, make its time the link text, as above, and name the video."
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "search-library",
+              "arguments": {
+                "query": {
+                  "includes": "creatine"
+                }
+              }
+            }
+          },
+          {
+            "includes": "2:15"
+          },
+          {
+            "includes": "Supplements Explained"
+          },
+          {
+            "not": {
+              "callsTool": "read-link"
+            }
+          }
+        ]
       }
     ]
   },
@@ -1445,16 +1475,13 @@
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
     "@types/validator": "^13.15.10",
-    "esbuild": "^0.28.2",
     "eslint": "^10.15.0",
     "prettier": "^3.10.1",
     "typescript": "^6.0.3"
   },
   "scripts": {
-    "build": "node scripts/build-worker.mjs && ray build -e dist",
-    "dev": "node scripts/build-worker.mjs && ray develop",
-    "build-worker": "node scripts/build-worker.mjs",
-    "verify-worker": "node scripts/build-worker.mjs --check",
+    "build": "ray build -e dist",
+    "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "publish": "ray publish"

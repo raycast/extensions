@@ -38,7 +38,7 @@ export function TaskList() {
                   target={<TaskForm navigationTitle="Happy Squid" purpose="start" displayed={snapshot} />}
                 />
               )}
-              {snapshot.weekSpent && <Action.OpenInBrowser title="View Plans" url="https://happy-squid.com/#pricing" />}
+              {snapshot.weekSpent && <Action.OpenInBrowser title="View Plans" url="https://happy-squid.com/pricing" />}
               <CommonActions />
             </ActionPanel>
           }

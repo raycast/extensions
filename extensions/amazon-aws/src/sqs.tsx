@@ -170,7 +170,10 @@ export default function SQS() {
                 <Action
                   icon={{ source: Icon.Trash, tintColor: Color.Red }}
                   title="Purge Queue"
-                  shortcut={{ modifiers: ["ctrl"], key: "p" }}
+                  shortcut={{
+                    Windows: { modifiers: ["ctrl", "shift"], key: "p" },
+                    macOS: { modifiers: ["ctrl"], key: "p" },
+                  }}
                   style={Action.Style.Destructive}
                   onAction={async () => {
                     await visit(queue);
@@ -245,12 +248,18 @@ const tryPurgeQueue = async (queue: Queue, mutate: MutatePromise<Queue[] | undef
       toast.message = getErrorMessage(err);
       toast.primaryAction = {
         title: "Retry",
-        shortcut: { modifiers: ["cmd"], key: "r" },
+        shortcut: {
+          Windows: { modifiers: ["ctrl"], key: "r" },
+          macOS: { modifiers: ["cmd"], key: "r" },
+        },
         onAction: () => tryPurgeQueue(queue, mutate),
       };
       toast.secondaryAction = {
         title: "Copy Error",
-        shortcut: { modifiers: ["cmd"], key: "c" },
+        shortcut: {
+          Windows: { modifiers: ["ctrl"], key: "c" },
+          macOS: { modifiers: ["cmd"], key: "c" },
+        },
         onAction: () => Clipboard.copy(getErrorMessage(err)),
       };
     });

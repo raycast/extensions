@@ -11,7 +11,7 @@ import { api, APP_URL, disconnect, highseat } from "./lib/highseat"
 import { getChangeColor, getOverviewFigures } from "./lib/overview"
 import { DEFAULT_PERIOD, getCompare, getPeriodTitle } from "./lib/periods"
 
-type Overview = ApiResult<"/sites/{site}/overview">
+type Overview = ApiResult<"/sites/{site}/stats/overview">
 
 interface SiteDetailProps {
   site: SiteOverview
@@ -60,7 +60,7 @@ interface SiteItemProps {
 function SiteItem({ site, period, isSelected, onRefresh }: SiteItemProps) {
   const { data, isLoading, error, revalidate } = useCachedPromise(
     (siteId: string, range: string) =>
-      api.get("/sites/{site}/overview", {
+      api.get("/sites/{site}/stats/overview", {
         path: { site: siteId },
         query: { period: range, compare: getCompare(range) },
       }),
@@ -107,7 +107,7 @@ function SiteItem({ site, period, isSelected, onRefresh }: SiteItemProps) {
 }
 
 function ViewSites() {
-  const { data, isLoading, error, revalidate } = useCachedPromise(() => api.get("/sites/overview"))
+  const { data, isLoading, error, revalidate } = useCachedPromise(() => api.get("/stats/sites"))
   const [period, setPeriod] = useCachedState("period", DEFAULT_PERIOD)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const sites = data?.data ?? []

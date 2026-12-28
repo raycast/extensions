@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import path from "node:path";
 import {
   clearStatus,
   isCommandStatus,
@@ -30,6 +31,10 @@ export type StartBackgroundDownloadInput = DownloadMeta & {
   options: string[];
   // What downloadTarget() returned: the URL, after any options that go with it.
   target: string[];
+  // The download folder, which yt-dlp runs in: it expands variables in a path
+  // given in -o or -P, so a folder name with "$" in it must stay out of both.
+  folder: string;
+  // The file name template, relative to the folder.
   outputTemplate: string;
   videoId: string;
 };
@@ -51,14 +56,16 @@ const ALREADY_RUNNING: StartBackgroundDownloadResult = {
 export async function startBackgroundDownload(
   input: StartBackgroundDownloadInput,
 ): Promise<StartBackgroundDownloadResult> {
-  const id = downloadId(input.outputTemplate, input.videoId);
+  const id = downloadId(path.join(input.folder, input.outputTemplate), input.videoId);
   const { PYTHONUNBUFFERED, PATH } = getYtdlpEnv(input.ytdlPath);
   if (starting.has(id)) return ALREADY_RUNNING;
   starting.add(id);
   try {
+    fs.mkdirSync(input.folder, { recursive: true });
     await startCommand({
       id,
       argv: buildDownloadArgv(input.ytdlPath, input.options, input.target),
+      cwd: input.folder,
       filename: input.title,
       // Merged over the helper's own environment, which it inherits from Raycast.
       env: { PYTHONUNBUFFERED, PATH },
@@ -87,13 +94,18 @@ export async function cancelBackgroundDownload(id: string): Promise<boolean> {
   if (!before || isTerminal(before.state)) return true;
   // The pid pins the cancel to this attempt, so it cannot reach a retry that
   // took over the id while this one was shutting down.
+  let killed = false;
   try {
-    await killDownload({ id, pid: before.pid });
+    killed = await killDownload({ id, pid: before.pid });
   } catch {
     // Whether it stopped is read from the status below.
   }
   const after = readStatus(id);
-  return !after || after.pid !== before.pid || isTerminal(after.state);
+  if (!after || isTerminal(after.state)) return true;
+  // A waiting item names the queue's process until its own takes over, so for
+  // one a new pid can mean that it started.
+  if (isCommandStatus(before) && before.queued) return killed;
+  return after.pid !== before.pid;
 }
 
 // When each quiet download was first seen with a stale heartbeat, in seconds

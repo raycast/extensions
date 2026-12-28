@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Keyboard, List } from "@raycast/api";
 import { useCachedState } from "@raycast/utils";
 import crypto from "crypto";
 import { useMemo, useState } from "react";
@@ -65,10 +65,11 @@ export function Items() {
                       application="com.agilebits.onepassword7"
                       target={`onepassword7://view/${item.vaultUUID}/${item.uuid}`}
                       title="Open in 1Password"
+                      icon="1password-icon.png"
                     />
                     <Action.Open
                       application="com.agilebits.onepassword7"
-                      shortcut={{ key: "e", modifiers: ["cmd"] }}
+                      shortcut={Keyboard.Shortcut.Common.Edit}
                       target={`onepassword7://edit/${item.vaultUUID}/${item.uuid}`}
                       title="Edit in 1Password"
                     />

@@ -5,8 +5,8 @@ import { Item, ItemType } from "~/types/vault";
 import { asPlainTextDetail } from "~/utils/strings";
 import { uriSchemeIcon } from "~/utils/uri";
 import { CopyFieldItemAction, CopyTotpAction, PasteFieldItemAction, PasteTotpAction } from "./actions";
-import { HiddenField, LinkField, TextField, TotpField } from "./types/item-field";
-import { buildFieldSections } from "./utils/buildFieldSections";
+import { ItemField, HiddenField, LinkField, TextField, TotpField } from "./types/item-field";
+import { availableInPreview, buildFieldSections } from "./utils/buildFieldSections";
 
 type BaseItemFieldProps = {
   /** Unique identifier for the list item */
@@ -53,6 +53,7 @@ type TotpItemFieldProps = {
 type ItemFieldListProps = {
   item: Item;
   folderName?: string;
+  pendingField?: (field: ItemField) => Promise<ItemField["copyValue"]>;
 };
 
 /**
@@ -60,7 +61,7 @@ type ItemFieldListProps = {
  * The detail side-panel defaults to open for `NOTE` items (whose primary content
  * is the notes body) and closed for all other types.
  */
-function ItemFieldList({ item, folderName }: ItemFieldListProps) {
+function ItemFieldList({ item, folderName, pendingField }: ItemFieldListProps) {
   const [detailPanelOpen, setDetailPanelOpen] = useState(item.type === ItemType.NOTE);
 
   const navigationTitle = `${folderName ? "/" + folderName : ""}/${item.name}`;
@@ -70,7 +71,7 @@ function ItemFieldList({ item, folderName }: ItemFieldListProps) {
     setDetailPanelOpen((prev) => !prev);
   }
 
-  if (sections.length === 0) {
+  if (!pendingField && sections.length === 0) {
     return (
       <List navigationTitle={navigationTitle} searchBarPlaceholder="">
         <List.EmptyView title="No fields to display" description="This item has no displayable fields." />
@@ -79,10 +80,38 @@ function ItemFieldList({ item, folderName }: ItemFieldListProps) {
   }
 
   return (
-    <List navigationTitle={navigationTitle} searchBarPlaceholder="Filter fields" isShowingDetail={detailPanelOpen}>
+    <List
+      isLoading={!!pendingField}
+      navigationTitle={navigationTitle}
+      searchBarPlaceholder="Filter fields"
+      isShowingDetail={detailPanelOpen}
+    >
       {sections.map((section) => (
         <List.Section key={section.title} title={section.title}>
           {section.fields.map((field) => {
+            if (pendingField && !availableInPreview(field)) {
+              const masked = field.type === "hidden";
+              return (
+                <List.Item
+                  key={field.id}
+                  id={field.id}
+                  title={field.label}
+                  subtitle={masked ? SECRETS_MASK : "Loading…"}
+                  icon={masked ? Icon.EyeDisabled : field.icon ?? Icon.Clipboard}
+                  actions={
+                    field.type === "totp" ? undefined : (
+                      <ActionPanel>
+                        <CopyFieldItemAction
+                          label={field.label}
+                          type={masked ? "password" : "other"}
+                          content={() => pendingField(field)}
+                        />
+                      </ActionPanel>
+                    )
+                  }
+                />
+              );
+            }
             switch (field.type) {
               case "text":
                 return <TextItemField key={field.id} item={field} onToggleDetailPanel={toggleDetailPanel} />;

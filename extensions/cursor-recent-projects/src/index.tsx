@@ -194,11 +194,11 @@ function LocalItem(props: { entry: EntryLike; uri: string; pinned?: boolean } & 
       actions={
         <ActionPanel>
           <ActionPanel.Section>
-            <Action title={getTitle()} icon="icon.png" onAction={() => handleOpenProject()} />
+            <Action title={getTitle()} icon="icon.svg" onAction={() => handleOpenProject()} />
             <Action.ShowInFinder path={path} />
             <Action
               title={getTitle(true)}
-              icon="icon.png"
+              icon="icon.svg"
               onAction={() => handleOpenProject(true)}
               shortcut={shortcut(["cmd", "shift"], "enter")}
             />
@@ -279,20 +279,20 @@ function RemoteItem(
           <ActionPanel.Section>
             {isWindows ? (
               <>
-                <Action title={getTitle()} icon="icon.png" onAction={() => openRemoteOnWindows()} />
+                <Action title={getTitle()} icon="icon.svg" onAction={() => openRemoteOnWindows()} />
                 <Action
                   title={getTitle(true)}
-                  icon="icon.png"
+                  icon="icon.svg"
                   onAction={() => openRemoteOnWindows(true)}
                   shortcut={shortcut(["cmd", "shift"], "enter")}
                 />
               </>
             ) : (
               <>
-                <Action.OpenInBrowser title={getTitle()} icon="icon.png" url={getUrl(uri)} />
+                <Action.OpenInBrowser title={getTitle()} icon="icon.svg" url={getUrl(uri)} />
                 <Action.OpenInBrowser
                   title={getTitle(true)}
-                  icon="icon.png"
+                  icon="icon.svg"
                   url={getUrl(uri, true)}
                   shortcut={shortcut(["cmd", "shift"], "enter")}
                 />

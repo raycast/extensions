@@ -40,7 +40,10 @@
       "subtitle": "Brew",
       "description": "List installed brew formulae & casks",
       "mode": "view",
-      "keywords": ["list", "homebrew"]
+      "keywords": [
+        "list",
+        "homebrew"
+      ]
     },
     {
       "name": "search",
@@ -48,7 +51,9 @@
       "subtitle": "Brew",
       "description": "Search brew formulae & casks",
       "mode": "view",
-      "keywords": ["homebrew"],
+      "keywords": [
+        "homebrew"
+      ],
       "arguments": [
         {
           "name": "search",
@@ -75,7 +80,10 @@
       "subtitle": "Brew",
       "description": "Review available upgrades, choose which to apply, and run it",
       "mode": "view",
-      "keywords": ["outdated", "homebrew"]
+      "keywords": [
+        "outdated",
+        "homebrew"
+      ]
     },
     {
       "name": "show-vulnerabilities",
@@ -113,7 +121,9 @@
       "subtitle": "Brew",
       "description": "Find applications already on your Mac that Homebrew can manage, and adopt them into a cask.",
       "mode": "view",
-      "keywords": ["homebrew"]
+      "keywords": [
+        "homebrew"
+      ]
     },
     {
       "name": "upgrade",
@@ -121,7 +131,9 @@
       "subtitle": "Brew",
       "description": "Upgrade brew formulae & casks",
       "mode": "view",
-      "keywords": ["homebrew"]
+      "keywords": [
+        "homebrew"
+      ]
     },
     {
       "name": "manage-services",
@@ -129,7 +141,9 @@
       "subtitle": "Brew",
       "description": "Start, stop & restart Homebrew services",
       "mode": "view",
-      "keywords": ["homebrew"]
+      "keywords": [
+        "homebrew"
+      ]
     },
     {
       "name": "manage-taps",
@@ -137,7 +151,11 @@
       "subtitle": "Brew",
       "description": "Add, trust & remove third-party Homebrew taps, and explore what they provide",
       "mode": "view",
-      "keywords": ["untap", "trust", "homebrew"],
+      "keywords": [
+        "untap",
+        "trust",
+        "homebrew"
+      ],
       "arguments": [
         {
           "name": "tap",
@@ -154,15 +172,20 @@
       "description": "Control Homebrew services from the menu bar",
       "mode": "menu-bar",
       "interval": "1m",
-      "keywords": ["homebrew"]
+      "keywords": [
+        "homebrew"
+      ]
     },
     {
       "name": "clean-up",
       "title": "Clean up",
       "subtitle": "Brew",
-      "description": "Clean files and packages from the cache that are older than 120 days",
-      "mode": "no-view",
-      "keywords": ["cleanup", "homebrew"],
+      "description": "Review old versions, unused dependencies, cached downloads & logs, then clean them up",
+      "mode": "view",
+      "keywords": [
+        "cleanup",
+        "homebrew"
+      ],
       "preferences": [
         {
           "name": "withoutThreshold",
@@ -170,8 +193,8 @@
           "type": "checkbox",
           "default": false,
           "required": false,
-          "label": "Include --prune=all when cleaning",
-          "description": "Remove every cached download (--prune=all), not only those over 120 days old."
+          "label": "Include all downloads and logs",
+          "description": "Start with every cached download and log included, not only outdated ones."
         }
       ]
     },
@@ -181,7 +204,9 @@
       "subtitle": "Brew",
       "description": "Clear the cached Formulae, Casks, and installed packages files",
       "mode": "no-view",
-      "keywords": ["homebrew"],
+      "keywords": [
+        "homebrew"
+      ],
       "disabledByDefault": true
     }
   ],

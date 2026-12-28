@@ -1,0 +1,70 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "access": "public",
+  "author": "billyjacoby",
+  "categories": [
+    "Finance"
+  ],
+  "commands": [
+    {
+      "description": "Watch Pyth prices, search accessible feeds and inspect recent price movement.",
+      "mode": "view",
+      "name": "live-prices",
+      "title": "View Live Prices"
+    },
+    {
+      "description": "Create, edit and choose which watchlist appears in the Pyth widget.",
+      "mode": "view",
+      "name": "watchlists",
+      "title": "Manage Pyth Watchlists"
+    }
+  ],
+  "dependencies": {
+    "@pythnetwork/pyth-lazer-sdk": "8.0.0",
+    "@raycast/api": "2.16.2",
+    "@raycast/utils": "2.3.3",
+    "dayjs": "1.11.23",
+    "react": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "description": "Watch live Pyth prices, search feeds and manage watchlists with a Pyth Premium plan or higher.",
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "eslint": "10.17.0",
+    "prettier": "3.8.1",
+    "typescript": "6.0.3"
+  },
+  "icon": "pyth.png",
+  "license": "MIT",
+  "name": "pyth-prices",
+  "owner": "dourolabs",
+  "platforms": [
+    "macOS"
+  ],
+  "preferences": [
+    {
+      "description": "Paste your API key from Pyth Terminal. Needs a Premium, Elite, Starter or Pro plan.",
+      "name": "apiKey",
+      "placeholder": "Paste your Pyth Pro API key",
+      "required": true,
+      "title": "Pyth Pro API Key",
+      "type": "password"
+    }
+  ],
+  "private": true,
+  "scripts": {
+    "build": "ray build -e dist -o dist",
+    "dev": "ray develop",
+    "lint": "ray lint --exit-on-error"
+  },
+  "title": "Pyth Prices",
+  "widgets": [
+    {
+      "description": "Follow live prices and price movements across four timeframes for your active watchlist.",
+      "name": "prices",
+      "title": "Pyth Prices"
+    }
+  ]
+}

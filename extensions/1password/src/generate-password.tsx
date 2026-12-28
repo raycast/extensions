@@ -1,11 +1,11 @@
-import { getPreferenceValues } from "@raycast/api";
+import { Form, getPreferenceValues } from "@raycast/api";
 
 import { AuthProvider } from "./v8/components/AuthContext";
 import { RandomPassword } from "./v8/components/RandomPassword";
 
 export default function Command() {
-  return getPreferenceValues<ExtensionPreferences>().version == "v8" ? (
-    <AuthProvider>
+  return getPreferenceValues<Preferences>().version == "v8" ? (
+    <AuthProvider loadingView={<Form isLoading />}>
       <RandomPassword />
     </AuthProvider>
   ) : null;
