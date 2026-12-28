@@ -1,5 +1,9 @@
 # NTS Radio Changelog
 
+## [Fix Crash on Episodes Without a Location] - 2026-12-28
+
+- Opening an episode that has no location no longer crashes. The Location row is hidden instead.
+
 ## [Fix Searches With Special Characters] - 2026-12-28
 
 - Search finds shows and episodes when the text contains characters such as `&`, `#` or `+`, for example `Chris & Cosey`.
