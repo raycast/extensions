@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Upload-Post MCP Server] - {PR_MERGE_DATE}
+## [Add Upload-Post MCP Server] - 2026-12-28
 
 - Add Upload-Post to the official registry: publish, schedule and analyze social media posts on TikTok, Instagram, YouTube, LinkedIn, Facebook, X, Threads, Pinterest, Bluesky and more. Hosted Streamable HTTP server at https://mcp.upload-post.com/mcp with OAuth 2.1 sign-in with PKCE, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Supports automated replies and paid account operations; publishing, messaging and spending use preview/confirmation, but active automated rules send future messages without individual approval. The free plan includes 10 uploads per month and 2 profiles; TikTok publishing requires a paid plan.
 
