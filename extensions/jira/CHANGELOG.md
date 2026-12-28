@@ -1,6 +1,6 @@
 # Jira Changelog
 
-## [Update Jira icon] - {PR_MERGE_DATE}
+## [Update Jira icon] - 2026-12-28
 
 - Update Jira icon
 
