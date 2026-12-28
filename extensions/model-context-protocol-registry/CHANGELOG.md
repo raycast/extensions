@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Nest MCP Server] - {PR_MERGE_DATE}
+## [Add Nest MCP Server] - 2026-12-28
 
 - Add Nest by SCALES to the official registry: weekly goals, tasks, focus sessions and promises made to people. Hosted Streamable HTTP server at https://nest.scales.baby/mcp with OAuth 2.1 sign-in through `mcp-remote`. A free Nest account is required.
 
