@@ -3892,6 +3892,32 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://app.structure.ml/mcp",
   },
   {
+    name: "studio-router",
+    title: "Studio Router",
+    description:
+      "Create and edit videos, images and audio with models such as Seedance, Wan, GPT Image and Nano Banana, from multiple providers through one account. Compare models, get the price before generating, and find earlier results in your projects. No subscription and no markup on generations. Official server run by Studio Router. Hosted Streamable HTTP server at https://api.studiorouter.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Studio Router account and an API key from https://studiorouter.com/dashboard#keys are required; generations use prepaid credit, and you can create a key with its own spending limit.",
+    icon: "https://github.com/studiorouter.png",
+    homepage: "https://studiorouter.com",
+    apiKeyUrl: "https://studiorouter.com/dashboard#keys",
+    configuration: {
+      command: "npx",
+      args: [
+        "-y",
+        "mcp-remote",
+        "https://api.studiorouter.com/mcp",
+        "--header",
+        "Authorization:${STUDIO_ROUTER_AUTH_HEADER}",
+      ],
+      env: {
+        STUDIO_ROUTER_AUTH_HEADER: "Bearer YOUR_STUDIO_ROUTER_API_KEY",
+      },
+    },
+    remoteUrl: "https://api.studiorouter.com/mcp",
+    headers: {
+      Authorization: "Bearer YOUR_STUDIO_ROUTER_API_KEY",
+    },
+  },
+  {
     name: "databuddy",
     title: "Databuddy",
     description:
