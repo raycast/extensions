@@ -1,6 +1,6 @@
 # raycast-glpi Changelog
 
-## [Feature] - {PR_MERGE_DATE}
+## [Feature] - 2026-12-28
 
 - Added Widget "Tickets" showing "New" and "Processing" Tickets.
 
