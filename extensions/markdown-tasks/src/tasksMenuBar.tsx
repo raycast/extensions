@@ -1,5 +1,6 @@
 import {
   Cache,
+  Clipboard,
   Color,
   Alert,
   confirmAlert,
@@ -25,6 +26,7 @@ import {
   lineEdits,
   moveTask,
   comparePriorityFirst,
+  taskMarkdown,
   taskUrls,
   today,
   MarkdownTask,
@@ -208,6 +210,11 @@ export default function TasksMenuBar() {
             />
           )}
           <MenuBarExtra.Item title={showTaskTitle()} icon={Icon.ArrowNe} onAction={show} />
+          <MenuBarExtra.Item
+            title="Copy Task"
+            icon={Icon.Clipboard}
+            onAction={() => runAction(() => Clipboard.copy(taskMarkdown(task)), "Copied Task")}
+          />
           {urls.length > 0 ? (
             <MenuBarExtra.Item
               title={urls.length === 1 ? "Open URL from Notes" : `Open ${urls.length} URLs from Notes`}

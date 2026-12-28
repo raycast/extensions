@@ -1,5 +1,9 @@
 # Markdown Tasks Changelog
 
+## [Copy Task] - {PR_MERGE_DATE}
+
+- **Copy Task** (⌘⇧C) copies the title, full notes and subtasks, project and deadline, ready to paste into an AI chat. Also in the menu bar, and the widgets' Copy Task now includes the same details
+
 ## [Priority] - 2026-12-21
 
 - Set a priority on any task (highest, high, medium, low, lowest) from Capture Task, Edit Task, or the new Set Priority action (⌘⇧P). Rows show it as an icon, and the detail panel lists it
