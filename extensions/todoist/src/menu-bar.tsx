@@ -40,6 +40,7 @@ function MenuBar() {
     filter,
     upcomingDays,
     hideMenuBarCount,
+    showZeroCount,
     showNextTask,
     taskWidth,
     sortByPriority: sortByPriorityPref,
@@ -107,14 +108,9 @@ function MenuBar() {
       return "";
     }
 
-    if (tasks && !["filter"].includes(view)) {
-      return tasks.length > 0 ? tasks.length.toString() : "🎉";
-    }
-
-    if (filterTasks) {
-      return filterTasks.length > 0 ? filterTasks.length.toString() : "🎉";
-    }
-  }, [focusedTask, tasks, hideMenuBarCount, filterTasks, view, showNextTask, taskWidth]);
+    const count = view === "filter" ? filterTasks?.length : tasks.length;
+    return count === 0 && !showZeroCount ? "🎉" : count?.toString();
+  }, [focusedTask, tasks, hideMenuBarCount, showZeroCount, filterTasks, view, showNextTask, taskWidth]);
 
   let taskView = tasks && <UpcomingView tasks={tasks} data={data} setData={setData} focus={focus} />;
   if (view === "today") {

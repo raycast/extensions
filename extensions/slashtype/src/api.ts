@@ -15,11 +15,20 @@ export const PLAN_PAGE = siteLink("/app/plan");
 export const CHECK_EXPORT_PAGE = siteLink("/raycast-snippets?utm_medium=extension") + "#check-snippets";
 export const MERGE_EXPORTS_PAGE = siteLink("/merge-snippets?utm_medium=extension&utm_campaign=two-macs");
 
+/** Whether Raycast is running on Windows (Raycast supports both macOS and Windows). */
+export const IS_WINDOWS = process.platform === "win32";
+
 /** The one command that installs Slashtype on a Mac, so the snippets type in every app there. */
 export const INSTALL_COMMAND = `curl -fsSL ${SITE}/install/raycast | sh`;
 
 /** Slashtype for Mac as a download (a disk image, notarized by Apple), for people who would rather not use Terminal. */
 export const MAC_DOWNLOAD = siteLink("/download/Slashtype.dmg");
+
+/** Slashtype for Windows page, where Windows Raycast users can download the native Windows app. */
+export const WINDOWS_DOWNLOAD = siteLink("/windows");
+
+export const DESKTOP_DOWNLOAD = IS_WINDOWS ? WINDOWS_DOWNLOAD : MAC_DOWNLOAD;
+export const DESKTOP_DOWNLOAD_TITLE = IS_WINDOWS ? "Download Slashtype for Windows" : "Download Slashtype for Mac";
 
 /** Where the key that connecting in the browser made is kept (Raycast's own storage for this extension). */
 const STORED_KEY = "slashtype-key";

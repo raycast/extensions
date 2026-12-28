@@ -72,9 +72,16 @@ export function getIssueListSections(issues?: Issue[]) {
     });
 }
 
-export function getMarkdownFromHtml(description: string) {
+export function getIssueClipboardText(issue: Pick<IssueDetail, "key" | "fields" | "renderedFields">) {
+  const heading = `${issue.key} ${issue.fields.summary}`;
+  const description = issue.renderedFields?.description;
+  const markdown = description ? getMarkdownFromHtml(description, false).trim() : "";
+  return markdown ? `${heading}\n\n${markdown}` : heading;
+}
+
+export function getMarkdownFromHtml(description: string, keepDataImages = true) {
   const nodeToMarkdown = new NodeHtmlMarkdown(
-    { keepDataImages: true },
+    { keepDataImages },
     // For some reasons, Jira doesn't wrap code blocks within a <code> block
     // but only within a <pre> block which is not recognized by NodeHtmlMarkdown.
     {

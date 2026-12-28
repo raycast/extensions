@@ -1,23 +1,7 @@
-import { Clipboard, getSelectedText } from "@raycast/api";
-import { isEmpty } from "./common-utils";
+import { Clipboard, getSelectedText, showHUD } from "@raycast/api";
 
-export const fetchInputItem = async () => {
-  try {
-    const selectedText = await getSelectedText();
-    if (!isEmpty(selectedText)) {
-      return selectedText;
-    }
-  } catch (e) {
-    console.error(e);
-  }
-
-  try {
-    const clipboardText = await Clipboard.readText();
-    if (clipboardText) {
-      return clipboardText;
-    }
-  } catch (e) {
-    console.error(e);
-  }
-  return "";
+export const fetchInputItem = async (text: string) => {
+  const input = text || (await getSelectedText().catch(() => "")) || (await Clipboard.readText().catch(() => ""));
+  if (input?.trim()) return input;
+  await showHUD("Enter, select, or copy text to convert");
 };

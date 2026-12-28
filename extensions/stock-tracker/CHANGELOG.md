@@ -1,6 +1,11 @@
 # Stock Tracker Changelog
 
-## [Stocks Widgets] - {PR_MERGE_DATE}
+## [Fix] - 2026-12-24
+
+- Fix the post-market change and change % to show the full move since the previous close, rather than only the after-hours move
+- Fall back to regular market values when pre/post-market prices are unavailable, instead of showing `—`
+
+## [Stocks Widgets] - 2026-12-24
 
 - Add **Stocks: List** and **Stocks: Chart** widgets. They show live quotes and intraday charts for up to 12 of your favorites from **View Stocks**, in the order you saved them.
 

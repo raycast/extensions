@@ -709,7 +709,7 @@ export default function TimerForm({
                   await client.deleteTimer();
                   await showToast({
                     style: Toast.Style.Success,
-                    title: "Timer cancelled",
+                    title: "Timer canceled",
                   });
                   popToRoot();
                 }}
