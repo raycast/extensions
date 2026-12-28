@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add agentsgym MCP Server] - {PR_MERGE_DATE}
+## [Add agentsgym MCP Server] - 2026-12-28
 
 - Add agentsgym to the official registry: the agent-first SEO and distribution engine. Hosted Streamable HTTP server at https://app.agentsgym.com/mcp?toolsets=all with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
