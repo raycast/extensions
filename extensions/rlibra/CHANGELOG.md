@@ -1,6 +1,6 @@
 # Rlibra Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-28
 
 - Browse 2Libra feeds and search public posts
 - Read post details and threaded comments
