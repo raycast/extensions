@@ -10,7 +10,8 @@ export interface PickStore {
 /** latin key -> arabic -> [count, lastUsed]; the last recorded comes last. */
 type Picks = Map<string, Map<string, [count: number, lastUsed: number]>>;
 
-function keyOf(latin: string): string {
+/** What the spellings of one word share: case and doubled letters are left out. */
+export function keyOf(latin: string): string {
   const word = latin.trim();
   // A number is its own key: normalising would drop 0 and 1.
   if (/^\d+$/.test(word)) return word;
