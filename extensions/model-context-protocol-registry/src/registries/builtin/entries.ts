@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "lyxar",
+    title: "Lyxar",
+    description:
+      "How teams and AI agents work together: who does what, under what rules. Your agent reads open tasks, claims one with a time-limited lease, reports progress, records questions as decisions with options, follows work plans, and reads or writes the documents and diagrams of the project. A task marked for a person cannot be claimed by an agent, and a decision reserved to a person is never closed by an agent. The server can create and change content in the projects your account can edit; over OAuth it cannot delete a project, a document or a block. Official server run by Lyxar. Hosted Streamable HTTP server at https://www.lyxar.ai/api/mcp; OAuth sign-in with dynamic client registration and PKCE, no API key in the configuration. A Lyxar account is required; the free plan includes MCP access.",
+    icon: "https://www.lyxar.ai/icon-512.png",
+    homepage: "https://www.lyxar.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.lyxar.ai/api/mcp"],
+    },
+    remoteUrl: "https://www.lyxar.ai/api/mcp",
+  },
+  {
     name: "nest-scales",
     title: "Nest by SCALES",
     description:

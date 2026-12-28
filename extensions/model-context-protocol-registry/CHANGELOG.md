@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Lyxar MCP Server] - {PR_MERGE_DATE}
+
+- Add Lyxar to the official registry: tasks, decisions, work plans, documents and diagrams shared by teams and AI agents. Hosted Streamable HTTP server at https://www.lyxar.ai/api/mcp with OAuth sign-in and an `mcp-remote` fallback for other clients. A Lyxar account is required; the free plan includes MCP access.
+
 ## [Add Nest MCP Server] - 2026-12-28
 
 - Add Nest by SCALES to the official registry: weekly goals, tasks, focus sessions and promises made to people. Hosted Streamable HTTP server at https://nest.scales.baby/mcp with OAuth 2.1 sign-in through `mcp-remote`. A free Nest account is required.
