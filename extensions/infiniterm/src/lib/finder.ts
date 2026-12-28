@@ -5,22 +5,31 @@ import { runAppleScript } from "@raycast/utils";
 
 // WarpDrive (a Finder-style file manager) answers the same two questions over AppleScript:
 // `selected paths` and `current folder` of its active pane, empty for a server.
-async function warpDriveId(): Promise<string | undefined> {
+// Only these fixed bundle IDs go into the script, never the value reported by the system.
+const WARPDRIVE_IDS = ["com.tarikkavaz.WarpDrive", "com.tarikkavaz.WarpDrive.debug"] as const;
+type WarpDriveId = (typeof WARPDRIVE_IDS)[number];
+
+async function warpDriveId(): Promise<WarpDriveId | undefined> {
   try {
     const front = await getFrontmostApplication();
-    return front.bundleId?.startsWith("com.tarikkavaz.WarpDrive") ? front.bundleId : undefined;
+    return WARPDRIVE_IDS.find((id) => id === front.bundleId);
   } catch {
     return undefined;
   }
 }
 
-async function askWarpDrive(id: string, property: "selected paths" | "current folder"): Promise<string[]> {
-  const text = await runAppleScript(`
-    tell application id "${id}" to set answer to ${property}
-    set AppleScript's text item delimiters to linefeed
-    return answer as text
-  `);
-  return text.split("\n").filter((p) => p.length > 0);
+// Throws with a WarpDrive-specific message, so the command reports it instead of falling back to Finder.
+async function askWarpDrive(id: WarpDriveId, property: "selected paths" | "current folder"): Promise<string[]> {
+  try {
+    const text = await runAppleScript(`
+      tell application id "${id}" to set answer to ${property}
+      set AppleScript's text item delimiters to linefeed
+      return answer as text
+    `);
+    return text.split("\n").filter((p) => p.length > 0);
+  } catch (e) {
+    throw new Error(`WarpDrive did not answer: ${e instanceof Error ? e.message : String(e)}`);
+  }
 }
 
 function isDir(path: string): boolean {
@@ -35,7 +44,7 @@ function isDir(path: string): boolean {
 // WarpDrive in front: its selection instead.
 async function selectedPaths(): Promise<string[]> {
   const warpDrive = await warpDriveId();
-  if (warpDrive) return askWarpDrive(warpDrive, "selected paths").catch(() => []);
+  if (warpDrive) return askWarpDrive(warpDrive, "selected paths");
   try {
     return (await getSelectedFinderItems()).map((i) => i.path);
   } catch {
@@ -46,8 +55,10 @@ async function selectedPaths(): Promise<string[]> {
 async function frontWindowDir(): Promise<string> {
   const warpDrive = await warpDriveId();
   if (warpDrive) {
-    const [folder] = await askWarpDrive(warpDrive, "current folder").catch(() => [] as string[]);
-    if (folder) return folder;
+    // Empty when the active pane shows a server: say so rather than use an unrelated Finder folder.
+    const [folder] = await askWarpDrive(warpDrive, "current folder");
+    if (!folder) throw new Error("WarpDrive's active pane is not a local folder");
+    return folder;
   }
   const front = await runAppleScript(`
     tell application "Finder"
