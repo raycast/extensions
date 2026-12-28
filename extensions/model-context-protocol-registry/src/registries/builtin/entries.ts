@@ -10906,6 +10906,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://mcp.vedika.io/mcp"],
     },
   },
+  {
+    name: "gituas",
+    title: "Gituas",
+    description:
+      "Read and reply to comments and messages, and publish posts on Facebook Pages, Instagram, TikTok, YouTube, WhatsApp and Telegram. 86 tools plus a separate Telegram tool set, using the platforms' official APIs for the accounts connected to Gituas. The AI shows posts, replies and messages for your approval before they go out. Official server run by Gituas. Hosted Streamable HTTP server at https://gituas.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. Free plan included; paid plans from $9 per month.",
+    icon: "https://gituas.com/icon.png",
+    homepage: "https://gituas.com/en/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://gituas.com/mcp"],
+    },
+    remoteUrl: "https://gituas.com/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [

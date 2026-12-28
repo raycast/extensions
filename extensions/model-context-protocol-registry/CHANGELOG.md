@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Gituas MCP Server] - {PR_MERGE_DATE}
+
+- Add Gituas to the official registry: read and reply to comments and messages, and publish posts on Facebook Pages, Instagram, TikTok, YouTube, WhatsApp and Telegram. Hosted Streamable HTTP server at https://gituas.com/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free plan included; paid plans from $9 per month.
+
 ## [Add Yambroz MCP Servers] - 2026-12-30
 
 - Add Guest Posting Sites to the official registry: browse guest-posting sites by category and country, with quoted prices when available. Hosted Streamable HTTP server with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
