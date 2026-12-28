@@ -62,14 +62,25 @@ function ApprovalActions({ d, reload }: { d: Device; reload: () => void }) {
 
 export default function DeviceApproval() {
   const { data, isLoading, error, revalidate } = usePromise(async () => {
-    const [pending, approvalOn] = await Promise.all([listPendingDevices(), isDeviceApprovalEnabled()]);
+    // The toggle read is decoration, not a dependency: a credential without
+    // `feature_settings:read` must still get a working approval queue, so a
+    // settings failure degrades to `undefined` ("unknown") instead of rejecting.
+    const [pending, approvalOn] = await Promise.all([
+      listPendingDevices(),
+      isDeviceApprovalEnabled().catch(() => undefined),
+    ]);
     return { pending, approvalOn };
   }, []);
   if (error) return <ErrorList error={error} onRetry={() => void revalidate()} originalTitle="Device Approval" />;
 
-  const { pending, approvalOn } = data ?? { pending: [] as Device[], approvalOn: false };
+  const { pending, approvalOn } = data ?? { pending: [] as Device[], approvalOn: undefined as boolean | undefined };
   const reload = () => void revalidate();
-  const adminBase = (prefs().adminConsoleURL?.trim() || "https://login.tailscale.com/admin").replace(/\/+$/, "");
+  // The adminConsoleURL preference conventionally ends in `/machines`
+  // (default `https://login.tailscale.com/admin/machines`), so strip it before
+  // appending the per-device path.
+  const adminBase = (prefs().adminConsoleURL?.trim() || "https://login.tailscale.com/admin")
+    .replace(/\/+$/, "")
+    .replace(/\/machines$/, "");
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Filter pending devices…">
@@ -98,6 +109,13 @@ export default function DeviceApproval() {
                     />
                   }
                 />
+                <Action.CopyToClipboard title="Copy Node ID" content={d.id} icon={Icon.Hashtag} />
+                {d.ipv4 && <Action.CopyToClipboard title="Copy IPv4" content={d.ipv4} icon={Icon.Network} />}
+                <Action.OpenInBrowser
+                  title="Open in Admin Console"
+                  url={`${adminBase}/machines/${encodeURIComponent(d.id)}`}
+                  icon={Icon.Globe}
+                />
                 <Action title="Approve Device" icon={Icon.Checkmark} onAction={approve(d, reload)} />
                 <Action
                   title="Reject Device"
@@ -105,25 +123,21 @@ export default function DeviceApproval() {
                   style={Action.Style.Destructive}
                   onAction={reject(d, reload)}
                 />
-                <Action.CopyToClipboard title="Copy Node ID" content={d.id} icon={Icon.Hashtag} />
-                <Action.OpenInBrowser
-                  title="Open in Admin Console"
-                  url={`${adminBase}/machines/${encodeURIComponent(d.id)}`}
-                  icon={Icon.Globe}
-                />
               </ActionPanel>
             }
           />
         ))}
         {pending.length === 0 && (
           <List.Item
-            title={approvalOn ? "No devices awaiting approval" : "Device Approval is turned off"}
+            title={approvalOn === false ? "Device Approval is turned off" : "No devices awaiting approval"}
             subtitle={
-              approvalOn
-                ? "Every registered device is already authorized."
-                : "New devices join without review, so nothing queues here. Enable approval in the Admin Console settings to use this queue; an unauthorized pre-auth device would still appear."
+              approvalOn === undefined
+                ? "Nothing is awaiting approval. (Couldn't read the tailnet's approval setting — the credential lacks the feature_settings scope; approvals below still work.)"
+                : approvalOn
+                  ? "Device Approval is on and every registered device is already authorized."
+                  : "New devices join without review, so nothing queues here. Enable approval in the Admin Console settings to use this queue; an unauthorized pre-auth device would still appear."
             }
-            icon={Icon.Info}
+            icon={approvalOn === false ? Icon.Info : Icon.Checkmark}
             actions={
               <ActionPanel>
                 <Action.OpenInBrowser

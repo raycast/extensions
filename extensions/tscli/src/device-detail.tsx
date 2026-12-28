@@ -158,7 +158,6 @@ export function RichDevice({
       markdown={md}
       actions={
         <ActionPanel>
-          {extraActions}
           {d.ipv4 && <Action.CopyToClipboard title="Copy IPv4" content={d.ipv4} icon={Icon.Network} />}
           <Action.CopyToClipboard title="Copy FQDN" content={d.name} icon={Icon.Globe} />
           <Action.Push
@@ -171,6 +170,7 @@ export function RichDevice({
             url={`https://login.tailscale.com/admin/machines/${d.id}`}
             icon={Icon.Globe}
           />
+          {extraActions}
         </ActionPanel>
       }
     />
