@@ -43,6 +43,15 @@ interface LearningItemFormProps {
   onSuccess?: (item: LearningItem) => void;
 }
 
+/** The first meaning of the word: its definition, its translation or both. */
+function wordMeaning(definitions: ItemDefinition[]): string | undefined {
+  for (const { definition, translation } of definitions) {
+    const meaning = [definition?.trim(), translation?.trim()].filter(Boolean).join(" - ");
+    if (meaning) return meaning.slice(0, 200);
+  }
+  return undefined;
+}
+
 export function LearningItemForm({
   currentLanguage,
   authIdentity,
@@ -63,6 +72,13 @@ export function LearningItemForm({
   const [definitions, setDefinitions] = useState<ItemDefinition[]>(
     initialValues?.definitions ?? existingItem?.definitions ?? [],
   );
+  // Adjusted during render, so an image search never sends the meaning of an earlier word.
+  const meaning = wordMeaning(definitions);
+  const [described, setDescribed] = useState({ text, meaning });
+  const meaningText = described.meaning === meaning ? described.text : text;
+  if (described.meaning !== meaning) setDescribed({ text, meaning });
+  const describesText =
+    !meaningText.trim() || normalizeText(meaningText).toLowerCase() === normalizeText(text).toLowerCase();
   const [imageUrl, setImageUrl] = useState<string | undefined>(initialValues?.imageUrl ?? existingItem?.imageUrl);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoadingAI, setIsLoadingAI] = useState(false);
@@ -347,7 +363,16 @@ export function LearningItemForm({
               title="Search Image"
               icon={Icon.Image}
               shortcut={{ modifiers: ["cmd"], key: "i" }}
-              onAction={() => push(<ImagePicker initialSearchText={text} onSelect={setImageUrl} />)}
+              onAction={() =>
+                push(
+                  <ImagePicker
+                    initialSearchText={text}
+                    languageCode={languageCode}
+                    meaning={describesText ? meaning : undefined}
+                    onSelect={setImageUrl}
+                  />,
+                )
+              }
             />
           )}
           {imageUrl && (

@@ -387,25 +387,24 @@ export const lastUsedSort = (a: SpotlightSearchResult, b: SpotlightSearchResult)
   return new Date(safeB).getTime() - new Date(safeA).getTime();
 };
 
+// File Provider domains live below CloudStorage; providers may add or rename
+// accounts without changing our extension. iCloud Drive has its own root.
 const CLOUD_STORAGE_PATHS = [
-  // iCloud Drive
   `${userHomeDir}/Library/Mobile Documents/com~apple~CloudDocs`,
-  // Dropbox
-  `${userHomeDir}/Library/CloudStorage/Dropbox`,
-  // Google Drive
-  `${userHomeDir}/Library/CloudStorage/GoogleDrive`,
-  // OneDrive (dynamic tenant name)
-  `${userHomeDir}/Library/CloudStorage/OneDrive`,
-  // Synology Drive (dynamic server name)
-  `${userHomeDir}/Library/CloudStorage/SynologyDrive`,
+  `${userHomeDir}/Library/CloudStorage`,
 ];
 
+function isWithinPath(candidate: string, root: string): boolean {
+  const normalized = path.normalize(candidate);
+  return normalized === root || normalized.startsWith(root + path.sep);
+}
+
 export function isCloudStoragePath(path: string): boolean {
-  return CLOUD_STORAGE_PATHS.some((cloudPath) => path.startsWith(cloudPath));
+  return CLOUD_STORAGE_PATHS.some((cloudPath) => isWithinPath(path, cloudPath));
 }
 
 export function isLibraryPath(path: string): boolean {
-  return path.includes(`${userHomeDir}/Library`);
+  return isWithinPath(path, `${userHomeDir}/Library`);
 }
 
 export function shouldShowPath(path: string, showNonCloudLibraryPaths: boolean): boolean {

@@ -53,7 +53,7 @@ function OpenResilienceClub() {
         }
         key={page.id}
         keywords={page.keywords}
-        title={page.title.toLocaleUpperCase()}
+        title={page.title}
       />
     );
   }

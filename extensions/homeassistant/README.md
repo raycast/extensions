@@ -100,6 +100,12 @@ You can define one or multiple home network SSIDs.
 If the current Wi-Fi SSID is `MyWifi1` the internal URL will be used.
 If the current Wi-Fi SSID is `AnotherNetwork` the Home Assistant URL will be used.
 
+## Background Cache
+
+Menu bar commands refresh in the background. By default a background refresh fetches the entity states from Home Assistant and does not use the states cache on disk.
+
+If you turn on `Cache States During Background Refresh` in the extension preferences, every background refresh saves the complete list of entity states to disk, and the next refresh shows them while it connects. On installations with many entities this can add up to hundreds of megabytes of disk writes per day.
+
 ## Requirements
 
 The minimum required version of Home Assistant is `2024.04`.
