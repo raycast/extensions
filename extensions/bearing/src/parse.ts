@@ -159,7 +159,9 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
       return new Date(today.getFullYear(), m, Math.min(Number(day), new Date(today.getFullYear(), m + 1, 0).getDate()));
     };
     // What can follow "the 15th" when it is a date, not "the 15th draft".
-    const ENDS = String.raw`(?=\s*(?:$|[,.;!?#@${EOD}]|(?:at|by|for|in|with|from|before|after|and)\s|\d{1,2}(?::\d\d|\s*[ap]m)|noon\b))`;
+    // Nor is it one in a list with a noun: "the 3rd and 4th drafts".
+    const LISTED = String.raw`(?!(?:[\s,]*(?:(?:and|or|&)\s+)?(?:the\s+)?\d+(?:st|nd|rd|th))+\s+(?!(?:at|by|for|in|with|from|before|after|and|or)\b)[a-z])`;
+    const ENDS = String.raw`${LISTED}(?=\s*(?:$|[,.;!?#@${EOD}]|(?:at|by|for|in|with|from|before|after|and)\s|\d{1,2}(?::\d\d|\s*[ap]m)|noon\b))`;
     const own: [RegExp, (m: RegExpMatchArray) => Date][] = [
       // Before "next month" alone: "the 15th of next month", "next month on the 15th".
       [
