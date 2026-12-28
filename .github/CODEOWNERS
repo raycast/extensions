@@ -1894,6 +1894,7 @@
 /extensions/mac-mouse-fix                                           @marcjulianschwarz
 /extensions/mac-network-location-changer                            @rfscouto
 /extensions/mac-performance-monitor                                 @SARRAF-5757
+/extensions/mac-timeline                                            @droidnik
 /extensions/mach-triage                                             @mwhobrey
 /extensions/macos-appearance-changer                                @neo773
 /extensions/macos-toggles                                           @itsdanielsultan
@@ -2973,6 +2974,7 @@
 /extensions/say-no-to-notch                                         @honghaoz
 /extensions/sayintentions                                           @kyleawayan
 /extensions/scaleway                                                @philibea @flozdra
+/extensions/scapecast                                               @jakebrehm
 /extensions/scento-perfume                                          @sebyddd
 /extensions/scheduler                                               @csymons @ridemountainpig
 /extensions/schemastore                                             @hasansezertasan

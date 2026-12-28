@@ -11,7 +11,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "crypto-outlooks",
     title: "Crypto Outlooks",
     description:
-      "Crypto market data and openly scored crypto calls for AI agents. Read prices and history for about 100 coins, funding and open interest across major futures exchanges, liquidations, options flow and skew, US spot ETF flows, macro events, news attention and fear & greed. Check open calls (coin, side, entry zone, stop, target), the public record of closed calls with hits and misses alike, and the Bitcoin timestamp proving a call was published before the move. Official server run by Crypto Outlooks. Hosted Streamable HTTP server at https://mcp.cryptooutlooks.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only, 46 tools, no account or API key needed; a free account adds the full history and higher limits. It does not execute trades and is not investment advice.",
+      "Crypto market data and openly scored crypto calls for AI agents. Read prices and history for about 100 coins, funding and open interest across major futures exchanges, liquidations, options flow and skew, US spot ETF flows, macro events, news attention and fear & greed. Check open calls (coin, side, entry zone, stop, target), the public record of closed calls with hits and misses alike, and the Bitcoin timestamp proving a call was published before the move. Market data is collected from public sources (exchange public APIs and other publicly available market data) and served read-only; calls and their record are produced by Crypto Outlooks. Official server run by Crypto Outlooks. Hosted Streamable HTTP server at https://mcp.cryptooutlooks.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only, 46 tools, no account or API key needed; a free account adds the full history and higher limits. It does not execute trades and is not investment advice.",
     icon: "https://mcp.cryptooutlooks.com/icons/icon-rounded.png",
     homepage: "https://cryptooutlooks.com/agents/features",
     configuration: {
@@ -19,6 +19,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://mcp.cryptooutlooks.com/mcp"],
     },
     remoteUrl: "https://mcp.cryptooutlooks.com/mcp",
+  },
+  {
+    name: "post-social",
+    title: "Post Social",
+    description:
+      "Schedule, publish and track social posts from your AI assistant on Instagram, Facebook Pages, Threads, TikTok, YouTube, LinkedIn, Bluesky and X. Check a post against each platform's rules, save drafts, move or cancel scheduled posts, get the live link once a post is out, and read post and account stats. Comments, DMs and comment-to-DM automations work with Instagram accounts and Facebook Pages. Read and post access can publish directly, reply to real people, and enable automatic DMs, including collecting email addresses and exporting them to connected mailing-list tools; choose Read only to prevent changes. Ask the assistant to save drafts for approval before publishing. See https://www.postsocial.xyz/docs/safety and https://www.postsocial.xyz/docs/automations. Official server run by Post Social. Hosted Streamable HTTP server at https://www.postsocial.xyz/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key to paste. A Post Social account is required. The first two connected accounts and automated DMs to the first 100 people per month are free; additional accounts, automated DMs beyond that allowance, and X posts incur charges and require a card (https://www.postsocial.xyz/pricing).",
+    icon: "https://www.postsocial.xyz/post-social-icon-1024.png",
+    homepage: "https://www.postsocial.xyz/docs/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.postsocial.xyz/mcp"],
+    },
+    remoteUrl: "https://www.postsocial.xyz/mcp",
   },
   {
     name: "upload-post",
