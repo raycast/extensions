@@ -64,7 +64,9 @@ export function DomainItem({
             {d.available && d.register_url && (
               <Action.OpenInBrowser title="Register" icon={Icon.Cart} url={fromRaycast(d.register_url)} />
             )}
-            {!d.available && <Action.OpenInBrowser title="Open Website" url={`https://${d.domain}`} />}
+            {!d.available && (
+              <Action.OpenInBrowser title="Open Website" icon={Icon.Globe} url={`https://${d.domain}`} />
+            )}
             {!d.available && d.live_check_url && (
               <Action.OpenInBrowser
                 title="See Free Names Like It"
@@ -72,10 +74,11 @@ export function DomainItem({
                 url={fromRaycast(d.live_check_url)}
               />
             )}
-            <Action.CopyToClipboard title="Copy Domain" content={d.domain} />
+            <Action.CopyToClipboard title="Copy Domain" icon={Icon.Clipboard} content={d.domain} />
             {free.length > 1 && (
               <Action.CopyToClipboard
                 title={`Copy All ${free.length} Free Domains`}
+                icon={Icon.Clipboard}
                 content={free.join("\n")}
                 shortcut={Keyboard.Shortcut.Common.CopyPath}
               />
@@ -84,7 +87,12 @@ export function DomainItem({
           {d.available && registrars.length > 0 && (
             <ActionPanel.Section title="Register at">
               {registrars.map(([registrar, link]) => (
-                <Action.OpenInBrowser key={registrar} title={title(registrar)} url={fromRaycast(link)} />
+                <Action.OpenInBrowser
+                  key={registrar}
+                  title={title(registrar)}
+                  icon={Icon.Cart}
+                  url={fromRaycast(link)}
+                />
               ))}
             </ActionPanel.Section>
           )}

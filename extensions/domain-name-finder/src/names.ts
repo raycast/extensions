@@ -124,15 +124,23 @@ export function toDomain(text: string): string | null {
 }
 
 const BULLET = /^\s*(?:[-*\u2022\u2013]|\d+[.)])\s+/;
+const URL_IN_TEXT = /[a-z][a-z0-9+.-]*:\/\/\S+/gi;
+
+function extractDomains(text: string): string[] {
+  return (text.match(DOMAIN) ?? []).map((d) => d.toLowerCase().replace(/^www\./, "")).filter(isLikelyDomain);
+}
 
 /**
- * The entries of a list: its bulleted or numbered lines when it has them, else its lines, and on a single line what
- * stands between commas. A line that ends in a colon introduces the list.
+ * The entries of a list: its bulleted or numbered lines when it has them (plus any non-bulleted line that already
+ * holds a domain), else its lines, and on a single line what stands between commas. A line that ends in a colon
+ * introduces the list.
  */
 function entriesOf(text: string): string[] {
   const lines = text.split(/\r?\n/).filter((line) => line.trim() && !/:[*_\s]*$/.test(line));
   const bulleted = lines.filter((line) => BULLET.test(line));
-  if (bulleted.length > 1) return bulleted;
+  if (bulleted.length > 1) {
+    return lines.filter((line) => BULLET.test(line) || extractDomains(line).length > 0);
+  }
   return lines.length > 1 ? lines : lines.flatMap((line) => line.split(/[,;]/));
 }
 
@@ -155,15 +163,15 @@ function isFilename(value: string): boolean {
 
 /**
  * The domains to check for a text, handled entry by entry so a domain on one line never drops name-only entries on
- * other lines. File names such as .png or .json are ignored. A line of more than four words is a sentence and no name.
+ * other lines, and non-bulleted explicit domains are kept alongside bulleted lists. URLs and file names such as .png
+ * or .json never become fake bare-word domains. A line of more than four words is a sentence and no name.
  */
 export function domainsIn(text: string, ending: string): string[] {
   const domains: string[] = [];
   for (const entry of entriesOf(text)) {
-    const entryDomains = (entry.match(DOMAIN) ?? [])
-      .map((d) => d.toLowerCase().replace(/^www\./, ""))
-      .filter(isLikelyDomain);
-    const rawName = nameOnLine(entry);
+    const entryDomains = extractDomains(entry);
+    const withoutUrls = entry.replace(URL_IN_TEXT, "").trim();
+    const rawName = withoutUrls ? nameOnLine(withoutUrls) : "";
     const isShortName =
       rawName.length > 1 && rawName.split(/\s+/).length <= 4 && !toDomain(rawName) && !isFilename(rawName);
     const label = isShortName ? toLabel(rawName) : "";
