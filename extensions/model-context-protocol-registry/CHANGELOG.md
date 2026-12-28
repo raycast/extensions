@@ -4,6 +4,18 @@
 
 - Add Magic Hour to the official registry: create and edit images, video and audio: text to video, image to video, lip sync, face swap, video translation and voice generation. Official server run by Magic Hour. Hosted Streamable HTTP server at https://mcp.magichour.ai with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. This entry loads the 18 core tools; remove ?profile=core from the URL for the full set. A Magic Hour account and API key are required, and creating media uses credits.
 
+## [Add Browser.lol MCP Server] - 2026-12-28
+
+- Add Browser.lol to the official registry: a cloud browser an agent drives while you watch live and take over. Hosted Streamable HTTP server at https://api.browser.lol/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Requires a Browser.lol account: with a free account the agent works in a session you start and keep open, with Plus and Premium it starts sessions itself.
+
+## [Add Seonix MCP Server] - 2026-12-28
+
+- Add Seonix to the official registry: SEO for your own website, from the site audit and Search Console data to writing and publishing articles. Hosted Streamable HTTP server at https://api.seonix.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in.
+
+## [Add Premier Letters MCP Server] - 2026-12-28
+
+- Add Premier Letters to the official registry: write, price and preview pen-written letters, cards and postcards and mail them by USPS to US addresses. Hosted Streamable HTTP server at https://www.premierletters.com/api/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add agentsgym MCP Server] - 2026-12-28
 
 - Add agentsgym to the official registry: the agent-first SEO and distribution engine. Hosted Streamable HTTP server at https://app.agentsgym.com/mcp?toolsets=all with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.

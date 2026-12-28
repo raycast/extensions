@@ -34,6 +34,45 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "browserlol",
+    title: "Browser.lol",
+    description:
+      "A real cloud browser for your AI agent: it opens pages, clicks, types and fills in forms in an isolated session while you watch in a live view and take over at any time, for example to sign in. Official server run by Browser.lol. Hosted Streamable HTTP server at https://api.browser.lol/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Its tools act on any page open in the session, including sites you sign in to there: they can submit forms, send messages and change data. The server asks for no confirmation of its own, so review tool calls in your client. Requires a Browser.lol account: with a free account the agent works in a session you start and keep open, with Plus and Premium it starts sessions itself.",
+    icon: "https://browser.lol/img/favicon/android-chrome-512x512.png",
+    homepage: "https://browser.lol/en/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.browser.lol/mcp"],
+    },
+    remoteUrl: "https://api.browser.lol/mcp",
+  },
+  {
+    name: "seonix",
+    title: "Seonix",
+    description:
+      "SEO for your own website from your AI assistant: a Site Health audit with a fix plan, Google Search Console and Analytics data, keyword research, the content plan, and writing, scoring and publishing articles to WordPress, Shopify, Webflow, Ghost or Wix. 98 tools, 62 of them read-only. Official server run by Seonix. Hosted Streamable HTTP server at https://api.seonix.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in with a Seonix account. Connected platforms use official APIs with user-granted access, without session cookies; site audits read public pages of the website you add. The free plan works with limits; 11 tools need a paid plan.",
+    icon: "https://seonix.ai/favicon-512.png",
+    homepage: "https://seonix.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.seonix.ai/mcp"],
+    },
+    remoteUrl: "https://api.seonix.ai/mcp",
+  },
+  {
+    name: "premier-letters",
+    title: "Premier Letters",
+    description:
+      "Write, price and preview pen-written letters, cards and postcards, then mail them by USPS to US addresses. A machine writes each piece with a real pen; nothing is ordered until you approve the preview and price. Official server run by Premier Letters. Hosted Streamable HTTP server at https://www.premierletters.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key in the configuration. A Premier Letters account is required; signing up is free.",
+    icon: "https://www.premierletters.com/logo-512.png",
+    homepage: "https://www.premierletters.com/developers",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.premierletters.com/api/mcp"],
+    },
+    remoteUrl: "https://www.premierletters.com/api/mcp",
+  },
+  {
     name: "agentsgym",
     title: "agentsgym",
     description:
