@@ -122,10 +122,10 @@
     }
   ],
   "ai": {
-    "instructions": "You are an assistant for Capture, a quick note-taking app. Captures have an id, text content, extracted urls, an optional listName, an optional startDate (the reminder date), and an isDeleted flag. Captures without a list live in the Inbox. Always find captures with get-captures first and use the returned id for open/update/restore/delete operations. When the user names a list, match it against get-lists results (list names often include emoji prefixes — match loosely on the text). update-capture replaces the whole content, so fetch the current content first when the user asks for a partial edit. Dates written in the content never change the startDate: to set, move, or remove a reminder, use update-capture's startDate or clearStartDate instead of editing the text. Delete moves a capture to Recently Deleted for 30 days. Use includeDeleted to find it and restore-capture to restore it.",
+    "instructions": "Captures have an id, text content, extracted urls, an optional listName, an optional startDate (the reminder date), and an isDeleted flag. Captures without a list live in the Inbox. Always find captures with get-captures first and use the returned id for open/update/restore/delete operations. When the user names a list, match it against get-lists results (list names often include emoji prefixes — match loosely on the text). update-capture replaces the whole content, so fetch the current content first when the user asks for a partial edit. Dates written in the content never change the startDate: to set, move, or remove a reminder, use update-capture's startDate or clearStartDate instead of editing the text. Delete moves a capture to Recently Deleted for 30 days. Use includeDeleted to find it and restore-capture to restore it.",
     "evals": [
       {
-        "input": "@capture what did I save about swiftdata?",
+        "input": "@capture-quick-notes what did I save about swiftdata?",
         "mocks": {
           "get-captures": [
             {
@@ -151,7 +151,7 @@
         ]
       },
       {
-        "input": "@capture save an idea: dark mode for the widget",
+        "input": "@capture-quick-notes save an idea: dark mode for the widget",
         "mocks": {
           "add-capture": {
             "id": "1783603330.882905",
@@ -177,7 +177,7 @@
         ]
       },
       {
-        "input": "@capture what lists do I have?",
+        "input": "@capture-quick-notes what lists do I have?",
         "mocks": {
           "get-lists": [
             {
@@ -197,7 +197,7 @@
         ]
       },
       {
-        "input": "@capture move my buy milk reminder to Friday 9 AM",
+        "input": "@capture-quick-notes move my buy milk reminder to Friday 9 AM",
         "mocks": {
           "get-captures": [
             {
@@ -236,6 +236,49 @@
                 "startDate": {
                   "includes": "T09:00"
                 }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "input": "@capture-quick-notes restore the buy milk note I deleted",
+        "mocks": {
+          "get-captures": [
+            {
+              "id": "1783603330.882905",
+              "content": "Buy milk",
+              "urls": [],
+              "creationDate": "2026-07-09T13:22:10Z",
+              "isDeleted": true,
+              "attachmentCount": 0,
+              "deepLinkURL": "capture://item?creationDate=1783603330.882905"
+            }
+          ],
+          "restore-capture": {
+            "id": "1783603330.882905",
+            "content": "Buy milk",
+            "urls": [],
+            "creationDate": "2026-07-09T13:22:10Z",
+            "isDeleted": false,
+            "attachmentCount": 0,
+            "deepLinkURL": "capture://item?creationDate=1783603330.882905"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "get-captures",
+              "arguments": {
+                "includeDeleted": true
+              }
+            }
+          },
+          {
+            "callsTool": {
+              "name": "restore-capture",
+              "arguments": {
+                "id": "1783603330.882905"
               }
             }
           }
