@@ -1,6 +1,6 @@
 # Mint Changelog
 
-## [What Mint found, right away] - {PR_MERGE_DATE}
+## [What Mint found, right away] - 2026-12-28
 
 - Open Free Disk or Mac Status and what your last Scan found is already there, even when Mint is closed.
 - AI Conversations opens with your conversations already listed.
