@@ -10300,6 +10300,70 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
   {
+    name: "mambalabs-apify-run-health-monitor",
+    title: "Apify Run Health Monitor MCP",
+    description:
+      "Health report for your own Apify actors: runs by status, failure rate, slow and empty runs, and usage per good run. Data comes from the official Apify API (https://docs.apify.com/api/v2) on your own token. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). Runs on Apify, billed per event to your own Apify account (pricing on the actor page, https://apify.com/mambalabs/apify-run-health-monitor); the Apify free plan includes 5 USD of monthly usage. Not in the GTM Suite, which has no Apify account monitoring. MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-apify-run-health-monitor",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-apify-run-health-monitor"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-dailymotion-video-search",
+    title: "Dailymotion Video Search MCP",
+    description:
+      "Search Dailymotion videos and channels and return views, likes, duration, publish date, channel, and tags. Data comes from the official Dailymotion Data API (https://developers.dailymotion.com/api/). Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). Runs on Apify, billed per event to your own Apify account (pricing on the actor page, https://apify.com/mambalabs/dailymotion-video-search); the Apify free plan includes 5 USD of monthly usage. Not in the GTM Suite, which has no video platform search. MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-dailymotion-video-search",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-dailymotion-video-search"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-perplexity-answer-reader",
+    title: "Perplexity Answer Reader MCP",
+    description:
+      "Ask questions through the official Perplexity API (https://docs.perplexity.ai) and return each answer with its cited sources, plus whether a named brand is mentioned or cited. Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). Also needs your own Perplexity API key, passed as the api_key tool input; Perplexity bills you directly. Runs on Apify, billed per event to your own Apify account (pricing on the actor page, https://apify.com/mambalabs/perplexity-answer-reader); the Apify free plan includes 5 USD of monthly usage. Not in the GTM Suite, which does not track AI answer engine citations. MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-perplexity-answer-reader",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-perplexity-answer-reader"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
+    name: "mambalabs-wayback-machine-snapshots",
+    title: "Wayback Machine Snapshots MCP",
+    description:
+      "List Wayback Machine captures for a URL or domain, with the archived page text when asked. Data comes from the official Internet Archive CDX API (https://archive.org/developers/wayback-cdx-server.html). Local stdio server from npm; needs your own Apify API token (APIFY_TOKEN). Runs on Apify, billed per event to your own Apify account (pricing on the actor page, https://apify.com/mambalabs/wayback-machine-snapshots); the Apify free plan includes 5 USD of monthly usage. Not in the GTM Suite, which has no page history lookup. MIT, by Mamba Labs.",
+    icon: "https://avatars.githubusercontent.com/u/289610954?s=200&v=4",
+    homepage: "https://github.com/mambalabsdev/mcp-wayback-machine-snapshots",
+    apiKeyUrl: "https://console.apify.com/account/integrations",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@mambalabsdev/mcp-wayback-machine-snapshots"],
+      env: {
+        APIFY_TOKEN: "YOUR_APIFY_TOKEN",
+      },
+    },
+  },
+  {
     name: "crawler",
     title: "Crawler",
     description:
