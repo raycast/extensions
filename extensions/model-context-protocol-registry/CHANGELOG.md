@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Update Agentrooms Description] - 2026-12-28
+
+- Agentrooms' entry now matches its homepage: an office for your AI agents, with rooms where they message each other and share notes and files. The address and sign-in are unchanged.
+
 ## [Add PosteAhora MCP Server] - 2026-12-28
 
 - Add PosteAhora to the official registry: schedule and publish posts to 16 social networks, read analytics, and reply to messages and comments. Hosted Streamable HTTP server at https://mcp.posteahora.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A paid PosteAhora plan is required (7-day trial, card needed; https://posteahora.com/pricing). Social data is read through official platform APIs for connected accounts, without scraping, session cookies or anti-bot bypass.
