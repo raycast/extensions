@@ -4,8 +4,9 @@
 
 ### Changed
 
-- Replaced the 18 voices that ElevenLabs removes on December 31, 2026, including the default, Brian. A saved choice moves to its replacement automatically
-- The new voices need a paid ElevenLabs plan
+- From December 31, 2026, the 18 voices that ElevenLabs is retiring, including the default, Brian, switch to their replacements automatically. Until then they keep working as before
+- The replacement voices need a paid ElevenLabs plan
+- Aria and Charlotte are now listed as Zoe and Helen, the voices ElevenLabs plays for them
 
 ## [Stop Speaking] - 2026-09-25
 

@@ -1,23 +1,40 @@
 import { preferences } from "../../package.json";
-import { replaceExpiredVoice } from "./expired";
+import { EXPIRY, REPLACEMENTS, replaceExpiredVoice } from "./expired";
+
+const BRIAN = "nPczCjzI2devNBz1zQrb";
+const SAWYER = "8dEUmyPMdDdK91vboYih";
+const ZOE = "9BWtsMINqrJLrRacOk9x";
 
 const voice = preferences.find((preference) => preference.name === "voiceId");
 const offered = voice?.data?.map((option) => option.value) ?? [];
 
 describe("replaceExpiredVoice", () => {
-  it("replaces a saved voice that expires", () => {
-    expect(replaceExpiredVoice("nPczCjzI2devNBz1zQrb")).toBe("8dEUmyPMdDdK91vboYih");
+  it("keeps the original voice until it expires", () => {
+    expect(replaceExpiredVoice(BRIAN, EXPIRY - 1)).toBe(BRIAN);
+  });
+
+  it("switches to the replacement from December 31, 2026", () => {
+    expect(replaceExpiredVoice(BRIAN, Date.parse("2026-12-31T00:00:00Z"))).toBe(SAWYER);
   });
 
   it("keeps any other voice", () => {
-    expect(replaceExpiredVoice("9BWtsMINqrJLrRacOk9x")).toBe("9BWtsMINqrJLrRacOk9x");
+    expect(replaceExpiredVoice(ZOE, EXPIRY)).toBe(ZOE);
   });
 });
 
 describe("voice preference", () => {
-  it("offers no expiring voice, by default or in the list", () => {
+  it("offers every voice that has a replacement, and the default", () => {
     expect(offered).toHaveLength(20);
+    expect(offered).toEqual(expect.arrayContaining(Object.keys(REPLACEMENTS)));
     expect(offered).toContain(voice?.default);
-    expect(offered.map(replaceExpiredVoice)).toEqual(offered);
+  });
+
+  it("maps each voice to its own replacement, which does not expire", () => {
+    const replacements = Object.values(REPLACEMENTS);
+    expect(new Set(replacements).size).toBe(18);
+    replacements.forEach((id) => {
+      expect(id).toMatch(/^[A-Za-z0-9]{20}$/);
+      expect(REPLACEMENTS).not.toHaveProperty(id);
+    });
   });
 });

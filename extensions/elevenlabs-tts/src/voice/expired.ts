@@ -1,11 +1,11 @@
 /**
  * ElevenLabs Default voices that expire on December 31, 2026, and their replacements.
- * A saved preference can still hold one of the old IDs after the dropdown changes.
+ * The voice preference keeps the old IDs, so saved choices stay valid and still work on free plans until they expire.
  * https://elevenlabs.io/docs/help-center/product/voices/my-voices/what-are-default-voices
  *
  * Callum differs from that page: the ID listed there returns voice_not_found.
  */
-const REPLACEMENTS: Record<string, string> = {
+export const REPLACEMENTS: Record<string, string> = {
   nPczCjzI2devNBz1zQrb: "8dEUmyPMdDdK91vboYih", // Brian to Sawyer
   Xb7hH8MSUJpSbSDYk0k2: "BFd5oBc2DDna33pSi4Gf", // Alice to Alicia
   pqHfZKP75CvOlQylNhV4: "FrS6cKLB1wg4WYgPa9GW", // Bill to Wyatt
@@ -26,6 +26,9 @@ const REPLACEMENTS: Record<string, string> = {
   bIHbv24MWmeRgasZH58o: "7QN34D2r3hCNwbOYIeK0", // Will to Warren
 };
 
-export function replaceExpiredVoice(voiceId: string): string {
-  return REPLACEMENTS[voiceId] ?? voiceId;
+// ElevenLabs gives the day but no time, so switch when December 31 starts in UTC.
+export const EXPIRY = Date.UTC(2026, 11, 31);
+
+export function replaceExpiredVoice(voiceId: string, now = Date.now()): string {
+  return now < EXPIRY ? voiceId : (REPLACEMENTS[voiceId] ?? voiceId);
 }

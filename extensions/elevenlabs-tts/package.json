@@ -8,7 +8,8 @@
   "author": "lachie_james",
   "contributors": [
     "thierrygrimm",
-    "DaleSeo"
+    "DaleSeo",
+    "aivoicedb"
   ],
   "categories": [
     "Productivity",
@@ -49,87 +50,87 @@
       "description": "Select the voice to use",
       "type": "dropdown",
       "required": true,
-      "default": "8dEUmyPMdDdK91vboYih",
+      "default": "nPczCjzI2devNBz1zQrb",
       "data": [
         {
-          "title": "Sawyer (Midnight Storyteller)",
-          "value": "8dEUmyPMdDdK91vboYih"
+          "title": "Sawyer (Brian until December 31, 2026)",
+          "value": "nPczCjzI2devNBz1zQrb"
         },
         {
-          "title": "Alicia (Polished Global Anchor)",
-          "value": "BFd5oBc2DDna33pSi4Gf"
+          "title": "Alicia (Alice until December 31, 2026)",
+          "value": "Xb7hH8MSUJpSbSDYk0k2"
         },
         {
-          "title": "Aria (Expressive, American)",
+          "title": "Zoe (formerly Aria)",
           "value": "9BWtsMINqrJLrRacOk9x"
         },
         {
-          "title": "Baxter (Dry Calm Aussie)",
-          "value": "jSuBIjxMKhqIfb0wCK1F"
+          "title": "Wyatt (Bill until December 31, 2026)",
+          "value": "pqHfZKP75CvOlQylNhV4"
         },
         {
-          "title": "Caleb (Trusted Guide)",
-          "value": "AaOhDHYJ1XLZk74lXhdE"
+          "title": "Callum (new version from December 31, 2026)",
+          "value": "N2lVS1w4EtoT3dr4eOWO"
         },
         {
-          "title": "Callum (Husky Trickster)",
-          "value": "5OSluWlAJntR1KG2pWaB"
+          "title": "Baxter (Charlie until December 31, 2026)",
+          "value": "IKne3meq5aSn9XLyUdCD"
         },
         {
-          "title": "Charlotte (Seductive, Swedish)",
+          "title": "Helen (formerly Charlotte)",
           "value": "XB0fDUnXU5powFXDhCwa"
         },
         {
-          "title": "Darian (Warm Grounded Storyteller)",
-          "value": "gOupLcAkjEnguROwi4oS"
+          "title": "Caleb (Chris until December 31, 2026)",
+          "value": "iP95p4xoKVk53GoZ742B"
         },
         {
-          "title": "Eddie (Natural and Helpful)",
-          "value": "l7kNoIfnJKPg7779LI2t"
+          "title": "Finley (Daniel until December 31, 2026)",
+          "value": "onwK4e9ZLuTAKqWW03F9"
         },
         {
-          "title": "Elara (Crisp Pro Narrator)",
-          "value": "WQP7cQUF5aAS6Axh5yaa"
+          "title": "Eddie (Eric until December 31, 2026)",
+          "value": "cjVigY5qzO86Huf0OWal"
         },
         {
-          "title": "Eldrin (Crisp British Baritone)",
-          "value": "6WwXjDDEMyNmFG95zycZ"
+          "title": "Eldrin (George until December 31, 2026)",
+          "value": "JBFqnCBsd6RMkjVDRZzb"
         },
         {
-          "title": "Elowen (Upbeat Modern Narrator)",
-          "value": "dvbL7qkNGZY1IqPGZAjM"
+          "title": "Jade (Jessica until December 31, 2026)",
+          "value": "cgSgspJ2msm6clMCkdW9"
         },
         {
-          "title": "Finley (Articulate Anchor)",
-          "value": "fnYMz3F5gMEDGMWcH1ex"
+          "title": "Elara (Laura until December 31, 2026)",
+          "value": "FGY2WhTYpPnrIDTdsKH5"
         },
         {
-          "title": "Florence (Atmospheric Storyteller)",
-          "value": "22N9cF8z0o7y23njdyaY"
+          "title": "Lawrence (Liam until December 31, 2026)",
+          "value": "TX3LPaxmHKxFdv7VOQHJ"
         },
         {
-          "title": "Jade (Upbeat and Natural)",
-          "value": "g7LVvkPWALzPxOQbF6OE"
+          "title": "Florence (Lily until December 31, 2026)",
+          "value": "pFZP5JQG7iQjIQuC4Bku"
         },
         {
-          "title": "Lawrence (Bright and Informative)",
-          "value": "ktkP7Nsj67dw2zcplQYt"
+          "title": "Maisie (Matilda until December 31, 2026)",
+          "value": "XrExE9yKIg1WjnnlVkGX"
         },
         {
-          "title": "Maisie (Friendly Casual Neighbor)",
-          "value": "QtY3JBOUKEB5xzrRfOKc"
+          "title": "Elowen (River until December 31, 2026)",
+          "value": "SAz9YHcvj6GT2YYXdXww"
         },
         {
-          "title": "Talia (Warm Soft Guide)",
-          "value": "OZ0L6eISlOejga3XjDFt"
+          "title": "Darian (Roger until December 31, 2026)",
+          "value": "CwhRBWXzGAHq8TQ4Fs17"
         },
         {
-          "title": "Warren (Effortless and Cool)",
-          "value": "7QN34D2r3hCNwbOYIeK0"
+          "title": "Talia (Sarah until December 31, 2026)",
+          "value": "EXAVITQu4vr4xnSDxMaL"
         },
         {
-          "title": "Wyatt (Seasoned Mentor)",
-          "value": "FrS6cKLB1wg4WYgPa9GW"
+          "title": "Warren (Will until December 31, 2026)",
+          "value": "bIHbv24MWmeRgasZH58o"
         }
       ]
     },
