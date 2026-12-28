@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Browser.lol MCP Server] - {PR_MERGE_DATE}
+## [Add Browser.lol MCP Server] - 2026-12-28
 
 - Add Browser.lol to the official registry: a cloud browser an agent drives while you watch live and take over. Hosted Streamable HTTP server at https://api.browser.lol/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Requires a Browser.lol account: with a free account the agent works in a session you start and keep open, with Plus and Premium it starts sessions itself.
 
