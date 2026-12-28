@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "dns-doctor",
+    title: "DNS Doctor",
+    description:
+      "Check a domain's email authentication (SPF, DKIM, DMARC), DNS records and propagation, blacklists and domain or certificate expiry, and get exact fix records. Fix records are built and validated by code, and no tool writes to your DNS: you publish each record yourself. Official server run by DNS Doctor. Hosted Streamable HTTP server at https://dnsdoctor.dev/mcp with a direct HTTP connection in Raycast and the official `@dnsdoctor/mcp` stdio client for other clients, which requires Node.js. 33 tools; 21 need no account or API key. The other 12 work on a DNS Doctor account: they read monitored domains, alerts, senders and DMARC readiness, and can add a domain to monitoring, watch a record change, mark senders and close alerts. Account sign-in is OAuth 2.1 (authorization code with PKCE, client identified by a Client ID Metadata Document, no dynamic client registration); the account reads also accept an API token. Scans and fix records are free. Monitoring is optional: it has a free tier and paid plans (https://dnsdoctor.dev/pricing).",
+    icon: "https://dnsdoctor.dev/icon.png",
+    homepage: "https://dnsdoctor.dev",
+    configuration: {
+      command: "npx",
+      args: ["-y", "@dnsdoctor/mcp"],
+    },
+    remoteUrl: "https://dnsdoctor.dev/mcp",
+  },
+  {
     name: "nest-scales",
     title: "Nest by SCALES",
     description:
