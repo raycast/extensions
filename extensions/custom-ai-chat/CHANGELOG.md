@@ -1,6 +1,6 @@
 # Custom AI Chat Changelog
 
-## [More Selected Text Commands] - {PR_MERGE_DATE}
+## [More Selected Text Commands] - 2026-12-28
 
 - Updated Manage Commands so the detail pane follows the same field order and options as the edit form, with shared settings for the Translate, Rewrite, and Fix Writing pairs
 - Added Copy, Replace Selected Text, Regenerate, and Cancel actions to every selected-text result panel, with Copy as the default action
