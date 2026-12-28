@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Browser.lol MCP Server] - 2026-12-28
+
+- Add Browser.lol to the official registry: a cloud browser an agent drives while you watch live and take over. Hosted Streamable HTTP server at https://api.browser.lol/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Requires a Browser.lol account: with a free account the agent works in a session you start and keep open, with Plus and Premium it starts sessions itself.
+
 ## [Add Seonix MCP Server] - 2026-12-28
 
 - Add Seonix to the official registry: SEO for your own website, from the site audit and Search Console data to writing and publishing articles. Hosted Streamable HTTP server at https://api.seonix.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in.
