@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "a1lane",
+    title: "A1 Lane",
+    description:
+      "Draft, schedule, publish and check delivery of social posts and video across 12 platforms and 5 community connectors. Agents can schedule or repeat posts, publish immediately, read analytics, reply to comments, remove live posts where supported, and pause or disconnect accounts. The publish scope can send posts directly unless workspace approval is required; destructive actions and comment replies require confirmation. Delivery receipts distinguish verified live posts from send-only confirmations and uncertain outcomes. A1 Lane states that publishing uses the platforms' official APIs for connected accounts (https://a1lane.ai/legal/terms). Official server run by A1 Lane. Hosted Streamable HTTP server at https://a1lane.ai/mcp/v1 with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, no API key in the configuration. An A1 Lane account is required. MCP is included on all plans: Free supports 3 connected accounts, 1 workspace and 50 queued posts, with a card-free 30-day trial of higher limits; paid plans start at $12/month. A1 Lane covers X per-post charges but requires cost acknowledgment and applies a spending cap (https://a1lane.ai/pricing).",
+    icon: "https://a1lane.ai/apple-touch-icon.png",
+    homepage: "https://a1lane.ai/mcp?ref=raycast",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://a1lane.ai/mcp/v1"],
+    },
+    remoteUrl: "https://a1lane.ai/mcp/v1",
+  },
+  {
     name: "pnl",
     title: "PNL",
     description:
