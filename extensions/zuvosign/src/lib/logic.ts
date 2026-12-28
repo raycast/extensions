@@ -1,6 +1,8 @@
 /**
  * The plain logic of the extension, without Raycast.
  */
+import { createHash } from "node:crypto";
+
 export const API = "https://api.zuvosign.com/v1";
 export const APP = "https://zuvosign.com";
 export const VERSION = "1.0.0";
@@ -26,6 +28,12 @@ export interface Envelope {
   completed_at: string | null;
   recipients: { id: string; name: string; email: string; role: string; status?: string }[];
 }
+/** One page of GET /v1/envelopes. */
+export interface EnvelopePage {
+  data: Envelope[];
+  has_more: boolean;
+  next_cursor: string | null;
+}
 export interface Signer {
   name: string;
   email: string;
@@ -33,6 +41,28 @@ export interface Signer {
 
 export const validKey = (k: string) => KEY.test(k.trim());
 export const isTestKey = (k: string) => k.trim().startsWith("zs_test_");
+
+/**
+ * A short fingerprint of the key, so that lists cached for one key or account are never shown for another.
+ * It is a one way hash: the key cannot be read from it.
+ */
+export const keyPrint = (k: string) => createHash("sha256").update(k.trim()).digest("hex").slice(0, 16);
+
+/** What the toast says after sending or reminding. A test key never sends an email. */
+export const sentWords = (k: string) =>
+  isTestKey(k)
+    ? {
+        sent: "Test request made",
+        sentLine: "This is a test key, so nobody was emailed.",
+        reminded: "Test reminder made",
+        remindedLine: "This is a test key, so nobody was emailed.",
+      }
+    : {
+        sent: "Sent for signature",
+        sentLine: "ZuvoSign emailed it to the people who sign.",
+        reminded: "Reminder sent",
+        remindedLine: "",
+      };
 
 /** Words for each status, the same as the website's. */
 export const STATUS: Record<Status, { label: string; tone: "blue" | "green" | "red" | "grey" }> = {

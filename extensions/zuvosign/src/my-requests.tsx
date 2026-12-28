@@ -6,6 +6,7 @@ import {
   Keyboard,
   List,
   Toast,
+  getPreferenceValues,
   openExtensionPreferences,
   showInFinder,
   showToast,
@@ -16,16 +17,34 @@ import { writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { call } from "./lib/api";
-import { appLink, downloadName, statusOf, waitingFor, words, type Envelope, type Status } from "./lib/logic";
+import {
+  appLink,
+  downloadName,
+  keyPrint,
+  sentWords,
+  statusOf,
+  waitingFor,
+  words,
+  type EnvelopePage,
+  type Status,
+  type Envelope,
+} from "./lib/logic";
 
 const TONE = { blue: Color.Blue, green: Color.Green, red: Color.Red, grey: Color.SecondaryText };
 
 export default function MyRequests() {
   const [status, setStatus] = useState<"" | Status>("");
-  const { data, error, isLoading, revalidate } = useCachedPromise(
-    async (s: string) =>
-      (await call<{ data: Envelope[] }>("GET", `/envelopes?limit=50${s ? `&status=${s}` : ""}`)).data,
-    [status],
+  const { apiKey } = getPreferenceValues<Preferences>();
+  const { data, error, isLoading, pagination, revalidate } = useCachedPromise(
+    // The first argument only keeps the cache of each key apart.
+    (_key: string, s: string) => async (options: { page: number; cursor?: string }) => {
+      const query = new URLSearchParams({ limit: "50" });
+      if (s) query.set("status", s);
+      if (options.cursor) query.set("cursor", options.cursor);
+      const page = await call<EnvelopePage>("GET", `/envelopes?${query}`);
+      return { data: page.data, hasMore: page.has_more, cursor: page.next_cursor ?? undefined };
+    },
+    [keyPrint(apiKey), status],
     { keepPreviousData: true, failureToastOptions: { title: "Could not load your requests" } },
   );
 
@@ -34,7 +53,9 @@ export default function MyRequests() {
     try {
       await call("POST", `/envelopes/${encodeURIComponent(e.id)}/remind`, {});
       t.style = Toast.Style.Success;
-      t.title = "Reminder sent";
+      const said = sentWords(apiKey);
+      t.title = said.reminded;
+      t.message = said.remindedLine;
     } catch (err) {
       t.style = Toast.Style.Failure;
       t.title = "No reminder sent";
@@ -65,6 +86,7 @@ export default function MyRequests() {
   return (
     <List
       isLoading={isLoading}
+      pagination={pagination}
       searchBarPlaceholder="Search by title"
       searchBarAccessory={
         <List.Dropdown tooltip="Status" value={status} onChange={(v) => setStatus(v as "" | Status)}>

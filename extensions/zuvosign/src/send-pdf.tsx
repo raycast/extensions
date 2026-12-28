@@ -4,6 +4,7 @@ import {
   Form,
   Icon,
   Toast,
+  getPreferenceValues,
   getSelectedFinderItems,
   open,
   popToRoot,
@@ -14,7 +15,17 @@ import { useEffect, useRef, useState } from "react";
 import { readFile, stat } from "node:fs/promises";
 import { basename } from "node:path";
 import { call } from "./lib/api";
-import { MAX_MB, appLink, checkForm, envelopeData, isPdf, titleFromPath, words, type Signer } from "./lib/logic";
+import {
+  MAX_MB,
+  appLink,
+  checkForm,
+  envelopeData,
+  isPdf,
+  sentWords,
+  titleFromPath,
+  words,
+  type Signer,
+} from "./lib/logic";
 
 interface Values {
   file: string[];
@@ -59,6 +70,7 @@ export default function SendPdf() {
     sending.current = true;
     setBusy(true);
     const toast = await showToast({ style: Toast.Style.Animated, title: send ? "Sending…" : "Making the draft…" });
+    let id: string;
     try {
       const path = v.file[0];
       if ((await stat(path)).size > MAX_MB * 1024 * 1024) throw new Error(`The PDF is larger than ${MAX_MB} MB.`);
@@ -68,24 +80,30 @@ export default function SendPdf() {
       // A plain text part: the API reads a Blob here as a file and refuses it.
       fd.append("data", JSON.stringify(envelopeData({ title: v.title, signers, message: v.message }, send)));
       fd.append("file", new Blob([bytes], { type: "application/pdf" }), basename(path));
-      const env = await call<{ id: string }>("POST", "/envelopes", fd);
-      if (send) {
-        toast.style = Toast.Style.Success;
-        toast.title = "Sent for signature";
-        toast.message = "ZuvoSign emailed it to the people who sign.";
-        toast.primaryAction = { title: "Open in ZuvoSign", onAction: () => open(appLink(env.id)) };
-        await popToRoot({ clearSearchBar: true });
-      } else {
-        toast.style = Toast.Style.Success;
-        toast.title = "Draft made";
-        toast.message = "Place the fields in ZuvoSign, then send.";
-        await open(appLink(env.id, true));
-        pop();
-      }
+      id = (await call<{ id: string }>("POST", "/envelopes", fd)).id;
     } catch (e) {
       toast.style = Toast.Style.Failure;
-      toast.title = "Not sent";
+      toast.title = send ? "Not sent" : "No draft made";
       toast.message = e instanceof Error ? e.message : String(e);
+      sending.current = false;
+      setBusy(false);
+      return;
+    }
+    // The request exists from here on, so nothing below may say that it was not sent.
+    const link = appLink(id, !send);
+    const said = sentWords(getPreferenceValues<Preferences>().apiKey);
+    toast.style = Toast.Style.Success;
+    toast.title = send ? said.sent : "Draft made";
+    toast.message = send ? said.sentLine : "Place the fields in ZuvoSign, then send.";
+    toast.primaryAction = { title: "Open in ZuvoSign", onAction: () => open(link) };
+    try {
+      if (send) await popToRoot({ clearSearchBar: true });
+      else {
+        await open(link);
+        pop();
+      }
+    } catch {
+      // The toast has the link.
     } finally {
       sending.current = false;
       setBusy(false);

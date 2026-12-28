@@ -2,6 +2,10 @@
 
 Send PDFs for signature and follow your signature requests with [ZuvoSign](https://zuvosign.com).
 
+**Pricing:** the extension is free and uses the ZuvoSign API with your own key. Test mode is free. Live use includes the
+first 10 documents each month; after that you pay for each document or choose a monthly plan. See the prices at
+[zuvosign.com/developers](https://zuvosign.com/developers).
+
 | Command | What it does |
 |---|---|
 | Send PDF for Signature | Uses the PDF selected in Finder or File Explorer, or one you choose. Add one or two people and a message, then send. Each person gets a signature box and a date at the bottom of the last page. Or choose Place Fields in ZuvoSign to finish the draft on the website. |
