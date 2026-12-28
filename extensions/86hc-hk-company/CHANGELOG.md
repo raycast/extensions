@@ -1,6 +1,6 @@
 # 86HC Hong Kong Company KYB Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-28
 
 - Added **Search HK Company** command covering 3.94M+ Hong Kong entities via the 86hc.com REST API (zero-key guest mode supported).
 - Added **Check W-8BEN-E BRN/UBI** command to verify a Hong Kong counterparty's 8-digit BRN/UBI as the official IRS `Form W-8BEN-E` Foreign TIN, strictly isolated from legacy 7-digit `CR No.` (ceased at `3352767` on `2023-12-26`).
