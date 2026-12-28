@@ -24,6 +24,7 @@ const SITE_NAMES: Record<string, string> = {
 };
 
 const IMAGE_EXTENSIONS = new Set(["jpg", "jpeg", "png", "webp", "gif", "avif", "heic"]);
+const VIDEO_EXTENSIONS = new Set(["mp4", "mov", "webm", "m4v"]);
 const MAX_IMAGES = 20;
 const COOKIES_HINT = "Set Cookies from Browser in preferences.";
 
@@ -109,6 +110,11 @@ export function parseGalleryJson(json: unknown, url: string, now = Date.now()): 
     .map(([, fileUrl]) => fileUrl as string)
     .slice(0, MAX_IMAGES);
 
+  const hasVideo = files.some(([, , fileMeta]) => {
+    const m = (fileMeta ?? {}) as Meta;
+    return !!str(m.video_url) || VIDEO_EXTENSIONS.has(String(m.extension ?? "").toLowerCase());
+  });
+
   const facts: LinkFact[] = [];
   const coauthors = Array.isArray(meta.coauthors)
     ? (meta.coauthors as Meta[]).map((c) => str(c.username)).filter(Boolean)
@@ -142,6 +148,7 @@ export function parseGalleryJson(json: unknown, url: string, now = Date.now()): 
     tags: hashtags.length ? hashtags : undefined,
     body: { type: "paragraphs", paragraphs: body },
     images: images.length ? images : undefined,
+    ...(hasVideo ? { hasVideo } : {}),
     note: body.length ? undefined : "This post has no caption or text, so answers come from its details.",
     noteReason: body.length ? undefined : "none",
     fetchedAt: now,

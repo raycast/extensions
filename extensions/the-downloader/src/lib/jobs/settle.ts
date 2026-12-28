@@ -62,7 +62,7 @@ export function finishSession(session: DownloadSession, outcome: JobOutcome, fin
 
 /**
  * The cooldown a video job's YouTube block starts, and the words for it; undefined when it was not blocked. A
- * transcript job starts one only when the audio download of a transcript made on this Mac was refused, as an audio
+ * transcript job starts one only when the audio download of a transcript made on this computer was refused, as an audio
  * download's would: a caption failure stays as it always was.
  */
 async function youtubeNotice(
@@ -98,7 +98,7 @@ export async function settleClaimed(job: Job, result: JobResult): Promise<Settle
   // Every step below can run twice (a claim that went stale is settled again) and must leave things as one run would:
   // the cooldown takes the later end of what is stored and the same time, the reservation id is counted once, and the
   // history entry replaces its own id. The settled mark comes last, so a crash before it is repaired by running again.
-  // Only a video job and the audio download of a transcript made on this Mac count against YouTube's limits, so only
+  // Only a video job and the audio download of a transcript made on this computer count against YouTube's limits, so only
   // they can start the cooldown.
   const notice = spec.kind === "video" || spec.kind === "transcript" ? await youtubeNotice(spec, result) : undefined;
 
@@ -125,7 +125,8 @@ export async function settleClaimed(job: Job, result: JobResult): Promise<Settle
   if ((spec.kind === "video" || spec.kind === "transcript") && spec.reservation)
     await settleReservation(spec.reservation, downloadsCounted(spec, result), result.finishedAt);
   // A list that found everything saved already is not a download to list.
-  if (outcome.list?.items !== 0) await recordDownload(entryFromSnapshot(snapshot, spec.runId));
+  const listed = !(spec.unlisted && outcome.status === "done");
+  if (outcome.list?.items !== 0 && listed) await recordDownload(entryFromSnapshot(snapshot, spec.runId));
   markSettled(job.dir);
   return { runId: spec.runId, outcome, snapshot };
 }

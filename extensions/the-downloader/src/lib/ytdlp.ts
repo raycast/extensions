@@ -135,7 +135,7 @@ type ProbeOptions = {
  * and `opts.timeoutMs` caps total runtime so a wedged extractor can't hang forever.
  * A stderr line `stopOn` accepts ends the run too, failing with that line.
  */
-async function runForJson(
+export async function runForJson(
   ytdlPath: string,
   args: string[],
   opts?: ProbeOptions,

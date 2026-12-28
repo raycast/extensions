@@ -49,6 +49,18 @@ import {
   linkifyTimestamps,
 } from "../lib/link-context.js";
 import { visitorSpec } from "../lib/config.js";
+import {
+  SPOKEN_HEADING,
+  addSpokenText,
+  lacksSpokenText,
+  localTool,
+  transcribeTitle,
+  transcribesUnasked,
+  unaskedMaxSeconds,
+  withRememberedSpeech,
+} from "../lib/local-speech.js";
+import { thisComputer } from "../lib/local-transcript.js";
+import { errorSummary } from "../lib/run.js";
 import { fetchImages, imageDecision, imageQuestion } from "../lib/link-images.js";
 import { linkKindOf, loadLinkContext } from "../lib/link-loader.js";
 import { errorText, escapeMarkdown, withoutImages } from "../lib/format.js";
@@ -232,6 +244,17 @@ function formatDate(iso: string | undefined): string | undefined {
 const stat = (ctx: LinkContext, label: string) => ctx.stats.find((s) => s.label === label)?.value;
 const fact = (ctx: LinkContext, label: string) => ctx.facts.find((f) => f.label === label)?.value;
 
+/** What can still become of a video's missing words: being transcribed now, or on request. */
+type Speech = { transcribing?: string; canTranscribe: boolean };
+
+function speechLine({ transcribing, canTranscribe }: Speech): string | undefined {
+  if (transcribing) return `_${transcribing}…_`;
+  const actions = process.platform === "win32" ? "Ctrl+K" : "⌘K";
+  return canTranscribe
+    ? `_To ask about what is said in the video, choose **${transcribeTitle()}** (${actions}): one audio download from the site, and nothing leaves your computer._`
+    : undefined;
+}
+
 function bodySummary(ctx: LinkContext): string {
   if (!hasBody(ctx)) {
     const note = (ctx.note ?? "Nothing to read.").replace(/[_*`]/g, "");
@@ -244,12 +267,16 @@ function bodySummary(ctx: LinkContext): string {
   }
   const tokens = formatCount(estimateTokens(bodyText(ctx.body)));
   if (ctx.body.type === "segments") {
-    return `_Transcript loaded: ${ctx.body.segments.length} segments, about ${tokens} tokens${ctx.language ? ` (${ctx.language})` : ""}._`;
+    return `_Transcript ${ctx.spoken ? `made on ${thisComputer()} from the audio` : "loaded"}: ${ctx.body.segments.length} segments, about ${tokens} tokens${ctx.language ? ` (${ctx.language})` : ""}._`;
+  }
+  if (ctx.spoken && ctx.body.paragraphs.some((p) => p === SPOKEN_HEADING)) {
+    return `_Caption and what is said in the video, transcribed on ${thisComputer()}: about ${tokens} tokens._`;
   }
   return `_${ctx.kind === "post" ? "Caption" : "Text"} loaded: ${ctx.body.paragraphs.length} paragraphs, about ${tokens} tokens._`;
 }
 
-function overviewMarkdown(ctx: LinkContext): string {
+function overviewMarkdown(ctx: LinkContext, speech: Speech): string {
+  const spoken = speechLine(speech);
   const parts: string[] = [];
   const image = safeImageUrl(ctx.thumbnail);
   if (image) parts.push(`![${ctx.kind === "post" ? "First image" : "Thumbnail"}](${image})`);
@@ -279,10 +306,10 @@ function overviewMarkdown(ctx: LinkContext): string {
       `_Read from the [Internet Archive's copy](${ctx.archive.viewUrl}) saved ${formatDate(ctx.archive.savedOn)}, not the live page._`,
     );
   }
-  if (hasBody(ctx)) return [...parts, bodySummary(ctx)].join("\n\n");
+  if (hasBody(ctx)) return [...parts, bodySummary(ctx), ...(spoken ? [spoken] : [])].join("\n\n");
   // Nothing to read: say so first, above the thumbnail, which would otherwise
   // push the note — and its way out (the archived copy) — out of view.
-  const notice = [bodySummary(ctx)];
+  const notice = [bodySummary(ctx), ...(spoken ? [spoken] : [])];
   if (ctx.noteReason === "language") {
     notice.push(
       "To use the captions in the video's own language, set **Transcript Language** to `auto` in Chat About Link's preferences.",
@@ -424,6 +451,8 @@ export function LinkChat({ url, initialQuestion, root }: { url: string; initialQ
   const [loadError, setLoadError] = useState<LoadError>();
   // Reading the Internet Archive's saved copy instead of the live page.
   const [archived, setArchived] = useState(false);
+  // What transcribing the video's audio is doing now, while it runs.
+  const [transcribing, setTranscribing] = useState<string>();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [searchText, setSearchText] = useState("");
   const [engine, setEngine] = useState<EnginePreference>(usableEngine(prefs.aiEngine));
@@ -492,14 +521,17 @@ export function LinkChat({ url, initialQuestion, root }: { url: string; initialQ
     const controller = new AbortController();
     loadAbort.current = controller;
     setLoadError(undefined);
+    setTranscribing(undefined);
     try {
-      const context = await loadLinkContext(url, {
-        signal: controller.signal,
-        language: prefs.transcriptLanguage,
-        force,
-        archived: fromArchive,
-        visitor: visitorSpec(),
-      });
+      const context = withRememberedSpeech(
+        await loadLinkContext(url, {
+          signal: controller.signal,
+          language: prefs.transcriptLanguage,
+          force,
+          archived: fromArchive,
+          visitor: visitorSpec(),
+        }),
+      );
       // A newer load (Reload, Read Archived Copy) has started: its result is the one to show.
       if (controller.signal.aborted) return undefined;
       // The saved chat is read before the link is shown, so a question asked
@@ -535,6 +567,41 @@ export function LinkChat({ url, initialQuestion, root }: { url: string; initialQ
     }
   }
 
+  /**
+   * What is said in the video, transcribed on this computer, as part of the chat's text. `unasked`: nobody pressed
+   * anything, so a failure is only shown where the missing transcript is.
+   */
+  async function transcribe(context: LinkContext, unasked = false): Promise<LinkContext | undefined> {
+    const controller = loadAbort.current ?? new AbortController();
+    loadAbort.current = controller;
+    setTranscribing("Transcribing the audio");
+    try {
+      const spoken = await addSpokenText(context, {
+        signal: controller.signal,
+        onStatus: setTranscribing,
+        maxSeconds: unasked ? unaskedMaxSeconds() : undefined,
+        login: true,
+      });
+      if (controller.signal.aborted) return undefined;
+      setCtx(spoken);
+      if (!unasked && spoken.body === context.body) {
+        await showToast({ style: Toast.Style.Failure, title: "Nobody Speaks in This Video" });
+      }
+      return spoken;
+    } catch (error) {
+      if (!controller.signal.aborted && !unasked) {
+        await showToast({
+          style: Toast.Style.Failure,
+          title: "Couldn't transcribe the audio",
+          message: errorSummary(error instanceof Error ? error.message : String(error)),
+        });
+      }
+      return undefined;
+    } finally {
+      if (loadAbort.current === controller) setTranscribing(undefined);
+    }
+  }
+
   // Whether the chosen engine can look at a post's images, for the About item.
   useEffect(() => {
     if (!ctx?.images?.length) return;
@@ -552,7 +619,10 @@ export function LinkChat({ url, initialQuestion, root }: { url: string; initialQ
     if (missingTool) return;
     let cancelled = false;
     (async () => {
-      const context = await load();
+      let context = await load();
+      if (!cancelled && context && (await transcribesUnasked(context)) && !cancelled) {
+        context = (await transcribe(context, true)) ?? context;
+      }
       if (!cancelled && context && initialQuestion) void ask(initialQuestion, context);
     })();
     return () => {
@@ -680,6 +750,12 @@ export function LinkChat({ url, initialQuestion, root }: { url: string; initialQ
   const engineTitle = turns.find((t) => t.status === "done")?.engineTitle;
   const typed = searchText.trim();
 
+  const canTranscribe = !!ctx && !transcribing && lacksSpokenText(ctx) && !!localTool();
+  const transcribeAction =
+    ctx && canTranscribe ? (
+      <Action title={transcribeTitle()} icon={Icon.Microphone} onAction={() => void transcribe(ctx)} />
+    ) : null;
+
   const askTyped = typed ? <Action title="Ask" icon={Icon.Message} onAction={() => ask(typed)} /> : null;
 
   const commonActions = ctx ? (
@@ -709,6 +785,7 @@ export function LinkChat({ url, initialQuestion, root }: { url: string; initialQ
             />
           </>
         )}
+        {transcribeAction}
         <Action.CopyToClipboard title="Copy Context for Any AI" icon={Icon.Clipboard} content={contextForExport(ctx)} />
         {hasBody(ctx) && (
           <Action
@@ -774,7 +851,7 @@ export function LinkChat({ url, initialQuestion, root }: { url: string; initialQ
 
   return (
     <List
-      isLoading={(!ctx && !loadError) || busy}
+      isLoading={(!ctx && !loadError) || busy || !!transcribing}
       isShowingDetail={!!ctx || engineNoticeShown}
       filtering={false}
       searchText={searchText}
@@ -949,7 +1026,7 @@ export function LinkChat({ url, initialQuestion, root }: { url: string; initialQ
             icon={Icon.Info}
             detail={
               <List.Item.Detail
-                markdown={overviewMarkdown(ctx)}
+                markdown={overviewMarkdown(ctx, { transcribing, canTranscribe })}
                 metadata={<AboutMetadata ctx={ctx} textOnly={seesImages === false} />}
               />
             }

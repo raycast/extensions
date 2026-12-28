@@ -158,7 +158,7 @@ export type LinkProbe = { kind: "media"; video: Video } | { kind: "no-media" };
 export type UnavailableFiletype = { filetype: Filetype; reason: string };
 
 /**
- * Transcript: Transcribe Locally Without Captions is on, on a Mac that can (see `localTranscriptOn`): a video without
+ * Transcript: Transcribe Locally Without Captions is on, on a computer that can (see `localTranscriptOn`): a video without
  * captions still offers Transcript, unless it is longer than `maxSeconds` (undefined: No Limit) or of unknown length.
  */
 export type LocalTranscriptOption = { maxSeconds?: number };
@@ -206,7 +206,7 @@ function mediaGaps(video: Video, local?: LocalTranscriptOption): Partial<Record<
   if (formats.every((f) => f.vcodec === "none")) gaps.video = "the link has audio only";
   if (formats.every((f) => f.acodec === "none")) gaps.audio = "the video has no sound";
   if (!hasCaptions(video) && !captionsUnlisted(video)) {
-    // Transcribed on this Mac from the audio instead, within the cap: the reason names its preference.
+    // Transcribed on this computer from the audio instead, within the cap: the reason names its preference.
     const cap = local ? localCapReason(video.duration, local.maxSeconds) : undefined;
     if (!local || cap) gaps.transcript = cap ? `the video has no captions, and ${cap}` : "the video has no captions";
   }
@@ -220,7 +220,7 @@ function mediaGaps(video: Video, local?: LocalTranscriptOption): Partial<Record<
  * (a webpage with a video with captions also offers Image and Transcript). A
  * page with no media can still be saved as a webpage, whatever the site.
  * Without a probe, or if nothing would be left, the source's own list stands. `local`: a video without captions may
- * still be transcribed on this Mac (see `LocalTranscriptOption`).
+ * still be transcribed on this computer (see `LocalTranscriptOption`).
  * A gallery link gains Video and Audio (yt-dlp) next to Image (gallery-dl)
  * only when the probe found one video; otherwise it stays Image only.
  * `post`: the link became a gallery only once gallery-dl was asked (see `postSource`). It keeps what it offered before,

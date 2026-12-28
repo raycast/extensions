@@ -62,14 +62,16 @@ export type OptionalTool = {
   path: string;
   found: boolean;
   version?: string;
-  /** desertant's speech model: downloaded, not yet (its first use downloads it), or not known. */
+  /** It needs no install: its first use downloads it (Whisper on Windows). */
+  downloadsItself?: string;
+  /** The speech model: downloaded, not yet (its first use downloads it), or not known. */
   model?: "downloaded" | "missing" | "unknown";
   checking?: boolean;
 };
 
 /** What an optional tool's row and report line say about it. */
 export function optionalToolText(tool: OptionalTool): string {
-  if (!tool.found) return "Not installed (optional)";
+  if (!tool.found) return tool.downloadsItself ?? "Not installed (optional)";
   if (tool.checking) return "Checking…";
   const model =
     tool.model === "downloaded"

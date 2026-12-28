@@ -2,10 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { LOG_FILE, RUN_ARG_PREFIX } from "../lib/jobs/files.js";
 import { workerExit } from "./exit.js";
+import { runLibrary } from "./library.js";
 import { runJob } from "./run-job.js";
 
 // Entry of the detached download worker, bundled into assets/download-worker.cjs. It is started with
-// `stdio: "ignore"`, so anything worth reading after a crash goes to worker.log in the job folder.
+// `stdio: "ignore"`, so anything worth reading after a crash goes to worker.log in the job folder. Started with
+// `library <folder>` it reads downloaded files into the library instead.
 
 const LOG_LIMIT = 64 * 1024;
 
@@ -35,20 +37,37 @@ function log(dir: string, error: unknown): void {
   }
 }
 
-if (!dir || !Number.isInteger(recovery) || recovery < 0 || run === "") {
-  process.stderr.write("usage: download-worker <job folder> [recovery attempt | run:<id>]\n");
+const library = dir === "library" && !!second;
+
+if (!dir || (!library && (!Number.isInteger(recovery) || recovery < 0 || run === ""))) {
+  process.stderr.write("usage: download-worker <job folder> [recovery attempt | run:<id>] | library <folder>\n");
   process.exit(2);
 }
 
-const { leave, fail } = workerExit({ dir, log: (error) => log(dir, error), exit: (code) => process.exit(code) });
+if (library) readLibrary(second);
+else download(dir);
 
-process.on("uncaughtException", fail);
-process.on("unhandledRejection", fail);
-runJob(dir, { recovery, ...(run !== undefined ? { run } : {}) }).then(
-  // A run that ended with a site block held the site's waiting jobs itself, before its result.
-  () => leave(0, true),
-  (error: unknown) => {
-    log(dir, error);
-    return leave(2, false);
-  },
-);
+function readLibrary(root: string): void {
+  const fail = (error: unknown) => {
+    log(root, error);
+    process.exit(2);
+  };
+  process.on("uncaughtException", fail);
+  process.on("unhandledRejection", fail);
+  runLibrary(root).then(() => process.exit(0), fail);
+}
+
+function download(dir: string): void {
+  const { leave, fail } = workerExit({ dir, log: (error) => log(dir, error), exit: (code) => process.exit(code) });
+
+  process.on("uncaughtException", fail);
+  process.on("unhandledRejection", fail);
+  runJob(dir, { recovery, ...(run !== undefined ? { run } : {}) }).then(
+    // A run that ended with a site block held the site's waiting jobs itself, before its result.
+    () => leave(0, true),
+    (error: unknown) => {
+      log(dir, error);
+      return leave(2, false);
+    },
+  );
+}

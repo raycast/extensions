@@ -137,8 +137,8 @@ export function liveMaxSeconds(): number | undefined {
 }
 
 /**
- * Transcript: Transcribe Locally Without Captions, where it can apply: on a Mac with Apple Silicon. Elsewhere it does
- * nothing, whatever the preference says.
+ * Transcript: Transcribe Locally Without Captions, where it can apply: on a Mac with Apple Silicon and on 64-bit
+ * Windows. Elsewhere it does nothing, whatever the preference says.
  */
 export function localTranscriptOn(): boolean {
   return preferences().transcriptLocal === true && localTranscriptPlatform();

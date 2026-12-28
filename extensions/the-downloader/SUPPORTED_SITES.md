@@ -12,6 +12,8 @@ A page of a site yt-dlp knows by name that is one video or track (a TED talk, a 
 
 In the **Download** command you can also grab just a video's **thumbnail** image — pick the *Image* filetype.
 
+A channel, playlist, profile or podcast that yt-dlp can list can be followed, or downloaded whole, in **Followed Channels**.
+
 ## Image galleries
 
 Handled by [gallery-dl](https://codeberg.org/mikf/gallery-dl) — Reddit, Imgur, Pixiv, DeviantArt, Flickr, Instagram and hundreds more.

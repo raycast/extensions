@@ -2,36 +2,63 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Video } from "../types.js";
 import { audioLanguages, withAudioLanguage } from "./audio-language.js";
-import { formatClock, plural } from "./format.js";
+import { formatBytes, formatClock, plural } from "./format.js";
 import { LOCAL_TRANSCRIPT_MAX_HOURS } from "./limit-constants.js";
 import { captionsUnlisted } from "./loom.js";
 import { PROGRESS_TEMPLATE, YtdlpEvent, parseYtdlpLine } from "./progress.js";
 import { AbortError, OnSpawn, errorSummary, needsLogin, runWithWatchdog } from "./run.js";
 import { SITE_BLOCK_MESSAGE, isSiteBlock } from "./site-block.js";
 import { ytdlpTarget } from "./url.js";
+import {
+  type InstalledSpeech,
+  type SpokenLine,
+  buildSpeechAudioArgs,
+  ensureSpeech,
+  hasNvidiaGpu,
+  joinSegments,
+  transcribeWithWhisper,
+} from "./whisper.js";
 import { ytDlpLead } from "./ytdlp.js";
 
-// A transcript for a video without any captions, made on this Mac: the smallest audio track in the video's own
-// language is downloaded with yt-dlp, made into mono 16 kHz AAC with ffmpeg, and transcribed by the third-party tool
-// desertant (`desertant voz`), which runs on Apple Silicon only. Only the Download form's Transcript asks for it, and
-// only when the person turned it on (see `TranscriptJobSpec.local`). No Raycast here: the worker runs it.
+// A transcript for a video without any captions, made on this computer: the smallest audio track in the video's own
+// language is downloaded with yt-dlp, made into mono 16 kHz audio with ffmpeg, and transcribed: on a Mac with Apple
+// Silicon by the third-party tool desertant (`desertant voz`), on Windows by Whisper (see `whisper.ts`). Only when the
+// person turned it on (see `TranscriptJobSpec.local`). No Raycast here: the worker runs it.
 
 /** The tool's executable name, as `resolveBinary` looks for it. */
 export const DESERTANT = "desertant";
 /** How the person installs it: a third-party Homebrew tap, never installed by the extension. */
 export const DESERTANT_INSTALL_COMMAND = "brew install desert-ant-labs/tap/desertant";
+/** What transcribes on this computer: desertant (Apple Silicon only), or Whisper (64-bit Windows). */
+export type LocalEngine = "desertant" | "whisper";
+
+/** Neither has a build for an Intel Mac, and Windows on ARM would run Whisper far too slowly. */
+export function localTranscriptEngine(
+  platform: string = process.platform,
+  arch: string = process.arch,
+): LocalEngine | undefined {
+  if (platform === "darwin" && arch === "arm64") return "desertant";
+  return platform === "win32" && arch === "x64" ? "whisper" : undefined;
+}
+
+/** `this Mac`, or `this PC` where Whisper does it. */
+export function thisComputer(engine: LocalEngine | undefined = localTranscriptEngine()): string {
+  return engine === "whisper" ? "this PC" : "this Mac";
+}
+
 /** The first line of a transcript made this way, before an empty line and the text. */
-export const LOCAL_TRANSCRIPT_NOTE =
-  "[Transcribed on this Mac from the audio, in the language spoken. Not from captions.]";
+export function localTranscriptNote(engine?: LocalEngine): string {
+  return `[Transcribed on ${thisComputer(engine)} from the audio, in the language spoken. Not from captions.]`;
+}
 /** The history row's format for such a transcript. */
 export const LOCAL_TRANSCRIPT_FORMAT = "Plain text · transcribed locally";
 export const LOCAL_PREFERENCE = "Transcript: Transcribe Locally Without Captions";
 export const LONGEST_PREFERENCE = "Transcript: Longest Video Transcribed Locally";
 export const NO_SPEECH_MESSAGE = "No speech was found in this video.";
 
-/** The tool exists for macOS on Apple Silicon only (it has no Intel Mac build; Windows and Linux are not supported here). */
-export function localTranscriptPlatform(platform: string = process.platform, arch: string = process.arch): boolean {
-  return platform === "darwin" && arch === "arm64";
+/** True on a computer that can transcribe (see `localTranscriptEngine`). */
+export function localTranscriptPlatform(platform?: string, arch?: string): boolean {
+  return localTranscriptEngine(platform, arch) !== undefined;
 }
 
 /**
@@ -60,7 +87,7 @@ export function localCapReason(
 ): string | undefined {
   if (maxSeconds === undefined) return undefined;
   if (typeof duration !== "number" || !Number.isFinite(duration) || duration <= 0) {
-    return `its length is unknown, so it isn't transcribed on this Mac while ${LONGEST_PREFERENCE} is set`;
+    return `its length is unknown, so it isn't transcribed on ${thisComputer()} while ${LONGEST_PREFERENCE} is set`;
   }
   if (duration <= maxSeconds) return undefined;
   return `at ${formatClock(duration)} it is longer than ${lengthText(maxSeconds)}, the most set under ${LONGEST_PREFERENCE}`;
@@ -251,13 +278,13 @@ export function transcribeLimitMs(seconds: number | undefined, modelReady: boole
 }
 
 /** The saved file's text: the note, an empty line, and the tool's sentences one per line. Undefined when it gave none. */
-export function localTranscriptText(stdout: string): string | undefined {
+export function localTranscriptText(stdout: string, engine: LocalEngine = "desertant"): string | undefined {
   const lines = stdout
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean);
   if (lines.length === 0) return undefined;
-  return `${LOCAL_TRANSCRIPT_NOTE}\n\n${lines.join("\n")}\n`;
+  return `${localTranscriptNote(engine)}\n\n${lines.join("\n")}\n`;
 }
 
 /** The last line a tool wrote to stderr, without any path in it (`/Users/…/audio.m4a` → `the audio`). */
@@ -307,11 +334,28 @@ export function audioFailureMessage(stderr: string): string {
 /** The steps a local transcript goes through, in order (`model` only when the speech model is not there). */
 export type LocalStage = "model" | "audio" | "convert" | "transcribe";
 
+/** How far a step is: a percentage, or the bytes that arrived. */
+export type LocalProgress = { percent?: number; bytes?: { done: number; total: number } };
+
 /** What the job says it is doing, step by step (`DownloadSession.working`). */
-export function localStageText(stage: LocalStage, modelReady?: boolean): string {
-  if (stage === "model") return "No captions: downloading desertant's speech model first (about 700 MB, once)";
-  if (stage === "audio") return "No captions: downloading the audio to transcribe it on this Mac";
+export function localStageText(
+  stage: LocalStage,
+  modelReady?: boolean,
+  engine: LocalEngine = "desertant",
+  progress: LocalProgress = {},
+): string {
+  if (stage === "audio") return `No captions: downloading the audio to transcribe it on ${thisComputer(engine)}`;
   if (stage === "convert") return "Preparing the audio for transcription";
+  if (engine === "whisper") {
+    const { percent, bytes } = progress;
+    if (stage === "transcribe") {
+      return `Transcribing on ${thisComputer(engine)}${percent === undefined ? "" : ` · ${percent}%`}`;
+    }
+    return bytes
+      ? `Downloading speech recognition, once: ${formatBytes(bytes.done)} of ${formatBytes(bytes.total)}`
+      : "Downloading speech recognition first, once";
+  }
+  if (stage === "model") return "No captions: downloading desertant's speech model first (about 700 MB, once)";
   if (modelReady === false) return "Downloading desertant's speech model (about 700 MB, once), then transcribing";
   if (modelReady === undefined) return "Transcribing on this Mac (a first run also downloads a 700 MB speech model)";
   return "Transcribing on this Mac";
@@ -325,7 +369,10 @@ export type LocalTools = {
   denoPath?: string;
   forceIpv4: boolean;
   idleMs: number;
-  desertantPath: string;
+  /** desertant, on a Mac. */
+  desertantPath?: string;
+  /** Whisper's folder (see `speechRoot`), on Windows: what is missing of it is downloaded first. */
+  whisperRoot?: string;
 };
 
 export type LocalRun = {
@@ -339,8 +386,8 @@ export type LocalRun = {
   cookiesFromBrowser?: string;
   signal: AbortSignal;
   onSpawn: OnSpawn;
-  /** A step began (`localStageText`); `modelReady` with `transcribe`. */
-  onStage?: (stage: LocalStage, modelReady?: boolean) => void;
+  /** A step began, or is further along (`localStageText`); `modelReady` with `transcribe`. */
+  onStage?: (stage: LocalStage, modelReady?: boolean, progress?: LocalProgress) => void;
   /** yt-dlp's progress while the audio downloads. */
   onAudioEvent?: (event: YtdlpEvent) => void;
   /**
@@ -435,25 +482,69 @@ async function runTimed(
 
 const minutes = (ms: number) => Math.max(1, Math.round(ms / 60_000));
 
+/** What was said: the saved file's text, and with Whisper also when, and in what language. */
+export type LocalTranscript = { text: string; segments?: { start: number; text: string }[]; language?: string };
+
+/** The transcript as a file's text (see `transcribeWithTimes`). */
+export async function transcribeLocally(tools: LocalTools, o: LocalRun): Promise<string> {
+  return (await transcribeWithTimes(tools, o)).text;
+}
+
 /**
  * Make the transcript: the cap and the tool are checked, and the speech model downloaded when it is not there yet,
  * before anything is asked of the site; then the audio is downloaded, converted and transcribed in `workDir`, which is
- * removed afterwards whatever happened. Resolves with the file's text (`localTranscriptText`); rejects with
- * `LocalTranscriptError`, `AbortError` on a stop, or a tool's error.
+ * removed afterwards whatever happened. Rejects with `LocalTranscriptError`, `AbortError` on a stop, or a tool's error.
  */
-export async function transcribeLocally(tools: LocalTools, o: LocalRun): Promise<string> {
+export async function transcribeWithTimes(tools: LocalTools, o: LocalRun): Promise<LocalTranscript> {
   const cap = localCapReason(o.video.duration, o.maxSeconds);
   if (cap) throw new LocalTranscriptError(capMessage(cap), "cap");
-  if (!fs.existsSync(tools.desertantPath)) throw new LocalTranscriptError(toolMissingMessage(), "tool");
+  if (tools.whisperRoot) return transcribeOnWindows(tools, tools.whisperRoot, o);
+  const desertant = await desertantReady(tools, o);
+  const speech = path.join(o.workDir, "speech.m4a");
+  return withAudio(tools, o, speech, (audio) => heardByDesertant(tools, desertant, o, audio, speech, o.video.duration));
+}
+
+/** What a transcription needs of its run, wherever the audio is from. */
+type Hearing = Pick<LocalRun, "workDir" | "signal" | "onSpawn" | "onStage" | "transcribeLimitMs" | "pullLimitMs"> & {
+  /** The audio is the person's own file: it stays. */
+  keepAudio?: boolean;
+  /** Longest passage with one time, in seconds. */
+  partSeconds?: number;
+};
+
+/**
+ * What is said in a file on this computer, which is left as it is. `workDir` is a folder of its own for what is made on
+ * the way (on Windows on the drive of `whisperRoot`); the caller removes it.
+ */
+export async function transcribeFile(
+  tools: Pick<LocalTools, "ffmpegPath" | "idleMs" | "desertantPath" | "whisperRoot">,
+  file: string,
+  o: Omit<Hearing, "keepAudio"> & { seconds?: number },
+): Promise<LocalTranscript> {
+  if (tools.whisperRoot) {
+    const ready = await whisperReady(tools.whisperRoot, o);
+    const speech = path.join(o.workDir, "speech.flac");
+    return heardByWhisper(tools, tools.whisperRoot, ready, { ...o, keepAudio: true }, file, speech);
+  }
+  const ready = await desertantReady(tools, o);
+  const speech = path.join(o.workDir, "speech.m4a");
+  return heardByDesertant(tools, ready, { ...o, keepAudio: true }, file, speech, o.seconds ?? 0);
+}
+
+type Desertant = { desertantPath: string; modelReady: boolean | undefined };
+
+async function desertantReady(tools: Pick<LocalTools, "desertantPath">, o: Hearing): Promise<Desertant> {
+  const { desertantPath } = tools;
+  if (!desertantPath || !fs.existsSync(desertantPath)) throw new LocalTranscriptError(toolMissingMessage(), "tool");
   if (o.signal.aborted) throw new AbortError();
 
   // 0. The speech model, before the site is asked for anything: a first run's 700 MB must not run the audio download
   // into the transcription's time limit. Its state unknown, the run goes on, with time for the model as before.
-  let modelReady = await desertantModelReady(tools.desertantPath, { signal: o.signal, onSpawn: o.onSpawn });
+  let modelReady = await desertantModelReady(desertantPath, { signal: o.signal, onSpawn: o.onSpawn });
   if (modelReady === false) {
     o.onStage?.("model");
     const limitMs = o.pullLimitMs ?? MODEL_PULL_MS;
-    const pull = await runTimed(tools.desertantPath, buildPullArgs(), {
+    const pull = await runTimed(desertantPath, buildPullArgs(), {
       limitMs,
       signal: o.signal,
       onSpawn: o.onSpawn,
@@ -469,11 +560,139 @@ export async function transcribeLocally(tools: LocalTools, o: LocalRun): Promise
     }
     modelReady = true;
   }
+  return { desertantPath, modelReady };
+}
 
+async function heardByDesertant(
+  tools: Pick<LocalTools, "ffmpegPath" | "idleMs">,
+  { desertantPath, modelReady }: Desertant,
+  o: Hearing,
+  audio: string,
+  speech: string,
+  known: number,
+): Promise<LocalTranscript> {
+  // 2. Mono 16 kHz AAC with silence after it.
+  const converted = await convertAudio(tools, o, audio, speech, buildConvertArgs(audio, speech));
+
+  // 3. The transcript, on this Mac.
+  o.onStage?.("transcribe", modelReady);
+  const limitMs = o.transcribeLimitMs ?? transcribeLimitMs(known > 0 ? known : converted, modelReady);
+  const result = await runTimed(desertantPath, buildDesertantArgs(speech), {
+    limitMs,
+    signal: o.signal,
+    onSpawn: o.onSpawn,
+    cwd: o.workDir,
+    step: "transcribe",
+    tooLong: `desertant didn't finish within ${minutes(limitMs)} minutes, so it was ended.`,
+  });
+  if (result.code !== 0) {
+    if (isNoSpeech(result.stderr)) throw new LocalTranscriptError(NO_SPEECH_MESSAGE, "speech");
+    throw new LocalTranscriptError(desertantFailure(result.stderr, [speech, o.workDir]), "transcribe");
+  }
+  const text = localTranscriptText(result.stdout);
+  if (!text) throw new LocalTranscriptError(NO_SPEECH_MESSAGE, "speech");
+  return { text };
+}
+
+/** The words of a failure that isn't a stop, under the step it ended at. */
+function failedAt(step: LocalStep, error: unknown): unknown {
+  if (error instanceof AbortError || error instanceof LocalTranscriptError) return error;
+  return new LocalTranscriptError(error instanceof Error ? error.message : String(error), step);
+}
+
+/** The same with Whisper: it is downloaded first when it isn't there, before anything is asked of the site. */
+async function transcribeOnWindows(tools: LocalTools, root: string, o: LocalRun): Promise<LocalTranscript> {
+  const ready = await whisperReady(root, o);
+  const speech = path.join(o.workDir, "speech.flac");
+  return withAudio(tools, o, speech, (audio) => heardByWhisper(tools, root, ready, o, audio, speech));
+}
+
+async function whisperReady(root: string, o: Hearing): Promise<InstalledSpeech> {
+  if (o.signal.aborted) throw new AbortError();
+  const gpu = await hasNvidiaGpu({ signal: o.signal, onSpawn: o.onSpawn });
+  return ensureSpeech(root, {
+    gpu,
+    signal: o.signal,
+    onSpawn: o.onSpawn,
+    onProgress: (done, total) => o.onStage?.("model", false, { bytes: { done, total } }),
+  }).catch((error: unknown) => {
+    throw failedAt("model", error);
+  });
+}
+
+async function heardByWhisper(
+  tools: Pick<LocalTools, "ffmpegPath" | "idleMs">,
+  root: string,
+  ready: InstalledSpeech,
+  o: Hearing,
+  audio: string,
+  speech: string,
+): Promise<LocalTranscript> {
+  await convertAudio(tools, o, audio, speech, buildSpeechAudioArgs(audio, speech));
+  o.onStage?.("transcribe", true);
+  const said = await transcribeWithWhisper(root, speech, {
+    speech: ready,
+    signal: o.signal,
+    onSpawn: o.onSpawn,
+    onProgress: (percent) => o.onStage?.("transcribe", true, { percent }),
+  }).catch((error: unknown) => {
+    throw failedAt("transcribe", error);
+  });
+  const text = localTranscriptText(sentences(said.segments).join("\n"), "whisper");
+  if (!text) throw new LocalTranscriptError(NO_SPEECH_MESSAGE, "speech");
+  return { text, segments: joinSegments(said.segments, o.partSeconds), language: said.language };
+}
+
+/** Whisper's lines as one sentence per line: a line that doesn't end one goes on in the next. */
+export function sentences(lines: SpokenLine[]): string[] {
+  const out: string[] = [];
+  for (const { text } of lines) {
+    const last = out.at(-1);
+    if (last !== undefined && !/[.!?…。！？]["'“”’»)]?$/.test(last) && last.length < 400)
+      out[out.length - 1] = `${last} ${text}`;
+    else out.push(text);
+  }
+  return out;
+}
+
+/** The audio as the transcribing tool reads it, by ffmpeg; the download goes once it is converted. Resolves with its length. */
+async function convertAudio(
+  tools: Pick<LocalTools, "ffmpegPath" | "idleMs">,
+  o: Hearing,
+  audio: string,
+  speech: string,
+  args: string[],
+): Promise<number> {
+  o.onStage?.("convert");
+  let converted = 0;
+  const convert = await runWithWatchdog(tools.ffmpegPath, args, {
+    idleMs: tools.idleMs,
+    abortSignal: o.signal,
+    onSpawn: o.onSpawn,
+    onStdoutLine: (line) => {
+      const out = OUT_TIME_RE.exec(line.trim());
+      if (out) converted = Number(out[1]) / 1_000_000;
+    },
+  });
+  if (convert.code !== 0 || !fs.existsSync(speech)) {
+    const said = withoutPaths(lastLine(convert.stderr), [audio, speech]);
+    throw new LocalTranscriptError(`ffmpeg couldn't prepare the audio${said ? `: ${said}` : "."}`, "convert");
+  }
+  // Only the converted file is needed from here on.
+  if (!o.keepAudio) fs.rmSync(audio, { force: true });
+  return converted;
+}
+
+/** Download the video's audio into `workDir` and give it to `use`; the folder is removed whatever happens. */
+async function withAudio<T>(
+  tools: LocalTools,
+  o: LocalRun,
+  speech: string,
+  use: (audio: string) => Promise<T>,
+): Promise<T> {
   const { workDir } = o;
   fs.mkdirSync(workDir, { recursive: true, mode: 0o700 });
   const destinations: string[] = [];
-  const speech = path.join(workDir, "speech.m4a");
   const extras = () => [...destinations, speech];
   try {
     o.onFiles?.([], extras());
@@ -517,54 +736,20 @@ export async function transcribeLocally(tools: LocalTools, o: LocalRun): Promise
       );
     }
 
-    // 2. Mono 16 kHz AAC with silence after it.
-    o.onStage?.("convert");
-    let converted = 0;
-    const convert = await runWithWatchdog(tools.ffmpegPath, buildConvertArgs(audio, speech), {
-      idleMs: tools.idleMs,
-      abortSignal: o.signal,
-      onSpawn: o.onSpawn,
-      onStdoutLine: (line) => {
-        const out = OUT_TIME_RE.exec(line.trim());
-        if (out) converted = Number(out[1]) / 1_000_000;
-      },
-    });
-    if (convert.code !== 0 || !fs.existsSync(speech)) {
-      const said = withoutPaths(lastLine(convert.stderr), [audio, speech]);
-      throw new LocalTranscriptError(`ffmpeg couldn't prepare the audio${said ? `: ${said}` : "."}`, "convert");
-    }
-    // Only the converted file is needed from here on.
-    fs.rmSync(audio, { force: true });
-
-    // 3. The transcript, on this Mac.
-    o.onStage?.("transcribe", modelReady);
-    const seconds = o.video.duration > 0 ? o.video.duration : converted;
-    const limitMs = o.transcribeLimitMs ?? transcribeLimitMs(seconds, modelReady);
-    const result = await runTimed(tools.desertantPath, buildDesertantArgs(speech), {
-      limitMs,
-      signal: o.signal,
-      onSpawn: o.onSpawn,
-      cwd: workDir,
-      step: "transcribe",
-      tooLong: `desertant didn't finish within ${minutes(limitMs)} minutes, so it was ended.`,
-    });
-    if (result.code !== 0) {
-      if (isNoSpeech(result.stderr)) throw new LocalTranscriptError(NO_SPEECH_MESSAGE, "speech");
-      throw new LocalTranscriptError(desertantFailure(result.stderr, [speech, workDir]), "transcribe");
-    }
-    const text = localTranscriptText(result.stdout);
-    if (!text) throw new LocalTranscriptError(NO_SPEECH_MESSAGE, "speech");
-    return text;
+    return await use(audio);
   } finally {
     fs.rmSync(workDir, { recursive: true, force: true });
     o.onFiles?.([], []);
   }
 }
 
-/** What the Download form does with a Transcript: captions as always, a transcript made on this Mac, or a refusal. */
+/** What a transcript made on this computer runs, as a job carries it: one of the two tools. */
+export type LocalOrder = { desertantPath?: string; whisperRoot?: string; maxSeconds?: number };
+
+/** What the Download form does with a Transcript: captions as always, a transcript made on this computer, or a refusal. */
 export type LocalPlan =
   | { kind: "captions" }
-  | { kind: "local"; local: { desertantPath: string; maxSeconds?: number } }
+  | { kind: "local"; local: LocalOrder }
   | { kind: "refuse"; title: string; message: string; install?: boolean };
 
 /**
@@ -579,17 +764,23 @@ export function localTranscriptPlan(o: {
   maxSeconds?: number;
   desertantPath: string;
   desertantFound: boolean;
+  /** On Windows: Whisper's folder. It downloads itself, so there is nothing to find or install. */
+  whisperRoot?: string;
 }): LocalPlan {
   const { video } = o;
+  const found = o.whisperRoot !== undefined || o.desertantFound;
   if (!o.on || !video) return { kind: "captions" };
   // A stream has no transcript yet (the caption path refuses it).
   const live = ["is_live", "is_upcoming", "post_live"].includes(video.live_status ?? "");
   if (hasCaptions(video) || live) return { kind: "captions" };
   const cap = localCapReason(video.duration, o.maxSeconds);
   // It may have a transcript all the same: looked for first, and only a video without one is transcribed here.
-  if (captionsUnlisted(video) && (cap || !o.desertantFound)) return { kind: "captions" };
+  if (captionsUnlisted(video) && (cap || !found)) return { kind: "captions" };
   if (cap) return { kind: "refuse", title: "Transcript Unavailable", message: capMessage(cap) };
-  if (!o.desertantFound) {
+  if (o.whisperRoot !== undefined) {
+    return { kind: "local", local: { whisperRoot: o.whisperRoot, maxSeconds: o.maxSeconds } };
+  }
+  if (!found) {
     return {
       kind: "refuse",
       title: "desertant Is Not Installed",

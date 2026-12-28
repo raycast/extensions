@@ -85,6 +85,89 @@
       ]
     },
     {
+      "name": "search-library",
+      "title": "Search Library",
+      "subtitle": "The Downloader",
+      "description": "Find what was said in the videos and recordings you downloaded, or written in the pages you saved, play it from that moment, or ask AI about all of it.",
+      "mode": "view",
+      "keywords": [
+        "find",
+        "library",
+        "transcript",
+        "said",
+        "moment",
+        "ask",
+        "ai"
+      ],
+      "preferences": [
+        {
+          "name": "aiEngine",
+          "title": "AI Engine",
+          "description": "Which AI answers Ask Library. Automatic: Raycast AI if you have Pro, then Apple Intelligence (on a Mac), then Ollama.",
+          "type": "dropdown",
+          "default": "auto",
+          "required": false,
+          "data": [
+            {
+              "title": "Automatic",
+              "value": "auto"
+            },
+            {
+              "title": "Raycast AI",
+              "value": "raycast"
+            },
+            {
+              "title": "Apple Intelligence (On-Device, Mac Only)",
+              "value": "apple"
+            },
+            {
+              "title": "Ollama (Local)",
+              "value": "ollama"
+            }
+          ]
+        },
+        {
+          "name": "ollamaModel",
+          "title": "Ollama Model",
+          "description": "Model name, e.g. `llama3.2`. Empty: the first one installed.",
+          "type": "textfield",
+          "default": "",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "following",
+      "title": "Followed Channels",
+      "subtitle": "The Downloader",
+      "description": "Follow a YouTube channel or playlist, a TikTok or SoundCloud profile, or a podcast: everything new is downloaded by itself. Or download a whole channel.",
+      "mode": "view",
+      "keywords": [
+        "follow",
+        "subscribe",
+        "subscription",
+        "channel",
+        "playlist",
+        "podcast",
+        "rss",
+        "whole channel",
+        "new videos"
+      ]
+    },
+    {
+      "name": "check-follows",
+      "title": "Check Followed Channels",
+      "subtitle": "The Downloader",
+      "description": "Look for new videos of the channels you follow now. Raycast also runs it by itself in the background, once you have run it yourself.",
+      "mode": "no-view",
+      "interval": "5m",
+      "keywords": [
+        "follow",
+        "refresh",
+        "new videos"
+      ]
+    },
+    {
       "name": "history",
       "title": "Download History",
       "subtitle": "The Downloader",
@@ -457,6 +540,11 @@
       "description": "Reads a link — a video's transcript with [m:ss] timestamps, a social post's caption, or a web article — together with its details and statistics. Use it to summarize, answer questions about, quote or take notes on what a link says; it already includes the details, so don't call get-link-info first"
     },
     {
+      "name": "search-library",
+      "title": "Search Library",
+      "description": "Searches the text of everything the user has downloaded with The Downloader: what is said in their videos and recordings, with timestamps, and what is written in their saved pages and notes. Use it when the user asks about something in their own downloads or library, or where they heard or read something; not for a link they give (use read-link)"
+    },
+    {
       "name": "get-link-info",
       "title": "Get Link Info",
       "description": "Gets only a link's details and statistics, without its text: title, author or channel, site, date, views, likes, comments, engagement rates, chapters, tags, description and a video's caption languages. Use it only for questions about how a link is doing or what it is, not for summaries or its content (use read-link for those)"
@@ -692,8 +780,17 @@
     {
       "name": "transcriptLocal",
       "title": "Transcript: Transcribe Locally Without Captions",
-      "label": "Transcribe Videos Without Captions on This Mac",
-      "description": "Download's Transcript only: a video with no captions at all is transcribed on this Mac from its audio (the original soundtrack when the site says which one it is). It costs one audio download from the site (counted in the YouTube hourly limit like any audio download), and needs desertant, a third-party tool you install yourself (brew install desert-ant-labs/tap/desertant). Its first use downloads a speech model of about 700 MB. The audio and the text stay on this Mac, but the tool asks its maker for a license about once a month, sending a random install id. Apple Silicon Macs only: on an Intel Mac or on Windows this does nothing.",
+      "label": "Transcribe Videos Without Captions on This Computer",
+      "description": "A video with no captions at all is transcribed on this computer from its audio: by Download's Transcript, and by Chat About Link and Raycast AI for videos up to 20 minutes. It costs one audio download from the site (counted in the YouTube hourly limit like any audio download). Windows: with Whisper, which is downloaded once on first use (0.6 GB, or 1.3 GB with an NVIDIA graphics card, which it then uses); nothing you transcribe leaves your PC. Mac with Apple Silicon: with desertant, a third-party tool you install yourself (brew install desert-ant-labs/tap/desertant); its first use downloads a speech model of about 700 MB, and it asks its maker for a license about once a month, sending a random install id. An Intel Mac can't do it.",
+      "type": "checkbox",
+      "default": false,
+      "required": false
+    },
+    {
+      "name": "library",
+      "title": "Library: Make Downloads Searchable",
+      "label": "Search What Is Said in Downloads",
+      "description": "Search Library then finds any word said in the videos and recordings you download, or written in the pages and notes you save, and plays it from that moment. Each new download is read in the background: from the site's captions (one more request to the site), or, with Transcribe Locally Without Captions on, by speech recognition on this computer. The text stays on this computer.",
       "type": "checkbox",
       "default": false,
       "required": false
@@ -880,8 +977,8 @@
     {
       "name": "notifyWhenFinished",
       "title": "Advanced: Notify When Finished",
-      "label": "Show a notification when a download finishes after you left it (macOS)",
-      "description": "Video and audio downloads keep running after you close Raycast. On macOS, a system notification says when one finishes or fails.",
+      "label": "Show a notification when a download finishes after you left it",
+      "description": "Video and audio downloads keep running after you close Raycast. A system notification says when one finishes or fails, and when something new of a channel you follow is saved.",
       "type": "checkbox",
       "default": true,
       "required": false
@@ -1067,7 +1164,7 @@
     }
   ],
   "ai": {
-    "instructions": "Match the language of the user's message, not of the tool output: an English message gets an English reply, a German one German, a Czech one Czech. When the user gives a link as a source — to answer from, summarize, quote, compare or check — read it with read-link before answering, and answer from what it returns rather than from memory. After downloading a video or its audio, always link the file with [<video title>](<download path>), so the user can easily open it. To save a page or article as Markdown, call save-webpage and link the saved file with [<file name>](<saved path>). For HTML, do not call save-webpage. Tell the user to open Download and choose Complete or Lightweight. To download the pictures of a social post or a gallery call download-images, and link the folder it returns. Reading a link saves nothing: call save-webpage, download-images or download-video only when the user asked to save or download. To summarize a link or answer anything about what it says, call read-link once — it returns the details too, so don't also call get-link-info. Call get-link-info only for how a link is doing (views, likes, comments) or basic facts about it. When answering from a video's transcript, show when things are said: the timestamp itself is the link text, like [4:05](https://www.youtube.com/watch?v=ID&t=245s), using the link format the tool output shows — never hide the link behind other words — and every point of a video summary gets its timestamp. For posts and articles there are no timestamps — name the source instead (\"the post's caption\", \"the article\"). Only state what the tool output supports.",
+    "instructions": "Match the language of the user's message, not of the tool output: an English message gets an English reply, a German one German, a Czech one Czech. When the user gives a link as a source — to answer from, summarize, quote, compare or check — read it with read-link before answering, and answer from what it returns rather than from memory. After downloading a video or its audio, always link the file with [<video title>](<download path>), so the user can easily open it. To save a page or article as Markdown, call save-webpage and link the saved file with [<file name>](<saved path>). For HTML, do not call save-webpage. Tell the user to open Download and choose Complete or Lightweight. To download the pictures of a social post or a gallery call download-images, and link the folder it returns. Reading a link saves nothing: call save-webpage, download-images or download-video only when the user asked to save or download. To summarize a link or answer anything about what it says, call read-link once — it returns the details too, so don't also call get-link-info. To find something in what the user has already downloaded (\"in my videos\", \"where did they talk about…\"), call search-library with the two or three words that matter, in the language spoken in the videos, and link each moment as its output does. Call get-link-info only for how a link is doing (views, likes, comments) or basic facts about it. When answering from a video's transcript, show when things are said: the timestamp itself is the link text, like [4:05](https://www.youtube.com/watch?v=ID&t=245s), using the link format the tool output shows — never hide the link behind other words — and every point of a video summary gets its timestamp. For posts and articles there are no timestamps — name the source instead (\"the post's caption\", \"the article\"). Only state what the tool output supports.",
     "skills": [
       {
         "name": "summarize-link",

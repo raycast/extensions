@@ -7,7 +7,7 @@ import type { YouTubeSessionKind } from "../limit-constants.js";
 import type { LinkedFile, LinkedFilesResult } from "../linked-files.js";
 import type { FinishTarget } from "../live-finish.js";
 import type { MarkdownSaveResult, PageMarkdown } from "../page-markdown.js";
-import type { LocalStep } from "../local-transcript.js";
+import type { LocalOrder, LocalStep } from "../local-transcript.js";
 import type { NoTranscriptReason, TranscriptTools } from "../transcript-core.js";
 import type { VisitorSpec } from "../visitor.js";
 import type { CleanupState, ThumbnailDownloadArgs, VideoDownloadArgs, VideoDownloadResult } from "../ytdlp.js";
@@ -160,6 +160,11 @@ type JobSpecBase = {
    * batch then gets one notification when its last job ends (each of its jobs has `notify: false`).
    */
   batch?: { id: string; size: number; site: string; oneAtATime: boolean; notify?: boolean };
+  /**
+   * One of a whole channel's many downloads: once saved it is not listed in Download History, whose few hundred
+   * entries it would push everything else out of. The followed channel counts it (see `follow.ts`).
+   */
+  unlisted?: true;
 };
 export type VideoJobSpec = JobSpecBase & {
   kind: "video";
@@ -243,12 +248,12 @@ export type TranscriptJobSpec = JobSpecBase & {
   /** The browser whose login is used once the site has refused a guest (see `orWithLogin`). */
   loginIfRefused?: string;
   /**
-   * Only the Download form's Transcript, with Transcript: Transcribe Locally Without Captions on, on a Mac with Apple
-   * Silicon: a video without any captions (`NoTranscriptError` with reason `none`) is transcribed on this Mac from its
-   * audio with desertant (see `local-transcript.ts`). `maxSeconds`: the cap (undefined: No Limit). Without it the job
-   * gives captions only, as it always did.
+   * Only the Download form's Transcript, with Transcript: Transcribe Locally Without Captions on, on a computer that
+   * can: a video without any captions (`NoTranscriptError` with reason `none`) is transcribed here from its audio, on
+   * a Mac with desertant and on Windows with Whisper (see `local-transcript.ts`). `maxSeconds`: the cap (undefined: No
+   * Limit). Without it the job gives captions only, as it always did.
    */
-  local?: { desertantPath: string; maxSeconds?: number };
+  local?: LocalOrder;
   /** The YouTube hour's slot the form held for the audio download that may come (see `local`). */
   reservation?: JobReservation;
   youtube?: { cookiesFromBrowser?: string; session: YouTubeSessionKind };
@@ -327,7 +332,7 @@ export type WebsiteValue = {
   linked?: LinkedFilesResult;
 };
 export type ThumbnailValue = { filePath: string };
-/** `local`: transcribed on this Mac from the audio (one audio download from the site), not from captions. */
+/** `local`: transcribed on this computer from the audio (one audio download from the site), not from captions. */
 export type TranscriptValue = { filePath: string; title: string; local?: true };
 /** `page`: the link answered with a web page and was saved as one (`filePath` is the page's). */
 export type FileValue = { filePath: string; bytes: number; page?: WebsiteValue };
@@ -380,7 +385,7 @@ export type JobError = {
   files?: number;
   /** NoTranscriptError: why there is none. */
   reason?: NoTranscriptReason;
-  /** LocalTranscriptError: the step a transcript made on this Mac ended at. */
+  /** LocalTranscriptError: the step a transcript made on this computer ended at. */
   step?: LocalStep;
   /**
    * FinishError, and an InterruptedError of a recording that could not be finished after its worker died: the files

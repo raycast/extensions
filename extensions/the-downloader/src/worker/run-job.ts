@@ -42,6 +42,8 @@ import { StreamNotStartedError } from "../lib/live.js";
 import { FinishError } from "../lib/live-finish.js";
 import { describeJobOutcome } from "../lib/job-outcome.js";
 import { processStartTime } from "../lib/jobs/process.js";
+import { libraryRoot } from "../lib/library.js";
+import { offerFiles, ordersOf, startReader } from "../lib/library-queue.js";
 import { checkLink } from "../lib/link-check.js";
 import {
   AbortError,
@@ -105,7 +107,7 @@ function jobError(error: unknown): JobError {
   if (error instanceof GalleryDownloadError) return { name: "GalleryDownloadError", message, files: error.files };
   // No captions is worded apart from a failed download, by why there are none.
   if (error instanceof NoTranscriptError) return { name: "NoTranscriptError", message, reason: error.reason };
-  // A transcript made on this Mac that could not be: the step says how it is worded.
+  // A transcript made on this computer that could not be: the step says how it is worded.
   if (error instanceof LocalTranscriptError) return { name: "LocalTranscriptError", message, step: error.step };
   return { name: "Error", message };
 }
@@ -660,6 +662,7 @@ export async function runJob(
         // Still `running`: the command or the settle step ends it with the final wording.
         snapshot,
       }));
+    if (published) addToLibrary(dir, spec, { outcome, snapshot, savedCount, finishedAt: Date.now() });
   } finally {
     // A worker that let go does not leave its tools' groups behind.
     await releasing;
@@ -731,6 +734,16 @@ async function askedSpec(spec: JobSpec, o: { signal: AbortSignal; onSpawn: OnSpa
   delete ordered.images;
   if (ordered.kind === "website") delete ordered.video;
   return ordered;
+}
+
+/** Have what was saved read into the library, when it is on (see library-queue.ts): by a process of its own. */
+function addToLibrary(dir: string, spec: JobSpec, result: Parameters<typeof ordersOf>[1]): void {
+  try {
+    const root = libraryRoot(path.dirname(path.dirname(path.resolve(dir))));
+    if (offerFiles(root, ordersOf(spec, result)) > 0) startReader(root);
+  } catch {
+    /* the download is saved all the same */
+  }
 }
 
 /** What the one notification of a download that paused itself says. */

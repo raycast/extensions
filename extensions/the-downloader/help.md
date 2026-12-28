@@ -12,4 +12,6 @@ Review the list before choosing **Install All Required Tools**. You can also ins
 
 ### Optional
 
+- **Library: Make Downloads Searchable** — find what was said in your downloads with **Search Library**.
+- **Followed Channels** — follow a channel, playlist or podcast, and what is new is downloaded by itself. Run **Check Followed Channels** once to turn on its background checks.
 - **Cookies from Browser** — pick a browser you're signed into, and sites are asked as you: posts, galleries, pages, files, and videos that need a login. On Windows use Firefox, Zen, Floorp or LibreWolf.

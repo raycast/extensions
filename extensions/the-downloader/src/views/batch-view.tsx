@@ -407,11 +407,20 @@ export function BatchView({ initialText = "" }: { initialText?: string } = {}) {
                       <ActionPanel>
                         {row.refusal ? (
                           row.refusal === PLAYLIST_REFUSAL || row.refusal === CHANNEL_REFUSAL ? (
-                            <Action
-                              icon={Icon.Download}
-                              title="Open in Download"
-                              onAction={() => openCommand("index", { url: row.url })}
-                            />
+                            <>
+                              <Action
+                                icon={Icon.Download}
+                                title="Open in Download"
+                                onAction={() => openCommand("index", { url: row.url })}
+                              />
+                              <Action
+                                icon={Icon.Bell}
+                                title={
+                                  row.refusal === PLAYLIST_REFUSAL ? "Follow This Playlist…" : "Follow This Channel…"
+                                }
+                                onAction={() => openCommand("following", { url: row.url })}
+                              />
+                            </>
                           ) : (
                             <Action.CopyToClipboard title="Copy Link" content={row.url} />
                           )

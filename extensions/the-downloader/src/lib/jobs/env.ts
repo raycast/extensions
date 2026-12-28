@@ -2,6 +2,7 @@ import path from "node:path";
 import { environment } from "@raycast/api";
 import { downloadsAtOnce } from "../limits.js";
 import { refreshMenuBar } from "../menu-bar-refresh.js";
+import { syncLibrary } from "../library-run.js";
 import type { JobEnv } from "./client.js";
 import { jobsRoot } from "./files.js";
 import { settleFinishedJobs } from "./settle.js";
@@ -27,6 +28,7 @@ export function jobEnv(): JobEnv {
 export async function settleOnStart(o: { viewing?: boolean } = {}): Promise<void> {
   try {
     if (typeof environment?.supportPath !== "string" || typeof environment?.assetsPath !== "string") return;
+    syncLibrary();
     // `viewing`: Download History only, which lists every job: a batch found over is shown there, and is marked as
     // told without a notification (see `settleFinishedJobs`). Nothing else shows every batch's downloads.
     const settled = await settleFinishedJobs(jobEnv(), Date.now(), { seen: o.viewing ? () => true : undefined });

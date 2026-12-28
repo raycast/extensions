@@ -63,7 +63,10 @@ import {
   desertantModelReady,
   desertantVersion,
   localTranscriptPlatform,
+  thisComputer,
 } from "../lib/local-transcript.js";
+import { whisperRoot } from "../lib/local-speech.js";
+import { hasNvidiaGpu, installedSpeech } from "../lib/whisper.js";
 
 /** A short, old, public video: reading its details shows whether yt-dlp, Deno and the network work together. */
 const TEST_LINK = "https://www.youtube.com/watch?v=jNQXAC9IVRw";
@@ -116,15 +119,35 @@ function systemName(): string {
   return `${name} ${os.release()} (${os.arch()})`;
 }
 
+/** What transcribes videos without captions here, for its row. */
+const localToolRow = () => ({
+  id: whisperRoot() ? "Whisper" : DESERTANT,
+  purpose: `Transcribes videos without captions on ${thisComputer()} (optional)`,
+});
+
 /**
- * desertant, for Transcript: Transcribe Locally Without Captions: listed on a Mac with Apple Silicon only (it has no
- * other build that is used here), found or not, its version and whether its speech model is downloaded. Asked with
- * `--version` and `info voz --json`, which read only what is on this Mac.
+ * The tool of Transcript: Transcribe Locally Without Captions, where one can run: found or not, its version and
+ * whether its speech model is downloaded. Whisper (Windows) downloads itself on first use; desertant (a Mac with
+ * Apple Silicon) is asked with `--version` and `info voz --json`, which read only what is on the computer.
  */
-async function checkDesertant(): Promise<OptionalTool | undefined> {
+async function checkLocalTool(): Promise<OptionalTool | undefined> {
   if (!localTranscriptPlatform()) return undefined;
+  const root = whisperRoot();
+  if (root) {
+    const installed = installedSpeech(root, await hasNvidiaGpu());
+    if (!installed) {
+      return {
+        ...localToolRow(),
+        path: root,
+        found: false,
+        downloadsItself: "Downloads itself the first time it's used",
+      };
+    }
+    const version = `large-v3-turbo on the ${installed.gpu ? "NVIDIA graphics card" : "processor"}`;
+    return { ...localToolRow(), path: installed.cli, found: true, version, model: "downloaded" };
+  }
   const toolPath = resolveBinary(DESERTANT);
-  const base = { id: DESERTANT, purpose: "Transcribes videos without captions on this Mac (optional)", path: toolPath };
+  const base = { ...localToolRow(), path: toolPath };
   if (!fs.existsSync(toolPath)) return { ...base, found: false };
   const [version, ready] = await Promise.all([desertantVersion(toolPath), desertantModelReady(toolPath)]);
   return {
@@ -222,19 +245,11 @@ export function Doctor() {
   const home = os.homedir();
   const folders = usePromise(checkFolders);
   // Asked again by Check Again (its revalidate).
-  const desertant = usePromise(checkDesertant);
-  const optional: OptionalTool[] = desertant.data
-    ? [desertant.data]
-    : localTranscriptPlatform() && desertant.isLoading
-      ? [
-          {
-            id: DESERTANT,
-            purpose: "Transcribes videos without captions on this Mac (optional)",
-            path: "",
-            found: true,
-            checking: true,
-          },
-        ]
+  const localTool = usePromise(checkLocalTool);
+  const optional: OptionalTool[] = localTool.data
+    ? [localTool.data]
+    : localTranscriptPlatform() && localTool.isLoading
+      ? [{ ...localToolRow(), path: "", found: true, checking: true }]
       : [];
   const folder = { path: downloadPath, writable: !!folders.data && !folders.data[0].issue };
   const diagnostics: Diagnostics = {
@@ -290,7 +305,7 @@ export function Doctor() {
   function checkAgain() {
     resetWingetPackagesCache();
     setRun((count) => count + 1);
-    return Promise.all([manager.revalidate(), folders.revalidate(), desertant.revalidate()]).then(() => undefined);
+    return Promise.all([manager.revalidate(), folders.revalidate(), localTool.revalidate()]).then(() => undefined);
   }
   const missing = tools.filter((tool) => !tool.found).map((tool) => tool.id);
   const shared = (
@@ -442,7 +457,13 @@ export function Doctor() {
                 ...(tool.version ? [{ text: tool.version.split(" ")[0], tooltip: tool.version }] : []),
                 {
                   tag: {
-                    value: tool.checking ? "Checking…" : tool.found ? "Installed" : "Not Installed",
+                    value: tool.checking
+                      ? "Checking…"
+                      : tool.found
+                        ? "Installed"
+                        : tool.downloadsItself
+                          ? "On First Use"
+                          : "Not Installed",
                     color: tool.found && !tool.checking ? Color.Green : Color.SecondaryText,
                   },
                   tooltip: optionalToolText(tool),
@@ -450,7 +471,7 @@ export function Doctor() {
               ]}
               actions={
                 <ActionPanel>
-                  {!tool.found && (
+                  {!tool.found && !tool.downloadsItself && (
                     <Action.CopyToClipboard title="Copy Install Command" content={DESERTANT_INSTALL_COMMAND} />
                   )}
                   <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />

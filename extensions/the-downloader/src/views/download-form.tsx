@@ -90,6 +90,7 @@ import { mediaUrlCopied } from "../lib/media-url.js";
 import { copyMediaUrls } from "../lib/media-url-copy.js";
 import { SITE_BLOCK_MESSAGE, isSiteBlock } from "../lib/site-block.js";
 import { customName, forMedia } from "../lib/file-name.js";
+import { looksFollowable } from "../lib/follow.js";
 import {
   allowChannelDownload,
   galleryLimits,
@@ -106,6 +107,7 @@ import {
 import {
   checkYouTubeCooldown,
   isYouTubeChannelUrl,
+  isYouTubePlaylistUrl,
   isYouTubeListUrl,
   isYouTubeRateLimitError,
   listMaxItems,
@@ -186,10 +188,12 @@ import {
   LocalStep,
   localFailureTitle,
   localTranscriptPlan,
+  thisComputer,
 } from "../lib/local-transcript.js";
 import { captionsUnlisted } from "../lib/loom.js";
 import { downloadsCounted } from "../lib/job-outcome.js";
 import { resolveBinary } from "../lib/binary.js";
+import { localToolLine, whisperRoot } from "../lib/local-speech.js";
 import {
   downloadPath,
   getDenoPath,
@@ -938,10 +942,10 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   }
 
   const budgetText = budget ? youTubeBudgetLine(budget) : undefined;
-  // A video without captions that Transcript will transcribe on this Mac: say so, and what it asks of the site.
+  // A video without captions that Transcript will transcribe on this computer: say so, and what it asks of the site.
   const localTranscriptLine =
     localOn && filetype === "transcript" && !metaLoading && !liveStatus && video && !hasCaptions(video)
-      ? `${captionsUnlisted(video) ? "If the site has no transcript of this video, it" : "This video has no captions, so it"} will be transcribed on this Mac from its audio: one audio download from the site, then desertant.`
+      ? `${captionsUnlisted(video) ? "If the site has no transcript of this video, it" : "This video has no captions, so it"} will be transcribed on ${thisComputer()} from its audio: one audio download from the site, then ${localToolLine()}.`
       : undefined;
 
   // The adaptive status line, plus a details line once yt-dlp metadata is in.
@@ -950,6 +954,12 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   let detailsText = "";
   const postText = foundPost && postStatus(foundPost, filetype);
   const metaReady = ytdlpBound && !!video && !metaLoading;
+  // The channel or list to follow: this link's own, or the channel its video is from.
+  const followable = validUrl
+    ? [normalizeUrl(url), ...(metaReady ? [video.channel_url, video.uploader_url] : [])].find(
+        (link) => !!link && looksFollowable(link),
+      )
+    : undefined;
   const knownListTitle = playlist?.title ?? video?.playlist_title ?? video?.playlist ?? undefined;
   const listTitle = knownListTitle ?? "Playlist";
   if (validUrl) {
@@ -1246,7 +1256,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       await showToast({ style: Toast.Style.Failure, title: "Still listing the playlist's videos…" });
       return;
     }
-    // Whether a video without captions is transcribed on this Mac is told by its details: until they are in, it would
+    // Whether a video without captions is transcribed on this computer is told by its details: until they are in, it would
     // be a caption transcript only.
     if (ft === "transcript" && localOn && shouldFetchMeta && metaLoading && submitUrl === normalizeUrl(url)) {
       await showToast({ style: Toast.Style.Failure, title: "Still reading the video's details…" });
@@ -1541,17 +1551,19 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       return;
     }
     if (ft === "transcript") {
-      // A video the probe shows without any captions is transcribed on this Mac, when the person turned that on: the
+      // A video the probe shows without any captions is transcribed on this computer, when the person turned that on: the
       // cap and the tool are checked, and the audio download's slot in the YouTube hour is reserved, before the job
       // starts. Any other video is today's caption transcript, which reserves and counts nothing.
       const probedHere = video && submitUrl === normalizeUrl(url) ? video : undefined;
-      const desertantPath = localOn ? resolveBinary(DESERTANT) : "";
+      const root = localOn ? whisperRoot() : undefined;
+      const desertantPath = localOn && !root ? resolveBinary(DESERTANT) : "";
       const plan = localTranscriptPlan({
         on: localOn,
         video: probedHere,
         maxSeconds: localMax,
         desertantPath,
-        desertantFound: localOn && fs.existsSync(desertantPath),
+        desertantFound: desertantPath !== "" && fs.existsSync(desertantPath),
+        whisperRoot: root,
       });
       if (plan.kind === "refuse") {
         await showToast({
@@ -1591,7 +1603,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       session.working();
       let job: { runId: string; dir: string } | undefined;
       let recorded: Promise<void> | undefined;
-      // What the audio download counts in the hour: nothing unless a transcript was made on this Mac (see
+      // What the audio download counts in the hour: nothing unless a transcript was made on this computer (see
       // `transcriptDownloads`). Another command that settled the job counted it.
       let counted = 0;
       let settledElsewhere = false;
@@ -1621,7 +1633,9 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         if (madeHere) session.become("transcript", { format: LOCAL_TRANSCRIPT_FORMAT });
         toast.style = Toast.Style.Success;
         toast.title = "Transcript Saved";
-        toast.message = madeHere ? `${path.basename(filePath)} · transcribed on this Mac` : path.basename(filePath);
+        toast.message = madeHere
+          ? `${path.basename(filePath)} · transcribed on ${thisComputer()}`
+          : path.basename(filePath);
         toast.primaryAction = { title: "Open", onAction: () => open(filePath) };
         // The worker wrote the file: it is read when asked for, and may have been moved or deleted since.
         toast.secondaryAction = { title: "Copy Transcript", onAction: () => copyTranscript(filePath) };
@@ -1633,7 +1647,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         }
         // `job` is set already when painting the success threw after the job had finished.
         job = jobOf(error) ?? job;
-        // A transcript made on this Mac that failed or was stopped after its audio began to arrive still counts.
+        // A transcript made on this computer that failed or was stopped after its audio began to arrive still counts.
         const ended = job && local ? readJob(job.dir) : undefined;
         if (ended?.result) counted = downloadsCounted(ended.spec, ended.result);
         if (!interruptedToast(toast, error)) {
@@ -1899,8 +1913,12 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     if (!allowChannelDownload() && ((asPlaylist && playlist?.lists?.length) || isYouTubeChannelUrl(submitUrl))) {
       await showToast({
         style: Toast.Style.Failure,
-        title: "Channel Downloads Not Supported",
-        message: "Paste a link to a single video, a playlist or one of the channel's tabs (Videos, say) instead.",
+        title: "A Whole Channel",
+        message: "It is downloaded step by step in Followed Channels.",
+        primaryAction: {
+          title: "Download the Whole Channel…",
+          onAction: () => openCommand("following", { url: submitUrl, whole: true }),
+        },
       });
       return;
     }
@@ -2518,6 +2536,13 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               />
             )}
             {validUrl && <ChatAboutLinkAction url={normalizeUrl(url)} />}
+            {followable && (
+              <Action
+                icon={Icon.Bell}
+                title={isYouTubePlaylistUrl(followable) ? "Follow This Playlist…" : "Follow This Channel…"}
+                onAction={() => openCommand("following", { url: followable })}
+              />
+            )}
             <Action.Push
               icon={Icon.Clock}
               title="Show Download History"
@@ -2881,7 +2906,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               text={
                 allowChannelDownload()
                   ? `This link holds ${playlist.lists.length} lists (${playlist.lists.slice(0, 4).join(", ")}${playlist.lists.length > 4 ? "…" : ""}), and all of them will be downloaded. To pick single videos, paste one list's own link — a channel's Videos tab, say.`
-                  : "Downloading an entire channel isn't supported. Paste a link to a single video, a playlist or one of the channel's tabs (Videos, say) instead."
+                  : "This is a whole channel. Followed Channels downloads it step by step, and can keep downloading what's new: choose Follow This Channel in the actions. For single videos, paste a link to one, or to one of the channel's tabs (Videos, say)."
               }
             />
           )}

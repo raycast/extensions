@@ -121,7 +121,7 @@ export type RunnerDeps = {
   fileFetch?: Pick<SafeFetchOptions, "resolve" | "allowAddress">;
   /** A direct file's waits between tries and its idle time, short in tests. */
   fileTiming?: { waitsMs?: number[]; idleMs?: number };
-  /** Whether this is a Mac that can transcribe locally (`localTranscriptPlatform`), for tests of other platforms. */
+  /** Whether this computer can transcribe locally (`localTranscriptPlatform`), for tests of other platforms. */
   localPlatform?: boolean;
   /** desertant's wall-clock limit, short in tests. */
   transcribeLimitMs?: number;
@@ -840,7 +840,7 @@ async function runTranscript(spec: TranscriptJobSpec, ctx: RunnerContext, deps?:
   } catch (error) {
     // Only a video with no captions at all (judged as the form judges it: a past stream's live-chat replay, which
     // the caption path counts as a listed track and answers with reason `language`, is none), and only for an order
-    // that asked for it on a Mac that can: real captions in another language keep their message, and a caption
+    // that asked for it on a computer that can: real captions in another language keep their message, and a caption
     // download that failed (often the site refusing) is never answered with another download from the same site.
     if (
       !spec.local ||
@@ -857,7 +857,7 @@ async function runTranscript(spec: TranscriptJobSpec, ctx: RunnerContext, deps?:
   }
 }
 
-/** A video without captions, transcribed on this Mac from its audio (see `transcribeLocally`). */
+/** A video without captions, transcribed on this computer from its audio (see `transcribeLocally`). */
 async function runLocalTranscript(
   spec: TranscriptJobSpec,
   local: NonNullable<TranscriptJobSpec["local"]>,
@@ -876,6 +876,7 @@ async function runLocalTranscript(
       idleMs: spec.tools.idleMs,
       // No useConfig: the audio run always ignores yt-dlp's configuration file (see `buildLocalAudioArgs`).
       desertantPath: local.desertantPath,
+      whisperRoot: local.whisperRoot,
     },
     {
       url: spec.url,
@@ -885,7 +886,8 @@ async function runLocalTranscript(
       cookiesFromBrowser: spec.cookiesFromBrowser,
       signal: ctx.signal,
       onSpawn: ctx.onSpawn,
-      onStage: (stage, modelReady) => session.working(localStageText(stage, modelReady)),
+      onStage: (stage, modelReady, progress) =>
+        session.working(localStageText(stage, modelReady, local.whisperRoot ? "whisper" : "desertant", progress)),
       onAudioEvent: (event) => session.ytdlp(event),
       // A worker that dies leaves these for the settle step to remove (`cleanUpRun`).
       onFiles: (destinations, extras) => ctx.onCleanupState({ ...emptyCleanup(), destinations, extras }),

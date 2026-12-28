@@ -8,10 +8,17 @@ const titles = {
   history: "Download History",
   index: "Download",
   "download-links": "Download Links",
+  following: "Followed Channels",
 };
 
-/** `context`: a link for Download (`url`), or links for Download Links to list (`text`). */
-export async function openCommand(name: keyof typeof titles, context?: { url: string } | { text: string }) {
+/**
+ * `context`: a link for Download or Followed Channels (`url`; `whole`: all of the channel is wanted), or links for
+ * Download Links to list (`text`).
+ */
+export async function openCommand(
+  name: keyof typeof titles,
+  context?: { url: string; whole?: boolean } | { text: string },
+) {
   try {
     await launchCommand({ name, type: LaunchType.UserInitiated, context });
   } catch (error) {

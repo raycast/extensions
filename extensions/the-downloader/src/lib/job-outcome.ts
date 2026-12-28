@@ -69,7 +69,7 @@ export function downloadsCounted(
 }
 
 /**
- * A transcript job counts against the hour only for the audio download of a transcript made on this Mac: one when it
+ * A transcript job counts against the hour only for the audio download of a transcript made on this computer: one when it
  * was made, or when it failed or was stopped after the audio had begun to arrive (the site sent it all the same).
  * Captions count nothing, as they never did.
  */
@@ -149,7 +149,7 @@ export function describeJobOutcome(
       if (error.name === "NoTranscriptError" && error.reason !== "failed") {
         return { status: "failed", title: "Transcript Unavailable", message: error.message };
       }
-      // A transcript made on this Mac: its message is whole already (the audio download's is summarized).
+      // A transcript made on this computer: its message is whole already (the audio download's is summarized).
       if (error.name === "LocalTranscriptError") {
         // The site refused the audio: the cooldown that started says when to try again.
         if (notice && error.step === "audio") return { status: "failed", title: notice.title, message: notice.message };

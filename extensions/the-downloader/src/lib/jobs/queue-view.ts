@@ -305,7 +305,7 @@ export async function resumeVerdict(
 
 /**
  * Whether the YouTube cooldown judges this job's resume (see `resumeVerdict`): a YouTube video that is no recording,
- * or a YouTube transcript that may be made on this Mac (its audio is a download from the site, as a video's is).
+ * or a YouTube transcript that may be made on this computer (its audio is a download from the site, as a video's is).
  */
 export function resumeGated(
   spec: JobSpec,
@@ -317,7 +317,7 @@ export function resumeGated(
 
 /**
  * The reservation a resume holds again (it was counted when the job was queued, and lapsed while it was paused): a
- * video's, or a transcript's that may be made on this Mac. Undefined for every other job.
+ * video's, or a transcript's that may be made on this computer. Undefined for every other job.
  */
 export function resumeReservation(spec: JobSpec): JobReservation | undefined {
   if (spec.kind === "video") return spec.reservation;

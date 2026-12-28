@@ -63,6 +63,7 @@ export type Video = {
   /** Original spoken language, e.g. `en`. */
   language?: string | null;
   channel_url?: string | null;
+  uploader_url?: string | null;
   channel_is_verified?: boolean | null;
   age_limit?: number | null;
   was_live?: boolean | null;

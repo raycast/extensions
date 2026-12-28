@@ -698,8 +698,12 @@ async function downloadWith(
   if (!allowChannelDownload() && isYouTubeChannelUrl(url)) {
     return showToast({
       style: Toast.Style.Failure,
-      title: "Channel Downloads Not Supported",
-      message: "Paste a link to a single video, a playlist or one of the channel's tabs (Videos, say) instead.",
+      title: "A Whole Channel",
+      message: "It is downloaded step by step in Followed Channels.",
+      primaryAction: {
+        title: "Download the Whole Channel…",
+        onAction: () => openCommand("following", { url, whole: true }),
+      },
     });
   }
   let knownList = isYouTubeListUrl(url);

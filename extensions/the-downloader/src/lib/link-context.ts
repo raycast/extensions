@@ -46,6 +46,10 @@ export type LinkContext = {
   language?: string;
   /** Image URLs (posts). */
   images?: string[];
+  /** The post has a video, whose words the caption doesn't give (posts). */
+  hasVideo?: boolean;
+  /** The body holds what is said in the video, transcribed on this computer from its audio. */
+  spoken?: true;
   /** Why the body is empty. */
   note?: string;
   noteReason?: LinkNoteReason;

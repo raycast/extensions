@@ -90,7 +90,7 @@ export function thumbnailJob(o: {
 
 /**
  * The video's link and the folder the transcript goes to are the download's own. `local`: a video without captions
- * is transcribed on this Mac (the Download form only), with the YouTube hour's slot `rateCheck` reserved for its
+ * is transcribed on this computer (the Download form only), with the YouTube hour's slot `rateCheck` reserved for its
  * audio download.
  */
 export function transcriptJob(o: {

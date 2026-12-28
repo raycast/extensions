@@ -61,6 +61,10 @@ export function captionLanguages(video: Video): { uploaded: string[]; automatic:
 export function slimVideo(video: Video): Video {
   const formats: Format[] = (video.formats ?? []).map((f) => ({
     format_id: f.format_id,
+    // Which soundtrack is the original, for a transcript made from the audio.
+    format_note: f.format_note,
+    language: f.language,
+    language_preference: f.language_preference,
     vcodec: f.vcodec,
     acodec: f.acodec,
     ext: f.ext,
