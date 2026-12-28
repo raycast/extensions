@@ -1,2 +1,2 @@
 export { getWorkouts } from "./workouts";
-export { getRoutines } from "./routines";
+export { getAllRoutines, getRoutines } from "./routines";
