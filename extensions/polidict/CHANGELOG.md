@@ -1,6 +1,6 @@
 # Changelog
 
-## [Photo Credits and Better Image Search] - {PR_MERGE_DATE}
+## [Photo Credits and Better Image Search] - 2026-12-28
 
 - Image search: the photo source is named above the results and each photo shows its photographer, with links to the photographer and the photo
 - Image search uses the word's language and meaning to find fitting photos, and switches to another source when one is unavailable
