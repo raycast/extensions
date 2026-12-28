@@ -3,8 +3,9 @@ import type { OutgoingHttpHeaders } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { findFirefoxProfile } from "./browsers.js";
+import { guardedProxy, withoutProxies } from "./guarded-proxy.js";
 import { AbortError, OnSpawn, runWithWatchdog } from "./run.js";
-import type { AsVisitor } from "./safe-fetch.js";
+import type { AsVisitor, Guard } from "./safe-fetch.js";
 import { ytDlpLead } from "./ytdlp.js";
 
 // A link asked for as the person who opened it: under their browser's name, with the cookies that browser has for the
@@ -148,6 +149,8 @@ export class Visitor implements AsVisitor {
   private readonly known = new Map<string, Promise<Cookie[]>>();
   /** The browser's cookies can't be read (Chrome on Windows): the rest is asked for as a guest. */
   private unreadable = false;
+  /** Whether any page was asked for with the browser's cookies: the link's own, or one it led to. */
+  usedLogin = false;
 
   constructor(
     private readonly spec: VisitorSpec,
@@ -224,6 +227,7 @@ export class Visitor implements AsVisitor {
   /** The headers the browser opens `url` with. */
   async headers(url: URL, signal?: AbortSignal): Promise<OutgoingHttpHeaders> {
     const cookie = cookieHeader(await this.cookies(url, signal), url);
+    if (cookie) this.usedLogin = true;
     return {
       "user-agent": this.name,
       accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -240,13 +244,16 @@ export class Visitor implements AsVisitor {
   /**
    * The page at `url` through yt-dlp connected as Firefox: for a site that tells a browser by its connection, which no
    * header changes. Undefined when yt-dlp can't read it either, or can't connect that way (a build without curl_cffi).
+   * It follows redirects itself, so it goes through a proxy that lets it out only where `guard` does.
    */
-  async page(url: string, signal?: AbortSignal): Promise<{ url: string; body: Buffer } | undefined> {
+  async page(url: string, signal?: AbortSignal, guard?: Guard): Promise<{ url: string; body: Buffer } | undefined> {
     // With no cookies for the site the browser isn't asked again; it would only take longer, or fail.
     const browser = (await this.signedIn(new URL(url), signal)) ? this.spec.browser : undefined;
+    if (browser) this.usedLogin = true;
     let printed = "";
     let found: { url: string; body: Buffer } | undefined;
     const enough = new AbortController();
+    const proxy = await guardedProxy(guard);
     try {
       await runWithWatchdog(
         this.spec.ytdlPath,
@@ -256,6 +263,8 @@ export class Visitor implements AsVisitor {
           "--no-playlist",
           "--skip-download",
           "--dump-pages",
+          "--proxy",
+          proxy.url,
           // Its own name goes with the connection: with another one, sites refuse the two together.
           "--impersonate",
           "firefox",
@@ -265,7 +274,7 @@ export class Visitor implements AsVisitor {
         ],
         {
           idleMs: PAGE_MS,
-          env: { ...process.env, PYTHONUNBUFFERED: "1" },
+          env: { ...withoutProxies(process.env), PYTHONUNBUFFERED: "1" },
           abortSignal: signal ? AbortSignal.any([signal, enough.signal]) : enough.signal,
           onSpawn: this.onSpawn,
           onStdoutChunk: (chunk) => {
@@ -282,6 +291,8 @@ export class Visitor implements AsVisitor {
       );
     } catch (error) {
       if (signal?.aborted) throw error;
+    } finally {
+      proxy.close();
     }
     return found && found.body.length > 0 ? found : undefined;
   }

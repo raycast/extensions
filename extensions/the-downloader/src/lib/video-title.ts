@@ -21,9 +21,10 @@ export function sanitizeVideoTitle(name: string): string {
     .filter((char) => char.charCodeAt(0) >= 32)
     .join("");
 
-  // Collapse leading dots so a title like "..foo" can't produce a hidden file
-  // or a `..` path-traversal segment once it becomes a filename.
-  safe = safe.replace(/^\.+/, "");
+  // Remove leading dots, and spaces between them, so a title like "..foo" or
+  // ". .." can't produce a hidden file or a `..` path-traversal segment once
+  // it becomes the name of a file or a folder.
+  safe = safe.replace(/^[.\s]+/, "");
 
   // Remove trailing dots and spaces on Windows
   if (isWindows) safe = safe.replace(/[. ]+$/, "");

@@ -269,6 +269,9 @@ function bodySummary(ctx: LinkContext): string {
   if (ctx.body.type === "segments") {
     return `_Transcript ${ctx.spoken ? `made on ${thisComputer()} from the audio` : "loaded"}: ${ctx.body.segments.length} segments, about ${tokens} tokens${ctx.language ? ` (${ctx.language})` : ""}._`;
   }
+  if (ctx.kind === "video") {
+    return `_Transcript made on ${thisComputer()} from the audio, without times: about ${tokens} tokens._`;
+  }
   if (ctx.spoken && ctx.body.paragraphs.some((p) => p === SPOKEN_HEADING)) {
     return `_Caption and what is said in the video, transcribed on ${thisComputer()}: about ${tokens} tokens._`;
   }
@@ -531,6 +534,7 @@ export function LinkChat({ url, initialQuestion, root }: { url: string; initialQ
           archived: fromArchive,
           visitor: visitorSpec(),
         }),
+        { person: true },
       );
       // A newer load (Reload, Read Archived Copy) has started: its result is the one to show.
       if (controller.signal.aborted) return undefined;
@@ -789,7 +793,13 @@ export function LinkChat({ url, initialQuestion, root }: { url: string; initialQ
         <Action.CopyToClipboard title="Copy Context for Any AI" icon={Icon.Clipboard} content={contextForExport(ctx)} />
         {hasBody(ctx) && (
           <Action
-            title={ctx.kind === "video" ? "Save Transcript with Timestamps" : "Save Text"}
+            title={
+              ctx.kind !== "video"
+                ? "Save Text"
+                : ctx.body.type === "segments"
+                  ? "Save Transcript with Timestamps"
+                  : "Save Transcript"
+            }
             icon={Icon.Document}
             onAction={() => {
               const file = bodyForSave(ctx);

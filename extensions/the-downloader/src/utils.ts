@@ -1,6 +1,6 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
-import { join } from "node:path";
+import { join, normalize } from "node:path";
 import { getPreferenceValues } from "@raycast/api";
 import { Format, Video } from "./types.js";
 import { execa } from "execa";
@@ -46,14 +46,19 @@ export function expandTilde(p: string): string {
   return /^~(?=$|[/\\])/.test(p) ? join(os.homedir(), p.slice(1)) : p;
 }
 
+/** A folder from the preferences: Raycast for Windows gives its default with a separator twice, `C:\Users\me\\Downloads`. */
+export function folderPath(preference: string): string {
+  return preference ? normalize(expandTilde(preference)) : preference;
+}
+
 /** The configured download folder, with a leading `~` expanded to the home directory. */
-export const downloadPath = expandTilde(prefs.downloadPath);
+export const downloadPath = folderPath(prefs.downloadPath);
 
 /**
  * Where webpages saved as Markdown go: the Webpage: Markdown Folder preference
  * (a notes folder, an Obsidian vault), or the download folder when it's empty.
  */
-export const markdownPath = prefs.markdownFolder?.trim() ? expandTilde(prefs.markdownFolder.trim()) : downloadPath;
+export const markdownPath = prefs.markdownFolder?.trim() ? folderPath(prefs.markdownFolder.trim()) : downloadPath;
 
 /**
  * Resolve the watchdog idle window for child-process spawns. Reads

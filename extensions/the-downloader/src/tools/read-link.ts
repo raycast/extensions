@@ -35,7 +35,9 @@ export default async function tool(input: Input) {
   const language = input.language && LANGUAGE_RE.test(input.language) ? input.language : "auto";
   // loadLinkContext rejects anything that isn't an http(s) link before a tool runs.
   // Pages that refuse apps or have no text fall back to the Internet Archive's copy, labelled as such.
-  const read = withRememberedSpeech(await loadLinkContext(input.url, { language, archiveFallback: true }));
+  const read = withRememberedSpeech(await loadLinkContext(input.url, { language, archiveFallback: true }), {
+    person: false,
+  });
   // A video without captions, or a reel: what is said in it, where that is quick and the person turned it on. Without
   // their login, like every read of a video for the AI, and never worth failing over.
   const spoken = (await transcribesUnasked(read))

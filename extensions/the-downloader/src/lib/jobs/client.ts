@@ -7,6 +7,7 @@ import { GalleryDownloadError } from "../gallerydl.js";
 import { AbortError } from "../run.js";
 import { FinishError, isFinishingTemp, removeRecordingTemps } from "../live-finish.js";
 import { cleanParts, partFiles, unfinishedParts } from "../live-parts.js";
+import { discardCookies } from "../monolith.js";
 import { siteOf } from "../site.js";
 import {
   LiveStreamError,
@@ -1209,6 +1210,7 @@ export async function reconcileDeadJob(job: Job): Promise<JobResult | undefined>
       }
     }
     if (spec.kind === "video" && spec.gif) discardGifWork(dir);
+    discardCookies(dir);
     return publishResult(job, now, { ok: false, error: { name: "InterruptedError", message: INTERRUPTED_MESSAGE } });
   } finally {
     release();

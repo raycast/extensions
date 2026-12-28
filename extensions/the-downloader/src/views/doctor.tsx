@@ -441,15 +441,11 @@ export function Doctor() {
                     : { source: Icon.Circle, tintColor: Color.SecondaryText }
               }
               accessories={[
-                ...(tool.model
+                // Only what is missing: with a third text there is no room left for the tag.
+                ...(tool.model && tool.model !== "downloaded"
                   ? [
                       {
-                        text:
-                          tool.model === "downloaded"
-                            ? "Model Downloaded"
-                            : tool.model === "missing"
-                              ? "Model Not Downloaded"
-                              : "Model Unknown",
+                        text: tool.model === "missing" ? "Model Not Downloaded" : "Model Unknown",
                         tooltip: optionalToolText(tool),
                       },
                     ]

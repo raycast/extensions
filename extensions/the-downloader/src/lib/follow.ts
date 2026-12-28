@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { isYouTube } from "./detect.js";
 import type { MediaChoice } from "./jobs/batch-jobs.js";
@@ -97,15 +98,19 @@ function newestFirst(source: string): boolean {
   return !isYouTubePlaylistUrl(source);
 }
 
-/** How many of a list's items are read to look for new ones, and at first to know what is there already. */
+/**
+ * How many of a list's items are read to look for new ones, and at first to know what is there already. Fewer than at
+ * first: when some are removed, older ones move up, and those must still be known.
+ */
 export const PAGE = 1_000;
 const NEW_WINDOW = 30;
+const UNSURE_WINDOW = 100;
 const SEED_WINDOW = 200;
 
 export function checkWindow(source: string): number {
   if (!newestFirst(source)) return PAGE;
   // Elsewhere than on YouTube the order isn't certain, and a page of a list costs one request.
-  return isYouTubeChannelTabUrl(source) ? NEW_WINDOW : SEED_WINDOW;
+  return isYouTubeChannelTabUrl(source) ? NEW_WINDOW : UNSURE_WINDOW;
 }
 
 /** The next part of a list to read at first: all of it when it is wanted or in no certain order, else its newest. */
@@ -133,6 +138,41 @@ export function nextListing(
   const more = whole && count >= range.to - range.from + 1 && range.to < MAX_LISTED;
   if (more) return { source, next: range.to + 1 };
   return source + 1 < follow.sources.length ? { source: source + 1, next: 1 } : undefined;
+}
+
+/** Most items read from the top of a list for new ones: a channel that posts a lot, on a computer that was off for weeks. */
+const MOST_NEW = 1_000;
+
+/**
+ * The next part of a list to read for new items after `range`, which held `count` places and `items`; undefined when
+ * that is all. A list that isn't newest first is read to its end. Any other as far as a part whose last item is known:
+ * the first one says nothing, a channel can keep an old video at its top.
+ */
+export function nextNewRange(
+  source: string,
+  range: { from: number; to: number },
+  { count, items }: Pick<Listing, "count" | "items">,
+  seen: ReadonlySet<string>,
+): { from: number; to: number } | undefined {
+  if (count < range.to - range.from + 1) return undefined;
+  const whole = !newestFirst(source);
+  const last = items.at(-1);
+  if (range.to >= (whole ? MAX_LISTED : MOST_NEW) || (!whole && last && seen.has(last.id))) return undefined;
+  return { from: range.to + 1, to: range.to + (whole ? PAGE : SEED_WINDOW) };
+}
+
+/**
+ * What is new among a list's items, and what was there before without being known. `whole`: the items are the whole
+ * list, or it has no order; then every unknown one is new. Else one below everything known is older than all of it.
+ */
+export function splitNew(
+  items: FollowItem[],
+  seen: ReadonlySet<string>,
+  whole: boolean,
+): { fresh: FollowItem[]; older: FollowItem[] } {
+  const last = items.findLastIndex(({ id }) => seen.has(id));
+  if (whole || last < 0) return { fresh: items, older: [] };
+  return { fresh: items.slice(0, last), older: items.slice(last + 1) };
 }
 
 /** yt-dlp arguments that list places `from` to `to` of a channel, playlist or feed without reading each item. */
@@ -208,6 +248,25 @@ function notYet(entry: unknown): boolean {
   );
 }
 
+/**
+ * Episodes are saved under their titles, and a podcast can have several "Bonus": each but the oldest gets a few
+ * characters of its own, else it would be taken for the file that is there. The same ones each time.
+ */
+function toldApart(items: FollowItem[]): FollowItem[] {
+  const taken = new Set<string>();
+  return items
+    .toReversed()
+    .map((item) => {
+      const name = sanitizeVideoTitle(item.title).toLowerCase();
+      if (!item.named || !taken.has(name)) {
+        taken.add(name);
+        return item;
+      }
+      return { ...item, title: `${item.title} (${createHash("sha256").update(item.id).digest("hex").slice(0, 6)})` };
+    })
+    .toReversed();
+}
+
 /** What `buildListingArgs` printed. Throws for a link that holds one video, or lists instead of videos. */
 export function parseListing(json: unknown): Listing {
   const list = json as Record<string, unknown> | null;
@@ -223,7 +282,7 @@ export function parseListing(json: unknown): Listing {
   // A YouTube channel's tab is titled "Name - Videos"; a playlist has its own title, and its owner as the channel.
   const ofChannel = /^(UC|@)/.test(String(list.id ?? ""));
   const title = (ofChannel ? (text(list.channel) ?? text(list.uploader)) : undefined) ?? text(list.title);
-  return { ...(title ? { title } : {}), items, count: list.entries.length };
+  return { ...(title ? { title } : {}), items: toldApart(items), count: list.entries.length };
 }
 
 /** Take in listed items: the unknown ones are known now and, with `want`, wait to be downloaded. How many were new. */
@@ -250,13 +309,15 @@ const RETRY_MS = [60 * 60_000, 6 * 60 * 60_000, 24 * 60 * 60_000];
 
 /** A refusal that no later try would change. */
 const FINAL_RE =
-  /private video|video (?:is )?(?:unavailable|not available|private)|(?:been|was) (?:removed|deleted|terminated)|no longer available|account .{0,40}terminated|copyright|members[- ]only|join this channel|available to (?:this channel's )?members|(?:available|blocked) (?:in|from) your (?:country|location)|drm[- ]protected|requires payment|purchase|confirm your age|age[- ]restricted/i;
+  /private video|video (?:is )?(?:unavailable|not available|private)|(?:been|was) (?:removed|deleted|terminated)|no longer available|account .{0,40}terminated|copyright|members[- ]only|join this channel|available to (?:this channel's )?members|(?:available|blocked) (?:in|from) your (?:country|location)|drm[- ]protected|requires payment|purchase|confirm your age|age[- ]restricted|local or private network/i;
 
 export type ItemEnd =
   | { status: "done"; filePath?: string }
   /** `blocked`: the site refused everybody for now, which says nothing about this item. */
   | { status: "failed"; message: string; blocked?: boolean }
-  | { status: "cancelled" };
+  | { status: "cancelled" }
+  /** Nothing is left that would tell. */
+  | { status: "gone" };
 
 /** Only what belongs to the item, without its place in one of the lists. */
 function plain({ id, url, title, named, fresh, tries }: FollowItem): FollowItem {
@@ -276,6 +337,11 @@ export function settleItem(follow: Follow, runId: string, end: ItemEnd, now: num
   }
   if (end.status === "cancelled") {
     follow.skipped++;
+    return;
+  }
+  // Queued once more: a file that was saved is found there, and nothing is downloaded twice.
+  if (end.status === "gone") {
+    follow.pending.unshift(item);
     return;
   }
   if (end.blocked) {

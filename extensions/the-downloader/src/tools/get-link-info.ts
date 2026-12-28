@@ -10,7 +10,6 @@ import { fetchVideoOrUpcomingInfo } from "../lib/ytdlp.js";
 import { liveStatusOf } from "../lib/live-form.js";
 import { forceIpv4, getDenoPath, getIdleTimeoutMs, getytdlPath } from "../utils.js";
 import { settleOnStart } from "../lib/jobs/env.js";
-import { ytdlpConfigUsed } from "../lib/config.js";
 
 type Input = {
   /**
@@ -40,10 +39,10 @@ export default async function tool(input: Input) {
   if (!fs.existsSync(ytdlPath) && !isVideoPage(url)) {
     throw new Error("yt-dlp is not installed. Open The Downloader → Check Tools → yt-dlp.");
   }
-  // A stream that hasn't started gets a second look, which tells when it is scheduled to.
+  // A stream that hasn't started gets a second look, which tells when it is scheduled to. Without yt-dlp's
+  // configuration file, which may hold a login: the link may come from a text the model read.
   const video = await fetchVideoOrUpcomingInfo(ytdlPath, url, forceIpv4, runtimeFor(url, getDenoPath()), {
     timeoutMs: getIdleTimeoutMs(),
-    useConfig: ytdlpConfigUsed(),
   }).catch((error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
     if (isPostWithoutVideo(url, message) || isVideoPage(url)) return undefined;

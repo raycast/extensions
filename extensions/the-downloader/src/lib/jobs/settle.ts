@@ -9,6 +9,7 @@ import {
   renewReservation,
   settleReservation,
 } from "../rate-limit.js";
+import { followsRoot, readFollow } from "../follow-store.js";
 import { JobOutcome, describeJobOutcome, downloadsCounted } from "../job-outcome.js";
 import type { VideoDownloadResult } from "../ytdlp.js";
 import {
@@ -173,11 +174,18 @@ function watched(job: Job, now: number): boolean {
   return age !== undefined && age <= WATCH_FRESH_MS;
 }
 
+/** Whether a followed channel hasn't been told yet how this job ended: only its folder says it (see follow-check.ts). */
+function awaited({ dir, spec }: Job): boolean {
+  if (!spec.batch) return false;
+  const follow = readFollow(followsRoot(path.dirname(path.dirname(dir))), spec.batch.id);
+  return !!follow?.queued.some(({ runId }) => runId === spec.runId);
+}
+
 async function settleJob(job: Job, now: number): Promise<SettledJob | undefined> {
   const { dir } = job;
   if (job.settled) {
     const age = ageMs(path.join(dir, SETTLED_FILE), now);
-    if (age !== undefined && age > KEEP_SETTLED_MS) removeDir(dir);
+    if (age !== undefined && age > KEEP_SETTLED_MS && !awaited(job)) removeDir(dir);
     return undefined;
   }
   if (job.claimed) {
@@ -226,7 +234,7 @@ async function settleJob(job: Job, now: number): Promise<SettledJob | undefined>
 
 /**
  * Settle every finished job no command is watching, reconcile dead ones, renew running and waiting ones'
- * reservations, delete settled folders older than KEEP_SETTLED_MS, and then move the queue: the slots of jobs that
+ * reservations, delete settled folders older than KEEP_SETTLED_MS that no followed channel waits for, and then move the queue: the slots of jobs that
  * ended while nothing was open are free now. A waiting or paused job is never reconciled. Never throws.
  *
  * Last, a batch of links that is over and has not had its notification gets it (see `notifyBatchIfDone`): its last

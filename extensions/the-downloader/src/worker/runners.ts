@@ -884,6 +884,7 @@ async function runLocalTranscript(
       workDir: path.join(ctx.dir, "local-transcript"),
       maxSeconds: local.maxSeconds,
       cookiesFromBrowser: spec.cookiesFromBrowser,
+      loginIfRefused: spec.loginIfRefused,
       signal: ctx.signal,
       onSpawn: ctx.onSpawn,
       onStage: (stage, modelReady, progress) =>

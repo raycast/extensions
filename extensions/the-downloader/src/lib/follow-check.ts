@@ -4,6 +4,7 @@ import {
   FollowItem,
   ItemEnd,
   Listing,
+  PAGE,
   arrivedText,
   checkDone,
   checkFailed,
@@ -11,8 +12,10 @@ import {
   firstRange,
   isOver,
   nextListing,
+  nextNewRange,
   retryDue,
   settleItem,
+  splitNew,
   takeIn,
 } from "./follow.js";
 import { readFollow, readFollows, updateFollow } from "./follow-store.js";
@@ -43,6 +46,8 @@ export type CheckDeps = {
     failures: { id: string; message: string }[];
     hold?: Follow["hold"];
   }>;
+  /** Take downloads that haven't started out of the queue. */
+  dropWaiting: (runIds: string[]) => Promise<void>;
   /** Let downloads that were paused because the site refused them go on, once it can be asked again. */
   resumeBlocked: (runIds: string[]) => Promise<void>;
   /** Free space where the files go, in bytes; undefined when it can't be told. */
@@ -59,7 +64,29 @@ export const MIN_FREE_BYTES = 5_000_000_000;
 /** After this long a look starts no further part of a long list: the next one goes on. */
 const LISTING_BUDGET_MS = 45_000;
 
-/** Look at one channel. `force`: read its list now, whatever its interval says. */
+/** All that is read of one list to find what is new. `whole`: that is the whole list, or it is in no certain order. */
+async function readForNew(
+  source: string,
+  seen: ReadonlySet<string>,
+  list: CheckDeps["list"],
+): Promise<{ source: string; items: FollowItem[]; whole: boolean }> {
+  const items: FollowItem[] = [];
+  const size = checkWindow(source);
+  let whole = size >= PAGE;
+  let range: { from: number; to: number } | undefined = { from: 1, to: size };
+  while (range) {
+    const listing: Listing = await list(source, range);
+    items.push(...listing.items);
+    whole ||= listing.count < range.to - range.from + 1;
+    range = nextNewRange(source, range, listing, seen);
+  }
+  return { source, items, whole };
+}
+
+/**
+ * Look at one channel. `force`: read its list now, whatever its interval says. The view may pause, change or remove the
+ * channel at any moment, so what is done next always goes by what the channel's file says then.
+ */
 export async function checkFollow(
   root: string,
   id: string,
@@ -93,42 +120,42 @@ export async function checkFollow(
   try {
     for (let range = firstRange(follow); mayRead && range; range = firstRange(follow)) {
       if (deps.signal?.aborted || deps.now() - startedAt > LISTING_BUDGET_MS) return;
-      const listing: Listing = await deps.list(follow.sources[follow.listing!.source], range);
+      const source = follow.sources[follow.listing!.source];
+      const listing: Listing = await deps.list(source, range);
       const read = range;
       follow = await updateFollow(root, id, (f) => {
+        // Something else is wanted of it since: that part of the list isn't the next one any more.
+        if (!f.listing || f.sources[f.listing.source] !== source || f.listing.next !== read.from) return;
         takeIn(f, listing.items, { want: f.mode !== "new", fresh: false });
         f.listing = nextListing(f, read, listing.count);
         if (!f.listing) checkDone(f, deps.now());
       });
-      if (!follow) return;
+      if (!follow || follow.paused) return;
     }
 
     // 3. What is new.
     if (!follow.listing && follow.mode !== "once" && (o.force || deps.now() >= follow.nextCheckAt)) {
-      const items: FollowItem[] = [];
-      for (const source of follow.sources) {
-        const size = checkWindow(source);
-        for (let from = 1; ; from += size) {
-          const listing = await deps.list(source, { from, to: from + size - 1 });
-          items.push(...listing.items);
-          // A list with everything new (a channel that posts a lot, a computer that was off for weeks) goes on.
-          const known = new Set(follow.seen);
-          const allNew = listing.items.length > 0 && listing.items.every((item) => !known.has(item.id));
-          const whole = size >= 1_000;
-          if (listing.count < size || (!whole && !allNew) || from > 10 * size) break;
-        }
-      }
+      const seen = new Set(follow.seen);
+      const lists: Awaited<ReturnType<typeof readForNew>>[] = [];
+      for (const source of follow.sources) lists.push(await readForNew(source, seen, deps.list));
       follow = await updateFollow(root, id, (f) => {
-        takeIn(f, items, { want: true, fresh: true });
+        // All of it is to be read again since: nothing tells the new ones from the rest now.
+        if (f.listing) return;
+        for (const { source, items, whole } of lists) {
+          if (!f.sources.includes(source)) continue;
+          const { fresh, older } = splitNew(items, seen, whole);
+          takeIn(f, fresh, { want: true, fresh: true });
+          takeIn(f, older, { want: f.mode !== "new", fresh: false });
+        }
         checkDone(f, deps.now());
       });
-      if (!follow) return;
+      if (!follow || follow.paused) return;
     }
   } catch (error) {
     if (deps.signal?.aborted || error instanceof AbortError) return;
     const message = error instanceof Error ? error.message : String(error);
     follow = await updateFollow(root, id, (f) => checkFailed(f, message, deps.now()));
-    if (!follow) return;
+    if (!follow || follow.paused) return;
   }
 
   // 4. What goes to the queue next.
@@ -144,6 +171,9 @@ export async function checkFollow(
     // One at a time: a look that is ended half way leaves no download in the queue that nobody wrote down.
     for (const item of items) {
       if (deps.signal?.aborted) return;
+      follow = readFollow(root, id);
+      if (!follow || follow.paused) return;
+      if (!follow.pending.some((p) => p.id === item.id)) continue;
       let answer: Awaited<ReturnType<CheckDeps["queue"]>>;
       try {
         answer = await deps.queue(follow, [item]);
@@ -166,7 +196,9 @@ export async function checkFollow(
           settleItem(f, "none", { status: "failed", message }, deps.now());
         }
       });
-      if (!follow || hold) return;
+      // Removed while this one was queued: whoever removed it couldn't know of it.
+      if (!follow) return deps.dropWaiting(queued.map(({ runId }) => runId));
+      if (follow.paused || hold) return;
     }
   }
 

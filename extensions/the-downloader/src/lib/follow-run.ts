@@ -24,7 +24,7 @@ import {
   settleYouTubeReservation,
 } from "./rate-limit.js";
 import { AbortError, errorSummary, orWithLogin } from "./run.js";
-import { safeFetch } from "./safe-fetch.js";
+import { BlockedAddressError, assertPublicHost, safeFetch } from "./safe-fetch.js";
 import { isSiteBlock } from "./site-block.js";
 import { siteOf } from "./site.js";
 import { runtimeFor } from "./tool-setup.js";
@@ -74,8 +74,8 @@ export async function fetchListing(
 function jobEnd(runId: string): JobEnd {
   const dir = jobDir(jobEnv().jobsRoot, runId);
   const job = readJob(dir);
-  // Its folder is kept for days after it ended: gone means it ended long ago.
-  if (!job) return fs.existsSync(dir) ? undefined : { status: "done" };
+  // Its folder stays until its end is written down here (see settle.ts): gone means somebody removed it.
+  if (!job) return fs.existsSync(dir) ? undefined : { status: "gone" };
   if (!job.result) return undefined;
   const outcome = describeJobOutcome(job.spec, job.result);
   if (outcome.status === "done") return { status: "done", filePath: outcome.filePath || undefined };
@@ -122,6 +122,25 @@ export function followJob(
   return { ...job, init: { ...job.init, title: item.title }, ...(item.fresh ? {} : { unlisted: true as const }) };
 }
 
+/**
+ * Why an item isn't asked for: a feed names whatever addresses it likes, and one on the local network (the router, a
+ * service on this computer) is none of a feed's from the internet. A feed that is on the local network itself may.
+ */
+export async function refusedAddress(
+  follow: Pick<Follow, "sources">,
+  { url }: Pick<FollowItem, "url">,
+): Promise<string | undefined> {
+  if (isYouTube(url)) return undefined;
+  const refusal = (link: string) =>
+    assertPublicHost(link, { action: "download" }).then(
+      () => undefined,
+      // A name that can't be looked up now is yt-dlp's to report.
+      (error: unknown) => (error instanceof BlockedAddressError ? error.message : undefined),
+    );
+  const refused = await refusal(url);
+  return refused && !(await refusal(follow.sources[0])) ? refused : undefined;
+}
+
 async function queue(follow: Follow, items: FollowItem[]): ReturnType<CheckDeps["queue"]> {
   const missing = missingTool();
   if (missing) throw new Error(`${missing} is not installed. Open The Downloader to install it.`);
@@ -132,6 +151,11 @@ async function queue(follow: Follow, items: FollowItem[]): ReturnType<CheckDeps[
   const failures: { id: string; message: string }[] = [];
   let hold: Follow["hold"];
   for (const item of items) {
+    const refused = await refusedAddress(follow, item);
+    if (refused) {
+      failures.push({ id: item.id, message: refused });
+      continue;
+    }
     const report = await queueBatch([{ url: item.url, site: siteOf(item.url), type: "video" }], {
       build: (_link, rateCheck) => followJob(follow, item, { settings, rateCheck }),
       reserve: (link) =>
@@ -180,15 +204,21 @@ async function resumeBlocked(runIds: string[]): Promise<void> {
   }
 }
 
-/** Forget a channel, with its downloads that haven't started. One that runs is finished, and every file stays. */
-export async function stopFollowing(follow: Follow): Promise<void> {
-  await removeFollow(followsDir(), follow.id);
+/** Take the downloads that haven't started out of the queue. One that runs is finished. */
+async function dropWaiting(runIds: string[]): Promise<void> {
   const { jobsRoot } = jobEnv();
-  for (const { runId } of follow.queued) {
+  for (const runId of runIds) {
     const job = readJob(jobDir(jobsRoot, runId));
     if (!job || job.result || !["queued", "paused"].includes(await jobLiveness(job))) continue;
     await stopJob(job.dir).catch(() => undefined);
   }
+}
+
+/** Forget a channel, with its downloads that haven't started. One that runs is finished, and every file stays. */
+export async function stopFollowing({ id }: Pick<Follow, "id">): Promise<void> {
+  // What waits by its file, not by the view: the background check may have queued more since that was drawn.
+  const follow = await removeFollow(followsDir(), id);
+  await dropWaiting(follow?.queued.map(({ runId }) => runId) ?? []);
 }
 
 /** What a look at the followed channels works with. */
@@ -198,6 +228,7 @@ export function followDeps(signal?: AbortSignal): CheckDeps {
     list: (source, range) => fetchListing(source, range, signal),
     jobEnd,
     queue,
+    dropWaiting,
     resumeBlocked,
     freeBytes,
     notify: (title, message) => (prefs.notifyWhenFinished === false ? Promise.resolve() : notify(title, message)),

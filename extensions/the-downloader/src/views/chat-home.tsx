@@ -275,7 +275,11 @@ export function ChatHome({ initialText = "" }: { initialText?: string }) {
               title={chat.title}
               icon={chatIcon(chat)}
               accessories={[
-                { text: plural(chat.turns.length, "question"), icon: Icon.SpeechBubble },
+                {
+                  text: String(chat.turns.length),
+                  icon: Icon.SpeechBubble,
+                  tooltip: plural(chat.turns.length, "question"),
+                },
                 { date: new Date(chat.updatedAt), tooltip: "Last asked" },
               ]}
               detail={<List.Item.Detail markdown={chatMarkdown(chat)} />}

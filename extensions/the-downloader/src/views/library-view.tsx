@@ -29,10 +29,9 @@ import {
   passage,
   queryTerms,
   readParts,
-  removeItem,
   searchLibrary,
 } from "../lib/library.js";
-import { LibraryState, clearWaiting, libraryState, waitingCount } from "../lib/library-queue.js";
+import { LibraryState, clearWaiting, forget, libraryState, waitingCount } from "../lib/library-queue.js";
 import {
   addFiles,
   addHistory,
@@ -85,7 +84,8 @@ function useReading(): { state?: LibraryState; left: number } {
 function readingText({ state, left }: { state?: LibraryState; left: number }): string | undefined {
   if (!state) return left > 0 ? `${plural(left, "download")} waiting to be read` : undefined;
   const percent = state.percent === undefined ? "" : ` ${Math.round(state.percent)}%`;
-  return `${state.title}: ${state.stage}${percent}${state.left > 0 ? ` · ${state.left} more` : ""}`;
+  // The one that is being read waits as well until it is done.
+  return `${state.title}: ${state.stage}${percent}${left > 1 ? ` · ${left - 1} more` : ""}`;
 }
 
 type Shown = { query: string; hits: Hit[]; searched: number };
@@ -234,7 +234,23 @@ export function SearchLibrary() {
   const on = libraryOn();
   const status = readingText(reading);
 
-  const adding = (
+  const dropWaiting = reading.left > 0 && (
+    <Action
+      icon={Icon.Stop}
+      title="Don't Read What's Waiting"
+      onAction={() => {
+        clearWaiting(libraryDir());
+        reload();
+      }}
+    />
+  );
+  // Turned off, nothing is read: what is in the library can be searched, but not added to.
+  const adding = !on ? (
+    <ActionPanel.Section>
+      <Action icon={Icon.Gear} title="Turn on the Library in Preferences" onAction={openExtensionPreferences} />
+      {dropWaiting}
+    </ActionPanel.Section>
+  ) : (
     <ActionPanel.Section>
       <Action
         icon={Icon.Clock}
@@ -254,16 +270,7 @@ export function SearchLibrary() {
         }}
       />
       <Action.Push icon={Icon.PlusCircle} title="Add Files or Folders…" target={<AddForm onAdded={reload} />} />
-      {reading.left > 0 && (
-        <Action
-          icon={Icon.Stop}
-          title="Don't Read What's Waiting"
-          onAction={() => {
-            clearWaiting(libraryDir());
-            reload();
-          }}
-        />
-      )}
+      {dropWaiting}
     </ActionPanel.Section>
   );
   const ask = query && (
@@ -317,7 +324,7 @@ export function SearchLibrary() {
           {item.url && canChat(item.url) && <ChatAboutLinkAction url={item.url} />}
         </ActionPanel.Section>
         <ActionPanel.Section>
-          {there && (
+          {there && on && (
             <Action
               icon={Icon.ArrowClockwise}
               title="Read It Again"
@@ -335,11 +342,12 @@ export function SearchLibrary() {
             onAction={async () => {
               const sure = await confirmAlert({
                 title: "Remove from Library?",
-                message: `${item.title}\n\nIts file stays where it is.`,
+                message: `“${item.title}” can't be searched anymore. Its file stays where it is.`,
+                icon: Icon.Trash,
                 primaryAction: { title: "Remove", style: Alert.ActionStyle.Destructive },
               });
               if (!sure) return;
-              removeItem(libraryDir(), item.id);
+              forget(libraryDir(), item.id);
               reload();
             }}
           />
@@ -393,14 +401,14 @@ export function SearchLibrary() {
       onSelectionChange={setSelected}
       searchBarPlaceholder="What was said or written, e.g. creatine"
     >
-      {query ? (
+      {query && shown?.searched !== 0 ? (
         <List.EmptyView
           icon={Icon.MagnifyingGlass}
           title={searching || !shown ? "Searching…" : "Nothing Found"}
           description={
             searching || !shown
               ? undefined
-              : `None of ${plural(shown.searched, "download")} has it. Try another word for it.${status ? `\n${status}` : ""}`
+              : `${shown.searched === 1 ? "The one download in your library doesn't have it." : `None of ${shown.searched} downloads has it.`} Try another word for it.${status ? `\n${status}` : ""}`
           }
           actions={<ActionPanel>{adding}</ActionPanel>}
         />
@@ -419,11 +427,7 @@ export function SearchLibrary() {
           icon={Icon.Book}
           title="Search What Is Said in Your Downloads"
           description="Turn on Library: Make Downloads Searchable in the preferences. Then add what you downloaded before from the actions here."
-          actions={
-            <ActionPanel>
-              <Action icon={Icon.Gear} title="Open Extension Preferences" onAction={openExtensionPreferences} />
-            </ActionPanel>
-          }
+          actions={<ActionPanel>{adding}</ActionPanel>}
         />
       )}
       {query

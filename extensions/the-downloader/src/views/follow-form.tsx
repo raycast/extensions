@@ -191,7 +191,7 @@ export function FollowForm({
           id="followUrl"
           title="Link"
           autoFocus
-          placeholder="https://www.youtube.com/@name, a playlist, a podcast's feed…"
+          placeholder="https://www.youtube.com/@name"
           info="A YouTube channel or playlist, a TikTok or SoundCloud profile, a podcast (its RSS feed or its Apple Podcasts page), or a list on another site yt-dlp can read."
           value={url}
           error={urlError}

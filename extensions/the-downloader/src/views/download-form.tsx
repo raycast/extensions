@@ -1285,6 +1285,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
             title: "Save a Long GIF?",
             message:
               "A GIF can be much larger than the video. Use Clip for a shorter animation, or continue with this selection.",
+            icon: Icon.Warning,
             primaryAction: { title: "Save GIF" },
             dismissAction: { title: "Go Back" },
           });

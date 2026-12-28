@@ -15,7 +15,7 @@ A direct file is asked for without your login first, and with it when the site r
 ## What your cookies are used for
 
 - Each site gets only its own cookies. They are read by yt-dlp or gallery-dl on your computer when they are needed, and The Downloader doesn't keep them. While a page is saved as HTML, that site's cookies are in a temporary file, which is removed right after.
-- **Raycast AI reads pages and videos without your login.** A link an AI follows may come from a text it read, and shouldn't open what only you can see. A post (Instagram, Reddit, X…) is read with it, since those sites show a guest next to nothing. A download asked for through Raycast AI follows the same settings as the Download command, and asks before it starts.
+- **Raycast AI reads pages and videos without your login**, also without one you may have in yt-dlp's own configuration file (**Advanced: Use yt-dlp Config File**). A link an AI follows may come from a text it read, and shouldn't open what only you can see. A post (Instagram, Reddit, X…) is read with it, since those sites show a guest next to nothing. A download asked for through Raycast AI follows the same settings as the Download command, and asks before it starts.
 - Without a browser chosen, or when its cookies can't be read, pages and files are asked for as a guest.
 
 ## Pick your browser

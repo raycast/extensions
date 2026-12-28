@@ -53,9 +53,13 @@ export async function updateFollow(
   });
 }
 
-export async function removeFollow(root: string, id: string): Promise<void> {
-  await withFileLock(`${fileOf(root, id)}.lock`, { pollMs: 25, waitMs: 60_000 }, () => {
+/** Forget a follow. Resolves with what it was at the end; undefined when it was gone already. */
+export async function removeFollow(root: string, id: string): Promise<Follow | undefined> {
+  if (!fs.existsSync(fileOf(root, id))) return undefined;
+  return withFileLock(`${fileOf(root, id)}.lock`, { pollMs: 25, waitMs: 60_000 }, () => {
+    const follow = readFollow(root, id);
     fs.rmSync(fileOf(root, id), { force: true });
+    return follow;
   });
 }
 

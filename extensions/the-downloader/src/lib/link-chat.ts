@@ -31,12 +31,21 @@ const SHARED_RULES = [
   "Reply in the language of the question.",
 ];
 
+const MOMENTS =
+  "Point to moments with timestamps in square brackets, like [4:05] or [1:02:30], taken from the transcript lines, the chapters or the most replayed moments.";
+/** For a transcript made on a Mac, whose tool gives no times. */
+const NO_MOMENTS =
+  "The transcript has no times, so give none for what is said in it: only the chapters and the most replayed moments have timestamps, written like [4:05].";
+
+/** A video whose transcript can't say when something is said. */
+const untimed = (ctx: LinkContext) => ctx.kind === "video" && ctx.body.type !== "segments";
+
 const INSTRUCTIONS: Record<LinkKind, string> = {
   video: [
     "You answer questions about one online video, using the video information and transcript provided.",
     "Base answers on the transcript and metadata.",
     SHARED_RULES[0],
-    "Point to moments with timestamps in square brackets, like [4:05] or [1:02:30], taken from the transcript lines, the chapters or the most replayed moments.",
+    MOMENTS,
     ...SHARED_RULES.slice(1),
   ].join(" "),
   post: [
@@ -70,9 +79,10 @@ const STYLES: Record<string, string> = {
   detailed: "Give thorough, well-structured answers: cover every relevant point and quote the source where it helps.",
 };
 
-/** The system instructions for chatting about one kind of link, with the user's answer settings. */
-export function chatInstructions(kind: LinkKind, prefs: AnswerPrefs = {}): string {
-  let text = INSTRUCTIONS[kind];
+/** The system instructions for chatting about a link, with the user's answer settings. */
+export function chatInstructions(ctx: LinkContext, prefs: AnswerPrefs = {}): string {
+  let text = INSTRUCTIONS[ctx.kind];
+  if (untimed(ctx)) text = text.replace(MOMENTS, NO_MOMENTS);
   const language = prefs.language?.trim();
   if (language) {
     text = text.replace(
@@ -103,16 +113,20 @@ const NO_BODY: Record<LinkKind, string> = {
   page: "The page's text couldn't be read. Answer from the information above, and say when a question needs the article itself.",
 };
 
+const NOTE_TIMES = ", each starting with the timestamp in square brackets where it happens, e.g. [12:34]";
+const MERGE_TIMES = ", each starting with its timestamp in square brackets, e.g. [12:34]";
+/** Instructions for notes, without asking for times a transcript doesn't have. */
+const forNotes = (ctx: LinkContext, instructions: Record<LinkKind, string>) =>
+  untimed(ctx) ? instructions.video.replace(NOTE_TIMES, "").replace(MERGE_TIMES, "") : instructions[ctx.kind];
+
 const PART_INSTRUCTIONS: Record<LinkKind, string> = {
-  video:
-    "You take notes on one part of a video transcript. Write 4–8 concise bullet points covering what is said, each starting with the timestamp in square brackets where it happens, e.g. [12:34]. Keep names, numbers and claims exact. No introduction.",
+  video: `You take notes on one part of a video transcript. Write 4–8 concise bullet points covering what is said${NOTE_TIMES}. Keep names, numbers and claims exact. No introduction.`,
   post: "You take notes on one part of a long post. Write 4–8 concise bullet points covering what it says. Keep names, numbers and claims exact. No introduction.",
   page: "You take notes on one part of an article. Write 4–8 concise bullet points covering what it says. Keep names, numbers and claims exact. No introduction.",
 };
 
 const MERGE_INSTRUCTIONS: Record<LinkKind, string> = {
-  video:
-    "You merge notes on consecutive parts of a video transcript into one shorter set of notes. Write 5–10 concise bullet points with the most important points, each starting with its timestamp in square brackets, e.g. [12:34]. Keep names, numbers and claims exact. No introduction.",
+  video: `You merge notes on consecutive parts of a video transcript into one shorter set of notes. Write 5–10 concise bullet points with the most important points${MERGE_TIMES}. Keep names, numbers and claims exact. No introduction.`,
   post: "You merge notes on consecutive parts of a long post into one shorter set of notes. Write 5–10 concise bullet points with the most important points. Keep names, numbers and claims exact. No introduction.",
   page: "You merge notes on consecutive parts of an article into one shorter set of notes. Write 5–10 concise bullet points with the most important points. Keep names, numbers and claims exact. No introduction.",
 };
@@ -235,7 +249,7 @@ export async function answerQuestion(
     return answerFromNotes(engine, ctx, question, options, history);
   }
   return requireText(
-    await engine.complete(chatInstructions(ctx.kind, options.answer), plan.prompt, {
+    await engine.complete(chatInstructions(ctx, options.answer), plan.prompt, {
       signal: options.signal,
       onData: options.onData,
       onStatus: options.onStatus,
@@ -341,7 +355,7 @@ export async function mergeNotes(
       options.onStatus?.(`Combining notes ${i + 1} of ${groups.length}…`);
       const perMember = Math.floor(readBudget / members.length);
       const text = members.map((n) => truncateToTokens(noteMarkdown(ctx, n), perMember)).join("\n\n");
-      const note = await takeNote(engine, MERGE_INSTRUCTIONS[ctx.kind], text, options.signal);
+      const note = await takeNote(engine, forNotes(ctx, MERGE_INSTRUCTIONS), text, options.signal);
       const first = members[0];
       const last = members[members.length - 1];
       merged.push({
@@ -383,7 +397,7 @@ export async function answerFromNotes(
   if (parts.length === 1) {
     return requireText(
       await engine.complete(
-        chatInstructions(ctx.kind, options.answer),
+        chatInstructions(ctx, options.answer),
         `${facts}\n\n## ${names.full}\n${parts[0].text}\n\n${tail}`,
         {
           signal: options.signal,
@@ -401,7 +415,7 @@ export async function answerFromNotes(
     const range = partRange(ctx, part.start, part.end);
     const note = await takeNote(
       engine,
-      PART_INSTRUCTIONS[ctx.kind],
+      forNotes(ctx, PART_INSTRUCTIONS),
       `${facts}\n\n## ${names.full} part ${i + 1} of ${parts.length}${range}\n${part.text}`,
       options.signal,
     );
@@ -416,7 +430,7 @@ export async function answerFromNotes(
 
   options.onStatus?.("Writing the answer…");
   const answer = await engine.complete(
-    chatInstructions(ctx.kind, options.answer),
+    chatInstructions(ctx, options.answer),
     `${facts}\n\n## Notes on the ${names.notes}, part by part\n${fitted}\n\n${tail}`,
     { signal: options.signal, onData: options.onData, images: options.images },
   );
@@ -434,7 +448,7 @@ export function contextForExport(ctx: LinkContext): string {
   return `${dossierMarkdown(ctx, 5_000)}\n\n## ${BODY_NAMES[ctx.kind].full}\n${body}\n`;
 }
 
-/** The body as a text file, for "Save Text" (a video's transcript keeps its timestamps). */
+/** The body as a text file, for "Save Text" (a video's transcript keeps the timestamps it has). */
 export function bodyForSave(ctx: LinkContext): { name: string; content: string } {
   const label = ctx.kind === "video" ? "Transcript" : ctx.kind === "post" ? "Caption" : "Text";
   return { name: `${ctx.title} - ${label}`, content: `${ctx.title}\n${ctx.url}\n\n${bodyText(ctx.body)}\n` };
@@ -477,6 +491,9 @@ export function linkInfoForAI(ctx: LinkContext): string {
 /** Most text `read-link` hands Raycast AI: a 6-hour transcript or a huge page shouldn't fill its whole context. */
 export const TOOL_BODY_TOKENS = 50_000;
 
+const UNTIMED_LINE =
+  "\n\nThis transcript was made from the video's audio and has no times: don't give any for what is said in it.";
+
 /** The `read-link` tool's answer: the details, then the transcript with `[m:ss]` timestamps, the caption or the article. */
 export function linkTextForAI(ctx: LinkContext): string {
   const dossier = dossierMarkdown(ctx, 1_500);
@@ -489,7 +506,7 @@ export function linkTextForAI(ctx: LinkContext): string {
   const body = hasBody(ctx)
     ? `## ${name}\n${text}${cut}`
     : `## ${name}\nNot available${ctx.note ? `: ${ctx.note.replace(/([^.!?])$/, "$1.")}` : "."} Answer from the information above${ctx.spoken ? "" : ` and say that the ${BODY_NAMES[ctx.kind].notes} couldn't be read`}.`;
-  return `${dossier}\n\n${body}${momentLinkLine(ctx)}${REPLY_LANGUAGE_LINE}\n`;
+  return `${dossier}\n\n${body}${untimed(ctx) ? UNTIMED_LINE : momentLinkLine(ctx)}${REPLY_LANGUAGE_LINE}\n`;
 }
 
 /** A saved conversation as Markdown. */

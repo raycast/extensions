@@ -209,6 +209,20 @@ async function save(binaryPath: string, options: MonolithSaveOptions, person: Ru
   return run;
 }
 
+/** What the name of a folder with the browser's cookies for a page begins with. */
+const COOKIE_FOLDER = "visit-";
+
+/** Remove the cookies that a worker ended from outside left in its job's folder. */
+export function discardCookies(workDir: string): void {
+  try {
+    for (const name of fs.readdirSync(workDir)) {
+      if (name.startsWith(COOKIE_FOLDER)) fs.rmSync(path.join(workDir, name), { recursive: true, force: true });
+    }
+  } catch {
+    /* they go with the job's folder */
+  }
+}
+
 /**
  * Run monolith. Resolves with the saved file path on a zero exit; rejects with
  * the stderr text on a non-zero exit or with a watchdog kill if monolith stalls.
@@ -226,7 +240,7 @@ export async function runMonolithSave(binaryPath: string, options: MonolithSaveO
   try {
     const cookies = (await visitor?.cookies(new URL(options.url), options.abortSignal)) ?? [];
     if (visitor && cookies.length > 0) {
-      jar = fs.mkdtempSync(path.join(options.workDir ?? os.tmpdir(), "visit-"));
+      jar = fs.mkdtempSync(path.join(options.workDir ?? os.tmpdir(), COOKIE_FOLDER));
       fs.writeFileSync(path.join(jar, "cookies.txt"), cookieFile(cookies), { mode: 0o600 });
     }
     const person = jar && visitor ? { userAgent: visitor.name, cookieFile: path.resolve(jar, "cookies.txt") } : {};

@@ -6,7 +6,7 @@ import { formatBytes, formatClock, plural } from "./format.js";
 import { LOCAL_TRANSCRIPT_MAX_HOURS } from "./limit-constants.js";
 import { captionsUnlisted } from "./loom.js";
 import { PROGRESS_TEMPLATE, YtdlpEvent, parseYtdlpLine } from "./progress.js";
-import { AbortError, OnSpawn, errorSummary, needsLogin, runWithWatchdog } from "./run.js";
+import { AbortError, OnSpawn, errorSummary, needsLogin, refusesGuest, runWithWatchdog } from "./run.js";
 import { SITE_BLOCK_MESSAGE, isSiteBlock } from "./site-block.js";
 import { ytdlpTarget } from "./url.js";
 import {
@@ -279,13 +279,16 @@ export function transcribeLimitMs(seconds: number | undefined, modelReady: boole
 
 /** The saved file's text: the note, an empty line, and the tool's sentences one per line. Undefined when it gave none. */
 export function localTranscriptText(stdout: string, engine: LocalEngine = "desertant"): string | undefined {
-  const lines = stdout
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
+  const lines = linesOf(stdout);
   if (lines.length === 0) return undefined;
   return `${localTranscriptNote(engine)}\n\n${lines.join("\n")}\n`;
 }
+
+const linesOf = (text: string) =>
+  text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
 
 /** The last line a tool wrote to stderr, without any path in it (`/Users/…/audio.m4a` → `the audio`). */
 export function withoutPaths(text: string, known: string[] = []): string {
@@ -384,6 +387,10 @@ export type LocalRun = {
   /** The cap in seconds (undefined: No Limit). */
   maxSeconds?: number;
   cookiesFromBrowser?: string;
+  /** The browser whose login is used once the site has refused a guest (see `orWithLogin`). */
+  loginIfRefused?: string;
+  /** The audio is asked for with that login. */
+  onLogin?: (cookiesFromBrowser: string) => void;
   signal: AbortSignal;
   onSpawn: OnSpawn;
   /** A step began, or is further along (`localStageText`); `modelReady` with `transcribe`. */
@@ -482,8 +489,14 @@ async function runTimed(
 
 const minutes = (ms: number) => Math.max(1, Math.round(ms / 60_000));
 
-/** What was said: the saved file's text, and with Whisper also when, and in what language. */
-export type LocalTranscript = { text: string; segments?: { start: number; text: string }[]; language?: string };
+/** What was said: the saved file's text, with Whisper when and in what language, with desertant only its sentences. */
+export type LocalTranscript = {
+  text: string;
+  segments?: { start: number; text: string }[];
+  /** Instead of `segments`, from a tool that gives no times. */
+  sentences?: string[];
+  language?: string;
+};
 
 /** The transcript as a file's text (see `transcribeWithTimes`). */
 export async function transcribeLocally(tools: LocalTools, o: LocalRun): Promise<string> {
@@ -591,7 +604,7 @@ async function heardByDesertant(
   }
   const text = localTranscriptText(result.stdout);
   if (!text) throw new LocalTranscriptError(NO_SPEECH_MESSAGE, "speech");
-  return { text };
+  return { text, sentences: linesOf(result.stdout) };
 }
 
 /** The words of a failure that isn't a stop, under the step it ended at. */
@@ -698,34 +711,47 @@ async function withAudio<T>(
     o.onFiles?.([], extras());
     // 1. The audio: one download from the site.
     o.onStage?.("audio");
-    const download = await runWithWatchdog(
-      tools.ytdlPath,
-      buildLocalAudioArgs({
-        url: o.url,
-        playlistIndex: o.video.playlist_index,
-        format: localAudioFormat(o.video),
-        outputTemplate: path.join(workDir, "audio.%(ext)s"),
-        ffmpegPath: tools.ffmpegPath,
-        denoPath: tools.denoPath,
-        forceIpv4: tools.forceIpv4,
-        cookiesFromBrowser: o.cookiesFromBrowser,
-      }),
-      {
-        idleMs: tools.idleMs,
-        abortSignal: o.signal,
-        onSpawn: o.onSpawn,
-        onStdoutLine: (line) => {
-          const destination = DESTINATION_RE.exec(line.trim())?.[1];
-          if (destination && inside(workDir, destination) && !destinations.includes(destination)) {
-            destinations.push(destination);
-            o.onFiles?.([...destinations], extras());
-          }
-          const event = parseYtdlpLine(line);
-          if (event?.type === "progress") o.onAudioEvent?.(event);
+    const from = (cookiesFromBrowser?: string) =>
+      runWithWatchdog(
+        tools.ytdlPath,
+        buildLocalAudioArgs({
+          url: o.url,
+          playlistIndex: o.video.playlist_index,
+          format: localAudioFormat(o.video),
+          outputTemplate: path.join(workDir, "audio.%(ext)s"),
+          ffmpegPath: tools.ffmpegPath,
+          denoPath: tools.denoPath,
+          forceIpv4: tools.forceIpv4,
+          cookiesFromBrowser,
+        }),
+        {
+          idleMs: tools.idleMs,
+          abortSignal: o.signal,
+          onSpawn: o.onSpawn,
+          onStdoutLine: (line) => {
+            const destination = DESTINATION_RE.exec(line.trim())?.[1];
+            if (destination && inside(workDir, destination) && !destinations.includes(destination)) {
+              destinations.push(destination);
+              o.onFiles?.([...destinations], extras());
+            }
+            const event = parseYtdlpLine(line);
+            if (event?.type === "progress") o.onAudioEvent?.(event);
+          },
         },
-      },
-    );
-    if (download.code !== 0 && download.code !== MAX_DOWNLOADS_EXIT) {
+      );
+    const failed = ({ code }: { code: number | null }) => code !== 0 && code !== MAX_DOWNLOADS_EXIT;
+    let download = await from(o.cookiesFromBrowser);
+    // Some sites tell a guest about a video and keep the file itself for who is signed in.
+    if (
+      failed(download) &&
+      !o.cookiesFromBrowser &&
+      o.loginIfRefused &&
+      refusesGuest(download.stderr || download.stdout)
+    ) {
+      o.onLogin?.(o.loginIfRefused);
+      download = await from(o.loginIfRefused);
+    }
+    if (failed(download)) {
       throw new LocalTranscriptError(audioFailureMessage(download.stderr || download.stdout), "audio");
     }
     const audio = findAudio(workDir);

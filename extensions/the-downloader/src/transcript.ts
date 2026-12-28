@@ -41,6 +41,9 @@ export function transcriptJobTools(): Omit<TranscriptTools, "scratchRoot"> {
   };
 }
 
+/** `guest`: without any login, not even one yt-dlp's configuration file may hold. For what an AI tool is given. */
+export type ReadAs = LoginChoice & { guest?: boolean };
+
 /**
  * Fetch a video's metadata and the raw SRT of its best matching subtitle track
  * (uploaded or automatic). `requested` is a language code or `auto`.
@@ -49,9 +52,10 @@ export async function fetchSubtitles(
   url: string,
   requested: string,
   signal?: AbortSignal,
-  login: LoginChoice = {},
+  { guest, ...login }: ReadAs = {},
 ): Promise<{ video: Video; srt: string; language: string }> {
-  return fetchSubtitlesWith(transcriptTools(), url, requested, { signal, ...login });
+  const tools = transcriptTools();
+  return fetchSubtitlesWith(guest ? { ...tools, useConfig: false } : tools, url, requested, { signal, ...login });
 }
 
 /**
@@ -63,7 +67,7 @@ export async function fetchTranscriptSegments(
   url: string,
   language = "auto",
   signal?: AbortSignal,
-  login: LoginChoice = {},
+  login: ReadAs = {},
 ) {
   const { video, srt, language: found } = await fetchSubtitles(url, language, signal, login);
   const segments = srtToSegments(srt);

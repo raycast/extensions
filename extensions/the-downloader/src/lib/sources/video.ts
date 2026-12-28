@@ -227,14 +227,14 @@ export function videoToLink(url: string, video: Video, transcript: VideoTranscri
  */
 export async function loadVideoLink(
   url: string,
-  options: { signal?: AbortSignal; language?: string; loginIfRefused?: string },
+  options: { signal?: AbortSignal; language?: string; loginIfRefused?: string; guest?: boolean },
 ): Promise<LinkContext> {
   try {
     const { video, segments, language } = await fetchTranscriptSegments(
       url,
       options.language || "auto",
       options.signal,
-      { loginIfRefused: options.loginIfRefused },
+      { loginIfRefused: options.loginIfRefused, guest: options.guest },
     );
     return videoToLink(url, video, { segments, language });
   } catch (error) {

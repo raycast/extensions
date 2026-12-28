@@ -3,12 +3,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { isYouTube } from "./detect.js";
 import type { DownloadKind } from "./download-session.js";
-import { withFileLock } from "./file-lock.js";
+import { STALE_MS, withFileLock } from "./file-lock.js";
 import { describeJobOutcome } from "./job-outcome.js";
 import type { JobResult, JobSpec, TranscriptValue, WebsiteValue } from "./jobs/files.js";
 import { ageMs, readJson, writeJsonAtomic } from "./jobs/files.js";
-import { LibraryItem, libraryId, readItem, saveItem } from "./library.js";
-import type { FileText, ReadContext } from "./library-text.js";
+import { LibraryItem, libraryId, readItem, removeItem, saveItem } from "./library.js";
+import { FileText, ReadContext, isReadable } from "./library-text.js";
 import type { LocalOrder } from "./local-transcript.js";
 import { AbortError } from "./run.js";
 import type { VideoDownloadResult } from "./ytdlp.js";
@@ -38,12 +38,15 @@ export type LibrarySettings = {
 
 export type LibraryOrder = Pick<LibraryItem, "filePath" | "kind"> &
   Partial<Pick<LibraryItem, "title" | "url" | "uploader" | "thumbnail" | "duration" | "at">>;
-type WaitingOrder = LibraryOrder & { schema: 1; at: number; addedAt: number; tries?: number };
+type WaitingOrder = LibraryOrder & { schema: 1; at: number; addedAt: number };
+/** What the reader is at, and how many readers have been at it: one that is ended from outside leaves it behind. */
+type Attempt = { schema: 1; id: string; addedAt: number; tries: number };
 
 const settingsFile = (root: string) => path.join(root, "settings.json");
 const stateFile = (root: string) => path.join(root, "state.json");
 const queueDir = (root: string) => path.join(root, "queue");
 const orderFile = (root: string, id: string) => path.join(queueDir(root), `${id}.json`);
+const attemptFile = (root: string) => path.join(root, "reading.json");
 
 export function readLibrarySettings(root: string): LibrarySettings | undefined {
   return readJson<LibrarySettings>(settingsFile(root));
@@ -77,11 +80,13 @@ export function ordersOf(
   if (spec.kind === "video") {
     const { files } = outcome.value as VideoDownloadResult;
     if (files.length > 1) {
-      return files.map((filePath) => ({ filePath, kind, at, ...linkFromName(spec.init.url, filePath) }));
+      return files
+        .filter(isReadable)
+        .map((filePath) => ({ filePath, kind, at, ...linkFromName(spec.init.url, filePath) }));
     }
   }
   const { filePath, status } = describeJobOutcome(spec, result);
-  if (status !== "done" || !filePath) return [];
+  if (status !== "done" || !filePath || !isReadable(filePath)) return [];
   const { title = (outcome.value as Partial<WebsiteValue & TranscriptValue>).title, meta, url } = snapshot;
   return [
     {
@@ -121,31 +126,44 @@ export function offerFiles(root: string, orders: LibraryOrder[], o: { skipKnown?
   return added.size;
 }
 
-/** What waits to be read, in order. */
-export function waiting(root: string): (LibraryOrder & { id: string })[] {
-  let names: string[];
+function waitingIds(root: string): string[] {
   try {
-    names = fs.readdirSync(queueDir(root));
+    return fs
+      .readdirSync(queueDir(root))
+      .filter((name) => /^[0-9a-f]{24}\.json$/.test(name))
+      .map((name) => name.slice(0, 24));
   } catch {
     return [];
   }
-  return names
-    .filter((name) => /^[0-9a-f]{24}\.json$/.test(name))
-    .map((name) => ({ id: name.slice(0, 24), order: readJson<WaitingOrder>(path.join(queueDir(root), name)) }))
+}
+
+/** What waits to be read, in order. Reads every order: a look for the start of a round, not for each file. */
+export function waiting(root: string): (LibraryOrder & { id: string })[] {
+  return waitingIds(root)
+    .map((id) => ({ id, order: readJson<WaitingOrder>(orderFile(root, id)) }))
     .flatMap(({ id, order }) => (order ? [{ ...order, id }] : []))
     .sort((a, b) => a.addedAt - b.addedAt);
 }
 
-export const waitingCount = (root: string) => waiting(root).length;
+/** How many wait, the one that is being read included. */
+export const waitingCount = (root: string) => waitingIds(root).length;
 
-/** Leave out everything that still waits. */
+/** Leave out everything that still waits, and what is being read. */
 export function clearWaiting(root: string): void {
   fs.rmSync(queueDir(root), { recursive: true, force: true });
 }
 
-export type LibraryState = { title: string; stage: string; percent?: number; left: number };
+/** Forget a file: its text, and that it was to be read. A reader that is at it notices, and saves nothing. */
+export function forget(root: string, id: string): void {
+  fs.rmSync(orderFile(root, id), { force: true });
+  removeItem(root, id);
+}
+
+export type LibraryState = { title: string; stage: string; percent?: number };
 
 const BEAT_MS = 3_000;
+/** How often at most a step says how far it is. */
+const TELL_MS = 500;
 
 /** What is being read now; undefined when nothing is. */
 export function libraryState(root: string): LibraryState | undefined {
@@ -188,44 +206,89 @@ const nameOf = (order: LibraryOrder) =>
 export async function readQueue(root: string, deps: ReadDeps): Promise<number> {
   const signal = deps.signal ?? new AbortController().signal;
   fs.mkdirSync(root, { recursive: true, mode: 0o700 });
-  // A moment's wait: the one that is just leaving may have looked before this file was added.
-  const read = await withFileLock(path.join(root, "reader.lock"), { waitMs: 5_000, signal }, async () => {
-    let count = 0;
+  const giveUpAt = Date.now() + STALE_MS + 10_000;
+  for (;;) {
+    // A moment's wait: the one that is just leaving may have looked before this file was added.
+    const read = await withFileLock(path.join(root, "reader.lock"), { waitMs: 5_000, signal }, () =>
+      readAll(root, { ...deps, signal }),
+    );
+    if (read !== undefined) return read;
+    // One that is at it says so every few seconds. One that was ended from outside doesn't, and its lock can be taken
+    // once it is old enough: without this wait nobody would go on until the next command is opened.
+    const told = ageMs(stateFile(root));
+    if ((told !== undefined && told < 2 * BEAT_MS) || waitingCount(root) === 0 || Date.now() > giveUpAt) return 0;
+  }
+}
+
+async function readAll(root: string, deps: ReadDeps & { signal: AbortSignal }): Promise<number> {
+  let count = 0;
+  try {
     for (;;) {
-      const settings = readLibrarySettings(root);
-      const order = waiting(root)[0] as (WaitingOrder & { id: string }) | undefined;
-      if (!settings?.on || !order || signal.aborted) return count;
-      if (await readOne(root, order, settings, { ...deps, signal })) count++;
+      // In rounds: thousands may wait, and what is added meanwhile comes after them anyway.
+      const round = waiting(root);
+      if (round.length === 0) {
+        // An order that can't be read would be waited for forever.
+        for (const id of waitingIds(root)) {
+          if (!readJson<WaitingOrder>(orderFile(root, id))) fs.rmSync(orderFile(root, id), { force: true });
+        }
+        return count;
+      }
+      for (const { id } of round) {
+        const settings = readLibrarySettings(root);
+        if (!settings?.on || deps.signal.aborted) return count;
+        // As it is now: it may have been taken out, or asked for again, since the round began.
+        const order = readJson<WaitingOrder>(orderFile(root, id));
+        if (order && (await readOne(root, id, order, settings, deps))) count++;
+      }
     }
-  });
-  return read ?? 0;
+  } finally {
+    fs.rmSync(stateFile(root), { force: true });
+  }
 }
 
 async function readOne(
   root: string,
-  { id, ...order }: WaitingOrder & { id: string },
+  id: string,
+  order: WaitingOrder,
   settings: LibrarySettings,
   deps: ReadDeps & { signal: AbortSignal },
 ): Promise<boolean> {
-  const done = () => fs.rmSync(orderFile(root, id), { force: true });
+  const wanted = () => fs.existsSync(orderFile(root, id));
+  /** Only the order that was carried out: the same file may have been asked for again since. */
+  const done = () => {
+    if (readJson<WaitingOrder>(orderFile(root, id))?.addedAt === order.addedAt) {
+      fs.rmSync(orderFile(root, id), { force: true });
+    }
+  };
   if (!fs.existsSync(order.filePath)) {
     done();
     return false;
   }
-  const tries = (order.tries ?? 0) + 1;
-  writeJsonAtomic(orderFile(root, id), { ...order, tries } satisfies WaitingOrder);
+  const { addedAt } = order;
+  const before = readJson<Attempt>(attemptFile(root));
+  const tries = (before?.id === id && before.addedAt === addedAt ? before.tries : 0) + 1;
+  writeJsonAtomic(attemptFile(root), { schema: 1, id, addedAt, tries } satisfies Attempt);
+  const settled = () => fs.rmSync(attemptFile(root), { force: true });
+
   const title = nameOf(order);
-  const state = { stage: "Reading", percent: undefined as number | undefined };
+  const state: LibraryState = { title, stage: "Reading" };
+  let told = { at: 0, stage: "" };
   const tell = () => {
+    if (state.stage === told.stage && Date.now() - told.at < TELL_MS) return;
+    told = { at: Date.now(), stage: state.stage };
     try {
-      const left = waitingCount(root) - 1;
-      writeJsonAtomic(stateFile(root), { schema: 1, title, ...state, left });
+      writeJsonAtomic(stateFile(root), { schema: 1, ...state });
     } catch {
       /* only the view's line depends on it */
     }
   };
   tell();
-  const beat = setInterval(tell, BEAT_MS);
+  const gone = new AbortController();
+  const signal = AbortSignal.any([deps.signal, gone.signal]);
+  const beat = setInterval(() => {
+    if (!wanted()) gone.abort(new AbortError());
+    tell();
+  }, BEAT_MS);
   const workDir = path.join(root, "work");
   let text: FileText | undefined;
   let note: string | undefined;
@@ -236,7 +299,7 @@ async function readOne(
     text = await deps.textOf(
       order,
       {
-        signal: deps.signal,
+        signal,
         onSpawn: deps.onSpawn ?? (() => undefined),
         workDir,
         onStage: (stage, percent) => {
@@ -247,16 +310,15 @@ async function readOne(
       settings,
     );
   } catch (error) {
-    // Told to stop: it is read from the beginning next time, and this wasn't its fault.
-    if (deps.signal.aborted || error instanceof AbortError) {
-      writeJsonAtomic(orderFile(root, id), order);
-      return false;
-    }
-    note = error instanceof Error ? error.message : String(error);
+    if (!signal.aborted) note = error instanceof Error ? error.message : String(error);
   } finally {
     clearInterval(beat);
     fs.rmSync(workDir, { recursive: true, force: true });
-    fs.rmSync(stateFile(root), { force: true });
+  }
+  // Told to stop: it is read from the beginning next time, and this wasn't its fault. Or it isn't wanted any more.
+  if ((!text && signal.aborted) || !wanted()) {
+    settled();
+    return false;
   }
   const { filePath, kind, url, uploader, thumbnail, duration, at } = order;
   saveItem(
@@ -274,5 +336,6 @@ async function readOne(
     text?.parts ?? [],
   );
   done();
+  settled();
   return true;
 }

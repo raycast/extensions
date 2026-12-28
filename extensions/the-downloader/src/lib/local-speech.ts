@@ -16,7 +16,7 @@ import { resolveBinary } from "./binary.js";
 import { probeLogin } from "./config.js";
 import { isYouTube } from "./detect.js";
 import { localTranscriptMaxSeconds, localTranscriptOn } from "./limits.js";
-import { LinkContext, formatTimestamp, hasBody } from "./link-context.js";
+import { LinkBody, LinkContext, formatTimestamp, hasBody } from "./link-context.js";
 import {
   DESERTANT,
   LocalOrder,
@@ -84,7 +84,23 @@ const UNASKED_MAX_SECONDS = 20 * 60;
 export const SPOKEN_HEADING = "What is said in the video:";
 
 const cache = new Cache({ namespace: "spoken-text" });
-type Spoken = { segments: TranscriptSegment[]; language?: string };
+/** What is said, with its times, or in `paragraphs` where the tool gives none. Neither: nobody speaks. */
+type Spoken = { segments: TranscriptSegment[]; paragraphs?: string[]; language?: string };
+
+/** About this many characters go in one paragraph of a transcript without times. */
+const PARAGRAPH_CHARS = 600;
+
+/** Sentences as paragraphs of a readable length. */
+function paragraphsOf(sentences: string[]): string[] {
+  const out: string[] = [];
+  for (const sentence of sentences) {
+    const last = out.at(-1);
+    if (last !== undefined && last.length + sentence.length < PARAGRAPH_CHARS)
+      out[out.length - 1] = `${last} ${sentence}`;
+    else out.push(sentence);
+  }
+  return out;
+}
 
 function remembered(key: string): Spoken | undefined {
   try {
@@ -95,9 +111,15 @@ function remembered(key: string): Spoken | undefined {
   }
 }
 
-function remember(ctx: LinkContext, spoken: Spoken): LinkContext {
+/**
+ * Where a transcript made with the person's login is kept: apart, since an AI tool reads a video without one. A post is
+ * read with it by both (see `loadLinkContext`).
+ */
+const ownKey = (ctx: LinkContext) => (ctx.kind === "video" ? `${ctx.key}|person` : ctx.key);
+
+function remember(ctx: LinkContext, spoken: Spoken, withLogin: boolean): LinkContext {
   try {
-    cache.set(ctx.key, JSON.stringify(spoken));
+    cache.set(withLogin ? ownKey(ctx) : ctx.key, JSON.stringify(spoken));
   } catch {
     /* cache full or unavailable — it is made again next time */
   }
@@ -114,15 +136,17 @@ export function lacksSpokenText(ctx: LinkContext): boolean {
 
 /**
  * The link with what is said in its video: a video's transcript, or a post's caption with the transcript after it.
- * Without any segments nobody speaks in it, which is worth knowing too: it isn't looked for again.
+ * With nothing said in it nobody speaks, which is worth knowing too: it isn't looked for again.
  */
 export function withSpokenText(ctx: LinkContext, spoken: Spoken): LinkContext {
-  if (spoken.segments.length === 0) {
+  const { segments, paragraphs = [] } = spoken;
+  if (segments.length === 0 && paragraphs.length === 0) {
     return { ...ctx, spoken: true, ...(hasBody(ctx) ? {} : { note: NO_SPEECH_MESSAGE }) };
   }
   const made = { ...ctx, spoken: true as const, language: spoken.language ?? ctx.language };
   if (ctx.kind === "video") {
-    return { ...made, body: { type: "segments", segments: spoken.segments }, note: undefined, noteReason: undefined };
+    const body: LinkBody = segments.length > 0 ? { type: "segments", segments } : { type: "paragraphs", paragraphs };
+    return { ...made, body, note: undefined, noteReason: undefined };
   }
   const caption = ctx.body.type === "paragraphs" ? ctx.body.paragraphs : [];
   return {
@@ -132,7 +156,8 @@ export function withSpokenText(ctx: LinkContext, spoken: Spoken): LinkContext {
       paragraphs: [
         ...(caption.length > 0 ? ["The caption:", ...caption] : []),
         SPOKEN_HEADING,
-        ...spoken.segments.map((s) => `[${formatTimestamp(s.start)}] ${s.text}`),
+        ...segments.map((s) => `[${formatTimestamp(s.start)}] ${s.text}`),
+        ...paragraphs,
       ],
     },
     note: undefined,
@@ -140,9 +165,10 @@ export function withSpokenText(ctx: LinkContext, spoken: Spoken): LinkContext {
   };
 }
 
-/** The link with the transcript made of it earlier on this computer, if one was. */
-export function withRememberedSpeech(ctx: LinkContext): LinkContext {
-  const spoken = lacksSpokenText(ctx) ? remembered(ctx.key) : undefined;
+/** The link with the transcript made of it earlier on this computer, if one was. `person`: for them, not an AI tool. */
+export function withRememberedSpeech(ctx: LinkContext, { person }: { person: boolean }): LinkContext {
+  if (!lacksSpokenText(ctx)) return ctx;
+  const spoken = remembered(ctx.key) ?? (person ? remembered(ownKey(ctx)) : undefined);
   return spoken ? withSpokenText(ctx, spoken) : ctx;
 }
 
@@ -197,6 +223,8 @@ export async function addSpokenText(
         workDir: path.join(environment.supportPath, "chat-audio", randomUUID()),
         maxSeconds: o.maxSeconds,
         cookiesFromBrowser,
+        loginIfRefused: login.loginIfRefused,
+        onLogin: (cookies) => (cookiesFromBrowser = cookies),
         signal: o.signal,
         onSpawn: () => undefined,
         onStage: (stage, modelReady, progress) => {
@@ -205,12 +233,11 @@ export async function addSpokenText(
         },
       },
     );
-    // desertant gives no times: its text is one passage from the start.
-    const segments = said.segments ?? [{ start: 0, text: said.text.split("\n\n").slice(1).join("\n\n").trim() }];
-    return remember(ctx, { segments, language: said.language });
+    const { segments = [], sentences = [], language } = said;
+    return remember(ctx, { segments, paragraphs: paragraphsOf(sentences), language }, !!cookiesFromBrowser);
   } catch (error) {
     if (error instanceof LocalTranscriptError && error.message === NO_SPEECH_MESSAGE) {
-      return remember(ctx, { segments: [] });
+      return remember(ctx, { segments: [] }, !!cookiesFromBrowser);
     }
     if (
       error instanceof LocalTranscriptError &&

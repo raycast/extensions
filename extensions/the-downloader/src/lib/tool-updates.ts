@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import { Clipboard, LocalStorage, Toast, confirmAlert, getPreferenceValues, showToast } from "@raycast/api";
+import { Clipboard, Icon, LocalStorage, Toast, confirmAlert, getPreferenceValues, showToast } from "@raycast/api";
 import { getDenoPath, getGalleryDlPath, getMonolithPath, getffmpegPath, getytdlPath } from "../utils.js";
 import { TOOL_INFO, ToolId, toolInfoFor } from "./tools.js";
 import { checkOutdated, errorMessageOf, upgrade } from "./package-manager.js";
@@ -180,12 +180,13 @@ export async function ensureFreshTools(executables: string[]): Promise<ToolUpdat
     const confirmed = await confirmAlert({
       title: upgradable.length === 1 ? `Update ${nameOf(upgradable[0].tool)}?` : "Update Tools?",
       message: [
-        upgradable.map((u) => `• ${describeUpdate(u)}`).join("\n"),
+        `${upgradable.map(describeUpdate).join(", ")}.`,
         "Sites change often, so outdated tools can make downloads fail.",
         manualNote,
       ]
         .filter(Boolean)
-        .join("\n\n"),
+        .join(" "),
+      icon: Icon.ArrowUpCircle,
       primaryAction: { title: "Update" },
       dismissAction: { title: "Not Now" },
     });

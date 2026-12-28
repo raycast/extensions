@@ -1,6 +1,7 @@
 import { Cache, getPreferenceValues } from "@raycast/api";
 import { createHash } from "node:crypto";
 import { resolveBrowser } from "./browsers.js";
+import { ytdlpConfigUsed } from "./config.js";
 import {
   detectSource,
   isInstagram,
@@ -129,7 +130,12 @@ async function readVideo(
   const { signal, language } = options;
   const page = url.replace(/#.*$/, "");
   try {
-    const ctx = await loadVideoLink(url, { signal, language, loginIfRefused: options.loginIfRefused });
+    const ctx = await loadVideoLink(url, {
+      signal,
+      language,
+      loginIfRefused: options.loginIfRefused,
+      guest: !options.visitor,
+    });
     // Its page's own key, whichever reader answered: a chat started when the page was read goes on.
     return isVideoPage(url) ? { ...ctx, key: page } : ctx;
   } catch (error) {
@@ -201,7 +207,11 @@ export async function loadLinkContext(
   if (kind === "post" && login?.warning) throw new LinkLoadError(`Cookies from Browser: ${login.warning}`, "login");
   const visitor = options.visitor && new Visitor(options.visitor);
   // What a person was shown is kept apart from what the AI tools may read.
-  const person = kind === "page" && !archived && options.visitor?.browser ? "|person" : "";
+  const asPerson =
+    (kind === "page" && !archived && !!options.visitor?.browser) ||
+    // yt-dlp's configuration file may hold a login; an AI tool's reading does without it.
+    (kind === "video" && !!options.visitor && ytdlpConfigUsed());
+  const person = asPerson ? "|person" : "";
   const key = `v2|${kind}|${language}|${url}${person}`;
   const cacheable = !login?.spec && !login?.warning;
   if (cacheable && !options.force) {
@@ -237,7 +247,7 @@ export async function loadLinkContext(
   // Nor is a page kept that stood in for a video: with yt-dlp installed since, its transcript can be read.
   const standIn = kind === "video" && ctx.kind === "page";
   // Nor a page read with a login: it is nobody else's, and the next person at this computer may have signed out.
-  const personal = person !== "" && (await visitor?.signedIn(parsed, options.signal));
+  const personal = person !== "" && visitor?.usedLogin;
   if (cacheable && hasBody(result) && !standIn && !personal) {
     try {
       // An archived copy the tools fell back to is kept apart from the live page.

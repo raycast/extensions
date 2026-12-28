@@ -97,14 +97,17 @@ export async function addHistory(): Promise<number> {
 
 const MAX_ADDED = 5_000;
 
-/** The files chosen, and in the folders chosen everything with words in it. */
+/**
+ * The files chosen, and in the folders chosen everything with words in it. Not what a link in them leads to: that is
+ * outside of what was chosen, or the same folder over and over.
+ */
 export function readableFiles(chosen: string[]): string[] {
   const files: string[] = [];
   const look = (target: string, asked: boolean) => {
     if (files.length >= MAX_ADDED) return;
     let stat: fs.Stats;
     try {
-      stat = fs.statSync(target);
+      stat = asked ? fs.statSync(target) : fs.lstatSync(target);
     } catch {
       return;
     }
@@ -116,7 +119,7 @@ export function readableFiles(chosen: string[]): string[] {
         /* not allowed in */
       }
       for (const name of names) if (!/^(\.|node_modules$|\$)/.test(name)) look(path.join(target, name), false);
-    } else if (asked || (isReadable(target) && stat.size > 0)) {
+    } else if (asked || (stat.isFile() && isReadable(target) && stat.size > 0)) {
       files.push(target);
     }
   };

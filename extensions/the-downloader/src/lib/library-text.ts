@@ -4,7 +4,13 @@ import { formatClock } from "./format.js";
 import { htmlToMarkdownBlocks } from "./html-markdown.js";
 import type { Part } from "./library.js";
 import type { LibraryOrder, LibrarySettings } from "./library-queue.js";
-import { LocalStage, localCapReason, localStageText, transcribeFile } from "./local-transcript.js";
+import {
+  LocalStage,
+  LocalTranscriptError,
+  localCapReason,
+  localStageText,
+  transcribeFile,
+} from "./local-transcript.js";
 import { vttToSrt } from "./loom.js";
 import { AbortError, OnSpawn, runWithWatchdog } from "./run.js";
 import { NoTranscriptError, fetchSubtitlesWith, srtToSegments } from "./transcript-core.js";
@@ -173,7 +179,10 @@ async function captionsOf(url: string, settings: LibrarySettings, o: ReadContext
   return { from: "captions", parts, ...(language ? { language } : {}) };
 }
 
-/** What is said in a video or a recording: heard here on a fast graphics card, else read from the site, else heard here. */
+/**
+ * What is said in a video or a recording: heard here on a fast graphics card, else (or when the card fails) read from
+ * the site, else heard here.
+ */
 async function spokenText(order: LibraryOrder, settings: LibrarySettings, o: ReadContext): Promise<FileText> {
   const { tools, local } = settings;
   const { seconds, sound } = await soundOf(tools.ffprobePath, order.filePath, o);
@@ -192,12 +201,21 @@ async function spokenText(order: LibraryOrder, settings: LibrarySettings, o: Rea
       order.filePath,
       { ...o, seconds, onStage: stage, partSeconds: PART_SECONDS },
     );
-    const parts = said.segments?.map((s): Part => [Math.floor(s.start), s.text]) ?? asParts(said.text.split("\n"));
+    const parts = said.segments?.map((s): Part => [Math.floor(s.start), s.text]) ?? asParts(said.sentences ?? []);
     return { from: "speech", parts, ...(said.language ? { language: said.language } : {}) };
   };
 
   // On the graphics card an hour takes about two minutes, and the site isn't asked for anything.
-  if (local?.whisperRoot && !cap && (await hasNvidiaGpu(o))) return hear();
+  let failed: { error: unknown } | undefined;
+  if (local?.whisperRoot && !cap && (await hasNvidiaGpu(o))) {
+    try {
+      return await hear();
+    } catch (error) {
+      // That nobody speaks is an answer. Anything else (its memory full, a download that broke off) isn't about the video.
+      if (o.signal.aborted || (error instanceof LocalTranscriptError && error.step === "speech")) throw error;
+      failed = { error };
+    }
+  }
   let why: unknown;
   if (order.url && !isMediaFile(new URL(order.url).pathname)) {
     try {
@@ -207,6 +225,7 @@ async function spokenText(order: LibraryOrder, settings: LibrarySettings, o: Rea
       why = error;
     }
   }
+  if (failed) throw failed.error;
   if (local && !cap) return hear();
   if (cap) throw new NoTextError(`It has no captions, and ${cap.charAt(0).toLowerCase()}${cap.slice(1)}`);
   if (why instanceof NoTranscriptError || why === undefined) {
