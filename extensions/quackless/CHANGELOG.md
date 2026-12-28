@@ -1,6 +1,6 @@
 # Quackless Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-28
 
 - Add the Toggle Call Volume Protection command
 - Add the Toggle Mac Microphone Lock command
