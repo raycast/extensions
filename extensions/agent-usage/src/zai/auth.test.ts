@@ -44,8 +44,8 @@ async function withEnv<T>(updates: Record<string, string | undefined>, run: () =
 }
 
 function withTestAuthFile<T>(run: () => Promise<T>): Promise<T> {
-  // Use a non-existent path to ensure opencode auth file is not found
-  return withEnv({ TEST_OPENCODE_AUTH_PATH: "/nonexistent/opencode/auth.json" }, run);
+  // Use a non-existent path to ensure opencode auth file is not found, nor the database next to it
+  return withEnv({ TEST_OPENCODE_AUTH_PATH: "/nonexistent/opencode/auth.json", OPENCODE_DB: undefined }, run);
 }
 
 test("resolveZaiAuthTokens reads token from noisy login shell output", async () => {

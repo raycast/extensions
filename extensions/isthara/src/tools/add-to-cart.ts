@@ -68,7 +68,7 @@ export default async function (input: Input) {
       getVendors([input.foodCourtId]),
     ]);
     if (courts.get(input.foodCourtId)?.deliveryOnly)
-      throw new Error("That's a delivery-only food court, which this extension can't order from. Use the Isthara app.");
+      throw new Error("For delivery, add dishes in Order Food and finish checkout on Isthara’s website.");
     const a = availability(item, closedSet(vendors).has(item.vendorId));
     if (!a.orderable) throw new Error(`${clean(item.name)} can't be ordered right now: ${a.label}.`);
     const options = resolveChoices(item, input.optionIds ?? []);

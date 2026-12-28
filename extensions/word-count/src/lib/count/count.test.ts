@@ -54,6 +54,23 @@ describe("count function", () => {
     expect(result.words).toBe(4); // Only counting the CJK characters
   });
 
+  test.each([
+    ["他說“你好”。", 4],
+    ["他說‘你好’。", 4],
+    ["內在——外在……", 4],
+    ["內在⋯⋯外在", 4],
+    ["丹尼爾·康納曼", 6],
+    ["丹尼爾・康納曼", 6],
+    ["自我(敘事)概念", 6],
+    ["科技/社會", 4],
+    ["二〇二六年", 5],
+    ["人々", 2],
+    ["\u200b你好\u200b", 2],
+    ["R & D (state-of-the-art) — it’s “C#”", 6],
+  ])("does not count punctuation as words in %s", (text, words) => {
+    expect(count(text, true).words).toBe(words);
+  });
+
   test("counts supplementary Han characters separately from adjacent Latin words", () => {
     expect(count("A𠀀𠀁B", true)).toMatchObject({ words: 4, characters: 4 });
   });
@@ -72,6 +89,14 @@ describe("count function", () => {
     ["First.\nSecond.", 2],
     ["Done!!!", 1],
     ["Version 3.14 is here. Next", 2],
+    ["標題\n\nDec 24, 2026\r\n第一句。第二句。", 4],
+    ["我想……算了。", 1],
+    ["「我……」他說。", 1],
+    ["Wait… What?", 2],
+    ["He whispered, “Wait…” Then he left.", 2],
+    ["真的嗎？……\n---\n好。", 2],
+    ["1. 你好\n12. 世界。再見", 3],
+    ["It was 42. Next", 2],
   ])("counts sentences in %s", (text, sentences) => {
     expect(count(text, true).sentences).toBe(sentences);
   });
@@ -123,6 +148,15 @@ describe("count function", () => {
     expect(result.words).toBe(28);
     expect(result.reading_time).toBe(Math.ceil(28 / 275));
     expect(result.speaking_time).toBe(Math.ceil(28 / 180));
+  });
+
+  test.each([
+    ["字".repeat(390), 1, 2],
+    ["字".repeat(391), 2, 2],
+    ["字".repeat(255), 1, 1],
+    ["字".repeat(195) + " word".repeat(138), 2, 2], // 0.5 + 0.502 minutes to read
+  ])("uses Chinese speeds for Chinese characters", (text, reading, speaking) => {
+    expect(count(text, true)).toMatchObject({ reading_time: reading, speaking_time: speaking });
   });
 
   test("should count characters correctly with includeWhitespace=true", () => {

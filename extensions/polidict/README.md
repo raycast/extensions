@@ -1,6 +1,6 @@
 # Polidict
 
-Raycast client for [Polidict](https://polidict.com) — a language learning service for advanced learners. Look up words, manage vocabulary, and train with spaced repetition, all without leaving Raycast.
+Raycast client for [Polidict](https://polidict.com), the vocabulary app for keeping the words you meet. Look up words, manage vocabulary, and train with spaced repetition, all without leaving Raycast.
 
 ## Setup
 

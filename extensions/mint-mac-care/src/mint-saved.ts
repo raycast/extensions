@@ -38,6 +38,23 @@ export function savedGroupsAt(): { groups: NonNullable<StatusJSON["groups"]>; at
   }
 }
 
+let pageRead: { file: string; stamp: string | undefined } | undefined;
+
+/** The Disk page's figures as one word: it changes when they do, not each time Mint writes the file again. */
+export function pageStamp(): string | undefined {
+  try {
+    const stat = statSync(join(homedir(), "Library", "Application Support", "Mint", "disk-presentation-v1.json"));
+    const file = `${stat.size}:${stat.mtimeMs}`;
+    if (pageRead?.file !== file) {
+      const saved = savedGroupsAt();
+      pageRead = { file, stamp: saved && JSON.stringify(saved) };
+    }
+    return pageRead.stamp;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Mint's last Scan as its menu bar counts it (`disk-opportunity-snapshot.json`): when it ran and what it can free.
  * Every Scan writes it, Mint's hourly look included, and a clean lowers it; the Disk page's file above is written
