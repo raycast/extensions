@@ -7,16 +7,20 @@ import type {
   DataSnapshot,
   SearchPage,
 } from "../browser/service-types";
-import type { Scope } from "../types";
+import type { BrowserId, SearchScope } from "../types";
 
 export function useBrowserSearch(
   options: BrowserOptions,
   query: string,
-  scope: Scope,
+  scope: SearchScope,
+  browserId?: BrowserId,
+  spaceId?: number,
 ) {
   const [snapshot, setSnapshot] = useState<DataSnapshot>();
   const [profileId, setProfileId] = useState<string>();
-  const [page, setPage] = useState<SearchPage>();
+  const [page, setPage] = useState<
+    SearchPage & { dataEpoch?: number; browserId?: BrowserId; spaceId?: number }
+  >();
   const [error, setError] = useState<string>();
   const service = useMemo(
     () =>
@@ -30,12 +34,14 @@ export function useBrowserSearch(
     [],
   );
   const sequence = useRef(0);
+  const activeRequest = useRef<number | undefined>(undefined);
   const loadingMore = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     void service.configure(options, profileId);
-    return () => service.pause();
   }, [service, options, profileId]);
+  // configure 自行隔离新旧读取。相同配置不会发布新版本，不能提前清空可用动作。
+  useEffect(() => () => service.pause(), [service]);
 
   const request = useMemo(
     () => ({
@@ -43,42 +49,66 @@ export function useBrowserSearch(
       version: snapshot?.version ?? -1,
       query,
       scope,
+      browserId,
+      spaceId,
       offset: 0,
     }),
-    [snapshot?.version, query, scope],
+    [snapshot?.version, query, scope, browserId, spaceId],
   );
-  // 输入或来源切换期间保留上一页，新的结果就绪后整体替换。
-  const current = page?.version === request.version ? page : undefined;
+  // 同一轮加载中，后到的来源不先清空列表。动作仍通过原版本和请求号重新校验。
+  const dataEpoch = snapshot?.dataEpoch;
+  const current =
+    page?.browserId === browserId &&
+    page?.spaceId === spaceId &&
+    (page?.version === request.version ||
+      (dataEpoch !== undefined && page?.dataEpoch === dataEpoch && !error))
+      ? page
+      : undefined;
+
+  // 只对输入防抖。浏览器、Space 和文件异步就绪时复用同一次输入的计时。
+  const input = useMemo(() => ({ query, scope }), [query, scope]);
+  const [readyInput, setReadyInput] = useState<typeof input>();
+  useEffect(() => {
+    if (!input.query) return;
+    const timer = setTimeout(() => setReadyInput(input), 80);
+    return () => clearTimeout(timer);
+  }, [input]);
 
   useEffect(() => {
     let live = true;
     service.cancel(request.requestId);
     setError(undefined);
-    const timer = setTimeout(
-      () => {
-        if (request.version < 0) return;
-        void service
-          .search(request)
-          .then((result) => {
-            if (live) setPage(result);
-          })
-          .catch((error: Error) => {
-            if (live && error.message !== "STALE_RESULT")
-              setError("Search failed. Reopen the command to try again.");
-          });
-      },
-      query ? 80 : 0,
-    );
+    if (request.version < 0 || (input.query && readyInput !== input)) return;
+    activeRequest.current = request.requestId;
+    void service
+      .search(request)
+      .then((result) => {
+        if (live && activeRequest.current === request.requestId)
+          setPage({ ...result, dataEpoch, browserId, spaceId });
+      })
+      .catch((error: Error) => {
+        if (
+          live &&
+          activeRequest.current === request.requestId &&
+          error.message !== "STALE_RESULT"
+        )
+          setError("Search failed. Reopen the command to try again.");
+      });
     return () => {
       live = false;
-      clearTimeout(timer);
+      activeRequest.current = undefined;
     };
-  }, [service, request, query]);
+  }, [service, request, input, readyInput, dataEpoch, browserId, spaceId]);
 
-  const cancel = () => service.cancel(++sequence.current);
+  const cancel = () => {
+    activeRequest.current = undefined;
+    service.cancel(++sequence.current);
+  };
   const loadMore = async () => {
     if (
       !current ||
+      current.results.length >= current.total ||
+      activeRequest.current !== request.requestId ||
       current.requestId !== request.requestId ||
       loadingMore.current === request.requestId
     )
@@ -89,14 +119,25 @@ export function useBrowserSearch(
         ...request,
         offset: current.results.length,
       });
+      if (activeRequest.current !== request.requestId) return;
       setPage((previous) =>
         previous?.requestId === next.requestId &&
+        previous.results.length === next.offset &&
         previous.version === next.version
-          ? { ...next, results: [...previous.results, ...next.results] }
+          ? {
+              ...next,
+              dataEpoch: previous.dataEpoch,
+              browserId,
+              spaceId,
+              results: [...previous.results, ...next.results],
+            }
           : previous,
       );
     } catch (error) {
-      if (!(error instanceof Error) || error.message !== "STALE_RESULT")
+      if (
+        activeRequest.current === request.requestId &&
+        (!(error instanceof Error) || error.message !== "STALE_RESULT")
+      )
         setError(
           "Could not load more results. Reopen the command to try again.",
         );
@@ -113,6 +154,14 @@ export function useBrowserSearch(
     cancel,
     loadMore,
     searching: current?.requestId !== request.requestId && !error,
+    // 仅在新的浏览器配置写入成功后清空旧数据。configure 会重新加载所选来源。
+    resetSelection: () => {
+      cancel();
+      setProfileId(undefined);
+      setSnapshot(undefined);
+      setPage(undefined);
+      setError(undefined);
+    },
     selectProfile: (id: string) => {
       if (id !== (snapshot?.profileId ?? profileId)) {
         cancel();

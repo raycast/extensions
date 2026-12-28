@@ -1,12 +1,9 @@
-import { readFile, readdir, stat } from "node:fs/promises";
-import { homedir } from "node:os";
+import { readFile, readdir } from "node:fs/promises";
+import { browserDefinition } from "./registry";
 import path from "node:path";
 import type { Profile } from "../types";
 
-export const chromeRoot = path.join(
-  homedir(),
-  "Library/Application Support/Google/Chrome",
-);
+export const chromeRoot = browserDefinition("chrome").root;
 
 export function isProfileId(id: string) {
   return id === "Default" || /^Profile \d+$/.test(id);
@@ -26,13 +23,15 @@ export async function discoverProfiles(
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
-  const directories = await readdir(root);
+  const directories = await readdir(root, { withFileTypes: true });
   const profiles: Profile[] = [];
-  for (const id of directories.filter(isProfileId)) {
-    if (!(await stat(path.join(root, id))).isDirectory()) continue;
+  for (const directory of directories) {
+    const id = directory.name;
+    if (!directory.isDirectory() || !isProfileId(id)) continue;
     profiles.push({
       id,
-      name: info[id]?.name || id,
+      name:
+        typeof info[id]?.name === "string" ? info[id].name!.trim() || id : id,
       path: path.join(root, id),
     });
   }

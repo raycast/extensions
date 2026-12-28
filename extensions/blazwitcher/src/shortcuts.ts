@@ -97,6 +97,20 @@ export function effectiveShortcuts(
     })
   )
     bindings.toggleDetail = null;
+  // 新增 Space 来源快捷键不能让旧配置失效。旧配置占用默认键时保留旧动作，
+  // 用户显式设置 source.space 后仍按正常规则检查冲突。
+  if (
+    !Object.hasOwn(overrides, "source.space") &&
+    Object.entries(overrides).some(([id, value]) => {
+      if (id === "source.space" || !value) return false;
+      try {
+        return normalizeShortcut(value) === bindings["source.space"];
+      } catch {
+        return false;
+      }
+    })
+  )
+    bindings["source.space"] = null;
   return bindings;
 }
 

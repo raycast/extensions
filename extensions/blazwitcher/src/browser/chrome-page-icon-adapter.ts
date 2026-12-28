@@ -8,7 +8,10 @@ import { queryReadonly } from "./sqlite";
 
 export class ChromePageIconAdapter implements BrowserIconAdapter {
   private version?: number;
-  private cache = new Map<string, string | undefined>();
+  // 已命中的图标在同一次命令生命周期内跨 version 复用，避免渐进加载反复查 SQLite；
+  // 缺失记录仍随 version 刷新清空，允许数据更新后重试。
+  private resolved = new Map<string, string>();
+  private missing = new Set<string>();
   private directory?: string;
   private files = new Set<string>();
   private queue: Promise<unknown> = Promise.resolve();
@@ -29,7 +32,8 @@ export class ChromePageIconAdapter implements BrowserIconAdapter {
         await rm(this.directory, { recursive: true, force: true });
       this.directory = undefined;
       this.files.clear();
-      this.cache.clear();
+      this.resolved.clear();
+      this.missing.clear();
       this.version = undefined;
     });
     this.queue = pending.catch(() => {});
@@ -44,14 +48,16 @@ export class ChromePageIconAdapter implements BrowserIconAdapter {
     const icons = new Map<string, string>();
     if (signal?.aborted) return icons;
     if (this.version !== version) {
-      this.cache.clear();
+      this.missing.clear();
       this.version = version;
     }
     const candidates = entries.filter(
       (entry) =>
-        entry.source !== "tab" &&
+        (entry.source !== "tab" || Boolean(entry.tabId)) &&
         !entry.incognito &&
         entry.profile &&
+        (entry.browserId ?? "chrome") ===
+          (entry.profile.browserId ?? "chrome") &&
         /^https?:\/\//i.test(entry.url),
     );
     const key = (profile: string, url: string) =>
@@ -59,7 +65,8 @@ export class ChromePageIconAdapter implements BrowserIconAdapter {
     const profiles = new Map<string, Set<string>>();
     for (const entry of candidates) {
       const profile = entry.profile!.path;
-      if (this.cache.has(key(profile, entry.url))) continue;
+      const cacheKey = key(profile, entry.url);
+      if (this.resolved.has(cacheKey) || this.missing.has(cacheKey)) continue;
       const urls = profiles.get(profile) ?? new Set<string>();
       urls.add(entry.url);
       profiles.set(profile, urls);
@@ -104,21 +111,23 @@ export class ChromePageIconAdapter implements BrowserIconAdapter {
               await writeFile(filename, data, { mode: 0o600 });
               this.files.add(filename);
             }
-            this.cache.set(key(profile, row.page_url), filename);
+            const cacheKey = key(profile, row.page_url);
+            this.missing.delete(cacheKey);
+            this.resolved.set(cacheKey, filename);
           }
           // 整批完成后才缓存缺失；取消不能把未处理页面记为不存在。
           for (const url of batch) {
             const cacheKey = key(profile, url);
-            if (!this.cache.has(cacheKey)) this.cache.set(cacheKey, undefined);
+            if (!this.resolved.has(cacheKey)) this.missing.add(cacheKey);
           }
         } catch {
           // 缓存缺失、被锁住或损坏时沿用来源图标；刷新数据后再尝试。
-          for (const url of batch) this.cache.set(key(profile, url), undefined);
+          for (const url of batch) this.missing.add(key(profile, url));
         }
       }
     }
     for (const entry of candidates) {
-      const icon = this.cache.get(key(entry.profile!.path, entry.url));
+      const icon = this.resolved.get(key(entry.profile!.path, entry.url));
       if (icon) icons.set(entry.id, icon);
     }
     return icons;

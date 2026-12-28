@@ -1,11 +1,12 @@
-import type { BrowserEntry, Scope, Source } from "./types";
+import type { BrowserEntry, BrowserId, Scope, Source } from "./types";
 import type { ChromeContext } from "./browser/chrome";
 
 export type ResultActionKind = "open" | "newTab" | "here" | "copy";
 export type ActionId =
   | `${Source}.open`
   | `${Source}.here`
-  | `source.${Scope}`
+  | `source.${Scope | "space"}`
+  | "filterBrowser"
   | "newTab"
   | "copy"
   | "toggleDetail";
@@ -36,10 +37,22 @@ export const actionDefinitions: ActionDefinition[] = [
     group: "common" as const,
     defaultShortcut: `cmd+shift+${index}`,
   })),
+  {
+    id: "source.space",
+    title: "Search ego lite Spaces",
+    group: "common",
+    defaultShortcut: "cmd+opt+s",
+  },
+  {
+    id: "filterBrowser",
+    title: "Filter by Browser",
+    group: "common",
+    defaultShortcut: null,
+  },
   ...(["tab", "bookmark", "history"] as const).flatMap((source) => [
     {
       id: `${source}.open` as const,
-      title: source === "tab" ? "Switch to Tab" : "Open in Chrome",
+      title: source === "tab" ? "Switch to Tab" : "Open in Browser",
       group: source,
       defaultShortcut: null,
     },
@@ -54,6 +67,7 @@ export const actionDefinitions: ActionDefinition[] = [
 
 export function resultActions(
   source: Source,
+  browserId: BrowserId = "chrome",
 ): Array<{ id: ActionId; kind: ResultActionKind; title: string }> {
   const ids: Array<[ActionId, ResultActionKind]> = [
     [`${source}.open`, "open"],
@@ -61,11 +75,14 @@ export function resultActions(
     [`${source}.here`, "here"],
     ["copy", "copy"],
   ];
-  return ids.map(([id, kind]) => ({
-    id,
-    kind,
-    title: actionDefinitions.find((action) => action.id === id)!.title,
-  }));
+  const browser = browserId === "egolite" ? "ego lite" : "Chrome";
+  return ids.map(([id, kind]) => {
+    let title = actionDefinitions.find((action) => action.id === id)!.title;
+    if (kind === "open" && source !== "tab") title = `Open in ${browser}`;
+    if (kind === "newTab" || kind === "here")
+      title += ` · ${browser} Window at Launch`;
+    return { id, kind, title };
+  });
 }
 
 export type CapturedContext = Promise<

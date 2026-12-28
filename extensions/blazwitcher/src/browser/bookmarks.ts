@@ -26,18 +26,27 @@ export function parseBookmarks(
     throw new Error("Invalid bookmark file format");
   }
   const entries: BrowserEntry[] = [];
+  const ids = new Set<string>();
   function visit(node: BookmarkNode, folders: string[]) {
+    if (!node || typeof node !== "object") return;
+    const name = typeof node.name === "string" ? node.name : "";
     if (node.type === "url" && typeof node.url === "string" && node.url) {
+      const native = [node.guid, node.id].find(
+        (value) => typeof value === "string" && value && !value.includes(":"),
+      );
+      // 损坏的重复 ID 不能让动作解析到另一条记录。
+      const key = native && !ids.has(native) ? native : `row:${entries.length}`;
+      ids.add(key);
       entries.push({
-        id: `bookmark:${profile.id}:${file}:${node.guid || node.id || entries.length}`,
+        id: `bookmark:${profile.id}:${file}:${key}`,
         source: "bookmark",
-        title: node.name || "",
+        title: name,
         url: node.url,
         profile,
         folder: folders.join(" / "),
       });
     } else if (Array.isArray(node.children)) {
-      const next = node.name ? [...folders, node.name] : folders;
+      const next = name ? [...folders, name] : folders;
       node.children.forEach((child) => visit(child, next));
     }
   }
@@ -66,7 +75,7 @@ export async function readBookmarks(
       }
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT")
-        warnings.push(`${profile.name}: Could not read ${file}`);
+        warnings.push(`Could not read ${file}`);
     }
   }
   return { entries, warnings };

@@ -36,6 +36,8 @@ export class RaycastBrowserIconAdapter implements BrowserIconAdapter {
       (entry) => !entry.incognito && (entry.source !== "tab" || entry.tabId),
     );
     if (!candidates.length || signal?.aborted) return icons;
+    if (candidates.some((entry) => entry.browserId === "egolite"))
+      return this.fallback?.getIcons(candidates, version, signal) ?? icons;
     // 搜索、来源切换和分页复用同一快照；刷新浏览器数据时重新读取。
     if (this.snapshot?.version !== version) {
       this.snapshot = { version, pending: this.read() };
@@ -59,9 +61,7 @@ export class RaycastBrowserIconAdapter implements BrowserIconAdapter {
         if (icon) icons.set(entry.id, icon);
       }
     }
-    const missing = candidates.filter(
-      (entry) => entry.source !== "tab" && !icons.has(entry.id),
-    );
+    const missing = candidates.filter((entry) => !icons.has(entry.id));
     if (this.fallback && missing.length && !signal?.aborted) {
       try {
         const cached = await this.fallback.getIcons(missing, version, signal);

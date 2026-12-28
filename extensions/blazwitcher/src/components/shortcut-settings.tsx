@@ -19,15 +19,20 @@ import {
 } from "../shortcuts";
 
 export function ShortcutSettings({
+  detailAvailable = environment.canAccess(BrowserExtension),
+  spacesAvailable = false,
+  browserFilterAvailable = false,
   overrides,
   error,
   onSave,
 }: {
+  detailAvailable?: boolean;
+  spacesAvailable?: boolean;
+  browserFilterAvailable?: boolean;
   overrides: ShortcutOverrides;
   error?: string;
   onSave: (value: ShortcutOverrides) => Promise<void>;
 }) {
-  const detailAvailable = environment.canAccess(BrowserExtension);
   const [values, setValues] = useState(() =>
     Object.fromEntries(
       Object.entries(effectiveShortcuts(overrides)).map(([id, value]) => [
@@ -37,6 +42,10 @@ export function ShortcutSettings({
     ),
   );
   const [errors, setErrors] = useState<string[]>([]);
+  const hidden = new Set<ActionId>();
+  if (!detailAvailable) hidden.add("toggleDetail");
+  if (!spacesAvailable) hidden.add("source.space");
+  if (!browserFilterAvailable) hidden.add("filterBrowser");
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const { pop } = useNavigation();
@@ -76,17 +85,17 @@ export function ShortcutSettings({
       return;
     }
     // Keep hidden preferences unless a visible action needs the same key.
-    if (
-      !detailAvailable &&
-      Object.entries(requested).some(
-        ([id, value]) =>
-          id !== "toggleDetail" &&
-          value !== null &&
-          value === requested.toggleDetail,
-      )
-    ) {
-      requested.toggleDetail = null;
-      next.toggleDetail = null;
+    for (const action of actionDefinitions) {
+      if (!hidden.has(action.id) || !requested[action.id]) continue;
+      if (
+        actionDefinitions.some(
+          ({ id }) => !hidden.has(id) && requested[id] === requested[action.id],
+        )
+      ) {
+        requested[action.id] = null;
+        if (action.defaultShortcut === null) delete next[action.id];
+        else next[action.id] = null;
+      }
     }
     const validation = validateShortcuts(requested);
     if (validation.length) {
@@ -116,7 +125,7 @@ export function ShortcutSettings({
     >
       <Form.Description
         title="Instructions"
-        text="Enter a combination such as cmd+shift+1, ctrl+o, or shift+enter. Leave a field blank to disable its additional shortcut. Actions remain available in the menu. Raycast always assigns Enter and ⌘Enter to the first two result actions; custom shortcuts are additional bindings."
+        text="Enter a combination such as cmd+shift+1, ctrl+o, or shift+enter. Search ego lite Spaces starts with cmd+opt+s and can be changed here. This shortcut changes Blazwitcher’s search scope. ego lite’s own Space picker remains ⌥S. Leave a field blank to disable an additional shortcut. Actions remain available in the menu. Raycast always assigns Enter and ⌘Enter to the first two result actions; custom shortcuts are additional bindings."
       />
       {error && <Form.Description title="Configuration Status" text={error} />}
       {errors.length > 0 && (
@@ -141,9 +150,7 @@ export function ShortcutSettings({
           />
           {actionDefinitions
             .filter(
-              (action) =>
-                action.group === group &&
-                (action.id !== "toggleDetail" || detailAvailable),
+              (action) => action.group === group && !hidden.has(action.id),
             )
             .map((action) => (
               <Form.TextField

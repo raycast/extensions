@@ -18,18 +18,20 @@ async function fingerprint(filename: string) {
   }
 }
 
-async function execute(database: string, query: string, readonly: boolean) {
+async function execute(database: string, queries: string[], readonly: boolean) {
   const { stdout } = await executeFile(
     "/usr/bin/sqlite3",
     [
       ...(readonly ? ["-readonly"] : []),
       "-json",
       "-cmd",
-      ".timeout 150",
+      // 直连只读遇到浏览器持锁时快速转入 APFS CoW 快照，避免空等。
+      readonly ? ".timeout 30" : ".timeout 150",
       database,
-      query,
+      ...queries,
     ],
     {
+      encoding: "buffer",
       timeout: 10000,
       maxBuffer: 64 * 1024 * 1024,
     },
@@ -38,7 +40,7 @@ async function execute(database: string, query: string, readonly: boolean) {
 }
 
 /** Chrome 使用独占锁时，读取含 WAL/回滚日志且复制期间未变化的私有临时快照。 */
-export async function querySnapshot(database: string, query: string) {
+async function querySnapshotBytes(database: string, query: string) {
   const directory = await mkdtemp(path.join(tmpdir(), "blazwitcher-history-"));
   try {
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -66,14 +68,24 @@ export async function querySnapshot(database: string, query: string) {
       );
       if (before.some((value, i) => value !== after[i])) continue;
       // 仅临时副本允许恢复 WAL/回滚日志。源数据库始终只读。
-      const integrity = JSON.parse(
-        await execute(target, "PRAGMA quick_check(1);", false),
+      // 单次 sqlite3 进程同时完成完整性校验与查询，减少一半子进程启动开销。
+      const combined = await execute(
+        target,
+        ["PRAGMA quick_check(1);", query],
+        false,
       );
+      const newline = combined.indexOf(10);
+      const integrityRaw = combined.toString(
+        "utf8",
+        0,
+        newline === -1 ? combined.length : newline,
+      );
+      const integrity = JSON.parse(integrityRaw || "[]");
       if (integrity[0]?.quick_check !== "ok")
         throw new Error(
           "The history snapshot failed its integrity check. Reopen the command later.",
         );
-      return await execute(target, query, false);
+      return newline === -1 ? Buffer.alloc(0) : combined.subarray(newline + 1);
     }
     throw new Error(
       "Chrome history is being updated. A stable snapshot is unavailable. Reopen the command later.",
@@ -83,12 +95,20 @@ export async function querySnapshot(database: string, query: string) {
   }
 }
 
-export async function queryReadonly(database: string, query: string) {
+export async function queryReadonlyBytes(database: string, query: string) {
   try {
-    return await execute(database, query, true);
+    return await execute(database, [query], true);
   } catch (error) {
     if (!/database is locked|database is busy|SQLITE_BUSY/.test(String(error)))
       throw error;
-    return querySnapshot(database, query);
+    return querySnapshotBytes(database, query);
   }
+}
+
+export async function querySnapshot(database: string, query: string) {
+  return (await querySnapshotBytes(database, query)).toString("utf8").trim();
+}
+
+export async function queryReadonly(database: string, query: string) {
+  return (await queryReadonlyBytes(database, query)).toString("utf8");
 }

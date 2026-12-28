@@ -16,6 +16,8 @@ export async function readPagePreview(
   client: PageContentClient,
   signal: AbortSignal,
 ): Promise<PagePreview> {
+  if (entry.browserId === "egolite")
+    return { message: "ego lite results show basic information only." };
   if (entry.source !== "tab")
     return { message: "Open this page in Chrome to preview its content." };
   if (entry.incognito)

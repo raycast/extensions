@@ -48,8 +48,52 @@ export function resultDetailMarkdown(
   isLoading: boolean,
   matches?: Pick<SearchResult, "titleRanges" | "urlRanges">,
 ) {
+  if (entry.spaceId !== undefined && !entry.tabId) {
+    const ownership =
+      entry.spaceOwnership &&
+      {
+        user: "User controlled",
+        agent: "Agent controlled",
+        agentDelegatedToUser: "Agent delegated control to you",
+      }[entry.spaceOwnership];
+    const pinned =
+      entry.spacePinned === undefined
+        ? undefined
+        : entry.spacePinned
+          ? "Pinned"
+          : "Not pinned";
+    return [
+      `### ${escapeMarkdown(entry.title)}`,
+      [`ego lite · Space #${entry.spaceId}`, ownership, pinned]
+        .filter(Boolean)
+        .join(" · "),
+      entry.spaceTabCount
+        ? "Press Return to browse the tabs in this Space."
+        : "Show ego lite, then press ⌥S to choose this Space.",
+      ...((entry.spaceRecentTitles ?? []).length
+        ? [
+            "#### Recent Titles",
+            entry
+              .spaceRecentTitles!.map((t) => "- " + escapeMarkdown(t))
+              .join("\n"),
+          ]
+        : []),
+    ].join("\n\n");
+  }
   const context = [
-    entry.profile?.name,
+    entry.browserId === "egolite"
+      ? "ego lite"
+      : entry.browserId === "chrome"
+        ? "Chrome"
+        : undefined,
+    entry.browserId && entry.profile && entry.profile.name !== entry.profile.id
+      ? `${entry.profile.name} (${entry.profile.id})`
+      : entry.profile?.name,
+    entry.spaceId !== undefined ? `Space #${entry.spaceId}` : undefined,
+    entry.spaceName,
+    entry.background
+      ? "Background tab · Press Return to switch to this Space and tab"
+      : undefined,
     entry.tabGroup?.title,
     entry.incognito ? "Incognito" : undefined,
     entry.active ? "Active tab in its window" : undefined,

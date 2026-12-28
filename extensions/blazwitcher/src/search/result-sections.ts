@@ -1,17 +1,18 @@
 import type { SearchResult, Source } from "../types";
 
 export interface ResultSection {
-  key: "suggestions" | "tabs" | "history" | "bookmarks";
+  key: "suggestions" | "tabs" | "spaces" | "history" | "bookmarks";
   title: string;
   results: SearchResult[];
 }
 
 const sourceSections: Array<{
   key: ResultSection["key"];
-  source: Source;
+  source: Source | "space";
   title: string;
 }> = [
   { key: "tabs", source: "tab", title: "Open Tabs" },
+  { key: "spaces", source: "space", title: "ego lite Spaces" },
   { key: "history", source: "history", title: "History" },
   { key: "bookmarks", source: "bookmark", title: "Bookmarks" },
 ];
@@ -32,12 +33,21 @@ export function createResultSections(
     });
     remaining = results.slice(suggestions.length);
   }
-  for (const section of sourceSections) {
-    const sourceResults = remaining.filter(
-      (result) => result.entry.source === section.source,
-    );
-    if (sourceResults.length)
-      sections.push({ ...section, results: sourceResults });
+  const grouped: Record<Source | "space", SearchResult[]> = {
+    tab: [],
+    space: [],
+    history: [],
+    bookmark: [],
+  };
+  for (const result of remaining) {
+    const { entry } = result;
+    const space =
+      entry.source === "tab" && entry.spaceId !== undefined && !entry.tabId;
+    grouped[space ? "space" : entry.source].push(result);
+  }
+  for (const { source, key, title } of sourceSections) {
+    if (grouped[source].length)
+      sections.push({ key, title, results: grouped[source] });
   }
   return sections;
 }

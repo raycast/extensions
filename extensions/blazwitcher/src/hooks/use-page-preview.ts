@@ -18,6 +18,7 @@ export function usePagePreview(
   entry: BrowserEntry | undefined,
   version: number,
   enabled: boolean,
+  allowContent = true,
 ): PagePreview & { isLoading: boolean; refresh: () => void } {
   const cache = useRef(new Map<string, CachedPreview>());
   const [revision, setRevision] = useState(0);
@@ -35,7 +36,7 @@ export function usePagePreview(
     entry?.incognito,
   ]);
   useEffect(() => {
-    if (!enabled || !entry) {
+    if (!enabled || !entry || !allowContent) {
       setLoaded(undefined);
       return;
     }
@@ -63,9 +64,10 @@ export function usePagePreview(
       clearTimeout(timer);
       controller.abort();
     };
-  }, [entry, key, enabled, revision]);
-  const value =
-    enabled && loaded?.key === key && loaded.revision === revision
+  }, [entry, key, enabled, revision, allowContent]);
+  const value = !allowContent
+    ? { message: "Page content is available in Chrome-only searches." }
+    : enabled && loaded?.key === key && loaded.revision === revision
       ? loaded.value
       : undefined;
   return {
