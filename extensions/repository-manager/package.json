@@ -5,6 +5,9 @@
   "description": "Find and manage local Git repositories: open them in your editor, terminal or browser, mark favorites, and view commits, branches, contributors and status.",
   "icon": "extension-icon.png",
   "author": "francesco_mecchi",
+  "contributors": [
+    "0xdhrv"
+  ],
   "categories": [
     "Productivity",
     "Developer Tools"
@@ -69,9 +72,9 @@
     },
     {
       "type": "checkbox",
-      "label": "Enable Projects Caching",
+      "label": "Remember Repositories Between Launches",
       "name": "enableProjectsCaching",
-      "description": "Enable caching of projects to avoid scanning directories every time (you can clear it by using the \"Clear Cache\" command)",
+      "description": "Show the last known repositories and Git status instantly when the command opens, while they are refreshed in the background",
       "required": true,
       "default": true
     },
@@ -96,6 +99,22 @@
       "label": "Show Git Info",
       "name": "showGitInfoInList",
       "description": "Display Git status, ahead/behind, upstream, and recent-open indicators in the repository list. Filters still work when this is disabled.",
+      "required": false,
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "label": "Include Git Worktrees",
+      "name": "includeWorktrees",
+      "description": "Show Git worktrees (folders created with `git worktree add`) found in the projects folder, marked with their own icon and tag",
+      "required": false,
+      "default": true
+    },
+    {
+      "type": "checkbox",
+      "label": "Include Git Submodules",
+      "name": "includeSubmodules",
+      "description": "Look for checked-out submodules declared in each repository's .gitmodules and show them next to their superproject",
       "required": false,
       "default": true
     },
@@ -219,19 +238,19 @@
   ],
   "dependencies": {
     "@raycast/api": "^1.104.25",
-    "@raycast/utils": "^2.3.2",
-    "parse-git-config": "^3.0.0",
-    "cross-spawn": "^7.0.6"
+    "@raycast/utils": "^2.3.3",
+    "cross-spawn": "^7.0.6",
+    "parse-git-config": "^3.0.0"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^1.0.11",
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/cross-spawn": "^6.0.6",
     "@types/node": "22.19.17",
     "@types/parse-git-config": "^3.0.4",
     "@types/react": "19.0.10",
-    "eslint": "^8.57.0",
-    "prettier": "^3.5.3",
-    "typescript": "^5.8.3",
-    "@types/cross-spawn": "^6.0.6"
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3"
   },
   "scripts": {
     "build": "ray build -e dist",

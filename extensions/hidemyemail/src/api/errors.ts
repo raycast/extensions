@@ -2,6 +2,7 @@ export const ERROR_MAPPINGS: { [key: string]: string } = {
   ZONE_NOT_FOUND: "Please log into https://icloud.com/ to manually finish setting up your iCloud service",
   "-20101": "Invalid credentials",
   "-20283": "Invalid credentials",
+  "-900007": "Apple declined the sign-in request (-900007). Try again later.",
   "421": "Authentication required for account.",
   "450": "Authentication required for account.",
   "500": "Authentication required for account.",

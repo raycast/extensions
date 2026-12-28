@@ -289,12 +289,7 @@ function ShowUpgradesContent() {
         if (!(await ensureTrusted(pkg))) return;
       }
       await cancelRefresh();
-      try {
-        await runCommandInTerminal(brewUpgradePackagesCommand(targets));
-      } catch (err) {
-        await showBrewFailureToast("Could not open terminal", ensureError(err));
-        return;
-      }
+      if (!(await runCommandInTerminal(brewUpgradePackagesCommand(targets)))) return;
       markOutdatedSnapshotDirty();
       await showToast({
         style: Toast.Style.Success,

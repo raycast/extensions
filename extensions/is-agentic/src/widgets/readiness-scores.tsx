@@ -23,8 +23,8 @@ export default function ReadinessScores() {
   });
 
   return (
-    <Widget.List
-      layout="rows"
+    <Widget.Gauges
+      variant="dial"
       isLoading={isLoading}
       actions={
         <ActionPanel>
@@ -43,20 +43,15 @@ export default function ReadinessScores() {
       }
     >
       {history.slice(0, 12).map((entry) => (
-        <Widget.List.Item
+        <Widget.Gauges.Item
           key={entry.target}
           id={entry.target}
           title={entry.displayTarget}
-          icon={{
-            value: { source: Icon.CircleFilled, tintColor: scoreColor(entry.score) },
-            tooltip: entry.scoreLabel,
-          }}
-          accessories={[
-            {
-              text: entry.score === null ? "No score" : `${entry.score}/100`,
-              tooltip: `${issues(entry)}, scanned ${new Date(entry.scannedAt).toLocaleDateString()}`,
-            },
-          ]}
+          subtitle={entry.scoreLabel}
+          value={entry.score === null ? "N/A" : String(entry.score)}
+          fraction={entry.score === null ? undefined : entry.score / 100}
+          color={scoreColor(entry.score)}
+          tooltip={`${issues(entry)}, scanned ${new Date(entry.scannedAt).toLocaleDateString()}`}
           actions={
             <ActionPanel>
               <Action.OpenInBrowser title="Open Full Report" url={entry.reportUrl} />
@@ -69,6 +64,6 @@ export default function ReadinessScores() {
         title={error ? "Couldn’t Load Reports" : "No reports yet"}
         subtitle={error ? error.message : "Websites you check appear here with their scores"}
       />
-    </Widget.List>
+    </Widget.Gauges>
   );
 }

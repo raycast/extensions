@@ -4,14 +4,12 @@
 
 ## Commands
 
-| Command | What it does |
-| --- | --- |
-| Search Corsair | Ask in your own words, like "unread today", "what did Sam send about the launch" or "ENG-25". Corsair reads who, what and when out of the question itself, so this needs no AI plan. Empty, it shows what's new across your apps. Open a record in its app or read it in full. |
-| Manage Apps | Who you're signed in as, your credits, your connected apps and accounts, and every app you can add. Connect, reconnect or add another account, and browse what each app can do. |
-| Search Memories | The facts and preferences your AI tools can recall, kept in your Corsair repo. Edit or delete them. Needs a Corsair repo on your link, which most accounts don't have yet; without one the command says so. |
-| Save Memory | Save one in a line. Needs a Corsair repo, like Search Memories. |
-| Upload Files | Send files to your Corsair repo, so your apps and AI tools can use them. Needs a Corsair repo, like Search Memories. On macOS, files selected in Finder are picked for you. |
-| Connect AI Clients | One-click setup for Claude, ChatGPT, Cursor, VS Code, Claude Code, Codex, Gemini CLI and Zed. |
+| Command            | What it does                                                                                                                                                                                                                                                                   |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Search Corsair     | Ask in your own words, like "unread today", "what did Sam send about the launch" or "ENG-25". Corsair reads who, what and when out of the question itself, so this needs no AI plan. Empty, it shows what's new across your apps. Open a record in its app or read it in full. |
+| Manage Apps        | Who you're signed in as, your credits, your connected apps and accounts, and every app you can add. Connect, reconnect or add another account, and browse what each app can do.                                                                                                |
+| Upload Files       | Send files to Corsair, up to 25 MB each, and copy their file IDs. Give an ID to any AI tool or app connected to Corsair, like "email fil_… to Sam". Corsair holds a file for a day. On macOS, files selected in Finder are picked for you.                                     |
+| Connect AI Clients | One-click setup for Claude, ChatGPT, Cursor, VS Code, Claude Code, Codex, Gemini CLI and Zed.                                                                                                                                                                                  |
 
 ## Raycast AI
 

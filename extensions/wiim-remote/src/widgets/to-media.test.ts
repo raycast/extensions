@@ -51,8 +51,16 @@ describe("toWidgetMedia", () => {
     expect(media).toMatchObject({ title: "Track", isPlaying: false });
   });
 
-  it("hides the track while stopped", () => {
-    expect(toWidgetMedia(meta, { ...status, status: "stop" }, 1_000)).toBeUndefined();
+  it("keeps a paused track visible when the device reports pause as stop", () => {
+    const media = toWidgetMedia(meta, { ...status, status: "stop" }, 1_000);
+
+    expect(media).toMatchObject({ title: "Track", position: 63.634, isPlaying: false });
+  });
+
+  it("hides the track when stopped metadata is cleared", () => {
+    const stoppedMeta = { ...meta, title: "", subtitle: "", artist: "", albumArtURI: "" };
+
+    expect(toWidgetMedia(stoppedMeta, { ...status, status: "stop" }, 1_000)).toBeUndefined();
   });
 
   it("falls back to the subtitle and omits unknown durations for live streams", () => {

@@ -174,6 +174,14 @@ export function MessageActions({
             onAction={() => apply("star", "Starred")}
           />
         )}
+        {/* GotEmail's command line does not say whether a message is pinned: both are offered. */}
+        <Action
+          title="Pin"
+          icon={Icon.Pin}
+          shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
+          onAction={() => apply("pin", "Pinned")}
+        />
+        <Action title="Unpin" icon={Icon.PinDisabled} onAction={() => apply("unpin", "Unpinned")} />
         <Action title="Move to Spam" icon={Icon.XMarkCircle} onAction={() => apply("spam", "Moved to Spam")} />
         <Action
           title="Delete"

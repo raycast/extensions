@@ -7,18 +7,25 @@
 import { EventEmitter } from "events";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const spawned = vi.hoisted(() => ({ calls: [] as { args: string[]; env: NodeJS.ProcessEnv }[] }));
+const spawned = vi.hoisted(() => ({
+  calls: [] as { args: string[]; env: NodeJS.ProcessEnv }[],
+  /** Written one chunk at a time, then the process exits 0. */
+  output: [] as { source: "stdout" | "stderr"; text: string }[],
+}));
 
 vi.mock("child_process", () => ({
   spawn: (_bin: string, args: string[], options: { env: NodeJS.ProcessEnv }) => {
     spawned.calls.push({ args, env: options.env });
-    // A process that exits 0 on the next tick with no output.
+    // A process that writes `spawned.output` and exits 0 on the next tick.
     const proc = Object.assign(new EventEmitter(), {
       stdout: new EventEmitter(),
       stderr: new EventEmitter(),
       kill: () => true,
     });
-    setTimeout(() => proc.emit("close", 0), 0);
+    setTimeout(() => {
+      for (const { source, text } of spawned.output) proc[source].emit("data", Buffer.from(text));
+      proc.emit("close", 0);
+    }, 0);
     return proc;
   },
 }));
@@ -34,10 +41,11 @@ vi.mock("./commands", () => ({
 }));
 vi.mock("./paths", () => ({ brewExecutable: () => "/opt/homebrew/bin/brew" }));
 
-import { execBrewWithProgress } from "./progress";
+import { execBrewWithProgress, LineSplitter, type BrewProgress } from "./progress";
 
 beforeEach(() => {
   spawned.calls.length = 0;
+  spawned.output = [];
   envReady.gate = undefined;
 });
 
@@ -70,5 +78,58 @@ describe("execBrewWithProgress", () => {
     envReady.gate?.();
     await run;
     expect(spawned.calls[0].args).toEqual(["install", "--appdir=/Users/me/My Apps", "foo"]);
+  });
+});
+
+describe("execBrewWithProgress output", () => {
+  async function progressFor(output: typeof spawned.output): Promise<string[]> {
+    spawned.output = output;
+    const seen: BrewProgress[] = [];
+    const run = execBrewWithProgress("install foo", (progress) => seen.push(progress));
+    envReady.gate?.();
+    await run;
+    return seen.map((progress) => progress.message).filter((message) => !/^Running|completed/.test(message));
+  }
+
+  it("reads a line split across two chunks as one line", async () => {
+    const messages = await progressFor([
+      { source: "stdout", text: "==> Downl" },
+      { source: "stdout", text: "oading https://example.com/foo.tar.gz\n" },
+    ]);
+    expect(messages).toEqual(["Downloading https://example.com/foo.tar.gz"]);
+  });
+
+  it("reports a percentage redrawn with a carriage return without waiting for a newline", async () => {
+    const messages = await progressFor([
+      { source: "stderr", text: "#####   50.0%\r==> Pouring foo--1.0.bottle.tar.gz\n" },
+    ]);
+    expect(messages).toEqual(["Downloading... 50.0%", "Pouring foo--1.0.bottle.tar.gz"]);
+  });
+
+  it("still reads a last line that has no newline", async () => {
+    const messages = await progressFor([{ source: "stdout", text: "==> Pouring foo--1.0.bottle.tar.gz" }]);
+    expect(messages).toEqual(["Pouring foo--1.0.bottle.tar.gz"]);
+  });
+
+  it("keeps stdout and stderr apart when both are mid-line", async () => {
+    const messages = await progressFor([
+      { source: "stdout", text: "==> Pour" },
+      { source: "stderr", text: "==> Verif" },
+      { source: "stdout", text: "ing foo--1.0.bottle.tar.gz\n" },
+      { source: "stderr", text: "ying checksum\n" },
+    ]);
+    expect(messages).toEqual(["Pouring foo--1.0.bottle.tar.gz", "Verifying checksum"]);
+  });
+});
+
+describe("LineSplitter", () => {
+  it("holds a line split across chunks until it is whole", () => {
+    const lines: string[] = [];
+    const splitter = new LineSplitter((line) => lines.push(line));
+    splitter.push("Removing: /a... (1");
+    splitter.push("KB)\nRemoving: /b... (2KB)\nRem");
+    expect(lines).toEqual(["Removing: /a... (1KB)", "Removing: /b... (2KB)"]);
+    splitter.flush();
+    expect(lines).toEqual(["Removing: /a... (1KB)", "Removing: /b... (2KB)", "Rem"]);
   });
 });

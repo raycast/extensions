@@ -10,6 +10,7 @@ import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import * as refresh from "./refresh";
 import * as itemCounts from "./item-counts";
+import * as download from "./download";
 import * as vaultSharing from "./vault-sharing";
 import * as format from "./format";
 import * as shortcuts from "./shortcuts";
@@ -87,6 +88,8 @@ function loadView(
       if (name === "./core/session-lock") return sessionLock;
       if (name === "./lock-delay") return lockDelay;
       if (name === "./types") return types;
+      if (name === "./download") return download;
+      if (name === "node:fs/promises") return afs;
       if (name === "./sort" || name === "./lib/sort") return sort;
       if (name === "./vault-dropdown" || name === "./lib/vault-dropdown") return vaultDropdown;
       if (name === "./lib/item-counts") return itemCounts;
@@ -180,11 +183,14 @@ function itemActions(
     // By default the item's details are already loaded.
     store,
     onLoggedOut,
+    download: downloadFile,
   }: {
     canFillFrontmostApp?: boolean;
     isInList?: boolean;
     store?: { peek: () => ItemDetail | undefined; load?: () => Promise<ItemDetail> };
     onLoggedOut?: () => void;
+    /** By default a download succeeds, into /Downloads. */
+    download?: () => Promise<string>;
   } = {},
 ) {
   const events: string[] = [];
@@ -199,6 +205,8 @@ function itemActions(
     primaryAction?: { title: string; onAction: () => void };
   }[] = [];
   const pushed: unknown[] = [];
+  const downloads: string[][] = [];
+  const shownInFinder: string[] = [];
   const pop = () => events.push("pop");
   const { ItemActions } = loadView("item-actions.tsx", {
     react: { memo: (component: Component) => component },
@@ -239,6 +247,17 @@ function itemActions(
       showHUD: async (title: string) => {
         huds.push(title);
         events.push("hud");
+      },
+      showInFinder: async (path: string) => {
+        shownInFinder.push(path);
+        events.push("finder");
+      },
+    },
+    "./pass-cli": {
+      downloadAttachment: async (shareId: string, itemId: string, attachment: { id: string; name: string }) => {
+        events.push("download");
+        downloads.push([shareId, itemId, attachment.id]);
+        return downloadFile ? downloadFile() : `/Downloads/${attachment.name}`;
       },
     },
     "./utils": { TOTP_ICON: "totp" },
@@ -281,7 +300,19 @@ function itemActions(
         }
       : undefined,
   });
-  return { entries: actions(panel), panel, events, fills, contents, concealed, huds, toasts, pushed };
+  return {
+    entries: actions(panel),
+    panel,
+    events,
+    fills,
+    contents,
+    concealed,
+    huds,
+    toasts,
+    pushed,
+    downloads,
+    shownInFinder,
+  };
 }
 
 /** The titles of the actions in each section of an item's menu, as Raycast shows them. */
@@ -647,6 +678,132 @@ test("copying closes Raycast with a HUD like Raycast's own Copy actions, and kee
   assert.deepEqual(all.toasts, []);
 });
 
+const attachments = [
+  { id: "attachment-1", name: "passport.pdf", size: 1_258_291 },
+  { id: "attachment-2", name: "contract.pdf" },
+];
+
+test("each attachment has a Download action, in a section of its own, once the item's details are loaded", () => {
+  const detail = { ...item, attachments };
+  const menu = itemMenu(undefined, item, detail);
+  assert.deepEqual(menu.find((section) => section.title === "Attachments")?.actions, [
+    "Download passport.pdf",
+    "Download contract.pdf",
+  ]);
+  // After the item's own fields and websites, before the list's actions.
+  const sections = menu.map((section) => section.title ?? section.actions[0]);
+  assert.ok(sections.indexOf("Attachments") < sections.indexOf("Hide Details"));
+  // The item's own view has them too.
+  assert.ok(itemMenu(undefined, item, detail, { isInList: false }).some((section) => section.title === "Attachments"));
+  // Which files an item has is only known with its details, like its custom fields.
+  const listed = { ...item, hasAttachments: true };
+  for (const loaded of [{ ...listed, attachments: [] }, { ...listed }, undefined]) {
+    assert.equal(
+      itemMenu(undefined, listed, loaded, { store: { peek: () => undefined } }).some(
+        (section) => section.title === "Attachments",
+      ),
+      false,
+    );
+  }
+});
+
+test("Download saves the attachment and shows the file in the Finder, without opening it", async () => {
+  const { entries, events, toasts, downloads, shownInFinder, huds } = itemActions(undefined, item, {
+    ...item,
+    attachments,
+  });
+  await (entries.find((entry) => entry.title === "Download contract.pdf")?.onAction as () => Promise<void>)();
+  assert.deepEqual(downloads, [["vault", "login", "attachment-2"]]);
+  assert.deepEqual(shownInFinder, ["/Downloads/contract.pdf"]);
+  assert.deepEqual(events, ["toast", "download", "use", "toast", "finder"]);
+  assert.deepEqual(
+    toasts.map((toast) => `${toast.style}: ${toast.title}`),
+    ["animated: Downloading contract.pdf…", "success: Downloaded contract.pdf"],
+  );
+  assert.deepEqual(huds, []);
+});
+
+test("a download that fails says why and shows nothing in the Finder, and a locked session offers to unlock it", async () => {
+  const detail = { ...item, attachments };
+  const run = (fixture: ReturnType<typeof itemActions>) =>
+    (fixture.entries.find((entry) => entry.title === "Download passport.pdf")?.onAction as () => Promise<void>)();
+  const failing = itemActions(undefined, item, detail, {
+    download: async () => {
+      throw new Error("Offline");
+    },
+  });
+  await run(failing);
+  assert.deepEqual(failing.shownInFinder, []);
+  assert.deepEqual(failing.events, ["toast", "download", "toast"]);
+  assert.deepEqual(
+    failing.toasts.map((toast) => `${toast.style}: ${toast.title}`),
+    ["animated: Downloading passport.pdf…", "failure: Failed to Download passport.pdf"],
+  );
+  assert.equal(failing.toasts[1].message, "Offline");
+
+  const locked = itemActions(undefined, item, detail, {
+    download: async () => {
+      throw new PassCliError("Your pass-cli session is locked.", "session_locked");
+    },
+  });
+  await run(locked);
+  assert.deepEqual(locked.shownInFinder, []);
+  assert.equal(locked.toasts[1].title, "Session Locked");
+  assert.equal(locked.toasts[1].primaryAction?.title, "Unlock Session");
+});
+
+test("the debug info counts an item's attachments and never names them", async () => {
+  const { entries, contents } = itemActions(undefined, { ...item, hasAttachments: true }, { ...item, attachments });
+  await (entries.find((entry) => entry.title === "Copy Item Debug Info")?.onAction as () => Promise<void>)();
+  const info = JSON.parse(contents[0]) as { hasAttachments?: boolean; attachmentsCount?: number };
+  assert.equal(info.hasAttachments, true);
+  assert.equal(info.attachmentsCount, 2);
+  assert.equal(/passport|contract/.test(contents[0]), false);
+});
+
+test("the details show each attachment as a label that does nothing when clicked, unlike a website's", () => {
+  type Typed = { type: unknown; props: Record<string, unknown> };
+  const TagList = Object.assign(function TagList() {}, { Item: function TagListItem() {} });
+  const Metadata = Object.assign(function Metadata() {}, {
+    Label: function Label() {},
+    Separator: function Separator() {},
+    TagList,
+  });
+  const opened: string[] = [];
+  const { renderItemMetadata } = loadView("item-detail-panel.tsx", {
+    react: { memo: (component: Component) => component },
+    "react/jsx-runtime": typedJsx,
+    "@raycast/api": {
+      Color: { SecondaryText: "secondary" },
+      Detail: { Metadata },
+      Icon: {},
+      List: { Item: { Detail: { Metadata } } },
+      open: (url: string) => opened.push(url),
+    },
+    "./item-panel": { getPanelRows },
+    "./row-icons": { rowIcon: () => undefined },
+    "./use-totp-code": { useTotpCode: () => ({}) },
+    "./utils": { formatTotpCode: (code: string) => code, getItemIcon: () => "", totpProgressIcon: () => "" },
+  }) as unknown as { renderItemMetadata: (metadata: unknown, item: Item, rows: unknown) => Typed };
+  const login: Item = { ...item, urls: ["https://example.com"] };
+  const rows = getPanelRows({ item: login, detail: { ...login, attachments }, isLoading: false });
+  const children = [renderItemMetadata(Metadata, login, rows).props.children].flat(Infinity) as Typed[];
+  const tags = (title: string) => {
+    const row = children.find((child) => child?.type === TagList && child.props.title === title);
+    return [row?.props.children].flat(Infinity) as Typed[];
+  };
+  assert.deepEqual(
+    tags("Attachments").map((tag) => [tag.props.text, tag.props.color, typeof tag.props.onAction]),
+    [
+      ["passport.pdf · 1.2 MB", "secondary", "undefined"],
+      ["contract.pdf", "secondary", "undefined"],
+    ],
+  );
+  // A website's label opens it.
+  (tags("Website")[0].props.onAction as () => void)();
+  assert.deepEqual(opened, ["https://example.com"]);
+});
+
 test("the Primary Action choices that copy close Raycast with a HUD too, Windows' paste fallbacks included", async () => {
   const totpItem: Item = { ...item, hasTotp: true };
   const cases: [string, boolean, string][] = [
@@ -973,7 +1130,10 @@ async function assertCliPathScreen(failure: PassCliError) {
     "./lib/format": { itemKey: format.itemKey, monospace: (text: string) => text },
     "./lib/item-icon": { getListIcon: () => "" },
     "./lib/shortcuts": shortcuts,
-    "@raycast/utils": { useFrecencySorting: (items: Item[]) => ({ data: items, visitItem: () => undefined }) },
+    "@raycast/utils": {
+      useFrecencySorting: (items: Item[]) => ({ data: items, visitItem: () => undefined }),
+      useCachedState: (_key: string, initial: unknown) => [initial, () => undefined],
+    },
     "./lib/utils": {
       getTotpRemainingSeconds: () => 30,
       totpProgressIcon: () => "",
@@ -1027,6 +1187,59 @@ test("item-list authentication failures clear saved session metadata on both lis
   await assert.rejects(api.listItems("vault", [vault]), /Session ended/);
   await assert.rejects(api.listVaultsAndItems(), /Session ended/);
   assert.equal(clears, 2);
+});
+
+function passCliDownloading(isDevelopment: boolean) {
+  const calls: string[][] = [];
+  const written: string[][] = [];
+  const api = loadView("pass-cli.ts", {
+    "@raycast/api": { environment: { isDevelopment, supportPath: "/fixture" }, getPreferenceValues: () => ({}) },
+    "node:os": { homedir: () => "/fixture" },
+    "node:path": { delimiter: ":", join: (...parts: string[]) => parts.join("/") },
+    "node:fs/promises": {
+      writeFile: async (path: string, text: string) => {
+        written.push([path, text]);
+      },
+    },
+    "./cache": { clearCache: async () => undefined },
+    "./cli": { ensureCli: async () => "/fixture-cli" },
+    "./core/adapter": {
+      createPassCliAdapter: () => ({
+        downloadAttachment: async (...args: string[]) => {
+          calls.push(args);
+        },
+      }),
+    },
+    "./core/login": { isDetachedLoginRunning: async () => false },
+    // The file's place and name are tested on their own: here the name asked for is free.
+    "./download": {
+      saveDownload: async (folder: string, name: string, write: (path: string) => Promise<void>) => {
+        await write(`${folder}/${name}`);
+        return `${folder}/${name}`;
+      },
+    },
+    "./mock-data": { MOCK_ATTACHMENT_TEXT: "Demo attachment" },
+    "./types": { PassCliError },
+  }) as unknown as {
+    downloadAttachment: (shareId: string, itemId: string, attachment: { id: string; name: string }) => Promise<string>;
+  };
+  return { api, calls, written };
+}
+
+test("an attachment is downloaded by pass-cli into the Downloads folder, under its own name", async () => {
+  const { api, calls, written } = passCliDownloading(false);
+  const path = await api.downloadAttachment("vault", "login", { id: "attachment-1", name: "passport.pdf" });
+  assert.equal(path, "/fixture/Downloads/passport.pdf");
+  assert.deepEqual(calls, [["vault", "login", "attachment-1", "/fixture/Downloads/passport.pdf"]]);
+  assert.deepEqual(written, []);
+});
+
+test("with the development data, a download writes a stand-in file and runs no pass-cli", async () => {
+  const { api, calls, written } = passCliDownloading(true);
+  const path = await api.downloadAttachment("vault", "login", { id: "attachment-1", name: "notes.txt" });
+  assert.equal(path, "/fixture/Downloads/notes.txt");
+  assert.deepEqual(calls, []);
+  assert.deepEqual(written, [["/fixture/Downloads/notes.txt", "Demo attachment"]]);
 });
 
 function passCliWithAdapter(adapter: Record<string, unknown>) {
@@ -1110,6 +1323,52 @@ test("every vault's folders are listed with its items, empty ones included, and 
     "personal:Banking,personal:Travel,work:Banking,work:Travel",
   );
   assert.equal(failedVaults.length, 0);
+});
+
+test("a vault's folders come with its items from pass-cli 2.6.0: one command per vault instead of two", async () => {
+  const folderLists: string[] = [];
+  const api = passCliWithAdapter({
+    listVaults: async () => [
+      { shareId: "personal", name: "Personal" },
+      { shareId: "older", name: "Older" },
+    ],
+    listItemShares: async () => [],
+    listItems: async (
+      shareId: string,
+      vaultName: string,
+      listeners?: { onFolders?: (folders: { folderId: string; name: string }[]) => void },
+    ) => {
+      // pass-cli 2.5.1 prints the items alone.
+      if (shareId === "personal") {
+        listeners?.onFolders?.([
+          { folderId: "f", name: "Banking" },
+          { folderId: "empty", name: "Travel" },
+        ]);
+      }
+      return [{ ...item, shareId, itemId: `${shareId}-item`, vaultName, folderId: "f" }];
+    },
+    listFolders: async (shareId: string) => {
+      folderLists.push(shareId);
+      return [{ folderId: "f", name: "Cards" }];
+    },
+  });
+  const { items, folders } = await api.listVaultsAndItems();
+  assert.equal(folderLists.join(), "older");
+  assert.equal(
+    items
+      .map((entry) => `${entry.itemId}:${entry.folderPath?.map(({ name }) => name).join("/")}`)
+      .sort()
+      .join(),
+    "older-item:Cards,personal-item:Banking",
+  );
+  assert.equal(folders.shareIds.sort().join(), "older,personal");
+  assert.equal(
+    folders.folders
+      .map((folder) => `${folder.shareId}:${folder.path.map(({ name }) => name).join("/")}`)
+      .sort()
+      .join(),
+    "older:Cards,personal:Banking,personal:Travel",
+  );
 });
 
 test("the vaults' items don't wait for the shares of the items shared with the user, which can take seconds", async () => {
@@ -1233,7 +1492,11 @@ test("listed TOTP secrets stay in memory to generate codes, and are forgotten on
   const api = passCliWithAdapter({
     listVaults: async () => [{ shareId: "vault", name: "Personal" }],
     listItemShares: async () => [],
-    listItems: async (shareId: string, vaultName: string, onTotpUri: (itemId: string, uri: string) => void) => {
+    listItems: async (
+      shareId: string,
+      vaultName: string,
+      { onTotpUri }: { onTotpUri: (itemId: string, uri: string) => void },
+    ) => {
       if (ended) throw new PassCliError("Session ended", "not_authenticated");
       onTotpUri("login", uri);
       return [{ ...item, shareId, vaultName, hasTotp: true }];
@@ -1652,7 +1915,9 @@ function loadItemList() {
       getPreferenceValues: () => ({}),
     },
     "@raycast/utils": {
-      useCachedState: () => [true, () => undefined],
+      // Details shown; the items' last uses from Raycast kept as Raycast would.
+      useCachedState: (key: string, initial: unknown) =>
+        key === "show-item-details" ? [true, () => undefined] : harness.react.useState(initial),
       useFrecencySorting: frecency,
     },
     // The real sorting, with the folders' ranking recorded as the items'.
@@ -1713,12 +1978,98 @@ test("details follow the selection Raycast reports, which is only set when the l
   assert.equal(state.requested, undefined);
 });
 
+test("an item with attachments shows a paperclip in the list, between its note and its TOTP code", () => {
+  const { render } = loadItemList();
+  const full = { ...item, itemId: "full", hasNote: true, hasTotp: true, hasAttachments: true };
+  const rows = actions(render([full, item])).filter((entry) => entry.accessories);
+  assert.deepEqual(
+    rows.map((row) => (JSON.parse(JSON.stringify(row.accessories)) as { tooltip?: string }[]).map((a) => a.tooltip)),
+    [["Has a note", "Has attachments", "Has a TOTP code"], []],
+  );
+});
+
 test("a suggestion showing up after the list appeared doesn't move the cursor", () => {
   const { render } = loadItemList();
   const second = { ...item, itemId: "second" };
   assert.equal(render([], []).props.selectedItemId, undefined);
   assert.equal(render([item, second]).props.selectedItemId, undefined);
   assert.equal(render([item, second], [second]).props.selectedItemId, undefined);
+});
+
+/** Each section of a list: its title, then its rows' titles. */
+function sectionsOf(list: Element): string[] {
+  const fragment = list.props.children as Element;
+  return (fragment.props.children as (Element | false)[])
+    .filter((section): section is Element => Boolean(section))
+    .map(
+      (section) =>
+        `${section.props.title}: ${(section.props.children as Element[]).map((row) => row.props.title).join()}`,
+    );
+}
+
+test("pinned items come first in their own section, in the list's order, once, and first in a folder's panel", () => {
+  const { render, state } = loadItemList();
+  const items = [
+    { ...item, itemId: "b", title: "Beta" },
+    { ...item, itemId: "z", title: "Zulu", pinned: true },
+    { ...item, itemId: "a", title: "Alpha" },
+    { ...item, itemId: "k", title: "Kilo", pinned: true },
+  ];
+  const byName = { sortChoice: choiceOf("name") };
+  const list = render(items, [], byName);
+  assert.equal(sectionsOf(list).join(" | "), "Pinned: Kilo,Zulu | All Items: Alpha,Beta");
+  // Until Raycast reports a selection, the first row is the selected one.
+  assert.equal(state.requested?.title, "Kilo");
+  // A suggestion stays first, and a pinned one shows once.
+  assert.equal(
+    sectionsOf(render(items, [items[1]], byName)).join(" | "),
+    "Suggested: Zulu | Pinned: Kilo | All Items: Alpha,Beta",
+  );
+  // In a vault, before its folders; a folder's panel shows its pinned items first too, then its subfolders and its
+  // other items, as the folder will.
+  const folder = { shareId: "vault", path: [{ id: "f", name: "Banking" }], itemCount: 3 };
+  const subfolder = { shareId: "vault", path: [...folder.path, { id: "a", name: "Archives" }], itemCount: 1 };
+  const inFolder = [
+    { ...item, itemId: "c", title: "Card" },
+    { ...item, itemId: "s", title: "Savings", pinned: true },
+  ];
+  const vault = render(items, [], {
+    ...byName,
+    folders: [folder],
+    insideFolders: new Map([[folders.folderEntryValue(folder), { folders: [subfolder], items: inFolder }]]),
+  });
+  assert.equal(sectionsOf(vault).join(" | "), "Pinned: Kilo,Zulu | Folders: Banking | Items: Alpha,Beta");
+  const fragment = vault.props.children as Element;
+  const folderRow = ((fragment.props.children as Element[])[2].props.children as Element[])[0];
+  const panel = (folderRow.props.detail as Element).props.metadata as Element;
+  assert.equal(
+    [panel.props.children]
+      .flat(Infinity)
+      .map((label) => (label as Element).props.title)
+      .join(),
+    "Savings,Archives,Card",
+  );
+  // Without pinned items, as before: no sections.
+  assert.equal(
+    (render([items[0], items[2]], [], byName).props.children as Element[]).map((row) => row.props.title).join(),
+    "Alpha,Beta",
+  );
+});
+
+test("Recently Used counts a use from Browse Items at once, and Most Used still counts it", () => {
+  const { render, state } = loadItemList();
+  const items = [
+    { ...item, itemId: "a", title: "Alpha", lastUsedAt: "2026-01-01T00:00:00.000Z" },
+    { ...item, itemId: "b", title: "Beta" },
+  ];
+  const sortChoice = choiceOf("recentlyUsed");
+  const titles = (list: Element) => (list.props.children as Element[]).map((row) => row.props.title).join();
+  const list = render(items, [], { sortChoice });
+  assert.equal(titles(list), "Alpha,Beta");
+  const beta = (list.props.children as Element[])[1].props.actions as Element;
+  (beta.props.onUse as (entry: Item) => void)(items[1]);
+  assert.equal(titles(render(items, [], { sortChoice })), "Beta,Alpha");
+  assert.deepEqual(state.visits, [`items:${format.itemKey(items[1])}`]);
 });
 
 test("a complete shared cache replaces legacy per-vault caches", async () => {
@@ -1807,7 +2158,10 @@ test("Get TOTP preserves failed-vault codes with Retry and retires legacy items 
       "./lib/format": { itemKey: format.itemKey, monospace: (text: string) => text },
       "./lib/item-icon": { getListIcon: () => "" },
       "./lib/shortcuts": shortcuts,
-      "@raycast/utils": { useFrecencySorting: (items: Item[]) => ({ data: items, visitItem: () => undefined }) },
+      "@raycast/utils": {
+        useFrecencySorting: (items: Item[]) => ({ data: items, visitItem: () => undefined }),
+        useCachedState: (_key: string, initial: unknown) => [initial, () => undefined],
+      },
       "./lib/utils": {
         getTotpRemainingSeconds: () => 30,
         totpProgressIcon: () => "",
@@ -1904,6 +2258,7 @@ function totpCommandFixture(
       "./lib/shortcuts": shortcuts,
       "@raycast/utils": {
         useFrecencySorting: (items: Item[]) => ({ data: items, visitItem: (entry: Item) => visited.push(entry) }),
+        useCachedState: (_key: string, initial: unknown) => harness.react.useState(initial),
       },
       "./lib/utils": {
         getTotpRemainingSeconds: () => 30,
@@ -2127,6 +2482,78 @@ test("Sort by puts names in alphabetical order, and dates newest first with unda
   assert.equal(sortItems(items, "mostUsed", items.slice(1)).length, 2);
 });
 
+test("Recently Used puts the item used last first, by Proton Pass or from Raycast, and never-used items last by name", () => {
+  const sortItems = sort.sortItems as unknown as (
+    items: Item[],
+    order: string,
+    mostUsed: Item[],
+    lastUses?: Record<string, number>,
+  ) => Item[];
+  const titles = (items: Item[]) => items.map((entry) => entry.title).join();
+  const items = [
+    { ...item, itemId: "never-b", title: "Beta" },
+    { ...item, itemId: "proton", title: "Filled by Proton Pass", lastUsedAt: "2026-12-01T10:00:00.000Z" },
+    { ...item, itemId: "raycast", title: "Copied in Raycast" },
+    { ...item, itemId: "both", title: "Both", lastUsedAt: "2026-11-01T10:00:00.000Z" },
+    { ...item, itemId: "never-a", title: "Alpha" },
+  ];
+  const lastUses = {
+    [format.itemKey(items[2])]: Date.parse("2026-12-05T10:00:00.000Z"),
+    // Used in Raycast before Proton Pass last filled it: Proton Pass's use is the last.
+    [format.itemKey(items[3])]: Date.parse("2026-10-01T10:00:00.000Z"),
+  };
+  assert.equal(
+    titles(sortItems(items, "recentlyUsed", [], lastUses)),
+    "Copied in Raycast,Filled by Proton Pass,Both,Alpha,Beta",
+  );
+  // Before pass-cli 2.7.1, items have no date from Proton Pass: Raycast's uses alone count.
+  const older = items.map((entry) => ({ ...entry, lastUsedAt: undefined }));
+  assert.equal(
+    titles(sortItems(older, "recentlyUsed", [], lastUses)),
+    "Copied in Raycast,Both,Alpha,Beta,Filled by Proton Pass",
+  );
+});
+
+test("Recently Used is offered after Most Used in Sort by, the search bar's menu and both commands' preferences", () => {
+  const titles = (element: unknown) =>
+    actions(element)
+      .slice(1)
+      .map((entry) => entry.title)
+      .join();
+  const onChange = () => undefined;
+  const menus = loadView("sort.tsx", {
+    "@raycast/api": {
+      Icon: {},
+      Action: {},
+      ActionPanel: {},
+      List: { Dropdown: {} },
+      getPreferenceValues: () => ({ sortBy: "recentlyUsed" }),
+    },
+    "@raycast/utils": { useFrecencySorting: () => ({ data: [] }) },
+    "./shortcuts": shortcuts,
+  });
+  assert.equal(
+    titles((menus.SortByMenu as Component)({ value: "recentlyUsed", onChange })),
+    "Most Used,Recently Used,Name,Last Modified,Date Created",
+  );
+  assert.equal(
+    titles((menus.SortItemsByDropdown as Component)({ value: "recentlyUsed", onChange })),
+    "Sort by Most Used,Sort by Recently Used,Sort by Name,Sort by Last Modified,Sort by Date Created",
+  );
+  const manifest = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8")) as {
+    commands: { name: string; preferences?: { name: string; default?: string; data?: { value: string }[] }[] }[];
+  };
+  for (const command of ["search-items", "get-totp"]) {
+    const sortBy = manifest.commands
+      .find((entry) => entry.name === command)
+      ?.preferences?.find((preference) => preference.name === "sortBy");
+    assert.equal(sortBy?.data?.map((choice) => choice.value).join(), "mostUsed,recentlyUsed,name,modified,created");
+    // Saved choices keep their meaning.
+    assert.equal(sortBy?.default, "mostUsed");
+  }
+  assert.equal((menus.preferredSortOrder as unknown as () => string)(), "recentlyUsed");
+});
+
 test("Sort by changes Browse Items' order, and holds for the item lists opened next from the same window", () => {
   const sortChoice = choiceOf("mostUsed");
   const items = [
@@ -2184,6 +2611,44 @@ test("Get TOTP Code sorts like Browse Items, and a copied code counts as a use",
     fixture.visited.map((entry) => entry.itemId),
     ["a"],
   );
+});
+
+test("Get TOTP Code shows pinned codes first in their own section, and a copied code comes first in Recently Used", async () => {
+  const fixture = totpCommandFixture(
+    async () => ({
+      items: [
+        { ...item, itemId: "b", title: "Beta", hasTotp: true },
+        { ...item, itemId: "k", title: "Kilo", hasTotp: true, pinned: true },
+        { ...item, itemId: "a", title: "Alpha", hasTotp: true },
+      ],
+      failedVaults: [],
+    }),
+    undefined,
+    undefined,
+    {},
+    () => "654321",
+  );
+  await new Promise(setImmediate);
+  const rows = () => actions(fixture.render()).filter((entry) => entry.accessories);
+  const titles = () =>
+    rows()
+      .map((row) => row.title)
+      .join();
+  const sortMenu = () => actions(rows()[0].actions).find((entry) => "onChange" in entry && "value" in entry)!;
+  (sortMenu().onChange as (order: string) => void)("name");
+  assert.equal(titles(), "Kilo,Alpha,Beta");
+  assert.equal(
+    actions(fixture.render())
+      .filter((entry) => entry.title === "Pinned" || entry.title === "All Items")
+      .map((entry) => entry.title)
+      .join(),
+    "Pinned,All Items",
+  );
+  await (
+    actions(rows()[2].actions).find((entry) => entry.title === "Copy TOTP Code")!.onAction as () => Promise<void>
+  )();
+  (sortMenu().onChange as (order: string) => void)("recentlyUsed");
+  assert.equal(titles(), "Kilo,Beta,Alpha");
 });
 
 test("Get TOTP Code has Browse Items' vault menu, with the vaults that have codes and their counts", async () => {
@@ -4331,7 +4796,7 @@ test("an item list with no other search bar menu shows Sort by there, which ⌘�
     actions(dropdown)
       .slice(1)
       .map((props) => props.value),
-    ["mostUsed", "name", "modified", "created"],
+    ["mostUsed", "recentlyUsed", "name", "modified", "created"],
   );
   (dropdown.props.onChange as (order: string) => void)("created");
   assert.equal(chosen, "created");
@@ -4655,7 +5120,11 @@ test("a locked session fails the whole listing rather than each vault, and keeps
         if (failing === "folders") throw sessionLocked();
         return [];
       },
-      listItems: async (shareId: string, vaultName: string, onTotpUri: (itemId: string, uri: string) => void) => {
+      listItems: async (
+        shareId: string,
+        vaultName: string,
+        { onTotpUri }: { onTotpUri: (itemId: string, uri: string) => void },
+      ) => {
         if (failing === "items") throw sessionLocked();
         onTotpUri("login", "otpauth://totp/Example?secret=JBSWY3DPEHPK3PXP");
         return [{ ...item, shareId, vaultName }];
@@ -5322,7 +5791,10 @@ test("once unlocked, Get TOTP Code shows its items at once, their codes followin
     "./lib/format": { itemKey: format.itemKey, monospace: (text: string) => text },
     "./lib/item-icon": { getListIcon: () => "" },
     "./lib/shortcuts": shortcuts,
-    "@raycast/utils": { useFrecencySorting: (items: Item[]) => ({ data: items, visitItem: () => undefined }) },
+    "@raycast/utils": {
+      useFrecencySorting: (items: Item[]) => ({ data: items, visitItem: () => undefined }),
+      useCachedState: (_key: string, initial: unknown) => [initial, () => undefined],
+    },
     "./lib/utils": {
       getTotpRemainingSeconds: () => 30,
       totpProgressIcon: () => "",
@@ -5761,7 +6233,10 @@ test("Get TOTP Code shows nothing of a locked session with a lock code, rather t
     "./lib/format": { itemKey: format.itemKey, monospace: (text: string) => text },
     "./lib/item-icon": { getListIcon: () => "" },
     "./lib/shortcuts": shortcuts,
-    "@raycast/utils": { useFrecencySorting: (items: Item[]) => ({ data: items, visitItem: () => undefined }) },
+    "@raycast/utils": {
+      useFrecencySorting: (items: Item[]) => ({ data: items, visitItem: () => undefined }),
+      useCachedState: (_key: string, initial: unknown) => [initial, () => undefined],
+    },
     "./lib/utils": {
       getTotpRemainingSeconds: () => 30,
       totpProgressIcon: () => "",

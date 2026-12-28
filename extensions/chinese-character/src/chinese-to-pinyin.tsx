@@ -7,10 +7,8 @@ import { TextArguments } from "./types/types";
 export default async (props: LaunchProps<{ arguments: TextArguments }>) => {
   const { text } = props.arguments;
   const { tones, actionAfterConversion } = getPreferenceValues<Preferences>();
-  let input = text;
-  if (!input) {
-    input = await fetchInputItem();
-  }
+  const input = await fetchInputItem(text);
+  if (!input) return;
   let _pinyin: string;
   if (tones === "none") {
     _pinyin = pinyin(input, { toneType: "none" });

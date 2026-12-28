@@ -136,10 +136,13 @@ export function SubscriptionDetail({
   id,
   startEditing = false,
   allIds = [],
+  isRoot = false,
 }: {
   id: string;
   startEditing?: boolean;
   allIds?: string[];
+  // True when a command renders this as its root view (opened from a widget): Raycast supplies the title there
+  isRoot?: boolean;
 }) {
   const [editing, setEditing] = useState(startEditing);
   const { subscriptions, updateSubscription, deleteSubscription } = useSubscriptions();
@@ -192,14 +195,19 @@ ${sub.notes ? `---\n\n${sub.notes}` : ""}
 
   return (
     <Detail
-      navigationTitle={sub.name}
+      navigationTitle={isRoot ? undefined : sub.name}
       markdown={markdown}
       actions={
         <ActionPanel>
           <Action
             title="Edit"
             icon={Icon.Pencil}
-            onAction={() => setEditing(true)}
+            // As a root view, push the form so Esc returns here instead of closing the command
+            onAction={() =>
+              isRoot
+                ? push(<EditForm sub={sub} onSave={(updates) => updateSubscription(id, updates)} />)
+                : setEditing(true)
+            }
             shortcut={{ modifiers: ["cmd"], key: "e" }}
           />
           <Action

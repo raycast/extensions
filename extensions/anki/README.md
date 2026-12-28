@@ -3,6 +3,8 @@
 The Anki Extension for Raycast integrates the popular Anki flashcard application with the Raycast interface, providing a keyboard-friendly way to manage and review your Anki decks.
 It attempts to provide an interface and functionality as close to Anki as possible with the help of the exntensible [anki-connect](https://foosoft.net/projects/anki-connect/) and the rich functionality of Raycast.
 
+By default, the extension and its AI tools use `http://127.0.0.1:8765/`. For a different AnkiConnect server, enter the hostname or IP address (for example, `anki.local` or `::1`) in **AnkiConnect Host** and set the port separately. Only use a trusted server and network because this connection uses HTTP.
+
 ## Commands
 
 | Title | Description | Supported Actions |

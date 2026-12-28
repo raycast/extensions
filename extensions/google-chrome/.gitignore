@@ -4,6 +4,7 @@
 /node_modules
 
 # Raycast specific files
+/swift/.build/
 raycast-env.d.ts
 .raycast-swift-build
 .swiftpm
@@ -30,3 +31,4 @@ raycast-env.d.ts
 .raycast-swift-build
 .swiftpm
 compiled_raycast_swift
+.vscode/settings.json

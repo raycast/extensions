@@ -1,0 +1,129 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "mailmate",
+  "title": "MailMate",
+  "description": "Search the mail that MailMate keeps on your Mac, open messages in MailMate, write new mail and see your recent mail in a widget or the menu bar.",
+  "icon": "mailmate-raycast.png",
+  "author": "0xAdriaTorralba",
+  "categories": [
+    "Communication",
+    "Productivity"
+  ],
+  "keywords": [
+    "mail",
+    "email",
+    "mailmate",
+    "inbox",
+    "compose",
+    "imap"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "preferences": [
+    {
+      "name": "messagesFolder",
+      "type": "directory",
+      "required": false,
+      "title": "MailMate Messages Folder",
+      "description": "The folder with one folder per IMAP account. Leave empty to use MailMate's own folder (~/Library/Application Support/MailMate/Messages/IMAP)."
+    }
+  ],
+  "commands": [
+    {
+      "name": "search-mail",
+      "title": "Search Mail",
+      "subtitle": "MailMate",
+      "description": "Search your mail by sender, recipient, subject, account and mailbox, read it in Raycast and open it in MailMate.",
+      "mode": "view"
+    },
+    {
+      "name": "inbox",
+      "title": "Show Inbox",
+      "subtitle": "MailMate",
+      "description": "Show the newest messages of the inbox you choose, or of all inboxes, and open them in MailMate.",
+      "mode": "view"
+    },
+    {
+      "name": "compose-mail",
+      "title": "Compose Mail",
+      "subtitle": "MailMate",
+      "description": "Write a new message in Markdown, with attachments, and open it in MailMate to review and send.",
+      "mode": "view"
+    },
+    {
+      "name": "quick-search",
+      "title": "Search in MailMate",
+      "subtitle": "MailMate",
+      "description": "Show MailMate and search for the text in its main window.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "query",
+          "type": "text",
+          "placeholder": "Text to search",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "recent-mail-menu-bar",
+      "title": "Recent Mail in Menu Bar",
+      "subtitle": "MailMate",
+      "description": "Show the newest messages of your inboxes in the menu bar.",
+      "mode": "menu-bar",
+      "interval": "10m",
+      "preferences": [
+        {
+          "name": "account",
+          "type": "textfield",
+          "required": false,
+          "title": "Account",
+          "description": "Email address of one account. Leave empty to show the inboxes of all accounts.",
+          "placeholder": "name@example.com"
+        }
+      ]
+    }
+  ],
+  "widgets": [
+    {
+      "name": "recent-mail",
+      "title": "Recent Mail",
+      "description": "The newest messages of your inboxes",
+      "interval": "10m",
+      "preferences": [
+        {
+          "name": "account",
+          "type": "textfield",
+          "required": false,
+          "title": "Account",
+          "description": "Email address of one account. Leave empty to show the inboxes of all accounts.",
+          "placeholder": "name@example.com"
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.0",
+    "@raycast/utils": "^2.3.3",
+    "node-html-markdown": "^2.0.0",
+    "postal-mime": "^4.2.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.2.5",
+    "typescript": "^5.4.5"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

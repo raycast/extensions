@@ -26,6 +26,8 @@ export interface Nameable {
 interface Installable {
   /** Null for a formula loaded from a path or URL, and for a tapless cask. */
   tap: string | null;
+  /** The formula or cask file within its tap. Null when brew cannot say; absent from older caches. */
+  ruby_source_path?: string | null;
   desc?: string;
   homepage: string;
   versions: Versions;
