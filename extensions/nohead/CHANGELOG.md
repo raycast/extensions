@@ -1,6 +1,6 @@
 # Nohead Changelog
 
-## [Videos] - {PR_MERGE_DATE}
+## [Videos] - 2026-12-28
 
 - A video in a record's rich text has a link under it to play it with sound. On a Mac, an MP4, M4V or MOV of up to 20 MB plays in place, without sound; others, and those on Windows, show a frame of it.
 - A video's details play it the same way.
