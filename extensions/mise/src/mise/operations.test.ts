@@ -23,6 +23,7 @@ const uninstallStderr = readFileSync(join(__dirname, "fixtures/uninstall-stderr.
 const lowDownloadsStderr = readFileSync(join(__dirname, "fixtures/use-low-downloads-stderr.txt"), "utf8");
 const outOfRangeStderr = readFileSync(join(__dirname, "fixtures/upgrade-vulnerable-out-of-range-stderr.txt"), "utf8");
 const setMissingStderr = readFileSync(join(__dirname, "fixtures/tasks-set-missing-stderr.txt"), "utf8");
+const fixture = (name: string) => readFileSync(join(__dirname, "fixtures", `${name}-stderr.txt`), "utf8");
 
 it("names unchecked inactive tools even when only the configured step runs", () => {
   const op = upgradeAll({ global: true }, { tools: [], unchecked: [{ name: "asdf:unreachable", version: "1" }] });
@@ -87,6 +88,12 @@ describe("failureMessage", () => {
     );
   });
 
+  it("names the problem in a config mise can't parse, not the drawing that ends the report", () => {
+    const stderr = readFileSync(join(__dirname, "fixtures/config-unclosed-table-stderr.txt"), "utf8");
+    expect(failureMessage(stderr)).toBe("Invalid TOML in config file");
+    expect(failureMessage("× a backend's own error\nmise ERROR install failed")).toBe("install failed");
+  });
+
   it("falls back to the last line when there is no mise ERROR line", () => {
     expect(failureMessage("first\nlast")).toBe("last");
   });
@@ -99,7 +106,58 @@ describe("upgrade", () => {
       title: "Upgrading jq…",
       successTitle: "jq upgraded",
       failureTitle: "Upgrading jq failed",
+      caveat: expect.any(Function),
     });
+  });
+
+  it("says a tool no config asks for was not upgraded, with mise's hint when it has one", () => {
+    const { caveat } = upgrade("jq", { global: true });
+    expect(caveat?.(fixture("upgrade-not-configured"))).toEqual({
+      title: "jq not upgraded",
+      message: "not in your global config, so it was not checked for updates",
+    });
+    expect(
+      caveat?.(
+        "mise WARN  jq is not configured here, so it was not checked for updates; did you mean `github:jqlang/jq`?\n",
+      )?.message,
+    ).toBe("not in your global config, so it was not checked for updates; did you mean `github:jqlang/jq`?");
+  });
+
+  it("says when there was nothing to upgrade, or only a version outside the configured range", () => {
+    const { caveat } = upgrade("jq", { global: true });
+    expect(caveat?.(fixture("upgrade-up-to-date"))).toEqual({
+      title: "Nothing to upgrade for jq",
+      message: "mise reports it is up to date",
+    });
+    expect(caveat?.(fixture("upgrade-out-of-range"))).toEqual({
+      title: "jq not upgraded",
+      message: "1.8.2 is outside the configured range",
+    });
+    expect(caveat?.(useStderr)).toBeUndefined();
+  });
+
+  it("says when mise couldn't check the tool", () => {
+    const { caveat } = upgrade("jq", { global: true });
+    expect(caveat?.("mise WARN  Could not check 1 tool for updates: aqua:jqlang/jq@1.7.1\n")).toEqual({
+      title: "Couldn't check jq for updates",
+      message: "mise could not look up its latest version",
+    });
+  });
+
+  it("says when an inactive tool's latest version was already installed; a bump to one still changes the config", () => {
+    const stderr = fixture("upgrade-inactive-installed");
+    expect(upgrade("jq", { inactive: true }).caveat?.(stderr)).toEqual({
+      title: "Nothing to upgrade for jq",
+      message: "the latest version is already installed",
+    });
+    expect(upgrade("jq", { global: true, bump: true }).caveat?.(stderr)).toBeUndefined();
+  });
+
+  it("reads the same lines without the mise prefix, as MISE_VERBOSE=1 prints them", () => {
+    const { caveat } = upgrade("jq", { global: true });
+    expect(caveat?.("WARN  jq is not configured here, so it was not checked for updates\n")?.title).toBe(
+      "jq not upgraded",
+    );
   });
 
   it("upgrades everything when no tool is given", () => {
@@ -165,9 +223,39 @@ describe("uninstall", () => {
     expect(op.title).toBe("Uninstalling node@24.21.0…");
     expect(op.successTitle).toBe("node@24.21.0 uninstalled and removed from config");
   });
+
+  it("says what mise unuse left alone: the version, the config entry or both", () => {
+    const { caveat } = uninstall("jq", "1.7.1", { unuse: { configFile: "/c.toml", requested: "1.7.1" } });
+    expect(caveat?.(fixture("unuse-kept"))).toEqual({
+      title: "jq@1.7.1 removed from config but still installed",
+      message: "required by ~/src/app/mise.toml",
+    });
+    expect(caveat?.(fixture("unuse-missing"))).toEqual({
+      title: "jq@1.7.1 uninstalled",
+      message: "no matching entry in ~/.config/mise/config.toml",
+    });
+    expect(caveat?.(fixture("unuse-missing-kept"))).toEqual({
+      title: "jq@1.7.1 not uninstalled",
+      message: "required by ~/src/app/mise.toml; no matching entry in ~/.config/mise/config.toml",
+    });
+    expect(caveat?.(fixture("prune-hidden-processes"))?.message).toBe(
+      "some of your running processes are hidden from mise",
+    );
+    expect(caveat?.(uninstallStderr)).toBeUndefined();
+  });
+
+  it("claims neither removal nor failure without a removal summary, which MISE_LOG_LEVEL=warn hides", () => {
+    const { caveat } = uninstall("jq", "1.7.1", { unuse: { configFile: "/c.toml", requested: "1.7.1" } });
+    const warning = "mise WARN  no matching tool request found in ~/.config/mise/config.toml; nothing was removed\n";
+    expect(caveat?.(warning)?.title).toBe("jq@1.7.1 not found in config");
+  });
 });
 
 describe("remove", () => {
+  it("does not report a version unuse kept, since uninstall --all then deletes it", () => {
+    expect(remove("jq", { configured: true }).caveat).toBeUndefined();
+  });
+
   it("drops a configured tool from config, then deletes every installed version", () => {
     expect(remove("jq", { configured: true })).toEqual({
       args: ["unuse", "jq"],
@@ -195,6 +283,36 @@ describe("prune", () => {
       title: "Pruning unused versions…",
       successTitle: "Pruned unused versions",
       failureTitle: "Prune failed",
+      caveat: expect.any(Function),
+    });
+  });
+
+  it("names the one version mise kept and why, and whether it pruned others", () => {
+    const { caveat } = prune();
+    const message = "needed before by ~/src/other/mise.toml (not trusted)";
+    expect(caveat?.(`mise jq@1.6 is kept: ${message}\n`)).toEqual({ title: "Kept jq@1.6", message });
+    expect(caveat?.(`INFO  jq@1.6 is kept: ${message}\n`)).toEqual({ title: "Kept jq@1.6", message });
+    expect(caveat?.(fixture("prune-removed-and-kept"))).toEqual({ title: "Pruned others, kept jq@1.6", message });
+    expect(caveat?.(uninstallStderr)).toBeUndefined();
+  });
+
+  it("counts several kept versions and groups them by reason", () => {
+    const { caveat } = prune();
+    expect(caveat?.(fixture("prune-kept"))).toEqual({
+      title: "Kept 2 versions",
+      message: "jq@1.6 needed before by ~/src/other/mise.toml (not trusted); jq@1.7.1 still running as pid 38054 (jq)",
+    });
+    const reason = "needed before by ~/src/app/mise.toml (invalid)";
+    expect(caveat?.(`mise jq@1.6 is kept: ${reason}\nmise npm:@scope/pkg@2.0.0 is kept: ${reason}\n`)).toEqual({
+      title: "Kept 2 versions",
+      message: `jq@1.6, npm:@scope/pkg@2.0.0 ${reason}`,
+    });
+  });
+
+  it("says nothing was pruned when mise can't tell which versions are in use", () => {
+    expect(prune().caveat?.(fixture("prune-hidden-processes"))).toEqual({
+      title: "No versions pruned",
+      message: "some of your running processes are hidden from mise",
     });
   });
 
@@ -217,12 +335,16 @@ describe("clearCache", () => {
 
 describe("runTask", () => {
   it("runs one task by name", () => {
-    expect(runTask("nvim:check")).toEqual({
+    expect(runTask("nvim:check", { global: false })).toEqual({
       args: ["run", "nvim:check"],
       title: "Running nvim:check…",
       successTitle: "nvim:check finished",
       failureTitle: "nvim:check failed",
     });
+  });
+
+  it("puts --global before the name, since mise passes everything after it to the task", () => {
+    expect(runTask("nvim:check", { global: true }).args).toEqual(["run", "--global", "nvim:check"]);
   });
 });
 
@@ -366,8 +488,65 @@ describe("upgradeVulnerable", () => {
     });
   });
 
+  it("upgrades vulnerable inactive installs in a second, unscoped run named by tool, as mise rejects --global --inactive", () => {
+    const row = (tool: string, inactive: boolean) => ({ tool, version: "1", advisories: [], inactive });
+    const op = upgradeVulnerable({ global: true, bump: true, jobs: 2, prune: true }, [
+      row("jq", false),
+      row("jq", true),
+      row("npm:lodash", true),
+    ]);
+    expect(op.args).toEqual(["upgrade", "--vulnerable", "--global", "--bump", "-j", "2", "--prune"]);
+    expect(op.andThen).toEqual([
+      ["upgrade", "--vulnerable", "--inactive", "-j", "2", "--prune", "--", "jq", "npm:lodash"],
+    ]);
+    expect(upgradeVulnerable({ global: true }, [row("jq", false)]).andThen).toBeUndefined();
+  });
+
   it("offers nothing past the range when it already bumped, and nothing when mise did not warn", () => {
     expect(upgradeVulnerable({ bump: true }).caveat?.(outOfRangeStderr)?.next).toBeUndefined();
     expect(upgradeVulnerable().caveat?.("mise upgrade done\n")).toBeUndefined();
+  });
+
+  // Both lines are from mise 2026.12.21.
+  it("names tools that stay vulnerable outside the configured range's own warning", () => {
+    expect(
+      upgradeVulnerable({ bump: true }).caveat?.(
+        "mise WARN  known vulnerabilities, but no newer version: npm:request@2.88.2\n",
+      ),
+    ).toEqual({ title: "Still vulnerable: npm:request@2.88.2", message: "mise found no fixed version it can use" });
+    expect(
+      upgradeVulnerable().caveat?.(
+        "mise WARN  upgrading to versions that still have known vulnerabilities: npm:lodash@3.10.1\n",
+      ),
+    ).toMatchObject({
+      title: "Still vulnerable: npm:lodash@3.10.1",
+      message: "No fixed version in the configured range",
+    });
+  });
+
+  it("names tools that bump = false holds back", () => {
+    const warning =
+      "mise WARN  known vulnerabilities in tools with `bump = false`, which stay in the configured range: jq@1.8.1\n" +
+      "Name the tool to upgrade past it, such as `mise upgrade --vulnerable --bump <tool>`.\n";
+    expect(upgradeVulnerable({ bump: true }).caveat?.(warning)?.title).toBe("Still vulnerable: jq@1.8.1");
+  });
+
+  it("names what both runs left vulnerable, and offers a bump only when a configured tool can use it", () => {
+    const stuck = (version: string) =>
+      `mise WARN  known vulnerabilities, but no newer version in the configured range: ${version}\n`;
+    const request = { tool: "npm:request", version: "2.88.2", advisories: [], inactive: true };
+    const { caveat } = upgradeVulnerable({ global: true }, [request]);
+    const inactiveOnly = caveat?.(stuck("npm:request@2.88.2"));
+    expect(inactiveOnly?.title).toBe("Still vulnerable: npm:request@2.88.2");
+    expect(inactiveOnly?.next).toBeUndefined();
+    const both = caveat?.(stuck("jq@1.8.1") + stuck("npm:request@2.88.2"));
+    expect(both?.title).toBe("Still vulnerable: jq@1.8.1, npm:request@2.88.2");
+    expect(both?.next?.title).toBe("Upgrade Past Range");
+  });
+
+  it("says replaced inactive versions stay until mise prunes them, as the audit still lists them", () => {
+    const jq = { tool: "jq", version: "1.7.1", advisories: [], inactive: true };
+    expect(upgradeVulnerable({}, [jq]).successTitle).toBe("Vulnerable tools upgraded, old versions kept until pruned");
+    expect(upgradeVulnerable({ prune: true }, [jq]).successTitle).toBe("Vulnerable tools upgraded");
   });
 });

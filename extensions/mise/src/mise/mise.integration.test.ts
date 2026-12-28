@@ -1,8 +1,9 @@
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { createServer, type AddressInfo, type Socket } from "node:net";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { AUDIT_SINCE, listVulnerabilities } from "./audit";
+import { AUDIT_INACTIVE_SINCE, AUDIT_SINCE, listVulnerabilities } from "./audit";
 import { searchBackend } from "./backends";
 import { listConfigFiles } from "./config";
 import { MiseExitError, runMise } from "./exec";
@@ -33,7 +34,15 @@ import {
   switchToGithub,
   UBI_REMOVED_IN,
 } from "./removed";
-import { canEditTask, listTasks, previewAddTask, splitCommand, TASK_EDITING_SINCE } from "./tasks";
+import {
+  canEditTask,
+  listTasks,
+  previewAddTask,
+  RUN_GLOBAL_SINCE,
+  runListedTask,
+  splitCommand,
+  TASK_EDITING_SINCE,
+} from "./tasks";
 import { atLeast, readVersion } from "./version";
 
 const NETWORK_TIMEOUT = 15_000;
@@ -164,9 +173,9 @@ describe("operations dry-run against the real mise", () => {
   });
 
   // `mise run <task> --dry-run` hands --dry-run to the task and runs it; the flag goes before the name.
-  it("runTask names a task mise run resolves, checked with --dry-run before the name", async () => {
-    const [verb, name] = runTask("nvim:check").args;
-    const result = await runMise(loc(), [verb, "--dry-run", name]);
+  it("runListedTask names a task mise run resolves, checked with --dry-run before the name", async () => {
+    const [verb, ...rest] = runListedTask(loc(), "nvim:check").args;
+    const result = await runMise(loc(), [verb, "--dry-run", ...rest]);
     expect(result.code).toBe(0);
     expect(result.stdout + result.stderr).toContain("[nvim:check]");
   });
@@ -314,6 +323,76 @@ describe("task editing against the real mise, in an isolated config", () => {
   });
 });
 
+describe("global tasks against the real mise, in an isolated config", () => {
+  // mise_env on a task; older releases refuse a config that has it (jdx/mise#17378).
+  const MISE_ENV_SINCE = "2026.12.17";
+
+  async function withTasks(globalToml: string, check: (isolated: MiseLocation, project: string) => Promise<void>) {
+    const root = await realpath(await mkdtemp(join(tmpdir(), "mise-run-global-")));
+    const dir = (name: string) => join(root, name);
+    await mkdir(dir("home"));
+    await mkdir(dir("config"));
+    await mkdir(dir("project"));
+    await writeFile(join(dir("config"), "config.toml"), globalToml);
+    await writeFile(
+      join(dir("project"), "mise.toml"),
+      '[tasks.build]\nrun = "echo project build"\n[tasks.lint]\nrun = "echo project lint"\n',
+    );
+    const isolated: MiseLocation = {
+      ...loc(),
+      env: {
+        PATH: loc().env.PATH,
+        MISE_YES: "1",
+        NO_COLOR: "1",
+        HOME: dir("home"),
+        MISE_CONFIG_DIR: dir("config"),
+        MISE_DATA_DIR: dir("data"),
+        MISE_CACHE_DIR: dir("cache"),
+        MISE_STATE_DIR: dir("state"),
+        MISE_TRUSTED_CONFIG_PATHS: root,
+        MISE_CEILING_PATHS: homedir(),
+      },
+    };
+    try {
+      await check(isolated, dir("project"));
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }
+
+  const BUILD =
+    '[tasks.build]\ndepends = ["lint"]\nrun = "echo global build"\n[tasks.lint]\nrun = "echo global lint"\n';
+
+  it("run takes --global with a task name exactly when the version gate allows it", async () => {
+    await withTasks(BUILD, async (isolated) => {
+      const [verb, ...rest] = runTask("build", { global: true }).args;
+      const result = await runMise(isolated, [verb, "--dry-run", ...rest]);
+      expect(result.code === 0, result.stderr).toBe(atLeast(loc().version, RUN_GLOBAL_SINCE));
+    });
+  });
+
+  it("runs the picked task from a project that has its own, whose dependencies still win", async (ctx) => {
+    if (!atLeast(loc().version, RUN_GLOBAL_SINCE)) return ctx.skip(`mise is older than ${RUN_GLOBAL_SINCE}`);
+    await withTasks(BUILD, async (isolated, project) => {
+      const run = (global: boolean) => runMise(isolated, ["-C", project, ...runTask("build", { global }).args]);
+      expect(await run(false)).toMatchObject({ code: 0, stdout: "project build\n" });
+      expect(await run(true)).toMatchObject({ code: 0, stdout: "project lint\nglobal build\n" });
+    });
+  });
+
+  it("lists the config environment a task runs in", async (ctx) => {
+    if (!atLeast(loc().version, MISE_ENV_SINCE)) return ctx.skip(`mise is older than ${MISE_ENV_SINCE}`);
+    const toml = '[tasks.deploy]\nmise_env = "ci,test"\nrun = "echo $MISE_ENV"\n[tasks.hi]\nrun = "echo hi"\n';
+    await withTasks(toml, async (isolated) => {
+      const [deploy, hi] = await listTasks(isolated);
+      expect(deploy).toMatchObject({ name: "deploy", miseEnv: "ci,test" });
+      expect(hi).not.toHaveProperty("miseEnv");
+      const result = await runMise(isolated, runTask(deploy.name, { global: true }).args);
+      expect(result).toMatchObject({ code: 0, stdout: "ci,test\n" });
+    });
+  });
+});
+
 describe("vulnerability audit against the real mise and OSV.dev, in an isolated config", () => {
   it(
     "lists the advisories for a pinned jq and reports the upgrade it can't make in range",
@@ -357,6 +436,332 @@ describe("vulnerability audit against the real mise and OSV.dev, in an isolated 
     },
     NETWORK_TIMEOUT * 4,
   );
+});
+
+describe("vulnerability audit of inactive installs against the real mise and OSV.dev, in an isolated config", () => {
+  it(
+    "marks an installed version no config asks for and upgrades it in a run of its own",
+    async (ctx) => {
+      if (!atLeast(loc().version, AUDIT_INACTIVE_SINCE)) return ctx.skip(`mise is older than ${AUDIT_INACTIVE_SINCE}`);
+      const root = await mkdtemp(join(tmpdir(), "mise-audit-inactive-"));
+      const dir = (name: string) => join(root, name);
+      await mkdir(dir("home"));
+      await mkdir(dir("config"));
+      await writeFile(join(dir("config"), "config.toml"), '[tools]\njq = "1.8.1"\n');
+      const isolated: MiseLocation = {
+        ...loc(),
+        env: {
+          PATH: loc().env.PATH,
+          MISE_YES: "1",
+          NO_COLOR: "1",
+          HOME: dir("home"),
+          MISE_CONFIG_DIR: dir("config"),
+          MISE_DATA_DIR: dir("data"),
+          MISE_CACHE_DIR: dir("cache"),
+          MISE_STATE_DIR: dir("state"),
+          MISE_CEILING_PATHS: homedir(),
+        },
+      };
+      try {
+        expect(await runMise(isolated, ["install", "jq@1.8.1", "jq@1.7.1"])).toMatchObject({ code: 0 });
+        const configured = await listVulnerabilities(isolated);
+        expect(configured.map((v) => v.version)).not.toContain("1.7.1");
+        const all = await listVulnerabilities(isolated, { inactive: true });
+        expect(all.filter((v) => v.tool === "jq").map((v) => [v.version, v.inactive])).toEqual(
+          expect.arrayContaining([
+            ["1.8.1", false],
+            ["1.7.1", true],
+          ]),
+        );
+
+        const op = upgradeVulnerable({ global: true, jobs: 2, prune: true }, all);
+        const configuredRun = await runMise(isolated, [...op.args, "--dry-run"]);
+        expect(configuredRun.code, configuredRun.stderr).toBe(0);
+        if (op.andThen?.length !== 1) throw new Error("expected one run for the inactive installs");
+        const inactiveRun = await runMise(isolated, op.andThen[0]);
+        expect(inactiveRun.code, inactiveRun.stderr).toBe(0);
+        expect(inactiveRun.stdout).toContain("jq 1.7.1 → ");
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+    NETWORK_TIMEOUT * 4,
+  );
+});
+
+describe("runs that exit 0 without doing all they were asked, in an isolated config", () => {
+  // `home` holds the global config and one project, ~/src/app, that mise has loaded and so tracks.
+  async function sandbox(test: (box: { isolated: MiseLocation; config: string; app: string }) => Promise<void>) {
+    const root = await realpath(await mkdtemp(join(tmpdir(), "mise-outcomes-")));
+    const home = join(root, "home");
+    const app = join(home, "src", "app");
+    const config = join(home, ".config", "mise", "config.toml");
+    await mkdir(app, { recursive: true });
+    await mkdir(dirname(config), { recursive: true });
+    const isolated: MiseLocation = {
+      ...loc(),
+      env: {
+        PATH: loc().env.PATH,
+        MISE_YES: "1",
+        NO_COLOR: "1",
+        HOME: home,
+        MISE_CONFIG_DIR: dirname(config),
+        MISE_DATA_DIR: join(root, "data"),
+        MISE_CACHE_DIR: join(root, "cache"),
+        MISE_STATE_DIR: join(root, "state"),
+        MISE_CEILING_PATHS: homedir(),
+      },
+    };
+    try {
+      await test({ isolated, config, app });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }
+
+  async function run(location: MiseLocation, args: string[]) {
+    const result = await runMise(location, args);
+    expect(result, `mise ${args.join(" ")}: ${result.stderr}`).toMatchObject({ code: 0 });
+    return result;
+  }
+
+  const jqVersions = async (location: MiseLocation) =>
+    (await listInstalled(location)).find((tool) => tool.name === "jq")?.versions.map((v) => v.version);
+
+  it(
+    "uninstall through unuse says when a project keeps the version and when the entry was not there",
+    async (ctx) => {
+      if (!atLeast(loc().version, "2026.12.5")) return ctx.skip("not checked on mise older than 2026.12.5");
+      await sandbox(async ({ isolated, config, app }) => {
+        await writeFile(config, '[tools]\njq = "1.7.1"\n');
+        await writeFile(join(app, "mise.toml"), '[tools]\njq = "1.7.1"\n');
+        await run(isolated, ["-C", app, "trust"]);
+        await run(isolated, ["-C", app, "install"]);
+        const op = uninstall("jq", "1.7.1", { unuse: { configFile: config, requested: "1.7.1" } });
+
+        const kept = await run(isolated, op.args);
+        expect(op.caveat?.(kept.stderr)).toEqual({
+          title: "jq@1.7.1 removed from config but still installed",
+          message: "required by ~/src/app/mise.toml",
+        });
+        const again = await run(isolated, op.args);
+        expect(op.caveat?.(again.stderr)?.title).toBe("jq@1.7.1 not uninstalled");
+        expect(await jqVersions(isolated)).toEqual(["1.7.1"]);
+
+        await rm(join(app, "mise.toml"));
+        const missing = await run(isolated, op.args);
+        expect(op.caveat?.(missing.stderr)).toEqual({
+          title: "jq@1.7.1 uninstalled",
+          message: "no matching entry in ~/.config/mise/config.toml",
+        });
+        expect(await jqVersions(isolated)).toBeUndefined();
+      });
+    },
+    NETWORK_TIMEOUT * 4,
+  );
+
+  it(
+    "prune names the version it keeps for a config it can't read",
+    async (ctx) => {
+      if (!atLeast(loc().version, "2026.12.20")) return ctx.skip("mise is older than 2026.12.20");
+      await sandbox(async ({ isolated, app }) => {
+        // mise reads a config of plain tools without trust; one that runs a command needs it.
+        await writeFile(
+          join(app, "mise.toml"),
+          `[tools]\njq = "1.7.1"\n[env]\nFOO = "{{ exec(command='echo hi') }}"\n`,
+        );
+        await run(isolated, ["-C", app, "trust"]);
+        await run(isolated, ["-C", app, "install"]);
+        await run(isolated, ["-C", app, "trust", "--untrust"]);
+        const op = prune();
+        const result = await run(isolated, op.args);
+        expect(op.caveat?.(result.stderr)).toEqual({
+          title: "Kept jq@1.7.1",
+          message: "needed before by ~/src/app/mise.toml (not trusted)",
+        });
+        expect(await jqVersions(isolated)).toEqual(["1.7.1"]);
+      });
+    },
+    NETWORK_TIMEOUT * 4,
+  );
+
+  it(
+    "upgrade leaves a tool no config asks for alone unless --inactive names it",
+    async (ctx) => {
+      if (!atLeast(loc().version, GLOBAL_FLAG_SINCE)) return ctx.skip(`mise is older than ${GLOBAL_FLAG_SINCE}`);
+      await sandbox(async ({ isolated, app }) => {
+        await writeFile(join(app, "mise.toml"), '[tools]\njq = "1.7.1"\n');
+        await run(isolated, ["-C", app, "trust"]);
+        await run(isolated, ["-C", app, "install"]);
+
+        const configured = upgrade("jq", { global: true });
+        const skipped = await run(isolated, configured.args);
+        expect(configured.caveat?.(skipped.stderr)?.title).toBe(
+          atLeast(isolated.version, "2026.12.21") ? "jq not upgraded" : "Nothing to upgrade for jq",
+        );
+        expect(await jqVersions(isolated)).toEqual(["1.7.1"]);
+
+        const inactive = upgrade("jq", { inactive: true });
+        const upgraded = await run(isolated, inactive.args);
+        expect(upgraded.stdout).toContain("jq 1.7.1 → ");
+        expect(inactive.caveat?.(upgraded.stderr)).toBeUndefined();
+        // The project still needs 1.7.1.
+        const versions = await jqVersions(isolated);
+        expect(versions).toEqual(["1.7.1", expect.any(String)]);
+
+        // mise 2026.12.21 still lists 1.7.1 as upgraded here, but installs nothing.
+        const again = await run(isolated, inactive.args);
+        expect(inactive.caveat?.(again.stderr)?.title).toBe("Nothing to upgrade for jq");
+        expect(await jqVersions(isolated)).toEqual(versions);
+      });
+    },
+    NETWORK_TIMEOUT * 4,
+  );
+});
+
+// The release that added the warning parseDeprecated reads.
+const DEPRECATED_WARNING_SINCE = "2026.12.9";
+
+describe("deprecated tools against the real mise, in an isolated config", () => {
+  it(
+    "lists a deprecated tool once, whether or not it is outdated",
+    async (ctx) => {
+      if (!atLeast(loc().version, DEPRECATED_WARNING_SINCE))
+        return ctx.skip(`mise is older than ${DEPRECATED_WARNING_SINCE}`);
+      const root = await mkdtemp(join(tmpdir(), "mise-deprecated-"));
+      const dir = (name: string) => join(root, name);
+      await mkdir(dir("home"));
+      await mkdir(dir("config"));
+      await writeFile(join(dir("config"), "config.toml"), '[tools]\nactionlint = "1.7.7"\njq = "1.8.1"\n');
+      const isolated: MiseLocation = {
+        ...loc(),
+        env: {
+          PATH: loc().env.PATH,
+          MISE_YES: "1",
+          NO_COLOR: "1",
+          HOME: dir("home"),
+          MISE_CONFIG_DIR: dir("config"),
+          MISE_DATA_DIR: dir("data"),
+          MISE_CACHE_DIR: dir("cache"),
+          MISE_STATE_DIR: dir("state"),
+          MISE_CEILING_PATHS: homedir(),
+        },
+      };
+      // mise reads the installed versions from the directory names, so nothing needs downloading.
+      const install = (version: string) =>
+        mkdir(join(dir("data"), "installs", "actionlint", version), { recursive: true });
+      const actionlint = {
+        name: "actionlint",
+        reason: expect.stringContaining("actionlint"),
+        replacement: expect.any(String),
+      };
+      try {
+        // Only an older version is installed, so the configured and the inactive call both name actionlint.
+        await install("1.7.6");
+        const outdated = await listOutdated(isolated, { global: true, inactive: true });
+        expect(outdated.tools.map((t) => t.name)).toContain("actionlint");
+        expect(outdated.deprecated).toEqual([actionlint]);
+
+        await install("1.7.7");
+        const current = await listOutdated(isolated, { global: true });
+        expect(current.tools.map((t) => t.name)).not.toContain("actionlint");
+        expect(current.deprecated).toEqual([actionlint]);
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+    NETWORK_TIMEOUT * 4,
+  );
+});
+
+describe("a cancelled task, in an isolated config", () => {
+  it("stops with everything it started", async () => {
+    const root = await mkdtemp(join(tmpdir(), "mise-cancel-"));
+    const dir = (name: string) => join(root, name);
+    await mkdir(dir("home"));
+    await mkdir(dir("config"));
+    // The echo keeps sh from replacing itself with sleep, so stopping only sh would leave sleep running.
+    await writeFile(join(dir("config"), "config.toml"), '[tasks.serve]\nrun = "echo up; sleep 30; echo done"\n');
+    const isolated: MiseLocation = {
+      ...loc(),
+      env: {
+        PATH: loc().env.PATH,
+        MISE_YES: "1",
+        NO_COLOR: "1",
+        HOME: dir("home"),
+        MISE_CONFIG_DIR: dir("config"),
+        MISE_DATA_DIR: dir("data"),
+        MISE_CACHE_DIR: dir("cache"),
+        MISE_STATE_DIR: dir("state"),
+        MISE_CEILING_PATHS: homedir(),
+      },
+    };
+    const controller = new AbortController();
+    try {
+      const started = Date.now();
+      await runMise(isolated, runTask("serve", { global: false }).args, {
+        signal: controller.signal,
+        // mise prints the command as it starts it.
+        onLine: (line) => line.includes("sleep 30") && setTimeout(() => controller.abort(), 500),
+      });
+      expect(controller.signal.aborted).toBe(true);
+      expect(Date.now() - started).toBeLessThan(15_000);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("a mise waiting on the network, in an isolated config", () => {
+  it("exits when the location's signal aborts", async (ctx) => {
+    if (!atLeast(loc().version, AUDIT_SINCE)) return ctx.skip(`mise is older than ${AUDIT_SINCE}`);
+    const root = await mkdtemp(join(tmpdir(), "mise-hang-"));
+    const dir = (name: string) => join(root, name);
+    await mkdir(dir("home"));
+    await mkdir(dir("config"));
+    await writeFile(join(dir("config"), "config.toml"), '[tools]\njq = "1.8.1"\n');
+    // A proxy that accepts every request and never answers. Its connections close when mise exits.
+    const connections = new Set<Socket>();
+    const proxy = createServer((socket) => {
+      connections.add(socket);
+      socket.on("error", () => {}).on("close", () => connections.delete(socket));
+      socket.resume();
+    });
+    await new Promise<void>((resolve) => proxy.listen(0, "127.0.0.1", resolve));
+    const url = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`;
+    const controller = new AbortController();
+    const isolated: MiseLocation = {
+      ...loc(),
+      signal: controller.signal,
+      env: {
+        PATH: loc().env.PATH,
+        MISE_YES: "1",
+        NO_COLOR: "1",
+        HOME: dir("home"),
+        MISE_CONFIG_DIR: dir("config"),
+        MISE_DATA_DIR: dir("data"),
+        MISE_CACHE_DIR: dir("cache"),
+        MISE_STATE_DIR: dir("state"),
+        MISE_CEILING_PATHS: homedir(),
+        HTTP_PROXY: url,
+        HTTPS_PROXY: url,
+        http_proxy: url,
+        https_proxy: url,
+      },
+    };
+    try {
+      const checks = Promise.allSettled([listOutdated(isolated, { global: true }), listVulnerabilities(isolated)]);
+      await expect.poll(() => connections.size, { timeout: NETWORK_TIMEOUT }).toBeGreaterThan(1);
+      controller.abort();
+      for (const check of await checks) {
+        expect(check).toMatchObject({ status: "rejected", reason: { name: "AbortError" } });
+      }
+      await expect.poll(() => connections.size, { timeout: 3000 }).toBe(0);
+    } finally {
+      proxy.close();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("ubi: tools on a mise without the ubi backend, in an isolated config", () => {
@@ -447,9 +852,11 @@ describe("config forms mise 2026.12 removed, in an isolated config", () => {
       },
     };
     try {
-      const error = await listInstalled(isolated).catch((e: unknown) => e);
-      expect(error).toBeInstanceOf(MiseExitError);
-      expect(removedConfigError((error as MiseExitError).stderr)).toEqual({ configFile: config, forms: [form] });
+      for (const read of [listInstalled, listVulnerabilities]) {
+        const error = await read(isolated).catch((e: unknown) => e);
+        expect(error, read.name).toBeInstanceOf(MiseExitError);
+        expect(removedConfigError((error as MiseExitError).stderr)).toEqual({ configFile: config, forms: [form] });
+      }
     } finally {
       await rm(root, { recursive: true, force: true });
     }

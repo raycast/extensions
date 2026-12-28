@@ -6,7 +6,8 @@ import type { MiseVersion } from "./version";
 
 export type MiseEnv = Record<string, string> & { PATH: string; MISE_YES: "1"; NO_COLOR: "1" };
 // `version` is read separately (see resolveMiseFromRaycast); undefined means unknown.
-export type MiseLocation = { path: string; env: MiseEnv; version?: MiseVersion };
+// `signal` stops every miseJson call made with this location, for a caller with one deadline for all of them.
+export type MiseLocation = { path: string; env: MiseEnv; version?: MiseVersion; signal?: AbortSignal };
 export type MiseNotFound = { searched: string[] };
 
 export type MiseStorage = { get(key: string): string | undefined; set(key: string, value: string): void };

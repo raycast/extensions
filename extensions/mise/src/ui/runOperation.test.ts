@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { defaultPreferences, environment, mocks } from "../../test/raycast-api";
+import { Cache, defaultPreferences, environment, mocks } from "../../test/raycast-api";
 import * as exec from "../mise/exec";
 import * as repairs from "../mise/upgradeRepair";
 import { readFileSync } from "node:fs";
@@ -114,19 +114,62 @@ describe("runOperation", () => {
     expect(onSuccess).toHaveBeenCalledOnce();
   });
 
+  it("still reports why mise failed when a full disk also stops Raycast's cache", async () => {
+    vi.spyOn(Cache.prototype, "set").mockImplementation(() => {
+      throw new Error("Could not store Cache data");
+    });
+    const stderr = "mise ERROR No space left on device (os error 28)";
+    vi.spyOn(exec, "runMise").mockResolvedValue({ code: 1, stdout: "", stderr });
+    await runOperation(location, upgrade("jq"));
+    expect(mocks.showToast).toHaveBeenLastCalledWith(
+      expect.objectContaining({ style: "failure", message: "No space left on device (os error 28)" }),
+    );
+  });
+
   it("closes the window first and ends with a HUD when closeAfterAction is on", async () => {
     mocks.getPreferenceValues.mockReturnValue({ ...defaultPreferences, closeAfterAction: true });
     const runMise = vi.spyOn(exec, "runMise").mockResolvedValue({ code: 0, stdout: "", stderr: "" });
     expect(await runOperation(location, upgrade("jq"))).toMatchObject({ code: 0 });
     expect(mocks.closeMainWindow).toHaveBeenCalledWith({ clearRootSearch: false });
     expect(mocks.closeMainWindow.mock.invocationCallOrder[0]).toBeLessThan(runMise.mock.invocationCallOrder[0]);
-    expect(mocks.showHUD).toHaveBeenCalledWith("jq upgraded");
+    expect(mocks.showHUD.mock.calls).toEqual([["jq upgraded"]]);
     expect(mocks.showToast).toHaveBeenCalledOnce();
     expect(mocks.showToast).toHaveBeenCalledWith(expect.objectContaining({ style: "animated" }));
+  });
 
-    vi.mocked(runMise).mockResolvedValue({ code: 1, stdout: "", stderr: "mise ERROR no such tool" });
+  it("offers Copy Logs on the HUD after a failure when closeAfterAction is on", async () => {
+    mocks.getPreferenceValues.mockReturnValue({ ...defaultPreferences, closeAfterAction: true });
+    const stderr = "mise ERROR no such tool";
+    vi.spyOn(exec, "runMise").mockResolvedValue({ code: 1, stdout: "", stderr });
     expect(await runOperation(location, upgrade("jq"))).toMatchObject({ code: 1 });
-    expect(mocks.showHUD).toHaveBeenLastCalledWith("Upgrading jq failed: no such tool");
+    expect(mocks.showHUD).toHaveBeenCalledOnce();
+    const [title, options] = mocks.showHUD.mock.lastCall ?? [];
+    expect(title).toBe("Upgrading jq failed: no such tool");
+    expect(options).toEqual({ primaryAction: { title: "Copy Logs", onAction: expect.any(Function) } });
+    options?.primaryAction?.onAction();
+    expect(mocks.copy).toHaveBeenCalledWith(stderr);
+  });
+
+  it("offers Copy Logs on the HUD after a partial success", async () => {
+    mocks.getPreferenceValues.mockReturnValue({ ...defaultPreferences, closeAfterAction: true });
+    const stderr = "mise WARN  known vulnerabilities, but no newer version in the configured range: jq@1.8.1";
+    vi.spyOn(exec, "runMise").mockResolvedValue({ code: 0, stdout: "", stderr });
+    await runOperation(location, upgradeVulnerable());
+    expect(mocks.showHUD).toHaveBeenLastCalledWith(
+      "Still vulnerable: jq@1.8.1: No fixed version in the configured range",
+      { primaryAction: expect.objectContaining({ title: "Copy Logs" }) },
+    );
+  });
+
+  it("falls back to a plain HUD when Raycast rejects HUD actions", async () => {
+    mocks.getPreferenceValues.mockReturnValue({ ...defaultPreferences, closeAfterAction: true });
+    vi.spyOn(exec, "runMise").mockResolvedValue({ code: 1, stdout: "", stderr: "mise ERROR no such tool" });
+    mocks.showHUD.mockRejectedValueOnce(new Error("HUD actions need a running command"));
+    await runOperation(location, upgrade("jq"));
+    expect(mocks.showHUD.mock.calls).toEqual([
+      ["Upgrading jq failed: no such tool", { primaryAction: expect.objectContaining({ title: "Copy Logs" }) }],
+      ["Upgrading jq failed: no such tool"],
+    ]);
   });
 
   it("runs a multi-step operation in order and reports success once the last step exits 0", async () => {
@@ -199,6 +242,7 @@ describe("runOperation", () => {
     await runOperation(location, upgrade("jq"));
     expect(mocks.showHUD).toHaveBeenLastCalledWith(
       "Upgrading jq failed: ~/.config/mise/config.toml: replace _.file = { value = … } with _.file = { path = … }",
+      { primaryAction: expect.objectContaining({ title: "Copy Logs" }) },
     );
   });
 
@@ -246,6 +290,23 @@ describe("runOperation", () => {
       ),
     );
     await vi.waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(2));
+  });
+
+  it("reads the out-of-range warning of the configured run when an inactive run follows it", async () => {
+    const stderr = "mise WARN  known vulnerabilities, but no newer version in the configured range: jq@1.8.1";
+    const runMise = vi
+      .spyOn(exec, "runMise")
+      .mockResolvedValueOnce({ code: 0, stdout: "", stderr })
+      .mockResolvedValueOnce({ code: 0, stdout: "", stderr: "" });
+    const op = upgradeVulnerable({ global: true }, [
+      { tool: "node", version: "20.0.0", advisories: [], inactive: true },
+    ]);
+    await runOperation(location, op);
+    expect(runMise).toHaveBeenCalledTimes(2);
+    expect(mocks.showToast.mock.lastCall?.[0]).toMatchObject({
+      title: "Still vulnerable: jq@1.8.1",
+      primaryAction: expect.objectContaining({ title: "Upgrade Past Range" }),
+    });
   });
 
   it.each(["skills", "verification"])(

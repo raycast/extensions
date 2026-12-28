@@ -1,0 +1,8 @@
+mise WARN  no matching tool request found in ~/.config/mise/config.toml; nothing was removed
+mise scanning tracked configs resolving tools for this directory
+mise scanning tracked configs listing installed versions
+mise scanning tracked configs checking running processes
+mise scanning tracked configs ✓ done
+mise by @jdx – removing 1 tool
+mise ✓ jq@1.7.1  9ms
+mise ████████████████ 1/1 · removed 1 tool in 9ms

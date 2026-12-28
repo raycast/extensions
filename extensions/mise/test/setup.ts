@@ -3,10 +3,10 @@ import * as version from "../src/mise/version";
 import { useCachedPromiseFixtures } from "./raycast-utils";
 
 vi.mock("@raycast/api", () => import("./raycast-api"));
-// useForm is plain React state over the Form props, so the real one runs as is.
+// useForm and usePromise are plain React state, so the real ones run as they are.
 vi.mock("@raycast/utils", async (importOriginal) => {
-  const { useForm, FormValidation } = await importOriginal<typeof import("@raycast/utils")>();
-  return { ...(await import("./raycast-utils")), useForm, FormValidation };
+  const { useForm, FormValidation, usePromise } = await importOriginal<typeof import("@raycast/utils")>();
+  return { ...(await import("./raycast-utils")), useForm, FormValidation, usePromise };
 });
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

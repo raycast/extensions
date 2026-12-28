@@ -11,6 +11,7 @@ import tasksFixture from "./mise/fixtures/tasks-ls.json";
 import taggedFixture from "./mise/fixtures/tasks-ls-2026.11.5.json";
 import historyFixture from "./mise/fixtures/tasks-history-summary.json";
 import tasks2026125Fixture from "./mise/fixtures/tasks-ls-2026.12.5.json";
+import tasks20261221Fixture from "./mise/fixtures/tasks-ls-2026.12.21.json";
 import { listTaskHistory, listTasks, parseTaskHistory, parseTasks } from "./mise/tasks";
 import * as version from "./mise/version";
 import Command from "./tasks";
@@ -100,6 +101,34 @@ describe("Manage Tasks", () => {
     const detail = (await render(mocks.push.mock.calls[0][0])).root.findByType(Detail);
     expect(detail.props.navigationTitle).toBe("nvim:check");
     expect(detail.props.markdown).toBe("```\nNeovim OK\n[nvim:check] $ nvim --headless\n\n```");
+  });
+
+  it.each([
+    ["2026.12.8", ["run", "--global", "nvim:check"]],
+    ["2026.12.7", ["run", "nvim:check"]],
+    [undefined, ["run", "nvim:check"]],
+  ])("with mise %s, runs and copies mise %j", async (miseVersion, args) => {
+    const runMise = vi.spyOn(exec, "runMise").mockResolvedValue({ code: 0, stdout: "", stderr: "" });
+    const panel = await actions(await withMise(miseVersion, parseTasks(tasksFixture)), "nvim:check");
+    const [inTerminal, andShow] = panel.findAllByType(Action);
+
+    await flush(() => inTerminal.props.onAction());
+    expect(runAppleScript).toHaveBeenCalledWith(expect.stringContaining(`/bin/sh ${args.join(" ")}`));
+    await flush(() => andShow.props.onAction());
+    expect(runMise).toHaveBeenCalledWith(expect.anything(), args, expect.anything());
+    expect(panel.findByType(Action.CopyToClipboard).props.content).toBe(`mise ${args.join(" ")}`);
+  });
+
+  it("shows the config environment a task runs in", async () => {
+    const root = await withMise("2026.12.21", parseTasks(tasks20261221Fixture));
+    const accessories = root.findAllByType(List.Item).map((n) => [n.props.title, n.props.accessories]);
+    expect(accessories).toEqual([
+      [
+        "deploy",
+        [{ icon: "Layers", text: "ci,test", tooltip: "Config environment (mise_env)" }, { tag: "config.toml" }],
+      ],
+      ["hi", [{ tag: "config.toml" }]],
+    ]);
   });
 
   it("shows the empty view when there are no global tasks", async () => {
