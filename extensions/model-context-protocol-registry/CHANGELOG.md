@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Update Warmr Free Plan] - {PR_MERGE_DATE}
+
+- Update the Warmr description: the free plan now covers 12 posts a month per network instead of 4.
+
 ## [Add Claude-Mem MCP Server] - 2026-12-28
 
 - Added Claude-Mem (`claude-mem@17.18.1`) as a built-in local stdio MCP server (`npx -y claude-mem@17.18.1 mcp`, no credentials required for local SQLite/FTS5 MCP reads).
