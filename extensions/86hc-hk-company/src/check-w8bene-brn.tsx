@@ -17,17 +17,23 @@ import { DUE_DILIGENCE_HUB_URL, FREE_API_KEY_URL } from "./lib/constants";
 import {
   extractIsoDate,
   findMatchingCompany,
+  findUniqueExactNameCandidate,
   isDissolvedStatus,
   looksLikeExactIdentifier,
   matchesCompanyName,
   normalizeCompanyInput,
+  pickOfficialChineseName,
+  pluralize,
   sanitizeStatutoryCrNo,
 } from "./lib/normalizer";
 import type { CompanyDetailProfile, DisplayLang, SearchCompanyItem } from "./lib/types";
 
+const NAME_RESOLUTION_SEARCH_LIMIT = 8;
+
 interface ResolverResult {
   resolved: CompanyDetailProfile | null;
   candidates: SearchCompanyItem[];
+  totalMatched: number;
   notFoundMessage: string | null;
 }
 
@@ -50,30 +56,41 @@ function W8BenELookupResolver({ identifier, isRootView = false }: { identifier: 
         const detailRes = await getCompanyDetail(rawQuery, abortable.current?.signal);
         const matched = findMatchingCompany(detailRes.companies, rawQuery);
         if (matched) {
-          return { resolved: matched, candidates: [], notFoundMessage: null };
+          return { resolved: matched, candidates: [], totalMatched: 0, notFoundMessage: null };
         }
         return {
           resolved: null,
           candidates: [],
+          totalMatched: 0,
           notFoundMessage: `No matching Hong Kong entity was found for "${rawQuery}".`,
         };
       }
 
-      const searchRes = await searchCompanies(rawQuery, 8, abortable.current?.signal);
+      const searchRes = await searchCompanies(rawQuery, NAME_RESOLUTION_SEARCH_LIMIT, abortable.current?.signal);
       const candidates = searchRes.companies || [];
-      const exactCandidates = candidates.filter((item) => matchesCompanyName(item, rawQuery));
-      if (exactCandidates.length === 1) {
-        const exactRef = exactCandidates[0].entity_ref || rawQuery;
+      const totalMatched =
+        typeof searchRes.total_matched === "number" && Number.isFinite(searchRes.total_matched)
+          ? searchRes.total_matched
+          : candidates.length;
+      const uniqueCandidate = findUniqueExactNameCandidate(
+        candidates,
+        rawQuery,
+        searchRes.total_matched,
+        NAME_RESOLUTION_SEARCH_LIMIT,
+      );
+      if (uniqueCandidate) {
+        const exactRef = uniqueCandidate.entity_ref || rawQuery;
         const detailRes = await getCompanyDetail(exactRef, abortable.current?.signal);
         const matched = findMatchingCompany(detailRes.companies, exactRef);
         if (matched && matchesCompanyName(matched, rawQuery)) {
-          return { resolved: matched, candidates: [], notFoundMessage: null };
+          return { resolved: matched, candidates: [], totalMatched: 0, notFoundMessage: null };
         }
       }
 
       return {
         resolved: null,
         candidates,
+        totalMatched,
         notFoundMessage: candidates.length === 0 ? `No matching Hong Kong entity was found for "${rawQuery}".` : null,
       };
     },
@@ -113,6 +130,7 @@ function W8BenELookupResolver({ identifier, isRootView = false }: { identifier: 
 
   const notFoundMessage = !errorMessage ? data?.notFoundMessage || null : null;
   const candidates = !errorMessage && !notFoundMessage && data?.candidates ? data.candidates : [];
+  const totalMatched = !errorMessage && !notFoundMessage && data ? data.totalMatched : 0;
 
   return (
     <List isLoading={isLoading} navigationTitle={isRootView ? undefined : "Select Hong Kong Entity"}>
@@ -136,39 +154,53 @@ function W8BenELookupResolver({ identifier, isRootView = false }: { identifier: 
           description={notFoundMessage || `No Hong Kong legal entity matched "${identifier}".`}
         />
       )}
-      {candidates.map((item, idx) => {
-        const incDate = extractIsoDate(item.inc_date);
-        const sanitizedCr = sanitizeStatutoryCrNo(item.cr_no, incDate);
-        const dissolved = isDissolvedStatus(item.status, item.status_code);
-        const statusText = String(item.status || "").trim() || "Unknown";
-        const statusColor = dissolved ? Color.Red : statusText === "Unknown" ? Color.SecondaryText : Color.Green;
-        const title = item.name_en || item.name_zh || "Hong Kong Company";
-        const ref = item.entity_ref || sanitizedCr || item.name_en || item.name_zh || "";
+      {candidates.length > 0 && (
+        <List.Section
+          title="Matching Entities"
+          subtitle={
+            totalMatched > candidates.length
+              ? `Showing ${candidates.length} of ${totalMatched} matches`
+              : pluralize(candidates.length, "match", "matches")
+          }
+        >
+          {candidates.map((item, idx) => {
+            const incDate = extractIsoDate(item.inc_date);
+            const sanitizedCr = sanitizeStatutoryCrNo(item.cr_no, incDate);
+            const dissolved = isDissolvedStatus(item.status, item.status_code);
+            const statusText = String(item.status || "").trim() || "Unknown";
+            const statusColor = dissolved ? Color.Red : statusText === "Unknown" ? Color.SecondaryText : Color.Green;
+            const nameEn = String(item.name_en || "").trim();
+            const nameZh = pickOfficialChineseName(item, language);
+            const title = nameEn || nameZh || "Hong Kong Company";
+            const subtitle = nameEn && nameZh ? nameZh : "";
+            const ref = item.entity_ref || sanitizedCr || nameEn || nameZh || "";
 
-        return (
-          <List.Item
-            key={`${ref}-${idx}`}
-            icon={Icon.Building}
-            title={title}
-            subtitle={item.name_en && item.name_zh ? item.name_zh : ""}
-            accessories={[
-              ...(sanitizedCr ? [{ text: `CR ${sanitizedCr}` }] : []),
-              { tag: { value: statusText, color: statusColor } },
-            ]}
-            actions={
-              <ActionPanel>
-                {ref && (
-                  <Action.Push
-                    title="Verify W-8BEN-E BRN/UBI"
-                    icon={Icon.CheckCircle}
-                    target={<CompanyDetailView identifier={ref} mode="w8bene" />}
-                  />
-                )}
-              </ActionPanel>
-            }
-          />
-        );
-      })}
+            return (
+              <List.Item
+                key={`${ref}-${idx}`}
+                icon={Icon.Building}
+                title={title}
+                subtitle={subtitle}
+                accessories={[
+                  ...(sanitizedCr ? [{ text: `CR ${sanitizedCr}` }] : []),
+                  { tag: { value: statusText, color: statusColor } },
+                ]}
+                actions={
+                  <ActionPanel>
+                    {ref && (
+                      <Action.Push
+                        title="Verify W-8BEN-E BRN/UBI"
+                        icon={Icon.CheckCircle}
+                        target={<CompanyDetailView identifier={ref} mode="w8bene" />}
+                      />
+                    )}
+                  </ActionPanel>
+                }
+              />
+            );
+          })}
+        </List.Section>
+      )}
     </List>
   );
 }

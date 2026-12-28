@@ -294,6 +294,24 @@ export function matchesCompanyName(company: NameMatchableCompany, rawName: strin
   });
 }
 
+export function findUniqueExactNameCandidate<T extends NameMatchableCompany>(
+  candidates: T[],
+  rawName: string,
+  totalMatched?: number,
+  requestedLimit?: number,
+): T | null {
+  const hasKnownTotal = typeof totalMatched === "number" && Number.isFinite(totalMatched);
+  if (hasKnownTotal) {
+    if (totalMatched > candidates.length) {
+      return null;
+    }
+  } else if (typeof requestedLimit === "number" && requestedLimit > 0 && candidates.length >= requestedLimit) {
+    return null;
+  }
+  const exactCandidates = candidates.filter((item) => matchesCompanyName(item, rawName));
+  return exactCandidates.length === 1 ? exactCandidates[0] : null;
+}
+
 export function matchesExactIdentifier(company: IdentifierMatchableCompany, rawIdentifier: string): boolean {
   const normalized = normalizeCompanyInput(rawIdentifier);
   const compact = normalized.query.replace(/\s+/g, "");
@@ -405,14 +423,14 @@ export function isPrivateCompanyType(companyType?: string | null, crNo?: string 
 }
 
 export function pickOfficialChineseName(
-  company: Pick<CompanyDetailProfile, "name_zh_tc" | "name_zh_sc">,
+  company: Pick<NameMatchableCompany, "name_zh" | "name_zh_tc" | "name_zh_sc">,
   lang: DisplayLang,
 ): string {
   // Layer A rule: preserve official Traditional Chinese name verbatim for EN & TC.
   if (lang === "sc") {
-    return String(company.name_zh_sc || company.name_zh_tc || "").trim();
+    return String(company.name_zh_sc || company.name_zh_tc || company.name_zh || "").trim();
   }
-  return String(company.name_zh_tc || company.name_zh_sc || "").trim();
+  return String(company.name_zh_tc || company.name_zh_sc || company.name_zh || "").trim();
 }
 
 export function formatHkd(amount?: number | string | null): string {

@@ -5,7 +5,13 @@ import { AnnualReturnDetailView } from "./components/AnnualReturnDetailView";
 import { CompanyDetailView } from "./components/CompanyDetailView";
 import { ApiError, getExtensionConfig, searchCompanies } from "./lib/api";
 import { DUE_DILIGENCE_HUB_URL, FREE_API_KEY_URL } from "./lib/constants";
-import { extractIsoDate, isDissolvedStatus, normalizeCompanyInput, sanitizeStatutoryCrNo } from "./lib/normalizer";
+import {
+  extractIsoDate,
+  isDissolvedStatus,
+  normalizeCompanyInput,
+  pickOfficialChineseName,
+  sanitizeStatutoryCrNo,
+} from "./lib/normalizer";
 import type { DisplayLang } from "./lib/types";
 
 export default function SearchHkCompanyCommand() {
@@ -100,9 +106,11 @@ export default function SearchHkCompanyCommand() {
         const dissolved = isDissolvedStatus(item.status, item.status_code);
         const statusText = String(item.status || "").trim() || "Unknown";
         const statusColor = dissolved ? Color.Red : statusText === "Unknown" ? Color.SecondaryText : Color.Green;
-        const title = item.name_en || item.name_zh || "Hong Kong Company";
-        const subtitle = item.name_en && item.name_zh ? item.name_zh : "";
-        const lookupRef = item.entity_ref || sanitizedCr || item.name_en || item.name_zh || "";
+        const nameEn = String(item.name_en || "").trim();
+        const nameZh = pickOfficialChineseName(item, language);
+        const title = nameEn || nameZh || "Hong Kong Company";
+        const subtitle = nameEn && nameZh ? nameZh : "";
+        const lookupRef = item.entity_ref || sanitizedCr || nameEn || nameZh || "";
         const dossierUrl = item.company_url_en || item.company_url || DUE_DILIGENCE_HUB_URL;
 
         const accessories: List.Item.Accessory[] = [];
