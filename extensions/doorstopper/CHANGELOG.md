@@ -1,6 +1,6 @@
 # Doorstopper Changelog
 
-## [Fix Doorstopper Disabling Itself After a Clock Correction] - {PR_MERGE_DATE}
+## [Fix Doorstopper Disabling Itself After a Clock Correction] - 2026-12-28
 
 - Fixed Doorstopper disabling itself with "Mac restarted" when macOS corrected the system clock. Restarts are now detected with the boot session ID instead of the boot time.
 
