@@ -1,6 +1,6 @@
 # Changelog
 
-## [Sign-in Retry Fix] - {PR_MERGE_DATE}
+## [Sign-in Retry Fix] - 2026-12-28
 
 - If sign-in fails or you cancel, choose Try Again when you’re ready. Jumpseat no longer retries on its own.
 - The menu bar refreshes existing connections in the background. If you’re signed out, open Upcoming Flights to reconnect.
