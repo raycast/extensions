@@ -1,5 +1,6 @@
 import os from "node:os";
 import { getApplications, getSelectedFinderItems, showToast, Toast } from "@raycast/api";
+import { runAppleScript } from "@raycast/utils";
 import {
   buildNewSessionScript,
   buildOpenFoldersScript,
@@ -7,7 +8,6 @@ import {
   isAppleEventPermissionError,
   OpenInMode,
   REX_BUNDLE_ID,
-  runAppleScript,
 } from "./applescript";
 import { normalizeSessionName, resolveDirectories, selectTargetDirectories } from "./paths";
 

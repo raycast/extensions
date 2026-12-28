@@ -1,4 +1,5 @@
-import { closeMainWindow, getPreferenceValues, showToast, Toast } from "@raycast/api";
+import { closeMainWindow, getPreferenceValues } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { OpenInMode } from "./utils/applescript";
 import { ensureRexInstalled, getFinderTargetDirectories, openFoldersInRex } from "./utils/rex";
 
@@ -15,10 +16,6 @@ export default async function Command() {
     await closeMainWindow();
     await openFoldersInRex(directories, mode);
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Failed to open in Rex",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Failed to open in Rex" });
   }
 }

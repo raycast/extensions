@@ -1,4 +1,5 @@
-import { closeMainWindow, LaunchProps, showToast, Toast } from "@raycast/api";
+import { closeMainWindow, LaunchProps } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { createRexSession, ensureRexInstalled } from "./utils/rex";
 
 export default async function Command(props: LaunchProps<{ arguments: Arguments.NewRexSession }>) {
@@ -10,10 +11,6 @@ export default async function Command(props: LaunchProps<{ arguments: Arguments.
     await closeMainWindow();
     await createRexSession(props.arguments.name);
   } catch (error) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Failed to create Rex session",
-      message: error instanceof Error ? error.message : String(error),
-    });
+    await showFailureToast(error, { title: "Failed to create Rex session" });
   }
 }

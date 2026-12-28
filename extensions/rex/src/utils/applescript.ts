@@ -1,8 +1,3 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-
-const execFileAsync = promisify(execFile);
-
 export const REX_BUNDLE_ID = "com.superlogical.rex";
 
 export type OpenInMode = "tab" | "session";
@@ -12,12 +7,6 @@ export function isAppleEventPermissionError(error: unknown): boolean {
   const stderr = typeof error === "object" && error !== null && "stderr" in error ? String(error.stderr) : "";
   const combined = `${message}\n${stderr}`;
   return /\(-1743\)|not authorized to send apple events/i.test(combined);
-}
-
-export async function runAppleScript(script: string, args: string[] = []): Promise<string> {
-  const cmdArgs = ["-e", script, ...(args.length > 0 ? ["--", ...args] : [])];
-  const { stdout } = await execFileAsync("osascript", cmdArgs);
-  return stdout.trim();
 }
 
 export function buildNewSessionScript(hasName: boolean): string {

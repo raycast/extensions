@@ -19,17 +19,7 @@ A Raycast extension for [Rex](https://www.superlogical.com/rex/) on macOS.
   - **New Tab (Current Session)** *(default)*: Opens each folder as a new tab in the current session.
   - **New Session**: Creates a new Rex session for each folder.
 
-## Development
+## Requirements
 
-```bash
-npm install
-npm run dev
-```
-
-Verify changes with:
-
-```bash
-npm run build
-npm run lint
-npm test
-```
+- [Rex](https://www.superlogical.com/rex/) installed on macOS.
+- macOS Automation permissions for Raycast to control **Rex** and **Finder** (`System Settings → Privacy & Security → Automation`).
