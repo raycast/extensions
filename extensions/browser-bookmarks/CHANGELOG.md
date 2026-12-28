@@ -1,5 +1,9 @@
 # Browser Bookmarks Changelog
 
+## [Custom Favicon Service] - {PR_MERGE_DATE}
+
+- Optionally use a Besticon-compatible service. Enabling it sends complete public bookmark URLs to that service. The default remains unchanged.
+
 ## [Open in Another Browser] - 2026-12-22
 
 - Added a `Secondary Browser` preference and an `Open in <Browser>` action (`⌥` + `↵`) to open a bookmark in a second browser ([#23662](https://github.com/raycast/extensions/issues/23662))
