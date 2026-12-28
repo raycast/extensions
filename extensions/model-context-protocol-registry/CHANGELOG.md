@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add AI/ML API MCP Server] - {PR_MERGE_DATE}
+## [Add AI/ML API MCP Server] - 2026-12-28
 
 - Add AI/ML API with direct HTTP in Raycast and an `mcp-remote` fallback for other clients.
 
