@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Favicon Tools MCP Server] - 2026-12-28
+
+- Add Favicon Tools to the official registry: check a website's favicon and app-icon coverage, and generate a complete favicon and app-icon set from a logo, website URL, emoji or text. Official server run by favicontools. Hosted Streamable HTTP server at https://favicontools.com/api/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Update Agentrooms Description] - 2026-12-28
 
 - Agentrooms' entry now matches its homepage: an office for your AI agents, with rooms where they message each other and share notes and files. The address and sign-in are unchanged.
