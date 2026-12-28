@@ -1,5 +1,9 @@
 # Things Changelog
 
+## [Default to Today] - 2026-12-25
+
+- Enable Default to Today in Add New To-Do preferences to schedule new tasks for today while keeping dates from drafts and list shortcuts.
+
 ## [Repeat Descriptions] - 2026-12-14
 
 - Repeating to-dos and projects now say how they repeat in the same words Things uses, for example "Repeat every week on Tuesday and Thursday" or "Repeat 1 day after the previous to-do has been completed".
