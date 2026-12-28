@@ -68,12 +68,12 @@ export function SetupGuide({ error, onRetry }: { error: TscliError; onRetry: () 
           icon={STATE_ICON[install]}
           actions={
             <ActionPanel>
-              <Action.CopyToClipboard title={`Copy: ${BREW_INSTALL}`} content={BREW_INSTALL} />
+              <Action.CopyToClipboard title={`Copy: ${BREW_INSTALL}`} content={BREW_INSTALL} icon={Icon.Clipboard} />
               {prefBad && (
                 <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
               )}
               <Action title="Re-Detect" icon={Icon.ArrowClockwise} onAction={redetect} />
-              <Action.Open title="Open Tscli on GitHub" target={TSCLI_URL} />
+              <Action.Open title="Open Tscli on GitHub" target={TSCLI_URL} icon={Icon.Globe} />
             </ActionPanel>
           }
         />
@@ -87,7 +87,11 @@ export function SetupGuide({ error, onRetry }: { error: TscliError; onRetry: () 
           icon={STATE_ICON[version]}
           actions={
             <ActionPanel>
-              <Action.CopyToClipboard title="Copy: Brew Upgrade Tscli" content="brew upgrade tscli" />
+              <Action.CopyToClipboard
+                title="Copy: Brew Upgrade Tscli"
+                content="brew upgrade tscli"
+                icon={Icon.Clipboard}
+              />
               <Action
                 title="Check Version (Doctor)"
                 icon={Icon.Wrench}
@@ -107,13 +111,17 @@ export function SetupGuide({ error, onRetry }: { error: TscliError; onRetry: () 
           icon={STATE_ICON[creds]}
           actions={
             <ActionPanel>
-              <Action.CopyToClipboard title="Copy: Tscli Config Setup" content="tscli config setup" />
+              <Action.CopyToClipboard
+                title="Copy: Tscli Config Setup"
+                content="tscli config setup"
+                icon={Icon.Clipboard}
+              />
               <Action
                 title="Check Now"
                 icon={Icon.Wrench}
                 onAction={() => void launchRecoveryCommand("status", "Could not run Status")}
               />
-              <Action.Open title="Open Tscli README" target={TSCLI_URL} />
+              <Action.Open title="Open Tscli README" target={TSCLI_URL} icon={Icon.Globe} />
             </ActionPanel>
           }
         />
@@ -125,7 +133,7 @@ export function SetupGuide({ error, onRetry }: { error: TscliError; onRetry: () 
           icon={Icon.Book}
           actions={
             <ActionPanel>
-              <Action.Open title="Open on GitHub" target={PROJECT_URL} />
+              <Action.Open title="Open on GitHub" target={PROJECT_URL} icon={Icon.Globe} />
             </ActionPanel>
           }
         />
