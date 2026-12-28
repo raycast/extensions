@@ -77,7 +77,7 @@ export async function loadProfiles(store: ProfileStore, inputs = INPUTS): Promis
     }),
   ]);
 
-  let recording: Recording = { added: [], problems: [] };
+  let recording: Recording = { added: [], problems: [], recorded: 0 };
   try {
     recording = await recordProfiles(store, inventory, { now });
     // Without write access, what was recorded before is still worth showing.
@@ -115,9 +115,25 @@ export async function compareProfilesNow(store: ProfileStore, inputs = INPUTS) {
   const inventory = await inputs.readInventory();
   const recording = await recordProfiles(store, inventory, { now, enable: { deletion } });
   if (!recording.data) {
+    if (recording.problems.length > 0) {
+      throw new Error(`The comparison was not turned on. ${recording.problems.join(" ")}`);
+    }
     throw new Error("The stored profile data was deleted in the meantime, so nothing was recorded.");
   }
-  return { ...recording, count: inventory.profiles.length };
+  return recording;
+}
+
+export const countText = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
+
+/** What a run in the foreground recorded, without hiding what it left out. */
+export function describeRecording({ added, recorded, problems }: Recording): string {
+  const profiles = countText(recorded, "profile");
+  const changes = countText(added.length, "profile change");
+  if (problems.length > 0) {
+    const found = added.length > 0 ? ` with ${changes}` : "";
+    return `Incomplete: ${profiles} recorded${found}. ${problems.join(" ")}`;
+  }
+  return added.length > 0 ? `Recorded ${changes}` : `Recorded ${profiles}, no changes`;
 }
 
 /** The background run: does nothing while the comparison is off. */

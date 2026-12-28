@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "mac-timeline",
   "title": "Mac Timeline",
-  "description": "See what changed on your Mac: installations, updates, configuration profiles, security data and restarts in one timeline",
+  "description": "See what changed on your Mac: installations, updates, configuration profiles, security data and restarts in one timeline.",
   "icon": "extension-icon.png",
   "author": "nikow",
   "license": "MIT",
@@ -61,7 +61,6 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "test": "tsc -p tsconfig.test.json && node --test \".test-build/test/*.test.js\"",
     "publish": "npx @raycast/api@latest publish"
   }
 }

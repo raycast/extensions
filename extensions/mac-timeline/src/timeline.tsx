@@ -34,7 +34,7 @@ import {
   versionText,
 } from "./lib/events";
 import { comparisonMarkdown, escapeMarkdown, listVersion } from "./lib/presentation";
-import { compareProfilesNow, loadProfiles } from "./lib/profileSources";
+import { compareProfilesNow, countText, loadProfiles } from "./lib/profileSources";
 import { loadTimeline, Problem } from "./lib/sources";
 import { profileStore } from "./profileStore";
 
@@ -158,10 +158,11 @@ function EventItem(props: {
                 onPop={controls.reloadBookmarks}
               />
             )}
-            <Action.CopyToClipboard title="Copy Summary" content={summary(event)} />
+            <Action.CopyToClipboard title="Copy Summary" icon={Icon.Clipboard} content={summary(event)} />
             {event.profile && (
               <Action.CopyToClipboard
                 title="Copy Profile ID"
+                icon={Icon.Clipboard}
                 content={event.profile.identifier}
                 shortcut={Keyboard.Shortcut.Common.Copy}
               />
@@ -169,6 +170,7 @@ function EventItem(props: {
             {event.packageIds.length > 0 && (
               <Action.CopyToClipboard
                 title={event.packageIds.length > 1 ? "Copy Package IDs" : "Copy Package ID"}
+                icon={Icon.Clipboard}
                 content={event.packageIds.join("\n")}
                 shortcut={Keyboard.Shortcut.Common.Copy}
               />
@@ -224,16 +226,19 @@ function useProfileComparison(reload: () => void) {
   const enable = async () => {
     const toast = await showToast({ style: Toast.Style.Animated, title: "Recording profile settings…" });
     try {
-      const { count } = await compareProfilesNow(profileStore);
-      toast.style = Toast.Style.Success;
-      toast.title = "Profile comparison is on";
-      toast.message = `${count} profiles recorded. Run Record Profile Changes once to start the hourly check.`;
+      const { recorded, problems } = await compareProfilesNow(profileStore);
+      const complete = problems.length === 0;
+      toast.style = complete ? Toast.Style.Success : Toast.Style.Failure;
+      toast.title = complete ? "Profile comparison is on" : "Profile comparison is on, but incomplete";
+      const result = [`${countText(recorded, "profile")} recorded.`, ...problems].join(" ");
+      toast.message = `${result} Run Record Profile Changes once to start the hourly check.`;
       toast.primaryAction = { title: "Start Hourly Check", onAction: startHourlyCheck };
       await refresh();
     } catch (error) {
       toast.style = Toast.Style.Failure;
       toast.title = "Could not record profiles";
       toast.message = error instanceof Error ? error.message : String(error);
+      await refresh();
     }
   };
 
@@ -289,7 +294,7 @@ function ProblemItem({ problem, actions }: { problem: Problem; actions: React.Re
       detail={<List.Item.Detail markdown={`## ${source}\n\n${message}`} />}
       actions={
         <ActionPanel>
-          <Action.CopyToClipboard title="Copy Message" content={`${source}: ${message}`} />
+          <Action.CopyToClipboard title="Copy Message" icon={Icon.Clipboard} content={`${source}: ${message}`} />
           {actions}
         </ActionPanel>
       }
@@ -387,7 +392,6 @@ export default function Command() {
     <List
       isLoading={isLoading || controls.isLoading}
       isShowingDetail={visible.length > 0 || problems.length > 0 || notes.length > 0}
-      navigationTitle={filter === "all" ? "Mac Timeline" : `Mac Timeline: ${FILTERS[filter].title}`}
       searchBarPlaceholder="Search by name, package or profile ID or process"
       searchText={searchText}
       onSearchTextChange={setSearchText}

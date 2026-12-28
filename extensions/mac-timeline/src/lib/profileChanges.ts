@@ -260,6 +260,8 @@ export interface Recording {
   data?: ProfileData;
   added: ProfileChange[];
   problems: string[];
+  /** How many profiles of this report were written. Scopes that were left out do not count. */
+  recorded: number;
 }
 
 interface RecordOptions {
@@ -278,7 +280,7 @@ export async function recordProfiles(
   options: RecordOptions,
 ): Promise<Recording> {
   // Looked at without the lock first, so that nothing at all is written while the comparison is off.
-  if (!(await store.read()) && (!options.enable || !inventory)) return { added: [], problems: [] };
+  if (!(await store.read()) && (!options.enable || !inventory)) return { added: [], problems: [], recorded: 0 };
   return store.exclusive((access) => record(access, inventory, options));
 }
 
@@ -290,7 +292,7 @@ async function record(
 ): Promise<Recording> {
   const stored = await openProfileData(access);
   if (!stored && (!enable || !inventory || (await access.deletion()) !== enable.deletion)) {
-    return { added: [], problems: [] };
+    return { added: [], problems: [], recorded: 0 };
   }
 
   const oldest = now.getTime() - RETENTION;
@@ -303,6 +305,7 @@ async function record(
   data.changes = data.changes.filter((item) => Date.parse(item.to) >= oldest);
   const found: ProfileChange[] = [];
   const problems: string[] = [];
+  let recorded = 0;
   for (const scope of SCOPES) {
     let previous = data.scopes[scope];
     if (previous && Date.parse(previous.takenAt) < oldest) previous = data.scopes[scope] = undefined;
@@ -310,22 +313,29 @@ async function record(
     if (!inventory || (previous && Date.parse(previous.takenAt) > now.getTime())) continue;
     const current = inventory.profiles.filter((profile) => profile.scope === scope);
     const vanished = current.length === 0 && (previous?.profiles.length ?? 0) > 0;
-    if (vanished || inventory.incomplete.includes(scope)) {
-      if (vanished) {
-        problems.push(
-          `The report lists no ${scope.toLowerCase()} profiles although there were some before, so the last recorded state is kept.`,
-        );
-      }
+    // A part of a scope would make the unreadable profiles look removed.
+    if (inventory.incomplete.includes(scope)) {
+      const kept = previous ? " The last recorded state is kept." : "";
+      problems.push(`${scope} profiles were not recorded, as some could not be read.${kept}`);
+      continue;
+    }
+    if (vanished) {
+      problems.push(
+        `The report lists no ${scope.toLowerCase()} profiles although there were some before, so the last recorded state is kept.`,
+      );
       continue;
     }
     const profiles = current.map((profile) => snapshotProfile(profile, data.salt));
     const takenAt = now.toISOString();
     if (previous) found.push(...compareProfiles(previous.profiles, profiles, previous.takenAt, takenAt));
     data.scopes[scope] = { takenAt, profiles };
+    recorded += profiles.length;
   }
+  // Turning it on with nothing to compare against would only look like a success.
+  if (!stored && recorded === 0 && inventory?.incomplete.length) return { added: [], problems, recorded };
   const known = new Set(data.changes.map((item) => item.id));
   const added = found.filter((item) => !known.has(item.id));
   data.changes.push(...added);
   await access.write(JSON.stringify(data));
-  return { data, added, problems };
+  return { data, added, problems, recorded };
 }

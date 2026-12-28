@@ -56,7 +56,7 @@ The label of a software record says only what the log proves:
 
 A previous version is the one last recorded at an earlier time, not necessarily the one installed just before. It may be older than the selected time range. If the records of that earlier time disagree on the version, or only some have one, no version comparison is shown.
 
-Security data is recognised by name (XProtect, MRT, Gatekeeper, security updates and responses). Other configuration data is listed as software.
+Security data is recognized by name (XProtect, MRT, Gatekeeper, security updates and responses). Other configuration data is listed as software.
 
 Restarts whose local time does not exist, or occurs twice because the clock was set back, are not shown; they are counted under **Source Problems**, as are other unreadable entries.
 
@@ -102,13 +102,4 @@ Data of an earlier version, which kept plain numbers and all setting names reada
 
 Changes and states older than 30 days are deleted the next time the comparison runs. Until then, and while nothing runs, they stay stored. Deleting the data keeps your bookmarks, which are stored separately as hashed event IDs, and leaves a random marker without any profile data, so that a run begun before the deletion does not record again. While the data is written, a lock folder without content exists in the extension's support folder; one left behind by a crash is taken over after 10 seconds.
 
-If all profiles of the computer or of the user suddenly disappear from the report, it is treated as failed and reported under **Source Problems**, so that no false removals appear. That also holds if they really were all removed; the log still shows those removals, if your account can read it. A profile that was given a new UUID and removed again between two reports is listed as removed twice, once from the log and once from the comparison.
-
-## Development
-
-```bash
-npm install
-npm run dev
-npm test
-npm run lint
-```
+If all profiles of the computer or of the user suddenly disappear from the report, it is treated as failed and reported under **Source Problems**, so that no false removals appear. That also holds if they really were all removed; the log still shows those removals, if your account can read it. If any profile of the computer or of the user cannot be read, none of that scope is recorded, its last recorded state is kept, and this is reported. A profile that was given a new UUID and removed again between two reports is listed as removed twice, once from the log and once from the comparison.
