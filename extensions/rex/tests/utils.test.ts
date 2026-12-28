@@ -8,6 +8,7 @@ import {
   buildNewSessionScript,
   buildOpenFoldersScript,
   FRONTMOST_FINDER_FOLDER_SCRIPT,
+  isAppleEventPermissionError,
   REX_BUNDLE_ID,
   runAppleScript,
 } from "../src/utils/applescript.ts";
@@ -121,5 +122,28 @@ describe("AppleScript builders", () => {
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("isAppleEventPermissionError", () => {
+  it("detects -1743 error codes in message or stderr", () => {
+    assert.equal(
+      isAppleEventPermissionError(
+        new Error("Command failed: osascript\nexecution error: Not authorized to send Apple events to Finder. (-1743)"),
+      ),
+      true,
+    );
+    assert.equal(
+      isAppleEventPermissionError({
+        message: "Command failed",
+        stderr: "Not authorized to send Apple events to Finder.",
+      }),
+      true,
+    );
+  });
+
+  it("ignores non-permission AppleScript errors", () => {
+    assert.equal(isAppleEventPermissionError(new Error("Application isn’t running. (-600)")), false);
+    assert.equal(isAppleEventPermissionError("random error"), false);
   });
 });

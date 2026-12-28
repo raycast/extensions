@@ -4,6 +4,7 @@ import {
   buildNewSessionScript,
   buildOpenFoldersScript,
   FRONTMOST_FINDER_FOLDER_SCRIPT,
+  isAppleEventPermissionError,
   OpenInMode,
   REX_BUNDLE_ID,
   runAppleScript,
@@ -51,7 +52,12 @@ export async function getFinderTargetDirectories(): Promise<string[]> {
   let frontFolder: string | undefined;
   try {
     frontFolder = await runAppleScript(FRONTMOST_FINDER_FOLDER_SCRIPT);
-  } catch {
+  } catch (error) {
+    if (isAppleEventPermissionError(error)) {
+      throw new Error(
+        "Finder automation permission is required. Enable Finder access for Raycast in System Settings → Privacy & Security → Automation.",
+      );
+    }
     // Finder may not be running or accessible; fall back to home directory.
   }
 
