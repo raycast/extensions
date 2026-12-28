@@ -1,4 +1,5 @@
 import { showFailureToast } from "@raycast/utils";
+import { finishCommand } from "./lib/feedback";
 import { hasHost, ReceiverSetup } from "./lib/setup";
 import {
   Action,
@@ -8,8 +9,6 @@ import {
   LocalStorage,
   useNavigation,
   List,
-  PopToRootType,
-  closeMainWindow,
   showToast,
   Toast,
 } from "@raycast/api";
@@ -52,7 +51,7 @@ export function SleepTimerPicker({
   const started = useRef(false);
 
   const send = useCallback(
-    async (minutes: DenonSleepTimerValue, close = false) => {
+    async (minutes: DenonSleepTimerValue) => {
       setSending(true);
       try {
         const prefs = await getControlPreferences();
@@ -64,22 +63,18 @@ export function SleepTimerPicker({
         try {
           if (deadline) await LocalStorage.setItem(timerKey(prefs), deadline);
           else await LocalStorage.removeItem(timerKey(prefs));
-          await showToast(
-            Toast.Style.Success,
-            minutes === "off"
-              ? "Timer cancellation sent"
-              : `Sleep timer sent · ${label(minutes)}`,
-          );
         } catch (error) {
-          await showFailureToast(error, {
-            title: "Timer sent, but estimate could not be saved",
-          });
+          const title = "Timer sent, but estimate could not be saved";
+          if (onSent) await showFailureToast(error, { title });
+          else await finishCommand(title);
+          return;
         }
-        if (close)
-          await closeMainWindow({
-            clearRootSearch: true,
-            popToRootType: PopToRootType.Immediate,
-          });
+        const title =
+          minutes === "off"
+            ? "Timer cancellation sent"
+            : `Sleep timer sent · ${label(minutes)}`;
+        if (onSent) await showToast(Toast.Style.Success, title);
+        else await finishCommand(title);
       } catch (error) {
         await showFailureToast(error, { title: "Could not set sleep timer" });
       } finally {
@@ -103,7 +98,7 @@ export function SleepTimerPicker({
     if (started.current || !inlineMinutes?.trim()) return;
     started.current = true;
     try {
-      void send(parseSleepTimerInput(inlineMinutes), true);
+      void send(parseSleepTimerInput(inlineMinutes));
     } catch {
       /* The empty view explains how to correct the duration. */
     }
@@ -137,12 +132,12 @@ export function SleepTimerPicker({
       filtering={false}
       searchText={search}
       onSearchTextChange={setSearch}
-      searchBarPlaceholder="Enter 1–120 minutes or type off"
+      searchBarPlaceholder="1–120 minutes, off or 0"
     >
       <List.EmptyView
         icon={Icon.Clock}
         title="Choose 1–120 minutes"
-        description="Enter a whole number or type off to cancel the timer."
+        description="Enter off or 0 to cancel."
       />
       <List.Section
         subtitle={remaining > 0 ? `≈ ${remaining} min left` : undefined}
