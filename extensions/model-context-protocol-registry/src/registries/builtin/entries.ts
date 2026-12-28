@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "ohld-telegram-ai-search",
+    title: "Telegram AI Search",
+    description:
+      "Search 100+ public Telegram channels and chats about AI and get short dated claims, with links to the posts where available: how people split work between Claude Code and Codex, current limits, what changed in a tool this week. It covers only this set of channels and chats, not all of Telegram, and most messages are in Russian. It cannot read your own chats. Official server run by Dan Okhlopkov. Hosted Streamable HTTP server at https://mcp.okhlopkov.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients, which requires Node.js. Free; OAuth sign-in with a Telegram account. Search queries and the Telegram ID are logged (https://okhlopkov.com/privacy/).",
+    icon: "https://okhlopkov.com/apple-touch-icon.png",
+    homepage: "https://okhlopkov.com/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.okhlopkov.com/mcp"],
+    },
+    remoteUrl: "https://mcp.okhlopkov.com/mcp",
+  },
+  {
     name: "nest-scales",
     title: "Nest by SCALES",
     description:
