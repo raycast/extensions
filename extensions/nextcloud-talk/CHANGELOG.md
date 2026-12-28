@@ -1,6 +1,6 @@
 # Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-28
 
 - Connect to a Nextcloud instance with a username and app password.
 - Search writable Nextcloud Talk conversations, with favorites first.
