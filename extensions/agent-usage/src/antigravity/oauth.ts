@@ -8,7 +8,7 @@ import {
 } from "./parser.ts";
 import type { AntigravityError, AntigravityUsage } from "./types.ts";
 
-const QUOTA_URL = "https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary";
+const QUOTA_SUMMARY_URL = "https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary";
 const LOAD_CODE_ASSIST_URL = "https://daily-cloudcode-pa.googleapis.com/v1internal:loadCodeAssist";
 const USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo";
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -100,8 +100,12 @@ async function getJson(
 }
 
 /**
- * Fetch Antigravity quota via stored Google OAuth credentials (no local language_server).
+ * Fetch the Antigravity quota summary via stored Google OAuth credentials (no local language_server).
  * Returns null when no usable credentials are available (caller should keep the probe error).
+ *
+ * The additional per-model RetrieveUserQuota call introduced by the quota fix is intentionally
+ * not made while Google's third-party support for that internal endpoint is unconfirmed. The
+ * pre-existing summary and identity requests are unchanged.
  */
 export async function fetchAntigravityOauthUsage(
   resolveAccessToken: AccessTokenResolver = resolveAntigravityAccessToken,
@@ -114,18 +118,20 @@ export async function fetchAntigravityOauthUsage(
     return null;
   }
 
-  const [quotaResult, assistResult, userInfoResult] = await Promise.all([
-    post(QUOTA_URL, accessToken, {}, timeoutMs),
+  const [summaryResult, assistResult, userInfoResult] = await Promise.all([
+    post(QUOTA_SUMMARY_URL, accessToken, {}, timeoutMs),
     post(LOAD_CODE_ASSIST_URL, accessToken, {}, timeoutMs),
     get(USERINFO_URL, accessToken, timeoutMs),
   ]);
 
-  if (quotaResult.error) {
-    return { usage: null, error: quotaResult.error };
-  }
-
-  return parseAntigravityQuotaSummaryResponse(quotaResult.data, {
+  const account = {
     email: userInfoResult.error ? null : extractEmailFromUserInfo(userInfoResult.data),
     plan: assistResult.error ? null : extractAntigravityPlanFromLoadCodeAssist(assistResult.data),
-  });
+  };
+
+  if (summaryResult.error) {
+    return { usage: null, error: summaryResult.error };
+  }
+
+  return parseAntigravityQuotaSummaryResponse(summaryResult.data, account);
 }

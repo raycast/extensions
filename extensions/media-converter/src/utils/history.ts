@@ -25,6 +25,8 @@ export type HistoryEntry = {
   mediaType: MediaType | "gif";
   trim?: TrimOptions;
   stripMetadata?: boolean;
+  removeLocation?: boolean;
+  preserveFileDates?: boolean;
   outputDir?: string;
   durationMs: number;
   inputBytes: number;
@@ -105,6 +107,8 @@ function normaliseHistoryEntry(value: unknown): HistoryEntry | null {
     mediaType,
     trim,
     stripMetadata: value.stripMetadata,
+    removeLocation: typeof value.removeLocation === "boolean" ? value.removeLocation : undefined,
+    preserveFileDates: typeof value.preserveFileDates === "boolean" ? value.preserveFileDates : undefined,
     outputDir: value.outputDir,
     durationMs: value.durationMs,
     inputBytes: value.inputBytes,

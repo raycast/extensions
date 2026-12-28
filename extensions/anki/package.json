@@ -17,6 +17,14 @@
   "author": "anton-suprun",
   "preferences": [
     {
+      "name": "host",
+      "type": "textfield",
+      "required": false,
+      "title": "AnkiConnect Host",
+      "description": "Hostname or IP address without a protocol or port. Defaults to 127.0.0.1.",
+      "placeholder": "127.0.0.1"
+    },
+    {
       "name": "port",
       "type": "textfield",
       "required": false,

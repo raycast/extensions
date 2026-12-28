@@ -140,11 +140,17 @@ export function renderHeatmapPng(
   const height = PADDING * 2 + grid.rows * CELL + (grid.rows - 1) * GAP;
   const pixels = new Uint8Array(width * height * 4);
 
-  fillRoundedRect(pixels, width, 0, 0, width, height, 14, palette.background);
-  fillRoundedRect(pixels, width, 0, 0, width, 1, 0, palette.border);
-  fillRoundedRect(pixels, width, 0, height - 1, width, 1, 0, palette.border);
-  fillRoundedRect(pixels, width, 0, 0, 1, height, 0, palette.border);
-  fillRoundedRect(pixels, width, width - 1, 0, 1, height, 0, palette.border);
+  fillRoundedRect(pixels, width, 0, 0, width, height, 14, palette.border);
+  fillRoundedRect(
+    pixels,
+    width,
+    1,
+    1,
+    width - 2,
+    height - 2,
+    13,
+    palette.background,
+  );
 
   for (let row = 0; row < grid.rows; row += 1) {
     for (let column = 0; column < grid.columns; column += 1) {

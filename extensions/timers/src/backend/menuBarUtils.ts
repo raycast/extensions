@@ -6,14 +6,13 @@ const formatMenuBarTitle = <T extends Timer | Stopwatch>(
   state: T[] | undefined,
   prefs: Preferences,
 ): string | undefined => {
-  if (state === undefined || state?.length === 0 || state.length == undefined) return undefined;
+  const first = state?.[0];
+  if (!first) return undefined;
 
-  const runTime = "timeLeft" in state[0] ? state[0].timeLeft : state[0].timeElapsed;
-  if (prefs.showTitleInMenuBar) {
-    return `${state[0].name}: ~${formatTime(runTime)}`;
-  } else {
-    return `~${formatTime(runTime)}`;
-  }
+  const time = "timeLeft" in first ? first.timeLeft : first.timeElapsed;
+  const display =
+    prefs.hideTimerSeconds && "timeLeft" in first && time >= 60 ? `${Math.ceil(time / 60)} min` : formatTime(time);
+  return prefs.showTitleInMenuBar ? `${first.name}: ~${display}` : `~${display}`;
 };
 
 const formatMenuBarIcon = <T>(state: T[] | undefined, prefs: Preferences, icon: Icon): Icon | undefined => {

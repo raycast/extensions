@@ -12,7 +12,8 @@ export type Platform =
   | "TELEGRAM"
   | "GOOGLE_BUSINESS"
   | "TUMBLR"
-  | "WORDPRESS";
+  | "WORDPRESS"
+  | "DISCORD";
 
 export type SocialAccount = {
   id: string;

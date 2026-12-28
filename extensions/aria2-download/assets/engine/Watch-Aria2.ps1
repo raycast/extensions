@@ -8,7 +8,7 @@
 # being closed, and exits a few seconds after the RPC endpoint disappears.
 #
 # When autoStopWhenIdle is enabled, the watcher shuts the daemon down after all
-# downloads have finished. The shutdown is delayed by two polls so a follow-up
+# downloads have finished. The shutdown is delayed by four polls so a follow-up
 # Add Download has a chance to arrive first.
 #
 # Dedupe markers are shared with Notify-Aria2.ps1: if an aria2 hook ever does
@@ -79,7 +79,29 @@ try {
     $hadCompletion = $false
     $idlePolls = 0
 
+    try {
+        Remove-Aria2StaleNotified -Paths $paths
+    } catch {
+    }
+
     while ($true) {
+        if (Test-Path -LiteralPath $paths.SettingsFile -PathType Leaf) {
+            try {
+                $liveSettings = Read-Aria2Settings -Path $paths.SettingsFile
+                $notificationsEnabled = [bool]$liveSettings['notifications']
+                $autoStopWhenIdle = [bool]$liveSettings['autoStopWhenIdle']
+            } catch {
+                # Keep previous values if settings.json is momentarily unavailable.
+            }
+        }
+        if (-not $notificationsEnabled -and -not $autoStopWhenIdle) {
+            Write-Aria2EngineLog -Paths $paths -Message 'watch: notifications and autoStopWhenIdle disabled; exiting'
+            exit $exitCodes.Success
+        }
+        if (-not $autoStopWhenIdle) {
+            $idlePolls = 0
+        }
+
         if (-not (Test-Aria2RpcAvailable -Port $port -Secret $secret -TimeoutMs 1200)) {
             $consecutiveFailures = $consecutiveFailures + 1
             if ($consecutiveFailures -ge 3) {
@@ -93,7 +115,7 @@ try {
 
         $stopped = @()
         try {
-            $stopped = @(Invoke-Aria2Rpc -Port $port -Secret $secret -Method 'aria2.tellStopped' -Parameters @(0, 200) -TimeoutMs 4000)
+            $stopped = @(Invoke-Aria2Rpc -Port $port -Secret $secret -Method 'aria2.tellStopped' -Parameters @(-1, 200) -TimeoutMs 4000)
         } catch {
             $stopped = @()
         }
@@ -113,6 +135,9 @@ try {
             }
             if ($notifiedThisRun.ContainsKey($gid.ToLowerInvariant())) {
                 continue
+            }
+            if ($notifiedThisRun.Count -gt 2000) {
+                $notifiedThisRun.Clear()
             }
             $notifiedThisRun[$gid.ToLowerInvariant()] = $true
 
@@ -168,8 +193,8 @@ try {
             $statsAvailable = $false
             try {
                 $stat = Invoke-Aria2Rpc -Port $port -Secret $secret -Method 'aria2.getGlobalStat' -TimeoutMs 3000
-                $activeCount = [int]$stat['numActive']
-                $waitingCount = [int]$stat['numWaiting']
+                $activeCount = [int](Get-Aria2StatusNumber -Status $stat -Name 'numActive')
+                $waitingCount = [int](Get-Aria2StatusNumber -Status $stat -Name 'numWaiting')
                 $statsAvailable = $true
             } catch {
                 $statsAvailable = $false
@@ -203,7 +228,15 @@ try {
     }
     exit $exitCodes.RpcFailure
 } finally {
-    if ($null -ne $paths) {
-        Remove-Item -LiteralPath $Paths.WatchPidFile -Force -ErrorAction SilentlyContinue
+    if ($null -ne $paths -and -not [string]::IsNullOrWhiteSpace($paths.WatchPidFile)) {
+        try {
+            if (Test-Path -LiteralPath $paths.WatchPidFile -PathType Leaf) {
+                $recordedPid = (Get-Content -LiteralPath $paths.WatchPidFile -Raw -ErrorAction SilentlyContinue).Trim()
+                if ($recordedPid -eq [string]$PID) {
+                    Remove-Item -LiteralPath $paths.WatchPidFile -Force -ErrorAction SilentlyContinue
+                }
+            }
+        } catch {
+        }
     }
 }
