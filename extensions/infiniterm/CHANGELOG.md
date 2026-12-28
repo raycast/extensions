@@ -1,6 +1,6 @@
 # Infiniterm Changelog
 
-## [WarpDrive] - {PR_MERGE_DATE}
+## [WarpDrive] - 2026-12-28
 
 - The Finder commands (Open in Infiniterm, Open in Current Workspace, Open File, Open Diff, New Terminal Card) also work with WarpDrive in front: they use its selection, or the folder of its active pane
 
