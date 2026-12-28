@@ -1,6 +1,6 @@
 # Bear Blog Changelog
 
-## [New Bear Blog Icon] - {PR_MERGE_DATE}
+## [New Bear Blog Icon] - 2026-12-28
 
 - The extension now uses the Bear Blog website icon and switches between black and white to match your Raycast theme.
 
