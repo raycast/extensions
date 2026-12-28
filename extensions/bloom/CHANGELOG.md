@@ -1,6 +1,6 @@
 # Bloom Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-28
 
 - Add `Windows` command to search, activate, and adjust layouts of open Bloom windows.
 - Add `Workspaces` command to search, open, duplicate, and remove Bloom workspaces.
