@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Famulor MCP Server] - {PR_MERGE_DATE}
+
+- Add Famulor to the official registry: AgentOS: One AI agent. Every channel. Build and update voice and chat assistants, review calls and transcripts, manage campaigns, leads, contacts and knowledge bases, handle bookings, and use phone, WhatsApp, SMS and email channels. Hosted Streamable HTTP server at https://app.famulor.io/mcp with a direct HTTP connection in Raycast (Famulor workspace API key as a Bearer header) and an `mcp-remote` fallback for other clients (OAuth sign-in or API key). Tools can place calls, send messages and change workspace data depending on the approved permissions. Your Famulor plan must include Connect AI / MCP.
+
 ## [Update Agentrooms Description] - 2026-12-28
 
 - Agentrooms' entry now matches its homepage: an office for your AI agents, with rooms where they message each other and share notes and files. The address and sign-in are unchanged.

@@ -8,6 +8,23 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "famulor",
+    title: "Famulor",
+    description:
+      "AgentOS: One AI agent. Every channel. Work with your Famulor workspace from Raycast AI: build and update voice and chat assistants, review calls and transcripts, manage campaigns, leads, contacts and knowledge bases, handle bookings, and use phone, WhatsApp, SMS and email channels. Official server run by Famulor. Hosted Streamable HTTP server at https://app.famulor.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. In Raycast, replace the placeholder in the Authorization header with a Famulor workspace API key (Settings → API & MCP); other clients sign in with OAuth in the browser or send the same API key as a Bearer header. Depending on the approved permissions, tools can place phone calls, send SMS, WhatsApp or email messages, start campaigns and change or delete workspace data; Raycast asks for confirmation before tools that are not read-only. Your Famulor plan must include Connect AI / MCP.",
+    icon: "https://www.famulor.io/images/famulor-fav.png",
+    homepage: "https://docs.famulor.io/mcp/overview",
+    apiKeyUrl: "https://app.famulor.io/settings",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.famulor.io/mcp"],
+    },
+    remoteUrl: "https://app.famulor.io/mcp",
+    headers: {
+      Authorization: "Bearer YOUR_FAMULOR_API_KEY",
+    },
+  },
+  {
     name: "posteahora",
     title: "PosteAhora",
     description:
