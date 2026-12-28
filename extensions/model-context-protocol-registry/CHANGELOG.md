@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Ori Notebook] - 2026-12-28
+
+- Add Ori Notebook to the official registry: find, read and add to your own notes, kept as Markdown files on your computer. Hosted Streamable HTTP server at https://mcp.orinotebook.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Posthuman MCP Server] - 2026-12-28
 
 - Add Posthuman to the official registry: schedule, move, cancel and check social media posts on one shared calendar. Hosted Streamable HTTP server at https://justposthuman.com/api/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Access is limited to connected accounts through official APIs or open protocols, without scraping, browser session cookies or bot-protection bypass. A Posthuman account is required; the free plan includes 2 accounts and 20 posts a month excluding X. The paid plan starts at $19 a month and includes X, which has a separate monthly allowance.
