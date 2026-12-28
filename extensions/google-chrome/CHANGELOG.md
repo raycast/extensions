@@ -1,6 +1,6 @@
 # Google Chrome Changelog
 
-## [Update extension icon] - {PR_MERGE_DATE}
+## [Update extension icon] - 2026-12-28
 
 - Update Chrome icon
 
