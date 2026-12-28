@@ -1,0 +1,77 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "purept",
+  "title": "PurePT",
+  "description": "Privacy-safe PurePT status, error diagnosis, Turtle Mode toggle, and torrent controls via the purept CLI.",
+  "icon": "command-icon.png",
+  "author": "qiangxu2",
+  "license": "MIT",
+  "type": "module",
+  "categories": ["Productivity", "Developer Tools"],
+  "commands": [
+    {
+      "name": "status",
+      "title": "PurePT Status",
+      "description": "View live speeds, PT Safe Mode status, error counts, and H&R timers.",
+      "mode": "view"
+    },
+    {
+      "name": "errors",
+      "title": "PurePT Tracker Errors",
+      "description": "Inspect diagnosed tracker and local torrent errors with passkeys redacted.",
+      "mode": "view"
+    },
+    {
+      "name": "toggle-turtle",
+      "title": "Toggle PurePT Turtle Mode",
+      "description": "Toggle daemon Alt-Speed (Turtle Mode) without altering PT Safe Mode flags.",
+      "mode": "no-view"
+    },
+    {
+      "name": "reannounce-errors",
+      "title": "Re-Announce Errored Torrents",
+      "description": "Rate-limited tracker re-announce for errored torrents on the active server.",
+      "mode": "no-view"
+    },
+    {
+      "name": "add-torrent",
+      "title": "Add Torrent to PurePT",
+      "description": "Add a magnet link or local .torrent file with PT Safe Mode verification.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "cliPath",
+      "type": "textfield",
+      "required": false,
+      "title": "purept CLI Path",
+      "description": "Optional path to the purept CLI binary (defaults to PurePT.app/Contents/Helpers/purept or PATH)."
+    },
+    {
+      "name": "defaultServer",
+      "type": "textfield",
+      "required": false,
+      "title": "Default Server",
+      "description": "Optional server profile name or UUID to target by default."
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@raycast/api": "^1.83.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^1.0.11",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.10",
+    "eslint": "^8.57.0",
+    "typescript": "^5.7.0"
+  }
+}
