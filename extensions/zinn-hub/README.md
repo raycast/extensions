@@ -2,6 +2,9 @@
 
 Search [Zinn Hub](https://zinnhub.com), a marketplace for freelance tech services, product launches and tech jobs.
 
+> **Searching is free and needs no account.** The services themselves are paid: each has its price in the list. Ordering
+> and paying happen on the website, never in Raycast. See [Zinn Hub pricing](https://zinnhub.com/pricing/).
+
 ## Commands
 
 - **Search Freelance Services**: services with their price, rating and delivery time.
@@ -10,8 +13,6 @@ Search [Zinn Hub](https://zinnhub.com), a marketplace for freelance tech service
 - **Open Page**: the main pages, such as your dashboard, your messages and the launch form.
 
 Press Enter to open a page in your browser. You can also copy its link.
-
-Searching is free. The services have prices, shown in the list; ordering and paying happen on the website, never in Raycast.
 
 ## Setup
 
