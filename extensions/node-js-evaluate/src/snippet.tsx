@@ -1,17 +1,18 @@
 import { Action, ActionPanel, Form, Icon, useNavigation } from "@raycast/api";
 import { useState } from "react";
+import { useLanguage } from "./language";
 import { Language, languages, Request } from "./runner";
 import { ResultView, useRunner } from "./shared";
 
 export default function RunSnippet({
-  initialLanguage = "javascript",
+  initialLanguage,
   initialCode = "",
 }: {
   initialLanguage?: Language;
   initialCode?: string;
 }) {
   const { push } = useNavigation();
-  const [language, setLanguage] = useState(initialLanguage);
+  const [language, choose] = useLanguage("snippet", initialLanguage);
   const [expression, setExpression] = useState(Boolean(initialCode));
   const [error, setError] = useState<string>();
   const { busy, run, cancel } = useRunner();
@@ -49,13 +50,14 @@ export default function RunSnippet({
         id="language"
         title="Language"
         value={language}
+        storeValue={false}
         onChange={(value) => {
           cancel();
-          setLanguage(value as Language);
+          choose(value);
         }}
       >
         {Object.entries(languages).map(([value, title]) => (
-          <Form.Dropdown.Item key={value} value={value} title={title} />
+          <Form.Dropdown.Item key={value} value={value} title={title} icon={`${value}.png`} />
         ))}
       </Form.Dropdown>
       <Form.TextArea

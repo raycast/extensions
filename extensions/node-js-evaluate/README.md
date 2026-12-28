@@ -4,9 +4,13 @@ Evaluate expressions or run multiline code in JavaScript (Node.js), TypeScript, 
 
 **Only run code you trust.** Code runs with your user permissions, not in a sandbox. It can access your files and the network. Time and output limits help keep Raycast responsive; they do not make untrusted code safe.
 
-## Evaluate Code
+## Evaluate expressions
 
-Choose a language in the search bar, enter an expression and press Return. Try `6 * 7` in any language. Press Return again to copy the result, or use **Show Details** for long output and errors.
+Open **Evaluate JavaScript**, **Evaluate TypeScript**, **Evaluate Python** or **Evaluate Go** to start typing in that language. Assign your own alias or hotkey to each command in Raycast Settings → Extensions. For example, set `py` for Python and `ts` for TypeScript.
+
+Prefer one shortcut? **Evaluate Code** keeps its original command ID and lets you switch languages in the search bar. It remembers your last selection, independently of the snippet editor. Opening a dedicated language command does not change it.
+
+Enter `6 * 7` and press Return. Press Return again to copy `42`, or use **Show Details** for long output and errors.
 
 - **JavaScript:** `[7, 3, 14].map(n => n * 2)`
 - **TypeScript:** `[1, 2, 3].map((n: number) => n ** 2)`
@@ -17,11 +21,15 @@ Choose a language in the search bar, enter an expression and press Return. Try `
 
 _These screenshots show a web preview running the extension commands. The native Raycast layout differs._
 
-The optional **Live Evaluation** preference runs JavaScript as you type, including pasted or incomplete code. It is off by default. Changing languages does not run code. TypeScript, Python, Go and multiline snippets always require an explicit run.
+### Live evaluation
+
+Live evaluation is **off by default**. Enable it separately for each language in the extension preferences. The same setting applies to its dedicated command and **Evaluate Code**. An existing JavaScript opt-in is preserved. The **Live** indicator means partial or pasted expressions can run automatically with your permissions, even before you finish typing. Cancelling a run cannot undo side effects.
+
+After you pause, JavaScript waits 150 ms, TypeScript and Python wait 200 ms, and Go waits 400 ms before starting. Press Return to skip the wait. Editing cancels the previous run and clears its result. Changing languages does not run the current text. Errors from live runs wait another half second before appearing, so an unfinished expression does not immediately interrupt you.
 
 ## Run Code Snippet
 
-Choose a language, enter code and select **Run Snippet**. Use `console.log`, `print` or `fmt.Println` for output. Each run starts fresh in a temporary directory; no variables carry over.
+**Run Code Snippet** remembers its own language and always requires an explicit run, even when live evaluation is enabled. Choose a language, enter code and select **Run Snippet**. Use `console.log`, `print` or `fmt.Println` for output. Each run starts fresh in a temporary directory; no variables carry over.
 
 Choose **Open in Snippet Editor** from Evaluate Code to keep editing the same expression. **Evaluate as an expression** stays on so `6 * 7` still gives `42`. Turn it off for programs that print their own output.
 

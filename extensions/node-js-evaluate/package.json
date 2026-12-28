@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "node-js-evaluate",
   "title": "Evaluate - Code Runner",
-  "description": "Run JavaScript (Node.js), TypeScript, Python and Go snippets or evaluate expressions locally on your Mac.",
+  "description": "Run JavaScript (Node.js), TypeScript, Python and Go locally on your Mac with live expression evaluation and a multiline code runner.",
   "icon": "command-icon.png",
   "author": "Selfish",
   "license": "MIT",
@@ -28,6 +28,61 @@
       "mode": "view"
     },
     {
+      "name": "javascript",
+      "title": "Evaluate JavaScript",
+      "description": "Evaluate JavaScript (Node.js) expressions and copy the result. Optionally run as you type.",
+      "icon": "javascript.png",
+      "keywords": [
+        "js",
+        "node",
+        "node.js",
+        "evaluate",
+        "expression",
+        "code"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "typescript",
+      "title": "Evaluate TypeScript",
+      "description": "Evaluate TypeScript expressions and copy the result. Optionally run as you type.",
+      "icon": "typescript.png",
+      "keywords": [
+        "ts",
+        "evaluate",
+        "expression",
+        "code"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "python",
+      "title": "Evaluate Python",
+      "description": "Evaluate Python expressions and copy the result. Optionally run as you type.",
+      "icon": "python.png",
+      "keywords": [
+        "py",
+        "python3",
+        "evaluate",
+        "expression",
+        "code"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "go",
+      "title": "Evaluate Go",
+      "description": "Evaluate Go expressions and copy the result. Optionally run as you type.",
+      "icon": "go.png",
+      "keywords": [
+        "golang",
+        "evaluate",
+        "expression",
+        "code"
+      ],
+      "mode": "view"
+    },
+    {
       "name": "snippet",
       "title": "Run Code Snippet",
       "description": "Run multiline JavaScript, TypeScript, Python or Go code and inspect the output.",
@@ -45,7 +100,8 @@
         "script",
         "execute"
       ],
-      "mode": "view"
+      "mode": "view",
+      "icon": "snippet.png"
     }
   ],
   "preferences": [
@@ -53,10 +109,37 @@
       "name": "fastEvaluation",
       "type": "checkbox",
       "required": false,
-      "title": "Live Evaluation",
+      "title": "Live JavaScript",
       "label": "Evaluate JavaScript as I type",
       "default": false,
-      "description": "Runs partial JavaScript automatically, including pasted code, with your local permissions. Only use with trusted code. Other languages always require Return."
+      "description": "Runs JavaScript (Node.js) expressions after a 150 ms pause in Evaluate JavaScript and Evaluate Code. Pasted or partial code can run with your permissions. Only use with trusted code."
+    },
+    {
+      "name": "liveTypeScript",
+      "type": "checkbox",
+      "required": false,
+      "title": "Live TypeScript",
+      "label": "Evaluate TypeScript as I type",
+      "default": false,
+      "description": "Runs TypeScript expressions after a 200 ms pause in Evaluate TypeScript and Evaluate Code. Pasted or partial code can run with your permissions. Only use with trusted code."
+    },
+    {
+      "name": "livePython",
+      "type": "checkbox",
+      "required": false,
+      "title": "Live Python",
+      "label": "Evaluate Python as I type",
+      "default": false,
+      "description": "Runs Python expressions after a 200 ms pause in Evaluate Python and Evaluate Code. Pasted or partial code can run with your permissions. Only use with trusted code."
+    },
+    {
+      "name": "liveGo",
+      "type": "checkbox",
+      "required": false,
+      "title": "Live Go",
+      "label": "Evaluate Go as I type",
+      "default": false,
+      "description": "Runs Go expressions after a 400 ms pause in Evaluate Go and Evaluate Code. Pasted or partial code can run with your permissions. Only use with trusted code."
     }
   ],
   "dependencies": {
