@@ -130,7 +130,7 @@ test("Free Disk acts on Mint's last Scan without scanning, from a Mint that offe
   // It is read again, with whether it is acted on, when a clean this opening followed ends (Codex review 12-03 R4-2).
   assert.match(
     scan,
-    /const \[openedActs, setOpenedActs\] = useState\(\(\) =>\s*Boolean\(opened && canActOn\(opened\) && opened\.data\.disk\.sessionID\),?\s*\);/,
+    /const \[openedActs, setOpenedActs\] = useState\(\(\) =>\s*Boolean\(\s*opened &&\s*canActOn\(opened\) &&\s*opened\.data\.disk\.sessionID &&\s*!\(savedRows && mintScannedSince\(/,
   );
   assert.doesNotMatch(scan, /ends\.saved\.current\?\.abort\(\)/);
   assert.match(scan, /if \(parts\.disk\) updateSessions\(\{ kind: "scanStarted" \}\);/);
