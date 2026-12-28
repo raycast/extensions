@@ -8,4 +8,4 @@
 
 ## [Initial Version] - 2026-12-07
 
-- Search, paste and copy everything you dictated with Yap, and open Yap from Raycast.
+- Search Dictations, Paste Last Dictation, Copy Last Dictation and Open Yap.

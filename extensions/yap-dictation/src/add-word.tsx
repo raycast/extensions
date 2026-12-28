@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Form, Icon, popToRoot, showToast, Toast } from "@raycast/api";
+import { Action, ActionPanel, Form, Icon, popToRoot, showToast, Toast, useNavigation } from "@raycast/api";
 import { useState } from "react";
 import { addCustomWord, activeYapDir, GetYapAction, showYapMissing } from "./yap";
 
@@ -7,9 +7,24 @@ type FormValues = {
   heard: string;
 };
 
-export default function Command() {
+type Props = {
+  onAdded?: () => void;
+};
+
+export default function Command(props?: Props) {
   const [wordError, setWordError] = useState<string | undefined>();
+  const { pop } = useNavigation();
   const installed = activeYapDir() !== null;
+  const onAdded = typeof props?.onAdded === "function" ? props.onAdded : undefined;
+
+  async function finish() {
+    if (onAdded) {
+      onAdded();
+      pop();
+      return;
+    }
+    await popToRoot();
+  }
 
   async function handleSubmit(values: FormValues) {
     const heardList = values.heard
@@ -26,12 +41,20 @@ export default function Command() {
       await showYapMissing("Yap is not installed on this Mac yet");
       return;
     }
+    if (result.status === "error") {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Could not save custom word",
+        message: result.message,
+      });
+      return;
+    }
     if (result.status === "exists") {
       await showToast({
         style: Toast.Style.Success,
         title: `"${result.word}" is already in Yap Words`,
       });
-      await popToRoot();
+      await finish();
       return;
     }
     await showToast({
@@ -40,7 +63,7 @@ export default function Command() {
         result.status === "updated" ? `Updated "${result.word}" in Yap Words` : `Added "${result.word}" to Yap Words`,
       message: "Saved locally on this Mac",
     });
-    await popToRoot();
+    await finish();
   }
 
   return (

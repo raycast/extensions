@@ -65,14 +65,16 @@ export function historyFiles(home = homedir()): string[] {
 }
 
 function dirMtime(dir: string): number {
-  for (const file of [wordsFileForDir(dir), historyFileForDir(dir), dir]) {
+  let latest = 0;
+  for (const file of [wordsFileForDir(dir), historyFileForDir(dir), `${historyFileForDir(dir)}-wal`, dir]) {
     try {
-      return statSync(file).mtimeMs;
+      const mtime = statSync(file).mtimeMs;
+      if (mtime > latest) latest = mtime;
     } catch {
       continue;
     }
   }
-  return 0;
+  return latest;
 }
 
 /** The active Yap data folder on this Mac (newest by mtime across Direct/Setapp and Mac App Store), or null. */
@@ -85,36 +87,42 @@ export function activeYapDir(home = homedir()): string | null {
 
 function parseWordsStore(file: string): WordsStore {
   if (!existsSync(file)) return { words: [], declined: [] };
+  let parsed: unknown;
   try {
-    const raw = JSON.parse(readFileSync(file, "utf8")) as { words?: unknown; declined?: unknown };
-    const words: CustomWord[] = Array.isArray(raw.words)
-      ? raw.words
-          .filter(
-            (item): item is CustomWord =>
-              typeof item === "object" &&
-              item !== null &&
-              typeof (item as CustomWord).word === "string" &&
-              Array.isArray((item as CustomWord).heard) &&
-              (item as CustomWord).heard.every((h) => typeof h === "string"),
-          )
-          .map((item) => ({ word: item.word, heard: [...item.heard] }))
-      : [];
-    const declined: DeclinedWord[] = Array.isArray(raw.declined)
-      ? raw.declined
-          .filter(
-            (item): item is DeclinedWord =>
-              typeof item === "object" &&
-              item !== null &&
-              typeof (item as DeclinedWord).word === "string" &&
-              typeof (item as DeclinedWord).heard === "string",
-          )
-          .map((item) => ({ word: item.word, heard: item.heard }))
-          .slice(-MAX_DECLINED)
-      : [];
-    return { words, declined };
-  } catch {
-    return { words: [], declined: [] };
+    parsed = JSON.parse(readFileSync(file, "utf8"));
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    throw new Error(`Could not parse custom-words.json (${reason}). Existing vocabulary was not modified.`);
   }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw new Error("Unexpected custom-words.json format. Existing vocabulary was not modified.");
+  }
+  const raw = parsed as { words?: unknown; declined?: unknown };
+  const words: CustomWord[] = Array.isArray(raw.words)
+    ? raw.words
+        .filter(
+          (item): item is CustomWord =>
+            typeof item === "object" &&
+            item !== null &&
+            typeof (item as CustomWord).word === "string" &&
+            Array.isArray((item as CustomWord).heard) &&
+            (item as CustomWord).heard.every((h) => typeof h === "string"),
+        )
+        .map((item) => ({ word: item.word, heard: [...item.heard] }))
+    : [];
+  const declined: DeclinedWord[] = Array.isArray(raw.declined)
+    ? raw.declined
+        .filter(
+          (item): item is DeclinedWord =>
+            typeof item === "object" &&
+            item !== null &&
+            typeof (item as DeclinedWord).word === "string" &&
+            typeof (item as DeclinedWord).heard === "string",
+        )
+        .map((item) => ({ word: item.word, heard: item.heard }))
+        .slice(-MAX_DECLINED)
+    : [];
+  return { words, declined };
 }
 
 function saveWordsStore(dir: string, store: WordsStore): void {
@@ -126,10 +134,14 @@ function saveWordsStore(dir: string, store: WordsStore): void {
 }
 
 /** Reads local custom vocabulary entries from the active Yap folder on this Mac. */
-export function readCustomWords(home = homedir()): CustomWord[] {
+export function readCustomWords(home = homedir()): { words: CustomWord[]; error?: string } {
   const dir = activeYapDir(home);
-  if (!dir) return [];
-  return parseWordsStore(wordsFileForDir(dir)).words;
+  if (!dir) return { words: [] };
+  try {
+    return { words: parseWordsStore(wordsFileForDir(dir)).words };
+  } catch (err) {
+    return { words: [], error: err instanceof Error ? err.message : String(err) };
+  }
 }
 
 /** Adds or updates a custom word (and optional misheard spellings) in Yap's local custom-words.json. */
@@ -137,7 +149,7 @@ export function addCustomWord(
   rawWord: string,
   rawHeard: string[] = [],
   home = homedir(),
-): { status: "added" | "updated" | "exists" | "missing_yap" | "invalid"; word: string; message?: string } {
+): { status: "added" | "updated" | "exists" | "missing_yap" | "invalid" | "error"; word: string; message?: string } {
   const word = rawWord.trim().replace(/\s+/g, " ");
   if (!word) return { status: "invalid", word: "", message: "Enter a word or phrase to add." };
   if (word.length > MAX_WORD_LENGTH) {
@@ -154,38 +166,49 @@ export function addCustomWord(
     ),
   ];
 
-  const store = parseWordsStore(wordsFileForDir(dir));
-  const index = store.words.findIndex((item) => item.word.toLowerCase() === word.toLowerCase());
-  if (index >= 0) {
-    const existing = store.words[index];
-    const mergedHeard = [...existing.heard];
-    let changed = false;
-    for (const h of cleanedHeard) {
-      if (!mergedHeard.some((e) => e.toLowerCase() === h.toLowerCase())) {
-        mergedHeard.push(h);
-        changed = true;
+  try {
+    const store = parseWordsStore(wordsFileForDir(dir));
+    const index = store.words.findIndex((item) => item.word.toLowerCase() === word.toLowerCase());
+    if (index >= 0) {
+      const existing = store.words[index];
+      const mergedHeard = [...existing.heard];
+      let changed = false;
+      for (const h of cleanedHeard) {
+        if (!mergedHeard.some((e) => e.toLowerCase() === h.toLowerCase())) {
+          mergedHeard.push(h);
+          changed = true;
+        }
       }
+      if (!changed) return { status: "exists", word: existing.word };
+      store.words[index] = { word: existing.word, heard: mergedHeard };
+      saveWordsStore(dir, store);
+      return { status: "updated", word: existing.word };
     }
-    if (!changed) return { status: "exists", word: existing.word };
-    store.words[index] = { word: existing.word, heard: mergedHeard };
-    saveWordsStore(dir, store);
-    return { status: "updated", word: existing.word };
-  }
 
-  store.words.push({ word, heard: cleanedHeard });
-  saveWordsStore(dir, store);
-  return { status: "added", word };
+    store.words.push({ word, heard: cleanedHeard });
+    saveWordsStore(dir, store);
+    return { status: "added", word };
+  } catch (err) {
+    return { status: "error", word, message: err instanceof Error ? err.message : String(err) };
+  }
 }
 
 /** Removes a custom word from Yap's local custom-words.json. */
-export function removeCustomWord(word: string, home = homedir()): boolean {
+export function removeCustomWord(
+  word: string,
+  home = homedir(),
+): { status: "removed" | "not_found" | "error"; message?: string } {
   const dir = activeYapDir(home);
-  if (!dir) return false;
-  const store = parseWordsStore(wordsFileForDir(dir));
-  const next = store.words.filter((item) => item.word.toLowerCase() !== word.toLowerCase());
-  if (next.length === store.words.length) return false;
-  saveWordsStore(dir, { words: next, declined: store.declined });
-  return true;
+  if (!dir) return { status: "not_found" };
+  try {
+    const store = parseWordsStore(wordsFileForDir(dir));
+    const next = store.words.filter((item) => item.word.toLowerCase() !== word.toLowerCase());
+    if (next.length === store.words.length) return { status: "not_found" };
+    saveWordsStore(dir, { words: next, declined: store.declined });
+    return { status: "removed" };
+  } catch (err) {
+    return { status: "error", message: err instanceof Error ? err.message : String(err) };
+  }
 }
 
 const columns = "id, text, created_at, status, word_count";

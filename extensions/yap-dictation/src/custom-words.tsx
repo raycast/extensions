@@ -16,11 +16,11 @@ import { activeYapDir, GetYapAction, GetYapPanel, readCustomWords, removeCustomW
 
 export default function Command() {
   const installed = activeYapDir() !== null;
-  const [words, setWords] = useState(() => (installed ? readCustomWords() : []));
+  const [state, setState] = useState(() => (installed ? readCustomWords() : { words: [] }));
   const { push } = useNavigation();
 
   function reload() {
-    setWords(readCustomWords());
+    setState(readCustomWords());
   }
 
   async function handleRemove(word: string) {
@@ -30,7 +30,12 @@ export default function Command() {
       primaryAction: { title: "Remove", style: Alert.ActionStyle.Destructive },
     });
     if (!confirmed) return;
-    if (removeCustomWord(word)) {
+    const result = removeCustomWord(word);
+    if (result.status === "error") {
+      await showToast({ style: Toast.Style.Failure, title: "Could not remove word", message: result.message });
+      return;
+    }
+    if (result.status === "removed") {
       reload();
       await showToast({ style: Toast.Style.Success, title: `Removed "${word}"` });
     }
@@ -49,6 +54,26 @@ export default function Command() {
     );
   }
 
+  if (state.error) {
+    return (
+      <List>
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Could not read Yap Words"
+          description={state.error}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={reload} />
+              <GetYapAction />
+            </ActionPanel>
+          }
+        />
+      </List>
+    );
+  }
+
+  const { words } = state;
+
   return (
     <List searchBarPlaceholder="Filter your local Yap Words">
       <List.EmptyView
@@ -57,7 +82,11 @@ export default function Command() {
         description="Add names, codebase symbols, or acronyms so Yap spells them right offline."
         actions={
           <ActionPanel>
-            <Action title="Add Custom Word" icon={Icon.Plus} onAction={() => push(<AddWordCommand />)} />
+            <Action
+              title="Add Custom Word"
+              icon={Icon.Plus}
+              onAction={() => push(<AddWordCommand onAdded={reload} />)}
+            />
             <GetYapAction />
           </ActionPanel>
         }
@@ -77,7 +106,7 @@ export default function Command() {
                 title="Add Custom Word"
                 icon={Icon.Plus}
                 shortcut={Keyboard.Shortcut.Common.New}
-                onAction={() => push(<AddWordCommand />)}
+                onAction={() => push(<AddWordCommand onAdded={reload} />)}
               />
               <Action
                 title="Refresh"
