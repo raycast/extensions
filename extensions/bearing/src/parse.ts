@@ -167,7 +167,7 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
     const DUE = String.raw`(?<=\sdue${MONTH}${NTH})|(?<=${SORT}${BY}${MONTH}${NTH})(?=\s*,)`;
     const NOUN = String.raw`\s+(?!(?:at|by|for|in|with|from|before|after|and|or)\b)[a-z]`;
     // One more thing after a comma is a list only if it's plural, and "2nd draft only" or "2nd status report" isn't.
-    const PLURAL = String.raw`${NOUN}[a-z]*[^\Wsui]s(?=\s*(?:$|[^\sa-z]|(?:at|by|for|in|with|from|before|after|and|or|of|on|due|next|today|tomorrow)\b))`;
+    const PLURAL = String.raw`${NOUN}[a-z]*[^\Wsui]s(?=${GOES_ON.source.slice(1)})`; // without its "^"
     const LIST = String.raw`(?:[\s,]+${NTH})*[\s,]*(?:and|or|&)\s+${NTH}${NOUN}|(?:\s*,\s*${NTH}){2,}${NOUN}|\s*,\s*${NTH}${PLURAL}`;
     const LISTED = String.raw`(?:${DUE}|(?!${LIST}))`;
     const ENDS = String.raw`${LISTED}(?=\s*(?:$|[,.;!?#@&${EOD}]|(?:at|by|for|in|with|from|before|after|and)\s|\d{1,2}(?::\d\d|\s*[ap]m)|noon\b))`;
