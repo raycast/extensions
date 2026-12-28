@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "artifactsend",
+    title: "ArtifactSend",
+    description:
+      "Share a file, deck, PDF or HTML page as one link, choose who may open it, and ask who opened it, how far they read and what they asked. Also builds data rooms and forms. Hosted Streamable HTTP server at https://artifactsend.com/mcp with OAuth 2.1 sign-in through dynamic client registration, so there is no API key. A free ArtifactSend account is needed.",
+    icon: "https://artifactsend.com/assets/apple-touch-icon.png",
+    homepage: "https://artifactsend.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://artifactsend.com/mcp"],
+    },
+    remoteUrl: "https://artifactsend.com/mcp",
+  },
+  {
     name: "nest-scales",
     title: "Nest by SCALES",
     description:
