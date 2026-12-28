@@ -40,6 +40,15 @@ const LookUpContent = ({ word }: { word: string }) => {
         />
       );
 
+    if (results.status === "NOT_FOUND" && !results.suggestions.length)
+      return (
+        <List.EmptyView
+          title="No Entries Found"
+          description="Check the spelling or try another word."
+          icon={Icon.MagnifyingGlass}
+        />
+      );
+
     if (results.status === "NOT_FOUND")
       return (
         <List.Section title={`Did you mean?`}>

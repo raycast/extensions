@@ -1,6 +1,14 @@
+import { isDeepStrictEqual } from "node:util";
 import { Kind, visit, type ValueNode } from "graphql/language";
 import { parseOperationDocument, parseVariables } from "./operation";
-import { fetchCollection, type OperationCollection } from "./operation-collections";
+import {
+  fetchCollection,
+  fetchSavedOperation,
+  type OperationCollection,
+  type SavedOperation,
+  type OperationSummary,
+} from "./operation-collections";
+import { changeCollection, requireSuccess, type WriteResult } from "./collection-writes";
 import { maskUnquotedPlaceholders } from "./placeholders";
 import { mutatePlatformApi, UNCONFIRMED_WRITE } from "./platform-api";
 
@@ -17,8 +25,6 @@ const ADD_OPERATION = /* GraphQL */ `
   }
 `;
 
-type AddResult =
-  { __typename: "OperationCollectionEntry"; id: string } | { __typename: "PermissionError" | "ValidationError" };
 export type OperationDraft = { graphRef: string; query: string; variables: string; operationName: string };
 
 const credential = /(?:password|passwd|secret|token|api[_-]?key|authorization|cookie|private[_-]?key)$/i;
@@ -43,13 +49,17 @@ function checkVariables(value: unknown) {
   }
 }
 
-export function checkDraft({ query, variables, operationName }: OperationDraft, name: string) {
+export function checkCredentials(...texts: string[]) {
   const credentialLiteral = /\b(?:user|service):[\w-]+:[\w.-]+|\bBearer[ \t]+[\w.+/=-]+|\bBasic[ \t]+[\w+/=]{8,}/i;
-  if ([name, query, variables].some((text) => credentialLiteral.test(text))) {
+  if (texts.some((text) => credentialLiteral.test(text))) {
     throw new Error(secretWarning);
   }
+}
+
+export function checkDraft({ query, variables, operationName }: OperationDraft, name: string, duplicate = false) {
+  checkCredentials(name, query, variables);
   const { document, operations } = parseOperationDocument(maskUnquotedPlaceholders(query));
-  if (operations.length > 1 && !operations.some((op) => op.name?.value === operationName)) {
+  if (!duplicate && operations.length > 1 && !operations.some((op) => op.name?.value === operationName)) {
     throw new Error("Choose an operation to select its variables before saving.");
   }
   const inputs = parseVariables(maskUnquotedPlaceholders(variables));
@@ -73,27 +83,153 @@ export function checkDraft({ query, variables, operationName }: OperationDraft, 
   }
 }
 
-export async function saveOperation(collection: OperationCollection, name: string, draft: OperationDraft) {
+async function editableOperations(collection: OperationCollection, operation?: OperationSummary) {
   const current = await fetchCollection(collection);
   if (!current?.permissions.canEditOperations || !current.permissions.canReadOperations) {
-    throw new Error("You no longer have access to save in this collection.");
+    throw new Error("You no longer have access to edit this collection.");
   }
   if (current.isShared !== collection.isShared || current.name !== collection.name) {
-    throw new Error("The collection changed. Reopen Save as New Operation and review the destination.");
+    throw new Error("The collection changed. Refresh the list and review the destination.");
   }
-  if (current.operations.some((op) => op.name.trim().toLowerCase() === name.toLowerCase())) {
+  if (operation)
+    checkVersion(
+      operation,
+      current.operations.find((entry) => entry.id === operation.id),
+    );
+  return current.operations;
+}
+
+function checkName(operations: OperationSummary[], name: string, exceptId?: string) {
+  if (!name.trim()) throw new Error("Enter an operation name.");
+  if (
+    operations.some((op) => (!exceptId || op.id !== exceptId) && op.name.trim().toLowerCase() === name.toLowerCase())
+  ) {
     throw new Error("This collection already has an operation with that name. Choose a new name.");
   }
+}
+
+export async function saveOperation(collection: OperationCollection, name: string, draft: OperationDraft) {
+  checkName(await editableOperations(collection), name);
   const { operationCollection } = await mutatePlatformApi<{
-    operationCollection: { addOperation: AddResult | null } | null;
+    operationCollection: { addOperation: WriteResult } | null;
   }>(ADD_OPERATION, {
     collectionId: collection.id,
     name,
     input: { body: draft.query, variables: draft.variables.trim() ? draft.variables : undefined },
   });
-  const result = operationCollection?.addOperation;
-  if (result?.__typename === "PermissionError") throw new Error("GraphOS denied permission to add this operation.");
-  if (result?.__typename === "ValidationError")
-    throw new Error("GraphOS rejected the operation. Check the name, document, and variables.");
-  if (result?.__typename !== "OperationCollectionEntry" || !result.id) throw new Error(UNCONFIRMED_WRITE);
+  requireSuccess(operationCollection?.addOperation, "OperationCollectionEntry");
+}
+
+const RENAME = /* GraphQL */ `
+  mutation RenameOperation($collectionId: ID!, $operationId: ID!, $name: String!) {
+    operationCollection(id: $collectionId) {
+      operation(id: $operationId) {
+        __typename
+        ... on OperationCollectionEntryMutation {
+          result: updateName(name: $name) {
+            __typename
+            ... on OperationCollectionEntry {
+              id
+              lastUpdatedAt
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+const UPDATE = /* GraphQL */ `
+  mutation UpdateOperation($collectionId: ID!, $operationId: ID!, $input: OperationCollectionEntryStateInput!) {
+    operationCollection(id: $collectionId) {
+      operation(id: $operationId) {
+        __typename
+        ... on OperationCollectionEntryMutation {
+          result: updateValues(operationInput: $input) {
+            __typename
+            ... on OperationCollectionEntry {
+              id
+              lastUpdatedAt
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+const DELETE = /* GraphQL */ `
+  mutation DeleteOperation($id: ID!, $operationId: ID!) {
+    operationCollection(id: $id) {
+      result: deleteOperation(id: $operationId) {
+        __typename
+        ... on OperationCollection {
+          id
+        }
+      }
+    }
+  }
+`;
+
+type EntryResult =
+  | { __typename: "OperationCollectionEntryMutation"; result: WriteResult }
+  | { __typename: "PermissionError" | "NotFoundError" };
+
+async function changeEntry(
+  mutation: string,
+  collectionId: string,
+  operationId: string,
+  values: Record<string, unknown>,
+) {
+  const { operationCollection } = await mutatePlatformApi<{
+    operationCollection: { operation: EntryResult | null } | null;
+  }>(mutation, { collectionId, operationId, ...values });
+  const entry = operationCollection?.operation;
+  const result = requireSuccess(
+    entry?.__typename === "OperationCollectionEntryMutation" ? entry.result : entry,
+    "OperationCollectionEntry",
+    operationId,
+  );
+  if (!result.lastUpdatedAt) throw new Error(UNCONFIRMED_WRITE);
+  return result.lastUpdatedAt;
+}
+
+const stale = "The saved operation changed. Reopen it to review the latest version.";
+function checkVersion(previous: OperationSummary, current: OperationSummary | undefined) {
+  if (
+    !current ||
+    current.id !== previous.id ||
+    current.name !== previous.name ||
+    !current.lastUpdatedAt ||
+    current.lastUpdatedAt !== previous.lastUpdatedAt
+  )
+    throw new Error(stale);
+}
+
+export async function renameOperation(collection: OperationCollection, operation: OperationSummary, name: string) {
+  const operations = await editableOperations(collection, operation);
+  checkName(operations, name, operation.id);
+  await changeEntry(RENAME, collection.id, operation.id, { name });
+}
+
+export async function deleteOperation(collection: OperationCollection, operation: OperationSummary) {
+  await editableOperations(collection, operation);
+  await changeCollection(DELETE, collection.id, { operationId: operation.id });
+}
+
+export async function updateOperation(saved: SavedOperation, draft: OperationDraft): Promise<SavedOperation> {
+  const current = await fetchSavedOperation(saved.collection.id, saved.id);
+  if (!current.canEdit) throw new Error("You no longer have permission to edit this operation.");
+  checkVersion(saved, current);
+  if (
+    current.collection.name !== saved.collection.name ||
+    current.collection.isShared !== saved.collection.isShared ||
+    !isDeepStrictEqual(current.currentOperationRevision, saved.currentOperationRevision)
+  )
+    throw new Error(stale);
+  const input = {
+    body: draft.query,
+    variables: draft.variables.trim() ? draft.variables : null,
+    headers: current.currentOperationRevision.headers,
+  };
+  const lastUpdatedAt = await changeEntry(UPDATE, saved.collection.id, saved.id, { input });
+  return { ...saved, lastUpdatedAt, currentOperationRevision: input };
 }
