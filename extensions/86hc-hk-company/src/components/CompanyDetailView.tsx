@@ -115,7 +115,7 @@ export function CompanyDetailView({
   const litigationUrl = company.recommended_actions?.litigation_winding_up_search || "";
   const nar1Identifier = brnInfo.usableAsForeignTin
     ? brnInfo.value
-    : sanitizedCr || company.name_en || company.name_zh_tc || identifier;
+    : company.entity_ref || sanitizedCr || company.name_en || company.name_zh_tc || identifier;
 
   const markdown =
     mode === "w8bene" ? buildW8BenEMarkdown(company, language) : buildCompanyDetailMarkdown(company, language);

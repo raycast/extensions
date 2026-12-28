@@ -19,6 +19,7 @@ import {
   findMatchingCompany,
   isDissolvedStatus,
   looksLikeExactIdentifier,
+  matchesCompanyName,
   normalizeCompanyInput,
   sanitizeStatutoryCrNo,
 } from "./lib/normalizer";
@@ -45,19 +46,35 @@ function W8BenELookupResolver({ identifier, isRootView = false }: { identifier: 
     ): Promise<ResolverResult> => {
       void keyFingerprint;
       void lang;
-      const detailRes = await getCompanyDetail(rawQuery, abortable.current?.signal);
-      const matched = findMatchingCompany(detailRes.companies, rawQuery);
-      if (matched) {
-        return { resolved: matched, candidates: [], notFoundMessage: null };
+      if (looksLikeExactId) {
+        const detailRes = await getCompanyDetail(rawQuery, abortable.current?.signal);
+        const matched = findMatchingCompany(detailRes.companies, rawQuery);
+        if (matched) {
+          return { resolved: matched, candidates: [], notFoundMessage: null };
+        }
+        return {
+          resolved: null,
+          candidates: [],
+          notFoundMessage: `No matching Hong Kong entity was found for "${rawQuery}".`,
+        };
       }
-      if (!looksLikeExactId) {
-        const searchRes = await searchCompanies(rawQuery, 8, abortable.current?.signal);
-        return { resolved: null, candidates: searchRes.companies || [], notFoundMessage: null };
+
+      const searchRes = await searchCompanies(rawQuery, 8, abortable.current?.signal);
+      const candidates = searchRes.companies || [];
+      const exactCandidates = candidates.filter((item) => matchesCompanyName(item, rawQuery));
+      if (exactCandidates.length === 1) {
+        const exactRef = exactCandidates[0].entity_ref || rawQuery;
+        const detailRes = await getCompanyDetail(exactRef, abortable.current?.signal);
+        const matched = findMatchingCompany(detailRes.companies, exactRef);
+        if (matched && matchesCompanyName(matched, rawQuery)) {
+          return { resolved: matched, candidates: [], notFoundMessage: null };
+        }
       }
+
       return {
         resolved: null,
-        candidates: [],
-        notFoundMessage: `No matching Hong Kong entity was found for "${rawQuery}".`,
+        candidates,
+        notFoundMessage: candidates.length === 0 ? `No matching Hong Kong entity was found for "${rawQuery}".` : null,
       };
     },
     [normalized.query, isExactId, apiKeyCacheKey, language],
@@ -69,7 +86,12 @@ function W8BenELookupResolver({ identifier, isRootView = false }: { identifier: 
 
   if (!error && !normalized.isMainlandUscc && data?.resolved) {
     return (
-      <CompanyDetailView identifier={identifier} mode="w8bene" initialCompany={data.resolved} isRootView={isRootView} />
+      <CompanyDetailView
+        identifier={data.resolved.entity_ref || identifier}
+        mode="w8bene"
+        initialCompany={data.resolved}
+        isRootView={isRootView}
+      />
     );
   }
 

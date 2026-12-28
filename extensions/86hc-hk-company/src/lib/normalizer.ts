@@ -8,6 +8,8 @@ const DIGITS_ONLY_ID_RE = /^\d{2,}$/;
 const BRN_PREFIXED_RE = /^brn-(\d{8})$/i;
 const C_SURROGATE_RE = /^(?:brn-)?(c\d{5,7})$/i;
 const LETTER_PREFIXED_CR_RE = /^((?:F|NF|LP|LF|LPF|OF|OFC))(\d+)$/i;
+const EREF_PREFIX_RE = /^eref_/i;
+const EREF_TOKEN_RE = /^eref_[a-z0-9_]+$/i;
 const VERIFIED_BRN_STATUSES = new Set(["registered_8_digit_brn"]);
 
 export interface NormalizedInput {
@@ -247,6 +249,7 @@ export function looksLikeExactIdentifier(raw: string): boolean {
     return false;
   }
   return (
+    EREF_PREFIX_RE.test(compact) ||
     normalized.looksLikeBrn ||
     normalized.looksLikeLegacyCr ||
     DIGITS_ONLY_ID_RE.test(compact) ||
@@ -264,11 +267,46 @@ export type IdentifierMatchableCompany = {
   entity_ref?: string | null;
 };
 
+export type NameMatchableCompany = {
+  name_en?: string | null;
+  name_zh?: string | null;
+  name_zh_tc?: string | null;
+  name_zh_sc?: string | null;
+};
+
+export function normalizeComparableCompanyName(raw?: string | null): string {
+  return String(raw ?? "")
+    .trim()
+    .replace(/（/g, "(")
+    .replace(/）/g, ")")
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
+
+export function matchesCompanyName(company: NameMatchableCompany, rawName: string): boolean {
+  const target = normalizeComparableCompanyName(normalizeCompanyInput(rawName).query);
+  if (!target) {
+    return false;
+  }
+  return [company.name_en, company.name_zh_tc, company.name_zh_sc, company.name_zh].some((candidate) => {
+    const normalizedCandidate = normalizeComparableCompanyName(candidate);
+    return normalizedCandidate.length > 0 && normalizedCandidate === target;
+  });
+}
+
 export function matchesExactIdentifier(company: IdentifierMatchableCompany, rawIdentifier: string): boolean {
   const normalized = normalizeCompanyInput(rawIdentifier);
   const compact = normalized.query.replace(/\s+/g, "");
   if (!compact) {
     return false;
+  }
+
+  if (EREF_PREFIX_RE.test(compact)) {
+    if (!EREF_TOKEN_RE.test(compact)) {
+      return false;
+    }
+    const returnedRef = String(company.entity_ref ?? "").trim();
+    return returnedRef.length > 0 && returnedRef.toLowerCase() === compact.toLowerCase();
   }
 
   const returnedBrns = [company.brn, company.br_no]
@@ -307,14 +345,11 @@ export function findMatchingCompany(
   if (!companies || companies.length === 0) {
     return null;
   }
-  const compact = normalizeCompanyInput(rawIdentifier).query.replace(/\s+/g, "");
-  if (/^eref_/i.test(compact)) {
-    return companies.find((c) => !c.entity_ref || c.entity_ref.trim().toLowerCase() === compact.toLowerCase()) ?? null;
-  }
   if (looksLikeExactIdentifier(rawIdentifier)) {
     return companies.find((c) => matchesExactIdentifier(c, rawIdentifier)) ?? null;
   }
-  return companies[0];
+  const nameMatches = companies.filter((c) => matchesCompanyName(c, rawIdentifier));
+  return nameMatches.length === 1 ? nameMatches[0] : null;
 }
 
 export function formatCompanyTypeDisplay(companyType?: string | null): string {

@@ -6,30 +6,30 @@ Powered by the official **86hc.com REST API** (`https://www.86hc.com/wp-json/hkq
 
 ## Commands
 
-| Command | Purpose | Detail Credits |
-| :--- | :--- | :--- |
-| **Search HK Company** | Search Hong Kong entities by English name, official Chinese name, 8-digit `BRN / UBI`, `BRC` number (e.g. `66820292-000-10-26-2`), or legacy 7-digit `CR No.`. | 0 (shared daily search quota) |
-| **Check W-8BEN-E BRN/UBI** | Verify a counterparty's 8-digit `BRN / UBI` for IRS `Form W-8BEN-E` Part I, Line 9b (Foreign TIN), plus a FinCEN CDD documentary checklist. | 1 profile lookup per check |
-| **Check Form NAR1 Deadline & Late Fees** | Compute incorporation anniversary, 42-day `Form NAR1` statutory deadline, Cap. 622K higher registration fees (`HK$ 105–3,480`), and IRD `BRC` renewal fees. | 0 (100% free endpoint) |
+| Command                                  | Purpose                                                                                                                                                        | Detail Credits                |
+| :--------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------- |
+| **Search HK Company**                    | Search Hong Kong entities by English name, official Chinese name, 8-digit `BRN / UBI`, `BRC` number (e.g. `66820292-000-10-26-2`), or legacy 7-digit `CR No.`. | 0 (shared daily search quota) |
+| **Check W-8BEN-E BRN/UBI**               | Verify a counterparty's 8-digit `BRN / UBI` for IRS `Form W-8BEN-E` Part I, Line 9b (Foreign TIN), plus a FinCEN CDD documentary checklist.                    | 1 profile lookup per check    |
+| **Check Form NAR1 Deadline & Late Fees** | Compute incorporation anniversary, 42-day `Form NAR1` statutory deadline, Cap. 622K higher registration fees (`HK$ 105–3,480`), and IRD `BRC` renewal fees.    | 0 (100% free endpoint)        |
 
 ## Statutory Identifier Separation (`BRN / UBI` vs. Legacy `CR No.`)
 
-| Identifier | Format | Status Under Hong Kong Law | IRS `Form W-8BEN-E` Line 9b |
-| :--- | :--- | :--- | :--- |
-| **`BRN / UBI`** | 8 digits (e.g. `66820292`) | Active Unique Business Identifier from `2023-12-27` (Cap. 310) | **Yes — Official Foreign TIN** |
-| **Legacy `CR No.`** | 7 digits (up to `3352767`) or `F` + 7 digits | Ceased issuing for local companies on `2023-12-26` at `3352767` | **No — Do not enter as TIN** |
+| Identifier          | Format                                       | Status Under Hong Kong Law                                      | IRS `Form W-8BEN-E` Line 9b    |
+| :------------------ | :------------------------------------------- | :-------------------------------------------------------------- | :----------------------------- |
+| **`BRN / UBI`**     | 8 digits (e.g. `66820292`)                   | Active Unique Business Identifier from `2023-12-27` (Cap. 310)  | **Yes — Official Foreign TIN** |
+| **Legacy `CR No.`** | 7 digits (up to `3352767`) or `F` + 7 digits | Ceased issuing for local companies on `2023-12-26` at `3352767` | **No — Do not enter as TIN**   |
 
 BRC branch suffixes (such as `66820292-000-10-26-2`) are automatically normalized to the 8-digit `BRN`. Entities incorporated on or after `2023-12-27` have no legacy numeric `CR No.`; the extension leaves `CR No.` clearly marked as not issued rather than copying the `BRN`.
 
 ## Cap. 622K Private Company `Form NAR1` Fee Schedule
 
-| Delivery Timing | Statutory Fee (`HKD`) | Classification |
-| :--- | :--- | :--- |
-| Within 42 days after anniversary | `HK$ 105` | Standard registration fee |
-| More than 42 days to 3 months | `HK$ 870` | Higher registration fee (Tier 1) |
-| More than 3 months to 6 months | `HK$ 1,740` | Higher registration fee (Tier 2) |
-| More than 6 months to 9 months | `HK$ 2,610` | Higher registration fee (Tier 3) |
-| More than 9 months after anniversary | `HK$ 3,480` | Higher registration fee (Tier 4) |
+| Delivery Timing                      | Statutory Fee (`HKD`) | Classification                   |
+| :----------------------------------- | :-------------------- | :------------------------------- |
+| Within 42 days after anniversary     | `HK$ 105`             | Standard registration fee        |
+| More than 42 days to 3 months        | `HK$ 870`             | Higher registration fee (Tier 1) |
+| More than 3 months to 6 months       | `HK$ 1,740`           | Higher registration fee (Tier 2) |
+| More than 6 months to 9 months       | `HK$ 2,610`           | Higher registration fee (Tier 3) |
+| More than 9 months after anniversary | `HK$ 3,480`           | Higher registration fee (Tier 4) |
 
 Late delivery incurs a **higher registration fee** under Cap. 622K Schedule 1. Separately, failure to deliver may lead to prosecution and a court **statutory fine** under Cap. 622 s.662(6) (up to Level 5, `HK$ 50,000`, plus a daily default fine of `HK$ 1,000`).
 

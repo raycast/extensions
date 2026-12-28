@@ -13,6 +13,8 @@ export interface SearchCompanyItem {
   entity_ref?: string;
   cr_no?: string;
   name_zh?: string;
+  name_zh_tc?: string;
+  name_zh_sc?: string;
   name_en?: string;
   status?: string;
   status_code?: string;
@@ -128,7 +130,10 @@ export interface AnnualReturnInspectResponse {
   free_service?: boolean;
   credits_deducted?: number;
   company?: {
+    entity_ref?: string;
     name_zh?: string;
+    name_zh_tc?: string;
+    name_zh_sc?: string;
     name_en?: string;
     cr_no?: string;
     br_no?: string;
