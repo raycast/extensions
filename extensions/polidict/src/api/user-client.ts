@@ -42,6 +42,7 @@ interface UserProfileResponse {
   userId: string;
   email: string;
   role: string;
+  skillsOff?: string[] | null;
   subscriptionDetails: SubscriptionDetails;
 }
 
@@ -51,6 +52,8 @@ export interface UserProfile {
   isPlusUser: boolean;
   isAiUnlimited: boolean;
   aiQuota: AiQuota | null;
+  /** Skills turned off for good in Polidict's settings: writing, speaking, listening. */
+  skillsOff?: string[];
   canAddLearningItems: boolean;
   canCreateGroups: boolean;
   limits?: {
@@ -72,6 +75,7 @@ export class UserClient {
       isPlusUser,
       isAiUnlimited: isPlusUser || response.role === "ADMIN",
       aiQuota: aiQuota ? { ...aiQuota, resetAt: new Date(aiQuota.resetAt) } : null,
+      skillsOff: response.skillsOff ?? [],
       canAddLearningItems: response.subscriptionDetails.canAddLearningItems,
       canCreateGroups: response.subscriptionDetails.canCreateGroups,
       limits: response.subscriptionDetails.limits,

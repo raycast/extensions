@@ -1,5 +1,14 @@
 # Changelog
 
+## [Skills You Turned Off and Practice Fixes] - {PR_MERGE_DATE}
+
+- Start Training: mixed practice leaves out skills you turned off in Polidict's settings, and their modes say "Off in Settings"; you can still start one by itself
+- View Stats: counts leave out skills you turned off, and a streak day now ends at 4:00 in the morning
+- Lookup Word: one-character Chinese, Japanese and Korean words can be looked up
+- Lookup Word: adding or editing a word keeps its note and picture, and Override keeps the progress of meanings that stay the same
+- Image search no longer offers Flickr
+- Fixed: Start Training saved correct answers as wrong in writing, letter tiles, reverse quiz, listening and matching words with meanings, and didn't save wrong matches
+
 ## [Photo Credits and Better Image Search] - 2026-12-28
 
 - Image search: the photo source is named above the results and each photo shows its photographer, with links to the photographer and the photo

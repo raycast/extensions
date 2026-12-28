@@ -20,6 +20,7 @@ import { formatRaycastError } from "../utils";
 import { useUserProfile } from "../hooks";
 import { invalidateUserProfileCache } from "../features/shared/query-keys";
 import { formatAiQuota, isAiLimitError, isAiQuotaSpent, showAiLimitToast } from "../services/ai-quota";
+import { isLongEnoughToLookUp } from "../utils/item-edits";
 
 interface DefinitionsManagerProps {
   definitions: ItemDefinition[];
@@ -150,7 +151,7 @@ export function DefinitionsManager({
         actions={
           <ActionPanel>
             <Action title="Add Definition" icon={Icon.Plus} onAction={handleAddDefinition} />
-            {hasServerAI && text.length >= 2 && (
+            {hasServerAI && isLongEnoughToLookUp(text) && (
               <Action
                 title="Suggest Definition"
                 icon={Icon.Wand}
@@ -186,7 +187,7 @@ export function DefinitionsManager({
                 shortcut={Keyboard.Shortcut.Common.New}
                 onAction={handleAddDefinition}
               />
-              {hasServerAI && text.length >= 2 && definitions.length < MAX_DEFINITIONS && (
+              {hasServerAI && isLongEnoughToLookUp(text) && definitions.length < MAX_DEFINITIONS && (
                 <Action
                   title="Suggest Definition"
                   icon={Icon.Wand}

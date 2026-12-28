@@ -15,7 +15,6 @@ import { useCachedPromise } from "@raycast/utils";
 import { createApiClient, type ImageSource } from "../api";
 
 const SOURCE_NAMES: Record<ImageSource, string> = {
-  FLICKR: "Flickr",
   PEXELS: "Pexels",
   UNSPLASH: "Unsplash",
 };
@@ -28,7 +27,7 @@ interface ImagePickerProps {
 }
 
 async function generateLocalSearchPrompt(text: string, languageCode?: string, meaning?: string): Promise<string> {
-  const prompt = `You are a search query optimizer for stock photo search engines (Unsplash, Pexels, Flickr).
+  const prompt = `You are a search query optimizer for stock photo search engines (Unsplash, Pexels).
 Given a word or phrase that someone is learning, generate one stable English image search query (3-8 words) that would find a memorable image for the meaning. The same input must produce the same query regardless of image source, page number, or retry.
 
 Core rules:
@@ -140,7 +139,6 @@ export function ImagePicker({ initialSearchText, languageCode, meaning, onSelect
           <Grid.Dropdown.Item title="All Sources" value="ALL" icon={Icon.MagnifyingGlass} />
           <Grid.Dropdown.Item title="Unsplash" value="UNSPLASH" icon={Icon.Image} />
           <Grid.Dropdown.Item title="Pexels" value="PEXELS" icon={Icon.Camera} />
-          <Grid.Dropdown.Item title="Flickr" value="FLICKR" icon={Icon.Globe} />
         </Grid.Dropdown>
       }
     >

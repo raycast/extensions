@@ -2,23 +2,16 @@ import { AI, environment, showToast, Toast } from "@raycast/api";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createApiClient } from "../api";
-import type { AiPrompt, ItemDefinition, SuggestedDefinitionsSource, SupportedLanguage } from "../types";
+import type { AiPrompt, ItemDefinition, LookupItem, SuggestedDefinitionsSource, SupportedLanguage } from "../types";
 import { executeAiPrompt } from "../services/ai-suggestion-service";
 import { type AiQuotaState, isAiQuotaSpent, showAiLimitToast } from "../services/ai-quota";
 import { invalidateUserProfileCache, queryKeys } from "../features/shared/query-keys";
 import { formatRaycastError } from "../utils";
+import { isLongEnoughToLookUp } from "../utils/item-edits";
 
 export interface LookupResult {
   source: "existing" | "blueprint" | "ai" | "not_found";
-  item?: {
-    id?: string | null;
-    text: string;
-    comment?: string | null;
-    imageUrl?: string | null;
-    speechUrl?: string | null;
-    definitions: ItemDefinition[];
-    groupIds: string[];
-  };
+  item?: LookupItem;
   suggestedDefinitions?: {
     source: SuggestedDefinitionsSource;
     definitions: ItemDefinition[];
@@ -67,7 +60,7 @@ export function useLookup(
   } = useCachedPromise(
     async (revisionToken: string, normalizedLookupCacheKey: string): Promise<LookupResult | null> => {
       void revisionToken;
-      if (!query || query.length < 2 || !languageCode) {
+      if (!isLongEnoughToLookUp(query) || !languageCode) {
         return null;
       }
 
@@ -88,7 +81,7 @@ export function useLookup(
     },
     [revision, lookupCacheKey],
     {
-      execute: query.length >= 2 && !!languageCode,
+      execute: isLongEnoughToLookUp(query) && !!languageCode,
       keepPreviousData: false,
     },
   );

@@ -15,6 +15,7 @@ import { createApiClient } from "../api";
 import { formatDefinitionText, formatRaycastError, playSpeech } from "../utils";
 import type { TrainingProgress } from "./MixedTrainingRouter";
 import { formatTrainingProgress } from "../utils/training-progress";
+import { matchingQuestion, trainingResultItem } from "../utils/training-result";
 
 interface MatchingTrainingProps {
   items: MixedTrainingItem[];
@@ -100,14 +101,9 @@ export function MatchingTraining({
       const selectedDef = sortedDefinitions[userPair.definitionIndex];
       const isCorrect = learningItem.learningItemId === selectedDef.learningItemId;
 
-      correctResults.push({
-        question: {
-          learningItemId: learningItem.learningItemId,
-          definitionId: selectedDef.definitionId,
-        },
-        answers: isCorrect ? [{ learningItemId: learningItem.learningItemId }] : [],
-        trainingType,
-      });
+      correctResults.push(
+        trainingResultItem(matchingQuestion(learningItem.learningItemId, sortedDefinitions), isCorrect, trainingType),
+      );
     }
 
     resultsRef.current = [...resultsRef.current, ...correctResults];

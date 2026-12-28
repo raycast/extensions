@@ -13,6 +13,7 @@ import { formatDefinitionText, formatRaycastError, playSpeech } from "../utils";
 import type { TrainingProgress } from "./MixedTrainingRouter";
 import { matchLetterTiles } from "../utils/letter-tiles";
 import { formatTrainingProgress } from "../utils/training-progress";
+import { markCorrect, trainingResultItem } from "../utils/training-result";
 
 interface WritingSelectionTrainingProps {
   items: MixedTrainingItem[];
@@ -49,14 +50,14 @@ export function WritingSelectionTraining({ items, userLanguage, onComplete, prog
     setShowResult(true);
     playSpeech(payload.text, payload.speechUrl);
 
-    const resultItem: GenericTrainingResultItem = {
-      question: {
+    const resultItem = trainingResultItem(
+      {
         learningItemId: payload.learningItemId,
         definitionId: payload.definition?.id,
       },
-      answers: correct ? [{ learningItemId: payload.learningItemId }] : [],
-      trainingType: TrainingType.WRITING_SELECTION,
-    };
+      correct,
+      TrainingType.WRITING_SELECTION,
+    );
 
     resultsRef.current = [...resultsRef.current, resultItem];
     if (!correct) {
@@ -69,14 +70,14 @@ export function WritingSelectionTraining({ items, userLanguage, onComplete, prog
     setIsCorrect(false);
     playSpeech(payload.text, payload.speechUrl);
 
-    const resultItem: GenericTrainingResultItem = {
-      question: {
+    const resultItem = trainingResultItem(
+      {
         learningItemId: payload.learningItemId,
         definitionId: payload.definition?.id,
       },
-      answers: [],
-      trainingType: TrainingType.WRITING_SELECTION,
-    };
+      false,
+      TrainingType.WRITING_SELECTION,
+    );
 
     resultsRef.current = [...resultsRef.current, resultItem];
     setQueue((prev) => [...prev, prev[currentIndex]]);
@@ -85,10 +86,7 @@ export function WritingSelectionTraining({ items, userLanguage, onComplete, prog
   function handleOverride() {
     if (resultsRef.current.length > 0) {
       const lastIndex = resultsRef.current.length - 1;
-      resultsRef.current[lastIndex] = {
-        ...resultsRef.current[lastIndex],
-        answers: [{ learningItemId: payload.learningItemId }],
-      };
+      resultsRef.current[lastIndex] = markCorrect(resultsRef.current[lastIndex]);
       setIsCorrect(true);
       setQueue((prev) => prev.slice(0, -1));
       showToast({ style: Toast.Style.Success, title: "Marked as correct" });

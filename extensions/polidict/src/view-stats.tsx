@@ -3,6 +3,7 @@ import { useCachedPromise } from "@raycast/utils";
 import { createApiClient } from "./api";
 import type { ProgressLevels, UserStats } from "./api/stats-client";
 import { CommandShell, type CommandShellContext } from "./core/command-shell";
+import { dateKey, trainingDay } from "./utils/training-day";
 
 function buildProgressBar(stats: UserStats): string {
   const total = stats.totalItems;
@@ -78,13 +79,10 @@ function getDueEmoji(dueCount: number): string {
 
 function build7DayChart(history: { date: string; sessionCount: number }[]): string {
   const historyMap = new Map(history.map((d) => [d.date, d.sessionCount]));
-  const today = new Date();
-
   const last7: { dayName: string; count: number }[] = [];
   for (let i = 6; i >= 0; i--) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
-    const key = d.toISOString().slice(0, 10);
+    const d = trainingDay(i);
+    const key = dateKey(d);
     const dayName = d.toLocaleDateString("en-US", { weekday: "short" });
     last7.push({ dayName, count: historyMap.get(key) ?? 0 });
   }
@@ -103,12 +101,10 @@ function build7DayChart(history: { date: string; sessionCount: number }[]): stri
 function buildContributionGrid(history: { date: string; sessionCount: number }[]): string {
   const historyMap = new Map(history.map((d) => [d.date, d.sessionCount]));
 
-  const today = new Date();
   const days: { date: Date; count: number }[] = [];
   for (let i = 59; i >= 0; i--) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
-    const key = d.toISOString().slice(0, 10);
+    const d = trainingDay(i);
+    const key = dateKey(d);
     days.push({ date: d, count: historyMap.get(key) ?? 0 });
   }
 
@@ -133,7 +129,7 @@ function buildContributionGrid(history: { date: string; sessionCount: number }[]
 
   const countMap = new Map<string, number>();
   for (const d of days) {
-    countMap.set(d.date.toISOString().slice(0, 10), d.count);
+    countMap.set(dateKey(d.date), d.count);
   }
 
   const lastDay = days[days.length - 1].date;
@@ -148,7 +144,7 @@ function buildContributionGrid(history: { date: string; sessionCount: number }[]
     for (let week = 0; week < numWeeks; week++) {
       const d = new Date(gridStart);
       d.setDate(d.getDate() + week * 7 + row);
-      const key = d.toISOString().slice(0, 10);
+      const key = dateKey(d);
       const count = countMap.get(key);
       line += count !== undefined ? intensityCell(count) + " " : "   ";
     }

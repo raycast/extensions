@@ -5,7 +5,8 @@ import { createApiClient } from "./api";
 import { LearningItemForm } from "./components/LearningItemForm";
 import { CurrentLanguageActions } from "./components/CurrentLanguageActions";
 import { formatDefinitionsMarkdown } from "./components/DefinitionsList";
-import type { ItemDefinition, UnsavedLearningItem } from "./types";
+import type { ItemDefinition, LookupItem, UnsavedLearningItem } from "./types";
+import { isLongEnoughToLookUp, savableExtras } from "./utils/item-edits";
 import { learningItemsLimitError, limitToast, formatRaycastError, normalizeText, playSpeech } from "./utils";
 import { CommandShell, type CommandShellContext } from "./core/command-shell";
 import {
@@ -73,7 +74,7 @@ function LookupWordContent({
     }
   }
 
-  async function addWithDefinitions(text: string, definitions: ItemDefinition[]) {
+  async function addWithDefinitions(result: LookupItem) {
     if (!canAddLearningItems) {
       showToast({
         style: Toast.Style.Failure,
@@ -84,8 +85,10 @@ function LookupWordContent({
     try {
       const client = createApiClient();
       const item: UnsavedLearningItem = {
-        text: normalizeText(text),
-        definitions,
+        text: normalizeText(result.text),
+        definitions: result.definitions,
+        // The note and picture shown with the result are part of what is being added.
+        ...savableExtras(result),
       };
       await client.learningItems.addLearningItem(languageCode, item);
       invalidateMutationCaches();
@@ -161,9 +164,11 @@ function LookupWordContent({
                     authIdentity={authIdentity}
                     existingItem={{
                       id: resultItem.id,
+                      lastModified: resultItem.lastModified ?? undefined,
                       text: resultItem.text,
                       comment: resultItem.comment ?? undefined,
                       imageUrl: resultItem.imageUrl ?? undefined,
+                      imageCrop: resultItem.imageCrop ?? undefined,
                       speechUrl: resultItem.speechUrl ?? undefined,
                       definitions: resultItem.definitions,
                       groupIds: resultItem.groupIds,
@@ -183,7 +188,7 @@ function LookupWordContent({
             {!hasDefinitions && lookupResult.suggestedDefinitions && resultItem.id && (
               <Action
                 icon={lookupResult.suggestedDefinitions.source === "ai" ? Icon.Stars : Icon.Plus}
-                title={`Add ${lookupResult.suggestedDefinitions.source === "ai" ? "AI" : "Blueprint"} Definitions`}
+                title={`Add ${lookupResult.suggestedDefinitions.source === "ai" ? "AI" : "Dictionary"} Definitions`}
                 onAction={() => updateWithDefinitions(resultItem.id!, lookupResult.suggestedDefinitions!.definitions)}
               />
             )}
@@ -216,7 +221,7 @@ function LookupWordContent({
         icon={Icon.Book}
         title={resultItem.text}
         subtitle={resultItem.definitions[0]?.definition ?? "No definition"}
-        accessories={[{ tag: { value: "Blueprint", color: "#2196F3" } }]}
+        accessories={[{ tag: { value: "Dictionary", color: "#2196F3" } }]}
         detail={
           <List.Item.Detail
             markdown={`# ${resultItem.text}${resultItem.imageUrl ? `\n\n![${resultItem.text}](${resultItem.imageUrl})` : ""}${resultItem.comment ? `\n\n*${resultItem.comment}*` : ""}\n\n${formatDefinitionsMarkdown(resultItem.definitions)}`}
@@ -224,11 +229,7 @@ function LookupWordContent({
         }
         actions={
           <ActionPanel>
-            <Action
-              icon={Icon.Plus}
-              title="Add with Definitions"
-              onAction={() => addWithDefinitions(resultItem.text, resultItem.definitions)}
-            />
+            <Action icon={Icon.Plus} title="Add with Definitions" onAction={() => addWithDefinitions(resultItem)} />
             <Action
               icon={Icon.SpeakerHigh}
               title="Play Speech"
@@ -245,6 +246,7 @@ function LookupWordContent({
                   currentLanguage={currentLanguage}
                   initialValues={{
                     text: resultItem.text,
+                    ...savableExtras(resultItem),
                     definitions: resultItem.definitions,
                   }}
                 />
@@ -279,11 +281,7 @@ function LookupWordContent({
         }
         actions={
           <ActionPanel>
-            <Action
-              icon={Icon.Plus}
-              title="Add with Definitions"
-              onAction={() => addWithDefinitions(resultItem.text, resultItem.definitions)}
-            />
+            <Action icon={Icon.Plus} title="Add with Definitions" onAction={() => addWithDefinitions(resultItem)} />
             <Action
               icon={Icon.SpeakerHigh}
               title="Play Speech"
@@ -343,7 +341,7 @@ function LookupWordContent({
     );
   }
 
-  if (searchText.length >= 2 && !isQueryExisting) {
+  if (isLongEnoughToLookUp(searchText) && !isQueryExisting) {
     items.push(
       <List.Item
         key="add-new"
@@ -390,11 +388,11 @@ function LookupWordContent({
       throttle
       isShowingDetail={showingDetail && items.length > 0}
     >
-      {items.length === 0 && searchText.length < 2 ? (
+      {items.length === 0 && !isLongEnoughToLookUp(searchText) ? (
         <List.EmptyView
           icon={Icon.MagnifyingGlass}
           title="Type to search"
-          description="Enter at least 2 characters to lookup a word"
+          description="Enter a word to look it up"
           actions={
             currentLanguage ? (
               <ActionPanel>

@@ -6,6 +6,7 @@ import type {
   SupportedLanguage,
   TrainingType,
 } from "../types";
+import { withoutPassedRetries } from "../utils/training-result";
 import { RestClient } from "./rest-client";
 
 export class TrainingsClient {
@@ -35,6 +36,7 @@ export class TrainingsClient {
     // Each submission is one session; the ID lets the backend apply it once.
     return this.restClient.post<void>(`/api/languages/${userLanguage.languageCode}/trainings/results`, {
       ...result,
+      items: withoutPassedRetries(result.items),
       sessionId: randomUUID(),
     });
   }

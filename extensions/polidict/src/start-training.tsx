@@ -1,8 +1,9 @@
 import { Action, ActionPanel, Icon, List, showToast, Toast, useNavigation } from "@raycast/api";
 import { useState } from "react";
-import { useGroups } from "./hooks";
+import { useGroups, useUserProfile } from "./hooks";
 import { createApiClient } from "./api";
 import { formatRaycastError } from "./utils";
+import { withoutSkillsOff } from "./utils/skills-off";
 import { MixedTrainingRouter } from "./components/MixedTrainingRouter";
 import { CurrentLanguageActions } from "./components/CurrentLanguageActions";
 import { TrainingType } from "./types";
@@ -91,6 +92,7 @@ function StartTrainingContent({
 
   const { data: groups, isLoading: groupsLoading } = useGroups(currentLanguage, authIdentity, { pageSize: 100 });
 
+  const { profile } = useUserProfile(authIdentity);
   const [selectedGroup, setSelectedGroup] = useState<string>(defaultGroupId ?? "");
   const [isGenerating, setIsGenerating] = useState(false);
 
@@ -110,8 +112,10 @@ function StartTrainingContent({
         await saveTemporaryDisableState(userLanguage.languageCode, prunedState);
       }
 
+      // The cached profile can be older than the setting; it is the fallback.
+      const { skillsOff } = await client.user.getProfile().catch(() => ({ skillsOff: profile?.skillsOff }));
       const trainingTypes = mode.trainingTypes
-        ? filterOutTemporarilyDisabledTypes(mode.trainingTypes, prunedState)
+        ? filterOutTemporarilyDisabledTypes(withoutSkillsOff(mode.trainingTypes, skillsOff), prunedState)
         : undefined;
 
       const training = await client.trainings.generateMixedTraining({
@@ -171,6 +175,7 @@ function StartTrainingContent({
           icon={mode.icon}
           title={mode.title}
           subtitle={mode.description}
+          accessories={profile?.skillsOff?.includes(mode.id) ? [{ text: "Off in Settings" }] : undefined}
           actions={
             <ActionPanel>
               <Action title="Start Training" icon={Icon.Play} onAction={() => startTraining(mode)} />

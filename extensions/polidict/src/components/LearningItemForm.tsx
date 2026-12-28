@@ -33,6 +33,7 @@ import type {
   UnsavedLearningItem,
 } from "../types";
 import { learningItemsLimitError, limitToast, formatRaycastError, normalizeText } from "../utils";
+import { isLongEnoughToLookUp, keepMeaningIds } from "../utils/item-edits";
 
 interface LearningItemFormProps {
   currentLanguage: SupportedLanguage;
@@ -50,6 +51,13 @@ function wordMeaning(definitions: ItemDefinition[]): string | undefined {
     if (meaning) return meaning.slice(0, 200);
   }
   return undefined;
+}
+
+/** The picture to save over a saved word: the new one, or the saved one with its framing. */
+function keptImage(saved: LearningItem, imageUrl: string | undefined) {
+  return imageUrl && imageUrl !== saved.imageUrl
+    ? { imageUrl, imageCrop: undefined }
+    : { imageUrl: saved.imageUrl, imageCrop: saved.imageCrop };
 }
 
 export function LearningItemForm({
@@ -95,10 +103,10 @@ export function LearningItemForm({
   }
 
   async function handleFillWithAI() {
-    if (!text.trim() || text.length < 2) {
+    if (!isLongEnoughToLookUp(text)) {
       showToast({
         style: Toast.Style.Failure,
-        title: "Enter at least 2 characters",
+        title: "Enter a word first",
       });
       return;
     }
@@ -181,7 +189,7 @@ export function LearningItemForm({
 
     const action = await confirmAlert({
       title: "Item Already Exists",
-      message: `"${text}" already exists in your vocabulary. What would you like to do?`,
+      message: `"${text}" is already in your vocabulary. Override replaces its meanings with these. Meanings that stay the same keep their progress; the others lose it.`,
       primaryAction: {
         title: "Override",
         style: Alert.ActionStyle.Destructive,
@@ -204,6 +212,10 @@ export function LearningItemForm({
         ...unsaved,
         id: existingId,
         lastModified: existingItem.lastModified,
+        definitions: keepMeaningIds(existingItem.definitions, unsaved.definitions),
+        // A form without a note or picture replaces the meanings, not those.
+        comment: unsaved.comment ?? existingItem.comment,
+        ...keptImage(existingItem, unsaved.imageUrl),
         groupIds: mergedGroupIds.length ? mergedGroupIds : undefined,
         speechUrl: existingItem.speechUrl,
       });
@@ -249,6 +261,8 @@ export function LearningItemForm({
           definitions: definitions.length ? definitions : undefined,
           groupIds: selectedGroups.length ? selectedGroups : undefined,
           imageUrl: imageUrl || undefined,
+          // The framing belongs to the picture it was chosen for.
+          imageCrop: imageUrl && imageUrl === existingItem.imageUrl ? existingItem.imageCrop : undefined,
         });
         showToast({
           style: Toast.Style.Success,
@@ -319,7 +333,7 @@ export function LearningItemForm({
       actions={
         <ActionPanel>
           <Action.SubmitForm title={existingItem ? "Update" : "Add"} onSubmit={handleSubmit} />
-          {hasAIAccess && text.length >= 2 && (
+          {hasAIAccess && isLongEnoughToLookUp(text) && (
             <Action
               title="Fill with AI"
               icon={Icon.Stars}

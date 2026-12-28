@@ -7,6 +7,7 @@ import { formatRaycastError } from "../utils";
 import { useUserProfile } from "../hooks";
 import { invalidateUserProfileCache } from "../features/shared/query-keys";
 import { formatAiQuota, isAiLimitError, isAiQuotaSpent, showAiLimitToast } from "../services/ai-quota";
+import { isLongEnoughToLookUp } from "../utils/item-edits";
 
 interface DefinitionFormProps {
   definition?: ItemDefinition;
@@ -35,7 +36,8 @@ export function DefinitionForm({
   const [suggestingTarget, setSuggestingTarget] = useState<"EXAMPLE" | "TRANSLATION" | null>(null);
 
   const showEmptyTranslation = nativeLanguageCode !== currentLanguage?.languageCode;
-  const canSuggestExample = hasServerAI && text && text.length >= 2 && currentLanguage && definitionText.length > 0;
+  const canSuggestExample =
+    hasServerAI && text && isLongEnoughToLookUp(text) && currentLanguage && definitionText.length > 0;
   const canSuggestTranslation =
     canSuggestExample && Boolean(nativeLanguageCode) && showEmptyTranslation && !translation.trim();
 

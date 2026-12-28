@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Alert, confirmAlert, Icon, List, showToast, Toast, Keyboard } from "@raycast/api";
+import { Action, ActionPanel, Alert, confirmAlert, Icon, List, showToast, Toast } from "@raycast/api";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useGroups, useLearningItems } from "./hooks";
 import { createApiClient } from "./api";
@@ -272,7 +272,7 @@ function ViewVocabularyContent({
                     <Action.Push
                       icon={Icon.Plus}
                       title="Add New Item"
-                      shortcut={Keyboard.Shortcut.Common.New}
+                      shortcut={{ modifiers: ["cmd"], key: "n" }}
                       target={
                         <LearningItemForm
                           authIdentity={authIdentity}
@@ -319,7 +319,7 @@ function ViewVocabularyContent({
                     <Action
                       icon={Icon.ArrowClockwise}
                       title="Refresh"
-                      shortcut={Keyboard.Shortcut.Common.Refresh}
+                      shortcut={{ modifiers: ["cmd"], key: "r" }}
                       onAction={() => revalidate()}
                     />
                     <CurrentLanguageActions {...languageActions} onLanguageChanged={() => setGroupFilter("all")} />
