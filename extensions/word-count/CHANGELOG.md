@@ -1,6 +1,6 @@
 # Word Count Changelog
 
-## [Update] - {PR_MERGE_DATE}
+## [Update] - 2026-12-28
 
 - Show a separate letter count in Count, the overlay, and screenshot results. For example, `你好，世界！` has 6 characters, 4 letters, and 2 words.
 - Use `Intl.Segmenter` to count characters, words, and sentences across languages. Chinese, Japanese, and Korean word counts now follow word boundaries.
