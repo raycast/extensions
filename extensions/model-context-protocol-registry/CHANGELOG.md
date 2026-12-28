@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Minim MCP Server] - {PR_MERGE_DATE}
+
+- Add Minim, a to-do list app, to the official registry: read, add, plan and complete tasks, steps, lists and projects. Hosted Streamable HTTP server at https://minimtodo.com/mcp with OAuth 2.1 sign-in through `mcp-remote`. A free Minim account is required.
+
 ## [Add Nest MCP Server] - 2026-12-28
 
 - Add Nest by SCALES to the official registry: weekly goals, tasks, focus sessions and promises made to people. Hosted Streamable HTTP server at https://nest.scales.baby/mcp with OAuth 2.1 sign-in through `mcp-remote`. A free Nest account is required.

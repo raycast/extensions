@@ -8,6 +8,18 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "minim",
+    title: "Minim: To Do List",
+    description:
+      "Work with your to-do list in Minim, an app for iPhone, iPad, Mac, Apple Watch and the web. See what is on for today, upcoming or left over, add tasks with a day, a time, a list or a repeat, break a task into steps, complete, move and archive tasks, arrange lists and projects, and add comments. Changes show on all your devices. Tools can also delete tasks, lists and projects, and deleting is permanent. Official server run by Minim. Hosted Streamable HTTP server at https://minimtodo.com/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration) through mcp-remote, which requires Node.js. A free Minim account is required; you sign in with Apple or Google. No API key.",
+    icon: "https://minimtodo.com/icon.png",
+    homepage: "https://minimtodo.com/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://minimtodo.com/mcp"],
+    },
+  },
+  {
     name: "nest-scales",
     title: "Nest by SCALES",
     description:
