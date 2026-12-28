@@ -6,21 +6,20 @@ import { basename } from "node:path";
 import {
   copyCaptureText,
   copyScreenshot,
-  createLatestSearch,
+  createPersistentSearchSession,
   requireSnaplog,
   openSavedCapture,
   quickLookPath,
   revealCapture,
   runProcess,
-  searchArguments,
 } from "./snaplog.js";
-import type { Capture } from "./snaplog.js";
+import type { Capture, SearchReply } from "./snaplog.js";
+
+const DATE_FORMATTER = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 function dateLabel(value: string): string {
   const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? value
-    : new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
+  return Number.isNaN(date.getTime()) ? value : DATE_FORMATTER.format(date);
 }
 
 function displayText(capture: Capture): string {
@@ -57,19 +56,17 @@ function invokeSnaplog(args: string[]): Promise<string> {
 
 export default function SearchScreenshots() {
   const [query, setQuery] = useState("");
-  const search = useMemo(
-    () =>
-      createLatestSearch((value) => {
-        return runProcess(requireSnaplog(), searchArguments(value));
-      }),
-    [],
-  );
+  const [lastReply, setLastReply] = useState<SearchReply | undefined>(undefined);
+  const session = useMemo(() => createPersistentSearchSession(), []);
 
-  useEffect(() => () => search.cancel(), [search]);
+  useEffect(() => () => session.close(), [session]);
   const { data, error, isLoading, revalidate } = usePromise(
-    async (value: string) => ({ query: value, reply: await search.run(value) }),
+    async (value: string) => ({ query: value, reply: await session.search(value) }),
     [query],
     {
+      onData: (result) => {
+        if (result.reply) setLastReply(result.reply);
+      },
       onError: () => {
         // The empty view shows the error and offers Retry.
       },
@@ -78,8 +75,9 @@ export default function SearchScreenshots() {
 
   const reply = data?.query === query ? data.reply : undefined;
   const loading = isLoading || (!reply && !error);
-  const captures = reply?.captures ?? [];
-  const totalMatches = reply?.totalMatches ?? 0;
+  const activeReply = reply ?? lastReply;
+  const captures = activeReply?.captures ?? [];
+  const totalMatches = activeReply?.totalMatches ?? 0;
   const limited = totalMatches > captures.length;
   const sectionTitle = limited ? `Showing ${captures.length} of ${totalMatches} screenshots` : undefined;
 
@@ -91,9 +89,7 @@ export default function SearchScreenshots() {
       isLoading={loading}
       filtering={false}
     >
-      {loading ? (
-        <List.EmptyView title="Searching Screenshots" />
-      ) : error ? (
+      {error && !loading ? (
         <List.EmptyView
           title="Couldn’t Search Screenshots"
           description={error.message}
@@ -103,6 +99,8 @@ export default function SearchScreenshots() {
             </ActionPanel>
           }
         />
+      ) : loading && !activeReply ? (
+        <List.EmptyView title="Searching Screenshots" />
       ) : captures.length === 0 ? (
         <List.EmptyView
           title={query.trim() ? "No Matches" : "No Screenshots"}
