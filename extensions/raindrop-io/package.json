@@ -75,6 +75,7 @@
     {
       "name": "random-bookmark",
       "title": "Open Random Bookmark",
+      "subtitle": "Raindrop.io",
       "description": "Open a random web bookmark from across your library.",
       "mode": "no-view"
     }
