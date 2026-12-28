@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add SleuthXBT MCP Server] - {PR_MERGE_DATE}
+## [Add SleuthXBT MCP Server] - 2026-12-28
 
 - Add SleuthXBT to the official registry: onchain data in plain English, covering token safety, wallet funding trails, Hyperliquid positions and liquidation risk, and perp funding rates across exchanges. Hosted Streamable HTTP server at https://sleuthxbt.com/api/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A SleuthXBT account is required.
 
