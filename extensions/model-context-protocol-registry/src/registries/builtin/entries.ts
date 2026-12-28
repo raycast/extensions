@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "graphify",
+    title: "Graphify",
+    description:
+      "Codebase context for coding agents: search indexed repositories, trace callers, assess change impact, and inspect pull request review status. Agents can retrieve workspace Memory and submit new notes to it; they can also switch workspaces and persist a new default workspace. Notes are stored in Graphify, not written to GitHub files. Official server run by Graphify. Hosted Streamable HTTP server at https://api.graphify.com/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Graphify account and indexed repository are required; no API key is needed. The card-free Free plan is for one developer with up to three repositories, 25,000 graph nodes per repository and 10 PR reviews per month. Individual Memory is available on hosted plans; shared team context requires Teams or Enterprise (https://graphify.com/pricing). See https://docs.graphify.com/platform/memory and https://docs.graphify.com/platform/graphify-mcp for write and workspace behavior.",
+    icon: "https://graphify.com/icon.png",
+    homepage: "https://docs.graphify.com/platform/graphify-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.graphify.com/mcp"],
+    },
+    remoteUrl: "https://api.graphify.com/mcp",
+  },
+  {
     name: "post-social",
     title: "Post Social",
     description:
