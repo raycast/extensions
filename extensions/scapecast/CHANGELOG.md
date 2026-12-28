@@ -1,6 +1,6 @@
 # Scapecast Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-28
 
 - **Search Grand Exchange**: browse and search every tradeable item in a grid of pixel-art sprites, with live prices, margins, price history, alch values and favorites.
 - **Search Wiki**: full-text search of the Old School RuneScape Wiki with article previews.
