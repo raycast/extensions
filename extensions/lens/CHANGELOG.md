@@ -1,6 +1,6 @@
 # Lens Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-28
 
 - Send active browser tabs and selected links or clipboard URLs from macOS to Lens on iPhone or iPad
 - Search synced Lens bookmarks with Space filtering
