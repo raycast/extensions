@@ -107,11 +107,11 @@ searchEngineModule.getEffectiveAliases = (...args) => {
   aliasLookups++;
   return getEffectiveAliases(...args);
 };
-async function submit(trigger, engine) {
+async function submit(trigger, engine, fields = {}) {
   errors = [];
   const form = Add({ engine, onEngineAdded() {} });
   const action = elements(form).find((element) => element.type === "SubmitForm");
-  await action.props.onSubmit({ name: "Override", trigger, url_0: "https://custom.example/?q={{{s}}}" });
+  await action.props.onSubmit({ name: "Override", trigger, url_0: "https://custom.example/?q={{{s}}}", ...fields });
 }
 function row(trigger, filter, prefix = "!") {
   stateValues = [trigger, filter];
@@ -179,6 +179,39 @@ async function search(query) {
 }
 
 (async () => {
+  const fixed = "https://example.com/dashboard?team=1#reports";
+  await submit("mydash", undefined, { aliases: "!MyReports, mylinks", url_0: fixed });
+  const dashboard = getSearchEngine("myreports");
+  assert.deepEqual(dashboard.ts, ["myreports", "mylinks"]);
+  assert.equal((await search("!MYLINKS")).href, fixed);
+  assert.equal((await search("!myreports ignored")).href, fixed);
+  assert.equal((await search("!g report @myreports")).searchParams.get("q"), "report site:example.com");
+  findByAlias("myreports", "mydash", "custom");
+  await submit("myreports");
+  await submit("other", undefined, { aliases: "mydash" });
+  await submit("another", undefined, { aliases: "dup, !DUP" });
+  await submit("invalid", undefined, { url_0: "file:///tmp/example" });
+  assert.equal(getCustomSearchEngines().length, 1);
+  cache.set("defaultSearchEngine", JSON.stringify(dashboard));
+  await submit("mydash", dashboard, { aliases: "mynewalias" });
+  assert.equal(getSearchEngine("myreports"), undefined);
+  assert.equal((await search("!mynewalias a b")).searchParams.get("q"), "a b");
+  assert.equal(getDefaultSearchEngine().t, "mydash");
+  removeCustomSearchEngine("mydash");
+  assert.equal(getSearchEngine("mynewalias"), undefined);
+  assert.equal(getDefaultSearchEngine().t, "g");
+
+  const { executeSearch } = load(path.join(src, "execute-search.ts"));
+  const links = [fixed, "https://example.org/about"];
+  const mixed = { ...dashboard, urls: [...links, "https://example.net/?q={{{s}}}"] };
+  openedUrls = [];
+  await executeSearch(mixed, "  ");
+  assert.deepEqual(openedUrls, links);
+  openedUrls = [];
+  await executeSearch(mixed, "a b");
+  assert.deepEqual(openedUrls, [...links, "https://example.net/?q=a%20b"]);
+  cache.clear();
+
   const specialBuiltins = builtinSearchEngines.filter((engine) => !/^!?[a-zA-Z0-9-_]+$/.test(engine.t));
   assert.ok(specialBuiltins.some((engine) => engine.t === "c++"));
   for (const engine of specialBuiltins) {

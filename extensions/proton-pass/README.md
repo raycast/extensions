@@ -50,6 +50,8 @@ Items pinned in Proton Pass come first, under Pinned, whatever the order, in eac
 
 The item details show what each type of item holds: a login's username, email, password and TOTP code; a card's cardholder name, number, expiration date, security code and PIN; an identity's name, email, phone number and address, then its other fields that are filled; an alias's address; an SSH key's public and private keys; a Wi-Fi network's name, password and security. Secrets are masked, a card's number showing its last 4 digits only, and every field has a Copy action. Custom fields come last, by section, and custom items show them first.
 
+The item details also list an item's attachments under its note, each with its name and size, and a paperclip marks the items that have some in the list. Each attachment has a Download action in the item's actions: it saves the file in your Downloads folder, under another name if that one is taken, and shows it in Finder without opening it. A downloaded attachment is a file like any other, outside Proton Pass, which nothing removes afterwards.
+
 ## Preferences
 
 - **CLI Path**: Path to your own `pass-cli` executable, version 2.5.1 or later. With the default, `pass-cli`, the extension uses the version installed on your Mac or downloads version 2.8.1.

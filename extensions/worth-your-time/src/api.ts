@@ -34,51 +34,56 @@ function getConfig(): { apiKey: string; baseUrl: string } {
   };
 }
 
-async function fetchApi<T>(
-  endpoint: string,
-  body: Record<string, unknown>,
-): Promise<T> {
-  const { apiKey, baseUrl } = getConfig();
-  const url = `${baseUrl}${endpoint}`;
+function errorMessage(status: number, serverMessage: string): string {
+  if (status === 401 || status === 403) return "Your API key didn't work.";
+  if (status === 429) {
+    return "Too many requests. Wait a moment and try again.";
+  }
+  if (serverMessage.startsWith("User profile not found")) {
+    return "Set up your taste profile at worthyourtime.xyz first.";
+  }
+  if (status === 409) {
+    return "More than one title matches. Make the change at worthyourtime.xyz.";
+  }
+  if (status >= 500) return "Something went wrong on our end. Try again.";
+  return "That didn't work. Try again.";
+}
 
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-API-Key": apiKey,
-    },
-    body: JSON.stringify(body),
-  });
+async function request<T>(endpoint: string, init: RequestInit): Promise<T> {
+  const { apiKey, baseUrl } = getConfig();
+
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}${endpoint}`, {
+      ...init,
+      headers: { ...init.headers, "X-API-Key": apiKey },
+    });
+  } catch {
+    throw new Error("Can't connect. Check your connection and try again.");
+  }
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    const message =
-      (errorData as { error?: string }).error || `HTTP ${response.status}`;
-    throw new Error(message);
+    const serverMessage = (errorData as { error?: string }).error ?? "";
+    throw new Error(errorMessage(response.status, serverMessage));
   }
 
   return response.json() as Promise<T>;
 }
 
-async function fetchApiGet<T>(endpoint: string): Promise<T> {
-  const { apiKey, baseUrl } = getConfig();
-  const url = `${baseUrl}${endpoint}`;
-
-  const response = await fetch(url, {
-    method: "GET",
-    headers: {
-      "X-API-Key": apiKey,
-    },
+function fetchApi<T>(
+  endpoint: string,
+  body: Record<string, unknown>,
+): Promise<T> {
+  return request<T>(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
   });
+}
 
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    const message =
-      (errorData as { error?: string }).error || `HTTP ${response.status}`;
-    throw new Error(message);
-  }
-
-  return response.json() as Promise<T>;
+function fetchApiGet<T>(endpoint: string): Promise<T> {
+  return request<T>(endpoint, { method: "GET" });
 }
 
 export async function searchMovies(

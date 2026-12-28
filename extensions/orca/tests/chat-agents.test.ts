@@ -8,6 +8,7 @@ import {
   buildSections,
   canMarkAsRead,
   filterRows,
+  focusArgs,
   isUnseen,
   mergeAgents,
   summarize,
@@ -153,4 +154,50 @@ test("only a terminal row can be marked as read: a chat's dot is not the worktre
     canMarkAsRead({ ...chat, chat: undefined, unread: false }),
     false,
   );
+});
+
+test("a chat in a git worktree opens its worktree", () => {
+  const chat = mergeAgents(terminals, worktrees).find(
+    (row) => row.handle === VAT,
+  )!;
+
+  assert.deepEqual(focusArgs(chat), [
+    "worktree",
+    "activate",
+    "--worktree",
+    "id:repo-api::/Users/you/orca/workspaces/api/fix-vat",
+    "--json",
+  ]);
+});
+
+test("a bot's chat opens by its session: Orca cannot activate a folder", () => {
+  const folder: OrcaWorktree = {
+    ...worktrees[0],
+    worktreeId: "folder:f01de400-0000-4000-8000-000000000001",
+    path: "/Users/you/.orca/bots/ranger",
+    bot: "ranger",
+    botHome: true,
+  };
+  const [botChat] = mergeAgents([], [folder]);
+  const [plainChat] = mergeAgents([], [
+    { ...folder, bot: undefined, botHome: undefined },
+  ]);
+
+  assert.deepEqual(focusArgs(botChat), [
+    "bot",
+    "chats",
+    "open",
+    "c0ffee00-0001-4000-8000-000000000001",
+    "--bot",
+    "ranger",
+    "--focus",
+    "--json",
+  ]);
+  assert.equal(focusArgs(plainChat), null);
+});
+
+test("a chat in a git worktree a bot owns still opens the worktree", () => {
+  const [chat] = mergeAgents([], [{ ...worktrees[0], bot: "ranger" }]);
+
+  assert.deepEqual(focusArgs(chat)?.slice(0, 2), ["worktree", "activate"]);
 });
