@@ -1,6 +1,6 @@
 # Ardia Changelog
 
-## [Tab Mentions, Recently Closed and Containers] - {PR_MERGE_DATE}
+## [Tab Mentions, Recently Closed and Containers] - 2026-12-28
 
 - AI: mention an open tab in AI Chat (`@` → Ardia → Tabs) to send its title, URL and page text with your message; a sleeping tab is woken in the background
 - New Recently Closed command: search and reopen closed tabs, tab groups and windows
