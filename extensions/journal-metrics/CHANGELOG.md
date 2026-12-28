@@ -1,6 +1,6 @@
 # Journal Metrics Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-28
 
 - Search OpenAlex for scholarly journals by name or ISSN and browse results with a compact preview of the key metrics, works, citations, DOAJ status, publisher, country, and type
 - Press Return to open a full details screen laid out as compact tables in a single column, including citation metrics, indexing signals, editorial data, topics, and publication history; Return opens the journal in OpenAlex and Escape goes back to the results
