@@ -1,10 +1,12 @@
-import { Clipboard, getPreferenceValues, showHUD } from "@raycast/api";
+import { Clipboard, showHUD } from "@raycast/api";
 import { cliPath } from "./client";
 import { commandLine } from "./shell";
 
-/** Copies an interactive Relic command, which only works in a terminal. */
+/**
+ * Copies an interactive Relic command, which only works in a terminal. It holds the full path,
+ * because the terminal may not have the directory of the CLI in its PATH.
+ */
 export async function copyCommand(args: string[]): Promise<void> {
-  const executable = getPreferenceValues<Preferences>().cliPath ? cliPath() : "relic";
-  await Clipboard.copy(commandLine([executable, ...args]));
+  await Clipboard.copy(commandLine([cliPath(), ...args]));
   await showHUD("Copied command. Paste it in your terminal");
 }

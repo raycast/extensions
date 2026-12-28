@@ -7,7 +7,7 @@ export default function SaveSecret() {
   const { data, error, isLoading, revalidate } = useProjects();
   if (error && !isLoading) {
     return (
-      <List>
+      <List searchBarPlaceholder="Save Secret">
         <ErrorView error={error} onRetry={revalidate} />
       </List>
     );
