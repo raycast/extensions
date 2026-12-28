@@ -1,6 +1,6 @@
 # Servera Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-28
 
 - Search the services of every project and open, deploy or restart them
 - See the latest deployments, redeploy one or cancel one on its way
