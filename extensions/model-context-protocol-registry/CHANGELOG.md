@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ArtifactSend MCP Server] - {PR_MERGE_DATE}
+
+- Add ArtifactSend to the official registry: share files, decks and pages as one link and see who read them. Hosted Streamable HTTP server at https://artifactsend.com/mcp with OAuth 2.1 sign-in through dynamic client registration.
+
 ## [Add Nest MCP Server] - 2026-12-28
 
 - Add Nest by SCALES to the official registry: weekly goals, tasks, focus sessions and promises made to people. Hosted Streamable HTTP server at https://nest.scales.baby/mcp with OAuth 2.1 sign-in through `mcp-remote`. A free Nest account is required.
