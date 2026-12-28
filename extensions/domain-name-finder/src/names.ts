@@ -130,18 +130,26 @@ function extractDomains(text: string): string[] {
   return (text.match(DOMAIN) ?? []).map((d) => d.toLowerCase().replace(/^www\./, "")).filter(isLikelyDomain);
 }
 
+interface TextEntry {
+  text: string;
+  domainsOnly: boolean;
+}
+
 /**
- * The entries of a list: its bulleted or numbered lines when it has them (plus any non-bulleted line that already
- * holds a domain), else its lines, and on a single line what stands between commas. A line that ends in a colon
- * introduces the list.
+ * The entries of a list: its bulleted or numbered lines when it has them (plus explicit domains from non-bulleted
+ * lines), else its lines, and on a single line what stands between commas. A line that ends in a colon introduces the
+ * list.
  */
-function entriesOf(text: string): string[] {
+function entriesOf(text: string): TextEntry[] {
   const lines = text.split(/\r?\n/).filter((line) => line.trim() && !/:[*_\s]*$/.test(line));
   const bulleted = lines.filter((line) => BULLET.test(line));
   if (bulleted.length > 1) {
-    return lines.filter((line) => BULLET.test(line) || extractDomains(line).length > 0);
+    return lines
+      .filter((line) => BULLET.test(line) || extractDomains(line).length > 0)
+      .map((line) => ({ text: line, domainsOnly: !BULLET.test(line) }));
   }
-  return lines.length > 1 ? lines : lines.flatMap((line) => line.split(/[,;]/));
+  const raw = lines.length > 1 ? lines : lines.flatMap((line) => line.split(/[,;]/));
+  return raw.map((line) => ({ text: line, domainsOnly: false }));
 }
 
 /** One line of a list without its bullet, number, bold marks and the explanation behind the name. */
@@ -163,17 +171,27 @@ function isFilename(value: string): boolean {
 
 /**
  * The domains to check for a text, handled entry by entry so a domain on one line never drops name-only entries on
- * other lines, and non-bulleted explicit domains are kept alongside bulleted lists. URLs and file names such as .png
- * or .json never become fake bare-word domains. A line of more than four words is a sentence and no name.
+ * other lines, and non-bulleted explicit domains are kept without turning surrounding prose into fake domains. URLs
+ * and file names such as .png or .json never become bare-word domains. A line of more than four words is a sentence
+ * and no name.
  */
 export function domainsIn(text: string, ending: string): string[] {
   const domains: string[] = [];
-  for (const entry of entriesOf(text)) {
+  for (const { text: entry, domainsOnly } of entriesOf(text)) {
     const entryDomains = extractDomains(entry);
+    if (domainsOnly) {
+      domains.push(...entryDomains);
+      continue;
+    }
+
     const withoutUrls = entry.replace(URL_IN_TEXT, "").trim();
     const rawName = withoutUrls ? nameOnLine(withoutUrls) : "";
     const isShortName =
-      rawName.length > 1 && rawName.split(/\s+/).length <= 4 && !toDomain(rawName) && !isFilename(rawName);
+      rawName.length > 1 &&
+      rawName.split(/\s+/).length <= 4 &&
+      extractDomains(rawName).length === 0 &&
+      !toDomain(rawName) &&
+      !isFilename(rawName);
     const label = isShortName ? toLabel(rawName) : "";
 
     if (entryDomains.length > 0) {

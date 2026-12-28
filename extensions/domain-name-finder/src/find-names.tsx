@@ -1,66 +1,77 @@
 import { Action, ActionPanel, Form, Icon, List, useNavigation } from "@raycast/api";
-import { FormValidation, showFailureToast, useForm } from "@raycast/utils";
-import { useCallback, useEffect, useState } from "react";
-import { type Domain, findNames } from "./api";
+import { FormValidation, useForm, usePromise } from "@raycast/utils";
+import { useRef } from "react";
+import { findNames } from "./api";
 import { DomainSections } from "./domain-item";
 
-function Names({ idea, ending }: { idea: string; ending: string }) {
-  const [names, setNames] = useState<Domain[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [waiting, setWaiting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
+function delay(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException("Aborted", "AbortError"));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new DOMException("Aborted", "AbortError"));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
 
-  const ask = useCallback(
-    async (signal: AbortSignal) => {
-      const { names: found, moreAfter } = await findNames(idea, ending === "any" ? null : [ending], signal);
-      setNames((had) => [...had, ...found.filter((d) => !had.some((h) => h.domain === d.domain))]);
-      return moreAfter;
-    },
-    [idea, ending],
-  );
+function Names({ idea, ending }: { idea: string; ending: string }) {
+  const firstAbort = useRef<AbortController>(null);
+  const moreAbort = useRef<AbortController>(null);
 
   // The first names come within seconds. A longer search goes on behind them, and is asked for once when it is due.
-  useEffect(() => {
-    const controller = new AbortController();
-    let timer: NodeJS.Timeout | undefined;
-    setError(null);
-    setIsLoading(true);
-    const failed = (err: unknown) => {
-      if (controller.signal.aborted) return;
-      setError(err instanceof Error ? err.message : "Check your connection and try again.");
-      showFailureToast(err, { title: "Could not find names" });
-    };
-    const done = () => {
-      setWaiting(false);
-      setIsLoading(false);
-    };
-    ask(controller.signal)
-      .then((moreAfter) => {
-        if (moreAfter === null || controller.signal.aborted) return done();
-        setWaiting(true);
-        timer = setTimeout(() => ask(controller.signal).catch(failed).finally(done), moreAfter * 1000);
-      })
-      .catch((err) => {
-        failed(err);
-        done();
-      });
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-    };
-  }, [ask, attempt]);
+  const {
+    data: first,
+    isLoading: loadingFirst,
+    error,
+    revalidate,
+  } = usePromise(
+    (q: string, e: string) => findNames(q, e === "any" ? null : [e], firstAbort.current?.signal),
+    [idea, ending],
+    {
+      abortable: firstAbort,
+      failureToastOptions: { title: "Could not find names" },
+    },
+  );
+
+  const moreAfter = first?.moreAfter ?? null;
+  const { data: more, isLoading: loadingMore } = usePromise(
+    async (q: string, e: string, waitSeconds: number) => {
+      const signal = moreAbort.current?.signal;
+      await delay(waitSeconds * 1000, signal);
+      return findNames(q, e === "any" ? null : [e], signal);
+    },
+    [idea, ending, moreAfter ?? 0],
+    {
+      abortable: moreAbort,
+      execute: moreAfter !== null,
+      failureToastOptions: { title: "Could not find more names" },
+    },
+  );
+
+  const firstNames = first?.names ?? [];
+  const moreNames = more?.names ?? [];
+  const names = [...firstNames, ...moreNames.filter((d) => !firstNames.some((h) => h.domain === d.domain))];
+  const isLoading = loadingFirst || (moreAfter !== null && loadingMore);
+  const waiting = !loadingFirst && moreAfter !== null && loadingMore;
 
   return (
     <List isLoading={isLoading} navigationTitle={idea} searchBarPlaceholder="Filter the names">
-      {error && !isLoading && names.length === 0 ? (
+      {error && !loadingFirst && names.length === 0 ? (
         <List.EmptyView
           icon={Icon.ExclamationMark}
           title="Could Not Find Names"
-          description={error}
+          description={error.message || "Check your connection and try again."}
           actions={
             <ActionPanel>
-              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={() => setAttempt((n) => n + 1)} />
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
             </ActionPanel>
           }
         />
