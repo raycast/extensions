@@ -214,6 +214,9 @@ export function createPersistentSearchSession(options: SearchSessionOptions = {}
       }
       current.removeAllListeners?.();
       current.stdout?.removeAllListeners?.();
+      // Spawn and pipe errors can arrive after the session has moved on.
+      current.on("error", () => {});
+      current.stdout?.on("error", () => {});
     }
   }
 
@@ -299,11 +302,14 @@ export function createPersistentSearchSession(options: SearchSessionOptions = {}
     initializing = false;
     stdoutBuffer = "";
 
-    spawned.stdin?.on?.("error", (error: Error) => {
+    const onError = (error: Error) => {
       if (child === spawned && !closed) {
         failChild(error);
       }
-    });
+    };
+    spawned.on("error", onError);
+    spawned.stdin?.on?.("error", onError);
+    spawned.stdout?.on("error", onError);
     spawned.stdout?.setEncoding?.("utf8");
     spawned.stdout?.on("data", (chunk: string | Buffer) => {
       if (child !== spawned) return;
@@ -324,11 +330,6 @@ export function createPersistentSearchSession(options: SearchSessionOptions = {}
     spawned.stdout?.on("end", () => {
       if (child === spawned && !closed) {
         failChild(new Error("Snaplog search exited unexpectedly."));
-      }
-    });
-    spawned.on("error", (error: Error) => {
-      if (child === spawned && !closed) {
-        failChild(error);
       }
     });
     spawned.on("exit", () => {
