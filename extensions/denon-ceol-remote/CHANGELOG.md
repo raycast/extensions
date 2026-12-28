@@ -1,4 +1,4 @@
-## [Volume Previews and Quick Adjustments] - {PR_MERGE_DATE}
+## [Volume Previews and Quick Adjustments] - 2026-12-28
 
 - In Set Volume, enter `15` for an exact level or `+4` or `-4` to adjust by four steps.
 - Preview changes in Remote or press Return in an empty Set Volume field. Press Return again after typing to apply.
