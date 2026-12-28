@@ -8,5 +8,10 @@ export function CopyContentAction({ capture }: { capture: CaptureDTO }) {
     capture.phoneNumbers?.join("\n");
   return content ? (
     <Action.CopyToClipboard title="Copy Content" content={content} />
-  ) : null;
+  ) : (
+    <Action.CopyToClipboard
+      title="Copy Capture Link"
+      content={capture.deepLinkURL}
+    />
+  );
 }
