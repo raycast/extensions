@@ -1,6 +1,6 @@
 # Bearing Changelog
 
-## [Typed Dates and New Commands] - {PR_MERGE_DATE}
+## [Typed Dates and New Commands] - 2026-12-28
 
 - Quick Add reads due dates and times ("next Fri 5pm", "in 3 days", "eod", "the 1st"), priorities ("p1", "!!", "urgent") and your classes and projects ("#bio", "for Biology") out of what you type.
 - Due times are saved with the task, on this Mac and in the cloud.
