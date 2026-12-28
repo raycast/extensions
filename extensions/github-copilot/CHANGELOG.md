@@ -1,6 +1,6 @@
 # GitHub Copilot Changelog
 
-## [Minor fixes in Copilot usage widget] - {PR_MERGE_DATE}
+## [Minor fixes in Copilot usage widget] - 2026-12-28
 
 - Refresh credentials in the usage widget, similar to the usage command
 - Show reset date only when available
