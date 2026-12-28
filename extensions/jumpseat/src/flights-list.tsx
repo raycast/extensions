@@ -5,6 +5,7 @@ import {
   environment,
   Icon,
   Image,
+  LaunchType,
   List,
   open,
   openExtensionPreferences,
@@ -43,7 +44,11 @@ import {
   formatListDate,
   formatTime,
 } from "./format";
-import { reconnectJumpseat, startJumpseatCommand } from "./oauth";
+import {
+  JumpseatAuthenticationError,
+  reconnectJumpseat,
+  startJumpseatCommand,
+} from "./oauth";
 import { buildRouteMapUrl } from "./route-map";
 
 export interface FlightListEntry extends UpcomingFlight {
@@ -63,22 +68,55 @@ interface FlightsListProps {
   pagination?: List.Props["pagination"];
 }
 
-async function retrySignIn(revalidate: () => void) {
-  try {
-    await startJumpseatCommand();
+function flightRecovery(
+  error: Error | undefined,
+  kind: FlightsListKind,
+  revalidate: () => void,
+) {
+  const status = error instanceof JumpseatApiError ? error.status : undefined;
+  // A grant from before past flights existed is refused, not expired.
+  const reconnect = kind === "past" && status === 403;
+  const signIn = status === 401;
+  async function retry() {
+    try {
+      if (reconnect) await reconnectJumpseat();
+      else if (signIn) await startJumpseatCommand();
+    } catch (failure) {
+      await showFailureToast(
+        failure instanceof JumpseatAuthenticationError
+          ? failure
+          : new Error("Sign-in did not finish. Try again when you’re ready."),
+        {
+          title: reconnect
+            ? "Could Not Reconnect Jumpseat"
+            : "Could Not Sign In to Jumpseat",
+        },
+      );
+      return;
+    }
     revalidate();
-  } catch (error) {
-    await showFailureToast(error, { title: "Could Not Sign In to Jumpseat" });
   }
+  return { reconnect, signIn, retry };
 }
 
-async function reconnect(revalidate: () => void) {
-  try {
-    await reconnectJumpseat();
-    revalidate();
-  } catch (error) {
-    await showFailureToast(error, { title: "Could Not Reconnect Jumpseat" });
-  }
+// usePromise's default Retry only repeats the non-interactive flight request.
+export async function showFlightLoadFailure(
+  error: Error,
+  kind: FlightsListKind,
+  revalidate: () => void,
+) {
+  if (environment.launchType === LaunchType.Background) return;
+  const recovery = flightRecovery(error, kind, revalidate);
+  await showFailureToast(error, {
+    title: "Failed to fetch latest data",
+    primaryAction: {
+      title: recovery.reconnect ? "Reconnect Jumpseat" : "Retry",
+      onAction(toast) {
+        toast.hide();
+        return recovery.retry();
+      },
+    },
+  });
 }
 
 function statusColor(status: string | null): Color {
@@ -320,9 +358,7 @@ export function FlightsList({
 }: FlightsListProps) {
   const isFriends = kind === "friends";
   const isPast = kind === "past";
-  // A grant from before past flights existed is refused, not expired.
-  const needsPastFlightsAccess =
-    isPast && error instanceof JumpseatApiError && error.status === 403;
+  const recovery = flightRecovery(error, kind, revalidate);
 
   return (
     <List
@@ -336,7 +372,7 @@ export function FlightsList({
           : "Search flights, airports, or aircraft"
       }
     >
-      {needsPastFlightsAccess ? (
+      {recovery.reconnect ? (
         <List.EmptyView
           icon={Icon.Lock}
           title="Reconnect to See Past Flights"
@@ -346,18 +382,14 @@ export function FlightsList({
               <Action
                 title="Reconnect Jumpseat"
                 icon={Icon.Link}
-                onAction={() => reconnect(revalidate)}
+                onAction={recovery.retry}
               />
             </ActionPanel>
           }
         />
       ) : error ? (
         <List.EmptyView
-          icon={
-            error instanceof JumpseatApiError && error.status === 401
-              ? Icon.Lock
-              : Icon.Warning
-          }
+          icon={recovery.signIn ? Icon.Lock : Icon.Warning}
           title="Could Not Load Flights"
           description={error.message}
           actions={
@@ -365,11 +397,7 @@ export function FlightsList({
               <Action
                 title="Try Again"
                 icon={Icon.ArrowClockwise}
-                onAction={
-                  error instanceof JumpseatApiError && error.status === 401
-                    ? () => retrySignIn(revalidate)
-                    : revalidate
-                }
+                onAction={recovery.retry}
               />
               <Action
                 title="Open Extension Preferences"

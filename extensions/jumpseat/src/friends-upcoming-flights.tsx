@@ -2,7 +2,11 @@ import { usePromise } from "@raycast/utils";
 import { useEffect, useRef } from "react";
 import { retainAirlineBrands } from "./airline-brand";
 import { fetchFriendUpcomingFlights } from "./api";
-import { type FlightListEntry, FlightsList } from "./flights-list";
+import {
+  type FlightListEntry,
+  FlightsList,
+  showFlightLoadFailure,
+} from "./flights-list";
 import { withJumpseatAuthorization } from "./command-authorization";
 
 const ACTIVE_REFRESH_INTERVAL_MS = 60_000;
@@ -14,11 +18,17 @@ function FriendsUpcomingFlightsCommand() {
     error,
     isLoading,
     revalidate,
-  } = usePromise(async () =>
-    retainAirlineBrands(
-      previousFlights.current,
-      await fetchFriendUpcomingFlights(),
-    ),
+  } = usePromise(
+    async () =>
+      retainAirlineBrands(
+        previousFlights.current,
+        await fetchFriendUpcomingFlights(),
+      ),
+    [],
+    {
+      onError: (error): Promise<void> =>
+        showFlightLoadFailure(error, "friends", revalidate),
+    },
   );
   if (!error && flights.length > 0) previousFlights.current = flights;
 

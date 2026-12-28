@@ -7,7 +7,11 @@ import {
   fetchUpcomingFlights,
   type OwnFlightsCursor,
 } from "./api";
-import { type FlightListEntry, FlightsList } from "./flights-list";
+import {
+  type FlightListEntry,
+  FlightsList,
+  showFlightLoadFailure,
+} from "./flights-list";
 import { withJumpseatAuthorization } from "./command-authorization";
 
 const ACTIVE_REFRESH_INTERVAL_MS = 60_000;
@@ -44,8 +48,17 @@ function UpcomingFlights({
     error,
     isLoading,
     revalidate,
-  } = usePromise(async () =>
-    retainAirlineBrands(previousFlights.current, await fetchUpcomingFlights()),
+  } = usePromise(
+    async () =>
+      retainAirlineBrands(
+        previousFlights.current,
+        await fetchUpcomingFlights(),
+      ),
+    [],
+    {
+      onError: (error): Promise<void> =>
+        showFlightLoadFailure(error, "personal", revalidate),
+    },
   );
   if (!error && flights.length > 0) previousFlights.current = flights;
 
@@ -91,6 +104,10 @@ function PastFlights({
         };
       },
     [],
+    {
+      onError: (error): Promise<void> =>
+        showFlightLoadFailure(error, "past", revalidate),
+    },
   );
 
   return (
