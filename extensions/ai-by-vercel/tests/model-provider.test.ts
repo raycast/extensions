@@ -233,6 +233,34 @@ describe("ai-by-vercel model provider", () => {
     expect(catalog.requestOptions(regular.id).providerOptions).toBeUndefined();
   });
 
+  it("keeps cached Token Pass models during a partial refresh and retries discovery on the next command", async () => {
+    const regular = { id: model.id, name: "Chat", type: "language" };
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json({ data: [featured] }))
+      .mockResolvedValueOnce(Response.json({ data: [featured] }))
+      .mockResolvedValueOnce(Response.json({ data: [regular] }))
+      .mockResolvedValueOnce(Response.json({}, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ data: [regular] }))
+      .mockRejectedValueOnce(new Error("Offline"))
+      .mockResolvedValueOnce(Response.json({ data: [regular] }))
+      .mockResolvedValueOnce(Response.json({ data: [] }));
+    const options = { apiKey: "test-key", fetch: fetcher, cache: new Map<string, string>() };
+    const provider = createModelProvider(options);
+    const [, pass] = await provider.getModels();
+    expect(await provider.getModels()).toEqual([expect.objectContaining({ id: regular.id }), pass]);
+
+    const commands = createCatalog(options);
+    expect((await commands.commandModels("")).map(({ id }) => id)).toEqual([regular.id, pass.id]);
+    expect(commands.requestOptions(pass.id, "high")).toEqual({
+      modelId: featured.id,
+      providerOptions: { gateway: { only: ["token-pass"] } },
+      reasoning: "high",
+    });
+    expect((await commands.commandModels("")).map(({ id }) => id)).toEqual([regular.id]);
+    expect(() => commands.requestOptions(pass.id)).toThrow("Token Pass");
+    expect(fetcher).toHaveBeenCalledTimes(8);
+  });
+
   it("keeps normal mode usable if the agent endpoint is down and never falls back in pass mode", async () => {
     const fetcher = vi.fn<typeof fetch>().mockImplementation(async url => String(url) === agentUrl
       ? Response.json({}, { status: 503 })

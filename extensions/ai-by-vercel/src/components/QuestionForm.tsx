@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Form, Icon } from "@raycast/api";
+import { useCachedState } from "@raycast/utils";
 import { useState } from "react";
 import { selectedModel } from "../catalog";
 import { useModels } from "../hooks/useModels";
@@ -29,9 +30,15 @@ export function QuestionForm({
   onCancel,
   additionalDescription,
 }: QuestionFormProps) {
-  const { data: models = [], isLoading, error, revalidate } = useModels();
+  const { models = [], tokenPassOnly, isLoading, error, revalidate } = useModels();
+  const [lastModel, setLastModel] = useCachedState<string>("ask-model");
   const [selection, setSelection] = useState(defaultModel);
-  const active = selectedModel(models, selection);
+  const active = selectedModel(models, selection ?? (tokenPassOnly ? undefined : lastModel));
+
+  function handleSubmit(values: FormValues) {
+    if (!tokenPassOnly && !defaultModel) setLastModel(values.model);
+    return onSubmit(values);
+  }
 
   return (
     <Form
@@ -39,9 +46,9 @@ export function QuestionForm({
       isLoading={isLoading}
       actions={
         <ActionPanel>
-          {active && <Action.SubmitForm title="Ask Question" icon={Icon.Message} onSubmit={onSubmit} />}
+          {active && <Action.SubmitForm title="Ask Question" icon={Icon.Message} onSubmit={handleSubmit} />}
           {error && <Action title="Retry Loading Models" icon={Icon.ArrowClockwise} onAction={revalidate} />}
-          {onCancel && <Action title="Cancel" icon={Icon.XMarkCircle} onAction={onCancel} />}
+          {active && onCancel && <Action title="Cancel" icon={Icon.XMarkCircle} onAction={onCancel} />}
         </ActionPanel>
       }
     >
@@ -54,7 +61,7 @@ export function QuestionForm({
       />
       {error && <Form.Description text={error.message} />}
       {models.length > 0 && (
-        <Form.Dropdown id="model" title="Model" value={active?.id ?? ""} onChange={setSelection} storeValue={false}>
+        <Form.Dropdown id="model" title="Model" value={active?.id ?? ""} onChange={setSelection}>
           {!active && <Form.Dropdown.Item value="" title="Select a Model" />}
           {models.map(({ id, title }) => (
             <Form.Dropdown.Item key={id} value={id} title={title} />

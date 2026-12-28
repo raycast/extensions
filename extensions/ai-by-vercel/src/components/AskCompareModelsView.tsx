@@ -1,5 +1,5 @@
 import { List, showToast, Toast, Action, ActionPanel, Form, Icon } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { showFailureToast, useCachedState } from "@raycast/utils";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { modelTitle } from "../catalog";
 import { useModels } from "../hooks/useModels";
@@ -25,13 +25,14 @@ const STATUS_CONFIG = {
 export function AskCompareModelsView() {
   const [viewState, setViewState] = useState<ViewState>("form");
   const [question, setQuestion] = useState("");
-  const [selectedModels, setSelectedModels] = useState<string[]>([]);
+  const [lastModels, setLastModels] = useCachedState<string[]>("compare-models", []);
+  const [selection, setSelection] = useState<string[]>();
   const [responses, setResponses] = useState<Record<string, string>>({});
   const [modelStatuses, setModelStatuses] = useState<Record<string, ModelStatus>>({});
   const [isGenerating, setIsGenerating] = useState(false);
   const [progressIconIndex, setProgressIconIndex] = useState(0);
 
-  const { data: availableModels = [], isLoading, error, revalidate } = useModels();
+  const { models: availableModels = [], tokenPassOnly, isLoading, error, revalidate } = useModels();
 
   useEffect(() => {
     if (!isGenerating) return;
@@ -44,6 +45,7 @@ export function AskCompareModelsView() {
   }, [isGenerating]);
 
   const titles = useMemo(() => new Map(availableModels.map(({ id, title }) => [id, title])), [availableModels]);
+  const selectedModels = selection ?? (tokenPassOnly ? [] : lastModels.filter((id) => titles.has(id)));
   const titleFor = (id: string) => titles.get(id) ?? modelTitle(id);
 
   async function handleSubmit(values: CompareFormValues) {
@@ -59,6 +61,7 @@ export function AskCompareModelsView() {
       return;
     }
 
+    if (!tokenPassOnly) setLastModels(values.models);
     setQuestion(userQuestion);
     setViewState("result");
     setIsGenerating(true);
@@ -132,7 +135,7 @@ export function AskCompareModelsView() {
   const handleReset = useCallback(() => {
     setViewState("form");
     setQuestion("");
-    setSelectedModels([]);
+    setSelection(undefined);
     setResponses({});
     setModelStatuses({});
     setIsGenerating(false);
@@ -183,8 +186,7 @@ export function AskCompareModelsView() {
           title="Select Models"
           placeholder="Select models to compare"
           value={selectedModels}
-          onChange={setSelectedModels}
-          storeValue={false}
+          onChange={setSelection}
         >
           {availableModels.map(({ id, title }) => (
             <Form.TagPicker.Item key={id} value={id} title={title} />

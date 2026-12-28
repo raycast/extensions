@@ -105,7 +105,7 @@ export function createCatalog({
 
   // Raycast loads the provider and the commands separately. Scope their shared snapshot to the active key and mode.
   const cacheKey = `models-v3-${tokenPassOnly ? "pass" : "all"}-${createHash("sha256").update(key).digest("hex")}`;
-  function read(): { updated: number; choices: ModelChoice[] } | undefined {
+  function read(): { updated: number; choices: (ModelChoice & Partial<CatalogEntry>)[] } | undefined {
     const value = cache.get(cacheKey);
     return value ? JSON.parse(value) : undefined;
   }
@@ -115,11 +115,19 @@ export function createCatalog({
       ? [[], await fetchCatalog(agentCatalog, key, fetcher)]
       : await Promise.all([
           fetchCatalog(fullCatalog, key, fetcher),
-          fetchCatalog(agentCatalog, key, fetcher).catch(() => []),
+          fetchCatalog(agentCatalog, key, fetcher).catch(() => undefined),
         ]);
-    const models = [...registerModels(regular, "standard"), ...registerModels(agent, "token-pass")];
-    const choices = models.map(({ id, title, efforts }) => ({ id, title, efforts }));
-    cache.set(cacheKey, JSON.stringify({ updated: Date.now(), choices }));
+    const passModels = agent
+      ? registerModels(agent, "token-pass")
+      : (read()?.choices.filter(({ id }) => id.startsWith(tokenPassPrefix)) ?? []);
+    const models = [...registerModels(regular, "standard"), ...passModels];
+    const choices = models.map((model) => {
+      const { id, title, efforts } = model;
+      // Only Token Pass entries in the full catalog need their capabilities for a partial refresh.
+      return !tokenPassOnly && id.startsWith(tokenPassPrefix) ? model : { id, title, efforts };
+    });
+    // A failed request is not an empty catalog. Retry on the next lookup instead of waiting an hour.
+    cache.set(cacheKey, JSON.stringify({ updated: agent ? Date.now() : 0, choices }));
     if (!choices.length) {
       throw new Error(
         tokenPassOnly
