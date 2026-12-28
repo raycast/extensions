@@ -1,13 +1,12 @@
 import type { Tool } from "@raycast/api";
 import { createHash } from "node:crypto";
 import { buildArgv, isPlainName } from "../../lib/argv";
-import { isRaycastAI, runModel } from "../../lib/models";
 import { listNames } from "../../lib/loaders";
-import type { ModelPair } from "../../lib/models";
+import { isRaycastAI, type ModelPair, runModel } from "../../lib/models";
 import { runFabric } from "../../lib/runner";
 import { modelLabel as pairLabel } from "../../lib/workflow";
 import { canUseRaycastAI, runRaycastAI } from "../raycast-ai";
-import { modelPinFor, prefs } from "../storage";
+import { modelPinFor, prefs, systemPromptFor } from "../storage";
 
 type Input = {
   /** The exact name of a fabric pattern, as list-patterns returns it, e.g. "summarize" or "extract_wisdom". */
@@ -21,7 +20,7 @@ export const MAX_TOOL_OUTPUT = 100_000;
 /** How long a chat run may take; an object so a test can shorten it. */
 export const toolLimits = { timeoutMs: 120_000 };
 
-const modelLabel = (pin: ModelPair | undefined) => (pin ? pairLabel(pin.model, pin.vendor) : "fabric default");
+const modelLabel = (pin: ModelPair | undefined) => (pin ? pairLabel(pin.model, pin.vendor) : "fabric's default");
 /**
  * The model a chat run uses: its pin, else the Default Model (a chat run is text, in Raycast; ISC-141.2). The
  * text goes in too, so a text too long for Raycast AI takes fabric's default, in the confirmation and the run alike.
@@ -32,7 +31,11 @@ const chatModel = async (pattern: string, text: string) =>
     aiAvailable: canUseRaycastAI(),
     input: { kind: "text", text },
     background: false,
+    patternChars: isPlainName(pattern) ? systemPromptFor(pattern)?.length : undefined,
   });
+
+/** The pattern's name as the run uses it, so the confirmation looks up the same pin. */
+const nameOf = (i: Input) => (i.pattern ?? "").trim();
 
 /** A digest, not the text: a declined confirmation of 200,000 characters isn't kept for the session. */
 const askKey = (i: Input) => createHash("sha256").update(`${i.pattern}\u0000${i.input}`).digest("hex");
@@ -48,11 +51,12 @@ let running = false;
 /** Raycast runs this before the tool: every run spends model tokens, so it always asks. */
 export const confirmation: Tool.Confirmation<Input> = async (input) => {
   const text = input.input ?? "";
-  const pin = await chatModel(input.pattern, text);
+  const pattern = nameOf(input);
+  const pin = await chatModel(pattern, text);
   remember(askKey(input), modelLabel(pin));
   return {
     info: [
-      { name: "Pattern", value: input.pattern },
+      { name: "Pattern", value: pattern },
       { name: "Model", value: modelLabel(pin) },
       { name: "Input", value: `${text.length.toLocaleString()} characters` },
       { name: "Preview", value: text.length > 300 ? `${text.slice(0, 300)}…` : text },
@@ -68,7 +72,7 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
  */
 export default async function tool(input: Input): Promise<string> {
   const p = prefs();
-  const pattern = (input.pattern ?? "").trim();
+  const pattern = nameOf(input);
   const text = input.input ?? "";
   if (!isPlainName(pattern)) throw new Error(`"${pattern}" isn't a pattern name.`);
   if (!text.trim()) throw new Error("There is no text to run the pattern on.");

@@ -179,7 +179,8 @@ const useListSends = (bitwarden: Bitwarden) => {
     isLoading,
     refresh,
     error,
-    called: !!data,
+    // a failed first load must not stop the periodic sync
+    called: !!data || !!error,
     filterByType: setType,
     sends: type != null ? sends.filter((send) => send.type === type) : sends,
     isFirstLoading: isLoading && isFirstLoadRef.current,
