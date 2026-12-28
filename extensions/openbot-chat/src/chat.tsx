@@ -117,7 +117,7 @@ function AgentActions(props: {
 }
 
 export default function Command(props: LaunchProps<{ arguments: Arguments.Chat }>) {
-  const draft = props.arguments.message.trim();
+  const draft = (props.arguments.message ?? "").trim();
   const preferences = useMemo(() => readExtensionPreferences(), []);
   const client = useMemo(() => createProductionClient(preferences.automationFolder), [preferences.automationFolder]);
   const [searchText, setSearchText] = useState(props.arguments.agent);
