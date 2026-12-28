@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "mtg-deck-with",
+    title: "MTG Deck With",
+    description:
+      "Find the competitive Magic: The Gathering decks that play the cards you name, see how a card is played, read the metagame of a format and get full decklists. Read-only, no account or API key. Official server run by MTG Deck With, an unofficial fan project not affiliated with Wizards of the Coast. Hosted Streamable HTTP server at https://mtg.deck-with.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://mtg.deck-with.com/logo.png",
+    homepage: "https://mtg.deck-with.com/developers",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mtg.deck-with.com/api/mcp"],
+    },
+    remoteUrl: "https://mtg.deck-with.com/api/mcp",
+  },
+  {
     name: "sleuthxbt",
     title: "SleuthXBT",
     description:
