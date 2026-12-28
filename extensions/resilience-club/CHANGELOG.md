@@ -1,6 +1,6 @@
 # Resilience Club Changelog
 
-## [Names as Written] - {PR_MERGE_DATE}
+## [Names as Written] - 2026-12-28
 
 - Habits, tasks, lists and pages are shown as they are written, no longer in uppercase.
 
