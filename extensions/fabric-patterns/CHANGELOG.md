@@ -1,6 +1,6 @@
 # Fabric Patterns Changelog
 
-## [Fabric Runs widget, Run Again and menu bar actions] - {PR_MERGE_DATE}
+## [Fabric Runs widget, Run Again and menu bar actions] - 2026-12-28
 
 - New widget, Fabric Runs: your running and newest runs at the top of Root Search, with Copy to Clipboard as each answer's first action. Add it with Raycast's Manage Widgets command.
 - Run Again (⌘R): on a finished answer, run the pattern once more on the same input, or choose Change Options… to open the run form with everything filled in. In Fabric History, Run Again… opens the run form with a past run's settings. On a failed run with no answer to copy and no fix to offer, ↵ now runs it again.
