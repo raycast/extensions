@@ -1,6 +1,6 @@
 # MonitorControl Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-28
 
 - Add Increase Brightness, Decrease Brightness, Increase Volume, Decrease Volume, and Toggle Mute.
 - Set separate brightness and volume step sizes for commands and sliders, with automatic fine adjustments on DDC monitors.
