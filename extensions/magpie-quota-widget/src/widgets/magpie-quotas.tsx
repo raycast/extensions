@@ -170,10 +170,12 @@ export default function MagpieQuotasWidget() {
       do {
         queuedRef.current = false;
         const runId = ++runIdRef.current;
+        let retried = false;
         let next = readQuotas(displayMode);
         // Wait for the single partial-write retry before finishing loading so
         // background refreshes do not save a transient read error.
         if (next.needsRetry) {
+          retried = true;
           const shouldRetry = await waitForRetry(500);
           if (
             !shouldRetry ||
@@ -186,9 +188,47 @@ export default function MagpieQuotasWidget() {
           next = readQuotas(displayMode);
         }
 
-        const resolvedIcons = await resolveIconsBounded(next.items, runId);
+        const prevIconKeys = new Map(
+          next.items.map((item) => [item.id, item.iconKey]),
+        );
+        let resolvedIcons = await resolveIconsBounded(next.items, runId);
 
         if (!mountedRef.current || session !== sessionRef.current) return;
+
+        // If files changed while icons loaded, re-read before marking
+        // isLoading=false so background refreshes never save a stale account.
+        if (queuedRef.current) {
+          queuedRef.current = false;
+          next = readQuotas(displayMode);
+          if (next.needsRetry && !retried) {
+            const shouldRetry = await waitForRetry(500);
+            if (
+              !shouldRetry ||
+              !mountedRef.current ||
+              session !== sessionRef.current
+            ) {
+              return;
+            }
+            queuedRef.current = false;
+            next = readQuotas(displayMode);
+          }
+          if (
+            next.items.some(
+              (item) =>
+                !resolvedIcons.has(item.id) ||
+                prevIconKeys.get(item.id) !== item.iconKey,
+            )
+          ) {
+            const iconRunId = ++runIdRef.current;
+            resolvedIcons = await resolveIconsBounded(next.items, iconRunId);
+            if (!mountedRef.current || session !== sessionRef.current) return;
+            if (queuedRef.current) {
+              queuedRef.current = false;
+              next = readQuotas(displayMode);
+            }
+          }
+        }
+
         setState({ snapshot: next, icons: resolvedIcons, isLoading: false });
       } while (
         queuedRef.current &&
@@ -214,6 +254,9 @@ export default function MagpieQuotasWidget() {
     let debounceTimer: NodeJS.Timeout | undefined;
 
     const scheduleReload = () => {
+      if (inFlightRef.current) {
+        queuedRef.current = true;
+      }
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => {
         void reload();
