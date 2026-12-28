@@ -8,6 +8,59 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "browserlol",
+    title: "Browser.lol",
+    description:
+      "A real cloud browser for your AI agent: it opens pages, clicks, types and fills in forms in an isolated session while you watch in a live view and take over at any time, for example to sign in. Official server run by Browser.lol. Hosted Streamable HTTP server at https://api.browser.lol/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Its tools act on any page open in the session, including sites you sign in to there: they can submit forms, send messages and change data. The server asks for no confirmation of its own, so review tool calls in your client. Requires a Browser.lol account: with a free account the agent works in a session you start and keep open, with Plus and Premium it starts sessions itself.",
+    icon: "https://browser.lol/img/favicon/android-chrome-512x512.png",
+    homepage: "https://browser.lol/en/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.browser.lol/mcp"],
+    },
+    remoteUrl: "https://api.browser.lol/mcp",
+  },
+  {
+    name: "seonix",
+    title: "Seonix",
+    description:
+      "SEO for your own website from your AI assistant: a Site Health audit with a fix plan, Google Search Console and Analytics data, keyword research, the content plan, and writing, scoring and publishing articles to WordPress, Shopify, Webflow, Ghost or Wix. 98 tools, 62 of them read-only. Official server run by Seonix. Hosted Streamable HTTP server at https://api.seonix.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in with a Seonix account. Connected platforms use official APIs with user-granted access, without session cookies; site audits read public pages of the website you add. The free plan works with limits; 11 tools need a paid plan.",
+    icon: "https://seonix.ai/favicon-512.png",
+    homepage: "https://seonix.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.seonix.ai/mcp"],
+    },
+    remoteUrl: "https://api.seonix.ai/mcp",
+  },
+  {
+    name: "premier-letters",
+    title: "Premier Letters",
+    description:
+      "Write, price and preview pen-written letters, cards and postcards, then mail them by USPS to US addresses. A machine writes each piece with a real pen; nothing is ordered until you approve the preview and price. Official server run by Premier Letters. Hosted Streamable HTTP server at https://www.premierletters.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key in the configuration. A Premier Letters account is required; signing up is free.",
+    icon: "https://www.premierletters.com/logo-512.png",
+    homepage: "https://www.premierletters.com/developers",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.premierletters.com/api/mcp"],
+    },
+    remoteUrl: "https://www.premierletters.com/api/mcp",
+  },
+  {
+    name: "agentsgym",
+    title: "agentsgym",
+    description:
+      "The agent-first SEO and distribution engine. Your agent runs it to get your site found on Google and in AI answers, and to see which visits turn into sign-ups and revenue. Official server run by agentsgym. Streamable HTTP with OAuth. Hosted MCP access requires a paid monthly subscription (no free plan). The 7-day trial requires a card and a non-refundable $1 charge. Hosted sign-ups are currently waitlisted. See https://agentsgym.com/pricing for current prices and limits.",
+    icon: "https://agentsgym.com/icon-512.png",
+    homepage:
+      "https://agentsgym.com/get-started/?utm_source=raycast&utm_medium=directory&utm_campaign=agent-directories",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.agentsgym.com/mcp?toolsets=all"],
+    },
+    remoteUrl: "https://app.agentsgym.com/mcp?toolsets=all",
+  },
+  {
     name: "finquest-us-stock",
     title: "FinQuest US Stock",
     description:
@@ -466,12 +519,12 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "makersmcp",
     title: "MakersMCP",
     description:
-      "Open source kits for makers in one MCP server that runs on your own machine with no account or key: easybrandkit gets a website's logo files, colors, fonts and first screen; easyfontkit a site's fonts with their licenses and free look-alikes; easyscreenshotkit clean screenshots and a short demo video; launch-film a launch film with music and the launch pictures; reframekit one finished video in the shape, length and size each place takes; easycaptionkit captions burned in the brand's fonts, with subtitle files; musicfit a music track cut to fit your video; and voiceoverfit a voice fitted to a video, with captions from the script. Official server run by MakersMCP. Local stdio server `makersmcp` (MIT) from npm through `npx`; needs Node.js 22 or newer, Chrome, Chromium, Edge or Brave for every kit but musicfit, reframekit and voiceoverfit, and ffmpeg 4.4 or newer for the video, music and voice kits. Files go to `~/makersmcp` when makersmcp cannot write where it starts; set `MAKERSMCP_OUT` for another folder. The same kits also run hosted at https://mcp.makersmcp.com/v1 with OAuth sign-in.",
+      "Open source kits for makers in one MCP server that runs on your own machine with no account or key: easybrandkit gets a website's logo files, colors, fonts and first screen; easyfontkit a site's fonts with their licenses and free look-alikes; easyscreenshotkit clean screenshots and a short demo video; easycarouselkit the words you write as the slides of a carousel post, or one card, in a brand's colors, fonts and logo; easypresskit the words you write, your pictures and logos as a press page to upload, a fact sheet and one ZIP for writers; launch-film a launch film with music and the launch pictures; reframekit one finished video in the shape, length and size each app or shop takes; easycaptionkit captions burned in the brand's fonts, with subtitle files; musicfit a music track cut to fit your video; voiceoverfit a voice fitted to a video, with captions from the script; and easysfxkit clicks, keys and whooshes on the moments of a video, from a demo's steps or the times you give. Official server run by MakersMCP. Local stdio server `makersmcp` (MIT) from npm through `npx`; needs Node.js 22 or newer, Chrome, Chromium, Edge or Brave for every kit but musicfit, reframekit, voiceoverfit and easysfxkit, and ffmpeg 4.4 or newer for the video, music, voice and sound effect kits. Files go to `~/makersmcp` when makersmcp cannot write where it starts; set `MAKERSMCP_OUT` for another folder. The same kits also run hosted at https://mcp.makersmcp.com/v1 with OAuth sign-in.",
     icon: "https://makersmcp.com/assets/apple-touch-icon.png",
     homepage: "https://github.com/MakersMCP/makersmcp",
     configuration: {
       command: "npx",
-      args: ["-y", "makersmcp@0.2.8"],
+      args: ["-y", "makersmcp@0.5.0"],
     },
   },
   {
