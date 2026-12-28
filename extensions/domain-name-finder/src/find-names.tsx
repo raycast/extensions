@@ -25,6 +25,7 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
 function Names({ idea, ending }: { idea: string; ending: string }) {
   const firstAbort = useRef<AbortController>(null);
   const moreAbort = useRef<AbortController>(null);
+  const moreReadyAt = useRef<number | null>(null);
 
   // The first names come within seconds. A longer search goes on behind them, and is asked for once when it is due.
   const {
@@ -33,7 +34,14 @@ function Names({ idea, ending }: { idea: string; ending: string }) {
     error,
     revalidate,
   } = usePromise(
-    (q: string, e: string) => findNames(q, e === "any" ? null : [e], firstAbort.current?.signal),
+    async (q: string, e: string) => {
+      moreReadyAt.current = null;
+      const result = await findNames(q, e === "any" ? null : [e], firstAbort.current?.signal);
+      if (result.moreAfter !== null) {
+        moreReadyAt.current = Date.now() + result.moreAfter * 1000;
+      }
+      return result;
+    },
     [idea, ending],
     {
       abortable: firstAbort,
@@ -42,10 +50,19 @@ function Names({ idea, ending }: { idea: string; ending: string }) {
   );
 
   const moreAfter = first?.moreAfter ?? null;
-  const { data: more, isLoading: loadingMore } = usePromise(
+  const {
+    data: more,
+    isLoading: loadingMore,
+    error: moreError,
+    revalidate: revalidateMore,
+  } = usePromise(
     async (q: string, e: string, waitSeconds: number) => {
       const signal = moreAbort.current?.signal;
-      await delay(waitSeconds * 1000, signal);
+      const remainingMs =
+        moreReadyAt.current !== null ? Math.max(0, moreReadyAt.current - Date.now()) : waitSeconds * 1000;
+      if (remainingMs > 0) {
+        await delay(remainingMs, signal);
+      }
       return findNames(q, e === "any" ? null : [e], signal);
     },
     [idea, ending, moreAfter ?? 0],
@@ -61,17 +78,19 @@ function Names({ idea, ending }: { idea: string; ending: string }) {
   const names = [...firstNames, ...moreNames.filter((d) => !firstNames.some((h) => h.domain === d.domain))];
   const isLoading = loadingFirst || (moreAfter !== null && loadingMore);
   const waiting = !loadingFirst && moreAfter !== null && loadingMore;
+  const activeError = error ?? moreError;
+  const retry = error ? revalidate : revalidateMore;
 
   return (
     <List isLoading={isLoading} navigationTitle={idea} searchBarPlaceholder="Filter the names">
-      {error && !loadingFirst && names.length === 0 ? (
+      {activeError && !isLoading && names.length === 0 ? (
         <List.EmptyView
           icon={Icon.ExclamationMark}
           title="Could Not Find Names"
-          description={error.message || "Check your connection and try again."}
+          description={activeError.message || "Check your connection and try again."}
           actions={
             <ActionPanel>
-              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={retry} />
             </ActionPanel>
           }
         />
