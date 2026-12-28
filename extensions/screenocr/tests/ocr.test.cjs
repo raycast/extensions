@@ -1,3 +1,5 @@
+const path = require("node:path");
+const os = require("node:os");
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { createHost } = require("./helpers.cjs");
@@ -402,7 +404,7 @@ test("macOS OCR retains selected languages and the original raw Swift contract",
   const [capture, recognition] = mac.calls.filter(([name]) => name === "swift");
   assert.deepEqual(capture.slice(1), ["captureImage", [false, false, true]]);
   assert.equal(recognition[1], "recognizeCapture");
-  assert.equal(recognition[2][0], "capture-id");
+  assert.equal(recognition[2][0], "6F9619FF-8B86-4D01-B42D-00CF4FC964FF");
   assert.deepEqual(recognition[2][5], ["fr-FR", "en-US"]);
   assert.deepEqual(outputs(mac), []);
   assert.deepEqual(
@@ -462,7 +464,34 @@ test("macOS OCR deletes the capture when the helper fails to start", async () =>
   await mac.load("src/recognize-text.tsx").default({});
   assert.deepEqual(
     mac.calls.filter(([name]) => name === "rm"),
-    [["rm", "screenocr-capture-capture-id.png"]],
+    [
+      [
+        "rm",
+        path.join(
+          os.tmpdir(),
+          "screenocr-capture-6F9619FF-8B86-4D01-B42D-00CF4FC964FF.png",
+        ),
+      ],
+    ],
+  );
+  assert.equal(mac.calls.filter(([name]) => name === "failure").length, 1);
+});
+
+test("macOS OCR rejects a malformed capture id without deleting anything", async () => {
+  const mac = createHost({
+    platform: "darwin",
+    swiftResults: {
+      captureImage: JSON.stringify({
+        status: "captured",
+        id: "invalid/../unrelated",
+      }),
+    },
+  });
+  await mac.load("src/recognize-text.tsx").default({});
+  assert.deepEqual(swiftCalls(mac), ["captureImage"]);
+  assert.equal(
+    mac.calls.some(([name]) => name === "rm"),
+    false,
   );
   assert.equal(mac.calls.filter(([name]) => name === "failure").length, 1);
 });

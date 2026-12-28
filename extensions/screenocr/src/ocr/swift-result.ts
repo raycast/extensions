@@ -76,6 +76,9 @@ export function parseSwiftResult(
   };
 }
 
+// The id names a file that is deleted later, so accept nothing but a UUID.
+const UUID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 // Returns the saved capture's id, or the outcome that ended the capture.
 export function parseCaptureResult(
   raw: string | null | undefined,
@@ -86,7 +89,7 @@ export function parseCaptureResult(
       shape(payload) === "id,status" &&
       payload.status === "captured" &&
       typeof payload.id === "string" &&
-      payload.id.trim().length > 0
+      UUID_PATTERN.test(payload.id)
     ) {
       return { id: payload.id };
     }

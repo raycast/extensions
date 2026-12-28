@@ -65,7 +65,7 @@ function createHost(options = {}) {
     },
     "node:fs/promises": {
       ...fs.promises,
-      rm: async (file) => calls.push(["rm", path.basename(file)]),
+      rm: async (file) => calls.push(["rm", file]),
     },
     "node:child_process": {
       execFile: (executable, args, settings, callback) => {
@@ -99,7 +99,10 @@ function createHost(options = {}) {
           if (options.swiftResults?.[name] !== undefined)
             return options.swiftResults[name];
           if (name === "captureImage")
-            return JSON.stringify({ status: "captured", id: "capture-id" });
+            return JSON.stringify({
+              status: "captured",
+              id: "6F9619FF-8B86-4D01-B42D-00CF4FC964FF",
+            });
           if (name === "snapshotClipboard")
             return JSON.stringify({ status: "snapshot", id: "snapshot-id" });
           if (name === "restoreClipboard")

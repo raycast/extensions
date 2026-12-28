@@ -134,6 +134,13 @@ func performOCR(
   customWords: [String],
   languages: [String]
 ) async -> String {
+  func text(from observations: [RecognizedTextObservation]) -> String? {
+    let text = observations
+      .compactMap { $0.topCandidates(1).first?.string }
+      .joined(separator: ignoreLineBreaks ? " " : "\n")
+    return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
+  }
+
   let recognitionLanguages = (languages.isEmpty ? ["en-US"] : languages)
     .map { Locale.Language(identifier: $0) }
 
@@ -152,9 +159,9 @@ func performOCR(
   }
 
   do {
-    let observations: [RecognizedTextObservation]
+    let recognized: String?
     do {
-      observations = try await recognize(fast ? .fast : .accurate, within: recognitionDeadline)
+      recognized = text(from: try await recognize(fast ? .fast : .accurate, within: recognitionDeadline))
     } catch {
       // The accurate model runs on the Neural Engine and can fail or stall while
       // macOS compiles it. The fast model does not need that step, so use it when
@@ -162,18 +169,14 @@ func performOCR(
       // first error rather than claiming the image has no text.
       guard !fast, fastRecognitionSupports(recognitionLanguages),
         let fallback = try? await recognize(.fast, within: fallbackDeadline),
-        !fallback.isEmpty
+        let fallbackText = text(from: fallback)
       else { throw error }
-      observations = fallback
+      recognized = fallbackText
     }
-    let separator = ignoreLineBreaks ? " " : "\n"
-    let text = observations
-      .compactMap { $0.topCandidates(1).first?.string }
-      .joined(separator: separator)
-    guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+    guard let recognized else {
       return encodeResult(BridgeResult(status: "no-text"))
     }
-    return encodeResult(BridgeResult(status: "recognized", text: text))
+    return encodeResult(BridgeResult(status: "recognized", text: recognized))
   } catch {
     return encodeResult(BridgeResult(status: "error", message: error.localizedDescription))
   }
@@ -416,13 +419,16 @@ func captureURL(_ id: String) -> URL {
 func removeStaleCaptures(olderThan age: TimeInterval = 600) {
   let directory = URL(fileURLWithPath: NSTemporaryDirectory())
   let files = try? FileManager.default.contentsOfDirectory(
-    at: directory, includingPropertiesForKeys: [.contentModificationDateKey])
-  for file in files ?? []
-  where file.lastPathComponent.hasPrefix("screenocr-capture-") && file.pathExtension == "png" {
-    let modified = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
-    if let modified, modified < Date(timeIntervalSinceNow: -age) {
-      try? FileManager.default.removeItem(at: file)
-    }
+    at: directory, includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey])
+  for file in files ?? [] {
+    // Only touch regular files with the exact name captureURL produces.
+    let id = file.deletingPathExtension().lastPathComponent.replacingOccurrences(of: "screenocr-capture-", with: "")
+    guard UUID(uuidString: id) != nil, file.lastPathComponent == captureURL(id).lastPathComponent,
+      let values = try? file.resourceValues(forKeys: [.contentModificationDateKey, .isRegularFileKey]),
+      values.isRegularFile == true,
+      let modified = values.contentModificationDate, modified < Date(timeIntervalSinceNow: -age)
+    else { continue }
+    unlink(file.path)
   }
 }
 
@@ -460,8 +466,13 @@ func respondingOnPrivateStdout(_ body: () async -> String) async -> String {
 
   let result = await body()
   // The bridge expects the returned string encoded as JSON.
-  if let data = try? JSONEncoder().encode(result) {
-    try? FileHandle(fileDescriptor: original, closeOnDealloc: true).write(contentsOf: data)
+  do {
+    let data = try JSONEncoder().encode(result)
+    try FileHandle(fileDescriptor: original, closeOnDealloc: true).write(contentsOf: data)
+  } catch {
+    // Without a result the bridge must see a failure, not a clean exit.
+    FileHandle.standardError.write(Data("Failed to return the result: \(error.localizedDescription)\n".utf8))
+    exit(EXIT_FAILURE)
   }
   return result
 }
