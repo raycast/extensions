@@ -1,6 +1,5 @@
 import { Toast, getPreferenceValues, showHUD, showToast } from "@raycast/api";
 import {
-  PurePTPreferences,
   RedactedReannounceResult,
   formatReannounceHUD,
   runPurePTCLI,
@@ -8,7 +7,7 @@ import {
 import { redactSensitiveText } from "./redactor.js";
 
 export default async function ReannounceErrorsCommand() {
-  const prefs = getPreferenceValues<PurePTPreferences>();
+  const prefs = getPreferenceValues<Preferences>();
   await showToast({
     style: Toast.Style.Animated,
     title: "Re-announcing errored torrents...",

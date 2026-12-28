@@ -2,40 +2,51 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "purept",
   "title": "PurePT",
-  "description": "Privacy-safe PurePT status, error diagnosis, Turtle Mode toggle, and torrent controls via the purept CLI.",
+  "description": "View PurePT speeds and H&R timers, diagnose tracker errors, toggle Turtle Mode, re-announce errored torrents, and add torrents.",
   "icon": "command-icon.png",
   "author": "qiangxu2",
   "license": "MIT",
   "type": "module",
-  "categories": ["Productivity", "Developer Tools"],
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity",
+    "Developer Tools"
+  ],
   "commands": [
     {
       "name": "status",
       "title": "PurePT Status",
+      "subtitle": "PurePT",
       "description": "View live speeds, PT Safe Mode status, error counts, and H&R timers.",
       "mode": "view"
     },
     {
       "name": "errors",
       "title": "PurePT Tracker Errors",
+      "subtitle": "PurePT",
       "description": "Inspect diagnosed tracker and local torrent errors with passkeys redacted.",
       "mode": "view"
     },
     {
       "name": "toggle-turtle",
       "title": "Toggle PurePT Turtle Mode",
+      "subtitle": "PurePT",
       "description": "Toggle daemon Alt-Speed (Turtle Mode) without altering PT Safe Mode flags.",
       "mode": "no-view"
     },
     {
       "name": "reannounce-errors",
       "title": "Re-Announce Errored Torrents",
+      "subtitle": "PurePT",
       "description": "Rate-limited tracker re-announce for errored torrents on the active server.",
       "mode": "no-view"
     },
     {
       "name": "add-torrent",
       "title": "Add Torrent to PurePT",
+      "subtitle": "PurePT",
       "description": "Add a magnet link or local .torrent file with PT Safe Mode verification.",
       "mode": "view"
     }
@@ -46,6 +57,7 @@
       "type": "textfield",
       "required": false,
       "title": "purept CLI Path",
+      "placeholder": "/Applications/PurePT.app/Contents/Helpers/purept",
       "description": "Optional path to the purept CLI binary (defaults to PurePT.app/Contents/Helpers/purept or PATH)."
     },
     {
@@ -53,6 +65,7 @@
       "type": "textfield",
       "required": false,
       "title": "Default Server",
+      "placeholder": "Active PurePT profile (optional)",
       "description": "Optional server profile name or UUID to target by default."
     }
   ],
@@ -61,17 +74,18 @@
     "dev": "ray develop",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
-    "typecheck": "tsc --noEmit",
-    "test": "node --test tests/*.test.mjs"
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@raycast/api": "^1.83.0"
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^1.0.11",
+    "@raycast/eslint-config": "^2.2.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.10",
-    "eslint": "^8.57.0",
+    "eslint": "^9.39.4",
+    "prettier": "^3.5.3",
     "typescript": "^5.7.0"
   }
 }

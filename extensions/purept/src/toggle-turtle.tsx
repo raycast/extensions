@@ -1,13 +1,9 @@
 import { Toast, getPreferenceValues, showHUD, showToast } from "@raycast/api";
-import {
-  PurePTPreferences,
-  RedactedTurtleModeResult,
-  runPurePTCLI,
-} from "./purept-cli.js";
+import { RedactedTurtleModeResult, runPurePTCLI } from "./purept-cli.js";
 import { redactSensitiveText } from "./redactor.js";
 
 export default async function ToggleTurtleCommand() {
-  const prefs = getPreferenceValues<PurePTPreferences>();
+  const prefs = getPreferenceValues<Preferences>();
   await showToast({
     style: Toast.Style.Animated,
     title: "Toggling PurePT Turtle Mode...",

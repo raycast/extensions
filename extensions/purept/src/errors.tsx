@@ -7,9 +7,8 @@ import {
   getPreferenceValues,
   open,
 } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { usePromise } from "@raycast/utils";
 import {
-  PurePTPreferences,
   RedactedErrorDiagnosisReport,
   buildDiagnosisMarkdown,
   runPurePTCLI,
@@ -18,61 +17,49 @@ import { buildErrorsURL, buildOpenURL } from "./purept-url.js";
 import { redactSensitiveText } from "./redactor.js";
 
 export default function ErrorsCommand() {
-  const prefs = getPreferenceValues<PurePTPreferences>();
-  const [report, setReport] = useState<RedactedErrorDiagnosisReport | null>(
-    null,
+  const prefs = getPreferenceValues<Preferences>();
+  const {
+    data: report,
+    error,
+    isLoading,
+    revalidate,
+  } = usePromise(
+    async (cliPath?: string, server?: string) =>
+      runPurePTCLI<RedactedErrorDiagnosisReport>("errors", [], {
+        cliPath,
+        server,
+      }),
+    [prefs.cliPath, prefs.defaultServer],
   );
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
 
-  async function refresh() {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const data = await runPurePTCLI<RedactedErrorDiagnosisReport>(
-        "errors",
-        [],
-        {
-          cliPath: prefs.cliPath,
-          server: prefs.defaultServer,
-        },
-      );
-      setReport(data);
-    } catch (err) {
-      setError(
-        redactSensitiveText(err instanceof Error ? err.message : String(err)),
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    void refresh();
-  }, []);
-
+  const errorMessage = error
+    ? redactSensitiveText(
+        error instanceof Error ? error.message : String(error),
+      )
+    : null;
   const hasDiagnoses = Boolean(report && report.diagnoses.length > 0);
 
   return (
     <List
       isLoading={isLoading}
       isShowingDetail={hasDiagnoses}
-      navigationTitle="PurePT Tracker Errors"
+      searchBarPlaceholder="Filter errored torrents..."
     >
-      {error ? (
+      {errorMessage ? (
         <List.EmptyView
           icon={{ source: Icon.ExclamationMark, tintColor: Color.Red }}
           title="Could Not Load Errors"
-          description={error}
+          description={errorMessage}
           actions={
             <ActionPanel>
               <Action
                 title="Retry"
                 icon={Icon.ArrowClockwise}
-                onAction={() => void refresh()}
+                onAction={() => void revalidate()}
               />
               <Action
                 title="Open PurePT"
+                icon={Icon.AppWindow}
                 onAction={() => void open(buildOpenURL())}
               />
             </ActionPanel>
@@ -88,10 +75,11 @@ export default function ErrorsCommand() {
               <Action
                 title="Refresh"
                 icon={Icon.ArrowClockwise}
-                onAction={() => void refresh()}
+                onAction={() => void revalidate()}
               />
               <Action
                 title="Open PurePT"
+                icon={Icon.AppWindow}
                 onAction={() => void open(buildOpenURL())}
               />
             </ActionPanel>
@@ -133,12 +121,13 @@ export default function ErrorsCommand() {
               <ActionPanel>
                 <Action
                   title="Open Errors in PurePT"
+                  icon={Icon.ExclamationMark}
                   onAction={() => void open(buildErrorsURL())}
                 />
                 <Action
                   title="Refresh"
                   icon={Icon.ArrowClockwise}
-                  onAction={() => void refresh()}
+                  onAction={() => void revalidate()}
                 />
                 <Action.CopyToClipboard
                   title="Copy Redacted Error"

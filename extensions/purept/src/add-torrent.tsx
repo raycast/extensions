@@ -2,15 +2,15 @@ import {
   Action,
   ActionPanel,
   Form,
+  Icon,
   Toast,
   getPreferenceValues,
   open,
   showHUD,
   showToast,
 } from "@raycast/api";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
-  PurePTPreferences,
   RedactedAddTorrentResult,
   buildAddTorrentArgs,
   formatAddTorrentHUD,
@@ -20,13 +20,19 @@ import { buildAddTorrentURL, isDeepLinkableTarget } from "./purept-url.js";
 import { redactSensitiveText } from "./redactor.js";
 
 export default function AddTorrentCommand() {
-  const prefs = getPreferenceValues<PurePTPreferences>();
+  const prefs = getPreferenceValues<Preferences>();
   const [source, setSource] = useState("");
   const [downloadDir, setDownloadDir] = useState("");
   const [labels, setLabels] = useState("");
   const [paused, setPaused] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const isSubmittingRef = useRef(false);
 
   async function handleSubmit() {
+    if (isSubmittingRef.current) {
+      return;
+    }
+
     const trimmed = source.trim();
     if (!trimmed) {
       await showToast({
@@ -43,11 +49,13 @@ export default function AddTorrentCommand() {
       paused,
     });
 
-    await showToast({
-      style: Toast.Style.Animated,
-      title: "Adding torrent...",
-    });
+    isSubmittingRef.current = true;
+    setIsSubmitting(true);
     try {
+      await showToast({
+        style: Toast.Style.Animated,
+        title: "Adding torrent...",
+      });
       const result = await runPurePTCLI<RedactedAddTorrentResult>("add", args, {
         cliPath: prefs.cliPath,
         server: prefs.defaultServer,
@@ -61,6 +69,9 @@ export default function AddTorrentCommand() {
           err instanceof Error ? err.message : String(err),
         ),
       });
+    } finally {
+      isSubmittingRef.current = false;
+      setIsSubmitting(false);
     }
   }
 
@@ -106,16 +117,18 @@ export default function AddTorrentCommand() {
 
   return (
     <Form
-      navigationTitle="Add Torrent to PurePT"
+      isLoading={isSubmitting}
       actions={
         <ActionPanel>
           <Action.SubmitForm
-            title="Add via purept CLI"
+            title="Add Via PurePT CLI"
+            icon={Icon.Plus}
             onSubmit={() => void handleSubmit()}
           />
           {canOpenDeepLink ? (
             <Action
               title="Open in PurePT App"
+              icon={Icon.AppWindow}
               onAction={() => void openInPurePT()}
             />
           ) : null}

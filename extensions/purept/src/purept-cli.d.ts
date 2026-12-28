@@ -1,8 +1,3 @@
-export interface PurePTPreferences {
-  cliPath?: string;
-  defaultServer?: string;
-}
-
 export interface WidgetHitAndRunTimer {
   id: string;
   torrentName: string;
