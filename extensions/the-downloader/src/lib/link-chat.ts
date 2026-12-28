@@ -488,7 +488,7 @@ export function linkTextForAI(ctx: LinkContext): string {
   const cut = text === full ? "" : "\n\n(The text is longer; this is its start.)";
   const body = hasBody(ctx)
     ? `## ${name}\n${text}${cut}`
-    : `## ${name}\nNot available${ctx.note ? `: ${ctx.note}` : ""}. Answer from the information above and say that the ${BODY_NAMES[ctx.kind].notes} couldn't be read.`;
+    : `## ${name}\nNot available${ctx.note ? `: ${ctx.note.replace(/([^.!?])$/, "$1.")}` : "."} Answer from the information above and say that the ${BODY_NAMES[ctx.kind].notes} couldn't be read.`;
   return `${dossier}\n\n${body}${momentLinkLine(ctx)}${REPLY_LANGUAGE_LINE}\n`;
 }
 

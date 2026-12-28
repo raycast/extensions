@@ -4,6 +4,7 @@ import type { Video } from "../types.js";
 import { audioLanguages, withAudioLanguage } from "./audio-language.js";
 import { formatClock, plural } from "./format.js";
 import { LOCAL_TRANSCRIPT_MAX_HOURS } from "./limit-constants.js";
+import { captionsUnlisted } from "./loom.js";
 import { PROGRESS_TEMPLATE, YtdlpEvent, parseYtdlpLine } from "./progress.js";
 import { AbortError, OnSpawn, errorSummary, needsLogin, runWithWatchdog } from "./run.js";
 import { SITE_BLOCK_MESSAGE, isSiteBlock } from "./site-block.js";
@@ -574,7 +575,7 @@ export type LocalPlan =
 export function localTranscriptPlan(o: {
   on: boolean;
   /** This link's probed details; undefined when they are not in. */
-  video?: Pick<Video, "duration" | "subtitles" | "automatic_captions" | "live_status">;
+  video?: Pick<Video, "duration" | "subtitles" | "automatic_captions" | "live_status" | "extractor_key">;
   maxSeconds?: number;
   desertantPath: string;
   desertantFound: boolean;
@@ -585,6 +586,8 @@ export function localTranscriptPlan(o: {
   const live = ["is_live", "is_upcoming", "post_live"].includes(video.live_status ?? "");
   if (hasCaptions(video) || live) return { kind: "captions" };
   const cap = localCapReason(video.duration, o.maxSeconds);
+  // It may have a transcript all the same: looked for first, and only a video without one is transcribed here.
+  if (captionsUnlisted(video) && (cap || !o.desertantFound)) return { kind: "captions" };
   if (cap) return { kind: "refuse", title: "Transcript Unavailable", message: capMessage(cap) };
   if (!o.desertantFound) {
     return {

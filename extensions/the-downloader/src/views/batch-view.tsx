@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Action,
@@ -31,7 +32,12 @@ import { startBatch } from "../lib/batch-start.js";
 import { openCommand } from "../lib/command-actions.js";
 import { settleOnStart } from "../lib/jobs/env.js";
 import type { MediaChoice } from "../lib/jobs/batch-jobs.js";
+import { resolveBrowser } from "../lib/browsers.js";
+import { ytdlpConfigUsed } from "../lib/config.js";
+import { mayHoldImages } from "../lib/detect.js";
 import { batchMaxLinks, rangeLimit } from "../lib/limits.js";
+import { LinkChecks, LinkFound, checkLink, foundLabel } from "../lib/link-check.js";
+import { forceIpv4, getDenoPath, getGalleryDlPath, getffmpegPath, getytdlPath } from "../utils.js";
 import { DownloadHistory, HISTORY_SHORTCUT } from "./history-view.js";
 import { DESELECT_ALL, SELECT_ALL } from "./selection-shortcuts.js";
 
@@ -109,6 +115,54 @@ async function readSources(tabsAllowed: boolean): Promise<Found> {
   return { clipboard: extractLinks(clipboard), selected: extractLinks(selected), tabs };
 }
 
+/** How many picked links are asked about at a time (one per site). */
+const CHECKS_AT_ONCE = 3;
+
+/** What a picked link holds, asked as its download would ask (see `checkLink`). */
+function checkPicked(url: string, signal: AbortSignal): Promise<LinkFound> {
+  const prefs = getPreferenceValues<ExtensionPreferences>();
+  const deno = getDenoPath();
+  return checkLink(
+    url,
+    {
+      gallery: {
+        binaryPath: getGalleryDlPath(),
+        cookiesFromBrowser: resolveBrowser(prefs.cookiesFromBrowser, prefs.cookiesFromBrowserCustom).spec || undefined,
+      },
+      // A video found can only be downloaded with ffmpeg.
+      video: fs.existsSync(getffmpegPath())
+        ? {
+            binaryPath: getytdlPath(),
+            forceIpv4,
+            denoPath: fs.existsSync(deno) ? deno : undefined,
+            useConfig: ytdlpConfigUsed(),
+          }
+        : undefined,
+    },
+    { signal },
+  );
+}
+
+/** The accessories of a link the batch takes: its site, and what it is, or what it turned out to be. */
+function typeAccessories(row: Row, check: ReturnType<LinkChecks<LinkFound>["get"]>): List.Item.Accessory[] {
+  const label = check?.state === "done" && check.found ? foundLabel(check.found) : undefined;
+  const tag = label
+    ? { value: label.text, color: label.type ? TYPE_TAGS[label.type].color : Color.SecondaryText }
+    : TYPE_TAGS[row.type];
+  return [
+    ...(check?.state === "checking" ? [{ icon: Icon.CircleProgress, tooltip: "Checking what this link holds" }] : []),
+    { text: row.site, tooltip: row.url },
+    {
+      tag,
+      tooltip: !label
+        ? "Judged by its address"
+        : label.type
+          ? "Found at this link"
+          : "gallery-dl found no images or videos in this post",
+    },
+  ];
+}
+
 /** `initialText`: links handed over to be listed as pasted (a numbered range from Download or Fast Download). */
 export function BatchView({ initialText = "" }: { initialText?: string } = {}) {
   const { push } = useNavigation();
@@ -145,6 +199,25 @@ export function BatchView({ initialText = "" }: { initialText?: string } = {}) {
   const pasted = useMemo(() => extractLinks(searchText), [searchText]);
   const rows = useMemo(() => rowsOf(found, pasted, limit), [found, pasted, limit]);
   const picked = rows.filter((row) => !row.refusal && selected.has(row.key));
+
+  // Picked links whose address doesn't tell what they hold are asked about while they are listed.
+  const [, setChecked] = useState(0);
+  const checks = useRef<LinkChecks<LinkFound> | undefined>(undefined);
+  checks.current ??= new LinkChecks<LinkFound>({
+    check: checkPicked,
+    atOnce: CHECKS_AT_ONCE,
+    onChange: () => setChecked((n) => n + 1),
+  });
+  const askAboutPicked = () => checks.current?.want(picked.filter((row) => mayHoldImages(row.url)));
+  const pickedKeys = picked.map((row) => row.key).join("\n");
+  useEffect(askAboutPicked, [pickedKeys]);
+  useEffect(() => () => checks.current?.stop(), []);
+  /** The link with what is known of it by now; the rest is asked by its download, at its turn. */
+  const withFound = (row: Row): Row => {
+    const check = checks.current?.get(row.key);
+    const label = check?.state === "done" && check.found ? foundLabel(check.found) : undefined;
+    return label?.type === "gallery" || label?.type === "video" ? { ...row, found: label.type } : row;
+  };
 
   const refuseOverCap = () => {
     if (cap !== undefined) void showToast({ style: Toast.Style.Failure, title: batchCapText(cap) });
@@ -240,9 +313,14 @@ export function BatchView({ initialText = "" }: { initialText?: string } = {}) {
     if (over.length > 0) return refuseOverCap();
     busy.current = true;
     setStarting(true);
+    let queued = false;
     try {
+      const links = picked.map(withFound);
+      // What isn't known yet is asked by the downloads themselves, not twice.
+      checks.current?.stop();
       // Nothing queued: the toast says why, and the links stay here to change and try again.
-      if (await startBatch(picked, media, settling.current ?? Promise.resolve())) {
+      queued = await startBatch(links, media, settling.current ?? Promise.resolve());
+      if (queued) {
         // Back here from the history, nothing is picked any more: those links are queued.
         setSelected(new Set());
         push(<DownloadHistory />);
@@ -250,6 +328,7 @@ export function BatchView({ initialText = "" }: { initialText?: string } = {}) {
     } finally {
       busy.current = false;
       setStarting(false);
+      if (!queued) askAboutPicked();
     }
   };
 
@@ -321,7 +400,7 @@ export function BatchView({ initialText = "" }: { initialText?: string } = {}) {
                     accessories={
                       row.refusal
                         ? [{ tag: { value: row.refusal, color: Color.Red }, tooltip: row.url }]
-                        : [{ text: row.site, tooltip: row.url }, { tag: TYPE_TAGS[row.type] }]
+                        : typeAccessories(row, checks.current?.get(row.key))
                     }
                     actions={
                       <ActionPanel>

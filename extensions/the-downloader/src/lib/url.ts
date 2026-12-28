@@ -42,9 +42,14 @@ const VIMEO_VIDEO_PATH = /^\/(?:channels\/[^/]+\/)?(\d+)(?:\/([0-9a-f]+))?\/?$/i
  * logged-in"), while the player serves the same public video without one.
  */
 export function ytdlpTarget(url: string, cookiesFromBrowser?: string): string {
-  if (cookiesFromBrowser) return url;
   try {
     const parsed = new URL(url);
+    // yt-dlp knows TED's pages only with the `www.` they redirect to.
+    if (parsed.hostname === "ted.com") {
+      parsed.hostname = "www.ted.com";
+      return parsed.href;
+    }
+    if (cookiesFromBrowser) return url;
     if (!/^(www\.)?vimeo\.com$/i.test(parsed.hostname)) return url;
     const match = VIMEO_VIDEO_PATH.exec(parsed.pathname);
     if (!match) return url;

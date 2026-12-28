@@ -20,6 +20,8 @@ In the **Download** command, a post on Reddit, Imgur, Tumblr, Flickr, Pinterest 
 
 A post on X, TikTok, Facebook or Bilibili can hold a video, pictures or both, and its address doesn't say which. The Downloader asks gallery-dl first, and then offers only what the post has.
 
+A whole X profile (`x.com/name`, or its media, likes or replies) is a gallery too: its images and videos are downloaded with gallery-dl. X shows a profile only to someone signed in, so set **Cookies from Browser** in the extension preferences.
+
 Full list: <https://codeberg.org/mikf/gallery-dl/src/branch/master/docs/supportedsites.md>
 
 ## Webpages

@@ -147,6 +147,42 @@ function isInstagramVideo(url: string): boolean {
   }
 }
 
+/** X's own pages, which are no account's name. */
+const X_PAGES =
+  "home|explore|search|notifications|messages|settings|compose|login|logout|signup|account|i|intent|share|hashtag|tos|privacy|about|download|jobs|oauth";
+
+/** An account, or the part of it gallery-dl reads as a list of posts (or its picture and banner). */
+const X_PROFILE_PATH = new RegExp(
+  `^/(?:i/user/\\d+|(?!(?:${X_PAGES})(?:/|$))\\w{1,20}(?:/(?:media|timeline|tweets|all|with_replies|highlights|likes|reposts|articles|photo|header_photo))?)/?$`,
+  "i",
+);
+
+/**
+ * True for a whole account on X, not one of its posts. Only gallery-dl reads one, and X shows it only to someone signed
+ * in, so it is a gallery that uses the login of Cookies from Browser.
+ */
+export function isXProfile(url: string): boolean {
+  if (!matches(hostnameOf(url), ["x.com", "twitter.com"])) return false;
+  return X_PROFILE_PATH.test(new URL(normalizeUrl(url)).pathname);
+}
+
+/** The pages that are one video with a transcript yt-dlp or `loom.ts` can read, by the paths such a page has. */
+const VIDEO_PAGES: { domains: string[]; path: RegExp }[] = [
+  { domains: ["ted.com"], path: /^\/talks\/[^/]+/ },
+  { domains: ["loom.com"], path: /^\/(?:share|embed)\/[\da-f]{32}(?:\/|$)/i },
+];
+
+/**
+ * True for a page to read as the video it is: a TED talk or a Loom recording, whose text is little more than the
+ * description. `detectSource` still calls it a webpage: Download finds the video by asking, and can save the page too.
+ */
+export function isVideoPage(url: string): boolean {
+  const host = hostnameOf(url);
+  if (!host) return false;
+  const { pathname } = new URL(normalizeUrl(url));
+  return VIDEO_PAGES.some((site) => matches(host, site.domains) && site.path.test(pathname));
+}
+
 /**
  * True for a link into Spotify's player (open.spotify.com). The Downloader
  * refuses these: it does not download from Spotify, and it no longer looks a
@@ -179,7 +215,7 @@ export const SPOTIFY_UNSUPPORTED = `${SPOTIFY_REFUSAL.title}. ${SPOTIFY_REFUSAL.
 export function detectSource(url: string): SourceType {
   const host = hostnameOf(url);
   if (isInstagramVideo(url)) return "video";
-  if (isPinterest(host)) return "gallery";
+  if (isPinterest(host) || isXProfile(url)) return "gallery";
   if (matches(host, GALLERY_DOMAINS)) return "gallery";
   if (matches(host, VIDEO_DOMAINS)) return "video";
   if (isDirectFileUrl(normalizeUrl(url))) return "file";

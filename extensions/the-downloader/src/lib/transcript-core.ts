@@ -5,6 +5,7 @@ import SRTParser from "srt-parser-2";
 import { Video } from "../types.js";
 import { sanitizeVideoTitle } from "./video-title.js";
 import { runtimeFor } from "./js-runtime.js";
+import { captionsUnlisted, fetchLoomCaptions, vttToSrt } from "./loom.js";
 import { LiveStreamError, fetchVideoInfo, isLiveStream, outputTemplateIn, ytDlpLead } from "./ytdlp.js";
 import { OnSpawn, runWithWatchdog } from "./run.js";
 import { ytdlpTarget } from "./url.js";
@@ -221,7 +222,7 @@ export function buildTranscriptArgs(o: {
 
 /**
  * Fetch a video's metadata and the raw SRT of its best matching subtitle track
- * (uploaded or automatic). `requested` is a language code or `auto`.
+ * (uploaded or automatic). `requested` is a language code or `auto`. `language` is empty where the site doesn't say.
  */
 export async function fetchSubtitlesWith(
   tools: TranscriptTools,
@@ -264,6 +265,18 @@ export async function fetchSubtitlesWith(
 
   const wanted = subtitleLanguages(requested, video.language);
   const listed = Object.keys(video.subtitles ?? {}).length + Object.keys(video.automatic_captions ?? {}).length > 0;
+  if (!listed && captionsUnlisted(video)) {
+    // One transcript, of what is spoken, whatever language was asked for: Loom doesn't say which it is.
+    let error: string | undefined;
+    const vtt = await fetchLoomCaptions(video.id ?? "", { signal }).catch((reason: unknown) => {
+      if (signal?.aborted) throw reason;
+      error = reason instanceof Error ? reason.message : String(reason);
+      return undefined;
+    });
+    if (vtt) return { video, srt: vttToSrt(vtt), language: "" };
+    const missing = { requested, languages: wanted, listed, error };
+    throw new NoTranscriptError(noCaptionsMessage(missing), video, noCaptionsReason(missing));
+  }
   // `auto` means "whatever is spoken", so any track beats none (a model can read other languages).
   const track = pickSubtitleTrack(video, wanted, { anyLanguage: requested === "auto" });
   if (listed && !track) {
@@ -365,9 +378,19 @@ const CAPTION_TAG =
 /** A stretch of speech that starts `start` seconds into the video. */
 export type TranscriptSegment = { start: number; text: string };
 
+/**
+ * A cue's times inside another cue's text. TED's caption files open with a cue whose text is a blank that isn't an empty
+ * line, so the first spoken cue is converted as part of it. Told by the WebVTT dot: SRT writes its own with a comma.
+ */
+const INNER_TIMES = /\r?\n(\d{2}:\d{2}:\d{2})\.(\d{3})[ \t]+-->[ \t]+(\d{2}:\d{2}:\d{2})\.(\d{3})[^\r\n]*(?=\r?\n)/g;
+
+/** The captions' cues, each with its own times (see `INNER_TIMES`). */
+function readCues(srtContent: string) {
+  return new SRTParser().fromSrt(srtContent.replace(INNER_TIMES, "\n\n0\n$1,$2 --> $3,$4"));
+}
+
 export function cleanUpSrt(srtContent: string): string {
-  const parser = new SRTParser();
-  const subtitles = parser.fromSrt(srtContent);
+  const subtitles = readCues(srtContent);
 
   let cleanedText = "";
   let previousText = "";
@@ -432,7 +455,6 @@ function cleanCaptionText(text: string): string {
  * joined text matches the plain transcript apart from spacing.
  */
 export function srtToSegments(srtContent: string, windowSeconds = 30): TranscriptSegment[] {
-  const parser = new SRTParser();
   const segments: TranscriptSegment[] = [];
   let current: { start: number; parts: string[] } | undefined;
   let previousText = "";
@@ -444,7 +466,7 @@ export function srtToSegments(srtContent: string, windowSeconds = 30): Transcrip
     current = undefined;
   };
 
-  for (const cue of parser.fromSrt(srtContent)) {
+  for (const cue of readCues(srtContent)) {
     const currentText = cue.text.trim();
     if (!currentText || currentText === previousText) continue;
 

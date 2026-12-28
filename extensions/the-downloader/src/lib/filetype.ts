@@ -1,9 +1,10 @@
 import { SourceType, Video } from "../types.js";
 import { ToolId } from "./tools.js";
-import { galleryMayHaveVideo, mayHoldImages, needsJsRuntime } from "./detect.js";
+import { galleryMayHaveVideo, isXProfile, mayHoldImages, needsJsRuntime } from "./detect.js";
 import { isMediaFileUrl } from "./direct-file.js";
 import { plural } from "./format.js";
 import { hasCaptions, localCapReason } from "./local-transcript.js";
+import { captionsUnlisted } from "./loom.js";
 import { errorSummary } from "./run.js";
 import type { PostMedia } from "./post-media.js";
 
@@ -204,7 +205,7 @@ function mediaGaps(video: Video, local?: LocalTranscriptOption): Partial<Record<
   const gaps: Partial<Record<Filetype, string>> = {};
   if (formats.every((f) => f.vcodec === "none")) gaps.video = "the link has audio only";
   if (formats.every((f) => f.acodec === "none")) gaps.audio = "the video has no sound";
-  if (!hasCaptions(video)) {
+  if (!hasCaptions(video) && !captionsUnlisted(video)) {
     // Transcribed on this Mac from the audio instead, within the cap: the reason names its preference.
     const cap = local ? localCapReason(video.duration, local.maxSeconds) : undefined;
     if (!local || cap) gaps.transcript = cap ? `the video has no captions, and ${cap}` : "the video has no captions";
@@ -328,9 +329,12 @@ export function clampFiletype(source: SourceType, current: Filetype, audioPrefer
 }
 
 /** A short, human note explaining what the detected source supports and why. */
-export function filetypeGuidance(source: SourceType): string {
+export function filetypeGuidance(source: SourceType, url = ""): string {
   switch (source) {
     case "gallery":
+      if (isXProfile(url)) {
+        return "A whole X profile. X shows it only to someone signed in, so Image reads it with the login set under Cookies from Browser, up to Limits: Gallery Files per Run at a time.";
+      }
       return "Under Image, use Gallery Media to download all files, just images or just videos. Choose Pick Items to select individual files.";
     case "webpage":
       return "Not a known media site — it will be saved as a webpage with monolith. If it hosts a video, choose Video or Audio to try yt-dlp. If the link is a file, choose File.";

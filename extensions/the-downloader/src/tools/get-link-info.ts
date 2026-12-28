@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { isVideoPage } from "../lib/detect.js";
 import { runtimeFor } from "../lib/tool-setup.js";
 import { CHAT_LOGIN_HINT, errorSummary } from "../lib/run.js";
 import { linkInfoForAI } from "../lib/link-chat.js";
@@ -36,7 +37,7 @@ export default async function tool(input: Input) {
 
   // Videos: metadata only — no need to wait for the captions.
   const ytdlPath = getytdlPath();
-  if (!fs.existsSync(ytdlPath)) {
+  if (!fs.existsSync(ytdlPath) && !isVideoPage(url)) {
     throw new Error("yt-dlp is not installed. Open The Downloader → Check Tools → yt-dlp.");
   }
   // A stream that hasn't started gets a second look, which tells when it is scheduled to.
@@ -45,7 +46,7 @@ export default async function tool(input: Input) {
     useConfig: ytdlpConfigUsed(),
   }).catch((error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
-    if (isPostWithoutVideo(url, message)) return undefined;
+    if (isPostWithoutVideo(url, message) || isVideoPage(url)) return undefined;
     throw new Error(
       errorSummary(message, 500, {
         loginHint: CHAT_LOGIN_HINT,
@@ -53,8 +54,8 @@ export default async function tool(input: Input) {
       }),
     );
   });
-  // A post of photos or text: read as the post it is.
-  if (!video) return linkInfoForAI(await loadLinkContext(url));
+  // A post of photos or text: read as the post it is. A talk's page yt-dlp can't read: as the page.
+  if (!video) return linkInfoForAI(await loadLinkContext(url, { archiveFallback: isVideoPage(url) }));
   const info = linkInfoForAI(videoToLink(url, video, { segments: [] }));
   switch (liveStatusOf(video)) {
     case "live":

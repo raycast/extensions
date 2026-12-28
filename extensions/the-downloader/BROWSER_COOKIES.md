@@ -1,6 +1,6 @@
 # Cookies from Browser
 
-Some image galleries require you to be logged in — private subreddits, Patreon posts, certain Pixiv works, and so on. The Downloader can borrow cookies from a browser you're already logged into, so gallery-dl sees the same content you do.
+Some image galleries require you to be logged in — whole X profiles, private subreddits, Patreon posts, certain Pixiv works, and so on. The Downloader can borrow cookies from a browser you're already logged into, so gallery-dl sees the same content you do.
 
 ## Videos
 

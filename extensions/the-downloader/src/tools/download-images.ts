@@ -29,7 +29,7 @@ import { flushMenuBarRefresh } from "../lib/menu-bar-refresh.js";
 
 type Input = {
   /**
-   * The post or gallery whose images to download: Instagram, Reddit, Imgur, Pinterest, Flickr, Tumblr, Pixiv, DeviantArt, Bluesky, or a photo post on X, TikTok or Facebook…
+   * The post or gallery whose images to download: Instagram, Reddit, Imgur, Pinterest, Flickr, Tumblr, Pixiv, DeviantArt, Bluesky, a photo post on X, TikTok or Facebook, or a whole X profile…
    */
   url: string;
 };

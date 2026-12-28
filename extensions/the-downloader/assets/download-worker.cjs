@@ -11688,9 +11688,13 @@ function normalizeUrl(url) {
 }
 var VIMEO_VIDEO_PATH = /^\/(?:channels\/[^/]+\/)?(\d+)(?:\/([0-9a-f]+))?\/?$/i;
 function ytdlpTarget(url, cookiesFromBrowser) {
-  if (cookiesFromBrowser) return url;
   try {
     const parsed = new URL(url);
+    if (parsed.hostname === "ted.com") {
+      parsed.hostname = "www.ted.com";
+      return parsed.href;
+    }
+    if (cookiesFromBrowser) return url;
     if (!/^(www\.)?vimeo\.com$/i.test(parsed.hostname)) return url;
     const match = VIMEO_VIDEO_PATH.exec(parsed.pathname);
     if (!match) return url;
@@ -12933,6 +12937,78 @@ var import_node_path17 = __toESM(require("node:path"), 1);
 // src/lib/local-transcript.ts
 var import_node_fs15 = __toESM(require("node:fs"), 1);
 var import_node_path15 = __toESM(require("node:path"), 1);
+
+// src/lib/loom.ts
+var GRAPHQL_URL = "https://www.loom.com/graphql";
+var LOOM_ID = /^[\da-f]{32}$/i;
+var TIMEOUT_MS = 2e4;
+var MAX_CAPTION_CHARS = 1e7;
+var QUERY = `query FetchVideoTranscript($videoId: ID!, $password: String) {
+  fetchVideoTranscript(videoId: $videoId, password: $password) {
+    __typename
+    ... on VideoTranscriptDetails { captions_source_url }
+  }
+}`;
+function captionsUnlisted(video) {
+  return video.extractor_key?.toLowerCase() === "loom";
+}
+function isLoomUrl(value) {
+  try {
+    const { protocol, hostname } = new URL(value);
+    return protocol === "https:" && (hostname === "loom.com" || hostname.endsWith(".loom.com"));
+  } catch {
+    return false;
+  }
+}
+async function ask(url, what, signal, init = {}) {
+  const timeout = AbortSignal.timeout(TIMEOUT_MS);
+  const response = await fetch(url, {
+    ...init,
+    redirect: "error",
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout
+  });
+  if (!response.ok) throw new Error(`Loom answered HTTP ${response.status} for ${what}`);
+  return response.text();
+}
+async function fetchLoomCaptions(id, { signal } = {}) {
+  if (!LOOM_ID.test(id)) return void 0;
+  const answer = await ask(GRAPHQL_URL, "the transcript", signal, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      operationName: "FetchVideoTranscript",
+      variables: { videoId: id, password: null },
+      query: QUERY
+    })
+  });
+  const details = JSON.parse(answer).data?.fetchVideoTranscript;
+  const address = details?.captions_source_url;
+  if (typeof address !== "string" || !address) return void 0;
+  if (!isLoomUrl(address)) throw new Error("Loom gave an address for the transcript that isn't its own");
+  const captions = await ask(address, "the transcript", signal);
+  if (captions.length > MAX_CAPTION_CHARS) throw new Error("The transcript is too large to read");
+  return vttToSrt(captions) ? captions : void 0;
+}
+var VTT_TIMES = /^(?:(\d+):)?(\d{2}):(\d{2})\.(\d{3})[ \t]+-->[ \t]+(?:(\d+):)?(\d{2}):(\d{2})\.(\d{3})/;
+function vttToSrt(vtt) {
+  const cues = [];
+  for (const block2 of vtt.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").split(/\n{2,}/)) {
+    const lines = block2.split("\n");
+    const at = lines.findIndex((line) => VTT_TIMES.test(line));
+    if (at < 0 || at > 1) continue;
+    const t = VTT_TIMES.exec(lines[at]);
+    const text = lines.slice(at + 1).join("\n").trim();
+    if (!text) continue;
+    const time = (h2, m, s, ms) => `${(h2 ?? "0").padStart(2, "0")}:${m}:${s},${ms}`;
+    cues.push(`${cues.length + 1}
+${time(t[1], t[2], t[3], t[4])} --> ${time(t[5], t[6], t[7], t[8])}
+${text}
+`);
+  }
+  return cues.join("\n");
+}
+
+// src/lib/local-transcript.ts
 var DESERTANT_INSTALL_COMMAND = "brew install desert-ant-labs/tap/desertant";
 var LOCAL_TRANSCRIPT_NOTE = "[Transcribed on this Mac from the audio, in the language spoken. Not from captions.]";
 var LOCAL_TRANSCRIPT_FORMAT = "Plain text \xB7 transcribed locally";
@@ -13765,6 +13841,15 @@ function isInstagramVideo(url) {
     return false;
   }
 }
+var X_PAGES = "home|explore|search|notifications|messages|settings|compose|login|logout|signup|account|i|intent|share|hashtag|tos|privacy|about|download|jobs|oauth";
+var X_PROFILE_PATH = new RegExp(
+  `^/(?:i/user/\\d+|(?!(?:${X_PAGES})(?:/|$))\\w{1,20}(?:/(?:media|timeline|tweets|all|with_replies|highlights|likes|reposts|articles|photo|header_photo))?)/?$`,
+  "i"
+);
+function isXProfile(url) {
+  if (!matches(hostnameOf(url), ["x.com", "twitter.com"])) return false;
+  return X_PROFILE_PATH.test(new URL(normalizeUrl(url)).pathname);
+}
 var SPOTIFY_REFUSAL = {
   title: "Spotify links aren't supported",
   reason: "The Downloader doesn't download music from Spotify."
@@ -13773,7 +13858,7 @@ var SPOTIFY_UNSUPPORTED = `${SPOTIFY_REFUSAL.title}. ${SPOTIFY_REFUSAL.reason}`;
 function detectSource(url) {
   const host = hostnameOf(url);
   if (isInstagramVideo(url)) return "video";
-  if (isPinterest(host)) return "gallery";
+  if (isPinterest(host) || isXProfile(url)) return "gallery";
   if (matches(host, GALLERY_DOMAINS)) return "gallery";
   if (matches(host, VIDEO_DOMAINS)) return "video";
   if (isDirectFileUrl(normalizeUrl(url))) return "file";
@@ -13924,7 +14009,7 @@ function countPostMedia(json, limit) {
     ...error && photos + videos === 0 ? { unread: error.message } : {}
   };
 }
-var SHORT_LINK_EXTRACTORS = /* @__PURE__ */ new Set(["pinterest/pinit", "reddit/redirect", "tiktok/vmpost"]);
+var SHORT_LINK_EXTRACTORS = /* @__PURE__ */ new Set(["pinterest/pinit", "reddit/redirect", "tiktok/vmpost", "twitter/user"]);
 function queuedPostUrl(json) {
   const records = Array.isArray(json) ? json.filter(Array.isArray) : [];
   if (records.length !== 1 || records[0][0] !== 6) return void 0;
@@ -13985,8 +14070,8 @@ function isSiteVideo(url, video) {
   return hostnameOf(page) === hostnameOf(url) || siteOf(page) !== "" && siteOf(page) === siteOf(url);
 }
 var PROBE_MS = 45e3;
-async function readSiteVideo(binaryPath, url, o2 = {}) {
-  if (detectSource(url) !== "webpage" || !binaryPath || !import_node_fs18.default.existsSync(binaryPath)) return false;
+async function findSiteVideo(binaryPath, url, o2 = {}) {
+  if (detectSource(url) !== "webpage" || !binaryPath || !import_node_fs18.default.existsSync(binaryPath)) return void 0;
   try {
     const video = await fetchVideoInfo(binaryPath, url, !!o2.forceIpv4, o2.denoPath, {
       signal: o2.signal,
@@ -13995,11 +14080,29 @@ async function readSiteVideo(binaryPath, url, o2 = {}) {
       useConfig: o2.useConfig,
       onSpawn: o2.onSpawn
     });
-    return isSiteVideo(url, video);
+    return isSiteVideo(url, video) ? video : void 0;
   } catch (error) {
     if (error instanceof AbortError) throw error;
-    return false;
+    return void 0;
   }
+}
+
+// src/lib/link-check.ts
+async function checkLink(url, tools, o2 = {}) {
+  const { gallery, video } = tools;
+  const [media, site] = await Promise.allSettled([
+    gallery ? readPostMedia(gallery.binaryPath, url, { ...o2, cookiesFromBrowser: gallery.cookiesFromBrowser }) : void 0,
+    video ? findSiteVideo(video.binaryPath, url, {
+      ...o2,
+      forceIpv4: video.forceIpv4,
+      denoPath: video.denoPath,
+      useConfig: video.useConfig
+    }) : void 0
+  ]);
+  if (media.status === "rejected") throw media.reason;
+  if (site.status === "rejected") throw site.reason;
+  const siteVideo = site.value && (site.value.formats?.every((f) => f.vcodec === "none") ? "audio" : "video");
+  return { source: unattendedSource(detectSource(url), url, media.value, !!siteVideo), media: media.value, siteVideo };
 }
 
 // src/lib/transcript-core.ts
@@ -14277,6 +14380,17 @@ async function fetchSubtitlesWith(tools, url, requested, o2 = {}) {
   }
   const wanted = subtitleLanguages(requested, video.language);
   const listed = Object.keys(video.subtitles ?? {}).length + Object.keys(video.automatic_captions ?? {}).length > 0;
+  if (!listed && captionsUnlisted(video)) {
+    let error;
+    const vtt = await fetchLoomCaptions(video.id ?? "", { signal }).catch((reason) => {
+      if (signal?.aborted) throw reason;
+      error = reason instanceof Error ? reason.message : String(reason);
+      return void 0;
+    });
+    if (vtt) return { video, srt: vttToSrt(vtt), language: "" };
+    const missing = { requested, languages: wanted, listed, error };
+    throw new NoTranscriptError(noCaptionsMessage(missing), video, noCaptionsReason(missing));
+  }
   const track = pickSubtitleTrack(video, wanted, { anyLanguage: requested === "auto" });
   if (listed && !track) {
     const missing = { requested, languages: wanted, listed };
@@ -14331,9 +14445,12 @@ async function extractTranscriptWith(tools, url, language, o2 = {}) {
   };
 }
 var CAPTION_TAG = /<\/?(?:c|i|b|u|v|s|em|strong|font|lang|ruby|rt|span|br|p|div)(?:[.\s/][^<>]{0,200})?>|<[\d:.]{5,16}>/gi;
+var INNER_TIMES = /\r?\n(\d{2}:\d{2}:\d{2})\.(\d{3})[ \t]+-->[ \t]+(\d{2}:\d{2}:\d{2})\.(\d{3})[^\r\n]*(?=\r?\n)/g;
+function readCues(srtContent) {
+  return new dist_default().fromSrt(srtContent.replace(INNER_TIMES, "\n\n0\n$1,$2 --> $3,$4"));
+}
 function cleanUpSrt(srtContent) {
-  const parser = new dist_default();
-  const subtitles = parser.fromSrt(srtContent);
+  const subtitles = readCues(srtContent);
   let cleanedText = "";
   let previousText = "";
   for (const subtitle of subtitles) {
@@ -18548,11 +18665,11 @@ function getAtomFeed(feedRoot) {
       if (href2) {
         entry.link = href2;
       }
-      const description = fetch("summary", children) || fetch("content", children);
+      const description = fetch2("summary", children) || fetch2("content", children);
       if (description) {
         entry.description = description;
       }
-      const pubDate = fetch("updated", children);
+      const pubDate = fetch2("updated", children);
       if (pubDate) {
         entry.pubDate = new Date(pubDate);
       }
@@ -18566,7 +18683,7 @@ function getAtomFeed(feedRoot) {
     feed.link = href;
   }
   addConditionally(feed, "description", "subtitle", childs);
-  const updated = fetch("updated", childs);
+  const updated = fetch2("updated", childs);
   if (updated) {
     feed.updated = new Date(updated);
   }
@@ -18586,7 +18703,7 @@ function getRssFeed(feedRoot) {
       addConditionally(entry, "title", "title", children);
       addConditionally(entry, "link", "link", children);
       addConditionally(entry, "description", "description", children);
-      const pubDate = fetch("pubDate", children) || fetch("dc:date", children);
+      const pubDate = fetch2("pubDate", children) || fetch2("dc:date", children);
       if (pubDate)
         entry.pubDate = new Date(pubDate);
       return entry;
@@ -18595,7 +18712,7 @@ function getRssFeed(feedRoot) {
   addConditionally(feed, "title", "title", childs);
   addConditionally(feed, "link", "link", childs);
   addConditionally(feed, "description", "description", childs);
-  const updated = fetch("lastBuildDate", childs);
+  const updated = fetch2("lastBuildDate", childs);
   if (updated) {
     feed.updated = new Date(updated);
   }
@@ -18639,11 +18756,11 @@ function getMediaElements(where) {
 function getOneElement(tagName19, node) {
   return getElementsByTagName(tagName19, node, true, 1)[0];
 }
-function fetch(tagName19, where, recurse = false) {
+function fetch2(tagName19, where, recurse = false) {
   return textContent(getElementsByTagName(tagName19, where, recurse, 1)).trim();
 }
 function addConditionally(obj, prop2, tagName19, where, recurse = false) {
-  const val = fetch(tagName19, where, recurse);
+  const val = fetch2(tagName19, where, recurse);
   if (val)
     obj[prop2] = val;
 }
@@ -20796,11 +20913,11 @@ function getAtomFeed2(feedRoot) {
       if (href2) {
         entry.link = href2;
       }
-      const description = fetch2("summary", children) || fetch2("content", children);
+      const description = fetch3("summary", children) || fetch3("content", children);
       if (description) {
         entry.description = description;
       }
-      const pubDate = fetch2("updated", children);
+      const pubDate = fetch3("updated", children);
       if (pubDate) {
         entry.pubDate = new Date(pubDate);
       }
@@ -20814,7 +20931,7 @@ function getAtomFeed2(feedRoot) {
     feed.link = href;
   }
   addConditionally2(feed, "description", "subtitle", childs);
-  const updated = fetch2("updated", childs);
+  const updated = fetch3("updated", childs);
   if (updated) {
     feed.updated = new Date(updated);
   }
@@ -20833,7 +20950,7 @@ function getRssFeed2(feedRoot) {
       addConditionally2(entry, "title", "title", children);
       addConditionally2(entry, "link", "link", children);
       addConditionally2(entry, "description", "description", children);
-      const pubDate = fetch2("pubDate", children) || fetch2("dc:date", children);
+      const pubDate = fetch3("pubDate", children) || fetch3("dc:date", children);
       if (pubDate)
         entry.pubDate = new Date(pubDate);
       return entry;
@@ -20842,7 +20959,7 @@ function getRssFeed2(feedRoot) {
   addConditionally2(feed, "title", "title", childs);
   addConditionally2(feed, "link", "link", childs);
   addConditionally2(feed, "description", "description", childs);
-  const updated = fetch2("lastBuildDate", childs);
+  const updated = fetch3("lastBuildDate", childs);
   if (updated) {
     feed.updated = new Date(updated);
   }
@@ -20886,11 +21003,11 @@ function getMediaElements2(where) {
 function getOneElement2(tagName19, node) {
   return getElementsByTagName2(tagName19, node, true, 1)[0];
 }
-function fetch2(tagName19, where, recurse = false) {
+function fetch3(tagName19, where, recurse = false) {
   return textContent2(getElementsByTagName2(tagName19, where, recurse, 1)).trim();
 }
 function addConditionally2(object, property, tagName19, where, recurse = false) {
-  const value = fetch2(tagName19, where, recurse);
+  const value = fetch3(tagName19, where, recurse);
   if (value)
     object[property] = value;
 }
@@ -35601,7 +35718,7 @@ async function runMonolithSave(binaryPath, options) {
 // src/lib/sources/page.ts
 var import_readability = __toESM(require_readability(), 1);
 var MAX_BYTES = 5 * 1024 * 1024;
-var TIMEOUT_MS = 15e3;
+var TIMEOUT_MS2 = 15e3;
 var MIN_TEXT = 200;
 var WORDS_PER_MINUTE = 200;
 var UNREADABLE = `Couldn't extract at least ${MIN_TEXT} characters of article text. The page may be short or require JavaScript.`;
@@ -35974,7 +36091,7 @@ async function loadPageArticle(url, options) {
       accept: ["text/html", "application/xhtml+xml"],
       acceptAlso: TEXT_TYPES,
       maxBytes: MAX_BYTES,
-      timeoutMs: TIMEOUT_MS
+      timeoutMs: TIMEOUT_MS2
     });
   } catch (error) {
     if (error instanceof HttpError && error.status === 401) {
@@ -36011,7 +36128,7 @@ async function loadPageArticle(url, options) {
 }
 
 // src/lib/sources/archive.ts
-var TIMEOUT_MS2 = 3e4;
+var TIMEOUT_MS3 = 3e4;
 var USER_AGENT2 = "Mozilla/5.0 (compatible; TheDownloader; Raycast extension)";
 var MAX_BYTES2 = 5 * 1024 * 1024;
 function availabilityUrl(url) {
@@ -36043,7 +36160,7 @@ async function loadArchivedArticle(url, options) {
     signal: options.signal,
     accept: ["application/json"],
     maxBytes: 256 * 1024,
-    timeoutMs: TIMEOUT_MS2
+    timeoutMs: TIMEOUT_MS3
   });
   let snapshot;
   try {
@@ -36056,7 +36173,7 @@ async function loadArchivedArticle(url, options) {
     signal: options.signal,
     accept: ["text/html", "application/xhtml+xml"],
     maxBytes: MAX_BYTES2,
-    timeoutMs: TIMEOUT_MS2
+    timeoutMs: TIMEOUT_MS3
   });
   const { ctx, articleHtml } = readArticle(decodeHtml(page.body, page.contentType), url);
   return {
@@ -37634,19 +37751,14 @@ async function askedSpec(spec, o2) {
   const { images } = spec;
   const video = spec.kind === "website" ? spec.video : void 0;
   if (!images && !video) return void 0;
-  const { url } = spec.init;
-  const [media, siteVideo] = await Promise.allSettled([
-    images ? readPostMedia(images.binaryPath, url, { ...o2, cookiesFromBrowser: images.options.cookiesFromBrowser }) : void 0,
-    video && import_node_fs27.default.existsSync(video.options.ffmpegPath) ? readSiteVideo(video.binaryPath, url, {
-      ...o2,
-      forceIpv4: video.options.forceIpv4,
-      denoPath: video.options.denoPath,
-      useConfig: video.options.useConfig
-    }) : false
-  ]);
-  if (media.status === "rejected") throw media.reason;
-  if (siteVideo.status === "rejected") throw siteVideo.reason;
-  const source = unattendedSource(detectSource(url), url, media.value, siteVideo.value);
+  const { source } = await checkLink(
+    spec.init.url,
+    {
+      gallery: images && { binaryPath: images.binaryPath, cookiesFromBrowser: images.options.cookiesFromBrowser },
+      video: video && import_node_fs27.default.existsSync(video.options.ffmpegPath) ? { binaryPath: video.binaryPath, ...video.options } : void 0
+    },
+    o2
+  );
   if (source === "gallery" && images) return asGallery(spec, images);
   if (source === "video" && video) return asVideo(spec, video);
   const ordered = { ...spec };

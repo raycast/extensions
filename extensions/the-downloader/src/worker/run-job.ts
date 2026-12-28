@@ -37,14 +37,12 @@ import {
 } from "../lib/jobs/files.js";
 import { pauseQueuedForSite } from "../lib/jobs/client.js";
 import { notifyBatchIfDone } from "../lib/jobs/batch-notify.js";
-import { detectSource } from "../lib/detect.js";
-import { unattendedSource } from "../lib/filetype.js";
 import { GalleryDownloadError } from "../lib/gallerydl.js";
 import { StreamNotStartedError } from "../lib/live.js";
 import { FinishError } from "../lib/live-finish.js";
 import { describeJobOutcome } from "../lib/job-outcome.js";
 import { processStartTime } from "../lib/jobs/process.js";
-import { readPostMedia } from "../lib/post-media.js";
+import { checkLink } from "../lib/link-check.js";
 import {
   AbortError,
   KILL_GRACE_MS,
@@ -55,7 +53,6 @@ import {
   waitForGroupGone,
 } from "../lib/run.js";
 import { siteOf } from "../lib/site.js";
-import { readSiteVideo } from "../lib/site-video.js";
 import { isSiteBlock } from "../lib/site-block.js";
 import { NoTranscriptError } from "../lib/transcript-core.js";
 import { LocalTranscriptError } from "../lib/local-transcript.js";
@@ -717,24 +714,17 @@ async function askedSpec(spec: JobSpec, o: { signal: AbortSignal; onSpawn: OnSpa
   const { images } = spec;
   const video = spec.kind === "website" ? spec.video : undefined;
   if (!images && !video) return undefined;
-  const { url } = spec.init;
-  // Both are waited for, also when a stop ends them: neither tool may outlive the job.
-  const [media, siteVideo] = await Promise.allSettled([
-    images
-      ? readPostMedia(images.binaryPath, url, { ...o, cookiesFromBrowser: images.options.cookiesFromBrowser })
-      : undefined,
-    video && fs.existsSync(video.options.ffmpegPath)
-      ? readSiteVideo(video.binaryPath, url, {
-          ...o,
-          forceIpv4: video.options.forceIpv4,
-          denoPath: video.options.denoPath,
-          useConfig: video.options.useConfig,
-        })
-      : false,
-  ]);
-  if (media.status === "rejected") throw media.reason;
-  if (siteVideo.status === "rejected") throw siteVideo.reason;
-  const source = unattendedSource(detectSource(url), url, media.value, siteVideo.value);
+  const { source } = await checkLink(
+    spec.init.url,
+    {
+      gallery: images && { binaryPath: images.binaryPath, cookiesFromBrowser: images.options.cookiesFromBrowser },
+      video:
+        video && fs.existsSync(video.options.ffmpegPath)
+          ? { binaryPath: video.binaryPath, ...video.options }
+          : undefined,
+    },
+    o,
+  );
   if (source === "gallery" && images) return asGallery(spec, images);
   if (source === "video" && video) return asVideo(spec, video);
   const ordered = { ...spec };

@@ -26,17 +26,26 @@ export function isSiteVideo(url: string, video: Video): boolean {
 /** How long a site has to answer. A page yt-dlp doesn't know is told without asking the site at all. */
 const PROBE_MS = 45_000;
 
+type SiteVideoOptions = {
+  signal?: AbortSignal;
+  forceIpv4?: boolean;
+  denoPath?: string;
+  useConfig?: boolean;
+  onSpawn?: OnSpawn;
+};
+
 /**
- * Ask yt-dlp whether a link of an unknown site is a video of that site (`isSiteVideo`). Its generic page reader is left
- * out, so an ordinary page costs no request and nothing it embeds is followed. False without yt-dlp and when it gives no
- * answer; only an abort throws. No login is used. The URL must already be validated and normalized.
+ * Ask yt-dlp whether a link of an unknown site is a video of that site (`isSiteVideo`): its details when it is. Its
+ * generic page reader is left out, so an ordinary page costs no request and nothing it embeds is followed. Undefined
+ * without yt-dlp and when it gives no answer; only an abort throws. No login is used. The URL must already be validated
+ * and normalized.
  */
-export async function readSiteVideo(
+export async function findSiteVideo(
   binaryPath: string,
   url: string,
-  o: { signal?: AbortSignal; forceIpv4?: boolean; denoPath?: string; useConfig?: boolean; onSpawn?: OnSpawn } = {},
-): Promise<boolean> {
-  if (detectSource(url) !== "webpage" || !binaryPath || !fs.existsSync(binaryPath)) return false;
+  o: SiteVideoOptions = {},
+): Promise<Video | undefined> {
+  if (detectSource(url) !== "webpage" || !binaryPath || !fs.existsSync(binaryPath)) return undefined;
   try {
     const video = await fetchVideoInfo(binaryPath, url, !!o.forceIpv4, o.denoPath, {
       signal: o.signal,
@@ -45,9 +54,14 @@ export async function readSiteVideo(
       useConfig: o.useConfig,
       onSpawn: o.onSpawn,
     });
-    return isSiteVideo(url, video);
+    return isSiteVideo(url, video) ? video : undefined;
   } catch (error) {
     if (error instanceof AbortError) throw error;
-    return false;
+    return undefined;
   }
+}
+
+/** Whether `findSiteVideo` finds one. */
+export async function readSiteVideo(binaryPath: string, url: string, o: SiteVideoOptions = {}): Promise<boolean> {
+  return (await findSiteVideo(binaryPath, url, o)) !== undefined;
 }

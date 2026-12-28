@@ -1,7 +1,15 @@
 import { Cache, getPreferenceValues } from "@raycast/api";
 import { createHash } from "node:crypto";
 import { resolveBrowser } from "./browsers.js";
-import { detectSource, isInstagram, isPhotoPost, isSpotify, SPOTIFY_UNSUPPORTED } from "./detect.js";
+import {
+  detectSource,
+  isInstagram,
+  isPhotoPost,
+  isSpotify,
+  isVideoPage,
+  isXProfile,
+  SPOTIFY_UNSUPPORTED,
+} from "./detect.js";
 import { LinkContext, LinkKind, LinkLoadError, hasBody } from "./link-context.js";
 import { loadArchivedPage } from "./sources/archive.js";
 import { loadPageLink } from "./sources/page.js";
@@ -21,10 +29,13 @@ const TTL_MS = 6 * 60 * 60 * 1000;
  * Which reader a link goes to: the Download command's routing, with galleries
  * read as posts. An Instagram reel is a video to download, and a post to
  * read: its caption, with the login Cookies from Browser gives (a video is
- * read without one, and Instagram shows little to a guest).
+ * read without one, and Instagram shows little to a guest). A TED talk or a
+ * Loom recording is a page to Download, which finds the video by asking, and
+ * a video to read: what is said in it is its text.
  */
 export function linkKindOf(url: string): LinkKind {
   if (isInstagram(url)) return "post";
+  if (isVideoPage(url)) return "video";
   switch (detectSource(url)) {
     case "video":
       return "video";
@@ -34,6 +45,10 @@ export function linkKindOf(url: string): LinkKind {
       return "page";
   }
 }
+
+/** An account isn't one post: reading it would pass off its latest one as the whole. */
+const X_PROFILE_UNREAD =
+  "This is a whole X profile, not one post. Open one of its posts to read it, or use Download to save the profile's images and videos.";
 
 function postLogin() {
   const prefs = getPreferenceValues<ExtensionPreferences>();
@@ -94,12 +109,18 @@ export function isPostWithoutVideo(url: string, message: string): boolean {
  */
 async function readVideo(
   url: string,
-  options: { signal?: AbortSignal; language: string; login?: ReturnType<typeof postLogin> },
+  options: { signal?: AbortSignal; language: string; login?: ReturnType<typeof postLogin>; archiveFallback: boolean },
 ): Promise<LinkContext> {
+  const { signal, language } = options;
+  const page = url.replace(/#.*$/, "");
   try {
-    return await loadVideoLink(url, options);
+    const ctx = await loadVideoLink(url, { signal, language });
+    // Its page's own key, whichever reader answered: a chat started when the page was read goes on.
+    return isVideoPage(url) ? { ...ctx, key: page } : ctx;
   } catch (error) {
-    if (options.signal?.aborted || error instanceof LinkLoadError || !(error instanceof Error)) throw error;
+    if (signal?.aborted || error instanceof LinkLoadError || !(error instanceof Error)) throw error;
+    // Without yt-dlp, or where it can't read the talk, the page still says what it is about.
+    if (isVideoPage(url)) return readPage(page, signal, options.archiveFallback);
     if (isPostWithoutVideo(url, error.message)) {
       if (options.login?.warning) throw new LinkLoadError(`Cookies from Browser: ${options.login.warning}`, "login");
       try {
@@ -153,6 +174,7 @@ export async function loadLinkContext(
   if (kind === "page") parsed.hash = "";
   const url = parsed.href;
   if (isSpotify(url)) throw new LinkLoadError(SPOTIFY_UNSUPPORTED);
+  if (isXProfile(url)) throw new LinkLoadError(X_PROFILE_UNREAD);
 
   const archived = kind === "page" && !!options.archived;
   const language = kind === "video" ? options.language?.trim() || "auto" : archived ? "archive" : "-";
@@ -174,7 +196,7 @@ export async function loadLinkContext(
 
   const ctx =
     kind === "video"
-      ? await readVideo(url, { signal: options.signal, language, login })
+      ? await readVideo(url, { signal: options.signal, language, login, archiveFallback: !!options.archiveFallback })
       : kind === "post"
         ? await loadPostLink(url, { signal: options.signal, cookiesFromBrowser: login?.spec || undefined })
         : archived
@@ -183,7 +205,9 @@ export async function loadLinkContext(
 
   // Without a body, read again next time: captions may have been rate-limited, or a login added since.
   const result = ctx.kind === "post" ? { ...ctx, key: postScope(login?.spec ?? "") + ctx.key } : ctx;
-  if (cacheable && hasBody(result)) {
+  // Nor is a page kept that stood in for a video: with yt-dlp installed since, its transcript can be read.
+  const standIn = kind === "video" && ctx.kind === "page";
+  if (cacheable && hasBody(result) && !standIn) {
     try {
       // An archived copy the tools fell back to is kept apart from the live page.
       cache.set(ctx.archive ? `v2|${kind}|archive|${url}` : key, JSON.stringify(result));

@@ -186,6 +186,7 @@ import {
   localFailureTitle,
   localTranscriptPlan,
 } from "../lib/local-transcript.js";
+import { captionsUnlisted } from "../lib/loom.js";
 import { downloadsCounted } from "../lib/job-outcome.js";
 import { resolveBinary } from "../lib/binary.js";
 import {
@@ -937,7 +938,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   // A video without captions that Transcript will transcribe on this Mac: say so, and what it asks of the site.
   const localTranscriptLine =
     localOn && filetype === "transcript" && !metaLoading && !liveStatus && video && !hasCaptions(video)
-      ? "This video has no captions, so it will be transcribed on this Mac from its audio: one audio download from the site, then desertant."
+      ? `${captionsUnlisted(video) ? "If the site has no transcript of this video, it" : "This video has no captions, so it"} will be transcribed on this Mac from its audio: one audio download from the site, then desertant.`
       : undefined;
 
   // The adaptive status line, plus a details line once yt-dlp metadata is in.
@@ -999,7 +1000,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       statusText = "Ready to download.";
     } else {
       // gallery / webpage — explain what this source supports and why.
-      statusText = filetypeGuidance(source);
+      statusText = filetypeGuidance(source, url);
     }
   }
 
@@ -1014,7 +1015,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       : "yt-dlp finds no video or audio on this page, so it can only be saved as a webpage."
     : video
       ? ["These options were checked against this link.", unavailableNote].filter(Boolean).join(" ")
-      : (postText ?? filetypeGuidance(source));
+      : (postText ?? filetypeGuidance(source, url));
 
   const soundtracks = metaReady && video && !playlistLink ? audioLanguages(video) : [];
   const soundtrack = (code: unknown) => soundtracks.find((track) => track.code === code) ?? soundtracks[0];

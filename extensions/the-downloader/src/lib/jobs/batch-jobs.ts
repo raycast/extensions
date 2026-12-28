@@ -13,8 +13,9 @@ import { fileJob, galleryJob, galleryLoginHint, websiteJob } from "./other-jobs.
 import { videoJob } from "./video-job.js";
 
 // Download Links: each picked link becomes its own background job, built from the preferences the way Fast Download
-// builds one, without reading anything about the link first (a link that may hold images is asked about by its worker). The jobs only wait in the queue: this command does not
-// watch them, and the settle step settles each one as it ends.
+// builds one. A link whose address doesn't tell what it is, and that wasn't asked about in the list, is asked about by
+// its worker. The jobs only wait in the queue: this command does not watch them, and the settle step settles each one
+// as it ends.
 
 /** The dropdown above the links: video links as the preferences say, or as video or audio whatever they say. */
 export type MediaChoice = "prefs" | "video" | "audio";
@@ -111,7 +112,8 @@ export function batchJob(o: {
     loginHint: galleryLoginHint(settings.galleryBrowser.label || undefined),
   };
   // Audio Only asks for sound: a post's photos are not it.
-  const images = mayHoldImages(url) && o.media !== "audio" ? { images: gallery } : {};
+  const mayBeImages = mayHoldImages(url) && o.media !== "audio";
+  const images = mayBeImages && link.found !== "video" ? { images: gallery } : {};
   const video = (rateCheck: RateLimitCheck, siteOnly = false) => {
     const mediaType = mediaTypeOf(settings, o.media);
     const { config } = settings;
@@ -159,7 +161,7 @@ export function batchJob(o: {
     return { video: { init, binaryPath, options, list, noun, verb } };
   };
   const job = ((): NewJob => {
-    if (link.type === "gallery") {
+    if (link.type === "gallery" || (mayBeImages && link.found === "gallery")) {
       return galleryJob({ init: { kind: "gallery", url, folder: settings.folder }, ...gallery });
     }
     if (link.type === "file") {
@@ -171,6 +173,7 @@ export function batchJob(o: {
         page: pageSave(settings),
       });
     }
+    if (link.type === "webpage" && link.found === "video") return video(o.rateCheck, true);
     if (link.type === "webpage") {
       const page = pageSave(settings);
       return {

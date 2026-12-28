@@ -5,7 +5,7 @@ import { isValidUrl } from "./url.js";
 import { expandRange, readRange } from "./url-range.js";
 
 // Download Links: the links in a text, what each one is, and which of the picked ones a batch takes. No tool is asked
-// and nothing is fetched: a link is judged by its address alone.
+// here and nothing is fetched: a link is judged by its address alone (`link-check.ts` asks about the picked ones).
 
 export type BatchLinkType = "video" | "gallery" | "webpage" | "file";
 export type BatchLink = {
@@ -13,6 +13,8 @@ export type BatchLink = {
   /** The site, as the queue counts it (one batch job per site at a time). */
   site: string;
   type: BatchLinkType;
+  /** What it turned out to be once the tools were asked (`checkLink`); without it the worker asks at the link's turn. */
+  found?: "gallery" | "video";
   /** Why the batch does not take it; such a link cannot be picked. */
   refusal?: string;
 };

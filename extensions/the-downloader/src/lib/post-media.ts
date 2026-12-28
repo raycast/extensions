@@ -59,15 +59,18 @@ export function countPostMedia(json: unknown, limit: number): PostMedia | undefi
   };
 }
 
-/** gallery-dl's extractors for short links: each stands for exactly one post. */
-const SHORT_LINK_EXTRACTORS = new Set(["pinterest/pinit", "reddit/redirect", "tiktok/vmpost"]);
+/**
+ * gallery-dl's extractors for links that stand for exactly one other: a short link's post, and an X account's timeline.
+ */
+const SHORT_LINK_EXTRACTORS = new Set(["pinterest/pinit", "reddit/redirect", "tiktok/vmpost", "twitter/user"]);
 
 /**
  * A short link (pin.it, a Reddit or TikTok share link) prints no post, only a queue record naming the link it stands
  * for. That link, when the output holds nothing else, it comes from a short-link extractor, and it passes the checks
  * a pasted link gets: an http(s) link to a gallery site, or to a post that can be photos. A profile also prints
- * only queue records (its boards or sections), but its first board isn't the profile, so it stays "found nothing". A
- * local address or another kind of site is never read. Pick Items follows a short link the same way.
+ * only queue records (its boards or sections), but its first board isn't the profile, so it stays "found nothing"; an
+ * X account's one record is its timeline, which is the whole of it. A local address or another kind of site is never
+ * read. Pick Items follows a short link the same way.
  */
 export function queuedPostUrl(json: unknown): string | undefined {
   const records = Array.isArray(json) ? (json as unknown[][]).filter(Array.isArray) : [];
