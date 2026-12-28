@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Chroma Audio MCP Server] - {PR_MERGE_DATE}
+
+- Add Chroma Audio to the official registry: search 25 native Win64 VST3/VST2 and 24 Universal macOS AU / 23 VST3 studio plugins, build mixing and mastering chains, browse 5 permanently free plugins and Chroma Pocket, and fetch published SHA-256 reference checksums. Hosted Streamable HTTP server at https://chroma-cdn.chromaaudio.workers.dev/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add PNL MCP Server] - 2026-12-28
 
 - Add PNL to the official registry: Hyperliquid and Solana traders by name, their open positions and leaderboards. Hosted Streamable HTTP server at https://pnl.meme/v1/mcp, no account or API key for basic read tools; Hyperliquid copy feeds require a paid plan. Optional free and paid API keys raise limits. Supports preparing transactions and submitting swaps already signed by the user. Direct HTTP in Raycast with an `mcp-remote` fallback for other clients.
