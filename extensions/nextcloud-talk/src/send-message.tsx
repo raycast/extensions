@@ -67,9 +67,10 @@ export default function SendMessageCommand() {
 
   const { data, error, isLoading, revalidate } = usePromise(
     async (preferences: Preferences.SendMessage) => {
+      const key = lastConversationKey(preferences);
       const [conversations, previousToken] = await Promise.all([
         getConversations(preferences, abortable.current?.signal),
-        LocalStorage.getItem<string>(lastConversationKey(preferences)).catch(() => undefined),
+        LocalStorage.getItem<string>(key).catch(() => undefined),
       ]);
       return { conversations, previousToken };
     },
