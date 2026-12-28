@@ -9,10 +9,13 @@ import {
   List,
   showToast,
   Toast,
+  useNavigation,
 } from "@raycast/api";
 import { useEffect, useRef, useState } from "react";
+import { itemId } from "../lib/actions";
 import {
   canCopyError,
+  canRunAgain,
   clearFinished,
   deleteRun,
   listRuns,
@@ -23,29 +26,23 @@ import {
   type StopOutcome,
   stopRun,
 } from "../lib/background";
-import {
-  answerPath,
-  dayHeading,
-  isForeground,
-  keepListNumbers,
-  runKeywords,
-  runTitle,
-  timeOnly,
-  whereRan,
-} from "../lib/history";
-import type { App } from "../lib/input";
+import { answerPath, dayHeading, isForeground, runKeywords, runTitle, timeOnly, whereRan } from "../lib/history";
+import { type App, resolveInput } from "../lib/input";
+import { keepListNumbers } from "../lib/list-numbers";
 import { readText } from "../lib/loaders";
 import { tokensText } from "../lib/metadata";
 import { classifyFailure, stateFor } from "../lib/states";
 import { RUNS_DIR } from "./background";
+import { ConfigureRun, recheckInstalledChain } from "./configure";
 import { deliverAnswer, PASTE_KEEP_OPEN, shortTime, shownPath, shownText } from "./deliver";
 import { STOPPING } from "./result";
-import { prefs } from "./storage";
+import { countRun, modelPinFor, prefs, usageStore } from "./storage";
 import { raycastReaders } from "./input-source";
+import { deleteAlert, STOP_TITLE, stopAlert, stopFailed } from "./run-actions";
 import { STATUS_LOOK } from "./run-look";
 
 /** The detail pane's markdown. A lost run never exited, so it has no code and no failure to classify. */
-function detailBody(r: RunRecord, answer: string | undefined, md: (a: string) => string = keepListNumbers): string {
+function detailBody(r: RunRecord, answer: string | undefined, md: (a: string) => string): string {
   // A saved answer can go missing; a run with no saved file simply gave nothing (ISC-140.1).
   if (r.status === "done")
     return answer !== undefined
@@ -78,36 +75,30 @@ const matchesKind = (r: RunRecord, kind: RunKind) => kind === "all" || (kind ===
 /** What the list shows per run; when it is unchanged a poll skips the re-render. */
 const signature = (runs: RunRecord[]) => runs.map((r) => `${r.id}:${r.status}:${r.output ?? ""}`).join("|");
 
-const STOP_TITLE: Record<StopOutcome, string> = {
-  stopped: "Stopped",
-  stopping: "Still stopping. The list shows Stopped once it has ended",
-  finished: "It had already finished",
-  lost: "It had already ended without reporting back",
-  refused: "Couldn't stop it safely",
-};
-
 /** stopRun can wait a while for the group to end, so a spinner shows meanwhile; its outcome replaces it. */
 export async function stopFeedback(pending: Promise<StopOutcome>): Promise<StopOutcome> {
   await showToast(STOPPING);
   // A throw can't leave the spinner up: it reads as refused, like any Stop that couldn't be checked.
   const outcome = await pending.catch((): StopOutcome => "refused");
   await showToast({
-    // A lost run isn't a success: it never reported how it ended.
-    style: outcome === "refused" || outcome === "lost" ? Toast.Style.Failure : Toast.Style.Success,
+    style: stopFailed(outcome) ? Toast.Style.Failure : Toast.Style.Success,
     title: STOP_TITLE[outcome],
   });
   return outcome;
 }
 
-/** From Fabric Runs in the menu bar: a run to select, or one to stop (confirmed here, ISC-37). */
-/** `asked` makes each Stop from the menu a new request, so a second Stop of the same run asks again (ISC-140.2). */
-export type RunsContext = { select?: string; askStop?: string; asked?: number };
+/**
+ * From Fabric Runs in the menu bar: the run to select. `again` also opens it in the run form; it holds the
+ * time of the click, so a second click on the same run counts while History is still open.
+ */
+export type RunsContext = { select: string; again?: number };
 
 export default function Command(props: LaunchProps<{ launchContext: RunsContext }> = {} as never) {
   const [runs, setRuns] = useState<RunRecord[]>();
   const [target, setTarget] = useState<App>();
   /** The search-bar filter (ISC-133); Raycast restores the last choice through storeValue. */
   const [kind, setKind] = useState<RunKind>("all");
+  const { push } = useNavigation();
   const seen = useRef<string | undefined>(undefined);
   // A finished run's answer never changes, so it is found and read once per run.
   const answers = useRef(new Map<string, string | undefined>());
@@ -124,6 +115,7 @@ export default function Command(props: LaunchProps<{ launchContext: RunsContext 
     if (!shownMd.current.has(id)) shownMd.current.set(id, keepListNumbers(a));
     return shownMd.current.get(id) as string;
   };
+  const opened = props.launchContext?.select;
   const refresh = () => {
     const next = listRuns(RUNS_DIR);
     const sig = signature(next);
@@ -143,25 +135,46 @@ export default function Command(props: LaunchProps<{ launchContext: RunsContext 
     return () => clearInterval(t);
   }, []);
 
-  // A Stop from the menu bar: ask about that run here, where Stop always confirms. Keyed on the request, so
-  // one arriving at an open History asks too, and each request asks once (ISC-138.2).
-  const askedStop = useRef<string | undefined>(undefined);
-  const stopId = props.launchContext?.askStop;
-  const request = stopId ? `${stopId}@${props.launchContext?.asked ?? ""}` : undefined;
+  const again = props.launchContext?.again;
   useEffect(() => {
-    if (!stopId || askedStop.current === request) return;
-    askedStop.current = request;
-    const asked = readRun(RUNS_DIR, stopId);
-    if (asked?.status === "running") confirmStop(asked);
-  }, [request]);
+    if (!again || !opened) return;
+    const r = readRun(RUNS_DIR, opened);
+    if (r) void runAgain(r);
+    else void showToast({ style: Toast.Style.Failure, title: "Couldn't run it again", message: "That run is gone." });
+  }, [again]);
 
-  // Stopping throws away the partial answer, so it confirms first (ISC-37).
+  /**
+   * Opens the run form as this run was set up, for ↵ or a change first. A record never holds the input, so
+   * the form reads the selection or clipboard, as Configure Run does.
+   */
+  async function runAgain(r: RunRecord) {
+    const { settings } = r;
+    if (!settings) return;
+    const { pattern, chain: path, session } = settings;
+    const chain = path ? await recheckInstalledChain(path) : undefined;
+    if (path && !chain) return;
+    const [resolved, pinned] = await Promise.all([
+      resolveInput(raycastReaders),
+      pattern ? modelPinFor(pattern) : undefined,
+    ]);
+    push(
+      <ConfigureRun
+        pattern={pattern}
+        workflow={path && chain ? { name: r.pattern, path, steps: chain.steps } : undefined}
+        session={session}
+        pinned={pinned}
+        past={r}
+        resolved={resolved}
+        onRun={() => {
+          if (pattern || path)
+            void countRun(usageStore(), itemId(path ? "workflow" : "pattern", r.pattern), () => undefined);
+        }}
+      />,
+    );
+  }
+
   async function confirmStop(r: RunRecord) {
-    const ok = await confirmAlert({
-      title: "Stop this run?",
-      message: `${r.pattern}: the partial answer isn't saved.`,
-      primaryAction: { title: "Stop", style: Alert.ActionStyle.Destructive },
-    });
+    const ok = await confirmAlert(stopAlert(r));
     if (ok) await stop(r);
   }
 
@@ -170,13 +183,8 @@ export default function Command(props: LaunchProps<{ launchContext: RunsContext 
     refresh();
   }
 
-  // Deleting can't be undone, so both ask first and say what stays (ISC-134.2).
   async function confirmDelete(r: RunRecord) {
-    const ok = await confirmAlert({
-      title: "Delete this run?",
-      message: `${r.pattern}, ${shortTime(r.startedAt)}: its record and answer go. An answer saved to your Save Folder stays.`,
-      primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
-    });
+    const ok = await confirmAlert(deleteAlert(r));
     if (!ok) return;
     if (deleteRun(RUNS_DIR, r.id)) await showToast({ style: Toast.Style.Success, title: "Run deleted" });
     else
@@ -184,6 +192,7 @@ export default function Command(props: LaunchProps<{ launchContext: RunsContext 
     refresh();
   }
 
+  // Like Delete Run, it can't be undone, so it asks first and says what stays (ISC-134.2).
   async function confirmClear() {
     const ok = await confirmAlert({
       title: "Clear Fabric History?",
@@ -197,7 +206,6 @@ export default function Command(props: LaunchProps<{ launchContext: RunsContext 
   }
 
   // A run opened from the menu stays listed whatever the filter, so the click never lands on nothing (ISC-133.1).
-  const opened = props.launchContext?.select ?? props.launchContext?.askStop;
   const shown = runs?.filter((r) => r.id === opened || matchesKind(r, kind));
   return (
     <List
@@ -287,6 +295,15 @@ export default function Command(props: LaunchProps<{ launchContext: RunsContext 
                   onAction={() => deliverAnswer(answer, "paste", { target, keepOpen: true })}
                 />
               </>
+            )}
+            {/* First on a failed or stopped run, so ↵ there tries it again. */}
+            {canRunAgain(r) && (
+              <Action
+                title="Run Again…"
+                icon={Icon.ArrowClockwise}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+                onAction={() => runAgain(r)}
+              />
             )}
             {/* An answer is for reading, so it opens in the .md app (a previewer), not Open in Editor's text editor. */}
             {r.output && (
