@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { eidosJson, findEidos, hasCommand, type Runner } from "./lib/eidos";
 import { loadIndex, markedSnippet, matches, searchBodies, type BodyHit, type Entry } from "./lib/index";
 import { markdownLink } from "./lib/links";
+import { pinnedFirst } from "./lib/pins";
 import type { Project } from "./lib/projects";
 import {
   DownloadAction,
@@ -16,7 +17,9 @@ import {
   openPage,
   openProject,
   preferences,
+  projectImage,
   ProjectQuicklink,
+  usePins,
   useProjects,
 } from "./shared";
 
@@ -31,7 +34,11 @@ const KIND_ICON: Record<Entry["kind"], Icon> = {
 };
 
 export default function SearchProject(props: { initialRoot?: string }) {
-  const { data: projects, isLoading: projectsLoading } = useProjects();
+  const { data: known, isLoading: projectsLoading } = useProjects();
+  const { pins, isLoading: pinsLoading } = usePins();
+  // the pinned projects first, in the dropdown and in Switch Project (REQ3)
+  const { pinned, rest } = useMemo(() => pinnedFirst(known ?? [], pins), [known, pins]);
+  const projects = known ? [...pinned, ...rest] : undefined;
   const [chosen, setChosen] = useCachedState<string>("search-project.root", "");
   const [showingDetail, setShowingDetail] = useCachedState<boolean>("search-project.detail", true);
   // the project Open Project opened this on, until the person switches; a switch is also remembered for next time
@@ -39,12 +46,15 @@ export default function SearchProject(props: { initialRoot?: string }) {
   const [text, setText] = useState("");
   const [paused, setPaused] = useState("");
 
+  // pins never change the project it starts on: the one opened on, else the one searched last, and only past both the
+  // first listed, once the pins are read so it does not change under the person
   const root = useMemo(() => {
-    const roots = (projects ?? []).map((project) => project.root);
+    const roots = (known ?? []).map((project) => project.root);
     if (picked && roots.includes(picked)) return picked;
     if (chosen && roots.includes(chosen)) return chosen;
-    return roots[0] ?? "";
-  }, [projects, chosen, picked]);
+    if (pinsLoading) return "";
+    return (pinned[0] ?? rest[0])?.root ?? "";
+  }, [known, chosen, picked, pinsLoading, pinned, rest]);
   const project = (projects ?? []).find((candidate) => candidate.root === root) ?? null;
 
   function choose(next: string) {
@@ -106,16 +116,25 @@ export default function SearchProject(props: { initialRoot?: string }) {
     query.length >= 2 && paused.trim() === query ? (bodies.data ?? []).filter((hit) => !listed.has(hit.path)) : [];
 
   const failure = runner.error ?? index.error;
+  const dropdownItems = (listed: Project[]) =>
+    listed.map((candidate) => (
+      <List.Dropdown.Item
+        key={candidate.root}
+        title={candidate.name}
+        value={candidate.root}
+        icon={projectImage(candidate)}
+      />
+    ));
   const dropdown = (
     <List.Dropdown tooltip="Project" value={root} onChange={choose}>
-      {(projects ?? []).map((candidate) => (
-        <List.Dropdown.Item
-          key={candidate.root}
-          title={candidate.name}
-          value={candidate.root}
-          icon={{ source: "icon.png" }}
-        />
-      ))}
+      {pinned.length > 0 ? (
+        <>
+          <List.Dropdown.Section title="Pinned">{dropdownItems(pinned)}</List.Dropdown.Section>
+          <List.Dropdown.Section title="Projects">{dropdownItems(rest)}</List.Dropdown.Section>
+        </>
+      ) : (
+        dropdownItems(rest)
+      )}
     </List.Dropdown>
   );
   // the same choice as the dropdown, in every row's actions, for whoever looks there first
@@ -127,7 +146,7 @@ export default function SearchProject(props: { initialRoot?: string }) {
           <Action
             key={candidate.root}
             title={candidate.name}
-            icon={{ source: "icon.png" }}
+            icon={projectImage(candidate)}
             onAction={() => choose(candidate.root)}
           />
         ))}
@@ -136,7 +155,7 @@ export default function SearchProject(props: { initialRoot?: string }) {
 
   return (
     <List
-      isLoading={projectsLoading || runner.isLoading || index.isLoading || bodies.isLoading}
+      isLoading={projectsLoading || pinsLoading || runner.isLoading || index.isLoading || bodies.isLoading}
       filtering={false}
       onSearchTextChange={setText}
       searchBarPlaceholder={project ? `Search ${project.name}` : "Search a project"}
