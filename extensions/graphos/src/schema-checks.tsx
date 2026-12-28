@@ -4,7 +4,7 @@ import { codeBlock } from "./markdown";
 import {
   CHECK_LIMIT,
   errorMessages,
-  fetchCheckErrors,
+  fetchCheckDetails,
   fetchChecks,
   taskName,
   type Check,
@@ -44,19 +44,26 @@ function taskStudioActions(tasks: Task[], graphRef: string) {
   return links.length > 0 ? links : <Action.OpenInBrowser title="Open Variant in Studio" url={studioUrl(graphRef)} />;
 }
 
-function CheckErrors({ graphId, graphRef, check }: { graphId: string; graphRef: string; check: Check }) {
+export function CheckDetails({
+  graphRef,
+  checkId,
+  navigationTitle,
+}: {
+  graphRef: string;
+  checkId: string;
+  navigationTitle?: string;
+}) {
   const { data, isLoading, errorView } = usePlatformList(
-    fetchCheckErrors,
-    [graphId, check.id],
-    "Couldn't load check errors",
+    fetchCheckDetails,
+    [graphRef, checkId],
+    "Couldn't load schema check",
   );
   if (errorView) return errorView;
   if (!data) return <Detail isLoading />;
 
-  const failed = check.tasks.filter((task) => task.status === "FAILED");
+  const failed = data.tasks.filter((task) => task.status === "FAILED");
   const diagnostics = failed.flatMap((task) => {
-    const result = data.find(({ id }) => id === task.id);
-    const messages = result ? errorMessages(result) : [];
+    const messages = errorMessages(task);
     return messages.length ? [{ task, messages }] : [];
   });
   const copy = diagnostics.map(({ task, messages }) => [taskName(task), ...messages].join("\n")).join("\n\n");
@@ -65,6 +72,10 @@ function CheckErrors({ graphId, graphRef, check }: { graphId: string; graphRef: 
     codeBlock(messages.slice(0, 5).join("\n\n")),
     ...(messages.length > 5 ? [`Showing 5 of ${messages.length} errors. Choose Copy Errors for the full list.`] : []),
   ]);
+  if (!navigationTitle) sections.unshift(codeBlock(graphRef));
+  if (!failed.length) {
+    sections.push(...data.tasks.map((task) => codeBlock(`${taskName(task)}: ${taskSummary(task)}`)));
+  }
   const missing = failed.filter((task) => !diagnostics.some((item) => item.task.id === task.id));
   if (missing.length) {
     sections.push(
@@ -74,15 +85,16 @@ function CheckErrors({ graphId, graphRef, check }: { graphId: string; graphRef: 
   }
   return (
     <Detail
-      navigationTitle="Check Errors"
+      navigationTitle={navigationTitle}
       isLoading={isLoading}
-      markdown={["## Schema check failed", ...sections].join("\n\n")}
+      markdown={[`## Schema check ${statuses[data.status].title.toLowerCase()}`, ...sections].join("\n\n")}
       actions={
         <ActionPanel>
           {copy && (
             <Action.CopyToClipboard title="Copy Errors" content={copy} shortcut={Keyboard.Shortcut.Common.Copy} />
           )}
-          {taskStudioActions(failed, graphRef)}
+          {taskStudioActions(failed.length ? failed : data.tasks, graphRef)}
+          <Action.CopyToClipboard title="Copy Check ID" content={checkId} />
         </ActionPanel>
       }
     />
@@ -111,7 +123,7 @@ function BranchFilter({ branch, onApply }: { branch: string; onApply: (branch: s
   );
 }
 
-export function SchemaChecks({ graphId, variantName }: Variant) {
+export function SchemaChecks({ graphId, variantName, navigationTitle }: Variant & { navigationTitle?: string }) {
   const [branch, setBranch] = useState("");
   const {
     data: result,
@@ -143,7 +155,7 @@ export function SchemaChecks({ graphId, variantName }: Variant) {
   return (
     <List
       key={branch}
-      navigationTitle={graphRef}
+      navigationTitle={navigationTitle}
       isLoading={isLoading}
       isShowingDetail={Boolean(data?.length)}
       searchBarPlaceholder="Search recent checks by status, subgraph, commit, or ID"
@@ -156,26 +168,19 @@ export function SchemaChecks({ graphId, variantName }: Variant) {
           actions={<ActionPanel>{actions}</ActionPanel>}
         />
       )}
-      <List.Section title={branch || "All branches"} subtitle={`Latest ${CHECK_LIMIT} checks`}>
+      <List.Section
+        title={branch || (navigationTitle ? "All branches" : graphRef)}
+        subtitle={`Latest ${CHECK_LIMIT} checks`}
+      >
         {data?.map((check) => (
-          <CheckRow key={check.id} check={check} graphId={graphId} graphRef={graphRef} actions={actions} />
+          <CheckRow key={check.id} check={check} graphRef={graphRef} actions={actions} />
         ))}
       </List.Section>
     </List>
   );
 }
 
-function CheckRow({
-  check,
-  graphId,
-  graphRef,
-  actions,
-}: {
-  check: Check;
-  graphId: string;
-  graphRef: string;
-  actions: React.ReactNode;
-}) {
+function CheckRow({ check, graphRef, actions }: { check: Check; graphRef: string; actions: React.ReactNode }) {
   const { title, icon } = statuses[check.status];
   const commit = check.gitContext?.commit;
   const subgraph = check.implementingServiceName;
@@ -220,7 +225,7 @@ function CheckRow({
             <Action.Push
               title="View Check Errors"
               icon={Icon.XMarkCircle}
-              target={<CheckErrors graphId={graphId} graphRef={graphRef} check={check} />}
+              target={<CheckDetails graphRef={graphRef} checkId={check.id} navigationTitle={graphRef} />}
             />
           )}
           {taskStudioActions(tasks, graphRef)}

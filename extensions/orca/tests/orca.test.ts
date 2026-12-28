@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import type { OrcaTerminal, OrcaWorktree } from "../src/orca.ts";
 import {
   MIN_ORCA_VERSION,
+  attentionRows,
   buildSections,
   cleanTitle,
   sessionLabel,
@@ -385,3 +386,27 @@ for (const siblingFails of [false, true]) {
     await rejection;
   });
 }
+
+test("the widget gets the waiting agents, longest first, then the unseen ones", () => {
+  const row = (handle: string, state: string, at: number, unread = false) => ({
+    ...terminals[0],
+    handle,
+    agentIdentity: "claude",
+    state,
+    stateStartedAt: at,
+    unread,
+  });
+  const rows = [
+    row("working", "working", 1),
+    row("seen", "done", 2),
+    row("unseen-old", "done", 3, true),
+    row("waiting-new", "waiting", 5),
+    row("unseen-new", "done", 6, true),
+    row("waiting-old", "waiting", 4),
+  ];
+
+  assert.deepEqual(
+    attentionRows(rows).map(({ handle }) => handle),
+    ["waiting-old", "waiting-new", "unseen-new", "unseen-old"],
+  );
+});

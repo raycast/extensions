@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.3.2] - 2026-12-24
+
+- Fixed extension icon: the listing shipped an earlier render of the new design; this update delivers the final version with the bolder shield outline and larger device-grid dots.
+
+## [1.3.1] - 2026-12-24
+
+- New "Edit Machine Name" action on device rows and in device detail — the Admin Console rename, from Raycast: auto-generate the MagicDNS label from the device's OS hostname or set a custom name; input is trimmed and lowercased, then invalid names (spaces, dots, bad characters, too long) are rejected before anything is sent, with a live preview of the resulting MagicDNS address.
+- Device detail now shows the machine name, FQDN and OS hostname as separate identity rows.
+- New extension icon: cobalt rounded tile with a bold white shield and a device grid — instantly recognizable as tailnet management.
+- Listing screenshots refreshed for the current UI.
+
 ## [1.2.3] - 2026-12-22
 
 - The "This machine" marker now uses a dedicated icon that keeps the same connected-state language as other devices (filled green disc = online, hollow grey ring = offline, monitor silhouette = this machine) across the device lists, device detail and the widget.

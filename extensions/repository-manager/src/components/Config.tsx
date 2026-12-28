@@ -1,7 +1,7 @@
 import { projectShortcut } from '../platform'
 import { Action, ActionPanel, Color, Form, Icon, confirmAlert, open, useNavigation } from '@raycast/api'
 import { Project, ProjectConfig, getDefaultProjectConfig } from '../project'
-import { clearCache, preferences } from '../helpers'
+import { preferences } from '../helpers'
 import fs from 'fs/promises'
 import { existsSync, readFileSync } from 'fs'
 import path from 'path'
@@ -189,7 +189,6 @@ function ConfigWizard({ project, onConfigChange }: ConfigWizardProps) {
             await fs.mkdir(configDir, { recursive: true })
             await fs.writeFile(configPath, JSON.stringify(nextConfig, null, 2))
             await ensureConfigDirIgnored(project)
-            clearCache(false)
             onConfigChange?.()
             pop()
             await showSuccessToast('Config saved')
@@ -262,7 +261,8 @@ function ConfigWizard({ project, onConfigChange }: ConfigWizardProps) {
 }
 
 export default function Config({ project, onConfigChange }: ConfigProps) {
-    const hasConfigFile = existsSync(project.configPath)
+    // Resolved while scanning, so rendering the action panel never touches the disk.
+    const hasConfigFile = project.hasConfigFile
 
     async function editConfig() {
         try {
@@ -316,7 +316,6 @@ export default function Config({ project, onConfigChange }: ConfigProps) {
             }
 
             await fs.rename(project.configPath, preferredConfigPath)
-            clearCache(false)
             onConfigChange?.()
             await showSuccessToast('Config file migrated', 'Renamed to repository-manager.json')
         } catch (error) {
@@ -338,7 +337,6 @@ export default function Config({ project, onConfigChange }: ConfigProps) {
             }
 
             await fs.unlink(project.configPath)
-            clearCache(false)
             onConfigChange?.()
             await showSuccessToast('Config file has been deleted')
         } catch (error) {

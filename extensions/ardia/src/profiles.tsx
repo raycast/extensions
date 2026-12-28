@@ -1,4 +1,5 @@
 import { Action, ActionPanel, Alert, Color, Icon, List, confirmAlert } from "@raycast/api";
+import { NewWindowInContainer } from "./containers";
 import { ErrorView } from "./error-view";
 import { useCachedPromise } from "@raycast/utils";
 import { act, call, Profile } from "./lib";
@@ -46,6 +47,7 @@ export default function Command() {
                 icon={Icon.Window}
                 onAction={() => act("New window", () => call("windows.create", { profile: p.id }))}
               />
+              <NewWindowInContainer profile={p} />
               <Action
                 title="Set as Default"
                 icon={Icon.Star}

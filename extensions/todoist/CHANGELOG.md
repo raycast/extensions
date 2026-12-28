@@ -1,5 +1,9 @@
 # Todoist Changelog
 
+## [Menu Bar Task Count] - 2026-12-24
+
+- Add an option to show 0 instead of 🎉 when there are no tasks in the menu bar view.
+
 ## [Open Links in Task Titles] - 2026-12-21
 
 - Added an **Open Link in Title** action to tasks whose title contains a web link, either a Markdown link or a plain URL ([#35367](https://github.com/raycast/extensions/issues/35367))

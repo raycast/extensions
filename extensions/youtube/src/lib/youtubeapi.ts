@@ -5,12 +5,13 @@ import { useEffect, useState } from "react";
 import { Preferences } from "./types";
 import { getErrorMessage } from "./utils";
 
-function createClient(): youtube_v3.Youtube {
-  const { apikey } = getPreferenceValues<Preferences>();
-  return youtube({ version: "v3", auth: apikey });
-}
+let client: youtube_v3.Youtube | undefined;
 
-export const youtubeClient = createClient();
+function getClient(): youtube_v3.Youtube {
+  const { apikey } = getPreferenceValues<Preferences>();
+  if (!apikey?.trim()) throw new Error("Set a YouTube Data API key in the extension preferences to use this tool.");
+  return (client ??= youtube({ version: "v3", auth: apikey.trim() }));
+}
 
 const maxPageResults = 50;
 
@@ -186,7 +187,7 @@ async function fetchAndInjectVideoStats(videos: Video[]) {
   const videoIds: string[] = videos.map((v) => v.id);
   if (videoIds.length > 0) {
     for (const videoIdChunk of chunk(videoIds, maxPageResults)) {
-      const statsData = await youtubeClient.videos.list({
+      const statsData = await getClient().videos.list({
         id: videoIdChunk,
         part: ["statistics", "contentDetails"],
         maxResults: videoIdChunk.length,
@@ -273,7 +274,7 @@ async function search(
   channedId?: string | undefined,
   options?: SearchOptions,
 ): Promise<youtube_v3.Schema$SearchListResponse> {
-  const data = await youtubeClient.search.list({
+  const data = await getClient().search.list({
     q: query,
     part: ["id", "snippet"],
     type: [type],
@@ -310,7 +311,7 @@ export async function getVideos(videoIds: string[]): Promise<Video[]> {
   if (videoIds.length > 0) {
     const result: Video[] = [];
     for (const videoIdChunk of chunk(videoIds, maxPageResults)) {
-      const data = await youtubeClient.videos.list({
+      const data = await getClient().videos.list({
         id: videoIdChunk,
         part: ["id", "snippet"],
         maxResults: videoIdChunk.length,
@@ -354,7 +355,7 @@ export async function searchChannels(query: string, options?: SearchOptions): Pr
   if (channelIds.length > 0) {
     // get stats
     for (const channelIdChunk of chunk(channelIds, maxPageResults)) {
-      const statsData = await youtubeClient.channels.list({
+      const statsData = await getClient().channels.list({
         id: channelIdChunk,
         part: ["statistics", "contentDetails"],
         maxResults: channelIdChunk.length,
@@ -393,7 +394,7 @@ export async function searchChannels(query: string, options?: SearchOptions): Pr
 export async function getChannel(channelId: string): Promise<Channel | undefined> {
   let result: Channel | undefined;
   if (channelId) {
-    const data = await youtubeClient.channels.list({
+    const data = await getClient().channels.list({
       id: [channelId],
       part: ["statistics", "snippet", "contentDetails"],
       maxResults: 1,
@@ -448,7 +449,7 @@ export async function getPlaylistVideos(playlistId: string): Promise<Video[] | u
   let result: Video[] | undefined;
 
   if (playlistId) {
-    const data = await youtubeClient.playlistItems.list({
+    const data = await getClient().playlistItems.list({
       playlistId: playlistId,
       part: ["snippet", "contentDetails"],
       maxResults: maxPageResults,
@@ -472,7 +473,7 @@ export async function getPlaylistVideos(playlistId: string): Promise<Video[] | u
 
 export async function getPopularVideos(): Promise<Video[] | undefined> {
   let result: Video[] | undefined;
-  const data = await youtubeClient.videos.list({
+  const data = await getClient().videos.list({
     chart: "mostPopular",
     part: ["snippet", "contentDetails", "statistics"],
     maxResults: maxPageResults,

@@ -1,6 +1,7 @@
 export type Battery = { hasBattery: boolean; percent: number | null; onAC: boolean };
 
-export type Session = { startedAt: number; endsAt: number | null; bootTime: number | null };
+// bootId is missing in sessions saved by older builds, which stored the boot time instead.
+export type Session = { startedAt: number; endsAt: number | null; bootId?: string | null };
 
 export type AutoDisableReason = "restart" | "timer" | "battery";
 
@@ -18,9 +19,8 @@ export function parseBattery(pmsetBatt: string): Battery {
   return { hasBattery: true, percent: Number(match[1]), onAC };
 }
 
-export function parseBootTime(sysctlOut: string): number | null {
-  const match = /sec\s*=\s*(\d+)/.exec(sysctlOut);
-  return match ? Number(match[1]) : null;
+export function parseBootId(sysctlOut: string): string | null {
+  return sysctlOut.trim() || null;
 }
 
 // The longest duration a typed entry may ask for. Longer than this, Indefinitely is the better choice.
@@ -61,18 +61,18 @@ export function formatRemaining(ms: number): string {
 
 export function shouldAutoDisable(input: {
   session: Session | null;
-  currentBootTime: number | null;
+  currentBootId: string | null;
   now: number;
   battery: Battery;
   thresholdPercent: number;
 }): AutoDisableReason | null {
-  const { session, currentBootTime, now, battery, thresholdPercent } = input;
+  const { session, currentBootId, now, battery, thresholdPercent } = input;
 
   // Auto-off only applies to sessions the extension started.
   if (session === null) {
     return null;
   }
-  if (currentBootTime != null && session.bootTime != null && session.bootTime !== currentBootTime) {
+  if (currentBootId != null && session.bootId != null && session.bootId !== currentBootId) {
     return "restart";
   }
   if (session?.endsAt != null && now >= session.endsAt) {

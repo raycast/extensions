@@ -130,6 +130,18 @@ export function indexSchema(document: string) {
 
 export type SchemaIndex = ReturnType<typeof indexSchema>;
 
+export function deprecatedFields(index: SchemaIndex, search: string) {
+  const term = search.trim().toLowerCase();
+  return [...index.byType.values()].flatMap((items) =>
+    items.filter(
+      (item) =>
+        (item.kind === "OBJECT_FIELD" || item.kind === "INPUT_OBJECT_FIELD") &&
+        item.deprecationReason != null &&
+        (item.coordinate.toLowerCase().includes(term) || item.deprecationReason.toLowerCase().includes(term)),
+    ),
+  );
+}
+
 export function searchSchema(index: SchemaIndex, search: string, typeName?: string) {
   const term = search.trim().toLowerCase();
   const sections = typeName ? [{ title: typeName, items: index.byType.get(typeName) ?? [] }] : index.sections;

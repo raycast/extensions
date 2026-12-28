@@ -1,5 +1,16 @@
-import { ActionPanel, List, Action, getPreferenceValues, environment, showToast, Toast } from "@raycast/api";
-import { useCachedPromise, useCachedState, usePromise } from "@raycast/utils";
+import {
+  ActionPanel,
+  List,
+  Action,
+  getPreferenceValues,
+  environment,
+  showToast,
+  Toast,
+  open,
+  Icon,
+} from "@raycast/api";
+import { terminalDirectory } from "./lib/terminal-directory";
+import { showFailureToast, useCachedPromise, useCachedState, usePromise } from "@raycast/utils";
 import { spawn } from "child_process";
 import path, { basename } from "path";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -329,6 +340,17 @@ export default function Command() {
               <ActionPanel>
                 <Action.Open title="Open" target={filepath} />
                 <Action.ShowInFinder title="Show in Finder" path={filepath} />
+                <Action
+                  title="Open in Terminal"
+                  icon={Icon.Terminal}
+                  onAction={async () => {
+                    try {
+                      await open(await terminalDirectory(filepath), "com.apple.Terminal");
+                    } catch (error) {
+                      await showFailureToast(error, { title: "Could not open in Terminal" });
+                    }
+                  }}
+                />
                 <Action.OpenWith path={filepath} shortcut={{ modifiers: ["cmd"], key: "o" }} />
                 <Action.CopyToClipboard
                   title="Copy Path to Clipboard"

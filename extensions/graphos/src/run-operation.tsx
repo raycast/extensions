@@ -6,6 +6,7 @@ import {
   confirmAlert,
   Form,
   Icon,
+  Keyboard,
   open,
   showToast,
   Toast,
@@ -13,104 +14,37 @@ import {
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { validateOperation as validateDocument } from "./validate-operation";
+import { curlTemplate } from "./curl";
 import { publishedSchema } from "./variant";
 import { GraphQLError } from "graphql/error";
 import { useMemo, useRef, useState } from "react";
 import { useHeaderRows, VariantHeadersAction } from "./headers";
+import { operationNames, overrideOrigin, sendOperation, UnsupportedOperationError } from "./operation";
 import {
-  operationNames,
-  overrideOrigin,
-  sendOperation,
-  UnsupportedOperationError,
-  type OperationHeader,
-} from "./operation";
-import { fillDocument, mergeHeaders, placeholderNames, resolvePlaceholders } from "./placeholders";
+  fillDocument,
+  maskUnquotedPlaceholders,
+  mergeHeaders,
+  placeholderNames,
+  resolvePlaceholders,
+} from "./placeholders";
 import { clearPlaceholders, loadRunSettings, rememberPlaceholders } from "./variant-settings";
-import { queryPlatformApi } from "./platform-api";
+import { fetchSavedOperation, type SavedOperation } from "./operation-collections";
+import { ReviewChanges } from "./review-changes";
+import { SaveOperationForm } from "./save-operation-form";
 import { ResponseView } from "./response-view";
 import { usePlatformList } from "./use-platform-list";
 
-const SAVED_OPERATION = /* GraphQL */ `
-  query SavedOperation($collectionId: ID!, $operationId: ID!) {
-    me {
-      __typename
-    }
-    operationCollection(id: $collectionId) {
-      __typename
-      ... on OperationCollection {
-        operation(id: $operationId) {
-          __typename
-          ... on OperationCollectionEntry {
-            name
-            currentOperationRevision {
-              body
-              variables
-              headers {
-                name
-                value
-              }
-            }
-          }
-          ... on NotFoundError {
-            message
-          }
-        }
-      }
-      ... on PermissionError {
-        message
-      }
-      ... on NotFoundError {
-        message
-      }
-      ... on ValidationError {
-        message
-      }
-    }
-  }
-`;
+export type RunTarget = { graphRef: string; endpoint: string; explorerUrl: string; onCollectionCreated?: () => void };
 
-export type RunTarget = { graphRef: string; endpoint: string; explorerUrl: string };
-
-type SavedOperation = {
-  __typename: "OperationCollectionEntry";
-  name: string;
-  currentOperationRevision: {
-    body: string;
-    variables: string | null;
-    headers: OperationHeader[] | null;
-  };
+type SavedOperationProps = {
+  target: RunTarget;
+  collectionId: string;
+  operationId: string;
+  duplicate?: boolean;
+  onChange: () => void;
 };
 
-type SavedOperationData = {
-  operationCollection:
-    | {
-        __typename: "OperationCollection";
-        operation: SavedOperation | { __typename: "NotFoundError"; message: string } | null;
-      }
-    | { __typename: "NotFoundError" | "PermissionError" | "ValidationError"; message: string };
-};
-
-async function fetchSavedOperation(collectionId: string, operationId: string): Promise<SavedOperation> {
-  const { operationCollection } = await queryPlatformApi<SavedOperationData>(SAVED_OPERATION, {
-    collectionId,
-    operationId,
-  });
-  if (operationCollection.__typename !== "OperationCollection") {
-    throw new Error(operationCollection.message);
-  }
-  const { operation } = operationCollection;
-  if (!operation) {
-    throw new Error("This saved operation is no longer available.");
-  }
-  if (operation.__typename === "NotFoundError") {
-    throw new Error(operation.message);
-  }
-  return operation;
-}
-
-type SavedOperationProps = { target: RunTarget; collectionId: string; operationId: string };
-
-export function SavedOperationForm({ target, collectionId, operationId }: SavedOperationProps) {
+export function SavedOperationForm({ target, collectionId, operationId, duplicate, onChange }: SavedOperationProps) {
   const { data, errorView } = usePlatformList(
     fetchSavedOperation,
     [collectionId, operationId],
@@ -122,13 +56,26 @@ export function SavedOperationForm({ target, collectionId, operationId }: SavedO
   if (!data) {
     return <Form isLoading />;
   }
-  return <RunOperationForm target={target} savedOperation={data} />;
+  if (duplicate)
+    return (
+      <SaveOperationForm
+        graphRef={target.graphRef}
+        query={data.currentOperationRevision.body}
+        variables={data.currentOperationRevision.variables ?? ""}
+        operationName=""
+        duplicateName={data.name}
+        onCollectionCreated={target.onCollectionCreated}
+        onSaved={onChange}
+      />
+    );
+  return <RunOperationForm target={target} savedOperation={data} onSaved={onChange} />;
 }
 
 type RunFormProps = {
   target: RunTarget;
   savedOperation?: SavedOperation;
-  starter?: { query: string; variables: string };
+  onSaved?: () => void;
+  starter?: { query: string; variables: string; templates?: ReadonlyMap<string, string> };
 };
 
 export function RunOperationForm(props: RunFormProps) {
@@ -143,17 +90,20 @@ export function RunOperationForm(props: RunFormProps) {
   return data ? <RunForm {...props} settings={data} /> : <Form isLoading />;
 }
 
-type RunFormValues = { endpoint: string; operationName?: string };
+type RunFormValues = { endpoint: string };
 
 function RunForm({
   target,
-  savedOperation,
+  savedOperation: initialOperation,
+  onSaved,
   starter,
   settings,
 }: RunFormProps & { settings: Awaited<ReturnType<typeof loadRunSettings>> }) {
+  const [savedOperation, setSavedOperation] = useState(initialOperation);
   const revision = savedOperation?.currentOperationRevision;
   const [query, setQuery] = useState(revision?.body ?? starter?.query ?? "");
-  const [variables, setVariables] = useState(revision?.variables ?? starter?.variables ?? "");
+  const [drafts, setDrafts] = useState(() => new Map<string, string>());
+  const [selection, setSelection] = useState("");
   const [endpoint, setEndpoint] = useState(target.endpoint);
   const [approvedEndpoint, setApprovedEndpoint] = useState<string>();
   const [variantHeaders, setVariantHeaders] = useState(settings.headers);
@@ -166,14 +116,19 @@ function RunForm({
     return mergeHeaders(includeVariantHeaders ? variantHeaders : [], rows.headers);
   }
 
-  const placeholders = placeholderNames({ query, variables, headers: headersFor(endpoint) });
   const names = useMemo(() => {
     try {
       return operationNames(fillDocument(query, values));
     } catch {
-      return [];
+      return operationNames(maskUnquotedPlaceholders(query));
     }
   }, [query, values]);
+  const operationName = names.length > 1 && names.includes(selection) ? selection : "";
+  const draftKey = names.length === 1 && starter?.templates ? names[0] : operationName;
+  const variables =
+    drafts.get(draftKey) ?? starter?.templates?.get(draftKey) ?? revision?.variables ?? starter?.variables ?? "";
+  const draft = { graphRef: target.graphRef, query, variables, operationName };
+  const placeholders = placeholderNames({ query, variables, headers: headersFor(endpoint) });
   const busy = useRef(false);
   const { push } = useNavigation();
 
@@ -182,10 +137,13 @@ function RunForm({
     try {
       const schema = await publishedSchema(target.graphRef);
       if (!schema) throw new Error("No published schema for this variant.");
-      const errors = validateDocument(schema.document, fillDocument(query, values));
+      const errors = validateDocument(schema.document, fillDocument(query, values), {
+        operationName,
+        variables: fillDocument(variables, values),
+      });
       if (errors.length) throw errors[0];
       toast.style = Toast.Style.Success;
-      toast.title = "Operation matches the published schema";
+      toast.title = "Operation and variables match the published schema";
     } catch (error) {
       toast.style = Toast.Style.Failure;
       toast.title = "Couldn't validate operation";
@@ -232,7 +190,25 @@ function RunForm({
     }
   }
 
-  async function run({ endpoint, operationName }: RunFormValues) {
+  async function copyCurl({ endpoint }: RunFormValues) {
+    try {
+      const command = curlTemplate({ endpoint, operationName, query, variables, headers: headersFor(endpoint) });
+      if (
+        !(await confirmAlert({
+          title: "Copy cURL Template?",
+          message:
+            "This includes the endpoint path and literal values in the operation and variables. Check for secrets before sharing. Literal header values and URL parameters are removed. Placeholders stay unresolved.",
+          primaryAction: { title: "Copy Template" },
+        }))
+      )
+        return;
+      await copyTemplate(command, "Copied cURL template");
+    } catch (error) {
+      await showFailureToast(error, { title: "Couldn't copy cURL template" });
+    }
+  }
+
+  async function run({ endpoint }: RunFormValues) {
     if (busy.current) {
       return;
     }
@@ -277,7 +253,34 @@ function RunForm({
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Run Operation" icon={Icon.Play} onSubmit={run} />
-          <Action title="Validate Against Published Schema" icon={Icon.CheckCircle} onAction={validateOperation} />
+          <Action.SubmitForm
+            title="Validate Against Published Schema"
+            icon={Icon.CheckCircle}
+            onSubmit={validateOperation}
+          />
+          <Action.Push
+            title="Save as New Operation"
+            icon={Icon.SaveDocument}
+            shortcut={Keyboard.Shortcut.Common.Save}
+            target={<SaveOperationForm {...draft} onSaved={onSaved} onCollectionCreated={target.onCollectionCreated} />}
+          />
+          {savedOperation?.canEdit && (query !== revision?.body || variables !== (revision?.variables ?? "")) && (
+            <Action.Push
+              title="Review Changes"
+              icon={Icon.Document}
+              target={
+                <ReviewChanges
+                  saved={savedOperation}
+                  draft={draft}
+                  onUpdated={(updated) => {
+                    setSavedOperation(updated);
+                    onSaved?.();
+                  }}
+                />
+              }
+            />
+          )}
+          <Action.SubmitForm title="Copy as Curl" icon={Icon.Terminal} onSubmit={copyCurl} />
           <Action
             title="Copy Operation"
             icon={Icon.Clipboard}
@@ -343,8 +346,8 @@ function RunForm({
         <Form.Dropdown
           id="operationName"
           title="Operation Name"
-          key={names.join(",")}
-          defaultValue=""
+          value={operationName}
+          onChange={setSelection}
           storeValue={false}
         >
           <Form.Dropdown.Item value="" title="Choose an operation…" />
@@ -353,10 +356,16 @@ function RunForm({
           ))}
         </Form.Dropdown>
       )}
-      {starter?.variables && (
-        <Form.Description text="Replace null with a value for each required argument before running." />
+      {starter && !drafts.has(draftKey) && variables && (
+        <Form.Description text="Replace null with a value for each variable required by the selected operation." />
       )}
-      <Form.TextArea id="variables" title="Variables" placeholder="{}" value={variables} onChange={setVariables} />
+      <Form.TextArea
+        id="variables"
+        title="Variables"
+        placeholder="{}"
+        value={variables}
+        onChange={(text) => setDrafts((current) => new Map(current).set(draftKey, text))}
+      />
       {placeholders.length > 0 && (
         <>
           <Form.Separator />
