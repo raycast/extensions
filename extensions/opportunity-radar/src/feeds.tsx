@@ -1,95 +1,122 @@
 import {
   Action,
   ActionPanel,
-  Alert,
   Color,
-  confirmAlert,
   Icon,
   LaunchProps,
   List,
-  showToast,
-  Toast,
   Keyboard,
 } from "@raycast/api";
-import { FeedForm, promptFor } from "./create-feed";
-import { useRadar } from "./radar";
 import {
-  accountErrorMessage,
-  dashboard,
-  reviewChecks,
-  wallet,
-  reconnect,
-} from "./account";
+  ConnectAction,
+  FeedSignIn,
+  FeedForm,
+  promptFor,
+  TrackActions,
+} from "./create-feed";
+import { useRadar, useAccountEmail, searching, trackStatus } from "./radar";
+import { dashboard, wallet } from "./account";
 import { Results } from "./results";
-import { deleteFeed, pinFeed, saveAndPin, useLibrary } from "./storage";
+import Customize from "./customize";
+import { positions, useLibrary } from "./storage";
+import type { Source } from "./stories";
+
+type FeedTarget = { feedId?: string; story?: string };
 
 export default function Feeds({
   launchContext,
-}: LaunchProps<{ launchContext: { feedId?: string; story?: string } }>) {
-  const { library, error } = useLibrary();
-  const { checks, balance, loading, syncError, forFeed, label, refresh } =
-    useRadar();
-  const all = [
-    ...(library?.feeds ?? []),
-    ...checks
-      .filter((c) => !library?.feeds.some((f) => f.id === c.id))
-      .map((c) => ({ id: c.id, ...c.filters })),
-  ];
-  const current = all.find((feed) => feed.id === launchContext?.feedId);
+}: LaunchProps<{ launchContext: FeedTarget }>) {
+  return <FeedList target={launchContext} />;
+}
+
+export function FeedList({
+  target,
+  stoppedSource,
+}: {
+  target?: FeedTarget;
+  stoppedSource?: Source | "all";
+}) {
+  const { library } = useLibrary();
+  const {
+    checks: feeds,
+    trackIds,
+    owner,
+    loading,
+    canManage,
+    syncing,
+    needsSignIn,
+    syncError,
+    refresh,
+  } = useRadar();
+  const email = useAccountEmail(owner);
+  if (syncing) return <List isLoading />;
+  if (!owner && (!syncError || needsSignIn))
+    return <FeedSignIn purpose={needsSignIn ? "reconnect" : "manage"} />;
+  const checks = stoppedSource
+    ? feeds.filter(
+        (c) =>
+          c.status === "stopped" &&
+          (stoppedSource === "all" ||
+            c.filters.sources.includes(stoppedSource)),
+      )
+    : feeds;
+  const pinned = positions(library, trackIds).slice(0, library?.width ?? 4);
+  const current = checks.find((c) => c.id === target?.feedId);
   if (current)
-    return <Results feed={current} selected={launchContext?.story} />;
-  const accountActions = (
+    return (
+      <Results
+        root
+        feed={{ id: current.id, ...current.filters }}
+        selected={target?.story}
+      />
+    );
+  const actions = (
     <>
+      <Action.Push
+        title="Create Custom Feed"
+        icon={Icon.Plus}
+        shortcut={Keyboard.Shortcut.Common.New}
+        target={<FeedForm />}
+      />
+      <Action.Push
+        title="Customize Widget"
+        icon={Icon.Gear}
+        target={<Customize />}
+      />
+      <Action
+        title="Refresh Tracks"
+        icon={Icon.ArrowClockwise}
+        onAction={refresh}
+      />
       <Action.OpenInBrowser
-        title="Manage Feeds on the Dashboard"
+        title="Open Dashboard"
         url={dashboard}
         icon={Icon.Globe}
       />
-      <Action
-        title="Sync Scheduled Feeds"
-        icon={Icon.ArrowClockwise}
-        onAction={async () => {
-          try {
-            await reconnect();
-            refresh();
-          } catch {
-            await showToast({
-              style: Toast.Style.Failure,
-              title: "Could not connect to AgentRouter",
-            });
-          }
-        }}
-      />
     </>
-  );
-  const create = (
-    <Action.Push
-      title="Create Custom Feed"
-      icon={Icon.Plus}
-      shortcut={Keyboard.Shortcut.Common.New}
-      target={<FeedForm />}
-    />
   );
   return (
     <List
-      isLoading={loading || (!library && !error)}
-      searchBarPlaceholder="Search saved feeds…"
+      isLoading={loading || checks.some(searching)}
+      searchBarPlaceholder={
+        stoppedSource ? "Search stopped feeds…" : "Search feeds…"
+      }
     >
       <List.EmptyView
-        icon={Icon.Rss}
+        icon="agentrouter.png"
         title={
-          error
-            ? "Cannot read saved feeds"
-            : syncError
-              ? "Cannot sync scheduled feeds"
-              : "No saved feeds"
+          syncError
+            ? "Couldn’t sync tracks"
+            : stoppedSource
+              ? "No stopped feeds"
+              : "No feeds yet"
         }
         description={
-          error
-            ? "Try opening this command again."
-            : syncError
-              ? "Try syncing again or open the dashboard."
-              : "Create a feed to personalize the widget."
+          syncError
+            ? "Check your connection and try again."
+            : email
+              ? "Signed in as " + email
+              : undefined
         }
         actions={
           <ActionPanel>
@@ -100,149 +127,92 @@ export default function Feeds({
                 onAction={refresh}
               />
             )}
-            {create}
-            {accountActions}
+            {!canManage && <ConnectAction />}
+            {actions}
           </ActionPanel>
         }
       />
-      <List.Section
-        title={
-          syncError
-            ? "Sync unavailable · Manage updates on the dashboard"
-            : "Your feeds"
-        }
-        subtitle={balance !== undefined ? "Wallet $" + balance : undefined}
-      >
-        {all.map((feed) => {
-          const check = checks.find((c) => c.id === feed.id);
-          const local = library?.feeds.some((f) => f.id === feed.id);
-          const changed =
-            check &&
-            (check.filters.name !== feed.name ||
-              ["products", "sources", "terms"].some((k) => {
-                const key = k as keyof typeof check.filters;
-                return (
-                  JSON.stringify(check.filters[key]) !==
-                  JSON.stringify(feed[key])
-                );
-              }));
-          const summary =
-            check?.status === "paused"
-              ? "Paused · Add funds"
-              : check?.warning === "low"
-                ? "Low balance"
-                : check?.status === "active"
-                  ? changed
-                    ? "Local edits pending · Review daily updates"
-                    : "Daily · Up to $" + check.cap
-                  : check?.status === "stopped"
-                    ? "Stopped"
-                    : check?.status === "error"
-                      ? "Update failed"
-                      : label;
-          const active = feed.id === library?.pin;
+      {owner &&
+        [false, true].map((stopped) => {
+          const items = checks.filter(
+            (c) => (c.status === "stopped") === stopped,
+          );
+          if (!items.length) return null;
           return (
-            <List.Item
-              key={feed.id}
-              title={feed.name}
-              subtitle={forFeed(feed).length + " matches · " + summary}
-              icon={
-                active ? { source: Icon.Pin, tintColor: Color.Green } : Icon.Rss
+            <List.Section
+              key={String(stopped)}
+              title={stopped ? "Stopped" : "My Feeds"}
+              subtitle={
+                !stopped || !checks.some((c) => c.status !== "stopped")
+                  ? email
+                  : undefined
               }
-              accessories={
-                active
-                  ? [{ tag: { value: "On widget", color: Color.Green } }]
-                  : []
-              }
-              actions={
-                <ActionPanel>
-                  {check?.warning && (
-                    <Action.OpenInBrowser
-                      title="Add Funds"
-                      url={wallet}
-                      icon={Icon.Plus}
-                    />
-                  )}
-                  <Action.Push
-                    title="View Matches"
-                    icon={Icon.Eye}
-                    target={<Results feed={feed} />}
-                  />
-                  <Action
-                    title={
-                      check?.status === "stopped"
-                        ? "Resume Updates"
-                        : check
-                          ? "Review Daily Updates"
-                          : "Set up Daily Updates"
+            >
+              {items.map((track) => {
+                const feed = { id: track.id, ...track.filters };
+                const pin = pinned.includes(track.id);
+                return (
+                  <List.Item
+                    key={track.id}
+                    id={track.id}
+                    title={feed.name}
+                    subtitle={trackStatus(track)}
+                    icon={
+                      pin
+                        ? { source: Icon.Pin, tintColor: Color.Green }
+                        : Icon.Rss
                     }
-                    icon={Icon.Clock}
-                    onAction={async () => {
-                      try {
-                        await reviewChecks(feed);
-                      } catch (e) {
-                        await showToast({
-                          style: Toast.Style.Failure,
-                          title: "Could not review daily updates",
-                          message: accountErrorMessage(e),
-                        });
-                      }
-                    }}
-                  />
-                  {accountActions}
-                  <Action
-                    title={active ? "Restore Public Widget" : "Pin to Widget"}
-                    icon={active ? Icon.PinDisabled : Icon.Pin}
-                    onAction={async () => {
-                      if (local) await pinFeed(active ? undefined : feed.id);
-                      else await saveAndPin(feed);
-                      await showToast({
-                        style: Toast.Style.Success,
-                        title: active
-                          ? "Public widget restored"
-                          : "Pinned " + feed.name,
-                      });
-                    }}
-                  />
-                  <Action.Push
-                    title="Edit Feed"
-                    icon={Icon.Pencil}
-                    shortcut={Keyboard.Shortcut.Common.Edit}
-                    target={<FeedForm feed={feed} />}
-                  />
-                  <Action.CopyToClipboard
-                    title="Copy AgentRouter Prompt"
-                    content={promptFor(feed)}
-                  />
-                  {create}
-                  {local && (!check || check.status === "stopped") && (
-                    <Action
-                      title="Remove Local Feed"
-                      style={Action.Style.Destructive}
-                      icon={Icon.Trash}
-                      shortcut={Keyboard.Shortcut.Common.Remove}
-                      onAction={async () => {
-                        if (
-                          await confirmAlert({
-                            title: "Delete “" + feed.name + "”?",
-                            message:
-                              "This only removes the local copy. Stop daily updates on the dashboard.",
-                            primaryAction: {
-                              title: "Delete",
-                              style: Alert.ActionStyle.Destructive,
+                    accessories={
+                      stopped
+                        ? []
+                        : [
+                            {
+                              text:
+                                track.warning === "low"
+                                  ? "Low balance"
+                                  : (track.dailyCap ?? track.cap) ===
+                                      "unlimited"
+                                    ? "No daily limit"
+                                    : "Up to $" +
+                                      (track.dailyCap ?? track.cap) +
+                                      "/day",
                             },
-                          })
-                        )
-                          await deleteFeed(feed.id);
-                      }}
-                    />
-                  )}
-                </ActionPanel>
-              }
-            />
+                          ]
+                    }
+                    actions={
+                      <ActionPanel>
+                        <Action.Push
+                          title="View Matches"
+                          icon={Icon.Eye}
+                          target={<Results feed={feed} />}
+                        />
+                        <TrackActions
+                          track={track}
+                          owner={owner}
+                          canManage={canManage}
+                        />
+                        {track.warning && (
+                          <Action.OpenInBrowser
+                            title="Add Funds"
+                            url={wallet}
+                            icon={Icon.Plus}
+                          />
+                        )}
+                        <ActionPanel.Section>
+                          {actions}
+                          <Action.CopyToClipboard
+                            title="Copy AgentRouter Prompt"
+                            content={promptFor(feed)}
+                          />
+                        </ActionPanel.Section>
+                      </ActionPanel>
+                    }
+                  />
+                );
+              })}
+            </List.Section>
           );
         })}
-      </List.Section>
     </List>
   );
 }

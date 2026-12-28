@@ -29,7 +29,8 @@
     "teziovsky",
     "robertanderson",
     "demaya",
-    "radouane-tamouss"
+    "radouane-tamouss",
+    "chupi"
   ],
   "pastContributors": [
     "danulqua"
@@ -106,6 +107,13 @@
           "value": "literal"
         }
       ]
+    },
+    {
+      "type": "appPicker",
+      "name": "secondaryBrowser",
+      "title": "Secondary Browser",
+      "description": "Optional second browser. When set, an extra action (⌥ + ↵) opens the bookmark in this browser.",
+      "required": false
     }
   ],
   "commands": [

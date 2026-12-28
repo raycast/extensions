@@ -19,6 +19,7 @@ import { TokenDetailActions } from "./token-detail-actions"
 import { TokenSectionsProps, TokenSectionProps, TokenListItemProps, TypeDropdownProps, TokenSearchState } from "../../definitions/props"
 import { LightweightCachedTokenGroup } from "../../managers/supernova-cache-compute"
 import { showErrorToast } from "../../utilities/toasts"
+import { JSX } from "react"
 
 // --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- --- ---
 // MARK: - Definitions

@@ -47,7 +47,7 @@ Search, save, and manage your [Shiori](https://www.shiori.sh) bookmarks directly
 | `⌘R`     | Toggle read / unread     |
 | `⇧⌘D`    | Toggle detail panel      |
 | `⌘N`     | Save link from clipboard |
-| `⌃X`     | Delete link              |
+| `⌃D`     | Delete link              |
 
 ## AI Tools
 

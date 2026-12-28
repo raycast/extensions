@@ -25,6 +25,8 @@ import {
   openNoteUrl,
   showTaskTitle,
   openTaskUrl,
+  priorityItems,
+  priorityList,
   relativeDay,
   scheduleItems,
   statusIcons,
@@ -33,6 +35,7 @@ import {
   ANYTIME_SHORTCUT,
   SCHEDULE_SHORTCUT,
   TODAY_SHORTCUT,
+  PRIORITY_SHORTCUT,
 } from "./taskUi";
 
 export interface TaskActionContext {
@@ -314,6 +317,27 @@ export function TaskActions(props: { task: MarkdownTask; ctx: TaskActionContext 
             editLine((l) => lineEdits.setDate(l, "due", date), date ? "Set deadline" : "Removed deadline")
           }
         />
+        <ActionPanel.Submenu
+          title="Set Priority"
+          icon={task.priority ? priorityItems[task.priority].icon : Icon.Exclamationmark}
+          shortcut={PRIORITY_SHORTCUT}
+        >
+          {priorityList.map((p) => (
+            <Action
+              key={p.value}
+              title={task.priority === p.value ? `${p.title} (Current)` : p.title}
+              icon={p.icon}
+              onAction={() => editLine((l) => lineEdits.setPriority(l, p.value), `${p.title} priority`)}
+            />
+          ))}
+          {task.priority ? (
+            <Action
+              title="No Priority"
+              icon={Icon.Minus}
+              onAction={() => editLine((l) => lineEdits.setPriority(l, null), "Removed priority")}
+            />
+          ) : null}
+        </ActionPanel.Submenu>
         {task.due ? (
           <Action
             title="Remove Deadline"

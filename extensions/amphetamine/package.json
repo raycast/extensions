@@ -11,7 +11,8 @@
   ],
   "contributors": [
     "mike_dloss",
-    "ceyhuncicek"
+    "ceyhuncicek",
+    "hugomarfani"
   ],
   "license": "MIT",
   "commands": [
@@ -122,8 +123,42 @@
       ]
     }
   ],
+  "widgets": [
+    {
+      "name": "session",
+      "title": "Amphetamine Session",
+      "description": "See how much time is left and start or end a keep-awake session from Root Search.",
+      "icon": "icon.png",
+      "preferences": [
+        {
+          "name": "defaultDuration",
+          "title": "Default Duration",
+          "description": "The session to start when you click the idle widget or press Enter.",
+          "type": "dropdown",
+          "required": false,
+          "default": "30",
+          "data": [
+            { "title": "15 Minutes", "value": "15" },
+            { "title": "30 Minutes", "value": "30" },
+            { "title": "1 Hour", "value": "60" },
+            { "title": "Indefinitely", "value": "indefinite" },
+            { "title": "Custom", "value": "custom" }
+          ]
+        },
+        {
+          "name": "customMinutes",
+          "title": "Custom Duration (Minutes)",
+          "description": "Enter a positive whole number of minutes when Default Duration is set to Custom.",
+          "type": "textfield",
+          "required": false,
+          "placeholder": "45"
+        }
+      ]
+    }
+  ],
   "dependencies": {
-    "@raycast/api": "^1.104.18",
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
     "run-applescript": "^7.1.0"
   },
   "devDependencies": {

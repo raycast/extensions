@@ -21,6 +21,14 @@ describe("formatDelta", () => {
     expect(formatDelta(3_660_000)).toBe("+1h 1m");
     expect(formatDelta(3_600_000)).toBe("+1h");
   });
+
+  it("carries a rounded-up remainder into the next unit", () => {
+    expect(formatDelta(59_960)).toBe("+1m");
+    expect(formatDelta(119_600)).toBe("+2m");
+    expect(formatDelta(-119_600)).toBe("-2m");
+    expect(formatDelta(3_599_600)).toBe("+1h");
+    expect(formatDelta(7_170_000)).toBe("+2h");
+  });
 });
 
 describe("formatRelative", () => {
@@ -50,6 +58,15 @@ describe("formatRelative", () => {
     expect(formatRelative(FIXED_NOW - 2 * 86_400_000)).toBe("2d ago");
     expect(formatRelative(FIXED_NOW - 2 * 86_400_000 - 3 * 3_600_000)).toBe("2d 3h ago");
     expect(formatRelative(FIXED_NOW + 3 * 86_400_000)).toBe("in 3d");
+  });
+
+  it("carries a rounded-up remainder into the next unit", () => {
+    expect(formatRelative(FIXED_NOW - 59_600)).toBe("1m ago");
+    expect(formatRelative(FIXED_NOW - 119_600)).toBe("2m ago");
+    expect(formatRelative(FIXED_NOW - 3_599_600)).toBe("1h ago");
+    expect(formatRelative(FIXED_NOW - 7_170_000)).toBe("2h ago");
+    expect(formatRelative(FIXED_NOW - 86_370_000)).toBe("1d ago");
+    expect(formatRelative(FIXED_NOW - 86_400_000 - 23.6 * 3_600_000)).toBe("2d ago");
   });
 
   describe("coarse mode", () => {

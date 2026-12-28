@@ -1,23 +1,17 @@
 import { Story, Source } from "./stories";
 
 export type Feed = {
+  description?: string;
+  // Earlier releases saved structured filters. Keep them for unchanged legacy schedules.
+  intent?: string;
+  cron?: string;
+  timezone?: string;
   id: string;
   name: string;
-  products: string[];
-  terms: string[];
+  products?: string[];
+  terms?: string[];
   sources: Source[];
 };
-
-export function terms(value: string) {
-  return [
-    ...new Set(
-      value
-        .split(/[,，]/)
-        .map((t) => t.trim())
-        .filter(Boolean),
-    ),
-  ];
-}
 
 // Shared boilerplate or a product name alone doesn't imply the same problem.
 const common = new Set(
@@ -66,23 +60,4 @@ export function related(seed: Story, pool: Story[]): RelatedPost[] {
       return overlap.length >= 2 ? [{ post, overlap }] : [];
     })
     .sort((a, b) => b.overlap.length - a.overlap.length);
-}
-
-export function matches(feed: Feed, pool: Story[]) {
-  return pool.filter((post) => {
-    if (!feed.sources.includes(post.source)) return false;
-    const haystack = [
-      post.product,
-      post.title,
-      post.headline,
-      post.summary,
-      post.insight,
-      ...post.topics,
-    ]
-      .join(" ")
-      .toLowerCase();
-    return [...feed.products, ...feed.terms].some((term) =>
-      haystack.includes(term.toLowerCase()),
-    );
-  });
 }

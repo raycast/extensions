@@ -5,7 +5,7 @@ import { useEffect, useState } from "react"
 import { api } from "../lib/highseat"
 
 export type Site = ApiResult<"/sites">["data"][number]
-export type SiteOverview = ApiResult<"/sites/overview">["data"][number]
+export type SiteOverview = ApiResult<"/stats/sites">["data"][number]
 
 /** A site's favicon, its corners rounded, since a square favicon reads as a hard tile beside text. */
 export function getSiteIcon(site: Site) {

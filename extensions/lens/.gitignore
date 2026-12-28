@@ -1,0 +1,8 @@
+LICENSE
+tests/
+vitest.config.mts
+node_modules/
+dist/
+.DS_Store
+raycast-env.d.ts
+*.log

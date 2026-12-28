@@ -108,8 +108,8 @@ export function ExchangeDetail({ marketId }: { marketId: string }) {
             target={<TimelineView />}
           />
           <Action
-            title={isFavorite ? "Unpin Exchange" : "Pin Exchange"}
-            icon={isFavorite ? Icon.PinDisabled : Icon.Pin}
+            title={isFavorite ? "Remove from Favorites" : "Add to Favorites"}
+            icon={isFavorite ? Icon.StarDisabled : Icon.Star}
             shortcut={Keyboard.Shortcut.Common.Pin}
             onAction={() => favorites.toggle(market.id)}
           />

@@ -95,7 +95,7 @@ ${recommendation.availableOn.length > 0 ? `\n**Available on:** ${recommendation.
   async function handleAddToWatchlist() {
     const toast = await showToast({
       style: Toast.Style.Animated,
-      title: "Adding to watchlist...",
+      title: "Saving to watchlist...",
     });
     try {
       await addToWatchlist({
@@ -107,10 +107,10 @@ ${recommendation.availableOn.length > 0 ? `\n**Available on:** ${recommendation.
         posterUrl: recommendation.posterUrl ?? undefined,
       });
       toast.style = Toast.Style.Success;
-      toast.title = "Added to watchlist";
+      toast.title = "In your watchlist";
     } catch (err) {
       toast.style = Toast.Style.Failure;
-      toast.title = "Failed to add";
+      toast.title = "Couldn't save";
       toast.message = err instanceof Error ? err.message : "Unknown error";
     }
   }
@@ -148,7 +148,7 @@ ${recommendation.availableOn.length > 0 ? `\n**Available on:** ${recommendation.
           />
           <Detail.Metadata.Label
             title="Type"
-            text={recommendation.type === "series" ? "TV Series" : "Movie"}
+            text={recommendation.type === "series" ? "TV show" : "Movie"}
           />
           <Detail.Metadata.Label
             title="Year"
@@ -187,7 +187,7 @@ ${recommendation.availableOn.length > 0 ? `\n**Available on:** ${recommendation.
               onAction={handleWatchTrailer}
             />
             <Action
-              title="Add to Watchlist"
+              title="Save to Watchlist"
               icon={Icon.Plus}
               onAction={handleAddToWatchlist}
               shortcut={{
@@ -196,7 +196,7 @@ ${recommendation.availableOn.length > 0 ? `\n**Available on:** ${recommendation.
               }}
             />
           </ActionPanel.Section>
-          <ActionPanel.Section title="Rate Movie">
+          <ActionPanel.Section title="I've seen it">
             {RATING_OPTIONS.map((opt) => (
               <Action
                 key={opt.value}
@@ -269,7 +269,7 @@ function RecommendationsList({ mood }: { mood: string }) {
           <List.Item
             key={`${rec.title}-${rec.year}`}
             title={rec.title}
-            subtitle={rec.type === "series" ? "TV Series" : "Movie"}
+            subtitle={rec.type === "series" ? "TV show" : "Movie"}
             accessories={[
               { text: String(rec.year) },
               {

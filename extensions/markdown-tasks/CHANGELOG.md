@@ -1,5 +1,12 @@
 # Markdown Tasks Changelog
 
+## [Priority] - 2026-12-21
+
+- Set a priority on any task (highest, high, medium, low, lowest) from Capture Task, Edit Task, or the new Set Priority action (⌘⇧P). Rows show it as an icon, and the detail panel lists it
+- Reads Obsidian Tasks emoji (`🔺 ⏫ 🔼 🔽 ⏬`), inline fields (`[priority:: high]`) and todo.txt (`(A)` to `(E)`). The new Priority Format preference picks the one written; a task keeps the format it already uses
+- Today, Anytime, Inbox, All and the menu bar list higher priority tasks first within each group. Upcoming and Waiting For stay in date order, with priority breaking ties
+- `@markdown-tasks` in AI Chat can set, change, clear and filter by priority
+
 ## [Raycast AI Support] - 2026-12-17
 
 - New: mention `@markdown-tasks` in Raycast AI Chat or Quick AI to manage tasks in plain language. Ask what's due today or this week, add tasks (one or many, with projects, When and due dates, notes and #waiting), edit, complete, cancel, move or delete them, and create projects. Raycast asks you to confirm every change

@@ -17,7 +17,7 @@ function Goals({ site, sites, onSwitchSite }: GoalsProps) {
   const [period, setPeriod] = useCachedState("period", DEFAULT_PERIOD)
   const { data, isLoading, error, revalidate } = useCachedPromise(
     (siteId: string, range: string) =>
-      api.get("/sites/{site}/goals/conversions", { path: { site: siteId }, query: { period: range } }),
+      api.get("/sites/{site}/stats/conversions", { path: { site: siteId }, query: { period: range } }),
     [site.id, period],
     { keepPreviousData: true },
   )

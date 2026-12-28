@@ -453,12 +453,11 @@ enum MacOSWindowsHelper {
     print(String(decoding: data, as: UTF8.self))
   }
 
-  static func handleDesktopSnapshot() throws {
+  static func handleDesktopSnapshot() throws -> Data {
     var windows: [NativeWindowOutput] = []
     try handleList(capture: &windows)
     let applications = collectRunningApplications()
-    let data = try JSONEncoder().encode(DesktopSnapshotOutput(windows: windows, applications: applications))
-    print(String(decoding: data, as: UTF8.self))
+    return try JSONEncoder().encode(DesktopSnapshotOutput(windows: windows, applications: applications))
   }
 
   static func handleScopedWindows(args: [String]) throws {
@@ -560,7 +559,7 @@ enum MacOSWindowsHelper {
     }
   }
 
-  static func handleAXWindows(args: [String]) throws {
+  static func handleAXWindows(args: [String]) throws -> Data {
     guard AXIsProcessTrusted() else {
       throw NSError(
         domain: "MacOSWindows",
@@ -577,7 +576,7 @@ enum MacOSWindowsHelper {
     }
     var results: [String: NullableAXWindows] = [:]
     let lock = NSLock()
-    // Leave headroom in the ten-second helper timeout for in-flight AX calls and encoding.
+    // Leave headroom in the ten-second request timeout for in-flight AX calls and encoding.
     let batchDeadline = ProcessInfo.processInfo.systemUptime + 8
     DispatchQueue.concurrentPerform(iterations: pids.count) { index in
       let pid = pids[index]
@@ -592,8 +591,7 @@ enum MacOSWindowsHelper {
       results[String(pid)] = value
       lock.unlock()
     }
-    let data = try JSONEncoder().encode(results)
-    print(String(decoding: data, as: UTF8.self))
+    return try JSONEncoder().encode(results)
   }
 
   static func resolveOwnerPid(for targetWid: CGWindowID, explicitPid: Int32?) -> Int32? {

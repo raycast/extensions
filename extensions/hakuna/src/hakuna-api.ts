@@ -1,6 +1,7 @@
 import axios, { AxiosInstance } from "axios";
 import rateLimit, { getLimiter } from "axios-rate-limit";
 import { Cache, environment } from "@raycast/api";
+import { todayLocalDate } from "./duration";
 
 const cache = new Cache();
 
@@ -25,6 +26,14 @@ function getCached<T>(key: string, ttlMs: number): T | null {
 
 function setCached<T>(key: string, data: T): void {
   cache.set(key, JSON.stringify({ data, timestamp: Date.now() }));
+}
+
+const timeEntriesUrl = (date: string) =>
+  `/time_entries?start_date=${date}&end_date=${date}`;
+
+function invalidateTimerCache(date: string): void {
+  cache.remove("/timer");
+  cache.remove(timeEntriesUrl(date));
 }
 
 interface ErrorResponse {
@@ -184,6 +193,7 @@ export class HakunaClient {
         "/timer",
         payload,
       );
+      invalidateTimerCache(response.data.date);
       return response.data;
     } catch (error) {
       this.handleApiError(error);
@@ -201,6 +211,7 @@ export class HakunaClient {
   async deleteTimer(): Promise<void> {
     try {
       await this.axiosInstance.delete("/timer");
+      invalidateTimerCache(todayLocalDate());
     } catch (error) {
       this.handleApiError(error);
     }
@@ -210,6 +221,7 @@ export class HakunaClient {
     try {
       const response =
         await this.axiosInstance.put<TimeEntryResponse>("/timer");
+      invalidateTimerCache(response.data.date);
       return response.data;
     } catch (error) {
       this.handleApiError(error);
@@ -270,7 +282,7 @@ export class HakunaClient {
 
   async getTimeEntries(date: string): Promise<TimeEntryResponse[]> {
     return this.cachedGet<TimeEntryResponse[]>(
-      `/time_entries?start_date=${date}&end_date=${date}`,
+      timeEntriesUrl(date),
       THIRTY_SECONDS_MS,
     );
   }

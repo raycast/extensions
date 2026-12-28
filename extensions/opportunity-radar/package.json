@@ -42,14 +42,21 @@
       "name": "create-feed",
       "title": "Create Custom Feed",
       "subtitle": "Opportunity Radar",
-      "description": "Choose products, topics, and sources to follow in your widget.",
+      "description": "Describe what to find, schedule paid searches, and choose what to show in your widget.",
       "mode": "view"
     },
     {
       "name": "feeds",
       "title": "Manage Feeds",
       "subtitle": "Opportunity Radar",
-      "description": "Edit or pin a saved feed, review daily updates, or switch back to public channels.",
+      "description": "View results, edit tracks, stop or resume updates, and delete tracks.",
+      "mode": "view"
+    },
+    {
+      "name": "customize",
+      "title": "Customize Widget",
+      "subtitle": "Opportunity Radar",
+      "description": "Assign a public channel or personal track to each position.",
       "mode": "view"
     }
   ],
@@ -57,7 +64,7 @@
     {
       "name": "radar",
       "title": "Opportunity Radar",
-      "description": "See new posts from five public channels or pin a feed about a product you follow.",
+      "description": "Choose which public channels and personal tracks appear side by side.",
       "preferences": [
         {
           "name": "layout",

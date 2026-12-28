@@ -2,7 +2,8 @@ import { promises as fs } from "fs";
 import path from "path";
 import { DateTime } from "luxon";
 import YAML from "yaml";
-import { dateToken } from "./dateMarkers";
+import { ANY_MARKER, dateToken } from "./dateMarkers";
+import { Priority, setPriorityInBody } from "./priority";
 import { fenceTracker } from "./fence";
 import { withTaskTag } from "./taskTag";
 import { updateNote } from "./noteWrite";
@@ -33,6 +34,7 @@ export interface TaskInput {
   when?: Date | null;
   due?: Date | null;
   created?: Date | null;
+  priority?: Priority | null;
 }
 
 const CLOSED_STATUSES = ["done", "complete", "completed", "archived", "cancelled", "canceled", "dropped"];
@@ -139,10 +141,14 @@ export function formatTask(input: TaskInput): string {
   const title = input.title.trim().replace(/\s*\r?\n\s*/g, " ");
   if (!title) throw new Error("Enter a task before saving.");
 
-  let line = `- [ ] ${withTaskTag(title)}`;
-  if (input.when) line += ` ${dateToken("scheduled", isoDate(input.when))}`;
-  if (input.due) line += ` ${dateToken("due", isoDate(input.due))}`;
-  if (input.created) line += ` ${dateToken("created", isoDate(input.created))}`;
+  let body = withTaskTag(title);
+  if (input.when) body += ` ${dateToken("scheduled", isoDate(input.when))}`;
+  if (input.due) body += ` ${dateToken("due", isoDate(input.due))}`;
+  if (input.created) body += ` ${dateToken("created", isoDate(input.created))}`;
+  if (input.priority) {
+    body = setPriorityInBody(body, input.priority, new RegExp(ANY_MARKER.source, "u"));
+  }
+  const line = `- [ ] ${body}`;
 
   const notes = (input.notes ?? "")
     .split(/\r?\n/)

@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Color, Icon, List, open } from "@raycast/api";
 import { useState } from "react";
-import { childNotes, groupOf, sortKey, today, MarkdownTask } from "../../api/tasks.service";
+import { childNotes, compareTasks, groupOf, today, MarkdownTask } from "../../api/tasks.service";
 import { AddTaskAction, TaskActions, TaskActionContext } from "./TaskActions";
 import { useTaskData } from "./useTaskData";
 import { LoadErrorView } from "./LoadErrorView";
@@ -11,6 +11,7 @@ import {
   notesPreview,
   openNoteTitle,
   openNoteUrl,
+  priorityAccessory,
   projectTag,
   scheduleItems,
   shortDate,
@@ -22,7 +23,7 @@ import {
 type Scope = "open" | "all";
 
 function accessories(task: MarkdownTask, now: string): List.Item.Accessory[] {
-  const out: List.Item.Accessory[] = [];
+  const out: List.Item.Accessory[] = priorityAccessory(task);
   const when = task.scheduled ?? task.start;
   if (when) out.push({ icon: Icon.Calendar, text: shortDate(when), tooltip: `When ${when}` });
   if (task.due) {
@@ -50,7 +51,7 @@ export function SearchTasks(props: { initialSearch?: string; navigationTitle?: s
 
   const openTasks = tasks
     .filter((t) => t.status === "open")
-    .sort((a, b) => sortKey(a).localeCompare(sortKey(b)) || a.note.localeCompare(b.note));
+    .sort((a, b) => compareTasks(a, b) || a.note.localeCompare(b.note));
   const closedTasks =
     scope === "all"
       ? tasks

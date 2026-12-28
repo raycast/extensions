@@ -2,19 +2,19 @@ import { environment } from "@raycast/api";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { ScreenSpec } from "./break-screen";
 import { OVERLAY_SCRIPT } from "./overlay-script";
 
 export interface OverlayConfig {
   breakId: string;
-  title: string;
-  message: string;
   durationSeconds: number;
   startDelaySeconds: number;
-  resultPath: string;
+  /** Where the overlay reports what the user did; null when nobody needs to know, as for previews. */
+  resultPath: string | null;
   snoozeLabel: string | null;
   skipLabel: string | null;
   playSound: boolean;
-  opacity: number;
+  screen: ScreenSpec;
 }
 
 /**

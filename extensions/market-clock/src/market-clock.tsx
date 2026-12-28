@@ -25,11 +25,11 @@ import { StatusKind, intervalsBetween } from "./lib/schedule";
 import { HourFormat, clockWithZone, formatClock, systemTimeZone, zoneAbbr } from "./lib/time";
 import { dayBounds, svgToMarkdownImage } from "./lib/timeline";
 
-type RegionFilter = "all" | "pinned" | Region;
+type RegionFilter = "all" | "favorites" | Region;
 
-const PIN_ACCESSORY: List.Item.Accessory = {
-  icon: { source: Icon.Pin, tintColor: Color.SecondaryText },
-  tooltip: "Pinned",
+const FAVORITE_ACCESSORY: List.Item.Accessory = {
+  icon: { source: Icon.Star, tintColor: Color.Yellow },
+  tooltip: "Favorite",
 };
 
 export default function Command() {
@@ -42,8 +42,8 @@ export default function Command() {
 
   const entries = useMemo(() => {
     const matches = (id: string, r: Region) =>
-      region === "all" || (region === "pinned" ? favorites.has(id) : r === region);
-    // Pinned markets first, each group in its usual order.
+      region === "all" || (region === "favorites" ? favorites.has(id) : r === region);
+    // Favorite markets first, each group in its usual order.
     const ordered = [
       ...markets.filter((market) => favorites.has(market.id)),
       ...markets.filter((market) => !favorites.has(market.id)),
@@ -66,7 +66,7 @@ export default function Command() {
       searchBarAccessory={
         <List.Dropdown tooltip="Region" storeValue onChange={(value) => setRegion(value as RegionFilter)}>
           <List.Dropdown.Item title="All Regions" value="all" icon={Icon.Globe} />
-          <List.Dropdown.Item title="Pinned" value="pinned" icon={Icon.Pin} />
+          <List.Dropdown.Item title="Favorites" value="favorites" icon={Icon.Star} />
           <List.Dropdown.Section>
             {REGIONS.map((r) => (
               <List.Dropdown.Item key={r.value} title={r.title} value={r.value} />
@@ -77,8 +77,10 @@ export default function Command() {
     >
       <List.EmptyView
         icon={Icon.MagnifyingGlass}
-        title={region === "pinned" ? "No pinned exchanges" : "No exchanges match"}
-        description={region === "pinned" ? "Choose All Regions and use Pin Exchange to add markets here." : undefined}
+        title={region === "favorites" ? "No favorite exchanges" : "No exchanges match"}
+        description={
+          region === "favorites" ? "Choose All Regions and use Add to Favorites to add markets here." : undefined
+        }
       />
       {groups.map((group) => (
         <List.Section
@@ -93,9 +95,9 @@ export default function Command() {
               now={now}
               hourFormat={hourFormat}
               showDetail={showDetail}
-              isPinned={favorites.has(entry.market.id)}
+              isFavorite={favorites.has(entry.market.id)}
               onToggleDetail={() => setShowDetail((value) => !value)}
-              onTogglePin={() => favorites.toggle(entry.market.id)}
+              onToggleFavorite={() => favorites.toggle(entry.market.id)}
               onRefresh={revalidate}
             />
           ))}
@@ -110,9 +112,9 @@ interface ItemProps {
   now: Date;
   hourFormat: HourFormat;
   showDetail: boolean;
-  isPinned: boolean;
+  isFavorite: boolean;
   onToggleDetail: () => void;
-  onTogglePin: () => void;
+  onToggleFavorite: () => void;
   onRefresh: () => void;
 }
 
@@ -121,14 +123,14 @@ function MarketItem({
   now,
   hourFormat,
   showDetail,
-  isPinned,
+  isFavorite,
   onToggleDetail,
-  onTogglePin,
+  onToggleFavorite,
   onRefresh,
 }: ItemProps) {
   const { market, status } = entry;
   const countdown = shortCountdown(status, now);
-  const pin = isPinned ? [PIN_ACCESSORY] : [];
+  const favorite = isFavorite ? [FAVORITE_ACCESSORY] : [];
 
   return (
     <List.Item
@@ -139,9 +141,9 @@ function MarketItem({
       keywords={[market.name, market.city, market.country, market.id]}
       accessories={
         showDetail
-          ? pin
+          ? favorite
           : [
-              ...pin,
+              ...favorite,
               { tag: statusTag(status), tooltip: status.label },
               ...(countdown ? [{ icon: Icon.Hourglass, text: countdown }] : []),
               { text: clockWithZone(now, hourFormat, market.timeZone), tooltip: `Time in ${market.city}` },
@@ -173,10 +175,10 @@ function MarketItem({
           </ActionPanel.Section>
           <ActionPanel.Section title="Exchange">
             <Action
-              title={isPinned ? "Unpin Exchange" : "Pin Exchange"}
-              icon={isPinned ? Icon.PinDisabled : Icon.Pin}
+              title={isFavorite ? "Remove from Favorites" : "Add to Favorites"}
+              icon={isFavorite ? Icon.StarDisabled : Icon.Star}
               shortcut={Keyboard.Shortcut.Common.Pin}
-              onAction={onTogglePin}
+              onAction={onToggleFavorite}
             />
             <Action.CopyToClipboard
               title="Copy Status"

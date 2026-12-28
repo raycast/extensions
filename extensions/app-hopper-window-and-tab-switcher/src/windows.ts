@@ -1,4 +1,5 @@
 import { execBinary, OSA_TIMEOUT_MS, runAppleScript } from "./helpers/applescript";
+import { runDesktopSession } from "./helpers/desktop-session";
 import { runNativeHelper } from "./helpers/native-helper";
 import { BaseWindow, WindowState, sortWindows } from "./helpers/window-utils";
 import { createTaskQueue } from "./helpers/task-queue";
@@ -119,11 +120,11 @@ export async function queryWindows(
   return sortWindows(data as Window[]);
 }
 
-/** Fetches both native windows and regular running applications in one native invocation. */
+/** Fetches both native windows and regular running applications in one request to the desktop session. */
 export async function queryDesktopSnapshot(
   signal?: AbortSignal,
 ): Promise<{ windows: Window[]; applications: RunningAppMetadata[] }> {
-  const stdout = await runNativeHelper("macos-desktop", [], signal);
+  const stdout = await runDesktopSession(["desktop"], signal);
   const parsed: unknown = JSON.parse(stdout || "{}");
   if (!parsed || typeof parsed !== "object") {
     throw new Error("Invalid desktop snapshot response");
@@ -170,6 +171,7 @@ export async function runApplicationAction(
 /**
  * Reads AXWindow objects for multiple PIDs in one concurrent native call,
  * avoiding per-process osascript / System Events spawns during initial loading.
+ * The desktop session has already reached these processes for its snapshot.
  */
 export async function queryAXWindowsBatch(
   pids: number[],
@@ -177,7 +179,7 @@ export async function queryAXWindowsBatch(
 ): Promise<Record<number, AXWindow[] | null>> {
   const validPids = [...new Set(pids.filter((pid) => Number.isSafeInteger(pid) && pid > 0))];
   if (validPids.length === 0) return {};
-  const stdout = await runNativeHelper("macos-ax-windows", validPids.map(String), signal);
+  const stdout = await runDesktopSession(["ax-windows", ...validPids.map(String)], signal);
   const parsed: unknown = JSON.parse(stdout || "{}");
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     throw new Error("Invalid Accessibility batch window response");

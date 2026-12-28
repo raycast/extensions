@@ -1,4 +1,5 @@
 import {
+  normalizeAttachments,
   normalizeFolder,
   normalizeItem,
   normalizeItemDetail,
@@ -111,6 +112,27 @@ export function itemViewArgs(shareId: string, itemId: string): string[] {
   return ["item", "view", `--share-id=${shareId}`, `--item-id=${itemId}`, "--output", "json"];
 }
 
+/** Like the IDs, the file's path stays attached to its flag. */
+export function attachmentDownloadArgs(
+  shareId: string,
+  itemId: string,
+  attachmentId: string,
+  outputPath: string,
+): string[] {
+  return [
+    "item",
+    "attachment",
+    "download",
+    `--share-id=${shareId}`,
+    `--item-id=${itemId}`,
+    `--attachment-id=${attachmentId}`,
+    `--output=${outputPath}`,
+  ];
+}
+
+/** How long a download may take: the other commands get a minute, which a large file on a slow connection outlasts. */
+const DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
+
 export function itemTotpArgs(shareId: string, itemId: string): string[] {
   return ["item", "totp", `--share-id=${shareId}`, `--item-id=${itemId}`, "--output", "json"];
 }
@@ -157,6 +179,30 @@ function parseShares(text: string): unknown[] {
   return rawShares;
 }
 
+/** What `item list` prints besides the items, each handed over apart. */
+export interface ItemListListeners {
+  /** Gets the otpauth URI of each login that has one, which `Item` never holds. */
+  onTotpUri?: (itemId: string, uri: string) => void;
+  /**
+   * Gets the vault's folders, empty ones included, which pass-cli prints with its items from 2.6.0. Not called when it
+   * doesn't, e.g. with pass-cli 2.5.1, or when it couldn't list them.
+   */
+  onFolders?: (folders: Folder[]) => void;
+}
+
+/**
+ * The folders `item list` printed, if any. One it can't read leaves them all to `folder list`, as a failure to list
+ * them does, rather than failing the items.
+ */
+function foldersListedWithItems(rawFolders: unknown): Folder[] | undefined {
+  if (!Array.isArray(rawFolders)) return undefined;
+  try {
+    return rawFolders.map(normalizeFolder);
+  } catch {
+    return undefined;
+  }
+}
+
 export interface PassCliAdapter {
   generatePassword(options: PasswordOptions): Promise<string>;
   checkAuth(): Promise<boolean>;
@@ -185,12 +231,16 @@ export interface PassCliAdapter {
   listItemShares(): Promise<string[]>;
   /** Number of people with access to a vault, the user included. */
   countVaultMembers(shareId: string): Promise<number>;
-  /** `onTotpUri` gets the otpauth URI of each login that has one, which `Item` never holds. */
-  listItems(shareId: string, vaultName: string, onTotpUri?: (itemId: string, uri: string) => void): Promise<Item[]>;
+  listItems(shareId: string, vaultName: string, listeners?: ItemListListeners): Promise<Item[]>;
   /** The folders of a vault, nested ones included. */
   listFolders(shareId: string): Promise<Folder[]>;
   getItem(shareId: string, itemId: string, vaultName?: string): Promise<ItemDetail>;
   getTotpCodes(shareId: string, itemId: string): Promise<Record<string, string>>;
+  /**
+   * Saves an attachment, decrypted, in the file at `outputPath`. pass-cli creates that file, or empties the one that's
+   * there, before it downloads: a download that fails leaves it behind.
+   */
+  downloadAttachment(shareId: string, itemId: string, attachmentId: string, outputPath: string): Promise<void>;
 }
 
 /**
@@ -215,9 +265,9 @@ export function createPassCliAdapter(
   execOptions: ExecCliOptions = {},
   hooks: PassCliAdapterHooks = {},
 ): PassCliAdapter {
-  async function run(args: readonly string[]): Promise<string> {
+  async function run(args: readonly string[], timeout?: number): Promise<string> {
     try {
-      const { stdout } = await execCli(command, args, execOptions);
+      const { stdout } = await execCli(command, args, timeout ? { ...execOptions, timeout } : execOptions);
       if (ACCOUNT_COMMANDS.has(args[0])) hooks.onSessionUsed?.();
       return stdout.trim();
     } catch (error) {
@@ -307,12 +357,14 @@ export function createPassCliAdapter(
       }
       return members.length;
     },
-    listItems: async (shareId, vaultName, onTotpUri) => {
+    listItems: async (shareId, vaultName, listeners = {}) => {
       const data = parseJson(await listItemsOutput(shareId), "item list");
       const rawItems = Array.isArray(data) ? data : isRecord(data) ? data.items : undefined;
       if (!Array.isArray(rawItems)) {
         throw new PassCliError("Unexpected item list output from pass-cli.", "invalid_output");
       }
+      const folders = isRecord(data) ? foldersListedWithItems(data.folders) : undefined;
+      if (folders) listeners.onFolders?.(folders);
       return rawItems
         .filter(
           (item): item is Record<string, unknown> =>
@@ -321,7 +373,7 @@ export function createPassCliAdapter(
         .map((raw) => {
           const item = normalizeItem(raw, vaultName, shareId);
           const totpUri = totpUriOf(raw);
-          if (totpUri) onTotpUri?.(item.itemId, totpUri);
+          if (totpUri) listeners.onTotpUri?.(item.itemId, totpUri);
           return item;
         });
     },
@@ -335,7 +387,14 @@ export function createPassCliAdapter(
     },
     getItem: async (shareId, itemId, vaultName) => {
       const data = parseJson(await run(itemViewArgs(shareId, itemId)), "item view");
-      return normalizeItemDetail(unwrapItemResponse(data), vaultName, shareId);
+      return {
+        ...normalizeItemDetail(unwrapItemResponse(data), vaultName, shareId),
+        // Printed beside the item, not in it.
+        attachments: normalizeAttachments(isRecord(data) ? data.attachments : undefined),
+      };
+    },
+    downloadAttachment: async (shareId, itemId, attachmentId, outputPath) => {
+      await run(attachmentDownloadArgs(shareId, itemId, attachmentId, outputPath), DOWNLOAD_TIMEOUT_MS);
     },
     getTotpCodes: async (shareId, itemId) => {
       const data = parseJson(await run(itemTotpArgs(shareId, itemId)), "item totp");

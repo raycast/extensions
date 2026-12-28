@@ -12,6 +12,7 @@
 - **Download several videos** — the Download Batch command takes a list of links, or any text with links in it, and downloads them in the background, three at a time, up to 100 per batch.
 - **Pick from a playlist** — for a playlist link, _Choose Videos…_ lists its videos so you can tick the ones you want, and saves them in a folder named for the playlist.
 - **Background downloads** — after you start a download, close or quit Raycast and `yt-dlp` keeps running. Open the **Download History** command to see progress, cancel, open the file, or copy the path.
+- **Widgets** — add **Recent Downloads** and **Downloads in Progress** to Raycast's root search to open finished files and watch running downloads.
 - **Convert a download** — _Convert with Media Converter_ in Download History opens the file in the [Media Converter](https://www.raycast.com/leandro.maia/media-converter) extension.
 - **Recover from hiccups** — transient failures show a _Try Again_ action (⌘R) and a _Copy Logs_ action, plus a one-key jump to update yt-dlp and ffmpeg.
 - **Download subtitles** — save a video's subtitles as an `.srt` file beside the video, written or auto-generated, in any language the site offers. Use the Download Subtitles action in Download Video or Download History, or turn on Subtitles to save them with every download.

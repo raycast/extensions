@@ -25,5 +25,5 @@ type Input = {
 }
 
 export default withAccessToken(highseat)(async ({ site, id, ...query }: Input) => {
-  return request("get", "/sites/{site}/funnels/{id}", { path: { site, id }, query })
+  return request("get", "/sites/{site}/funnels/{funnelId}/results", { path: { site, funnelId: id }, query })
 })

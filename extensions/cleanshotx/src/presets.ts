@@ -1,30 +1,27 @@
 import { LocalStorage } from "@raycast/api";
-import { execSync } from "child_process";
+import { runAppleScript } from "@raycast/utils";
 import { randomUUID } from "crypto";
+import { cleanshotDisplay } from "./utils";
 
 export interface Preset {
   id: string;
   name: string;
   width: number;
   height: number;
+  /** Set on relative presets: a fraction of the screen, resolved against the display at record time. */
+  scale?: number;
 }
 
 export const DEFAULT_PRESETS: Preset[] = [
-  { id: "default-fullscreen", name: "Fullscreen", width: 0, height: 0 },
-  { id: "default-75", name: "75% of Screen", width: 0, height: 0 },
-  { id: "default-50", name: "50% of Screen", width: 0, height: 0 },
+  { id: "default-fullscreen", name: "Fullscreen", width: 0, height: 0, scale: 1 },
+  { id: "default-75", name: "75% of Screen", width: 0, height: 0, scale: 0.75 },
+  { id: "default-50", name: "50% of Screen", width: 0, height: 0, scale: 0.5 },
   { id: "default-1080p", name: "1080p", width: 1920, height: 1080 },
   { id: "default-720p", name: "720p", width: 1280, height: 720 },
   { id: "default-4k", name: "4K", width: 3840, height: 2160 },
   { id: "default-ig-story", name: "Instagram Story", width: 1080, height: 1920 },
   { id: "default-yt-shorts", name: "YouTube Shorts", width: 1080, height: 1920 },
 ];
-
-const RELATIVE_PRESETS: Record<string, number> = {
-  "default-fullscreen": 1,
-  "default-75": 0.75,
-  "default-50": 0.5,
-};
 
 const STORAGE_KEY = "custom-presets";
 
@@ -42,24 +39,18 @@ export async function saveCustomPresets(presets: Preset[]): Promise<void> {
   await LocalStorage.setItem(STORAGE_KEY, JSON.stringify(presets));
 }
 
-export async function getAllPresets(): Promise<{ custom: Preset[]; defaults: Preset[] }> {
-  const custom = await getCustomPresets();
-  return { custom, defaults: DEFAULT_PRESETS };
-}
-
 export function createPreset(name: string, width: number, height: number): Preset {
   return { id: randomUUID(), name, width, height };
 }
 
-export function isRelativePreset(preset: Preset): boolean {
-  return preset.id in RELATIVE_PRESETS;
+function isRelativePreset(preset: Preset): boolean {
+  return preset.scale !== undefined;
 }
 
 export function resolvePreset(preset: Preset, screen: ScreenDimensions): Preset {
-  const scale = RELATIVE_PRESETS[preset.id];
-  if (scale == null) return preset;
-  const width = Math.round(screen.width * scale);
-  const height = Math.round(screen.height * scale);
+  if (preset.scale === undefined) return preset;
+  const width = Math.round(screen.width * preset.scale);
+  const height = Math.round(screen.height * preset.scale);
   return { ...preset, width, height };
 }
 
@@ -94,26 +85,25 @@ export interface ScreenInfo {
   primary: ScreenDimensions;
 }
 
-export const DEFAULT_SCREEN: ScreenDimensions = { width: 1920, height: 1080 };
+const DEFAULT_SCREEN: ScreenDimensions = { width: 1920, height: 1080 };
+export const DEFAULT_SCREEN_INFO: ScreenInfo = { displays: [DEFAULT_SCREEN], primary: DEFAULT_SCREEN };
 
-export function getScreenInfo(): ScreenInfo {
+export async function getScreenInfo(): Promise<ScreenInfo> {
   try {
-    const output = execSync(`osascript -l JavaScript -e '${NSSCREEN_SCRIPT}'`, { encoding: "utf-8" }).trim();
+    const output = await runAppleScript(NSSCREEN_SCRIPT, { language: "JavaScript" });
     const raw: { w: number; h: number }[] = JSON.parse(output);
     const displays = raw.map(({ w, h }) => ({ width: w, height: h }));
 
-    if (displays.length === 0) {
-      return { displays: [DEFAULT_SCREEN], primary: DEFAULT_SCREEN };
-    }
+    if (displays.length === 0) return DEFAULT_SCREEN_INFO;
 
     return { displays, primary: displays[0] };
   } catch {
-    return { displays: [DEFAULT_SCREEN], primary: DEFAULT_SCREEN };
+    return DEFAULT_SCREEN_INFO;
   }
 }
 
 // CleanShot uses a coordinate system with (0,0) at the lower-left corner
-export function getCenteredCoordinates(
+function getCenteredCoordinates(
   presetWidth: number,
   presetHeight: number,
   screenWidth: number,
@@ -125,20 +115,26 @@ export function getCenteredCoordinates(
   };
 }
 
-export function buildRecordURL(preset: Preset, screen: ScreenDimensions, displayIndex = 0): string {
+export function buildRecordParams(preset: Preset, screen: ScreenDimensions, displayIndex = 0): Record<string, string> {
   const resolved = resolvePreset(preset, screen);
   const { x, y } = getCenteredCoordinates(resolved.width, resolved.height, screen.width, screen.height);
 
-  const params = new URLSearchParams({
+  return {
     x: String(x),
     y: String(y),
     width: String(resolved.width),
     height: String(resolved.height),
-  });
+    display: cleanshotDisplay(displayIndex),
+  };
+}
 
-  params.set("display", String(displayIndex + 1));
-
-  return `cleanshot://record-screen?${params.toString()}`;
+/** Names the displays a preset is too big for, numbered like the "Record on Display" actions. */
+export function describeOverflow(preset: Preset, displays: ScreenDimensions[]): string | undefined {
+  const exceeded = displays.flatMap((display, i) => (presetFitsScreen(preset, display) ? [] : [i + 1]));
+  if (exceeded.length === 0) return undefined;
+  if (displays.length === 1) return "Exceeds screen";
+  if (exceeded.length === displays.length) return "Exceeds all displays";
+  return `Exceeds ${exceeded.length === 1 ? "Display" : "Displays"} ${exceeded.join(", ")}`;
 }
 
 export function presetFitsScreen(preset: Preset, screen: ScreenDimensions): boolean {

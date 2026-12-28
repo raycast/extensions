@@ -21,14 +21,36 @@ export const client = new OAuth.PKCEClient({
   description: "We need to connect your Atlassian account to access Confluence",
 });
 
-export async function refreshTokenIfRequired() {
-  await authMutex.runExclusive(async () => {
-    const tokenSet = await client.getTokens();
+function signInRequired() {
+  return new Error("Confluence authorization failed. Reopen the command to sign in again.");
+}
 
-    if (tokenSet?.refreshToken && tokenSet?.isExpired()) {
-      console.info("Token expired, refreshing!");
-      await client.setTokens(await refreshTokens(tokenSet.refreshToken));
+// Only clear the session that actually failed. Another request may have refreshed it.
+export async function rejectToken(accessToken: string): Promise<never> {
+  await authMutex.runExclusive(async () => {
+    if ((await client.getTokens())?.accessToken === accessToken) {
+      await client.removeTokens();
     }
+  });
+  throw signInRequired();
+}
+
+export async function refreshTokenIfRequired(rejectedToken?: string) {
+  return authMutex.runExclusive(async () => {
+    const tokenSet = await client.getTokens();
+    if (!tokenSet?.accessToken) throw signInRequired();
+
+    if (tokenSet.accessToken !== rejectedToken && !tokenSet.isExpired()) {
+      return tokenSet.accessToken;
+    }
+    if (!tokenSet.refreshToken) {
+      await client.removeTokens();
+      throw signInRequired();
+    }
+
+    const tokens = await refreshTokens(tokenSet.refreshToken);
+    await client.setTokens(tokens);
+    return tokens.access_token;
   });
 }
 
@@ -84,12 +106,12 @@ async function refreshTokens(refreshToken: string): Promise<OAuth.TokenResponse>
 
   const response = await fetch("https://auth.atlassian.com/oauth/token", { method: "POST", body: params });
   if (!response.ok) {
-    console.error("refresh tokens error:", await response.text());
-    if (response.status > 400) {
-      // worst case if a refresh token can't be obtained, enable the user to go through the login flow again
+    const error = await response.json().catch(() => null);
+    if (error?.error === "invalid_grant" || response.status === 401) {
       await client.removeTokens();
+      throw signInRequired();
     }
-    throw new Error(response.statusText);
+    throw new Error(`Could not refresh Confluence authorization (HTTP ${response.status}). Try again later.`);
   }
   const tokenResponse = (await response.json()) as OAuth.TokenResponse;
   tokenResponse.refresh_token = tokenResponse.refresh_token ?? refreshToken;

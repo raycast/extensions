@@ -13,7 +13,7 @@ export default function NextMarketEvent() {
   if (!next) {
     return (
       <Widget.Timer isLoading={isLoading} title="Market Clock" actions={<WidgetActions />}>
-        <Widget.EmptyState title="No upcoming sessions" subtitle="Pin exchanges in Search Market Hours" />
+        <Widget.EmptyState title="No upcoming sessions" subtitle="Add favorites in Search Market Hours" />
       </Widget.Timer>
     );
   }

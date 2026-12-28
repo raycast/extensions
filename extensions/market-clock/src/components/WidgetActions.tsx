@@ -4,7 +4,7 @@ import { openCommand } from "../lib/commands";
 /** Widgets show at most twelve items. */
 export const WIDGET_LIMIT = 12;
 
-export const NO_FAVORITES = { title: "No favorite markets", subtitle: "Pin exchanges in Search Market Hours" };
+export const NO_FAVORITES = { title: "No favorite markets", subtitle: "Add favorites in Search Market Hours" };
 
 const timeline = (
   <Action

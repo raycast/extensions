@@ -18,7 +18,7 @@ export function getChangeColor(change: string, lowerIsBetter?: boolean) {
 }
 
 /** The labelled figures of a site's overview, each with its change against the previous range. */
-export function getOverviewFigures({ data, meta }: ApiResult<"/sites/{site}/overview">) {
+export function getOverviewFigures({ data, meta }: ApiResult<"/sites/{site}/stats/overview">) {
   const { previous } = data
   const figures: OverviewFigure[] = [
     {

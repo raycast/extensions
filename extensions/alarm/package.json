@@ -1,0 +1,332 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "alarm",
+  "title": "Alarm",
+  "icon": "extension-icon.png",
+  "description": "Create bilingual English & Chinese alarms, recurring schedules, and persistent Auto-Snooze reminders with a floating glass HUD and smart menu bar.",
+  "platforms": [
+    "macOS"
+  ],
+  "license": "MIT",
+  "categories": [
+    "Productivity"
+  ],
+  "keywords": [
+    "alarm",
+    "clock",
+    "reminder",
+    "snooze",
+    "timer",
+    "schedule",
+    "chinese"
+  ],
+  "commands": [
+    {
+      "name": "manage-alarms",
+      "title": "Manage Alarms",
+      "mode": "view",
+      "description": "Search, create and edit alarms",
+      "icon": "extension-icon.png",
+      "subtitle": "Alarm"
+    },
+    {
+      "name": "quick-alarm",
+      "title": "Quick Alarm",
+      "mode": "no-view",
+      "description": "Set an alarm in English or Chinese",
+      "icon": "extension-icon.png",
+      "arguments": [
+        {
+          "name": "query",
+          "type": "text",
+          "required": true,
+          "placeholder": "30m tea · 7:30am standup · 明早7点"
+        }
+      ],
+      "subtitle": "Alarm"
+    },
+    {
+      "name": "menu-bar-alarms",
+      "title": "Alarm Menu Bar",
+      "mode": "menu-bar",
+      "description": "Enable this command for automatic background ringing and quick access to upcoming alarms.",
+      "icon": "extension-icon.png",
+      "interval": "10s",
+      "subtitle": "Alarm"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "defaultSound",
+      "title": "Default Sound",
+      "description": "Alarm ringtone or classic system sound.",
+      "required": false,
+      "default": "Radar",
+      "type": "dropdown",
+      "data": [
+        {
+          "title": "Radar (Default)",
+          "value": "Radar"
+        },
+        {
+          "title": "Radial",
+          "value": "Radial"
+        },
+        {
+          "title": "Alarm",
+          "value": "Alarm"
+        },
+        {
+          "title": "Beacon",
+          "value": "Beacon"
+        },
+        {
+          "title": "Reflection",
+          "value": "Reflection"
+        },
+        {
+          "title": "Daybreak",
+          "value": "Daybreak"
+        },
+        {
+          "title": "Signal",
+          "value": "Signal"
+        },
+        {
+          "title": "Chimes",
+          "value": "Chimes"
+        },
+        {
+          "title": "Bell Tower",
+          "value": "Bell Tower"
+        },
+        {
+          "title": "Apex",
+          "value": "Apex"
+        },
+        {
+          "title": "Circuit",
+          "value": "Circuit"
+        },
+        {
+          "title": "Uplift",
+          "value": "Uplift"
+        },
+        {
+          "title": "Hero",
+          "value": "Hero"
+        },
+        {
+          "title": "Glass",
+          "value": "Glass"
+        },
+        {
+          "title": "Submarine",
+          "value": "Submarine"
+        },
+        {
+          "title": "Ping",
+          "value": "Ping"
+        },
+        {
+          "title": "Funk",
+          "value": "Funk"
+        },
+        {
+          "title": "Sosumi",
+          "value": "Sosumi"
+        }
+      ]
+    },
+    {
+      "name": "soundVolume",
+      "title": "Sound Volume",
+      "description": "Ringing starts at 75% of this volume. Automatic reminders start at full target volume.",
+      "required": false,
+      "default": "1.0",
+      "type": "dropdown",
+      "data": [
+        {
+          "title": "40%",
+          "value": "0.4"
+        },
+        {
+          "title": "60%",
+          "value": "0.6"
+        },
+        {
+          "title": "80%",
+          "value": "0.8"
+        },
+        {
+          "title": "100%",
+          "value": "1.0"
+        }
+      ]
+    },
+    {
+      "name": "ringDurationSeconds",
+      "title": "Ring Duration",
+      "description": "How long each ring and alert stay up before auto-snooze.",
+      "required": false,
+      "default": "45",
+      "type": "dropdown",
+      "data": [
+        {
+          "title": "30 seconds",
+          "value": "30"
+        },
+        {
+          "title": "45 seconds",
+          "value": "45"
+        },
+        {
+          "title": "60 seconds",
+          "value": "60"
+        },
+        {
+          "title": "90 seconds",
+          "value": "90"
+        }
+      ]
+    },
+    {
+      "name": "autoSnoozeEnabled",
+      "title": "Auto-Snooze",
+      "description": "Automatically re-ring if you miss or ignore the alert.",
+      "required": false,
+      "default": true,
+      "type": "checkbox",
+      "label": "Enable Auto-Snooze"
+    },
+    {
+      "name": "autoSnoozeIntervalMinutes",
+      "title": "Auto-Snooze Every",
+      "description": "Wait time before ringing again after a missed alert.",
+      "required": false,
+      "default": "5",
+      "type": "dropdown",
+      "data": [
+        {
+          "title": "1 minute",
+          "value": "1"
+        },
+        {
+          "title": "3 minutes",
+          "value": "3"
+        },
+        {
+          "title": "5 minutes",
+          "value": "5"
+        },
+        {
+          "title": "10 minutes",
+          "value": "10"
+        },
+        {
+          "title": "15 minutes",
+          "value": "15"
+        }
+      ]
+    },
+    {
+      "name": "autoSnoozeMaxCount",
+      "title": "Auto-Snooze Limit",
+      "description": "Maximum automatic re-rings before marking an alarm missed.",
+      "required": false,
+      "default": "5",
+      "type": "dropdown",
+      "data": [
+        {
+          "title": "3 times",
+          "value": "3"
+        },
+        {
+          "title": "5 times",
+          "value": "5"
+        },
+        {
+          "title": "10 times",
+          "value": "10"
+        },
+        {
+          "title": "Unlimited",
+          "value": "unlimited"
+        }
+      ]
+    },
+    {
+      "name": "defaultSnoozeMinutes",
+      "title": "Snooze Length",
+      "description": "The first Snooze button uses this length. The second doubles it.",
+      "required": false,
+      "default": "5",
+      "type": "dropdown",
+      "data": [
+        {
+          "title": "5 minutes",
+          "value": "5"
+        },
+        {
+          "title": "10 minutes",
+          "value": "10"
+        },
+        {
+          "title": "15 minutes",
+          "value": "15"
+        }
+      ]
+    },
+    {
+      "name": "menuBarDisplayMode",
+      "title": "Menu Bar Display",
+      "description": "Smart shows minutes within an hour, otherwise the 24-hour time.",
+      "required": false,
+      "default": "smart",
+      "type": "dropdown",
+      "data": [
+        {
+          "title": "Smart (42m or 14:30)",
+          "value": "smart"
+        },
+        {
+          "title": "Time (14:30)",
+          "value": "time"
+        },
+        {
+          "title": "Icon Only",
+          "value": "icon-only"
+        }
+      ]
+    },
+    {
+      "name": "hideMenuBarWhenEmpty",
+      "title": "Menu Bar",
+      "description": "Hide the menu bar icon when no alarms are enabled.",
+      "required": false,
+      "default": false,
+      "type": "checkbox",
+      "label": "Hide when no active alarms"
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.18.0",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  },
+  "type": "module",
+  "author": "TheoLin"
+}

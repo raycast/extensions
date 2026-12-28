@@ -1,0 +1,96 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "aikoa",
+  "title": "Aikoa",
+  "description": "Add a task to Aikoa, for today or for Anytime, from anywhere on your Mac. Needs Aikoa Pro.",
+  "icon": "extension-icon.png",
+  "author": "kivivuori",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "preferences": [
+    {
+      "name": "apiToken",
+      "title": "API Token",
+      "description": "Create one in Aikoa under Settings → Connections → API access",
+      "type": "password",
+      "required": true,
+      "placeholder": "Paste your Aikoa API token"
+    },
+    {
+      "name": "baseUrl",
+      "title": "Aikoa URL",
+      "description": "Change only if you run your own Aikoa server",
+      "type": "textfield",
+      "required": false,
+      "placeholder": "https://aikoa.app",
+      "default": "https://aikoa.app"
+    }
+  ],
+  "commands": [
+    {
+      "name": "add-task",
+      "title": "Add Task",
+      "subtitle": "Aikoa",
+      "description": "Add a task to Anytime in Aikoa",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "title",
+          "type": "text",
+          "placeholder": "Task",
+          "required": true
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "placeholder": "Note",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "add-task-today",
+      "title": "Add Task to Today",
+      "subtitle": "Aikoa",
+      "description": "Add a task to today in Aikoa",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "title",
+          "type": "text",
+          "placeholder": "Task",
+          "required": true
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "placeholder": "Note",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "22.13.10",
+    "@types/react": "19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build -e dist -o dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

@@ -15,6 +15,8 @@ import { showFailureToast, usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { captureTask, cleanProjectName, createProject, ensureNote, Project } from "./api/captureTask.service";
 import { getTaskSettings, getTaskRoot, loadProjects } from "./api/taskSettings";
+import { isPriority } from "./api/priority";
+import { PriorityDropdown } from "./components/tasks/EditTaskForm";
 
 const INBOX = "__inbox__";
 const NEW_PROJECT = "__new_project__";
@@ -28,6 +30,7 @@ interface FormValues {
   newProject?: string;
   when: Date | null;
   due: Date | null;
+  priority?: string;
 }
 
 export default function CaptureTaskCommand(
@@ -104,6 +107,7 @@ export default function CaptureTaskCommand(
           when: values.when,
           due: values.due,
           created: settings.creationDate ? new Date() : null,
+          priority: isPriority(values.priority) ? values.priority : null,
         },
         settings.heading,
         settings.position
@@ -189,6 +193,7 @@ export default function CaptureTaskCommand(
         defaultValue={draft?.due ? new Date(draft.due) : undefined}
         info="Due date. Leave empty for none."
       />
+      <PriorityDropdown defaultValue={draft?.priority} />
     </Form>
   );
 }

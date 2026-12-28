@@ -1,5 +1,14 @@
 # Browser Bookmarks Changelog
 
+## [Open in Another Browser] - 2026-12-22
+
+- Added a `Secondary Browser` preference and an `Open in <Browser>` action (`⌥` + `↵`) to open a bookmark in a second browser ([#23662](https://github.com/raycast/extensions/issues/23662))
+- Added an `Open with…` submenu (`⌘` + `⇧` + `↵`) to open a bookmark in any installed browser
+
+## [Fix Missing Zen Bookmarks] - 2026-12-22
+
+- Fixed missing bookmarks when searching while Zen is open
+
 ## [Literal Bookmark Search] - 2026-12-20
 
 - Added a `Literal` option to `Search Strictness` for case-insensitive substring matching with exact titles first ([#10584](https://github.com/raycast/extensions/issues/10584)).

@@ -24,3 +24,7 @@ Your listening history never leaves your Mac. The extension only talks to the Ec
 | Now Playing         | A live line in Raycast showing what is playing. Add it to Favorites. Return plays or pauses it, or picks up your last item when nothing is playing |
 | Resume Last Played  | Picks up the most recent thing you played                                                                                                          |
 | Play or Pause       | Plays or pauses whatever Echo is playing, including Echo's own player and browser tabs                                                             |
+
+## Widget
+
+**Now Playing** shows what is playing in Raycast's widget row, with its cover where there is one, and plays or pauses it. Add it with Raycast's **Manage Widgets** command. Covers need Echo 1.0.38 or later.

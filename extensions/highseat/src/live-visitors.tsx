@@ -5,7 +5,7 @@ import { formatChange, formatCount } from "./lib/format"
 import { api, APP_URL, cache, hasUsableConnection, LIVE_SITES_KEY } from "./lib/highseat"
 
 async function fetchOverviews(siteId: string | undefined) {
-  const { data: sites } = await api.get("/sites/overview")
+  const { data: sites } = await api.get("/stats/sites")
   cache.set(LIVE_SITES_KEY, JSON.stringify(sites))
   return { connected: true as const, sites, site: findSelectedSite(sites, siteId) }
 }
@@ -28,7 +28,7 @@ async function fetchLive(siteId: string | undefined, showAllSites: boolean) {
   if (!site) return fetchOverviews(siteId)
 
   try {
-    const realtime = await api.get("/sites/{site}/realtime", { path: { site: site.id } })
+    const realtime = await api.get("/sites/{site}/stats/realtime", { path: { site: site.id } })
     return { connected: true as const, sites, site: { ...site, online: realtime.data.visitors } }
   } catch {
     // The cached site may be gone from the connection, so the list is read again.

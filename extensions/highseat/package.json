@@ -1732,7 +1732,7 @@
   "dependencies": {
     "@raycast/api": "^2.16.1",
     "@raycast/utils": "^2.3.3",
-    "highseat": "^0.9.0"
+    "highseat": "^0.14.0"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
