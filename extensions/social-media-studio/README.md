@@ -1,6 +1,6 @@
 # Social media studio
 
-Write and schedule social media posts from Raycast with [Social media studio](https://so-me.studio).
+Write, schedule, and track social media posts, and answer your inbox, from Raycast with [Social media studio](https://so-me.studio).
 
 **Needs a paid plan.** The extension uses the Social media studio REST API, which is part of the paid plans
 and their trial, not the free plan. See the plans at [so-me.studio/pricing](https://so-me.studio/pricing).
@@ -15,11 +15,22 @@ and their trial, not the free plan. See the plans at [so-me.studio/pricing](http
 
 ## Commands
 
-- **Create Post**: pick an account, write the post, and publish it now or pick a time to schedule it.
-  Works with X, LinkedIn (profiles and Pages), Facebook, Threads, Bluesky, and Mastodon. Posts with
-  pictures or videos, and Instagram, TikTok, or YouTube posts, are made in the app.
-- **Scheduled Posts**: the posts waiting to go out, with actions to copy the text, open the app, or
-  unschedule a post.
+- **Create Post**: choose one or more accounts, write the post, add pictures or a video, and publish it now,
+  schedule it, or save it as a draft. Works with X, LinkedIn (profiles and Pages), Facebook, Instagram,
+  Threads, Bluesky, and Mastodon. TikTok, YouTube, and Pinterest posts are made in the app.
+- **Save Selection as Draft**: saves the text you have selected in any app as a draft post.
+- **Scheduled Posts**: the posts waiting to go out. Change the text or the time, or unschedule a post.
+- **Failed Posts**: why a post failed. Change it and publish it again.
+- **Inbox**: unread or all messages and comments. Read a conversation, reply (with your saved replies too),
+  and resolve it.
+- **Analytics**: reach, views, engagement, and new followers of all accounts or one of them, for 7, 28,
+  or 90 days, compared with the period before.
+- **Unread and Failed**: a menu bar item with the number of unread messages and failed posts. It refreshes
+  every ten minutes and does not use up your plan's monthly API calls.
+- **Open Social Media Studio**: opens a page of the app, such as the calendar, the team, or billing.
+
+The Inbox and Analytics commands need a plan that includes them. A scoped API key needs
+`accounts:read`, `posts:write`, `media:write`, `inbox:write`, and `analytics:read` for all the commands.
 
 ## Support
 
