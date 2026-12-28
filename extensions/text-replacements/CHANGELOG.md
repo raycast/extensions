@@ -1,6 +1,6 @@
 # Text Replacement Changelog
 
-## [Import selected Raycast snippets into macOS] - {PR_MERGE_DATE}
+## [Import selected Raycast snippets into macOS] - 2026-12-28
 
 - The new **Import Snippets to Text Replacements** command lets you search a Raycast JSON export and select snippets across searches.
 - The list flags keyword conflicts and skips unchanged or unsupported entries before you select anything.
