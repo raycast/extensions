@@ -9,6 +9,7 @@ import {
   showHUD,
   showToast,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useRef, useState } from "react";
 import {
   RedactedAddTorrentResult,
@@ -62,13 +63,12 @@ export default function AddTorrentCommand() {
       });
       await showHUD(formatAddTorrentHUD(result));
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could not add torrent",
-        message: redactSensitiveText(
-          err instanceof Error ? err.message : String(err),
+      await showFailureToast(
+        new Error(
+          redactSensitiveText(err instanceof Error ? err.message : String(err)),
         ),
-      });
+        { title: "Could not add torrent" },
+      );
     } finally {
       isSubmittingRef.current = false;
       setIsSubmitting(false);
@@ -103,13 +103,12 @@ export default function AddTorrentCommand() {
       });
       await open(deepLink);
     } catch (err) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Invalid deep-link parameters",
-        message: redactSensitiveText(
-          err instanceof Error ? err.message : String(err),
+      await showFailureToast(
+        new Error(
+          redactSensitiveText(err instanceof Error ? err.message : String(err)),
         ),
-      });
+        { title: "Invalid deep-link parameters" },
+      );
     }
   }
 

@@ -239,6 +239,17 @@ export function runPurePTCLI(subcommand, subArgs = [], options = {}) {
           const rawErr = String(
             stderr || err.message || "PurePT CLI command failed",
           ).trim();
+          const errCode = /** @type {NodeJS.ErrnoException} */ (err).code;
+          if (errCode === "ENOENT" || /\bENOENT\b/.test(rawErr)) {
+            reject(
+              new Error(
+                redactSensitiveText(
+                  `PurePT CLI not found (${binPath}). Install PurePT via 'brew install --cask meqiangxu/tap/purept' or GitHub Releases, or set the "purept CLI Path" preference in Raycast.`,
+                ),
+              ),
+            );
+            return;
+          }
           let message = rawErr;
           try {
             const parsedErr = JSON.parse(rawErr);

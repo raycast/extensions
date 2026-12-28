@@ -1,4 +1,5 @@
 import { Toast, getPreferenceValues, showHUD, showToast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { RedactedTurtleModeResult, runPurePTCLI } from "./purept-cli.js";
 import { redactSensitiveText } from "./redactor.js";
 
@@ -22,12 +23,11 @@ export default async function ToggleTurtleCommand() {
       `PurePT (${result.serverName}): Turtle Mode ${state} (↓ ${result.altSpeedDownKBps} · ↑ ${result.altSpeedUpKBps} KB/s)`,
     );
   } catch (err) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Failed to toggle Turtle Mode",
-      message: redactSensitiveText(
-        err instanceof Error ? err.message : String(err),
+    await showFailureToast(
+      new Error(
+        redactSensitiveText(err instanceof Error ? err.message : String(err)),
       ),
-    });
+      { title: "Failed to toggle Turtle Mode" },
+    );
   }
 }

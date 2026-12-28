@@ -1,4 +1,5 @@
 import { Toast, getPreferenceValues, showHUD, showToast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import {
   RedactedReannounceResult,
   formatReannounceHUD,
@@ -23,12 +24,11 @@ export default async function ReannounceErrorsCommand() {
     );
     await showHUD(formatReannounceHUD(result));
   } catch (err) {
-    await showToast({
-      style: Toast.Style.Failure,
-      title: "Re-announce failed",
-      message: redactSensitiveText(
-        err instanceof Error ? err.message : String(err),
+    await showFailureToast(
+      new Error(
+        redactSensitiveText(err instanceof Error ? err.message : String(err)),
       ),
-    });
+      { title: "Re-announce failed" },
+    );
   }
 }

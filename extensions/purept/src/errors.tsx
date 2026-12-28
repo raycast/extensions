@@ -6,6 +6,7 @@ import {
   List,
   getPreferenceValues,
   open,
+  openExtensionPreferences,
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import {
@@ -56,6 +57,11 @@ export default function ErrorsCommand() {
                 title="Retry"
                 icon={Icon.ArrowClockwise}
                 onAction={() => void revalidate()}
+              />
+              <Action
+                title="Open Extension Preferences"
+                icon={Icon.Gear}
+                onAction={openExtensionPreferences}
               />
               <Action
                 title="Open PurePT"
