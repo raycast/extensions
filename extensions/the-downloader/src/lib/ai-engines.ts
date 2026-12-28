@@ -58,6 +58,8 @@ export type CompleteOptions = {
   onData?: (text: string) => void;
   /** A short note while the engine is busy before its first words (e.g. loading a model); undefined clears it. */
   onStatus?: (status: string | undefined) => void;
+  /** A step on the way to an answer, never shown: it says nothing when it was cut off. */
+  draft?: boolean;
   /** Local image files to look at, for engines that can (`seesImages`). */
   images?: string[];
 };
@@ -336,6 +338,9 @@ export async function firstOllamaModel(url: string, signal?: AbortSignal, wanted
   return name;
 }
 
+const CUT_OFF =
+  "The answer was cut off: Ollama's context is full. A larger Ollama Context Size in preferences gives it room.";
+
 export function ollamaEngine(settings: EngineSettings): Engine {
   return {
     id: "ollama",
@@ -405,11 +410,14 @@ export function ollamaEngine(settings: EngineSettings): Engine {
       let text = "";
       try {
         await readNdjson(res.body, (value) => {
-          const part = value as { error?: string; message?: { content?: string } };
+          const part = value as { error?: string; message?: { content?: string }; done_reason?: string };
           if (part.error) throw new Error(`Ollama: ${part.error}`);
           const content = part.message?.content ?? "";
           if (content) clearLoading();
           text += content;
+          // The context is full: what is there is only the beginning, and would read as the whole answer.
+          if (part.done_reason === "length" && text.trim() && !options.draft)
+            text = `${text.trimEnd()}…\n\n*${CUT_OFF}*`;
           options.onData?.(text);
         });
       } finally {

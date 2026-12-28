@@ -207,9 +207,15 @@ export type GalleryJobSpec = JobSpecBase & {
  * the job's turn comes, and the job is a gallery's from then on (see `asGallery`).
  */
 export type ImagesInstead = Pick<GalleryJobSpec, "binaryPath" | "options" | "titles" | "loginHint">;
+/**
+ * What a page of Download Links is downloaded as when yt-dlp reads it as a video of its own site (a TED talk, a Loom
+ * recording). Asked, like `ImagesInstead`, when the job's turn comes; the job is a video's from then on (`asVideo`).
+ */
+export type VideoInstead = Pick<VideoJobSpec, "init" | "binaryPath" | "options" | "list" | "noun" | "verb">;
 export type WebsiteJobSpec = JobSpecBase & {
   kind: "website";
   images?: ImagesInstead;
+  video?: VideoInstead;
   url: string;
   folder: string;
   save:
@@ -261,21 +267,25 @@ export type FileJobSpec = JobSpecBase & {
 export type JobSpec =
   VideoJobSpec | GalleryJobSpec | WebsiteJobSpec | ThumbnailJobSpec | TranscriptJobSpec | FileJobSpec;
 
+/** What stays of a job whose link turned out to be something else. */
+function baseOf(spec: JobSpec): Omit<JobSpecBase, "init"> {
+  const { schema, runId, key, createdAt, notify, worker, batch } = spec;
+  return { schema, runId, key, createdAt, notify, ...(worker ? { worker } : {}), ...(batch ? { batch } : {}) };
+}
+
 /** The job as the gallery its link turned out to be, in the folder its images go to. */
 export function asGallery(spec: JobSpec, images: ImagesInstead): GalleryJobSpec {
-  const { schema, runId, key, createdAt, notify, worker, batch } = spec;
   return {
-    schema,
-    runId,
-    key,
-    createdAt,
-    notify,
-    ...(worker ? { worker } : {}),
-    ...(batch ? { batch } : {}),
+    ...baseOf(spec),
     ...images,
     kind: "gallery",
     init: { kind: "gallery", url: spec.init.url, folder: images.options.destination },
   };
+}
+
+/** The job as the video its page turned out to be. */
+export function asVideo(spec: JobSpec, video: VideoInstead): VideoJobSpec {
+  return { ...baseOf(spec), ...video, kind: "video" };
 }
 
 /** A live recording: a video job told to record (`options.live`). */

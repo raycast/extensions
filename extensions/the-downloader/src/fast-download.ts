@@ -43,7 +43,7 @@ import { plural, progressMessage } from "./lib/format.js";
 import { removeSpotdlLeftovers } from "./lib/removed-spotdl.js";
 import { preparePlaylistArchive } from "./lib/playlist-archive.js";
 import { playlistOutcome } from "./lib/playlist-outcome.js";
-import { DownloaderConfig, VideoExtras, getConfig, getVideoExtras } from "./lib/config.js";
+import { DownloaderConfig, VideoExtras, getConfig, getVideoExtras, ytdlpConfigUsed } from "./lib/config.js";
 import { customName, forMedia } from "./lib/file-name.js";
 import { destinationIssue, freeBytes } from "./lib/destination.js";
 import { failureActions, openCommand } from "./lib/command-actions.js";
@@ -90,6 +90,7 @@ import { AbortError, errorSummary } from "./lib/run.js";
 import { archiveNote, imagesNote } from "./lib/page-markdown.js";
 import { linkedFilesNote } from "./lib/linked-files.js";
 import { isMarkdownMode, saveModeLabel, unattendedSource } from "./lib/filetype.js";
+import { readSiteVideo } from "./lib/site-video.js";
 import { loadPostMedia } from "./lib/sources/post.js";
 import { DownloadKind, DownloadSession, DownloadSnapshot } from "./lib/download-session.js";
 import { hostOf } from "./lib/kinds.js";
@@ -97,6 +98,7 @@ import { pickLink } from "./lib/url.js";
 import { entryFromSnapshot, recordDownload } from "./lib/history.js";
 import {
   downloadPath,
+  forceIpv4,
   getDenoPath,
   getGalleryDlPath,
   getIdleTimeoutMs,
@@ -386,12 +388,40 @@ async function downloadWith(
     await openCommand("download-links", { text: url });
     return undefined;
   }
-  // A post can be photos or a video, and a site this extension has no list of can be a gallery: gallery-dl is asked, so
-  // that a photo post isn't handed to yt-dlp and a picture's page isn't saved as a page.
-  if (mayHoldImages(url) && fs.existsSync(getGalleryDlPath())) {
-    await showToast({ style: Toast.Style.Animated, title: `Checking the Link${from}` });
+  // A post can be photos or a video, and a site this extension has no list of can be a gallery or a video's: the tools
+  // are asked, so that a photo post isn't handed to yt-dlp, nor a picture's or a video's page saved as a page.
+  let siteVideo = false;
+  const known = type;
+  if (mayHoldImages(url)) {
+    const checking = new AbortController();
+    const toast = await showToast({ style: Toast.Style.Animated, title: `Checking the Link${from}` });
+    toast.primaryAction = { title: "Stop Download", onAction: () => checking.abort() };
     const { spec } = resolveBrowser(cookiesFromBrowser, cookiesFromBrowserCustom);
-    type = unattendedSource(type, url, await loadPostMedia(url, { cookiesFromBrowser: spec || undefined }));
+    const deno = getDenoPath();
+    // Both are waited for, also when a stop ends them; each answers nothing when it can't tell, and only a stop throws.
+    const [media, video] = await Promise.allSettled([
+      loadPostMedia(url, { cookiesFromBrowser: spec || undefined, signal: checking.signal }),
+      [getffmpegPath(), getffprobePath()].every((tool) => fs.existsSync(tool)) &&
+        readSiteVideo(getytdlPath(), url, {
+          signal: checking.signal,
+          forceIpv4,
+          denoPath: fs.existsSync(deno) ? deno : undefined,
+          useConfig: ytdlpConfigUsed(),
+        }),
+    ]);
+    toast.primaryAction = undefined;
+    if (checking.signal.aborted) {
+      toast.style = Toast.Style.Failure;
+      toast.title = "Cancelled";
+      return toast;
+    }
+    type = unattendedSource(
+      type,
+      url,
+      media.status === "fulfilled" ? media.value : undefined,
+      video.status === "fulfilled" && video.value,
+    );
+    siteVideo = type === "video" && known === "webpage";
   }
   const savingNote = type === "webpage" && isMarkdownMode(webpageSaveMode);
   const issue = await destinationIssue(savingNote ? markdownPath : downloadPath, undefined, savingNote);
@@ -415,7 +445,8 @@ async function downloadWith(
       message: "0 files",
     });
 
-    if (browser.warning) {
+    // A post or a page that turned out to hold images is read without a login, so it needs no working browser choice.
+    if (browser.warning && known === "gallery") {
       toast.style = Toast.Style.Failure;
       toast.title = "Cookies from Browser";
       toast.message = browser.warning;
@@ -702,7 +733,8 @@ async function downloadWith(
   // The link is a stream, live or not started yet: yt-dlp skipped it, so it is recorded instead (below).
   let stream: "live" | "upcoming" | undefined;
   const kind = config.videoMediaType === "audio" ? "audio" : "video";
-  let checkingPlaylist = !isYouTube(url) && !!listCap;
+  // A video of an unlisted site was read already, and is one.
+  let checkingPlaylist = !isYouTube(url) && !siteVideo && !!listCap;
   try {
     if (checkingPlaylist) {
       toast.title = `Checking Playlist Limit${from}`;
@@ -746,6 +778,7 @@ async function downloadWith(
           playlist: knownList || maxItems ? { maxItems } : undefined,
           downloadArchive: archive,
           extractors: galleryVideoExtractors(url),
+          knownSitesOnly: siteVideo,
           // The pauses also come before a single video, so only where the link says it is a list.
           sleep: knownList ? playlistSleep() : undefined,
         },

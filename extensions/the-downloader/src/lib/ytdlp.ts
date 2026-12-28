@@ -6,6 +6,7 @@ import { execa } from "execa";
 import { Video } from "../types.js";
 import { withAudioLanguage } from "./audio-language.js";
 import { Clip, clipSuffix, sectionArg } from "./clip.js";
+import { lacksHardLinks } from "./hard-links.js";
 import { PROGRESS_TEMPLATE, YtdlpEvent, parseYtdlpLine } from "./progress.js";
 import { compressNumbers } from "./video-numbers.js";
 import { SubtitlePick, isSubtitleFile, subtitleArgs } from "./subtitles.js";
@@ -996,9 +997,7 @@ function moveToFreeName(from: string, to: string): string {
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
       if (code === "EEXIST") continue;
-      if (code !== "EPERM" && code !== "ENOTSUP" && code !== "EOPNOTSUPP" && code !== "ENOSYS" && code !== "EXDEV") {
-        throw error;
-      }
+      if (!lacksHardLinks(error)) throw error;
       if (taken(candidate)) continue;
       fs.renameSync(from, candidate);
       return candidate;
@@ -1256,6 +1255,15 @@ export function restoreShieldedImages(kept: ShieldedImage[], touched: Iterable<s
 }
 
 /**
+ * `destinations` without the finished videos in `saved` whose own name ends like a stream's (`Radio One.fm.mp4`): a stop
+ * later in the list would take them for one and remove them.
+ */
+export function withoutSavedFiles(destinations: string[], saved: string[]): string[] {
+  const finished = new Set(saved.filter((file) => INTERMEDIATE_RE.test(file)).map(samePath));
+  return finished.size === 0 ? destinations : destinations.filter((file) => !finished.has(samePath(file)));
+}
+
+/**
  * After Stop, remove what yt-dlp leaves of the streams it was writing: the
  * `.part` file, its `.ytdl` resume note and any `.part-Frag…` pieces — and,
  * when Stop came during the merge, the downloaded streams themselves
@@ -1452,7 +1460,7 @@ export async function runVideoDownload(
     if (!options.onCleanupState) return;
     try {
       options.onCleanupState({
-        destinations: [...destinations],
+        destinations: [...withoutSavedFiles(destinations, files)],
         mergeTargets: [...mergeTargets],
         extras: [...thumbnails, ...captions],
         touched: [...deleted, ...thumbnails],
@@ -1463,10 +1471,12 @@ export async function runVideoDownload(
       /* a listener that fails must not take the download down with it */
     }
   };
-  // The lists only grow, except `captions`, which a finished video empties: their sizes tell a change.
+  // The lists only grow, except `captions`, which a finished video empties: their sizes tell a change. A finished video
+  // counts when its name is one a stop would remove (see `withoutSavedFiles`).
   // A rewritten file counts only where it is reported (a cover folder's run): other runs report as they always did.
   const cleanupSizes = () =>
-    `${destinations.length},${mergeTargets.length},${thumbnails.length},${deleted.length},${captions.length}` +
+    `${withoutSavedFiles(destinations, files).length},${mergeTargets.length},${thumbnails.length},${deleted.length},` +
+    `${captions.length}` +
     (coverFolder ? `,${rewrittenFiles.length}` : "");
   const onStdoutLine = options.onCleanupState
     ? (line: string) => {
@@ -1524,7 +1534,8 @@ export async function runVideoDownload(
       throw new PausedError();
     }
     // The whole process tree has exited by now, so nothing holds the files open.
-    if (error instanceof AbortError) removePartialDownloads(destinations, mergeTargets, [...thumbnails, ...captions]);
+    if (error instanceof AbortError)
+      removePartialDownloads(withoutSavedFiles(destinations, files), mergeTargets, [...thumbnails, ...captions]);
     // Stopped because the site refused, not by the person: say so, with what was saved.
     if (error instanceof AbortError && blockedLine && !options.abortSignal?.aborted) {
       if (files.length > 0 || alreadySaved > 0) {

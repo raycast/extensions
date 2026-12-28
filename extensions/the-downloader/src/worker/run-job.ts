@@ -22,6 +22,7 @@ import {
   WATCH_FRESH_MS,
   ageMs,
   asGallery,
+  asVideo,
   discardGifWork,
   isLiveSpec,
   isPausableSpec,
@@ -54,6 +55,7 @@ import {
   waitForGroupGone,
 } from "../lib/run.js";
 import { siteOf } from "../lib/site.js";
+import { readSiteVideo } from "../lib/site-video.js";
 import { isSiteBlock } from "../lib/site-block.js";
 import { NoTranscriptError } from "../lib/transcript-core.js";
 import { LocalTranscriptError } from "../lib/local-transcript.js";
@@ -63,6 +65,7 @@ import {
   VideoDownloadResult,
   emptyCleanup,
   removePartialDownloads,
+  withoutSavedFiles,
   coverFolderPart,
   discardCoverFolderOf,
   partsOf,
@@ -248,7 +251,7 @@ export async function runJob(
   const startTime = deps?.processStartTime ?? processStartTime;
   const order = readJson<JobSpec>(path.join(dir, JOB_FILE));
   if (!order) throw new Error(`No readable ${JOB_FILE} in ${dir}`);
-  // A link that turns out to be images becomes a gallery's job as it starts (see `ImagesInstead`).
+  // A link that turns out to be images or a video becomes such a job as it starts (`ImagesInstead`, `VideoInstead`).
   let spec: JobSpec = order;
   // An order from a newer version, or a broken one, is not guessed at: nothing is run and nothing is written.
   if (!(JOB_KINDS as readonly string[]).includes(spec.kind)) throw new Error(`Unsupported job kind in ${dir}`);
@@ -302,7 +305,12 @@ export async function runJob(
   const claimedFile = path.join(dir, CLAIMED_FILE);
   let worker: ProcessRef = { pid: process.pid, startedAt: "" };
   let children: ProcessRef[] = [];
-  let cleanup = mergeCleanup(previousCleanup, emptyCleanup());
+  // Not the videos that are finished: see `withoutSavedFiles`.
+  const unfinished = (state: CleanupState): CleanupState => ({
+    ...state,
+    destinations: withoutSavedFiles(state.destinations, savedFiles),
+  });
+  let cleanup = unfinished(mergeCleanup(previousCleanup, emptyCleanup()));
   let fileSavedCount = previousSaved;
   // A pause: the runner ends its tool and keeps its partial files (`pauseSignal`).
   const pauser = new AbortController();
@@ -479,7 +487,8 @@ export async function runJob(
       session = new DownloadSession(spec.init);
       // A recording finished after its worker died goes on from where that worker's progress left it.
       if (before?.snapshot) session.adopt(before.snapshot);
-      worker = { pid: process.pid, startedAt: (await startTime(process.pid)) ?? "" };
+      // Before anything slow: a job without a state is taken for dead after a few seconds, and on Windows asking when
+      // this process started takes a PowerShell, which on a cold or busy computer can take longer than that.
       writeState();
       unsubscribe = session.subscribe(onSessionChange);
       heartbeat = setInterval(() => {
@@ -489,6 +498,8 @@ export async function runJob(
       }, HEARTBEAT_MS);
       stopPoll = setInterval(checkStop, STOP_POLL_MS);
       checkStop();
+      // When this process started, for proving later that it is still this one. The download doesn't wait for it.
+      void retryLookups();
 
       try {
         const onSpawn = (pid: number) => {
@@ -504,9 +515,16 @@ export async function runJob(
           // signal. A recording's finish can run for minutes after its recorder has exited.
           return () => tools.delete(pid);
         };
-        const gallery = await imagesInstead(spec, { signal: controller.signal, onSpawn });
-        if (gallery) {
-          spec = gallery;
+        const asked = await askedSpec(spec, { signal: controller.signal, onSpawn });
+        if (asked && asked.kind === spec.kind) {
+          spec = asked;
+          try {
+            writeJsonAtomic(path.join(dir, JOB_FILE), spec);
+          } catch {
+            /* a resume asks again */
+          }
+        } else if (asked) {
+          spec = asked;
           pausable = isPausableSpec(spec);
           writeJsonAtomic(path.join(dir, JOB_FILE), spec);
           unsubscribe?.();
@@ -528,12 +546,13 @@ export async function runJob(
             }
             if (!savedFiles.includes(filePath)) savedFiles = [...savedFiles, filePath];
             fileSavedCount = earlierUnnamed + savedFiles.length;
+            cleanup = unfinished(cleanup);
           },
           ...(previousSaved > 0 ? { earlier: { count: previousSaved, files: [...savedFiles] } } : {}),
           onSpawn,
           onCleanupState: (state) => {
             if (ended) return;
-            cleanup = mergeCleanup(previousCleanup, state);
+            cleanup = unfinished(mergeCleanup(previousCleanup, state));
             writeState();
           },
           ...(spec.kind === "file" || (spec.kind === "video" && spec.gif) ? { releaseSignal: releaser.signal } : {}),
@@ -688,19 +707,40 @@ export async function runJob(
 }
 
 /**
- * The job as a gallery's when its link is one after all: gallery-dl lists images there (see `ImagesInstead`).
- * Undefined for any other job, and when gallery-dl isn't there or has no answer: the job then runs as ordered.
+ * The job its link calls for, once the tools were asked what it holds: a gallery's where gallery-dl lists images, a
+ * video's where yt-dlp reads the page as a video of its site (see `ImagesInstead`, `VideoInstead`), else the job as
+ * ordered. That one is asked about no more, so a download resumed after a pause goes on as what it was started as.
+ * Undefined for a job with nothing to ask.
  */
-async function imagesInstead(
-  spec: JobSpec,
-  o: { signal: AbortSignal; onSpawn: OnSpawn },
-): Promise<JobSpec | undefined> {
-  if ((spec.kind !== "video" && spec.kind !== "website") || !spec.images) return undefined;
+async function askedSpec(spec: JobSpec, o: { signal: AbortSignal; onSpawn: OnSpawn }): Promise<JobSpec | undefined> {
+  if (spec.kind !== "video" && spec.kind !== "website") return undefined;
+  const { images } = spec;
+  const video = spec.kind === "website" ? spec.video : undefined;
+  if (!images && !video) return undefined;
   const { url } = spec.init;
-  const { binaryPath, options } = spec.images;
-  const media = await readPostMedia(binaryPath, url, { ...o, cookiesFromBrowser: options.cookiesFromBrowser });
-  const source = unattendedSource(detectSource(url), url, media);
-  return source === "gallery" ? asGallery(spec, spec.images) : undefined;
+  // Both are waited for, also when a stop ends them: neither tool may outlive the job.
+  const [media, siteVideo] = await Promise.allSettled([
+    images
+      ? readPostMedia(images.binaryPath, url, { ...o, cookiesFromBrowser: images.options.cookiesFromBrowser })
+      : undefined,
+    video && fs.existsSync(video.options.ffmpegPath)
+      ? readSiteVideo(video.binaryPath, url, {
+          ...o,
+          forceIpv4: video.options.forceIpv4,
+          denoPath: video.options.denoPath,
+          useConfig: video.options.useConfig,
+        })
+      : false,
+  ]);
+  if (media.status === "rejected") throw media.reason;
+  if (siteVideo.status === "rejected") throw siteVideo.reason;
+  const source = unattendedSource(detectSource(url), url, media.value, siteVideo.value);
+  if (source === "gallery" && images) return asGallery(spec, images);
+  if (source === "video" && video) return asVideo(spec, video);
+  const ordered = { ...spec };
+  delete ordered.images;
+  if (ordered.kind === "website") delete ordered.video;
+  return ordered;
 }
 
 /** What the one notification of a download that paused itself says. */

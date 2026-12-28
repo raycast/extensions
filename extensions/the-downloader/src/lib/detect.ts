@@ -89,6 +89,10 @@ const VIDEO_DOMAINS = [
   "facebook.com",
   "soundcloud.com",
   "streamable.com",
+  // The short links of Facebook, Dailymotion and Bilibili.
+  "fb.watch",
+  "dai.ly",
+  "b23.tv",
 ];
 
 /** The URL's host without `www.`, with or without a scheme; "" when it can't be parsed. */

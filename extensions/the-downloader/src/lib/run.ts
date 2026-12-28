@@ -24,6 +24,9 @@ const tail = (text: string) => (text.length > MAX_RETAINED_OUTPUT ? text.slice(-
 /** Grace period after SIGTERM before escalating to SIGKILL, so a child that ignores SIGTERM still exits and `close` still fires. */
 export const KILL_GRACE_MS = 4_000;
 
+/** The steps an idle window is counted in (see `waitQuiet`). */
+const IDLE_STEP_MS = 5_000;
+
 /** The longest delay a timer takes (2^31-1 ms, about 24.8 days); a longer one fires immediately. */
 export const MAX_TIMER_MS = 2_147_483_647;
 
@@ -476,12 +479,21 @@ export function runWithWatchdog(binary: string, args: string[], options: RunOpti
     if (options.interruptSignal?.aborted) queueMicrotask(onInterrupt);
     else options.interruptSignal?.addEventListener("abort", onInterrupt, { once: true });
 
+    // The window is counted in short steps, each worth its own length however long it took. A computer that sleeps
+    // stops the tool and this process alike, and one timer for the whole window would be due the moment it wakes: the
+    // tool would be killed before it had a chance to reconnect.
+    const waitQuiet = (left: number) => {
+      const step = Math.min(left, IDLE_STEP_MS);
+      idleTimer = setTimeout(() => {
+        if (left > step) waitQuiet(left - step);
+        else beginTermination("idle");
+      }, step);
+    };
     const resetIdle = () => {
       if (settled || termination) return;
       if (idleTimer) clearTimeout(idleTimer);
-      // Past 2^31-1 ms, setTimeout fires at once instead of never.
       idleWindowMs = Math.min(options.idleMs * (options.idleScale?.() ?? 1), MAX_TIMER_MS);
-      idleTimer = setTimeout(() => beginTermination("idle"), idleWindowMs);
+      waitQuiet(idleWindowMs);
     };
     resetIdle();
 

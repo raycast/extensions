@@ -95,17 +95,25 @@ export function captionDownloadError(stderr: string): string | undefined {
     .trim();
 }
 
+/** `pt-BR` as `pt-BR`, then `pt`. A script (`zh-Hans`) is no region: the language alone could be the other script. */
+function withBase(language: string): string[] {
+  const base = /^([a-z]{2,3})[-_](?:[a-z]{2}|\d{3})$/i.exec(language)?.[1];
+  return base ? [language, base.toLowerCase()] : [language];
+}
+
 /**
  * Languages to try, most wanted first. `auto` means the video's own language,
  * then English. A chosen language falls back to the one the video is spoken
- * in, so a video without the chosen captions still gets a transcript.
+ * in, so a video without the chosen captions still gets a transcript. A
+ * regional one (`pt-BR`) is also tried without its region.
  */
 export function subtitleLanguages(requested: string, videoLanguage?: string | null): string[] {
   if (requested === "auto") {
-    return [...new Set([videoLanguage ?? "", "en"].map((l) => l.trim()).filter(Boolean))];
+    return [...new Set([...withBase((videoLanguage ?? "").trim()), "en"].filter(Boolean))];
   }
   const spoken = videoLanguage?.split(/[-_]/)[0]?.toLowerCase();
-  return spoken && spoken !== requested.split(/[-_]/)[0].toLowerCase() ? [requested, spoken] : [requested];
+  const wanted = withBase(requested);
+  return spoken && spoken !== requested.split(/[-_]/)[0].toLowerCase() ? [...wanted, spoken] : wanted;
 }
 
 /**
@@ -347,6 +355,13 @@ export async function extractTranscriptWith(
   };
 }
 
+/**
+ * The markup captions carry: `<i>`, `<font color="…">`, `<c.colorE5E5E5>`, `<v Speaker>`, `<00:00:01.000>`. Named, and
+ * short like the brackets below it: a lone `<` or `(` in what is said must not take out everything up to the next one.
+ */
+const CAPTION_TAG =
+  /<\/?(?:c|i|b|u|v|s|em|strong|font|lang|ruby|rt|span|br|p|div)(?:[.\s/][^<>]{0,200})?>|<[\d:.]{5,16}>/gi;
+
 /** A stretch of speech that starts `start` seconds into the video. */
 export type TranscriptSegment = { start: number; text: string };
 
@@ -390,10 +405,10 @@ export function cleanUpSrt(srtContent: string): string {
   return cleanedText
     .replace(/\\[hN]/g, " ") // ASS hard space / line break codes left over from caption conversion
     .replace(/\s+/g, " ") // Normalize whitespace
-    .replace(/<[^>]+>/g, "") // Remove HTML tags
-    .replace(/\{[^}]+\}/g, "") // Remove curly brace formatting
-    .replace(/\[.*?\]/g, "") // Remove square bracket content
-    .replace(/\([^)]*\)/g, "") // Remove parentheses content
+    .replace(CAPTION_TAG, "") // Remove caption markup
+    .replace(/\{[^{}]{1,100}\}/g, "") // Remove curly brace formatting
+    .replace(/\[[^[\]]{0,100}\]/g, "") // Remove square bracket content
+    .replace(/\([^()]{0,100}\)/g, "") // Remove parentheses content
     .replace(/♪/g, "") // Remove music symbols
     .trim();
 }
@@ -402,10 +417,10 @@ export function cleanUpSrt(srtContent: string): string {
 function cleanCaptionText(text: string): string {
   return text
     .replace(/\s+/g, " ") // Normalize whitespace
-    .replace(/<[^>]+>/g, "") // Remove HTML tags
-    .replace(/\{[^}]+\}/g, "") // Remove curly brace formatting
-    .replace(/\[.*?\]/g, "") // Remove square bracket content
-    .replace(/\([^)]*\)/g, "") // Remove parentheses content
+    .replace(CAPTION_TAG, "") // Remove caption markup
+    .replace(/\{[^{}]{1,100}\}/g, "") // Remove curly brace formatting
+    .replace(/\[[^[\]]{0,100}\]/g, "") // Remove square bracket content
+    .replace(/\([^()]{0,100}\)/g, "") // Remove parentheses content
     .replace(/♪/g, "") // Remove music symbols
     .replace(/\s+/g, " ")
     .trim();

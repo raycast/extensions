@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import { getGalleryDlPath } from "../../utils.js";
 import { LinkContext, LinkFact, LinkLoadError } from "../link-context.js";
+import { htmlToMarkdown } from "../html-markdown.js";
 import { formatCount } from "../media-info.js";
 import { PostMedia, queuedPostUrl, readPostMedia } from "../post-media.js";
 import { runWithWatchdog } from "../run.js";
@@ -67,7 +68,7 @@ function paragraphs(text: string | undefined): string[] {
 
 /** A post's own title, or the caption's first line (short enough for a list). */
 function titleOf(meta: Meta, caption: string | undefined, site: string): string {
-  const own = str(meta.title);
+  const own = str(meta.title) ?? (meta.category === "tumblr" ? str(meta.summary)?.split("\n")[0] : undefined);
   if (own) return own;
   const first = caption?.split("\n")[0].trim();
   if (first) return first.length > 90 ? `${first.slice(0, 89)}…` : first;
@@ -94,8 +95,11 @@ export function parseGalleryJson(json: unknown, url: string, now = Date.now()): 
       : new LinkLoadError("Couldn't read this post: gallery-dl found nothing at this link.");
   }
 
-  const caption =
+  const written =
     str(meta.description) ?? str(meta.selftext) ?? str(meta.content) ?? str(meta.caption) ?? str(meta.body);
+  // Tumblr's text is HTML, every other site's is plain.
+  const caption =
+    meta.category === "tumblr" && written ? str(htmlToMarkdown(written, url, { images: "alt" })) : written;
   const hashtags = [...new Set(caption?.match(/#[\p{L}\p{N}_]+/gu) ?? [])];
   const images = files
     .filter(([, , fileMeta]) => {

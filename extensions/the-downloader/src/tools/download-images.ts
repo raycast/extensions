@@ -89,7 +89,8 @@ async function run(input: Input) {
     throw new Error("gallery-dl is not installed. Open The Downloader's Download command to install it.");
   }
   const login = browser();
-  if (login.warning) throw new Error(`Cookies from Browser: ${login.warning}`);
+  // Only for a site whose galleries are read with the login: a public post or page needs no working browser choice.
+  if (login.warning && detectSource(url) === "gallery") throw new Error(`Cookies from Browser: ${login.warning}`);
 
   await requireDestination(downloadPath);
   const startedAt = Date.now();

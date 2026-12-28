@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
+import { lacksHardLinks } from "./hard-links.js";
 import { AbortError, DEFAULT_IDLE_MS, OnSpawn, runWithWatchdog } from "./run.js";
 import { uniqueFilePath } from "./unique-path.js";
 
@@ -172,9 +173,7 @@ export function moveToFreeName(
       const code = (error as NodeJS.ErrnoException).code;
       // Taken since it was checked: the next free name.
       if (code === "EEXIST") continue;
-      if (code !== "EPERM" && code !== "ENOTSUP" && code !== "EOPNOTSUPP" && code !== "ENOSYS" && code !== "EXDEV") {
-        throw error;
-      }
+      if (!lacksHardLinks(error)) throw error;
       if (fs.existsSync(final)) continue;
       fs.renameSync(from, final);
       return final;

@@ -226,6 +226,8 @@ export type LinkedFilesResult = {
   dir?: string;
   /** Why the page's files couldn't be listed, when they had to be looked for and that failed. */
   unlisted?: string;
+  /** Why the note's links still go to the web although the files are saved: the note could not be rewritten. */
+  unlinked?: string;
 };
 
 /** An address as a Markdown link carries it, to match a link in a note against a saved file. */
@@ -295,37 +297,46 @@ export async function attachLinkedFiles(
       return { saved: 0, total: files.length, failed };
     }
     if (page.markdown) {
-      const local = new Map(
-        [...saved].map(([url, name]) => [linkKey(url), assetLink([ASSETS_FOLDER, assets.name, name])]),
-      );
-      const note = fs.readFileSync(page.filePath, "utf8");
-      // By the address alone, whatever the link's text is (a picture that links to the paper has brackets
-      // of its own) and however it is written: with a title, or apart from the text as `[paper]: …`.
-      // Not inside code: an example that shows such a link is part of the article and stays as it was written.
-      // Not in raw HTML either: notes apps (Obsidian) don't read a relative path there.
-      const linked = new Set<string>();
-      let pointed = rewriteLinkTargets(note, ({ address, html }) => {
-        const copy = html ? undefined : local.get(linkKey(address));
-        if (!copy) return undefined;
-        linked.add(copy);
-        // A link to a place in the file (`paper.pdf#page=7`) keeps pointing there.
-        const place = address.includes("#") ? address.slice(address.indexOf("#")) : "";
-        return `${copy}${place}`;
-      });
-      // A file the note has no link to: the page links it from outside the article (a sidebar,
-      // a list of downloads the reader view leaves out). Listed at the end, or nothing in the
-      // note would say that it was saved, or where.
-      const unlinked = files
-        .filter((file) => saved.has(file.url) && !linked.has(local.get(linkKey(file.url)) ?? ""))
-        .map((file) => {
-          const name = saved.get(file.url) as string;
-          const label = file.label && file.label.toLowerCase() !== file.name.toLowerCase() ? file.label : "";
-          return `- [${escapeLinkText(name)}](${local.get(linkKey(file.url))})${label ? ` — ${escapeLinkText(label)}` : ""}`;
+      try {
+        const local = new Map(
+          [...saved].map(([url, name]) => [linkKey(url), assetLink([ASSETS_FOLDER, assets.name, name])]),
+        );
+        const note = fs.readFileSync(page.filePath, "utf8");
+        // By the address alone, whatever the link's text is (a picture that links to the paper has brackets
+        // of its own) and however it is written: with a title, or apart from the text as `[paper]: …`.
+        // Not inside code: an example that shows such a link is part of the article and stays as it was written.
+        // Not in raw HTML either: notes apps (Obsidian) don't read a relative path there.
+        const linked = new Set<string>();
+        let pointed = rewriteLinkTargets(note, ({ address, html }) => {
+          const copy = html ? undefined : local.get(linkKey(address));
+          if (!copy) return undefined;
+          linked.add(copy);
+          // A link to a place in the file (`paper.pdf#page=7`) keeps pointing there.
+          const place = address.includes("#") ? address.slice(address.indexOf("#")) : "";
+          return `${copy}${place}`;
         });
-      if (unlinked.length > 0)
-        pointed = `${pointed.replace(/\s+$/, "")}\n\n## Linked Files\n\n${unlinked.join("\n")}\n`;
-      // Whole or not at all: after gigabytes of files the disk may be full, and the note is already saved.
-      if (pointed !== note) replaceFile(page.filePath, pointed);
+        // A file the note has no link to: the page links it from outside the article (a sidebar,
+        // a list of downloads the reader view leaves out). Listed at the end, or nothing in the
+        // note would say that it was saved, or where.
+        const unlinked = files
+          .filter((file) => saved.has(file.url) && !linked.has(local.get(linkKey(file.url)) ?? ""))
+          .map((file) => {
+            const name = saved.get(file.url) as string;
+            const label = file.label && file.label.toLowerCase() !== file.name.toLowerCase() ? file.label : "";
+            return `- [${escapeLinkText(name)}](${local.get(linkKey(file.url))})${label ? ` — ${escapeLinkText(label)}` : ""}`;
+          });
+        if (unlinked.length > 0)
+          pointed = `${pointed.replace(/\s+$/, "")}\n\n## Linked Files\n\n${unlinked.join("\n")}\n`;
+        // Whole or not at all: after gigabytes of files the disk may be full, and the note is already saved.
+        if (pointed !== note) replaceFile(page.filePath, pointed);
+      } catch (error) {
+        // A full disk gets its room back (below). A note held by another app (an editor, a sync) is no reason to throw
+        // away files that are whole: they stay beside it, and its links go to the web as before.
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code === "ENOSPC" || code === "EDQUOT") throw error;
+        const unlinked = error instanceof Error ? error.message : String(error);
+        return { saved: saved.size, total: files.length, failed, dir: assets.dir, unlinked };
+      }
     }
     return { saved: saved.size, total: files.length, failed, dir: assets.dir };
   } catch (error) {

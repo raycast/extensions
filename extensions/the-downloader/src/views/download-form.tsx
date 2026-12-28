@@ -122,6 +122,7 @@ import { ensureFreshTools, hintOutdatedTool } from "../lib/tool-updates.js";
 import { GalleryDownloadError, isLoginRequiredError } from "../lib/gallerydl.js";
 import { listGallery } from "../lib/gallery-list.js";
 import type { PostMedia } from "../lib/post-media.js";
+import { isSiteVideo } from "../lib/site-video.js";
 import { loadPostMedia } from "../lib/sources/post.js";
 import { GalleryMedia, PickNotice, gallerySelection, listingFailure } from "../lib/gallery-pick.js";
 import { resolveBrowser } from "../lib/browsers.js";
@@ -331,7 +332,14 @@ function failToast(toast: Toast, error: unknown, o?: { list?: boolean }): boolea
   return failureActions(toast, message);
 }
 
-/** Take a job's progress into its download view and toast. A field `jobToast` does not give is left as it is. */
+/** A download this form started: its view once it has one, and the toast that shows its progress. */
+type Submission = { key: string; session?: DownloadSession; toast?: Toast };
+
+/** Which download a submit is: one link as one type runs once at a time from this form. */
+function submissionKey(values: Form.Values): string {
+  return `${values.filetype} ${normalizeUrl(String(values.url ?? "").trim())}`;
+}
+
 /**
  * A job's snapshot handler: paints the toast and the view as `paint` does, and keeps the toast in step with the queue
  * (`Queued · 2 ahead` while the job waits, `Paused · 61%` while it is paused; the view waits through a pause).
@@ -344,6 +352,7 @@ function withQueue(toast: Toast, paint: (s: DownloadSnapshot) => void): (s: Down
   };
 }
 
+/** Take a job's progress into its download view and toast. A field `jobToast` does not give is left as it is. */
 function adoptSnapshot(session: DownloadSession, toast: Toast, s: DownloadSnapshot): void {
   session.adopt(s);
   const { title, message } = jobToast(s);
@@ -444,15 +453,22 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   const [videoNumbersText, setVideoNumbersText] = useState("");
   const [refresh, setRefresh] = useState(0);
   const [editingUrl, setEditingUrl] = useState(false);
-  // Ref (not state) so a rapid second submit sees the flag synchronously — a
-  // re-render would race with the click. Refs update inside the same event
-  // loop turn that set them.
-  const submitInFlight = useRef(false);
-  // The running download's live view, so a second submit can bring it back
-  // (with its Stop action) instead of covering its toast with an error.
-  const activeSession = useRef<DownloadSession | null>(null);
+  // The submit that is on its way to a job. Ref (not state) so a rapid second
+  // submit sees it synchronously — a re-render would race with the click. Refs
+  // update inside the same event loop turn that set them. Let go of once the
+  // job has started: the next link can be downloaded while the last one runs.
+  const starting = useRef<Submission | null>(null);
+  // The downloads this form follows, by link and type, so submitting one again
+  // brings its live view back (with its Stop action) instead of an error.
+  const following = useRef(new Map<string, Submission>());
+  // The toast on screen, when a download put it there: an earlier download's progress must not paint over it.
+  const shownToast = useRef<Toast | null>(null);
   // The latest render's submit, for a pick that comes back from Pick Items after the form has rendered again.
-  const latestSubmit = useRef<((values: Form.Values, pick?: GalleryPick) => Promise<void>) | null>(null);
+  const latestSubmit = useRef<((values: Form.Values, pick?: GalleryPick, settled?: boolean) => Promise<void>) | null>(
+    null,
+  );
+  // A submit made while the link was still being checked: it goes on by itself once the form knows what the link is.
+  const [waiting, setWaiting] = useState<{ values: Form.Values; url: string; toast: Toast }>();
   // Controller for the metadata (--dump-json) fetch. usePromise replaces this on
   // every re-run and aborts the prior one, so editing the URL or dismissing the
   // form kills the in-flight yt-dlp metadata child instead of orphaning it.
@@ -485,7 +501,30 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     };
     toast.primaryAction = { title: "Stop Download", onAction: stop };
     session?.onStop(stop);
+    showsProgressOf(toast);
     return controller.signal;
+  }
+
+  /** The submit being started shows its progress on `toast`, which is on screen from now on. */
+  function showsProgressOf(toast: Toast) {
+    shownToast.current = toast;
+    if (starting.current) starting.current.toast = toast;
+  }
+
+  /** A job's progress, on its view and on its toast while no later download of this form has the screen. */
+  function progressOn(
+    toast: Toast,
+    session: DownloadSession,
+    paint = (s: DownloadSnapshot) => adoptSnapshot(session, toast, s),
+  ) {
+    const follow = withQueue(toast, paint);
+    return (s: DownloadSnapshot) => (shownToast.current === toast ? follow(s) : session.adopt(s));
+  }
+
+  /** The job runs in the background from here on: the form is free for the next link. */
+  function jobStarted(session: DownloadSession, dir: string) {
+    session.attachJob(dir);
+    starting.current = null;
   }
 
   /**
@@ -646,6 +685,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   const foundPost = source === "gallery" && detected !== "gallery" ? { detected, media: postMedia } : undefined;
   // A gallery link where yt-dlp finds nothing still has its images: it isn't a page to save.
   const noMedia = source !== "gallery" && noVideo;
+  // A video on a site this extension has no list of: the page is for the video, so it is preselected.
+  const siteVideo = detected === "webpage" && !!video && isSiteVideo(normalizeUrl(url), video);
   const linkProbe: LinkProbe | undefined = video
     ? { kind: "media", video }
     : noVideo
@@ -680,9 +721,17 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           filetypeOptions,
           audioPreferred,
           foundPost && { ...foundPost, videoFound: !!video },
+          siteVideo,
         ),
       );
   const ytdlpBound = resolveTool(source, filetype) === "yt-dlp";
+  // Until it is known whether a post is a video or images, the preselected Video is a guess, and Image could be either
+  // a thumbnail or the post's images. A page of a site without a list here can turn out to be images or a video too.
+  const metaPending = shouldFetchMeta && (metaLoading || probed?.url !== url);
+  const undecided =
+    validUrl &&
+    ((detected === "video" && postPending && (!filetypeTouched || filetype === "image")) ||
+      (detected === "webpage" && !filetypeTouched && filetype === "website" && (postPending || metaPending)));
 
   // A webpage saved with its linked files: read the page for them, so they can be picked.
   const wantLinked = validUrl && filetype === "website" && withLinked;
@@ -819,11 +868,38 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           }
         : undefined,
     });
-    activeSession.current = session;
+    if (starting.current) {
+      starting.current.session = session;
+      following.current.set(starting.current.key, starting.current);
+    }
     push(<DownloadView session={session} />);
     return session;
   }
 
+  // A listing for Gallery Media ends with what it was asked for.
+  useEffect(() => () => galleryListing.current?.abort(), [url, filetype, galleryMedia]);
+
+  const toMarkdownFolder = filetype === "website" && isMarkdownMode(saveMode) && markdownPath !== downloadPath;
+  const selectedFolder = toMarkdownFolder ? noteDestination : destination;
+
+  /** Give up a submit that waits for the link's check. */
+  function stopWaiting() {
+    if (!waiting) return;
+    void waiting.toast.hide();
+    setWaiting(undefined);
+  }
+  useEffect(() => {
+    if (!waiting) return;
+    if (waiting.url !== url) return stopWaiting();
+    if (undecided) return;
+    stopWaiting();
+    // What the link turned out to be needs a tool that isn't here: the form shows how to install it.
+    if (missingTool) return;
+    // The type and the folder are the ones the form shows now: a page that is a video doesn't go to the notes' folder.
+    void latestSubmit.current?.({ ...waiting.values, filetype, destination: selectedFolder });
+  }, [waiting, url, undecided]);
+
+  // No hook may come after this: React counts them, and the form would fail as a tool goes missing.
   if (missingTool && !editingUrl) {
     // Other types that work with what's installed, so a missing tool doesn't trap
     // the user — e.g. an unknown site defaults to Website, but Video may work.
@@ -970,8 +1046,6 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     : { items: [] as number[], error: undefined };
   const tracks = metaReady && video && !playlistLink ? subtitleTracks(video) : [];
 
-  const toMarkdownFolder = filetype === "website" && isMarkdownMode(saveMode) && markdownPath !== downloadPath;
-  const selectedFolder = toMarkdownFolder ? noteDestination : destination;
   const formats = metaReady && video && !asPlaylist ? getVideoFormats(video) : [];
   const gifOffered =
     filetype === "video" && metaReady && !!video && isSingleVideo(video) && !playlistLink && !liveStatus;
@@ -1017,7 +1091,6 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   }
 
   const galleryPickOffered = validUrl && source === "gallery" && filetype === "image" && !missingTool;
-  useEffect(() => () => galleryListing.current?.abort(), [url, filetype, galleryMedia]);
   function linkChanged(link: string) {
     if (link === normalizeUrl(url)) return false;
     void showToast({
@@ -1044,25 +1117,37 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           : undefined;
 
   /**
-   * `pick`: Pick Items' choice for a gallery link, downloaded through the gallery branch below like the whole gallery
-   * (same checks, toast, history and limits), only with its link and positions.
+   * True when this submit must not start a download: the same link and type is running from this form already — a
+   * double-press of ⌘⏎ would otherwise fire two downloads to the same output template, racing for the same file and
+   * corrupting both — or another submit is still on its way to its job.
    */
-  async function handleSubmit(values: Form.Values, pick?: GalleryPick) {
+  async function alreadyFollowed(values: Form.Values): Promise<boolean> {
+    // Back to the running download's live view: a new toast here would replace
+    // its progress toast, the only Stop control left once the view was closed.
+    const same = following.current.get(submissionKey(values));
+    if (same?.session) {
+      push(<DownloadView session={same.session} />);
+      return true;
+    }
+    if (!starting.current) return false;
+    if (!galleryListing.current) {
+      shownToast.current = null;
+      await showToast({ style: Toast.Style.Failure, title: "The last download is still starting. Try again." });
+    }
+    return true;
+  }
+
+  /**
+   * `pick`: Pick Items' choice for a gallery link, downloaded through the gallery branch below like the whole gallery
+   * (same checks, toast, history and limits), only with its link and positions. `settled`: the type is what the person
+   * wants, whatever the link's check still finds.
+   */
+  async function handleSubmit(values: Form.Values, pick?: GalleryPick, settled = false) {
     if (missingTool) {
       setEditingUrl(false);
       return;
     }
-    // Reject re-entrant submits while a download is in flight — a double-press
-    // of ⌘⏎ would otherwise fire two downloads to the same output template,
-    // racing for the same file and corrupting both.
-    if (submitInFlight.current) {
-      // Back to the running download's live view: a new toast here would replace
-      // its progress toast, the only Stop control left once the view was closed.
-      if (activeSession.current) push(<DownloadView session={activeSession.current} />);
-      else if (!galleryListing.current)
-        await showToast({ style: Toast.Style.Failure, title: "A download is already running" });
-      return;
-    }
+    if (await alreadyFollowed(values)) return;
     const rawUrl = String(values.url ?? "").trim();
     if (isValidUrl(rawUrl) && isSpotify(rawUrl)) {
       await showToast({ style: Toast.Style.Failure, title: SPOTIFY_REFUSAL.title, message: SPOTIFY_REFUSAL.reason });
@@ -1118,10 +1203,28 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       await showToast({ style: Toast.Style.Failure, title: "Clip", message: clipError });
       return;
     }
-    // Until it is known whether the post is a video or images, the preselected Video is a guess, and Image could be
-    // either a thumbnail or the post's images.
-    if (postPending && detected === "video" && (!filetypeTouched || ft === "image")) {
-      await showToast({ style: Toast.Style.Failure, title: "Still checking what this post has…" });
+    if (undecided && !settled && submitUrl === normalizeUrl(url)) {
+      if (waiting) return;
+      const toast = await showToast({
+        style: Toast.Style.Animated,
+        title: "Checking the Link",
+        message: "The download starts by itself.",
+      });
+      toast.primaryAction = {
+        title: `Download as ${FILETYPE_TITLE[ft]} Now`,
+        onAction: () => {
+          setWaiting(undefined);
+          void latestSubmit.current?.(values, undefined, true);
+        },
+      };
+      toast.secondaryAction = {
+        title: "Cancel",
+        onAction: () => {
+          void toast.hide();
+          setWaiting(undefined);
+        },
+      };
+      setWaiting({ values, url, toast });
       return;
     }
     if (videoNumbersError) {
@@ -1152,7 +1255,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       return;
     }
 
-    submitInFlight.current = true;
+    const submission: Submission = { key: submissionKey(values) };
+    starting.current = submission;
     try {
       const wantsGif = ft === "video" && Boolean(values.saveAsGif ?? gifSelected);
       if (wantsGif) {
@@ -1207,8 +1311,14 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       }
       await runSubmit(submitUrl, ft, src, folder, values, pick);
     } finally {
-      submitInFlight.current = false;
-      activeSession.current = null;
+      if (starting.current === submission) starting.current = null;
+      if (following.current.get(submission.key) === submission) following.current.delete(submission.key);
+      // How it ended is said where it can be seen, also when a later download has the screen.
+      const { toast } = submission;
+      if (toast && shownToast.current !== toast) {
+        shownToast.current = toast;
+        void toast.show();
+      }
       refreshBudget();
     }
   }
@@ -1222,12 +1332,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
    */
   async function pickGalleryItems(values: Form.Values) {
     if (missingTool) return;
-    if (submitInFlight.current) {
-      if (activeSession.current) push(<DownloadView session={activeSession.current} />);
-      else if (!galleryListing.current)
-        await showToast({ style: Toast.Style.Failure, title: "A download is already running" });
-      return;
-    }
+    if (await alreadyFollowed(values)) return;
     const rawUrl = String(values.url ?? "").trim();
     if (!isValidUrl(rawUrl) || values.filetype !== "image" || sourceOf(normalizeUrl(rawUrl)) !== "gallery") {
       await showToast({ style: Toast.Style.Failure, title: "Pick Items Is for Gallery Links" });
@@ -1236,7 +1341,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     const link = normalizeUrl(rawUrl);
     if (linkChanged(link)) return;
     const browser = resolveBrowser(prefs.cookiesFromBrowser, prefs.cookiesFromBrowserCustom);
-    if (browser.warning) {
+    if (browser.warning && detectSource(link) === "gallery") {
       await showToast({
         style: Toast.Style.Failure,
         title: "Cookies from Browser",
@@ -1318,8 +1423,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           }),
           {
             stopSignal: signal,
-            onSnapshot: withQueue(toast, (s) => adoptSnapshot(session, toast, s)),
-            onStart: ({ dir }) => session.attachJob(dir),
+            onSnapshot: progressOn(toast, session),
+            onStart: ({ dir }) => jobStarted(session, dir),
           },
         );
         job = { runId: started.runId, dir: started.dir };
@@ -1372,8 +1477,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           fileJob({ init: session.getSnapshot(), titles: { done: "File Downloaded", failed: "Download Failed" } }),
           {
             stopSignal: signal,
-            onSnapshot: withQueue(toast, (s) => adoptSnapshot(session, toast, s)),
-            onStart: ({ dir }) => session.attachJob(dir),
+            onSnapshot: progressOn(toast, session),
+            onStart: ({ dir }) => jobStarted(session, dir),
           },
         );
         job = { runId: started.runId, dir: started.dir };
@@ -1488,8 +1593,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           }),
           {
             stopSignal: signal,
-            onSnapshot: withQueue(toast, (s) => adoptSnapshot(session, toast, s)),
-            onStart: ({ dir }) => session.attachJob(dir),
+            onSnapshot: progressOn(toast, session),
+            onStart: ({ dir }) => jobStarted(session, dir),
           },
         );
         job = { runId: started.runId, dir: started.dir };
@@ -1572,7 +1677,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         title: "Downloading Gallery",
         message: pick ? `0 of ${pick.items.length} picked files` : "0 files",
       });
-      if (browser.warning) {
+      // A post or a page that turned out to hold images is read without a login, so it needs no working browser choice.
+      if (browser.warning && detectSource(submitUrl) === "gallery") {
         toast.style = Toast.Style.Failure;
         toast.title = "Cookies from Browser";
         toast.message = browser.warning;
@@ -1647,8 +1753,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           }),
           {
             stopSignal: signal,
-            onSnapshot: withQueue(toast, (s) => adoptSnapshot(session, toast, s)),
-            onStart: ({ dir }) => session.attachJob(dir),
+            onSnapshot: progressOn(toast, session),
+            onStart: ({ dir }) => jobStarted(session, dir),
           },
         );
         job = { runId: started.runId, dir: started.dir };
@@ -1719,8 +1825,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           }),
           {
             stopSignal: signal,
-            onSnapshot: withQueue(toast, (s) => adoptSnapshot(session, toast, s)),
-            onStart: ({ dir }) => session.attachJob(dir),
+            onSnapshot: progressOn(toast, session),
+            onStart: ({ dir }) => jobStarted(session, dir),
           },
         );
         job = { runId: started.runId, dir: started.dir };
@@ -1943,11 +2049,11 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         }),
         {
           stopSignal: signal,
-          onSnapshot: withQueue(toast, (s) => {
+          onSnapshot: progressOn(toast, session, (s) => {
             session.adopt(s);
             toast.message = progressMessage(s) || toast.message;
           }),
-          onStart: ({ dir }) => session.attachJob(dir),
+          onStart: ({ dir }) => jobStarted(session, dir),
         },
       );
       job = { runId: started.runId, dir: started.dir };
@@ -2159,9 +2265,10 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       toast,
       phase: parts.phase,
       snapshot: session.getSnapshot,
-      adopt: (s) => adoptSnapshot(session, toast, s),
+      adopt: (s) => (shownToast.current === toast ? adoptSnapshot(session, toast, s) : session.adopt(s)),
     });
     session.onStop(stops.stop);
+    showsProgressOf(toast);
     const denoPath = getDenoPath();
     let job: { runId: string; dir: string } | undefined;
     let savedCount = 0;
@@ -2201,6 +2308,9 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
             stopSignal: stops.cancel,
             finishSignal: stops.finish,
             onSnapshot: stops.onSnapshot,
+            onStart: () => {
+              starting.current = null;
+            },
           },
         );
         job = { runId: started.runId, dir: started.dir };
@@ -2485,6 +2595,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
               // pasting a video link again brings their Audio back.
               if (next === filetype) return;
               setSaveAsGif(false);
+              stopWaiting();
               setFiletype(next as Filetype);
               setFiletypeTouched(true);
             }}
@@ -2619,7 +2730,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           {filetype === "audio" && (
             <Form.Dropdown
               id="audioFmt"
-              key={`audioFmt-${source}`}
+              // By the address: what the tools find out about the link must not put a picked format back.
+              key={`audioFmt-${detected}`}
               title="Format"
               defaultValue={prefs.audioFormat}
               info="MP3 plays everywhere but is re-encoded. M4A and Opus keep the site's original audio when it already comes in that format. FLAC and WAV are for editing: bigger files, never better sound than the site's own audio."

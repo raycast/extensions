@@ -4,6 +4,7 @@ import path from "node:path";
 import { pipeline } from "node:stream";
 import { markDownloaded } from "./download-mark.js";
 import { downloadFileName, freeFilePath } from "./download-name.js";
+import { lacksHardLinks } from "./hard-links.js";
 import { AbortError, PausedError } from "./run.js";
 import { BlockedAddressError, HttpError, type SafeFetchOptions, decoder, openFileResponse } from "./safe-fetch.js";
 
@@ -245,7 +246,7 @@ function moveIntoPlace(partPath: string, finalPath: string): string {
         target = next();
         continue;
       }
-      if (!NO_HARD_LINKS.has(code)) throw error;
+      if (!lacksHardLinks(error)) throw error;
     }
     if (fs.existsSync(target)) {
       target = next();
@@ -255,9 +256,6 @@ function moveIntoPlace(partPath: string, finalPath: string): string {
     return target;
   }
 }
-
-/** What `link` fails with on a volume that has no hard links (FAT, exFAT, some network shares). */
-const NO_HARD_LINKS = new Set(["EPERM", "ENOTSUP", "ENOSYS", "EOPNOTSUPP", "EXDEV", "EINVAL"]);
 
 async function folderFreeBytes(folder: string): Promise<number | undefined> {
   try {

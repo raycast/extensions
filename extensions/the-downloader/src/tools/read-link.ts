@@ -15,7 +15,7 @@ type Input = {
 };
 
 /** A BCP-47-ish language tag: `en`, `es`, `en-US`, `pt-BR`. */
-const LANGUAGE_RE = /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/;
+const LANGUAGE_RE = /^[a-z]{2,3}(-([A-Za-z]{2,4}|\d{3})){0,2}$/;
 
 /**
  * Read what a link says — use it to summarize or answer questions about it. It

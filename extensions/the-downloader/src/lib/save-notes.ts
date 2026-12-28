@@ -25,15 +25,18 @@ export function imagesNote(images: MarkdownSaveResult["images"]): string {
  */
 export function linkedFilesNote(
   result:
-    (Pick<LinkedFilesResult, "saved" | "total" | "unlisted"> & Partial<Pick<LinkedFilesResult, "failed">>) | undefined,
+    | (Pick<LinkedFilesResult, "saved" | "total" | "unlisted"> &
+        Partial<Pick<LinkedFilesResult, "failed" | "unlinked">>)
+    | undefined,
 ): string {
   if (result?.unlisted) return `linked files couldn't be listed (${result.unlisted})`;
   if (!result || result.total === 0) return "";
   const noun = `linked file${result.total === 1 ? "" : "s"}`;
-  if (result.saved === result.total) return `${result.total} ${noun} saved`;
+  const unlinked = result.unlinked ? " · the note's links still go to the web (the note couldn't be changed)" : "";
+  if (result.saved === result.total) return `${result.total} ${noun} saved${unlinked}`;
   const [first, ...others] = result.failed ?? [];
   const why = first
     ? ` · not saved: ${first.name} (${first.reason.replace(/\.$/, "")})${others.length ? ` and ${others.length} more` : ""}`
     : "";
-  return `${result.saved} of ${result.total} ${noun} saved${why}`;
+  return `${result.saved} of ${result.total} ${noun} saved${why}${unlinked}`;
 }

@@ -312,6 +312,19 @@ async function readBody(hop: Hop, maxBytes: number, signal: AbortSignal): Promis
 }
 
 /**
+ * A redirect's address as the server meant it. Node reads a header as Latin-1, so letters sent as plain UTF-8
+ * (`Location: /článek`) come out as other letters, and the address would lead nowhere.
+ */
+function readableLocation(location: string): string {
+  if (!/[\x80-\xff]/.test(location)) return location;
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(Buffer.from(location, "latin1"));
+  } catch {
+    return location;
+  }
+}
+
+/**
  * Follow `url` to the response that answers it: http(s) only, every hop
  * checked before connecting, redirects followed by hand. The response comes
  * back with its body unread; the caller reads or destroys it. `signal` ends
@@ -352,7 +365,7 @@ async function reach(
       // Close it: draining would read an endless or huge body with no cap or deadline.
       hop.response.destroy();
       if (redirects >= maxRedirects) throw new Error("The link redirects too many times.");
-      current = new URL(hop.location, current);
+      current = new URL(readableLocation(hop.location), current);
       continue;
     }
     if (hop.status >= 400 || hop.status < 200) {

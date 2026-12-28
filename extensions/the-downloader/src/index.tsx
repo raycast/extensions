@@ -9,6 +9,7 @@ import {
   LaunchProps,
 } from "@raycast/api";
 import { isValidUrl } from "./utils.js";
+import { takenLink } from "./lib/url.js";
 import { removeSpotdlLeftovers } from "./lib/removed-spotdl.js";
 import { settleOnStart } from "./lib/jobs/env.js";
 import { DownloadForm } from "./views/download-form.js";
@@ -42,7 +43,7 @@ export default function Command(props: LaunchProps) {
         try {
           // Trimmed: a copied link often ends with a space or a newline.
           const text = (await Clipboard.readText())?.trim();
-          if (text && isValidUrl(text)) loaded = text;
+          loaded = takenLink(text) ?? "";
         } catch {
           /* clipboard unavailable — the form opens empty */
         }
@@ -50,7 +51,7 @@ export default function Command(props: LaunchProps) {
       if (!loaded && autoLoadUrlFromSelectedText) {
         try {
           const text = (await getSelectedText()).trim();
-          if (text && isValidUrl(text)) loaded = text;
+          loaded = takenLink(text) ?? "";
         } catch {
           /* no selection */
         }

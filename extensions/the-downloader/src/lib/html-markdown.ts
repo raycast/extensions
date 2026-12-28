@@ -12,6 +12,7 @@ type Element = Node & {
   getAttribute(name: string): string | null;
   querySelector(selector: string): Element | null;
   querySelectorAll(selector: string): ArrayLike<Element>;
+  closest(selector: string): Element | null;
 };
 
 const ELEMENT = 1;
@@ -23,11 +24,13 @@ const BLOCK = new Set([
   "article",
   "aside",
   "blockquote",
+  "center",
   "details",
   "dd",
   "div",
   "dl",
   "dt",
+  "fieldset",
   "figcaption",
   "figure",
   "footer",
@@ -38,6 +41,7 @@ const BLOCK = new Set([
   "h5",
   "h6",
   "header",
+  "hgroup",
   "hr",
   "li",
   "main",
@@ -45,11 +49,22 @@ const BLOCK = new Set([
   "ol",
   "p",
   "pre",
+  "search",
   "section",
   "summary",
   "table",
   "ul",
 ]);
+
+const ANY_BLOCK = [...BLOCK].join(",");
+
+/**
+ * True for a child that is read as blocks of its own: a block element, or a page's own element (`<my-table>`, which
+ * GitHub wraps its tables in) or a `<font>` around one.
+ */
+const isBlock = (el: Element) =>
+  BLOCK.has(el.localName) ||
+  ((el.localName.includes("-") || el.localName === "font") && el.querySelector(ANY_BLOCK) !== null);
 
 /** Elements whose content is never part of the text. */
 const SKIPPED = new Set(["script", "style", "template", "svg", "button", "form", "input", "select", "textarea"]);
@@ -96,6 +111,16 @@ function resolveUrl(raw: string | null, base: string | undefined): string | unde
   } catch {
     return undefined;
   }
+}
+
+const SUPERSCRIPTS: Record<string, string> = Object.fromEntries(
+  [..."0123456789+-−"].map((char, i) => [char, "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁻"[i]]),
+);
+
+/** A superscript number as one (`10⁶`, `m²`): as plain text beside what it belongs to, it would change the value. */
+function superscript(text: string): string {
+  const value = text.trim();
+  return /^[-+−]?\d+$/.test(value) ? [...value].map((char) => SUPERSCRIPTS[char]).join("") : text;
 }
 
 /** Wrap `inner` in an emphasis marker, keeping its outer spaces outside (`**bold **` isn't bold). */
@@ -214,6 +239,8 @@ function inline(node: Node, base: string | undefined): string {
     case "s":
     case "strike":
       return wrap(inlineChildren(node, base), "~~");
+    case "sup":
+      return superscript(inlineChildren(node, base));
     case "a": {
       const text = inlineChildren(node, base);
       const href = resolveUrl(node.getAttribute("href"), base);
@@ -248,7 +275,7 @@ function inlineChildren(el: Element, base: string | undefined): string {
   for (const child of Array.from(el.childNodes)) {
     const piece = inline(child, base);
     if (!piece) continue;
-    const block = isElement(child) && (BLOCK.has(child.localName) || child.localName === "table");
+    const block = isElement(child) && isBlock(child);
     if (piece.trim() && out.trim() && (owed || block)) out += BREAK;
     out += piece;
     if (piece.trim()) owed = block;
@@ -282,11 +309,21 @@ function list(el: Element, base: string | undefined): string {
   let number = Number.parseInt(el.getAttribute("start") ?? "1", 10);
   if (!Number.isFinite(number)) number = 1;
   const items: string[] = [];
+  let width = 0;
   for (const child of Array.from(el.children)) {
+    // A list straight inside a list, without an item around it (older editors write it): it belongs to the item before.
+    if (child.localName === "ul" || child.localName === "ol") {
+      const nested = list(child, base);
+      if (nested && items.length > 0)
+        items[items.length - 1] += `\n${indent(`\n${nested}`, " ".repeat(width)).slice(1)}`;
+      else if (nested) items.push(nested);
+      continue;
+    }
     if (child.localName !== "li") continue;
     const marker = ordered ? `${number++}. ` : "- ";
     const parts = blocksOf(child, base);
     if (parts.length === 0) continue;
+    width = marker.length;
     // A nested list sits right under its item's text; other blocks get a blank line.
     let body = parts[0];
     for (const part of parts.slice(1)) body += (/^(- |\d+\. )/.test(part) ? "\n" : "\n\n") + part;
@@ -343,18 +380,66 @@ function unrolledTable(rows: Element[][], base: string | undefined): string[] {
   return out;
 }
 
+/** Most columns one cell is taken to span: a page can claim any number. */
+const MAX_SPAN = 100;
+
+const spanOf = (cell: Element, name: string, max: number) => {
+  const span = Number.parseInt(cell.getAttribute(name) ?? "1", 10);
+  // `rowspan="0"` is the rest of the table.
+  if (span === 0 && name === "rowspan") return max;
+  return Number.isFinite(span) && span > 1 ? Math.min(span, max) : 1;
+};
+
+/**
+ * The cells' texts in their own columns. A cell over several rows is repeated in each of them, so every row can be read
+ * by itself; one over several columns stands in the first, and the others are empty.
+ */
+function gridOf(rows: { cells: Element[]; table: Element | null }[], text: (cell: Element) => string): string[][] {
+  // By table: the rows of one inside a cell are listed too, and take no part in the outer one's columns.
+  const spans = new Map<Element | null, { text: string; left: number }[]>();
+  return rows.map(({ cells, table }, at) => {
+    const open = spans.get(table) ?? [];
+    spans.set(table, open);
+    const row: string[] = [];
+    const takeOpen = () => {
+      while (open[row.length]?.left > 0) {
+        const span = open[row.length];
+        span.left--;
+        row.push(span.text);
+      }
+    };
+    for (const cell of cells) {
+      takeOpen();
+      const value = text(cell);
+      const down = spanOf(cell, "rowspan", rows.length - at) - 1;
+      for (let i = 0; i < spanOf(cell, "colspan", MAX_SPAN); i++) {
+        const own = i === 0 ? value : "";
+        if (down > 0) open[row.length] = { text: own, left: down };
+        row.push(own);
+      }
+    }
+    takeOpen();
+    return row;
+  });
+}
+
 function table(el: Element, base: string | undefined): string[] {
-  const cellRows = Array.from(el.querySelectorAll("tr")).map((row) =>
-    Array.from(row.children).filter((c) => c.localName === "td" || c.localName === "th"),
-  );
-  if (cellRows.some((cells) => cells.some((cell) => cell.querySelector("pre")))) return unrolledTable(cellRows, base);
-  const rows: string[][] = [];
-  for (const row of cellRows) {
-    const cells = row.map((c) => cellLine(c, base).replace(/\|/g, "\\|"));
-    if (cells.some(Boolean)) rows.push(cells);
+  const cellRows = Array.from(el.querySelectorAll("tr")).map((row) => ({
+    cells: Array.from(row.children).filter((c) => c.localName === "td" || c.localName === "th"),
+    table: row.closest("table"),
+  }));
+  if (cellRows.some(({ cells }) => cells.some((cell) => cell.querySelector("pre")))) {
+    return unrolledTable(
+      cellRows.map(({ cells }) => cells),
+      base,
+    );
   }
+  const rows = gridOf(cellRows, (cell) => cellLine(cell, base).replace(/\|/g, "\\|")).filter((cells) =>
+    cells.some(Boolean),
+  );
   if (rows.length === 0) return [];
-  const width = Math.max(...rows.map((r) => r.length));
+  // Up to the last column with anything in it: a title over "100" columns doesn't make the table that wide.
+  const width = Math.max(...rows.map((r) => r.findLastIndex(Boolean) + 1));
   // One column is a layout table, not data: read it as paragraphs.
   if (width < 2) return [rows.map((r) => r[0]).join("\n\n")];
   const line = (cells: string[]) => `| ${Array.from({ length: width }, (_, i) => cells[i] ?? "").join(" | ")} |`;
@@ -414,7 +499,7 @@ function blocksOf(el: Element, base: string | undefined): string[] {
   };
   for (const child of Array.from(el.childNodes)) {
     if (isElement(child) && SKIPPED.has(child.localName)) continue;
-    if (isElement(child) && (BLOCK.has(child.localName) || child.localName === "table")) {
+    if (isElement(child) && isBlock(child)) {
       flush();
       out.push(...block(child, base));
     } else {

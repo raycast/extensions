@@ -8,6 +8,8 @@ Handled by [yt-dlp](https://github.com/yt-dlp/yt-dlp) — YouTube, Twitch, Vimeo
 
 Full list: <https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md>
 
+A page of a site yt-dlp knows by name that is one video or track (a TED talk, a Loom recording, a Bandcamp song) is downloaded as that, also by **Fast Download** and **Download Links**. An article with a video in it is saved as the page; choose **Video** in **Download** for its video.
+
 In the **Download** command you can also grab just a video's **thumbnail** image — pick the *Image* filetype.
 
 ## Image galleries
@@ -22,7 +24,7 @@ Full list: <https://codeberg.org/mikf/gallery-dl/src/branch/master/docs/supporte
 
 ## Webpages
 
-Any URL that isn't a video or gallery source, and where gallery-dl finds no images, is saved by [monolith](https://github.com/Y2Z/monolith) as a single self-contained `.html` file — every image, stylesheet, and script embedded, so the page opens offline exactly as it looked online.
+Any URL that isn't a video or gallery source, and where gallery-dl finds no images and yt-dlp no video of the site's own, is saved by [monolith](https://github.com/Y2Z/monolith) as a single self-contained `.html` file — every image, stylesheet, and script embedded, so the page opens offline exactly as it looked online.
 
 Or pick the **Markdown** save mode: the article's text (what a browser's Reader View shows) with its links, images, lists, code and tables, as a `.md` file. It needs no extra tool, but only works for pages that have readable text without JavaScript or a login.
 

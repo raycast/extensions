@@ -4,8 +4,13 @@
 
 - **Finds what a post really has** — a post on X, TikTok, Facebook or Bilibili, and a page on any site gallery-dl knows (Bluesky, Behance, Wallhaven…), is now checked for images before Download offers its file types. A post with only pictures offers Image, not a video that isn't there; one with both offers both. The form says how many images it found. The check needs gallery-dl.
 - **Everywhere else too** — Fast Download, Download Links and Raycast AI's `download-images` save the images of such a post instead of failing on a missing video or saving the page. Download Links checks a link when its turn comes.
+- **Videos on more sites** — a page that is a video or a track on a site yt-dlp knows by name (TED, Loom, Bandcamp, 9GAG, PeerTube…) now starts on Video or Audio in Download, and Fast Download and Download Links save the video instead of the page. An article with a video in it is still saved as the page. Facebook, Dailymotion and Bilibili short links are taken as videos.
 - **Clearer message** — a post without a video says so and points to Image.
 - **Playable Instagram videos** — with **Video: Container** set to MP4, Instagram posts and reels download as H.264 again, not as VP9 inside an MP4, which QuickTime can't play. A quality of 1080p or lower no longer makes a reel fail.
+- **One download after another** — once a download has started, Download takes the next link right away and starts it beside the first; before, a second one was silently ignored. Pressing Enter while the link is still being checked now starts the download by itself when the check is done. Fast Download can be stopped while it checks a link.
+- **Better page text** — a GitHub README keeps its headings, and Wikipedia articles keep all of theirs. Tables with merged cells keep their columns, nested lists their levels, and exponents and footnote marks no longer run into the number before them. Pages in older Central and Western European encodings are read with the right letters, data tables are no longer dropped, and a Tumblr post keeps its formatting.
+- **Sturdier downloads** — a download survives the computer going to sleep instead of being ended as stuck when it wakes. On Windows, files can be saved to exFAT and FAT32 drives, and a slow start no longer makes a download look dead. Stopping a playlist never removes a video that is already saved, and files saved with a page stay when the note itself can't be changed.
+- **Fixes** — Download no longer crashes when a needed tool is missing. Very long links are accepted, Auto Load takes only text that is a link, a chat answer the local model had to cut off says so, and `read-link` accepts language codes such as `es-419`.
 
 ## [Download Options] - {PR_MERGE_DATE}
 

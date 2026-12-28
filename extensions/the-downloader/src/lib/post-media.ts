@@ -25,7 +25,7 @@ export type PostMedia = {
 type Meta = Record<string, unknown>;
 
 /** gallery-dl's extractors of articles that don't call themselves one. */
-const ARTICLE_SITES = new Set(["telegraph", "naver-blog", "livedoor", "bbc", "ao3"]);
+const ARTICLE_SITES = new Set(["telegraph", "naver-blog", "livedoor", "blogspot", "hatenablog", "bbc", "ao3"]);
 /** The sites whose "article" is a post like any other. */
 const POST_SITES = new Set(["twitter", "bilibili", "weibo"]);
 

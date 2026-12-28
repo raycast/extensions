@@ -55,11 +55,19 @@ export function postSource(
 
 /**
  * The same for a download nobody chooses a type for (Fast Download, Download Links): "gallery" only when gallery-dl
- * listed the link's files, and they are what the link is for. An article is saved as the page it is.
+ * listed the link's files, and they are what the link is for. An article is saved as the page it is. `siteVideo`: yt-dlp
+ * read the link as a video of its own site (see `readSiteVideo`), one the address didn't tell.
  */
-export function unattendedSource(detected: SourceType, url: string, media: PostMedia | undefined): SourceType {
-  if (!media || media.article || !mayHoldImages(url)) return detected;
-  return media.photos > 0 || (detected === "webpage" && media.videos > 0) ? "gallery" : detected;
+export function unattendedSource(
+  detected: SourceType,
+  url: string,
+  media: PostMedia | undefined,
+  siteVideo = false,
+): SourceType {
+  if (media?.article) return detected;
+  if (media && mayHoldImages(url) && (media.photos > 0 || (detected === "webpage" && media.videos > 0)))
+    return "gallery";
+  return detected === "webpage" && siteVideo ? "video" : detected;
 }
 
 /** A link the address didn't tell the images of: what `detectSource` said, and what gallery-dl did. */
@@ -281,19 +289,25 @@ export function probedFiletypes(
  * The filetype to preselect for the link's options: a gallery link with a video starts on Video (or Audio). A link
  * gallery-dl was asked about (`post`) starts on Image when it holds images, which also saves the videos next to them;
  * on Video when it holds only a video yt-dlp can read (`videoFound`); and as before for an article, a link to other
- * galleries and one gallery-dl couldn't read.
+ * galleries and one gallery-dl couldn't read. `siteVideo`: the page is a video of its own site (see `isSiteVideo`), so
+ * it starts on that rather than on Website.
  */
 export function probedDefaultFiletype(
   source: SourceType,
   options: Filetype[],
   audioPreferred: boolean,
   post?: FoundPost & { videoFound: boolean },
+  siteVideo = false,
 ): Filetype {
+  // Sound alone (a Bandcamp track) has no Video to start on.
+  const media = defaultFiletype("video", audioPreferred || !options.includes("video"));
   if (post && source === "gallery" && post.detected !== "gallery") {
-    const { detected, media, videoFound } = post;
-    if (detected === "webpage" && (!media || media.article || media.photos + media.videos === 0)) return "website";
-    return media?.photos === 0 && videoFound ? defaultFiletype("video", audioPreferred) : "image";
+    const { detected, media: held, videoFound } = post;
+    if (detected === "webpage" && (!held || held.article || held.photos + held.videos === 0))
+      return siteVideo && !held?.article ? media : "website";
+    return held?.photos === 0 && videoFound ? media : "image";
   }
+  if (source === "webpage" && siteVideo) return media;
   if (source === "gallery" && options.includes("video")) return defaultFiletype("video", audioPreferred);
   return defaultFiletype(source, audioPreferred);
 }

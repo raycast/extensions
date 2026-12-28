@@ -267,6 +267,69 @@ export function slimHtml(html: string): string {
     .replace(/<(style|svg|template)(?=[\s/>])[^>]*>[\s\S]*?<\/\1\s*>/gi, "");
 }
 
+/** The tags a head starts with, where the page doesn't say where it ends. */
+const HEAD_START =
+  /^(?:\s*(?:<(?:meta|link|base)(?=[\s/>])[^>]*>|<(title|style|script|noscript)(?=[\s>])[^>]*>[\s\S]*?<\/\1\s*>))*/i;
+
+/**
+ * The page with the `<head>` and `<body>` a browser would add: both may be left out, and the parser used here doesn't
+ * put them back, so such a page's text would be in neither. A page with both is left as it is.
+ */
+export function withHeadAndBody(html: string): string {
+  const body = /<body(?=[\s>])[^>]*>/i.exec(html);
+  if ((body && /<head(?=[\s>])/i.test(html)) || /<frameset(?=[\s>])/i.test(html)) return html;
+  const root = /<html(?=[\s>])[^>]*>/i.exec(html);
+  const from = root ? root.index + root[0].length : (/^\s*<!doctype[^>]*>/i.exec(html)?.[0].length ?? 0);
+  const unwrap = (part: string) => part.replace(/<\/?(?:html|head|body)(?=[\s>])[^>]*>/gi, "");
+  const rest = unwrap(html.slice(body ? body.index + body[0].length : from));
+  const start = body ? unwrap(html.slice(from, Math.max(from, body.index))) : (HEAD_START.exec(rest)?.[0] ?? "");
+  const text = body ? rest : rest.slice(start.length);
+  return `<!doctype html>${root?.[0] ?? "<html>"}<head>${start}</head>${body?.[0] ?? "<body>"}${text}</body></html>`;
+}
+
+/**
+ * Readability leaves out what is named like a page's header, by its class, and a data table can be named so for its
+ * heading cells (Wikipedia's `plainrowheaders` and `sticky-header`): such a class goes, the table stays.
+ */
+function keepDataTables(document: Doc): void {
+  for (const table of document.querySelectorAll("table[class]")) {
+    const names: string[] = (table.getAttribute("class") ?? "").split(/\s+/);
+    if (!table.querySelector("th") || !names.some((name) => /header/i.test(name))) continue;
+    table.setAttribute("class", names.filter((name) => !/header/i.test(name)).join(" "));
+  }
+}
+
+/** What beside a heading is not text of the page: a link to the heading itself (`#`, `¶`) and Wikipedia's `[edit]`. */
+const HEADING_MARK = /^[\s#¶§\u{1F517}]*$/u;
+const EDIT_LINK = /(?:^|\s)mw-editsection(?:\s|$)/;
+
+/**
+ * Readability removes a `div` that holds nothing but a heading, and the heading with it: every heading of a GitHub
+ * README is wrapped so, beside its permalink. The heading takes the wrapper's place.
+ */
+function keepWrappedHeadings(document: Doc): void {
+  for (const heading of document.querySelectorAll("h1, h2, h3, h4, h5, h6")) {
+    for (let depth = 0; depth < 3; depth++) {
+      const wrapper = heading.parentElement;
+      if (wrapper?.localName !== "div") break;
+      let alone = true;
+      // Looked at one by one, to stop at the first real content: a wrapper can be the whole article.
+      for (const node of wrapper.childNodes) {
+        if (node === heading || node.nodeType === 8) continue;
+        const element = node.nodeType === 1 ? (node as unknown as typeof heading) : undefined;
+        if (element && EDIT_LINK.test(element.getAttribute("class") ?? "")) continue;
+        alone =
+          HEADING_MARK.test(node.textContent ?? "") &&
+          !element?.matches("img, picture, video, audio, iframe, table") &&
+          !element?.querySelector("img, picture, video, audio, iframe, table");
+        if (!alone) break;
+      }
+      if (!alone) break;
+      wrapper.replaceWith(heading);
+    }
+  }
+}
+
 /** Most elements Readability walks; a page past it (an endless feed) is read from its first part. */
 const MAX_ELEMENTS = 30_000;
 
@@ -283,6 +346,8 @@ function parseReadable(document: Doc) {
       if (el.isConnected !== false) el.remove();
     }
   }
+  keepDataTables(document);
+  keepWrappedHeadings(document);
   try {
     // Classes stay: a code block's language is one (`language-sh`), and nothing here renders the HTML.
     return new Readability(document as unknown as Document, { charThreshold: MIN_TEXT, keepClasses: true }).parse();
@@ -301,7 +366,7 @@ export type PageArticle = { ctx: LinkContext; articleHtml: string; markdown?: st
 
 /** `parsePage`, keeping the article's HTML. `articleHtml` is empty when the page has no readable text. */
 export function readArticle(html: string, url: string, now = Date.now()): PageArticle {
-  const { document } = parseHTML(slimHtml(html));
+  const { document } = parseHTML(withHeadAndBody(slimHtml(html)));
   // Metadata first: Readability rewrites the document it reads.
   const ld = jsonLd(document);
   const article = ld.find(isArticle);

@@ -266,6 +266,7 @@ async function takeNote(engine: Engine, instructions: string, prompt: string, si
   try {
     const note = await engine.complete(instructions, prompt, {
       signal: part.signal,
+      draft: true,
       onData: (sofar) => {
         text = sofar;
         if (sofar.length > NOTE_CHAR_LIMIT) part.abort();

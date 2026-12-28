@@ -112,6 +112,52 @@ export function batchJob(o: {
   };
   // Audio Only asks for sound: a post's photos are not it.
   const images = mayHoldImages(url) && o.media !== "audio" ? { images: gallery } : {};
+  const video = (rateCheck: RateLimitCheck, siteOnly = false) => {
+    const mediaType = mediaTypeOf(settings, o.media);
+    const { config } = settings;
+    const formatParts = {
+      mediaType,
+      quality: config.videoQuality,
+      container: config.videoContainer,
+      audioFormat: config.audioFormat,
+    };
+    const extras = settings.extrasOf(url);
+    const archive = isYouTube(url) || siteOnly ? undefined : settings.archiveFor(url, mediaType);
+    return videoJob({
+      init: { kind: mediaType, url, folder: settings.folder, format: videoFormatLabel(formatParts) },
+      binaryPath: settings.tools.ytdlp,
+      options: {
+        url,
+        format: composeVideoFormat(formatParts),
+        outputTemplate: outputTemplateIn(settings.folder, forMedia(extras.fileName, mediaType === "audio")),
+        customName: customName(extras.fileName),
+        ffmpegPath: settings.tools.ffmpeg,
+        denoPath: settings.tools.deno,
+        idleMs: settings.idleMs,
+        cookiesFromBrowser: extras.cookiesFromBrowser,
+        embedMetadata: extras.embedMetadata,
+        sponsorCut: extras.sponsorCut,
+        forceIpv4: extras.forceIpv4,
+        useConfig: extras.useConfig,
+        playlist: { maxItems: 1 },
+        downloadArchive: archive,
+        ...(siteOnly ? { knownSitesOnly: true } : { extractors: galleryVideoExtractors(url) }),
+        // A batch is many downloads: each video waits a moment first, as a playlist's do.
+        sleep: settings.sleep,
+      },
+      list: false,
+      noun: mediaType === "audio" ? "file" : "video",
+      verb: "Run",
+      rateCheck,
+      cookiesFromBrowser: extras.cookiesFromBrowser,
+      count: 1,
+    });
+  };
+  // A page may be a video of a site this extension has no list of: the worker asks yt-dlp before it saves the page.
+  const siteVideo = () => {
+    const { init, binaryPath, options, list, noun, verb } = video(o.rateCheck, true);
+    return { video: { init, binaryPath, options, list, noun, verb } };
+  };
   const job = ((): NewJob => {
     if (link.type === "gallery") {
       return galleryJob({ init: { kind: "gallery", url, folder: settings.folder }, ...gallery });
@@ -135,50 +181,10 @@ export function batchJob(o: {
           titles: page.titles,
         }),
         ...images,
+        ...siteVideo(),
       };
     }
-    const mediaType = mediaTypeOf(settings, o.media);
-    const { config } = settings;
-    const formatParts = {
-      mediaType,
-      quality: config.videoQuality,
-      container: config.videoContainer,
-      audioFormat: config.audioFormat,
-    };
-    const extras = settings.extrasOf(url);
-    const archive = isYouTube(url) ? undefined : settings.archiveFor(url, mediaType);
-    return {
-      ...videoJob({
-        init: { kind: mediaType, url, folder: settings.folder, format: videoFormatLabel(formatParts) },
-        binaryPath: settings.tools.ytdlp,
-        options: {
-          url,
-          format: composeVideoFormat(formatParts),
-          outputTemplate: outputTemplateIn(settings.folder, forMedia(extras.fileName, mediaType === "audio")),
-          customName: customName(extras.fileName),
-          ffmpegPath: settings.tools.ffmpeg,
-          denoPath: settings.tools.deno,
-          idleMs: settings.idleMs,
-          cookiesFromBrowser: extras.cookiesFromBrowser,
-          embedMetadata: extras.embedMetadata,
-          sponsorCut: extras.sponsorCut,
-          forceIpv4: extras.forceIpv4,
-          useConfig: extras.useConfig,
-          playlist: { maxItems: 1 },
-          downloadArchive: archive,
-          extractors: galleryVideoExtractors(url),
-          // A batch is many downloads: each video waits a moment first, as a playlist's do.
-          sleep: settings.sleep,
-        },
-        list: false,
-        noun: mediaType === "audio" ? "file" : "video",
-        verb: "Run",
-        rateCheck: o.rateCheck,
-        cookiesFromBrowser: extras.cookiesFromBrowser,
-        count: 1,
-      }),
-      ...images,
-    };
+    return { ...video(o.rateCheck), ...images };
   })();
   // The batch's one notification replaces each job's own.
   return { ...job, notify: false, batch: tag };

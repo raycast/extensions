@@ -96,6 +96,8 @@ export type QueueEnv = { jobsRoot: string; maxAtOnce?: number | null };
 
 export const HEARTBEAT_STALE_MS = 10_000;
 export const UNKNOWN_DEAD_AFTER_MS = 10 * 60_000;
+/** Long enough for a worker that is awake to write its next heartbeat (every 2 seconds). */
+const NEXT_HEARTBEAT_MS = 3000;
 export const POLL_MS = 250;
 export const STOP_GRACE_MS = 15_000;
 export const INTERRUPTED_MESSAGE = "The download stopped before it finished. Start it again.";
@@ -296,6 +298,11 @@ export async function jobLiveness(job: Job, now: number = Date.now()): Promise<L
   const identity = await isSameProcess(state.worker);
   if (identity === "same") return "running";
   if (identity === "unknown" && age < UNKNOWN_DEAD_AFTER_MS) return "running";
+  // A computer that just woke up lets its first command ask before the worker has written again. A heartbeat since the
+  // state was read is the worker's own proof; a process that is there but can't be told apart is given time for one.
+  if (identity === "unknown") await sleep(NEXT_HEARTBEAT_MS);
+  const latest = readJson<JobState>(path.join(job.dir, STATE_FILE));
+  if (latest && latest.heartbeatAt > state.heartbeatAt) return "running";
   // A dead recording's finish was just started (see reconcileDeadJob): its worker has not written its state yet.
   if (isLiveSpec(job.spec)) {
     const recovery = latestRecovery(job.dir, now);
