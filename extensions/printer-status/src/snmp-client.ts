@@ -75,7 +75,7 @@ const formatPrinterGeneralStatus = (vb: snmp.Varbind | undefined): string | null
     "5": "warmup",
   };
 
-  return statuses[value] || value;
+  return Object.hasOwn(statuses, value) ? statuses[value] : value;
 };
 
 // Host Resources MIB hrPrinterDetectedErrorState, a bit string whose bytes each start at the most significant bit.

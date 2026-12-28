@@ -158,3 +158,15 @@ for (const [statusOid, errorStateOid] of [
     assert.deepEqual(Array.from(stats.alerts), ["Paper jam"]);
   });
 }
+
+for (const [value, expected] of [
+  [3, "idle"],
+  ["Calibrating", "Calibrating"],
+  ["constructor", "constructor"],
+]) {
+  test(`general status ${value} reads as ${expected}`, async () => {
+    const { fetchPrinterStats } = setup([1], { printerGeneralStatusOid: value });
+    const stats = await fetchPrinterStats("printer");
+    assert.equal(stats.printerGeneralStatus, expected);
+  });
+}

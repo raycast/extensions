@@ -41,6 +41,10 @@ test("a custom status is shown as reported", () => {
   assert.equal(getLabel("Tray 2 stuck", ["Paper jam"]), "Needs Attention: Tray 2 stuck");
 });
 
+test("a custom status named like an Object.prototype key is shown as reported", () => {
+  for (const status of ["constructor", "toString", "__proto__"]) assert.equal(getLabel(status, []), status);
+});
+
 test("an unknown or missing status stays unknown", () => {
   for (const status of ["unknown", null, " "]) assert.equal(getLabel(status, []), "Status Unknown");
 });

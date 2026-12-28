@@ -72,6 +72,16 @@ export default function Command() {
     { title: "Serial Number", value: stats?.serialNumber },
     { title: "Uptime", value: stats?.uptime },
   ];
+  const copyItems = [
+    ...deviceDetails,
+    { title: "Status", value: stats && status?.label },
+    { title: "Display Message", value: stats?.displayMessages.map(({ message }) => message).join("\n") },
+    ...(stats ? getSupplyGauges(stats) : []).map(({ title, percent }) => ({
+      title: `${title} Level`,
+      value: percent === null ? null : formatPercent(percent),
+    })),
+    ...pageCounts,
+  ];
 
   return (
     <Detail
@@ -113,7 +123,7 @@ export default function Command() {
           />
           <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
           <ActionPanel.Section title="Copy">
-            {[...pageCounts, ...deviceDetails].map(
+            {copyItems.map(
               ({ title, value }) =>
                 value && <Action.CopyToClipboard key={title} title={`Copy ${title}`} content={value} />,
             )}

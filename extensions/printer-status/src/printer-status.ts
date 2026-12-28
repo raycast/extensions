@@ -30,7 +30,9 @@ const BLOCKING_ALERTS_WHEN_OTHER = [
 
 /** Text returned by a custom status OID, or null for the standard statuses. */
 const getCustomStatus = (printerGeneralStatus: string | null): string | null => {
-  if (!printerGeneralStatus || printerGeneralStatus === "unknown" || printerGeneralStatus in STATUSES) return null;
+  if (!printerGeneralStatus || printerGeneralStatus === "unknown" || Object.hasOwn(STATUSES, printerGeneralStatus)) {
+    return null;
+  }
   return printerGeneralStatus.replace(/\s+/g, " ").trim() || null;
 };
 
@@ -50,11 +52,6 @@ export const getPrinterStatus = ({ printerGeneralStatus, alerts }: PrinterStats)
       ? { label: customStatus, icon: Icon.Warning, tintColor: Color.Red }
       : { label: customStatus, icon: Icon.Info, tintColor: Color.SecondaryText };
   }
-  return (
-    STATUSES[printerGeneralStatus ?? ""] ?? {
-      label: "Status Unknown",
-      icon: Icon.QuestionMarkCircle,
-      tintColor: Color.SecondaryText,
-    }
-  );
+  if (printerGeneralStatus && Object.hasOwn(STATUSES, printerGeneralStatus)) return STATUSES[printerGeneralStatus];
+  return { label: "Status Unknown", icon: Icon.QuestionMarkCircle, tintColor: Color.SecondaryText };
 };
