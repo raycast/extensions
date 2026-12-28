@@ -1,6 +1,6 @@
 # ASO Keywords Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-28
 
 - Check Keyword Popularity
 - Find App Rank
