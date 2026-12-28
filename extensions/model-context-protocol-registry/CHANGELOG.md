@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add DNS Doctor MCP Server] - {PR_MERGE_DATE}
+
+- Add DNS Doctor to the official registry: checks a domain's email authentication (SPF, DKIM, DMARC), DNS records and propagation, blacklists and domain or certificate expiry, and returns exact fix records. Hosted Streamable HTTP server at https://dnsdoctor.dev/mcp with a direct HTTP connection in Raycast and the `@dnsdoctor/mcp` stdio client for other clients. 21 of the 33 tools need no account or API key; the account tools use OAuth 2.1 sign-in or an API token. Scans and fix records are free; monitoring is optional, with a free tier and paid plans.
+
 ## [Add Nest MCP Server] - 2026-12-28
 
 - Add Nest by SCALES to the official registry: weekly goals, tasks, focus sessions and promises made to people. Hosted Streamable HTTP server at https://nest.scales.baby/mcp with OAuth 2.1 sign-in through `mcp-remote`. A free Nest account is required.
