@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add 4 Mamba Labs servers on official APIs] - {PR_MERGE_DATE}
+
+- Add 4 Mamba Labs MCP servers to the community registry, each on an official API or public open data source named in its description: Apify Run Health Monitor, Dailymotion Video Search, Perplexity Answer Reader, Wayback Machine Snapshots. Each is a local stdio server via `npx` with your own Apify API token, billed per event to your Apify account.
+
 ## [Add Magic Hour MCP Server] - 2026-12-28
 
 - Add Magic Hour to the official registry: create and edit images, video and audio: text to video, image to video, lip sync, face swap, video translation and voice generation. Official server run by Magic Hour. Hosted Streamable HTTP server at https://mcp.magichour.ai with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. This entry loads the 18 core tools; remove ?profile=core from the URL for the full set. A Magic Hour account and API key are required, and creating media uses credits.
