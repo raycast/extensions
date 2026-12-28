@@ -1,5 +1,11 @@
 # Roon Changelog
 
+## [New Now Playing Screen] - {PR_MERGE_DATE}
+
+- See a progress bar, the time left and the next tracks in Now Playing
+- The widget shows the zone used last, also after another command was used
+- Show Queue also finds words in quotes, such as "Emperor"
+
 ## [Initial Version] - 2026-12-28
 
 - See the current track with its cover, full title and progress

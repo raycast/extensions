@@ -75,6 +75,25 @@ export function splitTitle(title: string): [string, string | undefined] {
   return [work, movement.join(": ") || undefined];
 }
 
+// The zone and the queue arrive separately, so the playing track is looked up instead of taken to be the first one.
+// Roon may also queue a classical work as one item, which has a title of its own and the length of all movements.
+export function upNext(queue: QueueItem[], playing: NonNullable<Zone["now_playing"]>, max: number) {
+  const found = queue.findIndex((item) => item.three_line.line1 === playing.three_line.line1);
+  const first = queue[0]?.length ?? 0;
+  // Live radio has no length, and the queue does not play after it.
+  const track = playing.length || Infinity;
+  if (found < 0 && first < track) return [];
+  const start = Math.max(found, 0) + 1;
+  // Roon does not tell which movements are left, so the next item is not what plays right after this one.
+  const label = found < 0 && first > track ? "After This Work" : "Up Next";
+  return queue.slice(start, start + max).map(({ queue_item_id: id, length, three_line: { line1 } }, index) => {
+    const [work, movement] = splitTitle(line1);
+    const [previousWork] = splitTitle(queue[start + index - 1].three_line.line1);
+    const title = movement && work === previousWork ? movement : shortTitle(line1);
+    return { id, label: index ? "Then" : label, title, length };
+  });
+}
+
 export const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
 
 // For the narrow menu bar. The work gives way first, since the movement is what changes from track to track.
@@ -129,6 +148,11 @@ export function checkVolume(output: Output, input: string): number {
 export function formatTime(seconds: number): string {
   const [h, m, s] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, Math.floor(seconds % 60)];
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
+}
+
+export function progressBar(position: number, length: number, width = 16): string {
+  const played = Math.round(Math.min(position / length, 1) * (width - 1));
+  return `${"━".repeat(played)}●${"─".repeat(width - 1 - played)}`;
 }
 
 // Titles are plain text, so characters with a meaning in Markdown are escaped.

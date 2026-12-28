@@ -1,20 +1,31 @@
 import { Action, ActionPanel, Detail, Icon, Keyboard } from "@raycast/api";
 import { useEffect, useState } from "react";
 import { open, showFailure } from "./run";
+import { useQueue } from "./use-queue";
 import { connect, useRoon } from "./use-roon";
 import {
+  cut,
   escapeMarkdown,
   formatTime,
   isPlaying as isZonePlaying,
   nextRepeat,
+  progressBar,
   REPEAT_LABELS,
   splitTitle,
+  upNext,
   volumeLabel,
 } from "./view";
 import { isMuted as isZoneMuted, mutable, stepVolume, toggleMute } from "./volume";
 
+// The window has room for this many rows. The action bar hides the next one.
+const MAX_ROWS = 7;
+const MAX_NEXT = 3;
+// About what fits. Raycast would cut from the middle, where a concerto or symphony has its number.
+const NEXT_WIDTH = 32;
+
 export default function NowPlaying() {
   const { roon, zone, isConnected, isLoading, empty } = useRoon();
+  const { queue } = useQueue({ roon, zone, isConnected });
   const playing = zone?.now_playing;
   const isPlaying = isZonePlaying(zone);
 
@@ -47,21 +58,31 @@ export default function NowPlaying() {
   const { line1, line2: artists, line3: album } = playing.three_line;
   const [work, movement] = splitTitle(line1);
   const cover =
-    roon && playing.image_key ? `![](${roon.imageUrl(playing.image_key, 600)}&raycast-height=140)` : undefined;
+    roon && playing.image_key ? `![](${roon.imageUrl(playing.image_key, 600)}&raycast-height=160)` : undefined;
   // The panel on the right cuts long text off, so everything about the track is on the left, where it wraps.
   const markdown = [
     cover,
     `## ${escapeMarkdown(work)}`,
     movement && `**${escapeMarkdown(movement)}**`,
-    artists && escapeMarkdown(artists),
-    album && `*${escapeMarkdown(album)}*`,
+    // Two spaces at the end of a line keep the line break.
+    [artists && escapeMarkdown(artists).replaceAll(" / ", " · "), album && `*${escapeMarkdown(album)}*`]
+      .filter(Boolean)
+      .join("  \n"),
   ];
+  const { length } = playing;
   const position = playing.seek_position ?? undefined;
-  const progress = [position, playing.length].filter((value) => value !== undefined && value !== null) as number[];
+  const hasProgress = position !== undefined && !!length;
+  const isLiveRadio = !length && zone.is_seek_allowed === false;
+  const progress = [position, length].filter((value) => value !== undefined && value !== null) as number[];
   const loop = zone.settings?.loop ?? "disabled";
   const shuffle = !!zone.settings?.shuffle;
   const outputs = zone.outputs ?? [];
+  const hasVolume = outputs.some((output) => output.volume);
   const isMuted = isZoneMuted(zone);
+  const playback = [shuffle && "Shuffle", loop !== "disabled" && `Repeat ${REPEAT_LABELS[loop]}`].filter(Boolean);
+  const rows = 2 + [hasProgress, hasVolume, playback.length].filter(Boolean).length;
+  // With Repeat Track, the same track comes next and not the queue.
+  const next = loop === "loop_one" ? [] : upNext(queue ?? [], playing, Math.min(MAX_ROWS - rows, MAX_NEXT));
   const run = (task: () => Promise<unknown>) => () => task().catch(showFailure);
 
   return (
@@ -72,13 +93,30 @@ export default function NowPlaying() {
         <Detail.Metadata>
           <Detail.Metadata.Label
             title={isPlaying ? "Playing" : "Paused"}
-            text={progress.map(formatTime).join(" / ")}
+            text={isLiveRadio ? "Live Radio" : progress.map(formatTime).join(" / ")}
             icon={!isConnected ? Icon.WifiDisabled : isPlaying ? Icon.Play : Icon.Pause}
           />
-          <Detail.Metadata.Label title="Zone" text={zone.display_name} />
-          <Detail.Metadata.Label title="Volume" text={outputs.map(volumeLabel).join(", ")} />
-          <Detail.Metadata.Label title="Shuffle" text={shuffle ? "On" : "Off"} />
-          <Detail.Metadata.Label title="Repeat" text={REPEAT_LABELS[loop]} />
+          {hasProgress ? (
+            <Detail.Metadata.Label
+              title={`${formatTime(Math.max(0, length - position))} left`}
+              text={progressBar(position, length)}
+            />
+          ) : null}
+          <Detail.Metadata.Label
+            title={hasVolume ? "Zone" : "Zone · Fixed Volume"}
+            text={zone.display_name}
+            icon={isMuted ? Icon.SpeakerOff : Icon.SpeakerOn}
+          />
+          {hasVolume ? <Detail.Metadata.Label title="Volume" text={outputs.map(volumeLabel).join(", ")} /> : null}
+          {playback.length ? <Detail.Metadata.Label title="Playback" text={playback.join(", ")} /> : null}
+          {next.length ? <Detail.Metadata.Separator /> : null}
+          {next.map(({ id, label, title, length }) => (
+            <Detail.Metadata.Label
+              key={id}
+              title={[label, length && formatTime(length)].filter(Boolean).join(" · ")}
+              text={cut(title, NEXT_WIDTH)}
+            />
+          ))}
         </Detail.Metadata>
       }
       actions={
@@ -125,7 +163,7 @@ export default function NowPlaying() {
                 ) : null}
               </ActionPanel.Section>
               <ActionPanel.Section>
-                {outputs.some((output) => output.volume) ? (
+                {hasVolume ? (
                   <>
                     <Action
                       title="Increase Volume"

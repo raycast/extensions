@@ -1,37 +1,15 @@
 import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
-import { useEffect, useState } from "react";
 import { NotConnected } from "./components/not-connected";
 import { cover } from "./icons";
 import { showFailure } from "./run";
 import { QUEUE_LIMIT } from "./roon";
+import { useQueue } from "./use-queue";
 import { useRoon } from "./use-roon";
 import { formatTime, type QueueItem } from "./view";
 
-// How long Roon may take to send the queue before the list says that it did not.
-const QUEUE_WAIT = 8000;
-
 export default function Queue() {
   const { roon, zone, isConnected, isLoading, empty } = useRoon();
-  const [queue, setQueue] = useState<QueueItem[]>();
-  const [isLate, setIsLate] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  const zoneId = zone?.zone_id;
-
-  useEffect(() => {
-    setQueue(undefined);
-    setIsLate(false);
-    if (!roon || !zoneId) return;
-    const timer = setTimeout(() => setIsLate(true), QUEUE_WAIT);
-    const stop = roon.watchQueue(zoneId, (items) => {
-      clearTimeout(timer);
-      setIsLate(false);
-      setQueue(items);
-    });
-    return () => {
-      clearTimeout(timer);
-      stop();
-    };
-  }, [isConnected, zoneId, attempt]);
+  const { queue, isLate, retry } = useQueue({ roon, zone, isConnected });
 
   const [current, ...next] = (roon && zone && queue) || [];
   const isCut = !!queue && queue.length >= QUEUE_LIMIT;
@@ -42,8 +20,11 @@ export default function Queue() {
         key={item.queue_item_id}
         title={line1}
         subtitle={line2}
-        // Raycast filters by title only, unless told otherwise.
-        keywords={`${line2 ?? ""} ${line3 ?? ""}`.split(/[\s/]+/).filter(Boolean)}
+        // Raycast filters by title only, unless told otherwise, and misses a word in quotes such as "Emperor".
+        keywords={[line1, line2, line3]
+          .join(" ")
+          .split(/[^\p{L}\p{N}]+/u)
+          .filter(Boolean)}
         icon={item.image_key ? cover(roon!.imageUrl(item.image_key)) : Icon.Music}
         accessories={item.length ? [{ text: formatTime(item.length) }] : []}
         actions={
@@ -77,7 +58,7 @@ export default function Queue() {
           description="Roon did not answer. Check Roon, then try again."
           actions={
             <ActionPanel>
-              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={() => setAttempt((count) => count + 1)} />
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={retry} />
             </ActionPanel>
           }
         />

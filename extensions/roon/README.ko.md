@@ -14,7 +14,7 @@ Roon Labs와 관계없는 비공식 확장입니다. Roon은 Roon Labs LLC의 �
 
 | Now Playing | `⌘K` 조작 메뉴 |
 |---|---|
-| ![커버, 제목, 아티스트, 앨범, 존이 보이는 Now Playing 화면](media/now-playing.png) | ![Now Playing의 동작 메뉴. 재생, 다음 곡, 이전 곡, 15초 앞뒤 이동, 셔플이 있다](media/now-playing-actions.png) |
+| ![커버, 제목, 아티스트, 앨범, 진행 막대, 존, 다음 작품이 보이는 Now Playing 화면](media/now-playing.png) | ![Now Playing의 동작 메뉴. 일시정지, 다음 곡, 이전 곡, 15초 앞뒤 이동, 볼륨 올리기가 있다](media/now-playing-actions.png) |
 
 | Menu Bar Player | 단독 명령 |
 |---|---|
@@ -44,7 +44,7 @@ Roon Labs와 관계없는 비공식 확장입니다. Roon은 Roon Labs LLC의 �
 
 | 명령 | 하는 일 |
 |---|---|
-| Now Playing | 커버, 잘리지 않은 제목, 아티스트, 앨범, 진행 시간. 재생 조작은 모두 `⌘K`에 있음 |
+| Now Playing | 커버, 잘리지 않은 제목, 아티스트, 앨범, 진행 시간, 다음 곡. 재생 조작은 모두 `⌘K`에 있음 |
 | Search Roon | 라이브러리와 스트리밍 서비스를 검색해서 재생 |
 | Browse Library | 앨범, 아티스트, 장르, 작곡가 등을 둘러보기 |
 | Play Playlist | 플레이리스트 재생 |
@@ -62,6 +62,7 @@ Roon Labs와 관계없는 비공식 확장입니다. Roon은 Roon Labs LLC의 �
 - 앨범과 곡에서는 `⌘⇧N`으로 다음에 재생, `⌘⇧A`로 대기열에 추가, `⌘⇧R`로 라디오를 시작합니다.
 - 아티스트와 작곡가에서 `Play Now`를 누르면 셔플로 재생합니다. Roon이 그 자리에서는 일반 재생을 제공하지 않습니다.
 - `Set Volume`은 0~100이나 데시벨처럼 Roon이 그 존에 표시하는 단위를 씁니다.
+- Roon은 클래식 작품을 대기열에 한 항목으로 넣습니다. 이때 Now Playing은 `After This Work`로 다음 작품을 보여줍니다. 남은 악장은 Roon이 알려주지 않습니다.
 - 볼륨이 고정된 존에서는 볼륨 명령이 동작하지 않습니다.
 - 볼륨을 올리고 내리기만 되는 출력도 있습니다. `Toggle Mute`는 그런 출력을 건너뛰고, 그런 출력이 있는 존에서는 `Set Volume`이 동작하지 않습니다.
 

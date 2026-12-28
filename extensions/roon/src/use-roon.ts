@@ -42,8 +42,9 @@ export function useRoon({ polite = false } = {}) {
     };
     const onElsewhere = async () => {
       const before = changes;
-      const saved = await loadLast();
+      const [saved, recentName] = await Promise.all([loadLast(), loadRecent()]);
       if (!saved || unmounted || changes !== before) return;
+      setRecent(recentName);
       clearTimeout(timeout);
       seen = { ...saved, at: Date.now() };
       setLast(seen);
