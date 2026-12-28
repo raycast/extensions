@@ -41,7 +41,7 @@ import {
   playAt,
   readableFiles,
 } from "../lib/library-run.js";
-import { momentTime, momentUrl } from "../lib/play-at.js";
+import { itemMomentUrl, momentTime } from "../lib/play-at.js";
 import { AskLibrary } from "./ask-library.js";
 import { ChatAboutLinkAction } from "./chat-action.js";
 
@@ -285,7 +285,7 @@ export function SearchLibrary() {
   function actions(item: LibraryItem, moment?: Moment) {
     const there = fs.existsSync(item.filePath);
     const at = moment?.start ?? null;
-    const link = at === null ? item.url : (momentUrl(item.url, at) ?? item.url);
+    const link = at === null ? item.url : (itemMomentUrl(item, at) ?? item.url);
     const openFile = there && <Action.Open title="Open File" target={item.filePath} />;
     return (
       <ActionPanel title={item.title}>

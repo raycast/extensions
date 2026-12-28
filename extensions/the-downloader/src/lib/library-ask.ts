@@ -2,7 +2,7 @@ import path from "node:path";
 import { isYouTube } from "./detect.js";
 import { estimateTokens } from "./link-context.js";
 import { Hit, LibraryItem, passage, readParts } from "./library.js";
-import { momentTime, momentUrl } from "./play-at.js";
+import { itemMomentUrl, momentTime } from "./play-at.js";
 
 // Questions to the library: the passages a search found, numbered, are all the model gets, and the numbers in its
 // answer become links back to them.
@@ -57,7 +57,7 @@ export function linkCitations(answer: string, passages: Passage[]): string {
     if (!found) return whole;
     const { item, start } = found;
     const title = linkText(item.title);
-    const url = start === null ? item.url : (momentUrl(item.url, start) ?? item.url);
+    const url = start === null ? item.url : (itemMomentUrl(item, start) ?? item.url);
     const label = start === null ? title : `${momentTime(start)} ${title}`;
     return url && /^https?:\/\//i.test(url) ? `[${label}](${url.replace(/\)/g, "%29")})` : `(${label})`;
   });
@@ -109,7 +109,7 @@ export function libraryForAI(root: string, query: string, hits: Hit[], searched:
     const said = moments.map(({ part, start }) => {
       const text = passage(parts, part, PASSAGE_LETTERS);
       if (start === null) return text;
-      const url = momentUrl(link, start);
+      const url = itemMomentUrl({ ...item, url: link }, start);
       return `${url ? `[${momentTime(start)}](${url})` : `[${momentTime(start)}]`} ${text}`;
     });
     return [...head, "", ...(said.length > 0 ? said : ["(Only its title matches.)"])].join("\n");

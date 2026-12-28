@@ -4,6 +4,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { isYouTube } from "./detect.js";
 import { formatClock } from "./format.js";
+import type { LibraryItem } from "./library.js";
 
 // Opening a file or a link at a moment. A file goes to a player that can be told where to start; without one to a page
 // in the browser, which plays the common formats itself.
@@ -119,6 +120,11 @@ export function momentUrl(url: string | undefined, seconds: number): string | un
     return parsed.href;
   }
   return undefined;
+}
+
+/** The video at an item's link, at the moment its file has at `seconds`; undefined where the two can't be matched. */
+export function itemMomentUrl(item: Pick<LibraryItem, "url" | "clip" | "cut">, seconds: number): string | undefined {
+  return item.cut ? undefined : momentUrl(item.url, seconds + (item.clip?.start ?? 0));
 }
 
 export const momentTime = (seconds: number) => formatClock(Math.max(0, Math.floor(seconds)));

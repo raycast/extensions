@@ -3,6 +3,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import SRTParser from "srt-parser-2";
 import { Video } from "../types.js";
+import type { Clip } from "./clip.js";
 import { sanitizeVideoTitle } from "./video-title.js";
 import { runtimeFor } from "./js-runtime.js";
 import { captionsUnlisted, fetchLoomCaptions, vttToSrt } from "./loom.js";
@@ -461,9 +462,12 @@ function cleanCaptionText(text: string): string {
 /**
  * The transcript as segments of about `windowSeconds` each, keeping when each
  * one starts. Uses the same rolling-caption handling as `cleanUpSrt`, so the
- * joined text matches the plain transcript apart from spacing.
+ * joined text matches the plain transcript apart from spacing. With a `clip`,
+ * only the lines said in it (most of each), timed from its start.
  */
-export function srtToSegments(srtContent: string, windowSeconds = 30): TranscriptSegment[] {
+export function srtToSegments(srtContent: string, windowSeconds = 30, clip?: Clip): TranscriptSegment[] {
+  const from = clip?.start ?? 0;
+  const to = clip?.end ?? Infinity;
   const segments: TranscriptSegment[] = [];
   let current: { start: number; parts: string[] } | undefined;
   let previousText = "";
@@ -489,9 +493,14 @@ export function srtToSegments(srtContent: string, windowSeconds = 30): Transcrip
     // Clean per cue, so a segment starts at its first spoken line, not at a dropped "[Music]".
     const spoken = cleanCaptionText(piece);
     if (!spoken) continue;
+    if (clip) {
+      const middle = (cue.startSeconds + cue.endSeconds) / 2;
+      if (middle < from || middle >= to) continue;
+    }
 
-    if (current && cue.startSeconds - current.start >= windowSeconds) flush();
-    if (!current) current = { start: Math.max(0, cue.startSeconds), parts: [] };
+    const start = Math.max(0, cue.startSeconds - from);
+    if (current && start - current.start >= windowSeconds) flush();
+    if (!current) current = { start, parts: [] };
     current.parts.push(spoken);
   }
   flush();

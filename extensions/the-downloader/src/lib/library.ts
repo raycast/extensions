@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import type { Clip } from "./clip.js";
 import type { DownloadKind } from "./download-session.js";
 import { escapeMarkdown } from "./format.js";
 import { readJson, writeJsonAtomic } from "./jobs/files.js";
@@ -22,7 +23,14 @@ export type LibraryItem = {
   url?: string;
   uploader?: string;
   thumbnail?: string;
+  /** How long the file is. */
   duration?: number;
+  /** The stretch of the video at `url` that the file is, when it isn't all of it. The item's times are the file's. */
+  clip?: Clip;
+  /** Pieces of the video at `url` aren't in the file (its sponsors): a time in one is another in the other. */
+  cut?: true;
+  /** Its sponsors were to be taken out: whether it had any, its length tells. */
+  sponsorsCut?: true;
   language?: string;
   /** When it was downloaded. */
   at: number;

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import type { Clip } from "./clip.js";
 import { formatClock } from "./format.js";
 import { htmlToMarkdownBlocks } from "./html-markdown.js";
 import type { Part } from "./library.js";
@@ -19,7 +20,14 @@ import { hasNvidiaGpu } from "./whisper.js";
 // The words of a downloaded file: what is said in a video or a recording, with when, and what is written in a page or a
 // note. Worker-safe: no Raycast here.
 
-export type FileText = { from: "captions" | "speech" | "file"; parts: Part[]; language?: string };
+export type FileText = {
+  from: "captions" | "speech" | "file";
+  parts: Part[];
+  language?: string;
+  /** Pieces of the video at the link aren't in the file (see `LibraryItem.cut`), which is this many seconds long. */
+  cut?: true;
+  seconds?: number;
+};
 
 /** Longest piece of speech with one time: a found place starts at most this much before the words. */
 const PART_SECONDS = 12;
@@ -88,8 +96,9 @@ export function textParts(text: string): Part[] {
   return asParts(body.split(/\r?\n[ \t]*\r?\n/));
 }
 
-export function srtParts(srt: string): Part[] {
-  return srtToSegments(srt, PART_SECONDS).map(({ start, text }): Part => [Math.floor(start), text]);
+/** Captions as parts. `clip`: only what is said in that stretch of the video, with the clip's own times. */
+export function srtParts(srt: string, clip?: Clip): Part[] {
+  return srtToSegments(srt, PART_SECONDS, clip).map(({ start, text }): Part => [Math.floor(start), text]);
 }
 
 /** A saved webpage's text: of its article when it has one, never its code and the pictures stored in it. */
@@ -163,20 +172,45 @@ export type ReadContext = {
   workDir: string;
 };
 
-/** The site's captions of a video, as parts. */
-async function captionsOf(url: string, settings: LibrarySettings, o: ReadContext): Promise<FileText> {
+/** A file whose length is this far from its video's isn't the whole of it. */
+const SAME_LENGTH_SECONDS = 5;
+
+/** Whether pieces of its video are missing in a file of `seconds`; not of a clip, whose place in it is known. */
+function piecesMissing(order: LibraryOrder, seconds: number | undefined, duration = order.duration): boolean {
+  if (order.clip) return false;
+  // Read again: by now its length is the file's own, not its video's.
+  if (order.cut) return true;
+  if (seconds === undefined || !duration) return order.sponsorsCut === true;
+  return Math.abs(seconds - duration) > SAME_LENGTH_SECONDS;
+}
+
+/** The site's captions of the video a file of `seconds` was made from, as parts of the file. */
+async function captionsOf(
+  url: string,
+  order: LibraryOrder,
+  seconds: number | undefined,
+  settings: LibrarySettings,
+  o: ReadContext,
+): Promise<FileText> {
   const wait = captionsAskedAt + CAPTIONS_PAUSE_MS - Date.now();
   if (wait > 0) await pause(wait, o.signal);
   captionsAskedAt = Date.now();
   o.onStage("Reading the captions");
   const { tools } = settings;
-  const { srt, language } = await fetchSubtitlesWith({ ...tools, scratchRoot: o.workDir }, url, "auto", {
+  const { video, srt, language } = await fetchSubtitlesWith({ ...tools, scratchRoot: o.workDir }, url, "auto", {
     signal: o.signal,
     onSpawn: o.onSpawn,
   });
-  const parts = srtParts(srt);
-  if (parts.length === 0) throw new NoTextError("Its captions hold no speech.");
-  return { from: "captions", parts, ...(language ? { language } : {}) };
+  const cut = piecesMissing(order, seconds, video?.duration || undefined);
+  // A clip from Download History, say: which part of the video it is, nobody wrote down.
+  if (cut && !order.sponsorsCut) {
+    throw new NoTextError("The file and its video have different lengths, so the site's captions don't fit it.");
+  }
+  const said = srtParts(srt, order.clip);
+  if (said.length === 0) throw new NoTextError("Its captions hold no speech.");
+  // Without the sponsors everything after them comes sooner, and nobody says by how much: found, but without a time.
+  const parts = cut ? said.map(([, text]): Part => [null, text]) : said;
+  return { from: "captions", parts, ...(language ? { language } : {}), ...(cut ? { cut, seconds } : {}) };
 }
 
 /**
@@ -202,7 +236,12 @@ async function spokenText(order: LibraryOrder, settings: LibrarySettings, o: Rea
       { ...o, seconds, onStage: stage, partSeconds: PART_SECONDS },
     );
     const parts = said.segments?.map((s): Part => [Math.floor(s.start), s.text]) ?? asParts(said.sentences ?? []);
-    return { from: "speech", parts, ...(said.language ? { language: said.language } : {}) };
+    const cut = piecesMissing(order, seconds);
+    return {
+      ...{ from: "speech", parts },
+      ...(said.language ? { language: said.language } : {}),
+      ...(cut ? { cut, seconds } : {}),
+    };
   };
 
   // On the graphics card an hour takes about two minutes, and the site isn't asked for anything.
@@ -219,7 +258,7 @@ async function spokenText(order: LibraryOrder, settings: LibrarySettings, o: Rea
   let why: unknown;
   if (order.url && !isMediaFile(new URL(order.url).pathname)) {
     try {
-      return await captionsOf(order.url, settings, o);
+      return await captionsOf(order.url, order, seconds, settings, o);
     } catch (error) {
       if (o.signal.aborted) throw error;
       why = error;

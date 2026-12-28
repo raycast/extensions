@@ -130,6 +130,7 @@
           "name": "ollamaModel",
           "title": "Ollama Model",
           "description": "Model name, e.g. `llama3.2`. Empty: the first one installed.",
+          "placeholder": "First installed model",
           "type": "textfield",
           "default": "",
           "required": false

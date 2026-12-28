@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import type { Clip } from "./clip.js";
 import { isYouTube } from "./detect.js";
 import type { DownloadKind } from "./download-session.js";
 import { STALE_MS, withFileLock } from "./file-lock.js";
@@ -11,6 +12,7 @@ import { LibraryItem, libraryId, readItem, removeItem, saveItem } from "./librar
 import { FileText, ReadContext, isReadable } from "./library-text.js";
 import type { LocalOrder } from "./local-transcript.js";
 import { AbortError } from "./run.js";
+import { sponsorCategories } from "./sponsorblock.js";
 import { workerEnv } from "./worker-file.js";
 import type { VideoDownloadResult } from "./ytdlp.js";
 
@@ -38,7 +40,9 @@ export type LibrarySettings = {
 };
 
 export type LibraryOrder = Pick<LibraryItem, "filePath" | "kind"> &
-  Partial<Pick<LibraryItem, "title" | "url" | "uploader" | "thumbnail" | "duration" | "at">>;
+  Partial<
+    Pick<LibraryItem, "title" | "url" | "uploader" | "thumbnail" | "duration" | "clip" | "cut" | "sponsorsCut" | "at">
+  >;
 type WaitingOrder = LibraryOrder & { schema: 1; at: number; addedAt: number };
 /** What the reader is at, and how many readers have been at it: one that is ended from outside leaves it behind. */
 type Attempt = { schema: 1; id: string; addedAt: number; tries: number };
@@ -68,6 +72,12 @@ function linkFromName(listUrl: string, filePath: string): { url: string; title: 
   return match ? { url: `https://www.youtube.com/watch?v=${match[2]}`, title: match[1] } : undefined;
 }
 
+/** How long a clip of a video of `duration` seconds is; undefined when that depends on a length nobody knows. */
+function clipLength(clip: Clip, duration?: number): number | undefined {
+  const end = Math.min(clip.end ?? Infinity, duration ?? Infinity);
+  return Number.isFinite(end) ? Math.max(0, Math.round(end - (clip.start ?? 0))) : undefined;
+}
+
 const LIBRARY_KINDS: DownloadKind[] = ["video", "audio", "website", "transcript", "file"];
 
 /** The files a finished job saved that have words in them. */
@@ -78,17 +88,21 @@ export function ordersOf(
   const { outcome, snapshot, finishedAt: at } = result;
   if (!outcome.ok || !LIBRARY_KINDS.includes(snapshot.kind)) return [];
   const { kind } = snapshot;
+  const { clip, sponsorCut } = spec.kind === "video" ? spec.options : {};
+  // A clip keeps its sponsors (see `buildVideoDownloadArgs`).
+  const part = clip ? { clip } : sponsorCategories(sponsorCut).length > 0 ? { sponsorsCut: true as const } : {};
   if (spec.kind === "video") {
     const { files } = outcome.value as VideoDownloadResult;
     if (files.length > 1) {
       return files
         .filter(isReadable)
-        .map((filePath) => ({ filePath, kind, at, ...linkFromName(spec.init.url, filePath) }));
+        .map((filePath) => ({ filePath, kind, at, ...linkFromName(spec.init.url, filePath), ...part }));
     }
   }
   const { filePath, status } = describeJobOutcome(spec, result);
   if (status !== "done" || !filePath || !isReadable(filePath)) return [];
   const { title = (outcome.value as Partial<WebsiteValue & TranscriptValue>).title, meta, url } = snapshot;
+  const duration = clip ? clipLength(clip, meta?.duration) : meta?.duration;
   return [
     {
       filePath,
@@ -98,7 +112,8 @@ export function ordersOf(
       ...(title ? { title } : {}),
       ...(meta?.uploader ? { uploader: meta.uploader } : {}),
       ...(meta?.thumbnail ? { thumbnail: meta.thumbnail } : {}),
-      ...(meta?.duration ? { duration: meta.duration } : {}),
+      ...(duration ? { duration } : {}),
+      ...part,
     },
   ];
 }
@@ -322,7 +337,8 @@ async function readOne(
     settled();
     return false;
   }
-  const { filePath, kind, url, uploader, thumbnail, duration, at } = order;
+  const { filePath, kind, url, uploader, thumbnail, clip, at } = order;
+  const duration = text?.cut && text.seconds ? Math.round(text.seconds) : order.duration;
   saveItem(
     root,
     {
@@ -331,6 +347,9 @@ async function readOne(
       ...(uploader ? { uploader } : {}),
       ...(thumbnail ? { thumbnail } : {}),
       ...(duration ? { duration } : {}),
+      ...(clip ? { clip } : {}),
+      ...(text?.cut ? { cut: true } : {}),
+      ...(order.sponsorsCut ? { sponsorsCut: true } : {}),
       ...(text?.language ? { language: text.language } : {}),
       text: text?.from ?? "none",
       ...(note ? { note: note.slice(0, 300) } : {}),

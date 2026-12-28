@@ -192,6 +192,9 @@ export function BatchView({ initialText = "" }: { initialText?: string } = {}) {
   const [found, setFound] = useState<Found>({ clipboard: [], selected: [], tabs: [] });
   const [searchText, setSearchText] = useState(initialText);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // As they are now, for the reading that started with the command and ends later.
+  const now = useRef({ text: searchText, selected });
+  now.current = { text: searchText, selected };
   const [media, setMedia] = useState<MediaChoice>("prefs");
   const [starting, setStarting] = useState(false);
   // Pasted links already offered: one deselected stays deselected while the text around it changes.
@@ -246,17 +249,17 @@ export function BatchView({ initialText = "" }: { initialText?: string } = {}) {
       if (gone) return;
       setFound(sources);
       // The clipboard's and the selected text's links are what opening this command asks for: picked from the start,
-      // and so are the links it was opened with.
-      const handed = extractLinks(initialText);
-      const initial = rowsOf(sources, handed, limit).filter(
-        (row) => row.source === "clipboard" || row.source === "selected" || row.source === "pasted",
-      );
+      // and so are the links it was opened with. What was pasted meanwhile was picked as it appeared, and may have
+      // been taken out again since: that stays as it is.
+      const inSearchBar = extractLinks(now.current.text);
+      const listed = rowsOf(sources, inSearchBar, limit);
+      const initial = listed.filter((row) => row.source !== "tabs" && !offered.current.has(row.key));
       for (const row of initial) if (row.source === "pasted") offered.current.add(row.key);
-      const { taken, over } = planBatch(initial, cap);
-      setSelected(new Set(taken.map((row) => row.key)));
-      const cut = cutRanges([sources.clipboard, sources.selected, handed], limit);
+      const { next, over } = selectUpTo(initial, now.current.selected, listed);
+      setSelected(next);
+      const cut = cutRanges([sources.clipboard, sources.selected, inSearchBar], limit);
       if (cut.length > 0) tellCut(cut);
-      else if (over.length > 0) refuseOverCap();
+      else if (over) refuseOverCap();
       setLoading(false);
     })();
     return () => {

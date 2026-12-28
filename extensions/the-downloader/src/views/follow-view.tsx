@@ -144,6 +144,7 @@ export function FollowedChannels({ initialUrl, whole }: { initialUrl?: string; w
   if (adding !== undefined) {
     return (
       <FollowForm
+        root
         link={adding}
         whole={whole}
         onSaved={() => {
