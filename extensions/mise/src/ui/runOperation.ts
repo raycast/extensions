@@ -73,7 +73,8 @@ export async function runOperation(
         const progress = parseProgressLine(line);
         if (!progress) return;
         if (progress.kind === "summary" && args[0] === "upgrade") {
-          toast.message = "Finishing upgrade…";
+          // Looking up versions ends with a summary too, "resolved 1 tool in 1ms".
+          if (!progress.message.startsWith("resolved ")) toast.message = "Finishing upgrade…";
           return;
         }
         if (progress.kind === "summary") summary = progress.message;

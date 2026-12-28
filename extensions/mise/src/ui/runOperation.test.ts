@@ -102,6 +102,22 @@ describe("runOperation", () => {
     );
   });
 
+  it("does not say an upgrade is finishing while mise still looks up versions", async () => {
+    vi.spyOn(exec, "runMise").mockImplementation(async (_loc, _args, options) => {
+      const toast = await mocks.showToast.mock.results[0].value;
+      options?.onLine?.("mise by @jdx – resolving 1 tool");
+      // Without a network the next lookup can take another 20 seconds.
+      options?.onLine?.("mise ████████████████ 1/1 · resolved 0 tools · 1 failed in 20.2s");
+      options?.onLine?.("mise ████████████████ 1/1 · resolved 1 tool in 1ms");
+      expect(toast.message).toBe("resolving 1 tool");
+      options?.onLine?.("mise ████████████████ 1/1 · installed 1 tool in 574ms");
+      expect(toast.message).toBe("Finishing upgrade…");
+      return { code: 0, stdout: "", stderr: "" };
+    });
+    await runOperation(location, upgrade("jq"));
+    expect(mocks.showToast).toHaveBeenLastCalledWith(expect.objectContaining({ title: "jq upgraded" }));
+  });
+
   it("reports through toasts and leaves the window alone by default", async () => {
     vi.spyOn(exec, "runMise").mockResolvedValue({ code: 0, stdout: "", stderr: "" });
     const onSuccess = vi.fn();

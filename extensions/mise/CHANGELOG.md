@@ -12,6 +12,7 @@
 - **Cancel** stops a global upgrade. Before, mise could keep installing in the background.
 - With **Close window after actions** on, the HUD after a failed or partly done operation offers **Copy Logs**, so you can copy mise's output without reopening Raycast.
 - Commands no longer load forever when your login shell takes longer than 5 seconds to start. mise then runs with the shell environment Raycast last read, or with only the standard `PATH` if it has never read one.
+- **Run in Terminal** is now ⌥⌘T. Its old shortcut, ⌘T, is the one Raycast uses to open a toast's actions, so pressing it to reach **Cancel** or **Copy Logs** started the command in your terminal instead.
 - Errors show mise's own message instead of the last line of its output, such as "Invalid TOML in config file" for a config mise can't parse.
 - **Upgrade Vulnerable Tools** names every tool that is still vulnerable afterwards. Before, it could say "Vulnerable tools upgraded" when mise had warned that no fixed version was available.
 - Show Outdated Tools and the menu bar no longer list `[bootstrap.plugins]` updates (mise 2026.12.17 or later) as tools. **Upgrade All** still updates the plugins in your global config.

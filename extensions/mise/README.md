@@ -90,7 +90,7 @@ The tools run mise the way the commands do: the same binary, your login shell's 
 ## Preferences
 
 - **Mise Path** points at the binary when automatic detection fails.
-- **Terminal Application** is where **Run in Terminal** (⌘T on a tool, an upgrade or a version) opens the same mise command instead of running it behind a toast. Ghostty, iTerm2 and Terminal are supported; anything else falls back to Terminal.
+- **Terminal Application** is where **Run in Terminal** (⌥⌘T on a tool, an upgrade or a version) opens the same mise command instead of running it behind a toast. Ghostty, iTerm2 and Terminal are supported; anything else falls back to Terminal.
 - **Upgrade past the configured range** adds `--bump` to `mise upgrade` and `mise outdated`, rewriting the version in your config.
 - **Include inactive tools** also checks tools with no active version for updates. When the latest version is missing, the list labels the tool **Inactive**. Upgrade All runs the configured upgrade first, then upgrades those tools by name with `--inactive`. Keeping an older install alongside the current one won't list the tool as outdated. On mise 2026.12.19 or later it also adds inactive installs to the vulnerability check.
 - **Remove the tool from config when uninstalling a configured version** runs `mise unuse` on the config file instead of `mise uninstall`. mise keeps the version installed when another config still needs it or a program is running from it, and the toast says why.

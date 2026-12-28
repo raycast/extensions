@@ -8,7 +8,7 @@ import { forgetUpdates } from "./updatesCache";
 export function RunInTerminalAction({
   command,
   title = "Run in Terminal",
-  shortcut = { modifiers: ["cmd"], key: "t" },
+  shortcut = { modifiers: ["cmd", "opt"], key: "t" }, // Raycast opens a toast's actions with ⌘T.
 }: {
   command: string;
   title?: string;
