@@ -43,20 +43,19 @@ export default function BrowseSearchEngines() {
   const [customSearchEngines, setCustomSearchEngines] = useState<SearchEngine[]>(getCustomSearchEngines);
   const { push } = useNavigation();
 
-  const customTriggers = useMemo(() => new Set(customSearchEngines.map((engine) => engine.t)), [customSearchEngines]);
+  const customTriggers = useMemo(() => getCustomSearchEnginesByTrigger(customSearchEngines), [customSearchEngines]);
 
   const getAliases = useMemo(() => {
-    const customEnginesByTrigger = getCustomSearchEnginesByTrigger(customSearchEngines);
     const aliasesByEngine = new Map<SearchEngine, string[]>();
     return (engine: SearchEngine) => {
       let aliases = aliasesByEngine.get(engine);
       if (!aliases) {
-        aliases = getEffectiveAliases(engine, customEnginesByTrigger);
+        aliases = getEffectiveAliases(engine, customTriggers);
         aliasesByEngine.set(engine, aliases);
       }
       return aliases;
     };
-  }, [customSearchEngines]);
+  }, [customTriggers]);
 
   const filteredByType = useMemo(() => {
     switch (filter) {

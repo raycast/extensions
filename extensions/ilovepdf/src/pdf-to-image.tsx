@@ -51,13 +51,12 @@ export default function Command() {
 
   async function handleSubmit(values: Values) {
     setIsLoading(true);
-    if (!selectFileInFinder && !values.files.length) {
+    const files = selectFileInFinder ? selectedFiles : values.files;
+    if (!files.length) {
       await showToast(Toast.Style.Failure, "You must select at least a single pdf file.", "Please select a file.");
       setStatus("failure");
       setIsLoading(false);
       return;
-    } else {
-      values.files = selectedFiles;
     }
 
     const toast = await showToast(Toast.Style.Animated, "Processing", "Converting PDF...");
@@ -65,10 +64,11 @@ export default function Command() {
     const instance = new ILovePDFApi(publicKey, secretKey);
     const task = instance.newTask("pdfjpg") as PdfJpgTask;
     const addedFilesPromises = [];
-    let destinationFile = getFilePath(path.dirname(values.files[0]), "pdf_images.zip");
+    const archiveName = files.length === 1 ? `${path.parse(files[0]).name}_images.zip` : "pdf_images.zip";
+    let destinationFile = getFilePath(path.dirname(files[0]), archiveName);
     try {
       await task.start();
-      for (const file of values.files) {
+      for (const file of files) {
         if (!validateFileType(file, "pdf")) {
           toast.style = Toast.Style.Failure;
           toast.title = "failure";
