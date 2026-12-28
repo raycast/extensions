@@ -3,10 +3,23 @@ import { useCachedPromise } from "@raycast/utils";
 import { listLimits } from "./api";
 
 export default function SearchUploadLimits() {
-  const { data = [], isLoading } = useCachedPromise(listLimits);
+  const { data = [], isLoading, error, revalidate } = useCachedPromise(listLimits);
   return (
     <List isLoading={isLoading} isShowingDetail={data.length > 0} searchBarPlaceholder="Search services">
-      <List.EmptyView icon={Icon.MagnifyingGlass} title="No Matching Service" />
+      {error ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Could Not Load Upload Limits"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView icon={Icon.MagnifyingGlass} title="No Matching Service" />
+      )}
       {data.map((p) => (
         <List.Item
           key={p.platform}

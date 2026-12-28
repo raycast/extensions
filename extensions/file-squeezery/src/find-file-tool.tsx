@@ -6,7 +6,7 @@ import { findTools } from "./api";
 export default function FindFileTool() {
   const [typed, setTyped] = useState("");
   const query = typed.trim();
-  const { data, isLoading } = useCachedPromise(findTools, [query], {
+  const { data, isLoading, error, revalidate } = useCachedPromise(findTools, [query], {
     execute: query.length > 1,
     keepPreviousData: true,
   });
@@ -19,11 +19,24 @@ export default function FindFileTool() {
       onSearchTextChange={setTyped}
       throttle
     >
-      <List.EmptyView
-        icon={Icon.Hammer}
-        title={query.length > 1 ? "No Matching Tool" : "Describe the Job"}
-        description="Compress, convert, crop, or redact PDFs, images, and videos. The tools run in your browser."
-      />
+      {error ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Could Not Find Tools"
+          description={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.Hammer}
+          title={query.length > 1 ? "No Matching Tool" : "Describe the Job"}
+          description="Compress, convert, crop, or redact PDFs, images, and videos. The tools run in your browser."
+        />
+      )}
       {tools.map((tool) => (
         <List.Item
           key={tool.url}

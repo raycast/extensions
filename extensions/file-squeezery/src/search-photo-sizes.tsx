@@ -14,6 +14,7 @@ export default function SearchPhotoSizes() {
   const found = useCachedPromise(searchForms, [typed.trim()], { execute: needServer });
   const forms = needServer ? (found.data ?? []) : starts;
   const details = useCachedPromise(getRequirements, [selected ?? ""], { execute: !!selected });
+  const listError = all.error ?? (needServer ? found.error : undefined);
 
   return (
     <List
@@ -25,31 +26,63 @@ export default function SearchPhotoSizes() {
       onSelectionChange={setSelected}
       throttle
     >
-      <List.EmptyView
-        icon={Icon.MagnifyingGlass}
-        title="No Matching Form"
-        description="Try the exam or country name."
-      />
+      {listError ? (
+        <List.EmptyView
+          icon={Icon.Warning}
+          title="Could Not Load Forms"
+          description={listError.message}
+          actions={
+            <ActionPanel>
+              <Action
+                title="Try Again"
+                icon={Icon.ArrowClockwise}
+                onAction={() => (all.error ? all.revalidate() : found.revalidate())}
+              />
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView
+          icon={Icon.MagnifyingGlass}
+          title="No Matching Form"
+          description="Try the exam or country name."
+        />
+      )}
       {forms.map((form) => {
         const r = details.data?.id === form.id ? details.data : undefined;
+        const detailError = form.id === selected ? details.error : undefined;
         return (
           <List.Item
             key={form.id}
             id={form.id}
             title={form.name}
-            detail={<List.Item.Detail isLoading={!r} markdown={r && describe(r)} />}
+            detail={
+              <List.Item.Detail
+                isLoading={!r && !detailError}
+                markdown={
+                  r ? describe(r) : detailError ? `# Could Not Load This Form\n\n${detailError.message}` : undefined
+                }
+              />
+            }
             actions={
-              r && (
+              detailError ? (
                 <ActionPanel>
-                  {r.uploads.some((u) => !u.taken_live) && (
-                    <Action.Push title="Check a File" icon={Icon.CheckCircle} target={<CheckFile form={r} />} />
-                  )}
-                  <Action.OpenInBrowser title="Resize in Browser" url={r.free_resizer} />
-                  <Action.CopyToClipboard
-                    title="Copy Sizes"
-                    content={r.uploads.map((u) => `${u.name}: ${u.rule}`).join("\n")}
-                  />
+                  <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={details.revalidate} />
                 </ActionPanel>
+              ) : (
+                r && (
+                  <ActionPanel>
+                    {r.uploads.some((u) => !u.taken_live) && (
+                      <Action.Push title="Check a File" icon={Icon.CheckCircle} target={<CheckFile form={r} />} />
+                    )}
+                    <Action.OpenInBrowser title="Resize in Browser" icon={Icon.Globe} url={r.free_resizer} />
+                    <Action.CopyToClipboard
+                      title="Copy Sizes"
+                      icon={Icon.Clipboard}
+                      content={r.uploads.map((u) => `${u.name}: ${u.rule}`).join("\n")}
+                    />
+                  </ActionPanel>
+                )
               )
             }
           />
