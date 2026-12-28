@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Color, Icon, List, Keyboard } from "@raycast/api";
-import { useExec } from "@raycast/utils";
+import { showFailureToast, useExec } from "@raycast/utils";
 import { accessSync, constants, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -83,13 +83,12 @@ function findWardBinary(): string {
   return "ward";
 }
 
+function isWardNotFoundError(error: Error): boolean {
+  return (error as NodeJS.ErrnoException).code === "ENOENT";
+}
+
 function formatErrorMessage(error: Error): string {
-  const code = (error as NodeJS.ErrnoException).code;
-  const message = error.message.trim();
-  if (code === "ENOENT" || message.includes("ENOENT")) {
-    return "ward CLI not found. Install via: brew install whereisdw/ward/ward or cargo install ward-audit";
-  }
-  return message || "Failed to run ward audit.";
+  return error.message.trim() || "Failed to run ward audit.";
 }
 
 function ItemActions({ days, onRefresh }: { days: string; onRefresh: () => void }) {
@@ -135,6 +134,12 @@ export default function AuditCommand() {
       }
       return parsed;
     },
+    onError: async (execError) => {
+      if (isWardNotFoundError(execError)) {
+        return;
+      }
+      await showFailureToast(execError, { title: "Could Not Run Ward Audit" });
+    },
     execute: true,
     keepPreviousData: false,
   });
@@ -162,7 +167,38 @@ export default function AuditCommand() {
         </List.Dropdown>
       }
     >
-      {error ? (
+      {error && isWardNotFoundError(error) ? (
+        <List.EmptyView
+          icon={Icon.Terminal}
+          title="One Step Left: Install the ward CLI"
+          description="Run brew install whereisdw/ward/ward in Terminal, then refresh."
+          actions={
+            <ActionPanel>
+              <Action.CopyToClipboard
+                title="Copy Homebrew Install Command"
+                icon={Icon.Clipboard}
+                content="brew install whereisdw/ward/ward"
+              />
+              <Action
+                title="Refresh Audit"
+                icon={Icon.ArrowClockwise}
+                shortcut={Keyboard.Shortcut.Common.Refresh}
+                onAction={handleRefresh}
+              />
+              <Action.CopyToClipboard
+                title="Copy Cargo Install Command (Intel Mac)"
+                icon={Icon.Clipboard}
+                content="cargo install ward-audit"
+              />
+              <Action.OpenInBrowser
+                title="Open Ward on GitHub"
+                icon={Icon.Globe}
+                url="https://github.com/whereisdw/ward"
+              />
+            </ActionPanel>
+          }
+        />
+      ) : error ? (
         <List.EmptyView
           icon={Icon.ExclamationMark}
           title="Could Not Run Ward Audit"
