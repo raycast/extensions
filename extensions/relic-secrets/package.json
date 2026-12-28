@@ -92,10 +92,9 @@
     {
       "name": "cliPath",
       "title": "Relic CLI Path",
-      "description": "Absolute path to the relic executable. Leave empty to look in the usual install locations.",
-      "type": "textfield",
-      "required": false,
-      "placeholder": "/opt/homebrew/bin/relic"
+      "description": "The relic executable. Leave empty to look in the usual install locations. In the file picker, press ⌘⇧. to show hidden folders.",
+      "type": "file",
+      "required": false
     }
   ],
   "title": "Relic"

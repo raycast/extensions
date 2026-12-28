@@ -165,10 +165,13 @@ function toError(message: string, code: string | undefined, redact: string[]): R
   if (kind === "outdated") {
     return new RelicError(kind, "This extension needs a newer Relic CLI.");
   }
-  let safe = message.replace(ANSI, "").trim();
-  for (const value of redact) {
-    if (value) safe = safe.replaceAll(value, "[redacted]");
+  // Before any trimming, and longest first, so no part of a value is left over.
+  const values = redact.flatMap((value) => [value, value.trim()]).filter(Boolean);
+  let safe = message;
+  for (const value of values.sort((a, b) => b.length - a.length)) {
+    safe = safe.replaceAll(value, "[redacted]");
   }
+  safe = safe.replace(ANSI, "").trim();
   return new RelicError(kind, safe || "Relic could not finish the command.");
 }
 

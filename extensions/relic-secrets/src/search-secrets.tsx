@@ -40,13 +40,24 @@ export default function SearchSecrets() {
 
   // Not cached: secret names stay in memory.
   const secrets = usePromise(
-    (projectId: string, environment: string) => relic.secretNames({ projectId, environment }),
+    async (projectId: string, environment: string) => ({
+      projectId,
+      environment,
+      items: await relic.secretNames({ projectId, environment }),
+    }),
     [selection?.project.id ?? "", selection?.environment.name ?? ""],
     { execute: selection !== null, onError: () => {} },
   );
 
+  // usePromise keeps the old data while it loads. Rows of another environment must not show, because
+  // their actions would run in the selected one.
+  const loaded =
+    secrets.data?.projectId === selection?.project.id && secrets.data?.environment === selection?.environment.name
+      ? secrets.data
+      : undefined;
+
   const error = projects.error ?? secrets.error;
-  const isLoading = projects.isLoading || secrets.isLoading;
+  const isLoading = projects.isLoading || secrets.isLoading || (selection !== null && !loaded && !error);
   const hasEnvironments = projects.data?.some((project) => project.environments.length > 0);
   const refresh = () => {
     projects.revalidate();
@@ -104,11 +115,13 @@ export default function SearchSecrets() {
               {primaryAction === "paste" ? valueActions.reverse() : valueActions}
               <Action.CopyToClipboard
                 title="Copy Name"
+                icon={Icon.Clipboard}
                 content={secret.name}
                 shortcut={Keyboard.Shortcut.Common.CopyName}
               />
               <Action.CopyToClipboard
                 title="Copy Reference"
+                icon={Icon.Link}
                 content={secretReference(environment.name, secret.folder, secret.name)}
                 shortcut={{ modifiers: ["cmd", "shift"], key: "r" }}
               />
@@ -142,6 +155,7 @@ export default function SearchSecrets() {
             <ActionPanel.Section>
               <Action.OpenInBrowser
                 title="Open Project in Dashboard"
+                icon={Icon.Globe}
                 url={`https://withrelic.com/dashboard/projects/${encodeURIComponent(project.id)}`}
                 shortcut={Keyboard.Shortcut.Common.Open}
               />
@@ -176,7 +190,11 @@ export default function SearchSecrets() {
                 <ActionPanel>
                   {createAction}
                   {!hasEnvironments && (
-                    <Action.OpenInBrowser title="Open Dashboard" url="https://withrelic.com/dashboard/projects" />
+                    <Action.OpenInBrowser
+                      title="Open Dashboard"
+                      icon={Icon.Globe}
+                      url="https://withrelic.com/dashboard/projects"
+                    />
                   )}
                   {refreshAction}
                 </ActionPanel>
@@ -184,7 +202,7 @@ export default function SearchSecrets() {
             />
           )}
           {!error &&
-            groupByFolder(secrets.data ?? []).map(([folder, items]) => (
+            groupByFolder(loaded?.items ?? []).map(([folder, items]) => (
               <List.Section key={folder} title={folder || undefined}>
                 {items.map(secretItem)}
               </List.Section>

@@ -3,7 +3,7 @@ import { usePromise } from "@raycast/utils";
 import { ErrorView, showError } from "./components/errors";
 import { VaultForm } from "./components/vault-form";
 import { relic } from "./lib/client";
-import { openInTerminal } from "./lib/terminal";
+import { copyCommand } from "./lib/terminal";
 import { expiryNotice, fieldLabel, KIND_LABELS, kindLabel, type VaultItem } from "./lib/vault";
 
 const KIND_ICONS: Record<string, Icon> = {
@@ -33,9 +33,9 @@ function VaultFields({ item }: { item: VaultItem }) {
             actions={
               <ActionPanel>
                 <Action
-                  title="Reveal in Terminal"
-                  icon={Icon.Terminal}
-                  onAction={() => openInTerminal(["vault", "reveal", item.id, field]).catch(showError)}
+                  title="Copy Reveal Command"
+                  icon={Icon.Clipboard}
+                  onAction={() => copyCommand(["vault", "reveal", item.id, field]).catch(showError)}
                 />
               </ActionPanel>
             }
@@ -96,7 +96,12 @@ export default function SearchVault() {
           <ActionPanel>
             <ActionPanel.Section>
               <Action.Push title="Show Fields" icon={Icon.List} target={<VaultFields item={item} />} />
-              <Action.CopyToClipboard title="Copy Item ID" content={item.id} shortcut={Keyboard.Shortcut.Common.Copy} />
+              <Action.CopyToClipboard
+                title="Copy Item ID"
+                icon={Icon.Clipboard}
+                content={item.id}
+                shortcut={Keyboard.Shortcut.Common.Copy}
+              />
             </ActionPanel.Section>
             <ActionPanel.Section>
               {generalActions}

@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Icon, List, openExtensionPreferences } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { RelicError, type RelicErrorKind } from "../lib/cli";
-import { openInTerminal } from "../lib/terminal";
+import { copyCommand } from "../lib/terminal";
 
 const INSTALL_URL = "https://docs.withrelic.com/introduction#installation";
 
@@ -17,18 +17,18 @@ const TITLES: Record<RelicErrorKind, string> = {
 /** What the terminal must do before a retry can work. */
 const FIXES: Partial<Record<RelicErrorKind, { title: string; message: string; args: string[] }>> = {
   not_logged_in: {
-    title: "Log In",
-    message: "Finish in your terminal, then try again.",
+    title: "Copy Login Command",
+    message: "Run relic login in your terminal, then try again.",
     args: ["login"],
   },
   no_password: {
-    title: "Open Relic",
-    message: "Open Relic in your terminal and enter your password, then try again.",
+    title: "Copy Command",
+    message: "Run relic in your terminal and enter your password, then try again.",
     args: [],
   },
   outdated: {
-    title: "Update Relic",
-    message: "This extension needs a newer Relic CLI.",
+    title: "Copy Update Command",
+    message: "Run relic upgrade in your terminal, then try again.",
     args: ["upgrade"],
   },
 };
@@ -45,7 +45,7 @@ export async function showError(error: unknown): Promise<void> {
   await showFailureToast(error, {
     title,
     message,
-    primaryAction: fix && { title: fix.title, onAction: () => openInTerminal(fix.args) },
+    primaryAction: fix && { title: fix.title, onAction: () => copyCommand(fix.args) },
   });
 }
 
@@ -65,9 +65,11 @@ export function ErrorView({ error, onRetry }: ErrorViewProps) {
       actions={
         <ActionPanel>
           {fix && (
-            <Action title={fix.title} icon={Icon.Terminal} onAction={() => openInTerminal(fix.args).catch(showError)} />
+            <Action title={fix.title} icon={Icon.Clipboard} onAction={() => copyCommand(fix.args).catch(showError)} />
           )}
-          {kind === "not_installed" && <Action.OpenInBrowser title="Open Installation Guide" url={INSTALL_URL} />}
+          {kind === "not_installed" && (
+            <Action.OpenInBrowser title="Open Installation Guide" icon={Icon.Globe} url={INSTALL_URL} />
+          )}
           <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={onRetry} />
           {kind === "not_installed" && (
             <Action title="Open Extension Settings" icon={Icon.Gear} onAction={openExtensionPreferences} />
