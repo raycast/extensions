@@ -1,5 +1,5 @@
 import { showToast, Toast } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useMemo, useRef } from "react";
 import { FeedError, loadFeeds, readCachedFeeds } from "./sofa/feeds";
 import { buildDataset } from "./sofa/normalize";
@@ -41,11 +41,7 @@ export function useSofa(): Sofa {
     force.current = false;
     const result = await loadFeeds({ force: forced });
     if (result.errors.length > 0 && hasData(result.feeds)) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Some feeds could not be updated",
-        message: describeErrors(result.errors),
-      });
+      await showFailureToast(new Error(describeErrors(result.errors)), { title: "Some feeds could not be updated" });
     } else if (forced && result.errors.length === 0) {
       await showToast({ style: Toast.Style.Success, title: "Feeds reloaded" });
     }

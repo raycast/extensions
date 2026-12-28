@@ -1,15 +1,5 @@
-import {
-  Action,
-  ActionPanel,
-  Detail,
-  Form,
-  getPreferenceValues,
-  Icon,
-  showToast,
-  Toast,
-  useNavigation,
-} from "@raycast/api";
-import { FormValidation, useForm } from "@raycast/utils";
+import { Action, ActionPanel, Detail, Form, getPreferenceValues, Icon, useNavigation } from "@raycast/api";
+import { FormValidation, showFailureToast, useForm } from "@raycast/utils";
 import { useMemo } from "react";
 import { formatDate } from "../sofa/format";
 import { shortName } from "../sofa/normalize";
@@ -187,7 +177,7 @@ function deferralProblem(input: string | undefined): string | undefined {
 }
 
 /** The plan for what the form holds; no plan while a field is invalid, so nothing wrong can be copied. */
-function planFor(dataset: Dataset, values: PlannerValues): { plan?: UpdatePlan; planError?: string } {
+function planFor(dataset: Dataset, values: PlannerValues): { plan?: UpdatePlan; planError?: Error } {
   try {
     return {
       plan: buildPlan(dataset, {
@@ -199,7 +189,7 @@ function planFor(dataset: Dataset, values: PlannerValues): { plan?: UpdatePlan; 
       }),
     };
   } catch (error) {
-    return { planError: error instanceof Error ? error.message : String(error) };
+    return { planError: error instanceof Error ? error : new Error(String(error)) };
   }
 }
 
@@ -223,7 +213,7 @@ export function UpdatePlanner(props: { dataset: Dataset; initialVersion?: string
     async onSubmit(submitted) {
       const { plan, planError } = planFor(dataset, submitted);
       if (plan) push(<PlanDetail plan={plan} />);
-      else await showToast({ style: Toast.Style.Failure, title: "No plan", message: planError });
+      else await showFailureToast(planError, { title: "No plan" });
     },
   });
 
@@ -320,7 +310,10 @@ export function UpdatePlanner(props: { dataset: Dataset; initialVersion?: string
       />
 
       <Form.Separator />
-      <Form.Description title="Plan" text={plan ? summaryText(plan) : (planError ?? "No macOS release in the feed.")} />
+      <Form.Description
+        title="Plan"
+        text={plan ? summaryText(plan) : (planError?.message ?? "No macOS release in the feed.")}
+      />
       {plan && plan.keys.length > 0 && <Form.Description title="Product Keys" text={keyText(plan.keys)} />}
     </Form>
   );
