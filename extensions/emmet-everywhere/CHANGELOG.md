@@ -1,6 +1,6 @@
 # Emmet Everywhere Changelog
 
-## [1.1] - {PR_MERGE_DATE}
+## [1.1] - 2026-12-28
 
 - Add a "Maximum Repeats" preference (default: 1,000) so that very large repeats no longer block the command
 - Show an error for abbreviations that produce no HTML, such as `()` or `{}`
