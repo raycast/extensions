@@ -159,11 +159,14 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
       return new Date(today.getFullYear(), m, Math.min(Number(day), new Date(today.getFullYear(), m + 1, 0).getDate()));
     };
     // What can follow "the 15th" when it is a date, not "the 15th draft".
-    // Nor is it one in a list with a noun, "the 3rd and 4th drafts", unless it comes right after "due".
+    // Nor is it one in a list with a noun ("the 3rd and 4th drafts", "the 3rd, 4th, 5th chapters"), unless it comes right
+    // after "due" or "by". A comma and one more thing is no list: "on the 15th, 2nd draft only".
     const NTH = String.raw`(?:the\s+)?\d+(?:st|nd|rd|th)`;
-    const DUE = String.raw`(?<=\sdue\s+(?:(?:on|by|next|this|month),?\s+)*${NTH})`;
-    const LISTED = String.raw`(?:${DUE}|(?!(?:[\s,]+${NTH})*[\s,]*(?:and|or|&)\s+${NTH}\s+(?!(?:at|by|for|in|with|from|before|after|and|or)\b)[a-z]))`;
-    const ENDS = String.raw`${LISTED}(?=\s*(?:$|[,.;!?#@${EOD}]|(?:at|by|for|in|with|from|before|after|and)\s|\d{1,2}(?::\d\d|\s*[ap]m)|noon\b))`;
+    const DUE = String.raw`(?<=(?:\sdue|${BY})\s+(?:(?:on|by|next|this|month),?\s+)*${NTH})`;
+    const NOUN = String.raw`\s+(?!(?:at|by|for|in|with|from|before|after|and|or)\b)[a-z]`;
+    const LIST = String.raw`(?:[\s,]+${NTH})*[\s,]*(?:and|or|&)\s+${NTH}${NOUN}|(?:\s*,\s*${NTH}){2,}${NOUN}|\s*,\s*${NTH}${NOUN}[a-z]*[^s\W]s\b`;
+    const LISTED = String.raw`(?:${DUE}|(?!${LIST}))`;
+    const ENDS = String.raw`${LISTED}(?=\s*(?:$|[,.;!?#@&${EOD}]|(?:at|by|for|in|with|from|before|after|and)\s|\d{1,2}(?::\d\d|\s*[ap]m)|noon\b))`;
     const own: [RegExp, (m: RegExpMatchArray) => Date][] = [
       // Before "next month" alone: "the 15th of next month", "next month on the 15th".
       [
