@@ -1,6 +1,6 @@
 # Messages 2FA Changelog
 
-## [Multiple Gmail accounts] - {PR_MERGE_DATE}
+## [Multiple Gmail accounts] - 2026-12-28
 
 - Connect multiple Gmail accounts with one client ID in **View 2FA Codes** → **Manage Gmail Accounts**. Your existing Gmail sign-in carries over.
 - See which inbox received each code or link and filter results by address. Reconnect or remove one account without signing out of the others.
