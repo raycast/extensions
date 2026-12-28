@@ -1,7 +1,7 @@
-import { Action, ActionPanel, Color, Icon, List, Toast, popToRoot, showToast } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, List, Toast, showToast, useNavigation } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useRef } from "react";
-import { isDeviceApprovalEnabled, listPendingDevices, prefs, setDeviceAuthorized } from "./api/tscli";
+import { isDeviceApprovalEnabled, listPendingDevices, prefs, readWasStale, setDeviceAuthorized } from "./api/tscli";
 import { RichDevice } from "./device-detail";
 import { ErrorList } from "./components/ErrorList";
 import { writeFlow } from "./components/DeviceListView";
@@ -41,9 +41,14 @@ function approve(d: Device, reload: () => void, onDone?: () => void) {
   });
 }
 
-/** Approve injected into the pushed detail: after success pop back to the (refreshed) list, since the approved device leaves this queue. */
+/**
+ * Approve injected into the pushed detail: after success pop() back to the
+ * refreshed queue (the approved device leaves it) — `popToRoot` would close the
+ * whole window and force a reopen per device.
+ */
 function ApprovalActions({ d, reload }: { d: Device; reload: () => void }) {
-  return <Action title="Approve Device" icon={Icon.Checkmark} onAction={approve(d, reload, () => void popToRoot())} />;
+  const navigation = useNavigation();
+  return <Action title="Approve Device" icon={Icon.Checkmark} onAction={approve(d, reload, () => navigation.pop())} />;
 }
 
 export default function DeviceApproval() {
@@ -137,7 +142,18 @@ export default function DeviceApproval() {
                     forceRefresh.current = true;
                     try {
                       await revalidate();
-                      await showToast({ style: Toast.Style.Success, title: "Refreshed" });
+                      // A resolving revalidate is not proof of a fresh read: the adapter
+                      // serves stale cache on transient failure (NFR-1). Only claim
+                      // success when the read actually hit the API (menubar's pattern).
+                      if (await readWasStale(["list", "devices", "--all"])) {
+                        await showToast({
+                          style: Toast.Style.Failure,
+                          title: "Refresh failed",
+                          message: "API unreachable — showing the previously loaded list",
+                        });
+                      } else {
+                        await showToast({ style: Toast.Style.Success, title: "Refreshed" });
+                      }
                     } catch (e) {
                       forceRefresh.current = false;
                       await showToast({
