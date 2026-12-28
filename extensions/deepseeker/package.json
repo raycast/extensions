@@ -6,7 +6,8 @@
   "icon": "icon.png",
   "author": "ViGeng",
   "contributors": [
-    "degouville"
+    "degouville",
+    "kaylie"
   ],
   "categories": [
     "Productivity",
@@ -712,6 +713,15 @@
       "type": "password",
       "required": true,
       "title": "DeepSeek API Key"
+    },
+    {
+      "name": "use_search_text",
+      "title": "Search Bar Text",
+      "label": "Use text from Raycast search bar",
+      "description": "When a command is launched as a fallback command, use the text typed or pasted in Raycast search instead of the selected text",
+      "type": "checkbox",
+      "required": false,
+      "default": true
     },
     {
       "name": "baseurl",

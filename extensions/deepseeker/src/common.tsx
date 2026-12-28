@@ -58,7 +58,8 @@ export default function ResultView(
   modelOverride: string,
   toastTitle: string,
   useSelectedText: boolean,
-  userInput?: string
+  userInput?: string,
+  searchBarText?: string
 ) {
   const pref = getPreferenceValues();
   const [responseTokenCount, setResponseTokenCount] = useState(0);
@@ -69,12 +70,16 @@ export default function ResultView(
   const [cumulativeCost, setCumulativeCost] = useState(0);
   const [model, setModel] = useState(modelOverride === "global" ? globalModel : normalizeModel(modelOverride));
 
-  async function getResult() {
+  async function getResult(signal?: AbortSignal) {
     const now = new Date();
     let duration = 0;
     const toast = await showToast(Toast.Style.Animated, toastTitle);
+    if (signal?.aborted) return;
 
-    if (useSelectedText) {
+    if (pref.use_search_text && searchBarText?.trim()) {
+      // Launched as a fallback command: use the text from Raycast's search bar
+      selectedText = searchBarText;
+    } else if (useSelectedText) {
       try {
         selectedText = await getSelectedText();
       } catch (error) {
@@ -88,6 +93,8 @@ export default function ResultView(
       }
     }
 
+    if (signal?.aborted) return;
+
     let userPrompt = "";
     if (userInput) {
       userPrompt = `USER PROMPT: ${userInput}`;
@@ -99,20 +106,24 @@ export default function ResultView(
     console.log(`Prompt:\n ${userPrompt}`);
 
     try {
-      const stream = await openai.chat.completions.create({
-        model: model,
-        messages: [
-          { role: "system", content: prompt },
-          { role: "user", content: userPrompt },
-        ],
-        stream: true,
-      });
+      const stream = await openai.chat.completions.create(
+        {
+          model: model,
+          messages: [
+            { role: "system", content: prompt },
+            { role: "user", content: userPrompt },
+          ],
+          stream: true,
+        },
+        { signal }
+      );
       setPromptTokenCount(countToken(prompt + selectedText));
 
       if (!stream) return;
 
       let responseText = "";
       for await (const part of stream) {
+        if (signal?.aborted) return;
         const message = part.choices[0].delta.content;
         if (message) {
           responseText += message;
@@ -129,6 +140,7 @@ export default function ResultView(
         }
       }
     } catch (error) {
+      if (signal?.aborted) return;
       toast.title = "Error";
       toast.style = Toast.Style.Failure;
       setLoading(false);
@@ -169,7 +181,10 @@ export default function ResultView(
   }
 
   useEffect(() => {
-    getResult();
+    // Cancel the request when the view is unmounted, so a remount doesn't leave two requests running
+    const controller = new AbortController();
+    getResult(controller.signal);
+    return () => controller.abort();
   }, []);
 
   useEffect(() => {
