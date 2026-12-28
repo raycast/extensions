@@ -367,6 +367,7 @@ export function CommentForm({
         error={contentError}
         onChange={handleContentChange}
         enableMarkdown
+        autoFocus
       />
       <Form.Description text={UI.comments.markdownHint} />
     </Form>

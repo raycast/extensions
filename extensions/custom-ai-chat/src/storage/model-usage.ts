@@ -2,6 +2,7 @@ import { environment } from "@raycast/api";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { isRecord } from "../lib/guards";
+import { writeJsonAtomic } from "./atomic";
 
 const FILE_NAME = "model-usage.json";
 
@@ -53,16 +54,7 @@ export async function loadUsage(): Promise<UsageStore> {
 }
 
 export async function saveUsage(store: UsageStore): Promise<void> {
-  const target = getPath();
-  const temp = `${target}.${process.pid}.tmp`;
-  await fs.mkdir(environment.supportPath, { recursive: true });
-  try {
-    await fs.writeFile(temp, JSON.stringify(store, null, 2), "utf8");
-    await fs.rename(temp, target);
-  } catch (error) {
-    await fs.rm(temp, { force: true }).catch(() => undefined);
-    throw error;
-  }
+  await writeJsonAtomic(getPath(), store);
 }
 
 /** Run a read-modify-write against the store atomically within this process. */

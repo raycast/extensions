@@ -2,7 +2,7 @@ import { environment, launchCommand, LaunchType, showHUD } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { join } from "node:path";
 import type { RunSpec } from "../lib/argv";
-import { recordFinished, startBackground } from "../lib/background";
+import { recordFinished, settingsOf, startBackground } from "../lib/background";
 import { modelUsed } from "../lib/history";
 import type { RunResult } from "../lib/runner";
 import { inputSubject, outputFileName, runLabel } from "../lib/output";
@@ -54,7 +54,14 @@ function refreshMenu() {
  */
 export function recordForegroundRun(spec: RunSpec, inputLabel: string, startedAt: Date, result: RunResult) {
   try {
-    recordFinished(RUNS_DIR, { pattern: runLabel(spec), inputLabel, model: modelUsed(spec), startedAt, result });
+    recordFinished(RUNS_DIR, {
+      pattern: runLabel(spec),
+      inputLabel,
+      model: modelUsed(spec),
+      settings: settingsOf(spec),
+      startedAt,
+      result,
+    });
   } catch {
     return;
   }
