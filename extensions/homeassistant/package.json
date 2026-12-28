@@ -15,7 +15,8 @@
     "mattiacolombomc",
     "mateus_badalotti",
     "tioan",
-    "0xdhrv"
+    "0xdhrv",
+    "iaroslav_naiden"
   ],
   "license": "MIT",
   "description": "Control Home Assistant lights, switches, covers, climate, media players, scenes and scripts, chat with Assist, and show entities in the menu bar.",
@@ -889,6 +890,15 @@
       "description": "Show Entity IDs as subtitle"
     },
     {
+      "name": "cacheStatesInBackground",
+      "type": "checkbox",
+      "label": "Cache States During Background Refresh",
+      "required": false,
+      "default": false,
+      "title": "Cache",
+      "description": "Menu bar commands refresh in the background. When enabled, every background refresh saves the complete list of entity states to disk, which can add up to hundreds of megabytes of disk writes per day. When disabled, the states are saved only while you use a command yourself."
+    },
+    {
       "name": "camerarefreshinterval",
       "type": "textfield",
       "required": false,
@@ -957,6 +967,7 @@
   },
   "scripts": {
     "test:ac": "node --experimental-strip-types --test tests/ac.test.mjs",
+    "test:write-throttle": "node --experimental-strip-types --test tests/write-throttle.test.mjs",
     "dev": "ray develop",
     "build": "ray build -e dist",
     "fix-lint": "ray lint --fix",

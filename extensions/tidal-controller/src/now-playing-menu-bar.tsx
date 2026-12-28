@@ -34,7 +34,7 @@ export default function nowPlayingMenuBar() {
     source: { light: "icons/tidal-logo-light.svg", dark: "icons/tidal-logo-dark.svg" },
   };
 
-  const menuItems: JSX.Element = (
+  const menuItems = (
     <MenuBarExtra
       icon={tidalIcon}
       title={nowPlaying !== null && nowPlaying !== "TIDAL" ? (nowPlaying as string) : undefined}

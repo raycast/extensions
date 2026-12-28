@@ -1,7 +1,7 @@
 // What the AI tools share: signing in, the projects they reach and what the
 // sign-in and the person's role allow there, and records as they report them.
 import type { Asset, Collection, Nohead, NoheadRecord } from "@nohead/sdk"
-import { assetUrl } from "./assets"
+import { assetUrl, dimensions } from "./assets"
 import { authorize, may, rememberRoles, signInAllows } from "./auth"
 import { recordTitle } from "./fields"
 import { listCollections, listOrganizations, listProjects, nohead, type Organization, type Project } from "./nohead"
@@ -52,14 +52,16 @@ export function recordSummary(record: NoheadRecord, collection: Collection | und
 
 /** An asset as the tools report it: an asset field takes its `id`. */
 export function assetSummary(asset: Asset) {
+  const size = dimensions(asset)
   return {
     id: asset.id,
     filename: asset.filename,
     alt: asset.alt,
     content_type: asset.content_type,
     url: assetUrl(asset),
-    width: asset.width,
-    height: asset.height,
+    width: size?.width ?? null,
+    height: size?.height ?? null,
+    duration_ms: asset.duration_ms,
   }
 }
 
