@@ -11,25 +11,28 @@ export const DEFAULT_BB_PATH = `/Applications/bb.app/${CLI_INSIDE_APP}`;
 
 let foundCli: string | undefined;
 
+/** Where Spotlight says bb.app is, or undefined. */
+function findMovedCli(): string | undefined {
+  try {
+    const apps = execFileSync("/usr/bin/mdfind", [`kMDItemCFBundleIdentifier == "${BB_BUNDLE_ID}"`], {
+      encoding: "utf8",
+      timeout: 3000,
+    });
+    const app = apps.split("\n").find((p) => p.endsWith(".app") && existsSync(path.join(p, CLI_INSIDE_APP)));
+    return app ? path.join(app, CLI_INSIDE_APP) : undefined;
+  } catch {
+    return undefined; // Spotlight unavailable or still indexing
+  }
+}
+
 /** The bb CLI to run: the one set in preferences, else the one inside bb.app wherever it is installed. */
 function cliPath(bbPath: string): string {
   if (bbPath.trim()) return bbPath.trim();
   if (existsSync(DEFAULT_BB_PATH)) return DEFAULT_BB_PATH;
-  if (foundCli === undefined) {
-    // bb.app was moved out of /Applications: ask Spotlight where it is.
-    foundCli = "";
-    try {
-      const apps = execFileSync("/usr/bin/mdfind", [`kMDItemCFBundleIdentifier == "${BB_BUNDLE_ID}"`], {
-        encoding: "utf8",
-        timeout: 3000,
-      });
-      const app = apps.split("\n").find((p) => p.endsWith(".app") && existsSync(path.join(p, CLI_INSIDE_APP)));
-      if (app) foundCli = path.join(app, CLI_INSIDE_APP);
-    } catch {
-      // Spotlight unavailable; fall through to the "not found" message.
-    }
-  }
-  return foundCli || DEFAULT_BB_PATH;
+  // bb.app was moved out of /Applications: ask Spotlight where it is. Only a
+  // found path is remembered, so a failed lookup is tried again next time.
+  if (!foundCli || !existsSync(foundCli)) foundCli = findMovedCli();
+  return foundCli ?? DEFAULT_BB_PATH;
 }
 
 const NODE_CANDIDATES = ["/opt/homebrew/bin/node", "/usr/local/bin/node"];
@@ -80,13 +83,15 @@ function runBb<T>(bbPath: string, args: string[], timeoutMs = 10000): Promise<T>
   });
 }
 
-export async function loadThreads(bbPath: string): Promise<{ threads: BbThread[]; projects: BbProject[] }> {
-  const [threads, projects] = await Promise.all([
+export async function loadThreads(
+  bbPath: string,
+): Promise<{ threads: BbThread[]; projects: BbProject[]; truncated: boolean }> {
+  const [{ threads, truncated }, projects] = await Promise.all([
     allThreads(bbPath),
     // Without --include-personal, threads in the Personal project would have no project name.
     runBb<BbProject[]>(bbPath, ["project", "list", "--include-personal"]),
   ]);
-  return { threads, projects };
+  return { threads, projects, truncated };
 }
 
 const PAGE = 200; // bb's largest page
@@ -95,7 +100,10 @@ const MAX_PAGES = 10;
 const LOAD_DEADLINE_MS = 20_000;
 
 /** `bb thread list` returns one page at a time, so keep reading until a short page. */
-async function allThreads(bbPath: string): Promise<BbThread[]> {
+/** The most threads read, after which `truncated` is set. */
+export const MAX_THREADS = PAGE * MAX_PAGES;
+
+async function allThreads(bbPath: string): Promise<{ threads: BbThread[]; truncated: boolean }> {
   const threads: BbThread[] = [];
   const deadline = Date.now() + LOAD_DEADLINE_MS;
   for (let page = 0; page < MAX_PAGES; page++) {
@@ -107,9 +115,17 @@ async function allThreads(bbPath: string): Promise<BbThread[]> {
       Math.min(10_000, left),
     );
     threads.push(...batch);
-    if (batch.length < PAGE) break;
+    if (batch.length < PAGE) return { threads, truncated: false };
   }
-  return threads;
+  // Every page was full: check there really is a thread past the last one.
+  const left = deadline - Date.now();
+  if (left <= 0) return { threads, truncated: true };
+  const more = await runBb<BbThread[]>(
+    bbPath,
+    ["thread", "list", "--limit", "1", "--offset", String(MAX_PAGES * PAGE)],
+    Math.min(10_000, left),
+  );
+  return { threads, truncated: more.length > 0 };
 }
 
 /** Shows the thread in every open bb window. Returns how many windows got it. */

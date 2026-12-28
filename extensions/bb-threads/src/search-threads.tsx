@@ -12,28 +12,33 @@ import {
 } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
-import { loadThreads, openBbApp } from "./lib/bb";
+import { MAX_THREADS, loadThreads, openBbApp } from "./lib/bb";
 import { groupAll, shortAgo, type ListedThread } from "./lib/threads";
 import { LOOK, showInBb } from "./lib/ui";
 
-type Groups = ReturnType<typeof groupAll>;
+type Groups = ReturnType<typeof groupAll> & { truncated: boolean };
 
-const EMPTY: Groups = { needYou: [], running: [], rest: [] };
+const EMPTY: Groups = { needYou: [], running: [], rest: [], truncated: false };
 
 async function loadGroups(bbPath: string): Promise<Groups> {
-  const { threads, projects } = await loadThreads(bbPath);
-  return groupAll(threads, projects);
+  const { threads, projects, truncated } = await loadThreads(bbPath);
+  return { ...groupAll(threads, projects), truncated };
 }
 
 export default function SearchThreads() {
   const { bbPath = "" } = getPreferenceValues<Preferences.SearchThreads>();
   // Shows the last list straight away while bb is asked again.
   const {
-    data: groups = EMPTY,
+    data,
     error,
     isLoading,
     revalidate: refresh,
-  } = useCachedPromise(loadGroups, [bbPath], { keepPreviousData: true });
+  } = useCachedPromise(loadGroups, [bbPath], {
+    keepPreviousData: true,
+    onError: () => undefined, // the "Can't reach bb" view below shows it
+  });
+  // After a failed refresh, show the error rather than a list that may be out of date.
+  const groups = (!error && data) || EMPTY;
   // Raycast filters the rows itself, so section counts would be wrong while searching: hide them then.
   const [searchText, setSearchText] = useState("");
 
@@ -132,6 +137,26 @@ export default function SearchThreads() {
       <List.Section title="Everything else" subtitle={searchText ? undefined : count(groups.rest)}>
         {groups.rest.map(row)}
       </List.Section>
+      {groups.truncated && (
+        <List.Section title="Not listed">
+          <List.Item
+            id="truncated"
+            icon={{ source: Icon.Info, tintColor: Color.SecondaryText }}
+            title={`Only the first ${MAX_THREADS.toLocaleString()} threads are listed`}
+            subtitle="Archive old threads in bb to see the rest"
+            actions={
+              <ActionPanel>
+                <Action
+                  title="Refresh"
+                  icon={Icon.ArrowClockwise}
+                  shortcut={Keyboard.Shortcut.Common.Refresh}
+                  onAction={refresh}
+                />
+              </ActionPanel>
+            }
+          />
+        </List.Section>
+      )}
     </List>
   );
 }
