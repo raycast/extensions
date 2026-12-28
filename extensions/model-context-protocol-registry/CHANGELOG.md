@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Claude-Mem MCP Server] - 2026-12-28
+
+- Added Claude-Mem (`claude-mem@17.18.1`) as a built-in local stdio MCP server (`npx -y claude-mem@17.18.1 mcp`, no credentials required for local SQLite/FTS5 MCP reads).
+
 ## [Add Warmr MCP Server] - 2026-12-28
 
 - Add Warmr to the official registry: Plan, schedule and publish posts on Instagram, TikTok, LinkedIn and YouTube, read account statistics, and reply to Instagram comments. Scheduling, rescheduling and replying each require an explicit confirmation; canceling a scheduled post does not. Warmr publishes and reads posts, statistics and comments only through the networks' official APIs, with permissions the user grants on each network's own sign-in page; no scraping and no session cookies. Official server run by PT-PRO, the makers of Warmr. Hosted Streamable HTTP server at https://warmr.pt-pro.ch/app/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Warmr account is required; the free plan includes the server and 4 posts a month per network.
