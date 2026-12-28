@@ -1,6 +1,6 @@
 # AI by Vercel Changelog
 
-## [Dynamic Token Pass Models and Reasoning Effort] - {PR_MERGE_DATE}
+## [Dynamic Token Pass Models and Reasoning Effort] - 2026-12-28
 
 - Discover the team's Token Pass models during Raycast background refresh and share them with both Ask commands.
 - Register **(Vercel)** and **(Vercel Token Pass)** separately. The ordinary entry keeps Gateway defaults. The subscription entry always restricts routing to Token Pass.
