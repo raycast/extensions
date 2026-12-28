@@ -1,4 +1,5 @@
 import axios from "axios";
+import net from "net";
 import { PrivacyList, WhatIsMyIPerResponse } from "../types/whatismyiper";
 
 export const WHATISMYIPER_API = "https://whatismyiper.com/api/v1/ip/";
@@ -27,21 +28,37 @@ function listState(value: boolean | null | undefined, miss = "Not listed") {
   return "Not checked";
 }
 
+// Private and local ranges are on none of these lists, so they are never sent to the API.
+const localAddresses = new net.BlockList();
+for (const [network, prefix] of [
+  ["0.0.0.0", 8],
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10],
+  ["127.0.0.0", 8],
+  ["169.254.0.0", 16],
+  ["172.16.0.0", 12],
+  ["192.168.0.0", 16],
+] as const) {
+  localAddresses.addSubnet(network, prefix, "ipv4");
+}
+localAddresses.addAddress("::", "ipv6");
+localAddresses.addAddress("::1", "ipv6");
+localAddresses.addSubnet("fc00::", 7, "ipv6");
+localAddresses.addSubnet("fe80::", 10, "ipv6");
+
 // Tor exit, iCloud Private Relay and VPN or datacenter list matches for a public address.
-// Returns an empty list for private or reserved addresses, which are on none of these lists.
+// Returns an empty list for private or reserved addresses. A failed request throws.
 export async function getPrivacyLists(ip: string): Promise<PrivacyList[]> {
-  try {
-    const data = await getWhatIsMyIPer(ip);
-    if (data.scope !== "public" || !data.privacy) {
-      return [];
-    }
-    return [
-      { title: "Tor Exit", value: listState(data.privacy.tor) },
-      { title: "iCloud Private Relay", value: listState(data.privacy.icloud_private_relay) },
-      { title: "VPN or Datacenter", value: listState(data.privacy.vpn_or_datacenter, "No match") },
-    ];
-  } catch (reason) {
-    console.error(`getPrivacyLists error: ${reason}`);
+  if (localAddresses.check(ip, net.isIPv6(ip) ? "ipv6" : "ipv4")) {
     return [];
   }
+  const data = await getWhatIsMyIPer(ip);
+  if (data.scope !== "public" || !data.privacy) {
+    return [];
+  }
+  return [
+    { title: "Tor Exit", value: listState(data.privacy.tor) },
+    { title: "iCloud Private Relay", value: listState(data.privacy.icloud_private_relay) },
+    { title: "VPN or Datacenter", value: listState(data.privacy.vpn_or_datacenter, "No match") },
+  ];
 }

@@ -26,7 +26,7 @@ Query IP Geolocation and My IP Geolocation also show whether the address is on t
 - **iCloud Private Relay**: Apple's published egress ranges
 - **VPN or Datacenter**: the X4BNet VPN and datacenter lists. A match means a VPN exit or a hosting range
 
-"Not checked" means the API gave no answer for that list, not that the address is clean. For VPN or Datacenter the API only reports matches, so an address that is not on that list also shows "Not checked". No API key is needed (60 requests a minute).
+"Not checked" means the API gave no answer for that list, not that the address is clean. For VPN or Datacenter the API only reports matches, so an address that is not on that list also shows "Not checked". If the check fails, a toast says so and offers to retry. No API key is needed (60 requests a minute).
 
 **IP Geolocation** Query Service from [ip-api.com](https://ip-api.com). The following notes are from the official website
 

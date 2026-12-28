@@ -19,7 +19,7 @@ export function PrivacyListsSection(props: { ip: string | undefined; lists: Priv
   const copyAll = lists.map((item) => `${item.title}: ${item.value}`).join("\n");
 
   return (
-    <List.Section title="Privacy Lists" subtitle="whatismyiper.com">
+    <List.Section title="Privacy Lists" subtitle={`${ip} · whatismyiper.com`}>
       {lists.map((item) => (
         <List.Item
           key={item.title}

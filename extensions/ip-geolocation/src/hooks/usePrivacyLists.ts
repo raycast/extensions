@@ -7,5 +7,6 @@ export function usePrivacyLists(ip: string | undefined) {
   return useCachedPromise((ip: string) => getPrivacyLists(ip), [target], {
     execute: net.isIP(target) !== 0,
     keepPreviousData: false,
+    failureToastOptions: { title: "Privacy Lists check failed" },
   });
 }

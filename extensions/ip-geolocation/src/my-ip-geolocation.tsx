@@ -16,7 +16,10 @@ export default function SearchIpGeolocation() {
     return ipGeolocationData || [];
   }, [ipGeolocationData]);
 
-  const publicIp = ipGeolocation.find(([key]) => key === "Public IPv4")?.[1];
+  // Public IPv6 is only filled in when "Show IPv6 Address" is on.
+  const publicIp =
+    ipGeolocation.find(([key]) => key === "Public IPv4")?.[1] ||
+    ipGeolocation.find(([key]) => key === "Public IPv6")?.[1];
   const { data: privacyLists, isLoading: isLoadingPrivacyLists } = usePrivacyLists(publicIp);
 
   return (
