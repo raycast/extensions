@@ -1,6 +1,7 @@
 import { Action, ActionPanel, Alert, Color, confirmAlert, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { ReactNode, useEffect } from "react";
+import { BreakScreenEditor } from "./components/BreakScreenEditor";
 import { TimeoutForm } from "./components/TimeoutForm";
 import { formatDuration, formatRemaining } from "./lib/duration";
 import { createTimeout, PRESETS } from "./lib/presets";
@@ -121,6 +122,7 @@ export default function ManageTimeouts() {
           icon={Icon.RotateClockwise}
           onAction={() => run("All countdowns restarted", resetAllTimeouts, refresh)}
         />
+        <Action.Push title="Customize Break Screen" icon={Icon.Brush} target={<BreakScreenEditor />} />
       </ActionPanel.Section>
     </>
   );

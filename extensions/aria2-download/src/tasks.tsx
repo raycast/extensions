@@ -4,6 +4,7 @@ import {
   Alert,
   Color,
   Icon,
+  Keyboard,
   List,
   Toast,
   confirmAlert,
@@ -25,7 +26,7 @@ import {
   getAllTasks,
   isDaemonRunning,
 } from "./lib/rpc";
-import { startDaemon, stopDaemon } from "./lib/engine";
+import { EngineError, startDaemon, stopDaemon } from "./lib/engine";
 import { formatBytes, formatEta, formatSpeed, parseBytes } from "./lib/format";
 import {
   getTaskError,
@@ -44,7 +45,6 @@ import {
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 
 import { Aria2Task } from "./lib/types";
-import { ctrlShortcut } from "./lib/shortcuts";
 
 interface TaskSection {
   title: string;
@@ -103,7 +103,7 @@ function taskActions(
         title={removeTitle}
         icon={Icon.Trash}
         style={Action.Style.Destructive}
-        shortcut={ctrlShortcut("x")}
+        shortcut={Keyboard.Shortcut.Common.Remove}
         onAction={async () => {
           const confirmed = await confirmAlert({
             title: removeTitle,
@@ -131,14 +131,18 @@ function taskActions(
         <Action
           title="Open Download Folder"
           icon={Icon.Folder}
-          onAction={() => open(task.dir)}
+          onAction={() =>
+            void open(task.dir).catch((error) =>
+              showFailureToast(error, { title: "Could not open folder" }),
+            )
+          }
         />
       )}
       {uri && (
         <Action.CopyToClipboard
           title="Copy Source URL"
           content={uri}
-          shortcut={ctrlShortcut("c")}
+          shortcut={Keyboard.Shortcut.Common.Copy}
         />
       )}
       <ActionPanel.Section title="aria2">
@@ -176,6 +180,7 @@ export default function Tasks() {
   } = useCachedPromise(getAllTasks, [], { keepPreviousData: true });
   const daemonError = error ? errorMessage(error) : null;
   const errorToastShown = useRef(false);
+  const polling = useRef(false);
 
   const refresh = useCallback(async () => {
     await revalidate();
@@ -198,9 +203,33 @@ export default function Tasks() {
     });
     try {
       if (await isDaemonRunning()) {
-        await stopDaemon({ onlyIfIdle: true });
-        toast.style = Toast.Style.Success;
-        toast.title = "aria2 stopped";
+        try {
+          await stopDaemon({ onlyIfIdle: true });
+          toast.style = Toast.Style.Success;
+          toast.title = "aria2 stopped";
+        } catch (stopError) {
+          if (stopError instanceof EngineError && stopError.code === 5) {
+            await toast.hide();
+            const force = await confirmAlert({
+              title: "aria2 is busy",
+              message:
+                "Active or queued downloads will be interrupted. Force stop aria2?",
+              primaryAction: {
+                title: "Force Stop",
+                style: Alert.ActionStyle.Destructive,
+              },
+              dismissAction: { title: "Cancel" },
+            });
+            if (!force) return;
+            await stopDaemon({ onlyIfIdle: false, force: true });
+            await showToast({
+              style: Toast.Style.Success,
+              title: "aria2 force-stopped",
+            });
+          } else {
+            throw stopError;
+          }
+        }
       } else {
         await startDaemon();
         toast.style = Toast.Style.Success;
@@ -208,6 +237,7 @@ export default function Tasks() {
       }
       await refresh();
     } catch (error) {
+      await toast.hide();
       await showFailureToast(error, { title: "Could not toggle aria2" });
     }
   }, [refresh]);
@@ -218,7 +248,11 @@ export default function Tasks() {
       Number.parseInt(preferences.refreshInterval || "1", 10),
     );
     const timer = setInterval(() => {
-      void refresh();
+      if (polling.current) return;
+      polling.current = true;
+      void refresh().finally(() => {
+        polling.current = false;
+      });
     }, seconds * 1000);
     return () => clearInterval(timer);
   }, [preferences.refreshInterval, refresh]);
@@ -285,81 +319,90 @@ export default function Tasks() {
         </ActionPanel>
       }
     >
-      {sections.length === 0 ? emptyView : undefined}
-      {sections.map((section) => (
-        <List.Section
-          key={section.title}
-          title={section.title}
-          subtitle={`${section.tasks.length}`}
-        >
-          {section.tasks.map((task) => {
-            const kind = getTaskKind(task);
-            const progress = getTaskProgress(task);
-            const isActive = isActiveTask(task);
-            const isWaiting = isWaitingTask(task);
-            const isComplete = task.status === "complete";
-            const isError = task.status === "error";
-            const isMetadata = isMetadataTask(task);
-            const subtitle = isActive
-              ? `${getTaskKindLabel(kind)} · ${isMetadata ? "Waiting for metadata" : "Downloading"}`
-              : isComplete
-                ? `${getTaskKindLabel(kind)} · Completed`
-                : isError
-                  ? `${getTaskKindLabel(kind)} · Failed: ${getTaskError(task)}`
-                  : `${getTaskKindLabel(kind)} · ${getTaskStatusLabel(task.status)}`;
+      {daemonError || sections.length === 0 ? emptyView : undefined}
+      {daemonError
+        ? null
+        : sections.map((section) => (
+            <List.Section
+              key={section.title}
+              title={section.title}
+              subtitle={`${section.tasks.length}`}
+            >
+              {section.tasks.map((task) => {
+                const kind = getTaskKind(task);
+                const progress = getTaskProgress(task);
+                const isActive = isActiveTask(task);
+                const isWaiting = isWaitingTask(task);
+                const isComplete = task.status === "complete";
+                const isError = task.status === "error";
+                const isMetadata = isMetadataTask(task);
+                const subtitle = isActive
+                  ? `${getTaskKindLabel(kind)} · ${isMetadata ? "Waiting for metadata" : "Downloading"}`
+                  : isComplete
+                    ? `${getTaskKindLabel(kind)} · Completed`
+                    : isError
+                      ? `${getTaskKindLabel(kind)} · Failed: ${getTaskError(task)}`
+                      : `${getTaskKindLabel(kind)} · ${getTaskStatusLabel(task.status)}`;
 
-            const accessories: List.Item.Accessory[] = [];
-            if (isActive) {
-              if (isMetadata) {
-                accessories.push({ text: `${task.connections || "0"} peers` });
-              } else {
-                accessories.push({ text: `${progress.toFixed(1)}%` });
-                if (parseBytes(task.downloadSpeed) > 0) {
-                  accessories.push({
-                    tag: {
-                      value: formatSpeed(task.downloadSpeed),
-                      color: Color.Green,
-                    },
-                  });
-                  const eta = formatEta(
-                    task.totalLength,
-                    task.completedLength,
-                    task.downloadSpeed,
-                  );
-                  if (
-                    eta !== "unknown" &&
-                    eta !== "done" &&
-                    eta !== "waiting"
-                  ) {
-                    accessories.push({ text: `ETA ${eta}` });
+                const accessories: List.Item.Accessory[] = [];
+                if (isActive) {
+                  if (isMetadata) {
+                    accessories.push({
+                      text: `${task.connections || "0"} peers`,
+                    });
+                  } else {
+                    accessories.push({ text: `${progress.toFixed(1)}%` });
+                    if (parseBytes(task.downloadSpeed) > 0) {
+                      accessories.push({
+                        tag: {
+                          value: formatSpeed(task.downloadSpeed),
+                          color: Color.Green,
+                        },
+                      });
+                      const eta = formatEta(
+                        task.totalLength,
+                        task.completedLength,
+                        task.downloadSpeed,
+                      );
+                      if (
+                        eta !== "unknown" &&
+                        eta !== "done" &&
+                        eta !== "waiting"
+                      ) {
+                        accessories.push({ text: `ETA ${eta}` });
+                      }
+                    }
                   }
+                } else if (isWaiting) {
+                  accessories.push({ text: `${progress.toFixed(1)}%` });
+                } else if (isComplete) {
+                  accessories.push({ text: formatBytes(task.totalLength) });
                 }
-              }
-            } else if (isWaiting) {
-              accessories.push({ text: `${progress.toFixed(1)}%` });
-            } else if (isComplete) {
-              accessories.push({ text: formatBytes(task.totalLength) });
-            }
 
-            return (
-              <List.Item
-                key={task.gid}
-                icon={getTaskKindEmoji(kind)}
-                title={getTaskName(task)}
-                subtitle={subtitle}
-                keywords={[kind, task.status, task.gid, getTaskKindLabel(kind)]}
-                accessories={accessories}
-                actions={taskActions(
-                  task,
-                  refresh,
-                  () => push(<TaskDetail gid={task.gid} />),
-                  toggle,
-                )}
-              />
-            );
-          })}
-        </List.Section>
-      ))}
+                return (
+                  <List.Item
+                    key={task.gid}
+                    icon={getTaskKindEmoji(kind)}
+                    title={getTaskName(task)}
+                    subtitle={subtitle}
+                    keywords={[
+                      kind,
+                      task.status,
+                      task.gid,
+                      getTaskKindLabel(kind),
+                    ]}
+                    accessories={accessories}
+                    actions={taskActions(
+                      task,
+                      refresh,
+                      () => push(<TaskDetail gid={task.gid} />),
+                      toggle,
+                    )}
+                  />
+                );
+              })}
+            </List.Section>
+          ))}
     </List>
   );
 }

@@ -3,6 +3,7 @@ export const KLACK_BUNDLE_ID = "com.henrikruscon.Klack";
 export const NONE_SWITCH = "None" as const;
 
 export const BRANDS = [
+  { name: "Klack", switches: [{ name: "Aqua Pop", tint: "#14B8A6", icon: "switches/AquaPop.png" }] },
   { name: "Keychron", switches: [{ name: "Super Red", tint: "#ef4444", icon: "switches/SuperRed.png" }] },
   { name: "CherryMX", switches: [{ name: "Japanese Black", tint: "#57534e", icon: "switches/JapaneseBlack.png" }] },
   {

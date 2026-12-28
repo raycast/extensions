@@ -1,8 +1,9 @@
 # T3 Code for Raycast
 
-Three commands against the T3 Code server running on this Mac.
+Four commands against the T3 Code server running on this Mac.
 
 - **Prompt T3 Code** — write a prompt, attach files, pick a preset (project, model, permissions and workspace), optionally branch into a git worktree. Creates the thread, sends the prompt, opens the thread in T3 Code.
+- **Open in T3 Code** — open the selected Finder folder or the front window’s folder. For a file, use the nearest enclosing project or its parent folder. The command adds missing projects, restores archived projects on v2, and opens the latest active thread or a blank one.
 - **Waiting T3 Threads** — active threads (not settled, snoozed or archived) whose agent has stopped.
 - **Search T3 Threads** — every live thread, by title, project or branch.
 
@@ -71,8 +72,8 @@ Everything runs against the T3 Code server on this machine, over loopback:
 
 - `GET /api/orchestration/shell` for projects and threads.
 - `GET /.well-known/t3/environment` for the server's orchestration protocol version.
-- `GET /api/auth/websocket-ticket`, then a WebSocket to `/ws`, for creating threads on protocol v2.
-- `POST /api/orchestration/dispatch` for `thread.create` and `thread.turn.start` on protocol v1.
+- `GET /api/auth/websocket-ticket`, then a WebSocket to `/ws`, for creating projects and threads on protocol v2.
+- `POST /api/orchestration/dispatch` for `project.create`, `thread.create` and `thread.turn.start` on protocol v1.
 
 On protocol v2 the extension sends the `x-t3-orchestration-protocol` header and maps the
 v2 thread fields onto the v1 shape. v2 removed thread creation over HTTP, so Prompt T3 Code

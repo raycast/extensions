@@ -26,6 +26,10 @@ Included case transformations:
 - `UPPER CASE`
 - `Upper first`
 
+## Text formatting
+
+All commands and quicklinks keep line breaks, blank lines, indentation, and trailing whitespace. When changing the case of prose, punctuation and spaces stay in place automatically. Use No Case to split words and replace separators with spaces. Code formats such as Snake Case and Kebab Case still convert separators within each line.
+
 ## Advanced Preferences
 
 ### Preserve Casing

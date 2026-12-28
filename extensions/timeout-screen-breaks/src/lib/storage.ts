@@ -1,6 +1,7 @@
 import { environment } from "@raycast/api";
 import fs from "node:fs";
 import path from "node:path";
+import { BreakScreenStyle, DEFAULT_STYLE } from "./break-screen";
 import { BreakResult, RuntimeState, Timeout } from "./types";
 
 /*
@@ -12,6 +13,7 @@ import { BreakResult, RuntimeState, Timeout } from "./types";
 const dataDir = () => environment.supportPath;
 const timeoutsFile = () => path.join(dataDir(), "timeouts.json");
 const stateFile = () => path.join(dataDir(), "state.json");
+const styleFile = () => path.join(dataDir(), "break-screen.json");
 const lockDir = () => path.join(dataDir(), "state.lock");
 export const resultsDir = () => path.join(dataDir(), "results");
 
@@ -40,6 +42,14 @@ export function loadTimeouts(): Timeout[] {
 
 export function saveTimeouts(timeouts: Timeout[]) {
   writeJsonAtomic(timeoutsFile(), timeouts);
+}
+
+export function loadBreakScreenStyle(): BreakScreenStyle {
+  return { ...DEFAULT_STYLE, ...readJson<Partial<BreakScreenStyle>>(styleFile(), {}) };
+}
+
+export function saveBreakScreenStyle(style: BreakScreenStyle) {
+  writeJsonAtomic(styleFile(), style);
 }
 
 export function loadState(): RuntimeState {

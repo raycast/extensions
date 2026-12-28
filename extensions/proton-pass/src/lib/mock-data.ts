@@ -21,6 +21,7 @@ export const MOCK_ITEMS: Item[] = [
     urls: ["https://github.com", "https://github.com/login"],
     hasPassword: true,
     hasNote: true,
+    hasAttachments: true,
     modifiedAt: "2026-07-02T09:15:00.000Z",
     lastUsedAt: "2026-11-28T08:10:00.000Z",
     pinned: true,
@@ -163,6 +164,7 @@ export const MOCK_ITEMS: Item[] = [
     vaultName: "Personal",
     hasTotp: false,
     hasNote: false,
+    hasAttachments: true,
     modifiedAt: "2026-05-04T10:00:00.000Z",
     summary: "John Doe",
   },
@@ -226,6 +228,11 @@ export const MOCK_ITEM_DETAILS: Record<string, ItemDetail> = {
     note: "Main development account",
     // RFC 6238 test secret ("12345678901234567890"), not a real account.
     totpUri: "otpauth://totp/GitHub:johndoe?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=GitHub",
+    attachments: [
+      { id: "attachment-1", name: "github-recovery-codes.txt", size: 512 },
+      // A long name, to see how the details show it.
+      { id: "attachment-2", name: "security-key-registration-receipt-2026-07-02-example-store.txt", size: 2_048 },
+    ],
   },
   "item-4": {
     shareId: "vault-1",
@@ -333,6 +340,10 @@ export const MOCK_ITEM_DETAILS: Record<string, ItemDetail> = {
       company: "Example Inc.",
       jobTitle: "Engineer",
     },
+    attachments: [
+      { id: "attachment-3", name: "passport-renewal-checklist.txt", size: 1_258_291 },
+      { id: "attachment-4", name: "travel-insurance.txt", size: 86_016 },
+    ],
   },
   "item-16": {
     shareId: "vault-1",
@@ -367,6 +378,10 @@ export const MOCK_TOTP_CODES: Record<string, string> = {
   "item-8": "345678",
   "item-12": "901234",
 };
+
+/** What a download writes with this data: a stand-in for the attachment, whatever its name and size. */
+export const MOCK_ATTACHMENT_TEXT =
+  "A stand-in for an attachment, from the Proton Pass extension's development data.\n";
 
 export function useMockData(): boolean {
   return process.env.NODE_ENV === "development";

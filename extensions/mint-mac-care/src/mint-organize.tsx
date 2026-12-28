@@ -8,11 +8,11 @@ import {
   LaunchProps,
   List,
   Toast,
-  environment,
   showToast,
   useNavigation,
 } from "@raycast/api";
 import { useCachedPromise, usePromise } from "@raycast/utils";
+import { appearanceNow } from "./appearance";
 import { AskingMintRow } from "./asking-mint";
 import { useEffect, useRef, useState } from "react";
 import { openMint, plural, runMintSurface, shortPath } from "./mint-cli";
@@ -205,7 +205,7 @@ function FolderRow({
   const counted = organizeCount({ plan, preview: preview.data?.result, spent, saved });
   const result = counted.result;
   const toSort = counted.toSort;
-  const appearance = environment.appearance === "light" ? "light" : "dark";
+  const appearance = appearanceNow();
   const busy = Boolean(run) || strike.active;
 
   /**

@@ -30,7 +30,7 @@ export function describeError(error: unknown) {
       title: 'Could Not Connect to Anki',
       message: error.message,
       advice:
-        'Open Anki and confirm AnkiConnect is enabled. Check that the extension port matches AnkiConnect’s webBindPort (8765 by default).\n\n[Install AnkiConnect](https://ankiweb.net/shared/info/2055492159)',
+        'Open Anki and confirm AnkiConnect is enabled. Check the AnkiConnect host and ensure the port matches AnkiConnect’s webBindPort (8765 by default).\n\n[Install AnkiConnect](https://ankiweb.net/shared/info/2055492159)',
     };
   }
   return {

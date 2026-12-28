@@ -1,12 +1,6 @@
-import { LaunchProps, closeMainWindow, open } from "@raycast/api";
-import { getSelectedFinderPaths } from "./utils";
+import { LaunchProps } from "@raycast/api";
+import { launchCleanShotForFiles } from "./utils";
 
 export default async function Command(props: LaunchProps<{ arguments: Arguments.Pin }>) {
-  const url = "cleanshot://pin";
-  const filepaths = props.arguments?.filepath ? [props.arguments.filepath] : await getSelectedFinderPaths();
-
-  await closeMainWindow();
-
-  if (filepaths.length === 0) return open(url);
-  filepaths.forEach((filepath) => open(`${url}?filepath=${encodeURIComponent(filepath)}`));
+  await launchCleanShotForFiles("pin", props.arguments?.filepath, "ask");
 }

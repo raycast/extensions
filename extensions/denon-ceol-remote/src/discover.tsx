@@ -10,6 +10,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
+import { finishCommand } from "./lib/feedback";
 import { discoverDenonDevices } from "./lib/discovery";
 import { formatDiscoverySubtitle } from "./lib/discovery-view";
 
@@ -30,7 +31,7 @@ export default function Command() {
   return (
     <List
       isLoading={loading}
-      searchBarPlaceholder="Search discovered Denon devices"
+      searchBarPlaceholder="Filter devices"
       actions={
         <ActionPanel>
           <Action
@@ -48,11 +49,7 @@ export default function Command() {
       }
     >
       {loading && !items.length && (
-        <List.EmptyView
-          icon={Icon.FullSignal}
-          title="Looking for receivers…"
-          description="Checking your local network"
-        />
+        <List.EmptyView icon={Icon.FullSignal} title="Looking for receivers…" />
       )}
       {error && !loading ? (
         <List.EmptyView
@@ -64,7 +61,7 @@ export default function Command() {
       {!error && items.length === 0 && !loading ? (
         <List.EmptyView
           title="No Denon devices found"
-          description="Check that both devices are on the same network. Press ⌘R to retry or use ⌘K to enter the host manually."
+          description="Check that your Mac and receiver are on the same network. Press ⌘R to retry or ⌘K for preferences."
         />
       ) : null}
       {items.map((candidate) => (
@@ -77,28 +74,24 @@ export default function Command() {
           actions={
             <ActionPanel>
               <Action
-                title="Copy Host and Open Preferences"
+                title="Copy Address and Open Preferences"
                 icon={Icon.Clipboard}
                 onAction={async () => {
                   await Clipboard.copy(candidate.host);
                   await showToast({
                     style: Toast.Style.Success,
-                    title: "Copied Denon address",
+                    title: "Address copied",
                     message: candidate.host,
                   });
                   await openExtensionPreferences();
                 }}
               />
               <Action
-                title="Copy Host"
+                title="Copy Address"
                 icon={Icon.Clipboard}
                 onAction={async () => {
                   await Clipboard.copy(candidate.host);
-                  await showToast({
-                    style: Toast.Style.Success,
-                    title: "Copied Denon address",
-                    message: candidate.host,
-                  });
+                  await finishCommand("Address copied");
                 }}
               />
               <Action
