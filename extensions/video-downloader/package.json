@@ -18,7 +18,8 @@
     "showbiz0",
     "RUSRUSHB",
     "LagaV",
-    "victorhugoguimaraes"
+    "victorhugoguimaraes",
+    "0xdhrv"
   ],
   "pastContributors": [
     "yusifaliyevpro"
@@ -200,6 +201,13 @@
           "value": "vivaldi"
         }
       ]
+    },
+    {
+      "name": "firefoxContainer",
+      "type": "textfield",
+      "title": "Firefox Container",
+      "required": false,
+      "description": "Optional container name when importing cookies from Firefox. Leave blank to use the default browser behavior."
     },
     {
       "name": "useYtdlpConfig",
