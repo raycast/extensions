@@ -1,6 +1,6 @@
 # Happ VPN Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-28
 
 - Added **Connect Happ VPN** and **Disconnect Happ VPN** (`no-view`) commands with silent/minimized background connection on Windows.
 - Added **Select Happ Country** (`view`) with automatic subscription grouping, clipboard import (`JSON`, `VLESS`, `VMess`, `Trojan`, `SS`), English country name normalization with bilingual search, and direct ping checks.
