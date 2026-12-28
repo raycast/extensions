@@ -67,7 +67,7 @@ visible.
 | **Droid**             | Factory AI API                               |     —      |    —     |    —    |       —       | Run `droid` command to login                                                                                                                                                     |
 | **Gemini**            | Local state file                             |     —      |    —     |    —    |       —       | Auto-detected from local state                                                                                                                                                   |
 | **Grok**              | grok.com billing API                         |     —      |    —     |    —    |       —       | Auto-detected from `~/.grok/auth.json` after `grok login`                                                                                                                        |
-| **Kimi**              | Moonshot API                                 |     ✓      |    ✓     |    —    |       ✓       | Use OpenCode `kimi-for-coding`, or paste token from https://www.kimi.com/code/console                                                                                            |
+| **Kimi**              | Moonshot API                                 |     ✓      |    ✓     |    —    |       ✓       | Use OpenCode `Kimi For Coding (kimi.com)`, or paste token from https://www.kimi.com/code/console                                                                                 |
 | **Antigravity**       | Google API                                   |     —      |    —     |    —    |       —       | Auto-detected from local API                                                                                                                                                     |
 | **Synthetic**         | Synthetic API                                |     ✓      |    ✓     |    —    |       ✓       | Use OpenCode `synthetic`, or paste API key from https://synthetic.new/billing                                                                                                    |
 | **MiniMax**           | MiniMax API                                  |     ✓      |    ✓     |    ✓    |       —       | Use OpenCode `minimax-coding-plan`, set `MINIMAX_API_KEY` env var, or paste token in preferences                                                                                 |
@@ -82,7 +82,7 @@ visible.
 **Legend:**
 
 - **Manual Key** — Enter API key/token directly in Raycast extension preferences
-- **OpenCode** — Auto-detected from `~/.local/share/opencode/auth.json`
+- **OpenCode** — Auto-detected from `~/.local/share/opencode/opencode.db` (OpenCode 2.x) or `auth.json` in the same folder (1.x). `XDG_DATA_HOME` and `OPENCODE_DB` are respected when Raycast can see them
 - **Env Var** — Auto-detected from shell environment variables
 - **Multi-Account** — One row per account: auto-discovered from local logins and extra home directories, plus named accounts added via the "Manage Accounts" action (⌘M) where the provider takes a manual key
 
@@ -141,7 +141,7 @@ The indicator appears in:
 - **List View** — Green bolt icon in the accessory area with tooltip "Currently used in OpenCode"
 - **Menu Bar** — ⚡ prefix before the account name
 
-This works by comparing your stored account tokens with the keys configured in `~/.local/share/opencode/auth.json`.
+This works by comparing your stored account tokens with the keys stored by OpenCode in `~/.local/share/opencode`.
 
 ### Copilot Token
 

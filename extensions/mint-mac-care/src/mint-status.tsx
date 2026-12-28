@@ -1,18 +1,8 @@
-import {
-  Action,
-  ActionPanel,
-  Color,
-  Icon,
-  Keyboard,
-  LaunchProps,
-  LaunchType,
-  List,
-  environment,
-  launchCommand,
-} from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Keyboard, LaunchProps, LaunchType, List, launchCommand } from "@raycast/api";
 import { showFailureToast, useCachedPromise, usePromise } from "@raycast/utils";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import "./command-name";
+import { appearanceNow } from "./appearance";
 import { AskingMintRow } from "./asking-mint";
 import {
   CareWrite,
@@ -71,7 +61,9 @@ import { bucketsOf, chipsOf } from "./mint-panes";
 import type { DiskScan } from "./mint-panes";
 import { MissingMint } from "./missing-mint";
 import { PlanWall } from "./plan-wall";
-import { lastScanAt, scanTimeOf, scannedAgo } from "./recent-answer";
+import { readListedBefore, readOlderScan, savedPastItsDay } from "./older-scan";
+import type { OlderScan } from "./older-scan";
+import { lastScanAt, mintScannedSince, scanTimeOf, scannedAgo } from "./recent-answer";
 import {
   FREE_DISK_ANSWER,
   keepSaved,
@@ -99,7 +91,11 @@ import {
   statusSavedLook,
 } from "./free-disk-list";
 import type { CopiesLook, FigurePart, FreeDiskAnswer } from "./free-disk-list";
+import { useMintChanges } from "./use-mint-changes";
 import { useMintCLI } from "./use-mint-cli";
+
+/** Safe to clean's figure, its parts, and when it was found. */
+type SafeLook = { at: number; safeToCleanBytes: number; parts: FigurePart[] };
 
 /** Mint's last Scan as `disk.saved` lists it, with the `last-scan.json` it came from. */
 type SavedRows = {
@@ -132,11 +128,46 @@ const SENTENCES = {
 
 export default function Command(props: LaunchProps<{ launchContext?: AutoCareLaunch }>) {
   const { resolution, recheck } = useMintCLI();
+  // Mint scanned or cleaned while this is open (in the app, its hourly look, Auto Care, a clean Free Disk left
+  // running): the page is read again as a new opening reads it, on the row the person is on. Kept answers are drawn at
+  // once, and Safe to clean's figure stays until Mint answers, so nothing goes blank.
+  const row = useRef<string | undefined>(undefined);
+  const drawn = useRef<SafeLook | undefined>(undefined);
+  const [reading, setReading] = useState<{ count: number; row?: string }>({ count: 0 });
+  useMintChanges(false, () => setReading(({ count }) => ({ count: count + 1, row: row.current })));
   if (resolution.status !== "ready") return <MissingMint resolution={resolution} onRetry={recheck} />;
-  return <MacStatus cli={resolution.path} version={resolution.version} launch={props.launchContext} />;
+  return (
+    <MacStatus
+      key={reading.count}
+      cli={resolution.path}
+      version={resolution.version}
+      launch={props.launchContext}
+      row={reading.row}
+      onRow={(id) => {
+        row.current = id;
+      }}
+      drawn={drawn}
+    />
+  );
 }
 
-function MacStatus({ cli, version, launch }: { cli: string; version: MintCLIVersion; launch?: AutoCareLaunch }) {
+function MacStatus({
+  cli,
+  version,
+  launch,
+  row: at,
+  onRow,
+  drawn,
+}: {
+  cli: string;
+  version: MintCLIVersion;
+  launch?: AutoCareLaunch;
+  /** The row to open on when the page is read again. */
+  row?: string;
+  onRow?: (id: string | undefined) => void;
+  /** Safe to clean as last drawn while this command is open. */
+  drawn?: { current: SafeLook | undefined };
+}) {
   // Every answer is kept and drawn at once on the next opening, then read again behind it. Each read is a mint-cli of
   // its own that checks Mint.app's signature first, up to 48 s on a slow Mac (`COLD_READ_MS`). The Files rows come
   // from autocare.list, whose folders are organize.folders' (both `config.managedFolders`): one cold read fewer, and
@@ -211,9 +242,9 @@ function MacStatus({ cli, version, launch }: { cli: string; version: MintCLIVers
   );
   const { write, busy } = useCareWrite(cli, () => care.revalidate());
   // The row another command asked for, until the person moves.
-  const [asked, setAsked] = useState<string | undefined>(() => launchSelection(launch));
+  const [asked, setAsked] = useState<string | undefined>(() => at ?? launchSelection(launch));
 
-  const appearance = environment.appearance === "light" ? "light" : "dark";
+  const appearance = appearanceNow();
   // Read once per opening: the Disk page's groups and places, and the menu bar's figure from Mint's last Scan. A
   // `useState` first value is read once; `useRef(read())` read the files again at every render (round 11).
   const [saved] = useState(() => savedGroupsAt());
@@ -300,16 +331,37 @@ function MacStatus({ cli, version, launch }: { cli: string; version: MintCLIVers
     asked: lookOf(fresh.data),
     cached: keptLook ?? lastStands,
   });
+  // Nothing newer to count: the last Scan there was, as Free Disk shows it (`older-scan.ts`).
+  const [pastItsDay] = useState(() => savedPastItsDay());
+  const asking = askSaved && !fresh.data && !fresh.error && !pastItsDay;
+  const showOlder = savedRows && !freshLook && !freeDisk && !diskRun && !asking;
+  const older = useMemo(() => (showOlder ? readOlderScan(freeDiskKey(version)) : undefined), [showOlder, version]);
+  const lookOfOlder = (scan: OlderScan | undefined) =>
+    scan && {
+      ...lookOf({ available: true, sections: scan.disk.sections, savedAt: new Date(scan.at).toISOString() })!,
+      at: scan.at,
+    };
+  const olderLook = lookOfOlder(older);
+  // Read again while open (a new Scan in Mint, a clean): the figure already on screen stays, with its own time, until
+  // Mint answers (VM walk 9 12-22: Mint took 30 s after a Mac's first whole Scan). Opened after that Scan, the figure
+  // Free Disk or Mac Status showed before it. Not a figure from before a clean, nor while one runs.
+  const [before] = useState(
+    () => drawn?.current ?? (askSaved ? lookOfOlder(readListedBefore(freeDiskKey(version))) : undefined),
+  );
+  const cleaned = Boolean(running) || (runEnded !== undefined && runEnded > (before?.at ?? 0));
+  const holds = asking && !freshLook && !freeDiskActs && !cleaned;
+  const heldLook = holds ? before : undefined;
+  const shownLook = freshLook ?? olderLook ?? heldLook;
   // When Mint last looked at copies: the Disk page's Optimizable figure counts only while it is newer.
   const [copiesAt] = useState(() => lastCopiesLook());
   // Safe to clean is the figure Free Disk lists (round 11, VM walk 5 F1): Mint's last Scan or Free Disk's kept answer;
   // while Mint's last Scan is on its way, none; the Disk page's figure only on a Mint without `disk.saved`.
   const safe = statusSafeToClean({
     savedRows,
-    look: freshLook,
+    look: shownLook,
     kept: freeDisk,
     keptActs: freeDiskActs,
-    asking: askSaved && !fresh.data && !fresh.error,
+    asking,
     page: groups?.safeToCleanBytes,
   });
   const safeToClean = safe.bytes;
@@ -323,18 +375,22 @@ function MacStatus({ cli, version, launch }: { cli: string; version: MintCLIVers
     copiesAt,
     safeToClean,
     waiting: safe.from === "asking",
-    failed: freshFailed,
+    failed: freshFailed && !shownLook,
   });
   // When the figures shown were found, and by whom ("Figures from").
-  const groupsAt = safe.from === "saved" ? freshLook?.at : safe.from === "kept" ? freeDisk?.at : pageAt;
+  const groupsAt = safe.from === "saved" ? shownLook?.at : safe.from === "kept" ? freeDisk?.at : pageAt;
   // The menu bar's time is the Scan's own; the history's is when Mint last rewrote its queue (a clean rewrites it too),
   // so it stands in only when there is no snapshot.
   // One "Last Scan" with Free Disk's (`lastScanAt`, round 15): the newest Scan Mint or Raycast ran.
-  const newestScan = lastScanAt({
-    shown: groupsAt,
-    mint: menuBar?.at ?? parsedTime(status.data?.disk?.scanDate),
-    raycast: raycastScanAt(),
-  });
+  const newestScan = heldLook
+    ? heldLook.at
+    : lastScanAt({
+        shown: groupsAt,
+        mint: menuBar?.at ?? parsedTime(status.data?.disk?.scanDate),
+        raycast: raycastScanAt(),
+      });
+  if (drawn && safe.bytes !== undefined && groupsAt !== undefined)
+    drawn.current = { at: groupsAt, safeToCleanBytes: safe.bytes, parts: safe.parts };
   const figuresBehind = groupsAt !== undefined && newestScan !== undefined && newestScan - groupsAt > 60 * 60_000;
   const places = savedWhere?.places ?? [];
   // What each Disk pane lists under its figure: the parts of that figure, from the rows or the page it came from, adding
@@ -548,6 +604,7 @@ function MacStatus({ cli, version, launch }: { cli: string; version: MintCLIVers
         (status.isLoading && !status.data) ||
         (care.isLoading && !care.data) ||
         (memory.isLoading && !memory.data) ||
+        Boolean(heldLook) ||
         busy
       }
       isShowingDetail
@@ -555,6 +612,7 @@ function MacStatus({ cli, version, launch }: { cli: string; version: MintCLIVers
       searchBarPlaceholder={placeholder}
       selectedItemId={asked}
       onSelectionChange={(id) => {
+        onRow?.(id ?? undefined);
         if (id !== asked) setAsked(undefined);
       }}
     >
@@ -738,6 +796,11 @@ function parsedTime(value: string | undefined): number | undefined {
   return Number.isFinite(at) ? at : undefined;
 }
 
+/** Where Free Disk keeps its own Scan, by the halves of Optimizable this Mint answers. */
+function freeDiskKey(version: MintCLIVersion): string {
+  return `${FREE_DISK_ANSWER}:${version.capabilities?.includes("surface.optimizable.v1") ? 2 : 1}`;
+}
+
 /** What Mac Status takes from Free Disk's kept answers (`newerFreeDiskLook`). */
 type FreeDiskLook = {
   figures: ReturnType<typeof freeDiskFigures>;
@@ -756,14 +819,15 @@ function newerFreeDiskLook(
   version: MintCLIVersion,
   diskRun: { run: DiskRun; phase: RunPhase<DiskClean> } | undefined,
 ): FreeDiskLook {
-  const bothHalves = version.capabilities?.includes("surface.optimizable.v1") ?? false;
   const grouped = version.capabilities?.includes("surface.groups.v1") ?? false;
-  const keptKey = `${FREE_DISK_ANSWER}:${bothHalves ? 2 : 1}`;
+  const savedRows = version.capabilities?.includes("surface.saved.v1") ?? false;
+  const keptKey = freeDiskKey(version);
   const now = Date.now();
   const kept = keptOnOpen(readRecent<FreeDiskAnswer>(keptKey), lastRunEnded(), diskRun, now);
   const copies = keptCopies({ kept, alone: readRecent<CopiesLook>(copiesLookKey(keptKey)), now });
   return {
-    figures: freeDiskFigures(kept, grouped),
+    // Mint has scanned since: Free Disk no longer acts on its own answer, and lists that Scan.
+    figures: freeDiskFigures(kept, grouped, savedRows && !!kept && mintScannedSince(kept.at, lastMintScan()?.at)),
     optimizable: keptOptimizable(copies, grouped),
     optimizableParts: keptOptimizableParts(copies, grouped),
   };

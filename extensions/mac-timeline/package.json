@@ -1,0 +1,66 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "mac-timeline",
+  "title": "Mac Timeline",
+  "description": "See what changed on your Mac: installations, updates, configuration profiles, security data and restarts in one timeline.",
+  "icon": "extension-icon.png",
+  "author": "nikow",
+  "license": "MIT",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "System",
+    "Developer Tools"
+  ],
+  "keywords": [
+    "history",
+    "install",
+    "update",
+    "restart",
+    "troubleshooting",
+    "macadmin",
+    "profile",
+    "mdm"
+  ],
+  "commands": [
+    {
+      "name": "timeline",
+      "title": "Show Mac Timeline",
+      "subtitle": "Mac Timeline",
+      "description": "Installations, macOS and security updates, profile changes and restarts, newest first",
+      "mode": "view"
+    },
+    {
+      "name": "record-profiles",
+      "title": "Record Profile Changes",
+      "subtitle": "Mac Timeline",
+      "description": "Record which configuration profile settings changed since the last run",
+      "mode": "no-view",
+      "interval": "1h"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.1",
+    "@raycast/utils": "^2.3.3",
+    "plist": "^3.1.0",
+    "proper-lockfile": "^4.1.2"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "^22.13.10",
+    "@types/plist": "^3.0.5",
+    "@types/proper-lockfile": "^4.1.4",
+    "@types/react": "^19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

@@ -1,3 +1,4 @@
+import { imageMetadataPolicy } from "../utils/imageMetadata";
 import {
   Form,
   ActionPanel,
@@ -85,6 +86,8 @@ type LaunchContext = {
     quality?: QualitySettings;
     trim?: TrimOptions;
     stripMetadata?: boolean;
+    removeLocation?: boolean;
+    preserveFileDates?: boolean;
     outputDir?: string;
   };
 };
@@ -113,8 +116,12 @@ export function ConverterForm({
   const [presets, setPresets] = useState<Preset[]>([]);
   const [trimStart, setTrimStart] = useState<string>(prefill?.trim?.start ?? "");
   const [trimEnd, setTrimEnd] = useState<string>(prefill?.trim?.end ?? "");
-  const [stripMetadata, setStripMetadata] = useState<boolean>(
-    prefill?.stripMetadata ?? Boolean(preferences.defaultStripMetadata),
+  const [stripOther, setStripOther] = useState(prefill?.stripMetadata ?? Boolean(preferences.defaultStripMetadata));
+  const [imagePolicy, setImagePolicy] = useState<string>(() => imageMetadataPolicy(prefill, preferences));
+  const stripMetadata = selectedFileType === "image" ? imagePolicy === "strip" : stripOther;
+  const removeLocation = imagePolicy === "location";
+  const [preserveFileDates, setPreserveFileDates] = useState(
+    prefill?.preserveFileDates ?? preferences.preserveFileDates !== false,
   );
   const [replaceOriginal, setReplaceOriginal] = useState<boolean>(false);
   const [outputLocationMode, setOutputLocationMode] = useState<"sameAsInput" | "customFolder" | "thisRun">(
@@ -439,6 +446,8 @@ export function ConverterForm({
         quality: currentQualitySetting,
         outputDir: resolvedOutputDir,
         stripMetadata,
+        removeLocation: selectedFileType === "image" && removeLocation,
+        preserveFileDates,
         replaceOriginal,
         trim: parsedTrim,
         showProgress: true,
@@ -463,7 +472,12 @@ export function ConverterForm({
       setTrimStart(preset.trim.start ?? "");
       setTrimEnd(preset.trim.end ?? "");
     }
-    if (typeof preset.stripMetadata === "boolean") setStripMetadata(preset.stripMetadata);
+    if (preset.preserveFileDates !== undefined) setPreserveFileDates(preset.preserveFileDates);
+    if (preset.stripMetadata !== undefined || preset.removeLocation) {
+      if (preset.mediaType === "image")
+        setImagePolicy(preset.stripMetadata ? "strip" : preset.removeLocation ? "location" : "preserve");
+      else setStripOther(Boolean(preset.stripMetadata));
+    }
     setReplaceOriginal(Boolean(preset.replaceOriginal));
     if (preset.outputDir) {
       setOutputLocationMode("thisRun");
@@ -487,6 +501,8 @@ export function ConverterForm({
               quality: currentQualitySetting,
               trim: parsedTrim,
               stripMetadata,
+              removeLocation: selectedFileType === "image" && removeLocation,
+              preserveFileDates,
               replaceOriginal,
               outputDir: resolvedOutputDir,
             }}
@@ -534,6 +550,8 @@ export function ConverterForm({
           quality: currentQualitySetting,
           outputDir: resolvedOutputDir,
           stripMetadata,
+          removeLocation: selectedFileType === "image" && removeLocation,
+          preserveFileDates,
           replaceOriginal,
           trim: parsedTrim,
           targetSizeMb: parsedTargetSize,
@@ -594,6 +612,8 @@ export function ConverterForm({
                       returnCommandString: true,
                       outputDir: resolvedOutputDir,
                       stripMetadata,
+                      removeLocation: selectedFileType === "image" && removeLocation,
+                      preserveFileDates,
                       trim: trimResolution.trim,
                     });
                     await Clipboard.copy(command);
@@ -784,12 +804,33 @@ export function ConverterForm({
             info="When enabled, moves the original file to the Trash / Recycle Bin once conversion succeeds (reusing the original filename when the format and folder match). Leave off to keep the original file."
           />
           <Form.Checkbox
-            id="stripMetadata"
-            title="Privacy"
-            label="Strip metadata (EXIF, GPS, tags)"
-            value={stripMetadata}
-            onChange={setStripMetadata}
+            id="preserveFileDates"
+            label="Preserve Original Modification Date"
+            value={preserveFileDates}
+            onChange={setPreserveFileDates}
+            info="Use each source file’s modification date independently of embedded metadata."
           />
+          {selectedFileType === "image" ? (
+            <Form.Dropdown
+              id="imageMetadata"
+              title="Metadata"
+              value={imagePolicy}
+              onChange={setImagePolicy}
+              info="Remove Location requires ExifTool and keeps common camera, capture and copyright tags. Other fields may be dropped. Preserve depends on format and installed tools."
+            >
+              <Form.Dropdown.Item title="Preserve" value="preserve" />
+              <Form.Dropdown.Item title="Remove Location" value="location" />
+              <Form.Dropdown.Item title="Remove All" value="strip" />
+            </Form.Dropdown>
+          ) : (
+            <Form.Checkbox
+              id="stripMetadata"
+              title="Privacy"
+              label="Strip metadata (EXIF, GPS, tags)"
+              value={stripMetadata}
+              onChange={setStripOther}
+            />
+          )}
         </>
       )}
     </Form>
