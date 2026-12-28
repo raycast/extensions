@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Crypto Outlooks MCP Server] - 2026-12-28
+
+- Add Crypto Outlooks to the official registry: crypto market data and openly scored crypto calls for AI agents (prices and history for about 100 coins, funding, open interest, liquidations, options, US spot ETF flows, macro events and news attention; open calls, the public record of closed calls and their Bitcoin timestamps). Hosted Streamable HTTP server at https://mcp.cryptooutlooks.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only, 46 tools, no account or API key needed. It does not execute trades and is not investment advice.
+
 ## [Add Upload-Post MCP Server] - 2026-12-28
 
 - Add Upload-Post to the official registry: publish, schedule and analyze social media posts on TikTok, Instagram, YouTube, LinkedIn, Facebook, X, Threads, Pinterest, Bluesky and more. Hosted Streamable HTTP server at https://mcp.upload-post.com/mcp with OAuth 2.1 sign-in with PKCE, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Supports automated replies and paid account operations; publishing, messaging and spending use preview/confirmation, but active automated rules send future messages without individual approval. The free plan includes 10 uploads per month and 2 profiles; TikTok publishing requires a paid plan.
