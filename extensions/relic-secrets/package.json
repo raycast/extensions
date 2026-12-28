@@ -18,14 +18,11 @@
   "license": "MIT",
   "author": "icanvardar",
   "scripts": {
-    "build": "ray build -e dist -o dist",
+    "build": "ray build",
     "dev": "ray develop",
-    "lint": "oxlint . && eslint .",
-    "lint:fix": "oxlint . --fix && eslint . --fix",
-    "format": "oxfmt .",
-    "format:check": "oxfmt --check .",
-    "check-types": "tsc --noEmit",
-    "test": "bun test"
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
   },
   "dependencies": {
     "@raycast/api": "^2.18.1",
@@ -33,7 +30,6 @@
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/bun": "^1.4.2",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
     "eslint": "^9.0.0",

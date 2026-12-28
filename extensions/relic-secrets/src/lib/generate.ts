@@ -1,10 +1,6 @@
 import { randomInt } from "node:crypto";
 
-const LETTERS_AND_DIGITS = [
-  "abcdefghijklmnopqrstuvwxyz",
-  "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
-  "0123456789",
-];
+const LETTERS_AND_DIGITS = ["abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "0123456789"];
 /** No quotes, backslash, backtick, $, | or spaces, so values survive shells and dotenv files. */
 const SYMBOLS = "!#%&()*+,-./:;<=>?@[]^_{}~";
 

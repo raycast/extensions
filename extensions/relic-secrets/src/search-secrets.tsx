@@ -54,25 +54,14 @@ export default function SearchSecrets() {
   };
 
   const refreshAction = (
-    <Action
-      title="Refresh"
-      icon={Icon.ArrowClockwise}
-      shortcut={Keyboard.Shortcut.Common.Refresh}
-      onAction={refresh}
-    />
+    <Action title="Refresh" icon={Icon.ArrowClockwise} shortcut={Keyboard.Shortcut.Common.Refresh} onAction={refresh} />
   );
   const createAction = selection?.project.canEdit && (
     <Action.Push
       title="Create Secret"
       icon={Icon.Plus}
       shortcut={Keyboard.Shortcut.Common.New}
-      target={
-        <SecretForm
-          projects={projects.data ?? []}
-          environmentId={environmentId}
-          onSaved={secrets.revalidate}
-        />
-      }
+      target={<SecretForm projects={projects.data ?? []} environmentId={environmentId} onSaved={secrets.revalidate} />}
     />
   );
 
@@ -100,18 +89,8 @@ export default function SearchSecrets() {
       scope: secret.scope,
     };
     const valueActions = [
-      <Action
-        key="copy"
-        title="Copy Value"
-        icon={Icon.Clipboard}
-        onAction={() => copyValue(ref).catch(showError)}
-      />,
-      <Action
-        key="paste"
-        title="Paste Value"
-        icon={Icon.Text}
-        onAction={() => pasteValue(ref).catch(showError)}
-      />,
+      <Action key="copy" title="Copy Value" icon={Icon.Clipboard} onAction={() => copyValue(ref).catch(showError)} />,
+      <Action key="paste" title="Paste Value" icon={Icon.Text} onAction={() => pasteValue(ref).catch(showError)} />,
     ];
     return (
       <List.Item
@@ -192,17 +171,12 @@ export default function SearchSecrets() {
             <List.EmptyView
               icon={Icon.Key}
               title={hasEnvironments ? "No Secrets" : "No Environments"}
-              description={
-                hasEnvironments ? undefined : "Create a project and an environment in Relic."
-              }
+              description={hasEnvironments ? undefined : "Create a project and an environment in Relic."}
               actions={
                 <ActionPanel>
                   {createAction}
                   {!hasEnvironments && (
-                    <Action.OpenInBrowser
-                      title="Open Dashboard"
-                      url="https://withrelic.com/dashboard/projects"
-                    />
+                    <Action.OpenInBrowser title="Open Dashboard" url="https://withrelic.com/dashboard/projects" />
                   )}
                   {refreshAction}
                 </ActionPanel>

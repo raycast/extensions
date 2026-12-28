@@ -24,10 +24,7 @@ export function useProjects() {
   return useCachedPromise(() => relic.projects(), [], { onError: () => {} });
 }
 
-export function EnvironmentListDropdown(props: {
-  projects: Project[];
-  onChange: (environmentId: string) => void;
-}) {
+export function EnvironmentListDropdown(props: { projects: Project[]; onChange: (environmentId: string) => void }) {
   return (
     <List.Dropdown tooltip="Environment" storeValue onChange={props.onChange}>
       {props.projects.map((project) => (
@@ -53,12 +50,7 @@ export function EnvironmentFormDropdown(props: {
   onChange: (environmentId: string) => void;
 }) {
   return (
-    <Form.Dropdown
-      id="environment"
-      title="Environment"
-      value={props.value}
-      onChange={props.onChange}
-    >
+    <Form.Dropdown id="environment" title="Environment" value={props.value} onChange={props.onChange}>
       {props.projects.map((project) => (
         <Form.Dropdown.Section key={project.id} title={project.name}>
           {project.environments.map((environment) => (

@@ -1,13 +1,4 @@
-import {
-  Action,
-  ActionPanel,
-  Alert,
-  confirmAlert,
-  Form,
-  Icon,
-  showToast,
-  Toast,
-} from "@raycast/api";
+import { Action, ActionPanel, Alert, confirmAlert, Form, Icon, showToast, Toast } from "@raycast/api";
 import { useState } from "react";
 import { relic } from "../lib/client";
 import { generateAndCopy, useFinish } from "../lib/feedback";
@@ -23,7 +14,7 @@ interface SecretFormProps {
   isLoading?: boolean;
   environmentId?: string;
   folder?: string | null;
-  /** The secret to replace. Its place and name stay fixed. */
+  /** The secret to replace. Its place, name, and scope stay fixed. */
   existing?: { key: string; scope: Scope };
   onSaved?: () => void;
 }
@@ -31,9 +22,7 @@ interface SecretFormProps {
 export function SecretForm(props: SecretFormProps) {
   const { existing } = props;
   const finish = useFinish(props.onSaved);
-  const projects = props.projects.filter(
-    (project) => project.canEdit && project.environments.length > 0,
-  );
+  const projects = props.projects.filter((project) => project.canEdit && project.environments.length > 0);
   const [chosenId, setChosenId] = useState(props.environmentId ?? "");
   const [folder, setFolder] = useState(props.folder ?? "");
   const [key, setKey] = useState(existing?.key ?? "");
@@ -136,9 +125,7 @@ export function SecretForm(props: SecretFormProps) {
       {existing && selection ? (
         <Form.Description
           title="Secret"
-          text={[selection.project.name, selection.environment.name, folder, key]
-            .filter(Boolean)
-            .join(" / ")}
+          text={[selection.project.name, selection.environment.name, folder, key].filter(Boolean).join(" / ")}
         />
       ) : (
         <>
@@ -176,16 +163,13 @@ export function SecretForm(props: SecretFormProps) {
       ) : (
         <Form.PasswordField {...valueProps} placeholder="Secret value" />
       )}
-      <Form.Dropdown
-        id="scope"
-        title="Scope"
-        value={scope}
-        onChange={(next) => setScope(next as Scope)}
-      >
-        <Form.Dropdown.Item value="shared" title="Shared" />
-        <Form.Dropdown.Item value="server" title="Server" />
-        <Form.Dropdown.Item value="client" title="Client" />
-      </Form.Dropdown>
+      {!existing && (
+        <Form.Dropdown id="scope" title="Scope" value={scope} onChange={(next) => setScope(next as Scope)}>
+          <Form.Dropdown.Item value="shared" title="Shared" />
+          <Form.Dropdown.Item value="server" title="Server" />
+          <Form.Dropdown.Item value="client" title="Client" />
+        </Form.Dropdown>
+      )}
     </Form>
   );
 }

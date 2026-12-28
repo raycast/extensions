@@ -1,12 +1,5 @@
-import {
-  Action,
-  ActionPanel,
-  Icon,
-  List,
-  openExtensionPreferences,
-  showToast,
-  Toast,
-} from "@raycast/api";
+import { Action, ActionPanel, Icon, List, openExtensionPreferences } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { RelicError, type RelicErrorKind } from "../lib/cli";
 import { openInTerminal } from "../lib/terminal";
 
@@ -49,8 +42,7 @@ function describe(error: unknown): { kind: RelicErrorKind; title: string; messag
 export async function showError(error: unknown): Promise<void> {
   const { kind, title, message } = describe(error);
   const fix = FIXES[kind];
-  await showToast({
-    style: Toast.Style.Failure,
+  await showFailureToast(error, {
     title,
     message,
     primaryAction: fix && { title: fix.title, onAction: () => openInTerminal(fix.args) },
@@ -73,22 +65,12 @@ export function ErrorView({ error, onRetry }: ErrorViewProps) {
       actions={
         <ActionPanel>
           {fix && (
-            <Action
-              title={fix.title}
-              icon={Icon.Terminal}
-              onAction={() => openInTerminal(fix.args).catch(showError)}
-            />
+            <Action title={fix.title} icon={Icon.Terminal} onAction={() => openInTerminal(fix.args).catch(showError)} />
           )}
-          {kind === "not_installed" && (
-            <Action.OpenInBrowser title="Open Installation Guide" url={INSTALL_URL} />
-          )}
+          {kind === "not_installed" && <Action.OpenInBrowser title="Open Installation Guide" url={INSTALL_URL} />}
           <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={onRetry} />
           {kind === "not_installed" && (
-            <Action
-              title="Open Extension Settings"
-              icon={Icon.Gear}
-              onAction={openExtensionPreferences}
-            />
+            <Action title="Open Extension Settings" icon={Icon.Gear} onAction={openExtensionPreferences} />
           )}
         </ActionPanel>
       }

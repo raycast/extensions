@@ -67,15 +67,7 @@ export class Relic {
   }
 
   async secretValue(ref: SecretRef): Promise<string> {
-    const result = await this.run([
-      "secrets",
-      "get",
-      ...target(ref),
-      `--scope=${ref.scope}`,
-      "--json",
-      "--",
-      ref.key,
-    ]);
+    const result = await this.run(["secrets", "get", ...target(ref), `--scope=${ref.scope}`, "--json", "--", ref.key]);
     return parseJson<{ value: string }>(result).value;
   }
 

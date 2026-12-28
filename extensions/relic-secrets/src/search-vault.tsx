@@ -1,15 +1,4 @@
-import {
-  Action,
-  ActionPanel,
-  Alert,
-  Color,
-  confirmAlert,
-  Icon,
-  Keyboard,
-  List,
-  showToast,
-  Toast,
-} from "@raycast/api";
+import { Action, ActionPanel, Alert, Color, confirmAlert, Icon, Keyboard, List, showToast, Toast } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { ErrorView, showError } from "./components/errors";
 import { VaultForm } from "./components/vault-form";
@@ -29,11 +18,9 @@ const KIND_ICONS: Record<string, Icon> = {
 };
 
 function VaultFields({ item }: { item: VaultItem }) {
-  const { data, error, isLoading, revalidate } = usePromise(
-    (id: string) => relic.vaultFields(id),
-    [item.id],
-    { onError: () => {} },
-  );
+  const { data, error, isLoading, revalidate } = usePromise((id: string) => relic.vaultFields(id), [item.id], {
+    onError: () => {},
+  });
   return (
     <List isLoading={isLoading} navigationTitle={item.name} searchBarPlaceholder="Search fields">
       {error && !isLoading ? (
@@ -48,9 +35,7 @@ function VaultFields({ item }: { item: VaultItem }) {
                 <Action
                   title="Reveal in Terminal"
                   icon={Icon.Terminal}
-                  onAction={() =>
-                    openInTerminal(["vault", "reveal", item.id, field]).catch(showError)
-                  }
+                  onAction={() => openInTerminal(["vault", "reveal", item.id, field]).catch(showError)}
                 />
               </ActionPanel>
             }
@@ -87,9 +72,7 @@ export default function SearchVault() {
   async function remove(item: VaultItem) {
     const confirmed = await confirmAlert({
       title: `Delete ${item.name}?`,
-      message: item.linkCount
-        ? "This also removes its links to projects. You can't undo it."
-        : "You can't undo this.",
+      message: item.linkCount ? "This also removes its links to projects. You can't undo it." : "You can't undo this.",
       primaryAction: { title: "Delete", style: Alert.ActionStyle.Destructive },
     });
     if (!confirmed) return;
@@ -108,24 +91,12 @@ export default function SearchVault() {
         title={item.name}
         subtitle={kindLabel(item.kind)}
         keywords={[KIND_LABELS[item.kind] ?? item.kind]}
-        accessories={
-          notice
-            ? [{ tag: { value: notice.text, color: notice.urgent ? Color.Red : Color.Orange } }]
-            : []
-        }
+        accessories={notice ? [{ tag: { value: notice.text, color: notice.urgent ? Color.Red : Color.Orange } }] : []}
         actions={
           <ActionPanel>
             <ActionPanel.Section>
-              <Action.Push
-                title="Show Fields"
-                icon={Icon.List}
-                target={<VaultFields item={item} />}
-              />
-              <Action.CopyToClipboard
-                title="Copy Item ID"
-                content={item.id}
-                shortcut={Keyboard.Shortcut.Common.Copy}
-              />
+              <Action.Push title="Show Fields" icon={Icon.List} target={<VaultFields item={item} />} />
+              <Action.CopyToClipboard title="Copy Item ID" content={item.id} shortcut={Keyboard.Shortcut.Common.Copy} />
             </ActionPanel.Section>
             <ActionPanel.Section>
               {generalActions}

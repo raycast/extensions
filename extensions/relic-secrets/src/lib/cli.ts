@@ -37,14 +37,7 @@ export interface RunOptions {
 
 const DEFAULT_TIMEOUT_MS = 45_000;
 const MAX_OUTPUT_BYTES = 10 * 1024 * 1024;
-const SYSTEM_PATH = [
-  "/opt/homebrew/bin",
-  "/usr/local/bin",
-  "/usr/bin",
-  "/bin",
-  "/usr/sbin",
-  "/sbin",
-];
+const SYSTEM_PATH = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"];
 const ANSI = new RegExp(String.raw`\x1b\[[0-?]*[ -/]*[@-~]`, "g");
 
 export function cliCandidates(home: string): string[] {
@@ -85,10 +78,7 @@ export function resolveCliPath(
 
   const found = cliCandidates(home).find(isExecutable);
   if (!found) {
-    throw new RelicError(
-      "not_installed",
-      "Install the Relic CLI, or set its path in the extension settings.",
-    );
+    throw new RelicError("not_installed", "Install the Relic CLI, or set its path in the extension settings.");
   }
   return found;
 }
@@ -113,11 +103,7 @@ export function cliEnvironment(cliPath: string): Record<string, string> {
   };
 }
 
-export function runCli(
-  cliPath: string,
-  args: string[],
-  options: RunOptions = {},
-): Promise<CliResult> {
+export function runCli(cliPath: string, args: string[], options: RunOptions = {}): Promise<CliResult> {
   return new Promise((resolve, reject) => {
     const child = spawn(cliPath, args, {
       cwd: homedir(),
@@ -148,9 +134,7 @@ export function runCli(
 
     child.stdout.on("data", collect(stdout));
     child.stderr.on("data", collect(stderr));
-    child.on("error", () =>
-      stop(new RelicError("not_installed", `The Relic CLI at ${cliPath} could not start.`)),
-    );
+    child.on("error", () => stop(new RelicError("not_installed", `The Relic CLI at ${cliPath} could not start.`)));
     child.on("close", (code) => {
       clearTimeout(timer);
       resolve({

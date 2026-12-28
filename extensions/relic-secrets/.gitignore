@@ -1,1 +1,3 @@
-.raycast-build-*
+node_modules
+dist
+raycast-env.d.ts
