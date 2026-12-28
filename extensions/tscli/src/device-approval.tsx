@@ -114,7 +114,9 @@ export default function DeviceApproval() {
             }
           />
         ))}
-        {pending.length === 0 && (
+        {/* Gated on !isLoading (subnet-routes convention): the "nothing pending /
+            state unknown" row must not flash before the first load resolves. */}
+        {!isLoading && pending.length === 0 && (
           <List.Item
             title={approvalOn === false ? "Device Approval is turned off" : "No devices awaiting approval"}
             subtitle={
