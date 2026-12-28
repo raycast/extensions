@@ -1,6 +1,6 @@
 # Roon Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-28
 
 - See the current track with its cover, full title and progress
 - Search Roon, browse the library, and play playlists and live radio
