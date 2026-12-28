@@ -1,6 +1,6 @@
 # Changelog
 
-## [Reasoning Effort] - {PR_MERGE_DATE}
+## [Reasoning Effort] - 2026-12-28
 
 - Add a global `Reasoning Effort` preference (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`). Models without an override follow it for ChatGPT sign-in, OpenAI Responses API and Chat Completions (Azure or custom endpoints) requests; `none` leaves the effort to the model or provider, which keeps the previous default behavior.
 - Change the per-model and per-command reasoning toggle to an override of the global setting. An enabled override keeps using the model's own effort; when it is disabled, the global preference applies.
