@@ -206,6 +206,7 @@
       "name": "firefoxContainer",
       "type": "textfield",
       "title": "Firefox Container",
+      "placeholder": "Work",
       "required": false,
       "description": "Optional container name when importing cookies from Firefox. Leave blank to use the default browser behavior."
     },
