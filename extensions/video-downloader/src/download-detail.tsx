@@ -1,9 +1,13 @@
+import fs from "node:fs";
 import { Icon, List, open } from "@raycast/api";
+import { useCachedPromise } from "@raycast/utils";
 import { downloadMeta, failureText, listProgressText, siteName, type Download } from "./lib/download-status.js";
-import { formatTag, isWebUrl } from "./lib/history-labels.js";
+import { formatTag, formatText, isAudioDownload, isWebUrl } from "./lib/history-labels.js";
+import { probeVideo } from "./lib/variant-suffix.js";
 import { subtitleLanguageName, subtitlePath } from "./lib/subtitles.js";
 import { languageColor } from "./subtitle-actions.js";
 import { thumbnailImage } from "./thumbnails.js";
+import { getffprobePath } from "./utils.js";
 
 // The sidebar for a Download History row.
 export function DownloadDetail({
@@ -11,14 +15,22 @@ export function DownloadDetail({
   stateLabel,
   progress,
   subtitles,
+  probe,
 }: {
   status: Download;
   stateLabel: string;
   progress: boolean;
   subtitles?: { base: string; codes: string[] };
+  probe: boolean;
 }) {
   const { title, url, playlist } = downloadMeta(status);
-  const format = formatTag(status);
+  // A finished video's codec and height, read from the file on disk. A row
+  // that was probed before keeps its cached result while another is selected.
+  const videoFile = status.state === "completed" && !isAudioDownload(status) ? status.outputPath : undefined;
+  const { data: video } = useCachedPromise((file: string) => probeVideo(getffprobePath(), file), [videoFile ?? ""], {
+    execute: probe && fs.existsSync(videoFile ?? ""),
+  });
+  const format = formatText(formatTag(status), videoFile ? video : undefined);
   const error = failureText(status);
   const image = thumbnailImage(status);
   return (

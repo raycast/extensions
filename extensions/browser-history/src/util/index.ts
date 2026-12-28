@@ -20,6 +20,7 @@ import {
   defaultProfilePathComet,
   defaultProfilePathChatGPTAtlas,
   defaultProfilePathZen,
+  defaultProfilePathRoar,
 } from "../constants";
 
 const userLibraryDirectoryPath = () => {
@@ -100,6 +101,7 @@ export const getHistoryDbPath = (browser: SupportedBrowsers) => {
     profilePathComet,
     profilePathChatGPTAtlas,
     profilePathZen,
+    profilePathRoar,
   } = getPreferenceValues<Preferences.SearchHistory>();
   const userDataDirectory = userLibraryDirectoryPath();
   let profilePath, profileName;
@@ -192,6 +194,10 @@ export const getHistoryDbPath = (browser: SupportedBrowsers) => {
         profilePathZen || getZenProfilePath(path.join(userDataDirectory, ...defaultProfilePathZen)),
         "places.sqlite",
       );
+    case SupportedBrowsers.Roar:
+      return profilePathRoar
+        ? path.join(profilePathRoar, "History")
+        : path.join(userDataDirectory, ...defaultProfilePathRoar);
     default:
       throw new Error("Unsupported browser.");
   }

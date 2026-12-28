@@ -4,5 +4,5 @@ declare module "emmet" {
     "output.indent"?: string;
     "output.field"?: (index: number, placeholder: string) => string;
   }
-  export default function expand(abbreviation: string, config?: { options?: Options }): string;
+  export default function expand(abbreviation: string, config?: { options?: Options; maxRepeat?: number }): string;
 }
