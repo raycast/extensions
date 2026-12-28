@@ -54,7 +54,10 @@ end run`;
 end run`;
 }
 
-export const FRONTMOST_FINDER_FOLDER_SCRIPT = `tell application "Finder"
+export const FRONTMOST_FINDER_FOLDER_SCRIPT = `if application "Finder" is not running then
+  return ""
+end if
+tell application "Finder"
   if (count of Finder windows) is 0 then
     return ""
   end if

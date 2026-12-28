@@ -58,7 +58,7 @@ export async function getFinderTargetDirectories(): Promise<string[]> {
         "Finder automation permission is required. Enable Finder access for Raycast in System Settings → Privacy & Security → Automation.",
       );
     }
-    // Finder may not be running or accessible; fall back to home directory.
+    throw error;
   }
 
   return selectTargetDirectories([], frontFolder, os.homedir());
