@@ -5,7 +5,7 @@ import { lookupOverride, splitProclitic } from "./overrides.ts";
 import { createSearcher, type Hit } from "./search.ts";
 import { joinArabic, transliterateText, type JoinWord } from "./text.ts";
 import type { Dialect } from "./types.ts";
-import { keyOf, UserDictionary, type PickStore } from "./userDictionary.ts";
+import { UserDictionary, type PickStore } from "./userDictionary.ts";
 import { spellings, type Spelling } from "./variants.ts";
 
 export type CandidateSource = "learned" | "override" | "lexicon" | "clitic" | "generated" | "variant" | "latin";
@@ -127,8 +127,7 @@ export function createEngine(options: EngineOptions): Engine {
     const input = word.trim();
     if (!input) return [];
     const latin: Candidate = { text: input, source: "latin", score: LATIN_SCORE };
-    // A word kept in Latin is kept as it is typed now: API does not change a later api.
-    const learned = user.lookup(input).map(({ arabic }) => (keyOf(arabic) === keyOf(input) ? input : arabic));
+    const learned = user.lookup(input).map((pick) => pick.arabic);
 
     const picked = learned.map((text): Candidate => ({ text, source: "learned", score: 1 }));
     if (/^\d+$/.test(input)) {

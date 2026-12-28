@@ -10,8 +10,7 @@ export interface PickStore {
 /** latin key -> arabic -> [count, lastUsed]; the last recorded comes last. */
 type Picks = Map<string, Map<string, [count: number, lastUsed: number]>>;
 
-/** What the spellings of one word share: case and doubled letters are left out. */
-export function keyOf(latin: string): string {
+function keyOf(latin: string): string {
   const word = latin.trim();
   // A number is its own key: normalising would drop 0 and 1.
   if (/^\d+$/.test(word)) return word;
@@ -94,22 +93,50 @@ export class UserDictionary {
     }
   }
 
+  /**
+   * What is stored for a pick. A word picked as it was typed is stored as its key, so that
+   * API and api count together, and `lookup` gives it back as it is typed then. But where
+   * ios is to be replaced by iOS, a typed iOS counts for that.
+   */
+  private textOf(latin: string, arabic: string): string {
+    const key = keyOf(latin);
+    const asTyped = arabic === latin.trim() && !this.picks.get(key)?.has(arabic);
+    return asTyped ? key : arabic;
+  }
+
   /** Counts one pick of `arabic` for the word `latin`. */
   record(latin: string, arabic: string): void {
     const key = keyOf(latin);
     if (!key || !arabic) return;
+    const text = this.textOf(latin, arabic);
     let words = this.picks.get(key);
     if (!words) this.picks.set(key, (words = new Map()));
-    const count = words.get(arabic)?.[0] ?? 0;
-    words.delete(arabic);
-    words.set(arabic, [count + 1, this.now()]);
+    const count = words.get(text)?.[0] ?? 0;
+    words.delete(text);
+    words.set(text, [count + 1, this.now()]);
+    this.save();
+  }
+
+  /** Takes back one pick; the last one is forgotten. */
+  unrecord(latin: string, arabic: string): void {
+    const text = this.textOf(latin, arabic);
+    const pick = this.picks.get(keyOf(latin))?.get(text);
+    if (!pick) return;
+    if (pick[0] <= 1) return this.remove(latin, arabic);
+    pick[0]--;
     this.save();
   }
 
   /** The picks for a word, most used first, then most recent. */
   lookup(latin: string): Array<{ arabic: string; count: number; lastUsed: number }> {
-    return [...(this.picks.get(keyOf(latin)) ?? [])]
-      .map(([arabic, [count, lastUsed]]) => ({ arabic, count, lastUsed }))
+    const key = keyOf(latin);
+    const typed = latin.trim();
+    const words = this.picks.get(key) ?? new Map<string, [number, number]>();
+    return [...words]
+      .filter(([text]) => text !== key || typed === key || !words.has(typed))
+      .map(([text, [count, lastUsed]]) => {
+        return { arabic: text === key ? typed : text, count, lastUsed };
+      })
       .reverse()
       .sort((a, b) => b.count - a.count || b.lastUsed - a.lastUsed);
   }
@@ -118,7 +145,7 @@ export class UserDictionary {
   remove(latin: string, arabic?: string): void {
     const key = keyOf(latin);
     if (arabic === undefined) this.picks.delete(key);
-    else this.picks.get(key)?.delete(arabic);
+    else this.picks.get(key)?.delete(this.textOf(latin, arabic));
     if (this.picks.get(key)?.size === 0) this.picks.delete(key);
     this.save();
   }

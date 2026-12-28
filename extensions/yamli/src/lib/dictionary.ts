@@ -58,11 +58,3 @@ export function latinError(latin: string): string | undefined {
 export function arabicError(arabic: string): string | undefined {
   return arabic.trim() ? undefined : "Enter the Arabic";
 }
-
-/** Takes back one pick: its count goes down by one, and at zero it is forgotten. */
-export function unlearn(engine: Engine, latin: string, arabic: string): void {
-  const pick = engine.user.lookup(latin).find((other) => other.arabic === arabic);
-  if (!pick) return;
-  engine.user.remove(latin, arabic);
-  if (pick.count > 1) add(engine, { ...pick, latin, count: pick.count - 1 });
-}

@@ -1,4 +1,5 @@
 /* Running text: which parts are Arabizi words, and Arabic punctuation. */
+import { DECIMAL } from "./normalize.ts";
 
 const END = `[^\\s.,;:!?'"’)\\]]`;
 // Bounded, so that a long run of dots is not searched again from each of its letters.
@@ -18,8 +19,7 @@ const KEPT = [
   `${HOST}${DOMAIN_ENDS}(?![a-z0-9])${PORT}(?:[?#]\\S*${END})?`,
   `(?:\\d{1,3}\\.){3}\\d{1,3}${PORT}/(?:\\S*${END})?`,
   `[@#](?:[\\p{L}\\p{N}_.]*[\\p{L}\\p{N}_])?`,
-  // 1,000 and 3.5kg keep their separators.
-  `(?<![\\p{L}\\p{N}])\\d+(?:[.,]\\d+)+[a-z]{0,3}(?![\\p{L}\\p{N}])`,
+  DECIMAL,
 ].join("|");
 
 const WORD = `[\\p{Script=Latin}\\u0300-\\u036f0-9'’‘ʼ$]+`;
@@ -126,6 +126,7 @@ export function transliterateText(
     const converted = convertible ? convert(word) : word;
 
     const next = tokens[i + 1];
+    const joinsTo = (after: Word): boolean => after.convertible && ARABIC_LETTER.test(convert(after.word));
     const joins =
       converted === ARTICLE &&
       LATIN_ARTICLE.test(word) &&
@@ -133,7 +134,7 @@ export function transliterateText(
       next?.[2] !== undefined &&
       /^ +$/.test(text.slice(end, next.index)) &&
       !/^['’‘ʼ]/.test(next[2]) &&
-      parseWord(next[2], quoted).convertible;
+      joinsTo(parseWord(next[2], quoted));
     if (joins) {
       result += open;
       article = true;

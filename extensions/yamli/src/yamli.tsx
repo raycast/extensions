@@ -2,7 +2,6 @@ import { Action, ActionPanel, getPreferenceValues, type Keyboard, List } from "@
 import { useEffect, useRef, useState } from "react";
 import { Failure } from "./failure.tsx";
 import { type Choice, choicesFor, startOf } from "./lib/choices.ts";
-import { unlearn } from "./lib/dictionary.ts";
 import { marked, markedBar, unmarked } from "./lib/direction.ts";
 import { barText, commit, type Draft, edit, EMPTY, sentence, shownText, typed, undo } from "./lib/draft.ts";
 import { useGive } from "./lib/give.ts";
@@ -93,7 +92,7 @@ export default function Command() {
     if (!choice) return draft;
     const next = commit(draft, choice.text, choice.pick);
     // A word opened again trades its old pick for the new one.
-    if (draft.taught) unlearn(yomli.engine, draft.taught.latin, draft.taught.arabic);
+    if (draft.taught) yomli.engine.user.unrecord(draft.taught.latin, draft.taught.arabic);
     if (choice.pick) yomli.engine.pick(choice.pick.latin, choice.pick.arabic);
     show(next);
     if (draft.taught || choice.pick) void save();
@@ -104,7 +103,7 @@ export default function Command() {
     const { yomli, draft } = latest.current;
     const { draft: next, undone } = undo(draft);
     const taught = yomli && (draft.current ? draft.taught : undone?.taught);
-    if (taught) unlearn(yomli.engine, taught.latin, taught.arabic);
+    if (taught) yomli.engine.user.unrecord(taught.latin, taught.arabic);
     show(next);
     if (taught) await save();
   };

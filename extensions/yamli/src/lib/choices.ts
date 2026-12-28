@@ -60,12 +60,12 @@ export function choicesFor(engine: Engine, word: string, limit: number): Choice[
       if (number) return { text: before + text + after, source, ...start };
       const pick = { latin: core, arabic: text };
       if (text !== core) return { text: before + text + after, source, pick, ...start };
-      // An amount like 10am stays as typed without being learned.
+      // An amount like 10am stays as typed without being learned, unless Arabic was.
       return {
         text: word,
         source: "latin",
         typed: true,
-        ...(!isAmount(core) && { pick }),
+        ...(!(start && isAmount(core)) && { pick }),
         ...start,
       };
     });
