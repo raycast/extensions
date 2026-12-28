@@ -13,7 +13,7 @@ export default async function (input: Input) {
 export const confirmation: Tool.Confirmation<Input> = async (input) => {
   const capture = await getCapture(input.id);
   return {
-    message: "Are you sure you want to permanently delete this capture?",
+    message: "Move this capture to Recently Deleted for 30 days?",
     info: [
       {
         name: "Capture",
