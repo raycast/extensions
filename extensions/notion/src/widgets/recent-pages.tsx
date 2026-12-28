@@ -57,10 +57,12 @@ function createDeadline(timeoutMs: number): Deadline {
   };
 }
 
-function withDeadline<T>(work: Promise<T>, deadline: Deadline): Promise<T> {
+function withDeadline<T>(start: () => Promise<T>, deadline: Deadline): Promise<T> {
+  // Take a function so no request starts once the deadline has passed.
   if (deadline.remainingMs() <= 0) {
     return Promise.reject(new Error("Widget refresh timed out"));
   }
+  const work = start();
   work.catch(() => {});
   return Promise.race([work, deadline.promise]);
 }
@@ -113,12 +115,20 @@ async function readEntries() {
   });
 }
 
+// Legacy RECENTLY_OPENED_PAGES entries are full page objects with `object` but no `type`.
+// Convert them the way Search Notion does, so it doesn't treat migrated pages as databases.
+function migrateLegacyEntry(entry: StoredEntry): StoredEntry {
+  if (entry.type) return entry;
+  const { object } = entry as StoredEntry & { object?: Page["object"] };
+  return { id: entry.id, type: object, last_visited_time: entry.last_visited_time ?? Date.now() };
+}
+
 export async function recordRecentPage(page: Page): Promise<void> {
   const recentRaw = await LocalStorage.getItem("RECENT_PAGES");
   const legacyRaw = recentRaw ? undefined : await LocalStorage.getItem("RECENTLY_OPENED_PAGES");
-  const existing = (recentRaw ? parseEntries(recentRaw) : parseEntries(legacyRaw).reverse()).filter(
-    (entry) => entry.id !== page.id,
-  );
+  const existing = (
+    recentRaw ? parseEntries(recentRaw) : parseEntries(legacyRaw).reverse().map(migrateLegacyEntry)
+  ).filter((entry) => entry.id !== page.id);
   const updated: StoredEntry[] = [...existing, { id: page.id, type: page.object, last_visited_time: Date.now() }].slice(
     -MAX_RECENT_STORED,
   );
@@ -162,7 +172,7 @@ function isDeleted(item: unknown): boolean {
 async function retrieveEntry(notion: Client, entry: StoredEntry, deadline: Deadline): Promise<Page | undefined> {
   if (entry.type !== "database") {
     try {
-      const page = await withDeadline(notion.pages.retrieve({ page_id: entry.id }), deadline);
+      const page = await withDeadline(() => notion.pages.retrieve({ page_id: entry.id }), deadline);
       return isDeleted(page) ? undefined : pageMapper(page);
     } catch (error) {
       // Only fall through or skip on object_not_found; let network/timeout/server/auth errors surface.
@@ -172,7 +182,7 @@ async function retrieveEntry(notion: Client, entry: StoredEntry, deadline: Deadl
   }
 
   try {
-    const dataSource = await withDeadline(notion.dataSources.retrieve({ data_source_id: entry.id }), deadline);
+    const dataSource = await withDeadline(() => notion.dataSources.retrieve({ data_source_id: entry.id }), deadline);
     return isDeleted(dataSource) ? undefined : pageMapper(dataSource);
   } catch (error) {
     // Only fall through to legacy database lookup on object_not_found, never after a timeout or server error.
@@ -180,11 +190,14 @@ async function retrieveEntry(notion: Client, entry: StoredEntry, deadline: Deadl
   }
 
   try {
-    const database = await withDeadline(notion.databases.retrieve({ database_id: entry.id }), deadline);
+    const database = await withDeadline(() => notion.databases.retrieve({ database_id: entry.id }), deadline);
     if (isDeleted(database)) return undefined;
     const dataSourceId = "data_sources" in database ? database.data_sources[0]?.id : undefined;
     if (dataSourceId && dataSourceId !== entry.id) {
-      const dataSource = await withDeadline(notion.dataSources.retrieve({ data_source_id: dataSourceId }), deadline);
+      const dataSource = await withDeadline(
+        () => notion.dataSources.retrieve({ data_source_id: dataSourceId }),
+        deadline,
+      );
       return isDeleted(dataSource) ? undefined : pageMapper(dataSource);
     }
     return pageMapper(database);

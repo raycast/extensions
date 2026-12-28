@@ -314,3 +314,88 @@ test("the widget reports signed out without a stored token and uses a 15 second 
   assert.deepEqual(await connected.widget.loadPages(), { status: "ok", pages: [] });
   assert.equal(connected.clientOptions[0].timeoutMs, 15_000);
 });
+
+test("recording a visit converts legacy RECENTLY_OPENED_PAGES entries to the RECENT_PAGES format", async () => {
+  const legacy = [
+    { ...page("legacy-page"), object: "page" },
+    { ...page("legacy-database"), object: "database" },
+  ];
+  const { widget, store } = setup({
+    storage: { RECENTLY_OPENED_PAGES: JSON.stringify(legacy) },
+    respond: () => notFound,
+  });
+
+  const before = Date.now();
+  await widget.recordRecentPage({ id: "new-page", object: "page", title: "New", properties: {} });
+  const saved = JSON.parse(store.RECENT_PAGES);
+
+  // Legacy entries were stored newest-first, so they are reversed to oldest-first before the new visit.
+  assert.deepEqual(
+    saved.map((entry) => [entry.id, entry.type]),
+    [
+      ["legacy-database", "database"],
+      ["legacy-page", "page"],
+      ["new-page", "page"],
+    ],
+  );
+  for (const entry of saved) {
+    assert.deepEqual(Object.keys(entry).sort(), ["id", "last_visited_time", "type"]);
+    assert.equal(typeof entry.last_visited_time, "number");
+  }
+  assert.ok(saved[0].last_visited_time >= before);
+  assert.ok(saved[1].last_visited_time >= before);
+
+  // Search Notion reads `type` from RECENT_PAGES, so a migrated page must still be fetched as a page.
+  assert.equal(saved.find((entry) => entry.id === "legacy-page").type, "page");
+});
+
+test("recording a visit keeps existing RECENT_PAGES entries unchanged", async () => {
+  const { widget, store } = setup({
+    storage: {
+      RECENT_PAGES: JSON.stringify([{ id: "page-1", type: "page", last_visited_time: 100 }]),
+      RECENTLY_OPENED_PAGES: JSON.stringify([{ ...page("legacy-page"), object: "page" }]),
+    },
+    respond: () => notFound,
+  });
+
+  await widget.recordRecentPage({ id: "db-1", object: "database", title: "DB", properties: {} });
+  const saved = JSON.parse(store.RECENT_PAGES);
+  assert.deepEqual(
+    saved.map((entry) => [entry.id, entry.type]),
+    [
+      ["page-1", "page"],
+      ["db-1", "database"],
+    ],
+  );
+  assert.equal(saved[0].last_visited_time, 100);
+});
+
+test("an expired deadline starts no request and leaves no unhandled rejection", async () => {
+  const requestedUrls = [];
+  const unhandled = [];
+  const onUnhandled = (reason) => unhandled.push(reason);
+  process.on("unhandledRejection", onUnhandled);
+  try {
+    const { widget } = setup({
+      storage: {
+        RECENT_PAGES: JSON.stringify([
+          { id: "page-1", type: "page", last_visited_time: 2 },
+          { id: "db-1", type: "database", last_visited_time: 1 },
+        ]),
+      },
+      respond: async ({ url }) => {
+        requestedUrls.push(url);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        throw new Error("Request failed");
+      },
+    });
+
+    const result = await widget.loadPages(0);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(result.status, "error");
+    assert.deepEqual(requestedUrls, []);
+    assert.deepEqual(unhandled, []);
+  } finally {
+    process.off("unhandledRejection", onUnhandled);
+  }
+});
