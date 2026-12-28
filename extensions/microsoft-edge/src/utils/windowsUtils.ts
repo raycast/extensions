@@ -1,5 +1,4 @@
 import { execFile, spawn } from "child_process";
-import { pathToFileURL } from "url";
 import { promisify } from "util";
 import { getAppExecutablePath } from "./appUtils";
 
@@ -22,15 +21,25 @@ $request.TreeFilter = [System.Windows.Automation.Automation]::RawViewCondition
 $activation = $request.Activate()
 `;
 
-// Windows are enumerated front to back, so the first address bar belongs to the topmost Edge window.
+// Reads the URL of the loaded page, not the address bar, which may hold unsubmitted text and omits the scheme. Windows
+// are enumerated front to back, so the first one with an address bar is the topmost Edge window. Its title starts with
+// the title of the active tab. Edge fills in the page URL only after the first request, hence the retries.
 const ACTIVE_TAB_URL_SCRIPT = `${UI_AUTOMATION_SCRIPT}
 $isAddressBar = New-Object System.Windows.Automation.PropertyCondition($automation::ClassNameProperty, 'OmniboxViewViews')
-foreach ($window in $windows) {
-  $addressBar = $window.FindFirst($scope::Descendants, $isAddressBar)
-  if ($addressBar) {
-    $addressBar.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
-    exit
-  }
+$isPage = New-Object System.Windows.Automation.PropertyCondition($automation::AutomationIdProperty, 'RootWebArea')
+$urlProperty = [System.Windows.Automation.ValuePattern]::ValueProperty
+$window = $windows | Where-Object { $_.FindFirst($scope::Descendants, $isAddressBar) } | Select-Object -First 1
+for ($try = 0; $window -and $try -lt 20; $try++) {
+  $pages = @($window.FindAll($scope::Descendants, $isPage) | ForEach-Object {
+    [pscustomobject]@{ Name = $_.Current.Name; Url = $_.GetCurrentPropertyValue($urlProperty) }
+  })
+  # The PDF viewer is an extension page with the title of the tab, inside an untitled page with the URL of the file
+  $page = $pages | Where-Object {
+    $_.Name -and $window.Current.Name.StartsWith($_.Name, 'Ordinal') -and !$_.Url.StartsWith('chrome-extension:')
+  } | Select-Object -First 1
+  if (!$page) { $page = $pages | Select-Object -First 1 }
+  if ($page.Url) { $page.Url; exit }
+  Start-Sleep -Milliseconds 150
 }
 `;
 
@@ -42,8 +51,15 @@ $tabs = @(foreach ($window in $windows) {
   }
 })
 $match = $tabs | Where-Object { $_.Name -ceq $title } | Select-Object -First 1
-# Edge appends states such as "Sleeping" or "Audio playing" to the tab name
-if (!$match) { $match = $tabs | Where-Object { $_.Name.StartsWith($title, 'Ordinal') } | Select-Object -First 1 }
+# Edge appends localized states to the tab name, e.g. "Title - Sleeping", separated by a dash or colon in all languages
+if (!$match) {
+  $longerTitles = @($env:EDGE_LONGER_TITLES -split "\`n" | Where-Object { $_ })
+  $match = $tabs | Where-Object {
+    $name = $_.Name
+    $name.StartsWith($title, 'Ordinal') -and $name.Substring($title.Length) -match '^\\s*[-\\u2013\\u2014:]' -and
+      !($longerTitles | Where-Object { $name.StartsWith($_, 'Ordinal') })
+  } | Select-Object -First 1
+}
 if (!$match) { 'not-found'; exit }
 Add-Type -Namespace Raycast -Name User32 -MemberDefinition '
 [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr window);
@@ -51,8 +67,7 @@ Add-Type -Namespace Raycast -Name User32 -MemberDefinition '
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);'
 $match.Tab.GetCurrentPattern($pattern).Select()
 if ([Raycast.User32]::IsIconic($match.Handle)) { [void][Raycast.User32]::ShowWindow($match.Handle, 9) }
-[void][Raycast.User32]::SetForegroundWindow($match.Handle)
-'ok'
+if ([Raycast.User32]::SetForegroundWindow($match.Handle)) { 'ok' } else { 'not-focused' }
 `;
 
 // Not runPowerShellScript from @raycast/utils: it cannot pass values such as tab titles without interpolating them
@@ -66,17 +81,25 @@ async function runScript(script: string, env: Record<string, string> = {}): Prom
 }
 
 export async function getActiveWindowsTabUrl(): Promise<string> {
-  const address = await runScript(ACTIVE_TAB_URL_SCRIPT);
-  if (!address) {
+  const url = await runScript(ACTIVE_TAB_URL_SCRIPT);
+  if (!url) {
     throw new Error("No active tab with a URL found in Microsoft Edge");
   }
-  // The address bar omits the scheme of local files and may omit "http://"
-  if (/^[a-z]:[\\/]/i.test(address)) return pathToFileURL(address).href;
-  return /^[a-z][a-z\d+.-]*:(?!\d)/i.test(address) ? address : `http://${address}`;
+  return url;
 }
 
-export async function activateWindowsTab(title: string): Promise<void> {
-  if ((await runScript(ACTIVATE_TAB_SCRIPT, { EDGE_TAB_TITLE: title.trim() })) !== "ok") {
+export async function activateWindowsTab(tabTitle: string, openTabTitles: string[]): Promise<void> {
+  const title = tabTitle.trim();
+  // Tabs that only share the beginning of their title, e.g. "GitHub - Issues" when looking for "GitHub"
+  const longerTitles = openTabTitles.map((t) => t.trim()).filter((t) => t !== title && t.startsWith(title));
+  const result = await runScript(ACTIVATE_TAB_SCRIPT, {
+    EDGE_TAB_TITLE: title,
+    EDGE_LONGER_TITLES: longerTitles.join("\n"),
+  });
+  if (result === "not-focused") {
+    throw new Error("The tab was selected, but Windows did not bring Microsoft Edge to the front");
+  }
+  if (result !== "ok") {
     throw new Error("The tab was not found in Microsoft Edge");
   }
 }

@@ -107,7 +107,11 @@ export async function openNewTab({
 
 export async function setActiveTab(tab: Tab): Promise<void> {
   if (isWindows) {
-    return activateWindowsTab(tab.title);
+    const openTabs = await getOpenTabs();
+    return activateWindowsTab(
+      tab.title,
+      openTabs.map((t) => t.title),
+    );
   }
 
   await runAppleScript(`

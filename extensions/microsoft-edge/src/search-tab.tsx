@@ -35,7 +35,7 @@ export default function Command() {
 
   return (
     <List isLoading={isLoading}>
-      {isWindows && !isLoading && (
+      {isWindows && !isLoading && tabs.length === 0 && (
         <List.EmptyView
           icon={Icon.Window}
           title="No Tabs Found"
