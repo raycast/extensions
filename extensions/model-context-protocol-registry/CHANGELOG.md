@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add Graphify MCP Server] - {PR_MERGE_DATE}
+## [Add Graphify MCP Server] - 2026-12-28
 
 - Add Graphify to the official registry for indexed codebase search, dependency and impact analysis, PR review status, and workspace Memory. Hosted Streamable HTTP with OAuth sign-in; agents can submit notes and change the default workspace. The free plan is limited to three repositories for one developer; shared team context requires Teams or Enterprise.
 
