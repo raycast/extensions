@@ -1,6 +1,6 @@
 # Agent Usage Changelog
 
-## [Fix OpenCode 2.x login detection] - {PR_MERGE_DATE}
+## [Fix OpenCode 2.x login detection] - 2026-12-28
 
 - Read logins from the database OpenCode 2.x stores them in, so Kimi, Synthetic, z.ai, MiniMax, DeepSeek, OpenRouter, and OpenCode Go keys are auto-detected again
 
