@@ -4,6 +4,7 @@ describe("count", () => {
   test("returns zero for every metric on empty input", () => {
     expect(count("", true)).toEqual({
       characters: 0,
+      letters: 0,
       words: 0,
       sentences: 0,
       paragraphs: 0,
@@ -14,7 +15,7 @@ describe("count", () => {
 
   test("only counts whitespace as characters when requested", () => {
     const text = "   \n\t   ";
-    expect(count(text, true)).toMatchObject({ characters: 8, words: 0, sentences: 0, paragraphs: 0 });
+    expect(count(text, true)).toMatchObject({ characters: 8, letters: 0, words: 0, sentences: 0, paragraphs: 0 });
     expect(count(text, false)).toEqual(count("", false));
   });
 
@@ -36,10 +37,26 @@ describe("count", () => {
     expect(count(text, true).words).toBe(words);
   });
 
+  test("distinguishes Chinese characters, letters, and words", () => {
+    expect(count("你好，世界！", true)).toMatchObject({ characters: 6, letters: 4, words: 2, sentences: 1 });
+  });
+
+  test.each([
+    ["你好世界", 4],
+    ["你好，Raycast 2026！", 9],
+    ["こんにちは世界", 7],
+    ["안녕하세요", 5],
+    ["𠮷野家", 3],
+    ["123 ４５６ ١٢٣ • … 👋", 0],
+  ])("counts letters in %j independently of whitespace", (text, letters) => {
+    expect(count(text, true).letters).toBe(letters);
+    expect(count(text, false).letters).toBe(letters);
+  });
+
   test("counts combining marks and emoji sequences as part of their graphemes", () => {
     const text = "e\u0301 👨‍👩‍👧‍👦 🇨🇳 👍🏽";
-    expect(count(text, true)).toMatchObject({ characters: 7, words: 1 });
-    expect(count(text, false)).toMatchObject({ characters: 4, words: 1 });
+    expect(count(text, true)).toMatchObject({ characters: 7, letters: 1, words: 1 });
+    expect(count(text, false)).toMatchObject({ characters: 4, letters: 1, words: 1 });
   });
 
   test("toggling whitespace only changes the character count", () => {

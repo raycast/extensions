@@ -12,10 +12,12 @@ const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hang
 
 export const count = (text: string, includeWhitespace: boolean): ICountResult => {
   let characters = 0;
+  let letters = 0;
   let cjkCharacters = 0;
   for (const { segment } of graphemeSegmenter.segment(text)) {
     if (includeWhitespace || segment.trim()) characters++;
     if (CJK.test(segment)) cjkCharacters++;
+    if (/\p{Letter}/u.test(segment)) letters++;
   }
 
   let words = 0;
@@ -47,5 +49,6 @@ export const count = (text: string, includeWhitespace: boolean): ICountResult =>
     reading_time: Math.ceil(cjkCharacters / READING_SPEED.cjk + otherWords / READING_SPEED.other),
     speaking_time: Math.ceil(cjkCharacters / SPEAKING_SPEED.cjk + otherWords / SPEAKING_SPEED.other),
     characters,
+    letters,
   };
 };
