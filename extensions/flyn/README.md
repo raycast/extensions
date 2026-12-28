@@ -21,7 +21,7 @@ The extension uses Flyn's public API, so your plan's rules apply as they do ever
 
 - Free accounts can create 25 links per month. Click analytics on Free cover the last 30 days, without country, device, browser, operating system or referrer detail.
 - Pro, Lifetime and Team accounts have no monthly link cap and get full click detail.
-- QR codes are PNG images in Flyn's default colours, available on every plan.
+- QR codes are PNG images in Flyn's default colors, available on every plan.
 
 ## Privacy
 

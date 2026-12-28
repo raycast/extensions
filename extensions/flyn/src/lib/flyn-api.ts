@@ -169,7 +169,7 @@ export class FlynClient {
     return this.request<ClickList>("GET", `/api/links/${encodeURIComponent(linkId)}/clicks?${params.toString()}`);
   }
 
-  /** GET /api/links/{id}/qr: a PNG in the default colours, available on every plan. */
+  /** GET /api/links/{id}/qr: a PNG in the default colors, available on every plan. */
   linkQr(linkId: string, size = 512): Promise<LinkQr> {
     const params = new URLSearchParams({ format: "png", size: String(size) });
     return this.request<LinkQr>("GET", `/api/links/${encodeURIComponent(linkId)}/qr?${params.toString()}`);
