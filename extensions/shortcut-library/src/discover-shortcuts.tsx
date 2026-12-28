@@ -42,7 +42,7 @@ export default function Command({ onChanged, navigationTitle }: { onChanged?: ()
   const [source, setSource] = useState<Source>("menu");
   const [searchText, setSearchText] = useState("");
   const running = useRef(false);
-  const saving = useRef(false);
+  const mutating = useRef(false);
   const abortable = useRef<AbortController | null>(null);
   const isMac = platform() === "darwin";
   const preferences = getPreferenceValues<Preferences.DiscoverShortcuts>();
@@ -78,7 +78,7 @@ export default function Command({ onChanged, navigationTitle }: { onChanged?: ()
       return { apps: result.apps, failedApps: result.failedApps, readFiles: result.readFiles, existing };
     },
     [],
-    { execute: isMac }
+    { execute: isMac && source === "overrides" }
   );
 
   if (!isMac) {
@@ -120,8 +120,8 @@ export default function Command({ onChanged, navigationTitle }: { onChanged?: ()
   }
 
   async function addMenuShortcut(item: MenuItem) {
-    if (!menuState || saving.current) return;
-    saving.current = true;
+    if (!menuState || mutating.current) return;
+    mutating.current = true;
     try {
       const saved = await loadShortcuts();
       const path = menuPath(item);
@@ -137,7 +137,6 @@ export default function Command({ onChanged, navigationTitle }: { onChanged?: ()
       const sameApp = saved.filter((s) => isShortcutForApp(s, menuState.app));
       const exists = isDuplicate(shortcut, sameApp);
       if (!exists) await saveShortcuts([...saved, shortcut]);
-      await revalidateScan();
       onChanged?.();
       await showToast({
         style: Toast.Style.Success,
@@ -147,7 +146,7 @@ export default function Command({ onChanged, navigationTitle }: { onChanged?: ()
     } catch (e) {
       await showFailureToast(e, { title: "Could not add shortcut" });
     } finally {
-      saving.current = false;
+      mutating.current = false;
     }
   }
 
@@ -156,12 +155,7 @@ export default function Command({ onChanged, navigationTitle }: { onChanged?: ()
       await showFailureToast(new Error("Nothing to import"), { title: "Nothing to import" });
       return;
     }
-    try {
-      await saveShortcuts(outcome.next);
-    } catch (e) {
-      await showFailureToast(e, { title: "Could not save shortcuts" });
-      return;
-    }
+    await saveShortcuts(outcome.next);
     onChanged?.();
     const imported = outcome.added.length > 0;
     showToast({
@@ -174,27 +168,48 @@ export default function Command({ onChanged, navigationTitle }: { onChanged?: ()
     pop();
   }
 
+  async function importShortcut(item: Shortcut) {
+    if (mutating.current) return;
+    mutating.current = true;
+    try {
+      const existing = await loadShortcuts();
+      await commit(applyDiscovery(existing, [item], false));
+    } catch (e) {
+      await showFailureToast(e, { title: "Could not save shortcuts" });
+    } finally {
+      mutating.current = false;
+    }
+  }
+
   async function importAll() {
-    if (!scan) return;
-    const outcome = applyDiscovery(scan.existing, incoming, true, scan.readFiles);
-    const removesOnly = outcome.added.length === 0 && outcome.removed.length > 0;
-    const removesAnything = outcome.removed.length > 0;
-    const unreadableNote =
-      scan.failedApps.length > 0
-        ? `\n\n${scan.failedApps.length} preference file(s) unreadable — shortcuts imported from them won't be touched.`
-        : "";
-    const confirmed = await confirmAlert({
-      title: removesOnly ? "Remove outdated shortcuts?" : "Import discovered shortcuts?",
-      message: removesOnly
-        ? `${outcome.removed.length} outdated shortcut${outcome.removed.length === 1 ? "" : "s"} will be removed from Shortcut Library.${unreadableNote}`
-        : `${outcome.added.length} to add, ${outcome.removed.length} outdated to remove.${unreadableNote}`,
-      primaryAction: {
-        title: removesOnly ? "Remove" : removesAnything ? "Import & Remove" : "Import",
-        style: removesAnything ? Alert.ActionStyle.Destructive : Alert.ActionStyle.Default,
-      },
-    });
-    if (!confirmed) return;
-    await commit(outcome);
+    if (!scan || mutating.current) return;
+    mutating.current = true;
+    try {
+      const existing = await loadShortcuts();
+      const outcome = applyDiscovery(existing, incoming, true, scan.readFiles);
+      const removesOnly = outcome.added.length === 0 && outcome.removed.length > 0;
+      const removesAnything = outcome.removed.length > 0;
+      const unreadableNote =
+        scan.failedApps.length > 0
+          ? `\n\n${scan.failedApps.length} preference file(s) unreadable — shortcuts imported from them won't be touched.`
+          : "";
+      const confirmed = await confirmAlert({
+        title: removesOnly ? "Remove outdated shortcuts?" : "Import discovered shortcuts?",
+        message: removesOnly
+          ? `${outcome.removed.length} outdated shortcut${outcome.removed.length === 1 ? "" : "s"} will be removed from Shortcut Library.${unreadableNote}`
+          : `${outcome.added.length} to add, ${outcome.removed.length} outdated to remove.${unreadableNote}`,
+        primaryAction: {
+          title: removesOnly ? "Remove" : removesAnything ? "Import & Remove" : "Import",
+          style: removesAnything ? Alert.ActionStyle.Destructive : Alert.ActionStyle.Default,
+        },
+      });
+      if (!confirmed) return;
+      await commit(outcome);
+    } catch (e) {
+      await showFailureToast(e, { title: "Could not save shortcuts" });
+    } finally {
+      mutating.current = false;
+    }
   }
 
   const sourceDropdown = (
@@ -264,7 +279,7 @@ export default function Command({ onChanged, navigationTitle }: { onChanged?: ()
             </ActionPanel>
           }
         />
-      ) : !scan ? (
+      ) : !scan || scanLoading ? (
         <List.EmptyView
           title="Scanning apps…"
           description="Apps whose menus you customized in System Settings appear here"
@@ -286,11 +301,7 @@ export default function Command({ onChanged, navigationTitle }: { onChanged?: ()
                   accessories={keyAccessories(s.keys, keyDisplay, keycapColor)}
                   actions={
                     <ActionPanel>
-                      <Action
-                        title={`Import "${s.title}"`}
-                        icon={Icon.Download}
-                        onAction={() => commit(applyDiscovery(scan.existing, [s], false))}
-                      />
+                      <Action title={`Import "${s.title}"`} icon={Icon.Download} onAction={() => importShortcut(s)} />
                       <Action title="Import All" icon={Icon.Download} onAction={importAll} />
                     </ActionPanel>
                   }

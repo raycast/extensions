@@ -20,6 +20,7 @@ test("decodeKeyEquivalent handles special keys", () => {
   assert.equal(decodeKeyEquivalent("@\uF70F"), "Cmd + F12");
   assert.equal(decodeKeyEquivalent("@\uF717"), "Cmd + F20");
   assert.equal(decodeKeyEquivalent("@\uF727"), "Cmd + Help");
+  assert.equal(decodeKeyEquivalent("@\uF728"), "Cmd + Forward Delete");
 });
 
 test("decodeKeyEquivalent rejects garbage", () => {
@@ -162,6 +163,28 @@ test("applyDiscovery skips exact duplicates already present", () => {
   const { next, added, removed } = applyDiscovery(existing, [disc("Same", "Cmd + K")], true);
   assert.deepEqual({ added: added.length, removed: removed.length }, { added: 0, removed: 0 });
   assert.equal(next.length, 1);
+});
+
+test("applyDiscovery updates discovered entries in place and preserves pins", () => {
+  const pinned = normalizeShortcut({
+    id: "pinned-zoom",
+    category: "Terminal",
+    title: "Zoom",
+    keys: "Cmd + =",
+    source: SOURCE_DISCOVER,
+    sourceFile: FILE_A,
+    pinned: true,
+  });
+  const manual = normalizeShortcut({ id: "manual", category: "Manual", title: "Manual", keys: "Hyper + M" });
+  const incoming = [disc("Zoom", "Cmd + Shift + Z", FILE_A)];
+
+  for (const sweep of [true, false]) {
+    const { next } = applyDiscovery([pinned, manual], incoming, sweep, [FILE_A]);
+    assert.equal(next[0].id, "pinned-zoom");
+    assert.equal(next[0].pinned, true);
+    assert.equal(next[0].keys, "Cmd + Shift + Z");
+    assert.equal(next[1].id, "manual");
+  }
 });
 
 test("applyDiscovery sweeps per file when one copy of a bundle reads and a sibling does not", () => {

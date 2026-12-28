@@ -102,10 +102,26 @@ export function normalizeKeyPart(v: string): string {
   return formatKeys(v).toLowerCase().replace(/\s+/g, " ").trim();
 }
 
+function normalizeTitle(v: string): string {
+  return v.toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+function sameApp(a: Pick<Shortcut, "app" | "appBundleId">, b: Pick<Shortcut, "app" | "appBundleId">): boolean {
+  const aBundle = (a.appBundleId ?? "").trim().toLowerCase();
+  const bBundle = (b.appBundleId ?? "").trim().toLowerCase();
+  if (aBundle && bBundle) return aBundle === bBundle;
+  const aName = (a.app ?? "").trim().toLowerCase();
+  const bName = (b.app ?? "").trim().toLowerCase();
+  if (aName || bName) return aName === bName;
+  return true;
+}
+
 export function isDuplicate(candidate: Shortcut, existing: Shortcut[]): boolean {
-  const title = normalizeKeyPart(candidate.title);
+  const title = normalizeTitle(candidate.title);
   const keys = normalizeKeyPart(candidate.keys);
-  return existing.some((e) => normalizeKeyPart(e.title) === title && normalizeKeyPart(e.keys) === keys);
+  return existing.some(
+    (e) => sameApp(candidate, e) && normalizeTitle(e.title) === title && normalizeKeyPart(e.keys) === keys
+  );
 }
 
 export function mergeShortcuts(existing: Shortcut[], incoming: Shortcut[]): MergeResult {

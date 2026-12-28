@@ -14,6 +14,11 @@ test("parseKeyChord parses named modifiers and special keys", () => {
   assert.deepEqual(parseKeyChord("Alt+F5"), { flags: 1 << 19, code: 96 });
   assert.deepEqual(parseKeyChord("hyper o"), { flags: 0x1e0000, character: "o" });
   assert.deepEqual(parseKeyChord("Hyper + T"), { flags: 0x1e0000, character: "t" });
+  assert.deepEqual(parseKeyChord("Super + T"), { flags: 1 << 20, character: "t" });
+  assert.deepEqual(parseKeyChord("Meta + K"), { flags: 1 << 20, character: "k" });
+  assert.deepEqual(parseKeyChord("Delete"), { flags: 0, code: 51 });
+  assert.deepEqual(parseKeyChord("Forward Delete"), { flags: 0, code: 117 });
+  assert.deepEqual(parseKeyChord("Cmd + Forward Delete"), { flags: 1 << 20, code: 117 });
 });
 
 test("parseKeyChord rejects sequences and alternatives", () => {

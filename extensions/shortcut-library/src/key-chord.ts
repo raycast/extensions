@@ -11,6 +11,8 @@ const modifiers = new Map<string, number>([
   ["⌘", 20],
   ["cmd", 20],
   ["command", 20],
+  ["super", 20],
+  ["meta", 20],
 ]);
 
 const codes = new Map<string, number>([
@@ -51,7 +53,9 @@ export function parseKeyChord(keys: string) {
   let flags = 0;
   while (rest) {
     const match =
-      /^([⌃⌥⇧⌘]|control\b|ctrl\b|option\b|opt\b|alt\b|shift\b|cmd\b|command\b|hyper\b)\s*(?:\+\s*(?=.)|)/.exec(rest);
+      /^([⌃⌥⇧⌘]|control\b|ctrl\b|option\b|opt\b|alt\b|shift\b|cmd\b|command\b|super\b|meta\b|hyper\b)\s*(?:\+\s*(?=.)|)/.exec(
+        rest
+      );
     if (!match) break;
     flags |= match[1] === "hyper" ? 0x1e0000 : 1 << modifiers.get(match[1])!;
     rest = rest.slice(match[0].length);

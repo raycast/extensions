@@ -120,6 +120,40 @@ test("isDuplicate matches on normalized title+keys", () => {
   assert.ok(isDuplicate({ id: "2", title: "scroll", keys: "⌘Page Up" }, pageUp));
 });
 
+test("isDuplicate keeps titles separate from key formatting", () => {
+  const control = [normalizeShortcut({ title: "Control Center", keys: "Cmd + C" })];
+  assert.ok(!isDuplicate({ id: "2", title: "Ctrl Center", keys: "Cmd + C" }, control));
+  const saveAs = [normalizeShortcut({ title: "Save As", keys: "Cmd + Shift + S" })];
+  assert.ok(!isDuplicate({ id: "2", title: "Save + As", keys: "Cmd + Shift + S" }, saveAs));
+});
+
+test("isDuplicate scopes matches to the shortcut's app", () => {
+  const chrome = [
+    normalizeShortcut({ app: "Chrome", appBundleId: "com.google.Chrome", title: "Save", keys: "Cmd + S" }),
+  ];
+  assert.ok(
+    !isDuplicate({ id: "2", title: "Save", keys: "Cmd + S", app: "Safari", appBundleId: "com.apple.Safari" }, chrome)
+  );
+  assert.ok(
+    isDuplicate({ id: "2", title: "save", keys: "Cmd+S", app: "Chrome", appBundleId: "com.google.Chrome" }, chrome)
+  );
+  const namesOnly = [normalizeShortcut({ app: "Chrome", title: "Save", keys: "Cmd + S" })];
+  assert.ok(!isDuplicate({ id: "2", title: "Save", keys: "Cmd + S", app: "Safari" }, namesOnly));
+});
+
+test("mergeShortcuts keeps same title/keys for different apps", () => {
+  const existing = [
+    normalizeShortcut({ app: "Chrome", appBundleId: "com.google.Chrome", title: "Save", keys: "Cmd + S" }),
+  ];
+  const incoming = [
+    normalizeShortcut({ app: "Safari", appBundleId: "com.apple.Safari", title: "Save", keys: "Cmd + S" }),
+  ];
+  const { added, skipped } = mergeShortcuts(existing, incoming);
+  assert.equal(skipped, 0);
+  assert.equal(added.length, 1);
+  assert.equal(added[0].appBundleId, "com.apple.Safari");
+});
+
 test("mergeShortcuts skips duplicates within and across batches", () => {
   const existing = [normalizeShortcut({ title: "A", keys: "K" })];
   const incoming = [

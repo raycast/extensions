@@ -38,10 +38,14 @@ export interface ShortcutDraft {
   tags: string[];
 }
 
-const NO_APP = "__none__";
-const TAG_NONE = "__none__";
-const TAG_CREATE = "__create__";
 const appKey = (app: Application) => app.bundleId ?? app.name;
+
+function uniqueSentinel(base: string, taken: Iterable<string>): string {
+  const used = new Set(taken);
+  let value = base;
+  while (used.has(value)) value = `_${value}`;
+  return value;
+}
 const isMac = process.platform === "darwin";
 
 export function ShortcutForm({
@@ -120,6 +124,7 @@ export function ShortcutForm({
     [existingId]
   );
   const apps = appChoices?.apps ?? [];
+  const noAppValue = uniqueSentinel("__no_app__", [...apps.map(appKey), app, appBundleId].filter(Boolean));
 
   useEffect(() => {
     if (existing || appTouched.current) return;
@@ -132,7 +137,7 @@ export function ShortcutForm({
   const selectedApp = app
     ? apps.find((item) => (appBundleId ? item.bundleId === appBundleId : [item.name, item.localizedName].includes(app)))
     : undefined;
-  const selectedAppKey = selectedApp ? appKey(selectedApp) : app ? appBundleId || app : NO_APP;
+  const selectedAppKey = selectedApp ? appKey(selectedApp) : app ? appBundleId || app : noAppValue;
   const missingApp = app && !selectedApp;
 
   const typed = categoryFilter.trim();
@@ -143,8 +148,11 @@ export function ShortcutForm({
   const showCurrent = !visibleCategories.includes(category);
 
   const trimmedTagQuery = tagQuery.trim();
-  const visibleTagOptions = filterTags([...knownTags, ...tags], tagQuery);
-  const canCreateTag = trimmedTagQuery.length > 0 && !findTag([...knownTags, ...tags], trimmedTagQuery);
+  const allTagValues = [...new Set([...knownTags, ...tags])];
+  const tagNoneValue = uniqueSentinel("__no_tags__", allTagValues);
+  const tagCreateValue = uniqueSentinel("__create_tag__", [...allTagValues, tagNoneValue]);
+  const visibleTagOptions = filterTags(allTagValues, tagQuery);
+  const canCreateTag = trimmedTagQuery.length > 0 && !findTag(allTagValues, trimmedTagQuery);
   const tagSummary = tags.length > 0 ? tags.join(", ") : "No tags";
 
   const { handleSubmit, itemProps, setValue, values, focus } = useForm<FormValues>({
@@ -303,7 +311,7 @@ export function ShortcutForm({
         value={selectedAppKey}
         onChange={(value) => {
           appTouched.current = true;
-          if (value === NO_APP) {
+          if (value === noAppValue) {
             setApp("");
             setAppBundleId("");
             return;
@@ -318,7 +326,7 @@ export function ShortcutForm({
           }
         }}
       >
-        <Form.Dropdown.Item value={NO_APP} title="None" />
+        <Form.Dropdown.Item value={noAppValue} title="None" />
         {apps.map((item) => (
           <Form.Dropdown.Item
             key={appKey(item)}
@@ -356,11 +364,11 @@ export function ShortcutForm({
         title="Tags"
         placeholder="Search or create tag"
         filtering={false}
-        value={TAG_NONE}
+        value={tagNoneValue}
         onSearchTextChange={setTagQuery}
         onChange={(value) => {
-          if (value === TAG_NONE) return;
-          if (value === TAG_CREATE) {
+          if (value === tagNoneValue) return;
+          if (value === tagCreateValue) {
             const next = addTag(tags, trimmedTagQuery);
             setTags(next);
             if (next !== tags) {
@@ -374,7 +382,7 @@ export function ShortcutForm({
           setTagQuery("");
         }}
       >
-        <Form.Dropdown.Item value={TAG_NONE} title={tagSummary} />
+        <Form.Dropdown.Item value={tagNoneValue} title={tagSummary} />
         {visibleTagOptions.map((tag) => (
           <Form.Dropdown.Item
             key={tag}
@@ -385,8 +393,8 @@ export function ShortcutForm({
         ))}
         {canCreateTag && (
           <Form.Dropdown.Item
-            key={TAG_CREATE}
-            value={TAG_CREATE}
+            key={tagCreateValue}
+            value={tagCreateValue}
             title={`Create new tag: "${trimmedTagQuery}"`}
             icon={Icon.Plus}
           />
