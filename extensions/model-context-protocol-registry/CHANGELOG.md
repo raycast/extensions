@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add AI/ML API MCP Server] - 2026-12-28
+
+- Add AI/ML API with direct HTTP in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Update Cloche MCP Server] - 2026-12-28
 
 - Update the Cloche description to reflect its company security and data controls while retaining app publishing, sharing, data access and free-plan details.
