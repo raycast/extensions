@@ -267,7 +267,7 @@ describe("listOutdated", () => {
       { name: "gh", current: "2.100.0", latest: "2.101.0", sourcePath: fixture.gh.source.path },
       { name: "pipx:demo", current: "1.4.0", requested: "1.4.0", latest: "1.7.0", inactive: true },
     ]);
-    expect(result.unchecked).toEqual([{ name: "asdf:gone", version: "1" }]);
+    expect(result.unchecked).toEqual([{ name: "asdf:gone", version: "1", inactive: true }]);
   });
 
   it("lists a deprecated tool once when the configured and the inactive call both warn about it", async () => {

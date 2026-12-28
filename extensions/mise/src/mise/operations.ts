@@ -15,7 +15,9 @@ export type MiseOperation = {
   partialFailure?: (stderr: string) => Caveat | undefined;
 };
 
-export type Caveat = { title: string; message: string; next?: Retry };
+// `failed` shows the toast in red: what was asked didn't happen, though mise may have exited 0. A version that
+// prune keeps because something needs it, or an upgrade with nothing to do, is not a failure.
+export type Caveat = { title: string; message: string; failed?: true; next?: Retry };
 
 export type Retry = { title: string; op: MiseOperation };
 
@@ -106,7 +108,7 @@ export const ERROR_FOOTER = /^mise ERROR (Version:|Run with --verbose)/;
 function skillsFailure(stderr: string, message: string): Caveat | undefined {
   const errors = stderr.split("\n").filter((line) => line.startsWith("mise ERROR ") && !ERROR_FOOTER.test(line));
   const skills = errors.length === 1 && SKILLS_FAILED.exec(errors[0])?.[1].trim();
-  return skills ? { title: `Skills not upgraded: ${skills}`, message } : undefined;
+  return skills ? { title: `Skills not upgraded: ${skills}`, message, failed: true } : undefined;
 }
 
 // `mise upgrade <tool>` also exits 0 when it upgraded nothing, and says so only on stderr. Since
@@ -124,17 +126,30 @@ const OUT_OF_RANGE_UPDATE = /Newer versions are available but do not match .+\n.
 // A --bump to an installed version prints the same but does change the config.
 const ALREADY_INSTALLED = /· installed 0 tools · 1 already installed/;
 
+// A tool mise can't find, such as a deleted GitHub repository, gets only this warning, and still counts as up to
+// date. mise looks up every configured tool, so an upgrade that names one can print it for another:
+//   mise WARN  Failed to resolve tool version list for github:owner/gone: … not found (404 …)
+function unresolved(stderr: string): string[] {
+  return [...stderr.matchAll(/Failed to resolve tool version list for (.+?): /g)].map((match) => match[1]);
+}
+
 function notUpgraded(tool: string, stderr: string, inactive?: boolean): Caveat | undefined {
   const notConfigured = NOT_CONFIGURED.exec(stderr)?.[1];
   if (notConfigured)
     return {
       title: `${tool} not upgraded`,
       message: notConfigured.replace("not configured here", "not in your global config"),
+      failed: true,
     };
-  if (parseUnchecked(stderr).length)
-    return { title: `Couldn't check ${tool} for updates`, message: "mise could not look up its latest version" };
+  if (parseUnchecked(stderr).length || unresolved(stderr).includes(tool))
+    return {
+      title: `Couldn't check ${tool} for updates`,
+      message: "mise could not look up its latest version",
+      failed: true,
+    };
   const newer = OUT_OF_RANGE_UPDATE.exec(stderr)?.[1];
-  if (newer) return { title: `${tool} not upgraded`, message: `${newer} is outside the configured range` };
+  if (newer)
+    return { title: `${tool} not upgraded`, message: `${newer} is outside the configured range`, failed: true };
   const nothing = `Nothing to upgrade for ${tool}`;
   if (UP_TO_DATE.test(stderr)) return { title: nothing, message: "mise reports it is up to date" };
   if (inactive && ALREADY_INSTALLED.test(stderr))
@@ -142,16 +157,41 @@ function notUpgraded(tool: string, stderr: string, inactive?: boolean): Caveat |
   return undefined;
 }
 
+// When an upgrade of everything did upgrade something, a tool on GitHub that mise couldn't look up gets no line of
+// its own, only this warning, which leaves out the backend (aqua:jqlang/jq):
+//   mise WARN  Remote versions cannot be fetched for jqlang/jq: failed to read GitHub releases of jqlang/jq …
+function unfetched(stderr: string): string[] {
+  return [...stderr.matchAll(/Remote versions cannot be fetched for (.+?): /g)].map((match) => match[1]);
+}
+
+// An upgrade of everything also exits 0 when mise couldn't look some tools up. `known` are inactive ones that an
+// earlier check couldn't look up, so this upgrade doesn't try them.
+function ofEverything(known: string[] = []): Pick<MiseOperation, "caveat" | "partialFailure"> {
+  const caveat = (stderr: string): Caveat | undefined => {
+    const checked = parseUnchecked(stderr).map((tool) => tool.name);
+    const named = [...new Set([...known, ...checked, ...unresolved(stderr)])];
+    const names = [...named, ...unfetched(stderr).filter((id) => !named.some((name) => name.endsWith(`:${id}`)))];
+    if (!names.length) return undefined;
+    const [what, message] =
+      names.length === 1
+        ? [names[0], "mise could not look up its latest version"]
+        : [`${names.length} tools`, names.join(", ")];
+    return { title: `Upgrade finished. Couldn't check ${what}`, message, failed: true };
+  };
+  return {
+    caveat,
+    partialFailure: (stderr) => skillsFailure(stderr, caveat(stderr)?.title ?? "All tools were upgraded"),
+  };
+}
+
 // Only the unqualified upgrade updates skills. Keep it separate from the named
 // inactive installs so --inactive cannot pick up older copies of configured tools.
 export function upgradeAll(options: UpgradeOptions, updates?: OutdatedResult): MiseOperation {
-  const configured = upgrade(undefined, { ...options, inactive: false });
+  const configured = {
+    ...upgrade(undefined, { ...options, inactive: false }),
+    ...ofEverything(updates?.unchecked.filter((tool) => tool.inactive).map((tool) => tool.name)),
+  };
   if (!updates) return configured;
-  if (updates.unchecked.length) {
-    const names = updates.unchecked.map((tool) => tool.name).join(", ");
-    configured.successTitle = `Upgrade finished. Couldn't check ${names}`;
-    configured.partialFailure = (stderr) => skillsFailure(stderr, configured.successTitle);
-  }
   const inactive = updates.tools.filter((tool) => tool.inactive).map((tool) => tool.name);
   if (!inactive.length) return configured;
   const flags = upgradeFlags({ inactive: true, jobs: options.jobs, prune: options.prune });
@@ -169,10 +209,7 @@ export function upgrade(tool?: string, options: UpgradeOptions = {}): MiseOperat
     failureTitle: tool ? `Upgrading ${tool} failed` : "Upgrading all tools failed",
   };
   if (tool) return { ...op, caveat: (stderr) => notUpgraded(tool, stderr, options.inactive) };
-  return {
-    ...op,
-    partialFailure: (stderr) => skillsFailure(stderr, "All tools were upgraded"),
-  };
+  return { ...op, ...ofEverything() };
 }
 
 // Since 2026.11.12 `mise upgrade --vulnerable` exits 0 when an affected tool stays vulnerable, and says so only
@@ -209,10 +246,12 @@ export function upgradeVulnerable(options: UpgradeOptions = {}, vulnerable: Vuln
       const stuck = [...stderr.matchAll(STILL_VULNERABLE)].flatMap((match) => match[1].trim().split(", "));
       if (!stuck.length) return undefined;
       const title = `Still vulnerable: ${stuck.join(", ")}`;
-      if (options.bump || !stuck.some(canBump)) return { title, message: "mise found no fixed version it can use" };
+      if (options.bump || !stuck.some(canBump))
+        return { title, message: "mise found no fixed version it can use", failed: true };
       return {
         title,
         message: "No fixed version in the configured range",
+        failed: true,
         next: { title: "Upgrade Past Range", op: upgradeVulnerable({ ...options, bump: true }) },
       };
     },
@@ -241,7 +280,7 @@ function keptVersions(stderr: string): Map<string, string[]> {
 
 function notPruned(stderr: string): Caveat | undefined {
   const nothing = NOT_PRUNING.exec(stderr)?.[1];
-  if (nothing) return { title: "No versions pruned", message: nothing };
+  if (nothing) return { title: "No versions pruned", message: nothing, failed: true };
   const kept = [...keptVersions(stderr)];
   const count = kept.flatMap(([, versions]) => versions).length;
   if (count === 0) return undefined;
@@ -261,9 +300,9 @@ function notUnused(spec: string, stderr: string): Caveat | undefined {
   const kept = [...keptVersions(stderr).keys()].join("; ") || NOT_PRUNING.exec(stderr)?.[1];
   const configFile = NO_REQUEST.exec(stderr)?.[1];
   if (!configFile)
-    return kept ? { title: `${spec} removed from config but still installed`, message: kept } : undefined;
+    return kept ? { title: `${spec} removed from config but still installed`, message: kept, failed: true } : undefined;
   const missing = `no matching entry in ${configFile}`;
-  if (kept) return { title: `${spec} not uninstalled`, message: `${kept}; ${missing}` };
+  if (kept) return { title: `${spec} not uninstalled`, message: `${kept}; ${missing}`, failed: true };
   return { title: REMOVED.test(stderr) ? `${spec} uninstalled` : `${spec} not found in config`, message: missing };
 }
 

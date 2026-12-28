@@ -26,8 +26,9 @@ const setMissingStderr = readFileSync(join(__dirname, "fixtures/tasks-set-missin
 const fixture = (name: string) => readFileSync(join(__dirname, "fixtures", `${name}-stderr.txt`), "utf8");
 
 it("names unchecked inactive tools even when only the configured step runs", () => {
-  const op = upgradeAll({ global: true }, { tools: [], unchecked: [{ name: "asdf:unreachable", version: "1" }] });
-  expect(op.successTitle).toContain("Couldn't check asdf:unreachable");
+  const unchecked = [{ name: "asdf:unreachable", version: "1", inactive: true as const }];
+  const op = upgradeAll({ global: true }, { tools: [], unchecked });
+  expect(op.caveat?.("")).toMatchObject({ title: "Upgrade finished. Couldn't check asdf:unreachable", failed: true });
   expect(op.args).toEqual(["upgrade", "--global"]);
   expect(op.andThen).toBeUndefined();
 });
@@ -115,6 +116,7 @@ describe("upgrade", () => {
     expect(caveat?.(fixture("upgrade-not-configured"))).toEqual({
       title: "jq not upgraded",
       message: "not in your global config, so it was not checked for updates",
+      failed: true,
     });
     expect(
       caveat?.(
@@ -132,6 +134,7 @@ describe("upgrade", () => {
     expect(caveat?.(fixture("upgrade-out-of-range"))).toEqual({
       title: "jq not upgraded",
       message: "1.8.2 is outside the configured range",
+      failed: true,
     });
     expect(caveat?.(useStderr)).toBeUndefined();
   });
@@ -141,6 +144,7 @@ describe("upgrade", () => {
     expect(caveat?.("mise WARN  Could not check 1 tool for updates: aqua:jqlang/jq@1.7.1\n")).toEqual({
       title: "Couldn't check jq for updates",
       message: "mise could not look up its latest version",
+      failed: true,
     });
   });
 
@@ -174,8 +178,66 @@ describe("upgrade", () => {
     expect(upgrade(undefined, { global: true }).partialFailure?.(stderr)).toEqual({
       title: "Skills not upgraded: review, deploy",
       message: "All tools were upgraded",
+      failed: true,
     });
     expect(upgrade().partialFailure?.("mise ERROR jq: download failed")).toBeUndefined();
+  });
+
+  it("names the tools an upgrade of everything couldn't check, though mise exits 0", () => {
+    const { caveat, partialFailure } = upgrade(undefined, { global: true });
+    expect(caveat?.(fixture("upgrade-all-unchecked"))).toEqual({
+      title: "Upgrade finished. Couldn't check 2 tools",
+      message: "npm:cowsay, npm:lodash",
+      failed: true,
+    });
+    // One tool's repository is gone; the other was upgraded.
+    expect(caveat?.(fixture("upgrade-all-unresolved"))).toEqual({
+      title: "Upgrade finished. Couldn't check github:nope-nope-nope/nothing-here",
+      message: "mise could not look up its latest version",
+      failed: true,
+    });
+    // It upgraded cowsay. For a tool on GitHub mise prints only its own warning then, without the backend.
+    expect(caveat?.(fixture("upgrade-all-mixed"))).toMatchObject({
+      title: "Upgrade finished. Couldn't check jqlang/jq",
+      failed: true,
+    });
+    expect(caveat?.(useStderr)).toBeUndefined();
+    const skills = "mise ERROR could not upgrade skills: review\n";
+    expect(partialFailure?.(fixture("upgrade-all-unchecked") + skills)?.message).toBe(
+      "Upgrade finished. Couldn't check 2 tools",
+    );
+  });
+
+  it("adds the inactive tools an earlier check couldn't look up, once each and from both steps", () => {
+    const unchecked = [{ name: "npm:lodash", version: "4.17.15", inactive: true as const }];
+    const { caveat } = upgradeAll({ global: true }, { tools: [], unchecked });
+    const second = "mise WARN  Could not check 1 tool for updates: asdf:unreachable@1.0.0\n";
+    expect(caveat?.(`${fixture("upgrade-all-unchecked")}\n${second}`)?.message).toBe(
+      "npm:lodash, npm:cowsay, asdf:unreachable",
+    );
+  });
+
+  it("counts a tool on GitHub once when mise names it both with and without its backend", () => {
+    const stderr = `${fixture("upgrade-all-mixed")}\nmise WARN  Could not check 1 tool for updates: aqua:jqlang/jq@1.7.1\n`;
+    expect(upgrade().caveat?.(stderr)?.title).toBe("Upgrade finished. Couldn't check aqua:jqlang/jq");
+  });
+
+  it("leaves out a configured tool that only an earlier check couldn't look up", () => {
+    const unchecked = [{ name: "npm:cowsay", version: "1.5.0" }];
+    expect(upgradeAll({ global: true }, { tools: [], unchecked }).caveat?.(useStderr)).toBeUndefined();
+  });
+
+  it("does not call a tool up to date when mise couldn't find it, or blame it for another tool", () => {
+    const stderr = fixture("upgrade-unresolved");
+    expect(upgrade("github:nope-nope-nope/nothing-here").caveat?.(stderr)).toMatchObject({
+      title: "Couldn't check github:nope-nope-nope/nothing-here for updates",
+      failed: true,
+    });
+    // mise looks up every configured tool, also when the upgrade names one.
+    expect(upgrade("cowsay").caveat?.(stderr)).toEqual({
+      title: "Nothing to upgrade for cowsay",
+      message: "mise reports it is up to date",
+    });
   });
 
   it("treats every failure of a named tool as a failure, since naming a tool leaves skills alone", () => {
@@ -229,6 +291,7 @@ describe("uninstall", () => {
     expect(caveat?.(fixture("unuse-kept"))).toEqual({
       title: "jq@1.7.1 removed from config but still installed",
       message: "required by ~/src/app/mise.toml",
+      failed: true,
     });
     expect(caveat?.(fixture("unuse-missing"))).toEqual({
       title: "jq@1.7.1 uninstalled",
@@ -237,6 +300,7 @@ describe("uninstall", () => {
     expect(caveat?.(fixture("unuse-missing-kept"))).toEqual({
       title: "jq@1.7.1 not uninstalled",
       message: "required by ~/src/app/mise.toml; no matching entry in ~/.config/mise/config.toml",
+      failed: true,
     });
     expect(caveat?.(fixture("prune-hidden-processes"))?.message).toBe(
       "some of your running processes are hidden from mise",
@@ -313,6 +377,7 @@ describe("prune", () => {
     expect(prune().caveat?.(fixture("prune-hidden-processes"))).toEqual({
       title: "No versions pruned",
       message: "some of your running processes are hidden from mise",
+      failed: true,
     });
   });
 
@@ -481,7 +546,7 @@ describe("upgradeVulnerable", () => {
 
   it("names the tools left without a newer version and offers the same run past the range", () => {
     const caveat = upgradeVulnerable({ global: true }).caveat?.(outOfRangeStderr);
-    expect(caveat).toMatchObject({ title: "Still vulnerable: jq@1.8.1, npm:lodash@4.17.15" });
+    expect(caveat).toMatchObject({ title: "Still vulnerable: jq@1.8.1, npm:lodash@4.17.15", failed: true });
     expect(caveat?.next).toEqual({
       title: "Upgrade Past Range",
       op: expect.objectContaining({ args: ["upgrade", "--vulnerable", "--global", "--bump"] }),
@@ -513,7 +578,11 @@ describe("upgradeVulnerable", () => {
       upgradeVulnerable({ bump: true }).caveat?.(
         "mise WARN  known vulnerabilities, but no newer version: npm:request@2.88.2\n",
       ),
-    ).toEqual({ title: "Still vulnerable: npm:request@2.88.2", message: "mise found no fixed version it can use" });
+    ).toEqual({
+      title: "Still vulnerable: npm:request@2.88.2",
+      message: "mise found no fixed version it can use",
+      failed: true,
+    });
     expect(
       upgradeVulnerable().caveat?.(
         "mise WARN  upgrading to versions that still have known vulnerabilities: npm:lodash@3.10.1\n",

@@ -544,6 +544,7 @@ describe("runs that exit 0 without doing all they were asked, in an isolated con
         expect(op.caveat?.(kept.stderr)).toEqual({
           title: "jq@1.7.1 removed from config but still installed",
           message: "required by ~/src/app/mise.toml",
+          failed: true,
         });
         const again = await run(isolated, op.args);
         expect(op.caveat?.(again.stderr)?.title).toBe("jq@1.7.1 not uninstalled");

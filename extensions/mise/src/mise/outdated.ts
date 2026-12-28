@@ -20,7 +20,7 @@ export type OutdatedTool = (OutdatedVersion | MalformedOutdated) & { inactive?: 
 
 // mise names a tool it couldn't check by its full backend and installed version, so `name` is
 // `asdf:unreachable` where the JSON key for the same tool would be `unreachable`.
-export type UncheckedTool = { name: string; version: string };
+export type UncheckedTool = { name: string; version: string; inactive?: true };
 
 // `replacement` is the tool the reason says to use instead, when it names one.
 export type DeprecatedTool = { name: string; reason: string; replacement?: string };
@@ -71,19 +71,19 @@ export function outdatedVersions(tool: OutdatedTool): string {
 // JSON, exactly as if it were current, and names it only in this warning:
 //   mise WARN  Could not check 2 tools for updates: asdf:unreachable@1.0.0, asdf:broken@1.0.0
 // Older mise prints no warning, so nothing is unchecked.
-const UNCHECKED_WARNING = /Could not check \d+ tools? for updates: (.+)$/m;
+const UNCHECKED_WARNING = /Could not check \d+ tools? for updates: (.+)$/gm;
 
 export function parseUnchecked(stderr: string): UncheckedTool[] {
-  const match = UNCHECKED_WARNING.exec(stderr);
-  if (!match) return [];
-  return match[1]
-    .trim()
-    .split(", ")
-    .map((entry) => {
-      // The last @ starts the version, so a scoped package such as npm:@scope/pkg keeps its name.
-      const at = entry.lastIndexOf("@");
-      return at > 0 ? { name: entry.slice(0, at), version: entry.slice(at + 1) } : { name: entry, version: "" };
-    });
+  return [...stderr.matchAll(UNCHECKED_WARNING)].flatMap((match) =>
+    match[1]
+      .trim()
+      .split(", ")
+      .map((entry) => {
+        // The last @ starts the version, so a scoped package such as npm:@scope/pkg keeps its name.
+        const at = entry.lastIndexOf("@");
+        return at > 0 ? { name: entry.slice(0, at), version: entry.slice(at + 1) } : { name: entry, version: "" };
+      }),
+  );
 }
 
 // Since 2026.12.9 (jdx/mise#16821) mise warns about each configured tool its registry marks
@@ -134,7 +134,7 @@ export async function listInactiveUpdates(location: MiseLocation): Promise<Outda
     const current = install?.version ?? tool.current;
     tools.push({ ...tool, current, requested: current ?? tool.requested, inactive: true });
   }
-  return { tools, unchecked: result.unchecked };
+  return { tools, unchecked: result.unchecked.map((tool) => ({ ...tool, inactive: true as const })) };
 }
 
 export async function listOutdated(location: MiseLocation, options: OutdatedOptions = {}): Promise<OutdatedResult> {

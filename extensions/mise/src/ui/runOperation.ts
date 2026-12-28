@@ -66,6 +66,8 @@ export async function runOperation(
   let summary: string | undefined;
   let outcome: Outcome;
   let result: RunResult | undefined;
+  // mise ran to the end. That can still be shown as a failure, when it left undone what was asked.
+  let finished = false;
   const runStep = (args: string[]) =>
     runMise(location, args, {
       signal: controller.signal,
@@ -84,7 +86,7 @@ export async function runOperation(
   try {
     result = await runStep(op.args);
     const configured = result;
-    const warning = configured.code === 1 ? partialFailure(op, configured.stderr) : undefined;
+    let warning = configured.code === 1 ? partialFailure(op, configured.stderr) : undefined;
     let failed = configured.code !== 0 && !warning;
     const stderrs = [configured.stderr];
     for (const args of op.andThen ?? []) {
@@ -95,8 +97,12 @@ export async function runOperation(
     }
     if (controller.signal.aborted) outcome = { style: Toast.Style.Failure, title: "Cancelled", message: op.title };
     else if (!failed) {
+      finished = true;
+      // The later steps can add to what the first one left undone.
+      if (warning) warning = partialFailure(op, stderrs.join("\n")) ?? warning;
       outcome = warning ?? success(op, stderrs.join("\n"), summary);
-      if (op.args[0] === "upgrade" && op.args.includes("--global") && (!outcome.logs || warning)) {
+      // Only an upgrade of everything has a partialFailure. It can have upgraded the rest despite a caveat.
+      if (op.args[0] === "upgrade" && op.args.includes("--global") && (!outcome.logs || op.partialFailure)) {
         outcome = await verifyUpgrade(location, configured, outcome);
       }
     } else outcome = failure(op, result.stderr);
@@ -127,7 +133,7 @@ export async function runOperation(
     });
   }
   // An upgrade can install tools before a later lockfile write fails.
-  if (outcome.style === Toast.Style.Success || (op.args[0] === "upgrade" && result)) onChange?.();
+  if (finished || (op.args[0] === "upgrade" && result)) onChange?.();
   // A no-view command takes its toast with it on exit. A successful last step can
   // still leave a skills warning or a verification failure with logs to copy.
   if (
@@ -197,14 +203,15 @@ function success(op: MiseOperation, stderr: string, summary: string | undefined)
   return caveatOutcome(caveat, stderr);
 }
 
-// The main work is done, so the view refreshes as on success; the toast names what was left undone.
+// The main work is done, so the view refreshes; the toast names what was left undone.
 function partialFailure(op: MiseOperation, stderr: string): Outcome | undefined {
   const caveat = op.partialFailure?.(stderr);
   return caveat && caveatOutcome(caveat, stderr);
 }
 
 function caveatOutcome(caveat: Caveat, stderr: string): Outcome {
-  return { style: Toast.Style.Success, title: caveat.title, message: caveat.message, logs: stderr, next: caveat.next };
+  const { title, message, failed, next } = caveat;
+  return { style: failed ? Toast.Style.Failure : Toast.Style.Success, title, message, logs: stderr, next };
 }
 
 function failure(op: MiseOperation, logs: string): Outcome {
