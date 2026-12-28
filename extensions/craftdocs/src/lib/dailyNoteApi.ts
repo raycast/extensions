@@ -12,8 +12,14 @@ export async function saveDailyNote({ content, asTask }: DailyNoteInput, prefere
   }
 
   const url = buildCraftApiUrl(apiUrl.trim().replace(/\/blocks\/*$/, ""), "/blocks");
-  const formatted = formatDailyNoteContent(content.trim(), preferences, now);
-  const markdown = asTask ? toTaskList(formatted) : formatted;
+  const text = asTask ? nonEmptyLines(content).map(stripListMarker).join("\n") : content.trim();
+  const formatted = formatDailyNoteContent(text, preferences, now);
+  // Craft starts a new block at every paragraph, so each line needs its own task marker.
+  const markdown = asTask
+    ? nonEmptyLines(formatted)
+        .map((line) => `- [ ] ${line}`)
+        .join("\n")
+    : formatted;
   const position = {
     date: formatCraftInternalDate(now).replaceAll(".", "-"),
     position: appendPosition === "beginning" ? "start" : "end",
@@ -44,12 +50,10 @@ export async function saveDailyNote({ content, asTask }: DailyNoteInput, prefere
   }
 }
 
-// Craft starts a new block at every paragraph, so each line needs its own task marker.
-function toTaskList(text: string) {
-  return text
+const nonEmptyLines = (text: string) =>
+  text
     .split(/\r?\n/)
-    .map((line) => line.trim().replace(/^[-*+]\s+(\[[ xX]\]\s+)?/, ""))
-    .filter(Boolean)
-    .map((line) => `- [ ] ${line}`)
-    .join("\n");
-}
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+const stripListMarker = (line: string) => line.replace(/^[-*+]\s+(\[[ xX]\]\s+)?/, "");

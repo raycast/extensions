@@ -80,6 +80,19 @@ describe("saveDailyNote", () => {
     expect(Clipboard.copy).toHaveBeenCalledExactlyOnceWith(markdown);
   });
 
+  it("replaces pasted list markers but keeps the timestamp and configured prefix", async () => {
+    fetchMock.mockImplementation(async () => Response.json({ items: [{ id: "one" }, { id: "two" }] }));
+    const checklist = { content: "- [x] Call Alex\n- [ ] Book a room", asTask: true };
+    const now = new Date(2027, 0, 1, 0, 2);
+    await saveDailyNote(checklist, { ...preferences, addTimestamp: true, contentPrefix: " " }, now);
+    await saveDailyNote(checklist, { ...preferences, contentPrefix: "- " }, now);
+
+    expect(vi.mocked(Clipboard.copy).mock.calls).toEqual([
+      ["- [ ] **00:02** Call Alex\n- [ ] Book a room"],
+      ["- [ ] - Call Alex\n- [ ] Book a room"],
+    ]);
+  });
+
   it("rejects missing content, missing connections and insecure URLs before copying or sending", async () => {
     await expect(saveDailyNote({ ...note, content: "  " }, preferences)).rejects.toThrow();
     await expect(saveDailyNote(note, { ...preferences, apiUrl: "" })).rejects.toThrow();
