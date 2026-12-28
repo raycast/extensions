@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Premier Letters MCP Server] - 2026-12-28
+
+- Add Premier Letters to the official registry: write, price and preview pen-written letters, cards and postcards and mail them by USPS to US addresses. Hosted Streamable HTTP server at https://www.premierletters.com/api/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add agentsgym MCP Server] - 2026-12-28
 
 - Add agentsgym to the official registry: the agent-first SEO and distribution engine. Hosted Streamable HTTP server at https://app.agentsgym.com/mcp?toolsets=all with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
