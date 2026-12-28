@@ -2,8 +2,8 @@ import type { Direction, Parcel } from "../api/parcels";
 import { formatNumber, formatShortDate, parseApiDate } from "./format";
 import { pointKind } from "./point";
 
-// Status codes of waybills that no longer exist: deleted and not found
-const GONE_CODES = ["2", "3"];
+// Nothing left to wait for: deleted, not found and refused
+const CLOSED_CODES = ["2", "3", "102", "103"];
 
 function dayKey(date: Date): string {
   const pad = (part: number) => String(part).padStart(2, "0");
@@ -30,7 +30,7 @@ function dueTime(parcel: Parcel): number {
 
 export function activeParcels(parcels: Parcel[], direction: "all" | Direction, now = new Date()): Parcel[] {
   return parcels
-    .filter((parcel) => parcel.stage !== "received" && !GONE_CODES.includes(parcel.statusCode))
+    .filter((parcel) => parcel.stage !== "received" && !CLOSED_CODES.includes(parcel.statusCode))
     .filter((parcel) => direction === "all" || parcel.direction === direction)
     .sort((a, b) => rank(a, now) - rank(b, now) || dueTime(a) - dueTime(b));
 }

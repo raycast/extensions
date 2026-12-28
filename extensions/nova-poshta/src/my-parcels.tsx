@@ -14,7 +14,7 @@ import {
 import { useCachedPromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { Direction, fetchArchivedParcels, fetchParcels, Parcel } from "./api/parcels";
-import { saveSnapshot } from "./api/snapshot";
+import { accountId, saveSnapshot } from "./api/snapshot";
 import { ParcelView } from "./components/parcel-view";
 import { statusBadge } from "./card/statuses";
 import { listTextWidth, padToWidth } from "./utils/columns";
@@ -23,6 +23,17 @@ import { pointKind } from "./utils/point";
 import { STAGES } from "./utils/stages";
 
 type Filter = "all" | Direction | "archive";
+
+// The account argument only gives every API key its own cache
+function loadParcels(account: string) {
+  void account;
+  return fetchParcels();
+}
+
+function loadArchive(account: string) {
+  void account;
+  return fetchArchivedParcels();
+}
 
 function newestFirst(a: Parcel, b: Parcel) {
   const time = (parcel: Parcel) => {
@@ -98,7 +109,8 @@ export default function Command({ launchContext }: LaunchProps<{ launchContext?:
 
   const [filter, setFilter] = useState<Filter>("all");
   const showArchive = filter === "archive";
-  const { data, error, isLoading, revalidate } = useCachedPromise(fetchParcels, [], {
+  const account = accountId();
+  const { data, error, isLoading, revalidate } = useCachedPromise(loadParcels, [account], {
     keepPreviousData: true,
     onData: ({ parcels, warnings }) => {
       saveSnapshot(parcels, warnings);
@@ -106,7 +118,10 @@ export default function Command({ launchContext }: LaunchProps<{ launchContext?:
       showToast({ style: Toast.Style.Failure, title: "Some parcels are missing", message: warnings.join("\n") });
     },
   });
-  const archive = useCachedPromise(fetchArchivedParcels, [], { execute: showArchive, keepPreviousData: true });
+  const archive = useCachedPromise(loadArchive, [account], {
+    execute: showArchive,
+    keepPreviousData: true,
+  });
 
   const matches = (parcel: Parcel) => filter === "all" || filter === "archive" || parcel.direction === filter;
   const parcels = (data?.parcels ?? []).filter(matches);
