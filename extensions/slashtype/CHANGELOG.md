@@ -1,5 +1,13 @@
 # Slashtype Changelog
 
+## [Clarify Pairing Instructions] - 2026-12-26
+
+- Updated the Connect command instructions so users know to type the shown pairing code on slashtype.co before pressing Connect Raycast.
+
+## [Windows Support] - 2026-12-24
+
+- Add Raycast for Windows support alongside macOS, with cross-platform keyboard shortcuts and platform-aware download links for Slashtype for Mac and Slashtype for Windows.
+
 ## [Check a Raycast Export Before Importing] - 2026-12-20
 
 - Choose Check Export in Browser from Import Raycast Snippets to preview missing keywords, duplicates and unsupported placeholders locally. This works before connecting a library.

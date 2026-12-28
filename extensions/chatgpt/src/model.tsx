@@ -1,5 +1,5 @@
 import { AuthGate } from "./views/auth-required";
-import { Action, ActionPanel, Icon, Keyboard, List, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Icon, Keyboard, List, getPreferenceValues, useNavigation } from "@raycast/api";
 import { useMemo, useState } from "react";
 import { DestructiveAction, PinAction } from "./actions";
 import { PreferencesActionSection } from "./actions/preferences";
@@ -14,6 +14,7 @@ import { commandIdFromModel, commandModelId, isCommandModel } from "./utils/mode
 import { useModelCatalog } from "./hooks/useModelCatalog";
 import { CommandForm } from "./views/command/from";
 import { EditModelAction } from "./actions/edit-model";
+import { reasoningEffortLabel } from "./utils/reasoning-effort";
 import { CommandManagementActions, RunCommandAction } from "./actions/command";
 import Ask from "./ask";
 
@@ -31,6 +32,7 @@ function ModelContent() {
   const { catalog } = useModelCatalog();
   const [searchText, setSearchText] = useState<string>("");
   const [selectedModelId, setSelectedModelId] = useState<string | null>(null);
+  const globalReasoningEffort = getPreferenceValues<Preferences>().reasoningEffort;
 
   const { push } = useNavigation();
 
@@ -153,7 +155,7 @@ function ModelContent() {
           model.prompt.toLowerCase().includes(query) ||
           model.name.toLowerCase().includes(query) ||
           model.temperature.toLowerCase().includes(query) ||
-          (model.enableReasoningEffortChange ? model.reasoningEffort.toLowerCase() : "disabled").includes(query),
+          reasoningEffortLabel(model, globalReasoningEffort).toLowerCase().includes(query),
       )
     : sortedModels;
 

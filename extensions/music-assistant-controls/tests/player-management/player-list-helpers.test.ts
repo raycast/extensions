@@ -63,6 +63,22 @@ describe("player-list-display-delegate", () => {
       expect(subtitle).toBe("Group leader · 2 member(s)");
     });
 
+    it("returns leader subtitle excluding self when using group_members (Server 2.11+)", () => {
+      const player = createPlayer({
+        player_id: "leader-1",
+        group_childs: undefined,
+        group_members: ["leader-1", "member-1", "member-2"],
+      });
+      const subtitle = getPlayerListSubtitle(player);
+      expect(subtitle).toBe("Group leader · 2 member(s)");
+    });
+
+    it("returns standalone subtitle without throwing when group arrays are undefined", () => {
+      const player = createPlayer({ group_childs: undefined, group_members: undefined });
+      const subtitle = getPlayerListSubtitle(player);
+      expect(subtitle).toBe("Standalone");
+    });
+
     it("returns standalone subtitle for standalone player", () => {
       const player = createPlayer();
       const subtitle = getPlayerListSubtitle(player);
@@ -117,6 +133,24 @@ describe("player-list-display-delegate", () => {
 
       expect(result.groupLeaders).toHaveLength(0);
       expect(result.standalonePlayers).toHaveLength(0);
+    });
+
+    it("separates group leaders from standalone players using group_members (Server 2.11+)", () => {
+      const players = [
+        createPlayer({
+          player_id: "leader-1",
+          group_childs: undefined,
+          group_members: ["leader-1", "member-1"],
+        }),
+        createPlayer({ player_id: "member-1", group_childs: undefined, group_members: undefined }),
+        createPlayer({ player_id: "standalone-1", group_childs: undefined, group_members: ["standalone-1"] }),
+      ];
+
+      const result = splitPlayersByGroupRole(players);
+
+      expect(result.groupLeaders).toHaveLength(1);
+      expect(result.groupLeaders[0].player_id).toBe("leader-1");
+      expect(result.standalonePlayers).toHaveLength(2);
     });
 
     it("handles empty players array", () => {

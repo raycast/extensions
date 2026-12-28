@@ -105,6 +105,7 @@ test("fetchAntigravityUsage falls back to OAuth when local probe is not_running"
         error: null,
       };
     },
+    async () => null,
   );
 
   assert.equal(oauthCalled, true);
@@ -112,7 +113,7 @@ test("fetchAntigravityUsage falls back to OAuth when local probe is not_running"
   assert.equal(result.usage?.quotaGroups?.[0].buckets[0].percentLeft, 80);
 });
 
-test("fetchAntigravityUsage keeps probe error when OAuth credentials are unavailable", async () => {
+test("fetchAntigravityUsage keeps probe error when CLI and OAuth credentials are unavailable", async () => {
   const { fetchAntigravityUsage } = await import("./fetcher.ts");
   const { AntigravityProbeError } = await import("./probe.ts");
 
@@ -120,6 +121,7 @@ test("fetchAntigravityUsage keeps probe error when OAuth credentials are unavail
     async () => {
       throw new AntigravityProbeError("not_running", "not running");
     },
+    async () => null,
     async () => null,
   );
 
@@ -214,9 +216,138 @@ test("fetchAntigravityUsage falls back to OAuth when no local API port answers",
         error: null,
       };
     },
+    async () => null,
   );
 
   assert.equal(oauthCalled, true);
   assert.equal(result.error, null);
   assert.equal(result.usage?.primaryModel?.percentLeft, 61);
+});
+
+test("fetchAntigravityUsage prefers agy CLI quota groups on missing_csrf and enriches email/plan from OAuth", async () => {
+  const { fetchAntigravityUsage } = await import("./fetcher.ts");
+  const { AntigravityProbeError } = await import("./probe.ts");
+
+  const result = await fetchAntigravityUsage(
+    async () => {
+      throw new AntigravityProbeError("missing_csrf", "Antigravity CSRF token not found");
+    },
+    async () => ({
+      usage: {
+        accountEmail: "user@example.com",
+        accountPlan: "Google AI Ultra",
+        models: [],
+        primaryModel: null,
+        secondaryModel: null,
+        tertiaryModel: null,
+        quotaGroups: [
+          {
+            displayName: "Claude and GPT models",
+            buckets: [
+              {
+                bucketId: "3p-weekly",
+                displayName: "Weekly Limit Remaining",
+                window: "weekly",
+                percentLeft: 100,
+                resetsIn: "unknown",
+                resetAt: null,
+              },
+            ],
+          },
+        ],
+      },
+      error: null,
+    }),
+    async () => ({
+      usage: {
+        accountEmail: null,
+        accountPlan: null,
+        models: [],
+        primaryModel: null,
+        secondaryModel: null,
+        tertiaryModel: null,
+        quotaGroups: [
+          {
+            displayName: "Gemini Models",
+            buckets: [
+              {
+                bucketId: "gemini-weekly",
+                displayName: "Weekly Limit Remaining",
+                window: "weekly",
+                percentLeft: 98,
+                resetsIn: "6d 18h",
+                resetAt: "2099-12-30T08:03:45.000Z",
+              },
+            ],
+          },
+          {
+            displayName: "Claude and GPT models",
+            buckets: [
+              {
+                bucketId: "3p-weekly",
+                displayName: "Weekly Limit Remaining",
+                window: "weekly",
+                percentLeft: 100,
+                resetsIn: "unknown",
+                resetAt: null,
+              },
+            ],
+          },
+        ],
+      },
+      error: null,
+    }),
+  );
+
+  assert.equal(result.error, null);
+  assert.equal(result.usage?.accountEmail, "user@example.com");
+  assert.equal(result.usage?.accountPlan, "Google AI Ultra");
+  assert.equal(result.usage?.quotaGroups?.length, 2);
+  assert.equal(result.usage?.quotaGroups?.[0].displayName, "Gemini Models");
+  assert.equal(result.usage?.quotaGroups?.[0].buckets[0].percentLeft, 98);
+});
+
+test("fetchAntigravityUsage returns agy CLI quota even when OAuth fallback fails", async () => {
+  const { fetchAntigravityUsage } = await import("./fetcher.ts");
+  const { AntigravityProbeError } = await import("./probe.ts");
+
+  const result = await fetchAntigravityUsage(
+    async () => {
+      throw new AntigravityProbeError("not_running", "not running");
+    },
+    async () => {
+      throw new Error("oauth unavailable");
+    },
+    async () => ({
+      usage: {
+        accountEmail: null,
+        accountPlan: null,
+        models: [],
+        primaryModel: null,
+        secondaryModel: null,
+        tertiaryModel: null,
+        quotaGroups: [
+          {
+            displayName: "Gemini Models",
+            buckets: [
+              {
+                bucketId: "gemini-5h",
+                displayName: "Five Hour Limit Remaining",
+                window: "5h",
+                percentLeft: 75,
+                resetsIn: "3h",
+                resetAt: "2099-12-23T18:00:00.000Z",
+              },
+            ],
+          },
+        ],
+      },
+      error: null,
+    }),
+  );
+
+  assert.equal(result.error, null);
+  assert.equal(result.usage?.accountEmail, null);
+  assert.equal(result.usage?.accountPlan, null);
+  assert.equal(result.usage?.quotaGroups?.[0].buckets[0].percentLeft, 75);
 });

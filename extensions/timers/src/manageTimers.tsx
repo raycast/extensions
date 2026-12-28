@@ -1,8 +1,9 @@
 import { Action, ActionPanel, Icon, LaunchProps, List, Toast, popToRoot, showToast, useNavigation } from "@raycast/api";
-import { useEffect } from "react";
+import { useState } from "react";
+import useRefresh from "./hooks/useRefresh";
 import useTimers from "./hooks/useTimers";
 import CustomTimerView from "./startCustomTimer";
-import { CommandLinkParams } from "./backend/types";
+import { CommandLinkParams, CustomTimer, Timer } from "./backend/types";
 import { readCustomTimers, startTimer } from "./backend/timerBackend";
 import RunningTimerListItem from "./components/RunningTimerListItem";
 import CustomTimerListItem from "./components/CustomTimerListItem";
@@ -27,21 +28,26 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLinkP
   }
 
   const { timers, customTimers, isLoading, refreshTimers } = useTimers();
-  const { push } = useNavigation();
+  useRefresh(refreshTimers);
 
-  useEffect(() => {
-    refreshTimers();
-    setInterval(() => {
-      refreshTimers();
-    }, 1000);
-  }, []);
+  if (isLoading || !timers) return <List isLoading />;
+  return <TimerList timers={timers} customTimers={customTimers} />;
+}
+
+function TimerList({ timers, customTimers }: { timers: Timer[]; customTimers: Record<string, CustomTimer> }) {
+  const { push } = useNavigation();
+  const [initialTimerId] = useState(
+    () => timers.find((timer) => timer.timeLeft > 0 && timer.lastPaused === "---")?.originalFile,
+  );
 
   return (
-    <List isLoading={isLoading}>
-      <List.Section title={timers?.length !== 0 && timers != null ? "Currently Running" : "No Timers Running"}>
-        {timers?.map((timer) => <RunningTimerListItem key={timer.originalFile} timer={timer} />)}
+    <List selectedItemId={initialTimerId}>
+      <List.Section title={timers.length > 0 ? "Currently Running" : "No Timers Running"}>
+        {timers.map((timer) => (
+          <RunningTimerListItem key={timer.originalFile} timer={timer} />
+        ))}
         <List.Item
-          key={0}
+          id="create-timer"
           icon={Icon.Clock}
           title={"Create a new timer"}
           subtitle={"Press Enter to start a timer"}
@@ -61,7 +67,9 @@ export default function Command(props: LaunchProps<{ launchContext: CommandLinkP
           ?.sort((a, b) => {
             return customTimers[a].timeInSeconds - customTimers[b].timeInSeconds;
           })
-          .map((ctID) => <CustomTimerListItem key={ctID} customTimer={customTimers[ctID]} id={ctID} />)}
+          .map((ctID) => (
+            <CustomTimerListItem key={ctID} customTimer={customTimers[ctID]} id={ctID} />
+          ))}
       </List.Section>
     </List>
   );

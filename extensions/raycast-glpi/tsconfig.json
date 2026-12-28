@@ -18,7 +18,8 @@
     "paths": {
       "@ui/*": ["src/ui/*"],
       "@api/*": ["src/api/*"],
-      "@services/*": ["src/services/*"]
+      "@services/*": ["src/services/*"],
+      "@widgets/*": ["src/widgets/*"]
     }
   }
 }
