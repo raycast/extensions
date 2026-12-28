@@ -109,3 +109,47 @@ test("fetchAntigravityOauthUsage returns null when credentials are missing", asy
   const result = await fetchAntigravityOauthUsage(async () => null);
   assert.equal(result, null);
 });
+
+test("fetchAntigravityOauthUsage uses only the summary quota endpoint", async () => {
+  const postUrls: string[] = [];
+
+  const result = await fetchAntigravityOauthUsage(
+    async () => "test-access-token",
+    async (url) => {
+      postUrls.push(url);
+      if (url.endsWith("retrieveUserQuotaSummary")) {
+        return { data: CLOUD_CODE_QUOTA_FIXTURE, error: null };
+      }
+      if (url.endsWith("loadCodeAssist")) {
+        return { data: { currentTier: { name: "Antigravity" } }, error: null };
+      }
+      return { data: null, error: { type: "api_error", message: "HTTP 500" } };
+    },
+    async () => ({ data: { email: "user@example.com" }, error: null }),
+  );
+
+  assert.equal(result?.error, null);
+  assert.equal(result?.usage?.models.length, 0);
+  assert.equal(result?.usage?.quotaGroups?.length, 2);
+  assert.equal(postUrls.filter((url) => url.endsWith(":retrieveUserQuotaSummary")).length, 1);
+  assert.equal(
+    postUrls.some((url) => url.endsWith(":retrieveUserQuota")),
+    false,
+  );
+});
+
+test("fetchAntigravityOauthUsage reports an error when the summary endpoint fails", async () => {
+  const result = await fetchAntigravityOauthUsage(
+    async () => "test-access-token",
+    async (url) => {
+      if (url.endsWith("retrieveUserQuotaSummary")) {
+        return { data: null, error: { type: "api_error", message: "HTTP 500" } };
+      }
+      return { data: null, error: { type: "api_error", message: "HTTP 500" } };
+    },
+    async () => ({ data: null, error: { type: "api_error", message: "HTTP 401" } }),
+  );
+
+  assert.equal(result?.usage, null);
+  assert.equal(result?.error?.type, "api_error");
+});

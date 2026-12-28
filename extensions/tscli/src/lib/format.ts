@@ -11,6 +11,17 @@ export function statusIcon(online: boolean): Image.ImageLike {
     : { source: Icon.Circle, tintColor: Color.SecondaryText };
 }
 
+/**
+ * N21: leading icon for the resolved "this machine" device. Keeps statusIcon's
+ * connected-state semantics (green filled disc = online, grey hollow ring =
+ * offline) and adds a monitor silhouette inside, so self is distinguishable by
+ * shape while state stays readable. Custom 32px assets (scripts/make-icons.mjs),
+ * same runtime-asset pattern as the menubar PNGs.
+ */
+export function selfStatusIcon(online: boolean): Image.ImageLike {
+  return online ? "self-online.png" : "self-offline.png";
+}
+
 /** "5m ago" style relative time; returns undefined for missing/future dates. */
 export function relTime(iso?: string): string | undefined {
   if (!iso) return undefined;

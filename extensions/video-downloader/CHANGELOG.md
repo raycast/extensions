@@ -1,5 +1,20 @@
 # Video Downloader Changelog
 
+## [Instagram and YouTube Fixes] - 2026-12-27
+
+- Instagram posts and reels now download as H.264 by default, so they play in QuickTime and get a Finder preview
+- Downloading a video again in a different format saves it under its own name, such as `[1078p VP9]`, instead of saying it was already downloaded
+- Downloading the same format again says "Already Downloaded" instead of "Downloaded"
+- Download History's sidebar shows a video's codec and height next to its format
+- An Instagram story that yt-dlp can't read, or a post that needs you to sign in, now shows a plain message instead of yt-dlp's error
+- When YouTube refuses downloads from your Mac for a while, the message says so and suggests trying again later
+
+## [Widgets] - 2026-12-22
+
+- A new **Recent Downloads** widget shows your newest downloads on Raycast's root search, marked as a video or an audio file. Click one to open its file, or Option-click to show it in Finder. Clicking a failed download, or one whose file is gone, opens Download History
+- A new **Downloads in Progress** widget shows a ring for each running download, and how many of a batch are done. When nothing is running, it shows the last download or batch. Click a batch to see it in Download History
+- The Voz setting now comes right after Fast Remux in Preferences
+
 ## [Convert Downloads] - 2026-12-21
 
 - A new **Convert with Media Converter** action on a finished download in Download History opens the Media Converter extension with the file filled in, or its Store page if you don't have it

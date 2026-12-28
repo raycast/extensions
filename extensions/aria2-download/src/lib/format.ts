@@ -101,8 +101,3 @@ export function getFileNameFromPath(filePath: string | undefined): string {
   const parts = normalized.split(/[\\/]/);
   return parts[parts.length - 1] || normalized;
 }
-
-export function formatLimit(value: string): string {
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : "0";
-}

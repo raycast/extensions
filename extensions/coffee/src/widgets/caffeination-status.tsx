@@ -11,6 +11,7 @@ import {
   stopCaffeinate,
 } from "../utils";
 import { describeWidgetStatus } from "../widgetStatus";
+import { getBatteryBlock } from "../battery";
 
 // Raycast's interval only refreshes a hidden card; a visible one has to poll for itself.
 const VISIBLE_REFRESH_MS = 5000;
@@ -34,23 +35,34 @@ export default function CaffeinationStatus() {
 
   // Starting and stopping show no HUD: a HUD closes the Raycast window, and the card already shows the result.
   const handleStart = async (seconds: number | null) => {
+    // The card must not show a refused start as running.
+    const refused = (await getBatteryBlock()) !== undefined;
     const reason =
       seconds === null
         ? undefined
         : { kind: "for" as const, endsAt: new Date(Date.now() + seconds * 1000).toISOString() };
     const additionalArgs = seconds === null ? undefined : `-t ${seconds}`;
     try {
-      await mutate(startCaffeinate({ menubar: true, status: true }, undefined, additionalArgs, reason), {
-        optimisticUpdate: () => ({
-          ...data,
-          isRunning: true,
-          isManaged: true,
-          sessionId: null,
-          totalSeconds: seconds,
-          startTime: Date.now(),
-          reason,
-        }),
-      });
+      const start = startCaffeinate({ menubar: true, status: true }, undefined, additionalArgs, reason);
+      await mutate(
+        start,
+        refused
+          ? undefined
+          : {
+              optimisticUpdate: () => ({
+                ...data,
+                isRunning: true,
+                isManaged: true,
+                sessionId: null,
+                totalSeconds: seconds,
+                startTime: Date.now(),
+                reason,
+              }),
+            },
+      );
+      const { batteryRefusal } = await start;
+      // The card can't say why nothing started.
+      if (batteryRefusal) await showFailure({ style: Toast.Style.Failure, title: batteryRefusal });
     } catch (error) {
       await showFailure({ style: Toast.Style.Failure, title: "Failed to caffeinate", message: String(error) });
     }

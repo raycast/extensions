@@ -16,7 +16,15 @@ import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { dataplaneEnabled, loadDataplane, peerForDevice } from "../api/surge";
 import { dataplaneBadge, Device, SurgeDataplane } from "../types";
-import { deviceLabel, deviceStateLabel, deviceSubtitle, magicDnsName, primaryIp, statusIcon } from "../lib/format";
+import {
+  deviceLabel,
+  deviceStateLabel,
+  deviceSubtitle,
+  magicDnsName,
+  primaryIp,
+  selfStatusIcon,
+  statusIcon,
+} from "../lib/format";
 import {
   disableAllDeviceRoutes,
   expireDeviceKeyNow,
@@ -29,7 +37,7 @@ import {
   setStoredSelfDevice,
   writeProtectionStatus,
 } from "../api/tscli";
-import { DeviceTextForm, RoutesEnableForm, failureText } from "./DeviceForms";
+import { DeviceTextForm, EditMachineNameForm, RoutesEnableForm, failureText } from "./DeviceForms";
 import { errorDiagnosisActions, launchRecoveryCommand } from "./ErrorList";
 
 function adminURL(): string {
@@ -289,7 +297,7 @@ function DeviceRow({
       title={name}
       subtitle={subtitle}
       accessories={badge ? [{ text: badge }, ...(ip ? [{ text: ip }] : [])] : ip ? [{ text: ip }] : undefined}
-      icon={statusIcon(d.online)}
+      icon={isSelf ? selfStatusIcon(d.online) : statusIcon(d.online)}
       keywords={[d.os ?? "", d.user ?? "", d.name, ...d.tags, ...d.ips].filter(Boolean)}
       actions={
         <ActionPanel>
@@ -333,9 +341,9 @@ function DeviceRow({
           <Action.OpenInBrowser url={adminURL()} title="Open in Admin Console" icon={Icon.Globe} />
           <ActionPanel.Section title="Manage (writes)">
             <Action.Push
-              title="Rename…"
+              title="Edit Machine Name…"
               icon={Icon.Pencil}
-              target={<DeviceTextForm d={d} kind="name" reload={reload} />}
+              target={<EditMachineNameForm d={d} reload={reload} />}
             />
             <Action.Push
               title="Replace Tags…"

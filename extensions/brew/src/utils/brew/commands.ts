@@ -13,6 +13,8 @@ import { exec } from "child_process";
 import { promisify } from "util";
 import { constants as fs_constants } from "fs";
 import * as fs from "fs/promises";
+import { randomUUID } from "crypto";
+import { tmpdir } from "os";
 import { join as path_join } from "path";
 import { environment } from "@raycast/api";
 import { ExecError, ExecResult } from "../types";
@@ -38,6 +40,9 @@ export async function execBrew(
   cmd: string,
   options?: { signal?: AbortSignal; env?: NodeJS.ProcessEnv; raw?: boolean },
 ): Promise<ExecResult> {
+  // Aborting only stops the shell. askpass.sh closes its password dialog once this
+  // file is gone, so a canceled `sudo` cannot still run.
+  const lease = options?.raw && options.signal ? path_join(tmpdir(), `brew-askpass-${randomUUID()}`) : undefined;
   try {
     // Caller overrides win: a read-only command can set HOMEBREW_NO_AUTO_UPDATE
     // without changing what every other command in the extension runs with.
@@ -47,6 +52,10 @@ export async function execBrew(
       // remediation resolves off whatever's inherited instead of the configured
       // install (customBrewPath), the way brewExecutable() does below.
       env.PATH = `${brewPath("bin")}:${env.PATH ?? ""}`;
+    }
+    if (lease) {
+      await fs.writeFile(lease, "");
+      env["BREW_ASKPASS_LEASE"] = lease;
     }
     return await execp(options?.raw ? cmd : `${brewExecutable()} ${cmd}`, {
       signal: options?.signal,
@@ -78,6 +87,8 @@ export async function execBrew(
     }
 
     throw err;
+  } finally {
+    if (lease) await fs.rm(lease, { force: true });
   }
 }
 

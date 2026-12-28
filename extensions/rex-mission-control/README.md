@@ -9,7 +9,7 @@ A Raycast extension for [Rex](https://www.superlogical.com/rex), Superlogical's 
 
 ## Rex Sessions
 
-Lists your sessions the way Rex's sidebar does: one section per session, its tabs beneath (which can be toggled off), this Mac first. Each tab shows the icon of its program and the status the program reports to Rex: **Needs you**, **Working** (with progress when the program reports it), **Done**, **Error** (with the program's message and how long it has been that way) or **Idle** (with the time since last activity). Programs such as Claude Code report their status through Rex's [program status protocol](https://www.superlogical.com/rex/docs/build/program-status).
+Lists your sessions the way Rex's sidebar does: one row per session, its tabs indented beneath (which can be toggled off), this Mac first. Each tab shows the icon of its program and the status the program reports to Rex: **Needs you**, **Working** (with progress when the program reports it), **Done**, **Error** (with the program's message and how long it has been that way) or **Idle** (with the time since last activity). Programs such as Claude Code report their status through Rex's [program status protocol](https://www.superlogical.com/rex/docs/build/program-status).
 
 The list is live. It follows Rex's events and changes as tabs open, close, finish or start waiting for you.
 
@@ -21,7 +21,7 @@ On its session: **Go to Session** (↵), **Rename Session**, **New Session** on 
 
 **Send Reply** types an answer into the tab without switching to Rex, and presses Return after it unless you turn that off. **Press Return**, **Press Escape** and **Press Control-C** send a single key. Replies and keys go to the pane the tab's status comes from, or else the pane the tab has focused, on whichever host the session is on.
 
-Also: copy the tab name, folder or session name, **Refresh**, **Hide/Show Tabs** (⇧⌘T) and **Show Details** (⇧⌘I) for the full status message and up to the last 40 lines of the pane's output, captured again each time the program reports. The other shortcuts are Raycast's standard ones, shown next to each action in the action panel (⌘K).
+Also: copy the tab name, folder or session name, **Refresh**, **Hide/Show Tabs** (⇧⌘T) and **Show Details** (⇧⌘I) for the full status message and other fields. **Show Preview** (⇧⌘P) shows up to the last 40 lines of a tab's output in the details, captured again each time the program reports; either one opens its view from no panel or from the other view, and pressing it again closes the panel. The other shortcuts are Raycast's standard ones, shown next to each action in the action panel (⌘K).
 
 A new tab opens in the selected tab's folder. Set **New Tab Commands** in the preferences, such as `claude` or `nvim`, to have it typed into each new tab. With several commands separated by `;;`, such as `claude ;; nvim`, new tabs get the first and the New Session form lets you choose one and edit it for that session. When the command in the form isn't one of yours yet, **Save Command in Preferences** (⌘S) copies your commands with it added and opens the preferences to paste them.
 

@@ -28,3 +28,8 @@ compiled_raycast_rust
 .DS_Store
 
 raycast-env.d.ts
+.claude/settings.local.json
+TODO.md
+
+# tests stay in the repo, out of the Store payload
+test/

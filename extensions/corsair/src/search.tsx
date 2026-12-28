@@ -1,4 +1,16 @@
-import { Action, ActionPanel, Color, Icon, Keyboard, LaunchProps, List } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Clipboard,
+  Color,
+  Icon,
+  Keyboard,
+  LaunchProps,
+  List,
+  Toast,
+  open,
+  showToast,
+} from "@raycast/api";
 import { useCachedPromise, useCachedState, withAccessToken } from "@raycast/utils";
 import { useState } from "react";
 
@@ -6,21 +18,21 @@ import { CorsairSection } from "./components/actions";
 import { ConnectAppAction } from "./components/app-actions";
 import { RecordDetail } from "./components/RecordDetail";
 import { appIcon, appName } from "./lib/apps";
-import { listApps, search, type SearchHit, type SearchReply } from "./lib/corsair";
-import { escapeMarkdown, fullDate, personName, relativeTime, toDate } from "./lib/format";
+import { listApps, openRecord, search, type SearchHit, type SearchReply } from "./lib/corsair";
+import { escapeMarkdown, fullDate, personName, relativeTime, showError, toDate } from "./lib/format";
 import { corsairAuth } from "./lib/oauth";
 import { shortcut } from "./lib/shortcuts";
 import { ErrorEmptyView } from "./components/ErrorView";
 
 const ALL = "all";
 
-function hitId(hit: SearchHit) {
-  return hit.open?.id ?? `${hit.pointer.plugin}:${hit.pointer.entityType}:${hit.pointer.entityId}`;
-}
+// Raycast keeps results between versions of the extension. Raise this when SearchReply changes shape, or the first
+// search after an update reads results saved in the old one.
+const RESULTS_SHAPE = 2;
 
 /** "Hackernews item" reads as "Hacker News item": the reply names the app by its id. */
 function kindOf(hit: SearchHit) {
-  const app = hit.pointer.plugin;
+  const app = hit.app;
   const raw = app.charAt(0).toUpperCase() + app.slice(1);
   return hit.what?.startsWith(raw) ? `${appName(app)}${hit.what.slice(raw.length)}` : hit.what;
 }
@@ -32,8 +44,34 @@ export function cleanTitle(title: string | undefined) {
   return (m ? m[2] : t).trim() || "Untitled";
 }
 
+/** Apps whose records Corsair has no web link for: Enter opens the full record instead. */
+const LINKLESS = new Set(["slack"]);
+
+/** A result carries no link, so its record is read for one. */
+async function withLink(id: string, app: string, use: (url: string) => Promise<void>, done: string) {
+  const toast = await showToast({ style: Toast.Style.Animated, title: `Getting the ${appName(app)} link` });
+  try {
+    const url = (await openRecord(id))?.url;
+    if (!url) {
+      toast.style = Toast.Style.Failure;
+      toast.title = `${appName(app)} gives no link for this`;
+      toast.message = "Show Full Record has its text.";
+      return;
+    }
+    await use(url);
+    toast.style = Toast.Style.Success;
+    toast.title = done;
+  } catch (err) {
+    toast.hide();
+    await showError(err, "Couldn't get the link");
+  }
+}
+
+const openInApp = (id: string, app: string) => withLink(id, app, (url) => open(url), `Opened in ${appName(app)}`);
+const copyLink = (id: string, app: string) => withLink(id, app, (url) => Clipboard.copy(url), "Copied link");
+
 function hitWhen(hit: SearchHit) {
-  return hit.thread?.latest?.at ?? hit.when?.at ?? hit.occurredAt;
+  return hit.thread?.latest?.at ?? hit.when?.at;
 }
 
 function hitSubtitle(hit: SearchHit) {
@@ -41,12 +79,11 @@ function hitSubtitle(hit: SearchHit) {
 }
 
 function hitMarkdown(hit: SearchHit) {
-  const text = hit.excerpt?.text || hit.summary || "";
-  return `### ${escapeMarkdown(cleanTitle(hit.title))}\n\n${escapeMarkdown(text === hit.title ? cleanTitle(text) : text)}`;
+  return `### ${escapeMarkdown(cleanTitle(hit.title))}\n\n${escapeMarkdown(hit.text)}`;
 }
 
 function HitDetail({ hit }: { hit: SearchHit }) {
-  const app = hit.pointer.plugin;
+  const app = hit.app;
   const to = hit.who?.to?.map((t) => personName(t)).join(", ");
   return (
     <List.Item.Detail
@@ -57,6 +94,8 @@ function HitDetail({ hit }: { hit: SearchHit }) {
           {hit.what && <List.Item.Detail.Metadata.Label title="Kind" text={kindOf(hit)} />}
           {hit.who?.from && <List.Item.Detail.Metadata.Label title="From" text={personName(hit.who.from)} />}
           {to && <List.Item.Detail.Metadata.Label title="To" text={to} />}
+          {hit.where && <List.Item.Detail.Metadata.Label title="In" text={hit.where} />}
+          {hit.state && <List.Item.Detail.Metadata.Label title="State" text={hit.state} />}
           {hit.account?.email && (
             <List.Item.Detail.Metadata.Label
               title="Account"
@@ -67,7 +106,7 @@ function HitDetail({ hit }: { hit: SearchHit }) {
           {hit.thread?.count && hit.thread.count > 1 ? (
             <List.Item.Detail.Metadata.Label title="Thread" text={`${hit.thread.count} messages`} />
           ) : null}
-          {hit.why?.strength === "possible" && (
+          {hit.possible && (
             <List.Item.Detail.Metadata.TagList title="Match">
               <List.Item.Detail.Metadata.TagList.Item text="Possible" color={Color.Orange} />
             </List.Item.Detail.Metadata.TagList>
@@ -89,16 +128,11 @@ function HitItem({
   toggleDetail: () => void;
   revalidate: () => void;
 }) {
-  const app = hit.pointer.plugin;
-  const id = hitId(hit);
+  const { app, id } = hit;
   const title = cleanTitle(hit.title);
-  const url = hit.open?.url;
   const when = hitWhen(hit);
   const count = hit.thread?.count ?? 0;
-  const open = (
-    <Action.Push title="Show Full Record" icon={Icon.Eye} target={<RecordDetail id={id} title={title} url={url} />} />
-  );
-  const openInApp = url ? <Action.OpenInBrowser title={`Open in ${appName(app)}`} url={url} /> : null;
+  const openAction = <Action title={`Open in ${appName(app)}`} icon={Icon.Globe} onAction={() => openInApp(id, app)} />;
 
   return (
     <List.Item
@@ -114,15 +148,15 @@ function HitItem({
               ...(count > 1
                 ? [{ icon: Icon.SpeechBubble, text: String(count), tooltip: `${count} in this thread` }]
                 : []),
-              ...(hit.why?.strength === "possible" ? [{ tag: { value: "Possible", color: Color.Orange } }] : []),
+              ...(hit.possible ? [{ tag: { value: "Possible", color: Color.Orange } }] : []),
               { text: relativeTime(when), tooltip: fullDate(when) },
             ]
       }
       detail={<HitDetail hit={hit} />}
       actions={
         <ActionPanel>
-          {openInApp ?? open}
-          {openInApp ? open : null}
+          {LINKLESS.has(app) ? null : openAction}
+          <Action.Push title="Show Full Record" icon={Icon.Eye} target={<RecordDetail id={id} title={title} />} />
           <Action
             title={showingDetail ? "Hide Details" : "Show Details"}
             icon={Icon.Sidebar}
@@ -130,7 +164,14 @@ function HitItem({
             onAction={toggleDetail}
           />
           <ActionPanel.Section>
-            {url && <Action.CopyToClipboard title="Copy Link" content={url} shortcut={Keyboard.Shortcut.Common.Copy} />}
+            {LINKLESS.has(app) ? null : (
+              <Action
+                title="Copy Link"
+                icon={Icon.Link}
+                shortcut={Keyboard.Shortcut.Common.Copy}
+                onAction={() => copyLink(id, app)}
+              />
+            )}
             <Action.CopyToClipboard title="Copy Title" content={title} shortcut={Keyboard.Shortcut.Common.CopyName} />
             <Action.CopyToClipboard title="Copy Record ID" content={id} />
           </ActionPanel.Section>
@@ -145,22 +186,7 @@ function HitItem({
  * Signed-in apps whose last read failed for a reason the person can fix, like an expired sign-in.
  */
 function needsReconnect(reply: SearchReply | undefined, signedIn: Set<string>) {
-  const failed = reply?.live_failed?.filter((f) => f.code === "auth_required" && signedIn.has(f.app)) ?? [];
-  return [...new Map(failed.map((f) => [f.app, f])).values()];
-}
-
-/** Corsair's own sentence out of a provider failure like `run-tool 409: {"message": "..."}`. */
-function readableReason(reason: string) {
-  const json = reason.match(/\{.*\}/s)?.[0];
-  if (json) {
-    try {
-      const message = (JSON.parse(json) as { message?: unknown }).message;
-      if (typeof message === "string" && message) return message;
-    } catch {
-      // Not JSON after all: fall through to the plain text.
-    }
-  }
-  return reason.replace(/^run-tool \d+:\s*/, "");
+  return (reply?.failed ?? []).filter((f) => /reconnect needed/i.test(f.reason) && signedIn.has(f.app));
 }
 
 function SearchCorsair(props: LaunchProps) {
@@ -176,26 +202,21 @@ function SearchCorsair(props: LaunchProps) {
   const signedIn = new Set((apps?.integrations ?? []).filter((i) => i.connected).map((i) => i.id));
 
   const { data, isLoading, error, revalidate } = useCachedPromise(
-    (q: string, a: string) => search({ query: q, apps: a === ALL ? undefined : [a] }),
-    [query, app],
+    // The shape is there only for the cache key.
+    (...[q, a]: [q: string, a: string, shape: number]) => search({ query: q, apps: a === ALL ? undefined : [a] }),
+    [query, app, RESULTS_SHAPE],
     { keepPreviousData: true, failureToastOptions: { title: "Search failed" } },
   );
 
   const hits = data?.hits ?? [];
-  const strong = hits.filter((h) => h.why?.strength !== "possible");
-  const possible = hits.filter((h) => h.why?.strength === "possible");
-  const nearMisses = hits.length === 0 ? (data?.near_misses ?? []) : [];
+  const strong = hits.filter((h) => !h.possible);
+  const possible = hits.filter((h) => h.possible);
+  const nearMisses = hits.length === 0 ? (data?.nearMisses ?? []) : [];
   const reconnect = needsReconnect(data, signedIn);
   const isRecent = !query.trim();
   const toggleDetail = () => setShowingDetail((v) => !v);
   const row = (hit: SearchHit) => (
-    <HitItem
-      key={hitId(hit)}
-      hit={hit}
-      showingDetail={showingDetail}
-      toggleDetail={toggleDetail}
-      revalidate={revalidate}
-    />
+    <HitItem key={hit.id} hit={hit} showingDetail={showingDetail} toggleDetail={toggleDetail} revalidate={revalidate} />
   );
 
   return (
@@ -245,7 +266,7 @@ function SearchCorsair(props: LaunchProps) {
               accessories={[{ icon: { source: Icon.Warning, tintColor: Color.Orange } }]}
               detail={
                 <List.Item.Detail
-                  markdown={`### Reconnect ${appName(f.app)}\n\nCorsair couldn't read ${appName(f.app)} just now, so results from it may be out of date.\n\n> ${escapeMarkdown(readableReason(f.reason))}\n\nPress Enter to get a sign-in link. Come back and refresh when you're done.`}
+                  markdown={`### Reconnect ${appName(f.app)}\n\n${appName(f.app)} stopped accepting Corsair's sign-in, so results from it may be out of date.\n\nPress Enter to get a sign-in link. Come back and refresh when you're done.`}
                 />
               }
               actions={

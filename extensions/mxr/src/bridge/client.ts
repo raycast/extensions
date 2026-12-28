@@ -3,7 +3,11 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-const DEFAULT_PORT = 42829;
+import { readBridgePort, readBridgeToken } from "../shared/mxr-client/discovery";
+import { parseJsonObject } from "../shared/mxr-client/errors";
+import { DEFAULT_BRIDGE_PORT, fetchLocalToken as fetchLoopbackLocalToken } from "../shared/mxr-client/localToken";
+import { parseWorkspace, type WorkspaceOwner } from "../shared/mxr-client/workspace";
+
 const TIMEOUT_MS = 20_000;
 const LOCAL_PROBE_TIMEOUT_MS = 1_000;
 
@@ -48,10 +52,7 @@ export class BridgeTimeoutError extends BridgeError {
   }
 }
 
-interface WorkspaceIdentity {
-  workspace_id: string;
-  recovery_generation: string;
-}
+type WorkspaceIdentity = WorkspaceOwner;
 
 interface SelectedRemote {
   origin: string;
@@ -98,24 +99,6 @@ function dataDirectory(): string {
     process.env.MXR_CONFIG_DIR?.trim() ||
     join(homedir(), "Library", "Application Support", "mxr")
   );
-}
-
-async function readTrimmed(path: string): Promise<string | undefined> {
-  try {
-    const text = (await readFile(path, "utf8")).trim();
-    return text || undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-async function readLocalPort(dir: string): Promise<number | undefined> {
-  const value = await readTrimmed(join(dir, "bridge-port"));
-  const port = Number(value);
-  if (value && /^\d+$/.test(value) && port > 0 && port <= 65535) {
-    return port;
-  }
-  return undefined;
 }
 
 function parseSelectedRemote(rawSelected: unknown): SelectedRemote {
@@ -269,7 +252,7 @@ function connectionFingerprint(state: ConnectionStateSnapshot): string {
 }
 
 async function resolveUnpairedLocalBase(dir: string): Promise<string> {
-  const port = await readLocalPort(dir);
+  const port = await readBridgePort(dir);
   if (port !== undefined) {
     return `http://127.0.0.1:${port}`;
   }
@@ -283,17 +266,11 @@ async function resolveUnpairedLocalBase(dir: string): Promise<string> {
       "invalid_data_directory",
     );
   }
-  return `http://127.0.0.1:${DEFAULT_PORT}`;
+  return `http://127.0.0.1:${DEFAULT_BRIDGE_PORT}`;
 }
 
 async function fetchLocalToken(base: string, signal: AbortSignal): Promise<string | undefined> {
-  const response = await fetch(`${base}/api/v1/auth/local-token`, {
-    method: "GET",
-    signal,
-  });
-  if (!response.ok) return undefined;
-  const body = (await response.json()) as { token?: unknown };
-  return typeof body?.token === "string" && body.token.trim() ? body.token.trim() : undefined;
+  return await fetchLoopbackLocalToken(base, { signal });
 }
 
 async function matchOwnHostLocalBridge(
@@ -307,7 +284,7 @@ async function matchOwnHostLocalBridge(
   const probeSignal = AbortSignal.timeout(LOCAL_PROBE_TIMEOUT_MS);
   const key = `${dir}\0${localBase}`;
   try {
-    let localToken = await readTrimmed(join(dir, "bridge-token"));
+    let localToken = await readBridgeToken(dir);
     let fromFile = Boolean(localToken);
     if (!localToken) {
       localToken = await fetchLocalToken(localBase, probeSignal);
@@ -328,14 +305,15 @@ async function matchOwnHostLocalBridge(
       response = await queryWorkspace(localToken);
     }
     if (!response.ok) return undefined;
-    const body = (await response.json()) as {
-      workspace?: { workspace_id?: unknown; recovery_generation?: unknown };
-    };
-    const workspaceId = body?.workspace?.workspace_id;
-    const recoveryGeneration = body?.workspace?.recovery_generation;
-    if (workspaceId === selected.workspaceId && recoveryGeneration === selected.recoveryGeneration) {
+    const body = (await response.json()) as { workspace?: unknown };
+    const workspace = parseWorkspace(body?.workspace);
+    if (
+      workspace &&
+      workspace.workspace_id === selected.workspaceId &&
+      workspace.recovery_generation === selected.recoveryGeneration
+    ) {
       cachedToken = { key, value: localToken };
-      return { workspace_id: workspaceId, recovery_generation: recoveryGeneration };
+      return workspace;
     }
     return undefined;
   } catch {
@@ -368,7 +346,7 @@ async function createInitialSession(): Promise<PinnedSession> {
   const fingerprint = connectionFingerprint(state);
   let target: BridgeTarget;
   if (state.selected) {
-    const port = await readLocalPort(dir);
+    const port = await readBridgePort(dir);
     const localBase = port !== undefined ? `http://127.0.0.1:${port}` : undefined;
     const matchedWorkspace = localBase ? await matchOwnHostLocalBridge(dir, localBase, state.selected) : undefined;
     if (localBase && matchedWorkspace) {
@@ -606,7 +584,7 @@ async function token(
   if (cachedToken && cachedToken.key === key && cachedToken.value !== rejected) {
     return cachedToken.value;
   }
-  const fromFile = await readTrimmed(join(dir, "bridge-token"));
+  const fromFile = await readBridgeToken(dir);
   if (fromFile && fromFile !== rejected) {
     cachedToken = { key, value: fromFile };
     return fromFile;
@@ -706,20 +684,19 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
 async function readErrorPayload(response: Response): Promise<{ message?: string; code?: string; structured: boolean }> {
   const text = await response.text();
-  try {
-    const body = JSON.parse(text) as { error?: unknown; message?: unknown; code?: unknown };
+  const body = parseJsonObject(text);
+  if (body) {
     const message =
-      typeof body?.error === "string" && body.error.trim()
+      typeof body.error === "string" && body.error.trim()
         ? body.error.trim()
-        : typeof body?.message === "string" && body.message.trim()
+        : typeof body.message === "string" && body.message.trim()
           ? body.message.trim()
           : undefined;
-    const code = typeof body?.code === "string" && body.code.trim() ? body.code.trim() : undefined;
+    const code = typeof body.code === "string" && body.code.trim() ? body.code.trim() : undefined;
     return { message, code, structured: message !== undefined || code !== undefined };
-  } catch {
-    const trimmed = text.trim();
-    return { message: trimmed || undefined, structured: false };
   }
+  const trimmed = text.trim();
+  return { message: trimmed || undefined, structured: false };
 }
 
 async function failure(response: Response): Promise<string> {

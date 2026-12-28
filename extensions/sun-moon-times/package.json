@@ -30,8 +30,29 @@
             "mode": "view"
         }
     ],
+    "widgets": [
+        {
+            "name": "favorite-sun-moon-times",
+            "title": "Favorite Sun/Moon Times",
+            "description": "Today's sunrise, sunset, moonrise and moonset for your favorite cities."
+        }
+    ],
+    "preferences": [
+        {
+            "name": "useCurrentLocation",
+            "type": "checkbox",
+            "label": "Use Current Location",
+            "title": "Location",
+            "description": "Use your approximate current macOS location as your first favorite. Requires Location Services.",
+            "required": false,
+            "default": false
+        }
+    ],
+    "platforms": [
+        "macOS"
+    ],
     "dependencies": {
-        "@raycast/api": "^1.48.9",
+        "@raycast/api": "^2.18.1",
         "@raycast/utils": "^1.5.2",
         "date-fns": "^2.29.3",
         "suncalc": "^1.9.0",
@@ -39,17 +60,17 @@
     },
     "devDependencies": {
         "@raycast/eslint-config": "1.0.5",
-        "@types/node": "18.8.3",
-        "@types/react": "18.0.9",
+        "@types/node": "^26.6.5",
+        "@types/react": "^19.3.0",
         "@types/suncalc": "^1.9.0",
         "@types/sunrise-sunset-js": "^2.0.0",
         "eslint": "^7.32.0",
         "prettier": "^2.5.1",
         "prettier-plugin-organize-imports": "^3.2.2",
-        "typescript": "^4.4.3"
+        "typescript": "^5.9.3"
     },
     "scripts": {
-        "build": "ray build -e dist",
+        "build": "ray build -e dist -o dist",
         "dev": "ray develop",
         "fix-lint": "ray lint --fix",
         "lint": "ray lint",

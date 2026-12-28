@@ -1,6 +1,13 @@
 # Fx Coding Agent Changelog
 
-## [Add Widgets] - {PR_MERGE_DATE}
+## [Improve Usage] - 2026-12-22
+
+- Show the most used model in the Usage widget, and move input and output tokens to the Tokens tooltip.
+- Show an empty state instead of zeros when there was no usage in the last 7 days, or when fx is signed out.
+- Fix the period options in View Fx Usage: they are now Today, Last 7 Days, and This Month, matching what fx accepts.
+- Show how to sign in instead of zeros in View Fx Usage when fx is signed out.
+
+## [Add Widgets] - 2026-12-11
 
 - Added a Usage widget showing spend, tokens, and requests for the last 7 days.
 - Added a Recent Sessions widget that lists your latest fx sessions and resumes one in Terminal when selected.

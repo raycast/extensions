@@ -17,7 +17,11 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
     info: [
       {
         name: "Capture",
-        value: capture.content || capture.urls[0] || "Untitled Capture",
+        value:
+          capture.content ||
+          capture.urls[0] ||
+          capture.phoneNumbers?.[0] ||
+          "Untitled Capture",
       },
     ],
   };

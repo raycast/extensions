@@ -1,0 +1,79 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "pknic",
+  "title": "PKNIC",
+  "description": "View your domains or run a lookup for a new domain in PKNIC.",
+  "icon": "extension_icon.png",
+  "author": "xmok",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Data"
+  ],
+  "license": "MIT",
+  "preferences": [
+    {
+      "name": "username",
+      "title": "Username",
+      "placeholder": "username",
+      "type": "textfield",
+      "required": true,
+      "description": "PKNIC Username"
+    },
+    {
+      "name": "password",
+      "title": "Password",
+      "placeholder": "password",
+      "type": "password",
+      "required": true,
+      "description": "PKNIC Password"
+    }
+  ],
+  "commands": [
+    {
+      "name": "lookup-domain",
+      "title": "Lookup Domain",
+      "subtitle": "PKNIC",
+      "description": "Search for a new domain, or check status of your domain",
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "domain",
+          "placeholder": "example.pk",
+          "required": true,
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "name": "my-domains",
+      "title": "My Domains",
+      "subtitle": "PKNIC",
+      "description": "View your domains",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.11.1",
+    "@raycast/utils": "^2.3.3",
+    "cheerio": "^1.2.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

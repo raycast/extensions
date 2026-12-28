@@ -122,8 +122,21 @@ export default function InvokeLambdaFunction({ functionName }: InvokeLambdaFunct
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Invoke" onSubmit={handleSubmit} />
-          <Action title="Save Payload" onAction={handleSavePayload} shortcut={{ modifiers: ["cmd"], key: "s" }} />
-          <ActionPanel.Submenu title="Load Payload" shortcut={{ modifiers: ["cmd"], key: "l" }}>
+          <Action
+            title="Save Payload"
+            onAction={handleSavePayload}
+            shortcut={{
+              Windows: { modifiers: ["ctrl"], key: "s" },
+              macOS: { modifiers: ["cmd"], key: "s" },
+            }}
+          />
+          <ActionPanel.Submenu
+            title="Load Payload"
+            shortcut={{
+              Windows: { modifiers: ["ctrl"], key: "l" },
+              macOS: { modifiers: ["cmd"], key: "l" },
+            }}
+          >
             {savedPayloads.map((savedPayload) => (
               <Action
                 key={savedPayload.name}
@@ -132,7 +145,13 @@ export default function InvokeLambdaFunction({ functionName }: InvokeLambdaFunct
               />
             ))}
           </ActionPanel.Submenu>
-          <ActionPanel.Submenu title="Delete Payload" shortcut={{ modifiers: ["cmd"], key: "d" }}>
+          <ActionPanel.Submenu
+            title="Delete Payload"
+            shortcut={{
+              Windows: { modifiers: ["ctrl"], key: "d" },
+              macOS: { modifiers: ["cmd"], key: "d" },
+            }}
+          >
             {savedPayloads.map((savedPayload) => (
               <Action
                 key={savedPayload.name}

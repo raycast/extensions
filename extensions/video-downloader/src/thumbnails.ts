@@ -13,12 +13,24 @@ const log = logger.child("[thumbnails]");
 // Not the assets folder, which an extension update replaces.
 const THUMBNAILS_DIR = path.join(environment.supportPath, "thumbnails");
 
-// The image for a download, as a URL for Markdown.
-export function thumbnailImage(status: Download): string | undefined {
+// A download's picture from the web, else the frame saved for it.
+function thumbnailParts(status: Download): { remote?: string; file?: string } {
   const remote = remoteThumbnail(downloadMeta(status));
-  if (remote) return remote;
+  if (remote) return { remote };
   const file = thumbnailFile(THUMBNAILS_DIR, status.id);
-  return fs.existsSync(file) ? `${pathToFileURL(file).href}?raycast-height=180` : undefined;
+  return fs.existsSync(file) ? { file } : {};
+}
+
+// The image for a download: a web link, or the path of its saved frame.
+export function thumbnailSource(status: Download): string | undefined {
+  const { remote, file } = thumbnailParts(status);
+  return remote ?? file;
+}
+
+// The same image, as a URL for Markdown.
+export function thumbnailImage(status: Download): string | undefined {
+  const { remote, file } = thumbnailParts(status);
+  return remote ?? (file && `${pathToFileURL(file).href}?raycast-height=180`);
 }
 
 // A playlist row keeps only its last file, which isn't the video it's named

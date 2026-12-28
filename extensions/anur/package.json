@@ -1,0 +1,51 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "anur",
+  "title": "Anur",
+  "description": "Open folders and Markdown notes in Anur, and reopen the folders you used in it lately.",
+  "icon": "icon.png",
+  "author": "harshit_khandelwal",
+  "categories": [
+    "Productivity",
+    "Developer Tools"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "open-in-anur",
+      "title": "Open in Anur",
+      "subtitle": "Anur",
+      "description": "Opens the folder or Markdown note selected in Finder in Anur.",
+      "mode": "no-view"
+    },
+    {
+      "name": "recent-folders",
+      "title": "Search Recent Folders",
+      "subtitle": "Anur",
+      "description": "Search the folders you opened lately in Anur and open one.",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.104.19",
+    "@raycast/utils": "^2.2.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.0.4",
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

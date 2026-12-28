@@ -1,134 +1,211 @@
-import { useState, useEffect, useMemo } from "react";
-import { JSX } from "react/jsx-runtime";
-import { List } from "@raycast/api";
-import Fuse from "fuse.js";
-import { Fzf, byLengthAsc } from "fzf";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
 
-import Entry from "./entry";
-import FolderFilterDropdown from "./folder-filter-dropdown";
-import { KeePassLoader, showToastKeepassxcCliErrors } from "../utils/keepass-loader";
-import { PinLoader } from "../utils/pin-loader";
-import { getEntryId, getFolders } from "../utils/entry-helper";
-import { parseSearchQuery } from "../utils/search-query";
+import { getGroups } from "../entries/entry-listing";
+import { type Filter, filterEntries } from "../entries/search-query";
+import { showToastKeepassxcCliErrors } from "../keepassxc/cli-errors";
+import { compareEntries, type Entry as KeePassEntry } from "../keepassxc/xml-entries-parser";
+import { type Database, loadDatabase } from "../storage/database-cache";
+import { showStorageError } from "../storage/local-storage";
+import { savePinnedIds } from "../storage/pin-loader";
+import { CreateEntryForm } from "./create-entry-form";
+import { Entry } from "./entry";
+import { GroupFilterDropdown } from "./group-filter-dropdown";
+import { UNLOCK_DATABASE_SHORTCUT } from "./unlock-database";
 
-const FUSE_OPTIONS = { keys: ["1", "2", "4", "0"], ignoreLocation: true, threshold: 0.3 }; // title, username, URL, folder
-const FZF_OPTIONS = { casing: "case-insensitive" as const, tiebreakers: [byLengthAsc<string[]>] };
-const FZF_FIELDS = [1, 2, 0]; // title, username, folder
+/** An entry with the path of its database, as the entries of every database are listed together */
+type SearchEntry = KeePassEntry & { databasePath: string };
 
-/**
- * Search entries for a single term
- *
- * fzf results (abbreviations) come first: titles starting with the term, then by score across
- * the title, username and folder. The remaining Fuse results (typos) follow
- *
- * @param {string[][]} entries - The KeePass database entries to search
- * @param {string} term - The search term
- * @returns {string[][]} - The matching entries, best first
- */
-function searchEntries(entries: string[][], term: string): string[][] {
-  const fzfResults = FZF_FIELDS.flatMap((field) =>
-    new Fzf(entries, { ...FZF_OPTIONS, selector: (entry) => entry[field] })
-      .find(term)
-      .map((result) => ({ ...result, titleStart: field === 1 && result.start === 0 })),
-  ).sort((a, b) => Number(b.titleStart) - Number(a.titleStart) || b.score - a.score);
-  const results = [...fzfResults, ...new Fuse(entries, FUSE_OPTIONS).search(term)];
-  return [...new Set(results.map((result) => result.item))];
+/** The shortcut of the "Unlock Database(s)" action, as written in the search bar and the empty view */
+const UNLOCK_SHORTCUT = process.platform === "win32" ? "Ctrl+L" : "⌘L";
+
+interface SearchDatabaseProps {
+  /** The databases whose entries are searched */
+  unlockedDatabases: Database[];
+  /** The databases to unlock */
+  lockedDatabases: Database[];
+  /** The passwords of the unlocked databases, by path */
+  passwords: Record<string, string>;
+  /** A function showing the unlock form of the locked databases */
+  onShowUnlockForm: () => void;
+  /** A function locking a database, with the error that prevented reading it */
+  onLock: (path: string, error: Error) => void;
 }
 
 /**
- * Component for searching and displaying KeePass database entries
+ * Searchable list of the entries of the unlocked databases
  *
- * This component loads entries from the cache and updates them by refreshing the cache.
- * It displays the entries in a searchable list format. Users can perform actions such as
- * pasting or copying passwords, usernames, and TOTP, as well as opening URLs associated
- * with entries. If an error occurs, the database is locked, and an error message is shown
- *
- * @param {Object} props - The component props
- * @param {(isUnlocked: boolean) => void} props.setIsUnlocked - A function to update the lock status of the database
- * @returns {JSX.Element} - The search interface for KeePass database entries
+ * Loads the entries of each unlocked database from the cache, then refreshes them, and
+ * lists the entries of all of them together, with an action unlocking the locked databases.
+ * Each entry has actions pasting or copying its fields, and opening its URL. If a database
+ * can't be read, it is locked and its error is shown
  */
-export default function SearchDatabase({
-  setIsUnlocked,
-}: {
-  setIsUnlocked: (isUnlocked: boolean) => void;
-}): JSX.Element {
-  const [entries, setEntries] = useState<string[][]>([]);
-  const [folders, setFolders] = useState<string[]>([]);
-  const [entriesFolder, setEntriesFolder] = useState<string>("");
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [pinnedIds, setPinnedIds] = useState<Set<string>>(new Set());
+function SearchDatabase({
+  unlockedDatabases,
+  lockedDatabases,
+  passwords,
+  onShowUnlockForm,
+  onLock,
+}: SearchDatabaseProps) {
+  const [entriesByPath, setEntriesByPath] = useState<Record<string, KeePassEntry[]>>({});
+  // the number of databases loading: every unlocked one at first
+  const [loadingCount, setLoadingCount] = useState(unlockedDatabases.length);
+  const [filter, setFilter] = useState<Filter>({ path: "", group: "" });
+  const [pinnedIds, setPinnedIds] = useState<Record<string, Set<string>>>({});
   const [searchText, setSearchText] = useState<string>("");
 
-  const errorHandler = (e: { message: string }) => {
-    setIsUnlocked(false);
-    showToastKeepassxcCliErrors(e);
+  const setPinned = (path: string, ids: Set<string>) => setPinnedIds((current) => ({ ...current, [path]: ids }));
+
+  /**
+   * Loads the entries of a database from the cache, and refreshes them. If the
+   * database can't be read, it is locked
+   *
+   * @param database - The database to load, counted in `loadingCount` by the caller
+   */
+  const loadEntries = (database: Database) => {
+    const { path } = database;
+    loadDatabase(
+      database,
+      passwords[path] ?? "",
+      (entries) => setEntriesByPath((current) => ({ ...current, [path]: entries })),
+      (pinnedIds) => setPinned(path, pinnedIds),
+    )
+      .catch((error) => {
+        setEntriesByPath((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== path)));
+        onLock(path, error);
+        showToastKeepassxcCliErrors(error, database.name);
+      })
+      .finally(() => setLoadingCount((count) => count - 1));
   };
 
-  useEffect(() => {
-    let currentPinnedIds: Set<string>;
+  // reloads a database once an entry is created in it
+  const reloadEntries = (database: Database) => {
+    setLoadingCount((count) => count + 1);
+    loadEntries(database);
+  };
 
-    PinLoader.loadPinnedIdsCache()
-      .then((pinnedIds) => {
-        currentPinnedIds = pinnedIds;
-        setPinnedIds(pinnedIds);
-      })
-      .then(KeePassLoader.loadEntriesCache)
-      .then((entries) => {
-        setEntries(entries);
-        setFolders(getFolders(entries));
-      })
-      .then(KeePassLoader.refreshEntriesCache)
-      .then((entries) => {
-        setIsLoading(false);
-        setEntries(entries);
-        setFolders(getFolders(entries));
-        return PinLoader.cleanPinnedIds(entries, currentPinnedIds);
-      }, errorHandler)
-      .then((cleanedPinnedIds) => {
-        if (cleanedPinnedIds) setPinnedIds(cleanedPinnedIds);
-      });
+  const loadUnlockedDatabases = useEffectEvent(() => unlockedDatabases.forEach(loadEntries));
+
+  // runs once: Search remounts this component (with its `key`) when a database is unlocked or locked
+  useEffect(() => {
+    loadUnlockedDatabases();
   }, []);
 
-  const filteredEntries = useMemo(() => {
-    const query = parseSearchQuery(searchText);
-    const matchingEntries = entries.filter(
-      (entry) => entry[0].startsWith(entriesFolder) && entry[1] !== "" && query.matches(entry),
-    );
-    // each term narrows down the results of the previous one
-    return query.text ? query.text.split(/\s+/).reduce(searchEntries, matchingEntries) : matchingEntries;
-  }, [entries, entriesFolder, searchText]);
-  const pinnedEntries = filteredEntries.filter((entry) => pinnedIds.has(getEntryId(entry)));
-  const unpinnedEntries = filteredEntries.filter((entry) => !pinnedIds.has(getEntryId(entry)));
+  // the entries of all the databases, with the path of their database
+  const entries = useMemo(
+    () =>
+      Object.entries(entriesByPath)
+        .flatMap(([path, entries]) => entries.map((entry) => ({ ...entry, databasePath: path })))
+        .sort(compareEntries),
+    [entriesByPath],
+  );
+  const databaseGroups = useMemo(
+    () => unlockedDatabases.map(({ name, path }) => ({ name, path, groupPaths: getGroups(entriesByPath[path] ?? []) })),
+    [unlockedDatabases, entriesByPath],
+  );
+  const filteredEntries = useMemo(() => filterEntries(entries, filter, searchText), [entries, filter, searchText]);
+
+  const isPinned = (entry: SearchEntry) => pinnedIds[entry.databasePath]?.has(entry.uuid) ?? false;
+  const togglePin = (entry: SearchEntry) => {
+    const path = entry.databasePath;
+    const newPinnedIds = new Set(pinnedIds[path]);
+    if (!newPinnedIds.delete(entry.uuid)) newPinnedIds.add(entry.uuid);
+    setPinned(path, newPinnedIds);
+    savePinnedIds(path, newPinnedIds).catch(showStorageError);
+  };
+
+  const createAction = (
+    <Action.Push
+      title="Create Entry"
+      icon={Icon.Plus}
+      shortcut={Keyboard.Shortcut.Common.New}
+      target={
+        <CreateEntryForm
+          databases={unlockedDatabases}
+          passwords={passwords}
+          defaultGroup={filter}
+          defaultTitle={searchText}
+          onCreate={reloadEntries}
+        />
+      }
+    />
+  );
+
+  const unlockAction =
+    lockedDatabases.length > 0 ? (
+      <Action
+        title={lockedDatabases.length > 1 ? "Unlock Databases" : "Unlock Database"}
+        icon={Icon.LockUnlocked}
+        shortcut={UNLOCK_DATABASE_SHORTCUT}
+        onAction={onShowUnlockForm}
+      />
+    ) : undefined;
+
+  // the database of an entry is only shown if there are several databases
+  const databaseNames = new Map(unlockedDatabases.map(({ path, name }) => [path, name]));
+  const hasSeveralDatabases = unlockedDatabases.length + lockedDatabases.length > 1;
+  const renderEntry = (entry: SearchEntry) => (
+    <Entry
+      key={`${entry.databasePath}|${entry.uuid}`}
+      entry={entry}
+      databaseName={hasSeveralDatabases ? databaseNames.get(entry.databasePath) : undefined}
+      isPinned={isPinned(entry)}
+      onTogglePin={() => togglePin(entry)}
+      listActions={
+        <>
+          {createAction}
+          {unlockAction}
+        </>
+      }
+    />
+  );
+
+  const pinnedEntries = filteredEntries.filter(isPinned);
+  const unpinnedEntries = filteredEntries.filter((entry) => !isPinned(entry));
 
   return (
     <List
-      isLoading={isLoading}
-      searchBarPlaceholder="Search in KeePassXC"
+      isLoading={loadingCount > 0}
+      searchBarPlaceholder={
+        lockedDatabases.length > 0
+          ? `Search · ${lockedDatabases.length} ${lockedDatabases.length > 1 ? "databases" : "database"} locked (${UNLOCK_SHORTCUT})`
+          : "Search..."
+      }
       searchBarAccessory={
-        folders.length > 0 ? <FolderFilterDropdown folders={folders} onFolderChange={setEntriesFolder} /> : undefined
+        unlockedDatabases.length > 1 || databaseGroups.some(({ groupPaths }) => groupPaths.length > 0) ? (
+          <GroupFilterDropdown databases={databaseGroups} onFilterChange={setFilter} />
+        ) : undefined
       }
       filtering={false}
       onSearchTextChange={setSearchText}
       throttle={true}
     >
-      {pinnedEntries.length > 0 && (
-        <List.Section title="Favorites">
-          {pinnedEntries.map((entry, i) => (
-            <Entry key={i} entry={entry} pinnedIds={pinnedIds} setPinnedIds={setPinnedIds} />
-          ))}
-        </List.Section>
-      )}
+      {pinnedEntries.length > 0 && <List.Section title="Favorites">{pinnedEntries.map(renderEntry)}</List.Section>}
       {unpinnedEntries.length > 0 && (
         <List.Section title={pinnedEntries.length > 0 ? "Other Entries" : undefined}>
-          {unpinnedEntries.map((entry, i) => (
-            <Entry key={i} entry={entry} pinnedIds={pinnedIds} setPinnedIds={setPinnedIds} />
-          ))}
+          {unpinnedEntries.map(renderEntry)}
         </List.Section>
       )}
-      <List.EmptyView
-        title="No Entries Found"
-        description={entries.length === 0 ? "Your database seems empty" : "Try adjusting your search"}
-      />
+      {searchText !== "" && unlockAction ? (
+        <List.EmptyView
+          title="No Entries Found"
+          description={`Not found? ${lockedDatabases.length > 1 ? "Some databases are" : "A database is"} locked (${UNLOCK_SHORTCUT})`}
+          actions={
+            <ActionPanel>
+              {unlockAction}
+              {createAction}
+            </ActionPanel>
+          }
+        />
+      ) : (
+        <List.EmptyView
+          title="No Entries Found"
+          description={entries.length === 0 ? "Your database seems empty" : "Try adjusting your search"}
+          actions={<ActionPanel>{createAction}</ActionPanel>}
+        />
+      )}
     </List>
   );
 }
+
+export { SearchDatabase };

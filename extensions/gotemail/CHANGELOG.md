@@ -1,5 +1,9 @@
 # GotEmail Changelog
 
+## [Pin and Unpin] - 2026-12-22
+
+- Pin and Unpin: keep a message at the top of its list in GotEmail, or let it go again, from Search Mail and Unread Mail.
+
 ## [Initial Version] - 2026-12-21
 
 - Search Mail: search as you type, read a message, reply, archive, mark read or unread, star, open it in GotEmail and copy a link to it.

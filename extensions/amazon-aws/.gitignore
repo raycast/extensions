@@ -14,6 +14,7 @@ compiled_raycast_rust
 .DS_Store
 
 node_modules
+dist
 .idea
 .claude/settings.local.json
 CLAUDE.local.md

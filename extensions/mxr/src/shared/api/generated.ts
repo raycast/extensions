@@ -127,77 +127,26 @@ export interface components {
       suggestion_id: string;
     };
     ResponseData:
-      | {
-          kind: "SyncStatus";
-          sync: components["schemas"]["AccountSyncStatus"];
-        }
-      | {
-          body: string;
-          context_note?: string | null;
-          humanizer?: components["schemas"]["HumanizerReportSummaryData"] | null;
-          inferred_length?: components["schemas"]["DraftLengthHintData"] | null;
-          inferred_register?: components["schemas"]["VoiceRegisterData"] | null;
-          kind: "DraftSuggestion";
-          model: string;
-          provenance?: components["schemas"]["DraftProvenanceData"] | null;
-          rewrite_iterations?: number;
-          voice_match?: components["schemas"]["VoiceMatchData"] | null;
-        }
+      | components["schemas"]["BridgeReplySyncStatus"]
+      | components["schemas"]["BridgeReplyDraftSuggestion"]
       | {
           accounts: components["schemas"]["AccountSummaryData"][];
           kind: "Accounts";
         }
-      | {
-          kind: "TodoRunway";
-          runway: components["schemas"]["TodoRunwayData"];
-        }
-      | {
-          change: components["schemas"]["TodoChangeData"];
-          kind: "TodoChange";
-        }
-      | {
-          kind: "Now";
-          now: components["schemas"]["NowData"];
-        }
-      | {
-          codes: components["schemas"]["OneTimeCodeData"][];
-          kind: "OneTimeCodes";
-        }
-      | {
-          digest: components["schemas"]["UpdatesDigestData"];
-          kind: "UpdatesDigest";
-        }
-      | {
-          kind: "UpdatesLetGo";
-          result: components["schemas"]["UpdatesLetGoData"];
-        }
-      | {
-          kind: "RecordLedger";
-          ledger: components["schemas"]["RecordLedgerData"];
-        }
-      | {
-          dry_run: boolean;
-          items: components["schemas"]["ModeDoneOutcomeData"][];
-          kind: "ModeDone";
-          mutation_id?: string | null;
-          undo_unavailable?: boolean;
-        }
-      | {
-          kind: "Messages";
-          messages: components["schemas"]["MessagesData"];
-        }
-      | {
-          edition: components["schemas"]["ReadingEditionData"];
-          kind: "ReadingEdition";
-        }
-      | {
-          copy: string;
-          dry_run: boolean;
-          items: components["schemas"]["ReadingLaterOutcomeData"][];
-          kind: "ReadingLater";
-          later_count: number;
-        };
+      | components["schemas"]["BridgeReplyTodoRunway"]
+      | components["schemas"]["BridgeReplyTodoChange"]
+      | components["schemas"]["BridgeReplyNow"]
+      | components["schemas"]["BridgeReplyOneTimeCodes"]
+      | components["schemas"]["BridgeReplyUpdatesDigest"]
+      | components["schemas"]["BridgeReplyUpdatesLetGo"]
+      | components["schemas"]["BridgeReplyRecordLedger"]
+      | components["schemas"]["BridgeReplyModeDone"]
+      | components["schemas"]["BridgeReplyMessages"]
+      | components["schemas"]["BridgeReplyReadingEdition"]
+      | components["schemas"]["BridgeReplyReadingLater"];
     NowData: {
+      breakthrough_total?: number;
+      breakthroughs?: components["schemas"]["NowBreakthroughData"][];
       coming_up?: components["schemas"]["RecordMomentData"][];
       due_soon: components["schemas"]["NowDueData"];
       empty_state?: string | null;
@@ -210,6 +159,7 @@ export interface components {
       not_now?: string | null;
       people: components["schemas"]["NowPeopleData"];
       reading?: components["schemas"]["NowReadingPickData"] | null;
+      unaccounted?: components["schemas"]["UnaccountedInboxData"] | null;
       updates?: components["schemas"]["NowUpdatesCardData"] | null;
     };
     MessagesData: {
@@ -779,82 +729,86 @@ export interface components {
     };
     SyncAccountResultKind: "started" | "joined" | "failed";
     TodoResolutionActionData: "preview" | "accept" | "dismiss" | "undo";
-    AccountSyncStatus: {
-      account_id: components["schemas"]["AccountId"];
-      account_name: string;
-      backoff_until?: string | null;
-      consecutive_failures: number;
-      current_cursor_summary?: string | null;
-      failure_class?: string | null;
-      healthy: boolean;
-      last_attempt_at?: string | null;
-      last_error?: string | null;
-      last_success_at?: string | null;
-      last_synced_count: number;
-      progress?: components["schemas"]["SyncProgressData"] | null;
-      sync_in_progress: boolean;
+    BridgeReplySyncStatus: {
+      kind: "SyncStatus";
+      sync: components["schemas"]["AccountSyncStatus"];
     };
-    HumanizerReportSummaryData: {
-      hits: components["schemas"]["HumanizerHitData"][];
-      score: number;
-    };
-    DraftLengthHintData: "short" | "medium" | "long";
-    VoiceRegisterData: "casual" | "neutral" | "formal";
-    DraftProvenanceData: {
-      conversation?: components["schemas"]["DraftSourceData"][];
-      history_used: boolean;
-      locality: components["schemas"]["AiLocalityData"];
+    BridgeReplyDraftSuggestion: {
+      body: string;
+      context_note?: string | null;
+      humanizer?: components["schemas"]["HumanizerReportSummaryData"] | null;
+      inferred_length?: components["schemas"]["DraftLengthHintData"] | null;
+      inferred_register?: components["schemas"]["VoiceRegisterData"] | null;
+      kind: "DraftSuggestion";
       model: string;
-      rewrite?: components["schemas"]["DraftRewriteProvenanceData"] | null;
-      voice_examples?: components["schemas"]["DraftSourceData"][];
+      provenance?: components["schemas"]["DraftProvenanceData"] | null;
+      rewrite_iterations?: number;
+      voice_match?: components["schemas"]["VoiceMatchData"] | null;
     };
-    VoiceMatchData: {
-      confidence: components["schemas"]["VoiceMatchConfidenceData"];
-      notable_deltas: string[];
-      score: number;
+    BridgeReplyTodoRunway: {
+      kind: "TodoRunway";
+      runway: components["schemas"]["TodoRunwayData"];
     };
-    TodoChangeData: {
-      action: string;
-      changed: components["schemas"]["TodoData"][];
-      correction_undo?: string | null;
+    BridgeReplyTodoChange: {
+      change: components["schemas"]["TodoChangeData"];
+      kind: "TodoChange";
+    };
+    BridgeReplyNow: {
+      kind: "Now";
+      now: components["schemas"]["NowData"];
+    };
+    BridgeReplyOneTimeCodes: {
+      codes: components["schemas"]["OneTimeCodeData"][];
+      kind: "OneTimeCodes";
+    };
+    BridgeReplyUpdatesDigest: {
+      digest: components["schemas"]["UpdatesDigestData"];
+      kind: "UpdatesDigest";
+    };
+    BridgeReplyUpdatesLetGo: {
+      kind: "UpdatesLetGo";
+      result: components["schemas"]["UpdatesLetGoData"];
+    };
+    BridgeReplyRecordLedger: {
+      kind: "RecordLedger";
+      ledger: components["schemas"]["RecordLedgerData"];
+    };
+    BridgeReplyModeDone: {
       dry_run: boolean;
-      summary: string;
-      unchanged?: string[];
-    };
-    UpdatesLetGoData: {
-      cut_at: string;
-      dry_run: boolean;
-      hidden_count: number;
-      in_todo_count: number;
       items: components["schemas"]["ModeDoneOutcomeData"][];
-      line: string;
-      message_count: number;
-      message_ids: components["schemas"]["MessageId"][];
+      kind: "ModeDone";
       mutation_id?: string | null;
-      selection_token: string;
-      source_count: number;
-      thread_ids: components["schemas"]["ThreadId"][];
       undo_unavailable?: boolean;
     };
-    ModeDoneOutcomeData: {
-      account_id?: components["schemas"]["AccountId"] | null;
-      archived?: number;
-      copy: string;
-      error?: string | null;
-      marked?: boolean;
-      marked_read?: number;
-      mode: components["schemas"]["ModeKindData"];
-      provider: string;
-      still_in?: components["schemas"]["ModeKindData"][];
-      thread_id: components["schemas"]["ThreadId"];
-      todos_ticked?: string[];
+    BridgeReplyMessages: {
+      kind: "Messages";
+      messages: components["schemas"]["MessagesData"];
     };
-    ReadingLaterOutcomeData: {
-      changed: boolean;
-      error?: string | null;
-      item_key: string;
-      on_later: boolean;
-      title?: string | null;
+    BridgeReplyReadingEdition: {
+      edition: components["schemas"]["ReadingEditionData"];
+      kind: "ReadingEdition";
+    };
+    BridgeReplyReadingLater: {
+      copy: string;
+      dry_run: boolean;
+      items: components["schemas"]["ReadingLaterOutcomeData"][];
+      kind: "ReadingLater";
+      later_count: number;
+    };
+    NowBreakthroughData: {
+      account_id: components["schemas"]["AccountId"];
+      date: string;
+      home: string;
+      level: string;
+      message_id: components["schemas"]["MessageId"];
+      model?: string | null;
+      sender_email: string;
+      sender_name?: string | null;
+      source: string;
+      subject: string;
+      thread_id: components["schemas"]["ThreadId"];
+      unread?: boolean;
+      why: string;
     };
     RecordMomentData: {
       at: string;
@@ -889,6 +843,12 @@ export interface components {
       subject: string;
       thread_id: components["schemas"]["ThreadId"];
       why: string;
+    };
+    UnaccountedInboxData: {
+      inbox_unread_total: number;
+      sample_senders?: string[];
+      sample_subjects?: string[];
+      unread_count: number;
     };
     NowUpdatesCardData: {
       cut_label?: string;
@@ -1215,6 +1175,14 @@ export interface components {
       end: number;
       start: number;
     };
+    DraftProvenanceData: {
+      conversation?: components["schemas"]["DraftSourceData"][];
+      history_used: boolean;
+      locality: components["schemas"]["AiLocalityData"];
+      model: string;
+      rewrite?: components["schemas"]["DraftRewriteProvenanceData"] | null;
+      voice_examples?: components["schemas"]["DraftSourceData"][];
+    };
     ComposeStyleMarkData: {
       context: string;
       end: number;
@@ -1283,33 +1251,75 @@ export interface components {
       unread: number;
     };
     MailboxView: "threads" | "messages";
-    SyncProgressData: {
-      current: number;
-      message: string;
-      total?: number | null;
+    AccountSyncStatus: {
+      account_id: components["schemas"]["AccountId"];
+      account_name: string;
+      backoff_until?: string | null;
+      consecutive_failures: number;
+      current_cursor_summary?: string | null;
+      failure_class?: string | null;
+      healthy: boolean;
+      last_attempt_at?: string | null;
+      last_error?: string | null;
+      last_success_at?: string | null;
+      last_synced_count: number;
+      progress?: components["schemas"]["SyncProgressData"] | null;
+      sync_in_progress: boolean;
     };
-    HumanizerHitData: {
-      category: string;
-      matched: string;
-      suggestion?: string | null;
+    HumanizerReportSummaryData: {
+      hits: components["schemas"]["HumanizerHitData"][];
+      score: number;
     };
-    DraftSourceData: {
-      date: string;
-      from_me: boolean;
-      message_id: components["schemas"]["MessageId"];
-      person: string;
-      person_name?: string | null;
+    DraftLengthHintData: "short" | "medium" | "long";
+    VoiceRegisterData: "casual" | "neutral" | "formal";
+    VoiceMatchData: {
+      confidence: components["schemas"]["VoiceMatchConfidenceData"];
+      notable_deltas: string[];
+      score: number;
+    };
+    TodoChangeData: {
+      action: string;
+      changed: components["schemas"]["TodoData"][];
+      correction_undo?: string | null;
+      dry_run: boolean;
+      summary: string;
+      unchanged?: string[];
+    };
+    UpdatesLetGoData: {
+      cut_at: string;
+      dry_run: boolean;
+      hidden_count: number;
+      in_todo_count: number;
+      items: components["schemas"]["ModeDoneOutcomeData"][];
+      line: string;
+      message_count: number;
+      message_ids: components["schemas"]["MessageId"][];
+      mutation_id?: string | null;
+      selection_token: string;
+      source_count: number;
+      thread_ids: components["schemas"]["ThreadId"][];
+      undo_unavailable?: boolean;
+    };
+    ModeDoneOutcomeData: {
+      account_id?: components["schemas"]["AccountId"] | null;
+      archived?: number;
+      copy: string;
+      error?: string | null;
+      marked?: boolean;
+      marked_read?: number;
+      mode: components["schemas"]["ModeKindData"];
+      provider: string;
+      still_in?: components["schemas"]["ModeKindData"][];
       thread_id: components["schemas"]["ThreadId"];
+      todos_ticked?: string[];
     };
-    AiLocalityData: "local" | "cloud";
-    DraftRewriteProvenanceData: {
-      history_used: boolean;
-      locality: components["schemas"]["AiLocalityData"];
-      model: string;
-      outcome?: components["schemas"]["DraftRewriteOutcomeData"];
-      rejected_by?: string | null;
+    ReadingLaterOutcomeData: {
+      changed: boolean;
+      error?: string | null;
+      item_key: string;
+      on_later: boolean;
+      title?: string | null;
     };
-    VoiceMatchConfidenceData: "low" | "medium" | "high";
     NowTodoData: {
       todo: components["schemas"]["TodoData"];
       why: string;
@@ -1355,6 +1365,22 @@ export interface components {
       draft_id: components["schemas"]["DraftId"];
       message_id: components["schemas"]["MessageId"];
     };
+    DraftSourceData: {
+      date: string;
+      from_me: boolean;
+      message_id: components["schemas"]["MessageId"];
+      person: string;
+      person_name?: string | null;
+      thread_id: components["schemas"]["ThreadId"];
+    };
+    AiLocalityData: "local" | "cloud";
+    DraftRewriteProvenanceData: {
+      history_used: boolean;
+      locality: components["schemas"]["AiLocalityData"];
+      model: string;
+      outcome?: components["schemas"]["DraftRewriteOutcomeData"];
+      rejected_by?: string | null;
+    };
     CitationRef: {
       field?: string;
       message_id?: string | null;
@@ -1389,7 +1415,17 @@ export interface components {
       uri?: string | null;
     };
     CalendarPartstat: "needs_action" | "accepted" | "tentative" | "declined" | "delegated";
-    DraftRewriteOutcomeData: "applied" | "rejected" | "skipped";
+    SyncProgressData: {
+      current: number;
+      message: string;
+      total?: number | null;
+    };
+    HumanizerHitData: {
+      category: string;
+      matched: string;
+      suggestion?: string | null;
+    };
+    VoiceMatchConfidenceData: "low" | "medium" | "high";
     ScreenerQuestionData: {
       account_id: components["schemas"]["AccountId"];
       choices: components["schemas"]["ScreenerChoiceData"][];
@@ -1424,6 +1460,7 @@ export interface components {
       body_markdown?: string | null;
       body_text?: string | null;
     };
+    DraftRewriteOutcomeData: "applied" | "rejected" | "skipped";
     ScreenerChoiceData: {
       kind: components["schemas"]["SenderKindData"];
       label: string;
