@@ -3,8 +3,8 @@
 ## [Faster File Search] - {PR_MERGE_DATE}
 
 - `Search Files` filters a cached list of your files in memory instead of asking the server on every keystroke. The list is refreshed each time you open the command
-- Accounts with more than 20,000 files in the search scope keep searching on the server
-- Show the total number of matches when there are more than 100
+- Accounts with more than 20,000 files in the search scope, or a list too large for the Raycast cache, keep searching on the server
+- Show the total number of matches, and load more than 100 as you scroll
 - `ß` and `ss` find each other, and `_` is no longer a wildcard
 
 ## [Fix Open File URL format] - 2026-06-19

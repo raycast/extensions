@@ -1,6 +1,6 @@
 import path from "path";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { showFailureToast, useCachedPromise, useCachedState } from "@raycast/utils";
+import { useMemo, useRef, useState } from "react";
+import { useCachedPromise, useCachedState } from "@raycast/utils";
 import { BASE_URL } from "../config";
 import { useQuery, webdavRequest } from "../nextcloud";
 import { getPreferences } from "../preferences";
@@ -13,6 +13,10 @@ const MAX_INDEX_SIZE = 20_000;
 // The server drops some rows, such as the root folder, after it applies the limit.
 // Asking for more than we accept keeps a truncated list from looking complete.
 const INDEX_REQUEST_LIMIT = 25_000;
+// Raycast evicts cache entries beyond 10 MB, which long paths can reach with fewer files.
+const MAX_INDEX_BYTES = 8_000_000;
+// How long to search on the server before checking whether the list has become small enough.
+const TOO_LARGE_RETRY_MS = 24 * 60 * 60 * 1000;
 
 type propStat = {
   "d:prop": { "oc:fileid": number; "d:getcontenttype": string; "oc:size": number };
@@ -27,7 +31,7 @@ export function useSearch() {
 
   const live = useQuery((signal) => performSearch(signal, isLive ? query : ""), [isLive, query]);
 
-  const names = useMemo(() => index?.map((entry) => fold(entry.filename)) ?? [], [index]);
+  const names = useMemo(() => index?.map((entry) => fold(path.basename(entry.fullpath))) ?? [], [index]);
   const matches = useMemo(() => filterEntries(index ?? [], names, query), [index, names, query]);
 
   return {
@@ -41,8 +45,8 @@ export function useSearch() {
 /** The list comes from the cache at once and is refreshed in the background on every launch. */
 function useFileIndex() {
   const { username, scope = "" } = getPreferences();
-  const account = [BASE_URL, files_owner || username, scope];
-  const [isTooLarge, setIsTooLarge] = useCachedState(`index-too-large:${account.join("|")}`, false);
+  const account = [BASE_URL, username, files_owner || username, scope];
+  const [tooLargeAt, setTooLargeAt] = useCachedState(`index-too-large-at:${account.join("|")}`, 0);
   const abortable = useRef<AbortController>(null);
 
   const { data, error, isLoading } = useCachedPromise(
@@ -52,26 +56,24 @@ function useFileIndex() {
     account,
     {
       abortable,
-      execute: !isTooLarge,
-      onData: (index) => setIsTooLarge(index === null),
-      // Replaces the default toast. Without a cached list, search runs on the server and reports its own errors.
+      execute: Date.now() - tooLargeAt > TOO_LARGE_RETRY_MS,
+      onData: (index) => setTooLargeAt(index === null ? Date.now() : 0),
+      // Replaces the default toast. Search then runs on the server and reports its own errors.
       onError: (error) => console.error("Could not refresh the file list:", error),
     },
   );
 
-  useEffect(() => {
-    if (error && data) showFailureToast(error, { title: "Could not refresh the file list" });
-  }, [error]);
-
-  return { index: data, isLoading };
+  // After a failed refresh the cached list may show deleted files or miss new ones.
+  return { index: error ? undefined : data, isLoading };
 }
 
-/** Returns null if the account has too many files to index. */
+/** Returns null if the list is too large to cache. */
 async function fetchIndex(signal?: AbortSignal): Promise<SearchResult[] | null> {
   const { scope, username } = getPreferences();
   const body = makeBodyForSearch({ username, pattern: "%", scope, limit: INDEX_REQUEST_LIMIT });
   const results = toSearchResults(await webdavRequest({ body, signal, method: "SEARCH" }));
-  return results.length > MAX_INDEX_SIZE ? null : results;
+  const isTooLarge = results.length > MAX_INDEX_SIZE || Buffer.byteLength(JSON.stringify(results)) > MAX_INDEX_BYTES;
+  return isTooLarge ? null : results;
 }
 
 function makeBodyForSearch({
@@ -135,8 +137,6 @@ function toSearchResults(items: Awaited<ReturnType<typeof webdavRequest>>): Sear
     const match = /^\/remote.php\/dav\/files\/[^/]+?\/(.+?)$/.exec(href);
     if (!match) throw new Error("Invalid href: " + href);
     const fullpath = "/" + decodeURIComponent(match[1]);
-    const dirname = path.dirname(fullpath);
-    const filename = path.basename(fullpath);
     const propStat = item["d:propstat"] instanceof Array ? (item["d:propstat"] as propStat[])[0] : item["d:propstat"];
     const prop = propStat["d:prop"];
     const fileId = prop["oc:fileid"];
@@ -145,8 +145,6 @@ function toSearchResults(items: Awaited<ReturnType<typeof webdavRequest>>): Sear
 
     return {
       fullpath,
-      dirname,
-      filename,
       fileId,
       contentType,
       size,
@@ -158,8 +156,6 @@ function toSearchResults(items: Awaited<ReturnType<typeof webdavRequest>>): Sear
 
 export interface SearchResult {
   fullpath: string;
-  dirname: string;
-  filename: string;
   fileId: number;
   contentType: string;
   size: number;
