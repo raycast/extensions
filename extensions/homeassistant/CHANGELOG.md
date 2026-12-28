@@ -1,5 +1,9 @@
 # Home Assistant Changelog
 
+## [Calendar Events] - 2026-12-24
+
+- Prevent repeated Home Assistant errors when no calendar entities are available.
+
 ## [Root Search Widgets] - 2026-12-20
 
 - Add Root Search widgets for climate devices, to-do lists, chosen entities, the media player, batteries, lights and covers, weather and calendar

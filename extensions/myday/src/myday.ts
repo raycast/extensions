@@ -8,6 +8,7 @@ import { join } from "node:path";
 // Nothing here goes online. The app builds the day and scrubs names, emails and paths before answering.
 
 export const BUNDLE_ID = "com.pedanticdesign.myday";
+export const DEFAULT_APP = "/Applications/MyDay.app";
 const CLIENT = "myday-raycast";
 // a widget run fails after 30 s, so MyDay gets 20
 const TIMEOUT_MS = 20_000;
@@ -51,7 +52,7 @@ export async function findApp(): Promise<string> {
   const apps = await getApplications();
   const found = apps.find((a) => a.bundleId === BUNDLE_ID);
   if (found) return found.path;
-  for (const p of ["/Applications/MyDay.app", "/Applications/Myday.app", join(homedir(), "Applications/MyDay.app")]) {
+  for (const p of [DEFAULT_APP, "/Applications/Myday.app", join(homedir(), "Applications/MyDay.app")]) {
     if (existsSync(p)) return p;
   }
   throw new MyDayError("missing", "MyDay isn't on this Mac");
@@ -61,7 +62,8 @@ function binary(app: string): string {
   const dir = join(app, "Contents/MacOS");
   const names = existsSync(dir) ? readdirSync(dir) : [];
   const name = names.find((n) => n.toLowerCase() === "myday") ?? names[0];
-  if (!name) throw new MyDayError("missing", "MyDay isn't on this Mac");
+  // the app is there, so this isn't "missing": it may be halfway through an update
+  if (!name) throw new MyDayError("failed", "MyDay didn't open. Try again in a minute.");
   return join(dir, name);
 }
 

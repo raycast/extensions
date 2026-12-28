@@ -135,6 +135,8 @@ export type FxUsageResponse = {
   kind: "usage";
   schema_version?: number;
   period?: string;
+  status?: string;
+  reason?: string;
   snapshot_time_ms?: number;
   window_start_ms?: number;
   coverage?: {
@@ -146,6 +148,8 @@ export type FxUsageResponse = {
   totals?: FxUsageTotals;
   models?: Array<{ model?: string; totals?: FxUsageTotals }>;
 };
+
+export type FxUsagePeriod = "today" | "7d" | "month";
 
 export type FxAskResponse = {
   output?: string;
@@ -327,6 +331,25 @@ export async function runFxJson<T>(executable: string, args: string[], options: 
   } catch {
     throw new FxCommandError("fx returned invalid JSON. Upgrade fx and try again.", "failed", output);
   }
+}
+
+const SIGNED_OUT_MESSAGE = "Run fx login in Terminal to see your usage";
+
+export function isFxSignedOut(error: unknown): boolean {
+  return error instanceof Error && error.message === SIGNED_OUT_MESSAGE;
+}
+
+export async function loadUsage(period: FxUsagePeriod): Promise<FxUsageResponse> {
+  const { fxPath, defaultWorkspace } = getFxPreferences();
+  const usage = await runFxJson<FxUsageResponse>(fxPath, ["usage", "--json", "--period", period], {
+    cwd: defaultWorkingDirectory(defaultWorkspace),
+  });
+  // fx still sends totals when it can't read usage, but they're all zero.
+  if (usage.status === "unavailable") {
+    throw new Error(usage.reason === "no_gateway_sign_in" ? SIGNED_OUT_MESSAGE : "fx could not read your usage");
+  }
+  if (!usage.totals) throw new Error("fx returned an unsupported usage response. Upgrade fx and try again.");
+  return usage;
 }
 
 function isSession(value: unknown): value is FxSession {

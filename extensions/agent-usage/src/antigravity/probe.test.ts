@@ -525,3 +525,64 @@ test("findWorkingPort reports port_detection_failed when no port answers the API
     await otherPort.close();
   }
 });
+
+test("applyCliDaemonCredentials upgrades the dummy token from the daemon file", async () => {
+  const { applyCliDaemonCredentials, CLI_DUMMY_TOKEN } = await import("./probe.ts");
+  const fs = await import("node:fs");
+  const os = await import("node:os");
+  const path = await import("node:path");
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-daemon-"));
+  try {
+    fs.writeFileSync(
+      path.join(dir, "cli_54656.json"),
+      JSON.stringify({ pid: 34013, httpPort: 54656, csrfToken: "real-token-123" }),
+    );
+    // A stale daemon file for another pid must not match.
+    fs.writeFileSync(
+      path.join(dir, "cli_11111.json"),
+      JSON.stringify({ pid: 11111, httpPort: 11111, csrfToken: "other-token" }),
+    );
+
+    const upgraded = applyCliDaemonCredentials(
+      { pid: 34013, csrfToken: CLI_DUMMY_TOKEN, extensionPort: null, command: "agy" },
+      dir,
+    );
+    assert.equal(upgraded.csrfToken, "real-token-123");
+    assert.equal(upgraded.extensionPort, 54656);
+
+    // App processes (real --csrf_token flag) are left untouched.
+    const app = applyCliDaemonCredentials(
+      { pid: 34013, csrfToken: "flag-token", extensionPort: null, command: "language_server" },
+      dir,
+    );
+    assert.equal(app.csrfToken, "flag-token");
+
+    // An unknown pid keeps the dummy token.
+    const unknown = applyCliDaemonCredentials(
+      { pid: 99999, csrfToken: CLI_DUMMY_TOKEN, extensionPort: null, command: "agy" },
+      dir,
+    );
+    assert.equal(unknown.csrfToken, CLI_DUMMY_TOKEN);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("readCliDaemonInfo returns null for a missing daemon dir or malformed files", async () => {
+  const { readCliDaemonInfo } = await import("./probe.ts");
+  const fs = await import("node:fs");
+  const os = await import("node:os");
+  const path = await import("node:path");
+
+  assert.equal(readCliDaemonInfo(34013, "/nonexistent-dir"), null);
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agy-daemon-"));
+  try {
+    fs.writeFileSync(path.join(dir, "cli_54656.json"), "not json");
+    fs.writeFileSync(path.join(dir, "notes.txt"), "ignored");
+    assert.equal(readCliDaemonInfo(34013, dir), null);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

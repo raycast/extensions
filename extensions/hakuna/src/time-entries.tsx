@@ -537,7 +537,7 @@ export default function Command() {
   async function handleCancelTimer() {
     try {
       await client.deleteTimer();
-      await showToast({ style: Toast.Style.Success, title: "Timer cancelled" });
+      await showToast({ style: Toast.Style.Success, title: "Timer canceled" });
       reload();
     } catch (error) {
       await showToast({

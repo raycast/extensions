@@ -1,5 +1,14 @@
 # Corsair Changelog
 
+## [Fix Search, Browse Actions and Uploads] - 2026-12-22
+
+- Search Corsair and the Search Records mention search work again. Corsair changed the shape of its results, and the extension failed whenever a search found something.
+- Search shows where a record is, like a Slack channel or a GitHub repository, and whether an issue is open. Open in App and Copy Link fetch the link when you use them. Slack messages have no link, so Enter opens the full record.
+- An app that needs you to sign in again shows up in Search as Reconnect.
+- Browse Actions lists each app's actions again, with what they cost in Corsair credits.
+- Upload Files works on every Corsair account and copies the file ID to give to your AI tools. It used to report a failure after a successful upload.
+- Remove Search Memories and Save Memory, which almost no account could use.
+
 ## [Work With Corsair as It Is Today] - 2026-12-13
 
 - Remove My Items, Add Item, Items Needing You, Search Routines and Create Routine. Corsair no longer offers to-dos and routines through these tools, so the commands had stopped working.

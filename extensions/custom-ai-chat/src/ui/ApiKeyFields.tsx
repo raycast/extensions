@@ -1,5 +1,5 @@
 import { Form, Icon } from "@raycast/api";
-import { NO_KEY_VALUE, maskApiKey, shortenAlias, type KeyOption } from "../lib/api-key-options";
+import { NO_KEY_VALUE, UNAVAILABLE_KEY_VALUE, maskApiKey, shortenAlias, type KeyOption } from "../lib/api-key-options";
 
 interface ApiKeyFieldsProps {
   keyOptions: KeyOption[];
@@ -44,6 +44,13 @@ export function ApiKeyFields({
           onChange={onSelectedAliasChange}
           placeholder="Select an API key"
         >
+          {selectedAlias === UNAVAILABLE_KEY_VALUE && (
+            <Form.Dropdown.Item
+              value={UNAVAILABLE_KEY_VALUE}
+              title="Saved key unavailable — choose again"
+              icon={Icon.Warning}
+            />
+          )}
           <Form.Dropdown.Item value={NO_KEY_VALUE} title="No API Key" icon={Icon.XMarkCircle} />
           {keyOptions.map((option) => (
             <Form.Dropdown.Item

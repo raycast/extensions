@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, launchCommand, LaunchType, open, Widget } from "@raycast/api";
+import { Action, ActionPanel, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
 import { getFavicon, usePromise } from "@raycast/utils";
 import {
   displayTitle,
@@ -51,7 +51,7 @@ function emptyState(result: LoadResult | undefined): { title: string; subtitle?:
     return { title: "Could not read Hyperduck history", subtitle: result.message };
   }
   if (!result.enabled) {
-    return { title: "Hyperduck history is off", subtitle: "Turn on history in Hyperduck settings" };
+    return { title: "Hyperduck history is off", subtitle: "Press ↵ to turn it on" };
   }
   return { title: "No links yet", subtitle: "Links you send to this Mac appear here" };
 }
@@ -69,14 +69,12 @@ export default function RecentLinks() {
       actions={
         <ActionPanel>
           <Action
-            title="Open Hyperduck History"
-            icon={Icon.List}
+            // The command asks for confirmation and makes the change. The widget only leads there.
+            title={historyOff ? "Turn on History…" : "Open Hyperduck History"}
+            icon={historyOff ? Icon.Clock : Icon.List}
             onAction={() => launchCommand({ name: "hyperduck-history", type: LaunchType.UserInitiated })}
           />
           <Action title="Reload" icon={Icon.ArrowClockwise} onAction={revalidate} />
-          {historyOff ? (
-            <Action title="Open Hyperduck" icon={Icon.AppWindow} onAction={() => open("/Applications/Hyperduck.app")} />
-          ) : null}
         </ActionPanel>
       }
     >

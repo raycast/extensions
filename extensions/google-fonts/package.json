@@ -2,12 +2,13 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "google-fonts",
   "title": "Google Fonts",
-  "description": "Search Google Fonts with previews and copy the HTML link or CSS @import code to use a font on your website.",
+  "description": "Search, preview, install, and manage Google Fonts, or copy the HTML link or CSS @import code to use a font on your website.",
   "icon": "icon.png",
   "author": "GastroGeek",
   "contributors": [
     "pernielsentikaer",
-    "xmok"
+    "xmok",
+    "chrismessina"
   ],
   "license": "MIT",
   "categories": [
@@ -19,7 +20,10 @@
     "development",
     "fonts",
     "google",
-    "web"
+    "web",
+    "typography",
+    "typeface",
+    "css"
   ],
   "platforms": [
     "macOS",
@@ -29,32 +33,79 @@
     {
       "name": "search-fonts",
       "title": "Search Fonts",
-      "description": "Search and use fonts from Google Fonts",
+      "description": "Search, preview, install, and embed Google Fonts",
+      "mode": "view"
+    },
+    {
+      "name": "manage-fonts",
+      "title": "Manage Google Fonts",
+      "description": "Activate, deactivate, update, and uninstall Google Fonts",
       "mode": "view"
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.104.3",
-    "@raycast/utils": "^2.2.2",
-    "lodash.startcase": "^4.4.0",
-    "lodash.xor": "^4.5.0"
+    "@chrismessina/raycast-logger": "^2.0.0",
+    "@chrismessina/raycast-markdown-kit": "^0.1.1",
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
+    "opentype.js": "^1.3.4",
+    "turndown": "^7.2.5"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^2.0.4",
-    "@types/lodash.startcase": "^4.4.7",
-    "@types/lodash.xor": "^4.5.7",
-    "@types/node": "22.13.10",
-    "@types/react": "19.0.10",
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/opentype.js": "^1.3.10",
+    "@types/react": "19.3.0",
+    "@types/turndown": "^5.0.6",
     "eslint": "^9.22.0",
     "prettier": "^3.5.3",
-    "typescript": "^5.8.2"
+    "typescript": "^5.9.3"
   },
   "scripts": {
     "build": "ray build",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
+    "prebuild": "node scripts/cache-schema.mjs",
+    "predev": "node scripts/cache-schema.mjs",
+    "prelint": "node scripts/cache-schema.mjs --check",
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
     "publish": "npx @raycast/api@latest publish"
-  }
+  },
+  "preferences": [
+    {
+      "name": "downloadDirectory",
+      "title": "Download Folder",
+      "description": "Where Download Font Files saves each family",
+      "type": "directory",
+      "required": false,
+      "default": "~/Downloads"
+    },
+    {
+      "name": "apiKey",
+      "title": "Google Fonts API Key",
+      "description": "Optional. Used if the fonts.google.com catalog is unavailable",
+      "type": "password",
+      "placeholder": "Enter Your Google Fonts API Key",
+      "required": false
+    },
+    {
+      "name": "verboseLogging",
+      "title": "Debug Logging",
+      "label": "Enable extra diagnostics in the console",
+      "description": "Show detailed logs in the console for debugging.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    },
+    {
+      "name": "strictRedaction",
+      "type": "checkbox",
+      "required": false,
+      "title": "Strict Redaction",
+      "label": "Also hide emails, URL queries and fragments",
+      "description": "Turn on before reproducing an issue, then share only the new log lines.",
+      "default": false
+    }
+  ]
 }

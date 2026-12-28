@@ -110,7 +110,13 @@ export const POPULAR_CRYPTOS: CryptoAsset[] = [
   { kind: "crypto", id: "crypto:sui", coinId: "sui", symbol: "SUI", name: "Sui" },
   { kind: "crypto", id: "crypto:litecoin", coinId: "litecoin", symbol: "LTC", name: "Litecoin" },
   { kind: "crypto", id: "crypto:polkadot", coinId: "polkadot", symbol: "DOT", name: "Polkadot" },
-  { kind: "crypto", id: "crypto:the-open-network", coinId: "the-open-network", symbol: "TON", name: "Toncoin" },
+  {
+    kind: "crypto",
+    id: "crypto:the-open-network",
+    coinId: "the-open-network",
+    symbol: "GRAM",
+    name: "Gram (prev. Toncoin)",
+  },
 ];
 
 export const FIAT_CURRENCIES: FiatCurrency[] = [

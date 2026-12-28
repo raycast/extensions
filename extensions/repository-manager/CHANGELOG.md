@@ -1,5 +1,19 @@
 # Repository Manager Changelog
 
+## [Faster and More Accurate Repository List] - 2026-12-23
+
+- **Always Up-to-Date List**: The last known repositories and Git status show instantly, then refresh in the background, so new repositories appear on their own. "Refresh Repositories" replaces "Clear Cache"
+- **Worktree and Submodule Types**: Worktrees and submodules have their own icon and tag, show the repository they belong to, and are listed next to it, even when they are deeper than the scanning depth
+- **Type Filter**: Filter by repositories, worktrees, or submodules, and leave worktrees or submodules out with the new "Include Git Worktrees" and "Include Git Submodules" preferences
+- **Accurate Git Status**: Ignored files and empty folders no longer mark a clean repository as changed, and a detached HEAD is shown as such instead of as a missing upstream
+- **Search Keywords**: Search repositories by folder, tag, or current branch
+- **Git Pull Shortcut**: "Pull Latest Changes" moves to `⌘` + `⇧` + `P` (`Ctrl` + `Shift` + `P` on Windows), since `⌘` + `P` is reserved by Raycast for the list filter
+- **Fixes**: A mistake in one repository's configuration file no longer affects the others, a repository that does not respond no longer blocks Git status, and reading Git status no longer competes with your editor for Git's `index.lock`
+
+## [Git Worktrees and Submodules] - 2026-12-23
+
+- List linked Git worktrees and initialized submodules with their Git status and remote actions.
+
 ## [Windows Support] - 2026-11-27
 - Add native Windows support with platform-specific defaults and keyboard shortcuts.
 - Open Windows Terminal, PowerShell, and Command Prompt in the repository directory.

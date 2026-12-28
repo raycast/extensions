@@ -18,6 +18,8 @@ interface Props {
   onProfileSelected?: () => void;
 }
 
+const isMacOS = process.platform === "darwin";
+
 export default function AWSProfileDropdown({ onProfileSelected }: Props) {
   const preferences = getPreferenceValues<Preferences>();
 
@@ -97,7 +99,7 @@ export default function AWSProfileDropdown({ onProfileSelected }: Props) {
 
 const useVaultSessions = (profileOptions: ProfileOption[]): string[] | undefined => {
   const { data: awsVaultSessions } = useExec("aws-vault", ["list"], {
-    env: { PATH: "/opt/homebrew/bin" },
+    env: isMacOS ? { PATH: "/opt/homebrew/bin" } : undefined,
     onError: () => undefined,
   });
 
@@ -126,7 +128,7 @@ const useAwsVault = ({ shouldUseAwsVault, selectedProfile, profileOptions, onPro
 
   const { revalidate } = useExec("aws-vault", ["exec", profile as string, "--json"], {
     execute: !!profile,
-    env: { PATH: "/opt/homebrew/bin" },
+    env: isMacOS ? { PATH: "/opt/homebrew/bin" } : undefined,
     onError: () => undefined,
     onData: (awsCredentials) => {
       if (awsCredentials) {

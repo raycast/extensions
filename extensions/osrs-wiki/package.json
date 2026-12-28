@@ -5,6 +5,13 @@
   "description": "Search the Old School RuneScape (OSRS) Wiki and open relevant articles.",
   "icon": "extension-icon.png",
   "author": "luizkc",
+  "contributors": [
+    "0xdhrv"
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
   "categories": [
     "Productivity"
   ],
@@ -33,7 +40,7 @@
     "typescript": "^5.4.5"
   },
   "scripts": {
-    "build": "ray build --skip-types -e dist -o dist",
+    "build": "ray build -e dist -o dist",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",

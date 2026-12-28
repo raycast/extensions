@@ -26,6 +26,7 @@ export function parseVideoInfo(stdout: string): Video {
     fps: data.fps,
     language: data.language,
     format_note: data.format_note,
+    url: data.url,
   };
   return { ...data, formats: [single] };
 }
