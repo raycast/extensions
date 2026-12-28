@@ -1,7 +1,8 @@
 import { Color, getPreferenceValues, Icon, Widget } from "@raycast/api";
 import { CardActions } from "../actions";
 import { useMyDay } from "../hooks";
-import { ask, Category, categoryMap, Day, emptyState, hm, MyDayError } from "../myday";
+import { ask, Category, categoryMap, Day, emptyState, hm } from "../myday";
+import { sampleDay, sampleTitle, SAMPLE_TOOLTIP } from "../sample";
 
 async function load() {
   const [day, cats] = await ask([{ name: "get_day", arguments: {} }, { name: "get_categories" }]);
@@ -12,7 +13,7 @@ const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "numer
 
 export default function DaySoFar() {
   const { showNames } = getPreferenceValues<Preferences.Widgets.DaySoFar>();
-  const { data, isLoading, error, revalidate } = useMyDay(load);
+  const { data, isLoading, error, revalidate, missing, isSample } = useMyDay(load, sampleDay);
   const cat = categoryMap(data?.cats);
   // newest first; time away and blips under a minute stay out
   const cards = (data?.day.cards ?? [])
@@ -30,13 +31,7 @@ export default function DaySoFar() {
     <Widget.List
       isLoading={isLoading}
       layout={Widget.List.Layout.Rows}
-      actions={
-        <CardActions
-          missing={error instanceof MyDayError && error.kind === "missing"}
-          copy={copy || undefined}
-          onRefresh={revalidate}
-        />
-      }
+      actions={<CardActions missing={missing} copy={(!isSample && copy) || undefined} onRefresh={revalidate} />}
     >
       {fail
         ? null
@@ -47,7 +42,7 @@ export default function DaySoFar() {
               <Widget.List.Item
                 key={`${c.start}`}
                 title={showNames === false ? (c.project ?? k.name) : c.name}
-                subtitle={showNames === false ? undefined : (c.project ?? undefined)}
+                subtitle={showNames === false || isSample ? undefined : (c.project ?? undefined)}
                 icon={{ value: { source: Icon.CircleFilled, tintColor: k.color }, tooltip: k.name }}
                 accessories={[
                   ...(unsure
@@ -58,7 +53,10 @@ export default function DaySoFar() {
                         },
                       ]
                     : []),
-                  { text: hm(c.minutes), tooltip: `${clock(c.start)} – ${clock(c.end)}` },
+                  // on the time, not the name: rows are short and the name is cut first
+                  isSample
+                    ? { text: sampleTitle(hm(c.minutes)), tooltip: SAMPLE_TOOLTIP }
+                    : { text: hm(c.minutes), tooltip: `${clock(c.start)} – ${clock(c.end)}` },
                 ]}
               />
             );

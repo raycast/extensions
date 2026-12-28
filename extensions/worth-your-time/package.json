@@ -37,9 +37,9 @@
     },
     {
       "name": "watchlist",
-      "title": "My Watchlist",
+      "title": "Watchlist",
       "subtitle": "Worth Your Time",
-      "description": "View your watchlist and mark movies as watched",
+      "description": "View your watchlist and rate what you've seen",
       "mode": "view"
     }
   ],

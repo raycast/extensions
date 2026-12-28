@@ -15,7 +15,7 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
-import { useCachedPromise, usePromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise, usePromise } from "@raycast/utils";
 import { join } from "path";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -98,10 +98,6 @@ function formatPercent(usage: WindowUsage): string {
   return " ".repeat(Math.max(0, 3 - digits.length)) + digits + "%";
 }
 
-/**
- * The tightest remaining percentage across quota groups: that is the one that
- * decides whether another request still fits, so it is what the row shows.
- */
 /**
  * Antigravity shows each model family separately; the list row mirrors its
  * primary panel by using the Gemini group, so the percentage and the reset
@@ -229,9 +225,8 @@ export default function AntigravitySwitch() {
 
   const accounts = listData?.list?.accounts ?? [];
 
-  function revalidate() {
-    revalidateAccounts();
-    void revalidateUsage();
+  async function revalidate() {
+    await Promise.all([revalidateAccounts(), revalidateUsage()]);
   }
 
   async function run(text: string, action: () => Promise<string>) {
@@ -346,7 +341,7 @@ export default function AntigravitySwitch() {
               <List.Item
                 key={account.id}
                 icon={Icon.Person}
-                title={account.alias || account.email}
+                title={account.alias || account.email || account.id}
                 subtitle={account.alias ? account.email : undefined}
                 accessories={[
                   ...(account.active
@@ -367,21 +362,38 @@ export default function AntigravitySwitch() {
                 keywords={[account.email, account.alias ?? "", account.id]}
                 actions={
                   <ActionPanel>
-                    <Action
-                      title={
-                        account.active
-                          ? "Already Active"
-                          : "Switch to " + accountLabel(account)
-                      }
-                      icon={Icon.Switch}
-                      style={Action.Style.Destructive}
-                      onAction={() => switchTo(account)}
-                    />
-                    <Action
-                      title="View Quota"
-                      icon={Icon.Gauge}
-                      onAction={() => push(<QuotaDetail account={merged} />)}
-                    />
+                    {account.active ? (
+                      <>
+                        <Action
+                          title="View Quota"
+                          icon={Icon.Gauge}
+                          onAction={() =>
+                            push(<QuotaDetail account={merged} />)
+                          }
+                        />
+                        <Action
+                          title={"Re-apply " + accountLabel(account)}
+                          icon={Icon.Switch}
+                          onAction={() => switchTo(account)}
+                        />
+                      </>
+                    ) : (
+                      <>
+                        <Action
+                          title={"Switch to " + accountLabel(account)}
+                          icon={Icon.Switch}
+                          style={Action.Style.Destructive}
+                          onAction={() => switchTo(account)}
+                        />
+                        <Action
+                          title="View Quota"
+                          icon={Icon.Gauge}
+                          onAction={() =>
+                            push(<QuotaDetail account={merged} />)
+                          }
+                        />
+                      </>
+                    )}
                     <Action
                       title="Refresh Quota"
                       icon={Icon.ArrowClockwise}
@@ -478,12 +490,12 @@ function humanReset(value?: string): string {
   const minutes = Math.round((when.getTime() - Date.now()) / 60000);
   if (minutes <= 0) return "now";
   if (minutes < 60) return "in " + minutes + "m";
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return "in " + hours + "h";
+  const totalHours = Math.round(minutes / 60);
+  if (totalHours < 24) return "in " + totalHours + "h";
   // Days are floored (matching Antigravity) and the remainder is kept, so
-  // "2d 15h" never looks like a rounding mistake.
-  const days = Math.floor(minutes / 1440);
-  const rest = Math.round((minutes - days * 1440) / 60);
+  // "2d 15h" never looks like a rounding mistake and 24h carries into days.
+  const days = Math.floor(totalHours / 24);
+  const rest = totalHours % 24;
   return "in " + days + "d" + (rest > 0 ? " " + rest + "h" : "");
 }
 
@@ -558,17 +570,32 @@ function AddAccountForm({ onSaved }: { onSaved: () => void }) {
   const [alias, setAlias] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [submitting, setSubmitting] = useState(false);
+  const inFlight = useRef(false);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   async function submit() {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setSubmitting(true);
     setError(undefined);
     try {
       await addCurrentAccount(alias);
       onSaved();
-      pop();
+      if (mounted.current) pop();
     } catch (addError) {
-      setError(formatError(addError));
-      setSubmitting(false);
+      if (mounted.current) {
+        setError(formatError(addError));
+        setSubmitting(false);
+      }
+    } finally {
+      inFlight.current = false;
     }
   }
 
@@ -609,6 +636,7 @@ export function SignInForm({ onLaunched }: { onLaunched: () => void }) {
   >("alias");
   const [url, setUrl] = useState("");
   const [code, setCode] = useState("");
+  const [codeError, setCodeError] = useState<string | undefined>();
   const [message, setMessage] = useState("");
   const [expiresAt, setExpiresAt] = useState<number | undefined>();
   const [now, setNow] = useState(() => Date.now());
@@ -620,12 +648,22 @@ export function SignInForm({ onLaunched }: { onLaunched: () => void }) {
   const responseTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   );
+  const verifyTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
   const attempt = useRef(0);
 
   function clearResponseTimeout() {
     if (responseTimeout.current !== undefined) {
       clearTimeout(responseTimeout.current);
       responseTimeout.current = undefined;
+    }
+  }
+
+  function clearVerifyTimeout() {
+    if (verifyTimeout.current !== undefined) {
+      clearTimeout(verifyTimeout.current);
+      verifyTimeout.current = undefined;
     }
   }
 
@@ -637,6 +675,7 @@ export function SignInForm({ onLaunched }: { onLaunched: () => void }) {
 
   function clearAttempt() {
     clearResponseTimeout();
+    clearVerifyTimeout();
     stopSession();
     // Invalidate URL/done callbacks from a session that is still unwinding.
     attempt.current += 1;
@@ -685,6 +724,7 @@ export function SignInForm({ onLaunched }: { onLaunched: () => void }) {
     gotUrl.current = false;
     setUrl("");
     setCode("");
+    setCodeError(undefined);
     setMessage("");
     setExpiresAt(undefined);
     setNow(Date.now());
@@ -702,7 +742,14 @@ export function SignInForm({ onLaunched }: { onLaunched: () => void }) {
         setUrl(nextUrl);
         setExpiresAt(Date.now() + 5 * 60 * 1000);
         setNow(Date.now());
-        void open(nextUrl);
+        toast.style = Toast.Style.Success;
+        toast.title = "Sign-in started";
+        toast.message = "Approve access in the browser, then paste the code.";
+        void open(nextUrl).catch((error) => {
+          void showFailureToast(error, {
+            title: "Could not open browser",
+          });
+        });
       });
     } catch (launchError) {
       if (attempt.current !== attemptId) return;
@@ -721,9 +768,6 @@ export function SignInForm({ onLaunched }: { onLaunched: () => void }) {
       return;
     }
     session.current = activeSession;
-    toast.style = Toast.Style.Success;
-    toast.title = "Sign-in started";
-    toast.message = "Approve access in the browser, then paste the code.";
 
     // Keep the handle on this attempt's timeout. Starting over clears it so a
     // slow previous attempt can never settle a newer sign-in.
@@ -733,6 +777,8 @@ export function SignInForm({ onLaunched }: { onLaunched: () => void }) {
         return;
       settled.current = true;
       clearAttempt();
+      toast.style = Toast.Style.Failure;
+      toast.title = "Sign-in timed out";
       setMessage(
         "agy-auth did not return a sign-in link. Start over to try again.",
       );
@@ -742,6 +788,7 @@ export function SignInForm({ onLaunched }: { onLaunched: () => void }) {
     void activeSession.done.then((result) => {
       if (attempt.current !== attemptId || settled.current) return;
       clearResponseTimeout();
+      clearVerifyTimeout();
       session.current = undefined;
       if (result.ok) {
         settled.current = true;
@@ -752,10 +799,13 @@ export function SignInForm({ onLaunched }: { onLaunched: () => void }) {
         }
         return;
       }
+      const errorMessage =
+        summarizeLoginOutput(result.output) || "agy-auth login failed.";
       settled.current = true;
-      setMessage(
-        summarizeLoginOutput(result.output) || "agy-auth login failed.",
-      );
+      toast.style = Toast.Style.Failure;
+      toast.title = "Sign-in failed";
+      toast.message = errorMessage;
+      setMessage(errorMessage);
       setPhase("error");
     });
   }
@@ -769,13 +819,20 @@ export function SignInForm({ onLaunched }: { onLaunched: () => void }) {
 
   function submitCode() {
     const trimmed = code.trim();
-    if (!trimmed) return;
+    if (!trimmed) {
+      setCodeError("Paste the authorization code from the browser.");
+      return;
+    }
     if (expired) {
       failLocally("The sign-in link expired. Start over to get a fresh one.");
       return;
     }
+    if (/[\r\n]/.test(trimmed)) {
+      setCodeError("Authorization code must be a single line.");
+      return;
+    }
     if (!trimmed.startsWith("4/")) {
-      failLocally(
+      setCodeError(
         'That does not look like an authorization code — it should start with "4/".',
       );
       return;
@@ -785,7 +842,20 @@ export function SignInForm({ onLaunched }: { onLaunched: () => void }) {
       return;
     }
     clearResponseTimeout();
-    session.current.submit(trimmed);
+    setCodeError(undefined);
+    const submitted = session.current.submit(trimmed);
+    if (!submitted) {
+      failLocally(
+        "The sign-in process is no longer accepting input. Start over.",
+      );
+      return;
+    }
+    const attemptId = attempt.current;
+    verifyTimeout.current = setTimeout(() => {
+      verifyTimeout.current = undefined;
+      if (settled.current || attempt.current !== attemptId) return;
+      failLocally("Verification timed out. Start over to try again.");
+    }, 60_000);
     setPhase("waiting");
   }
 
@@ -802,14 +872,25 @@ export function SignInForm({ onLaunched }: { onLaunched: () => void }) {
               icon={Icon.Check}
               onSubmit={submitCode}
             />
-            <Action.CopyToClipboard title="Copy Sign-In Link" content={url} />
-            <Action
-              title="Open Browser Again"
-              icon={Icon.Globe}
-              onAction={() => {
-                if (url) void open(url);
-              }}
-            />
+            {url ? (
+              <>
+                <Action.CopyToClipboard
+                  title="Copy Sign-In Link"
+                  content={url}
+                />
+                <Action
+                  title="Open Browser Again"
+                  icon={Icon.Globe}
+                  onAction={() => {
+                    void open(url).catch((error) => {
+                      void showFailureToast(error, {
+                        title: "Could not open browser",
+                      });
+                    });
+                  }}
+                />
+              </>
+            ) : null}
           </ActionPanel>
         }
       >
@@ -817,7 +898,7 @@ export function SignInForm({ onLaunched }: { onLaunched: () => void }) {
           text={
             waitingForUrl
               ? "Opening the Google sign-in page… this usually takes a few seconds."
-              : "1. Approve access in the browser with the other Google account."
+              : "1. Approve access in the browser with the other Google account. Keep this view open while signing in."
           }
         />
         {waitingForUrl ? null : (
@@ -837,7 +918,11 @@ export function SignInForm({ onLaunched }: { onLaunched: () => void }) {
           title="Code"
           placeholder="paste the authorization code"
           value={code}
-          onChange={setCode}
+          error={codeError}
+          onChange={(value) => {
+            setCodeError(undefined);
+            setCode(value);
+          }}
         />
       </Form>
     );
@@ -848,6 +933,15 @@ export function SignInForm({ onLaunched }: { onLaunched: () => void }) {
       <Detail
         isLoading
         markdown={"# Verifying the code…\n\nDo not close Raycast."}
+        actions={
+          <ActionPanel>
+            <Action
+              title="Cancel"
+              icon={Icon.XMarkCircle}
+              onAction={() => failLocally("Sign-in cancelled.")}
+            />
+          </ActionPanel>
+        }
       />
     );
   }
@@ -888,6 +982,7 @@ export function SignInForm({ onLaunched }: { onLaunched: () => void }) {
                 gotUrl.current = false;
                 setUrl("");
                 setCode("");
+                setCodeError(undefined);
                 setMessage("");
                 setExpiresAt(undefined);
                 setNow(Date.now());

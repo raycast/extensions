@@ -71,6 +71,20 @@
       "mode": "no-view"
     }
   ],
+  "widgets": [
+    {
+      "name": "today",
+      "title": "Today's Worktime",
+      "description": "Today's total and the running timer, with overtime and remaining vacation on wider cards",
+      "interval": "5m"
+    },
+    {
+      "name": "live-worktime",
+      "title": "Live Worktime",
+      "description": "Today's total, counting up live while a timer runs",
+      "interval": "5m"
+    }
+  ],
   "preferences": [
     {
       "name": "apiToken",
@@ -81,15 +95,15 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.103.0",
-    "@raycast/utils": "^1.17.0",
+    "@raycast/api": "^2.17.1",
+    "@raycast/utils": "^2.3.3",
     "axios": "^1.8.4",
     "axios-rate-limit": "^1.9.0"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.1.1",
-    "@types/node": "^22.13.10",
-    "@types/react": "^19.0.10",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "eslint": "^9.0.0",
     "prettier": "^3.3.3",
     "typescript": "^5.4.5"

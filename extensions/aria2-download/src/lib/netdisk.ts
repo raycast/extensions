@@ -38,17 +38,3 @@ export function isMagnetUri(uri: string | undefined): boolean {
     typeof uri === "string" && uri.trim().toLowerCase().startsWith("magnet:")
   );
 }
-
-export function isHttpUrl(uri: string | undefined): boolean {
-  if (!uri) return false;
-  try {
-    const protocol = new URL(uri).protocol;
-    return protocol === "http:" || protocol === "https:" || protocol === "ftp:";
-  } catch {
-    return false;
-  }
-}
-
-export function isDirectUrl(uri: string | undefined): boolean {
-  return isHttpUrl(uri) && !isNetdiskUrl(uri);
-}

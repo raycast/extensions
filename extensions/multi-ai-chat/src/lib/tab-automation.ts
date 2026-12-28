@@ -1,3 +1,18 @@
+import { execFile } from "node:child_process";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
+
+// Chromium browsers whose AppleScript dictionary can run JavaScript in a tab.
+const SUPPORTED_BROWSERS = new Set([
+  "com.google.Chrome",
+  "com.vivaldi.Vivaldi",
+  "com.brave.Browser",
+  "com.microsoft.edgemac",
+]);
+
 const TIMEOUT_MS = 20_000;
 
 // Lists every tab id and, given a page script, runs it in tabs on the given
@@ -96,4 +111,33 @@ export async function runTabAutomation(
     const stderr = (error as { stderr?: string }).stderr?.trim();
     throw new Error(stderr || "browser automation did not respond");
   }
+}
+
+export function findSupportedBrowser(
+  browserBundleId: string,
+): string | undefined {
+  const id = browserBundleId.toLowerCase();
+  return [...SUPPORTED_BROWSERS].find(
+    (browser) => browser.toLowerCase() === id,
+  );
+}
+
+export async function readDefaultBrowser(): Promise<string> {
+  const plist = join(
+    homedir(),
+    "Library/Preferences/com.apple.LaunchServices/com.apple.launchservices.secure.plist",
+  );
+  const { stdout } = await execFileAsync("/usr/bin/plutil", [
+    "-convert",
+    "json",
+    "-o",
+    "-",
+    plist,
+  ]);
+  const handlers: { LSHandlerURLScheme?: string; LSHandlerRoleAll?: string }[] =
+    JSON.parse(stdout).LSHandlers ?? [];
+  return (
+    handlers.find((handler) => handler.LSHandlerURLScheme === "https")
+      ?.LSHandlerRoleAll ?? ""
+  );
 }

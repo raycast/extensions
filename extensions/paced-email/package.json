@@ -1,0 +1,62 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "paced-email",
+  "title": "Paced Email",
+  "description": "Create email aliases, burner addresses, and newsletter digests that forward to your existing inbox daily, weekly, monthly, or immediately.",
+  "icon": "paced-email.png",
+  "author": "xmok",
+  "categories": [
+    "Communication"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "accounts-inboxes-users-domains",
+      "title": "Accounts, Inboxes, Users, Domains",
+      "subtitle": "Paced Email",
+      "description": "List all your accounts and manage inboxes",
+      "mode": "view"
+    },
+    {
+      "name": "current-user",
+      "title": "Current User",
+      "subtitle": "Paced Email",
+      "description": "Fetch information about the current user",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "api_token",
+      "description": "API Token",
+      "title": "API Token",
+      "placeholder": "pt_secret_xx...xX",
+      "required": true,
+      "type": "password"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.10.0",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "platforms": [
+    "macOS",
+    "Windows"
+  ]
+}

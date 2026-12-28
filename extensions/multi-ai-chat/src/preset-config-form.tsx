@@ -257,7 +257,7 @@ export function PresetConfigForm({
               <Form.Dropdown
                 id="chatgptReasoningEffort"
                 title="ChatGPT Reasoning"
-                info="Sets ChatGPT's reasoning level after the tab opens, then sends the prompt. Requires Chrome, Vivaldi, Brave, or Edge with Allow JavaScript from Apple Events enabled. If the level can't be set, the prompt is sent with ChatGPT's current level. Default keeps the current level and sends only when Auto-send ChatGPT prompts is on in the extension preferences."
+                info="Sets ChatGPT's reasoning level after the tab opens, then sends the prompt. Instant and Pro switch the model too, and any level overrides the model's Instant, Thinking, or Pro variant. Requires Chrome, Vivaldi, Brave, or Edge with Allow JavaScript from Apple Events enabled. If the level can't be set, the prompt is sent with ChatGPT's current level. Default keeps the current level and sends only when Auto-send ChatGPT prompts is on in the extension preferences."
                 defaultValue={preset?.chatgpt?.reasoningEffort ?? ""}
               >
                 <Form.Dropdown.Item

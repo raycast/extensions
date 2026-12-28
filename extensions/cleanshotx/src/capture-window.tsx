@@ -1,8 +1,6 @@
-import { LaunchProps, closeMainWindow, open } from "@raycast/api";
+import { LaunchProps } from "@raycast/api";
+import { launchCleanShot } from "./utils";
 
 export default async function Command(props: LaunchProps<{ arguments: Arguments.CaptureWindow }>) {
-  const url = "cleanshot://capture-window";
-  await closeMainWindow();
-  if (props.arguments?.action) open(url + "?action=" + props.arguments.action);
-  else open(url);
+  await launchCleanShot("capture-window", { action: props.arguments?.action });
 }

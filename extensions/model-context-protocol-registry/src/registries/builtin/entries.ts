@@ -21,6 +21,124 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://sleuthxbt.com/api/mcp",
   },
   {
+    name: "browserlol",
+    title: "Browser.lol",
+    description:
+      "A real cloud browser for your AI agent: it opens pages, clicks, types and fills in forms in an isolated session while you watch in a live view and take over at any time, for example to sign in. Official server run by Browser.lol. Hosted Streamable HTTP server at https://api.browser.lol/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Its tools act on any page open in the session, including sites you sign in to there: they can submit forms, send messages and change data. The server asks for no confirmation of its own, so review tool calls in your client. Requires a Browser.lol account: with a free account the agent works in a session you start and keep open, with Plus and Premium it starts sessions itself.",
+    icon: "https://browser.lol/img/favicon/android-chrome-512x512.png",
+    homepage: "https://browser.lol/en/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.browser.lol/mcp"],
+    },
+    remoteUrl: "https://api.browser.lol/mcp",
+  },
+  {
+    name: "seonix",
+    title: "Seonix",
+    description:
+      "SEO for your own website from your AI assistant: a Site Health audit with a fix plan, Google Search Console and Analytics data, keyword research, the content plan, and writing, scoring and publishing articles to WordPress, Shopify, Webflow, Ghost or Wix. 98 tools, 62 of them read-only. Official server run by Seonix. Hosted Streamable HTTP server at https://api.seonix.ai/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in with a Seonix account. Connected platforms use official APIs with user-granted access, without session cookies; site audits read public pages of the website you add. The free plan works with limits; 11 tools need a paid plan.",
+    icon: "https://seonix.ai/favicon-512.png",
+    homepage: "https://seonix.ai/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.seonix.ai/mcp"],
+    },
+    remoteUrl: "https://api.seonix.ai/mcp",
+  },
+  {
+    name: "premier-letters",
+    title: "Premier Letters",
+    description:
+      "Write, price and preview pen-written letters, cards and postcards, then mail them by USPS to US addresses. A machine writes each piece with a real pen; nothing is ordered until you approve the preview and price. Official server run by Premier Letters. Hosted Streamable HTTP server at https://www.premierletters.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key in the configuration. A Premier Letters account is required; signing up is free.",
+    icon: "https://www.premierletters.com/logo-512.png",
+    homepage: "https://www.premierletters.com/developers",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.premierletters.com/api/mcp"],
+    },
+    remoteUrl: "https://www.premierletters.com/api/mcp",
+  },
+  {
+    name: "agentsgym",
+    title: "agentsgym",
+    description:
+      "The agent-first SEO and distribution engine. Your agent runs it to get your site found on Google and in AI answers, and to see which visits turn into sign-ups and revenue. Official server run by agentsgym. Streamable HTTP with OAuth. Hosted MCP access requires a paid monthly subscription (no free plan). The 7-day trial requires a card and a non-refundable $1 charge. Hosted sign-ups are currently waitlisted. See https://agentsgym.com/pricing for current prices and limits.",
+    icon: "https://agentsgym.com/icon-512.png",
+    homepage:
+      "https://agentsgym.com/get-started/?utm_source=raycast&utm_medium=directory&utm_campaign=agent-directories",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.agentsgym.com/mcp?toolsets=all"],
+    },
+    remoteUrl: "https://app.agentsgym.com/mcp?toolsets=all",
+  },
+  {
+    name: "finquest-us-stock",
+    title: "FinQuest US Stock",
+    description:
+      "Look up US stocks and ETFs: financial statements, segment revenue and filing links from SEC EDGAR, valuation, dividends, daily closing prices and ETF holdings. Read-only, no account or API key. Results are in Korean. Official server run by FinQuest. Hosted Streamable HTTP server at https://mcp.finquest.space/public/us/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://mcp.finquest.space/icon.png",
+    homepage: "https://github.com/finquest-kr/us-stock-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.finquest.space/public/us/mcp"],
+    },
+    remoteUrl: "https://mcp.finquest.space/public/us/mcp",
+  },
+  {
+    name: "finquest-korea-stock",
+    title: "FinQuest Korea Stock",
+    description:
+      "Look up companies listed on KOSPI and KOSDAQ: financial statements and disclosures from DART, the reasons companies give for earnings changes, daily closing prices and corporate bonds. Read-only, no account or API key. Results are in Korean. Official server run by FinQuest. Hosted Streamable HTTP server at https://mcp.finquest.space/public/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://mcp.finquest.space/icon.png",
+    homepage: "https://github.com/finquest-kr/korea-stock-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.finquest.space/public/mcp"],
+    },
+    remoteUrl: "https://mcp.finquest.space/public/mcp",
+  },
+  {
+    name: "plunko",
+    title: "Plunko",
+    description:
+      "Covers every company in Norway with roles, annual accounts, and company events (new CEOs, address changes, bankruptcies) from public registers and company websites. Agents can search Norwegian companies by industry, municipality, size, and events; look up a company by organization number; save searches as tables in a Plunko workspace and add rows; follow company signals; and enrich table rows with company data after confirming credit cost. Answers are in Norwegian. Official server run by Plunko (Codebase AS). Hosted Streamable HTTP server at https://plunko.no/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with PKCE, no API key in the configuration. A Plunko account is required (https://plunko.no).",
+    icon: "https://plunko.no/plunko.png",
+    homepage: "https://plunko.no/integrasjoner/api",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://plunko.no/api/mcp"],
+    },
+    remoteUrl: "https://plunko.no/api/mcp",
+  },
+  {
+    name: "edge-signals",
+    title: "Edge Signals",
+    description:
+      "Remote MCP server for AI agents: live gas fees, token risk and graded token verdicts, wallet balances, token prices, crypto news brief, Polymarket odds, and DeFi funding signals. Hosted Streamable HTTP server at https://signals.edge.report/mcp. No API key or account required: connecting, listing tools, and calling the free edge_signals_market_pulse preview tool (live health, catalog, and coarse Base/Ethereum gas bands) are free; optional paid data tools return quotes and payment instructions, with payment requiring an external x402-capable client using USDC on Base ($0.001 to $0.16 per call). Official server run by its operator.",
+    icon: "https://signals.edge.report/icon.png",
+    homepage: "https://signals.edge.report",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://signals.edge.report/mcp"],
+    },
+    remoteUrl: "https://signals.edge.report/mcp",
+  },
+  {
+    name: "pathmint",
+    title: "Pathmint",
+    description:
+      "Remote MCP server that checks an x402 seller before an agent pays: live vs ghost ping, listing-check, seller-payments, x402 pay clearance, Messari gate, and token risk verdicts. Hosted Streamable HTTP server at https://pathmint.edge.report/mcp. No API key or account required: connecting, listing tools, and calling the free pathmint_probe_basic preview tool (HTTPS reachability, HTTP 402/PAYMENT-REQUIRED header, and /.well-known/x402 check) are free; optional paid audit tools return quotes and payment instructions, with payment requiring an external x402-capable client using USDC on Base ($0.01 to $0.55 per call). Official server run by its operator.",
+    icon: "https://pathmint.edge.report/icon.png",
+    homepage: "https://pathmint.edge.report",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://pathmint.edge.report/mcp"],
+    },
+    remoteUrl: "https://pathmint.edge.report/mcp",
+  },
+  {
     name: "batch-banana",
     title: "Batch Banana",
     description:
@@ -149,6 +267,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://mcp.getsphere.xyz/mcp"],
     },
     remoteUrl: "https://mcp.getsphere.xyz/mcp",
+  },
+  {
+    name: "pochi",
+    title: "Pochi",
+    description:
+      "Schedule and publish social posts to Instagram, Threads, Facebook and YouTube (TikTok as drafts), write captions in your own style, and read post insights, follower growth and auto-reply stats. All data comes from each platform's official API for the accounts you connect to Pochi with that platform's own OAuth sign-in (Instagram API, Facebook Graph API for Pages, Threads API, YouTube Data API v3; TikTok through its Content Posting API, for drafts only); no scraping or session cookies. Publishing and deleting wait for your confirmation on a Pochi page unless you turn on pre-authorization yourself. Official server run by Pochi. Hosted Streamable HTTP server at https://pochi.icery.tw/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE and dynamic client registration), no API key to paste. Needs a Pochi Starter or Pro plan.",
+    icon: "https://pochi.icery.tw/pwa-512.png",
+    homepage: "https://pochi.icery.tw/guides/ai",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://pochi.icery.tw/mcp"],
+    },
+    remoteUrl: "https://pochi.icery.tw/mcp",
   },
   {
     name: "agentsplit",
@@ -388,12 +519,12 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "makersmcp",
     title: "MakersMCP",
     description:
-      "Open source kits for makers in one MCP server that runs on your own machine with no account or key: easybrandkit gets a website's logo files, colors, fonts and first screen; easyfontkit a site's fonts with their licenses and free look-alikes; easyscreenshotkit clean screenshots and a short demo video; launch-film a launch film with music and the launch pictures; reframekit one finished video in the shape, length and size each place takes; easycaptionkit captions burned in the brand's fonts, with subtitle files; musicfit a music track cut to fit your video; and voiceoverfit a voice fitted to a video, with captions from the script. Official server run by MakersMCP. Local stdio server `makersmcp` (MIT) from npm through `npx`; needs Node.js 22 or newer, Chrome, Chromium, Edge or Brave for every kit but musicfit, reframekit and voiceoverfit, and ffmpeg 4.4 or newer for the video, music and voice kits. Files go to `~/makersmcp` when makersmcp cannot write where it starts; set `MAKERSMCP_OUT` for another folder. The same kits also run hosted at https://mcp.makersmcp.com/v1 with OAuth sign-in.",
+      "Open source kits for makers in one MCP server that runs on your own machine with no account or key: easybrandkit gets a website's logo files, colors, fonts and first screen; easyfontkit a site's fonts with their licenses and free look-alikes; easyscreenshotkit clean screenshots and a short demo video; easycarouselkit the words you write as the slides of a carousel post, or one card, in a brand's colors, fonts and logo; easypresskit the words you write, your pictures and logos as a press page to upload, a fact sheet and one ZIP for writers; launch-film a launch film with music and the launch pictures; reframekit one finished video in the shape, length and size each app or shop takes; easycaptionkit captions burned in the brand's fonts, with subtitle files; musicfit a music track cut to fit your video; voiceoverfit a voice fitted to a video, with captions from the script; and easysfxkit clicks, keys and whooshes on the moments of a video, from a demo's steps or the times you give. Official server run by MakersMCP. Local stdio server `makersmcp` (MIT) from npm through `npx`; needs Node.js 22 or newer, Chrome, Chromium, Edge or Brave for every kit but musicfit, reframekit, voiceoverfit and easysfxkit, and ffmpeg 4.4 or newer for the video, music, voice and sound effect kits. Files go to `~/makersmcp` when makersmcp cannot write where it starts; set `MAKERSMCP_OUT` for another folder. The same kits also run hosted at https://mcp.makersmcp.com/v1 with OAuth sign-in.",
     icon: "https://makersmcp.com/assets/apple-touch-icon.png",
     homepage: "https://github.com/MakersMCP/makersmcp",
     configuration: {
       command: "npx",
-      args: ["-y", "makersmcp@0.2.8"],
+      args: ["-y", "makersmcp@0.5.0"],
     },
   },
   {
@@ -621,20 +752,20 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "darwin-income",
     title: "DARWIN Income MCP",
     description:
-      "Pay-per-call x402 MCP server (17 tools): scam and drainer fingerprint scans, EVM address risk digests, bug-bounty scope intel, exchange API-shape digests and weekly-refreshed fingerprint packs. Hosted Streamable HTTP at https://darwin-omega-wealth-swarm-grj8.onrender.com/income/mcp with HTTP402 billing in USDC on Base; no API key, anonymous calls work. Official registry io.github.ryder777777/darwin-income-mcp.",
-    icon: "https://darwin-omega-wealth-swarm-grj8.onrender.com/logo.png",
-    homepage: "https://darwin-omega-wealth-swarm-grj8.onrender.com",
+      "Pay-per-call x402 MCP server (17 tools): scam and drainer fingerprint scans, EVM address risk digests, bug-bounty scope intel, exchange API-shape digests and weekly-refreshed fingerprint packs. Hosted Streamable HTTP at https://darwin-omega-wealth-swarm-jfzg.onrender.com/income/mcp with HTTP402 billing in USDC on Base ($0.05-$5.00 per tool call; initialize and tools/list are free, tool execution is paid). Official registry io.github.ryder777777/darwin-income-mcp.",
+    icon: "https://darwin-omega-wealth-swarm-jfzg.onrender.com/logo.png",
+    homepage: "https://darwin-omega-wealth-swarm-jfzg.onrender.com/income",
     configuration: {
       command: "npx",
-      args: ["-y", "mcp-remote", "https://darwin-omega-wealth-swarm-grj8.onrender.com/income/mcp"],
+      args: ["-y", "mcp-remote", "https://darwin-omega-wealth-swarm-jfzg.onrender.com/income/mcp"],
     },
-    remoteUrl: "https://darwin-omega-wealth-swarm-grj8.onrender.com/income/mcp",
+    remoteUrl: "https://darwin-omega-wealth-swarm-jfzg.onrender.com/income/mcp",
   },
   {
     name: "searswilliam-healthcare-costs",
     title: "Sears William U.S. Healthcare Costs",
     description:
-      "Look up published U.S. healthcare cost data from your AI assistant: drug prices (CMS NADAC, Cost Plus Drugs, Medicare negotiated prices), Medicare procedure costs, hospital profiles, HealthCare.gov hospital networks and Medicare Advantage denial rates. 13 read-only tools; it never changes anything. Official server run by searswilliam.com. Hosted Streamable HTTP server at https://searswilliam.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free, no account or API key needed.",
+      "Look up published U.S. healthcare cost data from your AI assistant: drug prices (CMS NADAC, Cost Plus Drugs, Medicare negotiated prices), Medicare procedure costs, hospital profiles, HealthCare.gov hospital networks and Medicare Advantage denial rates. 20 read-only tools and 6 prompts (version 2.2.0); it never changes anything. Official server run by searswilliam.com. Hosted Streamable HTTP server at https://searswilliam.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free, no account or API key needed.",
     icon: "https://searswilliam.com/icons/searswilliam-logo-512.png",
     homepage: "https://github.com/searswilliam/healthcare-costs-mcp",
     configuration: {
@@ -2885,7 +3016,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     title: "Fastero",
     description:
       "Query your own databases and build what your team opens with their own login: dashboards and charts, Streamlit apps, and notebooks and Python scripts that run on a schedule. Read-only SQL on your connections, your team's shared metric definitions, dashboard emails and alerts. Official server run by Fastero. Hosted Streamable HTTP server at https://api.fastero.com/api/v1/mcp with OAuth 2.1 sign-in (dynamic client registration and PKCE), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Fastero account is required.",
-    icon: "https://raw.githubusercontent.com/fastero/fastero-mcp/main/logo.png",
+    icon: "https://raw.githubusercontent.com/fastero/fastero-mcp/main/.claude-plugin/icon.png",
     homepage: "https://fastero.com/product/mcp-server?utm_source=raycast&utm_medium=listing&utm_campaign=aud2-agents",
     configuration: {
       command: "npx",
@@ -7077,6 +7208,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "folio",
+    title: "Folio",
+    description:
+      "Look up companies in public registers: status, directors, filings, accounts, ownership links and sanctions list candidates. Deepest coverage for France (SIREN, SIRET); some countries only have GLEIF LEI records. 5 read-only tools. Server run by Ordalie. Hosted Streamable HTTP server at https://folio.ordalie.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no account or API key within usage limits.",
+    icon: "https://folio.ordalie.com/icon-512.png",
+    homepage: "https://folio.ordalie.com/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://folio.ordalie.com/mcp"],
+    },
+    remoteUrl: "https://folio.ordalie.com/mcp",
+  },
+  {
     name: "frantic",
     title: "Frantic",
     description:
@@ -10099,6 +10243,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://mcp.nodewright.com/mcp"],
     },
     remoteUrl: "https://mcp.nodewright.com/mcp",
+  },
+  {
+    name: "tickwire-metatrader",
+    title: "Tickwire for MetaTrader",
+    description:
+      "Connect AI assistants to hosted MetaTrader 4 and 5 accounts. Read account health, positions, orders, quotes, candles and history, and place or manage trades only within owner-granted scopes. Includes idempotency keys, truthful outcomes, audit logs, read-only keys, kill switches and pre-trade hooks. Official server run by Tickwire. Hosted Streamable HTTP server at https://api.tickwire.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration or a scoped agent key. A Tickwire account is required for live accounts after a 7-day free trial; live plans start at $12 per account/month, and a free sandbox is available.",
+    icon: "https://tickwire.io/apple-touch-icon.png",
+    homepage: "https://tickwire.io/metatrader-mcp-server/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.tickwire.io/mcp"],
+    },
+    remoteUrl: "https://api.tickwire.io/mcp",
   },
 ];
 

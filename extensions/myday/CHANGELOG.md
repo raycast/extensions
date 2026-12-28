@@ -1,5 +1,10 @@
 # MyDay Changelog
 
+## [Sample day] - 2026-12-24
+
+- Without MyDay on your Mac, the widgets show a sample day, marked "Sample", instead of an empty card.
+- "Get MyDay" and the README links open the download page.
+
 ## [Listing update] - 2026-12-18
 
 - README: a picture of a MyDay day and a shorter intro.
