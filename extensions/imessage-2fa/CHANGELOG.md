@@ -1,5 +1,10 @@
 # Messages 2FA Changelog
 
+## [Fix verification code detection] - 2026-12-28
+
+- Recognize codes following sign-in instructions before filtering out phone numbers.
+- Skip ZIP codes in US mailing addresses when looking for a code.
+
 ## [Multiple Gmail accounts] - 2026-12-28
 
 - Connect multiple Gmail accounts with one client ID in **View 2FA Codes** → **Manage Gmail Accounts**. Your existing Gmail sign-in carries over.
