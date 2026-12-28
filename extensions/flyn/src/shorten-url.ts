@@ -13,8 +13,6 @@ import { flynClient, withFlynAuth } from "./lib/auth";
 import { showFlynError } from "./lib/errors";
 import { extractUrl, validateSlug } from "./lib/url";
 
-type Arguments = { url?: string; slug?: string };
-
 async function fromSelection(): Promise<string | null> {
   try {
     return extractUrl(await getSelectedText());
@@ -54,8 +52,8 @@ async function findUrl(preferBrowserTab: boolean): Promise<string | null> {
   return null;
 }
 
-async function shortenUrl(props: LaunchProps<{ arguments: Arguments }>) {
-  const { preferBrowserTab } = getPreferenceValues<{ preferBrowserTab?: boolean }>();
+async function shortenUrl(props: LaunchProps<{ arguments: Arguments.ShortenUrl }>) {
+  const { preferBrowserTab } = getPreferenceValues<Preferences.ShortenUrl>();
   const typed = props.arguments?.url?.trim() ?? "";
   const slug = props.arguments?.slug?.trim() ?? "";
 
@@ -73,7 +71,7 @@ async function shortenUrl(props: LaunchProps<{ arguments: Arguments }>) {
       return;
     }
   } else {
-    url = await findUrl(Boolean(preferBrowserTab));
+    url = await findUrl(preferBrowserTab);
   }
 
   if (!url) {

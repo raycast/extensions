@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, Keyboard, showHUD } from "@raycast/api";
+import { Action, ActionPanel, Icon, Keyboard, Toast, popToRoot, showToast } from "@raycast/api";
 import { FLYN_ORIGIN, FlynLink } from "../lib/flyn-api";
 import { signOut, usesBrowserSignIn } from "../lib/auth";
 import { ClickBreakdownView } from "./ClickBreakdownView";
@@ -68,7 +68,8 @@ export function SignOutSection() {
         style={Action.Style.Destructive}
         onAction={async () => {
           await signOut();
-          await showHUD("Signed out of Flyn");
+          await popToRoot();
+          await showToast({ style: Toast.Style.Success, title: "Signed out of Flyn" });
         }}
       />
     </ActionPanel.Section>

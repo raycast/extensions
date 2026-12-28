@@ -1,7 +1,8 @@
-import { ActionPanel, Icon, List } from "@raycast/api";
+import { Icon, List } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
-import { LinkActions, SignOutSection } from "./components/LinkActions";
+import { LinkActions } from "./components/LinkActions";
+import { LoadErrorActions } from "./components/LoadErrorActions";
 import { flynClient, withFlynAuth } from "./lib/auth";
 import { formatCount } from "./lib/analytics";
 import { errorMessage } from "./lib/errors";
@@ -73,11 +74,7 @@ function LinkAnalytics() {
           icon={Icon.Warning}
           title="Could not load your links"
           description={errorMessage(error)}
-          actions={
-            <ActionPanel>
-              <SignOutSection />
-            </ActionPanel>
-          }
+          actions={<LoadErrorActions onRetry={revalidate} />}
         />
       ) : (
         <List.EmptyView

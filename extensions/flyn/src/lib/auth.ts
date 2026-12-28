@@ -114,7 +114,7 @@ export async function signOut(): Promise<void> {
 }
 
 function apiKeyPreference(): string | undefined {
-  const { apiKey } = getPreferenceValues<{ apiKey?: string }>();
+  const { apiKey } = getPreferenceValues<Preferences>();
   const trimmed = apiKey?.trim();
   return trimmed ? trimmed : undefined;
 }
