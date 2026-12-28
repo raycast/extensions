@@ -1,6 +1,6 @@
 # Rlibra Changelog
 
-## [Feed and Interaction Improvements] - {PR_MERGE_DATE}
+## [Feed and Interaction Improvements] - 2026-12-28
 
 - Load more posts automatically when reaching the end of feeds or search results
 - Align post channels with 2Libra's New Posts, Hot Today, and Hot This Week labels
