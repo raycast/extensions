@@ -9,6 +9,9 @@
     "srikirank",
     "0xdhrv"
   ],
+  "platforms": [
+    "macOS"
+  ],
   "categories": [
     "Developer Tools",
     "System",

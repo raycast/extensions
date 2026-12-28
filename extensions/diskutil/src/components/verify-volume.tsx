@@ -12,7 +12,7 @@ export function VerifyVolumeAction({ volume }: { volume: VolumeInfo }) {
   if (!id || !/^disk\d+s\d+$/.test(id) || !volume.MountPoint?.startsWith("/Volumes/")) return null;
   return (
     <Action
-      title="Verify Selected Volume (read-only)"
+      title="Verify Selected Volume Without Repairs"
       icon={Icon.CheckCircle}
       onAction={async () => {
         if (
