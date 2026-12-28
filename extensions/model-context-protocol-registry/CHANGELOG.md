@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add agentsgym MCP Server] - 2026-12-28
+
+- Add agentsgym to the official registry: the agent-first SEO and distribution engine. Hosted Streamable HTTP server at https://app.agentsgym.com/mcp?toolsets=all with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Update MakersMCP MCP Server] - 2026-12-28
 
 - Update MakersMCP to `npx -y makersmcp@0.5.0`, the newest release, with the security fixes of 0.2.9 and 0.2.10 in it, and name three new kits, easysfxkit, easycarouselkit and easypresskit, in the description.
