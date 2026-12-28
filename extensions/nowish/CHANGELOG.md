@@ -1,6 +1,6 @@
 # Nowish Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-28
 
 - Start Activity: start or switch what you're doing, with suggestions from your note and history.
 - Start Activity: start straight from the root search with an optional argument.
