@@ -72,6 +72,42 @@
       "description": "Searches for GitHub repositories. Can search recent repositories, repositories by owner, or use a query filter to find repositories."
     }
   ],
+  "widgets": [
+    {
+      "name": "copilot-usage",
+      "title": "Copilot Usage",
+      "description": "Show your GitHub Copilot usage and when it resets",
+      "icon": "icon.png",
+      "interval": "10m",
+      "preferences": [
+        {
+          "name": "showCompletions",
+          "type": "checkbox",
+          "title": "Panes",
+          "label": "Show completions",
+          "description": "Show the code completions gauge in the widget",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "showChat",
+          "type": "checkbox",
+          "label": "Show chat",
+          "description": "Show the chat messages gauge in the widget",
+          "required": false,
+          "default": true
+        },
+        {
+          "name": "showAiCredits",
+          "type": "checkbox",
+          "label": "Show AI credits",
+          "description": "Show the AI credits gauge in the widget",
+          "required": false,
+          "default": true
+        }
+      ]
+    }
+  ],
   "ai": {
     "modelProvider": "copilot-models"
   },
@@ -81,7 +117,7 @@
     "@ai-sdk/openai-compatible": "^3.0.55",
     "@octokit/core": "^7.0.6",
     "@octokit/rest": "^22.0.1",
-    "@raycast/api": "^2.5.2",
+    "@raycast/api": "^2.18.0",
     "@raycast/utils": "^2.2.2",
     "ai": "^7.0.114"
   },

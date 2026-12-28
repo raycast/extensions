@@ -10,7 +10,7 @@
 
 import { Detail, environment, Icon } from "@raycast/api"
 import { Action, ActionPanel } from "@raycast/api"
-import { useState } from "react"
+import { JSX, useState } from "react"
 import { OnboardingProps } from "../../../definitions/props"
 import { SelectDesignSystem } from "../select-design-system"
 

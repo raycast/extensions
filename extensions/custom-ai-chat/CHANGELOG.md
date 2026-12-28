@@ -1,5 +1,24 @@
 # Custom AI Chat Changelog
 
+## [More Selected Text Commands] - 2026-12-28
+
+- Updated Manage Commands so the detail pane follows the same field order and options as the edit form, with shared settings for the Translate, Rewrite, and Fix Writing pairs
+- Added Copy, Replace Selected Text, Regenerate, and Cancel actions to every selected-text result panel, with Copy as the default action
+- Added an Auto Copy Result option to Ask AI and all panel commands; off by default, it copies each generated result to the clipboard automatically
+- Added a Conversation Retention option to Ask AI in Manage Commands, so old conversations can be pruned on launch (7, 30, or 90 days; Never by default)
+- Added an optional Include Selected Text setting for Ask AI in Manage Commands, so a question launched from the argument bar can include the current selection (off by default)
+- Added AI Summarize, AI Explain, AI Rewrite, and AI Fix Writing to work on selected text with your own model
+- Added AI Rewrite in Place and AI Fix Writing in Place to replace the selected text directly, with the same safety check that cancels if the selection or app changed
+
+## [Quick Commands and Unified Command Management] - 2026-12-23
+
+- Added AI Translate to translate the selected text with your own model and view the result in a panel
+- Added AI Translate in Place to replace the selected text with its translation directly in the original app
+- Added an optional target language argument to both Translate commands, with shared settings for languages, prompt, and model
+- Added a safety check before in-place replacement so the original text is never overwritten if the selection changes
+- Added Manage Commands to configure all commands in one place
+- Moved Ask AI's Default Layout, Launch Behavior, and Question Launch Behavior from extension preferences into Manage Commands; set them again after updating
+
 ## [View and Model Detail Polish] - 2026-12-22
 
 - Fixed launching Ask AI from Search with a question showing the previous conversation instead of the new one

@@ -4,7 +4,7 @@ import { Insights } from "./insights";
 import { FieldSources } from "./variant-overview";
 import { RunOperationForm, type RunTarget } from "./run-operation";
 import { publishedSchema, studioUrl } from "./variant";
-import { indexSchema, searchSchema, type SchemaIndex, type SchemaItem } from "./schema-reference";
+import { deprecatedFields, indexSchema, searchSchema, type SchemaIndex, type SchemaItem } from "./schema-reference";
 import { usePlatformList } from "./use-platform-list";
 
 function createSchemaLoader() {
@@ -18,7 +18,17 @@ function createSchemaLoader() {
   };
 }
 
-export function BrowseSchema({ graphRef }: { graphRef: string }) {
+export function BrowseSchema({
+  graphRef,
+  coordinate,
+  deprecatedOnly,
+  navigationTitle,
+}: {
+  graphRef: string;
+  coordinate?: string;
+  deprecatedOnly?: boolean;
+  navigationTitle?: string;
+}) {
   const load = useMemo(createSchemaLoader, []);
   const { data, isLoading, errorView, revalidate } = usePlatformList(load, [graphRef], "Couldn't load schema");
   if (errorView) return errorView;
@@ -32,7 +42,7 @@ export function BrowseSchema({ graphRef }: { graphRef: string }) {
   );
   if (!data) {
     return (
-      <List navigationTitle={graphRef} isLoading={isLoading}>
+      <List navigationTitle={navigationTitle} isLoading={isLoading}>
         {data === null && (
           <List.EmptyView
             title="No published schema"
@@ -44,7 +54,16 @@ export function BrowseSchema({ graphRef }: { graphRef: string }) {
       </List>
     );
   }
-  return <SchemaList {...data} title={graphRef} refresh={refresh} isLoading={isLoading} />;
+  return (
+    <SchemaList
+      {...data}
+      initialSearch={coordinate}
+      deprecatedOnly={deprecatedOnly}
+      title={navigationTitle}
+      refresh={refresh}
+      isLoading={isLoading}
+    />
+  );
 }
 
 const PAGE_SIZE = 50;
@@ -52,16 +71,33 @@ const PAGE_SIZE = 50;
 type SchemaListProps = {
   runTarget: RunTarget;
   index: SchemaIndex;
-  title: string;
+  title?: string;
   typeName?: string;
+  initialSearch?: string;
+  deprecatedOnly?: boolean;
   refresh?: React.ReactNode;
   isLoading?: boolean;
 };
 
-function SchemaList({ index, runTarget, title, typeName, refresh, isLoading }: SchemaListProps) {
-  const [search, setSearch] = useState("");
+function SchemaList({
+  index,
+  runTarget,
+  title,
+  typeName,
+  refresh,
+  isLoading,
+  deprecatedOnly,
+  initialSearch = "",
+}: SchemaListProps) {
+  const [search, setSearch] = useState(initialSearch);
   const [limit, setLimit] = useState(PAGE_SIZE);
-  const sections = useMemo(() => searchSchema(index, search, typeName), [index, search, typeName]);
+  const sections = useMemo(() => {
+    if (deprecatedOnly) return [{ title: "Deprecated Fields", items: deprecatedFields(index, search) }];
+    const matches = searchSchema(index, search, typeName);
+    if (!initialSearch || search !== initialSearch) return matches;
+    const items = matches.flatMap((section) => section.items.filter((item) => item.coordinate === initialSearch));
+    return [{ title: "Exact Matches", items }];
+  }, [index, search, typeName, initialSearch, deprecatedOnly]);
   const total = sections.reduce((count, section) => count + section.items.length, 0);
   let remaining = limit;
   return (
@@ -69,7 +105,14 @@ function SchemaList({ index, runTarget, title, typeName, refresh, isLoading }: S
       navigationTitle={title}
       isLoading={isLoading}
       isShowingDetail={total > 0}
-      searchBarPlaceholder={typeName ? `Search ${typeName}` : "Search types or fields, e.g. Product.price"}
+      searchText={search}
+      searchBarPlaceholder={
+        deprecatedOnly
+          ? "Search deprecated fields or reasons"
+          : typeName
+            ? `Search ${typeName}`
+            : "Search types or fields, e.g. Product.price"
+      }
       onSearchTextChange={(text) => {
         setSearch(text);
         setLimit(PAGE_SIZE);
@@ -77,15 +120,26 @@ function SchemaList({ index, runTarget, title, typeName, refresh, isLoading }: S
       pagination={{ pageSize: PAGE_SIZE, hasMore: limit < total, onLoadMore: () => setLimit((n) => n + PAGE_SIZE) }}
     >
       <List.EmptyView
-        title="No matching types or fields"
+        title={
+          deprecatedOnly
+            ? search
+              ? "No matching deprecated fields"
+              : "No deprecated fields"
+            : "No matching types or fields"
+        }
+        description={
+          initialSearch && search === initialSearch
+            ? "This item is no longer in the published schema. Clear the search to browse it."
+            : undefined
+        }
         actions={refresh ? <ActionPanel>{refresh}</ActionPanel> : undefined}
       />
-      {sections.map(({ title, items }) => {
+      {sections.map(({ title: sectionTitle, items }) => {
         const visible = items.slice(0, remaining);
         remaining -= visible.length;
         if (!visible.length) return null;
         return (
-          <List.Section key={title} title={title}>
+          <List.Section key={sectionTitle} title={sectionTitle} subtitle={title ? undefined : runTarget.graphRef}>
             {visible.map((item) => (
               <SchemaRow runTarget={runTarget} key={item.coordinate} item={item} index={index} refresh={refresh} />
             ))}

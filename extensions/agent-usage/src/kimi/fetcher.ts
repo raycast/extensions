@@ -20,6 +20,9 @@ interface KimiApiResponse {
     window: { duration: number; timeUnit: string };
     detail: KimiApiUsageDetail;
   }>;
+  usages?: {
+    limit_month_total?: { used_ratio: number; reset_time: string };
+  };
 }
 
 // --- Helpers ---
@@ -34,6 +37,12 @@ function toWindowMinutes(duration: number, timeUnit: string): number {
   return duration; // TIME_UNIT_MINUTE or unknown
 }
 
+// The API may report the monthly quota only as a used ratio, so express it out of 100.
+function toPercentDetail(quota: { used_ratio: number; reset_time: string }): KimiApiUsageDetail {
+  const used = Math.round(quota.used_ratio * 100);
+  return { limit: 100, used, remaining: Math.max(0, 100 - used), resetTime: quota.reset_time };
+}
+
 // --- Parser ---
 
 function parseKimiApiResponse(data: unknown): { usage: KimiUsage | null; error: KimiError | null } {
@@ -44,11 +53,13 @@ function parseKimiApiResponse(data: unknown): { usage: KimiUsage | null; error: 
 
     const response = data as KimiApiResponse;
 
-    if (!response.usage) {
+    const monthly = response.usages?.limit_month_total;
+    const u = response.usage ?? (monthly ? toPercentDetail(monthly) : undefined);
+
+    if (!u) {
       return { usage: null, error: { type: "parse_error", message: "No usage field in API response" } };
     }
 
-    const u = response.usage;
     const firstLimit = response.limits?.[0];
 
     const usage: KimiUsage = {

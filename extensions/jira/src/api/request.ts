@@ -80,8 +80,9 @@ export const getAuthenticatedUri = async (uri: string, contentType: string) => {
   });
 
   if (response.ok) {
-    const dataUri = `data:${contentType};base64,${Buffer.from(await response.arrayBuffer()).toString("base64")}`;
-    return dataUri;
+    const responseType = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+    const imageType = responseType?.startsWith("image/") ? responseType : contentType;
+    return `data:${imageType};base64,${Buffer.from(await response.arrayBuffer()).toString("base64")}`;
   } else {
     await parseJiraResponse(response);
     throw new Error(`Jira request failed with status ${response.status}.`);

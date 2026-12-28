@@ -7,6 +7,7 @@ import {
   Toast,
   getPreferenceValues,
   showHUD,
+  showInFinder,
   showToast,
   useNavigation,
 } from "@raycast/api";
@@ -18,12 +19,13 @@ import { ItemDetailStore } from "./item-detail-store";
 import { fieldsOf } from "./item-fields";
 import { ItemView } from "./item-view";
 import { NoteView } from "./note-view";
+import { downloadAttachment } from "./pass-cli";
 import { rowIcon } from "./row-icons";
 import { platformShortcut } from "./shortcuts";
 import { SortByMenu, SortOrder } from "./sort";
 import { generateTotp, parseOtpauthUri } from "./totp";
 import { ReloadOptions, SessionLockedView } from "./session-lock-view";
-import { CustomField, Item, ItemDetail, PassCliError } from "./types";
+import { Attachment, CustomField, Item, ItemDetail, PassCliError } from "./types";
 import { getCurrentTotpCode } from "./use-totp-code";
 
 /** What Copy gives for a custom field: a TOTP field's current code rather than its secret. */
@@ -134,6 +136,24 @@ export const ItemActions = memo(function ItemActions({
     } catch (error: unknown) {
       await showFailure(`Failed to Copy ${label}`, error);
     }
+  }
+
+  /**
+   * Saves an attachment in the Downloads folder and shows the file there, without opening it: once downloaded it's an
+   * ordinary file, outside Proton Pass.
+   */
+  async function download(attachment: Attachment) {
+    let path: string;
+    try {
+      await showToast({ style: Toast.Style.Animated, title: `Downloading ${attachment.name}…` });
+      path = await downloadAttachment(item.shareId, item.itemId, attachment);
+    } catch (error: unknown) {
+      await showFailure(`Failed to Download ${attachment.name}`, error);
+      return;
+    }
+    onUse(item);
+    await showToast({ style: Toast.Style.Success, title: `Downloaded ${attachment.name}` });
+    await showInFinder(path);
   }
 
   function getTotpCode(): Promise<string> {
@@ -402,6 +422,18 @@ export const ItemActions = memo(function ItemActions({
           ))}
         </ActionPanel.Section>
       )}
+      {detail?.attachments && detail.attachments.length > 0 && (
+        <ActionPanel.Section title="Attachments">
+          {detail.attachments.map((attachment) => (
+            <Action
+              key={attachment.id}
+              title={`Download ${attachment.name}`}
+              icon={Icon.Download}
+              onAction={() => download(attachment)}
+            />
+          ))}
+        </ActionPanel.Section>
+      )}
       <ActionPanel.Section>
         {without([viewDetailsAction])}
         {isInList && (
@@ -439,6 +471,9 @@ export const ItemActions = memo(function ItemActions({
                   hasTotp: item.hasTotp,
                   hasNote: detail ? Boolean(detail.note) : undefined,
                   customFieldsCount: detail ? (detail.customFields?.length ?? 0) : undefined,
+                  // What the list says, then how many the details hold: never their names.
+                  hasAttachments: item.hasAttachments ?? false,
+                  attachmentsCount: detail ? (detail.attachments?.length ?? 0) : undefined,
                   // The names of the filled fields only, never their values.
                   filledFields: detail ? Object.keys(detail.fields ?? {}) : undefined,
                 },
