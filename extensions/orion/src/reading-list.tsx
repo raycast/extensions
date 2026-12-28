@@ -7,14 +7,18 @@ import useReadingList from "./hooks/useReadingList";
 
 export default function Command() {
   const { profiles, profileError } = useProfiles();
+  if (profileError) return <ProfileError message={profileError} />;
+  if (!profiles) return <List isLoading />;
+  return <ProfileContent profiles={profiles} />;
+}
+
+function ProfileContent({ profiles }: { profiles: import("./types").ProfileList }) {
   const { selectedProfileId, setSelectedProfileId } = useSelectedProfileId("Defaults");
   const { readingList } = useReadingList(selectedProfileId);
 
-  if (profileError) return <ProfileError message={profileError} />;
-
   return (
     <List
-      isLoading={!readingList || !profiles}
+      isLoading={!readingList}
       searchBarPlaceholder="Search by title, domain name"
       searchBarAccessory={
         <ProfileDropdown

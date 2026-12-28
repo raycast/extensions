@@ -215,6 +215,13 @@ function uniqueUrls<T extends { url: string }>(items: T[], seen: Set<string>, li
 }
 
 export default function Command() {
+  const { profiles, profileError } = useProfiles();
+  if (profileError) return <ProfileError message={profileError} />;
+  if (!profiles) return <List isLoading />;
+  return <ProfileContent profiles={profiles} />;
+}
+
+function ProfileContent({ profiles }: { profiles: import("./types").ProfileList }) {
   const [query, setQuery] = useState("");
   const [selectedItemId, setSelectedItemId] = useState<string>();
   const [, setHandoffVersion] = useState(0);
@@ -234,7 +241,6 @@ export default function Command() {
   const q = query.trim().toLowerCase();
   const hasQuery = q.length > 0;
 
-  const { profiles, profileError } = useProfiles();
   const { selectedProfileId, setSelectedProfileId } = useSelectedProfileId("Defaults");
 
   // Open Tabs can change while the Command Bar is visible. Keep this command
@@ -268,7 +274,7 @@ export default function Command() {
   // Loading local history and remote suggestions for each keystroke should not
   // put the entire List into a loading state. Keep the existing results stable
   // while those incremental refreshes happen in the background.
-  const isLoading = !profiles || tabs === undefined || bookmarksLoading;
+  const isLoading = tabs === undefined || bookmarksLoading;
 
   // Never show the launcher tabs in the list itself.
   const openTabs: Tab[] = (tabs ?? []).filter((t) => !isLauncherTab(t.url));
@@ -607,8 +613,6 @@ export default function Command() {
 
     return () => clearTimeout(timer);
   }, [automaticTarget, isHandingOffAutomaticTarget]);
-
-  if (profileError) return <ProfileError message={profileError} />;
 
   return (
     <List

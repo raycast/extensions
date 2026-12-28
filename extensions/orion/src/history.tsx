@@ -9,6 +9,12 @@ import ProfileDropdown from "./components/ProfileDropdown";
 
 export default function Command() {
   const { profiles, profileError } = useProfiles();
+  if (profileError) return <ProfileError message={profileError} />;
+  if (!profiles) return <List isLoading />;
+  return <ProfileContent profiles={profiles} />;
+}
+
+function ProfileContent({ profiles }: { profiles: import("./types").ProfileList }) {
   const [searchText, setSearchText] = useState<string>();
   const { selectedProfileId, setSelectedProfileId } = useSelectedProfileId("Defaults");
   const { data, isLoading, permissionView } = useHistorySearch(selectedProfileId, searchText);
@@ -19,11 +25,9 @@ export default function Command() {
 
   const groupedHistoryEntries = data?.reduce(groupHistoryByDay, new Map());
 
-  if (profileError) return <ProfileError message={profileError} />;
-
   return (
     <List
-      isLoading={isLoading || !profiles}
+      isLoading={isLoading}
       onSearchTextChange={setSearchText}
       searchBarAccessory={
         <ProfileDropdown

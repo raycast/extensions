@@ -7,14 +7,18 @@ import ProfileDropdown from "./components/ProfileDropdown";
 
 export default function Command() {
   const { profiles, profileError } = useProfiles();
+  if (profileError) return <ProfileError message={profileError} />;
+  if (!profiles) return <List isLoading />;
+  return <ProfileContent profiles={profiles} />;
+}
+
+function ProfileContent({ profiles }: { profiles: import("./types").ProfileList }) {
   const { selectedProfileId, setSelectedProfileId } = useSelectedProfileId("Defaults");
   const { bookmarks, isLoading } = useBookmarks(selectedProfileId);
 
-  if (profileError) return <ProfileError message={profileError} />;
-
   return (
     <List
-      isLoading={isLoading || !profiles}
+      isLoading={isLoading}
       searchBarPlaceholder="Search by title, domain name, or folder"
       searchBarAccessory={
         <ProfileDropdown
