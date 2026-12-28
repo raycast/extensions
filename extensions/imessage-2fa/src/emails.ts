@@ -10,6 +10,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { runAppleScript } from "@raycast/utils";
 import { getGmailMessages, checkGmailAuth, processGmailContent } from "./gmail";
 import { ErrorView } from "./components/ErrorView";
+import { appleMailIndexDirectory, readRecentInboxMail } from "./applemail-index";
 import React from "react";
 
 /**
@@ -22,10 +23,10 @@ import React from "react";
 // }
 
 /**
- * Fetches emails from Apple Mail using AppleScript
- * - Processes messages from the inbox
- * - Stops when reaching a known message ID or cutoff date
- * - Returns messages as delimited string for parsing
+ * Fetches recent emails from Apple Mail
+ * - Reads Mail's index and message files, covering the inbox of every account
+ * - Falls back to AppleScript, which reads the first account's inbox, when the index can't be used
+ * - Skips messages that are already known
  */
 async function getAppleMailMessages(
   searchType: SearchType,
@@ -34,6 +35,33 @@ async function getAppleMailMessages(
 ): Promise<Message[]> {
   const prefs = getPreferenceValues<Preferences>();
   const lookbackMinutes = calculateLookBackMinutes(prefs.lookBackUnit, parseInt(prefs.lookBackAmount || "1", 10));
+
+  // Read Mail's own index and message files when possible: milliseconds instead of seconds, all accounts
+  let mailDirectory: string | undefined;
+  try {
+    mailDirectory = await appleMailIndexDirectory();
+  } catch (error) {
+    // Mail holds a lock for now; try the index again on the next poll
+    console.error("Apple Mail index is busy:", error instanceof Error ? error.message : error);
+    return [];
+  }
+  if (mailDirectory) {
+    try {
+      // Always look at the whole window: the query is cheap, and known messages are skipped before their files are read
+      const cutoff = new Date(Date.now() - lookbackMinutes * 60 * 1000);
+      const mails = await readRecentInboxMail(mailDirectory, cutoff, new Set(knownGuids), {
+        unreadOnly: prefs.ignoreRead,
+      });
+      return mails
+        .map((mail) =>
+          processGmailContent(mail.id, mail.subject, mail.sender, mail.date, mail.html, mail.text, "", lookbackMinutes)
+        )
+        .filter((message): message is Message => message !== null);
+    } catch (error) {
+      console.error("Failed to read the Apple Mail index:", error instanceof Error ? error.message : error);
+      return [];
+    }
+  }
 
   // Calculate seconds since epoch for our cutoff date
   const cutoffSeconds = sinceDate
@@ -323,16 +351,6 @@ export function useEmails(options: UseEmailsOptions) {
   useEffect(() => {
     setIsInitialLoadComplete(false);
   }, [options.searchText, options.searchType]);
-
-  // Set up polling for updates
-  useEffect(() => {
-    if (!options.enabled || !isInitialLoadComplete) {
-      return;
-    }
-
-    const interval = setInterval(() => fetchEmails(false), 1000);
-    return () => clearInterval(interval);
-  }, [fetchEmails, options.enabled, isInitialLoadComplete]);
 
   return {
     data,

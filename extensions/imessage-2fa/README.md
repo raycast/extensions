@@ -16,7 +16,12 @@ View 2FA codes from iMessage and Email (Apple Mail or Gmail) in Raycast.
 ### Basic Setup
 
 1. By default, the extension uses Apple Mail as the email source, but you can change that to be Gmail OAuth
-2. If you want to avoid the Mail app being opened, you can set "Enabled Sources" to "iMessage" only in the extension settings and only iMessage will be taken into account
+2. Raycast needs Full Disk Access to read iMessage and Apple Mail
+3. If you only want codes from iMessage, set "Enabled Sources" to "iMessage" only in the extension settings
+
+### Apple Mail
+
+The extension reads Apple Mail's own index and message files, so it finds codes in the inbox of every account within milliseconds and never opens or scripts Mail. Mail still has to download new mail, so codes show up once Mail has received them. If Mail's data can't be read, the extension falls back to AppleScript, which opens Mail and only reads the inbox of the first account.
 
 ## Preferences
 
@@ -34,7 +39,7 @@ All preferences can be customized through `Raycast Settings > Extensions > iMess
 
 ### Using Gmail (Optional)
 
-The extension supports Gmail as an alternative to Apple Mail. The main advantage of using Gmail is that it doesn't require the Apple Mail app to be running in the background.
+The extension supports Gmail as an alternative to Apple Mail. The main advantage of using Gmail is that it doesn't need the Apple Mail app to receive your mail.
 
 To use Gmail:
 

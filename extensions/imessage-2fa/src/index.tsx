@@ -5,11 +5,12 @@
 
 import { List, ActionPanel, Action, Icon, getPreferenceValues, closeMainWindow, Color } from "@raycast/api";
 import useInterval from "@use-it/interval";
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { useMessages } from "./messages";
 import { useEmails } from "./emails";
 import { Message, SearchType, MessageSource, Preferences, VerificationLink } from "./types";
 import { extractCode, formatDate, extractVerificationLink, extractTextFromBinaryData } from "./utils";
+import { pickDefaultSelection } from "./selection";
 // import applescript from "applescript"; // Unused import
 // import { promisify } from "util"; // Unused import
 import { runAppleScript } from "@raycast/utils";
@@ -22,8 +23,6 @@ export default function Command() {
   const preferences = getPreferenceValues<Preferences>();
   const [searchText, setSearchText] = useState("");
   const [searchType] = useState<SearchType>("code");
-  const [selectedItemId, setSelectedItemId] = useState<string>();
-  const [verificationLinks, setVerificationLinks] = useState<VerificationLink[]>([]);
 
   // Initialize message source based on user preferences
   const [messageSource, setMessageSource] = useState<MessageSource>(() => {
@@ -53,135 +52,85 @@ export default function Command() {
   });
 
   // Combine and sort messages based on selected source
-  const data =
-    messageSource === "imessage"
-      ? preferences.enabledSources !== "email"
-        ? messageData?.map((m) => ({
-            ...m,
-            source: "imessage" as const,
-            displayText: extractTextFromBinaryData(m.text),
-          })) || []
-        : []
-      : messageSource === "email"
-      ? preferences.enabledSources !== "imessage"
-        ? emailData?.map((m) => ({ ...m, source: "email" as const })) || []
-        : []
-      : [
-          // When showing all sources, combine and sort by date
-          ...(preferences.enabledSources !== "email"
-            ? messageData?.map((m) => ({
-                ...m,
-                source: "imessage" as const,
-                displayText: extractTextFromBinaryData(m.text),
-              })) || []
-            : []),
-          ...(preferences.enabledSources !== "imessage"
-            ? emailData?.map((m) => ({ ...m, source: "email" as const })) || []
-            : []),
-        ].sort((a, b) => new Date(b.message_date).getTime() - new Date(a.message_date).getTime());
+  const data = useMemo(
+    () =>
+      messageSource === "imessage"
+        ? preferences.enabledSources !== "email"
+          ? messageData?.map((m) => ({
+              ...m,
+              source: "imessage" as const,
+              displayText: extractTextFromBinaryData(m.text),
+            })) || []
+          : []
+        : messageSource === "email"
+        ? preferences.enabledSources !== "imessage"
+          ? emailData?.map((m) => ({ ...m, source: "email" as const })) || []
+          : []
+        : [
+            // When showing all sources, combine and sort by date
+            ...(preferences.enabledSources !== "email"
+              ? messageData?.map((m) => ({
+                  ...m,
+                  source: "imessage" as const,
+                  displayText: extractTextFromBinaryData(m.text),
+                })) || []
+              : []),
+            ...(preferences.enabledSources !== "imessage"
+              ? emailData?.map((m) => ({ ...m, source: "email" as const })) || []
+              : []),
+          ].sort((a, b) => new Date(b.message_date).getTime() - new Date(a.message_date).getTime()),
+    [messageData, emailData, messageSource, preferences.enabledSources]
+  );
 
-  // Process verification links from messages - simplified to avoid update loops
-  useEffect(() => {
-    // Skip processing if no data to avoid unnecessary work or if verification links are disabled
-    if (data.length === 0 || preferences.enableVerificationLinks === false) {
-      // If verification links are disabled, clear any existing links
-      if (verificationLinks.length > 0 && preferences.enableVerificationLinks === false) {
-        setVerificationLinks([]);
+  // Extract each message's code once per update instead of several times per render
+  const codeMessages = useMemo(
+    () =>
+      data.flatMap((message) => {
+        const code = message.displayText ? extractCode(message.displayText) : null;
+        return code ? [{ message, code }] : [];
+      }),
+    [data]
+  );
+
+  // Verification links from the messages, newest first
+  const verificationLinks = useMemo(() => {
+    if (preferences.enableVerificationLinks === false) return [];
+
+    const links: VerificationLink[] = [];
+    data.forEach((message) => {
+      const linkSource = message.source === "imessage" ? message.displayText : message.text;
+      const linkInfo = extractVerificationLink(linkSource);
+      if (linkInfo) {
+        links.push({
+          ...linkInfo,
+          messageId: message.guid,
+          source: message.source || "email",
+          messageDate: message.message_date,
+          sender: message.sender,
+          displayText: message.displayText,
+        });
       }
-      return;
-    }
+    });
 
-    // Use a function for link processing to keep the effect body clean
-    const processLinks = () => {
-      const links: VerificationLink[] = [];
+    links.sort((a, b) => new Date(b.messageDate).getTime() - new Date(a.messageDate).getTime());
+    return links.slice(0, 10);
+  }, [data, preferences.enableVerificationLinks]);
 
-      data.forEach((message) => {
-        const linkSource = message.source === "imessage" ? message.displayText : message.text;
-        const linkInfo = extractVerificationLink(linkSource);
-        if (linkInfo) {
-          links.push({
-            ...linkInfo,
-            messageId: message.guid,
-            source: message.source || "email",
-            messageDate: message.message_date,
-            sender: message.sender,
-            displayText: message.displayText,
-          });
-        }
-      });
-
-      // Sort links by date (newest first)
-      links.sort((a, b) => new Date(b.messageDate).getTime() - new Date(a.messageDate).getTime());
-
-      // Limit to the 10 most recent links
-      return links.slice(0, 10);
-    };
-
-    // Process links and compare with current state before updating
-    const newLinks = processLinks();
-
-    // Only update state if links have actually changed
-    // This deep comparison helps prevent unnecessary re-renders
-    const linksChanged =
-      newLinks.length !== verificationLinks.length ||
-      newLinks.some(
-        (link, i) => link.url !== verificationLinks[i]?.url || link.messageId !== verificationLinks[i]?.messageId
-      );
-
-    if (linksChanged) {
-      setVerificationLinks(newLinks);
-    }
-  }, [data, preferences.enableVerificationLinks]); // Re-run when data or enableVerificationLinks changes
-
-  // Auto-select the most recent item (either code or verification link)
-  useEffect(() => {
-    // Find the most recent message with a code
-    let mostRecentWithCode = null;
-    let mostRecentCodeTime = 0;
-
-    if (data.length > 0) {
-      // Filter out messages without displayText before checking for codes
-      mostRecentWithCode = data
-        .filter((message) => message.displayText)
-        .find((message) => extractCode(message.displayText));
-      if (mostRecentWithCode) {
-        mostRecentCodeTime = new Date(mostRecentWithCode.message_date).getTime();
-      }
-    }
-
-    // Find the most recent verification link (only if enabled)
-    let mostRecentLink = null;
-    let mostRecentLinkTime = 0;
-
-    if (verificationLinks.length > 0 && preferences.enableVerificationLinks !== false) {
-      // Links are already sorted by date (newest first)
-      mostRecentLink = verificationLinks[0];
-      mostRecentLinkTime = new Date(mostRecentLink.messageDate).getTime();
-    }
-
-    // Determine which is more recent and select it
-    if (mostRecentWithCode && mostRecentLink) {
-      // We have both a code and a link - compare timestamps
-      if (mostRecentLinkTime >= mostRecentCodeTime) {
-        // Link is more recent, select it
-        const linkId = `link-${mostRecentLink.source}-${mostRecentLink.messageId}`;
-        setSelectedItemId(linkId);
-      } else {
-        // Code is more recent, select it
-        const codeId = `${mostRecentWithCode.source}-${mostRecentWithCode.guid}`;
-        setSelectedItemId(codeId);
-      }
-    } else if (mostRecentLink) {
-      // We only have a link, select it
-      const linkId = `link-${mostRecentLink.source}-${mostRecentLink.messageId}`;
-      setSelectedItemId(linkId);
-    } else if (mostRecentWithCode) {
-      // We only have a code, select it
-      const codeId = `${mostRecentWithCode.source}-${mostRecentWithCode.guid}`;
-      setSelectedItemId(codeId);
-    }
-    // If neither exists, don't select anything
-  }, [data, verificationLinks, preferences.enableVerificationLinks]); // Run when data, links, or preference changes
+  // Select the newest code or link; a code wins over a link from the same message
+  const selectedItemId = useMemo(
+    () =>
+      pickDefaultSelection(
+        codeMessages.map(({ message }) => ({
+          id: `${message.source}-${message.guid}`,
+          date: new Date(message.message_date).getTime(),
+        })),
+        verificationLinks.map((link) => ({
+          id: `link-${link.source}-${link.messageId}`,
+          date: new Date(link.messageDate).getTime(),
+        }))
+      ),
+    [codeMessages, verificationLinks]
+  );
 
   // Poll for new messages, waiting for initial email load to complete
   useInterval(() => {
@@ -200,9 +149,7 @@ export default function Command() {
   const showSourceDropdown = preferences.enabledSources === "both";
 
   // When rendering the UI, check if verification links are enabled
-  const hasCodesOrLinks =
-    data.filter((msg) => msg.displayText).some((msg) => extractCode(msg.displayText)) ||
-    (verificationLinks.length > 0 && preferences.enableVerificationLinks !== false);
+  const hasCodesOrLinks = codeMessages.length > 0 || verificationLinks.length > 0;
 
   return (
     <List
@@ -222,7 +169,7 @@ export default function Command() {
     >
       {hasCodesOrLinks ? (
         <>
-          {verificationLinks.length > 0 && preferences.enableVerificationLinks !== false && (
+          {verificationLinks.length > 0 && (
             <List.Section title="Verification Links">
               {verificationLinks.map((link) => (
                 <LinkItem key={`link-${link.source}-${link.messageId}`} link={link} />
@@ -230,20 +177,12 @@ export default function Command() {
             </List.Section>
           )}
 
-          {data.filter((msg) => msg.displayText).some((msg) => extractCode(msg.displayText)) && (
+          {codeMessages.length > 0 && (
             <List.Section title="Authentication Codes">
-              {data
-                .filter((msg) => msg.displayText)
-                .map((message) => {
-                  const code = extractCode(message.displayText);
-                  if (!code) {
-                    // Remove debug logging that was causing excessive console output
-                    return null;
-                  }
-
-                  const itemId = `${message.source}-${message.guid}`;
-                  return <MessageItem key={itemId} id={itemId} message={message} code={code} />;
-                })}
+              {codeMessages.map(({ message, code }) => {
+                const itemId = `${message.source}-${message.guid}`;
+                return <MessageItem key={itemId} id={itemId} message={message} code={code} />;
+              })}
             </List.Section>
           )}
         </>
