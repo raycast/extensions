@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add PNL MCP Server] - {PR_MERGE_DATE}
+## [Add PNL MCP Server] - 2026-12-28
 
 - Add PNL to the official registry: Hyperliquid and Solana traders by name, their open positions and leaderboards. Hosted Streamable HTTP server at https://pnl.meme/v1/mcp, no account or API key for basic read tools; Hyperliquid copy feeds require a paid plan. Optional free and paid API keys raise limits. Supports preparing transactions and submitting swaps already signed by the user. Direct HTTP in Raycast with an `mcp-remote` fallback for other clients.
 
