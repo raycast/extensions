@@ -1,5 +1,10 @@
 # Word Count Changelog
 
+## [Update] - {PR_MERGE_DATE}
+
+- Use `Intl.Segmenter` to count characters, words, and sentences across languages. Chinese, Japanese, and Korean word counts now follow word boundaries.
+- Count combined emoji and letters with combining accents as single characters. Recognize sentence endings such as `。`, `！`, and `？`.
+
 ## [More accurate Chinese counts] - 2026-12-28
 
 - Stop counting quotation marks, dashes, ellipses, middle dots, brackets, slashes, and invisible characters as words.

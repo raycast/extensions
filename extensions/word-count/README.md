@@ -4,10 +4,16 @@ Count the number of characters, words, sentences, and paragraphs in some text.
 
 [![](https://shields.io/badge/Raycast-Cross--Extension-eee?labelColor=FF6363&logo=raycast&logoColor=fff&style=flat-square)](https://github.com/LitoMore/raycast-cross-extension-conventions)
 
+## How counts work
+
+Word Count uses `Intl.Segmenter` with the default locale of the Raycast runtime. For example, `你好，世界！` counts as 6 characters, 2 words, and 1 sentence. A combined emoji such as 👨‍👩‍👧‍👦 counts as one character and contributes no words.
+
+Reading and speaking times use character counts for Chinese, Japanese, and Korean text and word counts for other text. Word boundaries can vary with the runtime's language data.
+
 ## Tips
 
 - The command will automatically count any text in your clipboard. To clear, use `⌘ + E`.
-- Whitespace is ignored by default when counting characters. To toggle whitespace counting, use `⌘ + T`.
+- Press `⌘ + T` to include or exclude whitespace from the character count.
 
 ### Count from Screenshot (macOS only)
 
