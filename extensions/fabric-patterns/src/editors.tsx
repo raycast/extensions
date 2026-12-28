@@ -47,7 +47,7 @@ import {
   saveStrategy,
   visibility,
 } from "../lib/writers";
-import { errorText, PATTERNS_ROOT, PROFILES_DIR, shortTime, shownPath, WORKFLOWS_DIR } from "./deliver";
+import { DRAFTS_DIR, errorText, PATTERNS_ROOT, PROFILES_DIR, shortTime, shownPath, WORKFLOWS_DIR } from "./deliver";
 import { movePin, prefs } from "./storage";
 import { OpenInEditor } from "./open-in-editor";
 import { draftNote, restoreDraftAction } from "./draft-offer";
@@ -606,7 +606,8 @@ export function EditChain({
     same(steps, opened.steps) ? opened : { steps, keys: chain.map((c) => c.key) },
     opened,
     // Done hands a step's draft over to the chain's, so whatever fitted there fits here (ISC-157.3).
-    DRAFT_MAX_BYTES * (steps.length + 1),
+    // That can be megabytes, so it goes in a file (ISC-157.5).
+    { dir: DRAFTS_DIR, maxBytes: DRAFT_MAX_BYTES * (steps.length + 1) },
   );
   const { data: patterns } = usePromise(() => orEmpty(listNames(prefs().fabricPath, "--listpatterns")));
   const installed = useMemo(() => new Set(patterns ?? []), [patterns]);

@@ -4,7 +4,7 @@
 
 - Run Again, Change Options… and the run form check an image or recording again before sending it. If it's gone, or is now a link to another file or a text file, it isn't sent. A text file named like an image or recording is also refused when you first choose it.
 - Fabric History, the Fabric Runs menu and the widget always show the answer the run gave, even if the saved file was edited or replaced since. Open Answer File still opens the saved file.
-- A chain's draft now has much more room for its steps' own inputs. A chain too big to keep as a draft says so in the list.
+- A chain's draft now has much more room for its steps' own inputs. A chain too big to keep as a draft says so in the list. Chain drafts are now files in the extension's support folder.
 - With Raycast AI as the Default Model, long variable values now count toward what fits, so such a run goes to fabric's default instead of failing.
 
 ## [Fabric Runs widget, Run Again and menu bar actions] - 2026-12-28
