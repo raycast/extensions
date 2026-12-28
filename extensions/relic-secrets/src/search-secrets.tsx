@@ -17,7 +17,7 @@ import { useState } from "react";
 import { EnvironmentListDropdown, useProjects } from "./components/environments";
 import { ErrorView, showError } from "./components/errors";
 import { SecretForm } from "./components/secret-form";
-import { relic, type Settings } from "./lib/client";
+import { relic } from "./lib/client";
 import type { SecretName, SecretRef } from "./lib/relic";
 import { findSelection, groupByFolder, secretReference } from "./lib/selection";
 
@@ -33,7 +33,7 @@ async function pasteValue(ref: SecretRef) {
 }
 
 export default function SearchSecrets() {
-  const { primaryAction } = getPreferenceValues<Settings>();
+  const { primaryAction } = getPreferenceValues<Preferences.SearchSecrets>();
   const projects = useProjects();
   const [environmentId, setEnvironmentId] = useState("");
   const selection = findSelection(projects.data ?? [], environmentId);

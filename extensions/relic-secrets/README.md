@@ -33,4 +33,4 @@ cd apps/raycast-extension
 bun run dev
 ```
 
-`bun run dev` needs macOS with Raycast installed. `bun run build`, `bun run lint`, and `bun test` run anywhere. See [PUBLISHING.md](PUBLISHING.md) for the Raycast Store.
+`bun run dev` needs macOS with Raycast installed. `bun run build`, `bun run lint`, and `bun test` run anywhere. See [PUBLISHING.md](https://github.com/heycupola/relic/blob/main/apps/raycast-extension/PUBLISHING.md) for the Raycast Store.
