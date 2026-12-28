@@ -1,6 +1,6 @@
 # Iconbolt Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-28
 
 - Search the icons of every set on Iconbolt, in all styles or one
 - Browse the icon sets and the icons in each
