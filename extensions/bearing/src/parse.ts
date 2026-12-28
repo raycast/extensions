@@ -159,12 +159,16 @@ export function parse(raw: string, places: Overview = { classes: [], projects: [
       return new Date(today.getFullYear(), m, Math.min(Number(day), new Date(today.getFullYear(), m + 1, 0).getDate()));
     };
     // What can follow "the 15th" when it is a date, not "the 15th draft".
-    // Nor is it one in a list with a noun ("the 3rd and 4th drafts", "the 3rd, 4th, 5th chapters"), unless it comes right
-    // after "due" or "by". A comma and one more thing is no list: "on the 15th, 2nd draft only".
+    // Nor is it one in a list with a noun: "the 3rd and 4th drafts", "the 3rd, 4th, 5th chapters". "due the 15th, …" and
+    // "by the 15th, …" are still deadlines, but not "sort by the 3rd, 4th and 5th columns".
     const NTH = String.raw`(?:the\s+)?\d+(?:st|nd|rd|th)`;
-    const DUE = String.raw`(?<=(?:\sdue|${BY})\s+(?:(?:on|by|next|this|month),?\s+)*${NTH})`;
+    const MONTH = String.raw`\s+(?:(?:on|by|next|this|month),?\s+)*`;
+    const SORT = String.raw`(?<!\b(?:sort|group|rank|filter|arrange)\w*\b.*|\border(?:ed|ing)?)`;
+    const DUE = String.raw`(?<=\sdue${MONTH}${NTH})|(?<=${SORT}${BY}${MONTH}${NTH})(?=\s*,)`;
     const NOUN = String.raw`\s+(?!(?:at|by|for|in|with|from|before|after|and|or)\b)[a-z]`;
-    const LIST = String.raw`(?:[\s,]+${NTH})*[\s,]*(?:and|or|&)\s+${NTH}${NOUN}|(?:\s*,\s*${NTH}){2,}${NOUN}|\s*,\s*${NTH}${NOUN}[a-z]*[^s\W]s\b`;
+    // One more thing after a comma is a list only if it's plural, and "2nd draft only" or "2nd status report" isn't.
+    const PLURAL = String.raw`${NOUN}[a-z]*[^\Wsui]s(?=\s*(?:$|[^\sa-z]|(?:at|by|for|in|with|from|before|after|and|or|of|on|due|next|today|tomorrow)\b))`;
+    const LIST = String.raw`(?:[\s,]+${NTH})*[\s,]*(?:and|or|&)\s+${NTH}${NOUN}|(?:\s*,\s*${NTH}){2,}${NOUN}|\s*,\s*${NTH}${PLURAL}`;
     const LISTED = String.raw`(?:${DUE}|(?!${LIST}))`;
     const ENDS = String.raw`${LISTED}(?=\s*(?:$|[,.;!?#@&${EOD}]|(?:at|by|for|in|with|from|before|after|and)\s|\d{1,2}(?::\d\d|\s*[ap]m)|noon\b))`;
     const own: [RegExp, (m: RegExpMatchArray) => Date][] = [
