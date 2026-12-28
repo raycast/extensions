@@ -66,7 +66,7 @@ async function checkUpdates(
   cancel: AbortSignal,
   signal: AbortSignal,
 ): Promise<LoadedUpdates> {
-  // The login shell probe takes no signal, and an interactive zsh ignores the SIGTERM its timeout sends.
+  // The login shell probe takes no signal, so without the race a cancel would wait for its timeout.
   const mise = await Promise.race([locateMise(), rejectOnAbort(signal)]);
   if (!("path" in mise)) return { status: "missing" };
   const prefs = readPreferences();
