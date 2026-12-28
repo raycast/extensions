@@ -22,9 +22,10 @@ export const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringi
  * `current` is what the form holds now; `baseline` what it opened with. Only an edit (current differs
  * from baseline) is written, after a pause. `draft` is a stored draft from an earlier visit, offered
  * until `dismiss()` hides the offer (restoring it) or `clear()` deletes it (a successful save). While it is
- * on offer nothing is written over it, so new typing isn't kept.
+ * on offer nothing is written over it, so new typing isn't kept. `tooBig` says the values are past
+ * `maxBytes`, so they aren't kept either.
  */
-export function useDraft<V extends object>(key: string, current: V, baseline: V) {
+export function useDraft<V extends object>(key: string, current: V, baseline: V, maxBytes = DRAFT_MAX_BYTES) {
   const [draft, setDraft] = useState<Draft<V>>();
   /** The write waiting out its pause, and the values it will write. */
   const pending = useRef<{ timer: ReturnType<typeof setTimeout>; values: V }>(undefined);
@@ -67,6 +68,7 @@ export function useDraft<V extends object>(key: string, current: V, baseline: V)
   }, [key]);
 
   const body = JSON.stringify(current);
+  const tooBig = body !== baseBody && Buffer.byteLength(body) > maxBytes;
   useEffect(() => {
     // Edited back to what it opened with: what this visit typed, waiting or written, is no longer a draft.
     if (body === baseBody) {
@@ -79,7 +81,7 @@ export function useDraft<V extends object>(key: string, current: V, baseline: V)
     }
     if (cleared.current) return;
     // Too large to keep: an earlier, smaller version waiting to be written would be stale, so it goes too.
-    if (Buffer.byteLength(body) > DRAFT_MAX_BYTES) {
+    if (tooBig) {
       clearTimeout(pending.current?.timer);
       pending.current = undefined;
       return;
@@ -97,6 +99,7 @@ export function useDraft<V extends object>(key: string, current: V, baseline: V)
 
   return {
     draft,
+    tooBig,
     /** Hides the offer; the stored draft stays until a successful save. */
     dismiss: () => {
       offered.current = false;

@@ -29,7 +29,15 @@ import {
 } from "../lib/loaders";
 import { groupByVendor, pairKey } from "../lib/models";
 import { lastAnswer, messageCount, parseSession, renderTranscript } from "../lib/session";
-import { isModelName, isVendorName, modelLabel, readWorkflow, stepsText, type WorkflowStep } from "../lib/workflow";
+import {
+  chainTooBig,
+  isModelName,
+  isVendorName,
+  modelLabel,
+  readWorkflow,
+  stepsText,
+  type WorkflowStep,
+} from "../lib/workflow";
 import {
   checkName,
   profileYaml,
@@ -43,7 +51,7 @@ import { errorText, PATTERNS_ROOT, PROFILES_DIR, shortTime, shownPath, WORKFLOWS
 import { movePin, prefs } from "./storage";
 import { OpenInEditor } from "./open-in-editor";
 import { draftNote, restoreDraftAction } from "./draft-offer";
-import { same, useDraft } from "./use-draft";
+import { DRAFT_MAX_BYTES, same, useDraft } from "./use-draft";
 import { useModelRows } from "./use-model-rows";
 
 /** Saves, then confirms fabric lists the name; says so either way. */
@@ -593,10 +601,12 @@ export function EditChain({
   const [chain, setChain] = useState(() => keyed(opened.steps, name));
   const steps = chain.map((c) => c.step);
   // The keys go in the draft too: once steps have moved or gone, the steps alone can't say whose draft is whose.
-  const { draft, dismiss, clear } = useDraft(
+  const { draft, dismiss, clear, tooBig } = useDraft(
     name ? `draft.chain.${name}` : "draft.new-chain",
     same(steps, opened.steps) ? opened : { steps, keys: chain.map((c) => c.key) },
     opened,
+    // Done hands a step's draft over to the chain's, so whatever fitted there fits here (ISC-157.3).
+    DRAFT_MAX_BYTES * (steps.length + 1),
   );
   const { data: patterns } = usePromise(() => orEmpty(listNames(prefs().fabricPath, "--listpatterns")));
   const installed = useMemo(() => new Set(patterns ?? []), [patterns]);
@@ -741,6 +751,22 @@ export function EditChain({
                 {patterns && add}
               </ActionPanel>
             }
+          />
+        </List.Section>
+      )}
+      {tooBig && !draft && (
+        // A row, since a section with none isn't drawn.
+        <List.Section title="Draft">
+          <List.Item
+            id="too-big"
+            title="Too big to keep as a draft"
+            subtitle={
+              chainTooBig(steps)
+                ? "Too big to save too (over 1 MB): shorten a step's own input"
+                : "Save the chain (⌘S) to keep it"
+            }
+            icon={Icon.Warning}
+            actions={<ActionPanel>{patterns && save}</ActionPanel>}
           />
         </List.Section>
       )}
