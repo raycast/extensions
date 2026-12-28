@@ -1,6 +1,6 @@
 # Google Translate Changelog
 
-## [Update Icon] - {PR_MERGE_DATE}
+## [Update Icon] - 2026-12-28
 
 - Update Google Translate icon
 
