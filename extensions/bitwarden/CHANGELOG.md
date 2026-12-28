@@ -1,6 +1,6 @@
 # Bitwarden Changelog
 
-## [Update Contributors] - {PR_MERGE_DATE}
+## [Update Contributors] - 2026-12-28
 
 - Add `deivi_perdomo` to the contributors
 
