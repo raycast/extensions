@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add DelivApp MCP Server] - {PR_MERGE_DATE}
+
+- Add DelivApp to the official registry: build and run restaurant food delivery, with an online ordering website, menu, delivery zones and reports. Hosted Streamable HTTP server at https://ai.delivapp.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A DelivApp account is required.
+
 ## [Add Nest MCP Server] - 2026-12-28
 
 - Add Nest by SCALES to the official registry: weekly goals, tasks, focus sessions and promises made to people. Hosted Streamable HTTP server at https://nest.scales.baby/mcp with OAuth 2.1 sign-in through `mcp-remote`. A free Nest account is required.
