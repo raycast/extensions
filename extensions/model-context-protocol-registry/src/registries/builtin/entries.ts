@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "favicontools",
+    title: "Favicon Tools",
+    description:
+      "Check any website's favicon, Apple touch icon, Android and PWA icons and web manifest, and generate a complete favicon and app-icon set from a logo, website URL, emoji or text, including favicon.ico, PNG sizes, a manifest and framework head tags. Also returns a script that badges the tab icon. Official server run by favicontools. Hosted Streamable HTTP server at https://favicontools.com/api/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://favicontools.com/android-icon-192x192.png",
+    homepage: "https://favicontools.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://favicontools.com/api/mcp"],
+    },
+    remoteUrl: "https://favicontools.com/api/mcp",
+  },
+  {
     name: "posteahora",
     title: "PosteAhora",
     description:
