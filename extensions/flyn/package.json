@@ -1,0 +1,97 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "flyn",
+  "title": "Flyn",
+  "description": "Shorten URLs, search your Flyn short links, and see click analytics without leaving Raycast.",
+  "icon": "extension-icon.png",
+  "author": "flyn",
+  "categories": [
+    "Productivity",
+    "Web",
+    "Developer Tools"
+  ],
+  "keywords": [
+    "url shortener",
+    "short link",
+    "link shortener",
+    "qr code",
+    "analytics"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "shorten-url",
+      "title": "Shorten URL",
+      "subtitle": "Flyn",
+      "description": "Shorten the URL from the argument, the selected text, the clipboard or the active browser tab, then copy the short link.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "url",
+          "placeholder": "URL (optional)",
+          "type": "text",
+          "required": false
+        },
+        {
+          "name": "slug",
+          "placeholder": "Custom back-half (optional)",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "search-links",
+      "title": "Search Links",
+      "subtitle": "Flyn",
+      "description": "Search your Flyn short links by back-half, destination or title. Copy, open, or show a QR code.",
+      "mode": "view"
+    },
+    {
+      "name": "link-analytics",
+      "title": "Link Analytics",
+      "subtitle": "Flyn",
+      "description": "See your most clicked Flyn links and a breakdown of recent clicks for each one.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "API Key",
+      "description": "Optional. A Flyn API key (flyn_sk_live_...) from Settings > API Keys, available on Pro, Lifetime and Team. Leave empty to sign in with your Flyn account in the browser instead, which works on every plan.",
+      "type": "password",
+      "required": false,
+      "placeholder": "flyn_sk_live_..."
+    },
+    {
+      "name": "preferBrowserTab",
+      "title": "URL Source",
+      "label": "Prefer the active browser tab over the clipboard",
+      "description": "When Shorten URL gets no argument and no selected text, use the active browser tab before the clipboard. Reading the tab needs the Raycast browser extension.",
+      "type": "checkbox",
+      "required": false,
+      "default": false
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.16.2",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
