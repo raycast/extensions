@@ -51,6 +51,7 @@ const RESOURCES_QUERY = `
 `;
 
 const MAX_RATE_LIMIT_RETRIES = 3;
+const MAX_PAGES_WITHOUT_NEW_RESOURCES = 3;
 
 // Twingate allows 60 reads per minute by default, so large networks get
 // throttled while loading. Returns how long to wait, or undefined for any
@@ -59,8 +60,17 @@ function getRateLimitDelay(error: unknown): number | undefined {
   if (!(error instanceof ClientError) || error.response.status !== 429) {
     return undefined;
   }
-  const seconds = Number(error.message.match(/available in (\d+) second/)?.[1]);
-  return (Math.min(seconds || 30, 60) + 1) * 1000;
+  const headers = error.response.headers as Headers | undefined;
+  const retryAfter =
+    headers?.get("retry-after") ||
+    error.message.match(/available in (\d+) second/)?.[1];
+  // Retry-After is either a number of seconds or an HTTP date
+  let seconds = retryAfter ? Number(retryAfter) : NaN;
+  if (retryAfter && Number.isNaN(seconds)) {
+    seconds = (Date.parse(retryAfter) - Date.now()) / 1000;
+  }
+  if (!Number.isFinite(seconds)) seconds = 30;
+  return (Math.min(Math.max(seconds, 0), 60) + 1) * 1000;
 }
 
 export class TwingateApi {
@@ -193,6 +203,7 @@ export class TwingateApi {
       let hasNextPage = true;
       let cursor: string | null = null;
       let pageCount = 0;
+      let pagesWithoutNewResources = 0;
 
       while (hasNextPage) {
         pageCount++;
@@ -251,13 +262,18 @@ export class TwingateApi {
         }
 
         const { hasNextPage: nextPage, endCursor } = data.resources.pageInfo;
-        // Don't trust hasNextPage alone: a missing or repeating cursor, or a
-        // page without new resources, would keep this loop running forever.
+        pagesWithoutNewResources =
+          allResources.length === previousCount
+            ? pagesWithoutNewResources + 1
+            : 0;
+        // Don't trust hasNextPage alone: a missing or repeating cursor would
+        // keep this loop running forever. A single page without new resources
+        // is fine, as concurrent changes can shift page boundaries.
         if (
           !nextPage ||
           !endCursor ||
           seenCursors.has(endCursor) ||
-          allResources.length === previousCount
+          pagesWithoutNewResources >= MAX_PAGES_WITHOUT_NEW_RESOURCES
         ) {
           if (nextPage) {
             DebugLogger.error(
