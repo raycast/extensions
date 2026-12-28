@@ -1,6 +1,6 @@
 # mxr changelog
 
-## [Clearer alert errors] - {PR_MERGE_DATE}
+## [Clearer alert errors] - 2026-12-28
 
 - See an error message when a flagged message cannot be dismissed.
 
