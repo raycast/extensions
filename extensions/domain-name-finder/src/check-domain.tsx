@@ -1,4 +1,4 @@
-import { Icon, type LaunchProps, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, type LaunchProps, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { type Domain, checkDomains, checkName } from "./api";
@@ -21,12 +21,19 @@ export default function CheckDomain({ arguments: args }: LaunchProps<{ arguments
   const [text, setText] = useState(args.name ?? "");
   const [endings, setEndings] = useState("popular");
   const abortable = useRef<AbortController>(null);
-  const { data = [], isLoading } = usePromise(
+  const hasQuery = text.trim().length > 1;
+  const {
+    data = [],
+    isLoading,
+    error,
+    revalidate,
+  } = usePromise(
     (query: string, which: string) => look(query, which === "all", abortable.current?.signal),
     [text, endings],
-    { abortable, execute: text.trim().length > 1, failureToastOptions: { title: "Could not check this name" } },
+    { abortable, execute: hasQuery, failureToastOptions: { title: "Could not check this name" } },
   );
-  const shown = text.trim().length > 1 ? data : [];
+  const shown = hasQuery ? data : [];
+  const exact = toDomain(text);
 
   return (
     <List
@@ -42,14 +49,25 @@ export default function CheckDomain({ arguments: args }: LaunchProps<{ arguments
         </List.Dropdown>
       }
     >
-      {shown.length === 0 ? (
+      {hasQuery && error && !isLoading ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Could Not Check This Name"
+          description={error.message || "Check your connection and try again."}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={revalidate} />
+            </ActionPanel>
+          }
+        />
+      ) : shown.length === 0 ? (
         <List.EmptyView
           icon={Icon.Globe}
           title={isLoading ? "Asking the Registries" : "Type a Name"}
           description="See in which endings it is still free, and what each one costs."
         />
       ) : (
-        <DomainSections domains={shown} />
+        <DomainSections domains={shown} exact={exact} />
       )}
     </List>
   );

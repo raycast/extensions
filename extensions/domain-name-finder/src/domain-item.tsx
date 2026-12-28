@@ -95,17 +95,34 @@ export function DomainItem({
   );
 }
 
-/** Free names first, then the taken ones, each under its own heading with their number. */
-export function DomainSections({ domains, action }: { domains: readonly Domain[]; action?: (d: Domain) => ReactNode }) {
+/** Exact match first when typed, then free names, then taken ones, each under its own heading with their number. */
+export function DomainSections({
+  domains,
+  exact,
+  action,
+}: {
+  domains: readonly Domain[];
+  exact?: string | null;
+  action?: (d: Domain) => ReactNode;
+}) {
+  const exactKey = exact?.toLowerCase() ?? null;
+  const exactMatch = exactKey ? domains.find((d) => d.domain.toLowerCase() === exactKey) : undefined;
+  const rest = exactMatch ? domains.filter((d) => d !== exactMatch) : domains;
+
   const groups: [string, Domain[]][] = [
-    ["Free", domains.filter((d) => d.available)],
-    ["Taken", domains.filter((d) => d.available === false)],
-    ["No Answer From the Registry", domains.filter((d) => d.available === null)],
+    ...(exactMatch ? ([["Exact Match", [exactMatch]]] as [string, Domain[]][]) : []),
+    ["Free", rest.filter((d) => d.available)],
+    ["Taken", rest.filter((d) => d.available === false)],
+    ["No Answer From the Registry", rest.filter((d) => d.available === null)],
   ];
   return groups
     .filter(([, group]) => group.length > 0)
     .map(([heading, group]) => (
-      <List.Section key={heading} title={heading} subtitle={String(group.length)}>
+      <List.Section
+        key={heading}
+        title={heading}
+        subtitle={heading === "Exact Match" ? undefined : String(group.length)}
+      >
         {group.map((d) => (
           <DomainItem key={d.domain} domain={d} all={domains}>
             {action?.(d)}

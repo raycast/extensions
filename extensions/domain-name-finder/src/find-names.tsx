@@ -8,6 +8,8 @@ function Names({ idea, ending }: { idea: string; ending: string }) {
   const [names, setNames] = useState<Domain[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [waiting, setWaiting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   const ask = useCallback(
     async (signal: AbortSignal) => {
@@ -22,8 +24,12 @@ function Names({ idea, ending }: { idea: string; ending: string }) {
   useEffect(() => {
     const controller = new AbortController();
     let timer: NodeJS.Timeout | undefined;
-    const failed = (error: unknown) => {
-      if (!controller.signal.aborted) showFailureToast(error, { title: "Could not find names" });
+    setError(null);
+    setIsLoading(true);
+    const failed = (err: unknown) => {
+      if (controller.signal.aborted) return;
+      setError(err instanceof Error ? err.message : "Check your connection and try again.");
+      showFailureToast(err, { title: "Could not find names" });
     };
     const done = () => {
       setWaiting(false);
@@ -35,19 +41,30 @@ function Names({ idea, ending }: { idea: string; ending: string }) {
         setWaiting(true);
         timer = setTimeout(() => ask(controller.signal).catch(failed).finally(done), moreAfter * 1000);
       })
-      .catch((error) => {
-        failed(error);
+      .catch((err) => {
+        failed(err);
         done();
       });
     return () => {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [ask]);
+  }, [ask, attempt]);
 
   return (
     <List isLoading={isLoading} navigationTitle={idea} searchBarPlaceholder="Filter the names">
-      {names.length === 0 ? (
+      {error && !isLoading && names.length === 0 ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Could Not Find Names"
+          description={error}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={() => setAttempt((n) => n + 1)} />
+            </ActionPanel>
+          }
+        />
+      ) : names.length === 0 ? (
         <List.EmptyView
           icon={Icon.LightBulb}
           title={isLoading ? "Looking for Free Names" : "No Free Names Found"}

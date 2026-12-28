@@ -7,6 +7,99 @@ export const MOST_NAMES = 50;
 
 const DOMAIN = /(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}/gi;
 
+/** Common file extensions that look like a domain ending in pasted notes or filenames. */
+const FILE_EXTENSIONS = new Set([
+  "png",
+  "jpg",
+  "jpeg",
+  "gif",
+  "svg",
+  "webp",
+  "ico",
+  "bmp",
+  "tiff",
+  "pdf",
+  "txt",
+  "md",
+  "mdx",
+  "json",
+  "csv",
+  "tsv",
+  "xml",
+  "yml",
+  "yaml",
+  "toml",
+  "ini",
+  "env",
+  "log",
+  "lock",
+  "map",
+  "js",
+  "mjs",
+  "cjs",
+  "ts",
+  "mts",
+  "cts",
+  "jsx",
+  "tsx",
+  "css",
+  "scss",
+  "sass",
+  "less",
+  "html",
+  "htm",
+  "py",
+  "rb",
+  "go",
+  "rs",
+  "java",
+  "kt",
+  "swift",
+  "php",
+  "sh",
+  "bash",
+  "zsh",
+  "sql",
+  "zip",
+  "tar",
+  "gz",
+  "tgz",
+  "rar",
+  "7z",
+  "mp3",
+  "mp4",
+  "wav",
+  "mov",
+  "avi",
+  "mkv",
+  "webm",
+  "doc",
+  "docx",
+  "xls",
+  "xlsx",
+  "ppt",
+  "pptx",
+  "dmg",
+  "pkg",
+  "exe",
+  "msi",
+  "deb",
+  "rpm",
+  "woff",
+  "woff2",
+  "ttf",
+  "otf",
+  "eot",
+]);
+
+function isLikelyDomain(candidate: string): boolean {
+  const clean = candidate.toLowerCase().replace(/^www\./, "");
+  const parts = clean.split(".");
+  if (parts.length < 2) return false;
+  const tld = parts[parts.length - 1];
+  return !FILE_EXTENSIONS.has(tld);
+}
+
 /** "The Quiet Fig" -> "thequietfig": the letters and digits a domain can carry. */
 export function toLabel(name: string): string {
   return name
@@ -27,7 +120,7 @@ export function toDomain(text: string): string | null {
     .replace(/^[a-z]+:\/\//, "")
     .replace(/^www\./, "")
     .split(/[/?#:]/)[0];
-  return host.match(DOMAIN)?.[0] === host ? host : null;
+  return host.match(DOMAIN)?.[0] === host && isLikelyDomain(host) ? host : null;
 }
 
 const BULLET = /^\s*(?:[-*\u2022\u2013]|\d+[.)])\s+/;
@@ -52,20 +145,38 @@ function nameOnLine(line: string): string {
     .trim();
 }
 
+function isFilename(value: string): boolean {
+  const match = value
+    .trim()
+    .toLowerCase()
+    .match(/\.([a-z0-9]{2,5})$/);
+  return Boolean(match && FILE_EXTENSIONS.has(match[1]));
+}
+
 /**
- * The domains to check for a text: the full domains in it, or else the name on each line with `ending` behind it.
- * A line of more than four words is a sentence and no name.
+ * The domains to check for a text, handled entry by entry so a domain on one line never drops name-only entries on
+ * other lines. File names such as .png or .json are ignored. A line of more than four words is a sentence and no name.
  */
 export function domainsIn(text: string, ending: string): string[] {
-  const written = (text.match(DOMAIN) ?? []).map((d) => d.toLowerCase().replace(/^www\./, ""));
-  const domains =
-    written.length > 0
-      ? written
-      : entriesOf(text)
-          .map(nameOnLine)
-          .filter((name) => name.length > 1 && name.split(/\s+/).length <= 4)
-          .map(toLabel)
-          .filter((label) => label.length > 1)
-          .map((label) => `${label}.${ending}`);
+  const domains: string[] = [];
+  for (const entry of entriesOf(text)) {
+    const entryDomains = (entry.match(DOMAIN) ?? [])
+      .map((d) => d.toLowerCase().replace(/^www\./, ""))
+      .filter(isLikelyDomain);
+    const rawName = nameOnLine(entry);
+    const isShortName =
+      rawName.length > 1 && rawName.split(/\s+/).length <= 4 && !toDomain(rawName) && !isFilename(rawName);
+    const label = isShortName ? toLabel(rawName) : "";
+
+    if (entryDomains.length > 0) {
+      const domainLabels = new Set(entryDomains.map((d) => d.split(".")[0]));
+      if (label.length > 1 && !domainLabels.has(label)) {
+        domains.push(`${label}.${ending}`);
+      }
+      domains.push(...entryDomains);
+    } else if (label.length > 1) {
+      domains.push(`${label}.${ending}`);
+    }
+  }
   return [...new Set(domains)].slice(0, MOST_NAMES);
 }

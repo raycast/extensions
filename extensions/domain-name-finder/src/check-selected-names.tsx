@@ -1,4 +1,4 @@
-import { Clipboard, Icon, List, getSelectedText } from "@raycast/api";
+import { Action, ActionPanel, Clipboard, Icon, List, getSelectedText } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { checkDomains } from "./api";
@@ -13,12 +13,18 @@ async function chosenText(): Promise<string> {
 
 export default function CheckSelectedNames() {
   const [ending, setEnding] = useState("com");
-  const { data: text, isLoading: reading } = usePromise(chosenText);
+  const { data: text, isLoading: reading, error: readError, revalidate: retryRead } = usePromise(chosenText);
   const domains = text ? domainsIn(text, ending) : [];
-  const { data = [], isLoading } = usePromise((list: string[]) => checkDomains(list), [domains], {
+  const {
+    data = [],
+    isLoading,
+    error,
+    revalidate,
+  } = usePromise((list: string[]) => checkDomains(list), [domains], {
     execute: domains.length > 0,
     failureToastOptions: { title: "Could not check these names" },
   });
+  const activeError = readError ?? error;
 
   return (
     <List
@@ -32,7 +38,18 @@ export default function CheckSelectedNames() {
         </List.Dropdown>
       }
     >
-      {data.length === 0 ? (
+      {activeError && !reading && !isLoading ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Could Not Check These Names"
+          description={activeError.message || "Check your connection and try again."}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={readError ? retryRead : revalidate} />
+            </ActionPanel>
+          }
+        />
+      ) : data.length === 0 ? (
         <List.EmptyView
           icon={Icon.TextSelection}
           title={reading || isLoading ? "Checking the Names" : "No Names Found"}

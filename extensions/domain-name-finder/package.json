@@ -31,6 +31,7 @@
     {
       "name": "check-domain",
       "title": "Check Domain Name",
+      "subtitle": "Findadomain.name",
       "description": "Type a name and see in which endings it is still free, with the price.",
       "mode": "view",
       "keywords": [
@@ -52,6 +53,7 @@
     {
       "name": "check-selected-names",
       "title": "Check Selected Names",
+      "subtitle": "Findadomain.name",
       "description": "Check the names in the text you selected in any app, or copied: which ones are still free as a domain.",
       "mode": "view",
       "keywords": [
@@ -65,6 +67,7 @@
     {
       "name": "find-names",
       "title": "Find Available Names",
+      "subtitle": "Findadomain.name",
       "description": "Describe a business, an app or a project and get names whose domain is still free.",
       "mode": "view",
       "keywords": [
