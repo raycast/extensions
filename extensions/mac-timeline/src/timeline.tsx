@@ -13,7 +13,7 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { useMemo, useState } from "react";
 import { isBookmarked, parseBookmarks, toggle } from "./lib/bookmarks";
 import {
@@ -215,11 +215,7 @@ function useProfileComparison(reload: () => void) {
     try {
       await launchCommand({ name: "record-profiles", type: LaunchType.UserInitiated });
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could not start the hourly check",
-        message: error instanceof Error ? error.message : String(error),
-      });
+      await showFailureToast(error, { title: "Could not start the hourly check" });
     }
   };
 
@@ -252,11 +248,7 @@ function useProfileComparison(reload: () => void) {
     try {
       await profileStore.delete();
     } catch (error) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Could not delete the stored profile data",
-        message: error instanceof Error ? error.message : String(error),
-      });
+      await showFailureToast(error, { title: "Could not delete the stored profile data" });
     }
     await refresh();
   };
