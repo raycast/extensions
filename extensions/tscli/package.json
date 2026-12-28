@@ -205,7 +205,7 @@
       "name": "device-approval",
       "title": "Device Approval",
       "subtitle": "Tailscale (tscli)",
-      "description": "Approve or reject devices awaiting tailnet access (when Device Approval is on)",
+      "description": "Approve devices awaiting tailnet access (when Device Approval is on)",
       "mode": "view"
     },
     {
