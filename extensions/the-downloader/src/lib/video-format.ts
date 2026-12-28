@@ -54,6 +54,9 @@ export function videoFormatSelector(quality: string, container: string, codec?: 
     if (audio) alternatives.push(merged(filter, ""));
   }
   if (automatic) alternatives.push(merged(automatic, audio), `${stem}${cap}${automatic}`);
+  // Then an mp4 with no codec listed. Instagram lists no codec or height for
+  // its H.264 files, only for its VP9 streams, so `?` lets a missing value pass.
+  if (container === "mp4") alternatives.push(`${stem}${cap.replace("<=", "<=?")}[ext=mp4][vcodec^=?avc1]`);
   alternatives.push(merged("", ""), `${stem}${cap}`);
   return alternatives.join("/");
 }

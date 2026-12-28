@@ -1,5 +1,12 @@
 # The Downloader Changelog
 
+## [Images in Posts] - {PR_MERGE_DATE}
+
+- **Finds what a post really has** — a post on X, TikTok, Facebook or Bilibili, and a page on any site gallery-dl knows (Bluesky, Behance, Wallhaven…), is now checked for images before Download offers its file types. A post with only pictures offers Image, not a video that isn't there; one with both offers both. The form says how many images it found. The check needs gallery-dl.
+- **Everywhere else too** — Fast Download, Download Links and Raycast AI's `download-images` save the images of such a post instead of failing on a missing video or saving the page. Download Links checks a link when its turn comes.
+- **Clearer message** — a post without a video says so and points to Image.
+- **Playable Instagram videos** — with **Video: Container** set to MP4, Instagram posts and reels download as H.264 again, not as VP9 inside an MP4, which QuickTime can't play. A quality of 1080p or lower no longer makes a reel fail.
+
 ## [Download Options] - {PR_MERGE_DATE}
 
 - **Save Live Video** — save numbered videos every 5, 10, 15, 30 or 60 minutes while recording. Stop and Save keeps the last part. The recording length limit now also offers 5 hours.

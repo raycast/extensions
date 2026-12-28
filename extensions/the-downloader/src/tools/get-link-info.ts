@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { runtimeFor } from "../lib/tool-setup.js";
 import { CHAT_LOGIN_HINT, errorSummary } from "../lib/run.js";
 import { linkInfoForAI } from "../lib/link-chat.js";
-import { linkKindOf, loadLinkContext } from "../lib/link-loader.js";
+import { isPostWithoutVideo, linkKindOf, loadLinkContext } from "../lib/link-loader.js";
 import { videoToLink } from "../lib/sources/video.js";
 import { isValidUrl, normalizeUrl } from "../lib/url.js";
 import { fetchVideoOrUpcomingInfo } from "../lib/ytdlp.js";
@@ -44,13 +44,17 @@ export default async function tool(input: Input) {
     timeoutMs: getIdleTimeoutMs(),
     useConfig: ytdlpConfigUsed(),
   }).catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    if (isPostWithoutVideo(url, message)) return undefined;
     throw new Error(
-      errorSummary(error instanceof Error ? error.message : String(error), 500, {
+      errorSummary(message, 500, {
         loginHint: CHAT_LOGIN_HINT,
         videoSite: true,
       }),
     );
   });
+  // A post of photos or text: read as the post it is.
+  if (!video) return linkInfoForAI(await loadLinkContext(url));
   const info = linkInfoForAI(videoToLink(url, video, { segments: [] }));
   switch (liveStatusOf(video)) {
     case "live":

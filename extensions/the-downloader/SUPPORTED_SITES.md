@@ -16,11 +16,13 @@ Handled by [gallery-dl](https://codeberg.org/mikf/gallery-dl) — Reddit, Imgur,
 
 In the **Download** command, a post on Reddit, Imgur, Tumblr, Flickr, Pinterest or Instagram that is a video also offers **Video** and **Audio** (yt-dlp) next to **Image**. A post that only links a video on another site (a Reddit post of a YouTube video) stays an image post: paste the video's own link instead. Instagram reels download as video.
 
+A post on X, TikTok, Facebook or Bilibili can hold a video, pictures or both, and its address doesn't say which. The Downloader asks gallery-dl first, and then offers only what the post has.
+
 Full list: <https://codeberg.org/mikf/gallery-dl/src/branch/master/docs/supportedsites.md>
 
 ## Webpages
 
-Any URL that isn't a video or gallery source is saved by [monolith](https://github.com/Y2Z/monolith) as a single self-contained `.html` file — every image, stylesheet, and script embedded, so the page opens offline exactly as it looked online.
+Any URL that isn't a video or gallery source, and where gallery-dl finds no images, is saved by [monolith](https://github.com/Y2Z/monolith) as a single self-contained `.html` file — every image, stylesheet, and script embedded, so the page opens offline exactly as it looked online.
 
 Or pick the **Markdown** save mode: the article's text (what a browser's Reader View shows) with its links, images, lists, code and tables, as a `.md` file. It needs no extra tool, but only works for pages that have readable text without JavaScript or a login.
 

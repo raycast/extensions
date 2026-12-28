@@ -1,6 +1,6 @@
 import { type BatchLink, batchCapText } from "../batch.js";
 import type { DownloaderConfig, VideoExtras } from "../config.js";
-import { galleryVideoExtractors, isYouTube } from "../detect.js";
+import { galleryVideoExtractors, isYouTube, mayHoldImages } from "../detect.js";
 import { defaultPageSave, videoFormatLabel } from "../download-parts.js";
 import { isMarkdownMode } from "../filetype.js";
 import type { RateLimitCheck } from "../rate-limit.js";
@@ -13,7 +13,7 @@ import { fileJob, galleryJob, galleryLoginHint, websiteJob } from "./other-jobs.
 import { videoJob } from "./video-job.js";
 
 // Download Links: each picked link becomes its own background job, built from the preferences the way Fast Download
-// builds one, without reading anything about the link first. The jobs only wait in the queue: this command does not
+// builds one, without reading anything about the link first (a link that may hold images is asked about by its worker). The jobs only wait in the queue: this command does not
 // watch them, and the settle step settles each one as it ends.
 
 /** The dropdown above the links: video links as the preferences say, or as video or audio whatever they say. */
@@ -98,22 +98,23 @@ export function batchJob(o: {
 }): NewJob {
   const { link, settings, tag } = o;
   const { url } = link;
+  const gallery = {
+    binaryPath: settings.tools.galleryDl,
+    options: {
+      url,
+      destination: settings.folder,
+      cookiesFromBrowser: settings.galleryBrowser.spec || undefined,
+      ...settings.gallery,
+      idleMs: settings.idleMs,
+    },
+    titles: { done: "Downloaded", failed: "Download Failed" },
+    loginHint: galleryLoginHint(settings.galleryBrowser.label || undefined),
+  };
+  // Audio Only asks for sound: a post's photos are not it.
+  const images = mayHoldImages(url) && o.media !== "audio" ? { images: gallery } : {};
   const job = ((): NewJob => {
     if (link.type === "gallery") {
-      const browser = settings.galleryBrowser;
-      return galleryJob({
-        init: { kind: "gallery", url, folder: settings.folder },
-        binaryPath: settings.tools.galleryDl,
-        options: {
-          url,
-          destination: settings.folder,
-          cookiesFromBrowser: browser.spec || undefined,
-          ...settings.gallery,
-          idleMs: settings.idleMs,
-        },
-        titles: { done: "Downloaded", failed: "Download Failed" },
-        loginHint: galleryLoginHint(browser.label || undefined),
-      });
+      return galleryJob({ init: { kind: "gallery", url, folder: settings.folder }, ...gallery });
     }
     if (link.type === "file") {
       return fileJob({
@@ -126,12 +127,15 @@ export function batchJob(o: {
     }
     if (link.type === "webpage") {
       const page = pageSave(settings);
-      return websiteJob({
-        init: { kind: "website", url, folder: page.folder, format: page.format },
-        save: page.save,
-        linked: page.linked,
-        titles: page.titles,
-      });
+      return {
+        ...websiteJob({
+          init: { kind: "website", url, folder: page.folder, format: page.format },
+          save: page.save,
+          linked: page.linked,
+          titles: page.titles,
+        }),
+        ...images,
+      };
     }
     const mediaType = mediaTypeOf(settings, o.media);
     const { config } = settings;
@@ -143,35 +147,38 @@ export function batchJob(o: {
     };
     const extras = settings.extrasOf(url);
     const archive = isYouTube(url) ? undefined : settings.archiveFor(url, mediaType);
-    return videoJob({
-      init: { kind: mediaType, url, folder: settings.folder, format: videoFormatLabel(formatParts) },
-      binaryPath: settings.tools.ytdlp,
-      options: {
-        url,
-        format: composeVideoFormat(formatParts),
-        outputTemplate: outputTemplateIn(settings.folder, forMedia(extras.fileName, mediaType === "audio")),
-        customName: customName(extras.fileName),
-        ffmpegPath: settings.tools.ffmpeg,
-        denoPath: settings.tools.deno,
-        idleMs: settings.idleMs,
+    return {
+      ...videoJob({
+        init: { kind: mediaType, url, folder: settings.folder, format: videoFormatLabel(formatParts) },
+        binaryPath: settings.tools.ytdlp,
+        options: {
+          url,
+          format: composeVideoFormat(formatParts),
+          outputTemplate: outputTemplateIn(settings.folder, forMedia(extras.fileName, mediaType === "audio")),
+          customName: customName(extras.fileName),
+          ffmpegPath: settings.tools.ffmpeg,
+          denoPath: settings.tools.deno,
+          idleMs: settings.idleMs,
+          cookiesFromBrowser: extras.cookiesFromBrowser,
+          embedMetadata: extras.embedMetadata,
+          sponsorCut: extras.sponsorCut,
+          forceIpv4: extras.forceIpv4,
+          useConfig: extras.useConfig,
+          playlist: { maxItems: 1 },
+          downloadArchive: archive,
+          extractors: galleryVideoExtractors(url),
+          // A batch is many downloads: each video waits a moment first, as a playlist's do.
+          sleep: settings.sleep,
+        },
+        list: false,
+        noun: mediaType === "audio" ? "file" : "video",
+        verb: "Run",
+        rateCheck: o.rateCheck,
         cookiesFromBrowser: extras.cookiesFromBrowser,
-        embedMetadata: extras.embedMetadata,
-        sponsorCut: extras.sponsorCut,
-        forceIpv4: extras.forceIpv4,
-        useConfig: extras.useConfig,
-        playlist: { maxItems: 1 },
-        downloadArchive: archive,
-        extractors: galleryVideoExtractors(url),
-        // A batch is many downloads: each video waits a moment first, as a playlist's do.
-        sleep: settings.sleep,
-      },
-      list: false,
-      noun: mediaType === "audio" ? "file" : "video",
-      verb: "Run",
-      rateCheck: o.rateCheck,
-      cookiesFromBrowser: extras.cookiesFromBrowser,
-      count: 1,
-    });
+        count: 1,
+      }),
+      ...images,
+    };
   })();
   // The batch's one notification replaces each job's own.
   return { ...job, notify: false, batch: tag };

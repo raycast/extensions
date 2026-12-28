@@ -3,11 +3,14 @@ import { randomUUID } from "node:crypto";
 import { Tool, getPreferenceValues } from "@raycast/api";
 import { aiLink, assertSource } from "../lib/ai-save.js";
 import { resolveBrowser } from "../lib/browsers.js";
+import { detectSource, mayHoldImages } from "../lib/detect.js";
+import { postSource } from "../lib/filetype.js";
 import { GalleryDownloadError, isLoginRequiredError } from "../lib/gallerydl.js";
 import { recordDownload } from "../lib/history.js";
 import { galleryLimits } from "../lib/limits.js";
 import { errorSummary } from "../lib/run.js";
 import { assertPublicHost } from "../lib/safe-fetch.js";
+import { loadPostMedia } from "../lib/sources/post.js";
 import { downloadPath, getGalleryDlPath, getIdleTimeoutMs } from "../utils.js";
 import { requireDestination } from "../lib/destination.js";
 import {
@@ -26,7 +29,7 @@ import { flushMenuBarRefresh } from "../lib/menu-bar-refresh.js";
 
 type Input = {
   /**
-   * The post or gallery whose images to download: Instagram, Reddit, Imgur, Pinterest, Flickr, Tumblr, Pixiv, DeviantArt…
+   * The post or gallery whose images to download: Instagram, Reddit, Imgur, Pinterest, Flickr, Tumblr, Pixiv, DeviantArt, Bluesky, or a photo post on X, TikTok or Facebook…
    */
   url: string;
 };
@@ -73,10 +76,15 @@ async function run(input: Input) {
   // Downloads that finished while no command was open: recorded and counted now, without holding up this tool.
   void settleOnStart();
   const url = aiLink(input.url);
-  assertSource(url, "gallery");
-  await assertPublicHost(url, { action: "download" });
-
   const galleryDlPath = getGalleryDlPath();
+  if (!mayHoldImages(url)) assertSource(url, "gallery");
+  await assertPublicHost(url, { action: "download" });
+  if (mayHoldImages(url) && fs.existsSync(galleryDlPath)) {
+    // A post on X or TikTok, or a site without a list here: gallery-dl says whether it has anything to download there.
+    const media = await loadPostMedia(url, { cookiesFromBrowser: browser().spec || undefined });
+    assertSource(url, "gallery", postSource(detectSource(url), url, media, false));
+  }
+
   if (!fs.existsSync(galleryDlPath)) {
     throw new Error("gallery-dl is not installed. Open The Downloader's Download command to install it.");
   }

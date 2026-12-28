@@ -21,6 +21,7 @@ import {
   WATCH_FILE,
   WATCH_FRESH_MS,
   ageMs,
+  asGallery,
   discardGifWork,
   isLiveSpec,
   isPausableSpec,
@@ -35,14 +36,18 @@ import {
 } from "../lib/jobs/files.js";
 import { pauseQueuedForSite } from "../lib/jobs/client.js";
 import { notifyBatchIfDone } from "../lib/jobs/batch-notify.js";
+import { detectSource } from "../lib/detect.js";
+import { unattendedSource } from "../lib/filetype.js";
 import { GalleryDownloadError } from "../lib/gallerydl.js";
 import { StreamNotStartedError } from "../lib/live.js";
 import { FinishError } from "../lib/live-finish.js";
 import { describeJobOutcome } from "../lib/job-outcome.js";
 import { processStartTime } from "../lib/jobs/process.js";
+import { readPostMedia } from "../lib/post-media.js";
 import {
   AbortError,
   KILL_GRACE_MS,
+  OnSpawn,
   PausedError,
   killProcessGroup,
   killProcessTree,
@@ -241,8 +246,10 @@ export async function runJob(
   },
 ): Promise<RunJobEnd> {
   const startTime = deps?.processStartTime ?? processStartTime;
-  const spec = readJson<JobSpec>(path.join(dir, JOB_FILE));
-  if (!spec) throw new Error(`No readable ${JOB_FILE} in ${dir}`);
+  const order = readJson<JobSpec>(path.join(dir, JOB_FILE));
+  if (!order) throw new Error(`No readable ${JOB_FILE} in ${dir}`);
+  // A link that turns out to be images becomes a gallery's job as it starts (see `ImagesInstead`).
+  let spec: JobSpec = order;
   // An order from a newer version, or a broken one, is not guessed at: nothing is run and nothing is written.
   if (!(JOB_KINDS as readonly string[]).includes(spec.kind)) throw new Error(`Unsupported job kind in ${dir}`);
   // A second worker on a finished job must neither run the download again nor overwrite its result.
@@ -254,7 +261,7 @@ export async function runJob(
   const lostRun = () => run !== undefined && startOwner(dir, run) === "other";
   if (lostRun()) return {};
   // Only a video or a gallery listens for a pause; every other kind runs on (a recording has Stop and Save).
-  const pausable = isPausableSpec(spec);
+  let pausable = isPausableSpec(spec);
   // Paused before this worker came up (a pump started it as the job was paused): nothing is run and nothing deleted,
   // and the job stays paused. A pause asked of a job whose worker had not started yet is marked here.
   // A job a resume has taken (RESUMING_FILE) is still paused until that resume has queued it.
@@ -484,6 +491,29 @@ export async function runJob(
       checkStop();
 
       try {
+        const onSpawn = (pid: number) => {
+          tools.add(pid);
+          void startTime(pid).then((startedAt) => {
+            // The tool may be gone already; a child recorded after the final state would outlive the run.
+            if (ended) return;
+            children = [...children, { pid, startedAt: startedAt ?? "" }];
+            // At once, not throttled: a worker killed before this write would leave a tool nobody knows about.
+            writeState();
+          });
+          // Exited: its pid may soon be another process's, which neither the crash handler nor a release may
+          // signal. A recording's finish can run for minutes after its recorder has exited.
+          return () => tools.delete(pid);
+        };
+        const gallery = await imagesInstead(spec, { signal: controller.signal, onSpawn });
+        if (gallery) {
+          spec = gallery;
+          pausable = isPausableSpec(spec);
+          writeJsonAtomic(path.join(dir, JOB_FILE), spec);
+          unsubscribe?.();
+          session = new DownloadSession(spec.init);
+          unsubscribe = session.subscribe(onSessionChange);
+          writeState();
+        }
         const ctx: RunnerContext = {
           session,
           signal: controller.signal,
@@ -500,19 +530,7 @@ export async function runJob(
             fileSavedCount = earlierUnnamed + savedFiles.length;
           },
           ...(previousSaved > 0 ? { earlier: { count: previousSaved, files: [...savedFiles] } } : {}),
-          onSpawn: (pid) => {
-            tools.add(pid);
-            void startTime(pid).then((startedAt) => {
-              // The tool may be gone already; a child recorded after the final state would outlive the run.
-              if (ended) return;
-              children = [...children, { pid, startedAt: startedAt ?? "" }];
-              // At once, not throttled: a worker killed before this write would leave a tool nobody knows about.
-              writeState();
-            });
-            // Exited: its pid may soon be another process's, which neither the crash handler nor a release may
-            // signal. A recording's finish can run for minutes after its recorder has exited.
-            return () => tools.delete(pid);
-          },
+          onSpawn,
           onCleanupState: (state) => {
             if (ended) return;
             cleanup = mergeCleanup(previousCleanup, state);
@@ -667,6 +685,22 @@ export async function runJob(
     /* the result is written; a notification that fails changes nothing */
   }
   return end;
+}
+
+/**
+ * The job as a gallery's when its link is one after all: gallery-dl lists images there (see `ImagesInstead`).
+ * Undefined for any other job, and when gallery-dl isn't there or has no answer: the job then runs as ordered.
+ */
+async function imagesInstead(
+  spec: JobSpec,
+  o: { signal: AbortSignal; onSpawn: OnSpawn },
+): Promise<JobSpec | undefined> {
+  if ((spec.kind !== "video" && spec.kind !== "website") || !spec.images) return undefined;
+  const { url } = spec.init;
+  const { binaryPath, options } = spec.images;
+  const media = await readPostMedia(binaryPath, url, { ...o, cookiesFromBrowser: options.cookiesFromBrowser });
+  const source = unattendedSource(detectSource(url), url, media);
+  return source === "gallery" ? asGallery(spec, spec.images) : undefined;
 }
 
 /** What the one notification of a download that paused itself says. */

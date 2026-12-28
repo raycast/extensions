@@ -1,10 +1,9 @@
 import fs from "node:fs";
 import { getGalleryDlPath } from "../../utils.js";
-import { detectSource } from "../detect.js";
 import { LinkContext, LinkFact, LinkLoadError } from "../link-context.js";
 import { formatCount } from "../media-info.js";
+import { PostMedia, queuedPostUrl, readPostMedia } from "../post-media.js";
 import { runWithWatchdog } from "../run.js";
-import { isValidUrl, normalizeUrl } from "../url.js";
 
 // Social posts (Instagram, Reddit, Pinterest, …): gallery-dl's metadata, read
 // with `-j` so nothing is downloaded. The caption or text becomes the body;
@@ -167,28 +166,6 @@ export function buildPostArgs(url: string, cookiesFromBrowser?: string): string[
   ];
 }
 
-/** gallery-dl's extractors for short links: each stands for exactly one post. */
-const SHORT_LINK_EXTRACTORS = new Set(["pinterest/pinit", "reddit/redirect"]);
-
-/**
- * A short link (pin.it, a Reddit share link) prints no post, only a queue
- * record naming the link it stands for. That link, when the output holds
- * nothing else, it comes from a short-link extractor, and it passes the checks
- * a pasted link gets: an http(s) link to a gallery site. A profile also prints
- * only queue records (its boards or sections), but its first board isn't the
- * profile, so it stays "found nothing". A local address or another kind of
- * site is never read. Pick Items follows a short link the same way.
- */
-export function queuedPostUrl(json: unknown): string | undefined {
-  const records = Array.isArray(json) ? (json as unknown[][]).filter(Array.isArray) : [];
-  if (records.length !== 1 || records[0][0] !== 6) return undefined;
-  const [, target, meta] = records[0] as [number, unknown, Meta | undefined];
-  if (!SHORT_LINK_EXTRACTORS.has(`${str(meta?.category)}/${str(meta?.subcategory)}`)) return undefined;
-  if (typeof target !== "string" || !isValidUrl(target)) return undefined;
-  const url = new URL(normalizeUrl(target)).href;
-  return detectSource(url) === "gallery" ? url : undefined;
-}
-
 /** Read a post with gallery-dl. The URL must already be validated and normalized. */
 export async function loadPostLink(
   url: string,
@@ -213,4 +190,12 @@ export async function loadPostLink(
   // Follow a short link once; if what it leads to is another queue record, that is "found nothing".
   const next = queuedPostUrl(json);
   return parseGalleryJson(next ? await read(next) : json, url);
+}
+
+/** What the link holds, asked of the installed gallery-dl (see `readPostMedia`). */
+export function loadPostMedia(
+  url: string,
+  options: { signal?: AbortSignal; cookiesFromBrowser?: string } = {},
+): Promise<PostMedia | undefined> {
+  return readPostMedia(getGalleryDlPath(), url, options);
 }

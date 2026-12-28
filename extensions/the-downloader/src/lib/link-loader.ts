@@ -1,13 +1,13 @@
 import { Cache, getPreferenceValues } from "@raycast/api";
 import { createHash } from "node:crypto";
 import { resolveBrowser } from "./browsers.js";
-import { detectSource, isInstagram, isSpotify, SPOTIFY_UNSUPPORTED } from "./detect.js";
+import { detectSource, isInstagram, isPhotoPost, isSpotify, SPOTIFY_UNSUPPORTED } from "./detect.js";
 import { LinkContext, LinkKind, LinkLoadError, hasBody } from "./link-context.js";
 import { loadArchivedPage } from "./sources/archive.js";
 import { loadPageLink } from "./sources/page.js";
 import { loadPostLink } from "./sources/post.js";
 import { loadVideoLink } from "./sources/video.js";
-import { CHAT_LOGIN_HINT, errorSummary, needsLogin } from "./run.js";
+import { CHAT_LOGIN_HINT, errorSummary, isNoMediaError, needsLogin } from "./run.js";
 import { isValidUrl, normalizeUrl } from "./url.js";
 
 // The one way into a link for the chat and the AI tools: validate the URL,
@@ -75,11 +75,20 @@ async function readPage(url: string, signal: AbortSignal | undefined, fallback: 
   return loadArchivedPage(url, { signal }).catch(() => live);
 }
 
-/** Hosts whose links are often a text or image post rather than a video. */
-const POST_OR_VIDEO = ["x.com", "twitter.com"];
+/**
+ * True when yt-dlp failed because the post has no video for it. A Facebook post of photos is "not found" there.
+ */
+export function isPostWithoutVideo(url: string, message: string): boolean {
+  return (
+    isPhotoPost(url) &&
+    (/no video/i.test(message) ||
+      isNoMediaError(message, true) ||
+      /Unable to download webpage: HTTP Error 404/.test(message))
+  );
+}
 
 /**
- * A video link's context. On X, a post without a video isn't one yt-dlp can
+ * A video link's context. On X, TikTok or Facebook, a post without a video isn't one yt-dlp can
  * read: gallery-dl reads it as a post instead. Any other failure is cut down
  * to the tool's own error line, without the command line around it.
  */
@@ -91,8 +100,7 @@ async function readVideo(
     return await loadVideoLink(url, options);
   } catch (error) {
     if (options.signal?.aborted || error instanceof LinkLoadError || !(error instanceof Error)) throw error;
-    const host = new URL(url).hostname.replace(/^www\./, "");
-    if (POST_OR_VIDEO.some((d) => host === d || host.endsWith(`.${d}`)) && /no video/i.test(error.message)) {
+    if (isPostWithoutVideo(url, error.message)) {
       if (options.login?.warning) throw new LinkLoadError(`Cookies from Browser: ${options.login.warning}`, "login");
       try {
         return await loadPostLink(url, {

@@ -29,6 +29,7 @@ import {
   galleryMayHaveVideo,
   galleryVideoExtractors,
   isGallerySiteVideo,
+  isPhotoPost,
   isSpotify,
   isYouTube,
   SPOTIFY_UNSUPPORTED,
@@ -70,6 +71,9 @@ const AUDIO_FORMATS = ["mp3", "m4a", "opus", "flac", "wav"];
 /** What a gallery site's link without a video of its own is told: its pictures have their own tool. */
 const NO_GALLERY_VIDEO =
   "This link has no video of its own to download: it may be photos, an album, or a post that links a video on another site. For its images use download-images; for a linked video, pass that video's own link.";
+
+/** The same for a post on a video site (X, TikTok, Facebook) that has no video. */
+const NO_POST_VIDEO = "There's no video in this post. For its images use download-images.";
 
 /** The audio format the model asked for, or undefined for a video. The value is the model's, so only a known one counts. */
 function audioFormatOf(format: unknown): string | undefined {
@@ -171,6 +175,7 @@ async function run(input: Input) {
     // A stream that hasn't started is refused as a live one is.
     if (isUpcomingStreamError(message)) throw new LiveStreamError(LIVE_TEXT.toolRefusal);
     if (source === "gallery" && !isSiteBlock(message) && isNoMediaError(message)) throw new Error(NO_GALLERY_VIDEO);
+    if (isPhotoPost(url) && !isSiteBlock(message) && isNoMediaError(message, true)) throw new Error(NO_POST_VIDEO);
     throw new Error(errorSummary(message, 500, { videoSite: source === "video" }));
   }
   if (source === "gallery" && !(isSingleVideo(video) && isGallerySiteVideo(url, video.extractor_key))) {

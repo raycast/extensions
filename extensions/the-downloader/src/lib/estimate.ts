@@ -62,6 +62,12 @@ export function selectFormats(
   const audioOnly = (item: Format) => hasAudio(item) && !hasVideo(item) && (!language || item.language === language);
   const progressive = (item: Format) => !language && hasVideo(item) && hasAudio(item) && fits(item);
   const avc = (f: Format) => f.vcodec.startsWith("avc1");
+  const unlabelled = (f: Format) =>
+    !language &&
+    !f.vcodec &&
+    f.acodec !== "none" &&
+    f.ext === "mp4" &&
+    (cap === undefined || (heightOf(f) ?? 0) <= cap);
   const audio = (extension?: string) => {
     const matches = (item: Format) => audioOnly(item) && (!extension || item.ext === extension);
     if (!best) {
@@ -92,6 +98,7 @@ export function selectFormats(
         audio("m4a"),
       ) ??
       single(pick(formats, (f) => progressive(f) && avc(f), best)) ??
+      single(pick(formats, unlabelled, best)) ??
       merged(pick(formats, videoOnly, best), audio()) ??
       single(pick(formats, progressive, best))
     );

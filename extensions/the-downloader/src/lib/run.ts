@@ -41,6 +41,9 @@ function failureLine(text: string): string {
   return errors.at(-1) ?? lines.slice(-3).join("\n");
 }
 
+/** yt-dlp's words for a social post without a video (X, Bluesky, Tumblr). The post can still have images. */
+const NO_VIDEO_IN_POST = /No video could be found in this (?:tweet|post)/i;
+
 /**
  * True when the tool failed because the link has nothing it can download (no
  * extractor for the site, or a page without a video) rather than a network,
@@ -51,6 +54,7 @@ function failureLine(text: string): string {
  */
 export function isNoMediaError(text: string, videoSite = false): boolean {
   const line = failureLine(text);
+  if (NO_VIDEO_IN_POST.test(line)) return true;
   // On a site known for its videos, "No video formats found" is this video
   // failing to load (a region block, a site change yt-dlp hasn't caught up
   // with), not a page without one: the download is still worth trying.
@@ -60,6 +64,9 @@ export function isNoMediaError(text: string, videoSite = false): boolean {
 
 /** What a failure says when the tool finds nothing to download at the link (the form, the download view, the chat). */
 export const NO_MEDIA_MESSAGE = "No video, audio or images at this link that can be downloaded.";
+
+/** What a failure says when yt-dlp finds no video in a social post: it says nothing about the post's images. */
+export const NO_VIDEO_IN_POST_MESSAGE = "There's no video in this post. If it has images, download it as Image.";
 
 /** What a failure says when a video site's video has no formats to offer (see `isNoMediaError`'s `videoSite`). */
 export const NO_FORMATS_MESSAGE =
@@ -135,6 +142,7 @@ export function errorSummary(
     return SITE_BLOCK_MESSAGE;
   const cookies = cookieIssue(text);
   if (cookies) return cookies;
+  if (NO_VIDEO_IN_POST.test(failureLine(text))) return NO_VIDEO_IN_POST_MESSAGE;
   if (isNoMediaError(text, videoSite)) return NO_MEDIA_MESSAGE;
   if (isNoMediaError(text)) return NO_FORMATS_MESSAGE;
   // optparse (yt-dlp) and argparse (gallery-dl) on an option they don't know yet.

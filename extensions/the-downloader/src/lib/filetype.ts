@@ -1,8 +1,11 @@
 import { SourceType, Video } from "../types.js";
 import { ToolId } from "./tools.js";
-import { galleryMayHaveVideo, needsJsRuntime } from "./detect.js";
+import { galleryMayHaveVideo, mayHoldImages, needsJsRuntime } from "./detect.js";
 import { isMediaFileUrl } from "./direct-file.js";
+import { plural } from "./format.js";
 import { hasCaptions, localCapReason } from "./local-transcript.js";
+import { errorSummary } from "./run.js";
+import type { PostMedia } from "./post-media.js";
 
 /** What the user wants out of a URL — the Download form's second field. `file`: the link's file as it is. */
 export type Filetype = "image" | "video" | "audio" | "transcript" | "website" | "file";
@@ -26,6 +29,66 @@ export function defaultFiletype(source: SourceType, audioPreferred: boolean): Fi
     default:
       return audioPreferred ? "audio" : "video";
   }
+}
+
+/**
+ * What the link really is, once gallery-dl was asked (`media`, see `readPostMedia`): "gallery" where gallery-dl has
+ * something to download, else `detected` (`detectSource`'s answer, which only knows the address). `noVideo`: yt-dlp
+ * found no video there; a post that can be photos is then taken for them, even when gallery-dl couldn't say. A link
+ * `detectSource` is sure of keeps its source. A "gallery" found this way still offers what `detected` does (see
+ * `probedFiletypes`).
+ */
+export function postSource(
+  detected: SourceType,
+  url: string,
+  media: PostMedia | undefined,
+  noVideo: boolean,
+): SourceType {
+  if (!mayHoldImages(url)) return detected;
+  const page = detected === "webpage";
+  if (!media) return !page && noVideo ? "gallery" : detected;
+  if (media.photos > 0) return "gallery";
+  // A video site's video is yt-dlp's, unless it finds none.
+  if (page || noVideo) return media.videos > 0 || media.galleries > 0 || media.unread ? "gallery" : detected;
+  return detected;
+}
+
+/**
+ * The same for a download nobody chooses a type for (Fast Download, Download Links): "gallery" only when gallery-dl
+ * listed the link's files, and they are what the link is for. An article is saved as the page it is.
+ */
+export function unattendedSource(detected: SourceType, url: string, media: PostMedia | undefined): SourceType {
+  if (!media || media.article || !mayHoldImages(url)) return detected;
+  return media.photos > 0 || (detected === "webpage" && media.videos > 0) ? "gallery" : detected;
+}
+
+/** A link the address didn't tell the images of: what `detectSource` said, and what gallery-dl did. */
+export type FoundPost = { detected: SourceType; media?: PostMedia };
+
+/** "7 images", "3 images and 1 video", "at least 20 images"; undefined when gallery-dl listed none. */
+export function postMediaText(media: PostMedia | undefined): string | undefined {
+  if (!media) return undefined;
+  const parts = [
+    media.photos > 0 ? plural(media.photos, "image") : undefined,
+    media.videos > 0 ? plural(media.videos, "video") : undefined,
+  ].filter(Boolean);
+  return parts.length > 0 ? `${media.more ? "at least " : ""}${parts.join(" and ")}` : undefined;
+}
+
+/** What the form says of a link gallery-dl was asked about, for the filetype chosen; undefined when it has nothing to say. */
+export function postStatus(post: FoundPost, filetype: Filetype): string | undefined {
+  const { detected, media } = post;
+  const text = postMediaText(media);
+  if (text) {
+    const said = `${text.charAt(0).toUpperCase()}${text.slice(1)} at this link.`;
+    return filetype === "image"
+      ? `${said} Image downloads ${text === "1 image" || text === "1 video" ? "it" : "them all"} with gallery-dl.`
+      : `${said} Choose Image under Filetype to download them.`;
+  }
+  if (media?.galleries) return "This link leads to galleries. Image downloads them with gallery-dl.";
+  if (media?.unread)
+    return `gallery-dl knows this site but couldn't read this link: ${errorSummary(media.unread, 160)}`;
+  return detected === "video" ? "There's no video in this post. If it has images, Image downloads them." : undefined;
 }
 
 /** The webpage save modes (the `webpageSaveMode` preference): two monolith ones and Markdown. */
@@ -151,13 +214,25 @@ function mediaGaps(video: Video, local?: LocalTranscriptOption): Partial<Record<
  * still be transcribed on this Mac (see `LocalTranscriptOption`).
  * A gallery link gains Video and Audio (yt-dlp) next to Image (gallery-dl)
  * only when the probe found one video; otherwise it stays Image only.
+ * `post`: the link became a gallery only once gallery-dl was asked (see `postSource`). It keeps what it offered before,
+ * and its Image is gallery-dl's in place of a video's thumbnail.
  */
 export function probedFiletypes(
   source: SourceType,
   probe: LinkProbe | undefined,
   url = "",
   local?: LocalTranscriptOption,
+  post?: FoundPost,
 ): { options: Filetype[]; unavailable: UnavailableFiletype[] } {
+  if (post && source === "gallery" && post.detected !== "gallery") {
+    const own = probedFiletypes(post.detected, probe, url, local);
+    // A video site's post is never worth saving as a page when its images can be downloaded.
+    const kept = own.options.filter((ft) => !(ft === "website" && post.detected === "video"));
+    return {
+      options: FILETYPES.filter((ft) => ft === "image" || kept.includes(ft)),
+      unavailable: own.unavailable.filter((u) => u.filetype !== "image"),
+    };
+  }
   const base = supportedFiletypes(source, url);
   const keep = { options: base, unavailable: [] };
   if (!probe) return keep;
@@ -202,8 +277,23 @@ export function probedFiletypes(
   return options.length > 0 ? { options, unavailable } : { options: base, unavailable: [] };
 }
 
-/** The filetype to preselect for the link's options: a gallery link with a video starts on Video (or Audio). */
-export function probedDefaultFiletype(source: SourceType, options: Filetype[], audioPreferred: boolean): Filetype {
+/**
+ * The filetype to preselect for the link's options: a gallery link with a video starts on Video (or Audio). A link
+ * gallery-dl was asked about (`post`) starts on Image when it holds images, which also saves the videos next to them;
+ * on Video when it holds only a video yt-dlp can read (`videoFound`); and as before for an article, a link to other
+ * galleries and one gallery-dl couldn't read.
+ */
+export function probedDefaultFiletype(
+  source: SourceType,
+  options: Filetype[],
+  audioPreferred: boolean,
+  post?: FoundPost & { videoFound: boolean },
+): Filetype {
+  if (post && source === "gallery" && post.detected !== "gallery") {
+    const { detected, media, videoFound } = post;
+    if (detected === "webpage" && (!media || media.article || media.photos + media.videos === 0)) return "website";
+    return media?.photos === 0 && videoFound ? defaultFiletype("video", audioPreferred) : "image";
+  }
   if (source === "gallery" && options.includes("video")) return defaultFiletype("video", audioPreferred);
   return defaultFiletype(source, audioPreferred);
 }

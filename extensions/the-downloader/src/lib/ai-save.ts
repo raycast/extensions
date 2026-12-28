@@ -35,10 +35,9 @@ export const FILE_LINK_REFUSAL =
 /**
  * Refuses a link that belongs to another tool, saying which: a tool handed the
  * wrong kind of link would give its program an address it can't use, and fail
- * with that program's raw output.
+ * with that program's raw output. `source`: what the link turned out to be, when a tool was asked about it.
  */
-export function assertSource(url: string, wanted: SourceType): void {
-  const source = detectSource(url);
+export function assertSource(url: string, wanted: SourceType, source: SourceType = detectSource(url)): void {
   if (source === wanted) return;
   // A link with a file's extension may be a page about the file: save-webpage saves it as it did before files were
   // taken. A tool that downloads (images) does not take it.

@@ -183,6 +183,7 @@ export type VideoJobSpec = JobSpecBase & {
      */
     worker?: { path: string; execPath?: string };
   };
+  images?: ImagesInstead;
   /** The link is downloaded as a list (changes the headless outcome wording). */
   list: boolean;
   noun: "video" | "file";
@@ -200,8 +201,15 @@ export type GalleryJobSpec = JobSpecBase & {
   /** What to say when the site wants a login; the command knows which browser is set. */
   loginHint: string;
 };
+/**
+ * What a link of Download Links is downloaded as when gallery-dl finds images there: a post on X or TikTok can be photos
+ * instead of a video, and a site the extension has no list of can be a gallery instead of a page. The worker asks when
+ * the job's turn comes, and the job is a gallery's from then on (see `asGallery`).
+ */
+export type ImagesInstead = Pick<GalleryJobSpec, "binaryPath" | "options" | "titles" | "loginHint">;
 export type WebsiteJobSpec = JobSpecBase & {
   kind: "website";
+  images?: ImagesInstead;
   url: string;
   folder: string;
   save:
@@ -252,6 +260,23 @@ export type FileJobSpec = JobSpecBase & {
 };
 export type JobSpec =
   VideoJobSpec | GalleryJobSpec | WebsiteJobSpec | ThumbnailJobSpec | TranscriptJobSpec | FileJobSpec;
+
+/** The job as the gallery its link turned out to be, in the folder its images go to. */
+export function asGallery(spec: JobSpec, images: ImagesInstead): GalleryJobSpec {
+  const { schema, runId, key, createdAt, notify, worker, batch } = spec;
+  return {
+    schema,
+    runId,
+    key,
+    createdAt,
+    notify,
+    ...(worker ? { worker } : {}),
+    ...(batch ? { batch } : {}),
+    ...images,
+    kind: "gallery",
+    init: { kind: "gallery", url: spec.init.url, folder: images.options.destination },
+  };
+}
 
 /** A live recording: a video job told to record (`options.live`). */
 export function isLiveSpec(spec: JobSpec): spec is VideoJobSpec & { options: { live: object } } {

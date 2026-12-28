@@ -25,6 +25,7 @@ import {
   detectSource,
   galleryVideoExtractors,
   isGallerySiteVideo,
+  mayHoldImages,
   isSpotify,
   isYouTube,
   SPOTIFY_REFUSAL,
@@ -40,6 +41,8 @@ import {
   isMarkdownMode,
   isSingleVideo,
   probedDefaultFiletype,
+  postSource,
+  postStatus,
   probedFiletypes,
   probesWithYtdlp,
   requiredTools,
@@ -118,6 +121,8 @@ import { SPONSOR_CUTS, parseSponsorCut } from "../lib/sponsorblock.js";
 import { ensureFreshTools, hintOutdatedTool } from "../lib/tool-updates.js";
 import { GalleryDownloadError, isLoginRequiredError } from "../lib/gallerydl.js";
 import { listGallery } from "../lib/gallery-list.js";
+import type { PostMedia } from "../lib/post-media.js";
+import { loadPostMedia } from "../lib/sources/post.js";
 import { GalleryMedia, PickNotice, gallerySelection, listingFailure } from "../lib/gallery-pick.js";
 import { resolveBrowser } from "../lib/browsers.js";
 import { AbortError, errorSummary, isNoMediaError } from "../lib/run.js";
@@ -452,6 +457,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   // every re-run and aborts the prior one, so editing the URL or dismissing the
   // form kills the in-flight yt-dlp metadata child instead of orphaning it.
   const metaAbortable = useRef<AbortController>(null);
+  // The same for gallery-dl's look at what the link holds.
+  const postAbortable = useRef<AbortController>(null);
   // The same for the playlist's list of videos.
   const listAbortable = useRef<AbortController>(null);
   // And for the page read for its linked files.
@@ -529,7 +536,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   // A Spotify link is refused: the form shows no fields for it, as for a link it can't use, and says why.
   const spotifyLink = isValidUrl(url) && isSpotify(url);
   const validUrl = isValidUrl(url) && !spotifyLink;
-  const source = useMemo(() => detectSource(url), [url]);
+  // What the address alone says; what the link really is (`source`) is settled below, once the tools were asked.
+  const detected = useMemo(() => detectSource(url), [url]);
   // A numbered range in a link to files (`file[001-025].zip`): its files are picked in Download Links.
   const range: RangeRead = useMemo(() => (validUrl ? readRange(normalizeUrl(url)) : { kind: "none" }), [url, validUrl]);
 
@@ -542,11 +550,34 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     () =>
       validUrl &&
       range.kind === "none" &&
-      probesWithYtdlp(source, normalizeUrl(url)) &&
+      probesWithYtdlp(detected, normalizeUrl(url)) &&
       installed("yt-dlp") &&
       (!isYouTube(url) || installed("deno")),
-    [validUrl, source, url, refresh, range.kind],
+    [validUrl, detected, url, refresh, range.kind],
   );
+
+  // Whether a post on X or TikTok is photos, and whether a site without a list here has images, only gallery-dl can
+  // tell: it is asked at the same time as yt-dlp, which sees the videos.
+  const shouldReadPost = useMemo(
+    () => validUrl && range.kind === "none" && mayHoldImages(url) && installed("gallery-dl"),
+    [validUrl, url, refresh, range.kind],
+  );
+  const { data: postRead, isLoading: postLoading } = usePromise(
+    async (u: string, readIt: boolean): Promise<{ url: string; media?: PostMedia } | undefined> => {
+      if (!readIt) return undefined;
+      const { spec } = resolveBrowser(prefs.cookiesFromBrowser, prefs.cookiesFromBrowserCustom);
+      const media = await loadPostMedia(normalizeUrl(u), {
+        signal: postAbortable.current?.signal,
+        cookiesFromBrowser: spec || undefined,
+      });
+      return { url: u, media };
+    },
+    [url, shouldReadPost],
+    { onError: () => undefined, abortable: postAbortable },
+  );
+  // As with the yt-dlp probe, only this link's answer counts.
+  const postPending = shouldReadPost && (postLoading || postRead?.url !== url);
+  const postMedia = shouldReadPost && !postPending ? postRead?.media : undefined;
 
   const {
     data: probed,
@@ -604,15 +635,20 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   // a video found on a page the post links to stays gallery-dl's Image.
   const video =
     probe?.video &&
-    (source !== "gallery" || (isSingleVideo(probe.video) && isGallerySiteVideo(url, probe.video.extractor_key)))
+    (detected !== "gallery" || (isSingleVideo(probe.video) && isGallerySiteVideo(url, probe.video.extractor_key)))
       ? probe.video
       : undefined;
   const probeFailure = probe?.error;
+  const noVideo =
+    detected !== "gallery" && !!probeFailure && isNoMediaError(probeFailure.message, detected === "video");
+  const source = validUrl ? postSource(detected, url, postMedia, noVideo) : detected;
+  // A link the address didn't show to be a gallery, and one it is all the same.
+  const foundPost = source === "gallery" && detected !== "gallery" ? { detected, media: postMedia } : undefined;
   // A gallery link where yt-dlp finds nothing still has its images: it isn't a page to save.
-  const noMedia = source !== "gallery" && !!probeFailure && isNoMediaError(probeFailure.message, source === "video");
+  const noMedia = source !== "gallery" && noVideo;
   const linkProbe: LinkProbe | undefined = video
     ? { kind: "media", video }
-    : noMedia
+    : noVideo
       ? { kind: "no-media" }
       : undefined;
   // Transcript: Transcribe Locally Without Captions, on a Mac that can: a video without captions keeps Transcript.
@@ -623,6 +659,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     linkProbe,
     validUrl ? normalizeUrl(url) : "",
     localOn ? { maxSeconds: localMax } : undefined,
+    foundPost,
   );
   // A range is many files: File only, handed to Download Links.
   const filetypeOptions = range.kind === "none" ? linkOptions.options : (["file"] as Filetype[]);
@@ -638,7 +675,12 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     : chooseFiletype(
         filetypeOptions,
         filetypeTouched ? pickedFiletype : undefined,
-        probedDefaultFiletype(source, filetypeOptions, audioPreferred),
+        probedDefaultFiletype(
+          source,
+          filetypeOptions,
+          audioPreferred,
+          foundPost && { ...foundPost, videoFound: !!video },
+        ),
       );
   const ytdlpBound = resolveTool(source, filetype) === "yt-dlp";
 
@@ -826,6 +868,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
   let statusLabel = "Status";
   let statusText = "Paste a link to download.";
   let detailsText = "";
+  const postText = foundPost && postStatus(foundPost, filetype);
   const metaReady = ytdlpBound && !!video && !metaLoading;
   const knownListTitle = playlist?.title ?? video?.playlist_title ?? video?.playlist ?? undefined;
   const listTitle = knownListTitle ?? "Playlist";
@@ -857,18 +900,21 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
         video.duration ? formatClock(video.duration) : undefined,
         views ? `${views} views` : undefined,
         best ? `up to ${best}` : undefined,
+        postMedia?.photos ? `also ${plural(postMedia.photos, "image")}, under Image` : undefined,
       ]
         .filter(Boolean)
         .join(" · ");
-    } else if (shouldFetchMeta && metaLoading) {
-      statusText = ytdlpBound ? "Fetching details…" : "Checking what this link offers…";
+    } else if ((shouldFetchMeta && metaLoading) || postPending) {
+      statusText = ytdlpBound && !postPending ? "Fetching details…" : "Checking what this link offers…";
     } else if (range.kind === "range") {
       statusLabel = "Range";
       statusText = `${rangeText(range.range)}. Download lists them in Download Links to pick from.`;
     } else if (noMedia && source === "file") {
       statusText = "yt-dlp finds no video or audio in this file, so it is downloaded as it is.";
+    } else if (postText) {
+      statusText = postText;
     } else if (noMedia) {
-      statusText = "No video or audio on this page, so it can only be saved as a webpage.";
+      statusText = `No video${postMedia ? ", audio or images" : " or audio"} on this page, so it can only be saved as a webpage.`;
     } else if (probeFailure && ytdlpBound) {
       statusText = `Couldn't read this link's details: ${errorSummary(probeFailure.message, 200, { videoSite: source === "video" })} The download may still work.`;
     } else if (video && !ytdlpBound && filetypeOptions.some((ft) => resolveTool(source, ft) === "yt-dlp")) {
@@ -892,7 +938,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       : "yt-dlp finds no video or audio on this page, so it can only be saved as a webpage."
     : video
       ? ["These options were checked against this link.", unavailableNote].filter(Boolean).join(" ")
-      : filetypeGuidance(source);
+      : (postText ?? filetypeGuidance(source));
 
   const soundtracks = metaReady && video && !playlistLink ? audioLanguages(video) : [];
   const soundtrack = (code: unknown) => soundtracks.find((track) => track.code === code) ?? soundtracks[0];
@@ -964,6 +1010,11 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     !playlistLink &&
     liveStatus !== "upcoming" &&
     liveStatus !== "ended";
+
+  /** What a link is: the form's own as the tools found it, any other by its address. */
+  function sourceOf(link: string) {
+    return link === normalizeUrl(url) ? source : detectSource(link);
+  }
 
   const galleryPickOffered = validUrl && source === "gallery" && filetype === "image" && !missingTool;
   useEffect(() => () => galleryListing.current?.abort(), [url, filetype, galleryMedia]);
@@ -1047,7 +1098,8 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       push(<BatchView initialText={submitUrl} />);
       return;
     }
-    const src = detectSource(submitUrl);
+    // What this link turned out to be; a link the form hasn't asked about yet goes by its address.
+    const src = sourceOf(submitUrl);
     // A pick belongs to a gallery link's pictures: anything else would download what wasn't picked.
     if (pick && !(ft === "image" && src === "gallery")) {
       await showToast({ style: Toast.Style.Failure, title: "Pick Items Is for Gallery Links" });
@@ -1064,6 +1116,12 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     // The clip field is hidden for a recording: a clip typed for another link doesn't hold it up.
     if (clipError && !recording) {
       await showToast({ style: Toast.Style.Failure, title: "Clip", message: clipError });
+      return;
+    }
+    // Until it is known whether the post is a video or images, the preselected Video is a guess, and Image could be
+    // either a thumbnail or the post's images.
+    if (postPending && detected === "video" && (!filetypeTouched || ft === "image")) {
+      await showToast({ style: Toast.Style.Failure, title: "Still checking what this post has…" });
       return;
     }
     if (videoNumbersError) {
@@ -1171,7 +1229,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       return;
     }
     const rawUrl = String(values.url ?? "").trim();
-    if (!isValidUrl(rawUrl) || values.filetype !== "image" || detectSource(normalizeUrl(rawUrl)) !== "gallery") {
+    if (!isValidUrl(rawUrl) || values.filetype !== "image" || sourceOf(normalizeUrl(rawUrl)) !== "gallery") {
       await showToast({ style: Toast.Style.Failure, title: "Pick Items Is for Gallery Links" });
       return;
     }
@@ -1336,7 +1394,10 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
           if (toast.secondaryAction?.title === "Check Tools") toast.secondaryAction = undefined;
           // A page about the file, not the file: where the link offers Website, say so.
           const message = error instanceof Error ? error.message : "";
-          if (message === WEB_PAGE_MESSAGE && supportedFiletypes(src, submitUrl).includes("website")) {
+          if (
+            message === WEB_PAGE_MESSAGE &&
+            supportedFiletypes(detectSource(submitUrl), submitUrl).includes("website")
+          ) {
             toast.message = WEB_PAGE_CHOOSE_WEBSITE;
           }
         }
@@ -2279,7 +2340,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
 
   return (
     <Form
-      isLoading={metaLoading || (playlistLink && listLoading)}
+      isLoading={metaLoading || postPending || (playlistLink && listLoading)}
       actions={
         <ActionPanel>
           <Action.SubmitForm

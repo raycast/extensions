@@ -12,7 +12,14 @@ import {
   showInFinder,
   showToast,
 } from "@raycast/api";
-import { detectSource, galleryVideoExtractors, isSpotify, isYouTube, SPOTIFY_REFUSAL } from "./lib/detect.js";
+import {
+  detectSource,
+  galleryVideoExtractors,
+  isSpotify,
+  isYouTube,
+  mayHoldImages,
+  SPOTIFY_REFUSAL,
+} from "./lib/detect.js";
 import {
   allowChannelDownload,
   galleryLimits,
@@ -82,7 +89,8 @@ import { resolveBrowser } from "./lib/browsers.js";
 import { AbortError, errorSummary } from "./lib/run.js";
 import { archiveNote, imagesNote } from "./lib/page-markdown.js";
 import { linkedFilesNote } from "./lib/linked-files.js";
-import { isMarkdownMode, saveModeLabel } from "./lib/filetype.js";
+import { isMarkdownMode, saveModeLabel, unattendedSource } from "./lib/filetype.js";
+import { loadPostMedia } from "./lib/sources/post.js";
 import { DownloadKind, DownloadSession, DownloadSnapshot } from "./lib/download-session.js";
 import { hostOf } from "./lib/kinds.js";
 import { pickLink } from "./lib/url.js";
@@ -367,7 +375,7 @@ async function downloadWith(
 
   const { cookiesFromBrowser, cookiesFromBrowserCustom, webpageSaveMode, markdownImages, webpageLinkedFiles } =
     getPreferenceValues<ExtensionPreferences>();
-  const type = detectSource(url);
+  let type = detectSource(url);
   // A numbered range is many files: nothing of it is downloaded unseen. Download Links lists them to pick from.
   const range = readRange(url);
   if (range.kind === "refused") {
@@ -377,6 +385,13 @@ async function downloadWith(
   if (range.kind === "range") {
     await openCommand("download-links", { text: url });
     return undefined;
+  }
+  // A post can be photos or a video, and a site this extension has no list of can be a gallery: gallery-dl is asked, so
+  // that a photo post isn't handed to yt-dlp and a picture's page isn't saved as a page.
+  if (mayHoldImages(url) && fs.existsSync(getGalleryDlPath())) {
+    await showToast({ style: Toast.Style.Animated, title: `Checking the Link${from}` });
+    const { spec } = resolveBrowser(cookiesFromBrowser, cookiesFromBrowserCustom);
+    type = unattendedSource(type, url, await loadPostMedia(url, { cookiesFromBrowser: spec || undefined }));
   }
   const savingNote = type === "webpage" && isMarkdownMode(webpageSaveMode);
   const issue = await destinationIssue(savingNote ? markdownPath : downloadPath, undefined, savingNote);

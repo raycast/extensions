@@ -1,6 +1,6 @@
 import { GalleryListing, buildGalleryListArgs, listingIdleMs, parseGalleryListing } from "./gallery-pick.js";
 import { runWithWatchdog } from "./run.js";
-import { queuedPostUrl } from "./sources/post.js";
+import { queuedPostUrl } from "./post-media.js";
 
 /**
  * Most of gallery-dl's listing read. Its JSON carries every file's metadata (a few kB each on the big sites), more than

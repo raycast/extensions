@@ -183,6 +183,45 @@ export function detectSource(url: string): SourceType {
 }
 
 /**
+ * The video sites where a post can just as well be photos, with the paths such a post has. A profile, a feed or a link
+ * that is always a video isn't one.
+ */
+const PHOTO_POSTS: { domains: string[]; path: RegExp }[] = [
+  // `/<user>/status/<id>`, `/i/status/<id>` or `/i/web/status/<id>`, also with `/photo/1` after it.
+  { domains: ["x.com", "twitter.com"], path: /^\/(?:i\/web|[^/]+)\/status\/\d+(?:\/|$)/ },
+  // A slideshow's link says `/video/` as often as `/photo/`; `/t/` is a share link.
+  { domains: ["vm.tiktok.com", "vt.tiktok.com"], path: /^\/[^/]+/ },
+  { domains: ["tiktok.com"], path: /^\/(?:@[^/]*\/(?:photo|video)\/\d+|t\/[^/]+)/ },
+  {
+    domains: ["facebook.com"],
+    path: /^\/(?:permalink\.php|story\.php|photo(?:\.php)?(?:\/|$)|media\/set|share\/(?![vr]\/)|(?:[^/]+\/)+(?:posts|photos|permalink)(?:\/|$))/,
+  },
+  { domains: ["bilibili.com"], path: /^\/(?:opus|read)\// },
+];
+
+/**
+ * True for a post on a video site that takes photos too (X, TikTok, Facebook). `detectSource` calls it a video; its
+ * address doesn't tell what it holds.
+ */
+export function isPhotoPost(url: string): boolean {
+  const host = hostnameOf(url);
+  if (!host) return false;
+  const { pathname } = new URL(normalizeUrl(url));
+  return PHOTO_POSTS.some((site) => matches(host, site.domains) && site.path.test(pathname));
+}
+
+/**
+ * True when only gallery-dl can tell whether the link holds images: a post that can be photos (`isPhotoPost`), and any
+ * site `detectSource` doesn't know, since gallery-dl reads hundreds more than its list (Bluesky, Weibo, Behance). Ask
+ * it with `readPostMedia`, and settle the link's source with `postSource`.
+ */
+export function mayHoldImages(url: string): boolean {
+  if (!hostnameOf(url)) return false;
+  const source = detectSource(url);
+  return source === "webpage" || (source === "video" && isPhotoPost(url));
+}
+
+/**
  * The gallery sites yt-dlp reads videos from, each with the name its own
  * extractors there start with (Pinterest's domains are added below).
  */

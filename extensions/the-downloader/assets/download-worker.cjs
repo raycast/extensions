@@ -418,9 +418,9 @@ var require_Readability = __commonJS({
        * @param {string} str The string to test
        * @return {boolean} true if str is a URL, false if not
        */
-      _isUrl(str) {
+      _isUrl(str2) {
         try {
-          new URL(str);
+          new URL(str2);
           return true;
         } catch {
           return false;
@@ -534,8 +534,8 @@ var require_Readability = __commonJS({
         } catch (e) {
         }
         var titleHadHierarchicalSeparators = false;
-        function wordCount(str) {
-          return str.split(/\s+/).length;
+        function wordCount(str2) {
+          return str2.split(/\s+/).length;
         }
         if (/ [\|\-\\\/>»] /.test(curTitle)) {
           titleHadHierarchicalSeparators = / [\\\/>»] /.test(curTitle);
@@ -1215,12 +1215,12 @@ var require_Readability = __commonJS({
        * @param str {string} - a string to unescape.
        * @return string without HTML entity.
        */
-      _unescapeHtmlEntities(str) {
-        if (!str) {
-          return str;
+      _unescapeHtmlEntities(str2) {
+        if (!str2) {
+          return str2;
         }
         var htmlEscapeMap = this.HTML_ESCAPE_MAP;
-        return str.replace(/&(quot|amp|apos|lt|gt);/g, function(_, tag) {
+        return str2.replace(/&(quot|amp|apos|lt|gt);/g, function(_, tag) {
           return htmlEscapeMap[tag];
         }).replace(/&#(?:x([0-9a-f]+)|([0-9]+));/gi, function(_, hex, numStr) {
           var num3 = parseInt(hex || numStr, hex ? 16 : 10);
@@ -2126,8 +2126,8 @@ var require_readability = __commonJS({
 });
 
 // src/worker/main.ts
-var import_node_fs26 = __toESM(require("node:fs"), 1);
-var import_node_path27 = __toESM(require("node:path"), 1);
+var import_node_fs27 = __toESM(require("node:fs"), 1);
+var import_node_path28 = __toESM(require("node:path"), 1);
 
 // src/lib/jobs/files.ts
 var import_node_crypto = require("node:crypto");
@@ -2196,6 +2196,21 @@ function latestRecovery(dir2, now = Date.now()) {
     attempt = n2;
   }
   return { attempt, ageMs: attempt > 0 ? ageMs(recoveryFile(dir2, attempt), now) : void 0 };
+}
+function asGallery(spec, images) {
+  const { schema, runId, key: key2, createdAt, notify: notify2, worker, batch } = spec;
+  return {
+    schema,
+    runId,
+    key: key2,
+    createdAt,
+    notify: notify2,
+    ...worker ? { worker } : {},
+    ...batch ? { batch } : {},
+    ...images,
+    kind: "gallery",
+    init: { kind: "gallery", url: spec.init.url, folder: images.options.destination }
+  };
 }
 function isLiveSpec(spec) {
   return spec.kind === "video" && spec.options.live !== void 0;
@@ -2275,7 +2290,7 @@ function ageMs(file, now = Date.now()) {
 }
 
 // src/worker/exit.ts
-var import_node_path26 = __toESM(require("node:path"), 1);
+var import_node_path27 = __toESM(require("node:path"), 1);
 
 // src/lib/jobs/client.ts
 var import_node_child_process9 = require("node:child_process");
@@ -2631,12 +2646,15 @@ function failureLine(text) {
   const errors = lines.filter((line) => /^ERROR:/i.test(line));
   return errors.at(-1) ?? lines.slice(-3).join("\n");
 }
+var NO_VIDEO_IN_POST = /No video could be found in this (?:tweet|post)/i;
 function isNoMediaError(text, videoSite = false) {
   const line = failureLine(text);
+  if (NO_VIDEO_IN_POST.test(line)) return true;
   if (videoSite && /No video formats found/i.test(line)) return false;
   return /Unsupported URL|No video formats found|There's no video in this|No media found/i.test(line);
 }
 var NO_MEDIA_MESSAGE = "No video, audio or images at this link that can be downloaded.";
+var NO_VIDEO_IN_POST_MESSAGE = "There's no video in this post. If it has images, download it as Image.";
 var NO_FORMATS_MESSAGE = "yt-dlp found no formats for this video. It may be blocked where you are, or the site changed and yt-dlp needs an update (Update Libraries).";
 var DRM_MESSAGE = "This video is DRM-protected by the site, so it can't be downloaded.";
 var LOGIN_HINT = "To use your login, choose the browser you're signed in with under Cookies from Browser in the extension's preferences, and for a video site turn on Video: Browser Cookies too.";
@@ -2665,6 +2683,7 @@ function errorSummary(text, max = 500, { loginHint = LOGIN_HINT, videoSite = fal
     return SITE_BLOCK_MESSAGE;
   const cookies = cookieIssue(text);
   if (cookies) return cookies;
+  if (NO_VIDEO_IN_POST.test(failureLine(text))) return NO_VIDEO_IN_POST_MESSAGE;
   if (isNoMediaError(text, videoSite)) return NO_MEDIA_MESSAGE;
   if (isNoMediaError(text)) return NO_FORMATS_MESSAGE;
   const unknown = /(?:no such option|unrecognized arguments?):\s*(--?[\w-]+)/i.exec(text);
@@ -8758,17 +8777,17 @@ var writeToFiles = (chunks, stdioItems, outputFiles) => {
   const writtenPaths = /* @__PURE__ */ new Set();
   for (const stdioItem of fileItems) {
     const { type, append: append4 } = stdioItem;
-    const path31 = type === "fileNumber" ? stdioItem.path : getFileTarget(stdioItem);
-    if (writtenPaths.has(path31)) {
+    const path32 = type === "fileNumber" ? stdioItem.path : getFileTarget(stdioItem);
+    if (writtenPaths.has(path32)) {
       continue;
     }
-    writtenPaths.add(path31);
-    if (append4 || outputFiles.has(path31)) {
-      (0, import_node_fs11.appendFileSync)(path31, contents);
+    writtenPaths.add(path32);
+    if (append4 || outputFiles.has(path32)) {
+      (0, import_node_fs11.appendFileSync)(path32, contents);
     } else {
-      (0, import_node_fs11.writeFileSync)(path31, contents);
+      (0, import_node_fs11.writeFileSync)(path32, contents);
     }
-    outputFiles.add(path31);
+    outputFiles.add(path32);
   }
 };
 
@@ -11648,6 +11667,7 @@ var YOUTUBE_COOLDOWN_MS = {
   account: 60 * 60 * 1e3,
   premium: 60 * 60 * 1e3
 };
+var GALLERY_PICK_LIMIT_UNLIMITED = 100;
 var LIVE_WAIT_GIVE_UP_MS = 24 * 60 * 60 * 1e3;
 
 // src/lib/url.ts
@@ -12872,8 +12892,8 @@ async function pauseQueuedForSite(root, site) {
 }
 
 // src/worker/run-job.ts
-var import_node_fs25 = __toESM(require("node:fs"), 1);
-var import_node_path25 = __toESM(require("node:path"), 1);
+var import_node_fs26 = __toESM(require("node:fs"), 1);
+var import_node_path26 = __toESM(require("node:path"), 1);
 
 // src/lib/jobs/batch-notify.ts
 var import_node_fs16 = __toESM(require("node:fs"), 1);
@@ -13568,9 +13588,361 @@ async function notifyBatchIfDone(root, id, notify2, now = Date.now(), o2 = {}) {
   return true;
 }
 
-// src/lib/transcript-core.ts
-var import_node_fs18 = __toESM(require("node:fs"), 1);
+// src/lib/direct-file.ts
 var import_node_path19 = __toESM(require("node:path"), 1);
+var MEDIA_EXTENSIONS = new Set(
+  ["mp4 m4v mov webm mkv avi wmv flv mpg mpeg 3gp ogv", "mp3 m4a wav flac ogg oga opus aac aiff aif wma alac"].flatMap((group) => group.split(" ")).filter(Boolean)
+);
+var FILE_EXTENSIONS = new Set(
+  [
+    "pdf ps eps djvu epub mobi azw azw3 fb2 cbz cbr doc docx odt rtf tex bib ris pages",
+    "ppt pptx pps ppsx odp key xls xlsx ods numbers csv tsv",
+    "zip 7z rar tar gz tgz bz2 tbz2 xz txz zst lz lzma cab",
+    "dmg pkg iso img exe msi deb rpm apk appimage",
+    "jpg jpeg png gif webp avif heic heif bmp tif tiff svg ico psd raw cr2 nef arw dng exr hdr",
+    "ttf otf woff woff2",
+    "srt vtt ass ssa",
+    "obj ply stl gltf glb fbx blend usd usdz abc 3mf step stp",
+    "parquet sqlite h5 hdf5 nc npy npz mat sav dta rds feather arrow"
+  ].flatMap((group) => group.split(" ")).concat([...MEDIA_EXTENSIONS])
+);
+function linkExtension(url) {
+  let pathname;
+  try {
+    pathname = new URL(url).pathname;
+  } catch {
+    return "";
+  }
+  const last = pathname.split("/").pop() ?? "";
+  let name = last;
+  try {
+    name = decodeURIComponent(last);
+  } catch {
+  }
+  return import_node_path19.default.posix.extname(name).slice(1).toLowerCase();
+}
+function isDirectFileUrl(url) {
+  if (!/^https?:\/\//i.test(url)) return false;
+  return FILE_EXTENSIONS.has(linkExtension(url));
+}
+
+// src/lib/detect.ts
+var GALLERY_DOMAINS = [
+  "reddit.com",
+  "redd.it",
+  "imgur.com",
+  "pixiv.net",
+  "deviantart.com",
+  "flickr.com",
+  "danbooru.donmai.us",
+  "gelbooru.com",
+  "artstation.com",
+  "tumblr.com",
+  "instagram.com"
+];
+var PINTEREST_DOMAINS = [
+  "at",
+  "be",
+  "ca",
+  "ch",
+  "cl",
+  "co",
+  "co.at",
+  "co.in",
+  "co.kr",
+  "co.nz",
+  "co.uk",
+  "com",
+  "com.au",
+  "com.bo",
+  "com.ec",
+  "com.mx",
+  "com.pe",
+  "com.py",
+  "com.uy",
+  "com.vn",
+  "de",
+  "dk",
+  "ec",
+  "es",
+  "fr",
+  "hu",
+  "id",
+  "ie",
+  "in",
+  "info",
+  "it",
+  "jp",
+  "kr",
+  "mx",
+  "nl",
+  "nz",
+  "pe",
+  "ph",
+  "pt",
+  "ru",
+  "se",
+  "th",
+  "tw",
+  "uk",
+  "vn"
+].map((tld) => `pinterest.${tld}`);
+function isPinterest(host) {
+  return host === "pin.it" || matches(host, PINTEREST_DOMAINS);
+}
+var VIDEO_DOMAINS = [
+  "youtube.com",
+  "youtu.be",
+  "vimeo.com",
+  "twitch.tv",
+  "tiktok.com",
+  "x.com",
+  "twitter.com",
+  "dailymotion.com",
+  "bilibili.com",
+  "facebook.com",
+  "soundcloud.com",
+  "streamable.com"
+];
+function hostnameOf(url) {
+  try {
+    return new URL(normalizeUrl(url)).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
+function matches(host, domains) {
+  return domains.some((d) => host === d || host.endsWith(`.${d}`));
+}
+function isYouTube(url) {
+  return matches(hostnameOf(url), ["youtube.com", "youtu.be"]);
+}
+function needsJsRuntime(url) {
+  return isYouTube(url);
+}
+function isInstagram(url) {
+  return matches(hostnameOf(url), ["instagram.com"]);
+}
+var INSTAGRAM_VIDEO_PATH = /^\/(?:(?!(?:stories|explore|accounts|direct|p)\/)[^/]+\/)?(?:reels?|tv)\/(?!audio(?:\/|$))[^/]+/;
+function isInstagramVideo(url) {
+  if (!isInstagram(url)) return false;
+  try {
+    return INSTAGRAM_VIDEO_PATH.test(new URL(normalizeUrl(url)).pathname);
+  } catch {
+    return false;
+  }
+}
+var SPOTIFY_REFUSAL = {
+  title: "Spotify links aren't supported",
+  reason: "The Downloader doesn't download music from Spotify."
+};
+var SPOTIFY_UNSUPPORTED = `${SPOTIFY_REFUSAL.title}. ${SPOTIFY_REFUSAL.reason}`;
+function detectSource(url) {
+  const host = hostnameOf(url);
+  if (isInstagramVideo(url)) return "video";
+  if (isPinterest(host)) return "gallery";
+  if (matches(host, GALLERY_DOMAINS)) return "gallery";
+  if (matches(host, VIDEO_DOMAINS)) return "video";
+  if (isDirectFileUrl(normalizeUrl(url))) return "file";
+  return "webpage";
+}
+var PHOTO_POSTS = [
+  // `/<user>/status/<id>`, `/i/status/<id>` or `/i/web/status/<id>`, also with `/photo/1` after it.
+  { domains: ["x.com", "twitter.com"], path: /^\/(?:i\/web|[^/]+)\/status\/\d+(?:\/|$)/ },
+  // A slideshow's link says `/video/` as often as `/photo/`; `/t/` is a share link.
+  { domains: ["vm.tiktok.com", "vt.tiktok.com"], path: /^\/[^/]+/ },
+  { domains: ["tiktok.com"], path: /^\/(?:@[^/]*\/(?:photo|video)\/\d+|t\/[^/]+)/ },
+  {
+    domains: ["facebook.com"],
+    path: /^\/(?:permalink\.php|story\.php|photo(?:\.php)?(?:\/|$)|media\/set|share\/(?![vr]\/)|(?:[^/]+\/)+(?:posts|photos|permalink)(?:\/|$))/
+  },
+  { domains: ["bilibili.com"], path: /^\/(?:opus|read)\// }
+];
+function isPhotoPost(url) {
+  const host = hostnameOf(url);
+  if (!host) return false;
+  const { pathname } = new URL(normalizeUrl(url));
+  return PHOTO_POSTS.some((site) => matches(host, site.domains) && site.path.test(pathname));
+}
+function mayHoldImages(url) {
+  if (!hostnameOf(url)) return false;
+  const source = detectSource(url);
+  return source === "webpage" || source === "video" && isPhotoPost(url);
+}
+
+// src/lib/filetype.ts
+function unattendedSource(detected, url, media) {
+  if (!media || media.article || !mayHoldImages(url)) return detected;
+  return media.photos > 0 || detected === "webpage" && media.videos > 0 ? "gallery" : detected;
+}
+
+// src/lib/post-media.ts
+var import_node_fs17 = __toESM(require("node:fs"), 1);
+
+// src/lib/gallery-pick.ts
+var IMAGE_EXTENSIONS = /* @__PURE__ */ new Set(["jpg", "jpeg", "png", "gif", "webp", "avif", "heic", "heif", "bmp", "tif", "tiff"]);
+var VIDEO_EXTENSIONS = /* @__PURE__ */ new Set(["mp4", "webm", "mov", "m4v", "mkv", "avi", "flv", "3gp", "m3u8", "mpd"]);
+var MAX_NAME = 120;
+var str = (value) => typeof value === "string" && value.trim() ? value.trim() : typeof value === "number" ? String(value) : void 0;
+function listingLimit(limit) {
+  return Number.isSafeInteger(limit) && limit > 0 ? limit : GALLERY_PICK_LIMIT_UNLIMITED;
+}
+function isWebUrl(url) {
+  return /^https?:\/\//i.test(url);
+}
+function lastPart(url) {
+  if (!isWebUrl(url)) return void 0;
+  try {
+    const part = new URL(url).pathname.split("/").filter(Boolean).pop();
+    if (!part) return void 0;
+    try {
+      return decodeURIComponent(part);
+    } catch {
+      return part;
+    }
+  } catch {
+    return void 0;
+  }
+}
+function extensionOf(meta, url) {
+  const own = str(meta.extension);
+  if (own) return own.toLowerCase().replace(/^\./, "");
+  const fromUrl = /\.([a-z0-9]{1,5})$/i.exec(lastPart(url) ?? "")?.[1];
+  return fromUrl ? fromUrl.toLowerCase() : "";
+}
+function kindOf(url, extension) {
+  if (/^ytdl:/i.test(url) || VIDEO_EXTENSIONS.has(extension)) return "video";
+  if (IMAGE_EXTENSIONS.has(extension)) return "image";
+  return "other";
+}
+function flat(text) {
+  return text.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim();
+}
+function clean(text) {
+  const line = flat(text);
+  return line.length > MAX_NAME ? `${line.slice(0, MAX_NAME - 1)}\u2026` : line;
+}
+function nameOf(meta, url, extension, index) {
+  const filename = flat(str(meta.filename) ?? "");
+  if (filename) return clean(extension ? `${filename}.${extension}` : filename);
+  const part = lastPart(url);
+  return part ? clean(part) : `Item ${index}`;
+}
+var KIND_LABEL = { image: "Picture", video: "Video", other: "File" };
+function parseGalleryListing(json, limit) {
+  const most = listingLimit(limit);
+  const records = Array.isArray(json) ? json.filter((r) => Array.isArray(r)) : [];
+  const items = [];
+  let position = 0;
+  let children = 0;
+  let error;
+  for (const record of records) {
+    if (record[0] === 6) children += 1;
+    else if (record[0] === -1 && !error) {
+      const meta = record[1] ?? {};
+      error = { name: str(meta.error), message: str(meta.message) ?? "unknown error" };
+    } else if (record[0] === 3) {
+      position += 1;
+      if (position > most) continue;
+      const url = record[1];
+      if (typeof url !== "string" || !url.trim()) continue;
+      const meta = record[2] && typeof record[2] === "object" ? record[2] : {};
+      const extension = extensionOf(meta, url);
+      const kind = kindOf(url, extension);
+      const name = nameOf(meta, url, extension, position);
+      items.push({
+        index: position,
+        url,
+        name,
+        extension,
+        kind,
+        title: `${position}. ${name}`,
+        subtitle: extension ? `${KIND_LABEL[kind]} \xB7 ${extension.toUpperCase()}` : KIND_LABEL[kind]
+      });
+    }
+  }
+  return { items, children, ...error ? { error } : {}, truncated: position >= most };
+}
+
+// src/lib/post-media.ts
+var ARTICLE_SITES = /* @__PURE__ */ new Set(["telegraph", "naver-blog", "livedoor", "bbc", "ao3"]);
+var POST_SITES = /* @__PURE__ */ new Set(["twitter", "bilibili", "weibo"]);
+function isArticle(records) {
+  const meta = records.map((r) => r[0] === 2 ? r[1] : r[0] === 3 ? r[2] : void 0).find(Boolean);
+  const category = String(meta?.category ?? "");
+  if (POST_SITES.has(category)) return false;
+  return meta?.subcategory === "article" || ARTICLE_SITES.has(category);
+}
+function countPostMedia(json, limit) {
+  if (!Array.isArray(json)) return void 0;
+  const { items, children, error, truncated } = parseGalleryListing(json, limit);
+  const videos = items.filter((item) => item.kind === "video").length;
+  const photos = items.filter(
+    (item) => item.kind === "image" || item.kind === "other" && /^(?:svg)?$/.test(item.extension)
+  ).length;
+  return {
+    photos,
+    videos,
+    more: truncated,
+    article: isArticle(json.filter(Array.isArray)),
+    galleries: children,
+    ...error && photos + videos === 0 ? { unread: error.message } : {}
+  };
+}
+var SHORT_LINK_EXTRACTORS = /* @__PURE__ */ new Set(["pinterest/pinit", "reddit/redirect", "tiktok/vmpost"]);
+function queuedPostUrl(json) {
+  const records = Array.isArray(json) ? json.filter(Array.isArray) : [];
+  if (records.length !== 1 || records[0][0] !== 6) return void 0;
+  const [, target, meta] = records[0];
+  if (!SHORT_LINK_EXTRACTORS.has(`${meta?.category}/${meta?.subcategory}`)) return void 0;
+  if (typeof target !== "string" || !/^https?:\/\//i.test(target)) return void 0;
+  try {
+    const url = new URL(target).href;
+    return detectSource(url) === "gallery" || isPhotoPost(url) ? url : void 0;
+  } catch {
+    return void 0;
+  }
+}
+function listedFiles(url) {
+  return siteOf(url) === "facebook.com" ? 4 : 20;
+}
+var MAX_LISTING_CHARS = 32 * 1024 * 1024;
+var LISTING_MS = 45e3;
+async function readPostMedia(binaryPath, url, options = {}) {
+  if (!mayHoldImages(url) || !binaryPath || !import_node_fs17.default.existsSync(binaryPath)) return void 0;
+  const limit = listedFiles(url);
+  const list2 = async (target, cookies) => {
+    const args = ["-j", "--range", `1-${limit}`, ...cookies ? ["--cookies-from-browser", cookies] : [], "--", target];
+    let text = "";
+    try {
+      await runWithWatchdog(binaryPath, args, {
+        idleMs: LISTING_MS,
+        onStdoutChunk: (chunk) => {
+          if (text.length <= MAX_LISTING_CHARS) text += chunk;
+        },
+        abortSignal: options.signal,
+        onSpawn: options.onSpawn
+      });
+      return JSON.parse(text);
+    } catch (error) {
+      if (error instanceof AbortError) throw error;
+      return void 0;
+    }
+  };
+  const read = async (cookies) => {
+    const json = await list2(url, cookies);
+    const next = queuedPostUrl(json);
+    return countPostMedia(next ? await list2(next, cookies) : json, limit);
+  };
+  const open = await read();
+  if (!open?.unread || !options.cookiesFromBrowser || !isPhotoPost(url)) return open;
+  const loggedIn = await read(options.cookiesFromBrowser);
+  return loggedIn && !loggedIn.unread ? loggedIn : open;
+}
+
+// src/lib/transcript-core.ts
+var import_node_fs19 = __toESM(require("node:fs"), 1);
+var import_node_path20 = __toESM(require("node:path"), 1);
 var import_node_crypto5 = __toESM(require("node:crypto"), 1);
 
 // node_modules/srt-parser-2/dist/index.js
@@ -13584,12 +13956,12 @@ var Parser = class {
     return Math.round(result * 1e3) / 1e3;
   }
   correctFormat(time) {
-    let str = time.replace(".", ",");
+    let str2 = time.replace(".", ",");
     var hour = null;
     var minute = null;
     var second2 = null;
     var millisecond = null;
-    var [front, ms] = str.split(",");
+    var [front, ms] = str2.split(",");
     millisecond = this.fixed_str_digit(3, ms);
     var [a_hour, a_minute, a_second] = front.split(":");
     hour = this.fixed_str_digit(2, a_hour, false);
@@ -13619,18 +13991,18 @@ var Parser = class {
     Output: 777
     Explain: slice from beginning
     */
-  fixed_str_digit(how_many_digit, str, padEnd = true) {
-    if (str.length == how_many_digit) {
-      return str;
+  fixed_str_digit(how_many_digit, str2, padEnd = true) {
+    if (str2.length == how_many_digit) {
+      return str2;
     }
-    if (str.length > how_many_digit) {
-      return str.slice(0, how_many_digit);
+    if (str2.length > how_many_digit) {
+      return str2.slice(0, how_many_digit);
     }
-    if (str.length < how_many_digit) {
+    if (str2.length < how_many_digit) {
       if (padEnd) {
-        return str.padEnd(how_many_digit, "0");
+        return str2.padEnd(how_many_digit, "0");
       } else {
-        return str.padStart(how_many_digit, "0");
+        return str2.padStart(how_many_digit, "0");
       }
     }
   }
@@ -13712,99 +14084,9 @@ function sanitizeVideoTitle(name) {
 }
 
 // src/lib/js-runtime.ts
-var import_node_fs17 = __toESM(require("node:fs"), 1);
-
-// src/lib/direct-file.ts
-var MEDIA_EXTENSIONS = new Set(
-  ["mp4 m4v mov webm mkv avi wmv flv mpg mpeg 3gp ogv", "mp3 m4a wav flac ogg oga opus aac aiff aif wma alac"].flatMap((group) => group.split(" ")).filter(Boolean)
-);
-var FILE_EXTENSIONS = new Set(
-  [
-    "pdf ps eps djvu epub mobi azw azw3 fb2 cbz cbr doc docx odt rtf tex bib ris pages",
-    "ppt pptx pps ppsx odp key xls xlsx ods numbers csv tsv",
-    "zip 7z rar tar gz tgz bz2 tbz2 xz txz zst lz lzma cab",
-    "dmg pkg iso img exe msi deb rpm apk appimage",
-    "jpg jpeg png gif webp avif heic heif bmp tif tiff svg ico psd raw cr2 nef arw dng exr hdr",
-    "ttf otf woff woff2",
-    "srt vtt ass ssa",
-    "obj ply stl gltf glb fbx blend usd usdz abc 3mf step stp",
-    "parquet sqlite h5 hdf5 nc npy npz mat sav dta rds feather arrow"
-  ].flatMap((group) => group.split(" ")).concat([...MEDIA_EXTENSIONS])
-);
-
-// src/lib/detect.ts
-var PINTEREST_DOMAINS = [
-  "at",
-  "be",
-  "ca",
-  "ch",
-  "cl",
-  "co",
-  "co.at",
-  "co.in",
-  "co.kr",
-  "co.nz",
-  "co.uk",
-  "com",
-  "com.au",
-  "com.bo",
-  "com.ec",
-  "com.mx",
-  "com.pe",
-  "com.py",
-  "com.uy",
-  "com.vn",
-  "de",
-  "dk",
-  "ec",
-  "es",
-  "fr",
-  "hu",
-  "id",
-  "ie",
-  "in",
-  "info",
-  "it",
-  "jp",
-  "kr",
-  "mx",
-  "nl",
-  "nz",
-  "pe",
-  "ph",
-  "pt",
-  "ru",
-  "se",
-  "th",
-  "tw",
-  "uk",
-  "vn"
-].map((tld) => `pinterest.${tld}`);
-function hostnameOf(url) {
-  try {
-    return new URL(normalizeUrl(url)).hostname.replace(/^www\./, "");
-  } catch {
-    return "";
-  }
-}
-function matches(host, domains) {
-  return domains.some((d) => host === d || host.endsWith(`.${d}`));
-}
-function isYouTube(url) {
-  return matches(hostnameOf(url), ["youtube.com", "youtu.be"]);
-}
-function needsJsRuntime(url) {
-  return isYouTube(url);
-}
-var SPOTIFY_REFUSAL = {
-  title: "Spotify links aren't supported",
-  reason: "The Downloader doesn't download music from Spotify."
-};
-var SPOTIFY_UNSUPPORTED = `${SPOTIFY_REFUSAL.title}. ${SPOTIFY_REFUSAL.reason}`;
-
-// src/lib/js-runtime.ts
+var import_node_fs18 = __toESM(require("node:fs"), 1);
 function runtimeFor(url, candidate) {
-  if (import_node_fs17.default.existsSync(candidate)) return candidate;
+  if (import_node_fs18.default.existsSync(candidate)) return candidate;
   if (needsJsRuntime(url))
     throw new Error("YouTube requires Deno. Open The Downloader \u2192 Check Tools \u2192 Deno to install it.");
   return void 0;
@@ -13909,10 +14191,10 @@ function buildTranscriptArgs(o2) {
 async function fetchSubtitlesWith(tools, url, requested, o2 = {}) {
   const { ytdlPath, ffmpegPath, forceIpv4, idleMs } = tools;
   const { signal, cookiesFromBrowser } = o2;
-  if (!import_node_fs18.default.existsSync(ytdlPath)) {
+  if (!import_node_fs19.default.existsSync(ytdlPath)) {
     throw new Error("yt-dlp is not installed. Open The Downloader \u2192 Check Tools \u2192 yt-dlp.");
   }
-  if (!import_node_fs18.default.existsSync(ffmpegPath)) {
+  if (!import_node_fs19.default.existsSync(ffmpegPath)) {
     throw new Error("ffmpeg is not installed. Open The Downloader \u2192 Check Tools \u2192 ffmpeg.");
   }
   const deno = runtimeFor(url, tools.denoPath);
@@ -13934,8 +14216,8 @@ async function fetchSubtitlesWith(tools, url, requested, o2 = {}) {
     throw new NoTranscriptError(noCaptionsMessage(missing), video, noCaptionsReason(missing));
   }
   const languages = track ? [track] : wanted;
-  const tmpDir = import_node_path19.default.join(tools.scratchRoot, `transcript-${import_node_crypto5.default.randomUUID()}`);
-  import_node_fs18.default.mkdirSync(tmpDir, { recursive: true });
+  const tmpDir = import_node_path20.default.join(tools.scratchRoot, `transcript-${import_node_crypto5.default.randomUUID()}`);
+  import_node_fs19.default.mkdirSync(tmpDir, { recursive: true });
   try {
     const args = buildTranscriptArgs({
       url,
@@ -13954,7 +14236,7 @@ async function fetchSubtitlesWith(tools, url, requested, o2 = {}) {
       abortSignal: signal,
       onSpawn: o2.onSpawn
     });
-    const subtitleFile = pickSubtitleFile(import_node_fs18.default.readdirSync(tmpDir), languages);
+    const subtitleFile = pickSubtitleFile(import_node_fs19.default.readdirSync(tmpDir), languages);
     if (!subtitleFile) {
       const failed = captionDownloadError(stderr);
       if (!failed && code !== 0) throw new Error(stderr.trim() || "Failed to download subtitles");
@@ -13963,11 +14245,11 @@ async function fetchSubtitlesWith(tools, url, requested, o2 = {}) {
     }
     return {
       video,
-      srt: import_node_fs18.default.readFileSync(import_node_path19.default.join(tmpDir, subtitleFile), "utf-8"),
+      srt: import_node_fs19.default.readFileSync(import_node_path20.default.join(tmpDir, subtitleFile), "utf-8"),
       language: languageOf(subtitleFile)
     };
   } finally {
-    import_node_fs18.default.rmSync(tmpDir, { recursive: true, force: true });
+    import_node_fs19.default.rmSync(tmpDir, { recursive: true, force: true });
   }
 }
 async function extractTranscriptWith(tools, url, language, o2 = {}) {
@@ -14033,20 +14315,20 @@ function notify(title, message) {
 }
 
 // src/worker/runners.ts
-var import_node_fs24 = __toESM(require("node:fs"), 1);
+var import_node_fs25 = __toESM(require("node:fs"), 1);
 var import_promises13 = __toESM(require("node:fs/promises"), 1);
-var import_node_path24 = __toESM(require("node:path"), 1);
+var import_node_path25 = __toESM(require("node:path"), 1);
 
 // src/lib/direct-download.ts
-var import_node_fs21 = __toESM(require("node:fs"), 1);
+var import_node_fs22 = __toESM(require("node:fs"), 1);
 var import_promises12 = __toESM(require("node:fs/promises"), 1);
-var import_node_path20 = __toESM(require("node:path"), 1);
+var import_node_path21 = __toESM(require("node:path"), 1);
 var import_node_stream10 = require("node:stream");
 
 // src/lib/download-mark.ts
 var import_node_child_process11 = require("node:child_process");
 var import_node_crypto6 = require("node:crypto");
-var import_node_fs19 = __toESM(require("node:fs"), 1);
+var import_node_fs20 = __toESM(require("node:fs"), 1);
 var XATTR = "/usr/bin/xattr";
 var MARK_TIMEOUT_MS = 5e3;
 function quarantineValue(now = Date.now(), id = (0, import_node_crypto6.randomUUID)()) {
@@ -14071,7 +14353,7 @@ async function markDownloaded(file, url, platform2 = process.platform) {
         );
       });
     } else if (platform2 === "win32") {
-      await import_node_fs19.default.promises.writeFile(`${file}:Zone.Identifier`, zoneIdentifier(url));
+      await import_node_fs20.default.promises.writeFile(`${file}:Zone.Identifier`, zoneIdentifier(url));
     }
   } catch {
   }
@@ -14079,7 +14361,7 @@ async function markDownloaded(file, url, platform2 = process.platform) {
 
 // src/lib/safe-fetch.ts
 var import_node_dns = __toESM(require("node:dns"), 1);
-var import_node_fs20 = __toESM(require("node:fs"), 1);
+var import_node_fs21 = __toESM(require("node:fs"), 1);
 var import_node_http = __toESM(require("node:http"), 1);
 var import_node_https = __toESM(require("node:https"), 1);
 var import_node_net = __toESM(require("node:net"), 1);
@@ -14411,7 +14693,7 @@ async function safeDownload(url, filePath, options) {
     let bytes = 0;
     try {
       arm(idleMs);
-      handle = await import_node_fs20.default.promises.open(filePath, "wx");
+      handle = await import_node_fs21.default.promises.open(filePath, "wx");
       created = true;
       for await (const chunk of stream) {
         if (controller.signal.aborted) throw abortError();
@@ -14430,7 +14712,7 @@ async function safeDownload(url, filePath, options) {
     return { url: reached.toString(), contentType: hop.contentType, bytes };
   } catch (error) {
     await handle?.close().catch(() => void 0);
-    if (created) import_node_fs20.default.rmSync(filePath, { force: true });
+    if (created) import_node_fs21.default.rmSync(filePath, { force: true });
     if (options.signal?.aborted) throw abortError();
     if (timedOut) throw new Error("The download stalled.");
     throw error;
@@ -14508,11 +14790,11 @@ function isRetryable(error, started = true) {
 }
 function readNote(file, url, folder) {
   try {
-    const note = JSON.parse(import_node_fs21.default.readFileSync(file, "utf8"));
+    const note = JSON.parse(import_node_fs22.default.readFileSync(file, "utf8"));
     if (note?.schema !== 1 || note.url !== url) return void 0;
-    const dir2 = import_node_path20.default.resolve(folder);
-    if (import_node_path20.default.dirname(import_node_path20.default.resolve(note.finalPath)) !== dir2) return void 0;
-    if (import_node_path20.default.resolve(note.partPath) !== `${import_node_path20.default.resolve(note.finalPath)}.part`) return void 0;
+    const dir2 = import_node_path21.default.resolve(folder);
+    if (import_node_path21.default.dirname(import_node_path21.default.resolve(note.finalPath)) !== dir2) return void 0;
+    if (import_node_path21.default.resolve(note.partPath) !== `${import_node_path21.default.resolve(note.finalPath)}.part`) return void 0;
     return note;
   } catch {
     return void 0;
@@ -14520,12 +14802,12 @@ function readNote(file, url, folder) {
 }
 function writeNote(file, note) {
   const tmp = `${file}.${process.pid}.tmp`;
-  import_node_fs21.default.writeFileSync(tmp, JSON.stringify(note), { mode: 384 });
-  import_node_fs21.default.renameSync(tmp, file);
+  import_node_fs22.default.writeFileSync(tmp, JSON.stringify(note), { mode: 384 });
+  import_node_fs22.default.renameSync(tmp, file);
 }
 function sizeOf(file) {
   try {
-    const stat = import_node_fs21.default.statSync(file);
+    const stat = import_node_fs22.default.statSync(file);
     return stat.isFile() ? stat.size : void 0;
   } catch {
     return void 0;
@@ -14533,7 +14815,7 @@ function sizeOf(file) {
 }
 function removeQuietly2(file) {
   try {
-    import_node_fs21.default.rmSync(file, { force: true });
+    import_node_fs22.default.rmSync(file, { force: true });
   } catch {
   }
 }
@@ -14564,11 +14846,11 @@ function wait(ms, signals2) {
   });
 }
 function moveIntoPlace(partPath, finalPath) {
-  const next = () => freeFilePath(import_node_path20.default.dirname(finalPath), import_node_path20.default.basename(finalPath));
+  const next = () => freeFilePath(import_node_path21.default.dirname(finalPath), import_node_path21.default.basename(finalPath));
   let target = finalPath;
   for (; ; ) {
     try {
-      import_node_fs21.default.linkSync(partPath, target);
+      import_node_fs22.default.linkSync(partPath, target);
       removeQuietly2(partPath);
       return target;
     } catch (error) {
@@ -14579,11 +14861,11 @@ function moveIntoPlace(partPath, finalPath) {
       }
       if (!NO_HARD_LINKS.has(code)) throw error;
     }
-    if (import_node_fs21.default.existsSync(target)) {
+    if (import_node_fs22.default.existsSync(target)) {
       target = next();
       continue;
     }
-    import_node_fs21.default.renameSync(partPath, target);
+    import_node_fs22.default.renameSync(partPath, target);
     return target;
   }
 }
@@ -14609,7 +14891,7 @@ async function downloadDirectFile(o2) {
   if (note && sizeOf(note.partPath) === void 0) note = void 0;
   if (note) {
     o2.onPart?.(note.partPath);
-    o2.onName?.(import_node_path20.default.basename(note.finalPath));
+    o2.onName?.(import_node_path21.default.basename(note.finalPath));
   }
   const ended = () => {
     if (o2.releaseSignal?.aborted) return new AbortError();
@@ -14700,7 +14982,7 @@ async function downloadDirectFile(o2) {
         expected = range.end - range.start + 1;
       }
       const encoding = String(response.headers["content-encoding"] ?? "").trim().toLowerCase();
-      const name = note ? import_node_path20.default.basename(note.finalPath) : downloadFileName({
+      const name = note ? import_node_path21.default.basename(note.finalPath) : downloadFileName({
         disposition: response.headers["content-disposition"],
         answered: response.url,
         link,
@@ -14725,7 +15007,7 @@ async function downloadDirectFile(o2) {
           }
           note = { schema: 1, url: o2.url, partPath, finalPath, identity: !unzip };
           o2.onPart?.(partPath);
-          o2.onName?.(import_node_path20.default.basename(finalPath));
+          o2.onName?.(import_node_path21.default.basename(finalPath));
           break;
         }
       } else {
@@ -14849,7 +15131,7 @@ async function downloadDirectFile(o2) {
       fresh = true;
       if (note) {
         try {
-          import_node_fs21.default.truncateSync(note.partPath, 0);
+          import_node_fs22.default.truncateSync(note.partPath, 0);
         } catch {
         }
       }
@@ -14869,8 +15151,8 @@ async function downloadDirectFile(o2) {
 }
 
 // src/lib/linked-files.ts
-var import_node_fs22 = __toESM(require("node:fs"), 1);
-var import_node_path22 = __toESM(require("node:path"), 1);
+var import_node_fs23 = __toESM(require("node:fs"), 1);
+var import_node_path23 = __toESM(require("node:path"), 1);
 
 // node_modules/linkedom/esm/shared/symbols.js
 var CHANGED = /* @__PURE__ */ Symbol("changed");
@@ -17162,28 +17444,28 @@ var EntityDecoder2 = class {
    * @param offset The offset at which the entity begins. Should be 0 if this is not the first call.
    * @returns The number of characters that were consumed, or -1 if the entity is incomplete.
    */
-  write(str, offset) {
+  write(str2, offset) {
     switch (this.state) {
       case EntityDecoderState2.EntityStart: {
-        if (str.charCodeAt(offset) === CharCodes3.NUM) {
+        if (str2.charCodeAt(offset) === CharCodes3.NUM) {
           this.state = EntityDecoderState2.NumericStart;
           this.consumed += 1;
-          return this.stateNumericStart(str, offset + 1);
+          return this.stateNumericStart(str2, offset + 1);
         }
         this.state = EntityDecoderState2.NamedEntity;
-        return this.stateNamedEntity(str, offset);
+        return this.stateNamedEntity(str2, offset);
       }
       case EntityDecoderState2.NumericStart: {
-        return this.stateNumericStart(str, offset);
+        return this.stateNumericStart(str2, offset);
       }
       case EntityDecoderState2.NumericDecimal: {
-        return this.stateNumericDecimal(str, offset);
+        return this.stateNumericDecimal(str2, offset);
       }
       case EntityDecoderState2.NumericHex: {
-        return this.stateNumericHex(str, offset);
+        return this.stateNumericHex(str2, offset);
       }
       case EntityDecoderState2.NamedEntity: {
-        return this.stateNamedEntity(str, offset);
+        return this.stateNamedEntity(str2, offset);
       }
     }
   }
@@ -17196,22 +17478,22 @@ var EntityDecoder2 = class {
    * @param offset The current offset.
    * @returns The number of characters that were consumed, or -1 if the entity is incomplete.
    */
-  stateNumericStart(str, offset) {
-    if (offset >= str.length) {
+  stateNumericStart(str2, offset) {
+    if (offset >= str2.length) {
       return -1;
     }
-    if ((str.charCodeAt(offset) | TO_LOWER_BIT2) === CharCodes3.LOWER_X) {
+    if ((str2.charCodeAt(offset) | TO_LOWER_BIT2) === CharCodes3.LOWER_X) {
       this.state = EntityDecoderState2.NumericHex;
       this.consumed += 1;
-      return this.stateNumericHex(str, offset + 1);
+      return this.stateNumericHex(str2, offset + 1);
     }
     this.state = EntityDecoderState2.NumericDecimal;
-    return this.stateNumericDecimal(str, offset);
+    return this.stateNumericDecimal(str2, offset);
   }
-  addToNumericResult(str, start, end, base) {
+  addToNumericResult(str2, start, end, base) {
     if (start !== end) {
       const digitCount = end - start;
-      this.result = this.result * Math.pow(base, digitCount) + parseInt(str.substr(start, digitCount), base);
+      this.result = this.result * Math.pow(base, digitCount) + parseInt(str2.substr(start, digitCount), base);
       this.consumed += digitCount;
     }
   }
@@ -17224,18 +17506,18 @@ var EntityDecoder2 = class {
    * @param offset The current offset.
    * @returns The number of characters that were consumed, or -1 if the entity is incomplete.
    */
-  stateNumericHex(str, offset) {
+  stateNumericHex(str2, offset) {
     const startIdx = offset;
-    while (offset < str.length) {
-      const char = str.charCodeAt(offset);
+    while (offset < str2.length) {
+      const char = str2.charCodeAt(offset);
       if (isNumber2(char) || isHexadecimalCharacter2(char)) {
         offset += 1;
       } else {
-        this.addToNumericResult(str, startIdx, offset, 16);
+        this.addToNumericResult(str2, startIdx, offset, 16);
         return this.emitNumericEntity(char, 3);
       }
     }
-    this.addToNumericResult(str, startIdx, offset, 16);
+    this.addToNumericResult(str2, startIdx, offset, 16);
     return -1;
   }
   /**
@@ -17247,18 +17529,18 @@ var EntityDecoder2 = class {
    * @param offset The current offset.
    * @returns The number of characters that were consumed, or -1 if the entity is incomplete.
    */
-  stateNumericDecimal(str, offset) {
+  stateNumericDecimal(str2, offset) {
     const startIdx = offset;
-    while (offset < str.length) {
-      const char = str.charCodeAt(offset);
+    while (offset < str2.length) {
+      const char = str2.charCodeAt(offset);
       if (isNumber2(char)) {
         offset += 1;
       } else {
-        this.addToNumericResult(str, startIdx, offset, 10);
+        this.addToNumericResult(str2, startIdx, offset, 10);
         return this.emitNumericEntity(char, 2);
       }
     }
-    this.addToNumericResult(str, startIdx, offset, 10);
+    this.addToNumericResult(str2, startIdx, offset, 10);
     return -1;
   }
   /**
@@ -17303,12 +17585,12 @@ var EntityDecoder2 = class {
    * @param offset The current offset.
    * @returns The number of characters that were consumed, or -1 if the entity is incomplete.
    */
-  stateNamedEntity(str, offset) {
+  stateNamedEntity(str2, offset) {
     const { decodeTree } = this;
     let current = decodeTree[this.treeIndex];
     let valueLength = (current & BinTrieFlags2.VALUE_LENGTH) >> 14;
-    for (; offset < str.length; offset++, this.excess++) {
-      const char = str.charCodeAt(offset);
+    for (; offset < str2.length; offset++, this.excess++) {
+      const char = str2.charCodeAt(offset);
       this.treeIndex = determineBranch2(decodeTree, current, this.treeIndex + Math.max(1, valueLength), char);
       if (this.treeIndex < 0) {
         return this.result === 0 || // If we are parsing an attribute
@@ -17393,15 +17675,15 @@ var EntityDecoder2 = class {
 };
 function getDecoder(decodeTree) {
   let ret = "";
-  const decoder2 = new EntityDecoder2(decodeTree, (str) => ret += fromCodePoint2(str));
-  return function decodeWithTrie(str, decodeMode) {
+  const decoder2 = new EntityDecoder2(decodeTree, (str2) => ret += fromCodePoint2(str2));
+  return function decodeWithTrie(str2, decodeMode) {
     let lastIndex = 0;
     let offset = 0;
-    while ((offset = str.indexOf("&", offset)) >= 0) {
-      ret += str.slice(lastIndex, offset);
+    while ((offset = str2.indexOf("&", offset)) >= 0) {
+      ret += str2.slice(lastIndex, offset);
       decoder2.startEntity(decodeMode);
       const len = decoder2.write(
-        str,
+        str2,
         // Skip the "&"
         offset + 1
       );
@@ -17412,7 +17694,7 @@ function getDecoder(decodeTree) {
       lastIndex = offset + len;
       offset = len === 0 ? lastIndex + 1 : lastIndex;
     }
-    const result = ret + str.slice(lastIndex);
+    const result = ret + str2.slice(lastIndex);
     ret = "";
     return result;
   };
@@ -17465,28 +17747,28 @@ var xmlCodeMap = /* @__PURE__ */ new Map([
 ]);
 var getCodePoint = (
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-  String.prototype.codePointAt != null ? (str, index) => str.codePointAt(index) : (
+  String.prototype.codePointAt != null ? (str2, index) => str2.codePointAt(index) : (
     // http://mathiasbynens.be/notes/javascript-encoding#surrogate-formulae
     (c3, index) => (c3.charCodeAt(index) & 64512) === 55296 ? (c3.charCodeAt(index) - 55296) * 1024 + c3.charCodeAt(index + 1) - 56320 + 65536 : c3.charCodeAt(index)
   )
 );
-function encodeXML(str) {
+function encodeXML(str2) {
   let ret = "";
   let lastIdx = 0;
   let match;
-  while ((match = xmlReplacer.exec(str)) !== null) {
+  while ((match = xmlReplacer.exec(str2)) !== null) {
     const i2 = match.index;
-    const char = str.charCodeAt(i2);
+    const char = str2.charCodeAt(i2);
     const next = xmlCodeMap.get(char);
     if (next !== void 0) {
-      ret += str.substring(lastIdx, i2) + next;
+      ret += str2.substring(lastIdx, i2) + next;
       lastIdx = i2 + 1;
     } else {
-      ret += `${str.substring(lastIdx, i2)}&#x${getCodePoint(str, i2).toString(16)};`;
+      ret += `${str2.substring(lastIdx, i2)}&#x${getCodePoint(str2, i2).toString(16)};`;
       lastIdx = xmlReplacer.lastIndex += Number((char & 64512) === 55296);
     }
   }
-  return ret + str.substr(lastIdx);
+  return ret + str2.substr(lastIdx);
 }
 function getEscaper(regex, map) {
   return function escape4(data) {
@@ -22210,15 +22492,15 @@ var DocumentType = class _DocumentType extends Node2 {
   toString() {
     const { name, publicId, systemId } = this;
     const hasPublic = 0 < publicId.length;
-    const str = [name];
+    const str2 = [name];
     if (hasPublic)
-      str.push("PUBLIC", `"${publicId}"`);
+      str2.push("PUBLIC", `"${publicId}"`);
     if (systemId.length) {
       if (!hasPublic)
-        str.push("SYSTEM");
-      str.push(`"${systemId}"`);
+        str2.push("SYSTEM");
+      str2.push(`"${systemId}"`);
     }
-    return `<!DOCTYPE ${str.join(" ")}>`;
+    return `<!DOCTYPE ${str2.join(" ")}>`;
   }
   toJSON() {
     const json = [];
@@ -24082,8 +24364,8 @@ function applyWebIDLConstants(ctor, constants4) {
     });
   }
 }
-function camelToDashed(str) {
-  return str.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase()).replace(/^ms-/, "-ms-");
+function camelToDashed(str2) {
+  return str2.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase()).replace(/^ms-/, "-ms-");
 }
 function createIndexedProxy(target, getArray, mapValue) {
   hideInternalFields(target);
@@ -34733,8 +35015,8 @@ function markdownLinks(markdown, baseUrl) {
 
 // src/lib/page-markdown.ts
 var import_node_crypto7 = require("node:crypto");
-var fs18 = __toESM(require("node:fs"), 1);
-var path24 = __toESM(require("node:path"), 1);
+var fs19 = __toESM(require("node:fs"), 1);
+var path25 = __toESM(require("node:path"), 1);
 
 // src/lib/html-markdown.ts
 var ELEMENT = 1;
@@ -35112,10 +35394,10 @@ function imageExtension(body) {
 }
 
 // src/lib/monolith.ts
-var fs17 = __toESM(require("node:fs"), 1);
-var import_node_path21 = __toESM(require("node:path"), 1);
+var fs18 = __toESM(require("node:fs"), 1);
+var import_node_path22 = __toESM(require("node:path"), 1);
 function buildMonolithArgs(o2) {
-  const args = ["--output", import_node_path21.default.basename(o2.outputPath)];
+  const args = ["--output", import_node_path22.default.basename(o2.outputPath)];
   if (o2.noJavaScript) args.push("--no-js");
   args.push(o2.url);
   return args;
@@ -35134,15 +35416,15 @@ function webpageFilename(url) {
   }
   return `${safe || "webpage"}.html`;
 }
-function webpageOutputPath(folder, url, exists = fs17.existsSync) {
+function webpageOutputPath(folder, url, exists = fs18.existsSync) {
   return uniqueFilePath(folder, webpageFilename(url).replace(/\.html$/, ""), "html", exists);
 }
 function reserveWebpagePath(folder, url) {
-  const taken = (p) => fs17.lstatSync(p, { throwIfNoEntry: false }) !== void 0;
+  const taken = (p) => fs18.lstatSync(p, { throwIfNoEntry: false }) !== void 0;
   for (; ; ) {
     const candidate = webpageOutputPath(folder, url, taken);
     try {
-      fs17.writeFileSync(candidate, "", { flag: "wx" });
+      fs18.writeFileSync(candidate, "", { flag: "wx" });
       return candidate;
     } catch (error) {
       if (error.code !== "EEXIST") throw error;
@@ -35151,7 +35433,7 @@ function reserveWebpagePath(folder, url) {
 }
 function releaseEmpty(filePath) {
   try {
-    if (fs17.statSync(filePath).size === 0) fs17.unlinkSync(filePath);
+    if (fs18.statSync(filePath).size === 0) fs18.unlinkSync(filePath);
   } catch {
   }
 }
@@ -35159,7 +35441,7 @@ async function runMonolithSave(binaryPath, options) {
   let result;
   try {
     result = await runWithWatchdog(binaryPath, buildMonolithArgs(options), {
-      cwd: import_node_path21.default.dirname(options.outputPath),
+      cwd: import_node_path22.default.dirname(options.outputPath),
       idleMs: options.idleMs ?? DEFAULT_IDLE_MS,
       abortSignal: options.abortSignal,
       onSpawn: options.onSpawn
@@ -35192,10 +35474,10 @@ function behindAccessWall(ld, url) {
   }
 }
 var BLOCKS = "p, li, h1, h2, h3, h4, h5, h6, blockquote, pre, figcaption, dd, dt, td";
-var clean = (text) => (text ?? "").replace(/\s+/g, " ").trim();
+var clean2 = (text) => (text ?? "").replace(/\s+/g, " ").trim();
 function metaContent(document, ...selectors) {
   for (const selector of selectors) {
-    const value = clean(document.querySelector(selector)?.getAttribute("content"));
+    const value = clean2(document.querySelector(selector)?.getAttribute("content"));
     if (value) return value;
   }
   return void 0;
@@ -35217,17 +35499,17 @@ function jsonLd(document) {
   }
   return out;
 }
-var isArticle = (o2) => [o2["@type"]].flat().some((t) => typeof t === "string" && /Article|BlogPosting|Report|NewsArticle/.test(t));
+var isArticle2 = (o2) => [o2["@type"]].flat().some((t) => typeof t === "string" && /Article|BlogPosting|Report|NewsArticle/.test(t));
 function names(value) {
   const list2 = [value].flat().map((a2) => typeof a2 === "string" ? a2 : typeof a2 === "object" && a2 ? a2.name : void 0).filter((n2) => typeof n2 === "string" && !!n2.trim());
-  return list2.length ? list2.map(clean).join(", ") : void 0;
+  return list2.length ? list2.map(clean2).join(", ") : void 0;
 }
 function isoDate(value) {
   return /^\d{4}-\d{2}-\d{2}/.exec(value ?? "")?.[0];
 }
 var ofType = (o2, pattern) => [o2["@type"]].flat().some((t) => typeof t === "string" && pattern.test(t));
 function plain(value) {
-  if (typeof value === "string" || typeof value === "number") return clean(String(value)).slice(0, 200);
+  if (typeof value === "string" || typeof value === "number") return clean2(String(value)).slice(0, 200);
   if (value && typeof value === "object" && !Array.isArray(value)) return plain(value.name);
   return "";
 }
@@ -35292,7 +35574,7 @@ function tagsOf(document, article) {
   const seen = /* @__PURE__ */ new Set();
   const out = [];
   for (const raw of all) {
-    const tag = clean(raw);
+    const tag = clean2(raw);
     const key2 = tag.toLowerCase();
     if (!tag || tag.length > 40 || seen.has(key2)) continue;
     seen.add(key2);
@@ -35317,11 +35599,11 @@ function paragraphsOf(html) {
       if (element && (element.matches(BLOCKS) || element.querySelector(BLOCKS))) own += " ";
       else own += child.textContent ?? "";
     }
-    const text = clean(own);
+    const text = clean2(own);
     if (text && text !== out.at(-1)) out.push(text);
   }
   if (out.length === 0) {
-    const text = clean(document.body?.textContent);
+    const text = clean2(document.body?.textContent);
     if (text) out.push(text);
   }
   return out;
@@ -35367,11 +35649,11 @@ function parseReadable(document) {
 function readArticle(html, url, now = Date.now()) {
   const { document } = parseHTML(slimHtml(html));
   const ld = jsonLd(document);
-  const article = ld.find(isArticle);
+  const article = ld.find(isArticle2);
   const site = metaContent(document, 'meta[property="og:site_name"]', 'meta[name="application-name"]') ?? names(article?.publisher?.name) ?? names(ld.find((o2) => o2["@type"] === "WebSite")?.name) ?? hostOf(url);
-  const documentTitle = clean(document.querySelector("title")?.textContent);
-  const headline = typeof article?.headline === "string" ? clean(article.headline) : "";
-  const ldName = typeof article?.name === "string" ? clean(article.name) : "";
+  const documentTitle = clean2(document.querySelector("title")?.textContent);
+  const headline = typeof article?.headline === "string" ? clean2(article.headline) : "";
+  const ldName = typeof article?.name === "string" ? clean2(article.name) : "";
   const namedByTitle = !!ldName && ldName !== headline && documentTitle.toLowerCase().startsWith(ldName.toLowerCase());
   const rawTitle = (namedByTitle ? ldName : headline) || metaContent(document, 'meta[property="og:title"]', 'meta[name="twitter:title"]') || documentTitle;
   const author = names(article?.author) ?? metaContent(document, 'meta[name="author"]', 'meta[property="article:author"]:not([content^="http"])');
@@ -35385,7 +35667,7 @@ function readArticle(html, url, now = Date.now()) {
     'meta[name="twitter:description"]'
   );
   const image2 = metaContent(document, 'meta[property="og:image"]', 'meta[name="twitter:image"]');
-  const language = clean(document.documentElement?.getAttribute("lang")) || void 0;
+  const language = clean2(document.documentElement?.getAttribute("lang")) || void 0;
   const modified = isoDate(
     (typeof article?.dateModified === "string" ? article.dateModified : void 0) ?? metaContent(document, 'meta[property="article:modified_time"]', 'meta[itemprop="dateModified"]')
   );
@@ -35403,7 +35685,7 @@ function readArticle(html, url, now = Date.now()) {
     markdown = blocks.length > 0;
     paragraphs = markdown ? blocks : plainText;
   }
-  const title = withoutSiteSuffix(rawTitle || clean(readable?.title) || hostOf(url), site);
+  const title = withoutSiteSuffix(rawTitle || clean2(readable?.title) || hostOf(url), site);
   const facts = [];
   if (paragraphs.length) {
     facts.push({ label: "Reading time", value: `${Math.max(1, Math.round(words / WORDS_PER_MINUTE))} min` });
@@ -35419,7 +35701,7 @@ function readArticle(html, url, now = Date.now()) {
     key: key2,
     site,
     title,
-    author: author ?? (clean(readable?.byline).replace(/^by\s+/i, "") || void 0),
+    author: author ?? (clean2(readable?.byline).replace(/^by\s+/i, "") || void 0),
     publishedAt: published,
     thumbnail: image2 && /^https?:\/\//.test(image2) ? image2 : void 0,
     facts,
@@ -35465,7 +35747,7 @@ function plainHeading(heading) {
 }
 function markdownFileTitle(body) {
   const heading = /^#{1,2} +(.+?)\s*#*$/m.exec(body.slice(0, 1500))?.[1];
-  return heading && clean(plainHeading(heading)) || void 0;
+  return heading && clean2(plainHeading(heading)) || void 0;
 }
 function readTextFile(text, url, markdown, now = Date.now()) {
   const key2 = stripHash(url);
@@ -35604,7 +35886,7 @@ async function loadArchivedArticle(url, options) {
 }
 
 // src/lib/page-markdown.ts
-var MAX_NAME = 120;
+var MAX_NAME2 = 120;
 var MAX_NAME_BYTES2 = 200;
 var UNSAFE2 = /[<>:"/\\|?*\u0000-\u001f\u007f]+/g;
 function markdownBasename(title, url) {
@@ -35613,7 +35895,7 @@ function markdownBasename(title, url) {
   let bytes = 0;
   for (const char of name) {
     const size = Buffer.byteLength(char, "utf8");
-    if (kept.length === MAX_NAME || bytes + size > MAX_NAME_BYTES2) break;
+    if (kept.length === MAX_NAME2 || bytes + size > MAX_NAME_BYTES2) break;
     kept.push(char);
     bytes += size;
   }
@@ -35709,10 +35991,10 @@ async function saveImages(urls, dir2, options = {}) {
         if (!extension) continue;
         bytes += response.body.length;
         const name = `image-${String(index + 1).padStart(2, "0")}.${extension}`;
-        fs18.mkdirSync(dir2, { recursive: true });
-        fs18.writeFileSync(path24.join(dir2, name), response.body, { flag: "wx" });
-        options.written?.push(path24.join(dir2, name));
-        options.onWritten?.(path24.resolve(dir2, name));
+        fs19.mkdirSync(dir2, { recursive: true });
+        fs19.writeFileSync(path25.join(dir2, name), response.body, { flag: "wx" });
+        options.written?.push(path25.join(dir2, name));
+        options.onWritten?.(path25.resolve(dir2, name));
         saved.set(list2[index], name);
       } catch {
       }
@@ -35738,15 +36020,15 @@ async function savePageAsMarkdown(url, folder, options = {}) {
     if (!urls.includes(address)) urls.push(address);
     return address;
   });
-  fs18.mkdirSync(folder, { recursive: true });
+  fs19.mkdirSync(folder, { recursive: true });
   const base = markdownBasename(page.ctx.title, page.ctx.url);
-  const taken = (p) => fs18.lstatSync(p, { throwIfNoEntry: false }) !== void 0;
+  const taken = (p) => fs19.lstatSync(p, { throwIfNoEntry: false }) !== void 0;
   let filePath;
   for (; ; ) {
     filePath = uniqueFilePath(folder, base, "md", taken);
     try {
-      fs18.writeFileSync(filePath, markdown, { flag: "wx" });
-      options.onWritten?.(path24.resolve(filePath));
+      fs19.writeFileSync(filePath, markdown, { flag: "wx" });
+      options.onWritten?.(path25.resolve(filePath));
       break;
     } catch (error) {
       if (error.code !== "EEXIST") throw error;
@@ -35758,12 +36040,12 @@ async function savePageAsMarkdown(url, folder, options = {}) {
   let dir2;
   const removeIfEmpty2 = (folderPath) => {
     try {
-      fs18.rmdirSync(folderPath);
+      fs19.rmdirSync(folderPath);
     } catch {
     }
   };
   try {
-    const assets = reserveAssetsDir(folder, path24.basename(filePath, ".md"));
+    const assets = reserveAssetsDir(folder, path25.basename(filePath, ".md"));
     dir2 = assets.dir;
     const saved = await saveImages(urls, dir2, { signal: options.signal, written, onWritten: options.onWritten });
     if (saved.size > 0) {
@@ -35774,7 +36056,7 @@ async function savePageAsMarkdown(url, folder, options = {}) {
       replaceFile(filePath, pageMarkdown(page, now, local));
     } else {
       removeIfEmpty2(dir2);
-      removeIfEmpty2(path24.join(folder, ASSETS_FOLDER));
+      removeIfEmpty2(path25.join(folder, ASSETS_FOLDER));
     }
     return {
       ...result,
@@ -35782,30 +36064,30 @@ async function savePageAsMarkdown(url, folder, options = {}) {
       ...saved.size > 0 ? { assets: { ...assets, files: written } } : {}
     };
   } catch (error) {
-    fs18.rmSync(filePath, { force: true });
-    for (const file of written) fs18.rmSync(file, { force: true });
+    fs19.rmSync(filePath, { force: true });
+    for (const file of written) fs19.rmSync(file, { force: true });
     if (dir2) removeIfEmpty2(dir2);
-    removeIfEmpty2(path24.join(folder, ASSETS_FOLDER));
+    removeIfEmpty2(path25.join(folder, ASSETS_FOLDER));
     throw error;
   }
 }
 function replaceFile(filePath, text) {
-  const draft = path24.join(path24.dirname(filePath), `.${(0, import_node_crypto7.randomUUID)()}.tmp`);
+  const draft = path25.join(path25.dirname(filePath), `.${(0, import_node_crypto7.randomUUID)()}.tmp`);
   try {
-    fs18.writeFileSync(draft, text, { flag: "wx" });
-    fs18.renameSync(draft, filePath);
+    fs19.writeFileSync(draft, text, { flag: "wx" });
+    fs19.renameSync(draft, filePath);
   } catch (error) {
-    fs18.rmSync(draft, { force: true });
+    fs19.rmSync(draft, { force: true });
     throw error;
   }
 }
 function reserveAssetsDir(folder, name) {
-  fs18.mkdirSync(path24.join(folder, ASSETS_FOLDER), { recursive: true });
+  fs19.mkdirSync(path25.join(folder, ASSETS_FOLDER), { recursive: true });
   for (let n2 = 1; ; n2++) {
     const candidate = n2 === 1 ? name : `${name} (${n2})`;
-    const dir2 = path24.join(folder, ASSETS_FOLDER, candidate);
+    const dir2 = path25.join(folder, ASSETS_FOLDER, candidate);
     try {
-      fs18.mkdirSync(dir2);
+      fs19.mkdirSync(dir2);
       return { dir: dir2, name: candidate };
     } catch (error) {
       if (error.code !== "EEXIST") throw error;
@@ -35838,7 +36120,7 @@ function filesAmong(links, page) {
   for (const { target, label } of links) {
     if (target.protocol !== "http:" && target.protocol !== "https:") continue;
     if (!sameSite(target.hostname, page.hostname)) continue;
-    const ext = import_node_path22.default.posix.extname(target.pathname).slice(1).toLowerCase();
+    const ext = import_node_path23.default.posix.extname(target.pathname).slice(1).toLowerCase();
     if (!FILE_EXTENSIONS2.has(ext)) continue;
     target.hash = "";
     const known = found.get(target.href);
@@ -35886,7 +36168,7 @@ async function loadLinkedFiles(url, options = {}) {
   return isMarkdownFile(type, response.url) ? findLinkedFilesInMarkdown(text, response.url) : [];
 }
 function freeName(name, taken) {
-  const ext = import_node_path22.default.extname(name);
+  const ext = import_node_path23.default.extname(name);
   const stem = name.slice(0, name.length - ext.length);
   for (let n2 = 1; ; n2++) {
     const candidate = n2 === 1 ? name : `${stem} (${n2})${ext}`;
@@ -35897,8 +36179,8 @@ async function saveLinkedFiles(files, dir2, options = {}) {
   const saved = /* @__PURE__ */ new Map();
   const failed = [];
   let left = MAX_LINKED_TOTAL_BYTES;
-  import_node_fs22.default.mkdirSync(dir2, { recursive: true });
-  const taken = new Set(import_node_fs22.default.readdirSync(dir2).map((name) => name.toLowerCase()));
+  import_node_fs23.default.mkdirSync(dir2, { recursive: true });
+  const taken = new Set(import_node_fs23.default.readdirSync(dir2).map((name) => name.toLowerCase()));
   for (const [index, file] of files.entries()) {
     if (options.signal?.aborted) throw new AbortError();
     if (left <= 0) {
@@ -35908,15 +36190,15 @@ async function saveLinkedFiles(files, dir2, options = {}) {
     const name = freeName(file.name, taken);
     taken.add(name.toLowerCase());
     options.onProgress?.({ index: index + 1, total: files.length, name });
-    options.onWritten?.(import_node_path22.default.resolve(dir2, name));
+    options.onWritten?.(import_node_path23.default.resolve(dir2, name));
     try {
-      const { bytes } = await safeDownload(file.url, import_node_path22.default.join(dir2, name), {
+      const { bytes } = await safeDownload(file.url, import_node_path23.default.join(dir2, name), {
         signal: options.signal,
         maxBytes: Math.min(MAX_LINKED_FILE_BYTES, left),
         refuse: ["text/html", "application/xhtml+xml"]
       });
       left -= bytes;
-      options.written?.push(import_node_path22.default.join(dir2, name));
+      options.written?.push(import_node_path23.default.join(dir2, name));
       saved.set(file.url, name);
     } catch (error) {
       if (options.signal?.aborted) throw new AbortError();
@@ -35937,17 +36219,17 @@ function linkKey(address) {
 var escapeLinkText = (text) => text.replace(/[\\`*_[\]<]/g, "\\$&");
 function removeIfEmpty(folder) {
   try {
-    import_node_fs22.default.rmdirSync(folder);
+    import_node_fs23.default.rmdirSync(folder);
   } catch {
   }
 }
 async function attachLinkedFiles(page, files, options = {}) {
-  const folder = import_node_path22.default.dirname(page.filePath);
+  const folder = import_node_path23.default.dirname(page.filePath);
   const written = [];
   let reserved;
   const dropOwnFolders = () => {
     if (reserved) removeIfEmpty(reserved.dir);
-    removeIfEmpty(import_node_path22.default.join(folder, ASSETS_FOLDER));
+    removeIfEmpty(import_node_path23.default.join(folder, ASSETS_FOLDER));
   };
   let total = files?.length ?? 0;
   try {
@@ -35962,7 +36244,7 @@ async function attachLinkedFiles(page, files, options = {}) {
     }
     if (files.length === 0) return { saved: 0, total: 0, failed: [] };
     if (!page.assets) {
-      reserved = reserveAssetsDir(folder, import_node_path22.default.basename(page.filePath, import_node_path22.default.extname(page.filePath)));
+      reserved = reserveAssetsDir(folder, import_node_path23.default.basename(page.filePath, import_node_path23.default.extname(page.filePath)));
     }
     const assets = page.assets ?? reserved;
     const { saved, failed } = await saveLinkedFiles(files, assets.dir, { ...options, written });
@@ -35974,7 +36256,7 @@ async function attachLinkedFiles(page, files, options = {}) {
       const local = new Map(
         [...saved].map(([url, name]) => [linkKey(url), assetLink([ASSETS_FOLDER, assets.name, name])])
       );
-      const note = import_node_fs22.default.readFileSync(page.filePath, "utf8");
+      const note = import_node_fs23.default.readFileSync(page.filePath, "utf8");
       const linked = /* @__PURE__ */ new Set();
       let pointed = rewriteLinkTargets(note, ({ address, html }) => {
         const copy = html ? void 0 : local.get(linkKey(address));
@@ -35999,14 +36281,14 @@ ${unlinked.join("\n")}
     }
     return { saved: saved.size, total: files.length, failed, dir: assets.dir };
   } catch (error) {
-    for (const file of written) import_node_fs22.default.rmSync(file, { force: true });
+    for (const file of written) import_node_fs23.default.rmSync(file, { force: true });
     if (!(error instanceof AbortError)) {
       dropOwnFolders();
       const reason = error instanceof Error ? error.message : String(error);
       return { saved: 0, total, failed: (files ?? []).map((file) => ({ name: file.name, reason })) };
     }
-    import_node_fs22.default.rmSync(page.filePath, { force: true });
-    for (const file of page.assets?.files ?? []) import_node_fs22.default.rmSync(file, { force: true });
+    import_node_fs23.default.rmSync(page.filePath, { force: true });
+    for (const file of page.assets?.files ?? []) import_node_fs23.default.rmSync(file, { force: true });
     if (page.assets) removeIfEmpty(page.assets.dir);
     dropOwnFolders();
     throw error;
@@ -36014,14 +36296,14 @@ ${unlinked.join("\n")}
 }
 
 // src/lib/transcript-save.ts
-var import_node_fs23 = __toESM(require("node:fs"), 1);
-var import_node_path23 = __toESM(require("node:path"), 1);
+var import_node_fs24 = __toESM(require("node:fs"), 1);
+var import_node_path24 = __toESM(require("node:path"), 1);
 function saveTranscript(folder, title, transcript) {
   const filePath = uniqueFilePath(folder, title, "txt");
-  if (import_node_path23.default.dirname(import_node_path23.default.resolve(filePath)) !== import_node_path23.default.resolve(folder)) {
+  if (import_node_path24.default.dirname(import_node_path24.default.resolve(filePath)) !== import_node_path24.default.resolve(folder)) {
     throw new Error("Refusing to write the transcript outside the chosen folder.");
   }
-  import_node_fs23.default.writeFileSync(filePath, transcript, "utf-8");
+  import_node_fs24.default.writeFileSync(filePath, transcript, "utf-8");
   return filePath;
 }
 
@@ -36041,7 +36323,7 @@ async function sizeOnDisk(files) {
 }
 var existing = (files) => files.filter((file) => {
   try {
-    return import_node_fs24.default.statSync(file).isFile();
+    return import_node_fs25.default.statSync(file).isFile();
   } catch {
     return false;
   }
@@ -36049,7 +36331,7 @@ var existing = (files) => files.filter((file) => {
 function discard(files) {
   for (const file of files) {
     try {
-      import_node_fs24.default.rmSync(file, { force: true });
+      import_node_fs25.default.rmSync(file, { force: true });
     } catch {
     }
   }
@@ -36092,7 +36374,7 @@ async function runLiveVideo(spec, live, ctx, parts) {
       const recorded = await sizeOnDisk(parts ? partFiles(parts.folder, true) : files);
       const floor = Math.max(settings?.minFreeBytes ?? 0, recorded * FINISH_ROOM_FACTOR);
       if (floor <= 0) return;
-      const folder = files.length > 0 ? import_node_path24.default.dirname(files[0]) : spec.init.folder;
+      const folder = files.length > 0 ? import_node_path25.default.dirname(files[0]) : spec.init.folder;
       const disk = await import_promises13.default.statfs(folder);
       if (disk.blocks > 0 && disk.bavail * disk.bsize < floor) finishFor("disk");
     } catch {
@@ -36113,7 +36395,7 @@ async function runLiveVideo(spec, live, ctx, parts) {
       spec.binaryPath,
       {
         ...spec.options,
-        outputTemplate: parts ? import_node_path24.default.join(parts.folder, ".capture", LIVE_CAPTURE_NAME) : spec.options.outputTemplate,
+        outputTemplate: parts ? import_node_path25.default.join(parts.folder, ".capture", LIVE_CAPTURE_NAME) : spec.options.outputTemplate,
         abortSignal: ctx.signal,
         finishSignal: finish.signal,
         onFileSaved: ctx.onFileSaved,
@@ -36243,7 +36525,7 @@ async function runLiveParts(spec, live, ctx, recovery2) {
     for (const input of pending) {
       if (signal.aborted) throw new AbortError();
       if (!last && unfinished.has(input)) continue;
-      if (!import_node_fs24.default.statSync(input).size) continue;
+      if (!import_node_fs25.default.statSync(input).size) continue;
       const outputBase = partBase(input);
       if (recovery2) removeFinishingTemps(outputBase);
       try {
@@ -36257,7 +36539,7 @@ async function runLiveParts(spec, live, ctx, recovery2) {
           onSpawn: ctx.onSpawn
         });
         ctx.onFileSaved(++savedParts);
-        savedBytes += import_node_fs24.default.statSync(filePath).size;
+        savedBytes += import_node_fs25.default.statSync(filePath).size;
       } catch (error) {
         if (!(error instanceof FinishError)) throw error;
         if (last) continue;
@@ -36403,20 +36685,20 @@ function resumedOptions(spec, ctx) {
 }
 async function gifSource(spec, ctx, work) {
   if (ctx.releaseSignal?.aborted || ctx.signal.aborted) throw new AbortError();
-  const ready = import_node_path24.default.join(work, "ready");
-  if (import_node_fs24.default.existsSync(ready)) {
-    const [saved2] = import_node_fs24.default.readdirSync(ready);
-    if (saved2 && import_node_fs24.default.lstatSync(import_node_path24.default.join(ready, saved2), { throwIfNoEntry: false })?.isFile())
-      return import_node_path24.default.join(ready, saved2);
+  const ready = import_node_path25.default.join(work, "ready");
+  if (import_node_fs25.default.existsSync(ready)) {
+    const [saved2] = import_node_fs25.default.readdirSync(ready);
+    if (saved2 && import_node_fs25.default.lstatSync(import_node_path25.default.join(ready, saved2), { throwIfNoEntry: false })?.isFile())
+      return import_node_path25.default.join(ready, saved2);
   }
-  const source = import_node_path24.default.join(work, "source");
+  const source = import_node_path25.default.join(work, "source");
   const { options } = spec;
-  import_node_fs24.default.mkdirSync(source, { recursive: true });
+  import_node_fs25.default.mkdirSync(source, { recursive: true });
   const result = await runVideoDownload(
     spec.binaryPath,
     {
       ...options,
-      outputTemplate: outputTemplateIn(source, import_node_path24.default.basename(options.outputTemplate)),
+      outputTemplate: outputTemplateIn(source, import_node_path25.default.basename(options.outputTemplate)),
       format: "bestvideo[height<=480]/best[height<=480]/worstvideo/worst#mkv",
       playlist: { items: [1] },
       useConfig: false,
@@ -36431,17 +36713,17 @@ async function gifSource(spec, ctx, work) {
   if (ctx.releaseSignal?.aborted) throw new AbortError();
   if (result.failure) throw new Error(result.failure);
   const input = result.filePath;
-  if (!input || import_node_path24.default.dirname(input) !== source || !import_node_fs24.default.lstatSync(input, { throwIfNoEntry: false })?.isFile()) {
+  if (!input || import_node_path25.default.dirname(input) !== source || !import_node_fs25.default.lstatSync(input, { throwIfNoEntry: false })?.isFile()) {
     throw new Error("No video was saved to convert to GIF.");
   }
-  import_node_fs24.default.mkdirSync(ready, { recursive: true });
-  const saved = import_node_path24.default.join(ready, import_node_path24.default.basename(input));
-  import_node_fs24.default.renameSync(input, saved);
+  import_node_fs25.default.mkdirSync(ready, { recursive: true });
+  const saved = import_node_path25.default.join(ready, import_node_path25.default.basename(input));
+  import_node_fs25.default.renameSync(input, saved);
   return saved;
 }
 async function runGif(spec, ctx) {
-  const work = import_node_path24.default.join(ctx.dir, "gif");
-  const output = import_node_path24.default.join(work, "animation.gif");
+  const work = import_node_path25.default.join(ctx.dir, "gif");
+  const output = import_node_path25.default.join(work, "animation.gif");
   const { options } = spec;
   let paused = false;
   try {
@@ -36475,13 +36757,13 @@ async function runGif(spec, ctx) {
     );
     if (ctx.signal.aborted || ctx.releaseSignal?.aborted) throw new AbortError();
     if (ctx.pauseSignal?.aborted) throw new PausedError();
-    if (converted.code !== 0 || !import_node_fs24.default.statSync(output, { throwIfNoEntry: false })?.size) {
-      const reason = converted.stderr.replaceAll(work + import_node_path24.default.sep, "").trim().slice(-400);
+    if (converted.code !== 0 || !import_node_fs25.default.statSync(output, { throwIfNoEntry: false })?.size) {
+      const reason = converted.stderr.replaceAll(work + import_node_path25.default.sep, "").trim().slice(-400);
       throw new Error(`ffmpeg could not create the GIF.${reason ? ` ${reason}` : ""}`);
     }
-    const filePath = uniqueFilePath(spec.init.folder, import_node_path24.default.parse(input).name, "gif");
-    import_node_fs24.default.copyFileSync(output, filePath, import_node_fs24.default.constants.COPYFILE_EXCL);
-    ctx.session.converted(import_node_fs24.default.statSync(filePath).size);
+    const filePath = uniqueFilePath(spec.init.folder, import_node_path25.default.parse(input).name, "gif");
+    import_node_fs25.default.copyFileSync(output, filePath, import_node_fs25.default.constants.COPYFILE_EXCL);
+    ctx.session.converted(import_node_fs25.default.statSync(filePath).size);
     return { filePath, files: [filePath] };
   } catch (error) {
     if (ctx.releaseSignal?.aborted) throw new AbortError();
@@ -36615,7 +36897,7 @@ async function runLocalTranscript(spec, local, video, ctx, deps) {
     {
       url: spec.url,
       video,
-      workDir: import_node_path24.default.join(ctx.dir, "local-transcript"),
+      workDir: import_node_path25.default.join(ctx.dir, "local-transcript"),
       maxSeconds: local.maxSeconds,
       cookiesFromBrowser: spec.cookiesFromBrowser,
       signal: ctx.signal,
@@ -36645,7 +36927,7 @@ function missingToolMessage(tool) {
   return `${tool} is not installed. Open The Downloader to install it, then download again.`;
 }
 async function savePageInstead(spec, page, ctx, deps) {
-  if (page.save.mode === "html" && !import_node_fs24.default.existsSync(page.save.binaryPath))
+  if (page.save.mode === "html" && !import_node_fs25.default.existsSync(page.save.binaryPath))
     throw new Error(missingToolMessage("monolith"));
   ctx.session.become("website", { folder: page.folder, format: page.format });
   const value = await runWebsite(
@@ -36672,7 +36954,7 @@ async function downloadFile(spec, ctx, deps) {
   const { filePath, bytes } = await downloadDirectFile({
     url: spec.url,
     folder: spec.folder,
-    noteFile: import_node_path24.default.join(ctx.dir, RESUME_NOTE),
+    noteFile: import_node_path25.default.join(ctx.dir, RESUME_NOTE),
     signal: ctx.signal,
     pauseSignal: ctx.pauseSignal,
     releaseSignal: ctx.releaseSignal,
@@ -36748,8 +37030,8 @@ var sleep = (ms) => new Promise((resolve3) => setTimeout(resolve3, ms));
 async function writeResult(dir2, result) {
   for (let attempt = 1; ; attempt++) {
     try {
-      if (import_node_fs25.default.existsSync(import_node_path25.default.join(dir2, CLAIMED_FILE))) return false;
-      return publishJsonExclusive(import_node_path25.default.join(dir2, RESULT_FILE), result);
+      if (import_node_fs26.default.existsSync(import_node_path26.default.join(dir2, CLAIMED_FILE))) return false;
+      return publishJsonExclusive(import_node_path26.default.join(dir2, RESULT_FILE), result);
     } catch (error) {
       if (attempt >= RESULT_ATTEMPTS) throw error;
       await sleep(RESULT_RETRY_MS);
@@ -36811,8 +37093,8 @@ function endedWithSiteBlock(spec, outcome) {
 }
 function blockedSiteOf(dir2) {
   try {
-    const spec = readJson(import_node_path25.default.join(dir2, JOB_FILE));
-    const result = readJson(import_node_path25.default.join(dir2, CLAIMED_FILE)) ?? readJson(import_node_path25.default.join(dir2, RESULT_FILE));
+    const spec = readJson(import_node_path26.default.join(dir2, JOB_FILE));
+    const result = readJson(import_node_path26.default.join(dir2, CLAIMED_FILE)) ?? readJson(import_node_path26.default.join(dir2, RESULT_FILE));
     if (!spec || !result || !spec.init) return void 0;
     return endedWithSiteBlock(spec, result.outcome) ? siteOf(spec.init.url) || void 0 : void 0;
   } catch {
@@ -36821,16 +37103,17 @@ function blockedSiteOf(dir2) {
 }
 async function runJob(dir2, deps) {
   const startTime = deps?.processStartTime ?? processStartTime;
-  const spec = readJson(import_node_path25.default.join(dir2, JOB_FILE));
-  if (!spec) throw new Error(`No readable ${JOB_FILE} in ${dir2}`);
+  const order = readJson(import_node_path26.default.join(dir2, JOB_FILE));
+  if (!order) throw new Error(`No readable ${JOB_FILE} in ${dir2}`);
+  let spec = order;
   if (!JOB_KINDS.includes(spec.kind)) throw new Error(`Unsupported job kind in ${dir2}`);
-  if (import_node_fs25.default.existsSync(import_node_path25.default.join(dir2, RESULT_FILE)) || import_node_fs25.default.existsSync(import_node_path25.default.join(dir2, CLAIMED_FILE))) return {};
+  if (import_node_fs26.default.existsSync(import_node_path26.default.join(dir2, RESULT_FILE)) || import_node_fs26.default.existsSync(import_node_path26.default.join(dir2, CLAIMED_FILE))) return {};
   const isLive = isLiveSpec(spec);
   const run3 = isLive ? void 0 : deps?.run;
   const lostRun = () => run3 !== void 0 && startOwner(dir2, run3) === "other";
   if (lostRun()) return {};
-  const pausable = isPausableSpec(spec);
-  if (!isLive && (import_node_fs25.default.existsSync(import_node_path25.default.join(dir2, PAUSED_FILE)) || resumeClaims(dir2).length > 0)) return {};
+  let pausable = isPausableSpec(spec);
+  if (!isLive && (import_node_fs26.default.existsSync(import_node_path26.default.join(dir2, PAUSED_FILE)) || resumeClaims(dir2).length > 0)) return {};
   if (pausable && readStopMode(dir2) === "pause") {
     publishPaused(dir2, "user");
     return {};
@@ -36841,7 +37124,7 @@ async function runJob(dir2, deps) {
   const controller = new AbortController();
   const finisher = new AbortController();
   const releaser = new AbortController();
-  const stateFile = import_node_path25.default.join(dir2, STATE_FILE);
+  const stateFile = import_node_path26.default.join(dir2, STATE_FILE);
   const before2 = recovery2 > 0 ? readJson(stateFile) : void 0;
   let live = before2?.live;
   const previous = isLive ? void 0 : readJson(stateFile);
@@ -36850,8 +37133,8 @@ async function runJob(dir2, deps) {
   const previousSaved = carried?.savedCount ?? 0;
   let savedFiles = [...carried?.savedFiles ?? []];
   const earlierUnnamed = Math.max(0, previousSaved - savedFiles.length);
-  const resultFile = import_node_path25.default.join(dir2, RESULT_FILE);
-  const claimedFile = import_node_path25.default.join(dir2, CLAIMED_FILE);
+  const resultFile = import_node_path26.default.join(dir2, RESULT_FILE);
+  const claimedFile = import_node_path26.default.join(dir2, CLAIMED_FILE);
   let worker = { pid: process.pid, startedAt: "" };
   let children = [];
   let cleanup = mergeCleanup(previousCleanup, emptyCleanup());
@@ -36919,12 +37202,12 @@ async function runJob(dir2, deps) {
     ).then(() => void 0);
   };
   const checkStop = () => {
-    if (isLive && import_node_fs25.default.existsSync(recoveryFile(dir2, recovery2 + 1))) return release();
+    if (isLive && import_node_fs26.default.existsSync(recoveryFile(dir2, recovery2 + 1))) return release();
     if (!isLive) {
       if (releaser.signal.aborted) return;
       if (lostRun()) return release();
     }
-    if (import_node_fs25.default.existsSync(resultFile) || import_node_fs25.default.existsSync(claimedFile)) {
+    if (import_node_fs26.default.existsSync(resultFile) || import_node_fs26.default.existsSync(claimedFile)) {
       if (isLive) release();
       else controller.abort();
       return;
@@ -37000,6 +37283,25 @@ async function runJob(dir2, deps) {
       stopPoll = setInterval(checkStop, STOP_POLL_MS);
       checkStop();
       try {
+        const onSpawn = (pid) => {
+          tools.add(pid);
+          void startTime(pid).then((startedAt2) => {
+            if (ended) return;
+            children = [...children, { pid, startedAt: startedAt2 ?? "" }];
+            writeState();
+          });
+          return () => tools.delete(pid);
+        };
+        const gallery = await imagesInstead(spec, { signal: controller.signal, onSpawn });
+        if (gallery) {
+          spec = gallery;
+          pausable = isPausableSpec(spec);
+          writeJsonAtomic(import_node_path26.default.join(dir2, JOB_FILE), spec);
+          unsubscribe?.();
+          session = new DownloadSession(spec.init);
+          unsubscribe = session.subscribe(onSessionChange);
+          writeState();
+        }
         const ctx = {
           session,
           signal: controller.signal,
@@ -37014,15 +37316,7 @@ async function runJob(dir2, deps) {
             fileSavedCount = earlierUnnamed + savedFiles.length;
           },
           ...previousSaved > 0 ? { earlier: { count: previousSaved, files: [...savedFiles] } } : {},
-          onSpawn: (pid) => {
-            tools.add(pid);
-            void startTime(pid).then((startedAt2) => {
-              if (ended) return;
-              children = [...children, { pid, startedAt: startedAt2 ?? "" }];
-              writeState();
-            });
-            return () => tools.delete(pid);
-          },
+          onSpawn,
           onCleanupState: (state) => {
             if (ended) return;
             cleanup = mergeCleanup(previousCleanup, state);
@@ -37072,7 +37366,7 @@ async function runJob(dir2, deps) {
     children = [];
     if (pausedRun) {
       writeState();
-      if (import_node_fs25.default.existsSync(resultFile) || import_node_fs25.default.existsSync(claimedFile)) return {};
+      if (import_node_fs26.default.existsSync(resultFile) || import_node_fs26.default.existsSync(claimedFile)) return {};
       publishPaused(dir2, pausedReason);
       if (pausedReason === "interrupted") await tellInterrupted(dir2, spec, deps?.notify ?? notify);
       return {};
@@ -37087,10 +37381,10 @@ async function runJob(dir2, deps) {
     writeState();
     const snapshot = finalSnapshot(session, spec);
     savedCount = Math.max(fileSavedCount, savedOf(spec, outcome));
-    const superseded = isLive && import_node_fs25.default.existsSync(recoveryFile(dir2, recovery2 + 1));
+    const superseded = isLive && import_node_fs26.default.existsSync(recoveryFile(dir2, recovery2 + 1));
     if (!releaser.signal.aborted && !superseded && endedWithSiteBlock(spec, outcome)) {
       const site = siteOf(spec.init.url);
-      if (site) await pauseQueuedForSite(import_node_path25.default.dirname(import_node_path25.default.resolve(dir2)), site);
+      if (site) await pauseQueuedForSite(import_node_path26.default.dirname(import_node_path26.default.resolve(dir2)), site);
     }
     published = !releaser.signal.aborted && !superseded && await writeResult(dir2, {
       schema: 1,
@@ -37113,7 +37407,7 @@ async function runJob(dir2, deps) {
   if (spec.batch) {
     if (spec.batch.notify) {
       try {
-        await notifyBatchIfDone(import_node_path25.default.dirname(import_node_path25.default.resolve(dir2)), spec.batch.id, deps?.notify ?? notify);
+        await notifyBatchIfDone(import_node_path26.default.dirname(import_node_path26.default.resolve(dir2)), spec.batch.id, deps?.notify ?? notify);
       } catch {
       }
     }
@@ -37122,7 +37416,7 @@ async function runJob(dir2, deps) {
   if (!spec.notify) return end;
   try {
     const fresh = (file) => {
-      const age = ageMs(import_node_path25.default.join(dir2, file));
+      const age = ageMs(import_node_path26.default.join(dir2, file));
       return age !== void 0 && age <= WATCH_FRESH_MS;
     };
     if (fresh(WATCH_FILE) || fresh(VIEW_FILE)) return end;
@@ -37133,16 +37427,24 @@ async function runJob(dir2, deps) {
   }
   return end;
 }
+async function imagesInstead(spec, o2) {
+  if (spec.kind !== "video" && spec.kind !== "website" || !spec.images) return void 0;
+  const { url } = spec.init;
+  const { binaryPath, options } = spec.images;
+  const media = await readPostMedia(binaryPath, url, { ...o2, cookiesFromBrowser: options.cookiesFromBrowser });
+  const source = unattendedSource(detectSource(url), url, media);
+  return source === "gallery" ? asGallery(spec, spec.images) : void 0;
+}
 var INTERRUPTED_NOTICE = "Download Paused \xB7 The connection was lost. Resume it in Download History.";
 async function tellInterrupted(dir2, spec, notify2) {
   try {
     if (spec.batch) {
-      if (spec.batch.notify) await notifyBatchIfDone(import_node_path25.default.dirname(import_node_path25.default.resolve(dir2)), spec.batch.id, notify2);
+      if (spec.batch.notify) await notifyBatchIfDone(import_node_path26.default.dirname(import_node_path26.default.resolve(dir2)), spec.batch.id, notify2);
       return;
     }
     if (!spec.notify) return;
     const fresh = (file) => {
-      const age = ageMs(import_node_path25.default.join(dir2, file));
+      const age = ageMs(import_node_path26.default.join(dir2, file));
       return age !== void 0 && age <= WATCH_FRESH_MS;
     };
     if (fresh(WATCH_FILE) || fresh(VIEW_FILE)) return;
@@ -37183,7 +37485,7 @@ function workerExit(o2) {
   let leaving = false;
   let crashTimer;
   const pumpBeforeExit = async (held) => {
-    const root = import_node_path26.default.dirname(import_node_path26.default.resolve(o2.dir));
+    const root = import_node_path27.default.dirname(import_node_path27.default.resolve(o2.dir));
     if (!held) {
       try {
         const site = blockedSiteOf(o2.dir);
@@ -37224,16 +37526,16 @@ var run2 = second?.startsWith(RUN_ARG_PREFIX) ? second.slice(RUN_ARG_PREFIX.leng
 var recovery = second === void 0 || run2 !== void 0 ? 0 : Number(second);
 function log(dir2, error) {
   try {
-    const file = import_node_path27.default.join(dir2, LOG_FILE);
+    const file = import_node_path28.default.join(dir2, LOG_FILE);
     const text = `${(/* @__PURE__ */ new Date()).toISOString()} ${error instanceof Error ? error.stack ?? error.message : String(error)}
 `;
     let previous = "";
     try {
-      previous = import_node_fs26.default.readFileSync(file, "utf8");
+      previous = import_node_fs27.default.readFileSync(file, "utf8");
     } catch {
     }
     const all = Buffer.from(previous + text, "utf8");
-    import_node_fs26.default.writeFileSync(file, all.length > LOG_LIMIT ? all.subarray(all.length - LOG_LIMIT) : all, { mode: 384 });
+    import_node_fs27.default.writeFileSync(file, all.length > LOG_LIMIT ? all.subarray(all.length - LOG_LIMIT) : all, { mode: 384 });
   } catch {
   }
 }
