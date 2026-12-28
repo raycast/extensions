@@ -1,5 +1,9 @@
 # Changelog
 
+## [Show Discord channels] - 2026-12-23
+
+- Show Discord channels by name in Create Post and Search Posts.
+
 ## [Add Search Drafts command] - 2026-11-30
 
 - Add Search Drafts, which lists only your drafts. Edit one in the AdaptlyPost composer, publish it now or delete it.

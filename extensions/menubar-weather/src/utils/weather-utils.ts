@@ -1,13 +1,13 @@
 import { getPreferenceValues } from "@raycast/api";
-import { Preferences } from "../types/preferences";
 import { Daily, KLocation } from "../types/types";
 import { weatherDescriptions } from "./icon-utils";
-import { getLocationFromAddress } from "swift:../../swift/Location";
+import { getCurrentLocation, getLocationFromAddress } from "../location-app";
 
 // preferences
 export const {
   iconStyle,
   cityName,
+  useCurrentLocation = false,
   tempUnits,
   windSpeedUnits,
   precipitationUnits,
@@ -24,19 +24,31 @@ export const {
   showForecast,
 } = getPreferenceValues<Preferences>();
 
-export async function getGeoLocation(): Promise<KLocation> {
-  try {
-    if (latitude && longitude && !isNaN(parseFloat(latitude)) && !isNaN(parseFloat(longitude))) {
-      return { latitude: parseFloat(latitude.trim()), longitude: parseFloat(longitude.trim()) };
-    }
-    return await getLocationFromAddress(cityName);
-  } catch (e) {
-    console.error(e);
+export async function getGeoLocation({
+  cityName,
+  latitude,
+  longitude,
+  useCurrentLocation = false,
+}: Pick<Preferences, "cityName" | "latitude" | "longitude"> & {
+  useCurrentLocation?: Preferences["useCurrentLocation"];
+}): Promise<KLocation> {
+  if (useCurrentLocation) {
+    return getCurrentLocation().catch((error: unknown) => {
+      throw new Error(error instanceof Error ? error.message : "Unable to get the current location.");
+    });
   }
-  return {
-    latitude: 40.71427,
-    longitude: -74.00597,
-  };
+
+  const parsedLatitude = latitude ? parseFloat(latitude.trim()) : Number.NaN;
+  const parsedLongitude = longitude ? parseFloat(longitude.trim()) : Number.NaN;
+  if (Number.isFinite(parsedLatitude) && Number.isFinite(parsedLongitude)) {
+    return { latitude: parsedLatitude, longitude: parsedLongitude };
+  }
+
+  const address = cityName?.trim() ?? "";
+  if (!address) {
+    throw new Error("Enter an address in Menubar Weather preferences, or enable Use Current Location.");
+  }
+  return getLocationFromAddress(address);
 }
 
 /*

@@ -1,0 +1,71 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "zinn",
+  "title": "Zinn Deploy and Hosting",
+  "description": "See your Zinn Deploy apps and Zinn Hosting sites, open them, read live logs and roll an app back in one step.",
+  "icon": "icon.png",
+  "author": "zinndigital",
+  "categories": [
+    "Developer Tools",
+    "Web"
+  ],
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "commands": [
+    {
+      "name": "apps",
+      "title": "Search Apps",
+      "subtitle": "Zinn Deploy",
+      "description": "Your Zinn Deploy apps with their status and release. Open the live URL, read logs or roll back.",
+      "mode": "view"
+    },
+    {
+      "name": "sites",
+      "title": "Search Sites",
+      "subtitle": "Zinn Hosting",
+      "description": "Your Zinn Hosting sites. Open a site, its WordPress admin or its page in the dashboard.",
+      "mode": "view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "title": "API Key",
+      "description": "A Zinn API key (zdk_live_…). Create one in the Zinn dashboard under Developers.",
+      "type": "password",
+      "required": true,
+      "placeholder": "zdk_live_…"
+    },
+    {
+      "name": "apiBase",
+      "title": "API Address",
+      "description": "Leave as it is unless Zinn support asks you to change it. Must start with https:// (plain http only for localhost).",
+      "type": "textfield",
+      "required": false,
+      "default": "https://api.zinndigital.com",
+      "placeholder": "https://api.zinndigital.com"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.6.0"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}

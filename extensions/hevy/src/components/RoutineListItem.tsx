@@ -38,6 +38,7 @@ export default function RoutineListItem({ routine }: RoutineListItemProps) {
       actions={
         <ActionPanel title={routine.title}>
           <Action.Push title="Show Details" icon={Icon.Sidebar} target={<RoutineDetail routine={routine} />} />
+          <Action.OpenInBrowser url={`https://hevy.com/edit-routine/${encodeURIComponent(routine.id)}`} />
         </ActionPanel>
       }
     />

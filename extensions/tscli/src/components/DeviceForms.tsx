@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Form, Toast, popToRoot, showToast } from "@raycast/api";
 import { showFailureToast, useForm, usePromise } from "@raycast/utils";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   enableDeviceRoutes,
   listDevices,
@@ -39,20 +39,16 @@ export async function abortSubmit(title: string, message: string): Promise<false
 type DeviceTextValues = { value: string };
 
 /**
- * FR-B6 (N2) text-entry device writes: rename / tags-replace / IPv4 change.
+ * FR-B6 (N2) text-entry device writes: tags-replace / IPv4 change.
+ * (Machine-name editing lives in EditMachineNameForm below — the rename flow needs the
+ * auto-generate mode, so it is its own form.)
  * Pushed via Action.Push (onAction-returned JSX renders nothing — Raycast gotcha).
  * Write Protection is enforced in the adapter (assertWritable), never here. Input rules run as
  * `useForm` validators, so they surface on the field while editing — before any write is spawned.
  */
-export function DeviceTextForm(props: { d: Device; kind: "name" | "tags" | "ip"; reload?: () => void }) {
+export function DeviceTextForm(props: { d: Device; kind: "tags" | "ip"; reload?: () => void }) {
   const { d, kind, reload } = props;
   const meta = {
-    name: {
-      nav: "Rename",
-      label: "New hostname",
-      placeholder: "e.g. mac-mini-2",
-      help: "Renames the device in the tailnet. Use a single label (no spaces or dots).",
-    },
     tags: {
       nav: "Tags",
       label: "Tags (comma/space separated)",
@@ -69,11 +65,6 @@ export function DeviceTextForm(props: { d: Device; kind: "name" | "tags" | "ip";
 
   const validateValue = (raw: string | undefined): string | undefined => {
     const value = (raw ?? "").trim();
-    if (kind === "name") {
-      if (!value) return "hostname must not be empty";
-      if (/[\s.]/.test(value)) return "hostname should be a single label (no spaces/dots)";
-      return undefined;
-    }
     if (kind === "tags") {
       for (const t of value.split(/[,\s]+/).filter(Boolean)) {
         if (!/^tag:[a-z0-9][a-z0-9-]*$/.test(t)) return `invalid tag "${t}" — expected tag:name form`;
@@ -103,10 +94,7 @@ export function DeviceTextForm(props: { d: Device; kind: "name" | "tags" | "ip";
             return await abortSubmit("IPv4 in use", message);
           }
         }
-        if (kind === "name") {
-          await setDeviceName(d.id, value);
-          await ok("Device renamed", `${deviceLabel(d)} → ${value}`);
-        } else if (kind === "tags") {
+        if (kind === "tags") {
           const tags = value.split(/[,\s]+/).filter(Boolean);
           await setDeviceTags(d.id, tags);
           await ok(tags.length ? "Tags replaced" : "Tags cleared", tags.join(", ") || "(none)");
@@ -135,6 +123,120 @@ export function DeviceTextForm(props: { d: Device; kind: "name" | "tags" | "ip";
       {/* Form.Description is plain text (no markdown) — keep it asterisk-free. */}
       <Form.Description text={`${deviceLabel(d)} — ${meta.help}`} />
       <Form.TextField title={meta.label} placeholder={meta.placeholder} {...itemProps.value} />
+    </Form>
+  );
+}
+
+type MachineNameValues = { auto: boolean; name: string };
+
+/**
+ * Tailscale machine-name convention (Admin Console parity): a MagicDNS label —
+ * lowercase letters/digits/hyphens, starts with a letter, ends alphanumeric, ≤ 63 chars.
+ * Input is normalized (trim + lowercase) before validation.
+ */
+export function normalizeMachineName(raw: string): string {
+  return raw.trim().toLowerCase();
+}
+
+export function validateMachineName(value: string): string | undefined {
+  if (!value) return "machine name must not be empty";
+  if (value.length > 63) return `too long (${value.length} > 63 — DNS label limit)`;
+  if (!/^[a-z]([a-z0-9-]*[a-z0-9])?$/.test(value)) {
+    return "only lowercase letters, digits and inner hyphens; must start with a letter, end alphanumeric (no spaces/dots/_)";
+  }
+  return undefined;
+}
+
+/**
+ * Admin Console "Auto-generate from OS hostname": derive the label from the device's
+ * OS hostname. Ground-truth caveat (CLAUDE.md): `hostname` can be uniform/empty across
+ * devices — if sanitizing yields nothing usable, fall back to the current machine label
+ * rather than proposing a broken name.
+ */
+export function autoMachineName(d: Device): string {
+  const base = (d.hostname || "").trim().toLowerCase().split(".")[0];
+  let s = base
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/-{2,}/g, "-")
+    .replace(/^[-0-9]+/, "")
+    .replace(/-+$/, "")
+    .slice(0, 63);
+  if (validateMachineName(s)) s = normalizeMachineName(deviceLabel(d));
+  return s;
+}
+
+/**
+ * FR-B6 (N1/N2) "Edit machine name" — Admin Console equivalent. Two modes: auto-generate
+ * from OS hostname (field locked to the derived name) or custom label (validated against
+ * the Tailscale naming convention before any spawn). Write Protection enforced by the
+ * adapter (setDeviceName → assertWritable); cache invalidation is the adapter's job.
+ */
+export function EditMachineNameForm(props: { d: Device; reload?: () => void }) {
+  const { d, reload } = props;
+  const derived = autoMachineName(d);
+  const current = normalizeMachineName(deviceLabel(d));
+  const customDraft = useRef<string | undefined>(undefined);
+
+  const { handleSubmit, itemProps, setValidationError, setValue, values } = useForm<MachineNameValues>({
+    initialValues: { auto: false, name: current },
+    onSubmit: async (v) => {
+      const name = normalizeMachineName(v.name ?? "");
+      const invalid = validateMachineName(name);
+      if (invalid) {
+        setValidationError("name", invalid);
+        return await abortSubmit("Invalid machine name", invalid);
+      }
+      if (name === current) {
+        popToRoot();
+        reload?.();
+        return;
+      }
+      try {
+        await setDeviceName(d.id, name);
+        await ok("Machine name updated", `${current} → ${name}`);
+        popToRoot();
+        reload?.();
+      } catch (e) {
+        await fail(e);
+        return false; // form stays open (WP block / plan / scope failure visible via toast)
+      }
+    },
+  });
+
+  // Auto mode lives in the field value itself (no disabled-prop on Raycast forms): toggling on
+  // writes the derived name (custom input parked in a ref), toggling off restores it. Editing
+  // the field while auto is on is allowed — the shown value is what will be submitted.
+  const onAutoToggle = (next: boolean) => {
+    if (next) {
+      customDraft.current = values.name;
+      setValue("name", derived);
+    } else {
+      setValue("name", customDraft.current ?? current);
+    }
+  };
+
+  const preview = normalizeMachineName(values.name ?? "") || current;
+
+  return (
+    <Form
+      navigationTitle="Edit Machine Name"
+      actions={
+        <ActionPanel>
+          <Action.SubmitForm title="Update Name" onSubmit={handleSubmit} />
+        </ActionPanel>
+      }
+    >
+      <Form.Description text="The machine name is shown in the Admin Console and in Tailscale clients, and is used when generating MagicDNS names." />
+      <Form.Checkbox id="auto" label="Auto-generate from OS hostname" onChange={onAutoToggle} />
+      <Form.TextField
+        title="Machine name"
+        placeholder="e.g. mac-mini-2"
+        info={`Hostname: ${d.hostname || "—"}`}
+        {...itemProps.name}
+      />
+      <Form.Description
+        text={`This machine is accessible as "${preview}" using MagicDNS. Names must be lowercase letters, digits and inner hyphens — start with a letter, end alphanumeric, max 63 characters.`}
+      />
     </Form>
   );
 }

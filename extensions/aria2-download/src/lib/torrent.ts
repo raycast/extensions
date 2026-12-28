@@ -8,9 +8,15 @@ export function isTorrentPath(filePath: string | undefined): boolean {
   );
 }
 
+const MAX_TORRENT_BYTES = 20 * 1024 * 1024;
+
 export async function readTorrentBase64(filePath: string): Promise<string> {
   if (!isTorrentPath(filePath)) {
     throw new Error("Please choose a .torrent file.");
+  }
+  const stat = await fs.stat(filePath);
+  if (stat.size > MAX_TORRENT_BYTES) {
+    throw new Error("The selected .torrent file exceeds the 20 MiB limit.");
   }
   const buffer = await fs.readFile(filePath);
   if (buffer.length === 0 || buffer[0] !== 0x64) {

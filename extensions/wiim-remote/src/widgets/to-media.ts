@@ -9,12 +9,12 @@ function toSeconds(milliseconds: number): number {
 
 /**
  * WiiM reports positions and durations in milliseconds; the widget API expects seconds.
+ *
+ * Note: WiiM reports paused playback as status "stop" on some sources (e.g. Cast), while
+ * still returning valid track metadata. A complete stop clears the metadata, so we rely on
+ * the presence of a track title rather than the status alone.
  */
 export function toWidgetMedia(meta: MetaInfo, status: PlayerStatus, observedAt: number): WidgetMedia | undefined {
-  if (status.status === "stop") {
-    return undefined;
-  }
-
   const title = meta.title || meta.subtitle;
   if (!title) {
     return undefined;

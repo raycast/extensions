@@ -1,5 +1,9 @@
 # WP Engine Sites Changelog
 
+## [Purge Cache] - 2026-12-24
+
+- Request a purge of all caches for a selected WP Engine environment from its action menu.
+
 ## [Initial Version] - 2026-12-21
 
 - Search all WP Engine installs you have access to, grouped per account
