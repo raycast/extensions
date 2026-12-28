@@ -9,6 +9,7 @@
 import { Cache } from "@raycast/api";
 import { PLATFORMS, Platform } from "./platforms";
 import { PlatformId, RawFeed, RawFeeds, RawSummary } from "./types";
+import { isValidFeed, isValidSummary } from "./validate";
 
 const BASE_URL = "https://sofafeed.macadmins.io/v2";
 /** How long the cache is used without asking SOFA whether anything changed. */
@@ -183,7 +184,6 @@ export async function loadFeeds(options: { force?: boolean } = {}): Promise<Load
   }
 
   const result: LoadResult = { feeds: {}, errors: [], changed: false };
-  const validFeed = (feed: RawFeed) => Array.isArray(feed.OSVersions ?? feed.AppVersions);
 
   await Promise.all([
     ...PLATFORMS.map(async (platform) => {
@@ -192,7 +192,7 @@ export async function loadFeeds(options: { force?: boolean } = {}): Promise<Load
           hash: hashes?.get(feedName(platform)),
           hasIndex: hashes !== undefined,
           force,
-          validate: validFeed,
+          validate: isValidFeed,
         });
         if (refreshed) {
           result.feeds[platform.id] = refreshed.entry.feed;
@@ -209,7 +209,7 @@ export async function loadFeeds(options: { force?: boolean } = {}): Promise<Load
           hash: hashes?.get(SUMMARY_NAME),
           hasIndex: hashes !== undefined,
           force,
-          validate: (summary) => typeof summary === "object",
+          validate: isValidSummary,
         });
         result.summary = refreshed?.entry.feed;
         result.changed ||= refreshed?.changed === true;

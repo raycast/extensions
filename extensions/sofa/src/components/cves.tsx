@@ -34,7 +34,7 @@ function CveDetail(props: { cve: CveEntry }) {
           <Metadata.TagList title="Status">
             {cve.exploited && <Metadata.TagList.Item text="Actively Exploited" color={Color.Red} />}
             {cve.inKev && <Metadata.TagList.Item text="CISA KEV" color={Color.Orange} />}
-            {!cve.exploited && !cve.inKev && <Metadata.TagList.Item text="No Known Exploitation" />}
+            {!cve.exploited && <Metadata.TagList.Item text="No Known Exploitation" />}
           </Metadata.TagList>
           {cve.component && <Metadata.Label title="Component" text={cve.component} />}
           {cve.kev && (
@@ -134,7 +134,6 @@ export function CveList(props: CveListProps) {
             key={cve.id}
             title={cve.id}
             icon={cve.exploited ? EXPLOITED_ICON : Icon.Shield}
-            accessories={cve.inKev && !cve.exploited ? [{ icon: Icon.Warning, tooltip: "In CISA KEV" }] : undefined}
             detail={<CveDetail cve={cve} />}
             actions={
               <ActionPanel>

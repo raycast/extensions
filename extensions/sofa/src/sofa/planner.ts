@@ -17,14 +17,15 @@ export const MAX_DEFERRAL_DAYS = 90;
 // Deferrals
 // ---------------------------------------------------------------------------------------------------------
 
-/** "14", " 30 days" → 14, 30; undefined for empty input or 0; throws outside 1 to 90. */
+/** "14", " 30 " → 14, 30; undefined for empty input or 0; throws for anything but a whole number from 1 to 90. */
 export function parseDeferral(input: string | number | undefined): number | undefined {
   if (input === undefined || input === "") return undefined;
   const text = String(input).trim();
   if (text === "" || /^(none|no|0)$/i.test(text)) return undefined;
-  const days = Number(/^\d+/.exec(text)?.[0]);
-  if (!Number.isInteger(days) || days < 1 || days > MAX_DEFERRAL_DAYS) {
-    throw new Error(`A deferral is 1 to ${MAX_DEFERRAL_DAYS} days.`);
+  // Only digits: reading the leading number of "1.9" or "14invalid" would plan with a value nobody typed.
+  const days = /^\d+$/.test(text) ? Number(text) : 0;
+  if (days < 1 || days > MAX_DEFERRAL_DAYS) {
+    throw new Error(`A deferral is a whole number of days from 1 to ${MAX_DEFERRAL_DAYS}.`);
   }
   return days;
 }
@@ -251,13 +252,18 @@ export function buildPlan(dataset: Dataset, options: PlanOptions, now: Date = ne
   const available = (["update", "upgrade"] as StartFrom[]).filter((start) =>
     allKeys.some((key) => key.kind === kindOf(start)),
   );
+  // The request stands when it has keys, and when there are no keys at all to say what is possible.
+  const requested = options.startFrom;
   const startFrom =
-    options.startFrom && available.includes(options.startFrom) ? options.startFrom : (available[0] ?? "update");
+    requested && (available.length === 0 || available.includes(requested)) ? requested : (available[0] ?? "update");
+  // The deferral follows the request, even where only the keys of the other kind can be shown.
+  const isUpgrade = (requested ?? startFrom) === "upgrade";
   const keys = allKeys.filter((key) => key.kind === kindOf(startFrom));
   const warnings: string[] = [];
 
-  if (options.startFrom && available.length > 0 && !available.includes(options.startFrom)) {
-    warnings.push(`The feed has no ${options.startFrom} keys for this build; showing the ${startFrom} keys.`);
+  if (requested && available.length > 0 && !available.includes(requested)) {
+    const deferral = options.deferralDays ? ` The deferral settings still apply to ${requested}s.` : "";
+    warnings.push(`The feed has no ${requested} keys for this build; showing the ${startFrom} keys.${deferral}`);
   }
   if (!release.isLatest) {
     warnings.push(
@@ -317,7 +323,7 @@ export function buildPlan(dataset: Dataset, options: PlanOptions, now: Date = ne
           detailsUrl: release.securityInfo,
         })
       : undefined,
-    settings: settingsDeclaration({ deferralDays: options.deferralDays, isUpgrade: startFrom === "upgrade" }),
+    settings: settingsDeclaration({ deferralDays: options.deferralDays, isUpgrade }),
     installTonight: keys.length > 0 ? installTonightCommand(keys.map((key) => key.key)) : undefined,
     checkCommands: CHECK_COMMANDS,
     warnings,

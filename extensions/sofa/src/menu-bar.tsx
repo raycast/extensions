@@ -156,7 +156,9 @@ export default function Command() {
   const reload = async () => {
     const result = await loadFeeds({ force: true });
     if (result.errors.length > 0) await showHUD(`Reload failed: ${describeErrors(result.errors)}`);
-    await mutate(buildMenuData(result), { shouldRevalidateAfter: false });
+    const next = await buildMenuData(result);
+    // mutate only shows new data through optimisticUpdate (or a revalidation, which would load the feeds again).
+    await mutate(Promise.resolve(next), { optimisticUpdate: () => next, shouldRevalidateAfter: false });
   };
 
   const familiesOf = (platform: PlatformId) =>

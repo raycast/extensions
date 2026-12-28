@@ -64,7 +64,7 @@ function toCves(raw: RawRelease): CveRef[] {
   for (const [id, flags] of Object.entries(raw.CVEs ?? {})) {
     refs.set(id, {
       id,
-      exploited: flags?.ActivelyExploited === true || exploited.has(id),
+      exploited: flags?.ActivelyExploited === true || flags?.InKEV === true || exploited.has(id),
       inKev: flags?.InKEV === true,
     });
   }
@@ -72,7 +72,12 @@ function toCves(raw: RawRelease): CveRef[] {
   for (const id of exploited) {
     if (!refs.has(id)) refs.set(id, { id, exploited: true, inKev: false });
   }
-  return [...refs.values()].sort((a, b) => Number(b.exploited) - Number(a.exploited) || compareCveIds(a.id, b.id));
+  return [...refs.values()].sort(compareCveRefs);
+}
+
+/** The order of a release's CVEs: exploited first, then newest first. */
+function compareCveRefs(a: CveRef, b: CveRef): number {
+  return Number(b.exploited) - Number(a.exploited) || compareCveIds(a.id, b.id);
 }
 
 /** Newest CVE first: by year, then by number. */
@@ -193,6 +198,7 @@ function buildCves(feeds: RawFeeds, releases: Release[]): CveEntry[] {
       cve.availableFor ??= detail.Apple?.AvailableFor || undefined;
       cve.exploitedStatement ??= detail.Apple?.ExploitedStatement || undefined;
       if (detail.KEV) {
+        cve.exploited = true;
         cve.inKev = true;
         cve.kev ??= {
           dateAdded: detail.KEV.DateAdded,
@@ -203,6 +209,23 @@ function buildCves(feeds: RawFeeds, releases: Release[]): CveEntry[] {
         };
       }
     }
+  }
+
+  // A CVE can be in KEV only according to CVEDetails; the releases that fix it have to count it too.
+  const changed = new Set<Release>();
+  for (const cve of entries.values()) {
+    if (!cve.inKev) continue;
+    for (const release of cve.fixedIn) {
+      const ref = release.cves.find((entry) => entry.id === cve.id);
+      if (!ref || (ref.inKev && ref.exploited)) continue;
+      ref.inKev = true;
+      ref.exploited = true;
+      changed.add(release);
+    }
+  }
+  for (const release of changed) {
+    release.cves.sort(compareCveRefs);
+    release.exploitedCount = release.cves.filter((ref) => ref.exploited).length;
   }
 
   for (const cve of entries.values()) {

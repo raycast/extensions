@@ -114,6 +114,7 @@ export interface RawSummary {
 
 export interface CveRef {
   id: string;
+  /** Actively exploited: reported as such by Apple, or listed in the CISA KEV catalog */
   exploited: boolean;
   inKev: boolean;
 }
@@ -166,6 +167,7 @@ export interface Family {
 
 export interface CveEntry {
   id: string;
+  /** Actively exploited: reported as such by Apple in any release, or listed in the CISA KEV catalog */
   exploited: boolean;
   inKev: boolean;
   component?: string;

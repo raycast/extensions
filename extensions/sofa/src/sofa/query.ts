@@ -177,12 +177,14 @@ export function releaseDetails(dataset: Dataset, platform: PlatformId, versionIn
 
 /**
  * Is a version up to date? Compares it with the newer releases of its major version and with the newest
- * major version, and sums up the security fixes it is missing.
+ * major version, and sums up the security fixes it is missing. A version newer than everything the feed has
+ * for its major version is reported as not known.
  */
 export function versionStatus(dataset: Dataset, platform: PlatformId, versionInput: string, now: Date = new Date()) {
   const version = parseVersion(versionInput);
   const families = dataset.families.filter((entry) => entry.platform === platform);
   const family = familyOfVersion(dataset, platform, version);
+  const newestRelease = families[0] ? summarizeRelease(families[0].latest, now) : undefined;
   if (!version || !family) {
     return {
       known: false as const,
@@ -190,7 +192,17 @@ export function versionStatus(dataset: Dataset, platform: PlatformId, versionInp
         ? `${platformName(platform)} ${version} belongs to a major version that is not in the SOFA feed; it is either no longer tracked or does not exist.`
         : "No version number given.",
       majorVersionsInFeed: families.map((entry) => entry.label),
-      newestRelease: families[0] ? summarizeRelease(families[0].latest, now) : undefined,
+      newestRelease,
+    };
+  }
+  // Nothing to compare with: "no newer release" would wrongly call a mistyped version up to date.
+  if (family.releases.every((release) => compareVersions(version, release.version) > 0)) {
+    return {
+      known: false as const,
+      message: `${platformName(platform)} ${version} is newer than ${shortName(family.latest)}, the latest release in the SOFA feed. It could be a beta, a release SOFA has not picked up yet, or a version that does not exist, so it cannot be confirmed as up to date.`,
+      majorVersionsInFeed: families.map((entry) => entry.label),
+      latestOfMajorVersion: summarizeRelease(family.latest, now),
+      newestRelease,
     };
   }
 
@@ -280,7 +292,6 @@ export interface CveQuery {
 export function findCves(dataset: Dataset, query: CveQuery) {
   let cves = dataset.cves;
   if (query.platform) cves = cves.filter((cve) => cve.fixedIn.some((release) => release.platform === query.platform));
-  if (query.onlyActivelyExploited && query.onlyInCisaKev) cves = cves.filter((cve) => cve.exploited);
   const filter = query.onlyInCisaKev ? "kev" : query.onlyActivelyExploited ? "exploited" : "all";
   const limit = clampLimit(query.limit, 20, 50);
   const { matches, total } = searchCves(cves, query.text ?? "", filter, limit);
