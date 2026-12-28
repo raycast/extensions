@@ -2,7 +2,7 @@
 
 Generate textured 3D models without leaving Raycast. Turn one image, two to four views of the same object, or a written description into a private, downloadable GLB. Use the resulting 3D asset in Blender or with a glTF-compatible importer in Unity or Unreal Engine.
 
-Installation is free. Cloud generation requires a Cormak account and verified purchased AI credits. Cormak shows the maximum cost before you confirm, settles the charge from the generation receipt, and releases unused credits. Opening the extension, checking your balance, and downloading an existing model do not use credits.
+Installation is free. Cloud generation requires a Cormak account and verified purchased AI credits. See [Cormak pricing](https://cormak.app/pricing) and [Buy Credits in Cormak Billing](https://app.cormak.app/billing). Cormak shows the maximum cost before you confirm, settles the charge from the generation receipt, and releases unused credits. Opening the extension, checking your balance, and downloading an existing model do not use credits.
 
 ## Commands
 
