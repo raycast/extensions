@@ -1,6 +1,6 @@
 # MailMate Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-28
 
 - Search Mail: search the mail that MailMate keeps on your Mac by subject, sender, recipient, account and mailbox, read it in Raycast, and open it in MailMate.
 - Show Inbox: the newest messages of the inbox you choose, or of all inboxes.
