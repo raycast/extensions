@@ -381,7 +381,7 @@
     {
       "name": "ardiaPath",
       "title": "Ardia CLI Path",
-      "description": "Optional. Absolute path to the ardia binary; auto-detected in ~/.local/bin, /opt/homebrew/bin and /usr/local/bin.",
+      "description": "Optional. Absolute path to the ardia binary; auto-detected in ~/.local/bin, /opt/homebrew/bin, /usr/local/bin, Ardia's own application support folder and your shell's PATH.",
       "type": "textfield",
       "required": false,
       "placeholder": "/Users/you/.local/bin/ardia"

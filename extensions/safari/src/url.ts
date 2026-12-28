@@ -33,3 +33,15 @@ export function parseWebUrl(value: string): URL {
   }
   return url;
 }
+
+export function readingListUrl(text?: string): string {
+  const value = text?.trim();
+  if (value && !/[\r\n]/.test(value)) {
+    try {
+      return parseWebUrl(value).href;
+    } catch {
+      // Avoid displaying clipboard contents in an error.
+    }
+  }
+  throw new Error("Copy a single HTTP or HTTPS web address first.");
+}

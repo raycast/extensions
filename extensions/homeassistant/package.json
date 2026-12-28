@@ -14,7 +14,8 @@
     "techmaved",
     "mattiacolombomc",
     "mateus_badalotti",
-    "tioan"
+    "tioan",
+    "0xdhrv"
   ],
   "license": "MIT",
   "description": "Control Home Assistant lights, switches, covers, climate, media players, scenes and scripts, chat with Assist, and show entities in the menu bar.",

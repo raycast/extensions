@@ -20,7 +20,10 @@ import type { CachedUsagePayload } from "./usage-cache.ts";
 
 // Versioned namespace: bump the suffix whenever the persisted payload shape
 // changes so entries written by older extension versions read as cache misses.
-const usageCache = new Cache({ namespace: "agent-usage-ttl-v3" });
+// v10: drop cached per-model OAuth pool payloads; v9 could contain horizon-guessed
+// window labels and rows from the removed per-model endpoint. v9 also normalized
+// placeholder resets to "Starts on first use"; v8 showed stuck ~5h countdowns.
+const usageCache = new Cache({ namespace: "agent-usage-ttl-v10" });
 
 function getTtlMs(background: boolean): number {
   const prefs = getPreferenceValues<Preferences>();

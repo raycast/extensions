@@ -1,5 +1,19 @@
 # Brew Changelog
 
+## [Review before Clean up] - {PR_MERGE_DATE}
+
+- New: Clean up opens a list of what Homebrew would clean up, with sizes, and deletes nothing until you confirm. It used to start deleting as soon as you ran it
+- New: an old version Homebrew can't delete, such as one owned by root after `sudo brew services`, gets its own row. Fix Permissions there shows the cause and the exact commands, and can run them. The rest of the cleanup still runs
+- New: Always Skip (`⌘⇧H`) keeps a formula's old versions out of every cleanup you run from this command
+- New: "Clean up <name> Only" removes one package's old versions and cached downloads, after showing exactly what Homebrew would remove
+- Improved: the list includes unused dependencies that `brew cleanup` uninstalls, and lets you include all cached downloads and logs
+- Fixed: the password dialog now accepts passwords that contain colons, backslashes or repeated spaces
+- Fixed: canceling a fix in Run Doctor now closes its password dialog. A password entered after the cancel used to run the command anyway
+- Fixed: an error that lists paths on the lines below it now shows the first path instead of ending at a colon
+- Fixed: install, upgrade and uninstall progress no longer skips or garbles a step when Homebrew's output arrives in pieces
+- Fixed: Open Formula, Open Cask and their Copy URL actions now link a third-party tap's package to its file in the tap's repository. They used to open a missing page on formulae.brew.sh
+- Fixed: the Run … in Terminal actions now send the full command to Ghostty. Ghostty used to receive it without its spaces
+
 ## [Run Upgrades in Terminal from Show Upgrades] - 2026-12-18
 
 - Added: in Show Upgrades, "Run Upgrade All / Selected in Terminal" (`⌘⌥T`) runs the selected upgrades in your configured terminal app

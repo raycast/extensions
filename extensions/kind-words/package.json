@@ -258,19 +258,19 @@
         "mocks": {
           "get-compliments": [
             {
-              "text": "Your meeting notes save me from a meeting about the meeting",
+              "text": "You make meetings almost fun",
               "tone": "playful",
               "for": "work",
               "writtenByUser": false
             },
             {
-              "text": "Your file names mean I find things on the first try",
+              "text": "You'd be my first pick for any project",
               "tone": "playful",
               "for": "work",
               "writtenByUser": false
             },
             {
-              "text": "You put the answer at the top of the doc, where I can find it",
+              "text": "You make long days feel shorter",
               "tone": "playful",
               "for": "work",
               "writtenByUser": false
@@ -288,13 +288,13 @@
             }
           },
           {
-            "includes": "Your meeting notes save me from a meeting about the meeting"
+            "includes": "You make meetings almost fun"
           },
           {
-            "includes": "Your file names mean I find things on the first try"
+            "includes": "You'd be my first pick for any project"
           },
           {
-            "includes": "You put the answer at the top of the doc, where I can find it"
+            "includes": "You make long days feel shorter"
           }
         ]
       },

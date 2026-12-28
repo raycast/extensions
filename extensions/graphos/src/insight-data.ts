@@ -1,4 +1,4 @@
-import { reportWindow, type Row } from "./insight-metrics";
+import { metricChanges, reportWindow, type Row } from "./insight-metrics";
 import { queryPlatformApi } from "./platform-api";
 import type { CoordinateKind } from "./schema-reference";
 import { queryVariant, splitRef } from "./variant";
@@ -236,6 +236,25 @@ export async function loadReport(ref: string, report: Report, hours: string, sor
   );
   if (!graph) throw new Error("Graph not found or access denied.");
   return { rows: graph.report.records, overview: graph.overview?.records[0], from, to, hours, sort };
+}
+
+export type TrafficWindow = Awaited<ReturnType<typeof loadReport>>;
+
+export async function loadPrevious(ref: string, report: Report, current: TrafficWindow) {
+  const previous = await loadReport(ref, report, current.hours, current.sort, current.from);
+  const dimension = report.type === "Operations" ? "OPERATION_ID" : "FETCH_SERVICE_NAME";
+  const key = (row: Row) => row.dimensions.find((d) => d.type === dimension)?.value;
+  const byId = new Map<string, Row | undefined>();
+  for (const row of previous.rows) {
+    const id = key(row);
+    if (id) byId.set(id, byId.has(id) ? undefined : row);
+  }
+  function match(row: Row) {
+    const id = key(row);
+    const baseline = id && byId.get(id);
+    return baseline ? { row: baseline, changes: metricChanges(row, baseline) } : undefined;
+  }
+  return { from: previous.from, to: previous.to, limited: previous.rows.length === 50, match };
 }
 
 function coordinateInput({ coordinate, kind }: Field) {

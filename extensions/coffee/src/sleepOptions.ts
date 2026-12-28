@@ -1,6 +1,7 @@
 import { getPreferenceValues, LocalStorage } from "@raycast/api";
 
-export type SleepOption = "preventDisplay" | "allowScreenSaver" | "preventSystem" | "preventDisk";
+export type SleepOption =
+  "preventDisplay" | "allowScreenSaver" | "allowDisplaySleepWhenLocked" | "preventSystem" | "preventDisk";
 export type SleepOptions = Pick<Preferences, SleepOption | "preventSleepOnAC">;
 
 export async function getSleepOptions(): Promise<SleepOptions> {
@@ -10,6 +11,7 @@ export async function getSleepOptions(): Promise<SleepOptions> {
   return {
     preventDisplay: value("preventDisplay"),
     allowScreenSaver: value("allowScreenSaver"),
+    allowDisplaySleepWhenLocked: value("allowDisplaySleepWhenLocked"),
     preventSystem: value("preventSystem"),
     preventDisk: value("preventDisk"),
     preventSleepOnAC: defaults.preventSleepOnAC,
