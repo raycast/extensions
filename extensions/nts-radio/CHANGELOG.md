@@ -1,6 +1,6 @@
 # NTS Radio Changelog
 
-## [Fix Crash on Episodes Without a Location] - {PR_MERGE_DATE}
+## [Fix Crash on Episodes Without a Location] - 2026-12-28
 
 - Opening an episode that has no location no longer crashes. The Location row is hidden instead.
 
