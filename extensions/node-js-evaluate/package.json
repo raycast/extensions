@@ -1,8 +1,8 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "node-js-evaluate",
-  "title": "Node.js Evaluate",
-  "description": "Evaluate JavaScript (Node.js) code on the fly and see the result as you type.",
+  "title": "Evaluate - Code Runner",
+  "description": "Evaluate expressions and run JavaScript (Node.js), TypeScript, Python and Go snippets locally on your Mac.",
   "icon": "command-icon.png",
   "author": "Selfish",
   "license": "MIT",
@@ -10,8 +10,41 @@
     {
       "name": "index",
       "title": "Evaluate Code",
-      "subtitle": "Evaluate Javascript (Node.js) code",
-      "description": "Type in any Javascript valid code, to see what it evaluates to",
+      "description": "Evaluate a JavaScript, TypeScript, Python or Go expression and copy the result.",
+      "keywords": [
+        "javascript",
+        "node",
+        "node.js",
+        "js",
+        "typescript",
+        "ts",
+        "python",
+        "py",
+        "go",
+        "golang",
+        "eval",
+        "repl"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "snippet",
+      "title": "Run Code Snippet",
+      "description": "Run multiline JavaScript, TypeScript, Python or Go code and inspect the output.",
+      "keywords": [
+        "javascript",
+        "node",
+        "node.js",
+        "js",
+        "typescript",
+        "ts",
+        "python",
+        "py",
+        "go",
+        "golang",
+        "script",
+        "execute"
+      ],
       "mode": "view"
     }
   ],
@@ -20,29 +53,48 @@
       "name": "fastEvaluation",
       "type": "checkbox",
       "required": false,
-      "title": "Evaluation Mode",
-      "label": "Use Fast Evaluation (⚠️)",
+      "title": "Live Evaluation",
+      "label": "Evaluate JavaScript as I type",
       "default": false,
-      "description": "Evaluates code while typing. Do not use that if you do not understand the risk!"
+      "description": "Runs partial JavaScript automatically, including pasted code, with your local permissions. Only use with trusted code. Other languages always require Return."
     }
   ],
   "dependencies": {
-    "@raycast/api": "1.45.3",
-    "json-stringify-safe": "5.0.1"
+    "@raycast/api": "^2.18.1"
   },
   "devDependencies": {
-    "@types/json-stringify-safe": "5.0.0",
-    "@types/node": "18.11.18",
-    "@types/react": "18.0.26",
-    "@typescript-eslint/eslint-plugin": "5.48.1",
-    "@typescript-eslint/parser": "5.48.1",
-    "eslint": "8.32.0",
-    "eslint-config-prettier": "8.6.0",
-    "prettier": "2.8.3",
-    "typescript": "4.9.4"
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "eslint": "^9.39.1",
+    "prettier": "^3.6.2",
+    "typescript": "~5.9.3"
   },
   "scripts": {
     "build": "ray build -e dist",
-    "dev": "ray develop"
-  }
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "categories": [
+    "Developer Tools"
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "keywords": [
+    "javascript",
+    "node",
+    "node.js",
+    "js",
+    "typescript",
+    "ts",
+    "python",
+    "py",
+    "go",
+    "golang",
+    "snippet",
+    "evaluator"
+  ]
 }
