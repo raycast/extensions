@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add pdata MCP server] - {PR_MERGE_DATE}
+## [Add pdata MCP server] - 2026-12-28
 
 - Add pdata Prediction Markets to the official registry: read-only prediction-market odds, volume, history, rules and results from 14 venues including Polymarket and Kalshi. Official server run by pdata.world. Hosted Streamable HTTP server at https://api.pdata.world/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. All 20 tools are read-only. Data is read directly from each venue's own public API. Dataset information: https://pdata.world/data; upstream data remains subject to venue terms: https://pdata.world/terms.
 
