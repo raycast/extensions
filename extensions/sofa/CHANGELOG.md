@@ -1,6 +1,6 @@
 # SOFA Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-28
 
 - Browse releases of macOS, iOS and iPadOS, Safari, tvOS, watchOS and visionOS with build, date, priority, fixed CVEs and security notes
 - Copy the product keys of a macOS build and see when devices with a deferral are offered a release
