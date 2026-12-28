@@ -106,13 +106,25 @@ function normalizeTitle(v: string): string {
   return v.toLowerCase().replace(/\s+/g, " ").trim();
 }
 
-function sameApp(a: Pick<Shortcut, "app" | "appBundleId">, b: Pick<Shortcut, "app" | "appBundleId">): boolean {
-  const aBundle = (a.appBundleId ?? "").trim().toLowerCase();
-  const bBundle = (b.appBundleId ?? "").trim().toLowerCase();
+function normalizeAppName(value: string | undefined): string {
+  return (value ?? "").trim().toLowerCase();
+}
+
+function sameApp(
+  a: Pick<Shortcut, "app" | "appBundleId" | "category">,
+  b: Pick<Shortcut, "app" | "appBundleId" | "category">
+): boolean {
+  const aBundle = normalizeAppName(a.appBundleId);
+  const bBundle = normalizeAppName(b.appBundleId);
   if (aBundle && bBundle) return aBundle === bBundle;
-  const aName = (a.app ?? "").trim().toLowerCase();
-  const bName = (b.app ?? "").trim().toLowerCase();
-  if (aName || bName) return aName === bName;
+  const aExplicit = normalizeAppName(a.app);
+  const bExplicit = normalizeAppName(b.app);
+  if (aExplicit || bExplicit) {
+    const aName = aExplicit || normalizeAppName(a.category);
+    const bName = bExplicit || normalizeAppName(b.category);
+    return Boolean(aName && bName && aName === bName);
+  }
+  if (aBundle || bBundle) return aBundle === bBundle;
   return true;
 }
 

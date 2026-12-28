@@ -141,6 +141,22 @@ test("isDuplicate scopes matches to the shortcut's app", () => {
   assert.ok(!isDuplicate({ id: "2", title: "Save", keys: "Cmd + S", app: "Safari" }, namesOnly));
 });
 
+test("isDuplicate matches legacy category-only entries against explicit app details", () => {
+  const legacy = [normalizeShortcut({ category: "Safari", title: "New Tab", keys: "Cmd + T" })];
+  const modern = normalizeShortcut({
+    category: "Safari",
+    app: "Safari",
+    appBundleId: "com.apple.Safari",
+    title: "New Tab",
+    keys: "⌘T",
+  });
+  assert.ok(isDuplicate(modern, legacy));
+  assert.equal(mergeShortcuts(legacy, [modern]).skipped, 1);
+
+  const named = [normalizeShortcut({ app: "Safari", title: "New Tab", keys: "Cmd + T" })];
+  assert.ok(isDuplicate(normalizeShortcut({ category: "Safari", title: "New Tab", keys: "⌘T" }), named));
+});
+
 test("mergeShortcuts keeps same title/keys for different apps", () => {
   const existing = [
     normalizeShortcut({ app: "Chrome", appBundleId: "com.google.Chrome", title: "Save", keys: "Cmd + S" }),

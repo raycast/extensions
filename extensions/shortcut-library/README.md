@@ -10,7 +10,7 @@ Raycast extension to manage and fuzzy-search your own custom keyboard shortcuts,
 - **Add Shortcut** command opens the add form directly.
 - **Pin** shortcuts to keep them in a dedicated section and reorder adjacent pins.
 - **Filter** by category or tag from the ⌘P menu.
-- **Import & merge** a JSON file or pasted text. Rows that match on `title` + `keys` are skipped, so existing data stays intact.
+- **Import & merge** a JSON file or pasted text. Rows that match on `title`, `keys`, and app identity are skipped, so existing data stays intact.
 - **Discover** active app menu shortcuts (macOS, requires Accessibility permission) and macOS menu shortcut customizations (`NSUserKeyEquivalents`). See below.
 - **Export** the full collection to the clipboard or a timestamped JSON file in `~/Downloads`.
 
@@ -18,7 +18,7 @@ Raycast extension to manage and fuzzy-search your own custom keyboard shortcuts,
 
 | Command            | Description                                                                                   |
 | ------------------ | --------------------------------------------------------------------------------------------- |
-| Browse Shortcuts   | Grouped, fuzzy-searchable list. `⌘N` add, `⌘E` edit, `⌘↩` send shortcut, `⌘K` all actions. |
+| Browse Shortcuts   | Grouped, fuzzy-searchable list. `⌘N` add, `⌘E` edit, `⌘↩` send shortcut, `⌘K` all actions.    |
 | Add Shortcut       | Opens the Add Shortcut form directly.                                                         |
 | Discover Shortcuts | Browse active app menu shortcuts (run/add) or scan and import System Settings menu overrides. |
 
