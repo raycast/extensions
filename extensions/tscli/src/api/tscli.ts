@@ -969,10 +969,12 @@ export async function listPendingDevices(opts: { force?: boolean; ttlMs?: number
 /**
  * Admin-console "Device Approval" toggle: verified `get settings` flat key
  * `devicesApprovalOn` (bool) — read under the granted `feature_settings:read`.
+ * Returns `undefined` when the key is absent (feature not present / not returned
+ * under the current scopes) so callers treat "missing" as unknown, NOT as off.
  */
-export async function isDeviceApprovalEnabled(): Promise<boolean> {
+export async function isDeviceApprovalEnabled(): Promise<boolean | undefined> {
   const s = await getTailnetSettings();
-  return s.devicesApprovalOn === true;
+  return typeof s.devicesApprovalOn === "boolean" ? s.devicesApprovalOn : undefined;
 }
 
 /** Immediately expire the device key — device drops off and needs re-auth (destructive). */

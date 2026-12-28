@@ -4,14 +4,14 @@ Manage your Tailscale tailnet from Raycast through the **Tailscale API**, via th
 
 ## Features
 
-- **Devices** — list/search all devices or just yours; rich detail (machine name, FQDN and OS hostname side by side, subnet routes, posture attributes); copy Tailscale IP / MagicDNS name / SSH & Mosh commands; clear "This machine" marker on your own device; edit machine names (auto-generated from the OS hostname or custom, validated against Tailscale naming rules); enable advertised routes; expire device keys; bulk-remove disconnected devices; approve or reject devices awaiting access when the Admin Console's Device Approval is enabled.
+- **Devices** — list/search all devices or just yours; rich detail (machine name, FQDN and OS hostname side by side, subnet routes, posture attributes); copy Tailscale IP / MagicDNS name / SSH & Mosh commands; clear "This machine" marker on your own device; edit machine names (auto-generated from the OS hostname or custom, validated against Tailscale naming rules); enable advertised routes; expire device keys; bulk-remove disconnected devices; approve devices awaiting access when the Admin Console's Device Approval is enabled (deny/remove stays in the Admin Console).
 - **Tailnet management** — DNS (MagicDNS, nameservers, search paths, split DNS), access keys, policy/ACL file (edit with a pre-edit archive and one-action rollback), tailnet settings, contacts, users, webhooks, OAuth apps.
 - **Multi-tailnet** — switch the tailnet every command operates on.
 - **Menu bar + widgets** — live status and device widgets with an adjustable background refresh cadence.
 - **Surge data-plane (optional, read-only)** — per-peer P2P / DERP-relay / latency badges from this machine's perspective, via Surge's embedded Tailscale runtime.
 - **Write Protection** — all write-type API calls are blocked by default (fail-closed); toggle at runtime when you intend to change something. Destructive actions always ask for confirmation.
 - **Report Issue / Feedback** — builds a privacy-safe diagnostic context you can copy into a GitHub issue or PR. Nothing is ever uploaded automatically.
-- **First-run setup guard** — if `tscli` is missing, mis-pathed, outdated, or unauthenticated, commands open a guided checklist (copyable install/credential commands, Re-detect, links to the setup guide) instead of a raw CLI error.
+- **First-run setup guard** — if `tscli` is missing, points to a bad path, or is unauthenticated, commands open a guided checklist (copyable install/credential commands, Re-detect, links to the setup guide) instead of a raw CLI error; the tscli version baseline is verified by **Run Doctor**.
 
 ## Setup
 

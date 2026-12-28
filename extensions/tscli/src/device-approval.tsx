@@ -1,26 +1,32 @@
-import { Action, ActionPanel, Color, Icon, List, Toast, showToast } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, List, Toast, popToRoot, showToast } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
+import { useRef } from "react";
 import { isDeviceApprovalEnabled, listPendingDevices, prefs, setDeviceAuthorized } from "./api/tscli";
 import { RichDevice } from "./device-detail";
 import { ErrorList } from "./components/ErrorList";
 import { writeFlow } from "./components/DeviceListView";
+import { failureText } from "./components/DeviceForms";
 import { deviceLabel, relTime } from "./lib/format";
 import { Device } from "./types";
 
 /**
  * COMPARISON A9 — Device approval queue. When the Admin Console enables Device
  * Approval (`get settings.devicesApprovalOn`), joining devices stay
- * `authorized:false` until approved; this command lists exactly those and offers
- * Approve / Reject through the N2 write channel (Write Protection applies;
- * Reject is confirm-gated, Approve is reversible and plain). With approval OFF the
- * queue is normally empty — the empty state says so instead of looking broken.
- * Detail reuses RichDevice with Approve/Reject injected as extraActions.
+ * `authorized:false` until approved; this command lists exactly those and
+ * approves them through the N2 write channel (Write Protection applies).
+ * REJECT IS INTENTIONALLY ABSENT: every row here is already `authorized:false`,
+ * so `--approve=false` would be a no-op, and removing a device needs
+ * `DELETE /device/{id}`, which tscli does not expose (single-device-delete gap,
+ * ADR-0003 — no HTTP workaround). Deny/remove lives in the Admin Console. With
+ * approval OFF the queue is normally empty; the empty state says so instead of
+ * looking broken. The toggle read is best-effort (scope-gated), so a failure or
+ * missing field degrades to "unknown" and never blocks the usable list.
  */
 
 /** Admin console's Device Management settings page (where Device Approval is toggled). */
 const DEVICE_MGMT_SETTINGS_URL = "https://console.tailscale.com/admin/settings/device-management";
 
-function approve(d: Device, reload: () => void) {
+function approve(d: Device, reload: () => void, onDone?: () => void) {
   return writeFlow({
     title: "Approve device",
     message: `Grant tailnet access to ${deviceLabel(d)}? It becomes a normal member of the tailnet.`,
@@ -28,45 +34,27 @@ function approve(d: Device, reload: () => void) {
     run: () => setDeviceAuthorized(d.id, true),
     okTitle: "Device approved",
     okMessage: deviceLabel(d),
-    reload,
+    reload: () => {
+      reload();
+      onDone?.();
+    },
   });
 }
 
-function reject(d: Device, reload: () => void) {
-  return writeFlow({
-    title: "Reject device",
-    message: `Deny tailnet access for ${deviceLabel(d)}? This is the console's "deny": POST device/authorized with authorized:false. The device must authenticate again to be reconsidered.`,
-    icon: Icon.XMarkCircle,
-    destructive: true,
-    confirmLabel: "Reject Device",
-    run: () => setDeviceAuthorized(d.id, false),
-    okTitle: "Device rejected",
-    okMessage: deviceLabel(d),
-    reload,
-  });
-}
-
+/** Approve injected into the pushed detail: after success pop back to the (refreshed) list, since the approved device leaves this queue. */
 function ApprovalActions({ d, reload }: { d: Device; reload: () => void }) {
-  return (
-    <>
-      <Action title="Approve Device" icon={Icon.Checkmark} onAction={approve(d, reload)} />
-      <Action
-        title="Reject Device"
-        icon={Icon.XMarkCircle}
-        style={Action.Style.Destructive}
-        onAction={reject(d, reload)}
-      />
-    </>
-  );
+  return <Action title="Approve Device" icon={Icon.Checkmark} onAction={approve(d, reload, () => void popToRoot())} />;
 }
 
 export default function DeviceApproval() {
+  // One-shot force flag so the empty-state Refresh bypasses the 15s device cache;
+  // cleared inside the loader immediately after being read.
+  const forceRefresh = useRef(false);
   const { data, isLoading, error, revalidate } = usePromise(async () => {
-    // The toggle read is decoration, not a dependency: a credential without
-    // `feature_settings:read` must still get a working approval queue, so a
-    // settings failure degrades to `undefined` ("unknown") instead of rejecting.
+    const force = forceRefresh.current;
+    forceRefresh.current = false;
     const [pending, approvalOn] = await Promise.all([
-      listPendingDevices(),
+      listPendingDevices({ force }),
       isDeviceApprovalEnabled().catch(() => undefined),
     ]);
     return { pending, approvalOn };
@@ -117,12 +105,6 @@ export default function DeviceApproval() {
                   icon={Icon.Globe}
                 />
                 <Action title="Approve Device" icon={Icon.Checkmark} onAction={approve(d, reload)} />
-                <Action
-                  title="Reject Device"
-                  icon={Icon.XMarkCircle}
-                  style={Action.Style.Destructive}
-                  onAction={reject(d, reload)}
-                />
               </ActionPanel>
             }
           />
@@ -132,7 +114,7 @@ export default function DeviceApproval() {
             title={approvalOn === false ? "Device Approval is turned off" : "No devices awaiting approval"}
             subtitle={
               approvalOn === undefined
-                ? "Nothing is awaiting approval. (Couldn't read the tailnet's approval setting — the credential lacks the feature_settings scope; approvals below still work.)"
+                ? "Nothing is awaiting approval. The tailnet's approval setting couldn't be read (state unknown) — approving still works when the credential can manage devices."
                 : approvalOn
                   ? "Device Approval is on and every registered device is already authorized."
                   : "New devices join without review, so nothing queues here. Enable approval in the Admin Console settings to use this queue; an unauthorized pre-auth device would still appear."
@@ -149,8 +131,21 @@ export default function DeviceApproval() {
                   title="Refresh"
                   icon={Icon.ArrowClockwise}
                   onAction={async () => {
-                    await showToast({ style: Toast.Style.Animated, title: "Refreshing…" });
-                    reload();
+                    // No open-ended "Refreshing…" toast: `revalidate` flips the List
+                    // into its own loading state, and exactly one terminal toast is
+                    // shown when the forced (cache-bypassing) re-read settles.
+                    forceRefresh.current = true;
+                    try {
+                      await revalidate();
+                      await showToast({ style: Toast.Style.Success, title: "Refreshed" });
+                    } catch (e) {
+                      forceRefresh.current = false;
+                      await showToast({
+                        style: Toast.Style.Failure,
+                        title: "Refresh failed",
+                        message: failureText(e),
+                      });
+                    }
                   }}
                 />
               </ActionPanel>

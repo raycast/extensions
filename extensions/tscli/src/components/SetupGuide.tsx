@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon, Image, List, openCommandPreferences } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Image, List, openExtensionPreferences } from "@raycast/api";
 import { MIN_TSCLI_VERSION, TscliError, resetDiscovery } from "../api/tscli";
 import { errorDiagnosisActions, launchRecoveryCommand } from "./diagnosis";
 
@@ -70,7 +70,7 @@ export function SetupGuide({ error, onRetry }: { error: TscliError; onRetry: () 
             <ActionPanel>
               <Action.CopyToClipboard title={`Copy: ${BREW_INSTALL}`} content={BREW_INSTALL} />
               {prefBad && (
-                <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openCommandPreferences} />
+                <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
               )}
               <Action title="Re-Detect" icon={Icon.ArrowClockwise} onAction={redetect} />
               <Action.Open title="Open Tscli on GitHub" target={TSCLI_URL} />
@@ -100,7 +100,8 @@ export function SetupGuide({ error, onRetry }: { error: TscliError; onRetry: () 
           title={`3 · Tailscale credentials — ${stateWord(creds)}`}
           subtitle={
             creds === "fail"
-              ? "tscli could not authenticate — configure an API key via `tscli config setup` (~/.tscli.yaml)"
+              ? (error.hint ??
+                "tscli could not authenticate — configure an API key via `tscli config setup` (~/.tscli.yaml)")
               : "Not verified yet — 'Check now' runs the Status command"
           }
           icon={STATE_ICON[creds]}
