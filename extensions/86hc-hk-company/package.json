@@ -1,0 +1,149 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "86hc-hk-company",
+  "title": "86HC Hong Kong Company KYB",
+  "description": "Search 3.94M+ Hong Kong companies, verify 8-digit BRN/UBI for IRS Form W-8BEN-E, and check Form NAR1 annual return deadlines via 86hc.com.",
+  "icon": "icon.png",
+  "author": "86hc",
+  "categories": [
+    "Finance",
+    "Productivity",
+    "Developer Tools"
+  ],
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "license": "MIT",
+  "keywords": [
+    "hong kong",
+    "kyb",
+    "brn",
+    "ubi",
+    "w-8ben-e",
+    "icris",
+    "nar1",
+    "compliance",
+    "due diligence",
+    "tin",
+    "company search"
+  ],
+  "preferences": [
+    {
+      "name": "apiKey",
+      "type": "password",
+      "required": false,
+      "title": "86HC API Key (Optional)",
+      "placeholder": "hkq_live_...",
+      "description": "Optional personal API key from https://www.86hc.com/en/user?tab=mcp#mcp. Leave blank for zero-key guest mode (15 searches & 3 profiles/day)."
+    },
+    {
+      "name": "language",
+      "type": "dropdown",
+      "required": false,
+      "title": "Display Language",
+      "default": "en",
+      "description": "Preferred response language for company profiles and statutory summaries.",
+      "data": [
+        {
+          "title": "English (Hong Kong Oxford)",
+          "value": "en"
+        },
+        {
+          "title": "Traditional Chinese (繁體中文)",
+          "value": "tc"
+        },
+        {
+          "title": "Simplified Chinese (简体中文)",
+          "value": "sc"
+        }
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "name": "search-hk-company",
+      "title": "Search HK Company",
+      "subtitle": "86HC",
+      "description": "Search 3.94M+ Hong Kong companies by English/Chinese name, 8-digit BRN/UBI, or legacy 7-digit CR No.",
+      "keywords": [
+        "hong kong",
+        "company",
+        "search",
+        "kyb",
+        "brn",
+        "ubi",
+        "cr",
+        "icris"
+      ],
+      "mode": "view"
+    },
+    {
+      "name": "check-w8bene-brn",
+      "title": "Check W-8BEN-E BRN/UBI",
+      "subtitle": "86HC",
+      "description": "Verify a Hong Kong counterparty's 8-digit BRN/UBI as IRS Form W-8BEN-E Foreign TIN.",
+      "keywords": [
+        "w-8ben-e",
+        "tin",
+        "irs",
+        "brn",
+        "ubi",
+        "kyb",
+        "tax"
+      ],
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "identifier",
+          "placeholder": "Company name, 8-digit BRN, or CR No.",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "check-nar1-deadline",
+      "title": "Check Form NAR1 Deadline & Late Fees",
+      "subtitle": "86HC",
+      "description": "Inspect Form NAR1 42-day filing deadline, Cap. 622K higher registration fees, and BRC renewal fees.",
+      "keywords": [
+        "nar1",
+        "annual return",
+        "deadline",
+        "late fees",
+        "brc",
+        "cap 622",
+        "compliance"
+      ],
+      "mode": "view",
+      "arguments": [
+        {
+          "name": "identifier",
+          "placeholder": "Company name, 8-digit BRN, or CR No.",
+          "type": "text",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "typecheck": "tsc --noEmit"
+  }
+}

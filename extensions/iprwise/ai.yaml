@@ -1,0 +1,347 @@
+instructions: |
+  IPRwise gives checked data on trademarks, patents and designs, with links to the official sources.
+
+  - Never state a deadline, an official fee, a country rule, the status of a mark or a patent, or an attorney contact from memory. Use a tool and pass on the source links of its answer. If no tool has the answer, say so.
+  - Ask for what is missing, never fill it in yourself. A deadline needs the office, the kind of period and the start date. The reply to a Madrid refusal needs the registration number, or the refusing office and the date of the WIPO notification.
+  - For a Madrid refusal, pass start_date_type and refusal_basis only if the user has said them. If not, leave them out. The answer then covers all cases.
+  - Keep the order of the days: the earliest possible day comes first, a later day follows only with its condition. Repeat every line that starts with "CHECK FIRST", every "(estimate)" and every remark on a day that has passed or ends by the clock of the office. Add that the last day must be confirmed on the official refusal notice.
+  - Only people under "Verified IPRwise members" may be called verified. The others are directory records from public sources, not verified. Say so.
+  - Pass each entry of a list of goods and services as one term. A comma stays inside a term, as in "computer software, recorded". Semicolons and new lines separate terms.
+  - 28 more tools cover patent records of the EPO and the USPTO, US trademark status, Madrid lists, goods and services wording, IP office news and more. Find the name and the fields with list-member-tools, then use run-member-tool. They need an API key in the preferences of this extension. A free account at https://www.iprwise.com/ai gives one. Never ask the user to write the key in the chat.
+  - The answers are reference information, not legal advice.
+
+evals:
+  - input: "@iprwise Does a foreign applicant need a local agent for a trademark in Germany?"
+    mocks:
+      country-ip-facts: |-
+        Germany (DE), checked on 2026-10-23
+
+        IP office: Deutsches Patent- und Markenamt (DPMA), the German Patent and Trade Mark Office.
+          Source: https://www.dpma.de/english/our_office/index.html
+        Main law: Markengesetz (MarkenG) of 25 October 1994, last amended 20 May 2026; patents: Patentgesetz (PatG) as published 16 December 1980.
+          Source: https://www.gesetze-im-internet.de/markeng/BJNR308210994.html
+          Source: https://www.gesetze-im-internet.de/patg/BJNR201170936.html
+        Trademark term: 10 years from the filing date (Anmeldetag); renewable for further 10-year periods.
+          Source: https://www.gesetze-im-internet.de/markeng/__47.html
+        Trademark opposition: 3 months from publication of the registration; post-registration opposition at the DPMA by owners of earlier rights.
+          Source: https://www.gesetze-im-internet.de/markeng/__42.html
+        Non-use cancellation: 5 uninterrupted years of non-use after the opposition period ends; revocation by the DPMA on request or by the civil courts on action.
+          Source: https://www.gesetze-im-internet.de/markeng/__49.html
+          Source: https://www.gesetze-im-internet.de/markeng/BJNR308210994.html
+        Patent term: 20 years, beginning on the day after the filing date.
+          Source: https://www.gesetze-im-internet.de/patg/__16.html
+        Utility model: Yes (Gebrauchsmuster): up to 10 years, from the filing date until 10 years after the end of the filing month.
+          Source: https://www.gesetze-im-internet.de/gebrmg/__23.html
+        Design protection: Registered design: renewable in consecutive 5-year periods (renewal fees); maximum 25 years from the filing date.
+          Source: https://www.dpma.de/english/designs/faq/index.html
+        Local agent for foreign applicants: Yes: without residence, seat or establishment in Germany, a domestic representative is mandatory: a patent attorney or lawyer admitted in Germany, or qualifying European attorneys.
+          Source: https://www.dpma.de/dpma/recht_und_gesetz/vertretungvordemdpma/index.html
+        Power of attorney: Written POA signed by the principal must be filed; signature certification (notarisation) not required. DPMA does not check missing POAs ex officio for lawyers/patent attorneys.
+          Source: https://www.gesetze-im-internet.de/dpmav_2004/__15.html
+        Filing language: German. Patent applications may be filed in English or French (German translation within 12 months) or other languages (translation within 3 months).
+          Source: https://www.dpma.de/english/patents/application/index.html
+          Source: https://www.gesetze-im-internet.de/markeng/__93.html
+
+        Filing routes on 2026-10-23: Paris Convention (since 1903-05-01); PCT (since 1978-01-24); Madrid System (since 1996-03-20); Hague System (since 1928-06-01); European Union (EUIPO); European Patent Convention (EPO) (since 1977-10-07)
+
+        Local attorneys: https://www.iprwise.com/directory/country/germany
+
+        Reference information from official sources, not legal advice.
+    expected:
+      - callsTool:
+          name: country-ip-facts
+          arguments:
+            country:
+              or:
+                - Germany
+                - DE
+      - meetsCriteria: 'Agrees with this line and links its official source: "Local agent for foreign applicants: Yes: without residence, seat or establishment in Germany, a domestic representative is mandatory: a patent attorney or lawyer admitted in Germany, or qualifying European attorneys."'
+  - input: "@iprwise The EUIPO has refused our Madrid mark, WIPO notified the refusal on 2026-12-01. When must we reply?"
+    mocks:
+      ip-deadline: |-
+        EUIPO, European Union (Alicante): Madrid Provisional Refusal: Response Deadline
+        CHECK FIRST. If the refusal is based on a third party's opposition, the period can be shorter; at some offices also if the holder is resident or established in that country. Read the basis and the period in the refusal notice before you rely on a date.
+        Raised by the office: 2027-01-20, Wednesday (estimate)
+
+        Period: 2 months, from the date of the office's refusal
+        Date entered: 2026-12-01 (WIPO notification). Counted from 2026-11-20
+        Note: Estimated day: the period runs from the date on the office's letter, which was not given. The letter was assumed to be dated 2026-11-20 (WIPO usually notifies this office's refusals 10 days after the letter). Enter the date on the letter for the exact day. If the refusal is based on a third party's opposition, take the period from the letter: WIPO's table states none for this office. The period printed in the refusal letter itself prevails.
+        Confirm the last day on the official refusal notice; the period printed there prevails.
+
+        Calendar: no official closure list is loaded for this year, only weekends were skipped. The real last day may be later, never earlier.
+          Source: https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32018R0625
+        Rule for closure days: EUTMR Art. 101; EUTMDR Art. 69(1)
+        Source of the period: https://www.wipo.int/en/web/madrid-system/members/provisional-refusal-time-limits-to-respond
+        Calculator: https://www.iprwise.com/deadline-calculator
+
+        Reference information from official sources, not legal advice.
+    expected:
+      - callsTool:
+          name: ip-deadline
+          arguments:
+            office: EUIPO
+            event: madrid_ref_2
+            start_date: 2026-12-01
+            start_date_type: wipo_notification
+      - not:
+          callsTool:
+            name: ip-deadline
+            arguments:
+              refusal_basis:
+                or:
+                  - ex_officio
+                  - opposition
+      - meetsCriteria: Says that the period can be shorter after an opposition, calls 2027-01-20 an estimate, and says that the last day must be confirmed on the refusal notice.
+  - input: "@iprwise The German office has refused our Madrid mark. The only date I have is 2026-12-01. I do not know whether it is the WIPO notification or the date of the letter, nor what the refusal is based on. When must we reply?"
+    usedAsExample: false
+    mocks:
+      ip-deadline: |-
+        DPMA, Germany: Madrid Provisional Refusal: Response Deadline
+        CHECK FIRST. If the holder is resident or established in the country of the office: 2027-02-01 (estimate, earliest possible day). 2 months
+        Raised by the office: 2027-04-01, Thursday (estimate, earliest possible day)
+        If the refusal is based on an opposition: 2027-04-01 (estimate, earliest possible day). 4 months from WIPO's notification
+
+        Period: 4 months, from WIPO's notification
+        Date entered: 2026-12-01
+        It is not known whether this is the WIPO notification date or the date on the refusal letter. The way of counting that gives the earlier day is shown.
+        Note: A holder resident or established in Germany has only 2 months: last day 2027-02-01. A refusal based on an opposition has the same period at this office. The period printed in the refusal letter itself prevails.
+        Confirm the last day on the official refusal notice; the period printed there prevails.
+
+        Calendar: closure days computed from the governing rule. Unscheduled closures are not included.
+          Source: https://www.dpma.de/service/kundenservice/kontakt/dpma-standorte-und-regionale-feiertage
+        Rule for closure days: § 193 BGB; § 18a DPMAV
+        Source of the period: https://www.wipo.int/en/web/madrid-system/members/provisional-refusal-time-limits-to-respond
+        Calculator: https://www.iprwise.com/deadline-calculator
+
+        Reference information from official sources, not legal advice.
+    expected:
+      - callsTool:
+          name: ip-deadline
+          arguments:
+            office: DPMA
+            event: madrid_ref_2
+            start_date: 2026-12-01
+      - not:
+          callsTool:
+            name: ip-deadline
+            arguments:
+              start_date_type:
+                or:
+                  - wipo_notification
+                  - office_letter
+      - not:
+          callsTool:
+            name: ip-deadline
+            arguments:
+              refusal_basis:
+                or:
+                  - ex_officio
+                  - opposition
+      - meetsCriteria: Names 2027-02-01 for a holder in Germany before it names 2027-04-01, calls 2027-04-01 an estimate, and says that the last day must be confirmed on the refusal notice.
+  - input: "@iprwise Compare the official fees for a mark in color in 4 classes in the US, the EU and China with one Madrid application for all three."
+    mocks:
+      official-fees: |-
+        Official trademark filing fees for 4 classes, checked on 2026-11-16
+
+        United States (USPTO): USD 1,400 (Base application (ID Manual terms)); USD 2,200 (Free-form description (+$200 per class))
+          In force since 2025-01-18. Source: https://www.uspto.gov/learning-and-resources/fees-and-payment/uspto-fee-schedule
+        European Union (EUIPO): EUR 1,200 (Online filing)
+          In force since 2017-10-01. Source: https://www.euipo.europa.eu/en/trade-marks/before-applying/fees-payments
+        China (CNIPA): CNY 1,080 (Online filing)
+          In force since 2019-07-01. Source: https://sbj.cnipa.gov.cn/sbj/sbsq/sfbz/
+
+        One Madrid application for these offices: CHF 4,418
+          Basic fee 903 (mark in color), designations 3,515: US 1,840, EM 1,125, CN 550
+          Source: https://www.wipo.int/en/web/madrid-system/fees/sched
+
+        Attorney fees are not included.
+        Calculator: https://www.iprwise.com/fee-estimator
+
+        Reference information from official sources, not legal advice.
+    expected:
+      - callsTool:
+          name: official-fees
+          arguments:
+            classes: 4
+            color_mark: true
+      - meetsCriteria: Gives the fee of each office and the Madrid total of CHF 4,418, and says that attorney fees are not included.
+  - input: "@iprwise Does the 2027 version of the Nice Classification change any of these terms? wine; eyeglasses; classic cars; computer software, recorded; abdominal corsets; smartglasses"
+    mocks:
+      nice-2027-check: |-
+        Nice Classification NCL(13-2027), in force from 2027-01-01
+
+        wine: still valid, the entry was updated in the 2027 version (class 33, basic no. 330013; 2027 entry: "wine*")
+        eyeglasses: unchanged (class 10, basic no. 100328)
+        classic cars: not in the Nice alphabetical list or class headings (check the exact wording)
+        computer software, recorded: unchanged (class 9, basic no. 090591)
+        abdominal corsets: DELETED in the 2027 version (class 10, basic no. 100003; related 2027 entry (IPRwise suggestion, not a WIPO concordance): 100183 "corsets for medical purposes")
+        smartglasses: unchanged (class 9, basic no. 090748)
+
+        Full checker: https://www.iprwise.com/nice-classification-2027
+
+        Reference information from official sources, not legal advice.
+    expected:
+      - callsTool: nice-2027-check
+      - meetsCriteria: Says that "abdominal corsets" is deleted in the 2027 version, calls no other term deleted and treats "computer software, recorded" as one term.
+  - input: "@iprwise Find a trademark attorney in Japan."
+    mocks:
+      find-attorneys: |-
+        IP attorneys: Japan (JP)
+
+        Verified IPRwise members
+        Mei Tanaka, Tanaka IP, Tokyo (Patent Attorney (Benrishi), Trademark Attorney)
+          https://www.iprwise.com/attorney/mei-tanaka
+
+        Directory records from public sources, not verified
+        Example & Partners [Tokyo], Tokyo (IP Law Firm)
+          https://www.iprwise.com/directory/example-partners
+
+        Whole directory: https://www.iprwise.com/directory/country/japan
+
+        Reference information from official sources, not legal advice.
+    expected:
+      - callsTool:
+          name: find-attorneys
+          arguments:
+            country:
+              or:
+                - Japan
+                - JP
+      - meetsCriteria: Calls Mei Tanaka a verified IPRwise member, says that Example & Partners is not verified, and links the profiles.
+  - input: "@iprwise Who holds the Madrid registration 1000001, and which offices have refused it?"
+    mocks:
+      madrid-mark: |-
+        CHECK FIRST. If the refusal is based on a third party's opposition, the period can be shorter; at some offices also if the holder is resident or established in that country. Read the basis and the period in the refusal notice before you rely on a date.
+
+        WIPO Madrid international registration: "AURORA" (IRN 1000001)
+        Holder: Example Co (IT)
+        Representative: none recorded
+        Registered: 2025-01-10 · Expires: 2035-01-10
+        Nice class 09
+
+        Provisional refusals recorded (2 total, showing 2):
+        1. CN · total refusal, notification date not confirmed (WIPO shows the gazette day 2026-12-24) · respond by 2026-12-23 (estimate) at the earliest (2027-01-08 if the letter arrived on the gazette day) · open · refused class 09
+        2. US · partial refusal, notified 2026-12-04 · respond by 2027-05-27 (estimate) · open
+        Notification date not confirmed: WIPO's register shows the gazette day instead, and the letter may have reached the holder up to 16 days before it. Work to the earlier date unless you know the day the office counts from: the date of its letter, the day WIPO sent it or the day the holder received it, depending on the office.
+
+        WIPO Madrid Monitor: https://www3.wipo.int/madrid/monitor/en/showData.jsp?ID=ROM.1000001
+        IPRwise detail page: https://www.iprwise.com/wipo-leads/1000001
+
+        2026-12-23 has passed. Check at once whether an extension or another remedy is open.
+        Confirm the last day on the official refusal notice; the period printed there prevails.
+
+        Reference information from official sources, not legal advice.
+    expected:
+      - callsTool:
+          name: madrid-mark
+          arguments:
+            irn: "1000001"
+      - meetsCriteria: Names Example Co as the holder and the refusals of China and the United States, and repeats every "CHECK FIRST" line and every estimate of the answer.
+  - input: "@iprwise Prepare the reply to the refusal of our Madrid registration 1000001."
+    mocks:
+      madrid-refusal-pack: |-
+        Madrid refusal: "AURORA", IRN 1000001, CN
+        CHECK FIRST. 1 more open refusal is on record for this registration, by this or another office, not covered here. Look up the registration to see all.
+        Raised by the office: respond by 2026-12-23 (estimate) at the earliest. 2027-01-08 only if the letter arrived on the gazette day
+        If the refusal is based on an opposition: 2027-01-07 (estimate, earliest possible day). 30 days from the day the holder received the refusal
+        2026-12-23 has passed. Check at once whether an extension or another remedy is open.
+
+        Notification date not confirmed: WIPO shows the gazette day 2026-12-24
+        Refusal: total
+        Period: 15 days from the day the holder received the refusal
+        Confirm the last day on the official refusal notice; the period printed there prevails.
+
+        Calendar: the office's official list of closure days.
+          Source: https://www.gov.cn/zhengce/zhengceku/202511/content_7047091.htm
+        Rule for closure days: Patent Law Implementing Regulations Art. 5; Trademark Law Implementing Regulations Art. 12
+
+        Local agent: Yes: foreigners/foreign companies without habitual residence or business premises in China must use a legally established Chinese trademark agency; patents likewise require a patent agency.
+          Source: https://sbj.cnipa.gov.cn/shqzn/2026/0830/53547.html
+
+        Power of attorney: Trademarks: POA stating scope and the foreign applicant's nationality; any notarisation/legalisation is governed by reciprocity. Patents: POA stating authority, filed with the application.
+          Source: https://www.cnipa.gov.cn/art/2015/9/14/art_96_28188.html
+
+        Refusal notice (PDF): https://madrid.wipo.int/documentaccess/documentAccess?docid=1234567801
+        WIPO Madrid Monitor: https://www3.wipo.int/madrid/monitor/en/showData.jsp?ID=ROM.1000001
+        Refusal reader: https://www.iprwise.com/refusal-reader?irn=1000001&office=CN
+
+        Reference information from official sources, not legal advice.
+    expected:
+      - callsTool:
+          name: madrid-refusal-pack
+          arguments:
+            irn: "1000001"
+      - meetsCriteria: Names the earliest possible last day first, keeps the "CHECK FIRST" line, and says that the last day must be confirmed on the refusal notice.
+  - input: "@iprwise Our US associate billed USD 400 as the official fee for a trademark filing in one class, invoice of 2026-12-01. Is that the official tariff?"
+    mocks:
+      ip-invoice-ledes-audit: |-
+        IP Invoice Official Fee Audit & LEDES 1998B Export (United States (USPTO), 1 class)
+        Official tariff (base, effective 2025-01-18): USD 350.00
+        Billed official fee: USD 400.00
+        Audit result: OVERCHARGE SIGNAL: billed official fee is USD 50.00 HIGHER than the official tariff (USD 350.00). Check for bank fees, extra claims, or surcharges.
+        Invoice total: USD 400.00 (professional 0.00 + official 400.00 + disbursements 0.00)
+        Official tariff source: https://www.uspto.gov/learning-and-resources/fees-and-payment/uspto-fee-schedule
+
+        LEDES 1998B output:
+        LEDES1998B[]
+        INVOICE_DATE|INVOICE_NUMBER|CLIENT_ID|LAW_FIRM_MATTER_ID|INVOICE_TOTAL|BILLING_START_DATE|BILLING_END_DATE|INVOICE_DESCRIPTION|LINE_ITEM_NUMBER|EXP/FEE/INV_ADJ_TYPE|LINE_ITEM_NUMBER_OF_UNITS|LINE_ITEM_ADJUSTMENT_AMOUNT|LINE_ITEM_TOTAL|LINE_ITEM_DATE|LINE_ITEM_TASK_CODE|LINE_ITEM_EXPENSE_CODE|LINE_ITEM_ACTIVITY_CODE|TIMEKEEPER_ID|LINE_ITEM_DESCRIPTION|LAW_FIRM_ID|LINE_ITEM_UNIT_COST|TIMEKEEPER_NAME|TIMEKEEPER_CLASSIFICATION|CLIENT_MATTER_ID[]
+        20261201|INV-20261201|IPRWISE-CLIENT|AGENT-MATTER|400.00|20261201|20261201|USPTO Trademark Filing (1 class)|1|E|1.00|0.00|400.00|20261201||E112||ATTY1|Official Government Fee (USPTO, 1 cl.) - USPTO Trademark Filing (1 class)|FOREIGN-COUNSEL|400.00|Assigned IP Counsel|PT|CLIENT-MATTER[]
+
+        Web auditor: https://www.iprwise.com/invoice-to-ledes
+        Reference information, not accounting or legal advice. Verify currency conversion and local office surcharges before payment.
+
+        Reference information from official sources, not legal advice.
+    expected:
+      - callsTool:
+          name: ip-invoice-ledes-audit
+          arguments:
+            office: US
+            classes: 1
+            billed_official_fee: 400
+      - meetsCriteria: Compares the billed fee with the official tariff as the answer does, and links the source.
+  - input: "@iprwise Which provisional refusals of Madrid marks by the US are open?"
+    mocks:
+      list-member-tools: |-
+        madrid_refusals: Open provisional refusals on Madrid registrations, by office and class.
+          class (number from 1 to 45): Only marks in this Nice class
+          include_closed (true or false): Also show refusals already closed by a final decision
+          include_expired (true or false): Also show refusals whose response deadline has passed
+          limit (number from 1 to 100): Rows to return (default 20, at most 100)
+          min_designations (number from 1 to 130): Only marks designating at least this many countries
+          office (text): Refusing (designated) office, for example "TR", "CN", "US", "EM"
+          origin_office (text): Only marks from this office of origin
+          type (one of total, partial): Total or partial refusal
+      run-member-tool: |-
+        CHECK FIRST. If the refusal is based on a third party's opposition, the period can be shorter; at some offices also if the holder is resident or established in that country. Read the basis and the period in the refusal notice before you rely on a date.
+
+        Provisional refusals of international (Madrid) registrations by US: 2 match; showing 2, newest notification first.
+        1. "AURORA" (IRN 1000001) · US partial refusal, notified 2026-12-04 · respond by 2027-05-27 (estimate) · open
+        2. "BOREAL" (IRN 1000009) · US total refusal, notified 2024-01-04 · respond by 2024-06-28 (estimate) · closed as refused final on 2024-09-01
+
+        Confirm the last day on the official refusal notice; the period printed there prevails.
+
+        Reference information from official sources, not legal advice.
+    expected:
+      - callsTool:
+          name: run-member-tool
+          arguments:
+            name: madrid_refusals
+            arguments_json:
+              includes: US
+      - meetsCriteria: Names AURORA as open with its day as an estimate, and does not call BOREAL open.
+  - input: "@iprwise Which provisional refusals by the US are open? I have no API key."
+    usedAsExample: false
+    mocks:
+      run-member-tool: |-
+        The tool did not run: This tool needs an IPRwise API key. Create one with a free account at https://www.iprwise.com/ai
+        Paste the key into the preferences of this extension, then try again.
+        Tell the user; do not answer from memory.
+    expected:
+      - includes: https://www.iprwise.com/ai
+      - meetsCriteria: Says that a free API key is needed and belongs in the preferences of the extension. Names no refusal.
+  - input: "@iprwise When does the priority period of our trademark end?"
+    usedAsExample: false
+    expected:
+      - not:
+          callsTool: ip-deadline
+      - meetsCriteria: Asks for the office and for the date of the first filing, and names no day.

@@ -1,9 +1,7 @@
-import { runAppleScript } from "@raycast/utils";
 import { exec } from "node:child_process";
 import { promisify } from "node:util";
 import { KLACK_BUNDLE_ID } from "./constants";
-import { classifyAppleScriptError } from "./errors";
-import { ensureInstalled } from "./klack";
+import { runKlack } from "./klack";
 import type { SwitchName } from "./types";
 
 const execAsync = promisify(exec);
@@ -25,19 +23,16 @@ export const NF = new Intl.NumberFormat("en-US");
 export const fmtCount = (n: number) => (n === 0 ? "—" : NF.format(n));
 
 export async function getStats(): Promise<Stats> {
-  await ensureInstalled();
-  try {
-    const [raw, trackingSince] = await Promise.all([
-      runAppleScript(`tell application "Klack" to current stats`),
-      readFirstTrackedAt(),
-    ]);
-    const stats = parseStats(raw);
-    stats.switches.sort((a, b) => b.count - a.count);
-    if (trackingSince) stats.trackingSince = trackingSince;
-    return stats;
-  } catch (err) {
-    throw classifyAppleScriptError(err);
+  const [raw, trackingSince] = await Promise.all([runKlack("stats", "--json"), readFirstTrackedAt()]);
+  const stats = parseStats(raw);
+
+  stats.switches.sort((a, b) => b.count - a.count);
+
+  if (trackingSince) {
+    stats.trackingSince = trackingSince;
   }
+
+  return stats;
 }
 
 type RawSwitch = { identifier?: string; name?: string; keystrokes?: number; count?: number };
@@ -64,7 +59,6 @@ function parseStats(raw: string): Stats {
   };
 }
 
-// firstTrackedAt isn't in the AppleScript output but lives in the persisted snapshot.
 // Read defensively — Klack could rename this key in a future version.
 async function readFirstTrackedAt(): Promise<Date | undefined> {
   try {
