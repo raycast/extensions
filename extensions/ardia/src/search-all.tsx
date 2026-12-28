@@ -1,8 +1,8 @@
-import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, Icon, List, closeMainWindow } from "@raycast/api";
 import { ErrorView } from "./error-view";
 import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
-import { act, ardia, call, faviconUrl, host, Profile } from "./lib";
+import { act, ardia, call, faviconUrl, host, openArdia, Profile } from "./lib";
 
 type Tab = { id: string; window: string; profile: string; url: string; title: string; customTitle: string | null };
 type Hist = { id: string; url: string; title: string; visits: number; lastVisit: number };
@@ -56,6 +56,7 @@ export default function Command() {
                     act("Activate tab", async () => {
                       await call("windows.focus", { window: t.window });
                       await ardia(["tabs", "activate", t.id]);
+                      await closeMainWindow();
                     })
                   }
                 />
@@ -78,7 +79,13 @@ export default function Command() {
                 <Action
                   title="Open in Ardia"
                   icon={Icon.Globe}
-                  onAction={() => act("Open", () => ardia(["tabs", "open", h.url, "--activate"]))}
+                  onAction={() =>
+                    act("Open", async () => {
+                      await ardia(["tabs", "open", h.url, "--activate"]);
+                      await openArdia();
+                      await closeMainWindow();
+                    })
+                  }
                 />
                 <Action.CopyToClipboard title="Copy URL" content={h.url} />
               </ActionPanel>

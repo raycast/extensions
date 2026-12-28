@@ -23,7 +23,7 @@ function getIndent() {
 const OUTPUT_HINT = { paste: "paste", copy: "copy", both: "paste and copy" };
 
 export default function Command() {
-  const { output, placeCursor } = getPreferenceValues<Preferences>();
+  const { output, placeCursor, maxRepeat } = getPreferenceValues<Preferences>();
   const [abbreviation, setAbbreviation] = useState("");
   const [expansion, setExpansion] = useState<Expansion>();
   const html = expansion?.html;
@@ -36,7 +36,7 @@ export default function Command() {
 
   async function handleExpand() {
     try {
-      setExpansion(expandAbbreviation(abbreviation.trim(), getIndent()));
+      setExpansion(expandAbbreviation(abbreviation.trim(), getIndent(), Number(maxRepeat)));
     } catch (error) {
       await showFailureToast(error, {
         title: "Invalid Emmet abbreviation",
@@ -53,8 +53,15 @@ export default function Command() {
   async function handlePaste({ html, cursor }: Expansion, alsoCopy = false) {
     // Pop to root last: it ends the command, so the cursor must be in place by then.
     await closeMainWindow({ popToRootType: PopToRootType.Suspended });
-    if (alsoCopy) await Clipboard.copy(html);
-    await Clipboard.paste(html);
+    try {
+      if (alsoCopy) await Clipboard.copy(html);
+      await Clipboard.paste(html);
+    } catch (error) {
+      // The window is already closed, so only a HUD is visible. Without popping to root, the user can retry.
+      console.error(error);
+      await showHUD("Could not paste HTML");
+      return;
+    }
     if (cursor && placeCursor) {
       try {
         await moveCursor(cursor);

@@ -58,6 +58,23 @@
       ]
     }
   ],
+  "tools": [
+    {
+      "name": "get-tasks",
+      "title": "Get Tasks",
+      "description": "Get 2Do tasks by scope, list, or smart list, or the items inside a project or checklist."
+    },
+    {
+      "name": "get-lists-and-tags",
+      "title": "Get Lists and Tags",
+      "description": "Get 2Do's lists, smart lists, and tags."
+    },
+    {
+      "name": "create-task",
+      "title": "Create Task",
+      "description": "Create a task, project, checklist, or item in 2Do."
+    }
+  ],
   "preferences": [
     {
       "name": "cancelBehavior",

@@ -155,6 +155,8 @@ function HistoryItem({ entry, onChange }: { entry: HistoryEntry; onChange: () =>
                         returnCommandString: true,
                         outputDir: entry.outputDir,
                         stripMetadata: entry.stripMetadata,
+                        removeLocation: entry.removeLocation,
+                        preserveFileDates: entry.preserveFileDates,
                         trim: entry.trim,
                       });
                       await Clipboard.copy(cmd);
@@ -214,6 +216,8 @@ async function rerunEntry(entry: HistoryEntry): Promise<void> {
           quality: entry.quality,
           trim: entry.trim,
           stripMetadata: entry.stripMetadata,
+          removeLocation: entry.removeLocation,
+          preserveFileDates: entry.preserveFileDates,
           outputDir: entry.outputDir,
         },
       },
