@@ -1,6 +1,8 @@
 export const AGENTAPIGATE_BASE_URL = "https://api.agentapigate.ai";
 export const RAYCAST_CLIENT_SOURCE = "raycast";
 
+const SAFE_API_ROUTE_PATH_RE = /^\/v1\/[A-Za-z0-9/_.-]+$/;
+
 export interface CatalogEndpointItem {
   id: string;
   slug: string;
@@ -23,12 +25,24 @@ export interface WebSearchResultItem {
   position?: number;
 }
 
-export type FetchLike = (input: string, init?: RequestInit) => Promise<{
+export type FetchLike = (
+  input: string,
+  init?: RequestInit,
+) => Promise<{
   ok: boolean;
   status: number;
   json(): Promise<unknown>;
   text(): Promise<string>;
 }>;
+
+export function isSafeApiRoutePath(routePath: string): boolean {
+  return SAFE_API_ROUTE_PATH_RE.test(routePath);
+}
+
+export function buildSafeCurlSnippet(routePath: string): string {
+  const safePath = isSafeApiRoutePath(routePath) ? routePath : "/v1/catalog";
+  return `curl -s '${AGENTAPIGATE_BASE_URL}${safePath}?format=compact' \\\n  -H "Authorization: Bearer $AGENTAPIGATE_API_KEY" \\\n  -H 'X-Client-Source: raycast'`;
+}
 
 export function buildRaycastHeaders(apiKey?: string): Record<string, string> {
   const headers: Record<string, string> = {
@@ -81,11 +95,18 @@ export async function extractWebpageToMarkdown(
   });
   if (!res.ok) {
     const errText = await res.text().catch(() => "");
-    throw new Error(`Extraction failed (HTTP ${res.status}): ${errText.slice(0, 200)}`);
+    throw new Error(
+      `Extraction failed (HTTP ${res.status}): ${errText.slice(0, 200)}`,
+    );
   }
   const payload = (await res.json()) as {
     meta?: { cost_usd?: number };
-    data?: { markdown?: string; content?: string; text?: string; title?: string };
+    data?: {
+      markdown?: string;
+      content?: string;
+      text?: string;
+      title?: string;
+    };
   };
   const md =
     payload.data?.markdown ||
@@ -114,7 +135,9 @@ export async function searchLiveWebResults(
   });
   if (!res.ok) {
     const errText = await res.text().catch(() => "");
-    throw new Error(`Web search failed (HTTP ${res.status}): ${errText.slice(0, 200)}`);
+    throw new Error(
+      `Web search failed (HTTP ${res.status}): ${errText.slice(0, 200)}`,
+    );
   }
   const payload = (await res.json()) as {
     data?: {
@@ -123,5 +146,7 @@ export async function searchLiveWebResults(
       organic?: WebSearchResultItem[];
     };
   };
-  return payload.data?.items ?? payload.data?.results ?? payload.data?.organic ?? [];
+  return (
+    payload.data?.items ?? payload.data?.results ?? payload.data?.organic ?? []
+  );
 }

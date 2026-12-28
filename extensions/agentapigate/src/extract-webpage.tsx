@@ -1,43 +1,38 @@
-import { Action, ActionPanel, Detail, getPreferenceValues, LaunchProps, showToast, Toast } from "@raycast/api";
-import { useEffect, useState } from "react";
+import {
+  Action,
+  ActionPanel,
+  Detail,
+  getPreferenceValues,
+  Icon,
+  LaunchProps,
+  openExtensionPreferences,
+} from "@raycast/api";
+import { showFailureToast, usePromise } from "@raycast/utils";
 import { extractWebpageToMarkdown } from "./lib/api";
 
-export default function ExtractWebpageCommand(props: LaunchProps<{ arguments: Arguments.ExtractWebpage }>) {
+export default function ExtractWebpageCommand(
+  props: LaunchProps<{ arguments: Arguments.ExtractWebpage }>,
+) {
   const { apiKey } = getPreferenceValues<Preferences.ExtractWebpage>();
   const targetUrl = props.arguments.url;
-  const [markdown, setMarkdown] = useState<string>("Extracting clean Markdown...");
-  const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  useEffect(() => {
-    let cancelled = false;
-    setIsLoading(true);
-    extractWebpageToMarkdown({ url: targetUrl, apiKey })
-      .then((res) => {
-        if (!cancelled) {
-          const header = res.title ? `# ${res.title}\n\n` : "";
-          setMarkdown(`${header}${res.markdown}`);
-        }
-      })
-      .catch((error) => {
-        if (!cancelled) {
-          const message = error instanceof Error ? error.message : String(error);
-          setMarkdown(`## Extraction Error\n\n\`${message}\``);
-          showToast({
-            style: Toast.Style.Failure,
-            title: "Extraction failed",
-            message,
-          });
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setIsLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [targetUrl, apiKey]);
+  const { data, isLoading, error, revalidate } = usePromise(
+    async (url: string, key: string) => {
+      const res = await extractWebpageToMarkdown({ url, apiKey: key });
+      const header = res.title ? `# ${res.title}\n\n` : "";
+      return `${header}${res.markdown}`;
+    },
+    [targetUrl, apiKey],
+    {
+      onError(err) {
+        void showFailureToast(err, { title: "Extraction failed" });
+      },
+    },
+  );
+
+  const markdown = error
+    ? `## Extraction Error\n\n\`${error.message}\``
+    : (data ?? "Extracting clean Markdown...");
 
   return (
     <Detail
@@ -47,6 +42,16 @@ export default function ExtractWebpageCommand(props: LaunchProps<{ arguments: Ar
         <ActionPanel>
           <Action.CopyToClipboard title="Copy Markdown" content={markdown} />
           <Action.OpenInBrowser title="Open Original URL" url={targetUrl} />
+          <Action
+            title="Retry"
+            icon={Icon.RotateClockwise}
+            onAction={revalidate}
+          />
+          <Action
+            title="Open Extension Preferences"
+            icon={Icon.Gear}
+            onAction={openExtensionPreferences}
+          />
         </ActionPanel>
       }
     />

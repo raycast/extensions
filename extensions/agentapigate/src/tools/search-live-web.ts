@@ -34,6 +34,6 @@ export async function executeSearchLiveWebTool(
 }
 
 export default async function tool(input: Input) {
-  const { apiKey } = getPreferenceValues<Preferences.SearchLiveWeb>();
+  const { apiKey } = getPreferenceValues<Preferences>();
   return executeSearchLiveWebTool(input, apiKey);
 }
