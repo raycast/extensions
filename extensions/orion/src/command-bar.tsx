@@ -6,6 +6,7 @@ import useBookmarks from "./hooks/useBookmarks";
 import useReadingList from "./hooks/useReadingList";
 import useHistorySearch from "./hooks/useHistorySearch";
 import useSuggestions from "./hooks/useSuggestions";
+import ProfileError from "./components/ProfileError";
 import useProfiles, { useSelectedProfileId } from "./hooks/useProfiles";
 
 import ProfileDropdown from "./components/ProfileDropdown";
@@ -233,7 +234,7 @@ export default function Command() {
   const q = query.trim().toLowerCase();
   const hasQuery = q.length > 0;
 
-  const { profiles } = useProfiles();
+  const { profiles, profileError } = useProfiles();
   const { selectedProfileId, setSelectedProfileId } = useSelectedProfileId("Defaults");
 
   // Open Tabs can change while the Command Bar is visible. Keep this command
@@ -606,6 +607,8 @@ export default function Command() {
 
     return () => clearTimeout(timer);
   }, [automaticTarget, isHandingOffAutomaticTarget]);
+
+  if (profileError) return <ProfileError message={profileError} />;
 
   return (
     <List

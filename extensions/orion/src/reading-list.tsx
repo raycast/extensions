@@ -1,13 +1,16 @@
 import { List } from "@raycast/api";
 import BookmarkListItem from "./components/BookmarkListItem";
+import ProfileError from "./components/ProfileError";
 import useProfiles, { useSelectedProfileId } from "./hooks/useProfiles";
 import ProfileDropdown from "./components/ProfileDropdown";
 import useReadingList from "./hooks/useReadingList";
 
 export default function Command() {
-  const { profiles } = useProfiles();
+  const { profiles, profileError } = useProfiles();
   const { selectedProfileId, setSelectedProfileId } = useSelectedProfileId("Defaults");
   const { readingList } = useReadingList(selectedProfileId);
+
+  if (profileError) return <ProfileError message={profileError} />;
 
   return (
     <List
