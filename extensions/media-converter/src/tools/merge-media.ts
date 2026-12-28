@@ -2,7 +2,7 @@ import type { Tool } from "@raycast/api";
 import path from "path";
 import os from "os";
 import fs from "fs";
-import { mergeMedia } from "../utils/merge";
+import { mergeMedia, normaliseMergeBaseName } from "../utils/merge";
 import { findFFmpegPath } from "../utils/ffmpeg";
 import { AllOutputExtension, getOutputCategory } from "../types/media";
 
@@ -88,21 +88,21 @@ export default async function MergeMediaTool(input: Input) {
 }
 
 export const confirmation: Tool.Confirmation<Input> = async (params: Input) => {
-  const paths = parseInputPaths(params.inputPaths ?? "");
-  const info: { name: string; value: string }[] = [
-    { name: "Files", value: `${paths.length} inputs` },
-    { name: "Output Format", value: params.outputFileType },
-  ];
-  if (paths.length > 0) {
-    info.push({ name: "First file", value: paths[0] });
-    info.push({ name: "Last file", value: paths[paths.length - 1] });
+  const paths = parseInputPaths(params.inputPaths ?? "").map(resolvePath);
+  if (paths.length < 2) return { message: "Choose at least two files to merge.", info: [] };
+  try {
+    const name = normaliseMergeBaseName(params.outputFileName, params.outputFileType);
+    return {
+      message: "Create a merged copy in this order. Original files will be kept.",
+      info: [
+        ...paths.map((value, i) => ({ name: "Input " + (i + 1), value })),
+        { name: "Output Folder", value: params.outputDir ? resolvePath(params.outputDir) : path.dirname(paths[0]) },
+        { name: "Requested Name", value: name + params.outputFileType },
+        { name: "Metadata", value: params.stripMetadata ? "Strip" : "Preserve where supported" },
+        { name: "Encoding", value: params.forceReencode ? "Re-encode" : "Automatic" },
+      ],
+    };
+  } catch (error) {
+    return { message: String(error), info: [] };
   }
-  if (params.outputFileName) info.push({ name: "Output Name", value: params.outputFileName });
-  if (params.outputDir) info.push({ name: "Output Folder", value: params.outputDir });
-  if (params.stripMetadata) info.push({ name: "Strip Metadata", value: "yes" });
-  if (params.forceReencode) info.push({ name: "Force Re-encode", value: "yes" });
-  return {
-    message: "This will create a new merged file from the inputs in the given order.",
-    info,
-  };
 };
