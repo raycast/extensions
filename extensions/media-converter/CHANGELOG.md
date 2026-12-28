@@ -1,6 +1,6 @@
 # Media Converter Changelog
 
-## [Media Doctor and image privacy controls] - {PR_MERGE_DATE}
+## [Media Doctor and image privacy controls] - 2026-12-28
 
 - **Media Doctor** replaces Inspect Media. Get a quick diagnosis, run a full local playback check, or press ⌘ I for technical details.
 - Choose whether to preserve image metadata, remove location tags with ExifTool, or strip metadata. Set modification dates independently for each conversion.
