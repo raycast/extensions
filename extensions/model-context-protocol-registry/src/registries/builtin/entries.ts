@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "delivapp",
+    title: "DelivApp: Food Delivery & Online Ordering for Restaurants",
+    description:
+      "Build and run your restaurant's own food delivery from your AI assistant. Build it: draw delivery zones, set fees, minimum orders and delivery times, turn a PDF into a menu, and publish your online ordering website. Run it: change prices, hide dishes, and check delivery times, courier costs, sales and best sellers. Needs a DelivApp account. Official server run by DelivApp. Hosted Streamable HTTP server at https://ai.delivapp.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: getFavicon("https://delivapp.com"),
+    homepage: "https://delivapp.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://ai.delivapp.com/mcp"],
+    },
+    remoteUrl: "https://ai.delivapp.com/mcp",
+  },
+  {
     name: "nest-scales",
     title: "Nest by SCALES",
     description:
