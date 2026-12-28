@@ -529,6 +529,28 @@ export function InteractionTargetsView({
         ].filter((value): value is string => Boolean(value))}
         actions={
           <ActionPanel>
+            {canWriteComment ? (
+              auth.user ? (
+                <Action.Push
+                  title={UI.comments.write}
+                  icon={Icon.Pencil}
+                  target={
+                    <CommentForm
+                      shortId={postState.short_id}
+                      postTitle={postTitle}
+                      popCount={2}
+                      onCreated={onChanged}
+                    />
+                  }
+                />
+              ) : (
+                <Action
+                  title={UI.comments.signInToComment}
+                  icon={Icon.Pencil}
+                  onAction={auth.login}
+                />
+              )
+            ) : null}
             {canReactPost ? (
               <ReactionActions
                 emojis={postReactionEmojis}
@@ -563,28 +585,6 @@ export function InteractionTargetsView({
                   />
                 }
               />
-            ) : null}
-            {canWriteComment ? (
-              auth.user ? (
-                <Action.Push
-                  title={UI.comments.write}
-                  icon={Icon.Pencil}
-                  target={
-                    <CommentForm
-                      shortId={postState.short_id}
-                      postTitle={postTitle}
-                      popCount={2}
-                      onCreated={onChanged}
-                    />
-                  }
-                />
-              ) : (
-                <Action
-                  title={UI.comments.signInToComment}
-                  icon={Icon.Pencil}
-                  onAction={auth.login}
-                />
-              )
             ) : null}
             {postState.content?.trim() ? (
               <Action.CopyToClipboard
@@ -681,6 +681,42 @@ export function InteractionTargetsView({
             )}
             actions={
               <ActionPanel>
+                {!comment.is_deleted &&
+                !postState.comments_closed &&
+                postState.access_guard?.passed !== false ? (
+                  auth.user ? (
+                    <Action.Push
+                      title={UI.comments.reply}
+                      icon={Icon.Reply}
+                      target={
+                        <CommentForm
+                          shortId={postState.short_id}
+                          postTitle={postTitle}
+                          replyTarget={{
+                            id: comment.id,
+                            depth: item.depth,
+                            floorLabel: floorPath,
+                            authorName: comment.author?.username,
+                            preview: commentPreview(comment, emojiLookup),
+                            parentId:
+                              item.replyParentId ??
+                              comment.parent?.id ??
+                              comment.parent_id ??
+                              undefined,
+                          }}
+                          popCount={2}
+                          onCreated={onChanged}
+                        />
+                      }
+                    />
+                  ) : (
+                    <Action
+                      title={UI.comments.signInToReply}
+                      icon={Icon.Reply}
+                      onAction={auth.login}
+                    />
+                  )
+                ) : null}
                 {canReactComment(comment) ? (
                   <ReactionActions
                     emojis={reactionEmojis}
@@ -732,42 +768,6 @@ export function InteractionTargetsView({
                       />
                     }
                   />
-                ) : null}
-                {!comment.is_deleted &&
-                !postState.comments_closed &&
-                postState.access_guard?.passed !== false ? (
-                  auth.user ? (
-                    <Action.Push
-                      title={UI.comments.reply}
-                      icon={Icon.Reply}
-                      target={
-                        <CommentForm
-                          shortId={postState.short_id}
-                          postTitle={postTitle}
-                          replyTarget={{
-                            id: comment.id,
-                            depth: item.depth,
-                            floorLabel: floorPath,
-                            authorName: comment.author?.username,
-                            preview: commentPreview(comment, emojiLookup),
-                            parentId:
-                              item.replyParentId ??
-                              comment.parent?.id ??
-                              comment.parent_id ??
-                              undefined,
-                          }}
-                          popCount={2}
-                          onCreated={onChanged}
-                        />
-                      }
-                    />
-                  ) : (
-                    <Action
-                      title={UI.comments.signInToReply}
-                      icon={Icon.Reply}
-                      onAction={auth.login}
-                    />
-                  )
                 ) : null}
                 {!comment.is_deleted && comment.content ? (
                   <Action.CopyToClipboard
