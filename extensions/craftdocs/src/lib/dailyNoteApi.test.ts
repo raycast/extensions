@@ -71,6 +71,15 @@ describe("saveDailyNote", () => {
     );
   });
 
+  it("turns every line into its own task", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ items: [{ id: "one" }, { id: "two" }, { id: "three" }] }));
+    await saveDailyNote({ content: "Call Alex\n\nAsk about the budget\n- Book a room", asTask: true }, preferences);
+
+    const { markdown } = JSON.parse(fetchMock.mock.calls[0][1]?.body as string);
+    expect(markdown).toBe("- [ ] Call Alex\n- [ ] Ask about the budget\n- [ ] Book a room");
+    expect(Clipboard.copy).toHaveBeenCalledExactlyOnceWith(markdown);
+  });
+
   it("rejects missing content, missing connections and insecure URLs before copying or sending", async () => {
     await expect(saveDailyNote({ ...note, content: "  " }, preferences)).rejects.toThrow();
     await expect(saveDailyNote(note, { ...preferences, apiUrl: "" })).rejects.toThrow();

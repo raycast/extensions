@@ -78,7 +78,7 @@ export function ApiDailyNoteForm({ preferences }: { preferences: Preferences }) 
         placeholder="What would you like to add to today's Daily Note?"
         autoFocus
       />
-      <Form.Checkbox id="asTask" label="Add as an unchecked task" defaultValue={false} />
+      <Form.Checkbox id="asTask" label="Add each line as an unchecked task" defaultValue={false} />
       <Form.Description title="Destination" text="Today’s Daily Note in the Space linked to your Craft API URL" />
     </Form>
   );

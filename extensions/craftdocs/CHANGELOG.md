@@ -2,7 +2,7 @@
 
 ## [Daily Note Capture via Craft API] - {PR_MERGE_DATE}
 
-- Enable **Use Craft API** in **Add to Daily Note** to save text or an unchecked task directly to today's Daily Note without opening Craft.
+- Enable **Use Craft API** in **Add to Daily Note** to save text or unchecked tasks directly to today's Daily Note without opening Craft.
 - Updated the bundled SQLite used by **Search Blocks** and **Daily Notes** to version 3.54.1, built from the published sql.js 1.17.0 source.
 
 ## [AI Extension] - 2026-10-07
