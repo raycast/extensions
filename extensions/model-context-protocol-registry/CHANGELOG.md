@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Telegram AI Search MCP Server] - {PR_MERGE_DATE}
+
+- Add Telegram AI Search to the official registry: dated answers from 100+ public Telegram channels and chats about AI. Hosted Streamable HTTP server at https://mcp.okhlopkov.com/mcp with OAuth sign-in through Telegram, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free.
+
 ## [Add Nest MCP Server] - 2026-12-28
 
 - Add Nest by SCALES to the official registry: weekly goals, tasks, focus sessions and promises made to people. Hosted Streamable HTTP server at https://nest.scales.baby/mcp with OAuth 2.1 sign-in through `mcp-remote`. A free Nest account is required.
