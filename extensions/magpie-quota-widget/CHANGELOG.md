@@ -1,6 +1,6 @@
 # Magpie Quotas Changelog
 
-## [Improve Quota Reliability, Account Isolation & Icon Extraction] - {PR_MERGE_DATE}
+## [Improve Quota Reliability, Account Isolation & Icon Extraction] - 2026-12-28
 
 - Isolate quota and balance matching to the active, enabled account or key to prevent reading data from another account
 - Handle per-provider read failures safely with bounded fallback and automatic retry, and mark reset or 24-hour-old readings as stale
