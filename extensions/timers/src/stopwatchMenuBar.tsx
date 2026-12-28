@@ -1,5 +1,5 @@
 import { Icon, MenuBarExtra, getPreferenceValues } from "@raycast/api";
-import { useEffect } from "react";
+import useRefresh from "./hooks/useRefresh";
 import useStopwatches from "./hooks/useStopwatches";
 import { formatTime } from "./backend/formatUtils";
 import { Preferences, Stopwatch } from "./backend/types";
@@ -9,16 +9,8 @@ import { shortCircuitMenuBar } from "./backend/utils";
 export default function Command() {
   const { stopwatches, isLoading, refreshSWes, handlePauseSW, handleStartSW, handleStopSW, handleUnpauseSW } =
     useStopwatches();
-  useEffect(() => {
-    refreshSWes();
-    setInterval(() => {
-      refreshSWes();
-    }, 1000);
-  }, []);
+  useRefresh(refreshSWes);
 
-  if (isLoading) {
-    refreshSWes();
-  }
   const prefs = getPreferenceValues<Preferences>();
   if (shortCircuitMenuBar<Stopwatch>(stopwatches, prefs)) return null;
 

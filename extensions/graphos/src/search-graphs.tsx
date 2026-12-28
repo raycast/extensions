@@ -1,9 +1,16 @@
-import { Action, ActionPanel, Color, Icon, List, LocalStorage } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, type LaunchProps, List, LocalStorage } from "@raycast/api";
 import { showFailureToast, usePromise } from "@raycast/utils";
 import { useRef, useState } from "react";
-import { ExploreVariantActions } from "./explore-variant";
+import { BrowseOperations } from "./browse-operations";
+import { BrowseSchema } from "./browse-schema";
+import { ExploreVariantActions, LinkedVariant } from "./explore-variant";
 import { fetchOrganizations } from "./graphs";
+import { LaunchDetails } from "./launches";
+import { ProposalDetails } from "./proposals";
+import { parseResult } from "./result-link";
+import { CheckDetails, SchemaChecks } from "./schema-checks";
 import { usePlatformList } from "./use-platform-list";
+import { splitRef, studioUrl } from "./variant";
 
 const FAVORITES_KEY = "favorite-variants";
 
@@ -12,7 +19,32 @@ async function loadFavorites(): Promise<string[]> {
   return stored ? JSON.parse(stored) : [];
 }
 
-export default function SearchGraphs() {
+export default function SearchGraphs({ launchContext }: LaunchProps) {
+  const result = parseResult(launchContext);
+  if (!result) return <VariantList />;
+
+  const { graphRef } = result;
+  switch (result.view) {
+    case "variant":
+      return <LinkedVariant graphRef={graphRef} />;
+    case "checks": {
+      const { graphId, variant } = splitRef(graphRef);
+      return <SchemaChecks graphId={graphId} variantName={variant} />;
+    }
+    case "operations":
+      return <BrowseOperations graphRef={graphRef} explorerUrl={studioUrl(graphRef, "explorer")} />;
+    case "check":
+      return <CheckDetails graphRef={graphRef} checkId={result.id} />;
+    case "launch":
+      return <LaunchDetails graphRef={graphRef} launchId={result.id} />;
+    case "proposal":
+      return <ProposalDetails graphRef={graphRef} proposalId={result.id} />;
+    case "schema":
+      return <BrowseSchema graphRef={graphRef} coordinate={result.id} />;
+  }
+}
+
+function VariantList() {
   const [organizationId, setOrganizationId] = useState("");
   const updatingFavorites = useRef(false);
   const favorites = usePromise(loadFavorites, [], {

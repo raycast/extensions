@@ -1,5 +1,18 @@
 # Word Count Changelog
 
+## [Update] - 2026-12-28
+
+- Show a separate letter count in Count, the overlay, and screenshot results. For example, `你好，世界！` has 6 characters, 4 letters, and 2 words.
+- Use `Intl.Segmenter` to count characters, words, and sentences across languages. Chinese, Japanese, and Korean word counts now follow word boundaries.
+- Count combined emoji and letters with combining accents as single characters. Recognize sentence endings such as `。`, `！`, and `？`.
+
+## [More accurate Chinese counts] - 2026-12-28
+
+- Stop counting quotation marks, dashes, ellipses, middle dots, brackets, slashes, and invisible characters as words.
+- Count 〇 and 々 as characters in Chinese and Japanese words.
+- End a sentence at a line break, and keep a sentence together around an ellipsis.
+- Estimate reading and speaking time with Chinese speeds for Chinese characters.
+
 ## [Faster multilingual counts] - 2026-12-20
 
 - Count words and characters together without building a list of every character.

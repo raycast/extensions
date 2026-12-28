@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  environment: {
+    launchType: "userInitiated",
+    supportPath: `${process.env.TMPDIR ?? "/tmp"}/jumpseat-oauth-test-${process.pid}`,
+  },
   clearCache: vi.fn(),
   migrateCache: vi.fn(),
   authorizationRequest: vi.fn(),
@@ -15,9 +19,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@raycast/api", () => ({
-  environment: {
-    supportPath: `${process.env.TMPDIR ?? "/tmp"}/jumpseat-oauth-test-${process.pid}`,
-  },
+  environment: mocks.environment,
+  LaunchType: { UserInitiated: "userInitiated", Background: "background" },
   LocalStorage: {
     getItem: mocks.getItem,
     removeItem: mocks.removeItem,
@@ -49,6 +52,7 @@ import {
   getJumpseatAccessToken,
   reconnectJumpseat,
   refreshJumpseatAccessToken,
+  startJumpseatCommand,
 } from "./oauth";
 
 describe("fresh authorization", () => {
@@ -70,7 +74,94 @@ describe("fresh authorization", () => {
     });
   });
 
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    mocks.environment.launchType = "userInitiated";
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("never starts discovery during polling or a signed-out background launch", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(getJumpseatAccessToken()).rejects.toThrow("Sign in");
+    mocks.environment.launchType = "background";
+    await expect(startJumpseatCommand()).rejects.toThrow(
+      "Open Upcoming Flights",
+    );
+    await expect(reconnectJumpseat()).rejects.toThrow("Open Upcoming Flights");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(mocks.authorizationRequest).not.toHaveBeenCalled();
+  });
+
+  it("still refreshes an expired background grant without discovery", async () => {
+    mocks.environment.launchType = "background";
+    mocks.getTokens.mockResolvedValue({
+      accessToken: "previous",
+      refreshToken: "refresh",
+      isExpired: () => true,
+    });
+    mocks.getItem.mockImplementation(
+      async (key: string) =>
+        ({
+          "jumpseat-auth-configuration": "https://api.withjumpseat.com",
+          "jumpseat-auth-protocol": "central",
+          "jumpseat-auth-issuer": "https://auth.withjumpseat.com",
+        })[key],
+    );
+    const fetchMock = vi.fn().mockResolvedValue(
+      Response.json({
+        access_token: "new",
+        refresh_token: "rotated",
+        token_type: "Bearer",
+        expires_in: 3600,
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    await startJumpseatCommand();
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(String(fetchMock.mock.calls[0][0])).toBe(
+      "https://auth.withjumpseat.com/oauth/token",
+    );
+    expect(mocks.authorizationRequest).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["120", 120],
+    ["Tue, 01 Jan 2030 00:01:30 GMT", 90],
+    ["invalid", 60],
+    [null, 60],
+  ])(
+    "backs off across commands after discovery 429 with Retry-After %s",
+    async (header, seconds) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const now = Date.parse("2030-01-01T00:00:00Z");
+      vi.setSystemTime(now);
+      const storage = new Map<string, number>();
+      mocks.setItem.mockImplementation(async (key: string, value: number) => {
+        storage.set(key, value);
+      });
+      mocks.getItem.mockImplementation(async (key: string) => storage.get(key));
+      const fetchMock = vi.fn().mockImplementation(
+        async () =>
+          new Response(null, {
+            status: 429,
+            headers: header ? { "Retry-After": header } : {},
+          }),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+      await expect(startJumpseatCommand()).rejects.toThrow("Too many");
+      expect(fetchMock.mock.calls[0][1].headers["User-Agent"]).toBe(
+        "Jumpseat-Raycast",
+      );
+      vi.setSystemTime(now + seconds * 1000 - 1);
+      await expect(reconnectJumpseat()).rejects.toThrow("Too many");
+      expect(fetchMock).toHaveBeenCalledOnce();
+      vi.setSystemTime(now + seconds * 1000);
+      await expect(startJumpseatCommand()).rejects.toThrow("Too many");
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(mocks.authorizationRequest).not.toHaveBeenCalled();
+    },
+  );
 
   it("uses the released login flow after discovery returns 404", async () => {
     const fetchMock = vi
@@ -87,7 +178,7 @@ describe("fresh authorization", () => {
       );
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(getJumpseatAccessToken()).resolves.toBe("access");
+    await expect(startJumpseatCommand()).resolves.toBeUndefined();
     expect(mocks.authorizationRequest).toHaveBeenCalledWith(
       expect.objectContaining({
         endpoint: "https://app.withjumpseat.com/connect/raycast",
@@ -119,7 +210,7 @@ describe("fresh authorization", () => {
       const fetchMock = vi.fn().mockImplementation(discovery);
       vi.stubGlobal("fetch", fetchMock);
 
-      await expect(getJumpseatAccessToken()).rejects.toThrow(
+      await expect(startJumpseatCommand()).rejects.toThrow(
         "Please try again shortly.",
       );
       expect(fetchMock).toHaveBeenCalledOnce();
@@ -149,7 +240,7 @@ describe("fresh authorization", () => {
       );
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(getJumpseatAccessToken()).resolves.toBe("central-access");
+    await expect(startJumpseatCommand()).resolves.toBeUndefined();
     expect(mocks.authorizationRequest).toHaveBeenCalledWith(
       expect.objectContaining({
         endpoint: "https://auth.withjumpseat.com/oauth/authorize",

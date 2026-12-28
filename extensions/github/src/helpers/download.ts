@@ -23,6 +23,10 @@ export function parseGitHubUrl(urlStr: string, branches: string[] = []): ParsedU
   const ref = branches.find((branch) => tail === branch || tail.startsWith(`${branch}/`)) ?? decodeURIComponent(first);
   const filePath = tail.slice(ref.length + 1);
   if (type === "blob" && !filePath) throw new Error("Missing file path in GitHub URL");
+  // An encoded slash (%2F) decodes into an extra segment, so `..%2F..` would climb out of the contents API path.
+  if (filePath && filePath.split("/").some((segment) => segment === "" || segment === "." || segment === "..")) {
+    throw new Error("Invalid path in GitHub URL");
+  }
   return { owner, repo, type, ref, path: filePath || undefined };
 }
 

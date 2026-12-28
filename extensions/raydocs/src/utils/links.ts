@@ -1,18 +1,15 @@
 import { Link } from "@/types";
-import { docsUrl, linksUrl, markdownUrl } from "@/utils/constants";
+import { linksUrl, markdownUrl } from "@/utils/constants";
+import { fetchText } from "@/utils/fetch-text";
+import { toDocsUrl } from "@/utils/url";
+import { logger } from "@chrismessina/raycast-logger";
 
 const HEADING = /^#{1,6}\s+(.*)$/;
 const RULE = /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/;
 const LIST_LINK = /^\s*[-*+]\s+\[([^\]]*)\]\(([^)]+)\)/;
 
 export async function getLinks(): Promise<Link[]> {
-  const res = await fetch(linksUrl);
-
-  if (!res.ok) {
-    throw new Error(`Failed to fetch ${linksUrl} (${res.status} ${res.statusText})`);
-  }
-
-  const markdown = await res.text();
+  const markdown = await fetchText(linksUrl);
 
   const links: Link[] = [];
   let sectionTitle: string | undefined;
@@ -40,39 +37,18 @@ export async function getLinks(): Promise<Link[]> {
     }
   }
 
+  logger.log("[List] Table of contents loaded", {
+    pages: links.length,
+    sections: new Set(links.map((link) => link.sectionTitle)).size,
+  });
   return links;
 }
 
-function parseUrl(url: string | undefined): Link["url"] {
-  if (!url) {
-    return {
-      path: docsUrl,
-      markdown: markdownUrl,
-      external: false,
-    };
-  } else if (url === "README.md") {
-    return {
-      path: docsUrl,
-      markdown: `${markdownUrl}/${url}`,
-      external: false,
-    };
-  } else if (url.startsWith("http")) {
-    return {
-      path: url,
-      markdown: url,
-      external: true,
-    };
-  } else if (url.endsWith("README.md")) {
-    return {
-      path: `${docsUrl}/${url.replace("/README.md", "")}`,
-      markdown: `${markdownUrl}/${url}`,
-      external: false,
-    };
-  } else {
-    return {
-      path: `${docsUrl}/${url.replace(".md", "")}`,
-      markdown: `${markdownUrl}/${url}`,
-      external: false,
-    };
+function parseUrl(url: string): Link["url"] {
+  if (url.startsWith("http")) {
+    return { path: url, markdown: url, external: true };
   }
+
+  const markdown = `${markdownUrl}/${url}`;
+  return { path: toDocsUrl(markdown), markdown, external: false };
 }
