@@ -71,14 +71,11 @@ export function FollowForm({
   link,
   whole,
   follow,
-  root,
   onSaved,
 }: {
   link?: string;
   whole?: boolean;
   follow?: Follow;
-  /** The command opens with it: Raycast shows the command's own title there. */
-  root?: boolean;
   onSaved: () => void;
 }) {
   const [url, setUrl] = useState(link ?? "");
@@ -175,7 +172,7 @@ export function FollowForm({
 
   return (
     <Form
-      navigationTitle={root ? undefined : follow ? `Edit ${follow.title}` : "Follow Channel"}
+      navigationTitle={follow ? `Edit ${follow.title}` : "Follow Channel"}
       isLoading={busy}
       actions={
         <ActionPanel>

@@ -136,29 +136,18 @@ async function checkNow(follow: Follow) {
 const NEW_SHORTCUT = Keyboard.Shortcut.Common.New;
 
 export function FollowedChannels({ initialUrl, whole }: { initialUrl?: string; whole?: boolean }) {
-  const [adding, setAdding] = useState(initialUrl);
   const { follows, background, reload } = useFollows();
-  const { pop } = useNavigation();
+  const { push, pop } = useNavigation();
   const root = followsDir();
-
-  if (adding !== undefined) {
-    return (
-      <FollowForm
-        root
-        link={adding}
-        whole={whole}
-        onSaved={() => {
-          setAdding(undefined);
-          reload();
-        }}
-      />
-    );
-  }
 
   const back = () => {
     pop();
     reload();
   };
+  // Opened with a link: the form goes over the list, so that Esc and saving lead back to it.
+  useEffect(() => {
+    if (initialUrl !== undefined) push(<FollowForm link={initialUrl} whole={whole} onSaved={back} />, reload);
+  }, []);
   const add = (
     <Action.Push
       icon={Icon.Plus}
