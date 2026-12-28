@@ -2349,6 +2349,7 @@
   "simicvm/openai-gpt": "openai-gpt",
   "jian_chao_man/openai-speak": "openai-speak",
   "douo/openai-translator": "openai-translator",
+  "baptiste-jn/openbot-chat": "openbot-chat",
   "leveragedrobot/openclaw": "openclaw",
   "vimtor/opencode": "opencode",
   "ootws/opencode-config": "opencode-config",
