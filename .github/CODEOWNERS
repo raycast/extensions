@@ -1820,7 +1820,7 @@
 /extensions/litterbox                                               @0xdhrv
 /extensions/little-chrome                                           @TomPenguin
 /extensions/little-monk                                             @sebinthomas92
-/extensions/live-face-swap                                          
+/extensions/live-face-swap                                          @aloow
 /extensions/liveblocks                                              @andreaselia
 /extensions/llm-stats                                               @Ernest0-Production
 /extensions/llms-txt                                                @thedaviddias @pernielsentikaer @xmok
@@ -1886,6 +1886,7 @@
 /extensions/mac-performance-monitor                                 @SARRAF-5757
 /extensions/mach-triage                                             @mwhobrey
 /extensions/macos-appearance-changer                                @neo773
+/extensions/macos-toggles                                           @itsdanielsultan
 /extensions/macos-tweaks                                            @gfazioli
 /extensions/macosicons                                              @shldk @bendrucker @naokiiida
 /extensions/macpass-local                                           @kriomant
