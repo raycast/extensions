@@ -161,7 +161,11 @@ export function taskList(mode: "browse" | "search") {
             completeAction
           )}
           {canMove && (
-            <ActionPanel.Submenu title="Punt or Move" icon={Icon.Calendar} shortcut={{ modifiers: ["cmd"], key: "p" }}>
+            <ActionPanel.Submenu
+              title="Punt or Move"
+              icon={Icon.Calendar}
+              shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
+            >
               {horizons.map(([id, name], index) => {
                 if (index === from) return null;
                 const later = index > from;
@@ -216,7 +220,9 @@ export function taskList(mode: "browse" | "search") {
         onSelectionChange={setSelected}
         searchText={query}
         onSearchTextChange={setQuery}
-        searchBarPlaceholder={browse ? "Filter tasks…  ⌘P to punt or move" : "Search titles and notes across horizons…"}
+        searchBarPlaceholder={
+          browse ? "Filter tasks…  ⌘⇧P to punt or move" : "Search titles and notes across horizons…"
+        }
         searchBarAccessory={
           browse ? (
             <List.Dropdown tooltip="Choose horizon" value={scope} storeValue={false} onChange={setScope}>
