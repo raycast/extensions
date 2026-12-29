@@ -104,7 +104,7 @@ export default function AccountStatusCommand() {
             url={PRO_TRIAL_URL}
           />
           <Action.OpenInBrowser
-            title="Buy 500 Non-Expiring Credits ($9)"
+            title="Buy 500 Credits ($9 Once)"
             icon={Icon.CreditCard}
             url={STARTER_PACK_URL}
           />
