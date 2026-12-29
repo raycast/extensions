@@ -1,10 +1,10 @@
-import { Action, ActionPanel, Icon, List } from "@raycast/api";
+import { Action, ActionPanel, openExtensionPreferences, Icon, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { CliMissingError, INSTALL_HINT } from "./lib/cli";
 import { describeError, EMBER, sr } from "./lib/setradio";
 
 export default function Command() {
-  const { data, isLoading, error } = usePromise(() => sr("songs", ["recent", 500]));
+  const { data, isLoading, error, revalidate } = usePromise(() => sr("songs", ["recent", 500]));
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Filter your songs…">
       {error ? (
@@ -12,6 +12,12 @@ export default function Command() {
           icon={{ source: Icon.Warning, tintColor: EMBER }}
           title="Couldn't load your songs"
           description={error instanceof CliMissingError ? `Install SetRadio: ${INSTALL_HINT}` : describeError(error)}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
         />
       ) : (
         <List.EmptyView

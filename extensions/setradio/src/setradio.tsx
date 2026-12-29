@@ -49,7 +49,6 @@ const shortcuts = {
   refresh: { modifiers: ["cmd"], key: "r" },
   top: { modifiers: ["cmd", "shift"], key: "arrowUp" },
   remove: { modifiers: ["ctrl"], key: "x" },
-  playNow: { modifiers: ["cmd"], key: "return" },
   pasteNext: { modifiers: ["cmd", "shift"], key: "v" },
   steer: { modifiers: ["cmd", "shift"], key: "s" },
   refill: { modifiers: ["cmd", "shift"], key: "r" },
@@ -254,16 +253,12 @@ export default function Command() {
       shortcut={shortcuts.love}
       onAction={async () => {
         if (isCurrent) {
-          await status.mutate(
-            withToast(
-              "Loving…",
-              () => sr("love", [t.id]),
-              (r) => `♥ Loved ${titleOf(r.loved)}`,
-            ),
-            {
-              optimisticUpdate: (d) => (d?.current ? { ...d, current: { ...d.current, loved: true } } : d),
-            },
+          const result = await withToast(
+            "Loving…",
+            () => sr("love", [t.id]),
+            (r) => `♥ Loved ${titleOf(r.loved)}`,
           );
+          if (result) await status.revalidate();
         } else {
           await withToast(
             "Loving…",
@@ -380,15 +375,15 @@ export default function Command() {
           icon={Icon.Trash}
           shortcut={shortcuts.remove}
           onAction={async () => {
-            await queue.mutate(
-              withToast(
-                "Removing…",
-                () => sr("remove", [q.id]),
-                () => `Removed ${titleOf(q)}`,
-              ),
-              { optimisticUpdate: (d) => d?.filter((x) => x.id !== q.id) },
+            const result = await withToast(
+              "Removing…",
+              () => sr("remove", [q.id]),
+              () => `Removed ${titleOf(q)}`,
             );
-            status.revalidate();
+            if (result) {
+              queue.revalidate();
+              status.revalidate();
+            }
           }}
         />
         {loveAction(q, false)}
@@ -417,7 +412,6 @@ export default function Command() {
         <Action
           title="Play Now"
           icon={Icon.Play}
-          shortcut={shortcuts.playNow}
           onAction={async () => {
             const r = await withToast(
               "Fetching the set…",

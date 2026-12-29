@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
 import { CliMissingError, formatDuration, INSTALL_HINT, NotRunningError, thumbnail, watchUrl } from "../lib/cli";
-import { describeError, EMBER, openSetRadioApp, sr, titleOf } from "../lib/setradio";
+import { describeError, EMBER, openSetRadioApp, titleOf } from "../lib/setradio";
 import { useStation } from "../lib/station";
 
 export default function UpNext() {
@@ -57,15 +57,9 @@ export default function UpNext() {
           actions={
             <ActionPanel>
               <Action
-                title="Play Now"
-                icon={Icon.Play}
-                onAction={() =>
-                  st.act(async () => {
-                    // move + skip: `playnow` would also make it a loved seed
-                    if (q.index > 0) await sr("move", [q.id, 0]);
-                    st.apply(await sr("skip"));
-                  })
-                }
+                title="Show Queue"
+                icon={Icon.List}
+                onAction={() => launchCommand({ name: "setradio", type: LaunchType.UserInitiated })}
               />
               <Action.OpenInBrowser title="Open on YouTube" url={watchUrl(q.id)} />
             </ActionPanel>

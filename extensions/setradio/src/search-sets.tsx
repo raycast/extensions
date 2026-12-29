@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
+import { Action, ActionPanel, openExtensionPreferences, Icon, Keyboard, List } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { CliMissingError, formatDuration, INSTALL_HINT, thumbnail, watchUrl } from "./lib/cli";
@@ -10,7 +10,6 @@ const DEBOUNCE_MS = 700;
 const MIN_CHARS = 3;
 
 const shortcuts = {
-  playNow: { modifiers: ["cmd"], key: "return" },
   steer: { modifiers: ["opt"], key: "return" },
   youtube: { modifiers: ["cmd"], key: "o" },
   copy: { modifiers: ["cmd", "shift"], key: "c" },
@@ -25,7 +24,7 @@ export default function Command() {
     return () => clearTimeout(t);
   }, [text]);
 
-  const { data, isLoading, error } = usePromise((q: string) => sr("search", [q]), [query], {
+  const { data, isLoading, error, revalidate } = usePromise((q: string) => sr("search", [q]), [query], {
     execute: query.length >= MIN_CHARS,
   });
 
@@ -49,7 +48,6 @@ export default function Command() {
         <Action
           title="Play Now"
           icon={Icon.Play}
-          shortcut={shortcuts.playNow}
           onAction={() =>
             withToast(
               `Fetching ${titleOf(t)}…`,
@@ -86,6 +84,12 @@ export default function Command() {
           icon={{ source: Icon.Warning, tintColor: EMBER }}
           title="Search failed"
           description={error instanceof CliMissingError ? `Install SetRadio: ${INSTALL_HINT}` : describeError(error)}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+            </ActionPanel>
+          }
         />
       ) : query.length < MIN_CHARS ? (
         <List.EmptyView

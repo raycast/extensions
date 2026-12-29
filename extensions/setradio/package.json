@@ -2,7 +2,10 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "setradio",
   "title": "SetRadio",
-  "description": "DJ sets from YouTube's Up Next, audio only, always cached. Control it from Raycast.",
+  "description": "Control the SetRadio app to search and play DJ sets from YouTube, manage the queue, and save songs.",
+  "platforms": [
+    "macOS"
+  ],
   "icon": "extension-icon.png",
   "author": "pascalwhoop",
   "categories": [
@@ -114,9 +117,8 @@
       "name": "cliPath",
       "title": "setradio CLI Path",
       "description": "Absolute path to the setradio CLI. Leave empty to use /opt/homebrew/bin, /usr/local/bin or ~/.local/bin.",
-      "type": "textfield",
-      "required": false,
-      "placeholder": "/opt/homebrew/bin/setradio"
+      "type": "file",
+      "required": false
     }
   ],
   "dependencies": {

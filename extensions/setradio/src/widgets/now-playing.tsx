@@ -15,7 +15,7 @@ export default function NowPlaying() {
   const st = useStation({ pollMs: 5000, queueLimit: 1 });
   const s = st.status;
   const cur = st.error ? undefined : s?.current;
-  const next = st.queue[0];
+  const next = st.error ? undefined : st.queue[0];
 
   const empty =
     st.error instanceof NotRunningError
@@ -48,12 +48,7 @@ export default function NowPlaying() {
         <Action
           title={cur.loved ? "Loved" : "Love"}
           icon={{ source: Icon.Heart, tintColor: EMBER }}
-          onAction={() =>
-            st.act(async () => {
-              await sr("love");
-              st.reload();
-            })
-          }
+          onAction={() => launchCommand({ name: "love", type: LaunchType.UserInitiated })}
         />
       )}
       {next && (

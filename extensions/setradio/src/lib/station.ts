@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { NotRunningError } from "./cli";
-import { sr } from "./setradio";
+import { cliPath, sr } from "./setradio";
 import type { QueueItem, Status } from "./types";
 
 const SOCKET = join(homedir(), "Library/Application Support/SetRadio/control.sock");
@@ -52,6 +52,7 @@ export function useStation(opts: { pollMs: number; queueLimit: number }): Statio
     if (busy.current) return;
     busy.current = true;
     try {
+      cliPath(); // Check installation without triggering the CLI's app auto-start.
       if (!(await appIsRunning())) throw new NotRunningError();
       const [s, q] = await Promise.all([sr("status"), sr("queue", [opts.queueLimit])]);
       setStatus(s);
