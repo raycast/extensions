@@ -103,8 +103,6 @@ export default function ResultView(
       userPrompt += `\n\nUSER PROVIDED TEXT: ${selectedText}`;
     }
 
-    console.log(`Prompt:\n ${userPrompt}`);
-
     try {
       const stream = await openai.chat.completions.create(
         {
