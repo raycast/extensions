@@ -1,6 +1,6 @@
 # CyberChef Changelog
 
-## [Windows support] - {PR_MERGE_DATE}
+## [Windows support] - 2026-12-29
 
 - Run CyberChef recipes on Windows using selected text or the clipboard.
 
