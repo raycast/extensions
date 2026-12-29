@@ -15,12 +15,20 @@ export function useTimeEntryActions(revalidateRunningTimeEntry: () => void, reva
         billable: timeEntry.billable,
       });
       revalidateRunningTimeEntry();
+      revalidateTimeEntries();
       refreshMenuBar();
       await showToast(Toast.Style.Success, "Time entry resumed");
-      await clearSearchBar({ forceScrollToTop: true });
-    } catch {
-      await showToast(Toast.Style.Failure, "Failed to resume time entry");
+    } catch (error) {
+      await showToast(
+        Toast.Style.Failure,
+        "Failed to resume time entry",
+        error instanceof Error ? error.message : undefined,
+      );
+      return;
     }
+    await clearSearchBar({ forceScrollToTop: true }).catch(() => {
+      // Clearing search is optional once the timer has started.
+    });
   }
 
   async function stopRunningTimeEntry(entry: TimeEntry) {

@@ -169,12 +169,14 @@ function ListView() {
                 <ActionPanel>
                   <Action
                     title="Resume Time Entry"
+                    shortcut={process.platform === "win32" ? { modifiers: ["ctrl"], key: "return" } : undefined}
                     onAction={() => resumeTimeEntry(timeEntry)}
                     icon={{ source: Icon.Clock }}
                   />
 
                   <Action.Push
                     title="Edit Time Entry"
+                    shortcut={process.platform === "win32" ? Shortcut.Edit : undefined}
                     icon={Icon.Pencil}
                     target={
                       <ExtensionContextProvider>

@@ -1,5 +1,9 @@
 # Toggl Track Changelog
 
+## [Timer actions] - {PR_MERGE_DATE}
+
+- Resume a time entry with Ctrl+Enter on Windows and get guidance when the menu bar cannot open Start/Stop Time Entry.
+
 ## [Quickstop Timer] - 2026-09-16
 
 - Added a "Quickstop Timer" command that stops the running time entry with no UI, so it can be bound to a global hotkey
