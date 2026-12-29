@@ -190,8 +190,7 @@ function menuBarActiveAge(now: number): number | undefined {
 const refresher = createRefresher({
   platform: process.platform,
   current: () => ({
-    // `commandName` before Raycast had entry points.
-    name: environment?.entryPointName ?? environment?.commandName,
+    name: environment?.entryPointName,
     type: environment?.entryPointType,
     launchType: environment?.launchType,
   }),
