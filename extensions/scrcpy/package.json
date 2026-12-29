@@ -4,6 +4,7 @@
   "title": "Scrcpy",
   "description": "Mirror your Android phone screen on your Mac with scrcpy and adb, choosing a connected device.",
   "icon": "icon.png",
+  "platforms": ["macOS"],
   "author": "zcfan",
   "contributors": [
     "0xdhrv"
