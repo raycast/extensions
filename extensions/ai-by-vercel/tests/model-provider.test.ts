@@ -677,3 +677,98 @@ describe("Ask and Compare", () => {
     for (const body of requests) expect(body.providerOptions.gateway.only).toEqual(["token-pass"]);
   });
 });
+
+describe("Ask AI by Vercel tools", () => {
+  const entries = [
+    { id: "vendor/alpha-3", name: "Alpha 3", type: "language", token_pass: true },
+    { id: "vendor/beta", name: "Beta", type: "language", token_pass: true },
+    { id: "vendor/gamma", name: "Gamma", type: "language" },
+  ];
+  const pass = "token-pass/vendor/alpha-3";
+
+  function setup(tokenPassOnly = false, models = entries) {
+    const settings = { apiKey: "test-key", preferred: "vendor/beta", tokenPassOnly, cache: new Map<string, string>() };
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async url =>
+      String(url).endsWith("/models") ? Response.json({ data: models }) : completion(),
+    );
+    vi.doMock("../src/gateway-settings", () => ({ gatewaySettings: () => settings }));
+    vi.stubGlobal("fetch", fetcher);
+    return fetcher;
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.doUnmock("../src/gateway-settings");
+    vi.resetModules();
+  });
+
+  it("searches the active catalog without generation or leaking settings", async () => {
+    const fetcher = setup();
+    const list = (await import("../src/tools/list-models")).default;
+    const all = await list({});
+    expect(all.total).toBe(5);
+    expect(all.models[0].id).toBe("vendor/beta");
+    expect(JSON.stringify(all)).not.toContain("test-key");
+    expect(await list({ query: "ALPHA-3", tokenPassOnly: true })).toEqual({
+      total: 1, nextOffset: null, models: [{ id: pass, title: "Alpha 3 (Vercel Token Pass)" }],
+    });
+    expect((await list({ query: "missing" })).models).toEqual([]);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("paginates a large catalog without a second fetch", async () => {
+    const fetcher = setup(false, Array.from({length: 23}, (_, i) => ({...entries[2], id: "vendor/model-"+i})));
+    const list = (await import("../src/tools/list-models")).default;
+    const first = await list({});
+    expect(first.nextOffset).toBe(20);
+    const next = await list({offset: first.nextOffset!});
+    expect(next.models).toHaveLength(3);
+    expect(next.nextOffset).toBeNull();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows the chosen route and question, then sends one Token Pass request", async () => {
+    const fetcher = setup();
+    const tool = await import("../src/tools/ask-model");
+    const input = { model: pass, question: "Say hello" };
+    const dialog = await tool.confirmation(input);
+    expect(dialog?.message).toContain("Token Pass only");
+    expect(dialog?.info?.map(item=>item.value)).toEqual([pass,input.question]);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(await tool.default(input)).toEqual({model:pass,response:"Hello"});
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    const init = fetcher.mock.calls[2][1];
+    expect(new Headers(init?.headers).get("ai-language-model-id")).toBe("vendor/alpha-3");
+    const body = JSON.parse(String(init?.body));
+    expect(body.providerOptions.gateway.only).toEqual(["token-pass"]);
+    expect(JSON.stringify(body.prompt)).toContain(input.question);
+  });
+
+  it("confirms spending, compares distinct routes once and retains a successful answer", async () => {
+    const fetcher = setup();
+    const tool = await import("../src/tools/compare-models");
+    const input = {models:["vendor/beta", pass, pass],question:"Say hello"};
+    expect((await tool.confirmation(input))?.message).toContain("AI Gateway credits");
+    expect(fetcher).not.toHaveBeenCalled();
+    await (await import("../src/tools/list-models")).default({});
+    fetcher.mockResolvedValueOnce(completion()).mockResolvedValueOnce(completion(true));
+    const results=await tool.default(input);
+    expect(results).toEqual([{model:"vendor/beta",response:"Hello"},{model:pass,error:expect.any(String)}]);
+    const requests = fetcher.mock.calls.slice(2).map(([,init])=>JSON.parse(String(init?.body)));
+    expect(requests.map(b=>b.providerOptions?.gateway)).toEqual([undefined,{only:["token-pass"]}]);
+    expect(requests[0].prompt).toEqual(requests[1].prompt);
+  });
+
+  it("stops before generation for a missing, disallowed, duplicate or empty selection", async () => {
+    const fetcher = setup(true);
+    const ask = (await import("../src/tools/ask-model")).default;
+    const compare = (await import("../src/tools/compare-models")).default;
+    await expect(ask({model:pass,question:"  "})).rejects.toThrow("question");
+    await expect(compare({models:[pass,pass],question:"x"})).rejects.toThrow("different");
+    expect(fetcher).not.toHaveBeenCalled();
+    await expect(ask({model:"vendor/alpha-3",question:"x"})).rejects.toThrow("Unavailable");
+    await expect(compare({models:[pass,"made/up"],question:"x"})).rejects.toThrow("Unavailable");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher.mock.calls[0][0]).toContain("/coding-agent/v1/models");
+  });
+});

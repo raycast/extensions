@@ -168,7 +168,7 @@ export function AskCompareModelsView() {
   if (viewState === "form") {
     return (
       <Form
-        navigationTitle="Compare Models"
+        navigationTitle="Compare AI Models"
         isLoading={isLoading}
         actions={
           <ActionPanel>

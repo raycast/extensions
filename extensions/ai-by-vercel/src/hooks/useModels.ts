@@ -1,12 +1,7 @@
 import { usePromise } from "@raycast/utils";
-import { createCatalog } from "../catalog";
-import { gatewaySettings } from "../gateway-settings";
+import { availableModels } from "../services/models";
 
 export function useModels() {
-  const { data, isLoading, error, revalidate } = usePromise(async () => {
-    const settings = gatewaySettings();
-    const models = await createCatalog(settings).commandModels(settings.preferred);
-    return { models, tokenPassOnly: settings.tokenPassOnly };
-  });
+  const { data, isLoading, error, revalidate } = usePromise(availableModels);
   return { ...data, isLoading, error, revalidate };
 }

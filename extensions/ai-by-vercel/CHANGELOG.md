@@ -1,5 +1,12 @@
 # AI by Vercel Changelog
 
+## [Credit Widgets and AI Tools] - {PR_MERGE_DATE}
+
+- Add separate **Token Pass** and **AI Gateway Credits** widgets with manual refresh and links to the dashboard.
+- Show monthly and five-hour usage together in Token Pass, including on narrow cards.
+- Use **Ask AI by Vercel** to check usage, find models, ask one model or compare answers from several models.
+- Rename the commands to **Ask Question**, **Compare AI Models** and **Refresh AI Models**, keeping their existing IDs.
+
 ## [Dynamic Token Pass Models and Reasoning Effort] - 2026-12-28
 
 - Discover the team's Token Pass models during Raycast background refresh and share them with both Ask commands.

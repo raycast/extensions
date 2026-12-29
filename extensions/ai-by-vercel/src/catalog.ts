@@ -37,12 +37,16 @@ export interface ModelChoice {
   efforts: Effort[];
 }
 
+export function isTokenPassModel(id: string) {
+  return id.startsWith(tokenPassPrefix);
+}
+
 function gatewayModelId(id: string) {
-  return id.startsWith(tokenPassPrefix) ? id.slice(tokenPassPrefix.length) : id;
+  return isTokenPassModel(id) ? id.slice(tokenPassPrefix.length) : id;
 }
 
 export function modelTitle(id: string, name = gatewayModelId(id)) {
-  return `${name} (${id.startsWith(tokenPassPrefix) ? "Vercel Token Pass" : "Vercel"})`;
+  return `${name} (${isTokenPassModel(id) ? "Vercel Token Pass" : "Vercel"})`;
 }
 
 export function selectedModel(models: ModelChoice[], id?: string) {
@@ -119,12 +123,12 @@ export function createCatalog({
         ]);
     const passModels = agent
       ? registerModels(agent, "token-pass")
-      : (read()?.choices.filter(({ id }) => id.startsWith(tokenPassPrefix)) ?? []);
+      : (read()?.choices.filter(({ id }) => isTokenPassModel(id)) ?? []);
     const models = [...registerModels(regular, "standard"), ...passModels];
     const choices = models.map((model) => {
       const { id, title, efforts } = model;
       // Only Token Pass entries in the full catalog need their capabilities for a partial refresh.
-      return !tokenPassOnly && id.startsWith(tokenPassPrefix) ? model : { id, title, efforts };
+      return !tokenPassOnly && isTokenPassModel(id) ? model : { id, title, efforts };
     });
     // A failed request is not an empty catalog. Retry on the next lookup instead of waiting an hour.
     cache.set(cacheKey, JSON.stringify({ updated: agent ? Date.now() : 0, choices }));
@@ -154,7 +158,7 @@ export function createCatalog({
 
   function requestOptions(id: string, effort?: string) {
     const choice = read()?.choices.find((model) => model.id === id);
-    const isTokenPass = id.startsWith(tokenPassPrefix);
+    const isTokenPass = isTokenPassModel(id);
     if (tokenPassOnly && !isTokenPass) throw new Error("Select a Token Pass model or refresh the model list.");
     if (isTokenPass && !choice) throw new Error("This Token Pass model is unavailable. Refresh the model list.");
     return {
