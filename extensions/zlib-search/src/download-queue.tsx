@@ -13,6 +13,7 @@ import { useLocalStorage } from "@raycast/utils";
 import {
   QueueItem,
   QUEUE_STORAGE_KEY,
+  bookLanguages,
   buildExecEnv,
   downloadWithToast,
   resolveZlibPath,
@@ -129,6 +130,7 @@ export default function Command() {
                 subtitle={item.authors?.join(", ") ?? ""}
                 icon={{ source: Icon.Bookmark, tintColor: Color.Blue }}
                 accessories={[
+                  ...bookLanguages(item).map((name) => ({ tag: name })),
                   item.extension ? { tag: item.extension } : {},
                   item.size ? { text: item.size } : {},
                   item.year ? { text: item.year } : {},
@@ -194,6 +196,7 @@ export default function Command() {
                 icon={{ source: Icon.CheckCircle, tintColor: Color.Green }}
                 accessories={[
                   { tag: { value: "Downloaded", color: Color.Green } },
+                  ...bookLanguages(item).map((name) => ({ tag: name })),
                   item.extension ? { tag: item.extension } : {},
                 ]}
                 actions={

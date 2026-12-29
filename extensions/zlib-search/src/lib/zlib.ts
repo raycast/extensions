@@ -52,6 +52,7 @@ export function websiteSearchUrl(
   configuredDomain?: string,
   sampleBookUrl?: string,
   fileFormats: string[] = [],
+  language = "",
 ): string {
   const origin =
     toOrigin(configuredDomain ?? "") ??
@@ -59,6 +60,7 @@ export function websiteSearchUrl(
     DEFAULT_WEBSITE_DOMAIN;
   const params = new URLSearchParams();
   for (const format of fileFormats) params.append("extensions[]", format);
+  if (language) params.append("languages[]", language.toLowerCase());
   const queryString = params.toString();
   return `${origin}/s/${encodeURIComponent(query.trim())}${queryString ? `?${queryString}` : ""}`;
 }
@@ -91,6 +93,44 @@ export function matchesFileFormats(book: Book, fileFormats: string[]): boolean {
   return !!extension && fileFormats.includes(extension);
 }
 
+/** Languages offered in the search dropdown; names as `zlib search` takes them. */
+export const LANGUAGES = [
+  "English",
+  "German",
+  "French",
+  "Spanish",
+  "Italian",
+  "Portuguese",
+  "Russian",
+  "Chinese",
+  "Japanese",
+  "Korean",
+  "Arabic",
+  "Hindi",
+  "Turkish",
+  "Dutch",
+  "Polish",
+  "Latin",
+  "Greek",
+];
+
+/**
+ * A book's languages, capitalized. Some editions list several
+ * ("German, italian") and some list none.
+ */
+export function bookLanguages(book: Book): string[] {
+  return (book.language ?? "")
+    .split(/[,;/]+/)
+    .map((language) => language.trim())
+    .filter(Boolean)
+    .map((language) => language[0].toUpperCase() + language.slice(1));
+}
+
+/** True if no language is chosen or the book is in that language. */
+export function matchesLanguage(book: Book, language: string): boolean {
+  return !language || bookLanguages(book).includes(language);
+}
+
 export function buildExecEnv(zlibDomain?: string): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };
   if (zlibDomain) env.ZLIB_DOMAIN = zlibDomain;
@@ -105,6 +145,7 @@ export interface Book {
   authors?: string[];
   year?: string;
   extension?: string;
+  language?: string;
   size?: string;
   rating?: string;
 }

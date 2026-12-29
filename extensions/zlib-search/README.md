@@ -9,6 +9,7 @@ Search Z-Library and download books directly from Raycast.
 - **Bulk Download** - Select multiple books in the search results and download them all at once
 - **Download Queue** - Save books for later with Add to Queue, then review and bulk-download them whenever you're ready, even across Raycast restarts
 - **Downloads** - See what is downloading (with progress) and what has finished, and open the files
+- **Edition Language** - Every result shows its language; pick one from the dropdown beside the search bar to see only those editions
 - **Format Filter** - Only show the file formats you want (for example EPUB only) with the File Formats preference
 - **Book Details** - View authors, year, format, size, and rating for each result
 - **Browse Online** - Open books in your browser to read previews or get more info

@@ -9,6 +9,8 @@ All notable changes to this project will be documented in this file.
 - New **Downloads** command showing books that are downloading (with progress), completed and failed, with actions to cancel, open the file, or show it in Finder
 - **Show Downloads** action (⌘J) in Search Books and Download Queue
 - Download toasts show the percentage
+- Each result shows the language of the edition
+- **Edition Language** dropdown beside the search bar to show only books in one language
 
 ### Changed
 
