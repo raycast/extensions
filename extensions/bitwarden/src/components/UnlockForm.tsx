@@ -5,7 +5,7 @@ import { LOCAL_STORAGE_KEY } from "~/constants/general";
 import { useBitwarden } from "~/context/bitwarden";
 import { treatError } from "~/utils/debug";
 import { captureException } from "~/utils/development";
-import { InvalidSessionTokenError } from "~/utils/errors";
+import { InvalidSessionTokenError, getDisplayableErrorMessage } from "~/utils/errors";
 import useVaultMessages from "~/utils/hooks/useVaultMessages";
 import { useLocalStorageItem } from "~/utils/localstorage";
 import { platform } from "~/utils/platform";
@@ -201,6 +201,8 @@ function getUsefulError(error: unknown, password: string) {
     displayableError = "Invalid master password";
   } else if (/Invalid API Key/i.test(treatedError)) {
     displayableError = "Invalid Client ID or Secret";
+  } else {
+    displayableError = getDisplayableErrorMessage(error);
   }
   return { displayableError, treatedError };
 }

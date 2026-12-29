@@ -2192,6 +2192,7 @@
   "mishuk_adhikari/next-term": "next-term",
   "adrianbonpin/next-up": "next-up",
   "uetchy/nextcloud": "nextcloud",
+  "hamza221/nextcloud-talk": "nextcloud-talk",
   "pernielsentikaer/nextdns": "nextdns",
   "PrasadChinwal/nextjs-docs": "nextjs-docs",
   "kciarnie/nfl-information": "nfl-information",
@@ -2349,6 +2350,7 @@
   "simicvm/openai-gpt": "openai-gpt",
   "jian_chao_man/openai-speak": "openai-speak",
   "douo/openai-translator": "openai-translator",
+  "baptiste-jn/openbot-chat": "openbot-chat",
   "leveragedrobot/openclaw": "openclaw",
   "vimtor/opencode": "opencode",
   "ootws/opencode-config": "opencode-config",
@@ -3228,6 +3230,7 @@
   "samuelkraft/speedcubing": "speedcubing",
   "tonka3000/speedtest": "speedtest",
   "Gorzog/spell": "spell",
+  "joemaffei/spencer-workspaces": "spencer-workspaces",
   "xmorse/spiceblow-database": "spiceblow-database",
   "spike/spike": "spike",
   "spinalcms/spinal": "spinal",
@@ -3752,6 +3755,7 @@
   "msms/waktu-solat": "waktu-solat",
   "devadathanmb/wallhaven": "wallhaven",
   "hunter_dermott/wallpaperengine": "wallpaperengine",
+  "dawon_lee/ward-audit": "ward-audit",
   "warpdotdev/warp": "warp",
   "etheirystech/watchkey": "watchkey",
   "mrmartineau/watts-up": "watts-up",
@@ -3981,5 +3985,6 @@
   "alexi.build/zread-ai": "zread-ai",
   "espenbye/zsh-aliases": "zsh-aliases",
   "TurboCoder13/zshrc-manager": "zshrc-manager",
+  "zuvosign/zuvosign": "zuvosign",
   "xmok/zyntra": "zyntra"
 }

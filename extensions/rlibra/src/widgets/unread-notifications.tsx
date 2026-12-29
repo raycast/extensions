@@ -20,10 +20,10 @@ import {
 } from "../lib/api";
 import { AuthExpiredError, login } from "../lib/auth";
 import { loadCircularAvatars } from "../lib/avatars";
-import { SITE_URL } from "../lib/constants";
 import { createEmojiLookup, loadEmojis } from "../lib/emojis";
 import { formatDateTime, formatRelativeTime } from "../lib/format";
 import {
+  isSiteUrl,
   type NotificationTarget,
   notificationAvatarUrl,
   notificationIcon,
@@ -44,9 +44,7 @@ function isSignedOutError(error: unknown): boolean {
 }
 
 function isExternalTarget(target: NotificationTarget): boolean {
-  return Boolean(
-    target.url && !target.url.startsWith(SITE_URL) && !target.username,
-  );
+  return Boolean(target.url && !isSiteUrl(target.url) && !target.username);
 }
 
 function targetActionTitle(target: NotificationTarget): string {
@@ -250,7 +248,7 @@ export default function UnreadNotificationsWidget() {
         ? error
         : isSignedOut
           ? UI.widgets.signedOutSubtitle
-          : UI.notifications.noUnreadDescription;
+          : undefined;
   const primaryAction = isSignedOut ? (
     <Action title={UI.notifications.signIn} icon={Icon.Key} onAction={signIn} />
   ) : error && !hasData ? (
