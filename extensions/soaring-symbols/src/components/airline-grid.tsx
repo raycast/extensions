@@ -76,12 +76,13 @@ export default function AirlineGrid({
                       icon={Icon.AppWindowGrid2x2}
                       target={<AirlineAssets {...airline} />}
                     />
+                    {/* Second, so ⌘⏎ keeps opening the website */}
+                    {airline.website && <Action.OpenInBrowser title="Open Website" url={airline.website} />}
                     <Action.Push
                       title="View Airline Information"
                       icon={Icon.Info}
                       target={<ViewAirlineInfo launchContext={{ search: airline.name }} />}
                     />
-                    {airline.website && <Action.OpenInBrowser title="Open Website" url={airline.website} />}
                     <OpenOnSoaringSymbolsAction url={airlinePageUrl(airline)} />
                   </ActionPanel.Section>
                 </ActionPanel>
