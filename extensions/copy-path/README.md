@@ -14,8 +14,8 @@ Copy path of the selected file or the current Finder window.
 
 - Copy explicitly selected item paths from a focused native Open panel in another application.
 - With no readable selection, retain the existing document, browser, and configured unsupported-app behavior. The command does not infer the picker’s current folder or open Go To Folder.
-- Multi-item copy tips and the last-copy subtitle show the total before the first path, such as `3 items · first.png`.
-- Long paths are shortened for display only; clipboard content remains complete.
+- Multi-item copy tips and the last-copy subtitle show the first path and the additional count, such as `first.png (+2)`.
+- Copy tips shorten long paths and URLs in the middle so the ending stays visible. The clipboard keeps the full text.
 - **Show emoji**, grouped under **Copy Tip**, controls decorative emoji. It has no effect while **Show Copy Tip** is disabled.
 - QSpace uses its unified window/desktop selection when available, with compatibility for older versions.
 

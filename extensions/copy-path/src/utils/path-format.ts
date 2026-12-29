@@ -1,43 +1,78 @@
 export const formatHomePath = (path: string, useTilde: boolean, home: string) =>
   useTilde && (path === home || path.startsWith(home + "/")) ? "~" + path.slice(home.length) : path;
 
-// Leave headroom for Raycast's proportional font and fixed-width HUD.
-// This is a character budget, not a measurement of the rendered width.
-const HUD_TEXT_LIMIT = 48;
+// Raycast's HUD uses a proportional font. Approximate its available text
+// width in points, leaving room for rounding and differences between fonts.
+const HUD_WIDTH = 455;
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
-const shorten = (text: string, budget: number) => {
-  if (text.length <= budget) return text;
-  // Keep the UTF-16 budget exact without splitting a surrogate pair.
-  let head = Math.floor((budget - 1) * 0.75);
-  const extension = text.lastIndexOf(".");
-  if (extension > 0 && text.length - extension < budget - 1) {
-    head = Math.min(head, budget - 1 - (text.length - extension));
+function widthOf(char: string): number {
+  if (char.length > 1) return 19;
+  if (" ijlI.:;,!'/\\|".includes(char)) return 5;
+  if ("frt()[]{}".includes(char)) return 6;
+  if ("WMm%@…".includes(char)) return 15;
+  if ("wDGHNOQU".includes(char)) return 12;
+  if (/[a-z_-]/.test(char)) return 9;
+  return char.charCodeAt(0) < 128 ? 10.5 : 16;
+}
+
+function width(text: string) {
+  let total = 0;
+  for (const char of text) total += widthOf(char);
+  return total;
+}
+
+function fitMiddle(text: string, budget: number, tailWidth = budget * 0.35) {
+  if (width(text) <= budget) return text;
+  const chars = Array.from(graphemes.segment(text), ({ segment }) => segment);
+  let end = chars.length;
+  let remaining = budget - widthOf("…");
+  while (end > 0) {
+    const size = widthOf(chars[end - 1]);
+    if (size > remaining || size > tailWidth) break;
+    tailWidth -= size;
+    remaining -= size;
+    end--;
   }
-  const tail = budget - 1 - head;
-  return text.slice(0, head).replace(/[\uD800-\uDBFF]$/, "") + "…" + text.slice(-tail).replace(/^[\uDC00-\uDFFF]/, "");
-};
+  let start = 0;
+  while (start < end && widthOf(chars[start]) <= remaining) remaining -= widthOf(chars[start++]);
+  return chars.slice(0, start).join("") + "…" + chars.slice(end).join("");
+}
+
+function formatItemHUD(path: string, total: number, icon: string, isURL = false) {
+  const count = total > 1 ? ` (+${total - 1})` : "";
+  const budget = HUD_WIDTH - width(icon + count);
+  if (isURL) return icon + fitMiddle(path, budget) + count;
+  if (width(path) <= budget) return icon + path + count;
+
+  // Keep the filename intact when a long directory is the reason it doesn't fit.
+  const slash = path.lastIndexOf("/");
+  const filename = path.slice(slash + 1);
+  const directory = path.slice(0, slash + 1);
+  const nameWidth = width(filename);
+  if (nameWidth <= budget * 0.65) return icon + fitMiddle(path, budget, width("/" + filename)) + count;
+
+  const folder = fitMiddle(directory, budget * 0.57);
+  const available = budget - width(folder);
+  const dot = filename.lastIndexOf(".");
+  const extension = dot > 0 ? width(filename.slice(dot)) : 0;
+  const tail = Math.max(available * 0.35, Math.min(extension, available * 0.6));
+  return icon + folder + fitMiddle(filename, available, tail) + count;
+}
 
 export const formatPathHUD = (paths: string[], singleEmoji: string, showEmoji = true) => {
-  if (paths.length === 0) return "";
+  if (!paths.length) return "";
   const icon = showEmoji ? (paths.length > 1 ? "📑" : singleEmoji) + " " : "";
-  // A proportional font can still truncate the end of the HUD, even within the budget.
-  const prefix = paths.length > 1 ? `${icon}${paths.length} items · ` : icon;
-  const title = prefix + paths[0];
-  // Short messages return immediately; only long display paths need slicing.
-  if (title.length <= HUD_TEXT_LIMIT) return title;
+  return formatItemHUD(paths[0], paths.length, icon);
+};
 
-  const budget = HUD_TEXT_LIMIT - prefix.length;
-  const slash = paths[0].lastIndexOf("/");
-  const directory = paths[0].slice(0, slash + 1);
-  const filename = paths[0].slice(slash + 1);
-  let display: string;
-  if (directory.length <= budget * 0.6) {
-    // Prefer retaining the directory, shortening the filename toward its end.
-    display = directory + shorten(filename, budget - directory.length);
-  } else {
-    // A long directory must leave useful room for the filename too.
-    const filenameBudget = Math.min(filename.length, Math.floor(budget * 0.6));
-    display = shorten(directory.slice(0, -1), budget - filenameBudget - 1) + "/" + shorten(filename, filenameBudget);
-  }
-  return prefix + display;
+export const formatPathSubtitle = (first: string, total: number) =>
+  total > 1 ? formatItemHUD(first, total, "") : first;
+
+export const formatURLHUD = (content: string, showEmoji: boolean) => {
+  const icon = showEmoji ? "🔗 " : "";
+  const lines = content.split(/\r?\n/);
+  // A page title followed by its URL is still a single item.
+  const multiple = lines.length > 1 && lines.every((line) => /^https?:\/\/\S+$/i.test(line) && URL.canParse(line));
+  return multiple ? formatItemHUD(lines[0], lines.length, icon, true) : formatItemHUD(content, 1, icon, true);
 };

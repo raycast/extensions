@@ -31,7 +31,7 @@ function context(answers = {}, preferences = {}) {
     return (await answers[name]) ?? empty;
   };
   const utils = load("src/utils/common-utils.ts", {
-    "./path-format": { formatHomePath: (p) => p, formatPathHUD: (paths) => paths[0] },
+    "./path-format": { formatHomePath: (p) => p, formatPathHUD: (paths) => paths[0], formatURLHUD: (url) => url, formatPathSubtitle: (path) => path },
     "./picker-selection": { getSelectedPickerPaths: read("picker", []) },
     "./applescript-utils": {
       getFocusWindowPath: read("windowPath", ""),

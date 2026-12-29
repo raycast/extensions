@@ -35,7 +35,7 @@ import {
   showTabTitle,
 } from "../types/preferences";
 import parseUrl from "parse-url";
-import { formatHomePath, formatPathHUD } from "./path-format";
+import { formatHomePath, formatPathHUD, formatPathSubtitle, formatURLHUD } from "./path-format";
 import { getSelectedPickerPaths } from "./picker-selection";
 import * as os from "node:os";
 import {
@@ -147,7 +147,7 @@ const qSpaceUrlToPath = (url: string) => {
 
 const updatePathMetadata = async (paths: string[], useTilde = true) => {
   const first = formatHomePath(paths[0], useTilde, os.homedir());
-  await customUpdateCommandMetadata(paths.length > 1 ? `${paths.length} items · ${first}` : first);
+  await customUpdateCommandMetadata(formatPathSubtitle(first, paths.length));
 };
 
 export const copyQSpacePath = async () => {
@@ -304,7 +304,7 @@ export const copyBrowserTabUrl = async (frontmostApp: Application) => {
     const content = title + formatted;
     // Radian has already copied the original URL.
     if (needsCopy && (frontmostApp.bundleId !== radianBundleId || content !== url)) await Clipboard.copy(content);
-    await showSuccessHUD((showHudEmoji !== false ? "🔗 " : "") + content);
+    await showSuccessHUD(formatURLHUD(content, showHudEmoji !== false));
     await customUpdateCommandMetadata(new URL(url).hostname);
   } catch {
     return url;
