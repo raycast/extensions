@@ -8,7 +8,7 @@
  * Last modified  : 2023-07-18 18:48:32
  */
 
-import { showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 
 import { parseQuality } from "./utilities/optimizationQuality";
 import optimize from "./operations/optimizeOperation";
@@ -21,8 +21,8 @@ export default async function Command(props: { arguments: { optimizationFactor: 
   let quality: number | undefined;
   try {
     quality = parseQuality(optimizationFactor);
-  } catch {
-    await showToast(Toast.Style.Failure, "Enter a quality from 0 to 100");
+  } catch (error) {
+    await showFailureToast(error, { title: "Enter a quality from 0 to 100" });
     return;
   }
 
