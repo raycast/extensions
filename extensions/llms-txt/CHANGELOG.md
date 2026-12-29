@@ -1,6 +1,6 @@
 # LLMs Txt Changelog
 
-## [Search and History] - {PR_MERGE_DATE}
+## [Search and History] - 2026-12-29
 
 - Reuse search results, handle unavailable storage, and open each guide only once.
 - Keep guides with the same name separate in history and apply default preferences reliably.
