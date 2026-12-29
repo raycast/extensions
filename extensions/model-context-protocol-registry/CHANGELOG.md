@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Air Radar MCP Server] - 2026-12-29
+
+- Add Air Radar to the official registry for free, read-only research from official public sources. The public endpoint requires no account or API key for research; optional account tools require OAuth-capable clients and sign-in, with free-plan limits and paid upgrades. Hosted Streamable HTTP server at https://airradar.pro/api/developer/mcp/public with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add whichprogram MCP Server] - 2026-12-29
 
 - Add whichprogram to the official registry for affiliate program search and commission comparisons. Raycast connects directly over HTTP without an account or API key.
