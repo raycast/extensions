@@ -54,9 +54,10 @@ import {
   toSvgDataUri,
 } from "./utils/date";
 import {
+  getHolidayProviderLabel,
   holidayYearsForWindow,
+  resolveHolidayProvider,
   rollingHolidayYears,
-  supportsHolidaySync,
   syncHolidayYears,
   useHolidaySync,
 } from "./utils/holiday-cache";
@@ -493,6 +494,7 @@ export default function CalendarViewCommand() {
   const firstDayOfWeek: FirstDayOfWeek = sanitizeFirstDayOfWeek(prefs.firstDayOfWeek);
   const weekendDays: WeekendPreset = sanitizeWeekendPreset(prefs.weekendDays);
   const holidayCountry: CountryCode = sanitizeCountryCode(prefs.holidayCountry);
+  const holidayProvider = resolveHolidayProvider(holidayCountry, prefs.holidayProvider);
   const enableOnlineSync = Boolean(prefs.enableOnlineHolidaySync);
   const validCalendarViews = new Set<CalendarViewMode>(["table", "season", "grid", "split", "list"]);
   const defaultViewPref: CalendarViewPref =
@@ -527,26 +529,39 @@ export default function CalendarViewCommand() {
   const [selectedGridDate, setSelectedGridDate] = useState<string | null>(null);
   const [manualHolidays, setManualHolidays] = useState<{
     country: CountryCode;
+    provider: typeof holidayProvider;
     holidays: Record<string, HolidayEvent[]>;
   } | null>(null);
-  const canSyncHolidays = supportsHolidaySync(holidayCountry);
   const requestedYears = useMemo(() => {
-    if (!canSyncHolidays) return EMPTY_YEARS;
+    if (!holidayProvider) return EMPTY_YEARS;
     const firstMonth = viewMode === "season" ? Math.floor((currentMonth - 1) / 3) * 3 + 1 : currentMonth;
     const lastMonth = viewMode === "season" ? firstMonth + 2 : currentMonth;
     const first = getCalendarMonthBounds(primaryCalendar, currentYear, firstMonth, hijriOffset);
     const last = getCalendarMonthBounds(primaryCalendar, currentYear, lastMonth, hijriOffset);
     const start = new Date(first.startDate.getTime() - 6 * 86400000);
     const end = new Date(last.startDate.getTime() + (last.totalDays + 12) * 86400000);
-    return [...new Set([...rollingHolidayYears(), ...holidayYearsForWindow(start, end)])].sort();
-  }, [canSyncHolidays, primaryCalendar, currentYear, currentMonth, hijriOffset, viewMode]);
-  const { holidays: syncedHolidays } = useHolidaySync(holidayCountry, enableOnlineSync, requestedYears);
+    const visibleYears = holidayYearsForWindow(start, end);
+    return holidayProvider === "nager"
+      ? [...new Set([...rollingHolidayYears(), ...visibleYears])].sort()
+      : visibleYears;
+  }, [holidayProvider, primaryCalendar, currentYear, currentMonth, hijriOffset, viewMode]);
+  const { holidays: syncedHolidays } = useHolidaySync(
+    holidayCountry,
+    enableOnlineSync,
+    requestedYears,
+    false,
+    prefs.holidayProvider,
+  );
   const extraHolidays = useMemo(() => {
-    if (manualHolidays?.country === holidayCountry && Object.keys(manualHolidays.holidays).length > 0) {
+    if (
+      manualHolidays?.country === holidayCountry &&
+      manualHolidays.provider === holidayProvider &&
+      Object.keys(manualHolidays.holidays).length > 0
+    ) {
       return { ...syncedHolidays, ...manualHolidays.holidays };
     }
     return syncedHolidays;
-  }, [syncedHolidays, manualHolidays, holidayCountry]);
+  }, [syncedHolidays, manualHolidays, holidayCountry, holidayProvider]);
 
   const changeViewMode = (next: CalendarViewMode) => {
     if (defaultViewPref === "remember") {
@@ -685,9 +700,10 @@ export default function CalendarViewCommand() {
   };
 
   const handleManualOnlineSync = async () => {
+    if (!holidayProvider) return;
     try {
-      const { holidays, failedYears } = await syncHolidayYears(holidayCountry, requestedYears, true);
-      setManualHolidays({ country: holidayCountry, holidays });
+      const { holidays, failedYears } = await syncHolidayYears(holidayCountry, requestedYears, true, holidayProvider);
+      setManualHolidays({ country: holidayCountry, provider: holidayProvider, holidays });
       if (failedYears.length > 0) {
         await showFailureToast(new Error(`${holidayCountry} • ${failedYears.join(", ")}`), {
           title: copy.syncFailed,
@@ -699,13 +715,14 @@ export default function CalendarViewCommand() {
           },
         });
       } else {
+        const providerLabel = getHolidayProviderLabel(holidayProvider);
         await showToast({
           style: Toast.Style.Success,
           title: copy.syncSuccess,
           message:
             requestedYears.length > 0
-              ? `${holidayCountry} • ${requestedYears[0]}–${requestedYears[requestedYears.length - 1]}`
-              : holidayCountry,
+              ? `${holidayCountry} • ${providerLabel} • ${requestedYears[0]}–${requestedYears[requestedYears.length - 1]}`
+              : `${holidayCountry} • ${providerLabel}`,
         });
       }
     } catch (err) {
@@ -820,8 +837,12 @@ export default function CalendarViewCommand() {
         )}
       </ActionPanel.Section>
       <ActionPanel.Section title={copy.settings}>
-        {canSyncHolidays && (
-          <Action title={copy.syncOnlineHolidays} icon={Icon.Cloud} onAction={handleManualOnlineSync} />
+        {holidayProvider && (
+          <Action
+            title={`${copy.syncOnlineHolidays} (${getHolidayProviderLabel(holidayProvider)})`}
+            icon={Icon.Cloud}
+            onAction={handleManualOnlineSync}
+          />
         )}
         <Action title={copy.extensionPrefs} icon={Icon.Gear} onAction={openExtensionPreferences} />
       </ActionPanel.Section>
@@ -987,6 +1008,7 @@ export default function CalendarViewCommand() {
         fit={Grid.Fit.Fill}
         inset={Grid.Inset.Zero}
         filtering={false}
+        searchBarPlaceholder="Browse days with arrow keys or switch view..."
         selectedItemId={selectedId}
         onSelectionChange={setSelectedGridDate}
         searchBarAccessory={renderViewDropdown("grid")}

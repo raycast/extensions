@@ -269,6 +269,8 @@ export default function Command() {
     holidayCountry,
     Boolean(prefs.enableOnlineHolidaySync),
     holidayYearsForWindow(now),
+    false,
+    prefs.holidayProvider,
   );
 
   const changeView = (next: TodayViewMode) => {
@@ -474,6 +476,7 @@ export default function Command() {
                 />
                 <Action.Paste
                   title={`${copy.quickPaste} (${entry.numericFormatted})`}
+                  icon={Icon.Clipboard}
                   content={entry.numericFormatted}
                   shortcut={{
                     macOS: { modifiers: ["cmd", "shift"], key: "v" },

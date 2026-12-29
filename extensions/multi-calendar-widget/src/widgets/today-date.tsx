@@ -176,6 +176,7 @@ export default function TodayDateWidget() {
     Boolean(prefs.enableOnlineHolidaySync),
     holidayYears,
     true,
+    prefs.holidayProvider,
   );
 
   const directional = (value: string) => (isRtl && value ? bidiIsolateRtl(value) : value);

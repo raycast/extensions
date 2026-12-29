@@ -1,12 +1,14 @@
 import { LocalStorage } from "@raycast/api";
 import { useEffect, useState } from "react";
-import { CountryCode, HolidayEvent, SUPPORTED_COUNTRIES } from "./date";
+import { ADDITIONAL_HOLIDAY_COUNTRIES, CountryCode, HolidayEvent, SUPPORTED_COUNTRIES } from "./date";
 
 export type HolidayMap = Record<string, HolidayEvent[]>;
+export type HolidayProvider = "nager" | "openworkdays";
 
 interface CachedYear {
   updatedAt: number;
   holidays: HolidayMap;
+  version?: number;
 }
 
 interface NagerHoliday {
@@ -20,13 +22,41 @@ interface NagerHoliday {
 }
 
 const CACHE_MAX_AGE = 7 * 86400000;
+const US_CACHE_VERSION = 1;
+const US_FIXED_FEDERAL_HOLIDAYS = new Set(["01-01", "06-19", "07-04", "11-11", "12-25"]);
 
-export function supportsHolidaySync(country: CountryCode): boolean {
-  return SUPPORTED_COUNTRIES.some((entry) => entry.code === country && entry.supportsNager);
+const ADDITIONAL_COUNTRY_SET = new Set<CountryCode>(ADDITIONAL_HOLIDAY_COUNTRIES);
+const OPENWORKDAYS_ONLY = new Set<CountryCode>(["IL", "IN", "PK", "TH", "TW"]);
+
+export function resolveHolidayProvider(country: CountryCode, preference: unknown): HolidayProvider | undefined {
+  if (country === "NONE" || preference === "offline") return undefined;
+  const builtInEntry = SUPPORTED_COUNTRIES.find((entry) => entry.code === country);
+  const isAdditional = ADDITIONAL_COUNTRY_SET.has(country);
+  if (!builtInEntry && !isAdditional) return undefined;
+  const hasNager = Boolean(builtInEntry?.supportsNager) || (isAdditional && !OPENWORKDAYS_ONLY.has(country));
+  if (preference === "openworkdays") return "openworkdays";
+  if (preference === "nager") return hasNager ? "nager" : "openworkdays";
+  return hasNager ? "nager" : "openworkdays";
 }
 
-function yearCacheKey(country: CountryCode, year: number): string {
-  return `holiday-cache-v2-${country}-${year}`;
+export function getHolidayProviderLabel(provider: HolidayProvider): string {
+  return provider === "nager" ? "Nager.Holidays" : "OpenWorkdays";
+}
+
+function yearCacheKey(country: CountryCode, year: number, provider: HolidayProvider): string {
+  return provider === "nager" ? `holiday-cache-v2-${country}-${year}` : `holiday-cache-openworkdays-${country}-${year}`;
+}
+
+function isFreshYear(
+  country: CountryCode,
+  provider: HolidayProvider,
+  cached: CachedYear | undefined,
+): cached is CachedYear {
+  return (
+    cached !== undefined &&
+    (country !== "US" || provider !== "nager" || cached.version === US_CACHE_VERSION) &&
+    Date.now() - cached.updatedAt < CACHE_MAX_AGE
+  );
 }
 
 export function holidayYearsForWindow(start: Date, end = start): number[] {
@@ -42,9 +72,13 @@ export function rollingHolidayYears(): number[] {
   return Array.from({ length: 7 }, (_, index) => currentYear - 2 + index);
 }
 
-async function readYear(country: CountryCode, year: number): Promise<CachedYear | undefined> {
+async function readYear(
+  country: CountryCode,
+  year: number,
+  provider: HolidayProvider,
+): Promise<CachedYear | undefined> {
   try {
-    const stored = await LocalStorage.getItem<string>(yearCacheKey(country, year));
+    const stored = await LocalStorage.getItem<string>(yearCacheKey(country, year, provider));
     if (stored) {
       const cached = JSON.parse(stored) as CachedYear;
       if (
@@ -56,6 +90,7 @@ async function readYear(country: CountryCode, year: number): Promise<CachedYear 
       )
         return cached;
     }
+    if (provider !== "nager") return undefined;
     // Retain data written by the previous v3 implementation if the connection fails.
     const legacy = await LocalStorage.getItem<string>(`nager-holidays-${country}-${year}`);
     if (legacy) {
@@ -70,64 +105,123 @@ async function readYear(country: CountryCode, year: number): Promise<CachedYear 
   return undefined;
 }
 
-async function fetchYear(country: Exclude<CountryCode, "NONE">, year: number): Promise<HolidayMap> {
-  const urls = [
-    `https://nagerholidays.com/api/v4/Holidays/${country}/${year}`,
-    `https://date.nager.at/api/v3/PublicHolidays/${year}/${country}`,
-  ];
-  let items: NagerHoliday[] | undefined;
-  for (const url of urls) {
-    try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(2500) });
-      if (!response.ok || response.status === 204) continue;
-      const body: unknown = await response.json();
-      if (Array.isArray(body) && body.length > 0) {
-        items = body;
-        break;
-      }
-    } catch {
-      // Try the legacy endpoint if the current API is unavailable.
+function usObservedDate(date: string): string | undefined {
+  const day = new Date(`${date}T00:00:00Z`);
+  const weekday = day.getUTCDay();
+  if (weekday !== 0 && weekday !== 6) return;
+  // US federal holidays on Saturday are observed Friday, and Sunday holidays on Monday.
+  day.setUTCDate(day.getUTCDate() + (weekday === 6 ? -1 : 1));
+  return day.toISOString().slice(0, 10);
+}
+
+function normalizeHolidays(
+  items: NagerHoliday[],
+  country: Exclude<CountryCode, "NONE">,
+  year: number,
+  nominalDates: boolean,
+): HolidayMap {
+  const holidays: HolidayMap = {};
+  const yearPrefix = `${year}-`;
+  function addHoliday(date: string | undefined, title: string) {
+    if (!date?.startsWith(yearPrefix)) return;
+    const day = (holidays[date] ??= []);
+    if (!day.some((event) => event.title === title)) {
+      day.push({ title, isHoliday: true, country, calendar: "gregorian" });
     }
   }
-  if (!items) throw new Error(`Holiday download unavailable: ${country} ${year}`);
 
-  const holidays: HolidayMap = {};
   for (const item of items) {
-    if (typeof item.date !== "string" || !item.date.startsWith(`${year}-`)) continue;
+    if (typeof item?.date !== "string" || !item.date.startsWith(yearPrefix)) continue;
     if (item.global === false || item.nationalHoliday === false) continue;
     const types = item.holidayTypes ?? item.types;
     if (types && !types.includes("Public")) continue;
     const title = item.localName || item.name;
     if (!title) continue;
-    (holidays[item.date] ??= []).push({
-      title,
-      isHoliday: true,
-      country,
-      calendar: "gregorian",
-    });
+    addHoliday(item.date, title);
+    const monthDay = item.date.slice(yearPrefix.length);
+    if (nominalDates && country === "US" && US_FIXED_FEDERAL_HOLIDAYS.has(monthDay)) {
+      addHoliday(usObservedDate(item.date), title);
+      if (monthDay === "01-01") {
+        // A Saturday New Year's Day belongs in the preceding year's observed-day cache.
+        addHoliday(usObservedDate(`${year + 1}-01-01`), title);
+      }
+    }
   }
   return holidays;
+}
+
+async function fetchYear(country: Exclude<CountryCode, "NONE">, year: number): Promise<HolidayMap> {
+  const endpoints = [
+    { url: `https://nagerholidays.com/api/v4/Holidays/${country}/${year}`, nominalDates: true },
+    { url: `https://date.nager.at/api/v3/PublicHolidays/${year}/${country}`, nominalDates: false },
+  ];
+  for (const { url, nominalDates } of endpoints) {
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(2500) });
+      if (!response.ok || response.status === 204) continue;
+      const body: unknown = await response.json();
+      if (Array.isArray(body) && body.length > 0) {
+        return normalizeHolidays(body, country, year, nominalDates);
+      }
+    } catch {
+      // Try the legacy endpoint if the current API is unavailable.
+    }
+  }
+  throw new Error(`Holiday download unavailable: ${country} ${year}`);
+}
+
+async function fetchOpenWorkdaysYear(country: Exclude<CountryCode, "NONE">, year: number): Promise<HolidayMap> {
+  const url = `https://openworkdays.com/api/v1/${country.toLowerCase()}/${year}.json`;
+  const response = await fetch(url, { signal: AbortSignal.timeout(2500) });
+  if (!response.ok) throw new Error(`OpenWorkdays download unavailable: ${country} ${year}`);
+
+  const body = (await response.json()) as {
+    code?: unknown;
+    year?: unknown;
+    scope?: unknown;
+    holidays?: unknown;
+  } | null;
+  const scope = country === "GB" ? "England and Wales" : "national";
+  if (body?.code !== country || body.year !== year || body.scope !== scope || !Array.isArray(body.holidays)) {
+    throw new Error(`Unexpected OpenWorkdays calendar: ${country} ${year}`);
+  }
+
+  const items: NagerHoliday[] = [];
+  for (const item of body.holidays) {
+    if (typeof item?.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(item.date)) continue;
+    if (!item.date.startsWith(`${year}-`) || typeof item.name !== "string" || !item.name.trim()) continue;
+    const date = new Date(`${item.date}T00:00:00Z`);
+    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== item.date) continue;
+    const name = item.estimated === true ? `${item.name.trim()} (Estimated)` : item.name.trim();
+    items.push({ date: item.date, name });
+  }
+  if (items.length === 0) throw new Error(`OpenWorkdays returned no holidays: ${country} ${year}`);
+  return normalizeHolidays(items, country, year, false);
 }
 
 export async function syncHolidayYears(
   country: CountryCode,
   years: number[],
   force = false,
+  preference: unknown = "auto",
 ): Promise<{
   holidays: HolidayMap;
   failedYears: number[];
 }> {
-  if (country === "NONE" || !supportsHolidaySync(country)) return { holidays: {}, failedYears: [] };
+  const provider = resolveHolidayProvider(country, preference);
+  if (country === "NONE" || !provider) return { holidays: {}, failedYears: [] };
   const results = await Promise.all(
     [...new Set(years)].map(async (year) => {
-      const cached = await readYear(country, year);
-      if (!force && cached && Date.now() - cached.updatedAt < CACHE_MAX_AGE) {
+      const cached = await readYear(country, year, provider);
+      if (!force && isFreshYear(country, provider, cached)) {
         return { year, holidays: cached.holidays, failed: false };
       }
       try {
-        const holidays = await fetchYear(country, year);
+        const holidays = await (provider === "nager" ? fetchYear(country, year) : fetchOpenWorkdaysYear(country, year));
         try {
-          await LocalStorage.setItem(yearCacheKey(country, year), JSON.stringify({ updatedAt: Date.now(), holidays }));
+          const entry: CachedYear = { updatedAt: Date.now(), holidays };
+          if (country === "US" && provider === "nager") entry.version = US_CACHE_VERSION;
+          await LocalStorage.setItem(yearCacheKey(country, year, provider), JSON.stringify(entry));
         } catch {
           // Storage quota/errors should not discard already-fetched holiday data.
         }
@@ -143,17 +237,23 @@ export async function syncHolidayYears(
   };
 }
 
-export function useHolidaySync(country: CountryCode, enabled: boolean, years: number[], waitForRefresh = false) {
+export function useHolidaySync(
+  country: CountryCode,
+  enabled: boolean,
+  years: number[],
+  waitForRefresh = false,
+  preference: unknown = "auto",
+) {
   const yearsKey = years.join(",");
-  const requestKey = `${country}:${yearsKey}`;
-  const supported = supportsHolidaySync(country);
+  const provider = resolveHolidayProvider(country, preference);
+  const requestKey = `${country}:${provider}:${yearsKey}`;
   const [result, setResult] = useState<{ key: string; holidays: HolidayMap }>({
     key: "",
     holidays: {},
   });
 
   useEffect(() => {
-    if (!supported) return;
+    if (!provider) return;
     let active = true;
     const requestedYears = yearsKey
       .split(",")
@@ -162,10 +262,9 @@ export function useHolidaySync(country: CountryCode, enabled: boolean, years: nu
       .filter((year) => Number.isFinite(year) && year > 0);
     if (requestedYears.length === 0) return;
     // Render stored holidays first, then refresh older data in the background.
-    async function load() {
-      const cached = await Promise.all(requestedYears.map((year) => readYear(country, year)));
-      const now = Date.now();
-      const allFresh = cached.every((entry) => entry !== undefined && now - entry.updatedAt < CACHE_MAX_AGE);
+    const load = async () => {
+      const cached = await Promise.all(requestedYears.map((year) => readYear(country, year, provider)));
+      const allFresh = cached.every((entry) => isFreshYear(country, provider, entry));
       if (active && (!enabled || !waitForRefresh || allFresh)) {
         const merged: HolidayMap = Object.assign({}, ...cached.map((entry) => entry?.holidays ?? {}));
         setResult({
@@ -174,23 +273,23 @@ export function useHolidaySync(country: CountryCode, enabled: boolean, years: nu
         });
       }
       if (!enabled) return;
-      const refreshed = await syncHolidayYears(country, requestedYears);
+      const refreshed = await syncHolidayYears(country, requestedYears, false, provider);
       if (active) {
         setResult({
           key: requestKey,
           holidays: Object.keys(refreshed.holidays).length > 0 ? refreshed.holidays : EMPTY_HOLIDAYS,
         });
       }
-    }
+    };
     void load();
     return () => {
       active = false;
     };
-  }, [country, requestKey, enabled, supported, yearsKey, waitForRefresh]);
+  }, [country, requestKey, enabled, provider, yearsKey, waitForRefresh]);
 
   return {
-    holidays: supported && result.key === requestKey ? result.holidays : EMPTY_HOLIDAYS,
-    isLoading: supported && result.key !== requestKey,
+    holidays: provider && result.key === requestKey ? result.holidays : EMPTY_HOLIDAYS,
+    isLoading: provider !== undefined && result.key !== requestKey,
   };
 }
 

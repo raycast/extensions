@@ -11,7 +11,61 @@ export type CardFont =
   "vazir" | "system" | "yekan" | "nazanin" | "mitra" | "nastaliq" | "noto-arabic" | "ibm-arabic" | "tajawal" | "arabic";
 export type ResolvedTheme = "classic" | "light" | "dark";
 export type SeasonKey = "spring" | "summer" | "autumn" | "winter";
-export type CountryCode = "IR" | "SA" | "EG" | "IQ" | "JO" | "AE" | "QA" | "KW" | "US" | "GB" | "NONE";
+export const ADDITIONAL_HOLIDAY_COUNTRIES = [
+  "AR",
+  "AT",
+  "AU",
+  "BE",
+  "BR",
+  "CA",
+  "CH",
+  "CL",
+  "CN",
+  "CO",
+  "CZ",
+  "DE",
+  "DK",
+  "ES",
+  "FI",
+  "FR",
+  "GR",
+  "HK",
+  "ID",
+  "IE",
+  "IL",
+  "IN",
+  "IT",
+  "JP",
+  "KR",
+  "MX",
+  "NL",
+  "NO",
+  "NZ",
+  "PH",
+  "PK",
+  "PL",
+  "PT",
+  "SE",
+  "SG",
+  "TH",
+  "TR",
+  "TW",
+  "VN",
+  "ZA",
+] as const;
+export type CountryCode =
+  | "IR"
+  | "SA"
+  | "EG"
+  | "IQ"
+  | "JO"
+  | "AE"
+  | "QA"
+  | "KW"
+  | "US"
+  | "GB"
+  | "NONE"
+  | (typeof ADDITIONAL_HOLIDAY_COUNTRIES)[number];
 
 export interface HolidayEvent {
   title: string;
@@ -169,7 +223,20 @@ const VALID_NUMERALS = new Set<NumeralStyle>(["auto", "calendar", "latin", "pers
 const VALID_THEMES = new Set<AppTheme>(["auto", "classic", "light", "dark"]);
 const VALID_FIRST_DAYS = new Set<FirstDayOfWeek>(["saturday", "sunday", "monday", "friday"]);
 const VALID_WEEKENDS = new Set<WeekendPreset>(["fri", "thu-fri", "fri-sat", "sat-sun", "sun", "none"]);
-const VALID_COUNTRIES = new Set<CountryCode>(["IR", "SA", "EG", "IQ", "JO", "AE", "QA", "KW", "US", "GB", "NONE"]);
+const VALID_COUNTRIES = new Set<CountryCode>([
+  "IR",
+  "SA",
+  "EG",
+  "IQ",
+  "JO",
+  "AE",
+  "QA",
+  "KW",
+  "US",
+  "GB",
+  "NONE",
+  ...ADDITIONAL_HOLIDAY_COUNTRIES,
+]);
 
 export function sanitizeLanguage(value: unknown): AppLanguage {
   return typeof value === "string" && VALID_LANGUAGES.has(value as AppLanguage) ? (value as AppLanguage) : "en";
