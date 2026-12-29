@@ -249,9 +249,21 @@ async function discoverTscli(): Promise<string> {
     "tscli is not installed or not discoverable",
     ["--version"],
     undefined,
-    "Install with `brew install tscli` (>= 0.12.0), then set the path in extension preferences if it is not on PATH.",
+    "Install with `brew tap jaxxstorm/tap && brew install tscli` (>= 0.12.0), then set the path in extension preferences if it is not on PATH.",
   );
 }
+
+/** Clear the cached discovery result so the next call re-probes (SetupGuide "Re-detect"). */
+export function resetDiscovery(): void {
+  cachedBinPath = undefined;
+}
+
+/**
+ * Error kinds that mean "environment not ready" (FR-C6) rather than "request
+ * failed": cold-start wall for new users. ErrorList routes these to SetupGuide;
+ * widgets/menubar use them to swap generic error text for guided wording.
+ */
+export const SETUP_GUIDE_KINDS = ["binary-missing", "version", "auth"] as const;
 
 // ---------------------------------------------------------------------------
 // Execution core
@@ -931,12 +943,38 @@ export async function setDeviceTags(deviceId: string, tags: string[]): Promise<s
   return await runDeviceWrite(args, "set device tags");
 }
 
-/** Tailnet access approval (N2 authorize): POST authorization with approved bool. */
+/**
+ * Tailnet access approval (N2 authorize). Verified chain: tscli wraps SDK v2
+ * `SetAuthorized` → `POST device/{id}/authorized {"authorized":bool}` (code-verified),
+ * the same call the admin console uses to approve/deny; scope `devices:core`
+ * ("authorize or remove machines").
+ */
 export async function setDeviceAuthorized(deviceId: string, approve: boolean): Promise<string> {
   return await runDeviceWrite(
     ["set", "device", "authorization", "--device", deviceId, `--approve=${approve}`],
     approve ? "authorize device" : "unauthorize device",
   );
+}
+
+/**
+ * Device-approval queue for the dedicated command: pending == `authorized === false`
+ * (verified: the STANDARD `list devices` view already carries `authorized`; no `--all`
+ * needed). Reuses the cached full list, so this stays a cache hit alongside All Devices.
+ */
+export async function listPendingDevices(opts: { force?: boolean; ttlMs?: number } = {}): Promise<Device[]> {
+  const devices = await listDevices(opts);
+  return devices.filter((d) => d.authorized === false);
+}
+
+/**
+ * Admin-console "Device Approval" toggle: verified `get settings` flat key
+ * `devicesApprovalOn` (bool) — read under the granted `feature_settings:read`.
+ * Returns `undefined` when the key is absent (feature not present / not returned
+ * under the current scopes) so callers treat "missing" as unknown, NOT as off.
+ */
+export async function isDeviceApprovalEnabled(): Promise<boolean | undefined> {
+  const s = await getTailnetSettings();
+  return typeof s.devicesApprovalOn === "boolean" ? s.devicesApprovalOn : undefined;
 }
 
 /** Immediately expire the device key — device drops off and needs re-auth (destructive). */

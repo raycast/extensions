@@ -177,7 +177,7 @@ export function DeviceListView(props: {
 
 /** A failed device write, recorded by the caller (`DeviceListView`) so the list can
  * keep a reachable failure row with `retry` for the Try Again action. */
-interface WriteFailure {
+export interface WriteFailure {
   action: string;
   error: unknown;
   retry: () => Promise<void>;
@@ -191,7 +191,7 @@ interface WriteFailure {
  *   toggles, approval) keep the plain confirmation.
  * - `onFailure` records the error + a retry closure in addition to the transient
  *   toast, so the standard error actions survive it. */
-function writeFlow(o: {
+export function writeFlow(o: {
   title: string;
   message: string;
   icon?: Image.ImageLike;
