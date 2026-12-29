@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Action, ActionPanel, Detail, environment, Icon } from "@raycast/api";
+import { Action, ActionPanel, Detail, Icon } from "@raycast/api";
 import { evaluate, languages, Request, Result } from "./runner";
 
 export function useRunner() {
@@ -18,7 +18,7 @@ export function useRunner() {
     current.current = controller;
     setBusy(true);
     try {
-      const result = await evaluate(request, environment.assetsPath, controller.signal);
+      const result = await evaluate(request, controller.signal);
       if (!controller.signal.aborted) return result;
     } catch (error) {
       if (!controller.signal.aborted) return { error: true, output: String(error), type: "Error" };

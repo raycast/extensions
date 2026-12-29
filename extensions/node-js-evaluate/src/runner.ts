@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { nodeWorker, pythonWorker } from "./workers";
 
 export const languages = {
   javascript: "JavaScript (Node.js)",
@@ -21,18 +22,18 @@ function goProgram({ code, mode }: Request) {
   return `package main\nimport "fmt"\nfunc main() {\n_ = fmt.Print\n${body}\n}\n`;
 }
 
-async function command(request: Request, assets: string, cwd: string) {
+async function command(request: Request, cwd: string) {
   const { language, mode } = request;
   switch (language) {
     case "go":
       await writeFile(join(cwd, "main.go"), goProgram(request));
       return { executable: "go", args: ["run", "main.go"] };
     case "python":
-      return { executable: "python3", args: ["-I", "-X", "utf8", join(assets, "python.py"), mode] };
+      return { executable: "python3", args: ["-I", "-X", "utf8", "-c", pythonWorker, mode] };
     default:
       return {
         executable: process.execPath,
-        args: ["--disable-warning=ExperimentalWarning", join(assets, "node.mjs"), language, mode],
+        args: ["--disable-warning=ExperimentalWarning", "--input-type=module", "-e", nodeWorker, language, mode],
       };
   }
 }
@@ -62,19 +63,19 @@ function failure(output: string): Result {
 
 export async function evaluate(
   request: Request,
-  assets: string,
   signal: AbortSignal,
   timeout = request.language === "go" ? 30000 : 5000,
 ): Promise<Result> {
   const cwd = await mkdtemp(join(tmpdir(), "evaluate-"));
   try {
-    const { executable, args } = await command(request, assets, cwd);
+    const { executable, args } = await command(request, cwd);
     if (signal.aborted) return failure("Cancelled");
     return await new Promise<Result>((resolve) => {
       // A separate process group lets cancellation stop Go's compiler and compiled program too.
       const child = spawn(executable, args, {
         cwd,
-        env: runtimeEnv(),
+        // Keep go-build* under the directory removed in finally, even after SIGKILL.
+        env: request.language === "go" ? { ...runtimeEnv(), GOTMPDIR: cwd } : runtimeEnv(),
         detached: true,
         stdio: ["pipe", "pipe", "pipe", "pipe"],
       });
@@ -119,17 +120,24 @@ export async function evaluate(
       child.on("close", (status, killedBy) => {
         clearTimeout(timer);
         signal.removeEventListener("abort", cancel);
-        if (reason) return resolve(failure(reason));
         const text = Buffer.concat(stdout).toString();
         const diagnostics = Buffer.concat(stderr).toString().trimEnd();
-        if (status !== 0) return resolve(failure(diagnostics || text || `Process stopped (${killedBy ?? status})`));
+        const printed = [text.replace(/\n$/, ""), diagnostics].filter(Boolean).join("\n");
+        if (reason || status !== 0) {
+          const message = reason ?? (printed ? "" : `Process stopped (${killedBy ?? status})`);
+          return resolve(failure([printed, message].filter(Boolean).join("\n")));
+        }
         const metadataText = Buffer.concat(metadata).toString();
         const separator = metadataText.indexOf("\n");
+        // Go and snippets use stdout. Other expressions must send a type header, even for "".
+        if (request.mode === "expression" && request.language !== "go" && separator < 1) {
+          return resolve(failure([printed, "Process exited without returning a result."].filter(Boolean).join("\n")));
+        }
         const type = separator < 0 ? "" : metadataText.slice(0, separator);
         const value = separator < 0 ? "" : metadataText.slice(separator + 1);
         // print() and console.log() have no useful return value when there is already output.
         const printedOnly = Boolean(text || diagnostics) && (type === "undefined" || type === "NoneType");
-        const output = [text.replace(/\n$/, ""), diagnostics, printedOnly ? "" : value].filter(Boolean).join("\n");
+        const output = [printed, printedOnly ? "" : value].filter(Boolean).join("\n");
         resolve({ output, type: printedOnly || !type ? "Output" : type, error: false });
       });
       child.stdin.end(request.language === "go" ? undefined : request.code);

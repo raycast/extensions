@@ -57,11 +57,7 @@ console.log(discounted.join(" · "));
 
 ## Runtimes
 
-- **JavaScript and TypeScript** use Raycast's Node.js runtime. Use `require` for Node built-ins. TypeScript uses Node's type stripping, not a type checker or project compiler. Use erasable types; enums, JSX and static ES module imports are not supported.
+- **JavaScript and TypeScript** use Raycast's Node.js runtime. Use `require` or dynamic `import()` for Node built-ins. TypeScript uses Node's type stripping, not a type checker or project compiler. Use erasable types; enums, JSX and static ES module imports are not supported.
 - **Python** requires `python3` (3.7 or later) and runs in isolated mode. **Go** requires the `go` toolchain. Only install the languages you use. For example, with Homebrew, use `brew install python` or `brew install go`.
 - The extension checks the executable search path and common Homebrew and Go locations. It does not install tools or fetch packages. Go uses `go run` without module downloads.
 - Output is limited to 64 KiB per run. JavaScript, TypeScript and Python have a 5-second timeout; Go has 30 seconds including compilation. Use **Cancel Run** to stop earlier.
-
-## Development
-
-Use the repository's Node.js version and install Python and Go to run the full test suite. Run `npm ci`, `npm test`, `npm run lint` and `npm run build`. On macOS, use `npm run dev` with Raycast installed.

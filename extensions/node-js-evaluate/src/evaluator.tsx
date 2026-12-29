@@ -20,7 +20,7 @@ export function Evaluator({ fixedLanguage }: { fixedLanguage?: Language }) {
   const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const deferredError = useRef<Result | undefined>(undefined);
   const { pref, delay } = settings[language];
-  const live = getPreferenceValues<Record<typeof pref, boolean>>()[pref] === true;
+  const live = getPreferenceValues<Preferences>()[pref] === true;
   const request: Request = { language, code, mode: "expression" };
   useEffect(() => () => clearTimeout(pending.current), []);
 
