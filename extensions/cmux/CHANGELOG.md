@@ -1,5 +1,9 @@
 # cmux
 
+## [Bundled CLI support] - {PR_MERGE_DATE}
+
+- Use the CLI bundled with cmux in Applications when the command is missing from PATH.
+
 ## [Improved workspace search] - 2026-05-27
 
 - Added workspace metadata from `cmux tree --all --json` for better matching

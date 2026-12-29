@@ -5,6 +5,7 @@
   "description": "Search and switch cmux terminal workspaces and surfaces (tabs), create new workspaces and jump to the latest notification on your Mac.",
   "icon": "extension-icon.png",
   "author": "steve_occhipinti",
+  "contributors": ["0xdhrv"],
   "platforms": [
     "macOS"
   ],

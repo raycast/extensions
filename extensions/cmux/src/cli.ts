@@ -2,7 +2,7 @@ import { execFile } from "child_process";
 
 const expandedEnv = {
   ...process.env,
-  PATH: `/opt/homebrew/bin:/usr/local/bin:${process.env.PATH ?? "/usr/bin:/bin:/usr/sbin:/sbin"}`,
+  PATH: `/opt/homebrew/bin:/usr/local/bin:${process.env.PATH ?? "/usr/bin:/bin:/usr/sbin:/sbin"}:/Applications/cmux.app/Contents/Resources/bin`,
 };
 
 export function execFileAsync(command: string, args: string[]): Promise<string> {
