@@ -1,6 +1,6 @@
 import { Toast, showToast } from "@raycast/api";
 
-type KlackErrorKind = "not-installed" | "needs-update" | "permission-denied" | "unknown";
+type KlackErrorKind = "not-installed" | "needs-update" | "unknown";
 
 export class KlackError extends Error {
   constructor(
@@ -12,27 +12,24 @@ export class KlackError extends Error {
   }
 }
 
-export function classifyAppleScriptError(err: unknown): KlackError {
-  const message = err instanceof Error ? err.message : String(err);
+export function toCliError(err: unknown): KlackError {
+  const { killed, stderr, message } = err as { killed?: boolean; stderr?: string; message?: string };
 
-  if (/-1743|not allowed|not authorized/i.test(message)) {
-    return new KlackError(
-      "permission-denied",
-      "Raycast needs permission to control Klack. Open System Settings → Privacy & Security → Automation and enable Klack for Raycast.",
-    );
+  if (killed) {
+    return new KlackError("unknown", "Klack took too long to respond.");
   }
 
-  if (/Expected end of line|isn't part of|doesn't understand|Bad parameter/i.test(message)) {
-    return new KlackError("needs-update", "Open the Mac App Store and install the latest version of Klack.");
-  }
+  const reason = stderr
+    ?.trim()
+    .split("\n")[0]
+    .replace(/^Error: /, "");
 
-  return new KlackError("unknown", message || "Couldn't talk to Klack.");
+  return new KlackError("unknown", reason || message || "Couldn't talk to Klack.");
 }
 
 const TITLES: Record<KlackErrorKind, string> = {
   "not-installed": "Klack is not installed",
   "needs-update": "Klack needs an update",
-  "permission-denied": "Klack permission required",
   unknown: "Couldn't reach Klack",
 };
 

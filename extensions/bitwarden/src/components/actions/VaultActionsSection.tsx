@@ -2,6 +2,7 @@ import { Action, ActionPanel, Color, Icon, showToast, Toast } from "@raycast/api
 import { VAULT_LOCK_MESSAGES } from "~/constants/general";
 import { useBitwarden } from "~/context/bitwarden";
 import { useVaultContext } from "~/context/vault";
+import { CLILaunchError, getDisplayableErrorMessage } from "~/utils/errors";
 
 export function VaultActionsSection() {
   const vault = useVaultContext();
@@ -10,28 +11,31 @@ export function VaultActionsSection() {
   const handleLockVault = async () => {
     const toast = await showToast({ title: "Locking vault...", message: "Please wait", style: Toast.Style.Animated });
     try {
-      await bitwarden.lock({ reason: VAULT_LOCK_MESSAGES.MANUAL });
+      const { error } = await bitwarden.lock({ reason: VAULT_LOCK_MESSAGES.MANUAL });
+      // Other returned errors mean that there is no active session left
+      if (error instanceof CLILaunchError) throw error;
       toast.style = Toast.Style.Success;
       toast.title = "Vault Locked";
       toast.message = undefined;
     } catch (error) {
       toast.style = Toast.Style.Failure;
       toast.title = "Failed to lock vault";
-      toast.message = undefined;
+      toast.message = getDisplayableErrorMessage(error);
     }
   };
 
   const handleLogoutVault = async () => {
     const toast = await showToast({ title: "Logging out...", message: "Please wait", style: Toast.Style.Animated });
     try {
-      await bitwarden.logout();
+      const { error } = await bitwarden.logout();
+      if (error instanceof CLILaunchError) throw error;
       toast.style = Toast.Style.Success;
       toast.title = "Logged Out";
       toast.message = undefined;
     } catch (error) {
       toast.style = Toast.Style.Failure;
       toast.title = "Failed to logout";
-      toast.message = undefined;
+      toast.message = getDisplayableErrorMessage(error);
     }
   };
 

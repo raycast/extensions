@@ -102,7 +102,7 @@ export default function ViewAiLimitsCommand() {
         <List.EmptyView
           icon={Icon.Gauge}
           title="No AI Limits Recorded Yet"
-          description="Run Claude Code, Codex, Antigravity, or Kiro while Lidnight is open to see remaining limits here."
+          description="Run Claude Code, Codex, or Antigravity while Lidnight is open to see remaining limits here."
           actions={
             <ActionPanel>
               <Action title="Open Lidnight" icon={Icon.AppWindow} onAction={() => openLidnightUrl(OPEN_URL)} />
@@ -116,7 +116,7 @@ export default function ViewAiLimitsCommand() {
   }
 
   return (
-    <List searchBarPlaceholder="Filter Claude, Codex, Antigravity, or Kiro limits...">
+    <List searchBarPlaceholder="Filter Claude, Codex, or Antigravity limits...">
       {PROVIDER_FIELDS.map(({ key, label }) => {
         const items = status.limits.filter((l) => l.provider === key);
         if (items.length === 0) return null;

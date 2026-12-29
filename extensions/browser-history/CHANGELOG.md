@@ -1,5 +1,19 @@
 # Browser History Changelog
 
+## [Fix Firefox and Zen history results] - 2026-12-29
+
+- Fixed never-visited bookmarks showing up in Firefox and Zen history results.
+- Fixed an unreadable Zen profile file breaking the history search.
+
+## [Add Roar browser support] - 2026-12-27
+
+- Added Roar history search support, using its first space or a custom profile path.
+
+## [Add Zen browser support] - 2026-12-24
+
+- Added Zen history search support, using the most recently updated default profile or a custom profile path.
+- Fixed the last visit date computed for Firefox history.
+
 ## [Fix Search With Special Characters] - 2026-11-11
 
 - Fix: searching history for text with an apostrophe failed with an SQL error

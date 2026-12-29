@@ -8,7 +8,7 @@ import { useIsAppInstalled } from "./useIsAppInstalled";
 
 const getCollectionQuery = (table: string, date_field: string, terms: string[]) =>
   `SELECT id,
-            source as url,
+            CAST(source AS TEXT) as url,
             title,
             ${date_field} as lastVisited
      FROM ${table}

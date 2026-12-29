@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, List, popToRoot, showHUD } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, List, popToRoot, showHUD } from "@raycast/api";
 import { useCachedPromise } from "@raycast/utils";
 import { lazy, Suspense } from "react";
 import { readCachedState } from "../lib/cache";
@@ -41,7 +41,7 @@ export function VolumeScrubber() {
           key={step}
           title={`${step}%`}
           subtitle={labelFor(step)}
-          accessories={step === current ? [{ tag: "Current" }] : undefined}
+          accessories={step === current ? [{ tag: { value: "Current", color: Color.Green } }] : undefined}
           icon={{ source: Icon.Dot, tintColor: tintForVolume(step) }}
           actions={
             <ActionPanel>

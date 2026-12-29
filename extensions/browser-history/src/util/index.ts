@@ -1,7 +1,7 @@
 import fs, { readFileSync } from "fs";
 import path, { resolve } from "path";
 import { homedir } from "os";
-import { ChatGPTAtlasLocalState, Preferences, SupportedBrowsers } from "../interfaces";
+import { ChatGPTAtlasLocalState, SupportedBrowsers } from "../interfaces";
 import { getPreferenceValues } from "@raycast/api";
 import {
   defaultProfilePathArc,
@@ -19,6 +19,8 @@ import {
   defaultProfilePathHelium,
   defaultProfilePathComet,
   defaultProfilePathChatGPTAtlas,
+  defaultProfilePathZen,
+  defaultProfilePathRoar,
 } from "../constants";
 
 const userLibraryDirectoryPath = () => {
@@ -40,6 +42,66 @@ const getProfileName = (userDirectoryPath: string, browser: SupportedBrowsers) =
   }
 };
 
+const readIniSections = (filePath: string): Record<string, string>[] => {
+  let content: string;
+  try {
+    content = fs.readFileSync(filePath, "utf-8");
+  } catch {
+    // A missing or unreadable ini file must not break the search in every browser.
+    return [];
+  }
+
+  return content
+    .split(/^(?=\[)/m)
+    .map((section) => Object.fromEntries(Array.from(section.matchAll(/^(\w+)=(.*?)\r?$/gm), (m) => [m[1], m[2]])));
+};
+
+const getLastWriteTime = (profilePath: string) =>
+  Math.max(
+    ...["places.sqlite", "places.sqlite-wal"].map(
+      (file) => fs.statSync(path.join(profilePath, file), { throwIfNoEntry: false })?.mtimeMs ?? 0,
+    ),
+  );
+
+const listZenProfileFolders = (zenDirectory: string) => {
+  const profilesDirectory = path.join(zenDirectory, "Profiles");
+  try {
+    return fs.readdirSync(profilesDirectory).map((folder) => path.join(profilesDirectory, folder));
+  } catch {
+    return [];
+  }
+};
+
+// Zen does not use Firefox's ".default-release" folder suffix, so pick a default profile from its ini files (a heuristic: they do not say which one is open).
+const getZenProfilePath = (zenDirectory: string) => {
+  const installs = readIniSections(path.join(zenDirectory, "installs.ini"));
+  const profiles = readIniSections(path.join(zenDirectory, "profiles.ini"));
+  const withHistory = (candidates: (string | undefined)[]) =>
+    candidates
+      .filter((candidate): candidate is string => Boolean(candidate))
+      .map((candidate) => resolve(zenDirectory, candidate))
+      .filter((candidate) => fs.existsSync(path.join(candidate, "places.sqlite")));
+  const newestFirst = (candidates: string[]) => candidates.sort((a, b) => getLastWriteTime(b) - getLastWriteTime(a));
+
+  // Install sections (in either file) hold a profile path, whereas profile sections only flag theirs with "Default=1".
+  // Each install (release, Twilight...) has its own, so take the one written to most recently.
+  const installProfiles = newestFirst(
+    withHistory([...installs, ...profiles].map((section) => section.Default).filter((value) => value !== "1")),
+  );
+  const flaggedProfiles = withHistory(
+    profiles.filter((section) => section.Default === "1").map((section) => section.Path),
+  );
+
+  // With no usable profile, the resulting database path does not exist and the "not installed" view is shown.
+  return (
+    installProfiles[0] ??
+    flaggedProfiles[0] ??
+    // The ini files may be unreadable or outdated: fall back to the profile folders themselves.
+    newestFirst(withHistory(listZenProfileFolders(zenDirectory)))[0] ??
+    zenDirectory
+  );
+};
+
 export const getHistoryDbPath = (browser: SupportedBrowsers) => {
   const {
     profilePathChrome,
@@ -57,7 +119,9 @@ export const getHistoryDbPath = (browser: SupportedBrowsers) => {
     profilePathHelium,
     profilePathComet,
     profilePathChatGPTAtlas,
-  } = getPreferenceValues<Preferences>();
+    profilePathZen,
+    profilePathRoar,
+  } = getPreferenceValues<Preferences.SearchHistory>();
   const userDataDirectory = userLibraryDirectoryPath();
   let profilePath, profileName;
 
@@ -144,6 +208,15 @@ export const getHistoryDbPath = (browser: SupportedBrowsers) => {
         ? path.join(profilePathChatGPTAtlas, "History")
         : path.join(userDataDirectory, ...defaultProfilePathChatGPTAtlas).replace("Default", lastUsedProfile);
     }
+    case SupportedBrowsers.Zen:
+      return path.join(
+        profilePathZen || getZenProfilePath(path.join(userDataDirectory, ...defaultProfilePathZen)),
+        "places.sqlite",
+      );
+    case SupportedBrowsers.Roar:
+      return profilePathRoar
+        ? path.join(profilePathRoar, "History")
+        : path.join(userDataDirectory, ...defaultProfilePathRoar);
     default:
       throw new Error("Unsupported browser.");
   }
@@ -152,6 +225,7 @@ export const getHistoryDbPath = (browser: SupportedBrowsers) => {
 export const getHistoryTable = (browser: SupportedBrowsers): string => {
   switch (browser) {
     case SupportedBrowsers.Firefox:
+    case SupportedBrowsers.Zen:
       return "moz_places";
     case SupportedBrowsers.Safari:
     case SupportedBrowsers.Orion:
@@ -164,6 +238,7 @@ export const getHistoryTable = (browser: SupportedBrowsers): string => {
 export const getHistoryDateColumn = (browser: SupportedBrowsers): string => {
   switch (browser) {
     case SupportedBrowsers.Firefox:
+    case SupportedBrowsers.Zen:
       return "last_visit_date";
     case SupportedBrowsers.Safari:
       return "visit_time";

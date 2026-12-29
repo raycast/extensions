@@ -2632,13 +2632,21 @@ function parseTwoObjects(text) {
 }
 const none = () => ({ events: [] });
 /**
- * One parser per run. Stateful in two bits, both reset at `B`: whether a `P` line and whether a
- * `Q` line has been seen. An `E` is an already-on-disk (skipped) item only when it saw a `Q` and no
- * `P` since the item's `B`; a failed download ends with neither and is not skipped.
+ * One parser per run. One video prints a `B` per format or time range, a `Q` for each that got as
+ * far as post-processing, and a single `E`, which clears the state. That `E` is an already-on-disk
+ * (skipped) item only when every `B` was followed by its `Q` and none showed new work. A failed
+ * download never reaches its `Q`, so it is not skipped.
+ *
+ * For a file already on disk yt-dlp may still print one `P`: `finished`, without
+ * `downloaded_bytes`. It is not new work when it names the whole item (the `B`'s format id). When
+ * it names one stream of a merged item (`278` of `278+251`), only that leftover stream was on disk
+ * and the merge still makes a new file, so the item is not skipped.
  */
 function createYtdlpParser() {
-    let sawProgress = false;
+    let sawWork = false;
     let sawPost = false;
+    let awaitingPost = false;
+    let itemFormat;
     return (line) => {
         if (line.startsWith(DESTINATION_PREFIX)) {
             const destination = line.slice(DESTINATION_PREFIX.length).replace(/\r$/, "");
@@ -2654,8 +2662,10 @@ function createYtdlpParser() {
                 const obj = parseJson(body);
                 if (!isObject(obj))
                     return none();
-                sawProgress = false;
-                sawPost = false;
+                if (awaitingPost)
+                    sawWork = true; // the video's previous format failed
+                awaitingPost = true;
+                itemFormat = str(obj.format_id);
                 return {
                     events: [
                         {
@@ -2672,9 +2682,11 @@ function createYtdlpParser() {
                 if (!pair)
                     return none();
                 const [progress, info] = pair;
-                sawProgress = true;
                 const stream = str(info.format_id);
                 const downloaded = num(progress.downloaded_bytes);
+                const alreadyOnDisk = progress.status === "finished" && downloaded === undefined && stream !== undefined && stream === itemFormat;
+                if (!alreadyOnDisk)
+                    sawWork = true;
                 if (stream === undefined || downloaded === undefined)
                     return none();
                 const total = num(progress.total_bytes) ?? num(progress.total_bytes_estimate);
@@ -2690,13 +2702,22 @@ function createYtdlpParser() {
                 if (!isObject(parseJson(body)))
                     return none();
                 sawPost = true;
+                awaitingPost = false;
                 return { events: [{ type: "post-start" }] };
             case "M": {
                 const path = str(parseJson(body));
                 return path === undefined ? none() : { events: [{ type: "item-output", path }] };
             }
-            case "E":
-                return isObject(parseJson(body)) ? { events: [{ type: "item-end", skipped: sawPost && !sawProgress }] } : none();
+            case "E": {
+                if (!isObject(parseJson(body)))
+                    return none();
+                const skipped = sawPost && !awaitingPost && !sawWork;
+                // Cleared here and not at `B`: an item that fails before its `B` prints only an `E`.
+                sawWork = false;
+                sawPost = false;
+                awaitingPost = false;
+                return { events: [{ type: "item-end", skipped }] };
+            }
             default:
                 return none();
         }

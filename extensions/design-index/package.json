@@ -1,0 +1,53 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "design-index",
+  "title": "Design Index - Find Design Tools",
+  "description": "Search hand-picked icon sets, fonts, color tools, mockups, illustrations and UI components, or find alternatives to a design tool you know.",
+  "icon": "icon.png",
+  "author": "atharv_remeshan",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Design Tools",
+    "Web"
+  ],
+  "keywords": [
+    "design",
+    "icons",
+    "fonts",
+    "mockups",
+    "ui"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "search-design-tools",
+      "title": "Search Design Tools",
+      "subtitle": "Design Index",
+      "description": "Search the Design Index directory in plain words, or browse one category.",
+      "mode": "view"
+    }
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "6.0"
+  }
+}

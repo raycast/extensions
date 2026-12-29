@@ -451,7 +451,8 @@ export function taskLinks(task: Task): string[] {
 // Creates a task, or updates `task` (moving it if the list changed). With `parent_id`, the task goes
 // into that project or checklist instead: 2Do takes exactly one destination, list or parent.
 // `parentId` is the project or checklist an edited task is already in, if any.
-export async function saveTask(v: TaskValues, task?: Task, parentId?: string) {
+// Returns the task 2Do created; undefined for an update.
+export async function saveTask(v: TaskValues, task?: Task, parentId?: string): Promise<Task | undefined> {
   // 2Do can't repeat a task without dates, so a repeating task with neither date starts today.
   const repeats = !!v.is_repeating && !!v.repeat;
   const start = repeats && !v.start && !v.due ? toDate(ymd(new Date())) : v.start;
@@ -470,7 +471,7 @@ export async function saveTask(v: TaskValues, task?: Task, parentId?: string) {
       : { type: v.action_type, value: v.action_value?.trim() };
   if (!task) {
     const nests = v.parent_id && (!v.task_type || v.task_type === "normal");
-    await twoDo("create_task", {
+    const created = await twoDo<{ task?: Task }>("create_task", {
       ...fields,
       ...(nests ? { parent_task_id: v.parent_id } : { list_id: v.list_id }),
       ...(v.task_type && v.task_type !== "normal" && { task_type: v.task_type }),
@@ -479,7 +480,7 @@ export async function saveTask(v: TaskValues, task?: Task, parentId?: string) {
       ...(action.type !== "none" && { action }),
       ...(repeats && { recurrence: recurrenceArgs(v) }),
     });
-    return;
+    return created.task;
   }
   // Sent only when changed, so an untouched repeat stays exactly as 2Do has it.
   const recurrence = recurrenceArgs(v);
