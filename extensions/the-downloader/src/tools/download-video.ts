@@ -337,7 +337,7 @@ async function run(input: Input) {
   // Show AI downloads in the Download History too, under the job's id: a later settle of the job replaces this entry.
   // Settled elsewhere, the command that settled it listed it and marked the job settled.
   if (!settledElsewhere) {
-    await recordDownload({
+    const recorded = recordDownload({
       id: job?.runId ?? randomUUID(),
       url,
       kind,
@@ -350,7 +350,8 @@ async function run(input: Input) {
       startedAt,
       finishedAt: Date.now(),
     });
-    if (job) await markSettledAfter(job.dir);
+    if (job) await markSettledAfter(job.dir, recorded);
+    else await recorded;
   }
 
   return {

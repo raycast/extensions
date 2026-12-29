@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Color, Icon, Widget, openExtensionPreferences } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { getVideoExtras } from "../lib/config.js";
 import { settleOnStart } from "../lib/jobs/env.js";
 import { limitLines } from "../lib/limits.js";
@@ -15,8 +15,6 @@ const REFRESH_MS = 15_000;
 const TONE_COLOR: Record<NonNullable<WidgetStat["tone"]>, Color> = { warn: Color.Yellow, full: Color.Red };
 
 export default function DownloadLimits() {
-  // Downloads that finished while Raycast was closed are counted first, once, so the card shows them from the start.
-  const settling = useRef<Promise<void>>(undefined);
   const {
     data: stats,
     isLoading,
@@ -24,8 +22,8 @@ export default function DownloadLimits() {
     revalidate,
   } = usePromise(
     async () => {
-      settling.current ??= settleOnStart();
-      await settling.current;
+      // At every refresh: downloads that ended since the last one, with no command open, count from now on.
+      await settleOnStart();
       return limitStats(await youTubeBudget({ cookiesFromBrowser: getVideoExtras().cookiesFromBrowser }), limitLines());
     },
     [],

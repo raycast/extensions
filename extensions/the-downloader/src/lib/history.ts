@@ -324,9 +324,12 @@ export async function loadHistory(): Promise<HistoryEntry[]> {
   return parseHistory(await LocalStorage.getItem<string>(STORAGE_KEY));
 }
 
-/** Record a finished download. Never throws: history is a convenience, not part of the download. */
-export async function recordDownload(entry: HistoryEntry | undefined): Promise<void> {
-  if (!entry) return;
+/**
+ * Record a finished download. Never throws: history is a convenience, not part of the download. False when the entry
+ * could not be saved: its job then stays unsettled, so that a later start records it.
+ */
+export async function recordDownload(entry: HistoryEntry | undefined): Promise<boolean> {
+  if (!entry) return true;
   try {
     if (entry.bytes === undefined && entry.filePath) {
       const stat = fs.statSync(entry.filePath, { throwIfNoEntry: false });
@@ -343,8 +346,10 @@ export async function recordDownload(entry: HistoryEntry | undefined): Promise<v
     await written;
     // Wait for the check too: a no-view command (Fast Download) may end as soon as this returns.
     await verified;
+    return true;
   } catch (error) {
     console.error("Could not record download history", error);
+    return false;
   }
 }
 

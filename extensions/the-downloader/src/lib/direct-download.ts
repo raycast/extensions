@@ -4,7 +4,7 @@ import path from "node:path";
 import { pipeline } from "node:stream";
 import { markDownloaded } from "./download-mark.js";
 import { downloadFileName, freeFilePath } from "./download-name.js";
-import { lacksHardLinks } from "./hard-links.js";
+import { lacksHardLinks, moveWithoutLink } from "./hard-links.js";
 import { AbortError, PausedError } from "./run.js";
 import { BlockedAddressError, HttpError, type SafeFetchOptions, decoder, openFileResponse } from "./safe-fetch.js";
 import type { Visitor } from "./visitor.js";
@@ -237,8 +237,8 @@ function wait(ms: number, signals: AbortSignal[]): Promise<void> {
 
 /**
  * Move the finished part to its final name without ever writing over a file: a hard link fails when the name is
- * taken (a file made there meanwhile), and the next free name is used then. A volume without hard links gets a
- * rename to a name that is free a moment before.
+ * taken (a file made there meanwhile), and the next free name is used then. On a volume without hard links the name is
+ * taken by an empty file first (see `moveWithoutLink`).
  */
 function moveIntoPlace(partPath: string, finalPath: string): string {
   const next = () => freeFilePath(path.dirname(finalPath), path.basename(finalPath));
@@ -256,12 +256,8 @@ function moveIntoPlace(partPath: string, finalPath: string): string {
       }
       if (!lacksHardLinks(error)) throw error;
     }
-    if (fs.existsSync(target)) {
-      target = next();
-      continue;
-    }
-    fs.renameSync(partPath, target);
-    return target;
+    if (moveWithoutLink(partPath, target)) return target;
+    target = next();
   }
 }
 
@@ -331,12 +327,19 @@ export async function downloadDirectFile(o: FileDownloadOptions): Promise<{ file
 
   // Ask once with Range; when the answer cannot be continued (a changed file, a range elsewhere) once more without.
   let fresh = false;
+  // The last answer was a clean 206 of a file the server sends in capped chunks: the next one is asked for at once.
+  let inChunks = false;
   // Set once a guest was refused and the person's browser has cookies for the link's site.
   let visitor: Visitor | undefined;
 
   const attempt = async (onBytes: (n: number) => void): Promise<Attempt> => {
     const have = note ? (sizeOf(note.partPath) ?? 0) : 0;
-    const ranged = !fresh && note !== undefined && note.identity && have > 0;
+    // Gone on from only with a validator, which tells that the file is still the one the part holds: a changed file can
+    // have the same size, and the two would be spliced. Without one it is downloaded again from the start, except for
+    // the next chunk of a capped transfer, which can't be had whole.
+    const ranged =
+      !fresh && note !== undefined && note.identity && have > 0 && (validatorOf(note) !== undefined || inChunks);
+    inChunks = false;
     const controller = new AbortController();
     let stalled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -400,7 +403,8 @@ export async function downloadDirectFile(o: FileDownloadOptions): Promise<{ file
           return "restart";
         } else if (
           note &&
-          ((strongEtag !== undefined && note.etag !== undefined && strongEtag !== note.etag) ||
+          // A 206 has to name the ETag the whole file would have: one without it says nothing about the version.
+          ((note.etag !== undefined && strongEtag !== note.etag) ||
             (lastModified !== undefined && note.lastModified !== undefined && lastModified !== note.lastModified) ||
             (range.total !== undefined && note.size !== undefined && range.total !== note.size))
         ) {
@@ -565,6 +569,7 @@ export async function downloadDirectFile(o: FileDownloadOptions): Promise<{ file
       continue;
     }
     if (outcome === "more") {
+      inChunks = true;
       // A capped chunk that brought enough goes on at once and is no lost connection. A tiny one counts as a try, so
       // a server that sends a few bytes at a time still ends the trying.
       if (gained >= MIN_PROGRESS_BYTES) {

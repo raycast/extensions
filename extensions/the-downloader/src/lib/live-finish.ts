@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
-import { lacksHardLinks } from "./hard-links.js";
+import { lacksHardLinks, moveWithoutLink } from "./hard-links.js";
 import { AbortError, DEFAULT_IDLE_MS, OnSpawn, runWithWatchdog } from "./run.js";
 import { uniqueFilePath } from "./unique-path.js";
 
@@ -148,8 +148,7 @@ const removeQuietly = (file: string) => {
  * Move `from` to a free name `folder/base.ext` (`base (2).ext`, …), chosen at the moment of the move and never one
  * that exists then: a hard link is made at the name, which fails rather than replaces, and only then is `from`
  * removed. A name in `replaceable` (the recording being finished, under its own name) is taken over by a rename. A
- * disk without hard links (FAT, some network shares) gets a check right before the rename instead, which leaves a
- * window of a moment, not of the minutes ffmpeg ran.
+ * disk without hard links (FAT, some network shares) gets `moveWithoutLink` instead.
  */
 export function moveToFreeName(
   from: string,
@@ -174,8 +173,7 @@ export function moveToFreeName(
       // Taken since it was checked: the next free name.
       if (code === "EEXIST") continue;
       if (!lacksHardLinks(error)) throw error;
-      if (fs.existsSync(final)) continue;
-      fs.renameSync(from, final);
+      if (!moveWithoutLink(from, final)) continue;
       return final;
     }
     // The file is under its final name now. A temporary name that cannot be removed is junk beside it, not a reason

@@ -6,7 +6,7 @@ import { execa } from "execa";
 import { Video } from "../types.js";
 import { withAudioLanguage } from "./audio-language.js";
 import { Clip, clipSuffix, sectionArg } from "./clip.js";
-import { lacksHardLinks } from "./hard-links.js";
+import { lacksHardLinks, moveWithoutLink } from "./hard-links.js";
 import { PROGRESS_TEMPLATE, YtdlpEvent, parseYtdlpLine } from "./progress.js";
 import { compressNumbers } from "./video-numbers.js";
 import { SubtitlePick, isSubtitleFile, subtitleArgs } from "./subtitles.js";
@@ -987,7 +987,7 @@ function isRealFolder(folder: string): boolean {
 /**
  * Move `from` to `to`, or to `to` with ` (2)`, ` (3)`… before its extension when that name is taken: never over a
  * file. A hard link claims the name atomically (it fails on a name taken meanwhile); where links are not supported,
- * a rename to a name just seen free. Returns where the file is now.
+ * `moveWithoutLink` does. Returns where the file is now.
  */
 function moveToFreeName(from: string, to: string): string {
   const ext = path.extname(to);
@@ -1009,8 +1009,7 @@ function moveToFreeName(from: string, to: string): string {
       const code = (error as NodeJS.ErrnoException).code;
       if (code === "EEXIST") continue;
       if (!lacksHardLinks(error)) throw error;
-      if (taken(candidate)) continue;
-      fs.renameSync(from, candidate);
+      if (!moveWithoutLink(from, candidate)) continue;
       return candidate;
     }
     fs.unlinkSync(from);

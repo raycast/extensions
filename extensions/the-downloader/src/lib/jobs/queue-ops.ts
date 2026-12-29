@@ -1,6 +1,16 @@
 import { errorText } from "../format.js";
 import { checkYouTubeCooldown, renewReservation } from "../rate-limit.js";
-import { Job, jobLiveness, listJobs, pauseJob, queueOverlay, readJob, resumeJob, startQueuedNow } from "./client.js";
+import {
+  Job,
+  jobLiveness,
+  listJobs,
+  pauseJob,
+  queueOverlay,
+  readJob,
+  resumeJob,
+  startQueuedNow,
+  waitsForSameList,
+} from "./client.js";
 import { jobEnv, settleOnStart } from "./env.js";
 import { queueText, resumeGated, resumeInTurn, resumeOrRaced, resumeReservation, resumeVerdict } from "./queue-view.js";
 
@@ -93,6 +103,13 @@ export async function startNowOutcome(dir: string): Promise<Said> {
     const job = readJob(dir);
     const liveness = job ? await jobLiveness(job) : "finished";
     if (liveness === "running") return { ok: true, title: "Download Started" };
+    if (job && liveness === "queued" && (await waitsForSameList(job))) {
+      return {
+        ok: false,
+        title: "Waiting for Another Download",
+        message: "Other items of the same link are downloading. This starts right after them.",
+      };
+    }
     return {
       ok: false,
       title: "Couldn't Start Download",

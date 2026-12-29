@@ -431,8 +431,35 @@ export function listJobDirs(root: string): string[] {
   return entries.filter((e) => e.isDirectory()).map((e) => path.join(root, e.name));
 }
 
-export function jobKey(o: { kind: string; url: string; folder: string; format?: string }): string {
-  const material = JSON.stringify([o.kind, o.url, o.folder, o.format ?? ""]);
+type Listed = { kind: JobSpec["kind"]; init: DownloadInit; options?: object };
+
+/** The items of a gallery or a list this job was told to download; undefined when it takes all of it, or is neither. */
+export function pickedItems({ kind, options }: Listed): number[] | undefined {
+  if (kind === "gallery") return (options as GalleryJobSpec["options"]).items;
+  if (kind === "video") return (options as VideoJobSpec["options"]).playlist?.items;
+  return undefined;
+}
+
+/**
+ * What every download of one gallery or list into one folder shares, whichever items each was told to take; undefined
+ * for a single file. Two of them may both hold an item and write the same `.part`, so they run one after the other.
+ */
+export function listTarget(job: Listed): string | undefined {
+  const { kind, options, init } = job;
+  if (kind !== "gallery" && !(kind === "video" && (options as VideoJobSpec["options"]).playlist)) return undefined;
+  return JSON.stringify([init.kind, init.url, init.folder]);
+}
+
+/** One key per download. `items`: only these of a gallery or a list; another pick from it is another download. */
+export function jobKey(o: {
+  kind: string;
+  url: string;
+  folder: string;
+  format?: string;
+  items?: readonly number[];
+}): string {
+  const items = [...new Set(o.items)].sort((a, b) => a - b);
+  const material = JSON.stringify([o.kind, o.url, o.folder, o.format ?? "", ...(items.length > 0 ? [items] : [])]);
   return createHash("sha256").update(material).digest("hex").slice(0, 32);
 }
 

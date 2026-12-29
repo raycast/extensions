@@ -52,6 +52,8 @@ import {
   isPausableSpec,
   discardGifWork,
   jobKey,
+  listTarget,
+  pickedItems,
   latestRecovery,
   listJobDirs,
   publishJsonExclusive,
@@ -381,14 +383,16 @@ async function spawnWorker(worker: { path: string; execPath?: string }, args: st
 /**
  * Queue a job and move the queue: with a free slot its worker is started before this returns, otherwise it waits and
  * a later pump starts it. A live recording is started at once whatever the cap, and never waits. Resolves with the
- * job either way. Throws AlreadyRunningError when a job with the same key (kind, url, folder, format) runs, waits or
- * is paused.
+ * job either way. Throws AlreadyRunningError when a job with the same key (kind, url, folder, format, picked items)
+ * runs, waits or is paused. Another pick from the same gallery or list is queued, and runs after the one that runs.
  */
 export async function startJob(env: JobEnv, job: NewJob): Promise<{ runId: string; dir: string }> {
   const runId = randomUUID();
   const createdAt = Math.max(Date.now(), lastCreatedAt + 1);
   lastCreatedAt = createdAt;
-  const key = jobKey({ kind: job.init.kind, url: job.init.url, folder: job.init.folder, format: job.init.format });
+  const { kind, url, folder, format } = job.init;
+  const key = jobKey({ kind, url, folder, format, items: pickedItems(job) });
+  const target = listTarget(job);
   const worker = { path: env.workerPath, execPath: env.execPath };
   const stamped: NewJob =
     job.kind === "video" && job.live
@@ -430,7 +434,10 @@ export async function startJob(env: JobEnv, job: NewJob): Promise<{ runId: strin
   // use; settling it later would then delete the new run's files. So it is settled now, before a new tool exists.
   // All of them at once: each can take seconds, and this job has no state file yet, so a long wait here would let
   // another command judge it dead before its worker exists. Its createdAt stays as it is, since the election ranks by it.
-  const others = listJobs(env.jobsRoot).filter((other) => other.spec.key === key && other.spec.runId !== runId);
+  const others = listJobs(env.jobsRoot).filter(
+    ({ spec: other }) =>
+      other.runId !== runId && (other.key === key || (target !== undefined && listTarget(other) === target)),
+  );
   const reconciled = await Promise.allSettled(
     others.map(async (other) => {
       if ((await jobLiveness(other)) === "dead") await reconcileDeadJob(other);
@@ -538,11 +545,15 @@ async function pump(
     const key = batchKey(job.spec);
     if (key) busy.add(key);
   }
+  // The galleries and lists something is downloaded from now: another pick from one waits (see `listTarget`).
+  const targets = new Set(running.map((job) => listTarget(job.spec)));
 
   for (const job of waiting) {
     if (free <= 0) break;
     const key = batchKey(job.spec);
     if (job.spec.batch?.oneAtATime && key && busy.has(key)) continue;
+    const target = listTarget(job.spec);
+    if (target && targets.has(target)) continue;
     let claimed: string | undefined;
     try {
       claimed = claimStart(job.dir);
@@ -555,6 +566,7 @@ async function pump(
     // Lost: another pump started it a moment ago, so it runs and takes its slot all the same.
     free--;
     if (key) busy.add(key);
+    targets.add(target);
     if (!claimed) continue;
     try {
       const worker = job.spec.worker;
@@ -587,15 +599,26 @@ export async function pumpQueue(env: QueueEnv, now: number = Date.now()): Promis
   }
 }
 
+/** Whether a download from the same gallery or list runs, which this one has to wait for (see `listTarget`). */
+export async function waitsForSameList(job: Job): Promise<boolean> {
+  const target = listTarget(job.spec);
+  if (!target) return false;
+  for (const other of listJobs(path.dirname(job.dir))) {
+    if (other.spec.runId === job.spec.runId || listTarget(other.spec) !== target) continue;
+    if ((await jobLiveness(other)) === "running") return true;
+  }
+  return false;
+}
+
 /**
  * Start Now: start a waiting job whatever the cap. False when it no longer waits (another pump started it, it was
- * paused or it ended) or its worker could not be started; the job is then settled as any job whose worker never came
- * up.
+ * paused or it ended), when it has to wait for another pick from its list, or when its worker could not be started;
+ * the job is then settled as any job whose worker never came up.
  */
 export async function startQueuedNow(dir: string): Promise<boolean> {
   try {
     const job = readJob(dir);
-    if (!job || (await jobLiveness(job)) !== "queued") return false;
+    if (!job || (await jobLiveness(job)) !== "queued" || (await waitsForSameList(job))) return false;
     const run = claimStart(dir);
     if (!run) return false;
     if (isPausedOnDisk(dir) || hasResultFile(dir)) return false;

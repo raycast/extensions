@@ -278,14 +278,14 @@ function succeedSession(
   filePath?: string,
   list?: { items: number; folder: string },
   runId?: string,
-): Promise<void> {
+): Promise<boolean> {
   session.succeed({ filePath: filePath || undefined, title: toast.title, message: toast.message, ...list });
-  if (list?.items === 0) return Promise.resolve();
+  if (list?.items === 0) return Promise.resolve(true);
   return recordDownload(entryFromSnapshot(session.getSnapshot(), runId));
 }
 
 /** Mirror a failure toast (after `failToast` or a custom one) onto the download view and record it. */
-function failSession(session: DownloadSession, toast: Toast, error?: unknown, runId?: string): Promise<void> {
+function failSession(session: DownloadSession, toast: Toast, error?: unknown, runId?: string): Promise<boolean> {
   // Stopped while it only waited in the queue: taken out of it, which is what the toast and the view say.
   if (removedFromQueue(session, error)) {
     toast.title = "Removed from Queue";
@@ -1424,7 +1424,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       session.working();
       // The job once it started, and its history entry: as in the video flow below, the folder is marked settled after it.
       let job: { runId: string; dir: string } | undefined;
-      let recorded: Promise<void> | undefined;
+      let recorded: Promise<boolean> | undefined;
       // The files the page links to, beside it: the ones picked in the form, or all it lists.
       const wantsLinked = Boolean(values.linkedFiles ?? prefs.webpageLinkedFiles);
       const picked = new Set((values.linkedFileItems as string[] | undefined) ?? []);
@@ -1497,7 +1497,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       const session = openSession({ kind: "file", url: submitUrl, folder }, false);
       const signal = startAbortable(toast, session);
       let job: { runId: string; dir: string } | undefined;
-      let recorded: Promise<void> | undefined;
+      let recorded: Promise<boolean> | undefined;
       await settleOnStart();
       try {
         const started = await runBackgroundJob(
@@ -1603,7 +1603,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       const signal = startAbortable(toast, session);
       session.working();
       let job: { runId: string; dir: string } | undefined;
-      let recorded: Promise<void> | undefined;
+      let recorded: Promise<boolean> | undefined;
       // What the audio download counts in the hour: nothing unless a transcript was made on this computer (see
       // `transcriptDownloads`). Another command that settled the job counted it.
       let counted = 0;
@@ -1764,7 +1764,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       const session = openSession({ kind: "gallery", url: galleryUrl, folder }, false);
       const signal = startAbortable(toast, session);
       let job: { runId: string; dir: string } | undefined;
-      let recorded: Promise<void> | undefined;
+      let recorded: Promise<boolean> | undefined;
       await settleOnStart();
       try {
         const started = await runBackgroundJob(
@@ -1836,7 +1836,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
       const signal = startAbortable(toast, session);
       session.working();
       let job: { runId: string; dir: string } | undefined;
-      let recorded: Promise<void> | undefined;
+      let recorded: Promise<boolean> | undefined;
       await settleOnStart();
       try {
         const denoPath = getDenoPath();
@@ -2025,7 +2025,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     let job: { runId: string; dir: string } | undefined;
     // Another command settled the job first: it recorded the download and counted it, so this one does neither.
     let settledElsewhere = false;
-    let recorded: Promise<void> | undefined;
+    let recorded: Promise<boolean> | undefined;
     // A playlist remembers its finished videos, so downloading it again (after
     // Stop, a block or a failure) skips them without asking the site about each.
     const kind = ft === "audio" ? "audio" : "video";
@@ -2309,7 +2309,7 @@ export function DownloadForm({ initialUrl, initialClip }: DownloadFormProps) {
     let job: { runId: string; dir: string } | undefined;
     let savedCount = 0;
     let settledElsewhere = false;
-    let recorded: Promise<void> | undefined;
+    let recorded: Promise<boolean> | undefined;
     let failure: unknown;
     try {
       try {

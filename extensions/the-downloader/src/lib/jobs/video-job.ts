@@ -92,11 +92,12 @@ export function videoJob(o: {
 
 /**
  * Mark a job this command did the bookkeeping for as settled, once its history entry is `recorded`. Never throws: a
- * job left unmarked is settled again at a later start, which replaces the same entry and counts nothing twice.
+ * job left unmarked is settled again at a later start, which replaces the same entry and counts nothing twice. So is
+ * one whose entry could not be saved (`recorded` is what `recordDownload` said).
  */
-export async function markSettledAfter(dir: string, recorded?: Promise<unknown>): Promise<void> {
+export async function markSettledAfter(dir: string, recorded?: Promise<boolean>): Promise<void> {
   try {
-    await recorded;
+    if ((await recorded) === false) return;
     markSettled(dir);
   } catch {
     /* settled again at a later start */

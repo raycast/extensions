@@ -918,9 +918,8 @@ async function downloadWith(
     return recordStream({ url, from, status: stream, toast, config, extras, ytdlPath, ffmpegPath, deno });
   }
   if (alreadyRunning || settledElsewhere) return toast;
-  await settle(session, toast, outcome, job?.runId);
-  // Last, once the entry is in the history: until then a later start would settle the job again.
-  if (job) await markSettledAfter(job.dir);
+  // Settled last, once the entry is in the history: until then a later start would settle the job again.
+  await recordAndSettle(session, toast, outcome, job);
   return toast;
 }
 
@@ -1001,6 +1000,7 @@ async function recordStream(o: {
 
   let job: { runId: string; dir: string } | undefined;
   let savedCount = 0;
+  let recorded: Promise<boolean> | undefined;
   let settledElsewhere = false;
   let failure: unknown;
   try {
@@ -1060,7 +1060,8 @@ async function recordStream(o: {
       savedCount = ended.counted;
       paintRecordingOutcome(toast, ended.outcome, downloadPath);
       finishSession(session, ended.outcome, ended.finishedAt);
-      await recordDownload(entryFromSnapshot(session.getSnapshot(), job?.runId));
+      recorded = recordDownload(entryFromSnapshot(session.getSnapshot(), job?.runId));
+      await recorded;
     } else if (!interruptedToast(toast, failure)) {
       // Nothing the job wrote to read: it never started, or its result is gone. The error says what happened.
       if (isAbort(failure)) paintCancelled(toast);
@@ -1069,14 +1070,15 @@ async function recordStream(o: {
           title: "Copy Error",
           onAction: () => Clipboard.copy(errorMessage(failure)),
         });
-      await settle(session, toast, { error: failure }, job?.runId);
+      recorded = settle(session, toast, { error: failure }, job?.runId);
+      await recorded;
     }
   } finally {
     if (!settledElsewhere) {
       await settleYouTubeReservation({ reservationId: rateCheck.reservationId, actualCount: savedCount });
     }
     // Last, once the entry is in the history: until then a later start would settle the job again.
-    if (job && !settledElsewhere) await markSettledAfter(job.dir);
+    if (job && !settledElsewhere) await markSettledAfter(job.dir, recorded);
   }
   return toast;
 }

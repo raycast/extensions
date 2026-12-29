@@ -92,7 +92,8 @@ async function youtubeNotice(
 
 /**
  * The history entry, cooldown and limit count for one claimed result. Idempotent: the history entry's id is the runId
- * and the reservation is counted once. Ends by marking the job settled.
+ * and the reservation is counted once. Ends by marking the job settled. Throws when the entry could not be saved: the
+ * job stays unsettled and is settled again once its claim has gone stale.
  */
 export async function settleClaimed(job: Job, result: JobResult): Promise<SettledJob> {
   const { spec } = job;
@@ -127,7 +128,9 @@ export async function settleClaimed(job: Job, result: JobResult): Promise<Settle
     await settleReservation(spec.reservation, downloadsCounted(spec, result), result.finishedAt);
   // A list that found everything saved already is not a download to list.
   const listed = !(spec.unlisted && outcome.status === "done");
-  if (outcome.list?.items !== 0 && listed) await recordDownload(entryFromSnapshot(snapshot, spec.runId));
+  if (outcome.list?.items !== 0 && listed && !(await recordDownload(entryFromSnapshot(snapshot, spec.runId)))) {
+    throw new Error("The download could not be saved to Download History.");
+  }
   markSettled(job.dir);
   return { runId: spec.runId, outcome, snapshot };
 }
