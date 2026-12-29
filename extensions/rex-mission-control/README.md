@@ -6,6 +6,7 @@ A Raycast extension for [Rex](https://www.superlogical.com/rex), Superlogical's 
 
 - [Rex](https://www.superlogical.com/rex) for Mac, installed and running. The extension never starts a Rex server by itself; when Rex isn't running it says so.
 - The extension finds the `rex` command that Rex installs. If yours lives elsewhere, set **Rex CLI Path** in the extension preferences.
+- **Quick New Session** and **Open with Rex** use macOS Automation permissions for Raycast to control **Rex** and **Finder** (`System Settings → Privacy & Security → Automation`).
 
 ## Rex Sessions
 
@@ -40,6 +41,17 @@ Projects are folders with a `.git` directory directly inside your projects folde
 ## New Session and New Tab
 
 A session is a group of tabs, listed in Rex's sidebar; a tab is a terminal inside it. **New Session** opens the New Session form from Raycast's root search: name the session, or leave the name empty and Rex picks one, and choose this Mac or another host. The name can also be typed in root search, before opening the command. A session on this Mac starts in the folder you choose, or in a new folder named after the session; set **New Session Folder** in the preferences to change where that is. Turn on **New Session Name** in the preferences to have the form refuse a name that another session on the same host already has. **New Tab** opens a tab in the session you choose, on any host, with the first of your New Tab Commands typed into it.
+
+## Quick New Session and Open with Rex
+
+**Quick New Session** is a no-view command that immediately creates and focuses a Rex session on this Mac without opening the form. Pass an optional **Session Name** inline argument, or leave it empty to let Rex choose one.
+
+**Open with Rex** is a no-view command that opens Finder locations in Rex:
+
+- Selected files resolve to their parent folder, and multi-selections are deduplicated while preserving order.
+- If nothing is selected (or Finder is not frontmost), it falls back to the frontmost Finder window's folder.
+- If Finder is not running or has no open window, it opens your home folder (`~`).
+- Use the **Open In** preference to choose between **New Tab (Current Session)** (default) and **New Session**.
 
 ## Search Rex Session Output
 
