@@ -1,6 +1,6 @@
 # Bitwarden Changelog
 
-## [CLI Launch Error Fixes] - {PR_MERGE_DATE}
+## [CLI Launch Error Fixes] - 2026-12-29
 
 - Show a readable message, instead of crashing, when the Bitwarden CLI can't start because a library is missing
 - Show an error, instead of a success message, when locking, logging out, syncing Sends, deleting a Send or removing its password fails
