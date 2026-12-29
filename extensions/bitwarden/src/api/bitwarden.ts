@@ -18,6 +18,7 @@ import {
   SendNeedsPasswordError,
   tryExec,
   VaultIsLockedError,
+  CLILaunchError,
 } from "~/utils/errors";
 import { join, dirname } from "path";
 import { chmod, rename, rm } from "fs/promises";
@@ -60,7 +61,8 @@ type ExecProps = {
 type LockOptions = {
   /** The reason for locking the vault */
   reason?: string;
-  checkVaultStatus?: boolean;
+  /** Skip the CLI call if the last saved status says there is nothing to lock */
+  skipIfLocked?: boolean;
   /** The callbacks are called before the operation is finished (optimistic) */
   immediate?: boolean;
 };
@@ -392,13 +394,15 @@ export class Bitwarden {
   }
 
   async lock(options?: LockOptions): Promise<MaybeError> {
-    const { reason, checkVaultStatus = false, immediate = false } = options ?? {};
+    const { reason, skipIfLocked = false, immediate = false } = options ?? {};
     try {
       if (immediate) await this.callActionListeners("lock", reason);
-      if (checkVaultStatus) {
-        const { error, result } = await this.status();
-        if (error) throw error;
-        if (result.status === "unauthenticated") return { error: new NotLoggedInError("Not logged in") };
+      if (skipIfLocked && !this.env.BW_SESSION && !this.tempSessionToken) {
+        const lastStatus = await LocalStorage.getItem<VaultStatus>(LOCAL_STORAGE_KEY.VAULT_LAST_STATUS);
+        if (lastStatus === "locked" || lastStatus === "unauthenticated") {
+          this.clearSessionToken();
+          return { result: undefined };
+        }
       }
 
       await this.exec(["lock"], { resetVaultTimeout: false });
@@ -759,6 +763,16 @@ export class Bitwarden {
     if (!stderr && !message) return {};
 
     const errorContent = [stderr, message].filter(Boolean).join(",");
+
+    // Already translated, e.g. rethrown by lock() after a failed status check
+    if (error instanceof CLILaunchError) return { error };
+    // macOS dynamic loader failure, typically a broken Homebrew installation of Node
+    if (/Library not loaded/i.test(errorContent)) {
+      const advice = this.preferences.cliPath
+        ? "Reinstall it, or clear the Bitwarden CLI Path preference."
+        : "Please reinstall it.";
+      return { error: new CLILaunchError(`Bitwarden CLI can't start. ${advice}`, stderr, error.stack) };
+    }
 
     const { skipInvalidSessionTokenLogout = false } = options ?? {};
 

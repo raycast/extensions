@@ -129,6 +129,14 @@
       "disabledByDefault": true
     }
   ],
+  "widgets": [
+    {
+      "name": "tool-updates",
+      "title": "Tool Updates",
+      "description": "See how many mise tools are outdated and how many have known vulnerabilities",
+      "interval": "6h"
+    }
+  ],
   "preferences": [
     {
       "name": "misePath",
@@ -160,7 +168,7 @@
       "required": false,
       "title": "Inactive Tools",
       "label": "Include inactive tools",
-      "description": "Also check tools with no active version. Upgrade All updates these separately and skips tools whose latest version is already installed.",
+      "description": "Also check tools with no active version, and check inactive installs for vulnerabilities (mise 2026.12.19 or later). Upgrade All updates these separately and skips tools whose latest version is already installed.",
       "default": false
     },
     {
@@ -297,7 +305,7 @@
           ],
           "run-task": {
             "ok": true,
-            "command": "mise run backup",
+            "command": "mise run --global backup",
             "exitCode": 0,
             "output": "[backup] $ rsync -a ~/dotfiles/ ~/Backups/dotfiles/"
           }
@@ -455,7 +463,7 @@
     ]
   },
   "dependencies": {
-    "@raycast/api": "^2.5.0",
+    "@raycast/api": "^2.18.0",
     "@raycast/utils": "^2.3.1",
     "smol-toml": "^1.9.1"
   },

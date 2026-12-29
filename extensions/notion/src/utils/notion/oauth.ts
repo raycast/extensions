@@ -2,7 +2,7 @@ import { Client } from "@notionhq/client";
 import { OAuth, getPreferenceValues } from "@raycast/api";
 import { OAuthService } from "@raycast/utils";
 
-const client = new OAuth.PKCEClient({
+export const client = new OAuth.PKCEClient({
   redirectMethod: OAuth.RedirectMethod.Web,
   providerName: "Notion",
   providerIcon: "notion-logo.png",
@@ -75,5 +75,29 @@ export function getNotionClient() {
     throw new Error("No Notion client initialized");
   }
 
+  return notion;
+}
+
+/**
+ * Returns the stored Notion access token without starting authorization, or `undefined` when
+ * the user isn't connected. Safe to call from widgets, which must not open sign-in on their own.
+ */
+export async function getStoredNotionToken(): Promise<string | undefined> {
+  if (notionService.personalAccessToken) return notionService.personalAccessToken;
+
+  const tokens = await client.getTokens();
+  return tokens?.accessToken || undefined;
+}
+
+/**
+ * Creates a Notion client from the stored token without starting authorization.
+ * Returns `null` when the user isn't connected.
+ */
+export async function getStoredNotionClient(): Promise<Client | null> {
+  const token = await getStoredNotionToken();
+  if (!token) return null;
+
+  // Keep requests well under the 30-second widget refresh timeout.
+  notion = new Client({ auth: token, timeoutMs: 15_000 });
   return notion;
 }

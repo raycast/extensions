@@ -1,0 +1,7 @@
+mise by @jdx – resolving 1 tool
+mise ✓ jq  0ms
+mise ████████████████ 1/1 · resolved 1 tool in 1ms
+mise by @jdx – resolving 1 tool
+mise ✓ aqua:jqlang/jq@1.8.2  0ms
+mise ████████████████ 1/1 · resolved 1 tool in 0ms
+mise All tools are up to date

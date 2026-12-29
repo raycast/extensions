@@ -25,6 +25,8 @@ export async function recordConversionHistory(params: {
   mediaType: MediaType | "gif";
   trim?: TrimOptions;
   stripMetadata?: boolean;
+  removeLocation?: boolean;
+  preserveFileDates?: boolean;
   outputDir?: string;
   durationMs: number;
   inputBytes?: number;
@@ -39,6 +41,8 @@ export async function recordConversionHistory(params: {
     mediaType: params.mediaType,
     trim: params.trim,
     stripMetadata: params.stripMetadata,
+    removeLocation: params.removeLocation,
+    preserveFileDates: params.preserveFileDates,
     outputDir: params.outputDir,
     durationMs: params.durationMs,
     inputBytes: params.inputBytes ?? sizeOf(params.input),
@@ -51,6 +55,8 @@ export async function recordMergeHistory(params: {
   output: string;
   outputFormat: AllOutputExtension;
   stripMetadata?: boolean;
+  removeLocation?: boolean;
+  preserveFileDates?: boolean;
   outputDir?: string;
   durationMs: number;
 }): Promise<void> {
@@ -63,6 +69,8 @@ export async function recordMergeHistory(params: {
     outputFormat: params.outputFormat,
     mediaType,
     stripMetadata: params.stripMetadata,
+    removeLocation: params.removeLocation,
+    preserveFileDates: params.preserveFileDates,
     outputDir: params.outputDir,
     durationMs: params.durationMs,
     inputBytes: params.inputs.reduce((sum, input) => sum + sizeOf(input), 0),

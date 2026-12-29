@@ -1,5 +1,10 @@
 # Disk Volumes Changelog
 
+## [Verify Selected Volume] - 2026-12-29
+
+- Run a diagnostic check on a mounted APFS volume and view its output without requesting repairs.
+- Hide the macOS Recovery mount from the volume list.
+
 ## [Fixes] - 2024-08-27
 
 - Upgraded Raycast dependencies to fix `failureToastOptions` for `useExec`: [raycast/utils#40](https://github.com/raycast/utils/pull/40)

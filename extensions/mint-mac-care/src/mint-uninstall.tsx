@@ -8,11 +8,11 @@ import {
   List,
   Toast,
   confirmAlert,
-  environment,
   open,
   showToast,
   useNavigation,
 } from "@raycast/api";
+import { appearanceNow } from "./appearance";
 import { AskingMintRow } from "./asking-mint";
 import { canActOn, scannedAgo } from "./recent-answer";
 import { keepRecent, readRecent } from "./recent-store";
@@ -127,7 +127,7 @@ function InstalledApps({ cli, version }: { cli: string; version?: string }) {
   const { push, pop } = useNavigation();
   // The plan wall (2026-11-10): where Mint holds an uninstall back for the week's free allowance.
   const wall = usePlanWall(cli);
-  const appearance = environment.appearance === "light" ? "light" : "dark";
+  const appearance = appearanceNow();
 
   const look = (app: InstalledApp): Promise<UninstallScanResponse> => {
     // Looked at in the last 14 minutes, in this opening or an earlier one: Mint still holds that review, so ↵

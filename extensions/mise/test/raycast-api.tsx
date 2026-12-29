@@ -43,6 +43,11 @@ export const MenuBarExtra = Object.assign(host("menu-bar-extra"), {
   Section: host("menu-bar-extra-section"),
 });
 
+export const Widget = {
+  Stats: Object.assign(host("widget-stats"), { Item: host("widget-stats-item") }),
+  EmptyState: host("widget-empty-state"),
+};
+
 export const Icon = new Proxy({} as Record<string, string>, { get: (_, key) => String(key) });
 export const Color = new Proxy({} as Record<string, string>, { get: (_, key) => String(key) });
 export const Toast = { Style: { Animated: "animated", Success: "success", Failure: "failure" } };
@@ -64,14 +69,23 @@ export const Keyboard = {
 // component test from spawning a real shell.
 const seededCache = { "locate.env": JSON.stringify({ capturedAt: Date.now(), env: { PATH: "/bin" } }) };
 
+// Raycast keeps a cache on disk, so every instance of a namespace sees the same data.
+const caches = new Map<string | undefined, Map<string, string>>();
+
 export class Cache {
-  private readonly data = new Map(Object.entries(seededCache));
-  constructor(readonly options?: { namespace?: string }) {}
+  private readonly data: Map<string, string>;
+  constructor(readonly options?: { namespace?: string }) {
+    this.data = caches.get(options?.namespace) ?? new Map(Object.entries(seededCache));
+    caches.set(options?.namespace, this.data);
+  }
   get(key: string): string | undefined {
     return this.data.get(key);
   }
   set(key: string, value: string): void {
     this.data.set(key, value);
+  }
+  clear(): void {
+    this.data.clear();
   }
 }
 
@@ -87,11 +101,14 @@ export const defaultPreferences: Record<string, unknown> = {
   debugLogging: false,
 };
 
+type HUDAction = { title: string; onAction: () => void };
+type HUDActions = { primaryAction?: HUDAction; secondaryAction?: HUDAction };
+
 export const mocks = {
   getPreferenceValues: vi.fn(() => ({ ...defaultPreferences })),
   openExtensionPreferences: vi.fn(async () => {}),
   showToast: vi.fn(async (options: Record<string, unknown>) => ({ ...options, hide: vi.fn(async () => {}) })),
-  showHUD: vi.fn(async () => {}),
+  showHUD: vi.fn(async (_title: string, _options?: Record<string, unknown> & HUDActions) => {}),
   closeMainWindow: vi.fn(async () => {}),
   confirmAlert: vi.fn(async () => false),
   launchCommand: vi.fn(async () => {}),

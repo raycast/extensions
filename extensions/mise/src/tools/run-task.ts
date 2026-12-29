@@ -23,8 +23,8 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
 };
 
 /**
- * Runs a global mise task with `mise run <task>` from the home directory and returns its exit code
- * and the end of its output. The task runs without a terminal, so it can't prompt for input.
+ * Runs a global mise task from the home directory and returns its exit code and the end of its
+ * output. The task runs without a terminal, so it can't prompt for input.
  */
 export default async function tool(input: Input) {
   return runGlobalTask(await requireMise(), input.task);

@@ -16,12 +16,13 @@ import { showFailureToast, useCachedPromise, useForm } from "@raycast/utils";
 import { useState } from "react";
 import { basename } from "node:path";
 import type { MiseLocation } from "./mise/locate";
-import { addTask, deleteTask, editTask, runTaggedTasks, runTask } from "./mise/operations";
+import { addTask, deleteTask, editTask, runTaggedTasks } from "./mise/operations";
 import {
   canEditTask,
   listTaskHistory,
   listTasks,
   previewAddTask,
+  runListedTask,
   splitCommand,
   TASK_EDITING_SINCE,
   TASK_HISTORY_SINCE,
@@ -64,7 +65,7 @@ function Tasks({ location }: { location: MiseLocation }) {
   const [tagFilter, setTagFilter] = useState("");
 
   const runAndShow = async (task: Task) => {
-    const result = await runOperation(location, runTask(task.name));
+    const result = await runOperation(location, runListedTask(location, task.name));
     // revalidate runs even when `execute` is false, so older mise would get a call it can't answer.
     if (historySupported) history.revalidate();
     if (historyInList) tasks.revalidate();
@@ -145,7 +146,7 @@ function Tasks({ location }: { location: MiseLocation }) {
                   <Action
                     title="Run in Terminal"
                     icon={Icon.Terminal}
-                    onAction={() => runInTerminal(miseCommandLine(location, runTask(task.name)))}
+                    onAction={() => runInTerminal(miseCommandLine(location, runListedTask(location, task.name)))}
                   />
                   <Action title="Run and Show Output" icon={Icon.Text} onAction={() => runAndShow(task)} />
                   {task.tags && (
@@ -161,7 +162,10 @@ function Tasks({ location }: { location: MiseLocation }) {
                     </ActionPanel.Submenu>
                   )}
                   <Action.Open title="Open Task File" target={task.source} />
-                  <Action.CopyToClipboard title="Copy Command" content={`mise run ${task.name}`} />
+                  <Action.CopyToClipboard
+                    title="Copy Command"
+                    content={miseCommandLine({ path: "mise" }, runListedTask(location, task.name))}
+                  />
                   {editing && (
                     <ActionPanel.Section>
                       {createAction}
@@ -199,6 +203,7 @@ function Tasks({ location }: { location: MiseLocation }) {
 function taskAccessories(task: Task, summary: TaskRunSummary | undefined): List.Item.Accessory[] {
   return [
     ...(task.tags ? [{ icon: Icon.Tag, text: task.tags.join(" "), tooltip: "Tags" }] : []),
+    ...(task.miseEnv ? [{ icon: Icon.Layers, text: task.miseEnv, tooltip: "Config environment (mise_env)" }] : []),
     ...(summary ? [runAccessory(summary)] : []),
     { tag: basename(task.source) },
   ];

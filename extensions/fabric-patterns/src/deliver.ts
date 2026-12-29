@@ -38,6 +38,8 @@ export const ANSWER_REFUSED = refusedFolders(homedir(), FABRIC_DIR);
 export const PROFILES_DIR = join(environment.supportPath, "profiles");
 /** Chains (fabric workflow JSON) live with the extension, never in fabric's folder. */
 export const WORKFLOWS_DIR = join(environment.supportPath, "workflows");
+/** Chain drafts, too big for LocalStorage (ISC-157.5). */
+export const DRAFTS_DIR = join(environment.supportPath, "drafts");
 
 /** Saves to the Save Folder as Preferences hold it now, not as they were when the run started. */
 export function saveAnswer(text: string, pattern: string | undefined, subject?: string): string {

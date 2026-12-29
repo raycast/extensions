@@ -1,6 +1,6 @@
 /* eslint-disable @raycast/prefer-title-case */
 import { List, ActionPanel, Action, Icon, getPreferenceValues } from "@raycast/api";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { Website, Category } from "./types";
 import {
   fetchWebsitesData,
@@ -21,10 +21,6 @@ function getUniqueKey(website: Website, index: number): string {
   const baseKey = `${website.domain}-${website.name}-${website.llmsTxtUrl}`;
   // Add index as fallback to ensure uniqueness even if all fields are identical
   return `${baseKey}-${index}`;
-}
-
-function getCategoryCount(websites: Website[], category: Category): number {
-  return websites.filter((website) => website.category === category).length;
 }
 
 function getPrimaryAction(website: Website, preferences: Preferences) {
@@ -110,7 +106,10 @@ function getSecondaryActions(website: Website, preferences: Preferences) {
       key="copy-domain"
       title="Copy Domain"
       content={getDomainWithoutProtocol(website.domain)}
-      shortcut={{ modifiers: ["cmd", "shift"], key: "d" }}
+      shortcut={{
+        macOS: { modifiers: ["cmd", "shift"], key: "d" },
+        Windows: { modifiers: ["ctrl", "shift"], key: "d" },
+      }}
     />,
   );
 
@@ -121,7 +120,10 @@ function getSecondaryActions(website: Website, preferences: Preferences) {
       title="Copy llms.txt URL"
       icon={Icon.Clipboard}
       onAction={() => handleWebsiteAction(website, "copy_llms")}
-      shortcut={{ modifiers: ["cmd", "shift"], key: "l" }}
+      shortcut={{
+        macOS: { modifiers: ["cmd", "shift"], key: "l" },
+        Windows: { modifiers: ["ctrl", "shift"], key: "l" },
+      }}
     />,
   );
 
@@ -133,7 +135,10 @@ function getSecondaryActions(website: Website, preferences: Preferences) {
         title="Copy llms-full.txt URL"
         icon={Icon.Clipboard}
         onAction={() => handleWebsiteAction(website, "copy_llms_full")}
-        shortcut={{ modifiers: ["cmd", "shift"], key: "f" }}
+        shortcut={{
+          macOS: { modifiers: ["cmd", "shift"], key: "f" },
+          Windows: { modifiers: ["ctrl", "shift"], key: "f" },
+        }}
       />,
     );
   }
@@ -165,8 +170,16 @@ export default function SearchWebsites() {
 
   const { isLoading, data: websites = [], error } = usePromise(fetchWebsitesData);
 
-  const filteredWebsites =
-    categoryFilter === "all" ? websites : websites.filter((website) => website.category === categoryFilter);
+  const byCategory = useMemo(() => {
+    const groups = new Map<Category, Website[]>();
+    for (const website of websites) {
+      const group = groups.get(website.category);
+      if (group) group.push(website);
+      else groups.set(website.category, [website]);
+    }
+    return groups;
+  }, [websites]);
+  const filteredWebsites = categoryFilter === "all" ? websites : (byCategory.get(categoryFilter) ?? []);
 
   if (error) {
     return (
@@ -190,7 +203,7 @@ export default function SearchWebsites() {
           {categories.map((category) => (
             <List.Dropdown.Item
               key={category}
-              title={`${formatCategoryName(category)} (${getCategoryCount(websites, category)})`}
+              title={`${formatCategoryName(category)} (${byCategory.get(category)?.length ?? 0})`}
               value={category}
               icon={getCategoryIcon(category)}
             />
