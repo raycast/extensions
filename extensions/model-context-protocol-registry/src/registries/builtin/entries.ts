@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "browse-ai",
+    title: "Browse AI",
+    description:
+      "Browse AI scrapes websites into tables and monitors them for changes, with no code. Paste a URL and AI proposes the columns. Review the table, refine it in plain language, then run it or put it on a schedule. You can also work from any AI assistant that supports MCP, including Claude, ChatGPT and Cursor. Ask for the data you want, and your assistant builds the robot, runs it across a list of pages and checks them for changes. Free includes a limited monthly credit allowance without a card; paid plans increase available credits and limits. Robot training, runs and scheduled monitor checks consume workspace credits. Saving a robot or creating a monitor immediately starts a run. See https://www.browse.ai/pricing and https://www.browse.ai/integrations/mcp. Only use the service on sites and data you are authorized to access and extract. Official server run by Browse AI. Hosted Streamable HTTP server at https://mcp.browse.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Browse AI account is required.",
+    icon: "https://raw.githubusercontent.com/BrowseAI-Official/BrowseAI-Plugin/main/assets/logo.png",
+    homepage: "https://www.browse.ai/integrations/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.browse.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.browse.ai/mcp",
+  },
+  {
     name: "valorbrain",
     title: "ValorBrain",
     description:

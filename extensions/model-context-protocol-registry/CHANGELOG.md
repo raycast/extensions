@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Browse AI MCP Server] - 2026-12-29
+
+- Add Browse AI to the official registry: scrape websites into tables and monitor them for changes, from any AI assistant that supports MCP. Hosted Streamable HTTP server at https://mcp.browse.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free has a limited credit allowance; robot runs and monitoring consume credits, and saving a robot or creating a monitor starts a run immediately.
+
 ## [Add ValorBrain MCP Server] - 2026-12-29
 
 - Add ValorBrain to the official registry: shared memory for teams that run several AI agents, with decisions and dated facts that carry who said them and the source, and handoffs between sessions. Hosted Streamable HTTP server at https://mcpbrain.valor.digital/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free includes one person and one project; team access and additional projects require paid plans.
