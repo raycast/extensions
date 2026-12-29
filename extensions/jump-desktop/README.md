@@ -4,6 +4,8 @@ Connect to your [Jump Desktop](https://jumpdesktop.com) computers from Raycast.
 
 > Unofficial extension, not affiliated with or endorsed by Jump Desktop.
 
+Requires [Jump Desktop for Mac](https://jumpdesktop.com). Install it before using this extension.
+
 ## Commands
 
 - **Search Computers**: lists your saved computers, most used first. Pin favorites, or type any host to connect to it.
