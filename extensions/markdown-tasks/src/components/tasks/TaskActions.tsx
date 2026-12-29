@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Alert, Color, confirmAlert, Icon, Keyboard, LaunchType, open } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { startDoing } from "../../api/doing";
-import { completeFocusFor, FOCUS_DURATIONS, startFocus } from "../../api/focus";
+import { completeFocusFor, focusDurations, startFocus } from "../../api/focus";
 import { TaskRoot } from "../../api/taskRoot";
 import { Area } from "../../api/areas";
 import { Project } from "../../api/captureTask.service";
@@ -214,7 +214,7 @@ export function TaskActions(props: { task: MarkdownTask; ctx: TaskActionContext 
             title={task.doing ? "Start Focus Session" : "Start Doing with Focus"}
             icon={Icon.BullsEye}
           >
-            {FOCUS_DURATIONS.map((d) => (
+            {focusDurations().map((d) => (
               <Action
                 key={d.title}
                 title={d.title}

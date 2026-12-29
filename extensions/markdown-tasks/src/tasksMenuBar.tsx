@@ -37,7 +37,7 @@ import {
 import { areaFromValue, areaValue, groupByArea, matchesPlace } from "./api/areas";
 import { useTaskData } from "./components/tasks/useTaskData";
 import { startDoing } from "./api/doing";
-import { completeFocusFor, FOCUS_DURATIONS, startFocus } from "./api/focus";
+import { completeFocusFor, focusDurations, startFocus } from "./api/focus";
 import { launchByName } from "./components/tasks/launch";
 import { getTaskRoot } from "./api/taskSettings";
 import {
@@ -241,7 +241,7 @@ export default function TasksMenuBar() {
             title={task.doing ? "Start Focus Session" : "Start Doing with Focus"}
             icon={Icon.BullsEye}
           >
-            {FOCUS_DURATIONS.map((d) => (
+            {focusDurations().map((d) => (
               <MenuBarExtra.Item
                 key={d.title}
                 title={d.title}

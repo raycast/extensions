@@ -16,7 +16,7 @@
 - Mark the task you're working on now with **Start Doing** (⌘⇧N). It's saved as a `#doing` tag, and only one task is doing at a time: starting another clears the old one
 - The doing task sits in a Doing section at the top of every list, whatever its dates or project, and has its own icon in rows, widgets and the detail panel
 - The menu bar shows the doing task as its title (unless the title is set to None), with its own section and actions
-- **Start Doing with Focus** starts a Raycast Focus session for the task (25, 50 or 90 minutes, or no limit). The new Focus Categories preference picks what it blocks. Completing or canceling the task ends that session
+- **Start Doing with Focus** starts a Raycast Focus session for the task (25, 50 or 90 minutes, or no limit). New preferences: Focus Lengths sets the lengths offered, and Focus Categories picks what it blocks. Completing or canceling the task ends that session
 - `@markdown-tasks` in AI Chat can tell you what you're doing and start or stop doing a task
 
 ## [Copy Task] - 2026-12-29

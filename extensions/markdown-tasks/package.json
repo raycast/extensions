@@ -248,6 +248,15 @@
       "title": "Focus Categories",
       "placeholder": "social, news",
       "description": "Comma-separated Raycast Focus categories to block when you start a Focus session from a task, e.g. social, news."
+    },
+    {
+      "name": "focusLengths",
+      "type": "textfield",
+      "required": false,
+      "title": "Focus Lengths",
+      "default": "25, 50, 90",
+      "placeholder": "25, 50, 90",
+      "description": "Minutes, comma-separated. No Limit is always offered too."
     }
   ],
   "commands": [

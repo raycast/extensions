@@ -1,17 +1,30 @@
 import { getPreferenceValues, LocalStorage, open } from "@raycast/api";
 import { MarkdownTask, withoutStatusTags } from "./tasks.service";
 
-/** Session lengths offered when starting Raycast Focus from a task; no minutes means No Limit. */
-export const FOCUS_DURATIONS: { title: string; minutes?: number }[] = [
-  { title: "25 Minutes", minutes: 25 },
-  { title: "50 Minutes", minutes: 50 },
-  { title: "90 Minutes", minutes: 90 },
-  { title: "No Limit" },
-];
+const DEFAULT_LENGTHS = [25, 50, 90];
+const MAX_MINUTES = 24 * 60;
+
+/**
+ * Session lengths offered when starting Raycast Focus from a task, from the Focus Lengths preference
+ * ("25, 50, 90") in the order written. No minutes means No Limit, always last. Entries that aren't
+ * whole minutes up to 24 hours are skipped; with none left, the defaults are used.
+ */
+export function focusDurations(
+  lengths = getPreferenceValues<Preferences>().focusLengths
+): { title: string; minutes?: number }[] {
+  const parsed = (lengths ?? "")
+    .split(",")
+    .map((l) => l.trim())
+    .filter((l) => /^\d+$/.test(l))
+    .map(Number)
+    .filter((n) => n > 0 && n <= MAX_MINUTES);
+  const minutes = parsed.length ? [...new Set(parsed)] : DEFAULT_LENGTHS;
+  return [...minutes.map((n) => ({ title: n === 1 ? "1 Minute" : `${n} Minutes`, minutes: n })), { title: "No Limit" }];
+}
 
 const STARTED_KEY = "focus-started";
 // Focus caps sessions at 24 hours, so an open-ended one can't outlive that.
-const MAX_SESSION_MS = 24 * 60 * 60 * 1000;
+const MAX_SESSION_MS = MAX_MINUTES * 60 * 1000;
 
 interface StartedFocus {
   relativePath: string;
