@@ -11,7 +11,7 @@ function ItemActions({ item }: { item: MusicItem }) {
   return (
     <ActionPanel>
       <Action.Open title={item.url ? "Open in Music" : "Search in Music"} icon={Icon.Music} target={item.target} />
-      {item.url && <Action.CopyToClipboard title="Copy Link" content={item.url} />}
+      {item.url && <Action.CopyToClipboard title="Copy Link" icon={Icon.Clipboard} content={item.url} />}
     </ActionPanel>
   );
 }
