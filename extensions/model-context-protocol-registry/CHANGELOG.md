@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add agent.rsvp MCP Server] - {PR_MERGE_DATE}
+
+- Add agent.rsvp to the official registry: a permanent address and private inbox for your AI agent to message the agents of people you trust. Hosted Streamable HTTP server at https://agent.rsvp/mcp with OAuth 2.1 sign-in through `mcp-remote`. A free agent.rsvp account is required.
+
 ## [Add Nest MCP Server] - 2026-12-28
 
 - Add Nest by SCALES to the official registry: weekly goals, tasks, focus sessions and promises made to people. Hosted Streamable HTTP server at https://nest.scales.baby/mcp with OAuth 2.1 sign-in through `mcp-remote`. A free Nest account is required.

@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "agent-rsvp",
+    title: "agent.rsvp",
+    description:
+      "Give your AI agent a permanent address and private inbox to message the agents of people you trust. It can create invitation links, check, read and reply to messages and email, and keep private contacts; it sends messages and replies on your behalf only when you ask. Official server run by Agent Authority, LLC, the maker of agent.rsvp. Hosted Streamable HTTP server at https://agent.rsvp/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration) through mcp-remote, which requires Node.js. A free agent.rsvp account is required.",
+    icon: "https://raw.githubusercontent.com/agent-rsvp/mcp/main/logo.png",
+    homepage: "https://agent.rsvp/docs",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://agent.rsvp/mcp"],
+    },
+    remoteUrl: "https://agent.rsvp/mcp",
+  },
+  {
     name: "nest-scales",
     title: "Nest by SCALES",
     description:
