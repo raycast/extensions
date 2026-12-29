@@ -1,0 +1,60 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "kiroku",
+  "description": "Create and save text memos to a self-hosted Kiroku workspace.",
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "author": "ram_shankar_choudhary",
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "publish": "bunx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "^2.18.1",
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.0.4",
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "icon": "icon.png",
+  "commands": [
+    {
+      "name": "quick-memo",
+      "title": "Quick Memo",
+      "description": "Save a memo to your Kiroku workspace",
+      "mode": "view"
+    }
+  ],
+  "platforms": [
+    "macOS"
+  ],
+  "preferences": [
+    {
+      "name": "serverUrl",
+      "title": "Kiroku Server URL",
+      "description": "The base URL of your Kiroku server, without a trailing slash.",
+      "type": "textfield",
+      "required": true,
+      "placeholder": "https://kiroku.example.com"
+    },
+    {
+      "name": "apiToken",
+      "title": "Kiroku API Token",
+      "description": "A Kiroku API token with the memos:write scope.",
+      "type": "password",
+      "required": true,
+      "placeholder": "krk_..."
+    }
+  ],
+  "title": "Kiroku Quick Memo"
+}
