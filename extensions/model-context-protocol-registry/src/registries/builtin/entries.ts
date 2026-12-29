@@ -10580,6 +10580,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
     remoteUrl: "https://api.pdata.world/mcp",
   },
+  {
+    name: "ftw-ag",
+    title: "FTW.AG",
+    description:
+      "Trade unique assets on Sui testnet with wallet-signed offers and atomic asset-for-asset settlement. 33 tools cover live order books, signed offers, intents, settlement receipts, RFQs, and operator approval links. Public read and planning calls need no credential; state changes are signed in the operator's wallet, never by the server. Official server by FTW.AG. Hosted Streamable HTTP server at https://ftw.ag/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Sui testnet, test assets only; external audit is not complete; no token.",
+    icon: "https://ftw.ag/brand/ftw-logo.png",
+    homepage: "https://ftw.ag",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://ftw.ag/mcp"],
+    },
+    remoteUrl: "https://ftw.ag/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
