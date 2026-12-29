@@ -1,8 +1,8 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "applaunchflow",
-  "title": "AppLaunchFlow",
-  "description": "Search app projects and inspect tracked App Store and Google Play keyword rankings. Requires a paid AppLaunchFlow Pro or Growth plan with API access.",
+  "title": "AppLaunchFlow Project Search",
+  "description": "Search AppLaunchFlow projects and check App Store and Google Play keyword rankings (requires a paid Pro or Growth plan).",
   "icon": "icon.png",
   "author": "ynnickw20",
   "categories": [

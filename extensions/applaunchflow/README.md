@@ -1,4 +1,4 @@
-# AppLaunchFlow
+# AppLaunchFlow Project Search
 
 Find a project, press Return to see its tracked keywords, then switch between App Store and Google Play. Each row shows the current rank and its seven-day change. Open Intelligence to explore the history.
 
