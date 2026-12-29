@@ -1,5 +1,9 @@
 # Changelog
 
+## [Fix Duration Rounding] - 2026-12-24
+
+- Show a transcription of 59.96s as `1m 0s` and one of 119.6s as `2m 0s`, instead of `60.0s` and `1m 60s`
+
 ## [Fix Empty History and Restore Copy Confirmation] - 2026-08-12
 
 - Read the transcription table's columns before querying it, instead of assuming them from the selected database source

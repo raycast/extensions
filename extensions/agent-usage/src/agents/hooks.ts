@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from "react";
 
 import type { AccountsState, AccountUsageState } from "../accounts/types.ts";
 import { isOpenCodeActiveToken } from "./opencode-active.ts";
+import { readOpencodeAuthToken } from "./opencode-auth.ts";
 import type { CredentialCheck } from "./credential-check.ts";
 import type { UsageState } from "./types.ts";
 import {
@@ -207,6 +208,7 @@ export function createAccountsHook<
 
   async function resolve(force: boolean, background: boolean): Promise<Payload> {
     const accounts = await getAccounts();
+    const openCodeToken = openCodeKey ? readOpencodeAuthToken(openCodeKey) : null;
     const authHash = hashAccountAuthKeys(accounts, (account) =>
       JSON.stringify([account.id, resolveAccountAuthKey ? resolveAccountAuthKey(account) : account.token]),
     );
@@ -224,7 +226,7 @@ export function createAccountsHook<
             label: account?.label ?? row.label,
             accountKey: account && options.resolveAccountKey?.(account, row.usage),
             token,
-            isOpenCodeActive: openCodeKey ? isOpenCodeActiveToken(token, openCodeKey) : false,
+            isOpenCodeActive: isOpenCodeActiveToken(token, openCodeToken),
           };
         }),
       };
@@ -255,7 +257,7 @@ export function createAccountsHook<
           token: account.token,
           usage: result.usage,
           error: result.error,
-          isOpenCodeActive: openCodeKey ? isOpenCodeActiveToken(account.token, openCodeKey) : false,
+          isOpenCodeActive: isOpenCodeActiveToken(account.token, openCodeToken),
         };
       }),
     );
