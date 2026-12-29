@@ -26,7 +26,7 @@ export function CreditsExhaustedView({
     "Choose an instant top-up option (failed calls cost 0 credits):",
     "",
     "- **Free 7-Day Pro Trial**: 300 credits free for 7 days ($0 today, then $29/mo for 2,000 credits).",
-    "- **$9 Starter Pack**: 500 non-expiring credits, one-time payment, no subscription.",
+    "- **$9 Starter Pack**: 500 credits, one-time payment, valid for 12 months, no subscription.",
   ].join("\n");
 
   return (
@@ -40,7 +40,7 @@ export function CreditsExhaustedView({
             url={planUrl}
           />
           <Action.OpenInBrowser
-            title="Buy 500 Non-Expiring Credits ($9)"
+            title="Buy 500 Credits ($9 Once)"
             icon={Icon.CreditCard}
             url={packUrl}
           />
