@@ -1,6 +1,6 @@
 # Notion Changelog
 
-## [Pinned and Recent Pages Widget] - {PR_MERGE_DATE}
+## [Pinned and Recent Pages Widget] - 2026-12-29
 
 - Add a **Pinned and Recent Pages** widget that shows your pinned and recently opened Notion pages in Root Search. Open a page in Notion, copy its link, or jump to Search Notion.
 - Update to Raycast API 2.17.1 for widget support.
