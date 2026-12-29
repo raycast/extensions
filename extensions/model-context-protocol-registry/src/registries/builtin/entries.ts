@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "evidova",
+    title: "Evidova",
+    description:
+      "Read quality scores, failed rules and the conversations behind them for live AI agents. Evidova monitors live AI agents and shows whether customers got what they came for. Five read tools; four change tools are off until a workspace admin opens them. Official server run by Evidova. Hosted Streamable HTTP server at https://app.evidova.com/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. An Evidova account is required; workspaces are by invitation.",
+    icon: "https://evidova.com/apple-icon.png",
+    homepage: "https://evidova.com/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.evidova.com/mcp"],
+    },
+    remoteUrl: "https://app.evidova.com/mcp",
+  },
+  {
     name: "battle-training",
     title: "battle.training",
     description:
