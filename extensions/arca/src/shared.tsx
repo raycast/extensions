@@ -29,6 +29,15 @@ export type Task = {
   labels?: Label[];
 };
 export type Workspace = { id: number; name: string; slug: string };
+export type TaskList = { id: number; name: string; folder_id?: number | string | null };
+export type Folder = { id: number; name: string };
+export type Me = { id: number; name: string };
+export type ArcaData = {
+  me: Me;
+  workspaces: Workspace[];
+  slugMap: Map<number, string>;
+  tasks: Task[];
+};
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -228,6 +237,168 @@ export async function fetchTaskDescription(taskId: number, apiKey: string): Prom
 export function taskRef(task: Task, slugMap: Map<number, string>): string {
   const slug = slugMap.get(task.workspace_id);
   return slug ? `${slug.toUpperCase()}-${task.identifier}` : `#${task.identifier}`;
+}
+
+export function isDone(task: Task): boolean {
+  return DONE_CATEGORIES.has(task.status?.category ?? "");
+}
+
+export function toDateStr(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function taskDueDateStr(task: Task): string | null {
+  return task.due_date ? String(task.due_date).substring(0, 10) : null;
+}
+
+export function taskStartDateStr(task: Task): string | null {
+  return task.start_date ? String(task.start_date).substring(0, 10) : null;
+}
+
+/** Primary planning date: the deadline when there is one, otherwise the start date. */
+export function taskDateStr(task: Task): string | null {
+  return taskDueDateStr(task) ?? taskStartDateStr(task);
+}
+
+export function addDaysToDateStr(dateStr: string, days: number): string {
+  const date = new Date(dateStr + "T00:00:00");
+  date.setDate(date.getDate() + days);
+  return toDateStr(date);
+}
+
+export function getTaskBucket(task: Task, todayStr: string, tomorrowStr: string): string {
+  const dueStr = taskDueDateStr(task);
+  const startStr = taskStartDateStr(task);
+
+  // Overdue is strictly about a missed deadline, never a past start date.
+  if (dueStr && dueStr < todayStr) return "overdue";
+  if (dueStr && dueStr === todayStr) return "today";
+  // A task that has started and is not due yet is active today.
+  if (startStr && startStr <= todayStr && (!dueStr || dueStr > todayStr)) return "today";
+
+  const futureDates = [dueStr, startStr].filter((dateStr): dateStr is string => !!dateStr && dateStr > todayStr).sort();
+  if (futureDates.length === 0) return "no_due_date";
+
+  const nextDate = futureDates[0];
+  if (nextDate === tomorrowStr) return "tomorrow";
+  return nextDate;
+}
+
+export function dateValueTimestamp(raw: string | null | undefined): number | null {
+  if (!raw) return null;
+  // Date-only values are deadlines for the end of that local day.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    const timestamp = new Date(`${raw}T23:59:59.999`).getTime();
+    return Number.isFinite(timestamp) ? timestamp : null;
+  }
+  const timestamp = new Date(raw).getTime();
+  return Number.isFinite(timestamp) ? timestamp : null;
+}
+
+export function taskDeadlineTimestamp(task: Task): number | null {
+  return dateValueTimestamp(task.due_date ?? task.start_date);
+}
+
+export function formatBucketDate(dateStr: string): string {
+  return new Date(dateStr + "T00:00:00").toLocaleDateString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+export function bucketLabel(bucket: string): string {
+  if (bucket === "overdue") return "Overdue";
+  if (bucket === "today") return "Today";
+  if (bucket === "tomorrow") return "Tomorrow";
+  if (bucket === "no_due_date") return "No Due Date";
+  return formatBucketDate(bucket);
+}
+
+export async function fetchWorkspaceLists(apiKey: string, workspaceId: number): Promise<TaskList[]> {
+  const res = await fetch(`${BASE_URL}/workspaces/${workspaceId}/lists`, {
+    headers: { Authorization: `Bearer ${apiKey}` },
+  });
+  if (!res.ok) return [];
+  const data = await res.json();
+  return Array.isArray(data) ? (data as TaskList[]) : [];
+}
+
+export async function fetchWorkspaceFolders(apiKey: string, workspaceId: number): Promise<Folder[]> {
+  const res = await fetch(`${BASE_URL}/workspaces/${workspaceId}/folders`, {
+    headers: { Authorization: `Bearer ${apiKey}` },
+  });
+  if (!res.ok) return [];
+  const data = await res.json();
+  return Array.isArray(data) ? (data as Folder[]) : [];
+}
+
+export async function fetchWorkspaceStatuses(apiKey: string, workspaceId: number): Promise<Status[]> {
+  const res = await fetch(`${BASE_URL}/workspaces/${workspaceId}/statuses`, {
+    headers: { Authorization: `Bearer ${apiKey}` },
+  });
+  if (!res.ok) return [];
+  const data = await res.json();
+  return Array.isArray(data) ? (data as Status[]) : [];
+}
+
+export async function fetchWorkspaceLabels(apiKey: string, workspaceId: number): Promise<Label[]> {
+  const res = await fetch(`${BASE_URL}/workspaces/${workspaceId}/labels`, {
+    headers: { Authorization: `Bearer ${apiKey}` },
+  });
+  if (!res.ok) return [];
+  const data = await res.json();
+  return Array.isArray(data) ? (data as Label[]) : [];
+}
+
+export async function fetchWorkspaces(apiKey: string): Promise<Workspace[]> {
+  const res = await fetch(`${BASE_URL}/workspaces`, {
+    headers: { Authorization: `Bearer ${apiKey}` },
+  });
+  if (!res.ok) throw new Error("Failed to fetch workspaces");
+  const data = await res.json();
+  return Array.isArray(data) ? (data as Workspace[]) : [];
+}
+
+export async function fetchAssignedTasks(apiKey: string): Promise<ArcaData> {
+  const headers = { Authorization: `Bearer ${apiKey}` };
+
+  // 1. Current user
+  const meRes = await fetch(`${BASE_URL}/me`, { headers });
+  if (!meRes.ok) throw new Error("Failed to fetch current user");
+  const me: Me = await meRes.json();
+
+  // 2. All workspaces
+  const workspaces = await fetchWorkspaces(apiKey);
+
+  // 3. All assigned tasks across every workspace (all pages)
+  const tasks: Task[] = [];
+  await Promise.all(
+    workspaces.map(async (ws) => {
+      let page = 1;
+      while (true) {
+        const res = await fetch(`${BASE_URL}/workspaces/${ws.id}/tasks?assignee_id=${me.id}&limit=100&page=${page}`, {
+          headers,
+        });
+        if (!res.ok) break;
+        const data = await res.json();
+        const items: Task[] = data.data || [];
+        tasks.push(...items);
+        if (page >= (data.total_pages ?? 1)) break;
+        page++;
+      }
+    }),
+  );
+
+  return {
+    me,
+    workspaces,
+    slugMap: new Map(workspaces.map((ws) => [ws.id, ws.slug])),
+    tasks,
+  };
 }
 
 export function formatDate(iso: string | null, withTime = false): string {
