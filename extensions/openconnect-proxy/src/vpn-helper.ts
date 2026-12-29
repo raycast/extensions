@@ -36,9 +36,9 @@ export async function prepareHelper(supportPath: string) {
   return target;
 }
 
-const source = String.raw`import ctypes as ct
-import errno
+const source = String.raw`import errno
 import fcntl
+import hashlib
 import json
 import os
 import pty
@@ -60,6 +60,7 @@ from urllib.parse import urlsplit
 # avoid the macOS sockaddr_un length limit on long support paths.
 BASE = Path("session")
 CONTROL = BASE / "control"
+IDLE_TIMEOUT = 8 * 3600
 PREFIXES = ("/opt/homebrew/bin", "/usr/local/bin")
 
 
@@ -105,8 +106,14 @@ class Config:
             raise RuntimeError("Check the username and authentication group in preferences.")
         if not valid_gateway(self.gateway):
             raise RuntimeError("Set an HTTPS gateway URL without credentials, query, or fragment.")
-        self.client = [find("openconnect"), "--protocol=anyconnect"]
-        self.script = f"{find('ocproxy')} -D {self.port}"
+
+    @property
+    def client(self):
+        return [find("openconnect"), "--protocol=anyconnect"]
+
+    @property
+    def script(self):
+        return f"{find('ocproxy')} -D {self.port}"
 
     def login_command(self):
         args = [*self.client, "--authenticate", f"--user={self.username}"]
@@ -141,48 +148,6 @@ def next_prompt(window, phase):
     if phase > 1 or window.split(b"\n")[-1].strip() != expected:
         raise RuntimeError("Unexpected authentication prompt. Check your login settings.")
     return True
-
-
-class Keychain:
-    # Use Security.framework directly so the cookie never enters process arguments.
-    service = b"Raycast OpenConnect Proxy"
-
-    def __init__(self, settings):
-        self.account = json.dumps(
-            [(settings.get(k) or "").strip() for k in ("gateway", "username", "authGroup")]
-        ).encode()
-        self.api = ct.CDLL("/System/Library/Frameworks/Security.framework/Security")
-        self.cf = ct.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
-
-    def access(self, action, value=None):
-        key = (None, len(self.service), self.service, len(self.account), self.account)
-        size, buf, item = ct.c_uint32(), ct.c_void_p(), ct.c_void_p()
-        read = action == "read"
-        status = self.api.SecKeychainFindGenericPassword(
-            *key, ct.byref(size) if read else None, ct.byref(buf) if read else None, ct.byref(item)
-        )
-        try:
-            if status == -25300:  # errSecItemNotFound
-                if action != "save":
-                    return None
-                status = self.api.SecKeychainAddGenericPassword(*key, len(value), value, None)
-            elif status == 0:
-                if read:
-                    return json.loads(ct.string_at(buf, size.value))
-                if action == "save":
-                    status = self.api.SecKeychainItemModifyAttributesAndData(
-                        item, None, len(value), value
-                    )
-                elif action == "delete":
-                    status = self.api.SecKeychainItemDelete(item)
-            if status:
-                raise RuntimeError(f"Keychain unavailable ({status}). Check login keychain access.")
-            return True
-        finally:
-            if buf.value:
-                self.api.SecKeychainItemFreeContent(None, buf)
-            if item.value:
-                self.cf.CFRelease(item)
 
 
 def stop_process(proc, sig=signal.SIGINT):
@@ -405,12 +370,12 @@ class ProxyHealth:
         return self.failures >= 3
 
 
-def supervise(control, config, vault, command, credentials):
+def supervise(control, config, session, command, credentials, respond=report):
     """Only local proxy failures can request a restart. Never replay login input."""
     retries = []
     while True:
         try:
-            restart = run_tunnel(control, config, vault, command, credentials)
+            restart = run_tunnel(control, config, session, command, credentials, respond)
         except (OSError, RuntimeError, ValueError, KeyError, subprocess.TimeoutExpired):
             if command == "recover":
                 return
@@ -426,31 +391,11 @@ def supervise(control, config, vault, command, credentials):
         notify_views()
 
 
-def get_session(control, config, vault, command, credentials):
-    if command == "connect":
-        wait_for_port(config.port)
-        return authenticate(config, credentials, control)
-
-    session = vault.access("read")
-    if command == "logout":
-        vault.access("delete")
-    if session:
-        wait_for_port(config.port)
-    return session
-
-
-def report_missing_session(command):
-    # Recovery runs in the background after Raycast has closed the result pipe.
-    if command != "recover":
-        report("SIGNED_OUT" if command == "logout" else "AUTH_REQUIRED")
-    return False
-
-
-def run_tunnel(control, config, vault, command, credentials):
+def run_tunnel(control, config, session, command, credentials, respond=report):
     """Return True to retry only when the local proxy stops responding."""
-    session = get_session(control, config, vault, command, credentials)
-    if command != "connect" and not session:
-        return report_missing_session(command)
+    wait_for_port(config.port)
+    if command == "connect":
+        session.update(authenticate(config, credentials, control))
 
     proc = subprocess.Popen(
         config.tunnel_command(session),
@@ -464,7 +409,7 @@ def run_tunnel(control, config, vault, command, credentials):
     def stop(logout):
         nonlocal released
         if logout:
-            vault.access("delete")
+            session.clear()
         ok = stop_process(proc, signal.SIGINT if logout else signal.SIGHUP)
         try:
             wait_for_port(config.port)
@@ -503,26 +448,20 @@ def run_tunnel(control, config, vault, command, credentials):
             if b"CSTP connected" not in window or not proxy_ready(config.port):
                 continue
 
-            if command == "logout":
-                if not stop_process(proc):
-                    raise RuntimeError("Local session removed. Gateway logout unconfirmed.")
-                report("SIGNED_OUT")
-                return False
-            if command == "connect":
-                vault.access("save", json.dumps(session).encode())
-            del session
             window = b""
             health = ProxyHealth()
             notify_views()
             if command != "recover":
-                report("OK")
+                respond("OK")
 
         if health:
             return False  # Do not override a gateway shutdown.
         refused = rb"HTTP/\S+ (401|403)\b|cookie was rejected|session expired|unauthorized"
         if command != "connect" and re.search(refused, window, re.IGNORECASE):
-            vault.access("delete")
-            return report_missing_session(command)
+            session.clear()
+            if command != "recover":
+                respond("AUTH_REQUIRED")
+            return False
         raise RuntimeError("Could not establish the tunnel. Check the gateway or sign in again.")
     finally:
         stop_process(proc)
@@ -547,19 +486,84 @@ def read_credentials(data):
     return credentials
 
 
-def request(command):
+def profile(settings):
+    # Bind session reuse to the login identity without sending credentials over IPC.
+    identity = [(settings.get(k) or "").strip() for k in ("gateway", "username", "authGroup")]
+    return hashlib.sha256(json.dumps(identity).encode()).hexdigest()
+
+
+def idle(control, config, session, identity):
+    """Keep one disconnected session in this process only. Never export its cookie."""
+    deadline = time.time() + IDLE_TIMEOUT
+    notify_views()
+    while session:
+        remaining = deadline - time.time()
+        if remaining <= 0 or not select.select([control], [], [], remaining)[0] or time.time() >= deadline:
+            session.clear()
+            return
+        with control.accept()[0] as peer:
+            peer.settimeout(0.5)
+
+            def reply(message):
+                with suppress(OSError):
+                    peer.sendall((message + "\n").encode())
+                peer.close()
+
+            try:
+                with peer.makefile("rb") as stream:
+                    args = stream.readline(128).strip().split()
+            except OSError:
+                continue
+            if args == [b"status"]:
+                reply("saved " + identity)
+            elif args in ([b"logout"], [b"replace"]):
+                session.clear()
+                reply("stopped")
+                return
+            elif len(args) == 3 and args[0] == b"resume":
+                if (
+                    args[1] != identity.encode()
+                    or not args[2].isdigit()
+                    or not 1024 <= int(args[2]) <= 65535
+                ):
+                    reply("AUTH_REQUIRED")
+                    continue
+                config.port = int(args[2])
+                notify_views()
+                try:
+                    supervise(control, config, session, "resume", {}, reply)
+                except RuntimeError as err:
+                    reply(str(err))
+                except (OSError, ValueError, KeyError, subprocess.TimeoutExpired):
+                    reply("Could not resume the VPN session.")
+                else:
+                    deadline = time.time() + IDLE_TIMEOUT
+                notify_views()
+
+
+def request(command, settings):
     """Return None only when no helper owns the control socket."""
     with socket.socket(socket.AF_UNIX) as ctl:
-        ctl.settimeout(5 if command == "status" else 8)
+        ctl.settimeout(45 if command == "resume" else 5 if command == "status" else 8)
         try:
             ctl.connect(str(CONTROL))
         except (FileNotFoundError, ConnectionRefusedError):
             return None
-        ctl.sendall(command.encode() + b"\n")
-        reply = ctl.recv(8192)
+        message = command
+        if command == "resume":
+            message = f"resume {profile(settings)} {Config(settings).port}"
+        ctl.sendall(message.encode() + b"\n")
+        with ctl.makefile("rb") as stream:
+            reply = stream.readline(8192).decode().strip()
         if command == "status":
-            return checked_status(reply.decode())
-        if reply != b"stopped\n":
+            if reply.startswith("saved "):
+                return "saved" if reply == "saved " + profile(settings) else "empty"
+            return checked_status(reply)
+        if command == "resume":
+            return reply or "Proxy already running."
+        if reply != "stopped":
+            if command == "replace":
+                raise RuntimeError("Proxy already running. Disconnect first.")
             raise RuntimeError("Disconnect was not confirmed.")
         return "SIGNED_OUT" if command == "logout" else "STOPPED"
 
@@ -568,33 +572,35 @@ def main():
     command = sys.argv[1] if len(sys.argv) > 1 else "connect"
     if command not in ("status", "stop", "logout", "connect", "resume"):
         raise RuntimeError("Unknown proxy command.")
-    if command in ("status", "stop", "logout"):
-        reply = request(command)
+    raw = sys.stdin.readline(16384)
+    sys.stdin.close()
+    data = json.loads(raw) if raw else {}
+    del raw
+    if command != "connect":
+        reply = request(command, data)
         if reply is not None:
             return report(reply)
         if command == "stop":
             raise RuntimeError("No proxy session found.")
+        if command == "status":
+            return report("empty" if data else "offline")
+        return report("SIGNED_OUT" if command == "logout" else "AUTH_REQUIRED")
 
-    raw = sys.stdin.readline(16384)
-    sys.stdin.close()
-    if command == "status" and not raw:
-        return report("offline")
-    data = json.loads(raw)
-    del raw
-    vault = Keychain(data)
-    if command == "status":
-        return report("saved" if vault.access("exists") else "empty")
-
-    credentials = read_credentials(data) if command == "connect" else {}
+    credentials = read_credentials(data)
     config = Config(data)
+    identity = profile(data)
     del data
-    try:
-        with control_socket() as control:
-            supervise(control, config, vault, command, credentials)
-    except (OSError, RuntimeError, KeyError, ValueError):
-        if command == "logout" and not vault.access("exists"):
-            raise RuntimeError("Local session removed. Gateway logout unconfirmed.") from None
-        raise
+    if request("replace", {}):
+        # Wait for the old helper to release its socket and session lock.
+        for _ in range(50):
+            if not CONTROL.exists():
+                break
+            time.sleep(0.01)
+    with control_socket() as control:
+        session = {}
+        supervise(control, config, session, "connect", credentials)
+        if session:
+            idle(control, config, session, identity)
 
 
 if __name__ == "__main__":

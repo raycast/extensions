@@ -11,13 +11,13 @@ const states = {
 };
 
 export default function ProxyStatus() {
-  const { status, label, operation, traffic, active, saved, busy, perform, refresh } = useProxy(true);
+  const { status, label, operation, traffic, sampling, active, saved, busy, perform, refresh } = useProxy();
   const title = active ? "Disconnect" : saved ? "Connect" : "Sign In";
-  const toggle = () => (active ? perform("stop") : saved ? perform("resume") : openManager());
+  const toggle = () => (active ? perform("stop") : openManager(saved));
   const actions = (
     <ActionPanel>
       {!busy && !status?.error && <Action title={title} icon={Icon.Power} onAction={toggle} />}
-      <Action title="Manage OpenConnect Proxy" icon={Icon.Gear} onAction={openManager} />
+      <Action title="Manage OpenConnect Proxy" icon={Icon.Gear} onAction={() => openManager()} />
       <Action title="Refresh Status" icon={Icon.ArrowClockwise} onAction={refresh} />
     </ActionPanel>
   );
@@ -30,7 +30,7 @@ export default function ProxyStatus() {
   const speed = traffic.at(-1);
   const hint = status?.error ? "Open Manager" : busy ? label : title;
   return (
-    <Widget.List layout="rows" isLoading={!status} actions={actions}>
+    <Widget.List layout="rows" isLoading={!status || sampling} actions={actions}>
       <Widget.List.Item
         title="OpenConnect"
         icon={{ source: "link-outline.svg", tintColor: color }}

@@ -32,8 +32,8 @@ const labels = {
   error: "Status Unavailable",
 };
 
-export function openManager() {
-  return launchCommand({ name: "openconnect-proxy", type: LaunchType.UserInitiated });
+export function openManager(resume = false) {
+  return launchCommand({ name: "openconnect-proxy", type: LaunchType.UserInitiated, context: { resume } });
 }
 
 async function run(command: Operation | "status", credentials?: Credentials) {
@@ -53,7 +53,7 @@ async function run(command: Operation | "status", credentials?: Credentials) {
         child.kill();
         reject(new Error("Proxy helper timed out"));
       },
-      command === "status" ? 6500 : 115000,
+      command === "status" ? 6500 : command === "stop" ? 9000 : 115000,
     );
     child.stdin.on("error", () => {});
     child.stdin.end(JSON.stringify({ ...settings, port, ...credentials }) + "\n");
@@ -88,30 +88,53 @@ async function readStatus(): Promise<Status> {
 }
 
 function useTraffic(port?: string, started?: number) {
-  const [history, setHistory] = useState<Speed[]>([]);
+  const key = port && [port, started].join("/");
+  const [samples, setSamples] = useState<{ key: string; history: Speed[] }>();
   useEffect(() => {
-    setHistory([]);
-    if (!port) return;
-    return monitorTunnel(port, (sample) => {
-      setHistory((last) => (sample ? [...last.slice(-29), sample] : []));
+    if (!port || !key) {
+      setSamples(undefined);
+      return;
+    }
+    // A background widget finishes on its first non-loading render. Allow
+    // two counter reads, but never block the card indefinitely on nettop.
+    const timeout = setTimeout(() => setSamples({ key, history: [] }), 5000);
+    const stop = monitorTunnel(port, (sample) => {
+      if (sample) clearTimeout(timeout);
+      setSamples((previous) => {
+        if (!sample) return previous?.key === key ? { key, history: [] } : undefined;
+        const history = previous?.key === key ? previous.history : [];
+        return { key, history: [...history.slice(-29), sample] };
+      });
     });
-  }, [port, started]);
-  return port ? history : [];
+    return () => {
+      clearTimeout(timeout);
+      stop();
+    };
+  }, [port, key]);
+  return {
+    traffic: samples?.key === key ? (samples?.history ?? []) : [],
+    sampling: !!key && samples?.key !== key,
+  };
 }
 
-export function useProxy(widget = false) {
+export function useProxy() {
   const settings = getPreferenceValues<Preferences>();
   const [status, setStatus] = useState<Status>();
   const [operation, setOperation] = useState<Operation>();
   const pending = useRef(false);
   const revision = useRef(0);
+  const reading = useRef(false);
   const updateStatus = useCallback(async () => {
+    if (reading.current) return;
+    reading.current = true;
     const id = ++revision.current;
     try {
       const value = await readStatus();
       if (revision.current === id) setStatus(value);
     } catch (error) {
       if (revision.current === id) setStatus({ state: "error", error: (error as Error).message });
+    } finally {
+      if (revision.current === id) reading.current = false;
     }
   }, []);
   const refresh = useCallback(async () => {
@@ -127,6 +150,7 @@ export function useProxy(widget = false) {
       unsubscribe();
       clearInterval(timer);
       revision.current++;
+      reading.current = false;
     };
   }, [refresh]);
 
@@ -136,12 +160,16 @@ export function useProxy(widget = false) {
   const saved = status?.state === "saved";
   const gateway = status?.gateway ?? settings.gateway;
   const busy = !!operation || status?.state === "connecting" || !status;
-  const traffic = useTraffic(!busy && status.state === "connected" ? status.port : undefined, status?.started);
+  const { traffic, sampling } = useTraffic(
+    !busy && status.state === "connected" ? status.port : undefined,
+    status?.started,
+  );
 
   async function perform(action: Operation, credentials?: Credentials) {
     if (pending.current) return;
     pending.current = true;
     revision.current++;
+    reading.current = false;
     setOperation(action);
     let result: string;
     try {
@@ -154,7 +182,6 @@ export function useProxy(widget = false) {
       setOperation(undefined);
     }
     if (result === "AUTH_REQUIRED") {
-      if (widget) await openManager();
       await showToast({ style: Toast.Style.Failure, title: "Session expired. Sign in again." });
       return;
     }
@@ -163,6 +190,7 @@ export function useProxy(widget = false) {
       style: message ? Toast.Style.Success : Toast.Style.Failure,
       title: message ?? result,
     });
+    return result === "OK";
   }
 
   return {
@@ -178,5 +206,6 @@ export function useProxy(widget = false) {
     busy,
     operation,
     traffic,
+    sampling,
   };
 }
