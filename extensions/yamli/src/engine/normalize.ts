@@ -42,3 +42,12 @@ const AMOUNT = new RegExp(
 export function isAmount(word: string): boolean {
   return AMOUNT.test(word);
 }
+
+/** A doubled digit that may be a letter, being before a vowel and not before something counted. */
+const STRETCHED =
+  /^(\d)\1(?!(?:euro|acre|item|inch|ounce|user|order|event|email|album|episode|employee|issue|image|answer|article|hour|adult|artist|author|entr|error|exam|option|object|update|upload|account|action|address|agent)(?:s|es|ies)?$)[aeiou]\p{L}{3,}$/iu;
+
+/** Whether an amount may be a stretched word instead, as 77abibi is 7abibi. */
+export function isStretched(word: string): boolean {
+  return STRETCHED.test(word);
+}

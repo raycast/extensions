@@ -1,6 +1,6 @@
 /* Ranking and list composition: picks, overrides, search hits and spelling variants. */
 import { Lexicon } from "./lexicon.ts";
-import { isAmount, normalizeLatin } from "./normalize.ts";
+import { isAmount, isStretched, normalizeLatin } from "./normalize.ts";
 import { lookupOverride, splitProclitic } from "./overrides.ts";
 import { createSearcher, type Hit } from "./search.ts";
 import { joinArabic, transliterateText, type JoinWord } from "./text.ts";
@@ -42,9 +42,6 @@ const DEFAULT_LIMIT = 10;
 /** The places in the list held for other spellings of the best hit. */
 const GUARANTEED = 5;
 const LATIN_SCORE = 0;
-/** A doubled digit that may be a letter, being before a vowel and not before something counted. */
-const STRETCHED =
-  /^(\d)\1(?!(?:euro|acre|item|inch|ounce|user|order|event|email|album|episode|employee|issue|image|answer|article|hour|adult|artist|author|entr|error|exam|option|object|update|upload|account|action|address|agent)(?:s|es|ies)?$)[aeiou]\p{L}{3,}$/iu;
 /** Neither a phrase nor a picked Latin word: only these can follow a prefix. */
 const ONE_ARABIC_WORD = /^[\u0621-\u064A]+$/;
 
@@ -144,7 +141,7 @@ export function createEngine(options: EngineOptions): Engine {
 
     const { ranked, best, held } = rank(searcher.search(normalizeLatin(input), dialect), lexicon);
     // 77abibi is a stretched 7abibi, but 55euros makes no word.
-    if (STRETCHED.test(input) && ranked[0]?.attested) amount = false;
+    if (isStretched(input) && ranked[0]?.attested) amount = false;
     const top = ranked[0]?.score ?? LATIN_SCORE;
     const head = (texts: readonly string[], source: CandidateSource, score: number): Candidate[] =>
       texts.map((text) => ({ text, source, score }));
