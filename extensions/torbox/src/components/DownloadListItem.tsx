@@ -3,7 +3,7 @@ import { Download } from "../types";
 import { deleteDownload, deleteQueuedDownload } from "../api/downloads";
 import { formatBytes, formatTypeLabel } from "../utils/formatters";
 import { isVideoFile, openInPlayer } from "../utils/video";
-import { copyDownloadLink } from "../utils/downloads";
+import { copyDownloadLink, getJDownloaderLink } from "../utils/downloads";
 import { VideoPlayers } from "../hooks/useVideoPlayers";
 import { DownloadFiles } from "./DownloadFiles";
 import { RecentDownload } from "../hooks/useRecentDownloads";
@@ -103,6 +103,13 @@ export const DownloadListItem = ({ download, apiKey, videoPlayers, onRefresh, on
               ))}
             {isDownloadReady && (
               <Action title="Copy Download Link" icon={Icon.Link} onAction={() => copyDownloadLink(apiKey, download)} />
+            )}
+            {isDownloadReady && (
+              <Action.CopyToClipboard
+                title="Copy JDownloader Link"
+                icon={Icon.Download}
+                content={getJDownloaderLink(download)}
+              />
             )}
             {hasMultipleFiles && (
               <Action.Push

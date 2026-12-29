@@ -1,5 +1,5 @@
 import { Clipboard, showToast, Toast } from "@raycast/api";
-import { Download } from "../types";
+import { Download, DownloadType } from "../types";
 import { getDownloadLink } from "../api/downloads";
 
 export const copyDownloadLink = async (apiKey: string, download: Download, fileId?: number) => {
@@ -16,3 +16,14 @@ export const copyDownloadLink = async (apiKey: string, download: Download, fileI
     });
   }
 };
+
+const JDOWNLOADER_TYPES: Record<DownloadType, string> = {
+  torrent: "torrents",
+  webdl: "web_downloads",
+  usenet: "usenet_downloads",
+};
+
+// Same link as the TorBox dashboard's "Copy JDownloader Link" button. JDownloader's TorBox
+// plugin resolves it to the whole download with its folder structure; it holds no API key.
+export const getJDownloaderLink = (download: Download): string =>
+  `https://torbox.app/download?id=${download.id}&type=${JDOWNLOADER_TYPES[download.type]}&name=${encodeURIComponent(download.name)}`;

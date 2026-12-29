@@ -1,5 +1,9 @@
 # TorBox Changelog
 
+## [Copy JDownloader Link] - {PR_MERGE_DATE}
+
+- Add a "Copy JDownloader Link" action for ready downloads, matching the TorBox dashboard button: JDownloader's TorBox plugin fetches the whole download with its folder structure
+
 ## [Recent downloads and improved file navigation] - 2026-08-12
 
 - Add a Recent section for recently opened downloads, folders, and video files
