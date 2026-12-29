@@ -40,14 +40,14 @@ export function BacklogScheduleForm(props: {
 
   return (
     <Form
-      navigationTitle={`Schedule “${item.name || "idea"}”`}
+      navigationTitle={`Schedule “${item.name || "activity"}”`}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Schedule Block" icon={Icon.Calendar} onSubmit={submit} />
+          <Action.SubmitForm title="Schedule Activity" icon={Icon.Calendar} onSubmit={submit} />
         </ActionPanel>
       }
     >
-      <Form.Description title="Idea" text={item.name || "(untitled)"} />
+      <Form.Description title="Activity" text={item.name || "(untitled)"} />
       <Form.DatePicker id="date" title="Date" type={Form.DatePicker.Type.Date} defaultValue={isoToDate(defaultDate)} />
       <Form.TextField id="start" title="Start" placeholder="HH:MM" />
     </Form>

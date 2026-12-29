@@ -375,7 +375,7 @@ export function AskPreview(props: {
     if (!preview || sending) return null;
     const target = request.breakdown?.eventId ?? "";
     const blockName = names.get(target) ?? [...names].find(([id]) => splitOccurrenceId(id)?.seriesId === target)?.[1];
-    const input = request.input || `Break down ${blockName ? `“${blockName}”` : "the block"}`;
+    const input = request.input || `Break down ${blockName ? `“${blockName}”` : "the activity"}`;
     // The plan holds only the kept or sent changes. After an undo, only the lines with no undo stay true.
     const written = outcome
       ? outcome.undone
@@ -587,10 +587,10 @@ export function breakdownMissing(
   // The 404 can also come from a deleted block, so an edited day is only a possible cause.
   return request.breakdown?.scope === "occurrence"
     ? {
-        title: "Break Down cannot find this block",
+        title: "Break Down cannot find this activity",
         message: `${error.message} If this day of the series has changes of its own, break it down in Reassign.`,
       }
-    : { title: "Break Down cannot find this block", message: error.message };
+    : { title: "Break Down cannot find this activity", message: error.message };
 }
 
 /**

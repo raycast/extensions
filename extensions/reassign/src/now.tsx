@@ -135,7 +135,11 @@ export default function Command() {
         </MenuBarExtra.Section>
       )}
       <MenuBarExtra.Section>
-        <MenuBarExtra.Item title="Add Block…" icon={Icon.Plus} onAction={() => openFromMenuBar("add", "Add Block")} />
+        <MenuBarExtra.Item
+          title="Add Activity…"
+          icon={Icon.Plus}
+          onAction={() => openFromMenuBar("add", "Add Activity")}
+        />
         <MenuBarExtra.Item title="Open Agenda" icon={Icon.List} onAction={() => openFromMenuBar("agenda", "Agenda")} />
         {inboxLabel && (
           <MenuBarExtra.Item
@@ -177,7 +181,7 @@ function barTitle(
 ): { title: string; icon: { source: Icon; tintColor: Color | string } } {
   if (current) {
     const until = clockPart(current.end);
-    const label = showName ? `${current.name || "block"} · until ${until}` : `until ${until}`;
+    const label = showName ? `${current.name || "activity"} · until ${until}` : `until ${until}`;
     return { title: label, icon: { source: Icon.CircleFilled, tintColor: Color.Green } };
   }
   if (next) {

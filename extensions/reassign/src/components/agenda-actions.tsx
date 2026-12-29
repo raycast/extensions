@@ -221,17 +221,17 @@ export function AgendaActions(props: {
     if (days > 1) {
       const ok = await confirmAlert({
         title: `Delete all ${days} days?`,
-        message: `“${event.name || "(untitled)"}” is one all-day event on ${days} days. The delete removes every day.`,
+        message: `“${event.name || "(untitled)"}” is one all-day activity on ${days} days. The delete removes every day.`,
         primaryAction: { title: `Delete all ${days} days`, style: Alert.ActionStyle.Destructive },
       });
       if (!ok) return;
     }
     // A group is only a layer, so its delete keeps the blocks inside it.
     const done = group
-      ? "Deleted the group. Its blocks stay."
+      ? "Deleted the group. Its activities stay."
       : days > 1
         ? `Deleted all ${days} days`
-        : "Deleted the block";
+        : "Deleted the activity";
     await mutate("Deleting…", done, [{ op: "delete", id: event.id }]);
   }
   async function ungroup(): Promise<void> {
@@ -239,19 +239,19 @@ export function AgendaActions(props: {
     const occurrence = splitOccurrenceId(event.id);
     if (isRecurring(event)) {
       const ok = await confirmAlert({
-        title: "Ungroup every block of the series?",
+        title: "Ungroup every activity of the series?",
         message: `“${event.name || "(untitled)"}” repeats. Ungroup turns off the group on every day.`,
         primaryAction: { title: "Ungroup All" },
       });
       if (!ok) return;
     }
-    await mutate("Ungrouping…", "Ungrouped the block", [
+    await mutate("Ungrouping…", "Ungrouped the activity", [
       { op: "update", id: occurrence?.seriesId ?? event.id, isGroup: false },
     ]);
   }
   const taskApp = canDeleteTask(event) ? sourceLabel(event.source!) : null;
   async function deleteTask(app: string): Promise<void> {
-    // Delete Block only completes the task. This removes it from the app, so ask first.
+    // Delete Activity only completes the task. This removes it from the app, so ask first.
     const ok = await confirmAlert({
       title: `Delete the task in ${app}?`,
       message: `Reassign deletes “${event.name || "(untitled)"}” here and in ${app}. Undo works until the delete reaches ${app}.`,
@@ -273,13 +273,13 @@ export function AgendaActions(props: {
             url={meeting.url}
           />
         )}
-        <Action.OpenInBrowser title="Open Block in Reassign" url={webDayUrl(date, event.id)} />
+        <Action.OpenInBrowser title="Open Activity in Reassign" url={webDayUrl(date, event.id)} />
         {reflectable && (
           <>
             <Action
               title="Check off Kept"
               icon={Icon.CheckCircle}
-              // On Windows, ctrl+d is Common.Remove (Delete Block), so the pair uses alt.
+              // On Windows, ctrl+d is Common.Remove (Delete Activity), so the pair uses alt.
               shortcut={crossShortcut({ modifiers: ["cmd"], key: "d" }, { modifiers: ["alt"], key: "d" })}
               onAction={() =>
                 mutate("Marking as kept…", "Marked as kept", [{ op: "reflect", id: event.id, status: "kept" }])
@@ -341,7 +341,7 @@ export function AgendaActions(props: {
                 title="Move to Another Time…"
                 icon={Icon.Clock}
                 shortcut={crossShortcut({ modifiers: ["cmd"], key: "m" })}
-                target={<MoveForm event={event} onMove={(op) => mutate("Moving…", "Moved the block", [op])} />}
+                target={<MoveForm event={event} onMove={(op) => mutate("Moving…", "Moved the activity", [op])} />}
               />
               <Action
                 title="Shift 15 Min Later"
@@ -376,7 +376,7 @@ export function AgendaActions(props: {
             />
           )}
           <Action
-            title={group ? "Delete Group" : days > 1 ? `Delete All ${days} Days` : "Delete Block"}
+            title={group ? "Delete Group" : days > 1 ? `Delete All ${days} Days` : "Delete Activity"}
             icon={Icon.Trash}
             style={Action.Style.Destructive}
             shortcut={Keyboard.Shortcut.Common.Remove}
@@ -395,10 +395,10 @@ export function AgendaActions(props: {
       )}
       <ActionPanel.Section>
         <Action
-          title="Add Block…"
+          title="Add Activity…"
           icon={Icon.Plus}
           shortcut={Keyboard.Shortcut.Common.New}
-          onAction={() => openCommand("add", "Add Block", { date })}
+          onAction={() => openCommand("add", "Add Activity", { date })}
         />
         {lastUndoToken && (
           <Action

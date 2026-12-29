@@ -130,7 +130,7 @@ export function CopiesForm(props: { event: ScheduleEvent; onSubmit: (op: UpdateO
         await showToast({
           style: Toast.Style.Failure,
           title: "A copy style covers the whole series",
-          message: "Set “Applies to” to “Every block in the series”.",
+          message: "Set “Applies to” to “Every activity in the series”.",
         });
         return;
       }
@@ -149,7 +149,7 @@ export function CopiesForm(props: { event: ScheduleEvent; onSubmit: (op: UpdateO
   return (
     <Form
       isLoading={isLoading}
-      navigationTitle={`Edit Copies of “${event.name || "block"}”`}
+      navigationTitle={`Edit Copies of “${event.name || "activity"}”`}
       actions={
         <ActionPanel>
           {failed && <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={calendarRead.revalidate} />}
@@ -162,7 +162,7 @@ export function CopiesForm(props: { event: ScheduleEvent; onSubmit: (op: UpdateO
         <Form.Description title={failure.title} text={failure.message ?? failed?.message ?? ""} />
       )}
       {!isLoading && choices.length === 0 && !failure && (
-        <Form.Description text="Connect a calendar in Reassign. Then you can send a copy of this event to it." />
+        <Form.Description text="Connect a calendar in Reassign. Then you can send a copy of this activity to it." />
       )}
       {waitsForSeries && seriesFailure && (
         <Form.Description title={seriesFailure.title} text={seriesFailure.message ?? ""} />
@@ -200,14 +200,14 @@ export function CopiesForm(props: { event: ScheduleEvent; onSubmit: (op: UpdateO
           ))}
         </Form.Dropdown>
       )}
-      {/* "This and all later blocks" is absent: the server refuses a split of a read-only event. */}
+      {/* "This and all later activities" is absent: the server refuses a split of a read-only event. */}
       {occurrence && group && showPicker && (
         <Form.Description title="Applies to" text="The copies of a repeating group cover every day." />
       )}
       {occurrence && !group && choices.length > 0 && (
         <Form.Dropdown id="scope" title="Applies to" defaultValue="this">
-          <Form.Dropdown.Item value="this" title="This block only" />
-          <Form.Dropdown.Item value="all" title="Every block in the series" />
+          <Form.Dropdown.Item value="this" title="This activity only" />
+          <Form.Dropdown.Item value="all" title="Every activity in the series" />
         </Form.Dropdown>
       )}
     </Form>

@@ -43,7 +43,7 @@ export function AiFillForm(props: {
       return;
     }
     if (!text.trim()) {
-      await showToast({ style: Toast.Style.Failure, title: "Describe a block first" });
+      await showToast({ style: Toast.Style.Failure, title: "Describe an activity first" });
       return;
     }
     busy.current = true;
@@ -76,9 +76,9 @@ export function AiFillForm(props: {
       );
       const next = blockDraft(result.data);
       if (next.areaId && !props.areas.some((a) => a.id === next.areaId))
-        throw new Error("The suggested area is unavailable. Refresh Add Block and try again.");
+        throw new Error("The suggested area is unavailable. Refresh Add Activity and try again.");
       if (next.activityTypeId && !props.activityTypes.some((a) => a.id === next.activityTypeId))
-        throw new Error("The suggested activity is unavailable. Refresh Add Block and try again.");
+        throw new Error("The suggested activity type is unavailable. Refresh Add Activity and try again.");
       if (next.calendarId && !props.calendars.some((c) => c.id === next.calendarId))
         throw new Error("The suggested calendar is not one you can publish to. Pick the calendar in the form.");
       setDraft(next);
@@ -87,7 +87,7 @@ export function AiFillForm(props: {
     } catch (error) {
       if (generation.current === request) {
         toast.style = Toast.Style.Failure;
-        toast.title = "Could not fill this block";
+        toast.title = "Could not fill this activity";
         toast.message = error instanceof Error ? error.message : "Try again or fill the form manually.";
       }
     } finally {
@@ -98,7 +98,8 @@ export function AiFillForm(props: {
 
   const area = props.areas.find((a) => a.id === draft?.areaId)?.name;
   const activity = props.activityTypes.find((a) => a.id === draft?.activityTypeId)?.name;
-  const calendar = props.calendars.find((c) => c.id === draft?.calendarId)?.name;
+  const calendar =
+    draft?.calendarId === null ? "Reassign only" : props.calendars.find((c) => c.id === draft?.calendarId)?.name;
   const projectRow = props.projects.find((p) => p.id === draft?.projectId);
   const project = projectRow && (projectRow.archived ? `${projectRow.name} (archived)` : projectRow.name);
   const priority = draft?.priority ? PRIORITY_LABELS[draft.priority] : undefined;
@@ -110,7 +111,7 @@ export function AiFillForm(props: {
         <ActionPanel>
           {draft && (
             <Action
-              title="Use Suggested Block"
+              title="Use Suggested Activity"
               icon={Icon.Check}
               onAction={() => {
                 props.onFill(draft);
@@ -118,13 +119,13 @@ export function AiFillForm(props: {
               }}
             />
           )}
-          <Action title={draft ? "Try Again" : "Suggest Block"} icon={Icon.Stars} onAction={suggest} />
+          <Action title={draft ? "Try Again" : "Suggest Activity"} icon={Icon.Stars} onAction={suggest} />
         </ActionPanel>
       }
     >
       <Form.TextArea
         id="description"
-        title="Describe a block"
+        title="Describe an activity"
         placeholder="An hour of deep work tomorrow morning, before my meetings"
         value={text}
         onChange={(value) => {

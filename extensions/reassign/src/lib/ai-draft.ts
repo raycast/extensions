@@ -19,26 +19,26 @@ export interface BlockDraft {
   kind: string;
   areaId: string;
   activityTypeId: string;
-  // The home calendar that the AI named ("... >Work"); absent = the default.
-  calendarId?: string;
+  // The home calendar that the AI named ("... >Work"); null = Reassign only, absent = the default.
+  calendarId?: string | null;
   // The project and the priority that the line named ("#Launch", "p1"); absent = none.
   projectId?: string;
   priority?: Priority;
 }
 
 const UNREPRESENTABLE =
-  "This suggestion includes details this form cannot represent. Try a simpler block or use Reassign.";
+  "This suggestion includes details this form cannot represent. Try a simpler activity or use Reassign.";
 
 /** Accept only a single new block that this form can represent completely. */
 export function blockDraft(preview: AiPreview): BlockDraft {
   if (preview.undoToken) throw new Error("The AI response was not a preview.");
   if (preview.questions?.length) throw new Error("Add more detail to your description and try again.");
   if (!Array.isArray(preview.intents) || preview.intents.length !== 1) {
-    throw new Error("Describe one new block at a time. Use Reassign for changes to several blocks.");
+    throw new Error("Describe one new activity at a time. Use Reassign for changes to several activities.");
   }
   const intent = preview.intents[0];
   if (!intent || !["create", "park"].includes(String(intent.op)) || intent.id) {
-    throw new Error("Describe a new block. Use Agenda to change existing blocks.");
+    throw new Error("Describe a new activity. Use Agenda to change existing activities.");
   }
   // Do not silently discard a repeat rule, checklist or calendar instruction.
   const supported = new Set([
@@ -58,7 +58,7 @@ export function blockDraft(preview: AiPreview): BlockDraft {
   if (Object.entries(intent).some(([key, value]) => !supported.has(key) && value != null)) {
     throw new Error(UNREPRESENTABLE);
   }
-  if (typeof intent.name !== "string" || !intent.name.trim()) throw new Error("The suggestion needs a block name.");
+  if (typeof intent.name !== "string" || !intent.name.trim()) throw new Error("The suggestion needs an activity name.");
   const draft: BlockDraft = {
     name: intent.name,
     start: null,
@@ -69,6 +69,8 @@ export function blockDraft(preview: AiPreview): BlockDraft {
     areaId: typeof intent.areaId === "string" ? intent.areaId : "",
     activityTypeId: typeof intent.activityTypeId === "string" ? intent.activityTypeId : "",
   };
+  // The server sends null only when the line asks for no calendar.
+  if (intent.op === "create" && intent.calendarId === null) draft.calendarId = null;
   if (intent.calendarId != null) {
     // An Inbox idea has no calendar; a new block takes it as its home.
     if (intent.op === "park" || typeof intent.calendarId !== "string") throw new Error(UNREPRESENTABLE);
@@ -82,10 +84,10 @@ export function blockDraft(preview: AiPreview): BlockDraft {
     if (!isPriority(intent.priority)) throw new Error(UNREPRESENTABLE);
     draft.priority = intent.priority;
   }
-  if (!isEventKind(draft.kind)) throw new Error("The suggested block type is invalid.");
+  if (!isEventKind(draft.kind)) throw new Error("The suggested time use is invalid.");
   if (intent.op === "park") {
     if (intent.start != null || intent.end != null)
-      throw new Error("The Inbox suggestion includes a time. Ask for a scheduled block instead.");
+      throw new Error("The Inbox suggestion includes a time. Ask for a scheduled activity instead.");
     if (intent.durationMinutes != null) {
       if (
         typeof intent.durationMinutes !== "number" ||

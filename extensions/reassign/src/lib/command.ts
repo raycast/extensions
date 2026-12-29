@@ -229,14 +229,14 @@ function knownName(id: string, names: ReadonlyMap<string, string>): string | und
   return names.get(id) ?? names.get(splitOccurrenceId(id)?.seriesId ?? "");
 }
 
-/** The name of the target: the intent name, the read name, the series name, or "a block". */
+/** The name of the target: the intent name, the read name, the series name, or "an activity". */
 function targetName(intent: CommandIntent, names: ReadonlyMap<string, string>): string {
   if (typeof intent.name === "string" && intent.name.trim()) return quote(intent.name.trim());
   if (typeof intent.id === "string") {
     const known = knownName(intent.id, names);
     if (known) return quote(known);
   }
-  return "a block";
+  return "an activity";
 }
 
 /** "…a1b2c3": the last 6 characters of an id. An occurrence id uses its series id, not its date. */
@@ -261,9 +261,9 @@ function unknownTargetNote(intent: CommandIntent, names: ReadonlyMap<string, str
 function changedFields(intent: CommandIntent): string[] {
   const parts: string[] = [];
   if (typeof intent.name === "string") parts.push(`Name: ${quote(intent.name)}`);
-  if (typeof intent.kind === "string") parts.push(`Kind: ${intent.kind}`);
+  if (typeof intent.kind === "string") parts.push(`Time use: ${intent.kind}`);
   if ("areaId" in intent) parts.push(intent.areaId === null ? "No area" : "Area");
-  if ("activityTypeId" in intent) parts.push(intent.activityTypeId === null ? "No activity" : "Activity");
+  if ("activityTypeId" in intent) parts.push(intent.activityTypeId === null ? "No activity type" : "Activity type");
   if ("focusIntervals" in intent) parts.push("Focus intervals");
   const shield = shieldNote(intent.accepts);
   if (shield) parts.push(shield);
@@ -275,7 +275,7 @@ function changedFields(intent: CommandIntent): string[] {
 }
 
 /**
- * "Shield: 1 area, 2 activities" or "Shield: any block" for the `accepts` of a group (#2107).
+ * "Shield: 1 area, 2 activity types" or "Shield: any activity" for the `accepts` of a group (#2107).
  * Null removes the shield, and an absent value is no shield (reassign#2112).
  */
 function shieldNote(accepts: unknown): string | undefined {
@@ -284,10 +284,10 @@ function shieldNote(accepts: unknown): string | undefined {
   const { areaIds, activityTypeIds } = shieldIdsOf(accepts);
   const areas = areaIds.length;
   const activities = activityTypeIds.length;
-  if (!areas && !activities) return "Shield: any block";
+  if (!areas && !activities) return "Shield: any activity";
   const parts: string[] = [];
   if (areas) parts.push(areas === 1 ? "1 area" : `${areas} areas`);
-  if (activities) parts.push(activities === 1 ? "1 activity" : `${activities} activities`);
+  if (activities) parts.push(activities === 1 ? "1 activity type" : `${activities} activity types`);
   return `Shield: ${parts.join(", ")}`;
 }
 
@@ -298,10 +298,11 @@ function first40(text: string): string {
 }
 
 // The same note for a shift and for an update, because both move the later blocks.
-const RIPPLE_NOTE = "Also moves the later blocks";
+const RIPPLE_NOTE = "Also moves the later activities";
 
-/** "To “Work”" for a create with a calendar, or "To a calendar" when the name is not known. */
+/** "To “Work”" for a create with a calendar, "To a calendar" when the name is not known, "Reassign only" for null. */
 function calendarNote(intent: CommandIntent, calendars?: ReadonlyMap<string, string>): string | undefined {
+  if (intent.calendarId === null) return "Reassign only";
   if (typeof intent.calendarId !== "string" || !intent.calendarId) return undefined;
   const name = calendars?.get(intent.calendarId);
   return name ? `To ${quote(name)}` : "To a calendar";
