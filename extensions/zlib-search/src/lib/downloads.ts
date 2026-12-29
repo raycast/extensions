@@ -20,7 +20,7 @@ import {
   writeFileSync,
 } from "fs";
 import { homedir, uptime } from "os";
-import { basename, dirname, join } from "path";
+import { basename, dirname, extname, join } from "path";
 
 export type DownloadStatus =
   "waiting" | "downloading" | "completed" | "failed" | "cancelled";
@@ -229,21 +229,49 @@ function removeStaging(record: DownloadRecord) {
   }
 }
 
-/**
- * Moves a finished book from its temporary folder into the download folder and
- * returns where it now is. If it can't be moved yet, it stays where it was.
- */
-function moveIntoPlace(record: DownloadRecord, saved: string): string {
-  if (!record.stagingDir || !record.downloadDir) return saved;
-  const target = join(record.downloadDir, basename(saved));
-  if (existsSync(saved)) {
-    try {
-      renameSync(saved, target);
-    } catch {
-      return saved;
-    }
-    removeStaging(record);
+/** A path for `name` in `folder` that no existing file is using. */
+function freePath(folder: string, name: string): string {
+  const extension = extname(name);
+  const stem = name.slice(0, name.length - extension.length);
+  let path = join(folder, name);
+  for (let n = 2; existsSync(path); n++) {
+    path = join(folder, `${stem} (${n})${extension}`);
   }
+  return path;
+}
+
+/** True while `path` is still inside this download's temporary folder. */
+function isStaged(record: DownloadRecord, path: string): boolean {
+  return (
+    !!record.stagingDir &&
+    basename(dirname(path)) === basename(record.stagingDir)
+  );
+}
+
+/**
+ * Moves a finished book from its temporary folder into the download folder,
+ * never over an existing file, and returns where it now is. If it can't be
+ * moved yet, it stays where it was.
+ */
+function moveIntoPlace(
+  dir: string,
+  record: DownloadRecord,
+  saved: string,
+): string {
+  if (!record.downloadDir || !isStaged(record, saved)) return saved;
+  if (!existsSync(saved)) {
+    // Another command moved it first, and recorded where to.
+    return parseResult(readText(outPath(dir, record.key)))?.path ?? saved;
+  }
+  const target = freePath(record.downloadDir, basename(saved));
+  try {
+    renameSync(saved, target);
+  } catch {
+    return saved;
+  }
+  // The result now points at the final place, for every later reader.
+  writeFileSync(outPath(dir, record.key), JSON.stringify({ path: target }));
+  removeStaging(record);
   return target;
 }
 
@@ -289,7 +317,7 @@ function resolve(dir: string, record: DownloadRecord): Download {
     return {
       ...record,
       status: "completed",
-      path: moveIntoPlace(record, result.path),
+      path: moveIntoPlace(dir, record, result.path),
       finishedAt: modifiedAt(outPath(dir, record.key)),
     };
   }
@@ -479,10 +507,9 @@ export function runDownload(
 
       // Checked first: a finished file counts even if a cancel raced it.
       if (result) {
-        const path = moveIntoPlace(started, result.path);
+        const path = moveIntoPlace(dir, started, result.path);
         // Left as downloading if the move failed, so it is tried again.
-        const moved = !stagingDir || dirname(path) !== stagingDir;
-        if (tracked && moved) {
+        if (tracked && !isStaged(started, path)) {
           writeRecord(dir, {
             ...started,
             status: "completed",
