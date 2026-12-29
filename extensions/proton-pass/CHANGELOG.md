@@ -1,5 +1,12 @@
 # proton-pass Changelog
 
+## [Attachments] - 2026-12-24
+
+- The item details list an item's attachments under its note, each with its name and size
+- Each attachment has a Download action, in the item's actions once its details are loaded. It saves the file in your Downloads folder and shows it in Finder, without opening it. A file that's already there is never replaced: the new one gets a number, e.g. "passport 2.pdf"
+- A downloaded attachment is a file like any other, outside Proton Pass: nothing removes it afterwards
+- In Browse Items, a paperclip marks the items that have attachments. The list of a vault's items already says which ones do, so this runs no other pass-cli command
+
 ## [Recently Used and Pinned Items] - 2026-12-22
 
 - Sort by, and the Sort items by preferences of Browse Items and Get TOTP Code, offer Recently Used, after Most Used: the item used last comes first, whether you used it from Raycast or Proton Pass filled it in (with pass-cli 2.7.1 or later). Items never used come last, by name

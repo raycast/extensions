@@ -1,7 +1,10 @@
 import { Action, ActionPanel, Form, Icon } from "@raycast/api";
-import { getPreferenceValues } from "@raycast/api";
-import { commandModels } from "../token-pass";
-import type { FormValues, AIPreferences } from "../types";
+import { useCachedState } from "@raycast/utils";
+import { useState } from "react";
+import { selectedModel } from "../catalog";
+import { useModels } from "../hooks/useModels";
+import type { FormValues } from "../types";
+import { ReasoningField } from "./ReasoningField";
 
 interface QuestionFormProps {
   navigationTitle: string;
@@ -27,22 +30,25 @@ export function QuestionForm({
   onCancel,
   additionalDescription,
 }: QuestionFormProps) {
-  const preferences = getPreferenceValues<AIPreferences>();
-  const availableModels = commandModels(preferences);
+  const { models = [], tokenPassOnly, isLoading, error, revalidate } = useModels();
+  const [lastModel, setLastModel] = useCachedState<string>("ask-model");
+  const [selection, setSelection] = useState(defaultModel);
+  const active = selectedModel(models, selection ?? (tokenPassOnly ? undefined : lastModel));
 
-  const isSingleModel = availableModels.length === 1;
-  const modelToDisplay =
-    defaultModel && (!preferences.tokenPassOnly || availableModels.includes(defaultModel))
-      ? defaultModel
-      : availableModels[0];
+  function handleSubmit(values: FormValues) {
+    if (!tokenPassOnly && !defaultModel) setLastModel(values.model);
+    return onSubmit(values);
+  }
 
   return (
     <Form
       navigationTitle={navigationTitle}
+      isLoading={isLoading}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Ask Question" icon={Icon.Message} onSubmit={onSubmit} />
-          {onCancel && <Action title="Cancel" icon={Icon.XMarkCircle} onAction={onCancel} />}
+          {active && <Action.SubmitForm title="Ask Question" icon={Icon.Message} onSubmit={handleSubmit} />}
+          {error && <Action title="Retry Loading Models" icon={Icon.ArrowClockwise} onAction={revalidate} />}
+          {active && onCancel && <Action title="Cancel" icon={Icon.XMarkCircle} onAction={onCancel} />}
         </ActionPanel>
       }
     >
@@ -53,18 +59,16 @@ export function QuestionForm({
         defaultValue={defaultQuestion}
         autoFocus
       />
-      {isSingleModel ? (
-        <Form.Description title="Model" text={modelToDisplay} />
-      ) : (
-        <Form.Dropdown id="model" title="Model" defaultValue={modelToDisplay} storeValue={!preferences.tokenPassOnly}>
-          {availableModels.map((model) => (
-            <Form.Dropdown.Item key={model} value={model} title={model} />
+      {error && <Form.Description text={error.message} />}
+      {models.length > 0 && (
+        <Form.Dropdown id="model" title="Model" value={active?.id ?? ""} onChange={setSelection}>
+          {!active && <Form.Dropdown.Item value="" title="Select a Model" />}
+          {models.map(({ id, title }) => (
+            <Form.Dropdown.Item key={id} value={id} title={title} />
           ))}
         </Form.Dropdown>
       )}
-      {!preferences.tokenPassOnly && (
-        <Form.Description text="Get the available models at: https://vercel.com/ai-gateway/models and add them to your preferences." />
-      )}
+      {active && <ReasoningField models={[active]} />}
       {additionalDescription && (
         <Form.Description title={additionalDescription.title} text={additionalDescription.text} />
       )}

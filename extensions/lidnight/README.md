@@ -4,7 +4,7 @@ See how much of your AI coding limits is left, and keep your Mac awake until you
 
 ## Commands
 
-- **View AI Limits**: Reads `~/.lidnight/status.json` to display remaining quota percentages, reset times, and stale indicators for Claude, Codex, Antigravity, and Kiro.
+- **View AI Limits**: Reads `~/.lidnight/status.json` to display remaining quota percentages, reset times, and stale indicators for Claude, Codex, and Antigravity.
 - **Start Keep Awake**: Starts Lidnight keep-awake for **30 minutes**, **1 hour**, or **until AI tasks finish** via `lidnight://start`.
 - **Stop Keep Awake**: Stops Lidnight keep-awake via `lidnight://stop`.
 - **AI Limits Menu Bar**: Shows your lowest remaining AI limit in a single menu bar item with quick keep-awake actions.

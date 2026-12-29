@@ -1,5 +1,9 @@
 # Synology Download Station Changelog
 
+## [Fix Size Rounding] - 2026-12-24
+
+- Sizes and speeds just under a unit boundary now read "1 MB" or "1 MB/s" instead of "1024 KB" or "1024 KB/s"
+
 ## [Initial Release] - 2025-08-13
 
 Initial version of the Synology Download Station extension for Raycast.

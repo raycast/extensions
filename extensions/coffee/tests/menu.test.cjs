@@ -83,7 +83,7 @@ function futureOptions(h) {
   return h.items(h.render()).find(({ title }) => title === "Options for Future Sessions").items;
 }
 
-test("the four sleep toggles configure the next session without replacing the running one", async () => {
+test("the sleep toggles configure the next session without replacing the running one", async () => {
   const h = await menu({ coffee: true, duration: 600, preferences: { preventSleepOnAC: true } });
   const option = (name) => futureOptions(h).find(({ title }) => title === name);
   const rows = h.items(h.render()).map(({ title }) => title);
@@ -91,7 +91,13 @@ test("the four sleep toggles configure the next session without replacing the ru
   assert.deepEqual(rows.slice(-2), ["Until…", "Stop Coffee Caffeination"]);
   assert.deepEqual(
     futureOptions(h).map(({ title }) => title),
-    ["Prevent Display Sleep", "Allow Screen Saver", "Prevent System Sleep", "Prevent Disk Sleep"],
+    [
+      "Prevent Display Sleep",
+      "Allow Screen Saver",
+      "Allow Display Sleep When Locked",
+      "Prevent System Sleep",
+      "Prevent Disk Sleep",
+    ],
   );
   const utils = h.load("utils.ts");
   const before = await utils.getCaffeinationState();
@@ -116,6 +122,25 @@ test("the four sleep toggles configure the next session without replacing the ru
   assert.equal(h.processes.spawn.mock.calls.at(-1).arguments[0], "/bin/sh");
   h.preferences.preventDisplay = false;
   assert.equal((await h.load("sleepOptions.ts").getSleepOptions()).preventDisplay, false);
+});
+
+test("Allow Display Sleep When Locked needs Prevent Display Sleep and applies to the next session", async () => {
+  const h = await menu({ preferences: { hidenWhenDecaffeinated: false } });
+  const option = (name) => futureOptions(h).find(({ title }) => title === name);
+  const watchers = () =>
+    h.processes.spawn.mock.calls.filter(({ arguments: [, args] }) => args?.[2] === "coffee-display-sleep").length;
+  const utils = h.load("utils.ts");
+  assert.equal(option("Allow Display Sleep When Locked").icon, "switch-off.svg");
+  await option("Allow Display Sleep When Locked").onAction();
+  assert.equal(option("Allow Display Sleep When Locked").icon, "switch-on.svg");
+  await utils.startCaffeinate({ menubar: false, status: false });
+  assert.equal(watchers(), 1);
+
+  await option("Prevent Display Sleep").onAction();
+  assert.equal(option("Allow Display Sleep When Locked").onAction, undefined);
+  assert.equal(option("Allow Display Sleep When Locked").subtitle, "Requires Prevent Display Sleep");
+  await utils.startCaffeinate({ menubar: false, status: false });
+  assert.equal(watchers(), 1);
 });
 
 test("Windows offers only display and system sleep and passes menu choices to the next worker", async () => {

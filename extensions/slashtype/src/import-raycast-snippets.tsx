@@ -4,11 +4,15 @@ import { readFile, stat } from "node:fs/promises";
 import { basename } from "node:path";
 import {
   currentKey,
+  DESKTOP_DOWNLOAD,
+  DESKTOP_DOWNLOAD_TITLE,
   INSTALL_COMMAND,
+  IS_WINDOWS,
   LIBRARY_PAGE,
   MAC_DOWNLOAD,
   PLAN_PAGE,
   slashtype,
+  WINDOWS_DOWNLOAD,
   type ImportResult,
 } from "./api";
 import { Connect, ExportActions } from "./connect";
@@ -29,7 +33,7 @@ function report(result: ImportResult): string {
     );
   if (result.leftOut)
     lines.push(
-      `- **${plural(result.leftOut, "snippet did", "snippets did")} not fit in the free library** (20 snippets on 1 Mac). The Personal library holds all of them, unlimited, on up to 5 Macs, for $39 once or $3 a month: choose **Get the Personal Library** below, then import this file again. Keywords already in your library stay as they are.`,
+      `- **${plural(result.leftOut, "snippet did", "snippets did")} not fit in the free library** (20 snippets on 1 computer). The Personal library holds all of them, unlimited, on up to 5 computers (Mac or Windows), for $39 once or $24 a year: choose **Get the Personal Library** below, then import this file again. Keywords already in your library stay as they are.`,
     );
   if (result.noKeyword)
     lines.push(
@@ -47,15 +51,19 @@ function report(result: ImportResult): string {
     lines.push(
       `- ${plural(result.placeholders, "snippet holds", "snippets hold")} a Raycast placeholder Slashtype does not fill (such as {argument} or {selection}), which types as plain text. {clipboard}, {cursor}, {date}, {time}, {datetime}, {day} and {uuid} keep working.`,
     );
+  lines.push("", "## Type them in every app", "");
+  if (IS_WINDOWS) {
+    lines.push(`Install Slashtype on each Windows PC: [download Slashtype for Windows](${WINDOWS_DOWNLOAD}).`);
+  } else {
+    lines.push(
+      `Install Slashtype on each Mac: [download it](${MAC_DOWNLOAD}) (notarized by Apple), or run this once in Terminal. Then allow Slashtype under System Settings > Privacy & Security > Accessibility:`,
+      "",
+      "```",
+      INSTALL_COMMAND,
+      "```",
+    );
+  }
   lines.push(
-    "",
-    "## Type them in every app",
-    "",
-    `Install Slashtype on each Mac: [download it](${MAC_DOWNLOAD}) (notarized by Apple), or run this once in Terminal. Then allow Slashtype under System Settings > Privacy & Security > Accessibility:`,
-    "",
-    "```",
-    INSTALL_COMMAND,
-    "```",
     "",
     "To keep one keyword from expanding twice, remove the keywords of the snippets you moved from Raycast's own snippets.",
   );
@@ -71,8 +79,8 @@ function Result({ result }: { result: ImportResult }) {
           {result.leftOut > 0 && (
             <Action.OpenInBrowser title="Get the Personal Library" icon={Icon.Star} url={PLAN_PAGE} />
           )}
-          <Action.OpenInBrowser title="Download Slashtype for Mac" icon={Icon.Download} url={MAC_DOWNLOAD} />
-          <Action.CopyToClipboard title="Copy Install Command" content={INSTALL_COMMAND} />
+          <Action.OpenInBrowser title={DESKTOP_DOWNLOAD_TITLE} icon={Icon.Download} url={DESKTOP_DOWNLOAD} />
+          {!IS_WINDOWS && <Action.CopyToClipboard title="Copy Install Command" content={INSTALL_COMMAND} />}
           <Action.OpenInBrowser title="Open Library" url={LIBRARY_PAGE} />
         </ActionPanel>
       }

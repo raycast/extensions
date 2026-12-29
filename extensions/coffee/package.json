@@ -245,6 +245,14 @@
       "label": "Allow screen saver"
     },
     {
+      "name": "allowDisplaySleepWhenLocked",
+      "description": "Let the display sleep while the screen is locked, after the delay set in System Settings > Lock Screen. Only applies with Prevent display sleep. This option is not supported on Windows and will have no effect",
+      "type": "checkbox",
+      "required": false,
+      "default": false,
+      "label": "Allow display sleep when locked"
+    },
+    {
       "name": "preventSystem",
       "description": "Prevent the system from sleeping",
       "type": "checkbox",

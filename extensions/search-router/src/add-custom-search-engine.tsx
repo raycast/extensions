@@ -3,7 +3,7 @@ import { showFailureToast } from "@raycast/utils";
 import { useState } from "react";
 import type { SearchEngine } from "./types";
 import { getCustomSearchEngines, addCustomSearchEngine } from "./data/custom-search-engines";
-import { getBuiltinSearchEngine } from "./data/search-engines";
+import { getBuiltinSearchEngine, getCustomSearchEnginesByTrigger } from "./data/search-engines";
 import { useDefaultSearchEngine } from "./data/cache";
 import { isValidUrl } from "./utils";
 import { platform } from "os";
@@ -34,6 +34,7 @@ export default function AddCustomSearchEngine({ engine, onEngineAdded }: AddCust
   const handleSubmit = async (values: {
     name: string;
     trigger: string;
+    aliases?: string;
     url: string;
     domain: string;
     category?: string;
@@ -42,7 +43,13 @@ export default function AddCustomSearchEngine({ engine, onEngineAdded }: AddCust
   }) => {
     // Validation
     let hasErrors = false;
-    const cleanedTrigger = values.trigger.trim().toLowerCase().replace(/^!/, "");
+    const normalize = (value: string) => value.trim().toLowerCase().replace(/^!/, "");
+    const cleanedTrigger = normalize(values.trigger);
+    const aliases = (values.aliases?.trim() || "")
+      .split(/[\s,]+/)
+      .filter(Boolean)
+      .map(normalize);
+    const triggers = [cleanedTrigger, ...aliases];
 
     if (!values.name.trim()) {
       setNameError("Name is required");
@@ -54,7 +61,10 @@ export default function AddCustomSearchEngine({ engine, onEngineAdded }: AddCust
     if (!values.trigger.trim()) {
       setTriggerError("Trigger is required");
       hasErrors = true;
-    } else if (!getBuiltinSearchEngine(cleanedTrigger) && !/^!?[a-zA-Z0-9-_]+$/.test(values.trigger.trim())) {
+    } else if (new Set(triggers).size !== triggers.length) {
+      setTriggerError("Each trigger and alias must be unique");
+      hasErrors = true;
+    } else if (triggers.some((t) => !getBuiltinSearchEngine(t) && !/^[a-z0-9_-]+$/.test(t))) {
       setTriggerError("Use letters, numbers, hyphens, underscores, or an existing built-in trigger");
       hasErrors = true;
     } else {
@@ -70,10 +80,10 @@ export default function AddCustomSearchEngine({ engine, onEngineAdded }: AddCust
       if (!urlValue) {
         newUrlErrors[i] = "URL is required";
         hasErrors = true;
-      } else if (!urlValue.includes("{{{s}}}")) {
-        newUrlErrors[i] = "URL must contain {{{s}}} placeholder";
-        hasErrors = true;
-      } else if (!isValidUrl(urlValue.replace("{{{s}}}", "test"))) {
+      } else if (
+        !isValidUrl(urlValue.replace("{{{s}}}", "test")) ||
+        (!urlValue.includes("{{{s}}}") && !/^https?:\/\//i.test(urlValue))
+      ) {
         newUrlErrors[i] = "Invalid URL format";
         hasErrors = true;
       } else {
@@ -89,11 +99,8 @@ export default function AddCustomSearchEngine({ engine, onEngineAdded }: AddCust
 
     const existingEngines = getCustomSearchEngines();
 
-    // Check custom engines first
-    const duplicateCustomEngine = existingEngines.find(
-      (e) => e.t === cleanedTrigger && (!isEditing || e.t !== engine.t),
-    );
-    if (duplicateCustomEngine) {
+    const occupied = getCustomSearchEnginesByTrigger(existingEngines.filter((e) => !isEditing || e.t !== engine.t));
+    if (triggers.some((t) => occupied.has(t))) {
       setTriggerError("A custom search engine with this trigger already exists");
       return;
     }
@@ -102,6 +109,7 @@ export default function AddCustomSearchEngine({ engine, onEngineAdded }: AddCust
       s: values.name.trim(),
       d: new URL(validUrls[0].trim()).hostname,
       t: cleanedTrigger,
+      ts: aliases.length ? aliases : undefined,
       u: validUrls[0].trim(),
       urls: validUrls.length > 1 ? validUrls : undefined,
       c: (values.category?.trim() as SearchEngine["c"]) || "Online Services",
@@ -202,6 +210,13 @@ export default function AddCustomSearchEngine({ engine, onEngineAdded }: AddCust
         error={triggerError}
         onChange={() => setTriggerError(undefined)}
       />
+      <Form.TextField
+        id="aliases"
+        title="Additional Triggers"
+        placeholder="e.g., ratings, movies"
+        defaultValue={isEditing ? engine.ts?.join(", ") : ""}
+        onChange={() => setTriggerError(undefined)}
+      />
       {urls.map((url, index) => (
         <Form.TextField
           key={index}
@@ -233,7 +248,7 @@ export default function AddCustomSearchEngine({ engine, onEngineAdded }: AddCust
         defaultValue={engine?.sc || ""}
       />
       <Form.Separator />
-      <Form.Description text="The search URL must contain {{{s}}} which will be replaced with your search query." />
+      <Form.Description text="Use {{{s}}} for the search query or enter a fixed web URL to open it unchanged." />
     </Form>
   );
 }

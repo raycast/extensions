@@ -156,6 +156,8 @@ export default function Downloads({
 }) {
   const newDownload = onNewDownload ?? (() => void launchVideoDownloaderCommand("index"));
   const [items, setItems] = useState<Download[]>([]);
+  // Raycast renders every row's sidebar, so only the selected one reads its file.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showDetail, setShowDetail] = useCachedState("show-detail-downloads", true);
   const [isLoading, setIsLoading] = useState(true);
   const [canceling, setCanceling] = useState<ReadonlySet<string>>(new Set());
@@ -514,6 +516,7 @@ export default function Downloads({
     return (
       <List.Item
         key={status.id}
+        id={status.id}
         icon={{ value: listIcon(status, isCanceling), tooltip: label }}
         title={title}
         subtitle={showDetail ? undefined : { value: siteName(url), tooltip: url }}
@@ -525,6 +528,7 @@ export default function Downloads({
             stateLabel={label}
             progress={!isTerminal(status.state) && status.state !== "starting"}
             subtitles={subtitles}
+            probe={showDetail && selectedId === status.id}
           />
         }
         actions={actions(status, url, title)}
@@ -537,6 +541,7 @@ export default function Downloads({
       isLoading={isLoading}
       navigationTitle={batchFilter && rows.length > 0 ? batchTitle(rows) : undefined}
       isShowingDetail={rows.length > 0 && showDetail}
+      onSelectionChange={setSelectedId}
       searchBarPlaceholder="Search by title or URL..."
       searchBarAccessory={
         openedBatch ? (

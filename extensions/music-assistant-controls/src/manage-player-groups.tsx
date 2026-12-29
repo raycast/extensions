@@ -9,6 +9,7 @@ import {
   getPlayerListTitle,
   splitPlayersByGroupRole,
 } from "./music-assistant/delegates/player-list-display-delegate";
+import { getOtherGroupMemberIds } from "./music-assistant/delegates/player-grouping-delegate";
 
 export default function ManagePlayerGroupsCommand() {
   const client = new MusicAssistantClient();
@@ -174,7 +175,9 @@ export default function ManagePlayerGroupsCommand() {
       if (targetStatus === "Member") return false;
 
       // Check if players share any common grouping providers
-      const hasCommonProvider = player.can_group_with.some((provider) => target.can_group_with.includes(provider));
+      const hasCommonProvider = (player.can_group_with ?? []).some((provider) =>
+        (target.can_group_with ?? []).includes(provider),
+      );
 
       return hasCommonProvider;
     });
@@ -209,7 +212,7 @@ export default function ManagePlayerGroupsCommand() {
                     {compatibleLeaders.map((target) => (
                       <Action
                         key={target.player_id}
-                        title={`${target.display_name} (${target.group_childs.length} Member(s))`}
+                        title={`${target.display_name} (${getOtherGroupMemberIds(target).length} Member(s))`}
                         onAction={() => groupPlayers(target.player_id, player.player_id, player.display_name)}
                       />
                     ))}
@@ -269,7 +272,7 @@ export default function ManagePlayerGroupsCommand() {
               title="Disband Group"
               icon={Icon.Minus}
               shortcut={commandOrControlShortcut("backspace")}
-              onAction={() => removeAllMembers(player.player_id, player.display_name, player.group_childs)}
+              onAction={() => removeAllMembers(player.player_id, player.display_name, getOtherGroupMemberIds(player))}
             />
             <Action
               title="Sync Members"

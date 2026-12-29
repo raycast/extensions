@@ -23,6 +23,7 @@ Tasks are Markdown checkboxes with date markers, which are plain text and readab
 - **Waiting For:** a `#waiting` tag; the When date is the follow-up day
 - **Priority:** `🔺 ⏫ 🔼 🔽 ⏬` (highest to lowest, as in Obsidian Tasks), `[priority:: high]`, or todo.txt's `(A)` to `(E)` at the start of the task. All three are always read; **Priority Format** picks the one written for new priorities, and a task keeps the format it already uses. Set it from the Capture and Edit forms or with **Set Priority** (⌘⇧P). Tasks on the same day sort by priority.
 - **Task Tag (optional):** set one, like `#task`, and only checkboxes with it count as tasks. New tasks get it, and it can be hidden in titles.
+- **Copy Task** (⌘⇧C) copies the title, full notes and subtasks, project and deadline as Markdown, e.g. to paste into an AI chat.
 - **Projects:** notes whose frontmatter has `type: project` (both configurable). Create one from Capture Task's project menu with **New Project…** (saved in `Projects/` by default). Tasks with no project go to the inbox note (`Inbox.md` by default).
 
 The folder can start empty: the inbox note and project notes are created as you add tasks.

@@ -25,6 +25,7 @@ export function ConversationDetailView({ conversation, updateConversation }: Con
   const [streamingText, setStreamingText] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [selectedMessageIndex, setSelectedMessageIndex] = useState<number>(0);
+  const [selectedRoute, setSelectedRoute] = useState(conversation.model);
   const [localMessages, setLocalMessages] = useState<Message[]>(conversation.messages);
 
   useEffect(() => {
@@ -32,7 +33,7 @@ export function ConversationDetailView({ conversation, updateConversation }: Con
   }, [conversation.messages]);
 
   const generateResponse = useCallback(
-    async (question: string, selectedModel?: string) => {
+    async (question: string, selectedModel: string, effort?: string) => {
       const toast = await showToast({
         style: Toast.Style.Animated,
         title: "Generating response...",
@@ -40,14 +41,14 @@ export function ConversationDetailView({ conversation, updateConversation }: Con
 
       try {
         const messages: Message[] = [...localMessages, { role: "user", content: question }];
-        const modelToUse = selectedModel || conversation.model;
 
-        const { fullResponse } = await streamAIResponse(messages, setStreamingText, modelToUse);
+        const { fullResponse } = await streamAIResponse(messages, setStreamingText, selectedModel, effort);
 
         const newMessages: Message[] = [...messages, { role: "assistant", content: fullResponse }];
 
         setLocalMessages(newMessages);
-        await updateConversation(conversation.id, { messages: newMessages });
+        setSelectedRoute(selectedModel);
+        await updateConversation(conversation.id, { messages: newMessages, model: selectedModel });
 
         setIsGenerating(false);
         setStreamingText("");
@@ -64,7 +65,7 @@ export function ConversationDetailView({ conversation, updateConversation }: Con
         toast.message = error instanceof Error ? error.message : "Unknown error";
       }
     },
-    [localMessages, conversation.model, conversation.id, updateConversation],
+    [localMessages, conversation.id, updateConversation],
   );
 
   const handleAskQuestion = useCallback(
@@ -81,9 +82,9 @@ export function ConversationDetailView({ conversation, updateConversation }: Con
       setIsGenerating(true);
       setViewMode("list");
 
-      await generateResponse(question, values.model || conversation.model);
+      await generateResponse(question, values.model, values.effort);
     },
-    [generateResponse, conversation.model],
+    [generateResponse],
   );
 
   const qaPairs = useMemo(() => {
@@ -123,7 +124,7 @@ export function ConversationDetailView({ conversation, updateConversation }: Con
         navigationTitle={`Continue: ${conversation.title}`}
         questionTitle="Continue asking..."
         questionPlaceholder="Enter your question here..."
-        defaultModel={conversation.model}
+        defaultModel={selectedRoute}
         onSubmit={handleAskQuestion}
         onCancel={handleCancel}
         additionalDescription={{

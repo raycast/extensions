@@ -499,3 +499,57 @@ test("parseAntigravityQuotaSummaryResponse keeps an explicit weekly reset near f
   assert.equal(bucket?.resetAt, resetTime);
   assert.notEqual(bucket?.resetsIn, "unknown");
 });
+
+test("parseAntigravityQuotaSummaryResponse parses agy usage --json command.data snake_case payloads", async () => {
+  const { parseAntigravityQuotaSummaryResponse } = await import("./parser.ts");
+
+  const result = parseAntigravityQuotaSummaryResponse({
+    status: "SUCCESS",
+    command: {
+      name: "usage",
+      data: {
+        groups: [
+          {
+            name: "Gemini Models",
+            buckets: [
+              {
+                id: "gemini-weekly",
+                name: "Weekly Limit Remaining",
+                window: "weekly",
+                remaining_fraction: 0.9789,
+                reset_time: "2099-12-30T08:03:45Z",
+              },
+              {
+                id: "gemini-5h",
+                name: "Five Hour Limit Remaining",
+                window: "5h",
+                remaining_fraction: 0.99,
+                reset_time: "2099-12-23T18:03:45Z",
+              },
+            ],
+          },
+          {
+            name: "Claude and GPT models",
+            buckets: [
+              {
+                id: "3p-weekly",
+                name: "Weekly Limit Remaining",
+                window: "weekly",
+                remaining_fraction: 1,
+              },
+            ],
+          },
+        ],
+      },
+    },
+  });
+
+  assert.equal(result.error, null);
+  assert.equal(result.usage?.quotaGroups?.length, 2);
+  assert.equal(result.usage?.quotaGroups?.[0].displayName, "Gemini Models");
+  assert.equal(result.usage?.quotaGroups?.[0].buckets[0].bucketId, "gemini-weekly");
+  assert.equal(result.usage?.quotaGroups?.[0].buckets[0].percentLeft, 98);
+  assert.equal(result.usage?.quotaGroups?.[0].buckets[0].resetAt, "2099-12-30T08:03:45.000Z");
+  assert.equal(result.usage?.quotaGroups?.[1].buckets[0].percentLeft, 100);
+  assert.equal(result.usage?.quotaGroups?.[1].buckets[0].resetAt, null);
+});

@@ -1,5 +1,10 @@
 # Timeout - Screen Breaks Changelog
 
+## [Customize the Break Screen] - 2026-12-24
+
+- New command _Customize Break Screen_: themes, colors, gradient, font, text size, progress bar or ring, and which elements are shown, with a live preview
+- The editor can also be opened from the action panel of _Manage Timeouts_
+
 ## [Fix Breaks After Sleep] - 2026-12-18
 
 - Sleep is now read from macOS itself, so a sleep long enough to count as a break resets your timeouts as soon as you wake, in the menu bar and widgets too

@@ -1,7 +1,8 @@
 import { getPreferenceValues, Widget } from "@raycast/api";
 import { CardActions } from "../actions";
 import { useMyDay } from "../hooks";
-import { ask, Category, categoryMap, emptyState, hm, MyDayError, ORDER, parseYmd, WeekDay, ymd } from "../myday";
+import { ask, Category, categoryMap, emptyState, hm, ORDER, parseYmd, WeekDay, ymd } from "../myday";
+import { sampleWeek, sampleTitle, SAMPLE_TOOLTIP } from "../sample";
 
 async function load() {
   const today = new Date();
@@ -18,7 +19,7 @@ const minutesOf = (d: WeekDay, id: string) => d.totals.find((t) => t.category ==
 
 export default function ThisWeek() {
   const { category } = getPreferenceValues<Preferences.Widgets.ThisWeek>();
-  const { data, isLoading, error, revalidate } = useMyDay(load);
+  const { data, isLoading, error, revalidate, missing, isSample } = useMyDay(load, sampleWeek);
   const cat = categoryMap(data?.cats);
   const today = ymd(new Date());
   // days up to today; later days have no totals yet
@@ -45,8 +46,8 @@ export default function ThisWeek() {
       isLoading={isLoading}
       actions={
         <CardActions
-          missing={error instanceof MyDayError && error.kind === "missing"}
-          copy={copy ? `This week: ${copy}` : undefined}
+          missing={missing}
+          copy={!isSample && copy ? `This week: ${copy}` : undefined}
           onRefresh={revalidate}
         />
       }
@@ -56,7 +57,7 @@ export default function ThisWeek() {
         : charts.map((c) => (
             <Widget.Charts.Item
               key={c.id}
-              title={cat(c.id).name}
+              title={isSample ? sampleTitle(cat(c.id).name) : cat(c.id).name}
               color={cat(c.id).color}
               points={days.map((d) => ({ time: parseYmd(d.date, 12), value: minutesOf(d, c.id) / 60 }))}
               start={start}
@@ -64,7 +65,7 @@ export default function ThisWeek() {
               min={0}
               referenceLine={c.avgLast !== undefined ? c.avgLast / 60 : undefined}
               accessories={[
-                { text: hm(c.total), tooltip: "This week so far" },
+                { text: hm(c.total), tooltip: isSample ? SAMPLE_TOOLTIP : "This week so far" },
                 ...(c.avgLast !== undefined
                   ? [{ text: `avg ${hm(c.avgLast)}`, tooltip: "Last week's daily average, the dashed line" }]
                   : []),

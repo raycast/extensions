@@ -29,6 +29,8 @@ const expectedArgs = {
   "json:folders": ["folder", "list", "--share-id=vault-1", "--output", "json"],
   "json:folders-wrapper": ["folder", "list", "--share-id=vault-1", "--output", "json"],
   "json:item-view": ["item", "view", "--share-id=vault-1", "--item-id=item-login", "--output", "json"],
+  "json:item-view-attachments": ["item", "view", "--share-id=vault-1", "--item-id=item-login", "--output", "json"],
+  "json:items-attachments": ["item", "list", "--share-id=vault-1", "--output", "json", "--show-secrets"],
   "json:totps-wrapper": ["item", "totp", "--share-id=vault-1", "--item-id=item-1", "--output", "json"],
   "json:totps-flat": ["item", "totp", "--share-id=vault-1", "--item-id=item-1", "--output", "json"],
   unlock: ["session", "unlock"],
@@ -226,6 +228,60 @@ const fixtures = {
       },
     },
     attachments: [],
+  },
+  // pass/src/item/get_one.rs: `item view` prints the item and, beside it, its attachments (proton-pass-common's
+  // ItemAttachment), with what decrypts them, which the extension has no use for.
+  "item-view-attachments": {
+    item: {
+      id: "item-login",
+      flags: ["ItemHasFiles"],
+      content: {
+        title: "Example Login",
+        content: {
+          Login: {
+            username: "alice",
+            password: "detail-password",
+            urls: [{ url: "https://example.com/login" }],
+          },
+        },
+      },
+    },
+    attachments: [
+      {
+        id: "attachment-1",
+        size: 1258291,
+        encryption_version: 1,
+        content: { name: "passport.pdf", mime_type: "application/pdf" },
+        chunks: [{ chunk_id: "chunk-1", index: 0, size: 1258291 }],
+        encrypted_file_key: [1, 2, 3],
+      },
+      {
+        id: "attachment-2",
+        size: 86016,
+        encryption_version: 1,
+        content: { name: "contract.pdf", mime_type: "application/pdf" },
+        chunks: [{ chunk_id: "chunk-2", index: 0, size: 86016 }],
+        encrypted_file_key: [4, 5, 6],
+      },
+    ],
+  },
+  // pass/src/domain/models/item/mod.rs: an item's `flags`, ItemHasFiles for one that has attachments and
+  // ItemHasHadFiles for one that had some.
+  "items-attachments": {
+    items: [
+      {
+        id: "item-passport",
+        state: "Active",
+        flags: ["SkipHealthCheck", "ItemHasFiles"],
+        content: { title: "Passport", content: { Note: {} } },
+      },
+      {
+        id: "item-login",
+        state: "Active",
+        flags: ["ItemHasHadFiles"],
+        content: { title: "Example Login", content: { Login: { username: "alice" } } },
+      },
+    ],
   },
   // `item list` without `--show-secrets` (pass-cli 2.7.1's ItemSummary): no contents, only the type.
   "items-summary": {
@@ -431,6 +487,30 @@ switch (mode) {
   case "echo-args":
     console.log(JSON.stringify(args));
     break;
+  // `item attachment download` (pass-cli/src/commands/item/attachment/download.rs) creates the file at --output, or
+  // empties the one that's there, then fills it: a download that fails leaves a file behind.
+  case "attachment-download":
+  case "attachment-download-slow":
+  case "attachment-download-fail": {
+    const ids = ["--share-id=vault-1", "--item-id=item-login", "--attachment-id=attachment-1"];
+    const output = args[6]?.startsWith("--output=") ? args[6].slice("--output=".length) : "";
+    if (JSON.stringify(args.slice(0, 6)) !== JSON.stringify(["item", "attachment", "download", ...ids]) || !output) {
+      console.error(`Unexpected arguments for ${mode}`);
+      process.exit(3);
+    }
+    console.log("Downloading attachment...");
+    if (mode === "attachment-download-fail") {
+      writeFileSync(output, "PARTIAL");
+      // A made-up message: what matters here is the file left behind.
+      console.error("Error: The attachment couldn't be downloaded");
+      process.exitCode = 1;
+      break;
+    }
+    if (mode === "attachment-download-slow") await new Promise((resolve) => setTimeout(resolve, 400));
+    writeFileSync(output, "FAKE ATTACHMENT");
+    console.log(`Successfully downloaded attachment to: ${output}`);
+    break;
+  }
   case "auth-ok":
     break;
   case "auth-denied":

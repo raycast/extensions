@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeItem, normalizeItemDetail, normalizeVault } from "./pass-cli-normalize";
+import { normalizeAttachments, normalizeItem, normalizeItemDetail, normalizeVault } from "./pass-cli-normalize";
 import { PassCliError } from "./types";
 
 test("normalizes a scoped item list entry that omits the vault share id", () => {
@@ -480,4 +480,45 @@ test("keeps secrets exactly as saved, spaces at their ends included, and trims w
     older.customFields?.map((field) => field.value),
     [" 1234 ", "EU"],
   );
+});
+
+test("a listed item says whether it has attachments, from the flags pass-cli lists it with", () => {
+  const listed = (flags?: unknown) =>
+    normalizeItem(
+      { id: "item-1", flags, content: { title: "Passport", content: { Note: {} } } },
+      "Personal",
+      "vault-1",
+    );
+  assert.equal(listed(["ItemHasFiles"]).hasAttachments, true);
+  assert.equal(listed(["SkipHealthCheck", "ItemHasFiles"]).hasAttachments, true);
+  assert.equal(listed(["item_has_files"]).hasAttachments, true);
+  // An item that had attachments, all removed since, has none; neither has one listed without flags.
+  for (const flags of [["ItemHasHadFiles"], ["SkipHealthCheck"], [], undefined, "ItemHasFiles", [8]]) {
+    assert.equal(Object.hasOwn(listed(flags), "hasAttachments"), false, JSON.stringify(flags));
+  }
+});
+
+test("reads an item's attachments as pass-cli prints them: their name and size, nothing of what decrypts them", () => {
+  const attachments = normalizeAttachments([
+    {
+      id: "attachment-1",
+      size: 1258291,
+      encryption_version: 1,
+      content: { name: "passport.pdf", mime_type: "application/pdf" },
+      chunks: [{ chunk_id: "chunk-1", index: 0, size: 1258291 }],
+      encrypted_file_key: [1, 2, 3],
+    },
+    { id: "attachment-2", size: 0, content: { name: " empty.txt " } },
+    { id: "attachment-3", size: -1, content: { name: "no-size.txt" } },
+    { id: "attachment-4", content: {} },
+    { size: 12, content: { name: "no-id.txt" } },
+    "not an attachment",
+  ]);
+  assert.deepEqual(attachments, [
+    { id: "attachment-1", name: "passport.pdf", size: 1258291 },
+    { id: "attachment-2", name: "empty.txt", size: 0 },
+    { id: "attachment-3", name: "no-size.txt" },
+  ]);
+  assert.deepEqual(normalizeAttachments(undefined), []);
+  assert.deepEqual(normalizeAttachments({ attachments: [] }), []);
 });

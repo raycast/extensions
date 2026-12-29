@@ -7,10 +7,8 @@ import { TextArguments } from "./types/types";
 export default async (props: LaunchProps<{ arguments: TextArguments }>) => {
   const { text } = props.arguments;
   const { actionAfterConversion, simplifiedToTraditionalQuoteStyle } = getPreferenceValues<Preferences>();
-  let input = text;
-  if (!input) {
-    input = await fetchInputItem();
-  }
+  const input = await fetchInputItem(text);
+  if (!input) return;
   const tw = cn2tw(input, { safe: false });
   let finalTw = tw;
   if (simplifiedToTraditionalQuoteStyle) {
