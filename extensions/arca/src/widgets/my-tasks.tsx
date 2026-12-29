@@ -1,6 +1,7 @@
 import { getPreferenceValues, Widget } from "@raycast/api";
 import { addDaysToDateStr, getTaskBucket, isDone, Task, taskDueDateStr, taskRef, taskStartDateStr } from "../shared";
 import {
+  errorAccessory,
   MyTasksCardActions,
   priorityIcon,
   priorityRank,
@@ -74,8 +75,10 @@ export default function MyTasksWidget() {
         const accessories: Widget.Accessory[] = [];
         const dateAccessory = taskDateAccessory(task, todayStr, tomorrowStr);
         const statusAcc = statusAccessory(task);
+        const partialAcc = errorAccessory(error);
         if (showDate && dateAccessory) accessories.push(dateAccessory);
         if (showStatus && statusAcc) accessories.push(statusAcc);
+        if (partialAcc) accessories.push(partialAcc);
         const priority = task.priority || "none";
 
         return (

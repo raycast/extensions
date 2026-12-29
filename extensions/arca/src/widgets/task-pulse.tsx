@@ -19,7 +19,7 @@ export default function TaskPulseWidget() {
 
   const fraction = (count: number) => (totalOpen > 0 ? count / totalOpen : undefined);
   const tooltip = (count: number, label: string) =>
-    `${count} of ${totalOpen} open task${totalOpen === 1 ? "" : "s"} ${label}`;
+    `${count} of ${totalOpen} open task${totalOpen === 1 ? "" : "s"} ${label}${error ? ` · ${error}` : ""}`;
 
   return (
     <Widget.Stats
@@ -34,6 +34,7 @@ export default function TaskPulseWidget() {
             value={String(overdue)}
             fraction={fraction(overdue)}
             color={Color.Red}
+            isStale={Boolean(error)}
             tooltip={tooltip(overdue, "are overdue")}
             actions={itemActionLaunch("planned")}
           />
@@ -43,6 +44,7 @@ export default function TaskPulseWidget() {
             value={String(dueToday)}
             fraction={fraction(dueToday)}
             color={Color.Orange}
+            isStale={Boolean(error)}
             tooltip={tooltip(dueToday, "are due today")}
             actions={itemActionLaunch("planned")}
           />
@@ -52,6 +54,7 @@ export default function TaskPulseWidget() {
             value={String(inProgress)}
             fraction={fraction(inProgress)}
             color={Color.Blue}
+            isStale={Boolean(error)}
             tooltip={tooltip(inProgress, "are in progress")}
             actions={itemActionLaunch("my-tasks")}
           />
@@ -61,6 +64,7 @@ export default function TaskPulseWidget() {
             value={String(highPriority)}
             fraction={fraction(highPriority)}
             color={Color.Purple}
+            isStale={Boolean(error)}
             tooltip={tooltip(highPriority, "are urgent or high priority")}
             actions={itemActionLaunch("my-tasks")}
           />

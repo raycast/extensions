@@ -53,7 +53,7 @@ export default function NextDeadlineWidget() {
     <Widget.Timer
       isLoading={false}
       title={next ? next.task.title : "Next Deadline"}
-      subtitle={next ? `${next.isDue ? "Due" : "Starts"} ${dateLabel}` : undefined}
+      subtitle={next ? `${next.isDue ? "Due" : "Starts"} ${dateLabel}${error ? ` · ${error}` : ""}` : undefined}
       endsAt={next ? new Date(next.end) : undefined}
       duration={duration}
       color={color}

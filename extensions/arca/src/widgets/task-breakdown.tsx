@@ -26,6 +26,7 @@ export default function TaskBreakdownWidget() {
   const todayTotal = dueToday + doneToday;
   const fraction = (count: number, total: number) => (total > 0 ? Math.min(1, count / total) : undefined);
   const percent = (count: number, total: number) => (total > 0 ? `${Math.round((count / total) * 100)}%` : "0%");
+  const partialSuffix = error ? ` · ${error}` : "";
 
   return (
     <Widget.Gauges
@@ -42,7 +43,8 @@ export default function TaskBreakdownWidget() {
             subtitle={`${percent(overdue, totalOpen)} of open`}
             fraction={fraction(overdue, totalOpen)}
             color={Color.Red}
-            tooltip={`${overdue} of ${totalOpen} open tasks are overdue`}
+            isStale={Boolean(error)}
+            tooltip={`${overdue} of ${totalOpen} open tasks are overdue${partialSuffix}`}
             actions={itemActionLaunch("planned")}
           />
         )}
@@ -54,7 +56,8 @@ export default function TaskBreakdownWidget() {
             subtitle={`${percent(doneToday, todayTotal)} complete`}
             fraction={fraction(doneToday, todayTotal)}
             color={Color.Green}
-            tooltip={`${doneToday} of ${todayTotal} tasks planned for today are done`}
+            isStale={Boolean(error)}
+            tooltip={`${doneToday} of ${todayTotal} tasks planned for today are done${partialSuffix}`}
             actions={itemActionLaunch("planned")}
           />
         )}
@@ -67,7 +70,8 @@ export default function TaskBreakdownWidget() {
               subtitle={`${percent(inProgress, totalOpen)} of open`}
               fraction={fraction(inProgress, totalOpen)}
               color={Color.Blue}
-              tooltip={`${inProgress} of ${totalOpen} open tasks are in progress`}
+              isStale={Boolean(error)}
+              tooltip={`${inProgress} of ${totalOpen} open tasks are in progress${partialSuffix}`}
               actions={itemActionLaunch("my-tasks")}
             />
             <Widget.Gauges.Item
@@ -77,7 +81,8 @@ export default function TaskBreakdownWidget() {
               subtitle={`${percent(highPriority, totalOpen)} of open`}
               fraction={fraction(highPriority, totalOpen)}
               color={Color.Purple}
-              tooltip={`${highPriority} of ${totalOpen} open tasks are urgent or high priority`}
+              isStale={Boolean(error)}
+              tooltip={`${highPriority} of ${totalOpen} open tasks are urgent or high priority${partialSuffix}`}
               actions={itemActionLaunch("my-tasks")}
             />
           </>

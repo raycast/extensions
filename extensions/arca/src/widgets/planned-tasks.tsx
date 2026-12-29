@@ -1,6 +1,7 @@
 import { getPreferenceValues, Widget } from "@raycast/api";
 import { addDaysToDateStr, getTaskBucket, isDone, Task, taskDueDateStr, taskRef } from "../shared";
 import {
+  errorAccessory,
   priorityIcon,
   priorityRank,
   SetupActionPanel,
@@ -53,8 +54,10 @@ export default function PlannedTasksWidget() {
         const accessories: Widget.Accessory[] = [];
         const dateAccessory = taskDateAccessory(task, todayStr, tomorrowStr);
         const statusAcc = statusAccessory(task);
+        const partialAcc = errorAccessory(error);
         if (showDate && dateAccessory) accessories.push(dateAccessory);
         if (showStatus && statusAcc) accessories.push(statusAcc);
+        if (partialAcc) accessories.push(partialAcc);
 
         return (
           <Widget.List.Item

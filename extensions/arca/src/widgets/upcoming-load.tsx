@@ -1,6 +1,13 @@
 import { Color, Widget } from "@raycast/api";
 import { isDone, taskDateStr, taskDueDateStr, toDateStr } from "../shared";
-import { itemActionLaunch, SetupActionPanel, TaskListCardActions, todayStrings, useArcaTasks } from "../widget-shared";
+import {
+  errorAccessory,
+  itemActionLaunch,
+  SetupActionPanel,
+  TaskListCardActions,
+  todayStrings,
+  useArcaTasks,
+} from "../widget-shared";
 
 function addDays(dateStr: string, days: number): string {
   const date = new Date(dateStr + "T00:00:00");
@@ -45,18 +52,21 @@ export default function UpcomingLoadWidget() {
       actions={error ? <SetupActionPanel primary="configure" /> : <TaskListCardActions />}
     >
       {hasUpcoming &&
-        weeks.map(({ id, title, counts, total }) => (
-          <Widget.Charts.Item
-            key={id}
-            id={id}
-            title={title}
-            accessories={[{ text: `${total} task${total === 1 ? "" : "s"}` }]}
-            color={Color.Blue}
-            points={counts}
-            min={0}
-            actions={itemActionLaunch("planned")}
-          />
-        ))}
+        weeks.map(({ id, title, counts, total }) => {
+          const partialAcc = errorAccessory(error);
+          return (
+            <Widget.Charts.Item
+              key={id}
+              id={id}
+              title={title}
+              accessories={[{ text: `${total} task${total === 1 ? "" : "s"}` }, ...(partialAcc ? [partialAcc] : [])]}
+              color={Color.Blue}
+              points={counts}
+              min={0}
+              actions={itemActionLaunch("planned")}
+            />
+          );
+        })}
       <Widget.EmptyState
         title={error ? "Couldn't load upcoming load" : "Nothing planned"}
         subtitle={

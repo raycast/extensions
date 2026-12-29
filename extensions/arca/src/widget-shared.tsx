@@ -245,6 +245,14 @@ export function statusAccessory(task: Task): Widget.Accessory | undefined {
   };
 }
 
+export function errorAccessory(error: string | null): Widget.Accessory | undefined {
+  if (!error) return undefined;
+  return {
+    icon: { source: Icon.ExclamationMark, tintColor: Color.Orange },
+    tooltip: error,
+  };
+}
+
 export function todayStrings() {
   const today = new Date();
   const todayStr = toDateStr(today);
