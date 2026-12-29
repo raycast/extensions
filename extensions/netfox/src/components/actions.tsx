@@ -70,7 +70,7 @@ export function SshActions(props: { address: string | null }) {
         title="Connect with SSH"
         icon={Icon.Terminal}
         onAction={isRefused ? refuse : connect}
-        shortcut={Keyboard.Shortcut.Common.Duplicate}
+        shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
       />
       {isRefused ? (
         <Action title="Copy SSH Command" icon={Icon.Clipboard} onAction={refuse} />
