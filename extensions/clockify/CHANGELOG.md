@@ -1,6 +1,6 @@
 # Clockify Changelog
 
-## [Future timer times] - {PR_MERGE_DATE}
+## [Future timer times] - 2026-12-29
 
 - Set start and end times up to 30 minutes ahead when starting a timer, adding a time entry or using Stop Timer At.
 - Before a scheduled timer starts, Enter opens “Stop Timer at…” so you can choose an end time after the start. “Open Website” becomes the second action. The menu bar also opens the stop-time form. Once the timer starts, Enter stops it immediately.
