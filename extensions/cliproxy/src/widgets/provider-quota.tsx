@@ -26,6 +26,12 @@ import { readHiddenProviders, watchProviderSelection } from "./providerSelection
 
 type WidgetPreferences = Preferences.Widgets.ProviderQuota;
 
+function connectionErrorTitle(error: Error) {
+  const status = error instanceof ApiError ? error.status : undefined;
+  if (isTimeout(error.message, status)) return "CLIProxyAPI timed out";
+  return status === 401 ? "Invalid management key" : "Couldn't load providers";
+}
+
 export default function ProviderQuotaWidget() {
   const windowType = getPreferenceValues<WidgetPreferences>().quotaWindow === "5h" ? "5h" : "7d";
   const manualReload = useRef(false);
@@ -38,7 +44,12 @@ export default function ProviderQuotaWidget() {
       return loadProviders(connection, force, data);
     },
     [connection],
-    { onData: saveSnapshot, onError: () => {} },
+    {
+      onData: saveSnapshot,
+      onError: (error) => {
+        if (data) saveSnapshot({ ...data, connectionError: connectionErrorTitle(error) });
+      },
+    },
   );
   useEffect(() => watchProviderSelection(revalidate), [revalidate]);
   const chooseProviders = (
@@ -50,14 +61,10 @@ export default function ProviderQuotaWidget() {
       }
     />
   );
-  const timedOut = !!error && isTimeout(error.message, error instanceof ApiError ? error.status : undefined);
-  const emptyState = error
+  const connectionError = error ? connectionErrorTitle(error) : data?.connectionError;
+  const emptyState = connectionError
     ? {
-        title: timedOut
-          ? "CLIProxyAPI timed out"
-          : error instanceof ApiError && error.status === 401
-            ? "Invalid management key"
-            : "Couldn't load providers",
+        title: connectionError,
         subtitle: "Check the CLIProxyAPI connection settings or retry.",
       }
     : data?.accounts.length
@@ -70,7 +77,7 @@ export default function ProviderQuotaWidget() {
       isLoading={isLoading}
       actions={
         <ActionPanel>
-          {error && !data ? (
+          {connectionError && !data ? (
             <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
           ) : data?.accounts.length && data.providers.length === 0 ? (
             chooseProviders
@@ -82,7 +89,7 @@ export default function ProviderQuotaWidget() {
             />
           )}
           {data?.providers.length ? chooseProviders : null}
-          {error && data ? (
+          {connectionError && data ? (
             <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
           ) : null}
           <Action
@@ -101,13 +108,11 @@ export default function ProviderQuotaWidget() {
         <ProviderGauge
           key={provider}
           provider={provider}
-          connectionError={error ? emptyState.title : undefined}
+          connectionError={connectionError}
           quotas={indices.map((index) => {
             if (index === null) return null;
             const result = data.quotas[index];
-            return error
-              ? { ...result, error: error.message, errorStatus: error instanceof ApiError ? error.status : undefined }
-              : result;
+            return connectionError ? { ...result, error: connectionError, errorStatus: undefined } : result;
           })}
           windowType={windowType}
         />

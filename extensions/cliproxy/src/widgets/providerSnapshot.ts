@@ -4,6 +4,7 @@ import type { QuotaResult } from "../quota";
 
 export type ProviderSnapshot = {
   refreshedAt: number;
+  connectionError?: string;
   hiddenIds: string[];
   accounts: AuthFile[];
   providers: { provider: string; indices: (string | null)[] }[];
@@ -19,6 +20,7 @@ export function useProviderSnapshot(connection: ConnectionId) {
 const SNAPSHOT_REUSE_MS = 14 * 60_000;
 
 export function canReuseSnapshot(snapshot: ProviderSnapshot, hiddenIds: string[], now = Date.now()) {
+  if (snapshot.connectionError) return false;
   const age = now - snapshot.refreshedAt;
   if (!(age >= 0 && age < SNAPSHOT_REUSE_MS)) return false;
   if (snapshot.hiddenIds.length !== hiddenIds.length || hiddenIds.some((id) => !snapshot.hiddenIds.includes(id)))
