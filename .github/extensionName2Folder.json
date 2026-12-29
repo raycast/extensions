@@ -3230,6 +3230,7 @@
   "samuelkraft/speedcubing": "speedcubing",
   "tonka3000/speedtest": "speedtest",
   "Gorzog/spell": "spell",
+  "joemaffei/spencer-workspaces": "spencer-workspaces",
   "xmorse/spiceblow-database": "spiceblow-database",
   "spike/spike": "spike",
   "spinalcms/spinal": "spinal",
@@ -3984,5 +3985,6 @@
   "alexi.build/zread-ai": "zread-ai",
   "espenbye/zsh-aliases": "zsh-aliases",
   "TurboCoder13/zshrc-manager": "zshrc-manager",
+  "zuvosign/zuvosign": "zuvosign",
   "xmok/zyntra": "zyntra"
 }

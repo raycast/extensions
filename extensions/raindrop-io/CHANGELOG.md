@@ -1,5 +1,9 @@
 # Raindrop.io Extension Changelog
 
+## [Open Random Bookmark] - 2026-12-29
+
+- Open a random web bookmark from across your library.
+
 ## [Remember the Last Bookmark Destination] - 2026-12-23
 
 - Enable “Use the last selected collection” to reuse the last successful save destination in Add Bookmarks and Save Browser Tab. Editing a bookmark keeps its own collection.

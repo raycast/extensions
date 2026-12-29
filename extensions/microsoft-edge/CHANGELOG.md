@@ -1,5 +1,13 @@
 # Microsoft Edge Changelog
 
+## [Windows Support] - 2026-12-29
+
+- Add Windows support for all commands and all builds (Stable, Beta, Dev, Canary)
+- **Search Tabs** requires the [Raycast browser extension](https://www.raycast.com/browser-extension) on Windows
+- Fix: **Search Tabs** kept loading forever when no tabs were open
+- Fix: **New Tab** crashed when the list of profiles changed, e.g. on first use
+- Fix: **Search Collections** failed to read the URL of collection items
+
 ## [Show Local Profiles] - 2026-12-07
 
 - Fix: profiles without a signed-in account were left out of the profile dropdown; they now show with their profile name ([#25359](https://github.com/raycast/extensions/issues/25359))
