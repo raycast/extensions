@@ -125,7 +125,12 @@ export default function StartTimer(props: LaunchProps<{ launchContext?: LaunchCo
 
   if (error) {
     return (
-      <List isLoading={isLoading} onSearchTextChange={setSearchText} filtering={false}>
+      <List
+        isLoading={isLoading}
+        searchBarPlaceholder={t("timer.placeholder")}
+        onSearchTextChange={setSearchText}
+        filtering={false}
+      >
         <LoadErrorView error={error} onRetry={revalidate} />
       </List>
     );
@@ -133,7 +138,12 @@ export default function StartTimer(props: LaunchProps<{ launchContext?: LaunchCo
 
   if (data && !data.canStart) {
     return (
-      <List isLoading={isLoading} onSearchTextChange={setSearchText} filtering={false}>
+      <List
+        isLoading={isLoading}
+        searchBarPlaceholder={t("timer.placeholder")}
+        onSearchTextChange={setSearchText}
+        filtering={false}
+      >
         <LockedView title={t("timer.locked.title")} description={t("timer.locked.description")} onRetry={revalidate} />
       </List>
     );

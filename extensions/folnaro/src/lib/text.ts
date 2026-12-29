@@ -77,6 +77,9 @@ const TEXT = {
   "projectStatus.paused": "Paused",
   "projectStatus.done": "Done",
 
+  // Lists that only show why a form cannot open; there is nothing to search
+  "error.placeholder": "Press ⌘R to try again",
+
   // Search
   "search.placeholder": "Search invoices, quotes, customers, expenses and projects",
   "search.scope": "Show",

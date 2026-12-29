@@ -82,7 +82,7 @@ export default function CreateInvoiceDraft(props: LaunchProps<{ launchContext?: 
 
   if (error) {
     return (
-      <List isLoading={isLoading}>
+      <List isLoading={isLoading} searchBarPlaceholder={t("error.placeholder")}>
         <LoadErrorView error={error} onRetry={revalidate} />
       </List>
     );
@@ -90,7 +90,7 @@ export default function CreateInvoiceDraft(props: LaunchProps<{ launchContext?: 
 
   if (data && !data.canCreate) {
     return (
-      <List isLoading={isLoading}>
+      <List isLoading={isLoading} searchBarPlaceholder={t("error.placeholder")}>
         <LockedView title={t("draft.locked.title")} description={t("draft.locked.description")} onRetry={revalidate} />
       </List>
     );

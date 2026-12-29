@@ -53,7 +53,7 @@ export default function CaptureReceipt() {
 
   if (error) {
     return (
-      <List isLoading={isLoading}>
+      <List isLoading={isLoading} searchBarPlaceholder={t("error.placeholder")}>
         <LoadErrorView error={error} onRetry={revalidate} />
       </List>
     );
@@ -61,7 +61,7 @@ export default function CaptureReceipt() {
 
   if (data && !data.canCapture) {
     return (
-      <List isLoading={isLoading}>
+      <List isLoading={isLoading} searchBarPlaceholder={t("error.placeholder")}>
         <LockedView
           title={t("receipt.locked.title")}
           description={t("receipt.locked.description")}
