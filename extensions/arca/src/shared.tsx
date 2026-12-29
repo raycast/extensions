@@ -396,6 +396,7 @@ export async function fetchAssignedTasks(apiKey: string): Promise<ArcaData> {
         }
         tasks.push(...workspaceTasks);
       } catch {
+        tasks.push(...workspaceTasks);
         failedWorkspaces.push(ws.name);
       }
     }),
