@@ -1,5 +1,9 @@
 # Uptime Kuma Changelog
 
+## [Windows support] - {PR_MERGE_DATE}
+
+- View and filter monitors on Windows.
+
 ## [Filter Monitors By Status] - 2024-11-01
 
 - Filter Monitors by **Status** in `List Monitors`
