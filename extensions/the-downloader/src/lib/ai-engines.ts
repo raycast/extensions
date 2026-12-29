@@ -36,13 +36,13 @@ export type EngineSettings = {
   ollamaContext: number;
 };
 
-/** Engine settings from Chat About Link's preferences. */
 /** `localhost:11434` → `http://localhost:11434`: an address typed without its scheme can't be fetched. */
 export function withScheme(address: string): string {
   return !address || /^[a-z][a-z0-9+.-]*:\/\//i.test(address) ? address : `http://${address}`;
 }
 
-export function engineSettings(prefs: Preferences.ChatLink): EngineSettings {
+/** Engine settings from the preferences of the command that asks: Chat About Link or Search Library. */
+export function engineSettings(prefs: Preferences.ChatLink | Preferences.SearchLibrary): EngineSettings {
   const context = Number.parseInt(prefs.ollamaContext ?? "", 10);
   return {
     raycastModel: prefs.raycastModel || undefined,
@@ -450,7 +450,7 @@ export async function resolveEngine(preference: EnginePreference, settings: Engi
   const usable = usableEngine(preference);
   if (usable === "unavailable") {
     throw new Error(
-      "The selected AI engine isn't available on this computer. Choose another engine in Chat About Link.",
+      "The selected AI engine isn't available on this computer. Choose another AI Engine in the command's preferences.",
     );
   }
   if (usable === "auto") {

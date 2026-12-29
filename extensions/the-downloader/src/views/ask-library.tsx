@@ -29,7 +29,7 @@ export function AskLibrary({ question }: { question: string }) {
     const work = async () => {
       const root = libraryDir();
       const { hits } = await searchLibrary(root, question, { limit: MOST, signal });
-      const settings = getPreferenceValues<Preferences.ChatLink>();
+      const settings = getPreferenceValues<Preferences.SearchLibrary>();
       const engine = await resolveEngine(settings.aiEngine, engineSettings(settings));
       if (signal.aborted) return;
       // Room for the question, the instructions and the answer.
