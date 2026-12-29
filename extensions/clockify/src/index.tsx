@@ -5,6 +5,7 @@ import {
   Icon,
   List,
   LocalStorage,
+  LaunchProps,
   openExtensionPreferences,
   showToast,
   Toast,
@@ -15,6 +16,7 @@ import isEmpty from "lodash.isempty";
 import useConfig from "./useConfig";
 import {
   isInProgress,
+  fetchActiveTimeEntry,
   getElapsedTime,
   getTimeEntries,
   stopCurrentTimer,
@@ -58,6 +60,7 @@ function useClock(entry: TimeEntry) {
 function ItemInProgress({ entry, updateTimeEntries }: { entry: TimeEntry; updateTimeEntries: () => void }) {
   const [isShowingTags] = useCachedState<boolean>("show-tags");
   const time = useClock(entry);
+  const scheduled = Date.parse(entry.timeInterval.start) >= Date.now();
 
   return (
     <List.Item
@@ -72,7 +75,9 @@ function ItemInProgress({ entry, updateTimeEntries }: { entry: TimeEntry; update
       keywords={[...(entry.description?.split(" ") ?? []), ...(entry.project?.name.split(" ") ?? [])]}
       actions={
         <ActionPanel>
-          <Action icon={Icon.Stop} title="Stop Timer" onAction={() => stopCurrentTimer(updateTimeEntries)} />
+          {!scheduled && (
+            <Action icon={Icon.Stop} title="Stop Timer" onAction={() => stopCurrentTimer(updateTimeEntries)} />
+          )}
           <Action.Push
             icon={Icon.Clock}
             title="Stop Timer at…"
@@ -87,7 +92,8 @@ function ItemInProgress({ entry, updateTimeEntries }: { entry: TimeEntry; update
   );
 }
 
-export default function Main() {
+export default function Main({ launchContext }: LaunchProps<{ launchContext: { stopEntryId?: string } }>) {
+  const { push } = useNavigation();
   const { config, isValidToken, setIsValidToken } = useConfig();
   const [entries, setEntries] = useState<TimeEntry[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -129,6 +135,27 @@ export default function Main() {
       })
       .catch(() => setIsLoading(false));
   }, [getTimeEntries]);
+
+  const stopEntryId = launchContext?.stopEntryId;
+  useEffect(() => {
+    if (!stopEntryId) return;
+    let cancelled = false;
+    async function openScheduledTimer() {
+      const active = await fetchActiveTimeEntry();
+      if (cancelled) return;
+      if (active && active.id === stopEntryId) {
+        push(<StopTimerAtForm entry={active} updateTimeEntries={updateTimeEntries} />);
+      } else {
+        await showToast(Toast.Style.Failure, "Could not confirm the selected timer");
+      }
+    }
+    openScheduledTimer().catch(() => {
+      if (!cancelled) showToast(Toast.Style.Failure, "Could not load the timer");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [stopEntryId, push, updateTimeEntries]);
 
   return (
     <List isLoading={isLoading} searchBarPlaceholder="Search time entries">
@@ -374,7 +401,7 @@ function StopTimerAtForm({ entry, updateTimeEntries }: { entry: TimeEntry; updat
 
   const { handleSubmit, itemProps } = useForm<{ endDate: Date | null }>({
     initialValues: {
-      endDate: new Date(),
+      endDate: startTime.getTime() >= Date.now() ? null : new Date(),
     },
     validation: {
       endDate: (value) => {
