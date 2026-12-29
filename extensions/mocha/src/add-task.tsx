@@ -7,6 +7,7 @@ import {
   showHUD,
   popToRoot,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useRef, useState } from "react";
 import { create } from "./api";
 import { draft, splitSelection } from "./tasks";
@@ -34,9 +35,11 @@ export function TaskForm({ selection = "" }: { selection?: string }) {
     try {
       await create(draft(values.title, values.notes, values.due));
     } catch (e) {
-      toast.style = Toast.Style.Failure;
-      toast.title = explain(e);
       submitting.current = false;
+      await toast.hide();
+      await showFailureToast(new Error(explain(e)), {
+        title: "Couldn’t save task",
+      });
       return;
     }
     await toast.hide();

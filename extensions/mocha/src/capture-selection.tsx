@@ -1,4 +1,5 @@
-import { getSelectedText, Form, showToast, Toast } from "@raycast/api";
+import { getSelectedText, Form } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useState } from "react";
 import { TaskForm } from "./add-task";
 
@@ -12,10 +13,8 @@ export default function Command() {
       })
       .catch(() => {
         setSelection("");
-        void showToast({
-          style: Toast.Style.Failure,
+        void showFailureToast(new Error("Type or paste your task instead."), {
           title: "No selection available",
-          message: "Type or paste your task instead.",
         });
       });
   }, []);

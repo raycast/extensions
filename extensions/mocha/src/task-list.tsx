@@ -8,36 +8,41 @@ import {
   Color,
   Keyboard,
 } from "@raycast/api";
-import { useEffect, useRef, useState } from "react";
+import { showFailureToast, usePromise } from "@raycast/utils";
+import { useRef, useState } from "react";
 import { complete, list } from "./api";
 import { Task } from "./tasks";
 import { explain } from "./feedback";
 export function TaskList({ today }: { today: boolean }) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [version, setVersion] = useState(0);
   const saving = useRef(false);
+  const abortable = useRef<AbortController | null>(null);
+  // Never persist private task content or show an old list after a failed refresh.
+  const { isLoading: loading, revalidate } = usePromise(
+    (forToday: boolean) => list(forToday, abortable.current!.signal),
+    [today],
+    {
+      abortable,
+      onWillExecute() {
+        setTasks([]);
+        setError("");
+      },
+      onData: setTasks,
+      onError(e) {
+        if (e.name === "AbortError") return;
+        const title = explain(e);
+        setTasks([]);
+        setError(title);
+        void showFailureToast(new Error(title), {
+          title: "Couldn’t load tasks",
+        });
+      },
+    },
+  );
   function reload() {
-    setVersion((v) => v + 1);
+    if (!saving.current) void revalidate();
   }
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true);
-    setError("");
-    setTasks([]);
-    list(today, controller.signal)
-      .then((rows) => {
-        if (!controller.signal.aborted) setTasks(rows);
-      })
-      .catch((e) => {
-        if (!controller.signal.aborted) setError(explain(e));
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [today, version]);
   async function finish(task: Task) {
     if (saving.current) return;
     saving.current = true;

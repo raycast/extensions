@@ -4,6 +4,8 @@ Create and finish personal tasks without leaving Raycast. You need a [Mocha acco
 
 ## Connect
 
+Task commands use your live Mocha account. Once you grant write access, Quick Add saves immediately and Return in a task list completes the selected task. The timer works without signing in.
+
 Run **Today’s Tasks** and sign in to Mocha in your browser. Choose task write access to add or complete tasks. With read access alone you can browse and search. To remove your local sign-in, run **Sign out of Mocha**. To revoke the grant, open [Mocha Connections](https://mocha.day/connect).
 
 ## Shortcuts

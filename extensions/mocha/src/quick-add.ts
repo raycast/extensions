@@ -4,7 +4,7 @@ import { quick } from "./tasks";
 import { explain } from "./feedback";
 export default async function QuickAdd({
   arguments: args,
-}: LaunchProps<{ arguments: { task: string } }>) {
+}: LaunchProps<{ arguments: Arguments.QuickAdd }>) {
   try {
     const input = quick(args.task);
     await create(input);
