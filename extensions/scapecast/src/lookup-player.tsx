@@ -22,6 +22,7 @@ import { accountBadgeUrl, COMBAT_ICON_URL, metricIconUrl, metricName, skillIconU
 import { usePlayerData } from "./lib/use-player";
 import { SpriteSource, usePixelSprites } from "./lib/use-sprites";
 import { Player, PlayerGains, playerProfileUrl, updatePlayer } from "./lib/wom";
+import { commandShortcut } from "./lib/shortcuts";
 
 const PLACEHOLDER = "sprite-placeholder.png";
 
@@ -88,12 +89,7 @@ function PlayerGrid({ username, pushed = false }: { username: string; pushed?: b
   const actions = (
     <>
       <ActionPanel.Section>
-        <Action
-          title="Update from Hiscores"
-          icon={Icon.Download}
-          shortcut={{ modifiers: ["cmd"], key: "u" }}
-          onAction={update}
-        />
+        <Action title="Update from Hiscores" icon={Icon.Download} shortcut={commandShortcut("u")} onAction={update} />
         <Action.OpenInBrowser
           icon={Icon.Globe}
           title="Open on Wise Old Man"
@@ -111,7 +107,7 @@ function PlayerGrid({ username, pushed = false }: { username: string; pushed?: b
         <Action.Push
           title="Look up Another Player"
           icon={Icon.MagnifyingGlass}
-          shortcut={{ modifiers: ["cmd"], key: "l" }}
+          shortcut={commandShortcut("l")}
           target={<PlayerPicker />}
         />
         <Action
@@ -131,7 +127,7 @@ function PlayerGrid({ username, pushed = false }: { username: string; pushed?: b
   if (sections.length === 0) {
     const notTracked = player.error instanceof HttpError && player.error.status === 404;
     return (
-      <Grid isLoading={player.isLoading}>
+      <Grid isLoading={player.isLoading} searchBarPlaceholder="Filter skills, bosses, and activities...">
         {!player.isLoading && (
           <Grid.EmptyView
             icon={notTracked ? Icon.MagnifyingGlass : Icon.Warning}
@@ -164,7 +160,7 @@ function PlayerGrid({ username, pushed = false }: { username: string; pushed?: b
       inset={Grid.Inset.Small}
       isLoading={player.isLoading || gains.isLoading}
       navigationTitle={pushed ? name : undefined}
-      searchBarPlaceholder="Filter skills, bosses and activities..."
+      searchBarPlaceholder="Filter skills, bosses, and activities..."
       searchBarAccessory={
         <Grid.Dropdown tooltip="Show" value={category} onChange={(value) => setCategory(value as Category)}>
           {Object.entries(CATEGORIES).map(([key, title]) => (

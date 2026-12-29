@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "scapecast",
   "title": "Scapecast for RuneScape",
-  "description": "Check Old School RuneScape Grand Exchange prices, look up player stats and search the wiki, with widgets and AI tools.",
+  "description": "Check Old School RuneScape Grand Exchange prices, look up player stats, and search the wiki, with widgets and AI tools.",
   "keywords": [
     "osrs",
     "runescape",
@@ -25,7 +25,8 @@
   ],
   "license": "MIT",
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ],
   "preferences": [
     {
@@ -42,7 +43,7 @@
       "name": "search-grand-exchange",
       "title": "Search Grand Exchange",
       "subtitle": "Old School RuneScape",
-      "description": "Look up live Grand Exchange prices, margins, volumes and price history.",
+      "description": "Look up live Grand Exchange prices, margins, volumes, and price history.",
       "mode": "view",
       "keywords": [
         "osrs",
@@ -108,7 +109,7 @@
       "name": "lookup-player",
       "title": "Look up Player",
       "subtitle": "Old School RuneScape",
-      "description": "Show a player's skills, boss kills, activities and weekly gains from Wise Old Man.",
+      "description": "Show a player's skills, boss kills, activities, and weekly gains from Wise Old Man.",
       "mode": "view",
       "keywords": [
         "osrs",
@@ -184,7 +185,7 @@
           "type": "dropdown",
           "required": false,
           "title": "Layout",
-          "description": "How each item is shown: its sprite with name, price and change, or a price chart.",
+          "description": "How each item is shown: its sprite with name, price, and change, or a price chart.",
           "default": "icon",
           "data": [
             {
@@ -228,7 +229,7 @@
     {
       "name": "my-account",
       "title": "My Account",
-      "description": "Your OSRS account at a glance: total and combat level, this week's XP and most-trained skill, boss kills and collection log count.",
+      "description": "Your OSRS account at a glance: total and combat level, this week's XP and most-trained skill, boss kills, and collection log count.",
       "interval": "1h"
     }
   ],
@@ -236,12 +237,12 @@
     {
       "name": "get-item-price",
       "title": "Get Item Price",
-      "description": "Get live Grand Exchange prices for an Old School RuneScape item: instant buy and sell prices, margin, 24-hour volume, buy limit and high alch value."
+      "description": "Get live Grand Exchange prices for an Old School RuneScape item: instant buy and sell prices, margin, 24-hour volume, buy limit, and high alch value."
     },
     {
       "name": "get-player-stats",
       "title": "Get Player Stats",
-      "description": "Get an Old School RuneScape player's levels, XP, boss kill counts, activity scores and this week's gains from Wise Old Man. Works for the user's own account when no username is given. Reads Wise Old Man's latest data without updating it; lastUpdated says how fresh it is."
+      "description": "Get an Old School RuneScape player's levels, XP, boss kill counts, activity scores, and this week's gains from Wise Old Man. Works for the user's own account when no username is given. Reads Wise Old Man's latest data without updating it; lastUpdated says how fresh it is."
     },
     {
       "name": "search-wiki",

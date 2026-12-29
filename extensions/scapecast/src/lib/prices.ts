@@ -60,11 +60,11 @@ export async function get24hPrices(force = false): Promise<Record<string, Averag
   return response.data;
 }
 
-export async function getTimeseries(id: number, timestep: Timestep): Promise<TimeseriesPoint[]> {
+export async function getTimeseries(id: number, timestep: Timestep, force = false): Promise<TimeseriesPoint[]> {
   const response = await cachedJson<{ data: TimeseriesPoint[] }>(
     `timeseries:${id}:${timestep}`,
     `${PRICES_API}/timeseries?timestep=${timestep}&id=${id}`,
-    { ttl: TIMESERIES_TTL[timestep], cache: timeseriesCache },
+    { ttl: TIMESERIES_TTL[timestep], cache: timeseriesCache, force },
   );
   return response.data;
 }
@@ -102,15 +102,18 @@ export function getTaxExemptNames(): Promise<string[]> {
     format: "json",
     formatversion: "2",
   });
-  type Response = { query?: { categorymembers?: { title: string }[] } };
+  type Response = { error?: { info: string }; query?: { categorymembers?: { title: string }[] } };
   return cachedJson("prices:tax-exempt", `https://oldschool.runescape.wiki/api.php?${params}`, {
     ttl: 24 * HOUR,
     // Page titles sometimes have a disambiguation suffix the item name lacks, e.g. "... teleport (tablet)".
-    transform: (raw) =>
-      ((raw as Response).query?.categorymembers ?? []).flatMap(({ title }) => [
+    transform: (raw) => {
+      const response = raw as Response;
+      if (response.error) throw new Error(response.error.info);
+      return (response.query?.categorymembers ?? []).flatMap(({ title }) => [
         title.toLowerCase(),
         title.replace(/ \(.*\)$/, "").toLowerCase(),
-      ]),
+      ]);
+    },
   });
 }
 

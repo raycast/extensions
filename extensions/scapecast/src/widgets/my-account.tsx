@@ -24,6 +24,7 @@ export default function MyAccountWidget() {
   const gains = usePromise(getWeeklyGains, [username], { execute: player.data != null, onError: () => undefined });
 
   useEffect(() => {
+    if (!username) return;
     const timer = setInterval(
       () => {
         player.revalidate();
@@ -32,9 +33,10 @@ export default function MyAccountWidget() {
       5 * 60 * 1000,
     );
     return () => clearInterval(timer);
-  }, [player.revalidate, gains.revalidate]);
+  }, [username, player.revalidate, gains.revalidate]);
 
-  const reload = () => {
+  const reload = async () => {
+    await Promise.allSettled([getPlayer(username, true), getWeeklyGains(username, true)]);
     player.revalidate();
     gains.revalidate();
   };

@@ -42,9 +42,9 @@ type Entry = {
   historyFailed: boolean;
 };
 
-async function loadEntries(itemNames: string, range: Range) {
+async function loadEntries(itemNames: string, range: Range, force = false) {
   const rangeStart = Date.now() - range.days * DAY;
-  const [allItems, latest] = await Promise.all([getItems(), getLatestPrices()]);
+  const [allItems, latest] = await Promise.all([getItems(), getLatestPrices(force)]);
   const names = itemNames
     .split(",")
     .map((name) => name.trim())
@@ -61,7 +61,7 @@ async function loadEntries(itemNames: string, range: Range) {
   const entries = await Promise.all(
     items.slice(0, MAX_ITEMS).map(async (item): Promise<Entry> => {
       const [series, sprite] = await Promise.all([
-        getTimeseries(item.id, range.step).catch(() => null),
+        getTimeseries(item.id, range.step, force).catch(() => null),
         getSprite(item),
       ]);
       const historyFailed = series == null;
@@ -93,6 +93,11 @@ export default function ItemPriceWidget() {
     return () => clearInterval(timer);
   }, [revalidate]);
 
+  const reload = async () => {
+    await loadEntries(settings.items, range, true).catch(() => undefined);
+    revalidate();
+  };
+
   const entries = data?.entries ?? [];
   const loading = isLoading && !data;
 
@@ -108,7 +113,7 @@ export default function ItemPriceWidget() {
 
   const cardActions = (
     <ActionPanel>
-      <Action title="Reload Prices" icon={Icon.ArrowClockwise} onAction={revalidate} />
+      <Action title="Reload Prices" icon={Icon.ArrowClockwise} onAction={reload} />
       <Action
         title="Open Search Grand Exchange"
         icon={Icon.Coins}

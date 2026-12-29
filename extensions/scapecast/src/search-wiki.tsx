@@ -3,6 +3,7 @@ import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { useInitialSearch } from "./lib/use-initial-search";
 import { escapeMarkdown, searchWiki, WikiPage } from "./lib/wiki";
+import { commandShortcut } from "./lib/shortcuts";
 
 const MAX_IMAGE_HEIGHT = 140;
 
@@ -61,7 +62,7 @@ export default function SearchWiki(props: LaunchProps) {
                 <Action
                   title={showingDetail ? "Hide Details" : "Show Details"}
                   icon={Icon.Sidebar}
-                  shortcut={{ modifiers: ["cmd"], key: "d" }}
+                  shortcut={commandShortcut("d")}
                   onAction={() => setShowingDetail((showing) => !showing)}
                 />
               </ActionPanel>

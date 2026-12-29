@@ -31,7 +31,7 @@ export default function SearchGrandExchange(props: LaunchProps) {
   const favorites = useFavorites();
 
   const items = usePromise(getItems);
-  const { data: prices, error: pricesError, isLoading: pricesLoading, reload: refresh } = usePrices();
+  const { data: prices, error: pricesError, isLoading: pricesLoading, refresh } = usePrices();
   const searching = query.trim().length > 0;
 
   const allItems = items.data ?? [];
