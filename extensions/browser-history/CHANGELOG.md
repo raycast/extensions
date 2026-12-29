@@ -1,6 +1,6 @@
 # Browser History Changelog
 
-## [Fix Firefox profiles without .default-release] - {PR_MERGE_DATE}
+## [Fix Firefox profiles without .default-release] - 2026-12-29
 
 - Fixed the search failing with `TypeError: The "path" argument must be of type string` when the Firefox profile folder does not end in `.default-release` (older, refreshed, Beta, Nightly, ESR, Developer Edition or newly created profiles). The default profile from Firefox's `profiles.ini` / `installs.ini` is used instead.
 - With Firefox enabled but no Firefox profile folder, the search now shows the "not installed" message instead of failing.
