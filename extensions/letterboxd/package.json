@@ -51,7 +51,7 @@
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
     "@types/node": "22.19.17",
-    "@types/react": "19.0.10",
+    "@types/react": "19.3.4",
     "eslint": "^10.9.0",
     "prettier": "3.9.6",
     "tsx": "^4.23.12",
