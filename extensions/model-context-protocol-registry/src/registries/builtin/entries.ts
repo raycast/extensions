@@ -1385,6 +1385,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://polycoolapp.com/mcp",
   },
   {
+    name: "dextrading",
+    title: "DexTrading",
+    description:
+      "Research public on-chain trader rankings on Solana, BNB Chain, Base and Robinhood Chain, with wallet reports on historical profits, win rate, holding times, losses and risk flags. Compare wallets, analyze overlapping purchases and follow meme coin narratives. The 7 MCP tools are free and read-only; they can return links to prefilled copy trading forms but cannot place trades or access your wallet. Actual copy trading requires sign-in, funding a copy wallet and confirmation on DexTrading; it incurs a 2% fee per copied buy or sell and may involve automatic trading of deposited funds. Historical results do not guarantee future performance. General information, not investment advice. Official server run by DexTrading. Hosted Streamable HTTP server at https://dextrading.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no sign-in or API key required.",
+    icon: "https://dextrading.com/dextrading-logo.png",
+    homepage: "https://dextrading.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://dextrading.com/api/mcp"],
+    },
+    remoteUrl: "https://dextrading.com/api/mcp",
+  },
+  {
     name: "a7s-analytics",
     title: "A7s Analytics",
     description:
