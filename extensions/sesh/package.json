@@ -73,14 +73,17 @@
     {
       "name": "environmentPath",
       "type": "textfield",
-      "required": true,
+      "required": false,
       "title": "Environment Path",
       "description": "Colon-separated PATH (Unix-style), e.g /usr/local/bin:/usr/bin. On Windows, sesh uses your Windows PATH instead",
-      "default": "/usr/local/bin:/usr/bin:/opt/homebrew/bin:/run/current-system/sw/bin"
+      "default": {
+        "macOS": "/usr/local/bin:/usr/bin:/opt/homebrew/bin:/run/current-system/sw/bin",
+        "Windows": ""
+      }
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.102.0",
+    "@raycast/api": "^1.104.25",
     "@raycast/utils": "^2.3.1"
   },
   "devDependencies": {
