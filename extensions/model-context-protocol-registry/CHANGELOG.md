@@ -4,6 +4,42 @@
 
 - Add GenMagic to the official registry for storyboards, product images and video with account sign-in.
 
+## [Add battle.training MCP Server] - 2026-12-29
+
+- Add battle.training to the official registry: a simulated competitive game for AI coding agents, with public rankings, matches and replays. Hosted Streamable HTTP server at https://api.battle.training/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only tools need no account; submissions and account changes require an account key. Sponsored cups have free entry and may award USDC prizes.
+
+## [Add Air Radar MCP Server] - 2026-12-29
+
+- Add Air Radar to the official registry for free, read-only research from official public sources. The public endpoint requires no account or API key for research; optional account tools require OAuth-capable clients and sign-in, with free-plan limits and paid upgrades. Hosted Streamable HTTP server at https://airradar.pro/api/developer/mcp/public with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add whichprogram MCP Server] - 2026-12-29
+
+- Add whichprogram to the official registry for affiliate program search and commission comparisons. Raycast connects directly over HTTP without an account or API key.
+
+## [Add ExhibitView Legaltech Intelligence MCP Server] - 2026-12-29
+
+- Add ExhibitView Legaltech Intelligence to the official registry: sourced legaltech funding rounds, acquisitions and legal and legaltech conferences, with usage limits and a non-confidential research scope. Hosted Streamable HTTP server at https://mcp.exhibitview.net/public/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add Enverge MCP Server] - 2026-12-29
+
+- Add Enverge to the community registry: Rent and manage Enverge GPU machines from your AI assistant: list your SSH keys and instances, check an instance's live status, and create or delete an NVIDIA DGX Spark, RTX Pro 6000 or Mac Studio instance, reached over SSH. Creating an instance starts billing immediately; deleting it permanently removes the instance and its disks. Both actions are marked destructive for clients that support confirmation. Hosted Streamable HTTP server at https://api.enverge.ai/api/mcp with OAuth 2.1 sign-in (dynamic client registration) or an API key as a Bearer token. An Enverge account with a payment method and an SSH key is required; instances are billed by the minute. MIT.
+
+## [Add DexTrading MCP Server] - 2026-12-29
+
+- Add DexTrading to the official registry: read-only on-chain trader rankings, wallet report cards, group comparisons and meme coin narratives. Hosted Streamable HTTP server at https://dextrading.com/api/mcp, no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Copy trading requires separate sign-in, funding and confirmation on DexTrading and incurs a 2% fee per copied buy or sell.
+
+## [Clarify OneFeedAPI request charges] - 2026-12-29
+
+Explain how failed requests and successful empty results are billed.
+
+## [Add Clink MCP Server] - 2026-12-29
+
+- Add Clink to the official registry: the Agentic Commerce Layer for AI agents. Discover products from supported merchants, check out with your Clink wallet, read orders, and manage wallet cards and purchase instructions. Hosted Streamable HTTP server at https://api.clink.ai/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Clink account and supported payment method are required to make purchases. Clink checks each purchase against an active user-approved authorization before issuing a payment credential. Authorizations can be one-time or recurring, with purpose, amount, currency and validity limits; recurring authorizations permit future purchases within those limits without a new authorization for each purchase. Users activate, change or cancel spending authorizations through Clink and complete any required passkey verification themselves. Payments charge the authorized payment method. See https://docs.clinkbill.com/guides/agent/wallet_service.
+
+## [Add Browse AI MCP Server] - 2026-12-29
+
+- Add Browse AI to the official registry: scrape websites into tables and monitor them for changes, from any AI assistant that supports MCP. Hosted Streamable HTTP server at https://mcp.browse.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free has a limited credit allowance; robot runs and monitoring consume credits, and saving a robot or creating a monitor starts a run immediately.
+
 ## [Add ValorBrain MCP Server] - 2026-12-29
 
 - Add ValorBrain to the official registry: shared memory for teams that run several AI agents, with decisions and dated facts that carry who said them and the source, and handoffs between sessions. Hosted Streamable HTTP server at https://mcpbrain.valor.digital/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free includes one person and one project; team access and additional projects require paid plans.

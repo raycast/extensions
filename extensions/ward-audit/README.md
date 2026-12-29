@@ -6,13 +6,15 @@ Strictly **read-only**: runs `ward audit --days <7|30|90> --json` locally with z
 
 ## Prerequisites
 
-Install the [`ward`](https://github.com/whereisdw/ward) CLI:
+Install the [`ward`](https://github.com/whereisdw/ward) CLI.
+
+On Apple Silicon Macs (Homebrew):
 
 ```sh
 brew install whereisdw/ward/ward
 ```
 
-Or install from crates.io:
+On Intel Macs (or any Mac with Rust installed):
 
 ```sh
 cargo install ward-audit
