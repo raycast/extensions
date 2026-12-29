@@ -1,0 +1,45 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "club-clock-planner",
+  "title": "Club Clock Planner",
+  "description": "Plan club rounds with chess clocks, resets and breaks, check the room deadline and copy a timetable.",
+  "private": true,
+  "author": "poyeshsoftware",
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "icon": "clock.png",
+  "categories": [
+    "Productivity",
+    "Fun"
+  ],
+  "commands": [
+    {
+      "name": "plan",
+      "title": "Plan Club Rounds",
+      "description": "Calculate a copyable local schedule with increment, delay or fixed clocks",
+      "mode": "view"
+    }
+  ],
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "fix-lint": "ray lint --fix"
+  },
+  "dependencies": {
+    "@raycast/api": "2.18.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "typescript": "^5.9.3"
+  },
+  "type": "module"
+}
