@@ -9,6 +9,8 @@ import {
   Toast,
   Widget,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
+import { completeFocusFor, FOCUS_STILL_RUNNING } from "../../api/focus";
 import {
   editTaskLine,
   groupOf,
@@ -130,7 +132,12 @@ export function TaskListWidget(props: { list: WidgetList }) {
   async function complete(task: MarkdownTask) {
     if (!root) return;
     await editTaskLine(root.path, task, (l) => lineEdits.complete(l, now));
-    await showToast({ style: Toast.Style.Success, title: "Marked as Completed", message: displayTitle(task) });
+    try {
+      await completeFocusFor(task);
+      await showToast({ style: Toast.Style.Success, title: "Marked as Completed", message: displayTitle(task) });
+    } catch (error) {
+      await showFailureToast(error, { title: FOCUS_STILL_RUNNING });
+    }
     await reload();
   }
 

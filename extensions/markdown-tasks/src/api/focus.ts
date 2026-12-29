@@ -22,6 +22,9 @@ export function focusDurations(
   return [...minutes.map((n) => ({ title: n === 1 ? "1 Minute" : `${n} Minutes`, minutes: n })), { title: "No Limit" }];
 }
 
+/** Shown when a task was closed but its Focus session couldn't be ended. */
+export const FOCUS_STILL_RUNNING = "Task closed, but couldn't end Focus";
+
 const STARTED_KEY = "focus-started";
 // Focus caps sessions at 24 hours, so an open-ended one can't outlive that.
 const MAX_SESSION_MS = MAX_MINUTES * 60 * 1000;

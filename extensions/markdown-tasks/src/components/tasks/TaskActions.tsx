@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Alert, Color, confirmAlert, Icon, Keyboard, LaunchType, open } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { startDoing } from "../../api/doing";
-import { completeFocusFor, focusDurations, startFocus } from "../../api/focus";
+import { completeFocusFor, focusDurations, FOCUS_STILL_RUNNING, startFocus } from "../../api/focus";
 import { TaskRoot } from "../../api/taskRoot";
 import { Area } from "../../api/areas";
 import { Project } from "../../api/captureTask.service";
@@ -133,7 +133,13 @@ export function TaskActions(props: { task: MarkdownTask; ctx: TaskActionContext 
   /** Edits that can stop doing the task also update the menu bar, and end a Focus session started from it. */
   const editDoingLine = async (fn: (l: string) => string, title: string, endFocus = false) => {
     if (!(await editLine(fn, title)) || !task.doing) return;
-    if (endFocus) await completeFocusFor(task).catch(() => undefined);
+    if (endFocus) {
+      try {
+        await completeFocusFor(task);
+      } catch (error) {
+        await showFailureToast(error, { title: FOCUS_STILL_RUNNING });
+      }
+    }
     await refreshMenuBar();
   };
   /** Makes this the doing task (clearing any other), optionally starting a Focus session for it. */

@@ -37,7 +37,7 @@ import {
 import { areaFromValue, areaValue, groupByArea, matchesPlace } from "./api/areas";
 import { useTaskData } from "./components/tasks/useTaskData";
 import { startDoing } from "./api/doing";
-import { completeFocusFor, focusDurations, startFocus } from "./api/focus";
+import { completeFocusFor, focusDurations, FOCUS_STILL_RUNNING, startFocus } from "./api/focus";
 import { launchByName } from "./components/tasks/launch";
 import { getTaskRoot } from "./api/taskSettings";
 import {
@@ -115,7 +115,13 @@ export default function TasksMenuBar() {
   const closeTask = (task: MarkdownTask, fn: (l: string) => string, success: string) =>
     runAction(async () => {
       await editTaskLine((await getRoot()).path, task, fn);
-      await completeFocusFor(task).catch(() => undefined);
+      try {
+        await completeFocusFor(task);
+      } catch (error) {
+        await reload();
+        await showFailureToast(error, { title: FOCUS_STILL_RUNNING });
+        return false;
+      }
     }, success);
   /** Makes the task the doing one (clearing any other), optionally with a Focus session. */
   const doNow = (task: MarkdownTask, focus?: { minutes?: number }) =>

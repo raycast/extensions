@@ -5,6 +5,7 @@ import { pathToFileURL } from "url";
 import { DateTime } from "luxon";
 import { Area, areaFor, areaKey, inArea, placeOf, withAreaNames } from "./areas";
 import { createProject, ensureArea, isOpenProject, Project, resolveNote } from "./captureTask.service";
+import { completeFocusFor, FOCUS_STILL_RUNNING } from "./focus";
 import { parsedYAMLFrontmatter } from "./frontmatter";
 import { openTarget } from "./opener";
 import { isPriority, Priority, PRIORITIES, priorityRank } from "./priority";
@@ -335,6 +336,7 @@ export interface NewTaskInput {
   title: string;
   notes?: string;
   project?: string;
+  area?: string;
   when?: string;
   due?: string;
   priority?: string;
@@ -361,6 +363,57 @@ function isInboxName(name: string, inbox: string): boolean {
 
 function findArea(name: string, areas: Area[]): Area | undefined {
   return areas.find((a) => a.key === areaKey(name) || a.relativePath === name.trim());
+}
+
+interface Destination {
+  project?: Project;
+  area?: Area;
+  /** Why the request couldn't be followed; project and area are unset unless the area still applies */
+  missing?: string;
+  /** Set when the place found may not be the one meant */
+  warning?: string;
+}
+
+/**
+ * Where a tool call asks tasks to go; an empty result means the Inbox. `area` always means an area's own
+ * note. `project` may also name an area, but when a project has the same name it wins, with a warning.
+ */
+export function findDestination(
+  to: { project?: string; area?: string },
+  projects: Project[],
+  areas: Area[],
+  inbox: string
+): Destination {
+  const projectName = to.project?.trim();
+  const areaName = to.area?.trim();
+  const area = areaName ? findArea(areaName, areas) : undefined;
+  if (projectName && !isInboxName(projectName, inbox)) {
+    const project = findProject(projectName, projects);
+    if (project) {
+      if (areaName && !inArea(project, area?.key ?? areaKey(areaName)))
+        return { project, warning: `Project "${project.title}" is not in area "${areaName}"` };
+      const byName = path.normalize(projectName).toLowerCase() !== path.normalize(project.relativePath).toLowerCase();
+      if (!areaName && byName && findArea(projectName, areas))
+        return { project, warning: `"${projectName}" is also an area; this is the project` };
+      return { project };
+    }
+    const named = areaName ? undefined : findArea(projectName, areas);
+    return named ? { area: named } : { area, missing: `No project "${projectName}"` };
+  }
+  return areaName && !area ? { missing: `No area "${areaName}"` } : { area };
+}
+
+function areaLabel(area: Area): string {
+  return `${area.name} (area)`;
+}
+
+/** Where an update would move the task, for its confirmation; undefined when it isn't moving. */
+export async function describeMove(ctx: ToolContext, u: Pick<TaskUpdate, "project" | "area">) {
+  if (!u.project?.trim() && !u.area?.trim()) return undefined;
+  const { projects, areas } = await loadPlaces(ctx.root, ctx.settings);
+  const { project, area, missing, warning } = findDestination(u, projects, areas, ctx.settings.inboxNotePath);
+  if (missing) return missing;
+  return [project?.title ?? (area ? areaLabel(area) : "Inbox"), warning].filter(Boolean).join(" · ");
 }
 
 /**
@@ -391,20 +444,17 @@ export function toDrafts(
       const priority = i.priority?.trim().toLowerCase();
       if (isPriority(priority)) draft.priority = priority;
       else if (priority && !CLEAR.has(priority)) warnings.push(`Ignored priority "${i.priority?.trim()}"`);
-      if (i.project?.trim() && !isInboxName(i.project, inbox)) {
-        const project = findProject(i.project, projects);
-        const area = project ? undefined : findArea(i.project, areas);
-        if (project) {
-          draft.projectPath = project.relativePath;
-          draft.projectTitle = project.title;
-        } else if (area) {
-          draft.projectPath = area.relativePath;
-          draft.projectTitle = area.name;
-          draft.area = area;
-        } else {
-          warnings.push(`No project "${i.project.trim()}"; added to Inbox`);
-        }
+      const { project, area, missing, warning } = findDestination(i, projects, areas, inbox);
+      if (project) {
+        draft.projectPath = project.relativePath;
+        draft.projectTitle = project.title;
+      } else if (area) {
+        draft.projectPath = area.relativePath;
+        draft.projectTitle = area.name;
+        draft.area = area;
       }
+      if (missing) warnings.push(`${missing}; added to ${area?.name ?? "Inbox"}`);
+      if (warning) warnings.push(warning);
       return draft;
     });
   return applyWaitingDefault(drafts, followUp);
@@ -421,7 +471,7 @@ export async function prepareDrafts(ctx: ToolContext, inputs: NewTaskInput[]): P
 
 export function describeDraft(d: DraftTask): string {
   return [
-    d.projectTitle ?? "Inbox",
+    d.area ? areaLabel(d.area) : d.projectTitle ?? "Inbox",
     d.when && `when ${d.when}`,
     d.due && `due ${d.due}`,
     d.priority && `${d.priority} priority`,
@@ -494,6 +544,7 @@ export interface TaskUpdate {
   doing?: boolean;
   status?: TaskStatus;
   project?: string;
+  area?: string;
   priority?: string;
 }
 
@@ -567,17 +618,15 @@ export async function updateTask(ctx: ToolContext, u: TaskUpdate) {
   const task = await findTaskById(ctx, u.id);
   const s = ctx.settings;
 
+  const warnings: string[] = [];
   let target: string | undefined;
-  if (u.project !== undefined && u.project.trim()) {
-    if (isInboxName(u.project, s.inboxNotePath)) target = s.inboxNotePath;
-    else {
-      const { projects, areas } = await loadPlaces(ctx.root, s);
-      const project = findProject(u.project, projects);
-      const area = project ? undefined : findArea(u.project, areas);
-      if (!project && !area) throw new Error(`No project "${u.project}" (or area). Call get-projects for the list.`);
-      if (area) await ensureArea(ctx.root.path, area, s.query, s.heading);
-      target = (project ?? area)?.relativePath ?? "";
-    }
+  if (u.project?.trim() || u.area?.trim()) {
+    const { projects, areas } = await loadPlaces(ctx.root, s);
+    const { project, area, missing, warning } = findDestination(u, projects, areas, s.inboxNotePath);
+    if (missing) throw new Error(`${missing}. Call get-projects for the list.`);
+    if (warning) warnings.push(warning);
+    if (area) await ensureArea(ctx.root.path, area, s.query, s.heading);
+    target = (project ?? area)?.relativePath ?? s.inboxNotePath;
     if (path.normalize(target) === path.normalize(task.relativePath)) target = undefined;
   }
 
@@ -604,12 +653,23 @@ export async function updateTask(ctx: ToolContext, u: TaskUpdate) {
     for (const t of others) await editTaskLine(ctx.root.path, t, (l) => lineEdits.setDoing(l, false));
   }
 
+  if (task.status === "open" && result && result.status !== "open") {
+    try {
+      await completeFocusFor(task);
+    } catch {
+      warnings.push(FOCUS_STILL_RUNNING);
+    }
+  }
+
   // Find the task again for a fresh id: same line when it stayed, matching line text after a move.
   const tasks = await readNoteTasks(ctx, finalPath);
   const after =
     (finalPath === task.relativePath ? tasks.find((t) => t.line === task.line && t.raw === edited[0]) : undefined) ??
     tasks.find((t) => t.raw.trimStart() === wanted);
-  return after ? toToolTask(after, taskId(after, tasks), ctx) : { updated: true, path: finalPath };
+  return {
+    ...(after ? toToolTask(after, taskId(after, tasks), ctx) : { updated: true, path: finalPath }),
+    warnings: warnings.length ? warnings : undefined,
+  };
 }
 
 export async function removeTask(ctx: ToolContext, id: string) {

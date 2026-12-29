@@ -1,6 +1,6 @@
 # Markdown Tasks Changelog
 
-## [Areas] - {PR_MERGE_DATE}
+## [Areas and Doing] - {PR_MERGE_DATE}
 
 - Group projects into areas, like Things: add `area: Work` to a project's frontmatter. Lists grouped by project now show each area's tasks with no project, then its projects
 - Filter Today and every other list, and the menu bar, by area
@@ -10,9 +10,6 @@
 - Anytime no longer lists undated Inbox tasks, matching Things. They stay in Inbox until you move or schedule them
 - Copy Task includes the area
 - New preferences: Area Property and Areas Folder
-
-## [Doing] - {PR_MERGE_DATE}
-
 - Mark the task you're working on now with **Start Doing** (⌘⇧N). It's saved as a `#doing` tag, and only one task is doing at a time: starting another clears the old one
 - The doing task sits in a Doing section at the top of every list, whatever its dates or project, and has its own icon in rows, widgets and the detail panel
 - The menu bar shows the doing task as its title (unless the title is set to None), with its own section and actions
