@@ -1,6 +1,6 @@
 # Changelog
 
-## [Recently Deleted] - {PR_MERGE_DATE}
+## [Recently Deleted] - 2026-12-29
 
 - Capture 3.11 replaced Archive with Recently Deleted, and this extension now does the same. It requires Capture 3.11 or later.
 - Delete moves a capture to Recently Deleted, where it stays for 30 days.
