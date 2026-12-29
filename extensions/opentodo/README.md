@@ -15,7 +15,7 @@ An **unofficial OpenTodo client** for Raycast — a fast, workspace-isolated Typ
 
 The extension supports macOS and Windows. The menu bar and its configuration are available on macOS only. For the shortcuts below, use `Ctrl` for `⌘`, `Shift` for `⇧` and `Alt` for `⌥` on Windows.
 
-Use an OpenTodo server build that includes [OpenTodo #2962](https://github.com/OpenTodoApp/OpenTodo/pull/2962). The change is on `main` and is newer than v1.28.0. If Raycast asks you to update, install a build containing that change and choose **Retry**.
+Use [OpenTodo v1.29.0](https://github.com/OpenTodoApp/OpenTodo/releases/tag/v1.29.0) or later, or a development build that includes [the task query API](https://github.com/OpenTodoApp/OpenTodo/pull/2962). If Raycast asks you to update, upgrade your server and choose **Retry**.
 
 1. In OpenTodo, open **Settings → Integrations → API tokens → New token**. Start with a **workspace-scoped token** (`otw_…`). Choose **Workspaces → Only these** and select the workspaces Raycast needs. Use **Read** if you only browse.
 2. Open an OpenTodo command in Raycast. Enter the final HTTPS URL of your server (for example `https://todo.example.com`) and paste the token into **API Token**.

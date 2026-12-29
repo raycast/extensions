@@ -668,10 +668,15 @@ export class OpenTodoClient {
       tasks: Task[];
       warnings?: string[] | null;
     }>(path, body ? { method: "POST", body } : {});
-    if (!Array.isArray(result?.tasks)) {
+    const warnings = result?.warnings ?? [];
+    if (
+      !Array.isArray(result?.tasks) ||
+      !Array.isArray(warnings) ||
+      warnings.some((warning) => typeof warning !== "string")
+    ) {
       throw new ServerUpdateRequiredError();
     }
-    return { tasks: result.tasks, warnings: result.warnings ?? [] };
+    return { tasks: result.tasks, warnings };
   }
 
   async createView(input: SavedViewCreateInput): Promise<SavedView> {

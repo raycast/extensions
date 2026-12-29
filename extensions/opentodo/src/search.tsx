@@ -70,8 +70,7 @@ export default function SearchCommand() {
 
   const matchedTasks = useMemo(() => {
     if (!data || !partitioner) return [];
-    if (scope === "filter" && query.trim())
-      return result?.tasks.slice(0, 100) ?? [];
+    if (scope === "filter" && query.trim()) return result?.tasks ?? [];
     if (scope !== "all" && scope !== "tasks" && scope !== "filter") return [];
     return partitioner
       .filterTasks(data.tasks, selectedWsId)
