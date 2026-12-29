@@ -1,6 +1,6 @@
 # Eidos MD Changelog
 
-## [Pins and Workspaces] - {PR_MERGE_DATE}
+## [Pins and Workspaces] - 2026-12-29
 
 - Open Project lists the Eidos workspaces the app knows too, found by their projects' names, with a menu to show all, only projects, or only workspaces.
 - Pin a project or workspace to keep it at the top of Open Project, and order the pins; pinned projects come first in Search Project's menu. Pins are kept in Raycast.
