@@ -93,9 +93,12 @@ function readingText({ state, left }: { state?: LibraryState; left: number }): s
 type Shown = { hits: Hit[]; searched: number };
 
 /** The hits for what is typed; the previous ones stay until the new ones are there. */
-function useSearch(query: string, version: number): { shown?: Shown; searching: boolean; failed: boolean } {
+function useSearch(
+  query: string,
+  version: number,
+): { shown?: Shown; searching: boolean; failure?: Error; searchAgain: () => void } {
   const abortable = useRef<AbortController>(null);
-  const { data, isLoading, error } = usePromise(
+  const { data, isLoading, error, revalidate } = usePromise(
     async ({ query }: { query: string; version: number }): Promise<Shown | undefined> => {
       if (!query) return undefined;
       const signal = abortable.current?.signal;
@@ -106,8 +109,8 @@ function useSearch(query: string, version: number): { shown?: Shown; searching: 
     [{ query, version }],
     { abortable, failureToastOptions: { title: "Couldn't Search" } },
   );
-  if (!query) return { searching: false, failed: false };
-  return { shown: data, searching: isLoading, failed: !isLoading && error !== undefined };
+  if (!query) return { searching: false, searchAgain: revalidate };
+  return { shown: data, searching: isLoading, failure: isLoading ? undefined : error, searchAgain: revalidate };
 }
 
 /** The passage a moment is in, with the found words marked, or how the item begins. */
@@ -218,7 +221,7 @@ export function SearchLibrary() {
     if (reading.left < readSoFar.current) setVersion((v) => v + 1);
     readSoFar.current = reading.left;
   }, [reading.left]);
-  const { shown, searching, failed } = useSearch(query, version);
+  const { shown, searching, failure, searchAgain } = useSearch(query, version);
   const items = useMemo(() => (query ? [] : listItems(libraryDir(), MOST_LISTED)), [!query, version]);
   const reload = () => setVersion((v) => v + 1);
   const on = libraryOn();
@@ -391,10 +394,22 @@ export function SearchLibrary() {
       onSelectionChange={setSelected}
       searchBarPlaceholder="What was said or written, e.g. creatine"
     >
-      {query && shown?.searched !== 0 ? (
+      {query && failure ? (
+        <List.EmptyView
+          icon={Icon.ExclamationMark}
+          title="Couldn't Search"
+          description={errorText(failure)}
+          actions={
+            <ActionPanel>
+              <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={searchAgain} />
+              {adding}
+            </ActionPanel>
+          }
+        />
+      ) : query && shown?.searched !== 0 ? (
         <List.EmptyView
           icon={Icon.MagnifyingGlass}
-          title={failed ? "Couldn't Search" : searching || !shown ? "Searching…" : "Nothing Found"}
+          title={searching || !shown ? "Searching…" : "Nothing Found"}
           description={
             searching || !shown
               ? undefined
