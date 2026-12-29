@@ -199,11 +199,11 @@
     {
       "name": "league-scores",
       "title": "League Scores",
-      "description": "Live, upcoming and final games for one league. Teams you follow come first.",
+      "description": "Games for one league: live games first, then teams you follow, then the latest finals.",
       "interval": "5m",
       "preferences": [
         {
-          "name": "league",
+          "name": "scoreboardLeague",
           "title": "League",
           "description": "Which league's scores to show.",
           "type": "dropdown",

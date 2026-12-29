@@ -56,42 +56,66 @@ async function writeList<T>(key: string, list: T[]) {
   await LocalStorage.setItem(key, JSON.stringify(list));
 }
 
+// Each change reads the list and writes it back, so changes run one at a time
+// to keep two quick actions from overwriting each other.
+let queue: Promise<unknown> = Promise.resolve();
+function serial<T>(task: () => Promise<T>): Promise<T> {
+  const run = queue.then(task, task);
+  queue = run.catch(() => undefined);
+  return run;
+}
+
 export const getFollowedTeams = () => readList(TEAMS_KEY, isFollowedTeam);
 
-export async function followTeam(team: FollowedTeam) {
-  const list = await getFollowedTeams();
-  if (!list.some((t) => t.key === team.key)) await writeList(TEAMS_KEY, [...list, team]);
-}
+export const followTeam = (team: FollowedTeam) =>
+  serial(async () => {
+    const list = await getFollowedTeams();
+    if (!list.some((t) => t.key === team.key)) await writeList(TEAMS_KEY, [...list, team]);
+  });
 
-export async function unfollowTeam(key: string) {
-  await writeList(
-    TEAMS_KEY,
-    (await getFollowedTeams()).filter((t) => t.key !== key),
+export const unfollowTeam = (key: string) =>
+  serial(async () =>
+    writeList(
+      TEAMS_KEY,
+      (await getFollowedTeams()).filter((t) => t.key !== key),
+    ),
   );
-}
 
-export async function moveTeam(key: string, delta: -1 | 1) {
-  const list = await getFollowedTeams();
-  const i = list.findIndex((t) => t.key === key);
-  const j = i + delta;
-  if (i < 0 || j < 0 || j >= list.length) return;
-  [list[i], list[j]] = [list[j], list[i]];
-  await writeList(TEAMS_KEY, list);
-}
+export const moveTeam = (key: string, delta: -1 | 1) =>
+  serial(async () => {
+    const list = await getFollowedTeams();
+    const i = list.findIndex((t) => t.key === key);
+    const j = i + delta;
+    if (i < 0 || j < 0 || j >= list.length) return;
+    [list[i], list[j]] = [list[j], list[i]];
+    await writeList(TEAMS_KEY, list);
+  });
 
 export const getFantasyLeagues = () => readList(LEAGUES_KEY, isFantasyLeague);
 
-export async function saveFantasyLeague(league: FantasyLeagueConfig) {
-  const list = await getFantasyLeagues();
-  const i = list.findIndex((l) => l.key === league.key);
-  if (i >= 0) list[i] = league;
-  else list.push(league);
-  await writeList(LEAGUES_KEY, list);
-}
+/** Changes a saved league, e.g. to set My Team. */
+export const updateFantasyLeague = (league: FantasyLeagueConfig) =>
+  serial(async () => {
+    const list = await getFantasyLeagues();
+    const i = list.findIndex((l) => l.key === league.key);
+    if (i < 0) return;
+    list[i] = league;
+    await writeList(LEAGUES_KEY, list);
+  });
 
-export async function removeFantasyLeague(key: string) {
-  await writeList(
-    LEAGUES_KEY,
-    (await getFantasyLeagues()).filter((l) => l.key !== key),
+/** Adds a league. Returns false, changing nothing, when it is already saved. */
+export const addFantasyLeague = (league: FantasyLeagueConfig) =>
+  serial(async () => {
+    const list = await getFantasyLeagues();
+    if (list.some((l) => l.key === league.key)) return false;
+    await writeList(LEAGUES_KEY, [...list, league]);
+    return true;
+  });
+
+export const removeFantasyLeague = (key: string) =>
+  serial(async () =>
+    writeList(
+      LEAGUES_KEY,
+      (await getFantasyLeagues()).filter((l) => l.key !== key),
+    ),
   );
-}

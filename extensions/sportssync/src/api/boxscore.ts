@@ -175,7 +175,10 @@ export async function fetchBoxScore(league: LeagueDef, eventId: string): Promise
 
   const box: BoxScore = {
     state,
-    detail: state === "pre" ? formatStart(new Date(comp.date), comp.timeValid !== false) : (shortDetail ?? "Live"),
+    detail:
+      state === "pre"
+        ? formatStart(new Date(comp.date), comp.timeValid !== false)
+        : (shortDetail ?? (state === "post" ? "Final" : "Live")),
     venue: data.gameInfo?.venue?.fullName,
     url: data.header?.links?.[0]?.href,
     away: side(away),

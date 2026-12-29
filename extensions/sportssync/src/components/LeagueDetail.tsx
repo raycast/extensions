@@ -10,7 +10,7 @@ import {
   ResolvedSide,
   sortStandings,
 } from "../api/fantasy";
-import { FantasyLeagueConfig, saveFantasyLeague } from "../lib/storage";
+import { FantasyLeagueConfig, updateFantasyLeague } from "../lib/storage";
 import { MatchupDetail } from "./MatchupDetail";
 
 export function avatar(url?: string): Image.ImageLike {
@@ -43,7 +43,7 @@ export function LeagueDetail({
 
   const setMyTeam = async (team: FantasyTeam) => {
     const updated = { ...league, myTeamId: team.id };
-    await saveFantasyLeague(updated);
+    await updateFantasyLeague(updated);
     setLeague(updated);
     onChange?.();
     await showToast({ style: Toast.Style.Success, title: `${team.name} is now your team` });
@@ -81,6 +81,7 @@ export function LeagueDetail({
           icon={{ source: Icon.Warning, tintColor: Color.Orange }}
           title="Couldn't load league"
           description={error.message}
+          actions={<ActionPanel>{common}</ActionPanel>}
         />
       )}
       <List.Section title={snap?.week ? `Week ${snap.week} Matchups` : "Matchups"}>

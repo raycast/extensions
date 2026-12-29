@@ -21,7 +21,7 @@ function score(g: Game) {
 }
 
 export default function LeagueScoresWidget() {
-  const { league: leagueKey = "football/nfl" } = getPreferenceValues<Preferences.Widgets.LeagueScores>();
+  const { scoreboardLeague: leagueKey = "football/nfl" } = getPreferenceValues<Preferences.Widgets.LeagueScores>();
   const { data, isLoading, error, revalidate } = useCachedPromise(loadScores, [leagueKey], {
     keepPreviousData: true,
   });

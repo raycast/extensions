@@ -17,7 +17,7 @@ import { ESPN_GAMES, espnLeagueName, fetchEspnLeague, findMyEspnTeam } from "./a
 import { discoverFleaflickerLeagues, FLEAFLICKER_SPORTS, fetchFleaflickerLeagueName } from "./api/fantasy/fleaflicker";
 import { discoverSleeperLeagues, SLEEPER_SPORTS } from "./api/fantasy/sleeper";
 import { discoverYahooLeagues, signOutYahoo, YAHOO_GAMES } from "./api/fantasy/yahoo";
-import { FantasyLeagueConfig, FantasyProvider, getFantasyLeagues, saveFantasyLeague } from "./lib/storage";
+import { FantasyLeagueConfig, FantasyProvider, addFantasyLeague, getFantasyLeagues } from "./lib/storage";
 
 interface Values {
   provider: FantasyProvider;
@@ -63,7 +63,14 @@ export default function AddFantasyLeague({ onAdded }: { onAdded?: () => void }) 
   const [found, setFound] = useState<DiscoveredLeague[]>();
 
   const finishSingle = async (cfg: FantasyLeagueConfig) => {
-    await saveFantasyLeague(cfg);
+    if (!(await addFantasyLeague(cfg))) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: `${cfg.name} is already added`,
+        message: "To change its season, remove it in Fantasy Leagues first.",
+      });
+      return;
+    }
     onAdded?.();
     await showToast({ style: Toast.Style.Success, title: `Added ${cfg.name}` });
     if (onAdded) pop();
@@ -269,13 +276,13 @@ function DiscoveredLeagues({
   onAdded?: () => void;
   onSearchAgain: () => void;
 }) {
-  const { data: saved = [], revalidate } = useCachedPromise(getFantasyLeagues, []);
+  const { data: saved = [], isLoading, revalidate } = useCachedPromise(getFantasyLeagues, []);
   const added = new Set(saved.map((s) => s.key));
 
   const add = async (list: DiscoveredLeague[]) => {
     if (list.length === 0) return;
     try {
-      for (const d of list) await saveFantasyLeague(toConfig(provider, d));
+      for (const d of list) await addFantasyLeague(toConfig(provider, d));
     } catch (e) {
       await showFailureToast(e, { title: "Couldn't save league" });
       return;
@@ -289,7 +296,7 @@ function DiscoveredLeagues({
   };
 
   return (
-    <List navigationTitle={`${PROVIDERS[provider].title} Leagues`} searchBarPlaceholder="Filter leagues">
+    <List isLoading={isLoading} searchBarPlaceholder={`Filter ${PROVIDERS[provider].title} leagues`}>
       {leagues.map((d) => {
         const isAdded = added.has(`${provider}:${d.leagueId}`);
         return (
@@ -304,7 +311,8 @@ function DiscoveredLeagues({
             ]}
             actions={
               <ActionPanel>
-                {!isAdded && <Action title="Add League" icon={Icon.Plus} onAction={() => add([d])} />}
+                {!isLoading && !isAdded && <Action title="Add League" icon={Icon.Plus} onAction={() => add([d])} />}
+                <Action title="Search Another Account" icon={Icon.MagnifyingGlass} onAction={onSearchAgain} />
                 <Action
                   title="Add All Leagues"
                   icon={Icon.PlusCircle}
@@ -314,7 +322,6 @@ function DiscoveredLeagues({
                   }}
                   onAction={() => add(leagues.filter((l) => !added.has(`${provider}:${l.leagueId}`)))}
                 />
-                <Action title="Search Another Account" icon={Icon.MagnifyingGlass} onAction={onSearchAgain} />
               </ActionPanel>
             }
           />

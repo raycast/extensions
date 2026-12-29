@@ -23,13 +23,13 @@ export function matchupTitle(game: Game): string {
 
 /** Result for a specific team, e.g. "W 31–10" */
 export function resultFor(game: Game, teamId: string): { text: string; color: Color } | undefined {
-  if (game.state !== "post") return undefined;
+  if (game.state !== "post" || !game.completed) return undefined;
   const us = game.home.team.id === teamId ? game.home : game.away;
   const them = us === game.home ? game.away : game.home;
   const a = Number(us.score);
   const b = Number(them.score);
   if (Number.isNaN(a) || Number.isNaN(b)) return undefined;
-  const letter = us.winner || a > b ? "W" : a === b ? "T" : "L";
+  const letter = us.winner ? "W" : them.winner ? "L" : a > b ? "W" : a < b ? "L" : "T";
   const color = letter === "W" ? Color.Green : letter === "L" ? Color.Red : Color.Yellow;
   return { text: `${letter} ${us.score}–${them.score}`, color };
 }

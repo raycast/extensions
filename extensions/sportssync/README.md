@@ -1,5 +1,5 @@
 <div align="center">
-<img src="./assets/Sportssync.png" width="175" alt="App Icon">
+<img src="./media/Sportssync.png" width="175" alt="App Icon">
 
   <h1>Sportssync</h1>
   <p>An All-in-One Sports Extension for Raycast</p>
@@ -15,7 +15,7 @@
 <br>
 <br>
 
-<img src="./assets/Sportssync-1.webp" width="100%" alt="Sportssync"/><br/>
+<img src="./media/Sportssync-1.webp" width="100%" alt="Sportssync"/><br/>
 
 Sportssync is a raycast extension to view live scores, standings, injuries, transactions, and articles across your favorite sports leagues directly in Raycast.
 
@@ -39,8 +39,8 @@ Add these to the top of Raycast's root search from **Manage Widgets**. They use 
 
 | **Widget**             | **Description**                                                                                |
 | ---------------------- | ---------------------------------------------------------------------------------------------- |
-| **My Teams & Fantasy** | A tile for each followed team, plus your score in each fantasy league that's in season.        |
-| **Fantasy Matchups**   | Your score against your opponent in each league that's in season.                              |
+| **My Teams & Fantasy** | Up to 12 tiles: your followed teams, then your score in each fantasy league that's in season.  |
+| **Fantasy Matchups**   | Your score against your opponent in each league that's in season, up to 12 leagues.            |
 | **League Scores**      | Current games for one league: live games first, then teams you follow, then the latest finals. |
 
 ## Supported Leagues:
