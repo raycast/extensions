@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add AutoGPT MCP Server] - {PR_MERGE_DATE}
+
+- Add AutoGPT to the official registry: find, build, run and schedule AutoGPT agents, read their results, and manage triggers, folders and workspace files. Hosted Streamable HTTP server at https://mcp.agpt.co/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. An AutoGPT account with an active plan is required (7-day trial, card needed), and runs use credits.
+
 ## [Add Nest MCP Server] - 2026-12-28
 
 - Add Nest by SCALES to the official registry: weekly goals, tasks, focus sessions and promises made to people. Hosted Streamable HTTP server at https://nest.scales.baby/mcp with OAuth 2.1 sign-in through `mcp-remote`. A free Nest account is required.
