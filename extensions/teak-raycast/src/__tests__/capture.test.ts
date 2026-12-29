@@ -10,7 +10,7 @@ interface ToastState {
 }
 
 const toasts: ToastState[] = [];
-let tabs: Array<{ active: boolean; title?: string; url: string }> = [];
+let tabs: { active: boolean; title?: string; url: string }[] = [];
 
 mockSignedInTeak();
 mock.module("@raycast/api", () => ({
@@ -30,10 +30,11 @@ mock.module("@raycast/api", () => ({
 
 const { default: saveCurrentBrowserTab } =
   await import("../save-current-browser-tab");
+const { runTeak } = await import("../lib/api");
 const { saveCardWithFeedback } = await import("../lib/capture");
 
 const card = {
-  appUrl: "https://app.teakvault.com/?card=card_1",
+  appUrl: "https://teakvault.com/app/?card=card_1",
   id: "card_1",
   type: "link",
   content: "https://example.com/post",
@@ -51,10 +52,11 @@ const card = {
   screenshotUrl: null,
   linkPreviewImageUrl: null,
   metadataTitle: "A post",
+  title: "A post",
   metadataDescription: null,
 };
 
-const requests: Array<{ body?: unknown; method: string; path: string }> = [];
+const requests: { body?: unknown; method: string; path: string }[] = [];
 const answerSaves = (outcome: Record<string, unknown>) => {
   globalThis.fetch = mock((input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
@@ -125,9 +127,15 @@ describe("Save Current Browser Tab", () => {
 describe("saveCardWithFeedback", () => {
   test("says when a re-saved link came back from Archive", async () => {
     answerSaves({ resaved: true, wasArchived: true });
-    const result = await saveCardWithFeedback(
-      { content: "https://example.com/post", url: "https://example.com/post" },
-      { loadingTitle: "Saving clipboard..." },
+    const result = await runTeak(
+      saveCardWithFeedback(
+        {
+          content: "https://example.com/post",
+          url: "https://example.com/post",
+        },
+        { loadingTitle: "Saving clipboard..." },
+      ),
+      "silent",
     );
     expect(result?.resaved).toBe(true);
     expect(toasts.at(-1)).toMatchObject({

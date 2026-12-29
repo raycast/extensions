@@ -6,26 +6,17 @@ import {
   List,
   useNavigation,
 } from "@raycast/api";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { AccountActions } from "./components/AccountActions";
 import { CardsListCommand } from "./components/CardsListCommand";
 import { SignInDetail } from "./components/SignInDetail";
-import {
-  getUserFacingErrorMessage,
-  listFolders,
-  type RaycastFolder,
-  searchCards,
-} from "./lib/api";
+import type { RaycastFolder } from "./lib/api";
+import { useTeakRead } from "./lib/atoms";
 import { folderTint } from "./lib/folderColors";
+import { foldersAtom } from "./lib/reads";
 import { useTeakAuth } from "./lib/useTeakAuth";
 
 function FolderCardsView({ folder }: { folder: RaycastFolder }) {
-  // The list reloads when this function changes, so it must stay stable.
-  const loadCards = useCallback(
-    (input: Parameters<typeof searchCards>[0]) =>
-      searchCards({ ...input, folder: folder.id, limit: 50 }, "interactive"),
-    [folder.id],
-  );
   return (
     <CardsListCommand
       emptyDescription={
@@ -35,8 +26,8 @@ function FolderCardsView({ folder }: { folder: RaycastFolder }) {
       }
       emptyIcon={Icon.Folder}
       emptyTitle="No cards in this folder"
-      loadCards={loadCards}
       navigationTitle={`Folder: ${folder.name}`}
+      scope={{ folder: folder.id }}
       searchBarPlaceholder={`Search "${folder.name}", or filter with tag:, sort:oldest`}
       sectionTitle={
         folder.kind === "smart" ? "Matching Cards" : "In This Folder"
@@ -59,46 +50,7 @@ export default function FoldersCommand() {
     refresh: refreshAuth,
   } = useTeakAuth();
 
-  const [folders, setFolders] = useState<RaycastFolder[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [searchText, setSearchText] = useState("");
-  const { push } = useNavigation();
-
-  const load = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      setFolders((await listFolders("interactive")).items);
-    } catch (requestError) {
-      setError(getUserFacingErrorMessage(requestError));
-      setFolders([]);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (isCheckingAuth) {
-      return;
-    }
-    if (!isAuthenticated) {
-      setFolders([]);
-      setIsLoading(false);
-      return;
-    }
-    void load();
-  }, [isCheckingAuth, isAuthenticated, load]);
-
-  const visible = useMemo(() => {
-    const needle = searchText.trim().toLowerCase();
-    return needle
-      ? folders.filter((folder) => folder.name.toLowerCase().includes(needle))
-      : folders;
-  }, [folders, searchText]);
-  const manual = visible.filter((folder) => folder.kind === "manual");
-  const smart = visible.filter((folder) => folder.kind === "smart");
-
   const searchBar = {
     onSearchTextChange: setSearchText,
     searchBarPlaceholder: "Filter folders…",
@@ -108,6 +60,50 @@ export default function FoldersCommand() {
   if (isCheckingAuth) {
     return <List isLoading {...searchBar} />;
   }
+
+  if (!isAuthenticated) {
+    return <SignInDetail error={authError} onSignedIn={refreshAuth} />;
+  }
+
+  return (
+    <FoldersList
+      refreshAuth={refreshAuth}
+      searchBar={searchBar}
+      searchText={searchText}
+    />
+  );
+}
+
+function FoldersList({
+  refreshAuth,
+  searchBar,
+  searchText,
+}: {
+  refreshAuth: () => void;
+  searchBar: {
+    onSearchTextChange: (text: string) => void;
+    searchBarPlaceholder: string;
+    searchText: string;
+  };
+  searchText: string;
+}) {
+  const { push } = useNavigation();
+  const read = useTeakRead(foldersAtom);
+  const { error, isLoading } = read;
+  const folders: RaycastFolder[] = useMemo(
+    () => (error ? [] : (read.data?.items ?? [])),
+    [error, read.data],
+  );
+  const load = read.reload;
+
+  const visible = useMemo(() => {
+    const needle = searchText.trim().toLowerCase();
+    return needle
+      ? folders.filter((folder) => folder.name.toLowerCase().includes(needle))
+      : folders;
+  }, [folders, searchText]);
+  const manual = visible.filter((folder) => folder.kind === "manual");
+  const smart = visible.filter((folder) => folder.kind === "smart");
 
   const listActions = (
     <>
@@ -122,10 +118,6 @@ export default function FoldersCommand() {
       <AccountActions onSignedOut={refreshAuth} />
     </>
   );
-
-  if (!isAuthenticated) {
-    return <SignInDetail error={authError} onSignedIn={refreshAuth} />;
-  }
 
   const renderFolder = (folder: RaycastFolder) => (
     <List.Item

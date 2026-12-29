@@ -1,7 +1,13 @@
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { act, createElement } from "react";
-import { listPagination, mockRaycastUi, shownToasts } from "./raycastUiMock";
+import { isolatedRoot } from "./atomRoot";
+import {
+  listPagination,
+  mockRaycastUi,
+  shownToasts,
+  type Undo,
+} from "./raycastUiMock";
 
 const transportGlobals = {
   Response,
@@ -35,6 +41,7 @@ const linkCard = {
   linkPreviewImageUrl: null,
   metadataDescription: null,
   metadataTitle: "A long read",
+  title: "A long read",
   notes: null,
   screenshotUrl: null,
   tags: [],
@@ -77,7 +84,7 @@ const press = async (title: string) => {
 beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
-  root = createRoot(container);
+  root = isolatedRoot(createRoot(container));
 });
 afterEach(async () => {
   await act(async () => root.unmount());
@@ -202,21 +209,21 @@ test("Undo after Move to Trash puts the card back where it was", async () => {
     createdAt: 1_700_000_000_000,
     id: "k17olderolderol1234567890olderolder",
     metadataTitle: "Older card",
+    title: "Older card",
   };
   const newer = {
     ...linkCard,
     createdAt: 1_800_000_000_000,
     id: "k17newernewerne1234567890newernewer",
     metadataTitle: "Newer card",
+    title: "Newer card",
   };
   serve(() => [older, newer]);
   await render();
   await press("Move to Trash");
   expect(container.textContent).not.toContain("Older card");
 
-  const undo = shownToasts.at(-1)?.primaryAction as
-    | { onAction: (toast: unknown) => Promise<void> }
-    | undefined;
+  const undo = shownToasts.at(-1)?.primaryAction as Undo | undefined;
   expect(undo, "an Undo action on the toast").toBeDefined();
   await act(async () => undo?.onAction(shownToasts.at(-1)));
   await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
@@ -232,12 +239,14 @@ test("Undo after the list reloads places the card by the new order", async () =>
     createdAt: 1_700_000_000_000,
     id: "k17olderolderol1234567890olderolder",
     metadataTitle: "Older card",
+    title: "Older card",
   };
   const newer = {
     ...linkCard,
     createdAt: 1_800_000_000_000,
     id: "k17newernewerne1234567890newernewer",
     metadataTitle: "Newer card",
+    title: "Newer card",
   };
   serve((url) =>
     url.searchParams.get("sort") === "shuffle" ? [newer] : [older, newer],
@@ -247,9 +256,7 @@ test("Undo after the list reloads places the card by the new order", async () =>
   const trashToast = shownToasts.at(-1);
   await press("Shuffle");
 
-  const undo = trashToast?.primaryAction as
-    | { onAction: (toast: unknown) => Promise<void> }
-    | undefined;
+  const undo = trashToast?.primaryAction as Undo | undefined;
   await act(async () => undo?.onAction(trashToast));
   await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
 
@@ -290,9 +297,7 @@ test("a favorite that answers after Move to Trash doesn't bring the card back", 
   await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
   expect(container.textContent).not.toContain("A long read");
 
-  const undo = trashToast?.primaryAction as
-    | { onAction: (toast: unknown) => Promise<void> }
-    | undefined;
+  const undo = trashToast?.primaryAction as Undo | undefined;
   await act(async () => undo?.onAction(trashToast));
   await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
   expect(container.textContent).toContain("A long read");

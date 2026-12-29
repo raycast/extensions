@@ -1,14 +1,16 @@
 import type { Tool } from "@raycast/api";
+import { Effect, Schema } from "effect";
 import { parseTags } from "teak-sdk";
 import {
   addCardToFolder,
   getCardById,
   listFolders,
+  runTeak,
   setCardArchived,
   setCardDone,
   updateCard,
 } from "../lib/api";
-import { parseToolCardId } from "../lib/apiParsers";
+import { decodeToolInput, ToolCardId, ToolInputError } from "../lib/apiSchemas";
 import { findManualFolder } from "../lib/folderLookup";
 import {
   explainPaletteEdit,
@@ -39,8 +41,24 @@ type Input = {
 
 const clean = (tags: string | undefined) => parseTags(tags) ?? [];
 
-export default async function tool(input: Input) {
-  const cardId = parseToolCardId(input.cardId);
+const InputSchema: Schema.Codec<Input, unknown> = Schema.Struct({
+  cardId: ToolCardId,
+  addTags: Schema.optionalKey(Schema.String),
+  removeTags: Schema.optionalKey(Schema.String),
+  notes: Schema.optionalKey(Schema.String),
+  done: Schema.optionalKey(Schema.Boolean),
+  archived: Schema.optionalKey(Schema.Boolean),
+  addToFolder: Schema.optionalKey(Schema.String),
+  addColors: Schema.optionalKey(Schema.String),
+  removeColors: Schema.optionalKey(Schema.String),
+});
+
+const refuse = (message: string) =>
+  Effect.fail(new ToolInputError({ message }));
+
+const update = Effect.fn("tools.updateCard")(function* (raw: unknown) {
+  const input = yield* decodeToolInput(InputSchema)(raw);
+  const { cardId } = input;
   const addTags = clean(input.addTags).map((tag) => tag.toLowerCase());
   const removeTags = clean(input.removeTags).map((tag) => tag.toLowerCase());
   const isRemoved = (tag: string) => removeTags.includes(tag.toLowerCase());
@@ -51,28 +69,25 @@ export default async function tool(input: Input) {
   const changesColors =
     colorsToAdd.hexes.length + colorsToAdd.invalid.length > 0 ||
     colorsToRemove.hexes.length + colorsToRemove.invalid.length > 0;
-  if (
-    !(
-      changesTagsOrNotes ||
-      changesColors ||
-      input.done !== undefined ||
-      input.archived !== undefined ||
-      input.addToFolder?.trim()
-    )
-  ) {
-    throw new Error(
+  const changesAnything =
+    changesTagsOrNotes ||
+    changesColors ||
+    input.done !== undefined ||
+    input.archived !== undefined ||
+    input.addToFolder?.trim();
+  if (!changesAnything) {
+    return yield* refuse(
       "Provide tags to add or remove, new notes, colors, done, archived, or a folder",
     );
   }
 
-  let card = await getCardById(cardId, "silent");
-  // Checked before anything changes, so a refusal leaves the card as it was.
+  let card = yield* getCardById(cardId);
   if (input.done !== undefined && card.type !== "link") {
-    throw new Error("Only link cards can be marked done.");
+    return yield* refuse("Only link cards can be marked done.");
   }
   if (changesColors) {
     if (card.type !== "palette") {
-      throw new Error("Only palette cards have colors you can change.");
+      return yield* refuse("Only palette cards have colors you can change.");
     }
     const problem = explainPaletteEdit(paletteHexes(card.colors), {
       add: colorsToAdd.hexes,
@@ -80,47 +95,40 @@ export default async function tool(input: Input) {
       remove: colorsToRemove.hexes,
     });
     if (problem) {
-      throw new Error(problem);
+      return yield* refuse(problem);
     }
   }
   const folder = input.addToFolder?.trim()
-    ? findManualFolder((await listFolders("silent")).items, input.addToFolder)
+    ? findManualFolder((yield* listFolders).items, input.addToFolder)
     : null;
 
-  // Tags, notes and colors go in one request, so they save or fail together.
   if (changesTagsOrNotes || changesColors) {
     const tags = Array.from(new Set([...card.tags, ...addTags])).filter(
       (tag) => !isRemoved(tag),
     );
     const removeAiTags = card.aiTags.filter(isRemoved);
-    card = await updateCard(
-      cardId,
-      {
-        ...(changesTagsOrNotes ? { tags } : {}),
-        ...(removeAiTags.length > 0 ? { removeAiTags } : {}),
-        ...(input.notes === undefined
-          ? {}
-          : { notes: input.notes.trim() ? input.notes.trim() : null }),
-        ...(colorsToRemove.hexes.length > 0
-          ? { removeColors: colorsToRemove.hexes }
-          : {}),
-        ...(colorsToAdd.hexes.length > 0
-          ? { addColors: colorsToAdd.hexes }
-          : {}),
-      },
-      "silent",
-    );
+    card = yield* updateCard(cardId, {
+      ...(changesTagsOrNotes ? { tags } : {}),
+      ...(removeAiTags.length > 0 ? { removeAiTags } : {}),
+      ...(input.notes === undefined
+        ? {}
+        : { notes: input.notes.trim() ? input.notes.trim() : null }),
+      ...(colorsToRemove.hexes.length > 0
+        ? { removeColors: colorsToRemove.hexes }
+        : {}),
+      ...(colorsToAdd.hexes.length > 0 ? { addColors: colorsToAdd.hexes } : {}),
+    });
   }
   if (input.done !== undefined) {
-    card = await setCardDone(cardId, input.done, "silent");
+    card = yield* setCardDone(cardId, input.done);
   }
   if (input.archived !== undefined) {
-    card = await setCardArchived(cardId, input.archived, "silent");
+    card = yield* setCardArchived(cardId, input.archived);
   }
   if (folder) {
-    const result = await addCardToFolder(folder.id, cardId, "silent");
+    const result = yield* addCardToFolder(folder.id, cardId);
     if (result.updatedIds.length === 0 && result.failedIds.length > 0) {
-      throw new Error(
+      return yield* refuse(
         result.folderLimitIds.length > 0
           ? "That card is already in the most folders a card can be in."
           : "Teak couldn't add the card to the folder.",
@@ -139,6 +147,10 @@ export default async function tool(input: Input) {
     notes: card.notes,
     tags: card.tags,
   };
+});
+
+export default function tool(input: Input) {
+  return runTeak(update(input), "silent");
 }
 
 export const confirmation: Tool.Confirmation<Input> = (input) => {
@@ -181,5 +193,6 @@ export const confirmation: Tool.Confirmation<Input> = (input) => {
   if (input.addToFolder?.trim()) {
     info.push({ name: "Add to Folder", value: input.addToFolder.trim() });
   }
+  // oxlint-disable-next-line teak/no-promise-code -- Raycast requires a Promise even for static tool confirmations.
   return Promise.resolve({ info, message: "Update this Teak card?" });
 };

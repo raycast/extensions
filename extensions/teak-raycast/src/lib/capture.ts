@@ -1,5 +1,6 @@
 import { statSync } from "node:fs";
 import { open, showToast, Toast } from "@raycast/api";
+import { Effect, Result } from "effect";
 import { parseTags } from "teak-sdk";
 import {
   type CreateCardInput,
@@ -10,12 +11,9 @@ import {
   type QuickSaveResponse,
   saveFileCard,
 } from "./api";
+import { isHttpUrl } from "./cardDetailModel";
 import { getTeakCardUrl } from "./constants";
-import {
-  getStoredTeakAccessToken,
-  TeakDiscoveryError,
-  TeakSignOutRequiredError,
-} from "./oauth";
+import { teakAccessToken } from "./oauth";
 
 export const parseCaptureExtras = (extras: {
   notes?: string;
@@ -31,50 +29,33 @@ export const parseCaptureExtras = (extras: {
 
 const URL_INLINE_PATTERN = /(https?:\/\/[^\s]+)/i;
 
-export const ensureCredentialsForNoViewCommand = async (): Promise<boolean> => {
-  let token: string | null;
-  try {
-    token = await getStoredTeakAccessToken();
-  } catch (error) {
-    if (error instanceof TeakSignOutRequiredError) {
-      await showToast({
-        title: "Sign Out required",
-        message: "Open Search Cards, choose Sign Out, then sign in again.",
+export const ensureCredentialsForNoViewCommand = Effect.gen(function* () {
+  const outcome = yield* Effect.result(teakAccessToken);
+  if (Result.isFailure(outcome)) {
+    const error = outcome.failure;
+    yield* Effect.promise(() =>
+      showToast({
+        title: "Unable to reach Teak",
+        message: getUserFacingErrorMessage(error),
         style: Toast.Style.Failure,
-      });
-      return false;
-    }
-    if (!(error instanceof TeakDiscoveryError)) {
-      throw error;
-    }
-    await showToast({
-      title: "Unable to reach Teak",
-      message: "Check your connection and try again.",
-      style: Toast.Style.Failure,
-    });
+      }),
+    );
     return false;
   }
-  if (token) {
+  if (outcome.success) {
     return true;
   }
 
-  await showToast({
-    message:
-      "Open the Search or Quick Save command to sign in with your browser, then run this command again.",
-    style: Toast.Style.Failure,
-    title: "Sign in to Teak",
-  });
+  yield* Effect.promise(() =>
+    showToast({
+      message:
+        "Open the Search or Quick Save command to sign in with your browser, then run this command again.",
+      style: Toast.Style.Failure,
+      title: "Sign in to Teak",
+    }),
+  );
   return false;
-};
-
-const isHttpUrl = (value: string): boolean => {
-  try {
-    const { protocol } = new URL(value);
-    return protocol === "http:" || protocol === "https:";
-  } catch {
-    return false;
-  }
-};
+});
 
 export const extractFirstHttpUrl = (value: string): string | null => {
   const trimmed = value.trim();
@@ -92,14 +73,7 @@ export const extractFirstHttpUrl = (value: string): string | null => {
     return null;
   }
 
-  try {
-    const parsed = new URL(match[1]);
-    return parsed.protocol === "http:" || parsed.protocol === "https:"
-      ? match[1]
-      : null;
-  } catch {
-    return null;
-  }
+  return isHttpUrl(match[1]) ? match[1] : null;
 };
 
 const failureMessage = (error: unknown): string => {
@@ -116,17 +90,17 @@ export const toLocalPath = (value: string): string =>
     : value;
 
 export const uploadRejection = (path: string): string | null => {
-  try {
-    const stats = statSync(path);
-    if (!stats.isFile()) {
-      return "Folders can't be saved. Select files instead.";
-    }
-    return stats.size <= MAX_UPLOAD_BYTES
-      ? null
-      : "Files over 100 MB can't be saved.";
-  } catch {
+  const read = Result.try(() => statSync(path));
+  if (Result.isFailure(read)) {
     return "Teak couldn't read this file.";
   }
+  const stats = read.success;
+  if (!stats.isFile()) {
+    return "Folders can't be saved. Select files instead.";
+  }
+  return stats.size <= MAX_UPLOAD_BYTES
+    ? null
+    : "Files over 100 MB can't be saved.";
 };
 
 export const isUploadableFile = (path: string): boolean =>
@@ -135,59 +109,63 @@ export const isUploadableFile = (path: string): boolean =>
 const SKIPPED_FILES_NOTE =
   "skipped: folders, files over 100 MB and unreadable files can't be saved.";
 
-export const saveFilesWithFeedback = async (
+export const saveFilesWithFeedback = (
   paths: string[],
   source: string,
   options: { skipped?: number } = {},
-): Promise<QuickSaveResponse[]> => {
-  const skippedNote = options.skipped
-    ? `${options.skipped} ${SKIPPED_FILES_NOTE}`
-    : undefined;
-  const noun = paths.length === 1 ? "file" : `${paths.length} files`;
-  const toast = await showToast({
-    style: Toast.Style.Animated,
-    title: `Uploading ${noun}…`,
-  });
-  const saved: QuickSaveResponse[] = [];
-  let lastError: unknown;
-  for (const [index, path] of paths.entries()) {
-    if (paths.length > 1) {
-      toast.message = `${index + 1} of ${paths.length}`;
+) =>
+  Effect.gen(function* () {
+    const skippedNote = options.skipped
+      ? `${options.skipped} ${SKIPPED_FILES_NOTE}`
+      : undefined;
+    const noun = paths.length === 1 ? "file" : `${paths.length} files`;
+    const toast = yield* Effect.promise(() =>
+      showToast({
+        style: Toast.Style.Animated,
+        title: `Uploading ${noun}…`,
+      }),
+    );
+    const saved: QuickSaveResponse[] = [];
+    let lastError: unknown;
+    for (const [index, path] of paths.entries()) {
+      if (paths.length > 1) {
+        toast.message = `${index + 1} of ${paths.length}`;
+      }
+      const outcome = yield* Effect.result(saveFileCard(path, { source }));
+      if (Result.isSuccess(outcome)) {
+        saved.push(outcome.success);
+      } else {
+        lastError = outcome.failure;
+      }
     }
-    try {
-      saved.push(await saveFileCard(path, { source }, "silent"));
-    } catch (error) {
-      lastError = error;
+    toast.message = undefined;
+    if (saved.length === 0) {
+      toast.style = Toast.Style.Failure;
+      toast.title = "Upload failed";
+      toast.message = failureMessage(lastError);
+      return saved;
     }
-  }
-  toast.message = undefined;
-  if (saved.length === 0) {
-    toast.style = Toast.Style.Failure;
-    toast.title = "Upload failed";
-    toast.message = failureMessage(lastError);
+    toast.style = Toast.Style.Success;
+    toast.title =
+      saved.length === paths.length
+        ? `Saved ${noun} to Teak`
+        : `Saved ${saved.length} of ${paths.length} files`;
+    const notes = [
+      lastError ? failureMessage(lastError) : undefined,
+      skippedNote,
+    ].filter(Boolean);
+    if (notes.length > 0) {
+      toast.message = notes.join(" ");
+    }
+    const first = saved[0];
+    toast.primaryAction = {
+      onAction: () => {
+        void open(first?.appUrl ?? getTeakCardUrl(first?.cardId ?? ""));
+      },
+      title: saved.length === 1 ? "Open Card" : "Open First Card",
+    };
     return saved;
-  }
-  toast.style = Toast.Style.Success;
-  toast.title =
-    saved.length === paths.length
-      ? `Saved ${noun} to Teak`
-      : `Saved ${saved.length} of ${paths.length} files`;
-  const notes = [
-    lastError ? failureMessage(lastError) : undefined,
-    skippedNote,
-  ].filter(Boolean);
-  if (notes.length > 0) {
-    toast.message = notes.join(" ");
-  }
-  const first = saved[0];
-  toast.primaryAction = {
-    onAction: () => {
-      void open(first?.appUrl ?? getTeakCardUrl(first?.cardId ?? ""));
-    },
-    title: saved.length === 1 ? "Open Card" : "Open First Card",
-  };
-  return saved;
-};
+  });
 
 export const savedToastText = (
   result: Pick<QuickSaveResponse, "resaved" | "wasArchived">,
@@ -203,51 +181,55 @@ export const savedToastText = (
   };
 };
 
-export const saveCardWithFeedback = async (
+export const saveCardWithFeedback = (
   input: CreateCardInput,
   options: {
     loadingTitle: string;
   },
-) => {
-  const toast = await showToast({
-    style: Toast.Style.Animated,
-    title: options.loadingTitle,
-  });
+) =>
+  Effect.gen(function* () {
+    const toast = yield* Effect.promise(() =>
+      showToast({
+        style: Toast.Style.Animated,
+        title: options.loadingTitle,
+      }),
+    );
 
-  try {
-    const result = await createCard(input, "silent");
+    const outcome = yield* Effect.result(createCard(input));
+    if (Result.isSuccess(outcome)) {
+      const result = outcome.success;
 
-    const appUrl = result.appUrl;
-    if (appUrl) {
-      toast.primaryAction = {
-        onAction: () => {
-          void open(appUrl);
-        },
-        title: "Open Card",
-      };
+      const appUrl = result.appUrl;
+      if (appUrl) {
+        toast.primaryAction = {
+          onAction: () => {
+            void open(appUrl);
+          },
+          title: "Open Card",
+        };
+      }
+
+      const sourceUrl = result.card?.url;
+      if (sourceUrl) {
+        toast.secondaryAction = {
+          onAction: () => {
+            void open(sourceUrl);
+          },
+          title: "Open Source URL",
+        };
+      }
+
+      const { message, title } = savedToastText(result);
+      toast.style = Toast.Style.Success;
+      toast.title = title;
+      toast.message = message;
+
+      return result;
     }
-
-    const sourceUrl = result.card?.url;
-    if (sourceUrl) {
-      toast.secondaryAction = {
-        onAction: () => {
-          void open(sourceUrl);
-        },
-        title: "Open Source URL",
-      };
-    }
-
-    const { message, title } = savedToastText(result);
-    toast.style = Toast.Style.Success;
-    toast.title = title;
-    toast.message = message;
-
-    return result;
-  } catch (error) {
+    const error = outcome.failure;
     toast.style = Toast.Style.Failure;
     toast.title = "Save failed";
     toast.message = failureMessage(error);
     // Rethrowing would let Raycast replace this toast with its own error.
     return null;
-  }
-};
+  });

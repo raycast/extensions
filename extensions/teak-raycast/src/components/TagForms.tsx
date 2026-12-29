@@ -11,11 +11,12 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
+import { Effect } from "effect";
 import { useEffect, useMemo, useRef } from "react";
 import type { TagSummary } from "../lib/api";
+import { runTeak } from "../lib/api";
 import { changeTagWithFeedback } from "../lib/tagOperations";
 
-// Teak's own limit on a tag's length.
 const MAX_TAG_LENGTH = 64;
 
 interface TagChangeProps {
@@ -35,40 +36,48 @@ export function RenameTagForm({ onFinished, tag }: TagChangeProps) {
     };
   }, []);
 
-  const handleSubmit = async (values: { name: string }) => {
-    if (submittingRef.current) {
-      return;
-    }
-    const name = values.name.trim();
-    if (!name || name.length > MAX_TAG_LENGTH) {
-      await showToast({
-        message: name
-          ? `Tags can be at most ${MAX_TAG_LENGTH} characters.`
-          : "Name the tag to rename it.",
-        style: Toast.Style.Failure,
-        title: "Check the tag name",
-      });
-      return;
-    }
-    if (name === tag.name) {
-      pop();
-      return;
-    }
-    submittingRef.current = true;
-    try {
-      await changeTagWithFeedback(
-        { kind: "rename", tag: tag.name, to: name },
-        onFinished,
-        () => {
-          if (isOpenRef.current) {
-            pop();
-          }
-        },
-      );
-    } finally {
-      submittingRef.current = false;
-    }
-  };
+  const handleSubmit = (values: { name: string }) =>
+    runTeak(
+      Effect.gen(function* () {
+        if (submittingRef.current) {
+          return;
+        }
+        const name = values.name.trim();
+        if (!name || name.length > MAX_TAG_LENGTH) {
+          yield* Effect.promise(() =>
+            showToast({
+              message: name
+                ? `Tags can be at most ${MAX_TAG_LENGTH} characters.`
+                : "Name the tag to rename it.",
+              style: Toast.Style.Failure,
+              title: "Check the tag name",
+            }),
+          );
+          return;
+        }
+        if (name === tag.name) {
+          pop();
+          return;
+        }
+        submittingRef.current = true;
+        yield* changeTagWithFeedback(
+          { kind: "rename", tag: tag.name, to: name },
+          onFinished,
+          () => {
+            if (isOpenRef.current) {
+              pop();
+            }
+          },
+        ).pipe(
+          Effect.ensuring(
+            Effect.sync(() => {
+              submittingRef.current = false;
+            }),
+          ),
+        );
+      }),
+      "interactive",
+    );
 
   return (
     <Form
@@ -104,22 +113,28 @@ export function MergeTagList({ onFinished, tag, tags }: MergeTagListProps) {
     [tag.name, tags],
   );
 
-  const handleMerge = async (target: TagSummary) => {
-    const confirmed = await confirmAlert({
-      icon: Icon.Tag,
-      message: `Every card tagged "${tag.name}" gets "${target.name}" instead, and "${tag.name}" goes away.`,
-      primaryAction: { title: "Merge" },
-      title: `Merge "${tag.name}" into "${target.name}"?`,
-    });
-    if (!confirmed) {
-      return;
-    }
-    pop();
-    await changeTagWithFeedback(
-      { into: target.name, kind: "merge", tag: tag.name },
-      onFinished,
+  const handleMerge = (target: TagSummary) =>
+    runTeak(
+      Effect.gen(function* () {
+        const confirmed = yield* Effect.promise(() =>
+          confirmAlert({
+            icon: Icon.Tag,
+            message: `Every card tagged "${tag.name}" gets "${target.name}" instead, and "${tag.name}" goes away.`,
+            primaryAction: { title: "Merge" },
+            title: `Merge "${tag.name}" into "${target.name}"?`,
+          }),
+        );
+        if (!confirmed) {
+          return;
+        }
+        pop();
+        yield* changeTagWithFeedback(
+          { into: target.name, kind: "merge", tag: tag.name },
+          onFinished,
+        );
+      }),
+      "interactive",
     );
-  };
 
   return (
     <List
@@ -156,18 +171,27 @@ export function MergeTagList({ onFinished, tag, tags }: MergeTagListProps) {
   );
 }
 
-export const confirmAndDeleteTag = async (
-  tag: TagSummary,
-  onFinished: () => void,
-): Promise<boolean> => {
-  const confirmed = await confirmAlert({
-    icon: Icon.Trash,
-    message: `This removes "${tag.name}" from ${tag.count} card${tag.count === 1 ? "" : "s"}, including cards in Trash and Archive. The cards stay.`,
-    primaryAction: { style: Alert.ActionStyle.Destructive, title: "Delete" },
-    title: `Delete the tag "${tag.name}"?`,
-  });
-  if (!confirmed) {
-    return false;
-  }
-  return changeTagWithFeedback({ kind: "delete", tag: tag.name }, onFinished);
-};
+export const confirmAndDeleteTag = (tag: TagSummary, onFinished: () => void) =>
+  runTeak(
+    Effect.gen(function* () {
+      const confirmed = yield* Effect.promise(() =>
+        confirmAlert({
+          icon: Icon.Trash,
+          message: `This removes "${tag.name}" from ${tag.count} card${tag.count === 1 ? "" : "s"}, including cards in Trash and Archive. The cards stay.`,
+          primaryAction: {
+            style: Alert.ActionStyle.Destructive,
+            title: "Delete",
+          },
+          title: `Delete the tag "${tag.name}"?`,
+        }),
+      );
+      if (!confirmed) {
+        return false;
+      }
+      return yield* changeTagWithFeedback(
+        { kind: "delete", tag: tag.name },
+        onFinished,
+      );
+    }),
+    "interactive",
+  );

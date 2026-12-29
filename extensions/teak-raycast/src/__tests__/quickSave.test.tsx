@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { act, createElement } from "react";
+import { isolatedRoot } from "./atomRoot";
 import { mockRaycastUi, setClipboard } from "./raycastUiMock";
 
 GlobalRegistrator.register();
@@ -20,7 +21,7 @@ const contentField = () =>
 beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
-  root = createRoot(container);
+  root = isolatedRoot(createRoot(container));
 });
 afterEach(async () => {
   await act(() => {

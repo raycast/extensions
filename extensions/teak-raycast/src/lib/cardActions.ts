@@ -1,9 +1,11 @@
 import { showToast, Toast } from "@raycast/api";
+import { Effect, Result } from "effect";
 import {
   getRecoveryHint,
   getUserFacingErrorMessage,
   type RaycastCard,
   refreshCard,
+  runTeak,
   setCardArchived,
   setCardDone,
 } from "./api";
@@ -16,101 +18,124 @@ export const failureMessage = (error: unknown): string => {
     : getUserFacingErrorMessage(error);
 };
 
-export const archiveCard = async (
+const changeArchive = (
   card: RaycastCard,
+  archived: boolean,
   onUpdated: (card: RaycastCard) => void,
-): Promise<boolean> => {
-  const toast = await showToast({
-    style: Toast.Style.Animated,
-    title: "Archiving…",
-  });
-  try {
-    onUpdated(await setCardArchived(card.id, true, "interactive"));
-  } catch (error) {
-    toast.style = Toast.Style.Failure;
-    toast.title = "Couldn't archive";
-    toast.message = failureMessage(error);
-    return false;
-  }
-  toast.style = Toast.Style.Success;
-  toast.title = "Archived";
-  toast.primaryAction = {
-    title: "Undo",
-    shortcut: { modifiers: ["cmd"], key: "z" },
-    onAction: async (current) => {
-      current.hide();
-      try {
-        onUpdated(await setCardArchived(card.id, false, "interactive"));
-        await showToast({ style: Toast.Style.Success, title: "Unarchived" });
-      } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Couldn't unarchive",
-          message: failureMessage(error),
-        });
+) =>
+  runTeak(
+    Effect.gen(function* () {
+      const toast = yield* Effect.promise(() =>
+        showToast({
+          style: Toast.Style.Animated,
+          title: archived ? "Archiving…" : "Unarchiving…",
+        }),
+      );
+      const outcome = yield* Effect.result(setCardArchived(card.id, archived));
+      if (Result.isFailure(outcome)) {
+        toast.style = Toast.Style.Failure;
+        toast.title = archived ? "Couldn't archive" : "Couldn't unarchive";
+        toast.message = failureMessage(outcome.failure);
+        return false;
       }
-    },
-  };
-  return true;
-};
-
-export const unarchiveCard = async (
+      onUpdated(outcome.success);
+      toast.style = Toast.Style.Success;
+      toast.title = archived ? "Archived" : "Unarchived";
+      if (archived) {
+        toast.primaryAction = {
+          title: "Undo",
+          shortcut: { modifiers: ["cmd"], key: "z" },
+          onAction: (current) =>
+            runTeak(
+              Effect.gen(function* () {
+                void current.hide();
+                const restored = yield* Effect.result(
+                  setCardArchived(card.id, false),
+                );
+                if (Result.isFailure(restored)) {
+                  yield* Effect.promise(() =>
+                    showToast({
+                      style: Toast.Style.Failure,
+                      title: "Couldn't unarchive",
+                      message: failureMessage(restored.failure),
+                    }),
+                  );
+                  return;
+                }
+                onUpdated(restored.success);
+                yield* Effect.promise(() =>
+                  showToast({
+                    style: Toast.Style.Success,
+                    title: "Unarchived",
+                  }),
+                );
+              }),
+              "interactive",
+            ),
+        };
+      }
+      return true;
+    }),
+    "interactive",
+  );
+export const archiveCard = (
   card: RaycastCard,
   onUpdated: (card: RaycastCard) => void,
-): Promise<boolean> => {
-  const toast = await showToast({
-    style: Toast.Style.Animated,
-    title: "Unarchiving…",
-  });
-  try {
-    onUpdated(await setCardArchived(card.id, false, "interactive"));
-  } catch (error) {
-    toast.style = Toast.Style.Failure;
-    toast.title = "Couldn't unarchive";
-    toast.message = failureMessage(error);
-    return false;
-  }
-  toast.style = Toast.Style.Success;
-  toast.title = "Unarchived";
-  return true;
-};
-
-export const toggleCardDone = async (
+) => changeArchive(card, true, onUpdated);
+export const unarchiveCard = (
+  card: RaycastCard,
+  onUpdated: (card: RaycastCard) => void,
+) => changeArchive(card, false, onUpdated);
+export const toggleCardDone = (
   card: RaycastCard,
   done: boolean,
   onUpdated: (card: RaycastCard) => void,
-): Promise<boolean> => {
-  const toast = await showToast({
-    style: Toast.Style.Animated,
-    title: "Updating…",
-  });
-  try {
-    const updated = await setCardDone(card.id, done, "interactive");
-    onUpdated(updated);
-    toast.style = Toast.Style.Success;
-    toast.title = doneToastTitle(updated);
-    return true;
-  } catch (error) {
-    toast.style = Toast.Style.Failure;
-    toast.title = "Couldn't update";
-    toast.message = failureMessage(error);
-    return false;
-  }
-};
+) =>
+  runTeak(
+    Effect.gen(function* () {
+      const toast = yield* Effect.promise(() =>
+        showToast({
+          style: Toast.Style.Animated,
+          title: "Updating…",
+        }),
+      );
+      const outcome = yield* Effect.result(setCardDone(card.id, done));
+      if (Result.isSuccess(outcome)) {
+        const updated = outcome.success;
+        onUpdated(updated);
+        toast.style = Toast.Style.Success;
+        toast.title = doneToastTitle(updated);
+        return true;
+      }
+      const error = outcome.failure;
+      toast.style = Toast.Style.Failure;
+      toast.title = "Couldn't update";
+      toast.message = failureMessage(error);
+      return false;
+    }),
+    "interactive",
+  );
 
-export const refreshCardDetails = async (card: RaycastCard): Promise<void> => {
-  const toast = await showToast({
-    style: Toast.Style.Animated,
-    title: "Refreshing…",
-  });
-  try {
-    await refreshCard(card.id, "interactive");
-    toast.style = Toast.Style.Success;
-    toast.title = "Refreshing details";
-    toast.message = "The summary, tags and preview update in a moment.";
-  } catch (error) {
-    toast.style = Toast.Style.Failure;
-    toast.title = "Couldn't refresh";
-    toast.message = failureMessage(error);
-  }
-};
+export const refreshCardDetails = (card: RaycastCard) =>
+  runTeak(
+    Effect.gen(function* () {
+      const toast = yield* Effect.promise(() =>
+        showToast({
+          style: Toast.Style.Animated,
+          title: "Refreshing…",
+        }),
+      );
+      const outcome = yield* Effect.result(refreshCard(card.id));
+      if (Result.isSuccess(outcome)) {
+        toast.style = Toast.Style.Success;
+        toast.title = "Refreshing details";
+        toast.message = "The summary, tags and preview update in a moment.";
+      } else {
+        const error = outcome.failure;
+        toast.style = Toast.Style.Failure;
+        toast.title = "Couldn't refresh";
+        toast.message = failureMessage(error);
+      }
+    }),
+    "interactive",
+  );

@@ -3,6 +3,13 @@ import { createElement, type ReactNode } from "react";
 import { createRaycastApiMock } from "./raycastApiMock";
 import { mockSignedInTeak } from "./signedInMock";
 
+type Submit = (values: Record<string, string>) => void;
+
+/** The Undo button on a toast. */
+export interface Undo {
+  onAction: (toast: unknown) => Promise<void>;
+}
+
 const component = (name: string): unknown =>
   new Proxy(
     (props: Record<string, unknown>) => {
@@ -12,7 +19,7 @@ const component = (name: string): unknown =>
         )?.onLoadMore;
       }
       const accessories =
-        (props.accessories as Array<{ tooltip?: string }> | undefined) ?? [];
+        (props.accessories as { tooltip?: string }[] | undefined) ?? [];
       const words = [
         props.title,
         props.subtitle,
@@ -22,9 +29,7 @@ const component = (name: string): unknown =>
         ...accessories.map((accessory) => accessory.tooltip),
       ].filter((word): word is string => typeof word === "string");
       const children = [props.actions, props.children] as ReactNode[];
-      const onSubmit = props.onSubmit as
-        | ((values: Record<string, string>) => void)
-        | undefined;
+      const onSubmit = props.onSubmit as Submit | undefined;
       const onClick =
         (props.onAction as (() => void) | undefined) ??
         (onSubmit

@@ -1,3 +1,4 @@
+import { Data } from "effect";
 import { ERROR_CODES } from "teak-sdk";
 
 /**
@@ -63,15 +64,19 @@ export const toErrorCode = (
 ): RaycastApiErrorCode =>
   isKnownErrorCode(payloadCode) ? payloadCode : fallback;
 
-export class RaycastApiError extends Error {
-  code: RaycastApiErrorCode;
-  status?: number;
+export class RaycastApiError extends Data.TaggedError("RaycastApiError")<{
+  readonly code: RaycastApiErrorCode;
+  readonly message: string;
+  readonly status?: number;
+}> {
+  override readonly name = "RaycastApiError";
 
   constructor(code: RaycastApiErrorCode, status?: number) {
-    super(getErrorMessage(code));
-    this.name = "RaycastApiError";
-    this.code = code;
-    this.status = status;
+    super({
+      code,
+      message: getErrorMessage(code),
+      ...(status === undefined ? {} : { status }),
+    });
   }
 }
 

@@ -7,14 +7,24 @@ import {
   showToast,
   Toast,
 } from "@raycast/api";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Effect, Result } from "effect";
+import {
+  type Dispatch,
+  type SetStateAction,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   type CardSearchInput,
   type CardsResponse,
-  getUserFacingErrorMessage,
   type RaycastCard,
+  runTeak,
+  searchCards,
   setCardFavorite,
 } from "../lib/api";
+import { teakAtomFamily, useTeakRead } from "../lib/atoms";
 import { failureMessage } from "../lib/cardActions";
 import { getCardTitle } from "../lib/cardDetailModel";
 import { getCardListIcon } from "../lib/cardIcons";
@@ -29,6 +39,7 @@ import {
 import {
   applyArchivedFilter,
   applySortFilter,
+  applySuggestion,
   applyTagFilter,
   applyTrashedFilter,
   applyTypeFilter,
@@ -47,58 +58,99 @@ import { SignInDetail } from "./SignInDetail";
 
 const PAGE_SIZE = 50;
 
+const firstPageAtom = teakAtomFamily((search: string) =>
+  searchCards(JSON.parse(search) as CardSearchInput),
+);
+
+export type CardsScope = Pick<
+  CardSearchInput,
+  "favorited" | "folder" | "similarTo" | "tag"
+>;
+
 interface CardsListCommandProps {
   canSaveSmartFolder?: boolean;
   emptyDescription: string;
   emptyIcon: Icon;
   emptyTitle: string;
-  loadCards: (input: CardSearchInput) => Promise<CardsResponse>;
   navigationTitle?: string;
   removeTagFilterFromList?: boolean;
   removeUnfavoritedFromList?: boolean;
+  scope?: CardsScope;
   scopeTag?: string;
   searchBarPlaceholder: string;
   sectionTitle: string;
   serverOrder?: boolean;
 }
 
+interface ShownCards {
+  readonly answer: CardsResponse | null | undefined;
+  readonly items: RaycastCard[];
+  readonly nextCursor: string | null;
+}
+
 const countLabel = (count: number, hasMore: boolean): string =>
   `${count}${hasMore ? "+" : ""} card${count === 1 && !hasMore ? "" : "s"}`;
 
-export function CardsListCommand({
-  canSaveSmartFolder = false,
-  emptyDescription,
-  emptyIcon,
-  emptyTitle,
-  loadCards,
-  navigationTitle,
-  removeTagFilterFromList = false,
-  removeUnfavoritedFromList = false,
-  scopeTag,
-  searchBarPlaceholder,
-  sectionTitle,
-  serverOrder = false,
-}: CardsListCommandProps) {
+export function CardsListCommand(props: CardsListCommandProps) {
   const [query, setQuery] = useState("");
-  const [shuffleSeed, setShuffleSeed] = useState(newShuffleSeed);
-  const [similarity, setSimilarity] = useState<CardsResponse["similarity"]>();
-  const [items, setItems] = useState<RaycastCard[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const requestGeneration = useRef(0);
-  const removedAt = useRef(new Map<string, number>());
-  // Cards moved to Trash, deleted or gone. A save still answering for one,
-  // like a favorite flushed on leaving its details, mustn't put it back;
-  // only Undo does.
-  const goneIds = useRef(new Set<string>());
-
   const {
     isAuthenticated,
     error: authError,
     isLoading: isCheckingAuth,
     refresh: refreshAuth,
   } = useTeakAuth();
+
+  if (isCheckingAuth) {
+    return (
+      <List
+        isLoading
+        navigationTitle={props.navigationTitle}
+        onSearchTextChange={setQuery}
+        searchBarPlaceholder={props.searchBarPlaceholder}
+        searchText={query}
+      />
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <SignInDetail error={authError} onSignedIn={refreshAuth} />;
+  }
+
+  return (
+    <CardsList
+      {...props}
+      query={query}
+      refreshAuth={refreshAuth}
+      setQuery={setQuery}
+    />
+  );
+}
+
+function CardsList({
+  canSaveSmartFolder = false,
+  emptyDescription,
+  emptyIcon,
+  emptyTitle,
+  navigationTitle,
+  query,
+  refreshAuth,
+  removeTagFilterFromList = false,
+  removeUnfavoritedFromList = false,
+  scope,
+  scopeTag,
+  searchBarPlaceholder,
+  sectionTitle,
+  serverOrder = false,
+  setQuery,
+}: CardsListCommandProps & {
+  query: string;
+  refreshAuth: () => void;
+  setQuery: Dispatch<SetStateAction<string>>;
+}) {
+  const [shuffleSeed, setShuffleSeed] = useState(newShuffleSeed);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const removedAt = useRef(new Map<string, number>());
+  const goneIds = useRef(new Set<string>());
 
   const parsedFilters = useMemo(() => parseSearchFilters(query), [query]);
   const requestInput = useMemo<CardSearchInput>(
@@ -120,95 +172,95 @@ export function CardsListCommand({
       tag: parsedFilters.tag,
       trashed: parsedFilters.trashed,
       type: parsedFilters.type,
+      ...scope,
     }),
-    [parsedFilters, removeUnfavoritedFromList, serverOrder, shuffleSeed],
+    [parsedFilters, removeUnfavoritedFromList, scope, serverOrder, shuffleSeed],
   );
 
-  const load = useCallback(
-    async (input: CardSearchInput) => {
-      const generation = ++requestGeneration.current;
-      setIsLoading(true);
-      setError(null);
+  const firstPage = useTeakRead(firstPageAtom(JSON.stringify(requestInput)));
+  const error = firstPage.error;
+  const isLoading = firstPage.isLoading || loadingMore;
 
-      try {
-        const response = await loadCards(input);
-        if (generation === requestGeneration.current) {
-          removedAt.current.clear();
-          // A trashed card isn't in a fresh page, so it stays blocked; one
-          // restored elsewhere is back in the page and takes updates again.
-          for (const card of response.items) {
-            goneIds.current.delete(card.id);
+  const answer = error ? null : firstPage.data;
+  const [shown, setShown] = useState<ShownCards>({
+    answer: undefined,
+    items: [],
+    nextCursor: null,
+  });
+  if (answer !== undefined && answer !== shown.answer) {
+    removedAt.current.clear();
+    for (const card of answer?.items ?? []) {
+      goneIds.current.delete(card.id);
+    }
+    setShown({
+      answer,
+      items: answer?.items ?? [],
+      nextCursor: answer?.nextCursor ?? null,
+    });
+  }
+  const { items, nextCursor } = shown;
+  const similarity = shown.answer?.similarity;
+  const suggestion = shown.answer?.didYouMean;
+  const setItems = useCallback(
+    (update: (previous: RaycastCard[]) => RaycastCard[]) =>
+      setShown((previous) => ({ ...previous, items: update(previous.items) })),
+    [],
+  );
+
+  const loadMore = useCallback(
+    () =>
+      runTeak(
+        Effect.gen(function* () {
+          if (!nextCursor || isLoading) {
+            return;
           }
-          setItems(response.items);
-          setNextCursor(response.nextCursor);
-          setSimilarity(response.similarity);
-        }
-      } catch (requestError) {
-        if (generation === requestGeneration.current) {
-          setError(getUserFacingErrorMessage(requestError));
-          setItems([]);
-          setNextCursor(null);
-          setSimilarity(undefined);
-        }
-      } finally {
-        if (generation === requestGeneration.current) {
-          setIsLoading(false);
-        }
-      }
-    },
-    [loadCards],
+          const from = shown.answer;
+          setLoadingMore(true);
+          yield* Effect.gen(function* () {
+            const outcome = yield* Effect.result(
+              searchCards({ ...requestInput, cursor: nextCursor }),
+            );
+            if (Result.isSuccess(outcome)) {
+              const response = outcome.success;
+              for (const card of response.items) {
+                goneIds.current.delete(card.id);
+              }
+              setShown((previous) => {
+                if (previous.answer !== from) {
+                  return previous;
+                }
+                const seen = new Set(previous.items.map((card) => card.id));
+                return {
+                  ...previous,
+                  items: [
+                    ...previous.items,
+                    ...response.items.filter((card) => !seen.has(card.id)),
+                  ],
+                  nextCursor: response.nextCursor,
+                };
+              });
+            } else {
+              const requestError = outcome.failure;
+              yield* Effect.promise(() =>
+                showToast({
+                  message: failureMessage(requestError),
+                  style: Toast.Style.Failure,
+                  title: "Couldn't load more cards",
+                }),
+              );
+            }
+          }).pipe(
+            Effect.ensuring(
+              Effect.sync(() => {
+                setLoadingMore(false);
+              }),
+            ),
+          );
+        }),
+        "interactive",
+      ),
+    [isLoading, nextCursor, requestInput, shown.answer],
   );
-
-  const loadMore = useCallback(async () => {
-    if (!nextCursor || isLoading) {
-      return;
-    }
-    const generation = requestGeneration.current;
-    setIsLoading(true);
-    try {
-      const response = await loadCards({ ...requestInput, cursor: nextCursor });
-      if (generation === requestGeneration.current) {
-        for (const card of response.items) {
-          goneIds.current.delete(card.id);
-        }
-        setItems((previous) => {
-          const seen = new Set(previous.map((card) => card.id));
-          return [
-            ...previous,
-            ...response.items.filter((card) => !seen.has(card.id)),
-          ];
-        });
-        setNextCursor(response.nextCursor);
-      }
-    } catch (requestError) {
-      if (generation === requestGeneration.current) {
-        await showToast({
-          message: failureMessage(requestError),
-          style: Toast.Style.Failure,
-          title: "Couldn't load more cards",
-        });
-      }
-    } finally {
-      if (generation === requestGeneration.current) {
-        setIsLoading(false);
-      }
-    }
-  }, [isLoading, loadCards, nextCursor, requestInput]);
-
-  useEffect(() => {
-    if (isCheckingAuth) {
-      return;
-    }
-
-    if (!isAuthenticated) {
-      setItems([]);
-      setError(null);
-      setIsLoading(false);
-      return;
-    }
-
-    void load(requestInput);
-  }, [isCheckingAuth, isAuthenticated, load, requestInput]);
 
   const showsHiddenCards =
     searchNamesHiddenTag(parsedFilters) || isHiddenTag(scopeTag);
@@ -249,19 +301,23 @@ export function CardsListCommand({
       inTrash,
       removeUnfavoritedFromList,
       showsHiddenCards,
+      setItems,
     ],
   );
 
-  const handleCardRemoved = useCallback((cardId: string) => {
-    goneIds.current.add(cardId);
-    setItems((previous) => {
-      const index = previous.findIndex((card) => card.id === cardId);
-      if (index !== -1) {
-        removedAt.current.set(cardId, index);
-      }
-      return removeCardById(previous, cardId).cards;
-    });
-  }, []);
+  const handleCardRemoved = useCallback(
+    (cardId: string) => {
+      goneIds.current.add(cardId);
+      setItems((previous) => {
+        const index = previous.findIndex((card) => card.id === cardId);
+        if (index !== -1) {
+          removedAt.current.set(cardId, index);
+        }
+        return removeCardById(previous, cardId).cards;
+      });
+    },
+    [setItems],
+  );
 
   const handleCardRestored = useCallback(
     (card: RaycastCard) => {
@@ -271,58 +327,52 @@ export function CardsListCommand({
     [handleCardUpdated],
   );
 
-  const handleFilterByTag = useCallback((tag: string) => {
-    setQuery((previous) => applyTagFilter(previous, tag));
-  }, []);
+  const handleFilterByTag = useCallback(
+    (tag: string) => {
+      setQuery((previous) => applyTagFilter(previous, tag));
+    },
+    [setQuery],
+  );
 
   const handleShuffle = useCallback(() => {
     setShuffleSeed(newShuffleSeed());
     setQuery((previous) => applySortFilter(previous, "shuffle"));
-  }, []);
+  }, [setQuery]);
 
   const handleToggleFavorite = useCallback(
-    async (card: RaycastCard) => {
-      const previousState = card.isFavorited;
-      handleCardUpdated({ ...card, isFavorited: !previousState });
+    (card: RaycastCard) =>
+      runTeak(
+        Effect.gen(function* () {
+          const previousState = card.isFavorited;
+          handleCardUpdated({ ...card, isFavorited: !previousState });
 
-      try {
-        handleCardUpdated(
-          await setCardFavorite(card.id, !previousState, "interactive"),
-        );
-      } catch (error) {
-        handleCardUpdated(card);
-        await showToast({
-          message: failureMessage(error),
-          style: Toast.Style.Failure,
-          title: "Favorite update failed",
-        });
-      }
-    },
+          const outcome = yield* Effect.result(
+            setCardFavorite(card.id, !previousState),
+          );
+          if (Result.isSuccess(outcome)) {
+            handleCardUpdated(outcome.success);
+          } else {
+            const error = outcome.failure;
+            handleCardUpdated(card);
+            yield* Effect.promise(() =>
+              showToast({
+                message: failureMessage(error),
+                style: Toast.Style.Failure,
+                title: "Favorite update failed",
+              }),
+            );
+          }
+        }),
+        "interactive",
+      ),
     [handleCardUpdated],
   );
 
   const showHiddenCardsHint = useHiddenCardsHint(
-    isAuthenticated &&
-      !(isLoading || error) &&
+    !(isLoading || error) &&
       items.length === 0 &&
       shouldCheckForHiddenCards(parsedFilters),
   );
-
-  if (isCheckingAuth) {
-    return (
-      <List
-        isLoading
-        navigationTitle={navigationTitle}
-        onSearchTextChange={setQuery}
-        searchBarPlaceholder={searchBarPlaceholder}
-        searchText={query}
-      />
-    );
-  }
-
-  if (!isAuthenticated) {
-    return <SignInDetail error={authError} onSignedIn={refreshAuth} />;
-  }
 
   const isFiltered = Boolean(parsedFilters.rawQuery.trim());
   let title = isFiltered ? "Results" : sectionTitle;
@@ -362,6 +412,9 @@ export function CardsListCommand({
       title: "No similar cards",
     };
   }
+  if (suggestion) {
+    empty = { ...empty, description: `Did you mean "${suggestion}"?` };
+  }
   if (showHiddenCardsHint) {
     empty = { ...empty, description: HIDDEN_CARDS_HINT };
   }
@@ -389,6 +442,17 @@ export function CardsListCommand({
             title="Leave Trash"
           />
         ) : null}
+        {suggestion ? (
+          <Action
+            icon={Icon.MagnifyingGlass}
+            onAction={() =>
+              setQuery((previous) =>
+                applySuggestion(previous, requestInput.query ?? "", suggestion),
+              )
+            }
+            title={`Search for "${suggestion}"`}
+          />
+        ) : null}
         {archivedView && !inTrash ? (
           <Action
             icon={Icon.ArrowLeft}
@@ -409,7 +473,7 @@ export function CardsListCommand({
         ) : null}
         <Action
           icon={Icon.ArrowClockwise}
-          onAction={() => void load(requestInput)}
+          onAction={firstPage.reload}
           shortcut={Keyboard.Shortcut.Common.Refresh}
           title="Reload"
         />

@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "teak-raycast",
-  "version": "1.1.0",
+  "version": "1.1.4",
   "private": true,
   "description": "Save notes, links, files, clipboard and browser tabs to Teak, search cards by content or tags, browse favorites, folders and tags, with AI tools.",
   "categories": [
@@ -19,20 +19,21 @@
     "typecheck": "tsc --noEmit"
   },
   "overrides": {
-    "cross-spawn": "~7.1.2",
-    "esbuild": "0.28.2",
     "minimatch": "~11.0.8"
   },
   "dependencies": {
-    "@raycast/api": "^1.104.24",
-    "teak-sdk": "1.0.93"
+    "@effect/atom-react": "4.2.1",
+    "@raycast/api": "^2.15.1",
+    "effect": "4.2.1",
+    "teak-sdk": "1.1.4"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "21.0.4",
-    "@types/node": "^26.2.0",
-    "@types/react": "19.2.18",
-    "react": "19.2.8",
-    "react-dom": "19.2.8",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "prettier": "3.10.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.66.0"
   },
@@ -180,7 +181,7 @@
       "name": "quick-save",
       "title": "Quick Save",
       "subtitle": "Capture text or links to Teak",
-      "description": "Save text or URLs to Teak, with optional tags and a note, without leaving your workflow",
+      "description": "Save text or a URL to Teak with optional tags and a note",
       "mode": "view"
     },
     {
@@ -256,7 +257,7 @@
       "name": "tags",
       "title": "Browse Tags",
       "subtitle": "List your tags with card counts",
-      "description": "Browse every tag in your Teak vault with card counts and drill into any tag",
+      "description": "See the card count for each tag and open a tag to browse its cards",
       "mode": "view"
     },
     {

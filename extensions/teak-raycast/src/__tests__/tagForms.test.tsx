@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { act, createElement } from "react";
+import { isolatedRoot } from "./atomRoot";
 import { mockRaycastUi, navigation, setFormValues } from "./raycastUiMock";
 
 const transportGlobals = {
@@ -67,7 +68,7 @@ const render = async () => {
 beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
-  root = createRoot(container);
+  root = isolatedRoot(createRoot(container));
   navigation.pops = 0;
 });
 afterEach(async () => {

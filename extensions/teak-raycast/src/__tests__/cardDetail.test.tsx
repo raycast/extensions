@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { act, createElement } from "react";
+import { isolatedRoot } from "./atomRoot";
 import { mockRaycastUi, shownToasts } from "./raycastUiMock";
 
 const transportGlobals = {
@@ -32,6 +33,7 @@ const card = {
   linkPreviewImageUrl: null,
   metadataDescription: null,
   metadataTitle: "A note worth keeping",
+  title: "A note worth keeping",
   notes: null,
   screenshotUrl: null,
   tags: [],
@@ -48,7 +50,7 @@ let calls: string[];
 beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
-  root = createRoot(container);
+  root = isolatedRoot(createRoot(container));
   calls = [];
   globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
     const method = init?.method ?? "GET";

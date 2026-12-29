@@ -1,5 +1,13 @@
 # Changelog
 
+## [Spelling suggestions and lost pages in search] - {PR_MERGE_DATE}
+
+- A search with no results suggests a spelling, and one action searches for it
+- Search understands `is:gone`, which finds saved links whose pages have left the web
+- Card titles match the ones Teak shows everywhere else
+- Open in Teak and other web links go to teakvault.com/app, Teak's new web address
+- A card's details show Teak's suggested tags in its Tags row instead of a separate AI Tags row
+
 ## [Maintenance] - 2026-12-07
 
 - Maintenance update; commands work as before

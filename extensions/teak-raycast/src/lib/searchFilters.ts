@@ -1,14 +1,19 @@
-import { CARD_SORTS, type CardSort, type CardType, isCardType } from "teak-sdk";
+import {
+  CARD_LIST_PARAMS,
+  CARD_SORTS,
+  type CardSort,
+  type CardType,
+  isCardType,
+} from "teak-sdk";
 import { parseCardReference } from "./cardReference";
-import { HUE_OPTIONS, STYLE_OPTIONS } from "./teakTables";
 
 export type RaycastSort = Exclude<CardSort, "relevance">;
-/** The API's sorts but best match, which needs a ranked search to mean anything. */
 export const SORT_OPTIONS = CARD_SORTS.filter(
   (sort): sort is RaycastSort => sort !== "relevance",
 );
 
-export { HUE_OPTIONS, STYLE_OPTIONS } from "./teakTables";
+export const HUE_OPTIONS = CARD_LIST_PARAMS.hue.values;
+export const STYLE_OPTIONS = CARD_LIST_PARAMS.style.values;
 
 export type RaycastCardType = CardType;
 
@@ -19,6 +24,7 @@ export interface ParsedSearchFilters {
   done?: boolean;
   favorited?: boolean;
   folder?: string;
+  gone?: boolean;
   hasExplicitFilters: boolean;
   hex: string[];
   hue: string[];
@@ -82,16 +88,20 @@ const normalizeSort = (value?: string): RaycastSort | undefined =>
     ? (value as RaycastSort)
     : undefined;
 
-const IS_VALUES: Record<string, "archived" | "done" | "fav" | "todo"> = {
-  archive: "archived",
-  archived: "archived",
-  done: "done",
-  fav: "fav",
-  favorite: "fav",
-  favorites: "fav",
-  "to-do": "todo",
-  todo: "todo",
-};
+const IS_VALUES: Record<string, "archived" | "done" | "fav" | "gone" | "todo"> =
+  {
+    archive: "archived",
+    archived: "archived",
+    broken: "gone",
+    dead: "gone",
+    done: "done",
+    fav: "fav",
+    favorite: "fav",
+    favorites: "fav",
+    gone: "gone",
+    "to-do": "todo",
+    todo: "todo",
+  };
 
 const PRICE_BOUND = /^(<=|>=|<|>|=)(\d{1,12}(?:\.\d{1,6})?)$/;
 
@@ -206,6 +216,7 @@ export const parseSearchFilters = (rawQuery: string): ParsedSearchFilters => {
   let done: boolean | undefined;
   let favorited: boolean | undefined;
   let folder: string | undefined;
+  let gone: boolean | undefined;
   let like: string | undefined;
   let mood: string | undefined;
   let sort: RaycastSort | undefined;
@@ -322,6 +333,7 @@ export const parseSearchFilters = (rawQuery: string): ParsedSearchFilters => {
         archived = flag === "archived" ? true : archived;
         done = flag === "done" ? true : done;
         favorited = flag === "fav" ? true : favorited;
+        gone = flag === "gone" ? true : gone;
         todo = flag === "todo" ? true : todo;
         continue;
       }
@@ -367,11 +379,13 @@ export const parseSearchFilters = (rawQuery: string): ParsedSearchFilters => {
     done,
     favorited,
     folder,
+    gone,
     hasExplicitFilters: Boolean(
       archived ||
       done ||
       favorited !== undefined ||
       folder ||
+      gone ||
       like ||
       mood ||
       (sort && sort !== "newest") ||
@@ -456,6 +470,10 @@ export const buildSearchText = (filters: SearchTextFilters): string => {
     tokens.push("is:todo");
   }
 
+  if (filters.gone) {
+    tokens.push("is:gone");
+  }
+
   if (filters.trashed) {
     tokens.push("trash");
   }
@@ -492,10 +510,30 @@ export const toApiQuery = (filters: ParsedSearchFilters): string =>
     filters.query,
     ...(filters.done ? ["is:done"] : []),
     ...(filters.todo ? ["is:todo"] : []),
+    ...(filters.gone ? ["is:gone"] : []),
     ...similarityTokens(filters),
   ]
     .filter(Boolean)
     .join(" ");
+
+/**
+ * The typed search with the words `suggestion` corrected. The API saw only
+ * `sent`, the part of it that isn't a filter of the list.
+ */
+export const applySuggestion = (
+  rawQuery: string,
+  sent: string,
+  suggestion: string,
+): string => {
+  const corrected = suggestion.split(/\s+/);
+  const swaps = new Map(
+    sent.split(/\s+/).map((word, index) => [word, corrected[index] ?? word]),
+  );
+  return rawQuery
+    .split(/(\s+)/)
+    .map((part) => swaps.get(part) ?? part)
+    .join("");
+};
 
 export const toSmartFolderQuery = (
   filters: ParsedSearchFilters,
@@ -517,6 +555,7 @@ export const toSmartFolderQuery = (
     ...(filters.archived ? ["is:archived"] : []),
     ...(filters.done ? ["is:done"] : []),
     ...(filters.todo ? ["is:todo"] : []),
+    ...(filters.gone ? ["is:gone"] : []),
     ...similarityTokens(filters),
     filters.query,
   ]
