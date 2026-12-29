@@ -110,7 +110,11 @@ function Results({ query }: { query: Query }) {
     data.rows.every((row) => [...row.packages, ...row.domains].every((item) => item.state === "Unknown"));
   if (isLoading || failed) {
     return (
-      <List isLoading={isLoading} navigationTitle="Project Names">
+      <List
+        isLoading={isLoading}
+        navigationTitle="Project Names"
+        searchBarPlaceholder={isLoading ? "Checking project names" : "Try again to load project names"}
+      >
         <List.EmptyView
           icon={isLoading ? Icon.MagnifyingGlass : Icon.ExclamationMark}
           title={isLoading ? "Checking Project Names" : "No Checks Returned a Result"}
@@ -167,7 +171,7 @@ function Results({ query }: { query: Query }) {
                   detail={<ProjectDetail row={row} />}
                   actions={
                     <ActionPanel>
-                      <Action.CopyToClipboard title="Copy Project Name" content={row.label} />
+                      <Action.CopyToClipboard title="Copy Project Name" icon={Icon.Clipboard} content={row.label} />
                       {matches.length > 0 && (
                         <ActionPanel.Section title="Findadomain.name">
                           {matches.map(({ name }, index) => (
@@ -184,6 +188,7 @@ function Results({ query }: { query: Query }) {
                       <ActionPanel.Section>
                         <Action.CopyToClipboard
                           title="Copy Comparison"
+                          icon={Icon.Clipboard}
                           content={report(rows, checked)}
                           shortcut={Keyboard.Shortcut.Common.Copy}
                         />
