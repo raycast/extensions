@@ -22,7 +22,7 @@ Run **Search Cards**. Raycast asks you to **Sign in with Teak**; finish sign-in 
 
 ## Search filters
 
-Type these into **Search Cards**, or pick them from a card's **Filters** actions: `type:`, `tag:`, `fav`, `trash`, `is:archived`, `is:done`, `is:todo`, `folder:"Reading list"`, `like:<card ID or link>`, `mood:"moody"`, `text:"total due"`, `price:<100`, `hue:`, `style:`, `#hex`, `after:`, `before:`, and `sort:oldest` or `sort:shuffle`. Cards tagged `secret` or `hidden` stay out of lists until you search `#secret` or `#hidden`.
+Type these into **Search Cards**, or pick them from a card's **Filters** actions: `type:`, `tag:`, `fav`, `trash`, `is:archived`, `is:done`, `is:todo`, `is:gone`, `folder:"Reading list"`, `like:<card ID or link>`, `mood:"moody"`, `text:"total due"`, `price:<100`, `hue:`, `style:`, `#hex`, `after:`, `before:`, and `sort:oldest` or `sort:shuffle`. Cards tagged `secret` or `hidden` stay out of lists until you search `#secret` or `#hidden`.
 
 ## AI tools
 

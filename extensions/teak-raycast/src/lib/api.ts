@@ -219,14 +219,14 @@ const requireWebUrl = (url: string) => {
 const fileSizeOf = (filePath: string) =>
   Effect.tryPromise({
     try: () => stat(filePath),
-    catch: (error) => error,
-  }).pipe(Effect.orDie);
+    catch: () => new RaycastApiError("FILE_UNREADABLE"),
+  });
 
 const fileBytes = (filePath: string) =>
   Effect.tryPromise({
     try: () => readFile(filePath),
-    catch: (error) => error,
-  }).pipe(Effect.orDie);
+    catch: () => new RaycastApiError("FILE_UNREADABLE"),
+  });
 
 export const saveFileCard = Effect.fn("saveFileCard")(function* (
   filePath: string,

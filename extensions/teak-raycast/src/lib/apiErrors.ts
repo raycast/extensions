@@ -2,12 +2,14 @@ import { Data } from "effect";
 import { ERROR_CODES } from "teak-sdk";
 
 /**
- * The SDK's codes, and the extension's own: no local API running, a folder name that is taken (the API's CONFLICT on create), and
+ * The SDK's codes, and the extension's own: no local API running, a file that
+ * can't be read, a folder name that is taken (the API's CONFLICT on create), and
  * a browser sign-in that has expired or was disconnected.
  */
 const KNOWN_ERROR_CODES = [
   ...ERROR_CODES,
   "DEV_API_UNAVAILABLE",
+  "FILE_UNREADABLE",
   "FOLDER_EXISTS",
   "SIGN_IN_REQUIRED",
 ] as const;
@@ -33,6 +35,8 @@ const getErrorMessage = (code: RaycastApiErrorCode): string => {
       return "Teak API is missing required configuration.";
     case "DEV_API_UNAVAILABLE":
       return "Local Teak API is not running.";
+    case "FILE_UNREADABLE":
+      return "A file couldn't be read. It may have been moved or deleted.";
     case "NOT_FOUND":
       return "Teak could not find the requested resource.";
     case "INVALID_INPUT":

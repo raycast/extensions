@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createRaycastApiMock } from "./raycastApiMock";
 import { mockSignedInTeak } from "./signedInMock";
 
@@ -31,7 +34,8 @@ mock.module("@raycast/api", () => ({
 const { default: saveCurrentBrowserTab } =
   await import("../save-current-browser-tab");
 const { runTeak } = await import("../lib/api");
-const { saveCardWithFeedback } = await import("../lib/capture");
+const { saveCardWithFeedback, saveFilesWithFeedback } =
+  await import("../lib/capture");
 
 const card = {
   appUrl: "https://teakvault.com/app/?card=card_1",
@@ -143,4 +147,60 @@ describe("saveCardWithFeedback", () => {
       title: "Already saved",
     });
   });
+});
+
+test("a file that can't be read doesn't stop the ones after it", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "teak-raycast-"));
+  const [first, missing, last] = ["a.txt", "b.txt", "c.txt"].map((name) =>
+    join(folder, name),
+  ) as [string, string, string];
+  writeFileSync(first, "one");
+  writeFileSync(last, "three");
+  const uploaded: string[] = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = mock((input: RequestInfo | URL, init?: RequestInit) => {
+    const { hostname, pathname } = new URL(String(input));
+    if (hostname === "files.example") {
+      return Promise.resolve(
+        new Response(null, { headers: { etag: '"etag"' } }),
+      );
+    }
+    if (pathname.endsWith("/v1/uploads")) {
+      uploaded.push(JSON.parse(String(init?.body)).fileName);
+      return Promise.resolve(
+        Response.json({
+          expiresIn: 900,
+          fileKey: "users/u/file",
+          maxFileSize: 104_857_600,
+          method: "PUT",
+          uploadUrl: "https://files.example/put",
+        }),
+      );
+    }
+    return Promise.resolve(
+      Response.json({
+        appUrl: card.appUrl,
+        card,
+        cardId: card.id,
+        status: "created",
+      }),
+    );
+  }) as unknown as typeof fetch;
+
+  try {
+    const saved = await runTeak(
+      saveFilesWithFeedback([first, missing, last], "raycast_finder"),
+      "silent",
+    );
+    expect(uploaded).toEqual(["a.txt", "c.txt"]);
+    expect(saved).toHaveLength(2);
+    expect(toasts.at(-1)).toMatchObject({
+      message: "A file couldn't be read. It may have been moved or deleted.",
+      style: "success",
+      title: "Saved 2 of 3 files",
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+    rmSync(folder, { force: true, recursive: true });
+  }
 });
