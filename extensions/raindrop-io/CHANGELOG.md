@@ -1,6 +1,6 @@
 # Raindrop.io Extension Changelog
 
-## [Open Random Bookmark] - {PR_MERGE_DATE}
+## [Open Random Bookmark] - 2026-12-29
 
 - Open a random web bookmark from across your library.
 
