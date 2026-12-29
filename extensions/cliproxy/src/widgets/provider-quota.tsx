@@ -21,7 +21,7 @@ import {
   summarizeProviderQuota,
   type WidgetQuotaWindow,
 } from "./quotaSummary";
-import { useProviderSnapshot, type ProviderSnapshot } from "./providerSnapshot";
+import { canReuseSnapshot, useProviderSnapshot, type ProviderSnapshot } from "./providerSnapshot";
 import { readHiddenProviders, watchProviderSelection } from "./providerSelection";
 
 type WidgetPreferences = Preferences.Widgets.ProviderQuota;
@@ -35,7 +35,7 @@ export default function ProviderQuotaWidget() {
     (connection: ConnectionId) => {
       const force = manualReload.current;
       manualReload.current = false;
-      return loadProviders(connection, force, data?.quotas);
+      return loadProviders(connection, force, data);
     },
     [connection],
     { onData: saveSnapshot, onError: () => {} },
@@ -67,8 +67,7 @@ export default function ProviderQuotaWidget() {
   return (
     <Widget.Gauges
       variant={Widget.Gauges.Variant.Ring}
-      // Raycast queues Enter until the widget is ready. A cached snapshot already has usable actions.
-      isLoading={isLoading && !data}
+      isLoading={isLoading}
       actions={
         <ActionPanel>
           {error && !data ? (
@@ -179,7 +178,7 @@ function exactDate(ms: number): string {
 async function loadProviders(
   connection: ConnectionId,
   force: boolean,
-  previous?: ProviderSnapshot["quotas"],
+  previous?: ProviderSnapshot,
 ): Promise<ProviderSnapshot> {
   // Raycast ends widget runs after 30 seconds. Keep completed readings if a provider is slow.
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -187,9 +186,12 @@ async function loadProviders(
     timer = setTimeout(() => resolve(QUOTA_TIMEOUT), 24_000);
   });
   try {
-    const loaded = await Promise.race([Promise.all([listAuthFiles(connection), readHiddenProviders()]), deadline]);
-    if (!Array.isArray(loaded)) throw new Error("CLIProxyAPI timed out");
-    const [accounts, hiddenIds] = loaded;
+    const hiddenIds = await Promise.race([readHiddenProviders(), deadline]);
+    if (!Array.isArray(hiddenIds)) throw new Error("Provider selection timed out");
+    if (!force && previous && canReuseSnapshot(previous, hiddenIds)) return previous;
+
+    const accounts = await Promise.race([listAuthFiles(connection), deadline]);
+    if (!Array.isArray(accounts)) throw new Error("CLIProxyAPI timed out");
     const hidden = new Set(hiddenIds);
     const groups = new Map<string, AuthFile[]>();
     for (const account of accounts) {
@@ -208,7 +210,7 @@ async function loadProviders(
           group.map(async (account) => {
             const result = await Promise.race([loadAccountQuota(connection, account, force), deadline]);
             if (!result) return null;
-            const cached = previous?.[account.auth_index];
+            const cached = previous?.quotas[account.auth_index];
             quotas[account.auth_index] =
               result === QUOTA_TIMEOUT && cached?.quota
                 ? { ...QUOTA_TIMEOUT, quota: cached.quota, fetchedAt: cached.fetchedAt }
@@ -218,7 +220,7 @@ async function loadProviders(
         ),
       })),
     );
-    return { accounts, providers, quotas };
+    return { accounts, providers, quotas, hiddenIds, refreshedAt: Date.now() };
   } finally {
     clearTimeout(timer);
   }
