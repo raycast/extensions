@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "roi-fyi",
+    title: "ROI.fyi",
+    description:
+      "Run 114 free financial calculators: loans, mortgages, retirement and 401(k) planning, taxes, real estate, insurance and small business returns. Each answer includes a link to the same calculator on roi.fyi with the inputs filled in. Official server run by ROI.fyi (Electric Goat Media, LLC). Hosted Streamable HTTP server at https://roi.fyi/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. All 3 tools are read-only; no account or API key. Results are estimates from published formulas, not financial advice.",
+    icon: "https://roi.fyi/images/logo-400.png",
+    homepage: "https://roi.fyi",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://roi.fyi/mcp"],
+    },
+    remoteUrl: "https://roi.fyi/mcp",
+  },
+  {
     name: "battle-training",
     title: "battle.training",
     description:
