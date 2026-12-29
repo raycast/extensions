@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "rain-sounds",
   "title": "Rain Sounds",
-  "description": "Play rain, fire, and 97 ambient sounds with volume controls and a menu bar player.",
+  "description": "Play 97 ambient sounds including rain, fire, and focus noise with volume controls and a menu bar player.",
   "icon": "menu-icon.png",
   "author": "syed_hyder",
   "categories": [
@@ -67,7 +67,7 @@
     {
       "name": "select-sound",
       "title": "Select Sound",
-      "description": "Browse, pin favorites, and play rain, fire, or 85+ ambient sounds",
+      "description": "Browse, pin favorites, and play 97 ambient sounds including rain and fire",
       "mode": "view"
     },
     {
