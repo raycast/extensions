@@ -19,15 +19,9 @@ const supportedBrowserNames = CHROMIUM_BROWSERS.filter((browser) => getUserDataD
 
 const detected = detectBrowser();
 
-function originOf(url: string): string {
-  try {
-    return new URL(url).origin;
-  } catch {
-    return "";
-  }
-}
+const originOf = (url: string) => URL.parse(url)?.origin ?? "";
 
-function getIcon({ kind, url }: Suggestion, favicons: Record<string, string>): Image.ImageLike {
+function getIcon({ kind, url }: Suggestion, favicons: Record<string, string | undefined>): Image.ImageLike {
   if (kind === "search") return Icon.MagnifyingGlass;
   if (kind === "url") return Icon.Link;
   const favicon = favicons[originOf(url)];
@@ -54,7 +48,7 @@ export default function Command() {
     <List
       filtering={false}
       onSearchTextChange={setSearchText}
-      isLoading={!!detected && isLoading}
+      isLoading={isLoading}
       searchBarPlaceholder="Site or search query"
       throttle
     >

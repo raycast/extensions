@@ -1,5 +1,6 @@
 import { closeMainWindow, getApplications, open, popToRoot } from "@raycast/api";
 import { CHROMIUM_BROWSERS } from "../chromium";
+import { WINDOWS_MOZILLA_BROWSERS } from "../constants";
 import { SupportedBrowsers } from "../interfaces";
 
 /** Opens the URL in the application with one of these names, or in the default browser if there is none. */
@@ -15,16 +16,8 @@ export async function openInApplication(names: string[], url: string): Promise<v
   await popToRoot();
 }
 
-function getWindowsApplicationNames(browser: SupportedBrowsers): string[] {
-  switch (browser) {
-    case SupportedBrowsers.Firefox:
-      return ["Firefox", "Mozilla Firefox"];
-    case SupportedBrowsers.Zen:
-      return ["Zen", "Zen Browser"];
-    default:
-      return CHROMIUM_BROWSERS.find(({ id }) => id === browser)?.names ?? [];
-  }
-}
+const getWindowsApplicationNames = (browser: SupportedBrowsers) =>
+  (WINDOWS_MOZILLA_BROWSERS[browser] ?? CHROMIUM_BROWSERS.find(({ id }) => id === browser))?.names ?? [];
 
 export async function openNewTab(browser: SupportedBrowsers, url: string): Promise<void> {
   if (process.platform === "win32") return openInApplication(getWindowsApplicationNames(browser), url);

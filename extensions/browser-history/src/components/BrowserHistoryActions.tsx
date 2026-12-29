@@ -154,9 +154,11 @@ function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry })
       />
     ),
   };
+  const isDefaultAvailable =
+    defaultBrowser === "Originator" || isAvailableOnPlatform(defaultBrowser as SupportedBrowsers);
   return (
     <ActionPanel>
-      {defaultBrowser && defaultBrowser !== "Default" ? (
+      {defaultBrowser && defaultBrowser !== "Default" && isDefaultAvailable ? (
         defaultBrowser == "Originator" ? (
           actions[browser]
         ) : (

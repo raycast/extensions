@@ -22,18 +22,14 @@ import {
   defaultProfilePathChatGPTAtlas,
   defaultProfilePathZen,
   defaultProfilePathRoar,
+  WINDOWS_MOZILLA_BROWSERS,
 } from "../constants";
 
 const isWindows = process.platform === "win32";
 
-const WINDOWS_MOZILLA_DIRECTORIES: Partial<Record<SupportedBrowsers, string[]>> = {
-  [SupportedBrowsers.Firefox]: ["AppData", "Roaming", "Mozilla", "Firefox"],
-  [SupportedBrowsers.Zen]: ["AppData", "Roaming", "zen"],
-};
-
 export const isAvailableOnPlatform = (browser: SupportedBrowsers) =>
   !isWindows ||
-  browser in WINDOWS_MOZILLA_DIRECTORIES ||
+  browser in WINDOWS_MOZILLA_BROWSERS ||
   CHROMIUM_BROWSERS.some(({ id, windows }) => id === browser && windows);
 
 const userLibraryDirectoryPath = () => {
@@ -117,9 +113,9 @@ const getMozillaProfilePath = (directory: string) => {
 
 const getWindowsHistoryDbPath = (browser: SupportedBrowsers) => {
   const customProfilePath = getPreferenceValues<Preferences.SearchHistory>()[`profilePath${browser}`];
-  const mozillaDirectory = WINDOWS_MOZILLA_DIRECTORIES[browser];
-  if (mozillaDirectory) {
-    const profilePath = customProfilePath || getMozillaProfilePath(path.join(homedir(), ...mozillaDirectory));
+  const mozilla = WINDOWS_MOZILLA_BROWSERS[browser];
+  if (mozilla) {
+    const profilePath = customProfilePath || getMozillaProfilePath(path.join(homedir(), ...mozilla.directory));
     return path.join(profilePath, "places.sqlite");
   }
 

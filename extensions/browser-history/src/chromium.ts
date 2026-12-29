@@ -105,19 +105,19 @@ function listProfiles(userDataDirectory: string): { directory: string; writtenAt
     .sort((a, b) => b.writtenAt - a.writtenAt);
 }
 
-function readLastUsedProfile(userDataDirectory: string): string | undefined {
+/** Chromium opens external links in its last used profile, so history is read from that one when it is known. */
+function findLastUsedProfile(userDataDirectory: string): string | undefined {
   try {
-    return JSON.parse(readFileSync(join(userDataDirectory, "Local State"), "utf-8")).profile?.last_used;
+    const localState = JSON.parse(readFileSync(join(userDataDirectory, "Local State"), "utf-8"));
+    const directory = join(userDataDirectory, localState.profile.last_used);
+    return existsSync(join(directory, "History")) ? directory : undefined;
   } catch {
     return undefined;
   }
 }
 
-/** Chromium opens external links in its last used profile, so history is read from that one when it is known. */
 export function findProfile(userDataDirectory: string): string | undefined {
-  const lastUsed = readLastUsedProfile(userDataDirectory);
-  if (lastUsed && existsSync(join(userDataDirectory, lastUsed, "History"))) return join(userDataDirectory, lastUsed);
-  return listProfiles(userDataDirectory)[0]?.directory;
+  return findLastUsedProfile(userDataDirectory) ?? listProfiles(userDataDirectory)[0]?.directory;
 }
 
 /** The installed browser with the most recently written history; a fixed order would always pick the preinstalled Edge. */
@@ -127,5 +127,7 @@ export function detectBrowser(home = homedir()): { browser: ChromiumBrowser; pro
     const [newest] = userDataDirectory ? listProfiles(userDataDirectory) : [];
     return userDataDirectory && newest ? [{ browser, userDataDirectory, ...newest }] : [];
   }).sort((a, b) => b.writtenAt - a.writtenAt);
-  return latest && { browser: latest.browser, profile: findProfile(latest.userDataDirectory) ?? latest.directory };
+  return (
+    latest && { browser: latest.browser, profile: findLastUsedProfile(latest.userDataDirectory) ?? latest.directory }
+  );
 }

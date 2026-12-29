@@ -30,17 +30,9 @@ const FILE_NAME =
 
 const withoutScheme = (url: string) => url.toLowerCase().replace(/^[a-z]+:\/\/(www\.)?/, "");
 
-function parseUrl(url: string): URL | undefined {
-  try {
-    return new URL(url);
-  } catch {
-    return undefined;
-  }
-}
-
 /** Equal for addresses of the same page: scheme, www and trailing slash are ignored, path case is not. */
 function pageKey(url: string): string {
-  const parsed = parseUrl(url);
+  const parsed = URL.parse(url);
   if (!parsed) return url;
   return parsed.host.replace(/^www\./, "") + (parsed.pathname + parsed.search + parsed.hash).replace(/\/$/, "");
 }
@@ -78,7 +70,7 @@ export function asUrl(query: string): string | undefined {
 function withHomePages(rows: HistoryRow[]): HistoryRow[] {
   const homePages = new Map<string, HistoryRow>();
   for (const row of rows) {
-    const parsed = parseUrl(row.url);
+    const parsed = URL.parse(row.url);
     if (!parsed || !/^https?:$/.test(parsed.protocol)) continue;
     const host = parsed.host.replace(/^www\./, "");
     const homePage = homePages.get(host) ?? {

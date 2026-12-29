@@ -4,6 +4,7 @@ const contains = (column: string, term: string) => `${column} LIKE '%${escapeLik
 
 /** LIKE ignores case for ASCII letters only, so "яндекс" needs its other spellings to find "Яндекс". */
 function caseVariants(term: string): string[] {
+  if (/^\p{ASCII}*$/u.test(term)) return [term];
   const lowerCase = term.toLowerCase();
   return [...new Set([term, lowerCase, lowerCase[0].toUpperCase() + lowerCase.slice(1), term.toUpperCase()])];
 }

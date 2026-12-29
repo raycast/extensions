@@ -6,34 +6,38 @@ import { join } from "path";
 
 const FAVICON_DIRECTORY = join(environment.supportPath, "favicons");
 
+/** Icon file per origin, undefined when the origin has none; a command launch reads a single profile. */
+const loadedFavicons = new Map<string, string | undefined>();
+
 const sqlText = (text: string) => `'${text.replace(/'/g, "''")}'`;
 
-/** Largest icon per origin from the profile's own database, cached as image files. */
-async function loadFavicons(profile: string, origins: string[]): Promise<Record<string, string>> {
+/** Largest icon per origin from the profile's own database, saved as image files. */
+async function loadFavicons(profile: string, origins: string[]): Promise<Record<string, string | undefined>> {
   const database = join(profile, "Favicons");
-  if (!existsSync(database)) return {};
-  // A page_url range uses the index, unlike LIKE ("0" sorts right after "/").
-  const queries = origins.map(
-    (origin) => `SELECT * FROM (SELECT ${sqlText(origin)} AS origin,
-        b.id || '-' || (b.last_updated / 1000000) AS key, hex(b.image_data) AS data
-      FROM icon_mapping m JOIN favicon_bitmaps b ON b.icon_id = m.icon_id
-      WHERE m.page_url >= ${sqlText(origin + "/")} AND m.page_url < ${sqlText(origin + "0")}
-      ORDER BY b.width DESC LIMIT 1)`,
-  );
-  const rows = await executeSQL<{ origin: string; key: string; data: string }>(database, queries.join(" UNION ALL "));
-  // Icon ids repeat across profiles.
-  const profileHash = createHash("sha1").update(profile).digest("hex").slice(0, 8);
-  mkdirSync(FAVICON_DIRECTORY, { recursive: true });
-  return Object.fromEntries(
-    rows.map(({ origin, key, data }) => {
-      const file = join(FAVICON_DIRECTORY, `${profileHash}-${key}.png`);
-      if (!existsSync(file)) writeFileSync(file, Buffer.from(data, "hex"));
-      return [origin, file];
-    }),
-  );
+  const missingOrigins = origins.filter((origin) => !loadedFavicons.has(origin));
+  if (missingOrigins.length > 0 && existsSync(database)) {
+    // A page_url range uses the index, unlike LIKE ("0" sorts right after "/").
+    const queries = missingOrigins.map(
+      (origin) => `SELECT * FROM (SELECT ${sqlText(origin)} AS origin, hex(image_data) AS data
+        FROM favicon_bitmaps WHERE icon_id IN (SELECT icon_id FROM icon_mapping
+          WHERE page_url >= ${sqlText(origin + "/")} AND page_url < ${sqlText(origin + "0")})
+        ORDER BY width DESC LIMIT 1)`,
+    );
+    const rows = await executeSQL<{ origin: string; data: string }>(database, queries.join(" UNION ALL "));
+    mkdirSync(FAVICON_DIRECTORY, { recursive: true });
+    missingOrigins.forEach((origin) => loadedFavicons.set(origin, undefined));
+    rows.forEach(({ origin, data }) => loadedFavicons.set(origin, saveFavicon(data)));
+  }
+  return Object.fromEntries(origins.map((origin) => [origin, loadedFavicons.get(origin)]));
 }
 
-export function useLocalFavicons(profile: string | undefined, origins: string[]): Record<string, string> {
+function saveFavicon(hexData: string): string {
+  const file = join(FAVICON_DIRECTORY, `${createHash("sha1").update(hexData).digest("hex")}.png`);
+  if (!existsSync(file)) writeFileSync(file, Buffer.from(hexData, "hex"));
+  return file;
+}
+
+export function useLocalFavicons(profile: string | undefined, origins: string[]): Record<string, string | undefined> {
   const { data } = usePromise(loadFavicons, [profile ?? "", origins], {
     execute: !!profile && origins.length > 0,
     onError: () => undefined, // Icons are cosmetic, the generic one stays.
