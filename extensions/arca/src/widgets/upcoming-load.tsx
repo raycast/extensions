@@ -44,8 +44,7 @@ export default function UpcomingLoadWidget() {
       isLoading={isLoading}
       actions={error ? <SetupActionPanel primary="configure" /> : <TaskListCardActions />}
     >
-      {!error &&
-        hasUpcoming &&
+      {hasUpcoming &&
         weeks.map(({ id, title, counts, total }) => (
           <Widget.Charts.Item
             key={id}

@@ -16,14 +16,6 @@ export default function NextDeadlineWidget() {
     );
   }
 
-  if (error) {
-    return (
-      <Widget.Timer isLoading={false} title="Next Deadline" actions={<SetupActionPanel primary="configure" />}>
-        <Widget.EmptyState title="Couldn't load deadlines" subtitle={error} />
-      </Widget.Timer>
-    );
-  }
-
   const openTasks = (data?.tasks ?? []).filter((task) => !isDone(task));
   const overdueCount = openTasks.filter((task) => {
     const dueStr = taskDueDateStr(task);
@@ -68,17 +60,20 @@ export default function NextDeadlineWidget() {
       actions={
         next ? (
           <TaskActionPanel task={next.task} slugMap={data!.slugMap} apiKey={apiKey} includeWidgetActions />
+        ) : error ? (
+          <SetupActionPanel primary="configure" />
         ) : (
           <SetupActionPanel />
         )
       }
     >
       <Widget.EmptyState
-        title="No upcoming deadlines"
+        title={error ? "Couldn't load deadlines" : "No upcoming deadlines"}
         subtitle={
-          overdueCount > 0
+          error ??
+          (overdueCount > 0
             ? `${overdueCount} overdue task${overdueCount === 1 ? "" : "s"} need attention.`
-            : "Nothing due or starting ahead."
+            : "Nothing due or starting ahead.")
         }
       />
     </Widget.Timer>

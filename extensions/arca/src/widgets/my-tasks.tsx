@@ -70,27 +70,26 @@ export default function MyTasksWidget() {
       layout={Widget.List.Layout.Tiles}
       actions={error ? <SetupActionPanel primary="configure" /> : <MyTasksCardActions />}
     >
-      {!error &&
-        tasks.map((task) => {
-          const accessories: Widget.Accessory[] = [];
-          const dateAccessory = taskDateAccessory(task, todayStr, tomorrowStr);
-          const statusAcc = statusAccessory(task);
-          if (showDate && dateAccessory) accessories.push(dateAccessory);
-          if (showStatus && statusAcc) accessories.push(statusAcc);
-          const priority = task.priority || "none";
+      {tasks.map((task) => {
+        const accessories: Widget.Accessory[] = [];
+        const dateAccessory = taskDateAccessory(task, todayStr, tomorrowStr);
+        const statusAcc = statusAccessory(task);
+        if (showDate && dateAccessory) accessories.push(dateAccessory);
+        if (showStatus && statusAcc) accessories.push(statusAcc);
+        const priority = task.priority || "none";
 
-          return (
-            <Widget.List.Item
-              key={task.id}
-              id={String(task.id)}
-              title={task.title}
-              subtitle={showTaskId && data ? taskRef(task, data.slugMap) : undefined}
-              icon={{ value: priorityIcon(task), tooltip: `Priority: ${PRIORITY_LABELS[priority] ?? "No priority"}` }}
-              accessories={accessories}
-              actions={<TaskActionPanel task={task} slugMap={data?.slugMap ?? new Map()} apiKey={apiKey} />}
-            />
-          );
-        })}
+        return (
+          <Widget.List.Item
+            key={task.id}
+            id={String(task.id)}
+            title={task.title}
+            subtitle={showTaskId && data ? taskRef(task, data.slugMap) : undefined}
+            icon={{ value: priorityIcon(task), tooltip: `Priority: ${PRIORITY_LABELS[priority] ?? "No priority"}` }}
+            accessories={accessories}
+            actions={<TaskActionPanel task={task} slugMap={data?.slugMap ?? new Map()} apiKey={apiKey} />}
+          />
+        );
+      })}
       <Widget.EmptyState
         title={
           error

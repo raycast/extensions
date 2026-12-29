@@ -75,13 +75,15 @@ export async function fetchAssignedTasksCached(apiKey: string): Promise<ArcaData
   }
 
   const data = await fetchAssignedTasks(apiKey);
-  const cached: CachedArcaData = {
-    fetchedAt: Date.now(),
-    me: data.me,
-    workspaces: data.workspaces,
-    tasks: data.tasks,
-  };
-  cache.set(CACHE_KEY, JSON.stringify(cached));
+  if (!data.failedWorkspaces?.length) {
+    const cached: CachedArcaData = {
+      fetchedAt: Date.now(),
+      me: data.me,
+      workspaces: data.workspaces,
+      tasks: data.tasks,
+    };
+    cache.set(CACHE_KEY, JSON.stringify(cached));
+  }
   return data;
 }
 
@@ -133,7 +135,8 @@ export function useArcaTasks() {
         const result = await fetchAssignedTasksCached(apiKey);
         if (!cancelled) {
           setRawData(result);
-          setError(null);
+          const failed = result.failedWorkspaces ?? [];
+          setError(failed.length > 0 ? `Couldn't load tasks from ${failed.join(", ")}` : null);
         }
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "Request failed");

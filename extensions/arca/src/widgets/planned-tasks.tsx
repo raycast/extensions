@@ -49,26 +49,25 @@ export default function PlannedTasksWidget() {
       layout={Widget.List.Layout.Rows}
       actions={error ? <SetupActionPanel primary="configure" /> : <TaskListCardActions />}
     >
-      {!error &&
-        tasks.map(({ task }) => {
-          const accessories: Widget.Accessory[] = [];
-          const dateAccessory = taskDateAccessory(task, todayStr, tomorrowStr);
-          const statusAcc = statusAccessory(task);
-          if (showDate && dateAccessory) accessories.push(dateAccessory);
-          if (showStatus && statusAcc) accessories.push(statusAcc);
+      {tasks.map(({ task }) => {
+        const accessories: Widget.Accessory[] = [];
+        const dateAccessory = taskDateAccessory(task, todayStr, tomorrowStr);
+        const statusAcc = statusAccessory(task);
+        if (showDate && dateAccessory) accessories.push(dateAccessory);
+        if (showStatus && statusAcc) accessories.push(statusAcc);
 
-          return (
-            <Widget.List.Item
-              key={task.id}
-              id={String(task.id)}
-              title={task.title}
-              subtitle={showTaskId && data ? taskRef(task, data.slugMap) : undefined}
-              icon={priorityIcon(task)}
-              accessories={accessories}
-              actions={<TaskActionPanel task={task} slugMap={data?.slugMap ?? new Map()} apiKey={apiKey} />}
-            />
-          );
-        })}
+        return (
+          <Widget.List.Item
+            key={task.id}
+            id={String(task.id)}
+            title={task.title}
+            subtitle={showTaskId && data ? taskRef(task, data.slugMap) : undefined}
+            icon={priorityIcon(task)}
+            accessories={accessories}
+            actions={<TaskActionPanel task={task} slugMap={data?.slugMap ?? new Map()} apiKey={apiKey} />}
+          />
+        );
+      })}
       <Widget.EmptyState
         title={error ? "Couldn't load planned tasks" : "Nothing planned"}
         subtitle={

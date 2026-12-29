@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Action, ActionPanel, Color, Form, getPreferenceValues, Icon, popToRoot, showToast, Toast } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import {
   fetchWorkspaceFolders,
   fetchWorkspaceLabels,
@@ -149,11 +150,7 @@ export default function WidgetFilterForm({ widget }: { widget?: string }) {
         setLabels(perWorkspace.flatMap((workspace) => workspace.labels));
         setOptionsLoaded(true);
       } catch (error) {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Could not load filters",
-          message: error instanceof Error ? error.message : "Request failed",
-        });
+        await showFailureToast(error, { title: "Could not load filters" });
       } finally {
         setIsDataLoading(false);
       }

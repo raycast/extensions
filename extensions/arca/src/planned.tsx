@@ -41,9 +41,16 @@ export default function Command() {
   useEffect(() => {
     async function load() {
       try {
-        const { workspaces, slugMap, tasks: allTasks } = await fetchAssignedTasks(apiKey);
+        const { workspaces, slugMap, tasks: allTasks, failedWorkspaces } = await fetchAssignedTasks(apiKey);
         setWorkspaces(workspaces);
         setSlugMap(slugMap);
+        if (failedWorkspaces?.length) {
+          await showToast({
+            style: Toast.Style.Failure,
+            title: "Could not load some workspaces",
+            message: failedWorkspaces.join(", "),
+          });
+        }
 
         // Keep only tasks that have a due or start date, sorted chronologically
         const planned = allTasks

@@ -38,9 +38,21 @@ function MyTasksView() {
   useEffect(() => {
     async function load() {
       try {
-        const { workspaces: loadedWorkspaces, slugMap, tasks: allTasks } = await fetchAssignedTasks(apiKey);
+        const {
+          workspaces: loadedWorkspaces,
+          slugMap,
+          tasks: allTasks,
+          failedWorkspaces,
+        } = await fetchAssignedTasks(apiKey);
         setWorkspaces(loadedWorkspaces);
         setSlugMap(slugMap);
+        if (failedWorkspaces?.length) {
+          await showToast({
+            style: Toast.Style.Failure,
+            title: "Could not load some workspaces",
+            message: failedWorkspaces.join(", "),
+          });
+        }
 
         // Sort: incomplete first, then by due date within each priority group
         allTasks.sort((a, b) => {

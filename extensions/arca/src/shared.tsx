@@ -37,6 +37,7 @@ export type ArcaData = {
   workspaces: Workspace[];
   slugMap: Map<number, string>;
   tasks: Task[];
+  failedWorkspaces?: string[];
 };
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -376,19 +377,26 @@ export async function fetchAssignedTasks(apiKey: string): Promise<ArcaData> {
 
   // 3. All assigned tasks across every workspace (all pages)
   const tasks: Task[] = [];
+  const failedWorkspaces: string[] = [];
   await Promise.all(
     workspaces.map(async (ws) => {
-      let page = 1;
-      while (true) {
-        const res = await fetch(`${BASE_URL}/workspaces/${ws.id}/tasks?assignee_id=${me.id}&limit=100&page=${page}`, {
-          headers,
-        });
-        if (!res.ok) throw new Error(`Failed to fetch tasks for ${ws.name} (${res.status})`);
-        const data = await res.json();
-        const items: Task[] = data.data || [];
-        tasks.push(...items);
-        if (page >= (data.total_pages ?? 1)) break;
-        page++;
+      const workspaceTasks: Task[] = [];
+      try {
+        let page = 1;
+        while (true) {
+          const res = await fetch(`${BASE_URL}/workspaces/${ws.id}/tasks?assignee_id=${me.id}&limit=100&page=${page}`, {
+            headers,
+          });
+          if (!res.ok) throw new Error(`Failed to fetch tasks for ${ws.name} (${res.status})`);
+          const data = await res.json();
+          const items: Task[] = data.data || [];
+          workspaceTasks.push(...items);
+          if (page >= (data.total_pages ?? 1)) break;
+          page++;
+        }
+        tasks.push(...workspaceTasks);
+      } catch {
+        failedWorkspaces.push(ws.name);
       }
     }),
   );
@@ -398,6 +406,7 @@ export async function fetchAssignedTasks(apiKey: string): Promise<ArcaData> {
     workspaces,
     slugMap: new Map(workspaces.map((ws) => [ws.id, ws.slug])),
     tasks,
+    failedWorkspaces,
   };
 }
 

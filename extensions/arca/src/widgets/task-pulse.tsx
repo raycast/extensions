@@ -26,7 +26,7 @@ export default function TaskPulseWidget() {
       isLoading={isLoading}
       actions={error ? <SetupActionPanel primary="configure" /> : <TaskListCardActions />}
     >
-      {!error && totalOpen > 0 && (
+      {totalOpen > 0 && (
         <>
           <Widget.Stats.Item
             id="overdue"
