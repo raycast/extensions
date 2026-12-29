@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Vitela MCP Server] - {PR_MERGE_DATE}
+
+- Add Vitela to the official registry: annual accounts of companies in about 120 countries, from official filings. Raycast connects directly over HTTP without an account or API key.
+
 ## [Add battle.training MCP Server] - 2026-12-29
 
 - Add battle.training to the official registry: a simulated competitive game for AI coding agents, with public rankings, matches and replays. Hosted Streamable HTTP server at https://api.battle.training/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only tools need no account; submissions and account changes require an account key. Sponsored cups have free entry and may award USDC prizes.
