@@ -14,7 +14,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { showFailureToast, usePromise } from "@raycast/utils";
+import { showFailureToast } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
 import type { Task } from "./api/types";
@@ -24,7 +24,7 @@ import { TaskListItem } from "./components/TaskListItem";
 import { WorkspaceSwitcherAction } from "./components/WorkspaceSwitcherAction";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
 import { useTaskLists } from "./hooks/useTaskLists";
-import { getFocusedTaskId, useWorkspaceSelection } from "./hooks/useWorkspace";
+import { useFocusedTaskId, useWorkspaceSelection } from "./hooks/useWorkspace";
 import { clearLegacyCaches } from "./lib/cache";
 import {
   formatDueLabel,
@@ -326,16 +326,7 @@ export default function MyTasksCommand({
     launchContext?.view ?? cmdPrefs.defaultView ?? "today",
   );
   const [sortMode, setSortMode] = useState<SortMode>("default");
-  const { data: focusedTaskId, mutate: mutateFocusedTaskId } = usePromise(
-    getFocusedTaskId,
-    [],
-  );
-  const setFocusedTaskId = (nextId: string | undefined) => {
-    void mutateFocusedTaskId(Promise.resolve(nextId), {
-      optimisticUpdate: () => nextId,
-      shouldRevalidateAfter: false,
-    });
-  };
+  const { focusedTaskId, onFocusChanged } = useFocusedTaskId();
 
   const includeDeleted = view === "trash";
   const widget = launchContext?.widget;
@@ -1190,7 +1181,7 @@ export default function MyTasksCommand({
                   await revalidate();
                 }}
                 optimisticMutate={optimisticMutate}
-                onFocusChanged={(id) => setFocusedTaskId(id ?? undefined)}
+                onFocusChanged={onFocusChanged}
                 extraActions={
                   <>
                     {createTaskAction}

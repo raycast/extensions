@@ -113,8 +113,9 @@ export default function OpenTasks() {
                   title="Complete Task"
                   icon={Icon.CheckCircle}
                   onAction={async () => {
+                    const client = getOpenTodoClient();
                     await mutate(
-                      getOpenTodoClient().updateTask(task.id, {
+                      client.updateTask(task.id, {
                         completed_at: Date.now(),
                       }),
                       {
@@ -126,7 +127,7 @@ export default function OpenTasks() {
                         rollbackOnError: true,
                       },
                     );
-                    await clearCompletedFocus(task.id);
+                    await clearCompletedFocus(task.id, client.scope);
                     triggerMenuBarRefresh();
                   }}
                 />

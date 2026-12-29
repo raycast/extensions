@@ -26,7 +26,7 @@ import { OpenTodoErrorView } from "./components/OpenTodoErrorView";
 import { WorkspaceFeatureDisabledView } from "./components/WorkspaceFeatureDisabledView";
 import { WorkspaceSwitcherAction } from "./components/WorkspaceSwitcherAction";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
-import { useActiveWorkspace } from "./hooks/useWorkspace";
+import { useWorkspaceSelection } from "./hooks/useWorkspace";
 import { formatRelativeTimestamp, getLocalToday } from "./lib/dates";
 import { safeText } from "./lib/e2ee";
 import {
@@ -299,22 +299,28 @@ export default function NotesCommand() {
   const [filter, setFilter] = useState<"all" | "daily" | "templates" | "trash">(
     "all",
   );
+  const workspace = useWorkspaceSelection();
   const { data, isLoading, error, revalidate, optimisticMutate, partitioner } =
-    useOpenTodoData({ includeDeleted: filter === "trash" });
+    useOpenTodoData({
+      includeDeleted: filter === "trash",
+      workspace: workspace.selection,
+    });
   const workspaces = data?.workspaces ?? [];
-  const wsState = useActiveWorkspace(workspaces, { allowAll: false });
+  const wsState = workspace.resolve(workspaces);
   const today = getLocalToday();
 
   const activeWs = wsState.activeWorkspace;
   const activeWsId = activeWs?.id ?? partitioner?.defaultWorkspaceId ?? "";
   const notesEnabled = isWorkspaceFeatureEnabled(activeWs, "notes");
 
-  const wsProjects = useMemo(() => {
+  const allWsProjects = useMemo(() => {
     if (!data || !partitioner) return [];
-    return partitioner
-      .filterProjects(data.projects, activeWsId)
-      .filter((p) => !p.deleted_at && !p.archived);
+    return partitioner.filterProjects(data.projects, activeWsId);
   }, [data, partitioner, activeWsId]);
+  const wsProjects = useMemo(
+    () => allWsProjects.filter((p) => !p.deleted_at && !p.archived),
+    [allWsProjects],
+  );
 
   const wsLabels = useMemo(() => {
     if (!data || !partitioner) return [];
@@ -472,17 +478,17 @@ export default function NotesCommand() {
       ) : (
         visibleNotes.map((note) => {
           const project = note.project_id
-            ? data!.projects.find((p) => p.id === note.project_id)
+            ? allWsProjects.find((p) => p.id === note.project_id)
             : undefined;
           const noteLabels = (note.labels ?? [])
-            .map((id) => data!.labels.find((l) => l.id === id))
+            .map((id) => wsLabels.find((l) => l.id === id))
             .filter((l): l is Label => Boolean(l));
           const outgoingLinks = extractNoteLinks(note.description);
           const backlinks = findBacklinksForNote(
             note.id,
-            data!.notes,
-            data!.tasks,
-            data!.projects,
+            allWsNotes,
+            data?.tasks ?? [],
+            allWsProjects,
           );
 
           const previewMd = renderNoteMarkdownForPreview(note);
@@ -526,7 +532,7 @@ export default function NotesCommand() {
                       {activeWs && (
                         <List.Item.Detail.Metadata.Label
                           title="Workspace"
-                          text={activeWs.name}
+                          text={safeText(activeWs.name)}
                         />
                       )}
                       <List.Item.Detail.Metadata.Label

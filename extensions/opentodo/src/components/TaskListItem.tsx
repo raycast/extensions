@@ -307,7 +307,8 @@ export function TaskListItem({
         void onRefresh();
       }
       if (completing) {
-        if (await clearCompletedFocus(task.id)) onFocusChanged?.(null);
+        if (await clearCompletedFocus(task.id, client.scope))
+          onFocusChanged?.(null);
         void celebrateIfEnabled();
       }
       await showToast({
@@ -535,7 +536,7 @@ export function TaskListItem({
                 shortcut={commandShortcut("f", "shift")}
                 onAction={async () => {
                   const next = isFocused ? null : task.id;
-                  await setFocusedTaskId(next);
+                  await setFocusedTaskId(next, client.scope);
                   onFocusChanged?.(next);
                   await showToast({
                     style: Toast.Style.Success,

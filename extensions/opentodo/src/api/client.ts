@@ -128,6 +128,7 @@ export interface RequestOptions {
 
 export class OpenTodoClient {
   readonly baseUrl: string;
+  readonly scope: string;
   private readonly apiToken: string;
   private readonly timeoutMs: number;
   private readonly fetchImpl: typeof fetch;
@@ -135,6 +136,7 @@ export class OpenTodoClient {
 
   constructor(config: OpenTodoClientConfig) {
     this.baseUrl = normalizeServerUrl(config.serverUrl);
+    this.scope = connectionScope(config);
     this.apiToken = config.apiToken.trim();
     this.timeoutMs = config.timeoutMs ?? 15_000;
     this.fetchImpl = config.fetchImpl ?? fetch;

@@ -8,7 +8,6 @@ import {
   openCommandPreferences,
   showHUD,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
 import { useMemo } from "react";
 import { SERVER_UPDATE_TITLE, ServerUpdateRequiredError } from "./api/errors";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
@@ -18,10 +17,9 @@ import { useMenuBarConfig } from "./hooks/useMenuBarConfig";
 import { useOpenTodoData } from "./hooks/useOpenTodoData";
 import { useTaskLists } from "./hooks/useTaskLists";
 import {
-  getCachedFocusedTaskIdSync,
   clearCompletedFocus,
-  getFocusedTaskId,
   setFocusedTaskId,
+  useFocusedTaskId,
   useActiveWorkspace,
 } from "./hooks/useWorkspace";
 import {
@@ -71,19 +69,7 @@ export default function MenuBarCommand() {
   const today = getLocalToday();
 
   const { config, updateConfig } = useMenuBarConfig();
-  const cachedFocusedId = useMemo(() => getCachedFocusedTaskIdSync(), []);
-  const { data: loadedFocusedId, mutate: mutateFocusedId } = usePromise(
-    async () => (await getFocusedTaskId()) ?? null,
-    [],
-  );
-  const focusedTaskId =
-    loadedFocusedId === undefined ? cachedFocusedId : loadedFocusedId;
-  const setFocusedId = (nextId: string | null) => {
-    void mutateFocusedId(Promise.resolve(nextId), {
-      optimisticUpdate: () => nextId,
-      shouldRevalidateAfter: false,
-    });
-  };
+  const { focusedTaskId, onFocusChanged } = useFocusedTaskId();
 
   const core = useOpenTodoData({ silentError: true });
   const { data, isRefreshing: isLoading, partitioner } = core;
@@ -386,9 +372,10 @@ export default function MenuBarCommand() {
   ]);
 
   async function completeTask(task: Task) {
+    const client = getOpenTodoClient();
     const completedAt = Date.now();
     await optimisticMutate(
-      getOpenTodoClient().updateTask(task.id, { completed_at: completedAt }),
+      client.updateTask(task.id, { completed_at: completedAt }),
       (prev) => ({
         ...prev,
         tasks: prev.tasks.map((t) =>
@@ -396,7 +383,7 @@ export default function MenuBarCommand() {
         ),
       }),
     );
-    if (await clearCompletedFocus(task.id)) setFocusedId(null);
+    if (await clearCompletedFocus(task.id, client.scope)) onFocusChanged(null);
     await showHUD(`Completed: ${safeText(task.title)}`);
   }
 
@@ -474,7 +461,7 @@ export default function MenuBarCommand() {
             icon={Icon.Star}
             onAction={async () => {
               await setFocusedTaskId(task.id);
-              setFocusedId(task.id);
+              onFocusChanged(task.id);
               await showHUD(`Focused: ${safeText(task.title)}`);
             }}
           />
@@ -542,7 +529,7 @@ export default function MenuBarCommand() {
             icon={Icon.StarDisabled}
             onAction={async () => {
               await setFocusedTaskId(null);
-              setFocusedId(null);
+              onFocusChanged(null);
             }}
           />
         </MenuBarExtra.Section>

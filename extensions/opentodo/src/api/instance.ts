@@ -6,7 +6,6 @@ export function getExtensionPreferences(): Preferences {
 }
 
 let cachedClient: OpenTodoClient | null = null;
-let cachedKey = "";
 
 export function getOpenTodoClient(expectedScope?: string): OpenTodoClient {
   const prefs = getExtensionPreferences();
@@ -14,12 +13,11 @@ export function getOpenTodoClient(expectedScope?: string): OpenTodoClient {
   if (expectedScope && expectedScope !== key) {
     throw new Error("OpenTodo connection changed. Refresh to reload.");
   }
-  if (!cachedClient || cachedKey !== key) {
+  if (cachedClient?.scope !== key) {
     cachedClient = new OpenTodoClient({
       serverUrl: prefs.serverUrl,
       apiToken: prefs.apiToken,
     });
-    cachedKey = key;
   }
   return cachedClient;
 }

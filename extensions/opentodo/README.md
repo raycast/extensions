@@ -21,6 +21,8 @@ Use [OpenTodo v1.29.0](https://github.com/OpenTodoApp/OpenTodo/releases/tag/v1.2
 2. Open an OpenTodo command in Raycast. Enter the final HTTPS URL of your server (for example `https://todo.example.com`) and paste the token into **API Token**.
 3. Optionally enter a workspace name or ID in **Default Workspace**. Leave it blank to use your last selection or OpenTodo’s default workspace.
 
+The active workspace, pinned task and menu bar sections are saved separately for each server and token. Changing either starts with fresh settings. Switching back restores your previous settings.
+
 Use an account-wide token (`ot_…`) only for routes that require it. Workspace-scoped tokens can read preferences, saved lists and task queries. Quick Add parsing, habits, timer controls, objectives, activity and Away mode need an account-wide token. Choose **Read** for account-wide browsing and **Full** only for account-wide actions that need write access. See [OpenTodo’s token scopes](https://github.com/OpenTodoApp/OpenTodo/blob/main/docs/api.md#token-scopes).
 
 ### Saved views and filters

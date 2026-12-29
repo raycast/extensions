@@ -1,60 +1,61 @@
-import { LocalStorage } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useCallback, useMemo } from "react";
 import { getExtensionPreferences } from "../api/instance";
 import type { Workspace } from "../api/types";
-import {
-  readCachedActiveWorkspaceId,
-  readCachedFocusedTaskId,
-  writeCachedActiveWorkspaceId,
-  writeCachedFocusedTaskId,
-} from "../lib/cache";
+import { scopePrefix } from "../lib/cache";
 import {
   ALL_WORKSPACES_ID,
   resolveWorkspaceSelection,
 } from "../lib/workspaces";
+import { connectionSetting } from "./connectionSetting";
 
-const ACTIVE_WORKSPACE_KEY = "opentodo:active-workspace-id";
-const FOCUSED_TASK_KEY = "opentodo:focused-task-id";
+const workspaceSetting = (scope?: string) =>
+  connectionSetting("active-workspace-id", scope);
+const focusSetting = (scope?: string) =>
+  connectionSetting("focused-task-id", scope);
 
 export async function getStoredWorkspaceId(): Promise<string | undefined> {
-  const cached = readCachedActiveWorkspaceId();
-  if (cached) return cached;
-  const val = await LocalStorage.getItem<string>(ACTIVE_WORKSPACE_KEY);
-  if (val) writeCachedActiveWorkspaceId(val);
-  return val;
+  const setting = workspaceSetting();
+  return setting.read() ?? setting.load();
 }
 
-export async function setStoredWorkspaceId(workspaceId: string): Promise<void> {
-  writeCachedActiveWorkspaceId(workspaceId);
-  await LocalStorage.setItem(ACTIVE_WORKSPACE_KEY, workspaceId);
+export function setStoredWorkspaceId(workspaceId: string, scope?: string) {
+  return workspaceSetting(scope).save(workspaceId);
 }
 
-export function getCachedFocusedTaskIdSync(): string | undefined {
-  return readCachedFocusedTaskId();
+export async function getFocusedTaskId(scope?: string) {
+  const setting = focusSetting(scope);
+  return setting.read() ?? setting.load();
 }
 
-export async function getFocusedTaskId(): Promise<string | undefined> {
-  const cached = readCachedFocusedTaskId();
-  if (cached) return cached;
-  const val = await LocalStorage.getItem<string>(FOCUSED_TASK_KEY);
-  if (val) writeCachedFocusedTaskId(val);
-  return val;
+export function setFocusedTaskId(taskId: string | null, scope?: string) {
+  return focusSetting(scope).save(taskId ?? undefined);
 }
 
-export async function setFocusedTaskId(taskId: string | null): Promise<void> {
-  writeCachedFocusedTaskId(taskId);
-  if (!taskId) {
-    await LocalStorage.removeItem(FOCUSED_TASK_KEY);
-  } else {
-    await LocalStorage.setItem(FOCUSED_TASK_KEY, taskId);
+export function useFocusedTaskId() {
+  const scope = scopePrefix();
+  const cachedId = useMemo(() => focusSetting(scope).read(), [scope]);
+  const { data, mutate } = usePromise(
+    async (key: string) => ({ scope: key, id: await getFocusedTaskId(key) }),
+    [scope],
+  );
+  const focusedTaskId = data?.scope === scope ? data.id : cachedId;
+  function onFocusChanged(taskId: string | null) {
+    void mutate(Promise.resolve(taskId), {
+      optimisticUpdate: () => ({ scope, id: taskId ?? undefined }),
+      shouldRevalidateAfter: false,
+    });
   }
+  return { focusedTaskId, onFocusChanged };
 }
 
 // A different task may have been pinned while the request was in flight.
-export async function clearCompletedFocus(taskId: string): Promise<boolean> {
-  if ((await getFocusedTaskId()) !== taskId) return false;
-  await setFocusedTaskId(null);
+export async function clearCompletedFocus(
+  taskId: string,
+  scope = scopePrefix(),
+): Promise<boolean> {
+  if ((await getFocusedTaskId(scope)) !== taskId) return false;
+  await setFocusedTaskId(null, scope);
   return true;
 }
 
@@ -67,15 +68,9 @@ export interface ActiveWorkspaceState {
   activeWorkspace: Workspace | undefined;
   /** The user's default workspace */
   defaultWorkspace: Workspace | undefined;
-  /** Switch the globally persisted active workspace */
+  /** Switch the active workspace for this connection */
   setActiveWorkspace: (workspaceId: string) => Promise<void>;
   isLoaded: boolean;
-}
-
-async function loadStoredWorkspaceId(): Promise<string | undefined> {
-  const val = await LocalStorage.getItem<string>(ACTIVE_WORKSPACE_KEY);
-  if (val) writeCachedActiveWorkspaceId(val);
-  return val;
 }
 
 interface WorkspaceOptions {
@@ -85,14 +80,18 @@ interface WorkspaceOptions {
 
 export function useWorkspaceSelection(options?: WorkspaceOptions) {
   // Hydrate synchronously on frame 0 from Raycast Cache to prevent flicker
-  const cachedId = useMemo(() => readCachedActiveWorkspaceId(), []);
-  const {
-    data: loadedId,
-    isLoading,
-    mutate,
-  } = usePromise(loadStoredWorkspaceId, []);
-  const storedId = loadedId ?? cachedId;
-  const isLoaded = Boolean(cachedId) || !isLoading;
+  const scope = scopePrefix();
+  const cachedId = useMemo(() => workspaceSetting(scope).read(), [scope]);
+  const { data, isLoading, mutate } = usePromise(
+    async (key: string) => ({
+      scope: key,
+      id: await workspaceSetting(key).load(),
+    }),
+    [scope],
+  );
+  const storedId = data?.scope === scope ? data.id : cachedId;
+  const isLoaded =
+    Boolean(cachedId) || (!isLoading && (!data || data.scope === scope));
 
   const candidate = options?.overrideWorkspaceId ?? storedId;
   const id =
@@ -104,13 +103,13 @@ export function useWorkspaceSelection(options?: WorkspaceOptions) {
 
   const setActiveWorkspace = useCallback(
     async (workspaceId: string) => {
-      writeCachedActiveWorkspaceId(workspaceId);
-      await mutate(LocalStorage.setItem(ACTIVE_WORKSPACE_KEY, workspaceId), {
-        optimisticUpdate: () => workspaceId,
+      await mutate(setStoredWorkspaceId(workspaceId, scope), {
+        optimisticUpdate: () => ({ scope, id: workspaceId }),
+        rollbackOnError: true,
         shouldRevalidateAfter: false,
       });
     },
-    [mutate],
+    [mutate, scope],
   );
 
   return {

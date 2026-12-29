@@ -24,7 +24,7 @@ async function fetchWidgetData(
     client.listWorkspaces(deadline),
     client.listProjects(undefined, deadline),
     focus ? client.getMe(deadline) : undefined,
-    focus ? getFocusedTaskId() : undefined,
+    focus ? getFocusedTaskId(connection) : undefined,
   ]);
   const scope = widgetScope(
     new WorkspacePartitioner(workspaces, projects, []),

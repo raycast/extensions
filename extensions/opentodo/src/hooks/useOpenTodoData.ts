@@ -7,6 +7,7 @@ import {
   OpenTodoCoreSnapshot,
   readCachedSnapshot,
   scopePrefix,
+  snapshotScope,
   writeCachedSnapshot,
 } from "../lib/cache";
 import {
@@ -30,12 +31,6 @@ async function safeCall<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
     }
     throw err;
   }
-}
-
-function snapshotScope(scope: string, selection?: WorkspaceSelection) {
-  return selection
-    ? JSON.stringify([scope, selection.id, selection.preferred])
-    : scope;
 }
 
 async function fetchOpenTodoSnapshot(

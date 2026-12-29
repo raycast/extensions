@@ -13,6 +13,7 @@ import type {
   TimeEntry,
   Workspace,
 } from "../api/types";
+import type { WorkspaceSelection } from "./workspaces";
 
 export interface OpenTodoMetadataCache {
   me: MeResponse | null;
@@ -62,31 +63,30 @@ function metaKey(scope: string): string {
   return `meta::${scope}`;
 }
 
+export function snapshotScope(scope: string, selection?: WorkspaceSelection) {
+  return selection
+    ? JSON.stringify([scope, selection.id, selection.preferred])
+    : scope;
+}
+
 function snapshotKey(includeDeleted: boolean, scope = scopePrefix()): string {
   return `snap-with-state::${includeDeleted ? "all" : "live"}::${scope}`;
 }
 
-const ACTIVE_WS_CACHE_KEY = "active-workspace-id";
-const FOCUSED_TASK_CACHE_KEY = "focused-task-id";
+export type SettingName =
+  "active-workspace-id" | "focused-task-id" | "menu-bar-config-v1";
 
-export function readCachedActiveWorkspaceId(): string | undefined {
-  return raycastCache.get(ACTIVE_WS_CACHE_KEY) || undefined;
-}
-
-export function writeCachedActiveWorkspaceId(workspaceId: string): void {
-  raycastCache.set(ACTIVE_WS_CACHE_KEY, workspaceId);
-}
-
-export function readCachedFocusedTaskId(): string | undefined {
-  return raycastCache.get(FOCUSED_TASK_CACHE_KEY) || undefined;
-}
-
-export function writeCachedFocusedTaskId(taskId: string | null): void {
-  if (!taskId) {
-    raycastCache.remove(FOCUSED_TASK_CACHE_KEY);
-  } else {
-    raycastCache.set(FOCUSED_TASK_CACHE_KEY, taskId);
-  }
+// Old unscoped settings cannot be attributed to a server or token safely.
+export function settingCache(name: SettingName, scope: string) {
+  const key = `opentodo:${name}::${scope}`;
+  return {
+    key,
+    read: () => raycastCache.get(key),
+    write(value: string | undefined) {
+      if (value === undefined) raycastCache.remove(key);
+      else raycastCache.set(key, value);
+    },
+  };
 }
 
 export function readCachedMetadata(
@@ -182,15 +182,30 @@ export function writeCachedSnapshot(
  * Applies a confirmed snapshot mutation (after a server write succeeded) to the base snapshot
  * and reapplies any still-pending optimistic overlays on top so concurrent updates are preserved.
  */
-export function patchCachedSnapshot(updater: SnapshotUpdater): void {
+function patchCachedSnapshot(updater: SnapshotUpdater, scope: string): void {
   for (const includeDeleted of [false, true]) {
-    const key = snapshotKey(includeDeleted);
-    const base = baseSnapshots.get(key) ?? readCachedSnapshot(includeDeleted);
+    const key = snapshotKey(includeDeleted, scope);
+    const base =
+      baseSnapshots.get(key) ?? readCachedSnapshot(includeDeleted, scope);
     if (!base) continue;
     const nextBase = updater(base);
     baseSnapshots.set(key, nextBase);
     persistEffectiveSnapshot(key, nextBase);
   }
+}
+
+// Notes and Search can use different task scopes on the same connection.
+export function cacheCreatedNote(
+  note: Note,
+  scope: string,
+  selection: WorkspaceSelection,
+) {
+  const addNote: SnapshotUpdater = (prev) => ({
+    ...prev,
+    notes: [note, ...prev.notes.filter((n) => n.id !== note.id)],
+  });
+  patchCachedSnapshot(addNote, scope);
+  patchCachedSnapshot(addNote, snapshotScope(scope, selection));
 }
 
 /**

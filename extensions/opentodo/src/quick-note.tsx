@@ -3,15 +3,15 @@ import { formatErrorMessage } from "./api/errors";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
 import { getStoredWorkspaceId } from "./hooks/useWorkspace";
 import { fetchWorkspaceMetadata } from "./hooks/useWorkspaceMetadata";
-import { patchCachedSnapshot, readCachedMetadata } from "./lib/cache";
+import { cacheCreatedNote, readCachedMetadata } from "./lib/cache";
 import { getLocalToday } from "./lib/dates";
+import { safeText } from "./lib/e2ee";
 import { getNoteWebUrl } from "./lib/urls";
 import {
   ALL_WORKSPACES_ID,
   WorkspacePartitioner,
-  findWorkspaceByNameOrId,
   getWriteWorkspaceId,
-  resolveDefaultWorkspace,
+  resolveCommandWorkspace,
 } from "./lib/workspaces";
 
 export default async function QuickNoteCommand(
@@ -43,25 +43,15 @@ export default async function QuickNoteCommand(
       getStoredWorkspaceId(),
     ]);
 
-    const requestedWs = props.arguments.workspace?.trim();
-    const argWs = requestedWs
-      ? findWorkspaceByNameOrId(meta.workspaces, requestedWs)
-      : undefined;
-    if (requestedWs && !argWs) {
-      throw new Error(
-        `Workspace "${requestedWs}" not found. Available: ${meta.workspaces.map((w) => w.name).join(", ")}.`,
-      );
-    }
-    const storedWs =
-      storedWsId && storedWsId !== ALL_WORKSPACES_ID
-        ? meta.workspaces.find((w) => w.id === storedWsId)
-        : undefined;
-    const prefWs = findWorkspaceByNameOrId(
+    const selection = {
+      id: storedWsId === ALL_WORKSPACES_ID ? undefined : storedWsId,
+      preferred: extPrefs.defaultWorkspace,
+    };
+    const targetWs = resolveCommandWorkspace(
       meta.workspaces,
-      extPrefs.defaultWorkspace,
+      selection,
+      props.arguments.workspace,
     );
-    const targetWs =
-      argWs ?? storedWs ?? prefWs ?? resolveDefaultWorkspace(meta.workspaces);
     const writeWsId = getWriteWorkspaceId(targetWs, {
       isScopedToken: client.isWorkspaceScopedToken,
     });
@@ -74,9 +64,8 @@ export default async function QuickNoteCommand(
         meta.projects,
         [],
       );
-      const wsId = targetWs?.id ?? partitioner.defaultWorkspaceId;
       const existingDaily = partitioner
-        .filterNotes(notes, wsId)
+        .filterNotes(notes, targetWs.id)
         .find((n) => !n.deleted_at && n.day === today);
 
       let noteId: string;
@@ -95,17 +84,14 @@ export default async function QuickNoteCommand(
           ...(bodyArg ? { description: bodyArg } : {}),
           ...(writeWsId ? { workspace_id: writeWsId } : {}),
         });
-        patchCachedSnapshot((prev) => ({
-          ...prev,
-          notes: [created, ...prev.notes],
-        }));
+        cacheCreatedNote(created, client.scope, selection);
         noteId = created.id;
         toast.title = `Created Daily Note (${today})`;
       }
 
       const url = getNoteWebUrl(extPrefs.serverUrl, noteId);
       toast.style = Toast.Style.Success;
-      toast.message = targetWs?.name;
+      toast.message = safeText(targetWs.name);
       toast.primaryAction = {
         title: "Open in OpenTodo",
         onAction: () => open(url),
@@ -122,15 +108,12 @@ export default async function QuickNoteCommand(
       ...(bodyArg ? { description: bodyArg } : {}),
       ...(writeWsId ? { workspace_id: writeWsId } : {}),
     });
-    patchCachedSnapshot((prev) => ({
-      ...prev,
-      notes: [created, ...prev.notes],
-    }));
+    cacheCreatedNote(created, client.scope, selection);
 
     const url = getNoteWebUrl(extPrefs.serverUrl, created.id);
     toast.style = Toast.Style.Success;
-    toast.title = `Saved note: ${created.title}`;
-    toast.message = targetWs?.name;
+    toast.title = `Saved note: ${safeText(created.title)}`;
+    toast.message = safeText(targetWs.name);
     toast.primaryAction = {
       title: "Open in OpenTodo",
       onAction: () => open(url),
