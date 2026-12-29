@@ -1,6 +1,6 @@
 # Rex Mission Control Changelog
 
-## [Quick New Session and Open with Rex] - {PR_MERGE_DATE}
+## [Quick New Session and Open with Rex] - 2026-12-29
 
 - Add **Quick New Session**, a no-view command to immediately create and focus a Rex session on this Mac with an optional inline session name.
 - Add **Open with Rex**, a no-view command to open selected Finder items (mapping files to their parent folder and deduplicating multi-selections), the frontmost Finder window's folder, or your home folder (`~`) in Rex as new tabs or new sessions.
