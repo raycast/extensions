@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Update SkipCalls Description] - {PR_MERGE_DATE}
+
+- Update the SkipCalls description to say what the service does for small businesses: answers missed calls, books appointments and sends call summaries. The paid plan and free trial details are unchanged.
+
 ## [Add Nest MCP Server] - 2026-12-28
 
 - Add Nest by SCALES to the official registry: weekly goals, tasks, focus sessions and promises made to people. Hosted Streamable HTTP server at https://nest.scales.baby/mcp with OAuth 2.1 sign-in through `mcp-remote`. A free Nest account is required.
