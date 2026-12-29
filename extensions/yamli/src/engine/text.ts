@@ -39,9 +39,12 @@ const NO_LATIN_L = /^(?![aeiou2']*l)/i;
 const LATIN_ARTICLE = /^(?:el|al|il|ell)$/i;
 /** A word that starts with its own article, assimilated (essa3a) or not. */
 const OWN_ARTICLE = /^(?:el|al|il|[eai]([b-df-hj-np-tv-z3-9])\1)/i;
-const ARABIC_LETTER = /^[\u0621-\u064A]/;
+const ARABIC_LETTER = /^[\u0621-\u064A\u0671]/;
 /** A word that is in Arabic already, after the spaces before it. */
-const ARABIC_NEXT = /^ +([\u0621-\u064A][\p{Script=Arabic}\p{M}]*)(?![\p{L}\p{M}\p{N}'’‘ʼ$])/u;
+const ARABIC_NEXT = /^ +([\u0621-\u064A\u0671][\p{Script=Arabic}\p{M}]*)(?![\p{L}\p{M}\p{N}'’‘ʼ$])/u;
+
+/** How common an Arabic word is; 0 for one that is not known. */
+export type Frequency = (word: string) => number;
 
 /** A word of a sentence: what was typed and what is written for it. */
 export interface JoinWord {
@@ -52,16 +55,23 @@ export interface JoinWord {
 /**
  * The word with its article. التزام has ال among its own letters and takes another;
  * الباب (elbab) does not, and neither does a name that came with its ال (mansoura,
- * luxor). `isWord` tells whether what follows a word's ال is a word by itself.
+ * luxor).
  */
-function withArticle({ latin, arabic }: JoinWord, isWord: (word: string) => boolean): string {
-  const own =
-    arabic.startsWith(ARTICLE) &&
-    (NO_LATIN_L.test(latin) ||
-      ((OWN_ARTICLE.test(latin) || /^l/i.test(latin)) &&
-        // Without the punctuation after it.
-        isWord(/^[\u0621-\u064A]*/.exec(arabic.slice(ARTICLE.length))![0])));
-  return own ? arabic : ARTICLE + arabic;
+function withArticle({ latin, arabic }: JoinWord, frequency: Frequency): string {
+  // Without vowel marks and the punctuation after it; the marked alef of اَلْبيت is a plain one.
+  const plain = /^[\u0621-\u064A]*/.exec(arabic.replace(/[\u064B-\u0652\u0670]/g, "").replace(/^ٱ/, "ا"))![0];
+  if (!plain.startsWith(ARTICLE)) return ARTICLE + arabic;
+  const rest = frequency(plain.slice(ARTICLE.length));
+  let own: boolean;
+  if (!/\p{Script=Latin}/u.test(latin)) {
+    // Typed in Arabic: التهاب has no article, as الالتهاب is the more common word, but الباب has.
+    const articled = frequency(ARTICLE + plain);
+    own = articled === 0 || rest > articled;
+  } else {
+    own = NO_LATIN_L.test(latin) || ((OWN_ARTICLE.test(latin) || /^l/i.test(latin)) && rest > 0);
+  }
+  // Behind a preposition the alef is silent, so it has no mark.
+  return own ? arabic.replace(/^ا[\u064B-\u0652]+/, "ا") : ARTICLE + arabic;
 }
 
 const isPreposition = ({ latin, arabic }: JoinWord): boolean =>
@@ -101,7 +111,7 @@ function onto(preposition: string, noun: string): string {
  * Joins words with single spaces, writing a standalone ال, or a preposition typed
  * with it (fel, bel), as part of the word after it.
  */
-export function joinArabic(words: readonly JoinWord[], isWord: (word: string) => boolean): string {
+export function joinArabic(words: readonly JoinWord[], frequency: Frequency): string {
   let text = "";
   let next: JoinWord | undefined;
   /** What `next` can follow: a noun, one that has its article by now, or nothing. */
@@ -110,7 +120,7 @@ export function joinArabic(words: readonly JoinWord[], isWord: (word: string) =>
     const { lead, core } = bare(word.arabic);
     const preposition = isPreposition({ latin: bare(word.latin).core, arabic: core });
     if (next && takes !== "none" && waitsForNext(word)) {
-      const noun: string = takes === "articled" ? next.arabic : withArticle(next, isWord);
+      const noun: string = takes === "articled" ? next.arabic : withArticle(next, frequency);
       next = { latin: next.latin, arabic: lead + (preposition ? onto(core, noun) : noun) };
       // Nothing comes before an opening mark.
       takes = preposition || lead ? "none" : "articled";
@@ -148,12 +158,12 @@ function parseWord(token: string, quoted: boolean): Word {
 /**
  * Replaces each Arabizi word by `convert(word)` and , ; ? by ، ؛ ؟; all else
  * stays. An el or al read as ال, and a fel or bel read with its ال, joins the word
- * after it. `isWord` tells whether what follows a word's ال is a word by itself.
+ * after it.
  */
 export function transliterateText(
   text: string,
   convert: (word: string) => string,
-  isWord: (word: string) => boolean = () => false,
+  frequency: Frequency = () => 0,
 ): string {
   const tokens = [...text.matchAll(TOKEN)];
   let result = "";
@@ -203,7 +213,7 @@ export function transliterateText(
       words.push({ latin: "", arabic: arabic[1]! });
       end += arabic[0].length;
     }
-    result += open + joinArabic(words, isWord) + close;
+    result += open + joinArabic(words, frequency) + close;
     waiting = [];
   });
   return result + text.slice(end);

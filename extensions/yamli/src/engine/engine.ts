@@ -168,7 +168,10 @@ export function createEngine(options: EngineOptions): Engine {
     return amount ? unique([...picked, latin, ...list]).slice(0, limit) : list;
   };
 
-  const isWord = (word: string): boolean => lexicon.indexOf(word) >= 0;
+  const frequency = (word: string): number => {
+    const index = lexicon.indexOf(word);
+    return index < 0 ? 0 : lexicon.zipf(index, "both");
+  };
 
   const engine: Engine = {
     dialect: options.dialect ?? "both",
@@ -180,10 +183,10 @@ export function createEngine(options: EngineOptions): Engine {
       user.record(latin, arabic);
     },
     join(words) {
-      return joinArabic(words, isWord);
+      return joinArabic(words, frequency);
     },
     transliterate(text) {
-      return transliterateText(text, (word) => engine.suggest(word, { limit: 1 })[0]!.text, isWord);
+      return transliterateText(text, (word) => engine.suggest(word, { limit: 1 })[0]!.text, frequency);
     },
   };
   return engine;
