@@ -30,7 +30,13 @@ export function useRunner() {
 }
 
 export function CopyResult({ result }: { result: Result }) {
-  return <Action.CopyToClipboard title={result.error ? "Copy Error" : "Copy Result"} content={result.output} />;
+  return (
+    <Action.CopyToClipboard
+      title={result.error ? "Copy Error" : "Copy Result"}
+      icon={Icon.Clipboard}
+      content={result.output}
+    />
+  );
 }
 
 // A pasted fence must not turn code or program output into Markdown links or images.

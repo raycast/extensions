@@ -124,7 +124,7 @@ export function Evaluator({ fixedLanguage }: { fixedLanguage?: Language }) {
                     icon={Icon.Terminal}
                     target={<RunSnippet initialLanguage={language} initialCode={code} />}
                   />
-                  <Action.CopyToClipboard title="Copy Code" content={code} />
+                  <Action.CopyToClipboard title="Copy Code" icon={Icon.Code} content={code} />
                 </>
               )}
             </ActionPanel>
