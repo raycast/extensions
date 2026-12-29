@@ -18,22 +18,22 @@ export function collapseDoubles(latin: string): string {
   return latin.replace(/(.)\1+/g, "$1");
 }
 
-/** What follows a number, even one digit, as a unit. */
+/** Units that follow even one digit; am and ms do not, as 3am is عام and 5ms خمس. */
 const UNIT =
-  "(?:[kc]ms?|mm|kgs?|mg|[kmgt]b|pm|mins|secs|hrs?|hours?|days?|weeks?|months?|years?|usd|egp|sar|aed|eur|gbp)";
+  "(?:[kc]ms?|mm|kgs?|lbs?|mg|[kmgt]b|[kmg]hz|px|mph|kmh|kwh?|pm|mins|secs|hrs?|hours?|days?|weeks?|months?|years?|miles?|met(?:er|re)s?|usd|cad|aud|nzd|chf|jpy|cny|inr|eur|gbp|egp|sar|aed|kwd|qar)";
 
 /** A number with separators and its unit, as a pattern: 1,000 and 10.5mins. */
-export const DECIMAL = `(?<![\\p{L}\\p{N}])\\d+(?:[.,]\\d+)+(?:${UNIT}|[a-z]{0,3})(?![\\p{L}\\p{N}])`;
+export const DECIMAL = `(?<![\\p{L}\\p{N}])\\d+(?:[.,]\\d+)+(?:(?<=\\d\\d)[a-z]*|${UNIT}|[a-z]{0,3})(?![\\p{L}\\p{N}])`;
 
 const AMOUNT = new RegExp(
   [
     // 0 and 1 stand for no letter.
     "^(?=.*\\p{L}).*[01]",
-    `^\\d+${UNIT}$`,
+    // Hardly any word starts with two digits.
+    "^\\d{2,}\\p{L}",
+    `^\\d${UNIT}$`,
     // $ is the letter ش in $3r (شعر).
     "^\\$\\d(?:[kmb]$|\\d+[a-z]*$)",
-    // After one digit, as in 3am (عام), these may be a word.
-    "^\\d{2,}(?:[a-z]|am|ml|st|nd|rd|th|min|sec)$",
   ].join("|"),
   "iu",
 );
