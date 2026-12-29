@@ -215,6 +215,7 @@ test("copy tips keep both ends of long URLs and leave short URLs intact", () => 
 test("URL counts reflect copied links, excluding a title", () => {
   const first = "https://example.com/";
   assert.equal(formatting.formatURLHUD([first, first, first].join("\n"), false), first + " (+2)");
+  assert.equal(formatting.formatURLHUD(first, false, first + "\n"), first + "\n" + first);
   assert.equal(formatting.formatURLHUD("Title\n" + first, false), "Title\n" + first);
   assert.match(formatting.formatURLHUD(first + "W".repeat(100) + "#end\n" + first, true), /….*#end \(\+1\)$/);
 });

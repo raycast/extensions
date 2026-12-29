@@ -69,10 +69,10 @@ export const formatPathHUD = (paths: string[], singleEmoji: string, showEmoji = 
 export const formatPathSubtitle = (first: string, total: number) =>
   total > 1 ? formatItemHUD(first, total, "") : first;
 
-export const formatURLHUD = (content: string, showEmoji: boolean) => {
+export const formatURLHUD = (content: string, showEmoji: boolean, title = "") => {
   const icon = showEmoji ? "🔗 " : "";
   const lines = content.split(/\r?\n/);
   // A page title followed by its URL is still a single item.
   const multiple = lines.length > 1 && lines.every((line) => /^https?:\/\/\S+$/i.test(line) && URL.canParse(line));
-  return multiple ? formatItemHUD(lines[0], lines.length, icon, true) : formatItemHUD(content, 1, icon, true);
+  return multiple ? formatItemHUD(lines[0], lines.length, icon, true) : formatItemHUD(title + content, 1, icon, true);
 };

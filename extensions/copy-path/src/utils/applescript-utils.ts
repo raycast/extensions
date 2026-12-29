@@ -513,13 +513,65 @@ function children(el) {
 
 // Radian's native Copy URL command follows the focused split pane. Invoke
 // the menu item directly. Sending its shortcut could trigger Raycast again.
-export const scriptRadianPageUrl = (bundleId: string) => `
+export const scriptRadianPageUrl = (bundleId: string) => String.raw`
 ${menuAccessibility}
 function value(el, key) {
   return ObjC.unwrap(attr(el, key));
 }
 function pause() {
   $.NSThread.sleepForTimeInterval(0.01);
+}
+// Materialize each representation before the native action replaces it.
+// Never send clipboard contents to the extension or persist them to disk.
+function snapshot(board) {
+  const items = board.pasteboardItems;
+  const saved = [];
+  for (let i = 0; i < items.count; i++) {
+    const item = items.objectAtIndex(i);
+    const types = item.types;
+    const clone = $.NSPasteboardItem.alloc.init;
+    for (let j = 0; j < types.count; j++) {
+      const type = types.objectAtIndex(j);
+      const data = item.dataForType(type);
+      if (data.isNil() || !clone.setDataForType(data, type)) return null;
+    }
+    saved.push(clone);
+  }
+  return saved;
+}
+function readCopy(board, press) {
+  const before = Number(board.changeCount);
+  const saved = snapshot(board);
+  if (!saved || Number(board.changeCount) !== before) return "";
+  let changed;
+  let accepted = false;
+  try {
+    if (!press()) return "";
+    for (let i = 0; i < 30; i++) {
+      const current = Number(board.changeCount);
+      if (current !== before) {
+        if (changed !== undefined && changed !== current) return "";
+        changed = current;
+        const text = (ObjC.unwrap(board.stringForType($.NSPasteboardTypeString)) || "").trim();
+        if (text) {
+          if (!/^https?:\/\/\S+$/i.test(text)) return "";
+          const url = $.NSURL.URLWithString($(text));
+          if (url.isNil() || !ObjC.unwrap(url.host) || Number(ObjC.unwrap(url.port)) > 65535) return "";
+          if (Number(board.changeCount) !== changed) return "";
+          accepted = true;
+          return text;
+        }
+      }
+      pause();
+    }
+    return "";
+  } finally {
+    // Leave any newer copy alone, even if validation failed.
+    if (!accepted && changed !== undefined && Number(board.changeCount) === changed) {
+      board.clearContents;
+      if (saved.length) board.writeObjects($(saved));
+    }
+  }
 }
 function copyURL() {
   const bundleId = ${JSON.stringify(bundleId)};
@@ -540,19 +592,12 @@ function copyURL() {
   for (const menu of children(attr(app, "AXMenuBar"))) {
     const item = children(children(menu)[0]).find(e => value(e, "AXTitle") === "Copy URL");
     if (!item) continue;
-    if (!value(item, "AXEnabled") || !value(app, "AXFrontmost")) return "";
-    const board = $.NSPasteboard.generalPasteboard;
-    const before = Number(board.changeCount);
-    if ($.AXUIElementPerformAction(item, $("AXPress")) !== 0) return "";
-    // Native copy can finish asynchronously. Never read the old clipboard.
-    for (let i = 0; i < 30; i++) {
-      if (Number(board.changeCount) !== before) {
-        const text = ObjC.unwrap(board.stringForType($.NSPasteboardTypeString));
-        if (text) return text;
-      }
-      pause();
-    }
-    return "";
+    if (!value(item, "AXEnabled")) return "";
+    return readCopy($.NSPasteboard.generalPasteboard, () => {
+      const focused = attr(app, "AXFocusedWindow");
+      return value(app, "AXFrontmost") && focused && focused.isEqual(win) && !value(focused, "AXModal")
+        && $.AXUIElementPerformAction(item, $("AXPress")) === 0;
+    });
   }
   return "";
 }
@@ -561,13 +606,12 @@ copyURL();
 
 export const getRadianPageUrl = async (bundleId: string) => {
   try {
-    const url = (
+    return (
       await runAppleScript(scriptRadianPageUrl(bundleId), {
         language: "JavaScript",
         timeout: APPLESCRIPT_TIMEOUT_MS,
       })
     ).trim();
-    return /^https?:\/\/\S+$/i.test(url) && URL.canParse(url) ? url : "";
   } catch {
     return "";
   }

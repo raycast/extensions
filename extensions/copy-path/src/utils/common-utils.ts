@@ -288,6 +288,11 @@ export const copyUnSupportedAppContent = async (app: Application) => {
 export const copyBrowserTabUrl = async (frontmostApp: Application) => {
   // get browser web page url
   let url = await tryCopyBrowserUrl(frontmostApp);
+  // Radian already handled the action. An abort must never copy a fallback title.
+  if (frontmostApp.bundleId === radianBundleId && isEmpty(url)) {
+    await showFailureHUD({ title: "Could not copy the Radian URL", style: Toast.Style.Failure });
+    return null;
+  }
   const needsCopy = !isEmpty(url);
   if (isEmpty(url)) {
     if (firefoxBrowsers.includes(frontmostApp.name.toLowerCase())) {
@@ -303,8 +308,15 @@ export const copyBrowserTabUrl = async (frontmostApp: Application) => {
     const title = showTabTitle ? (await readsFor(frontmostApp).windowTitle()) + "\n" : "";
     const content = title + formatted;
     // Radian has already copied the original URL.
-    if (needsCopy && (frontmostApp.bundleId !== radianBundleId || content !== url)) await Clipboard.copy(content);
-    await showSuccessHUD(formatURLHUD(content, showHudEmoji !== false));
+    if (needsCopy && (frontmostApp.bundleId !== radianBundleId || content !== url)) {
+      try {
+        await Clipboard.copy(content);
+      } catch {
+        await showFailureHUD({ title: "Could not copy the URL", style: Toast.Style.Failure });
+        return null;
+      }
+    }
+    await showSuccessHUD(formatURLHUD(formatted, showHudEmoji !== false, title));
     await customUpdateCommandMetadata(new URL(url).hostname);
   } catch {
     return url;

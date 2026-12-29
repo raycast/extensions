@@ -25,6 +25,7 @@ function context(answers = {}, preferences = {}) {
   const started = [];
   const copies = [];
   const huds = [];
+  const failures = [];
   const subtitles = [];
   const read = (name, empty) => async () => {
     started.push(name);
@@ -66,12 +67,13 @@ function context(answers = {}, preferences = {}) {
       updateCommandMetadata: async ({ subtitle }) => subtitles.push(subtitle),
       showHUD: async (value) => huds.push(value),
       captureException: () => {},
-      Clipboard: { copy: async (value) => copies.push(value) },
+      showToast: async ({ title }) => failures.push(title),
+      Clipboard: { copy: answers.copy ?? (async (value) => copies.push(value)) },
       Toast: { Style: {} },
     },
     "parse-url": { default: require("parse-url") },
   });
-  return { utils, started, copies, huds, subtitles };
+  return { utils, started, copies, huds, subtitles, failures };
 }
 
 // Runs the part of the command that handles apps other than Finder and QSpace.
@@ -79,7 +81,7 @@ async function copyFrom(utils, app) {
   utils.startReads(app);
   if (await utils.copySelectedPickerPath(app)) return;
   if (!utils.isEmpty(await utils.copyWindowPath(app))) return;
-  if (utils.isEmpty(await utils.copyBrowserTabUrl(app))) await utils.copyUnSupportedAppContent(app);
+  if ((await utils.copyBrowserTabUrl(app)) === "") await utils.copyUnSupportedAppContent(app);
 }
 
 test("starts the browser URL read at once, without waiting for the picker or the document path", () => {
@@ -239,11 +241,23 @@ test("a picker selection in Radian never triggers Copy URL", async () => {
   assert.deepEqual(copies, ["/tmp/selected.png"]);
 });
 
-test("Radian keeps the configured fallback when there is no URL", async () => {
-  const { utils, started, copies } = context({ windowTitle: "Start" });
-  await copyFrom(utils, RADIAN);
-  assert.deepEqual(started, ["picker", "windowPath", "copyURL", "windowTitle"]);
-  assert.deepEqual(copies, ["Start"]);
+test("aborted Radian copies never write the fallback or show success", async () => {
+  for (const copyWhenUnSupported of ["windowTitle", "appName", "appPath", "bundleId"]) {
+    const c = context({ windowTitle: "Start" }, { copyWhenUnSupported, showCopyTip: true });
+    await copyFrom(c.utils, RADIAN);
+    assert.deepEqual(c.started, ["picker", "windowPath", "copyURL"]);
+    assert.deepEqual(c.copies, []);
+    assert.deepEqual(c.huds, []);
+    assert.deepEqual(c.failures, ["Could not copy the Radian URL"]);
+  }
+});
+
+test("a failed formatted copy reports failure without a fallback or success tip", async () => {
+  const copy = async () => { throw new Error("copy failed"); };
+  const c = context({ copyURL: TAB, copy }, { showCopyTip: true, copyUrlContent: "Host" });
+  await copyFrom(c.utils, RADIAN);
+  assert.deepEqual(c.failures, ["Could not copy the URL"]);
+  assert.deepEqual(c.huds, []);
 });
 
 test("Radian replaces the original clipboard value when a URL format is requested", async () => {
@@ -252,29 +266,12 @@ test("Radian replaces the original clipboard value when a URL format is requeste
   assert.deepEqual(copies, ["example.com"]);
 });
 
-test("Radian accepts HTTP(S) addresses and rejects unrelated clipboard text or a failed menu action", async () => {
-  for (const [result, expected] of [
-    ["  " + TAB + "?a=1#b\n", TAB + "?a=1#b"],
-    ["http://example.org/", "http://example.org/"],
-    [TAB + "\r\n" + TAB, ""],
-    ["https://", ""],
-    ["https://example.org/\ntext", ""],
-    ["file:///tmp/a", ""],
-    ["", ""],
-    [new Error("access denied"), ""],
-  ]) {
-    const { getRadianPageUrl } = load("src/utils/applescript-utils.ts", {
-      "@raycast/api": {},
-      "@raycast/utils": {
-        runAppleScript: async (_, options) => {
-          assert.equal(options.language, "JavaScript");
-          if (result instanceof Error) throw result;
-          return result;
-        },
-      },
-    });
-    assert.equal(await getRadianPageUrl(RADIAN.bundleId), expected);
-  }
+test("Radian script errors abort the copy", async () => {
+  const { getRadianPageUrl } = load("src/utils/applescript-utils.ts", {
+    "@raycast/api": {},
+    "@raycast/utils": { runAppleScript: async () => { throw new Error("access denied"); } },
+  });
+  assert.equal(await getRadianPageUrl(RADIAN.bundleId), "");
 });
 
 test("the native Radian copy shows the original URL and hostname without recopying", async () => {
@@ -289,21 +286,25 @@ test("the native Radian copy shows the original URL and hostname without recopyi
 });
 
 // Run the generated JXA with a native menu and a clipboard that changes after AXPress.
-function runRadianMenu({ front = true, modal = false, enabled = true, writes = true } = {}) {
+function runRadianMenu({ front = true, modal = false, enabled = true, writes = true, superseded = false } = {}) {
   const { scriptRadianPageUrl } = load("src/utils/applescript-utils.ts", { "@raycast/api": {}, "@raycast/utils": {} });
   const events = [];
   const copy = { AXTitle: "Copy URL", AXEnabled: enabled };
   const edit = { AXChildren: [{ AXChildren: [{ AXTitle: "Copy" }, copy] }] };
-  const app = { AXFrontmost: front, AXFocusedWindow: { AXModal: modal }, AXMenuBar: { AXChildren: [edit] } };
+  const app = { AXFrontmost: front, AXFocusedWindow: { AXModal: modal, isEqual: (win) => win === app.AXFocusedWindow }, AXMenuBar: { AXChildren: [edit] } };
   const board = {
     changeCount: 5,
+    pasteboardItems: { count: 0 },
+    get clearContents() { events.push("clear"); },
     stringForType() {
       events.push("read");
+      if (superseded) board.changeCount++;
       return TAB;
     },
   };
   const $ = (v) => v;
   $.NSWorkspace = { sharedWorkspace: { frontmostApplication: { bundleIdentifier: RADIAN.bundleId } } };
+  $.NSURL = { URLWithString: (text) => ({ isNil: () => false, host: new URL(text).host }) };
   $.NSPasteboard = { generalPasteboard: board };
   $.NSThread = { sleepForTimeInterval() {
     if (writes && events.length === 1) board.changeCount++;
@@ -330,8 +331,59 @@ test("Radian presses only Copy URL and waits for a fresh clipboard change", () =
   assert.deepEqual(runRadianMenu({ writes: false }), { result: "", events: ["AXPress Copy URL"] });
 });
 
+test("Radian leaves a newer clipboard change alone during validation", () => {
+  assert.deepEqual(runRadianMenu({ superseded: true }), { result: "", events: ["AXPress Copy URL", "read"] });
+});
+
 test("Radian skips disabled commands, background windows and modal sheets", () => {
   for (const state of [{ front: false }, { modal: true }, { enabled: false }]) {
     assert.deepEqual(runRadianMenu(state), { result: "", events: [] });
   }
+});
+
+test("Radian restores every item and format after invalid native copies", { skip: process.platform !== "darwin" }, () => {
+  const { spawnSync } = require("node:child_process");
+  const { scriptRadianPageUrl } = load("src/utils/applescript-utils.ts", { "@raycast/api": {}, "@raycast/utils": {} });
+  // Exercise AppKit on a private pasteboard without invoking the browser.
+  const script = scriptRadianPageUrl(RADIAN.bundleId).replace(/copyURL\(\);\s*$/, "") + `
+    function check() {
+      const board = $.NSPasteboard.pasteboardWithUniqueName;
+      const type = $.NSPasteboardTypeString;
+      const other = $("org.example.test");
+      try {
+        const one = $.NSPasteboardItem.alloc.init;
+        const two = $.NSPasteboardItem.alloc.init;
+        one.setStringForType($("first"), type);
+        one.setStringForType($("extra"), other);
+        two.setStringForType($("second"), type);
+        board.writeObjects($([one, two]));
+        function copy(text) {
+          return readCopy(board, () => {
+            board.clearContents;
+            if (text) board.setStringForType($(text), type);
+            return true;
+          });
+        }
+        for (const text of ["radian://start", "file:///tmp/a", "https://", "https://a:99999", "two words", ""]) {
+          if (copy(text)) throw Error("accepted invalid URL");
+          const items = board.pasteboardItems;
+          if (Number(items.count) !== 2 || ObjC.unwrap(items.firstObject.stringForType(type)) !== "first" ||
+              ObjC.unwrap(items.firstObject.stringForType(other)) !== "extra" ||
+              ObjC.unwrap(items.lastObject.stringForType(type)) !== "second") throw Error("lost clipboard data");
+        }
+        board.clearContents;
+        if (copy("invalid") || Number(board.pasteboardItems.count)) throw Error("expected empty clipboard");
+        for (const url of ["https://example.org/a?b=1#c", "http://localhost:3000/"]) {
+          if (copy(url) !== url || ObjC.unwrap(board.stringForType(type)) !== url) throw Error("valid copy failed");
+        }
+        return "ok";
+      } finally {
+        board.releaseGlobally;
+      }
+    }
+    check();
+  `;
+  const r = spawnSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), "ok");
 });
