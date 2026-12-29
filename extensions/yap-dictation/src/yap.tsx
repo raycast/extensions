@@ -1,6 +1,7 @@
 import { Action, ActionPanel, getApplications, open, showToast, Toast } from "@raycast/api";
 import { executeSQL } from "@raycast/utils";
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
@@ -12,10 +13,15 @@ export const GET_YAP_URL = "https://yapapp.cc/from/raycast";
  * the direct download and Setapp editions in Application Support, and the Mac App Store edition inside
  * its sandbox container. Everything stays strictly on this Mac.
  */
-function yapDataDirs(home = homedir()): string[] {
+export type YapFolder = Readonly<{ dir: string; label: string }>;
+
+function yapFolders(home = homedir()): YapFolder[] {
   return [
-    join(home, "Library/Application Support/Yap"),
-    join(home, "Library/Containers/cc.yapapp.mac/Data/Library/Application Support/Yap"),
+    { dir: join(home, "Library/Application Support/Yap"), label: "Direct / Setapp" },
+    {
+      dir: join(home, "Library/Containers/cc.yapapp.mac/Data/Library/Application Support/Yap"),
+      label: "Mac App Store",
+    },
   ];
 }
 
@@ -55,12 +61,15 @@ type WordsStore = {
   declined: DeclinedWord[];
 };
 
-const MAX_WORD_LENGTH = 80;
-const MAX_DECLINED = 2000;
+// Limits applied by the desktop dictation engine when it loads the shared vocabulary.
+const MAX_WORD_LENGTH = 64;
+const MAX_FORMS = 12;
+const MAX_WORDS = 1000;
+export const WORDS_SAVED = "If Yap was running, reopen it before editing Words there.";
 
 export function historyFiles(home = homedir()): string[] {
-  return yapDataDirs(home)
-    .map(historyFileForDir)
+  return yapFolders(home)
+    .map(({ dir }) => historyFileForDir(dir))
     .filter((file) => existsSync(file));
 }
 
@@ -77,68 +86,72 @@ function dirMtime(dir: string): number {
   return latest;
 }
 
-/** The active Yap data folder on this Mac (newest by mtime across Direct/Setapp and Mac App Store), or null. */
-export function activeYapDir(home = homedir()): string | null {
-  const existing = yapDataDirs(home).filter((dir) => existsSync(dir));
-  if (existing.length === 0) return null;
-  existing.sort((a, b) => dirMtime(b) - dirMtime(a));
-  return existing[0];
+/** Choose once when a command opens. A new dictation can change the newest folder at any time. */
+export function activeYapFolder(home = homedir()): YapFolder | null {
+  const existing = yapFolders(home).filter(({ dir }) => existsSync(dir));
+  existing.sort((a, b) => dirMtime(b.dir) - dirMtime(a.dir));
+  return existing[0] ?? null;
 }
 
-function parseWordsStore(file: string): WordsStore {
-  if (!existsSync(file)) return { words: [], declined: [] };
+function readWordsText(file: string): string | null {
+  try {
+    return readFileSync(file, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+function loadWordsStore(folder: YapFolder) {
+  if (!existsSync(folder.dir)) throw new Error("This Yap folder is no longer available. Reopen the command.");
+  const file = wordsFileForDir(folder.dir);
+  const text = readWordsText(file);
+  const store = parseWordsStore(text);
+  function save() {
+    const tmp = `${file}.${randomUUID()}.tmp`;
+    try {
+      writeFileSync(tmp, `${JSON.stringify(store)}\n`, { flag: "wx", mode: 0o600 });
+      if (readWordsText(file) !== text) throw new Error("Yap Words changed during the save. Please try again.");
+      renameSync(tmp, file);
+    } finally {
+      rmSync(tmp, { force: true });
+    }
+  }
+  return { store, save };
+}
+
+function parseWordsStore(text: string | null): WordsStore {
+  if (text === null) return { words: [], declined: [] };
   let parsed: unknown;
   try {
-    parsed = JSON.parse(readFileSync(file, "utf8"));
-  } catch (err) {
-    const reason = err instanceof Error ? err.message : String(err);
-    throw new Error(`Could not parse custom-words.json (${reason}). Existing vocabulary was not modified.`);
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error("Could not parse custom-words.json. Existing vocabulary was not modified.");
   }
   if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
     throw new Error("Unexpected custom-words.json format. Existing vocabulary was not modified.");
   }
-  const raw = parsed as { words?: unknown; declined?: unknown };
-  const words: CustomWord[] = Array.isArray(raw.words)
-    ? raw.words
-        .filter(
-          (item): item is CustomWord =>
-            typeof item === "object" &&
-            item !== null &&
-            typeof (item as CustomWord).word === "string" &&
-            Array.isArray((item as CustomWord).heard) &&
-            (item as CustomWord).heard.every((h) => typeof h === "string"),
-        )
-        .map((item) => ({ word: item.word, heard: [...item.heard] }))
-    : [];
-  const declined: DeclinedWord[] = Array.isArray(raw.declined)
-    ? raw.declined
-        .filter(
-          (item): item is DeclinedWord =>
-            typeof item === "object" &&
-            item !== null &&
-            typeof (item as DeclinedWord).word === "string" &&
-            typeof (item as DeclinedWord).heard === "string",
-        )
-        .map((item) => ({ word: item.word, heard: item.heard }))
-        .slice(-MAX_DECLINED)
-    : [];
-  return { words, declined };
+  // Never save a filtered subset over entries we could not read. Keep other fields intact.
+  const raw = parsed as Partial<WordsStore>;
+  if (
+    !Array.isArray(raw.words) ||
+    !raw.words.every(
+      (item) =>
+        typeof item?.word === "string" && Array.isArray(item.heard) && item.heard.every((h) => typeof h === "string"),
+    ) ||
+    (raw.declined !== undefined &&
+      (!Array.isArray(raw.declined) ||
+        !raw.declined.every((item) => typeof item?.word === "string" && typeof item.heard === "string")))
+  ) {
+    throw new Error("Unexpected entry in custom-words.json. Existing vocabulary was not modified.");
+  }
+  return { ...raw, words: raw.words, declined: raw.declined ?? [] };
 }
 
-function saveWordsStore(dir: string, store: WordsStore): void {
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const target = wordsFileForDir(dir);
-  const tmp = `${target}.tmp`;
-  writeFileSync(tmp, `${JSON.stringify({ words: store.words, declined: store.declined })}\n`, { mode: 0o600 });
-  renameSync(tmp, target);
-}
-
-/** Reads local custom vocabulary entries from the active Yap folder on this Mac. */
-export function readCustomWords(home = homedir()): { words: CustomWord[]; error?: string } {
-  const dir = activeYapDir(home);
-  if (!dir) return { words: [] };
+export function readCustomWords(folder: YapFolder | null): { words: CustomWord[]; error?: string } {
+  if (!folder) return { words: [] };
   try {
-    return { words: parseWordsStore(wordsFileForDir(dir)).words };
+    return { words: loadWordsStore(folder).store.words };
   } catch (err) {
     return { words: [], error: err instanceof Error ? err.message : String(err) };
   }
@@ -146,48 +159,59 @@ export function readCustomWords(home = homedir()): { words: CustomWord[]; error?
 
 /** Adds or updates a custom word (and optional misheard spellings) in Yap's local custom-words.json. */
 export function addCustomWord(
+  folder: YapFolder | null,
   rawWord: string,
   rawHeard: string[] = [],
-  home = homedir(),
-): { status: "added" | "updated" | "exists" | "missing_yap" | "invalid" | "error"; word: string; message?: string } {
-  const word = rawWord.trim().replace(/\s+/g, " ");
-  if (!word) return { status: "invalid", word: "", message: "Enter a word or phrase to add." };
+): {
+  status: "added" | "updated" | "exists" | "missing_yap" | "invalid" | "error";
+  word: string;
+  message?: string;
+  field?: "heard";
+} {
+  const clean = (s: string) => s.normalize("NFC").trim().replace(/\s+/g, " ");
+  const word = clean(rawWord);
+  if (!/[\p{L}\p{N}]/u.test(word)) return { status: "invalid", word, message: "Enter a word or phrase to add." };
   if (word.length > MAX_WORD_LENGTH) {
-    return { status: "invalid", word, message: `Keep custom words under ${MAX_WORD_LENGTH} characters.` };
+    return { status: "invalid", word, message: `Use at most ${MAX_WORD_LENGTH} characters.` };
   }
-  const dir = activeYapDir(home);
-  if (!dir) return { status: "missing_yap", word };
-
-  const cleanedHeard = [
-    ...new Set(
-      rawHeard
-        .map((h) => h.trim().replace(/\s+/g, " "))
-        .filter((h) => h.length > 0 && h.length <= MAX_WORD_LENGTH && h.toLowerCase() !== word.toLowerCase()),
-    ),
-  ];
+  if (!folder) return { status: "missing_yap", word };
 
   try {
-    const store = parseWordsStore(wordsFileForDir(dir));
-    const index = store.words.findIndex((item) => item.word.toLowerCase() === word.toLowerCase());
-    if (index >= 0) {
-      const existing = store.words[index];
-      const mergedHeard = [...existing.heard];
-      let changed = false;
-      for (const h of cleanedHeard) {
-        if (!mergedHeard.some((e) => e.toLowerCase() === h.toLowerCase())) {
-          mergedHeard.push(h);
-          changed = true;
-        }
-      }
-      if (!changed) return { status: "exists", word: existing.word };
-      store.words[index] = { word: existing.word, heard: mergedHeard };
-      saveWordsStore(dir, store);
-      return { status: "updated", word: existing.word };
+    const { store, save } = loadWordsStore(folder);
+    const existing = store.words.find((item) => item.word.toLowerCase() === word.toLowerCase());
+    if (!existing && store.words.length >= MAX_WORDS) {
+      return { status: "invalid", word, message: `Yap already has ${MAX_WORDS} words. Remove a word first.` };
     }
-
-    store.words.push({ word, heard: cleanedHeard });
-    saveWordsStore(dir, store);
-    return { status: "added", word };
+    const entry = existing ?? { word, heard: [] };
+    const originalCount = entry.heard.length;
+    for (const h of rawHeard.map(clean)) {
+      if (
+        !h ||
+        h.toLowerCase() === word.toLowerCase() ||
+        entry.heard.some((form) => form.toLowerCase() === h.toLowerCase())
+      )
+        continue;
+      if (h.length > MAX_WORD_LENGTH || !/[\p{L}\p{N}]/u.test(h)) {
+        return {
+          status: "invalid",
+          field: "heard",
+          word,
+          message: `Use a word or phrase of at most ${MAX_WORD_LENGTH} characters for each spelling.`,
+        };
+      }
+      if (entry.heard.length >= MAX_FORMS)
+        return {
+          status: "invalid",
+          field: "heard",
+          word,
+          message: `Yap supports up to ${MAX_FORMS} spellings per word.`,
+        };
+      entry.heard.push(h);
+    }
+    if (existing && entry.heard.length === originalCount) return { status: "exists", word: entry.word };
+    if (!existing) store.words.push(entry);
+    save();
+    return { status: existing ? "updated" : "added", word: entry.word };
   } catch (err) {
     return { status: "error", word, message: err instanceof Error ? err.message : String(err) };
   }
@@ -195,16 +219,22 @@ export function addCustomWord(
 
 /** Removes a custom word from Yap's local custom-words.json. */
 export function removeCustomWord(
-  word: string,
-  home = homedir(),
-): { status: "removed" | "not_found" | "error"; message?: string } {
-  const dir = activeYapDir(home);
-  if (!dir) return { status: "not_found" };
+  folder: YapFolder,
+  selected: CustomWord,
+): { status: "removed" | "changed" | "error"; message?: string } {
   try {
-    const store = parseWordsStore(wordsFileForDir(dir));
-    const next = store.words.filter((item) => item.word.toLowerCase() !== word.toLowerCase());
-    if (next.length === store.words.length) return { status: "not_found" };
-    saveWordsStore(dir, { words: next, declined: store.declined });
+    const { store, save } = loadWordsStore(folder);
+    const index = store.words.findIndex((item) => item.word === selected.word);
+    const current = store.words[index];
+    if (
+      !current ||
+      current.heard.length !== selected.heard.length ||
+      current.heard.some((h, i) => h !== selected.heard[i])
+    ) {
+      return { status: "changed", message: "The entry changed or was already removed. Check the refreshed list." };
+    }
+    store.words.splice(index, 1);
+    save();
     return { status: "removed" };
   } catch (err) {
     return { status: "error", message: err instanceof Error ? err.message : String(err) };

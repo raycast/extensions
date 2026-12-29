@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Form, Icon, popToRoot, showToast, Toast, useNavigation } from "@raycast/api";
 import { useState } from "react";
-import { addCustomWord, activeYapDir, GetYapAction, showYapMissing } from "./yap";
+import { addCustomWord, activeYapFolder, GetYapAction, showYapMissing, WORDS_SAVED, type YapFolder } from "./yap";
 
 type FormValues = {
   word: string;
@@ -8,13 +8,14 @@ type FormValues = {
 };
 
 type Props = {
+  folder?: YapFolder;
   onAdded?: () => void;
 };
 
 export default function Command(props?: Props) {
-  const [wordError, setWordError] = useState<string | undefined>();
+  const [error, setError] = useState<{ field: keyof FormValues; message?: string }>();
   const { pop } = useNavigation();
-  const installed = activeYapDir() !== null;
+  const [folder] = useState(() => props?.folder ?? activeYapFolder());
   const onAdded = typeof props?.onAdded === "function" ? props.onAdded : undefined;
 
   async function finish() {
@@ -32,9 +33,9 @@ export default function Command(props?: Props) {
       .map((s) => s.trim())
       .filter(Boolean);
 
-    const result = addCustomWord(values.word, heardList);
+    const result = addCustomWord(folder, values.word, heardList);
     if (result.status === "invalid") {
-      setWordError(result.message);
+      setError({ field: result.field ?? "word", message: result.message });
       return;
     }
     if (result.status === "missing_yap") {
@@ -61,13 +62,14 @@ export default function Command(props?: Props) {
       style: Toast.Style.Success,
       title:
         result.status === "updated" ? `Updated "${result.word}" in Yap Words` : `Added "${result.word}" to Yap Words`,
-      message: "Saved locally on this Mac",
+      message: WORDS_SAVED,
     });
     await finish();
   }
 
   return (
     <Form
+      navigationTitle={folder ? `Add Custom Word (${folder.label})` : "Add Custom Word"}
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Add to Yap Words" icon={Icon.Plus} onSubmit={handleSubmit} />
@@ -75,7 +77,7 @@ export default function Command(props?: Props) {
         </ActionPanel>
       }
     >
-      {!installed ? (
+      {!folder ? (
         <Form.Description
           title="Yap Required"
           text="Install Yap for Mac (Direct, Mac App Store, or Setapp) first so Words can be saved locally."
@@ -85,9 +87,9 @@ export default function Command(props?: Props) {
         id="word"
         title="Word or Phrase"
         placeholder="e.g. Parakeet, SupabaseClient, Dr. Kowalczyk"
-        error={wordError}
+        error={error?.field === "word" ? error.message : undefined}
         onChange={() => {
-          if (wordError) setWordError(undefined);
+          if (error?.field === "word") setError(undefined);
         }}
         info="Names, codebase symbols, acronyms, or domain terms you want Yap to spell accurately offline."
       />
@@ -95,7 +97,11 @@ export default function Command(props?: Props) {
         id="heard"
         title="Misheard As (Optional)"
         placeholder="e.g. para keet, super base client"
-        info="Comma-separated spellings Yap sometimes hears instead. Leave blank to let Yap learn automatically."
+        error={error?.field === "heard" ? error.message : undefined}
+        onChange={() => {
+          if (error?.field === "heard") setError(undefined);
+        }}
+        info="Separate the spellings Yap sometimes hears with commas. Leave blank to add just the word."
       />
     </Form>
   );

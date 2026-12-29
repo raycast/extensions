@@ -17,6 +17,12 @@ This extension needs the Yap app. [Download Yap for Mac](https://yapapp.cc/from/
 - **Manage Custom Words**: search, copy, add, or remove entries in Yap's local custom vocabulary (`custom-words.json`).
 - **Open Yap**: opens the Yap app.
 
+## Using more than one edition
+
+The direct download and Setapp share one word list. The Mac App Store edition has its own. When you open a Words command, Raycast selects the most recently active list and shows its name in the title. Adding, removing and refreshing stay on that list until you close the command.
+
+If Yap was running when you saved a change in Raycast, reopen Yap before editing Words there. Older versions load your list at startup.
+
 ## Privacy
 
 The extension only reads your local dictation history (`history.sqlite`) and reads or writes your local custom vocabulary (`custom-words.json`) on this Mac. It sends nothing anywhere.

@@ -12,36 +12,43 @@ import {
 } from "@raycast/api";
 import { useState } from "react";
 import AddWordCommand from "./add-word";
-import { activeYapDir, GetYapAction, GetYapPanel, readCustomWords, removeCustomWord } from "./yap";
+import {
+  activeYapFolder,
+  type CustomWord,
+  GetYapAction,
+  GetYapPanel,
+  readCustomWords,
+  removeCustomWord,
+  WORDS_SAVED,
+} from "./yap";
 
 export default function Command() {
-  const installed = activeYapDir() !== null;
-  const [state, setState] = useState(() => (installed ? readCustomWords() : { words: [] }));
+  const [folder] = useState(() => activeYapFolder());
+  const [state, setState] = useState(() => readCustomWords(folder));
   const { push } = useNavigation();
 
   function reload() {
-    setState(readCustomWords());
+    setState(readCustomWords(folder));
   }
 
-  async function handleRemove(word: string) {
+  async function handleRemove(item: CustomWord) {
+    if (!folder) return;
     const confirmed = await confirmAlert({
-      title: `Remove "${word}" from Yap Words?`,
-      message: "Yap will stop rewriting this custom term on this Mac.",
+      title: `Remove "${item.word}" from Yap Words?`,
+      message: `This removes the entry from the ${folder.label} word list on this Mac.`,
       primaryAction: { title: "Remove", style: Alert.ActionStyle.Destructive },
     });
     if (!confirmed) return;
-    const result = removeCustomWord(word);
-    if (result.status === "error") {
+    const result = removeCustomWord(folder, item);
+    reload();
+    if (result.status !== "removed") {
       await showToast({ style: Toast.Style.Failure, title: "Could not remove word", message: result.message });
       return;
     }
-    if (result.status === "removed") {
-      reload();
-      await showToast({ style: Toast.Style.Success, title: `Removed "${word}"` });
-    }
+    await showToast({ style: Toast.Style.Success, title: `Removed "${item.word}"`, message: WORDS_SAVED });
   }
 
-  if (!installed) {
+  if (!folder) {
     return (
       <List>
         <List.EmptyView
@@ -54,9 +61,10 @@ export default function Command() {
     );
   }
 
+  const navigationTitle = `Yap Words (${folder.label})`;
   if (state.error) {
     return (
-      <List>
+      <List navigationTitle={navigationTitle}>
         <List.EmptyView
           icon={Icon.ExclamationMark}
           title="Could not read Yap Words"
@@ -73,20 +81,17 @@ export default function Command() {
   }
 
   const { words } = state;
+  const addWord = () => push(<AddWordCommand folder={folder} onAdded={reload} />);
 
   return (
-    <List searchBarPlaceholder="Filter your local Yap Words">
+    <List navigationTitle={navigationTitle} searchBarPlaceholder="Filter your local Yap Words">
       <List.EmptyView
         icon={Icon.Book}
         title="No custom words yet"
         description="Add names, codebase symbols, or acronyms so Yap spells them right offline."
         actions={
           <ActionPanel>
-            <Action
-              title="Add Custom Word"
-              icon={Icon.Plus}
-              onAction={() => push(<AddWordCommand onAdded={reload} />)}
-            />
+            <Action title="Add Custom Word" icon={Icon.Plus} onAction={addWord} />
             <GetYapAction />
           </ActionPanel>
         }
@@ -106,7 +111,7 @@ export default function Command() {
                 title="Add Custom Word"
                 icon={Icon.Plus}
                 shortcut={Keyboard.Shortcut.Common.New}
-                onAction={() => push(<AddWordCommand onAdded={reload} />)}
+                onAction={addWord}
               />
               <Action
                 title="Refresh"
@@ -119,7 +124,7 @@ export default function Command() {
                 icon={Icon.Trash}
                 style={Action.Style.Destructive}
                 shortcut={{ modifiers: ["ctrl"], key: "x" }}
-                onAction={() => handleRemove(item.word)}
+                onAction={() => handleRemove(item)}
               />
               <GetYapAction />
             </ActionPanel>
