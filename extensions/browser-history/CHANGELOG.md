@@ -1,6 +1,6 @@
 # Browser History Changelog
 
-## [Fix Firefox and Zen history results] - {PR_MERGE_DATE}
+## [Fix Firefox and Zen history results] - 2026-12-29
 
 - Fixed never-visited bookmarks showing up in Firefox and Zen history results.
 - Fixed an unreadable Zen profile file breaking the history search.
