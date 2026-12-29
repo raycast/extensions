@@ -8,7 +8,7 @@ type Input = {
     title: string;
     /** Detail that would make the title long, as short lines separated by \n: context, steps, who, why, links, where it came from. */
     notes?: string;
-    /** Project title, alias or path from get-projects. Omit for the Inbox. */
+    /** Project title, alias or path from get-projects, or an area name for a task in that area with no project. Omit for the Inbox. */
     project?: string;
     /** The day the user plans to do it, yyyy-mm-dd. For waiting tasks, the follow-up day. */
     when?: string;
