@@ -1,0 +1,57 @@
+import {
+  Action,
+  ActionPanel,
+  Alert,
+  confirmAlert,
+  Icon,
+  List,
+  openExtensionPreferences,
+  showToast,
+  Toast,
+} from "@raycast/api";
+import type { ReactNode } from "react";
+import { errorMessage } from "../lib/http";
+
+/** Runs an action with a toast for its progress, its success and its failure. */
+export async function run<T>(title: string, action: () => Promise<T>, done?: string | ((result: T) => string)) {
+  const toast = await showToast({ style: Toast.Style.Animated, title });
+  try {
+    const result = await action();
+    toast.style = Toast.Style.Success;
+    toast.title = typeof done === "function" ? done(result) : (done ?? "Done");
+    return { ok: true as const, result, toast };
+  } catch (error) {
+    toast.style = Toast.Style.Failure;
+    toast.title = "Something went wrong";
+    toast.message = errorMessage(error);
+    return { ok: false as const, toast };
+  }
+}
+
+export const confirm = (title: string, message: string, actionTitle: string) =>
+  confirmAlert({
+    title,
+    message,
+    primaryAction: { title: actionTitle, style: Alert.ActionStyle.Destructive },
+  });
+
+export function PreferencesAction() {
+  return <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />;
+}
+
+/** What an empty list shows: the error if there is one. */
+export function Empty(props: { error?: Error; title: string; description?: string; children?: ReactNode }) {
+  return (
+    <List.EmptyView
+      icon={props.error ? Icon.Warning : Icon.Tray}
+      title={props.error ? "Could Not Load" : props.title}
+      description={props.error ? errorMessage(props.error) : props.description}
+      actions={
+        <ActionPanel>
+          {props.children}
+          <PreferencesAction />
+        </ActionPanel>
+      }
+    />
+  );
+}
