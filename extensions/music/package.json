@@ -21,7 +21,8 @@
     "0xdhrv",
     "stillo",
     "shanto462",
-    "nilsingwersen"
+    "nilsingwersen",
+    "narallee"
   ],
   "license": "MIT",
   "keywords": [
@@ -66,6 +67,60 @@
       "name": "disableHUD",
       "description": "Disable HUD notifications",
       "label": "Disable HUD"
+    }
+  ],
+  "widgets": [
+    {
+      "name": "made-for-you",
+      "title": "Made for You",
+      "description": "See your personalized Apple Music mixes and when each was updated.",
+      "icon": "icon.png",
+      "preferences": [
+        {
+          "name": "layout",
+          "title": "Layout",
+          "description": "Display mixes as tiles or in a compact list.",
+          "type": "dropdown",
+          "required": false,
+          "default": "tiles",
+          "data": [
+            { "title": "Tiles", "value": "tiles" },
+            { "title": "List", "value": "rows" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "recently-played",
+      "title": "Recently Played",
+      "description": "Return to albums, playlists, or songs you recently listened to on Apple Music.",
+      "icon": "icon.png",
+      "preferences": [
+        {
+          "name": "content",
+          "title": "Show",
+          "description": "Choose which Apple Music listening history to display.",
+          "type": "dropdown",
+          "required": false,
+          "default": "albums",
+          "data": [
+            { "title": "Albums and Playlists", "value": "albums" },
+            { "title": "Songs", "value": "songs" }
+          ]
+        },
+        {
+          "name": "layout",
+          "title": "Layout",
+          "description": "Display recent items in a compact list or as tiles.",
+          "type": "dropdown",
+          "required": false,
+          "default": "rows",
+          "data": [
+            { "title": "List", "value": "rows" },
+            { "title": "Tiles", "value": "tiles" }
+          ]
+        }
+      ]
     }
   ],
   "commands": [
@@ -1432,19 +1487,19 @@
     ]
   },
   "dependencies": {
-    "@raycast/api": "^1.104.1",
-    "@raycast/utils": "^2.2.2",
-    "fp-ts": "^2.12.1",
-    "io-ts": "^2.2.19",
-    "ts-pattern": "^4.2.1"
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
+    "fp-ts": "^2.16.11",
+    "io-ts": "^2.2.22",
+    "ts-pattern": "^5.9.2"
   },
   "devDependencies": {
-    "@raycast/eslint-config": "^2.0.4",
-    "@types/node": "22.13.10",
-    "@types/react": "19.0.10",
-    "eslint": "^9.22.0",
-    "prettier": "^3.5.3",
-    "typescript": "^5.8.2"
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
   },
   "platforms": [
     "macOS"

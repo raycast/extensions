@@ -1,5 +1,10 @@
 # Apple Music Changelog
 
+## [Apple Music Widgets] - {PR_MERGE_DATE}
+
+- Added Made for You and Recently Played to Root Search with tile and list layouts, Apple Music sign-in, and manual refresh.
+- Updated the Raycast SDK, utilities, type definitions, ts-pattern, and lint tooling.
+
 ## [Update Apple Music Icon] - 2026-11-23
 
 - Updated the extension icon (with light and dark mode variants) to match the new Apple Music icon.

@@ -74,6 +74,8 @@ export interface CatalogPlaylist {
   id: string;
   title: string;
   curator: string;
+  playlistType?: string;
+  lastModifiedDate?: string;
   artwork: string | null;
   url: string | null;
   /** A `library-playlists` resource (the user's own playlist surfaced in a

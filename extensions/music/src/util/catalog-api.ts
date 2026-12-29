@@ -1,4 +1,4 @@
-import { Cache, LocalStorage } from "@raycast/api";
+import { Cache, environment, LocalStorage } from "@raycast/api";
 import * as E from "fp-ts/Either";
 import * as TE from "fp-ts/TaskEither";
 
@@ -18,6 +18,7 @@ const RETRY_CEILING_MS = 60_000;
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 // Recommendations rotate on Apple's side far faster than the catalog does.
 const RECOMMENDATIONS_TTL_MS = 60 * 60 * 1000;
+const RECENTLY_PLAYED_TTL_MS = 60_000;
 // Documented fetch limit for ids= on catalog resources is 100 for albums
 // (songs allow more); one conservative chunk size keeps both under it.
 const MEMBERSHIP_BATCH_SIZE = 100;
@@ -64,6 +65,8 @@ async function fetchWithRetry(path: string, init?: RequestInit): Promise<Respons
   }
 }
 
+export class AppleMusicAuthorizationError extends Error {}
+
 /** TTL-cached GET returning parsed JSON. Cache key is the request path. */
 async function cachedGet<T>(path: string, ttlMs = CACHE_TTL_MS): Promise<T> {
   const hit = cache.get(path);
@@ -76,7 +79,12 @@ async function cachedGet<T>(path: string, ttlMs = CACHE_TTL_MS): Promise<T> {
     }
   }
   const generation = accountGeneration;
-  const res = await fetchWithRetry(path);
+  // A single Retry-After can exceed Raycast's 30-second widget lifetime.
+  const res =
+    environment.entryPointType === "widget"
+      ? await appleMusicFetch(path, { signal: AbortSignal.timeout(12_000) })
+      : await fetchWithRetry(path);
+  if (res.status === 401 || res.status === 403) throw new AppleMusicAuthorizationError("Sign in to Apple Music");
   if (!res.ok) throw new Error(`Apple Music API ${res.status} for ${path.split("?")[0]}`);
   const data = (await res.json()) as T;
   if (generation === accountGeneration) cache.set(path, JSON.stringify({ at: Date.now(), data }));
@@ -164,6 +172,8 @@ interface PlaylistData {
   attributes?: {
     name?: string;
     curatorName?: string;
+    playlistType?: string;
+    lastModifiedDate?: string;
     url?: string;
     artwork?: { url?: string };
   };
@@ -173,6 +183,8 @@ const parsePlaylist = (p: PlaylistData, fromLibrary = false): CatalogPlaylist =>
   id: p.id,
   title: p.attributes?.name ?? "",
   curator: p.attributes?.curatorName ?? (fromLibrary ? "Your Library" : ""),
+  playlistType: p.attributes?.playlistType,
+  lastModifiedDate: p.attributes?.lastModifiedDate,
   artwork: p.attributes?.artwork?.url ?? null,
   url: p.attributes?.url ?? null,
   fromLibrary,
@@ -346,9 +358,12 @@ interface RecommendationsResponse {
  * music videos) are dropped, and rooms left empty by that are omitted. The
  * user's own playlists can appear as `library-playlists` (e.g. in Recently
  * Played) and are kept, flagged so the UI skips Add to Library for them. */
-export const getRecommendations = (): TE.TaskEither<Error, RecommendationRoom[]> =>
+export const getRecommendations = (refresh = false): TE.TaskEither<Error, RecommendationRoom[]> =>
   TE.tryCatch(async () => {
-    const json = await cachedGet<RecommendationsResponse>("/v1/me/recommendations", RECOMMENDATIONS_TTL_MS);
+    const json = await cachedGet<RecommendationsResponse>(
+      "/v1/me/recommendations",
+      refresh ? 0 : RECOMMENDATIONS_TTL_MS,
+    );
     const rooms: RecommendationRoom[] = [];
     for (const rec of json.data ?? []) {
       const room: RecommendationRoom = {
@@ -367,4 +382,45 @@ export const getRecommendations = (): TE.TaskEither<Error, RecommendationRoom[]>
       if (room.albums.length + room.playlists.length + room.songs.length > 0) rooms.push(room);
     }
     return rooms;
+  }, E.toError);
+
+const RECENT_PATHS = {
+  albums: "/v1/me/recent/played?types=albums,library-albums,playlists,library-playlists&limit=10",
+  songs: "/v1/me/recent/played/tracks?types=songs,library-songs&limit=12",
+};
+
+type RecentResource =
+  | ({ type: "albums" | "library-albums" } & AlbumData)
+  | ({ type: "songs" | "library-songs" } & SongData)
+  | ({ type: "playlists" | "library-playlists" } & PlaylistData);
+
+export type RecentItem = CatalogAlbum | CatalogPlaylist | CatalogSong;
+
+export const getRecentlyPlayed = (
+  content: keyof typeof RECENT_PATHS,
+  refresh = false,
+): TE.TaskEither<Error, RecentItem[]> =>
+  TE.tryCatch(async () => {
+    const json = await cachedGet<{ data?: RecentResource[] }>(
+      RECENT_PATHS[content],
+      refresh ? 0 : RECENTLY_PLAYED_TTL_MS,
+    );
+    const items: RecentItem[] = [];
+    for (const item of json.data ?? []) {
+      switch (item.type) {
+        case "albums":
+        case "library-albums":
+          items.push(parseAlbum(item));
+          break;
+        case "songs":
+        case "library-songs":
+          items.push(parseSong(item));
+          break;
+        case "playlists":
+        case "library-playlists":
+          items.push(parsePlaylist(item, item.type === "library-playlists"));
+          break;
+      }
+    }
+    return items;
   }, E.toError);

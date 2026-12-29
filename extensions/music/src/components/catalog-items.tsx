@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Icon, List, showToast, Toast, useNavigation } from "@raycast/api";
+import { Action, ActionPanel, Icon, Keyboard, List, showToast, Toast, useNavigation } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { pipe } from "fp-ts/lib/function";
 import * as T from "fp-ts/Task";
@@ -108,7 +108,5 @@ export function CatalogAlbumView({ albumId, title }: { albumId: string; title: s
 
 // ⌘C stays unbound by convention — copy actions use ⌘⇧C.
 export function CopyLinkAction({ url }: { url: string }) {
-  return (
-    <Action.CopyToClipboard title="Copy Link" content={url} shortcut={{ modifiers: ["cmd", "shift"], key: "c" }} />
-  );
+  return <Action.CopyToClipboard title="Copy Link" content={url} shortcut={Keyboard.Shortcut.Common.Copy} />;
 }

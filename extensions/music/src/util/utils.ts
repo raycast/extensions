@@ -6,7 +6,7 @@ import * as TE from "./fp/task-either";
 import { getHudDisabled } from "./preferences";
 import { hud } from "./feedback";
 
-export const isMenuBar = () => environment.commandMode == "menu-bar";
+export const isMenuBar = () => environment.entryPointMode === "menu-bar";
 
 type VoidFn<T> = (arg: T) => void;
 

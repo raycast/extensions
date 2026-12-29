@@ -9,6 +9,15 @@
 ![sc1](./assets/screnshot-1.png)
 ![sc2](./assets/screnshot-2.png)
 
+## Widgets
+
+Run **Manage Widgets** in Raycast and add **Made for You** or **Recently Played**. Select either widget and press Return to sign in to Apple Music if needed. Both use the same account as Search Apple Music.
+
+- **Made for You** shows the personal mixes Apple returns in your recommendations, including the last update when available.
+- **Recently Played** shows recent albums and playlists. Choose **Configure Widget** → **Show** → **Songs** for individual tracks.
+
+Choose **Tiles** or **List** for each widget. Click an item to open its page in Music, or search for it if it has no catalog link. The widgets do not start playback or change volume. Use **Refresh** in the action panel to bypass the cache.
+
 ## Troubleshooting
 
 - Enable **Start Playlist** in Raycast Settings → Extensions → Music. It is disabled by default.

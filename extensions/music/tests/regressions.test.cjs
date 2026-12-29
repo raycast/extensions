@@ -16,7 +16,12 @@ function loadSource(entry, runAppleScript = async () => "", moduleMocks = {}) {
     const module = { exports: {} };
     cache.set(resolved, module);
     const code = ts.transpileModule(readFileSync(resolved, "utf8"), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2023, esModuleInterop: true },
+      compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2023,
+        esModuleInterop: true,
+        jsx: ts.JsxEmit.ReactJSX,
+      },
       fileName: resolved,
     }).outputText;
     const localRequire = (id) => {
@@ -27,7 +32,7 @@ function loadSource(entry, runAppleScript = async () => "", moduleMocks = {}) {
       }
       return id.startsWith(".") ? load(path.resolve(path.dirname(resolved), id)) : require(id);
     };
-    new Function("require", "module", "exports", code)(localRequire, module, module.exports);
+    new Function("require", "module", "exports", "fetch", code)(localRequire, module, module.exports, moduleMocks.fetch);
     return module.exports;
   }
   return load(path.resolve(__dirname, "..", entry));
@@ -265,4 +270,126 @@ test("playlist lists fetch each property in bulk so large libraries stay under t
       assert.ok(script.includes(`the ${property} of ${playlists}`), `${kind}: bulk ${property}`);
     }
   }
+});
+
+// Keep the production auth, request, cache, and feed code. Only replace host and HTTP boundaries.
+function widgetHost() {
+  const calls = [];
+  const host = {
+    tokens: { accessToken: "fixture", isExpired: () => false },
+    response: { data: [] },
+    status: 200,
+  };
+  const { loadWidgetFeed } = loadSource("src/util/widget-feed.ts", undefined, {
+    "@raycast/api": {
+      environment: { entryPointType: "widget" },
+      Cache: class extends Map {
+        constructor() {
+          super();
+        }
+      },
+      OAuth: {
+        RedirectMethod: { Web: "web" },
+        PKCEClient: class {
+          async getTokens() {
+            return host.tokens;
+          }
+        },
+      },
+      LocalStorage: { getItem: async () => JSON.stringify({ token: "test", expiresAtMs: Date.now() + 86_400_000 }) },
+    },
+    "@raycast/utils": { withAccessToken: () => undefined },
+    fetch: async (url, init) => {
+      const request = new Request(url, init);
+      assert.equal(request.method, "GET");
+      assert.equal(request.headers.get("Music-User-Token"), "fixture");
+      assert.ok(init.signal instanceof AbortSignal);
+      calls.push(request.url);
+      return Response.json(host.response, { status: host.status });
+    },
+  });
+  return { host, calls, loadWidgetFeed };
+}
+
+test("widgets do not request data or authorize in the background without a valid session", async () => {
+  const { host, calls, loadWidgetFeed } = widgetHost();
+  host.tokens = undefined;
+  assert.equal(await loadWidgetFeed("mixes"), null);
+  host.tokens = { accessToken: "expired", isExpired: () => true };
+  assert.equal(await loadWidgetFeed("songs"), null);
+  assert.deepEqual(calls, []);
+});
+
+test("Made for You recognizes personal mixes in localized rooms and drops duplicate recommendations", async () => {
+  const { host, calls, loadWidgetFeed } = widgetHost();
+  const mix = {
+    id: "pl.1",
+    type: "playlists",
+    attributes: {
+      name: "Mix",
+      playlistType: "personal-mix",
+      artwork: { url: "https://example.com/{w}x{h}.jpg" },
+      url: "https://music.apple.com/us/playlist/mix/pl.1",
+      lastModifiedDate: new Date().toISOString(),
+    },
+  };
+  const room = (data) => ({
+    attributes: { title: { stringForDisplay: "为你制作" } },
+    relationships: { contents: { data } },
+  });
+  host.response.data = [
+    room([{ id: "other", type: "playlists", attributes: { playlistType: "editorial", name: "Pop" } }, mix]),
+    room([mix]),
+  ];
+  assert.deepEqual(await loadWidgetFeed("mixes"), [
+    {
+      id: "playlist:pl.1",
+      title: "Mix",
+      subtitle: "Updated Today",
+      artwork: "https://example.com/80x80.jpg",
+      url: mix.attributes.url,
+    },
+  ]);
+  assert.deepEqual(calls, ["https://api.music.apple.com/v1/me/recommendations"]);
+  host.response.data = [];
+  assert.equal((await loadWidgetFeed("mixes")).length, 1);
+  assert.deepEqual(await loadWidgetFeed("mixes", true), []);
+  assert.equal(calls.length, 2);
+});
+
+test("Recently Played keeps Apple's order, separates history types and supports library resources", async () => {
+  const { host, calls, loadWidgetFeed } = widgetHost();
+  host.response.data = [
+    { type: "library-playlists", id: "p1", attributes: { name: "Road" } },
+    { type: "albums", id: "2", attributes: { name: "Night", artistName: "A" } },
+    { type: "stations", id: "ra.3", attributes: { name: "Radio" } },
+    { type: "playlists", id: "2", attributes: { name: "Rock", curatorName: "Curator" } },
+  ];
+  const albums = await loadWidgetFeed("albums");
+  assert.deepEqual(
+    albums.map(({ id, subtitle }) => [id, subtitle]),
+    [["playlist:p1", "Your Library"], ["album:2", "A"], ["playlist:2", "Curator"]],
+  );
+  assert.equal(albums[0].url, null);
+  host.response.data = [
+    { type: "songs", id: "3", attributes: { name: "Song", artistName: "B" } },
+    { type: "library-songs", id: "i.4", attributes: { name: "Uploaded" } },
+    { type: "songs", id: "3", attributes: { name: "Song" } },
+  ];
+  assert.deepEqual((await loadWidgetFeed("songs")).map((item) => item.id), ["song:3", "song:i.4"]);
+  assert.deepEqual(await loadWidgetFeed("albums"), albums);
+  assert.deepEqual(calls, [
+    "https://api.music.apple.com/v1/me/recent/played?types=albums,library-albums,playlists,library-playlists&limit=10",
+    "https://api.music.apple.com/v1/me/recent/played/tracks?types=songs,library-songs&limit=12",
+  ]);
+});
+
+test("widgets distinguish an empty history, a rejected session and a throttled request without waiting on retries", async () => {
+  const { host, calls, loadWidgetFeed } = widgetHost();
+  assert.deepEqual(await loadWidgetFeed("songs"), []);
+  host.status = 403;
+  assert.equal(await loadWidgetFeed("songs", true), null);
+  host.status = 429;
+  await assert.rejects(loadWidgetFeed("songs", true), /429/);
+  assert.equal(calls.length, 3);
 });

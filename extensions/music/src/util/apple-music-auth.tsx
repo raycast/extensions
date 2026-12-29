@@ -126,7 +126,7 @@ async function isTokenAccepted(userToken: string): Promise<boolean> {
  * `authorize` structurally cannot catch: a revoked token sails through its
  * expiry check, so without this a command would open, look healthy, and then
  * fail on real work with no route to recovery but a manual sign-out. */
-async function authorizeAndValidate(): Promise<string> {
+export async function authorizeAndValidate(): Promise<string> {
   const storedBefore = (await client.getTokens())?.accessToken;
   const token = await authorize();
   // A token Apple just minted needs no liveness check — only a token that was
@@ -137,6 +137,12 @@ async function authorizeAndValidate(): Promise<string> {
   debugLog("Apple rejected the stored user token; clearing it and signing in again");
   await discardTokens();
   return authorize();
+}
+
+// Automatic widget renders may read an existing session but cannot present OAuth.
+export async function hasAppleMusicSession(): Promise<boolean> {
+  const tokens = await client.getTokens();
+  return Boolean(tokens?.accessToken && !tokens.isExpired());
 }
 
 /** Wraps a command so the sign-in flow runs before the command body does —
@@ -182,7 +188,7 @@ type CachedDeveloperToken = { token: string; expiresAtMs: number };
  * re-requesting it per API call is pure latency — ~140ms each, which a paging
  * scan pays once per page. Cached in LocalStorage so it survives across
  * command launches too. */
-async function getDeveloperToken(): Promise<string> {
+async function getDeveloperToken(signal?: RequestInit["signal"]): Promise<string> {
   const cachedRaw = await LocalStorage.getItem<string>(DEVELOPER_TOKEN_KEY);
   if (cachedRaw) {
     try {
@@ -193,7 +199,7 @@ async function getDeveloperToken(): Promise<string> {
     }
   }
 
-  const response = await fetch(`${PROXY_BASE_URL}/developer-token`);
+  const response = await fetch(`${PROXY_BASE_URL}/developer-token`, { signal });
   if (!response.ok) {
     console.error("fetch developer token error:", await response.text());
     throw new Error(response.statusText);
@@ -218,7 +224,7 @@ async function getDeveloperToken(): Promise<string> {
 
 /** One authenticated call to api.music.apple.com with an explicit user token. */
 async function appleMusicRequest(path: string, userToken: string, init?: RequestInit): Promise<Response> {
-  const developerToken = await getDeveloperToken();
+  const developerToken = await getDeveloperToken(init?.signal);
   return fetch(`${API_BASE_URL}${path}`, {
     ...init,
     headers: {
