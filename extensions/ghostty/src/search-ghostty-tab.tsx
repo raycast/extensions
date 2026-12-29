@@ -330,18 +330,12 @@ export default function SearchGhosttyTabs() {
       {surfaces?.map((surface) => (
         <List.Item
           key={surface.terminalId}
-          title={surface.name}
-          subtitle={[
-            `W${surface.windowIndex}`,
-            `T${surface.tabIndex}`,
-            `pane${surface.paneIndex}`,
-            toTildePath(surface.cwd),
-            surface.process,
-          ]
+          title={{ value: toTildePath(surface.name), tooltip: toTildePath(surface.name) }}
+          subtitle={[`W${surface.windowIndex}`, `T${surface.tabIndex}`, `pane${surface.paneIndex}`, surface.process]
             .filter(Boolean)
             .join(" · ")}
           keywords={[surface.tabName, surface.cwd, surface.tty, surface.process ?? ""].filter(Boolean)}
-          icon={Icon.Terminal}
+          icon={{ source: Icon.Terminal, tintColor: Color.SecondaryText }}
           accessories={[
             surface.tty ? { text: surface.tty.replace("/dev/", "") } : undefined,
             surface.isFocused ? { tag: { value: "Focused", color: Color.Green } } : undefined,
@@ -365,7 +359,7 @@ export default function SearchGhosttyTabs() {
               />
               <Action.CopyToClipboard
                 title="Copy Working Directory"
-                content={surface.cwd}
+                content={toTildePath(surface.cwd)}
                 shortcut={{ modifiers: ["cmd"], key: "." }}
               />
             </ActionPanel>
