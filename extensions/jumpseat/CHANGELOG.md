@@ -1,6 +1,6 @@
 # Changelog
 
-## [More Reliable Sign-in Retries] - {PR_MERGE_DATE}
+## [More Reliable Sign-in Retries] - 2026-12-29
 
 - If your session expires while a flight list is open, choose Retry in the notification or Try Again in the list to sign back in.
 - Jumpseat now handles overlapping sign-in limits and lets you retry immediately when the server allows it.
