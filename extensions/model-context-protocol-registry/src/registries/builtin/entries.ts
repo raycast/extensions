@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "mypropinfo",
+    title: "MyPropInfo",
+    description:
+      "Keep your properties on a map and send each one to the right people from your AI assistant. Add a property from a few lines or a brochure, put photos and documents on it, forward it to a contact with the details, access and end date you choose, see who opened what, answer requests, and keep notes and contacts. The people you send to are told on the property's page that you can see what they open. Creating a property and forwarding one show a preview, and forwarding also shows its cost in credits, before you confirm. Official server run by MyPropInfo. Hosted Streamable HTTP server at https://mcp.mypropinfo.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration and client ID metadata documents), no API key. A free MyPropInfo account is required.",
+    icon: "https://mcp.mypropinfo.com/icon-192.png",
+    homepage: "https://mypropinfo.com/help/connected-apps",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.mypropinfo.com/mcp"],
+    },
+    remoteUrl: "https://mcp.mypropinfo.com/mcp",
+  },
+  {
     name: "battle-training",
     title: "battle.training",
     description:

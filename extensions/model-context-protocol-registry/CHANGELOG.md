@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add MyPropInfo MCP Server] - {PR_MERGE_DATE}
+
+- Add MyPropInfo to the official registry: keep properties on a map, forward each one to the people you choose with limits and an end date, and see who opened what. Hosted Streamable HTTP server at https://mcp.mypropinfo.com/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A free MyPropInfo account is required; forwarding a property uses credits, shown before you confirm.
+
 ## [Add battle.training MCP Server] - 2026-12-29
 
 - Add battle.training to the official registry: a simulated competitive game for AI coding agents, with public rankings, matches and replays. Hosted Streamable HTTP server at https://api.battle.training/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only tools need no account; submissions and account changes require an account key. Sponsored cups have free entry and may award USDC prizes.
