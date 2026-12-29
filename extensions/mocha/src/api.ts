@@ -1,3 +1,4 @@
+import { liveTasksEnabled } from "./release";
 import { access, forgetIfCurrent } from "./auth";
 import { Input, Task, Problem, completePath, todayRange } from "./tasks";
 
@@ -6,6 +7,9 @@ async function request<T>(
   body?: object,
   signal?: AbortSignal,
 ): Promise<T> {
+  if (!liveTasksEnabled)
+    throw new Problem("Task access is unavailable in this review build.");
+  signal?.throwIfAborted();
   const token = await access();
   signal?.throwIfAborted();
   const timeout = AbortSignal.timeout(18000);

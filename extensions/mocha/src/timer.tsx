@@ -1,30 +1,26 @@
-import { Icon, LocalStorage, MenuBarExtra, showHUD } from "@raycast/api";
+import { Icon, MenuBarExtra } from "@raycast/api";
 import { useEffect, useRef, useState } from "react";
 import { useLocalStorage } from "@raycast/utils";
-import { key } from "./focus";
+import { key, endSession } from "./focus";
 export default function Timer() {
-  const { value: end, isLoading, removeValue } = useLocalStorage<number>(key);
+  const { value: end, isLoading } = useLocalStorage<number>(key);
   const finishing = useRef(false);
   const [settled, setSettled] = useState<number>();
   const expired = end !== undefined && end <= Date.now();
   async function finish(message: string) {
-    if (finishing.current) return;
+    if (finishing.current || end === undefined) return;
     finishing.current = true;
     try {
-      if ((await LocalStorage.getItem<number>(key)) !== end) return;
-      await removeValue();
-      await showHUD(message);
-    } catch {
-      await showHUD("Couldn’t end the focus session. Try again.");
+      const removed = await endSession(end, message);
+      if (removed || expired) setSettled(end);
     } finally {
-      if (expired) setSettled(end);
       finishing.current = false;
     }
   }
   useEffect(() => {
     if (expired) void finish("Focus session complete");
   }, [expired, end]);
-  if (expired && settled === end) return null;
+  if (end !== undefined && settled === end) return null;
   if (isLoading || expired) return <MenuBarExtra icon={Icon.Clock} isLoading />;
   if (!end) return null;
   const minutes = Math.ceil((end - Date.now()) / 60000);

@@ -1,5 +1,18 @@
 import { launchCommand, LaunchType, LocalStorage, showHUD } from "@raycast/api";
 export const key = "focus-end";
+export async function endSession(end: number, message: string) {
+  try {
+    if ((await LocalStorage.getItem<number>(key)) !== end) return false;
+    await LocalStorage.removeItem(key);
+    if ((await LocalStorage.getItem<number>(key)) === end)
+      throw new Error("Timer still active");
+  } catch {
+    await showHUD("Couldn’t end the focus session. Try again.");
+    return false;
+  }
+  await showHUD(message);
+  return true;
+}
 export async function start() {
   let created: number | undefined;
   try {
