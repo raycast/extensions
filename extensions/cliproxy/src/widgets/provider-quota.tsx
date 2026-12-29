@@ -14,7 +14,14 @@ import { ApiError, connectionId, listAuthFiles, type AuthFile, type ConnectionId
 import { providerIcon } from "../providerIcon";
 import { providerInfo, providerTitle } from "../providers";
 import type { QuotaResult } from "../quota";
-import { loadAccountQuota, QUOTA_TIMEOUT, summarizeProviderQuota, type WidgetQuotaWindow } from "./quotaSummary";
+import {
+  isTimeout,
+  loadAccountQuota,
+  QUOTA_TIMEOUT,
+  summarizeProviderQuota,
+  type WidgetQuotaWindow,
+} from "./quotaSummary";
+import { useProviderSnapshot, type ProviderSnapshot } from "./providerSnapshot";
 import { readHiddenProviders, watchProviderSelection } from "./providerSelection";
 
 type WidgetPreferences = Preferences.Widgets.ProviderQuota;
@@ -22,14 +29,16 @@ type WidgetPreferences = Preferences.Widgets.ProviderQuota;
 export default function ProviderQuotaWidget() {
   const windowType = getPreferenceValues<WidgetPreferences>().quotaWindow === "5h" ? "5h" : "7d";
   const manualReload = useRef(false);
-  const { data, error, isLoading, revalidate } = usePromise(
+  const connection = connectionId();
+  const [data, saveSnapshot] = useProviderSnapshot(connection);
+  const { error, isLoading, revalidate } = usePromise(
     (connection: ConnectionId) => {
       const force = manualReload.current;
       manualReload.current = false;
-      return loadProviders(connection, force);
+      return loadProviders(connection, force, data?.quotas);
     },
-    [connectionId()],
-    { onError: () => {} },
+    [connection],
+    { onData: saveSnapshot, onError: () => {} },
   );
   useEffect(() => watchProviderSelection(revalidate), [revalidate]);
   const chooseProviders = (
@@ -41,12 +50,17 @@ export default function ProviderQuotaWidget() {
       }
     />
   );
+  const timedOut = !!error && isTimeout(error.message, error instanceof ApiError ? error.status : undefined);
   const emptyState = error
     ? {
-        title: error instanceof ApiError && error.status === 401 ? "Invalid management key" : "Couldn't load providers",
+        title: timedOut
+          ? "CLIProxyAPI timed out"
+          : error instanceof ApiError && error.status === 401
+            ? "Invalid management key"
+            : "Couldn't load providers",
         subtitle: "Check the CLIProxyAPI connection settings or retry.",
       }
-    : data?.hasAccounts
+    : data?.accounts.length
       ? { title: "No providers selected", subtitle: "Choose which providers to show." }
       : { title: "No connected providers", subtitle: "Connect an account in CLIProxyAPI." };
 
@@ -56,9 +70,9 @@ export default function ProviderQuotaWidget() {
       isLoading={isLoading}
       actions={
         <ActionPanel>
-          {error ? (
+          {error && !data ? (
             <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
-          ) : data?.hasAccounts && data.providers.length === 0 ? (
+          ) : data?.accounts.length && data.providers.length === 0 ? (
             chooseProviders
           ) : (
             <Action
@@ -67,7 +81,10 @@ export default function ProviderQuotaWidget() {
               onAction={() => launchCommand({ name: "accounts", type: LaunchType.UserInitiated })}
             />
           )}
-          {!error && data?.providers.length ? chooseProviders : null}
+          {data?.providers.length ? chooseProviders : null}
+          {error && data ? (
+            <Action title="Open Extension Preferences" icon={Icon.Gear} onAction={openExtensionPreferences} />
+          ) : null}
           <Action
             title="Reload Quota"
             icon={Icon.ArrowClockwise}
@@ -80,10 +97,21 @@ export default function ProviderQuotaWidget() {
       }
     >
       <Widget.EmptyState {...emptyState} />
-      {!error &&
-        data?.providers.map(({ provider, quotas }) => (
-          <ProviderGauge key={provider} provider={provider} quotas={quotas} windowType={windowType} />
-        ))}
+      {data?.providers.map(({ provider, indices }) => (
+        <ProviderGauge
+          key={provider}
+          provider={provider}
+          timedOut={timedOut}
+          quotas={indices.map((index) => {
+            if (index === null) return null;
+            const result = data.quotas[index];
+            return error
+              ? { ...result, error: error.message, errorStatus: error instanceof ApiError ? error.status : undefined }
+              : result;
+          })}
+          windowType={windowType}
+        />
+      ))}
     </Widget.Gauges>
   );
 }
@@ -91,10 +119,12 @@ export default function ProviderQuotaWidget() {
 function ProviderGauge({
   provider,
   quotas,
+  timedOut,
   windowType,
 }: {
   provider: string;
   quotas: (QuotaResult | null)[];
+  timedOut: boolean;
   windowType: WidgetQuotaWindow;
 }) {
   const { remaining, totalLeft, capacity, nextResetAt, staleSince, accountFailures, failure, partial } =
@@ -118,7 +148,9 @@ function ProviderGauge({
       id={provider}
       title={`${providerTitle(provider)} · ${windowType}`}
       value={capacity > 0 ? `${Math.round(totalLeft)}%/${capacity}%` : (failure ?? `No ${windowType} quota`)}
-      subtitle={partial ? "Partial" : resetDate}
+      subtitle={
+        timedOut || accountFailures.includes("Timed out") ? "CLIProxyAPI timed out" : partial ? "Partial" : resetDate
+      }
       color={providerInfo(provider).color}
       fraction={capacity > 0 ? totalLeft / capacity : undefined}
       isStale={staleSince !== undefined}
@@ -141,7 +173,11 @@ function exactDate(ms: number): string {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(ms);
 }
 
-async function loadProviders(connection: ConnectionId, force: boolean) {
+async function loadProviders(
+  connection: ConnectionId,
+  force: boolean,
+  previous?: ProviderSnapshot["quotas"],
+): Promise<ProviderSnapshot> {
   // Raycast ends widget runs after 30 seconds. Keep completed readings if a provider is slow.
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<QuotaResult>((resolve) => {
@@ -149,7 +185,7 @@ async function loadProviders(connection: ConnectionId, force: boolean) {
   });
   try {
     const loaded = await Promise.race([Promise.all([listAuthFiles(connection), readHiddenProviders()]), deadline]);
-    if (!Array.isArray(loaded)) throw new Error("CLIProxyAPI took too long to respond");
+    if (!Array.isArray(loaded)) throw new Error("CLIProxyAPI timed out");
     const [accounts, hiddenIds] = loaded;
     const hidden = new Set(hiddenIds);
     const groups = new Map<string, AuthFile[]>();
@@ -161,15 +197,25 @@ async function loadProviders(connection: ConnectionId, force: boolean) {
       else groups.set(provider, [account]);
     }
     const sorted = [...groups].sort(([a], [b]) => providerTitle(a).localeCompare(providerTitle(b)));
+    const quotas: ProviderSnapshot["quotas"] = {};
     const providers = await Promise.all(
-      sorted.slice(0, 12).map(async ([provider, accounts]) => ({
+      sorted.slice(0, 12).map(async ([provider, group]) => ({
         provider,
-        quotas: await Promise.all(
-          accounts.map((account) => Promise.race([loadAccountQuota(connection, account, force), deadline])),
+        indices: await Promise.all(
+          group.map(async (account) => {
+            const result = await Promise.race([loadAccountQuota(connection, account, force), deadline]);
+            if (!result) return null;
+            const cached = previous?.[account.auth_index];
+            quotas[account.auth_index] =
+              result === QUOTA_TIMEOUT && cached?.quota
+                ? { ...QUOTA_TIMEOUT, quota: cached.quota, fetchedAt: cached.fetchedAt }
+                : result;
+            return account.auth_index;
+          }),
         ),
       })),
     );
-    return { hasAccounts: accounts.length > 0, providers };
+    return { accounts, providers, quotas };
   } finally {
     clearTimeout(timer);
   }
