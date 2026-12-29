@@ -4,9 +4,11 @@
   "title": "CyberChef",
   "description": "Run CyberChef operations on selected text or clipboard: Base64, URL encode, JWT decode, JSON and CSV conversion, hashing, beautify, regex and more.",
   "icon": "command-icon.png",
+  "platforms": ["macOS", "Windows"],
   "author": "mblode",
   "contributors": [
-    "karsten_brusch"
+    "karsten_brusch",
+    "0xdhrv"
   ],
   "categories": [
     "Developer Tools"
