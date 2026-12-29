@@ -21,7 +21,7 @@ export const startCase: Script = {
     example: "aaa bbb ccc ddd eee",
   },
   run(input) {
-    return words(input.normalize("NFC"))
+    return words(input.normalize("NFC").replace(/['’]/g, ""))
       .map((word) => upperFirst(word))
       .join(" ");
   },
