@@ -19,6 +19,7 @@ import { capitalize, formatNumber, timeAgo } from "./lib/format";
 import { HttpError } from "./lib/http";
 import { isSaved, recordRecent, removeRecent, toggleSaved, usePlayerLists } from "./lib/players";
 import { accountBadgeUrl, COMBAT_ICON_URL, metricIconUrl, metricName, skillIconUrl, skillName } from "./lib/skills";
+import { refreshWithToast } from "./lib/refresh-toast";
 import { usePlayerData } from "./lib/use-player";
 import { SpriteSource, usePixelSprites } from "./lib/use-sprites";
 import { Player, PlayerGains, playerProfileUrl, updatePlayer } from "./lib/wom";
@@ -66,10 +67,7 @@ function PlayerGrid({ username, pushed = false }: { username: string; pushed?: b
 
   const name = displayName ?? username;
   const saved = isSaved(lists, name);
-  const reload = () => {
-    player.reload();
-    gains.reload();
-  };
+  const reload = () => refreshWithToast("player data", () => Promise.all([player.reload(), gains.reload()]));
 
   async function update() {
     const toast = await showToast({ style: Toast.Style.Animated, title: "Updating from the hiscores..." });

@@ -1,4 +1,5 @@
 import { useEffect, useReducer } from "react";
+import { toError } from "./refresh-toast";
 
 type Entry = { data?: unknown; error?: Error; isLoading: boolean };
 
@@ -18,7 +19,7 @@ async function load(key: string, fetcher: (force: boolean) => Promise<unknown>, 
   try {
     update(key, { data: await fetcher(force), error: undefined, isLoading: false });
   } catch (error) {
-    const failure = error instanceof Error ? error : new Error(String(error));
+    const failure = toError(error);
     update(key, { error: failure, isLoading: false });
     return failure;
   }

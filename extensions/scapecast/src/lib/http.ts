@@ -23,7 +23,7 @@ export async function apiFetch(url: string, method: "GET" | "POST" = "GET"): Pro
   return response;
 }
 
-// Falls back to stale cached data when a request fails.
+// Falls back to stale cached data when a request fails, unless `force` asks for fresh data.
 export async function cachedJson<T>(
   key: string,
   url: string,
@@ -39,7 +39,7 @@ export async function cachedJson<T>(
     writeCache(key, data, cache);
     return data;
   } catch (error) {
-    if (cached) return cached.data;
+    if (cached && !options.force) return cached.data;
     throw error;
   }
 }

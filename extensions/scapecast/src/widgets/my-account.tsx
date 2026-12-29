@@ -9,8 +9,9 @@ import {
   Widget,
 } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { formatNumber, formatShort } from "../lib/format";
+import { toError } from "../lib/refresh-toast";
 import { skillName } from "../lib/skills";
 import { getPlayer, getWeeklyGains, playerProfileUrl, weeklySummary } from "../lib/wom";
 
@@ -35,8 +36,11 @@ export default function MyAccountWidget() {
     return () => clearInterval(timer);
   }, [username, player.revalidate, gains.revalidate]);
 
+  const [reloadError, setReloadError] = useState<Error>();
   const reload = async () => {
-    await Promise.allSettled([getPlayer(username, true), getWeeklyGains(username, true)]);
+    const results = await Promise.allSettled([getPlayer(username, true), getWeeklyGains(username, true)]);
+    const failed = results.find((result) => result.status === "rejected");
+    setReloadError(failed ? toError(failed.reason) : undefined);
     player.revalidate();
     gains.revalidate();
   };
@@ -94,7 +98,9 @@ export default function MyAccountWidget() {
         title={`${player.data.displayName} · Total level`}
         value={formatNumber(data.skills.overall.level)}
         fraction={data.skills.overall.level / MAX_TOTAL_LEVEL}
-        tooltip={`${formatNumber(data.skills.overall.experience)} XP. Last updated on Wise Old Man: ${updated}.`}
+        tooltip={`${formatNumber(data.skills.overall.experience)} XP. Last updated on Wise Old Man: ${updated}.${
+          reloadError ? ` Last reload failed: ${reloadError.message}.` : ""
+        }`}
       />
       <Widget.Stats.Item
         title="XP this week"

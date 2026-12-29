@@ -1,7 +1,8 @@
 import { Action, ActionPanel, Color, getPreferenceValues, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { formatGp, formatPercent, formatShort } from "../lib/format";
+import { toError } from "../lib/refresh-toast";
 import {
   findItem,
   getItems,
@@ -93,10 +94,17 @@ export default function ItemPriceWidget() {
     return () => clearInterval(timer);
   }, [revalidate]);
 
+  const [reloadError, setReloadError] = useState<Error>();
   const reload = async () => {
-    await loadEntries(settings.items, range, true).catch(() => undefined);
+    try {
+      await loadEntries(settings.items, range, true);
+      setReloadError(undefined);
+    } catch (error) {
+      setReloadError(toError(error));
+    }
     revalidate();
   };
+  const reloadNote = reloadError ? ` Last reload failed: ${reloadError.message}.` : "";
 
   const entries = data?.entries ?? [];
   const loading = isLoading && !data;
@@ -135,7 +143,7 @@ export default function ItemPriceWidget() {
             end={Date.now()}
             color={changeColor(entry.change)}
             accessories={[
-              { icon: spriteIcon(entry), text: formatShort(entry.buy), tooltip: priceTooltip(entry) },
+              { icon: spriteIcon(entry), text: formatShort(entry.buy), tooltip: priceTooltip(entry) + reloadNote },
               {
                 text: { value: formatPercent(entry.change), color: changeColor(entry.change) },
                 tooltip: entry.historyFailed ? HISTORY_FAILED : `Change over ${entry.span}`,
@@ -165,8 +173,8 @@ export default function ItemPriceWidget() {
           color={changeColor(entry.change)}
           tooltip={
             entry.historyFailed
-              ? `${priceTooltip(entry)}. ${HISTORY_FAILED}`
-              : `${priceTooltip(entry)}. The ring shows where the price sits between its ${entry.span} low and high.`
+              ? `${priceTooltip(entry)}. ${HISTORY_FAILED}${reloadNote}`
+              : `${priceTooltip(entry)}. The ring shows where the price sits between its ${entry.span} low and high.${reloadNote}`
           }
           actions={<ItemActions entry={entry} />}
         />
