@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ROI.fyi MCP Server] - {PR_MERGE_DATE}
+
+- Add ROI.fyi to the official registry: 114 free, read-only financial calculators for loans, mortgages, retirement, taxes, real estate, insurance and small business returns, each answer with a prefilled calculator link. Hosted Streamable HTTP server at https://roi.fyi/mcp with no account or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add battle.training MCP Server] - 2026-12-29
 
 - Add battle.training to the official registry: a simulated competitive game for AI coding agents, with public rankings, matches and replays. Hosted Streamable HTTP server at https://api.battle.training/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only tools need no account; submissions and account changes require an account key. Sponsored cups have free entry and may award USDC prizes.
