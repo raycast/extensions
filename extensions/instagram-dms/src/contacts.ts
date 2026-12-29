@@ -25,21 +25,13 @@ export {
   tagMaxLength,
 } from "./contacts-logic";
 
-async function readFavoriteRecord(
-  username: string,
-): Promise<FavoriteRecord | undefined> {
+async function readFavoriteRecord(username: string): Promise<FavoriteRecord | undefined> {
   const value = await LocalStorage.getItem(favoritePrefix + username);
   return parseFavoriteValue(value);
 }
 
-async function writeFavoriteRecord(
-  username: string,
-  record: FavoriteRecord,
-): Promise<void> {
-  await LocalStorage.setItem(
-    favoritePrefix + username,
-    serializeFavoriteValue(record),
-  );
+async function writeFavoriteRecord(username: string, record: FavoriteRecord): Promise<void> {
+  await LocalStorage.setItem(favoritePrefix + username, serializeFavoriteValue(record));
 }
 
 export async function readContacts(): Promise<{
@@ -50,10 +42,7 @@ export async function readContacts(): Promise<{
   return collectContacts(items as Record<string, unknown>);
 }
 
-export async function addFavorite(
-  username: string,
-  options: { alias?: string; tag?: string } = {},
-): Promise<void> {
+export async function addFavorite(username: string, options: { alias?: string; tag?: string } = {}): Promise<void> {
   const existing = await readFavoriteRecord(username);
   const alias = normalizeAlias(options.alias) ?? existing?.alias;
   const tag = normalizeTag(options.tag) ?? existing?.tag;
@@ -99,10 +88,7 @@ export async function updateFavorite(
   await writeFavoriteRecord(username, next);
 }
 
-export async function setFavoritePinned(
-  username: string,
-  pinned: boolean,
-): Promise<void> {
+export async function setFavoritePinned(username: string, pinned: boolean): Promise<void> {
   const existing = (await readFavoriteRecord(username)) ?? { pinned: false };
   await writeFavoriteRecord(username, { ...existing, pinned });
 }
@@ -111,10 +97,7 @@ export function removeFavorite(username: string): Promise<void> {
   return LocalStorage.removeItem(favoritePrefix + username);
 }
 
-export async function recordRecent(
-  kind: RecentKind,
-  target: string,
-): Promise<void> {
+export async function recordRecent(kind: RecentKind, target: string): Promise<void> {
   await LocalStorage.setItem(recentStorageKey(kind, target), Date.now());
 
   const { staleKeys } = collectRecents(await LocalStorage.allItems());
@@ -130,10 +113,7 @@ export async function clearRecents(): Promise<void> {
   );
 }
 
-export async function removeRecent(
-  kind: RecentKind,
-  target: string,
-): Promise<void> {
+export async function removeRecent(kind: RecentKind, target: string): Promise<void> {
   await LocalStorage.removeItem(recentStorageKey(kind, target));
   if (kind === "user") {
     await LocalStorage.removeItem(recentPrefix + target);

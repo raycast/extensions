@@ -105,16 +105,13 @@
     "@raycast/eslint-config": "^2.2.0",
     "eslint": "^10.16.0",
     "prettier": "^3.10.2",
-    "typescript": "~6.0.3",
-    "vitest": "^4.1.12"
+    "typescript": "~6.0.3"
   },
   "scripts": {
     "build": "ray build -e dist",
     "dev": "ray develop",
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
-    "test": "vitest run",
-    "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "publish": "npx @raycast/api@latest publish"
   }

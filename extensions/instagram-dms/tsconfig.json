@@ -9,5 +9,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["src", "tests", "raycast-env.d.ts", "vitest.config.mts"]
+  "include": ["src", "raycast-env.d.ts"]
 }

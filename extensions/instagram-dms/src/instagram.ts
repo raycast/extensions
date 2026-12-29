@@ -6,19 +6,15 @@ export const usernameHint =
   "Enter a valid Instagram username (1–30 letters, numbers, periods, or underscores) or a profile URL.";
 
 export const threadHint =
-  "Paste an Instagram group thread URL (instagram.com/direct/t/…) or a numeric thread ID.";
+  "Paste an Instagram group thread URL (instagram.com/direct/t/…) or a thread ID with 5 to 39 digits.";
 
-export const launchHint =
-  "Enter a saved nickname, @username, profile URL, or group thread URL/ID.";
+export const launchHint = "Enter a saved nickname, @username, profile URL, or group thread URL/ID.";
 
-const profilePathPattern =
-  /^(?:https?:\/\/)?(?:(?:www|m)\.)?instagram\.com\/([^/?#]+)/i;
+const profilePathPattern = /^(?:https?:\/\/)?(?:(?:www|m)\.)?instagram\.com\/([^/?#]+)/i;
 
-const dmPathPattern =
-  /^(?:https?:\/\/)?(?:www\.)?ig\.me\/m\/([^/?#]+)\/?(?:[?#].*)?$/i;
+const dmPathPattern = /^(?:https?:\/\/)?(?:www\.)?ig\.me\/m\/([^/?#]+)\/?(?:[?#].*)?$/i;
 
-const threadPathPattern =
-  /^(?:https?:\/\/)?(?:(?:www|m)\.)?instagram\.com\/direct\/t\/(\d+)\/?(?:[?#].*)?$/i;
+const threadPathPattern = /^(?:https?:\/\/)?(?:(?:www|m)\.)?instagram\.com\/direct\/t\/(\d+)\/?(?:[?#].*)?$/i;
 
 /** Paths that are Instagram product pages, not profile usernames. */
 const reservedFirstSegments = new Set([
@@ -58,26 +54,21 @@ export function isValidUsername(candidate: string): boolean {
 }
 
 export function isValidThreadId(candidate: string): boolean {
-  return /^\d{5,32}$/.test(candidate);
+  return /^\d{5,39}$/.test(candidate);
 }
 
-export function normalizeUsername(
-  value: string | undefined,
-): string | undefined {
+export function normalizeUsername(value: string | undefined): string | undefined {
   const raw = value?.trim();
   if (!raw) return undefined;
   const profile = raw.match(profilePathPattern)?.[1];
   if (profile && reservedFirstSegments.has(profile.toLowerCase())) {
     return undefined;
   }
-  const username =
-    profile ?? raw.match(dmPathPattern)?.[1] ?? raw.replace(/^@+/, "").trim();
+  const username = profile ?? raw.match(dmPathPattern)?.[1] ?? raw.replace(/^@+/, "").trim();
   return isValidUsername(username) ? username.toLowerCase() : undefined;
 }
 
-export function normalizeThreadId(
-  value: string | undefined,
-): string | undefined {
+export function normalizeThreadId(value: string | undefined): string | undefined {
   const raw = value?.trim();
   if (!raw) return undefined;
 
@@ -99,13 +90,10 @@ export function threadUrl(threadId: string): string {
 }
 
 export type LaunchTarget =
-  | { kind: "user"; username: string; url: string }
-  | { kind: "group"; threadId: string; url: string };
+  { kind: "user"; username: string; url: string } | { kind: "group"; threadId: string; url: string };
 
 /** Resolve a typed query to a public Instagram deep link (no nickname lookup). */
-export function resolveDirectTarget(
-  value: string | undefined,
-): LaunchTarget | undefined {
+export function resolveDirectTarget(value: string | undefined): LaunchTarget | undefined {
   // An explicit @ or profile URL still selects a numeric username.
   const threadId = normalizeThreadId(value);
   if (threadId) {

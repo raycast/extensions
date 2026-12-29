@@ -64,17 +64,13 @@ export default function Command() {
   const recents = contactsState.data?.recents ?? [];
   const isLoading = bindingsState.isLoading || contactsState.isLoading;
   const error = bindingsState.error ?? contactsState.error;
-  const hasItems =
-    bindings.length > 0 || favorites.length > 0 || recents.length > 0;
+  const hasItems = bindings.length > 0 || favorites.length > 0 || recents.length > 0;
 
   async function revalidate() {
     await Promise.all([bindingsState.revalidate(), contactsState.revalidate()]);
   }
 
-  async function runUpdate(
-    update: () => Promise<void>,
-    failureTitle: string,
-  ): Promise<boolean> {
+  async function runUpdate(update: () => Promise<void>, failureTitle: string): Promise<boolean> {
     try {
       await update();
     } catch (caught) {
@@ -100,17 +96,17 @@ export default function Command() {
     };
   }
 
-  async function confirmClearRecents() {
+  async function confirmRemoval(title: string, message: string, remove: () => Promise<void>) {
     const confirmed = await confirmAlert({
-      title: "Clear Recents?",
-      message: "Remove every recent chat opened through this extension.",
-      primaryAction: {
-        title: "Clear Recents",
-        style: Alert.ActionStyle.Destructive,
-      },
+      title: `${title}?`,
+      message,
+      primaryAction: { title, style: Alert.ActionStyle.Destructive },
     });
-    if (!confirmed) return;
-    await runUpdate(clearRecents, "Could Not Clear Recents");
+    if (confirmed) await runUpdate(remove, `Could Not ${title}`);
+  }
+
+  function confirmClearRecents() {
+    return confirmRemoval("Clear Recents", "Remove every recent chat opened through this extension.", clearRecents);
   }
 
   function bindingActions(binding: Binding) {
@@ -139,11 +135,7 @@ export default function Command() {
           <Action.CopyToClipboard
             title="Copy Chat Link"
             icon={Icon.Clipboard}
-            content={
-              binding.kind === "user"
-                ? dmUrl(binding.target)
-                : threadUrl(binding.target)
-            }
+            content={binding.kind === "user" ? dmUrl(binding.target) : threadUrl(binding.target)}
             shortcut={Keyboard.Shortcut.Common.Copy}
           />
           <Action.CopyToClipboard
@@ -158,19 +150,14 @@ export default function Command() {
             title="Edit Nickname"
             icon={Icon.Pencil}
             shortcut={Keyboard.Shortcut.Common.Edit}
-            target={
-              <BindingForm mode="edit" initial={binding} onSave={revalidate} />
-            }
+            target={<BindingForm mode="edit" initial={binding} onSave={revalidate} />}
           />
           <Action
             title={binding.pinned ? "Unpin Nickname" : "Pin Nickname"}
             icon={binding.pinned ? Icon.PinDisabled : Icon.Pin}
             shortcut={Keyboard.Shortcut.Common.Pin}
             onAction={() =>
-              runUpdate(
-                () => setBindingPinned(binding.nickname, !binding.pinned),
-                "Could Not Update Nickname",
-              )
+              runUpdate(() => setBindingPinned(binding.nickname, !binding.pinned), "Could Not Update Nickname")
             }
           />
           <Action
@@ -179,9 +166,8 @@ export default function Command() {
             style={Action.Style.Destructive}
             shortcut={Keyboard.Shortcut.Common.Remove}
             onAction={() =>
-              runUpdate(
-                () => removeBinding(binding.nickname),
-                "Could Not Remove Nickname",
+              confirmRemoval("Remove Nickname", `Remove “${binding.nickname}” from your saved nicknames?`, () =>
+                removeBinding(binding.nickname),
               )
             }
           />
@@ -263,10 +249,7 @@ export default function Command() {
             icon={favorite.pinned ? Icon.PinDisabled : Icon.Pin}
             shortcut={Keyboard.Shortcut.Common.Pin}
             onAction={() =>
-              runUpdate(
-                () => setFavoritePinned(favorite.username, !favorite.pinned),
-                "Could Not Update Favorite",
-              )
+              runUpdate(() => setFavoritePinned(favorite.username, !favorite.pinned), "Could Not Update Favorite")
             }
           />
           <Action
@@ -275,9 +258,8 @@ export default function Command() {
             style={Action.Style.Destructive}
             shortcut={Keyboard.Shortcut.Common.Remove}
             onAction={() =>
-              runUpdate(
-                () => removeFavorite(favorite.username),
-                "Could Not Remove Favorite",
+              confirmRemoval("Remove Favorite", `Remove @${favorite.username} from your favorites?`, () =>
+                removeFavorite(favorite.username),
               )
             }
           />
@@ -340,9 +322,7 @@ export default function Command() {
                 seed={{
                   kind: recent.kind,
                   target: recent.target,
-                  nickname: isUser
-                    ? recent.target
-                    : `group-${recent.target.slice(-6)}`,
+                  nickname: isUser ? recent.target : `group-${recent.target.slice(-6)}`,
                 }}
                 onSave={revalidate}
               />
@@ -352,22 +332,19 @@ export default function Command() {
             <Action
               title="Save as Favorite"
               icon={Icon.Star}
-              onAction={() =>
-                runUpdate(
-                  () => addFavorite(recent.target),
-                  "Could Not Save Favorite",
-                )
-              }
+              onAction={() => runUpdate(() => addFavorite(recent.target), "Could Not Save Favorite")}
             />
           )}
           <Action
             title="Remove from Recents"
             icon={Icon.Clock}
+            style={Action.Style.Destructive}
             shortcut={Keyboard.Shortcut.Common.Remove}
             onAction={() =>
-              runUpdate(
+              confirmRemoval(
+                "Remove from Recents",
+                `Remove ${isUser ? "@" : "group "}${recent.target} from your recent chats?`,
                 () => removeRecent(recent.kind, recent.target),
-                "Could Not Update Recents",
               )
             }
           />
@@ -393,11 +370,7 @@ export default function Command() {
           description="Try loading your saved chats again."
           actions={
             <ActionPanel>
-              <Action
-                title="Retry"
-                icon={Icon.ArrowClockwise}
-                onAction={revalidate}
-              />
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
             </ActionPanel>
           }
         />
@@ -411,19 +384,11 @@ export default function Command() {
         <List.EmptyView
           icon={hasItems ? Icon.MagnifyingGlass : Icon.Hashtag}
           title={hasItems ? "No Matching Shortcuts" : "No Nicknames Yet"}
-          description={
-            hasItems
-              ? undefined
-              : "Add a nickname for a DM or group chat, then use Open Instagram Chat."
-          }
+          description={hasItems ? undefined : "Add a nickname for a DM or group chat, then use Open Instagram Chat."}
           actions={
             <ActionPanel>
               {addNicknameAction}
-              <Action
-                title="Open Inbox"
-                icon={Icon.Envelope}
-                onAction={openQuickLink(inboxUrl)}
-              />
+              <Action title="Open Inbox" icon={Icon.Envelope} onAction={openQuickLink(inboxUrl)} />
             </ActionPanel>
           }
         />
@@ -445,11 +410,7 @@ export default function Command() {
           icon={Icon.Envelope}
           actions={
             <ActionPanel>
-              <Action
-                title="Open Inbox"
-                icon={Icon.Envelope}
-                onAction={openQuickLink(inboxUrl)}
-              />
+              <Action title="Open Inbox" icon={Icon.Envelope} onAction={openQuickLink(inboxUrl)} />
               {addNicknameAction}
             </ActionPanel>
           }
@@ -460,11 +421,7 @@ export default function Command() {
           icon={Icon.Binoculars}
           actions={
             <ActionPanel>
-              <Action
-                title="Open Explore"
-                icon={Icon.Binoculars}
-                onAction={openQuickLink(exploreUrl)}
-              />
+              <Action title="Open Explore" icon={Icon.Binoculars} onAction={openQuickLink(exploreUrl)} />
               {addNicknameAction}
             </ActionPanel>
           }
@@ -475,11 +432,7 @@ export default function Command() {
           icon={Icon.Video}
           actions={
             <ActionPanel>
-              <Action
-                title="Open Reels"
-                icon={Icon.Video}
-                onAction={openQuickLink(reelsUrl)}
-              />
+              <Action title="Open Reels" icon={Icon.Video} onAction={openQuickLink(reelsUrl)} />
               {addNicknameAction}
             </ActionPanel>
           }
@@ -506,11 +459,7 @@ export default function Command() {
                 key={`binding:${binding.nickname}`}
                 id={`binding:${binding.nickname}`}
                 title={binding.nickname}
-                subtitle={
-                  binding.kind === "user"
-                    ? `@${binding.target}`
-                    : `thread ${binding.target}`
-                }
+                subtitle={binding.kind === "user" ? `@${binding.target}` : `thread ${binding.target}`}
                 icon={binding.kind === "group" ? Icon.TwoPeople : Icon.Person}
                 keywords={bindingSearchHaystack(binding)}
                 accessories={accessories}
@@ -553,18 +502,10 @@ export default function Command() {
             <List.Item
               key={`recent:${recent.kind}:${recent.target}`}
               id={`recent:${recent.kind}:${recent.target}`}
-              title={
-                recent.kind === "user"
-                  ? `@${recent.target}`
-                  : `Group ${recent.target}`
-              }
+              title={recent.kind === "user" ? `@${recent.target}` : `Group ${recent.target}`}
               subtitle={recent.kind === "group" ? "Group chat" : undefined}
               icon={recent.kind === "group" ? Icon.TwoPeople : Icon.Clock}
-              keywords={[
-                recent.target,
-                recent.kind,
-                recent.kind === "group" ? "gcs" : "dm",
-              ]}
+              keywords={[recent.target, recent.kind, recent.kind === "group" ? "gcs" : "dm"]}
               actions={recentActions(recent)}
             />
           ))}
@@ -574,13 +515,7 @@ export default function Command() {
   );
 }
 
-function FavoriteForm({
-  favorite,
-  onSave,
-}: {
-  favorite: Favorite;
-  onSave: () => Promise<unknown>;
-}) {
+function FavoriteForm({ favorite, onSave }: { favorite: Favorite; onSave: () => Promise<unknown> }) {
   const { pop } = useNavigation();
   const { handleSubmit, itemProps } = useForm<{ alias: string; tag: string }>({
     initialValues: { alias: favorite.alias ?? "", tag: favorite.tag ?? "" },
@@ -590,9 +525,7 @@ function FavoriteForm({
           ? `Keep display names to ${aliasMaxLength} characters or fewer.`
           : undefined,
       tag: (value) =>
-        value && value.trim().length > tagMaxLength
-          ? `Keep tags to ${tagMaxLength} characters or fewer.`
-          : undefined,
+        value && value.trim().length > tagMaxLength ? `Keep tags to ${tagMaxLength} characters or fewer.` : undefined,
     },
     async onSubmit({ alias, tag }) {
       try {
@@ -611,11 +544,7 @@ function FavoriteForm({
       navigationTitle="Edit Favorite"
       actions={
         <ActionPanel>
-          <Action.SubmitForm
-            title="Update Favorite"
-            icon={Icon.Check}
-            onSubmit={handleSubmit}
-          />
+          <Action.SubmitForm title="Update Favorite" icon={Icon.Check} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
@@ -625,11 +554,7 @@ function FavoriteForm({
         info="Use Save as Nickname to create a launcher shortcut."
         {...itemProps.alias}
       />
-      <Form.TextField
-        title="Tag"
-        placeholder="Optional label"
-        {...itemProps.tag}
-      />
+      <Form.TextField title="Tag" placeholder="Optional label" {...itemProps.tag} />
     </Form>
   );
 }
@@ -680,9 +605,7 @@ function BindingForm({
           ? undefined
           : `Use 1–${nicknameMaxLength} characters: letters, numbers, spaces, . _ : -`,
       target: (value) => {
-        const kind = (
-          values.kind === "group" ? "group" : "user"
-        ) as BindingKind;
+        const kind = (values.kind === "group" ? "group" : "user") as BindingKind;
         if (kind === "user") {
           return normalizeUsername(value) ? undefined : usernameHint;
         }
@@ -705,10 +628,7 @@ function BindingForm({
         });
       } catch (caught) {
         await showFailureToast(caught, {
-          title:
-            mode === "add"
-              ? "Could Not Save Nickname"
-              : "Could Not Update Nickname",
+          title: mode === "add" ? "Could Not Save Nickname" : "Could Not Update Nickname",
         });
         return false;
       }
@@ -743,11 +663,7 @@ function BindingForm({
       </Form.Dropdown>
       <Form.TextField
         title={values.kind === "group" ? "Thread" : "Username"}
-        placeholder={
-          values.kind === "group"
-            ? "Thread ID or instagram.com/direct/t/…"
-            : "@username or profile URL"
-        }
+        placeholder={values.kind === "group" ? "Thread ID or instagram.com/direct/t/…" : "@username or profile URL"}
         info={values.kind === "group" ? threadHint : usernameHint}
         {...itemProps.target}
       />

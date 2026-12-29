@@ -4,9 +4,7 @@ import { resolveLaunchQuery } from "./bindings";
 import { openLaunchTarget } from "./browser";
 import { launchHint } from "./instagram";
 
-export default async function Command({
-  arguments: { query },
-}: LaunchProps<{ arguments: Arguments.OpenChat }>) {
+export default async function Command({ arguments: { query } }: LaunchProps<{ arguments: Arguments.OpenChat }>) {
   let target;
   try {
     target = await resolveLaunchQuery(query);

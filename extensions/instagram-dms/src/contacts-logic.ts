@@ -1,8 +1,4 @@
-import {
-  isValidThreadId,
-  isValidUsername,
-  normalizeUsername,
-} from "./instagram";
+import { isValidThreadId, isValidUsername, normalizeUsername } from "./instagram";
 
 export const favoritePrefix = "favorite:";
 export const recentPrefix = "recent:";
@@ -58,12 +54,8 @@ export function parseFavoriteValue(value: unknown): FavoriteRecord | undefined {
     };
     if (typeof parsed?.pinned !== "boolean") return undefined;
 
-    const alias =
-      typeof parsed.alias === "string"
-        ? normalizeAlias(parsed.alias)
-        : undefined;
-    const tag =
-      typeof parsed.tag === "string" ? normalizeTag(parsed.tag) : undefined;
+    const alias = typeof parsed.alias === "string" ? normalizeAlias(parsed.alias) : undefined;
+    const tag = typeof parsed.tag === "string" ? normalizeTag(parsed.tag) : undefined;
 
     return {
       pinned: parsed.pinned,
@@ -88,9 +80,7 @@ export function recentStorageKey(kind: RecentKind, target: string): string {
   return `${recentPrefix}${kind}:${target}`;
 }
 
-export function parseRecentStorageKey(
-  key: string,
-): { kind: RecentKind; target: string } | undefined {
+export function parseRecentStorageKey(key: string): { kind: RecentKind; target: string } | undefined {
   if (!key.startsWith(recentPrefix)) return undefined;
   const rest = key.slice(recentPrefix.length);
 
@@ -114,10 +104,7 @@ export function parseRecentStorageKey(
   return undefined;
 }
 
-export function usernameFromStorageKey(
-  key: string,
-  prefix: string,
-): string | undefined {
+export function usernameFromStorageKey(key: string, prefix: string): string | undefined {
   if (!key.startsWith(prefix)) return undefined;
   const username = key.slice(prefix.length);
   if (!username || normalizeUsername(username) !== username) return undefined;
@@ -126,19 +113,12 @@ export function usernameFromStorageKey(
 }
 
 export function sortFavorites(favorites: Favorite[]): Favorite[] {
-  return [...favorites].sort(
-    (a, b) =>
-      Number(b.pinned) - Number(a.pinned) ||
-      a.username.localeCompare(b.username),
-  );
+  return [...favorites].sort((a, b) => Number(b.pinned) - Number(a.pinned) || a.username.localeCompare(b.username));
 }
 
 export function sortRecents<T extends Recent>(recents: T[]): T[] {
   return [...recents].sort(
-    (a, b) =>
-      b.openedAt - a.openedAt ||
-      a.kind.localeCompare(b.kind) ||
-      a.target.localeCompare(b.target),
+    (a, b) => b.openedAt - a.openedAt || a.kind.localeCompare(b.kind) || a.target.localeCompare(b.target),
   );
 }
 
@@ -157,11 +137,7 @@ export function collectRecents(
     // Legacy and typed keys can refer to the same chat. Prefer the typed key on ties.
     const id = recentStorageKey(recent.kind, recent.target);
     const previous = newest.get(id);
-    if (
-      previous &&
-      (previous.openedAt > openedAt ||
-        (previous.openedAt === openedAt && previous.key === id))
-    ) {
+    if (previous && (previous.openedAt > openedAt || (previous.openedAt === openedAt && previous.key === id))) {
       staleKeys.push(key);
       continue;
     }
@@ -177,11 +153,7 @@ export function collectRecents(
   return { recents, staleKeys };
 }
 
-export function contactSearchHaystack(contact: {
-  username: string;
-  alias?: string;
-  tag?: string;
-}): string[] {
+export function contactSearchHaystack(contact: { username: string; alias?: string; tag?: string }): string[] {
   const terms = [contact.username, `@${contact.username}`];
   if (contact.alias) terms.push(contact.alias);
   if (contact.tag) terms.push(contact.tag);
@@ -194,9 +166,7 @@ export function matchesContactQuery(
 ): boolean {
   const needle = query.trim().toLowerCase();
   if (!needle) return true;
-  return contactSearchHaystack(contact).some((term) =>
-    term.toLowerCase().includes(needle),
-  );
+  return contactSearchHaystack(contact).some((term) => term.toLowerCase().includes(needle));
 }
 
 export function collectContacts(items: Record<string, unknown>): {

@@ -12,12 +12,7 @@ import {
   parseBindingValue,
   serializeBindingValue,
 } from "./bindings-logic";
-import {
-  dmUrl,
-  LaunchTarget,
-  resolveDirectTarget,
-  threadUrl,
-} from "./instagram";
+import { dmUrl, LaunchTarget, resolveDirectTarget, threadUrl } from "./instagram";
 
 export type { Binding, BindingKind };
 export {
@@ -29,21 +24,13 @@ export {
   tagMaxLength,
 } from "./bindings-logic";
 
-async function readBindingRecord(
-  nickname: string,
-): Promise<BindingRecord | undefined> {
+async function readBindingRecord(nickname: string): Promise<BindingRecord | undefined> {
   const value = await LocalStorage.getItem(bindingPrefix + nickname);
   return parseBindingValue(value);
 }
 
-async function writeBindingRecord(
-  nickname: string,
-  record: BindingRecord,
-): Promise<void> {
-  await LocalStorage.setItem(
-    bindingPrefix + nickname,
-    serializeBindingValue(record),
-  );
+async function writeBindingRecord(nickname: string, record: BindingRecord): Promise<void> {
+  await LocalStorage.setItem(bindingPrefix + nickname, serializeBindingValue(record));
 }
 
 export async function readBindings(): Promise<Binding[]> {
@@ -68,17 +55,10 @@ export async function upsertBinding(input: {
   const previous = normalizeNickname(input.previousNickname);
   const existing = previous ? await readBindingRecord(previous) : undefined;
   if (input.previousNickname !== undefined && !existing) {
-    throw new Error(
-      "The original nickname no longer exists. Refresh and try again.",
-    );
+    throw new Error("The original nickname no longer exists. Refresh and try again.");
   }
-  if (
-    previous !== nickname &&
-    (await LocalStorage.getItem(bindingPrefix + nickname)) !== undefined
-  ) {
-    throw new Error(
-      "That nickname is already in use. Choose another nickname.",
-    );
+  if (previous !== nickname && (await LocalStorage.getItem(bindingPrefix + nickname)) !== undefined) {
+    throw new Error("That nickname is already in use. Choose another nickname.");
   }
 
   const tag = input.tag !== undefined ? normalizeTag(input.tag) : existing?.tag;
@@ -104,10 +84,7 @@ export async function upsertBinding(input: {
   };
 }
 
-export async function setBindingPinned(
-  nickname: string,
-  pinned: boolean,
-): Promise<void> {
+export async function setBindingPinned(nickname: string, pinned: boolean): Promise<void> {
   const key = normalizeNickname(nickname);
   if (!key) return;
   const existing = await readBindingRecord(key);
@@ -136,9 +113,7 @@ export function bindingToLaunchTarget(binding: Binding): LaunchTarget {
   };
 }
 
-export async function resolveLaunchQuery(
-  query: string | undefined,
-): Promise<LaunchTarget | undefined> {
+export async function resolveLaunchQuery(query: string | undefined): Promise<LaunchTarget | undefined> {
   const bindings = await readBindings();
   const binding = findBindingByNickname(bindings, query);
   if (binding) return bindingToLaunchTarget(binding);
