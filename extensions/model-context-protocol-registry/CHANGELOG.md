@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ValorBrain MCP Server] - 2026-12-29
+
+- Add ValorBrain to the official registry: shared memory for teams that run several AI agents, with decisions and dated facts that carry who said them and the source, and handoffs between sessions. Hosted Streamable HTTP server at https://mcpbrain.valor.digital/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free includes one person and one project; team access and additional projects require paid plans.
+
 ## [Add Otobiz MCP Server] - 2026-12-29
 
 - Add Otobiz to the official registry: auto DMs, direct and scheduled publishing, inbox replies and automations across 15+ channels. Hosted Streamable HTTP server at https://mcp.otobiz.ai with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. New workspaces have a limited 7-day free trial; connected accounts and actions are metered from prepaid funds, including separate X rates. Enabled auto top-ups can charge a saved card.
