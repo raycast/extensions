@@ -1,6 +1,6 @@
 # Bitwarden Changelog
 
-## [Copy Username Shortcut Fix] - {PR_MERGE_DATE}
+## [Copy Username Shortcut Fix] - 2026-12-29
 
 - Change the `Copy Username` shortcut on macOS to ⌘ + ⇧ + U, as ⌥ + U typed `¨` in the search bar instead of copying
 
