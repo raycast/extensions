@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "agent-pay-plugin",
+    title: "Clink",
+    description:
+      "Clink is the Agentic Commerce Layer for AI agents: discover products from supported merchants, check out with your Clink wallet, read orders, and manage wallet cards and purchase instructions. Hosted Streamable HTTP server at https://api.clink.ai/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no API key in the configuration. A Clink account and supported payment method are required to make purchases. Clink checks each purchase against an active user-approved authorization before issuing a payment credential. Authorizations can be one-time or recurring, with purpose, amount, currency and validity limits; recurring authorizations permit future purchases within those limits without a new authorization for each purchase. Users activate, change or cancel spending authorizations through Clink and complete any required passkey verification themselves. Payments charge the authorized payment method. See https://docs.clinkbill.com/guides/agent/wallet_service.",
+    icon: "https://raw.githubusercontent.com/clinkbillcom/agent-pay-plugin/697b194e55ef004880279983a08a1fd72d81b3ee/assets/clink.png",
+    homepage: "https://clinkbill.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.clink.ai/mcp"],
+    },
+    remoteUrl: "https://api.clink.ai/mcp",
+  },
+  {
     name: "browse-ai",
     title: "Browse AI",
     description:
