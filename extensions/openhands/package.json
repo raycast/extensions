@@ -74,7 +74,7 @@
       "title": "Agent Canvas URL",
       "type": "textfield",
       "required": false,
-      "description": "Optional web frontend connected to this Agent Server. Defaults to the server URL.",
+      "description": "Set the web app URL, including any base path such as /canvas. Leave blank if the server URL also opens Agent Canvas.",
       "placeholder": "http://localhost:8000"
     }
   ],
