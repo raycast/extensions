@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add DexTrading MCP Server] - {PR_MERGE_DATE}
+## [Add DexTrading MCP Server] - 2026-12-29
 
 - Add DexTrading to the official registry: read-only on-chain trader rankings, wallet report cards, group comparisons and meme coin narratives. Hosted Streamable HTTP server at https://dextrading.com/api/mcp, no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Copy trading requires separate sign-in, funding and confirmation on DexTrading and incurs a 2% fee per copied buy or sell.
 
