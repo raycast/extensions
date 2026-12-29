@@ -90,8 +90,11 @@ const LINK_KIND: Partial<Record<Input["kind"], string>> = {
   spotify: "Spotify link",
 };
 
-/** The Result's and a background record's Input: a link says what it is ahead of where it came from. */
+/**
+ * The Result's and a background record's Input: a link says what it is ahead of where it came from. A label that
+ * already says so (a run's own, on its way through the form again) stays as it is.
+ */
 export function inputLabel(origin: string, input: Input): string {
   const kind = LINK_KIND[input.kind];
-  return kind ? `${kind} · ${origin}` : origin;
+  return kind && !origin.startsWith(`${kind} · `) ? `${kind} · ${origin}` : origin;
 }

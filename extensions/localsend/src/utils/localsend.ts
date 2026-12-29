@@ -1,14 +1,17 @@
 import dgram from "node:dgram";
+import http from "node:http";
 import os from "node:os";
 import crypto from "node:crypto";
 import { getPreferenceValues } from "@raycast/api";
 import { DeviceInfo, LocalSendDevice, PrepareUploadRequest, PrepareUploadResponse, FileMetadata } from "../types";
 import { deviceFetch } from "./device-fetch";
+import { getCachedDevices } from "./device-cache";
 
 export const MULTICAST_ADDRESS = "224.0.0.167";
 export const MULTICAST_PORT = 53317;
 const DEFAULT_HTTP_PORT = 53318;
 const PROTOCOL_VERSION = "2.1";
+const MAX_REGISTER_BODY_LENGTH = 64 * 1024;
 
 export class DiscoveryError extends Error {
   constructor(
@@ -114,16 +117,102 @@ export const getDeviceInfo = (): DeviceInfo => {
   };
 };
 
-export const discoverDevicesMulticast = async (timeout = 5000): Promise<LocalSendDevice[]> =>
-  new Promise((resolve, reject) => {
-    const devices = new Map<string, LocalSendDevice>();
+// Any device on the network can send these messages, so check the fields the extension relies on.
+export const isDeviceInfo = (data: unknown): data is DeviceInfo => {
+  if (typeof data !== "object" || data === null) return false;
+  const { alias, fingerprint, protocol, port, deviceModel, deviceType } = data as Record<string, unknown>;
+  return (
+    typeof alias === "string" &&
+    typeof fingerprint === "string" &&
+    fingerprint !== "" &&
+    (protocol === "http" || protocol === "https") &&
+    Number.isInteger(port) &&
+    (port as number) > 0 &&
+    (port as number) <= 65535 &&
+    [deviceModel, deviceType].every((value) => value == null || typeof value === "string")
+  );
+};
+
+export const readRegisterRequest = async (
+  req: http.IncomingMessage,
+): Promise<{ data: DeviceInfo; ip: string } | null> => {
+  const ip = req.socket.remoteAddress?.replace(/^::ffff:/, "");
+  if (!ip) return null;
+
+  let body = "";
+  try {
+    req.setEncoding("utf8");
+    for await (const chunk of req) {
+      body += chunk;
+      if (body.length > MAX_REGISTER_BODY_LENGTH) return null;
+    }
+    const data: unknown = JSON.parse(body);
+    return isDeviceInfo(data) ? { data, ip } : null;
+  } catch {
+    return null;
+  }
+};
+
+// LocalSend peers answer an announcement by POSTing their info to the announced HTTP port. Replying over UDP is only a
+// fallback, so without this server they are never found. Returns null if the port is taken, for example by the Receive
+// command, which then stores the devices that register.
+const startRegisterServer = async (
+  deviceInfo: DeviceInfo,
+  onRegister: (data: DeviceInfo, ip: string) => void,
+): Promise<http.Server | null> => {
+  const server = http.createServer(async (req, res) => {
+    if (req.method !== "POST" || req.url?.split("?")[0] !== "/api/localsend/v2/register") {
+      res.writeHead(404).end();
+      return;
+    }
+
+    const device = await readRegisterRequest(req);
+    if (!device) {
+      res.writeHead(400).end();
+      return;
+    }
+
+    onRegister(device.data, device.ip);
+    res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(deviceInfo));
+  });
+
+  try {
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(deviceInfo.port, () => {
+        server.off("error", reject);
+        resolve();
+      });
+    });
+    server.on("error", (err) => console.error("Register server error:", err));
+    return server;
+  } catch (error) {
+    console.error(`Could not listen for replies on port ${deviceInfo.port}:`, error);
+    return null;
+  }
+};
+
+export const discoverDevicesMulticast = async (timeout = 5000): Promise<LocalSendDevice[]> => {
+  const startedAt = Date.now();
+  const devices = new Map<string, LocalSendDevice>();
+  const deviceInfo = getDeviceInfo();
+
+  const addDevice = (data: DeviceInfo, ip: string) => {
+    if (data.fingerprint === deviceInfo.fingerprint) return;
+    devices.set(ip, { ...data, ip, lastSeen: Date.now() });
+  };
+
+  const registerServer = await startRegisterServer(deviceInfo, addDevice);
+
+  await new Promise<void>((resolve, reject) => {
     const socket = dgram.createSocket({ type: "udp4", reuseAddr: true });
-    const deviceInfo = getDeviceInfo();
     let closed = false;
     const closeOnce = (err?: Error) => {
       if (closed) return;
       closed = true;
       clearTimeout(timer);
+      registerServer?.close();
+      registerServer?.closeAllConnections();
       try {
         socket.close();
       } catch {
@@ -132,7 +221,7 @@ export const discoverDevicesMulticast = async (timeout = 5000): Promise<LocalSen
       if (err) {
         reject(err);
       } else {
-        resolve(Array.from(devices.values()));
+        resolve();
       }
     };
 
@@ -150,19 +239,13 @@ export const discoverDevicesMulticast = async (timeout = 5000): Promise<LocalSen
     socket.on("message", (msg, rinfo) => {
       if (closed) return;
       try {
-        const data = JSON.parse(msg.toString()) as DeviceInfo;
+        const data: unknown = JSON.parse(msg.toString());
 
-        if (data.fingerprint === deviceInfo.fingerprint) {
+        if (!isDeviceInfo(data) || data.fingerprint === deviceInfo.fingerprint) {
           return;
         }
 
-        const device: LocalSendDevice = {
-          ...data,
-          ip: rinfo.address,
-          lastSeen: Date.now(),
-        };
-
-        devices.set(rinfo.address, device);
+        addDevice(data, rinfo.address);
 
         if (data.announce && !closed) {
           const response = { ...deviceInfo, announce: false };
@@ -198,6 +281,16 @@ export const discoverDevicesMulticast = async (timeout = 5000): Promise<LocalSen
       }
     });
   });
+
+  if (!registerServer) {
+    const registered = (await getCachedDevices()).filter((device) => device.lastSeen >= startedAt);
+    for (const device of registered) {
+      if (!devices.has(device.ip)) devices.set(device.ip, device);
+    }
+  }
+
+  return Array.from(devices.values());
+};
 
 export const discoverDevicesHTTP = async (): Promise<LocalSendDevice[]> => {
   const devices: LocalSendDevice[] = [];

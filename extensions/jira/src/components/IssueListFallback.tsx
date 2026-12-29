@@ -14,7 +14,7 @@ export default function IssueListFallback({ query }: IssueListFallbackProps) {
       <List.Item
         title={`Search for "${query}"`}
         subtitle="Search Issues Globally"
-        icon="icon.png"
+        icon="icon.svg"
         actions={
           <ActionPanel>
             <Action title="Open Command" onAction={openSearchCommand} />

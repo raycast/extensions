@@ -45,17 +45,7 @@ export interface CustomTimer {
   showInMenuBar: boolean;
 }
 
-export interface Preferences {
-  showMenuBarIconWhen: "never" | "onlyWhenRunning" | "onlyWhenNotRunning" | "always";
-  selectedSound: string;
-  ringContinuously: boolean;
-  copyOnSwStop: boolean;
-  closeWindowOnTimerStart: boolean;
-  volumeSetting: string;
-  showTitleInMenuBar: boolean;
-  newTimerInputOrder: string;
-  customTimerFormBypass: boolean;
-}
+export type Preferences = ExtensionPreferences;
 
 export interface CTInlineArgs {
   hours: string;
