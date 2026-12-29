@@ -1,6 +1,6 @@
 # Markdown Tasks Changelog
 
-## [Copy Task] - {PR_MERGE_DATE}
+## [Copy Task] - 2026-12-29
 
 - **Copy Task** (⌘⇧C) copies the title, full notes and subtasks, project and deadline, ready to paste into an AI chat. Also in the menu bar, and the widgets' Copy Task now includes the same details
 
