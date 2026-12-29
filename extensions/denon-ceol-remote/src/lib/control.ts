@@ -1,4 +1,9 @@
-import { queryStatus, sendCommand, sendCommands } from "./denon";
+import {
+  decreaseVolume,
+  queryStatus,
+  sendCommand,
+  sendCommands,
+} from "./denon";
 import {
   DENON_COMMANDS,
   DenonCommand,
@@ -6,17 +11,57 @@ import {
   parseVolumeStatus,
   parseMuteStatus,
 } from "./format";
+import {
+  batchGlobalVolume,
+  volumeDirectory,
+  withVolumeLock,
+} from "./global-volume";
 import { ControlPreferences } from "./preferences";
+
+// Some receivers refuse a new connection just after the previous one closes.
+function pauseBetweenVolumeRequests() {
+  return new Promise<void>((resolve) => setTimeout(resolve, 150));
+}
+
+async function writeVolume(
+  preferences: ControlPreferences,
+  command: DenonCommand,
+) {
+  await sendCommand(preferences, command);
+  await pauseBetweenVolumeRequests();
+}
 
 export async function sendControl(
   preferences: ControlPreferences,
   command: DenonCommand,
 ) {
-  if (command !== DENON_COMMANDS.volumeUp) {
-    return sendCommand(preferences, command);
+  if (command === DENON_COMMANDS.volumeUp) {
+    return sendVolumeSteps(preferences, 1);
   }
+  if (command.startsWith("MV")) {
+    return withVolumeLock(volumeDirectory(preferences), () =>
+      writeVolume(preferences, command),
+    );
+  }
+  return sendCommand(preferences, command);
+}
 
-  await sendVolumeSteps(preferences, 1);
+export async function readVolume(preferences: ControlPreferences) {
+  const [reply] = await sendCommands(preferences, [DENON_COMMANDS.queryVolume]);
+  return parseVolumeStatus(reply);
+}
+
+export function volumeTarget(
+  level: number,
+  steps: number,
+  limit: number,
+): number {
+  if (steps > 0 && level >= limit) {
+    throw new Error(`Volume limit reached (${limit})`);
+  }
+  return steps > 0
+    ? Math.min(level + steps, limit)
+    : Math.max(0, level + steps);
 }
 
 export async function sendVolumeSteps(
@@ -24,21 +69,38 @@ export async function sendVolumeSteps(
   steps: number,
 ) {
   if (!steps) return;
-  // An absolute target keeps concurrent increases within the configured limit.
-  const [reply] = await sendCommands(preferences, [DENON_COMMANDS.queryVolume]);
-  const level = parseVolumeStatus(reply);
-  if (level === null) throw new Error("Could not read the current volume");
-  if (steps > 0 && level >= preferences.maxSetVolume) {
-    throw new Error(`Volume limit reached (${preferences.maxSetVolume})`);
+  return withVolumeLock(volumeDirectory(preferences), () =>
+    applyVolumeSteps(preferences, steps),
+  );
+}
+
+export async function sendShortcutSteps(
+  preferences: ControlPreferences,
+  step: number,
+) {
+  return batchGlobalVolume(volumeDirectory(preferences), step, (steps) =>
+    applyVolumeSteps(preferences, steps),
+  );
+}
+
+// Both callers hold the same receiver lock across the read and write.
+async function applyVolumeSteps(
+  preferences: ControlPreferences,
+  steps: number,
+) {
+  if (steps === -1) return writeVolume(preferences, DENON_COMMANDS.volumeDown);
+  if (steps < 0) {
+    await decreaseVolume(preferences, -steps);
+    return pauseBetweenVolumeRequests();
   }
-  const target =
-    steps > 0
-      ? Math.min(level + steps, preferences.maxSetVolume)
-      : Math.max(0, level + steps);
-  if (target === level) return;
-  await sendCommand(
+  // An absolute target keeps concurrent increases within the configured limit.
+  const level = await readVolume(preferences);
+  if (level === null) throw new Error("Could not read the current volume");
+  const target = volumeTarget(level, steps, preferences.maxSetVolume);
+  await pauseBetweenVolumeRequests();
+  await writeVolume(
     preferences,
-    formatSetVolumeCommand(target, Math.max(level, preferences.maxSetVolume)),
+    formatSetVolumeCommand(target, preferences.maxSetVolume),
   );
 }
 

@@ -14,6 +14,7 @@ import {
   groupOf,
   lineEdits,
   listTasks,
+  taskMarkdown,
   TaskListName,
   today,
   MarkdownTask,
@@ -142,7 +143,7 @@ export function TaskListWidget(props: { list: WidgetList }) {
             <ActionPanel>
               {root && <Action.Open title={showTaskTitle()} target={openTaskUrl(root, task)} icon={Icon.Eye} />}
               <Action title="Complete Task" icon={Icon.CheckCircle} onAction={() => complete(task)} />
-              <Action.CopyToClipboard title="Copy Task" content={displayTitle(task)} />
+              <Action.CopyToClipboard title="Copy Task" content={taskMarkdown(task)} />
               <ActionPanel.Section>
                 <CardActions command={meta.command} title={meta.title} reload={reload} />
               </ActionPanel.Section>
