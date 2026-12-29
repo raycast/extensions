@@ -1,4 +1,4 @@
-# NepalKit for Raycast
+# NepalKit
 
 - **Convert Date** converts a date from Bikram Sambat to Gregorian or back. Type it in Raycast's search or in the command: `1 Magh`, `15 Jan 2027`, `2083-10-01`, `15/01/2027` or `tomorrow`. A date without a year is the nearest one, and `01/02/2027` is day first. A date that exists in both calendars, such as 2000-01-15, shows both results, the nearest to today first.
 - **Copy Today's Nepali Date** copies today's Bikram Sambat date, in Nepal Time. After its first run, the date also shows beside the command in Raycast's search.
