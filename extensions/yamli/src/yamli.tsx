@@ -1,4 +1,5 @@
 import { Action, ActionPanel, getPreferenceValues, type Keyboard, List } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 import { useEffect, useRef, useState } from "react";
 import { Failure } from "./failure.tsx";
 import { type Choice, choicesFor, startOf } from "./lib/choices.ts";
@@ -10,9 +11,6 @@ import { loadYomli, type Yomli } from "./lib/yomli.ts";
 import { PolishView } from "./polish-view.tsx";
 
 interface State {
-  yomli?: Yomli;
-  /** Why the picks could not be loaded. */
-  failure?: string;
   draft: Draft;
   /** What the search bar shows; until the picks are loaded, what was typed. */
   text: string;
@@ -49,44 +47,41 @@ export default function Command() {
     show(next, shownText(next, reported, latest.current.text));
   };
 
-  const load = (): void => {
-    loadYomli().then(
-      (yomli) => {
-        update({ yomli });
-        read(yomli, EMPTY, latest.current.text);
-        if (yomli.unreadable() === undefined) return;
-        const message = "New picks are not kept. Open Yomli Dictionary to fix this.";
-        return showFailure("Could Not Read Your Words", message);
-      },
-      (error: unknown) => {
-        update({ failure: error instanceof Error ? error.message : String(error) });
-        return showFailure("Could Not Open Yomli", error, loadAgain);
-      },
-    );
-  };
-  useEffect(load, []);
-  const loadAgain = (): void => {
-    // A second ↵ before the next render would load twice.
-    if (latest.current.failure === undefined) return;
-    update({ failure: undefined });
-    load();
-  };
+  /** The same as `yomli` below, for events that come before the next render. */
+  const loaded = useRef<Yomli>(undefined);
+  // Loading again, from a toast that is still there, must not bring back older picks.
+  const open = async (): Promise<Yomli> => loaded.current ?? loadYomli();
+  const {
+    data: yomli,
+    error,
+    isLoading,
+    revalidate,
+  } = usePromise(open, [], {
+    onData(yomli) {
+      loaded.current = yomli;
+      read(yomli, latest.current.draft, latest.current.text);
+      if (yomli.unreadable() === undefined) return;
+      const message = "New picks are not kept. Open Yomli Dictionary to fix this.";
+      void showFailure("Could Not Read Your Words", message);
+    },
+    failureToastOptions: { title: "Could Not Open Yomli" },
+  });
 
   const onSearchTextChange = (text: string): void => {
-    const { yomli, draft } = latest.current;
-    if (yomli) read(yomli, draft, text);
+    if (loaded.current) read(loaded.current, latest.current.draft, text);
     else update({ text });
   };
 
   const save = async (): Promise<void> => {
-    await latest.current.yomli?.saved().catch((error: unknown) => {
+    await loaded.current?.saved().catch((error: unknown) => {
       return showFailure("Could Not Save Your Pick", error);
     });
   };
 
   /** Writes choice `index` of the current word, if there is one, and returns the draft. */
   const write = (index: number): Draft => {
-    const { yomli, draft } = latest.current;
+    const yomli = loaded.current;
+    const { draft } = latest.current;
     if (!yomli || !draft.current) return draft;
     const choice = choicesFor(yomli.engine, draft.source, limit)[index];
     if (!choice) return draft;
@@ -100,7 +95,8 @@ export default function Command() {
   };
 
   const undoWord = async (): Promise<void> => {
-    const { yomli, draft } = latest.current;
+    const yomli = loaded.current;
+    const { draft } = latest.current;
     const { draft: next, undone } = undo(draft);
     const taught = yomli && (draft.current ? draft.taught : undone?.taught);
     if (taught) yomli.engine.user.unrecord(taught.latin, taught.arabic);
@@ -114,12 +110,12 @@ export default function Command() {
   const finish = async (index: number): Promise<string> => {
     const next = write(index);
     await save();
-    return yomli ? sentence(yomli.engine, next) : "";
+    return loaded.current ? sentence(loaded.current.engine, next) : "";
   };
   const paste = (index: number): Promise<void> => give.paste(() => finish(index));
   const copy = (index: number): Promise<void> => give.copy(() => finish(index));
 
-  const { yomli, failure, draft, text, retry } = state;
+  const { draft, text, retry } = state;
   const choices = yomli && draft.current ? choicesFor(yomli.engine, draft.source, limit) : [];
   const written = yomli && !draft.current ? sentence(yomli.engine, draft) : "";
   const start = startOf(choices);
@@ -171,7 +167,7 @@ export default function Command() {
   return (
     <List
       filtering={false}
-      isLoading={!yomli && failure === undefined}
+      isLoading={isLoading}
       searchText={text}
       searchBarPlaceholder="Type Arabic with Latin letters…"
       onSearchTextChange={onSearchTextChange}
@@ -224,8 +220,8 @@ export default function Command() {
             </ActionPanel>
           }
         />
-      ) : failure !== undefined ? (
-        <Failure title="Could Not Load Your Words" message={failure} retry={loadAgain} />
+      ) : error ? (
+        <Failure title="Could Not Load Your Words" message={error.message} retry={revalidate} />
       ) : (
         <List.EmptyView
           title="Type Arabic with Latin Letters"
