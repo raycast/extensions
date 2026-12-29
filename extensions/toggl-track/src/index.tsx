@@ -169,10 +169,18 @@ function ListView() {
                 <ActionPanel>
                   <Action
                     title="Resume Time Entry"
-                    shortcut={process.platform === "win32" ? Shortcut.Resume : undefined}
                     onAction={() => resumeTimeEntry(timeEntry)}
                     icon={{ source: Icon.Clock }}
                   />
+
+                  {/* Raycast binds Ctrl+Enter to the second list action on Windows. */}
+                  {process.platform === "win32" && (
+                    <Action
+                      title="Resume and Keep Search"
+                      onAction={() => resumeTimeEntry(timeEntry, { keepSearch: true })}
+                      icon={Icon.Clock}
+                    />
+                  )}
 
                   <Action.Push
                     title="Edit Time Entry"

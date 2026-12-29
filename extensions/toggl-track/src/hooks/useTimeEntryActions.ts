@@ -26,7 +26,7 @@ export function useTimeEntryActions(revalidateRunningTimeEntry: () => void, reva
     return true;
   }
 
-  async function resumeTimeEntry(timeEntry: TimeEntry & TimeEntryMetaData) {
+  async function resumeTimeEntry(timeEntry: TimeEntry & TimeEntryMetaData, options?: { keepSearch?: boolean }) {
     const resumed = await runTimerAction(
       () =>
         createTimeEntry({
@@ -41,7 +41,7 @@ export function useTimeEntryActions(revalidateRunningTimeEntry: () => void, reva
       "Time entry resumed",
       "Failed to resume time entry",
     );
-    if (resumed && !menuBar) {
+    if (resumed && !menuBar && !options?.keepSearch) {
       await clearSearchBar({ forceScrollToTop: true }).catch(() => {
         // Clearing search is optional once the timer has started.
       });
