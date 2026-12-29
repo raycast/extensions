@@ -1,8 +1,8 @@
 import { addSeries, getQualityProfiles, getRootFolders, getTags } from "@/lib/hooks/useSonarrAPI";
 import type { SonarrInstance } from "@/lib/types/instance";
-import type { AddSeriesOptions, QualityProfile, RootFolder, SeriesLookup, Tag } from "@/lib/types/series";
+import type { AddSeriesOptions, QualityProfile, RootFolder, SeriesLookup } from "@/lib/types/series";
 import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { useEffect, useState } from "react";
 
 interface AddSeriesFormProps {
@@ -16,23 +16,17 @@ export default function AddSeriesForm({ series, onSeriesAdded, instance }: AddSe
   const [isLoading, setIsLoading] = useState(true);
   const [rootFolders, setRootFolders] = useState<RootFolder[]>([]);
   const [qualityProfiles, setQualityProfiles] = useState<QualityProfile[]>([]);
-  const [tags, setTags] = useState<Tag[]>([]);
+  const { data: tags = [] } = usePromise(getTags, [instance], {
+    failureToastOptions: { title: "Could not load tags" },
+  });
 
   useEffect(() => {
     async function loadOptions() {
       setIsLoading(true);
       try {
-        const [folders, profiles, availableTags] = await Promise.all([
-          getRootFolders(instance),
-          getQualityProfiles(instance),
-          getTags(instance).catch(async (error) => {
-            await showFailureToast(error, { title: "Could not load tags" });
-            return [];
-          }),
-        ]);
+        const [folders, profiles] = await Promise.all([getRootFolders(instance), getQualityProfiles(instance)]);
         setRootFolders(folders);
         setQualityProfiles(profiles);
-        setTags(availableTags);
       } catch (error) {
         showToast({
           style: Toast.Style.Failure,
