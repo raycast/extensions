@@ -61,8 +61,7 @@ never drops the last reset or rounds a partial minute up.
 can accumulate. This model reserves one credit for each turn entered, even if a
 last credit goes unused or the game ends early. For examples of what players
 mean by 3+2 and 5+3, see the [Chess Moment guide to blitz and rapid time controls](https://boardgammon.com/blog/chess/blitz-vs-rapid-chess/).
-Poyesh Software develops Chess Moment. A tournament's classification convention and your expected number of turns
-answer different questions.
+Poyesh Software develops Chess Moment. Use the actual number of turns you expect, even when a tournament uses a different number for its time classification.
 
 **Simple delay.** A turn can consume up to the delay before the main time runs
 down. Any unused allowance expires at the end of that turn. With a five-second
@@ -94,17 +93,8 @@ the seconds and turns fields in fixed mode, even when they are blank.
 
 On the first preview, note the closing time. Press Escape and change only **Turns per Player**. The room deadline should still be there. Preview again, then change only **Break Minutes**. The new finish should reflect both edits. If the event has a strict cutoff, compare the copied schedule with your booking before distributing it.
 
-## Check the calculation
+## Planning a second group
 
-With Node.js 24 and npm, run the following in the extension directory.
+Ten tables starting together still use one time slot. If a second group shares the same tables, copy the first schedule and start a new one at the end of its final buffer. Add a gap if you need to re-seat players or post pairings. A longer game at one table can delay everyone, so use the estimate for planning and keep track of the actual time on the day.
 
-```sh
-npm ci
-npm test
-npm run lint
-npm run build
-```
-
-The [test suite](tests/clock.test.mjs) checks midnight, precision, invalid input and room capacity. To check a live build, open **Plan Club Rounds**, try the three worked schedules above, and compare the copied text with the last row. Rounds count sessions at one table. Ten simultaneous tables do not make an event ten times longer.
-
-Released by Poyesh Software under the [MIT license](LICENSE). Developed with AI assistance.
+Developed with AI assistance.

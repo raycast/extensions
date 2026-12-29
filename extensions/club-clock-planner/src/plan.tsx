@@ -5,10 +5,9 @@ import {
   Detail,
   Form,
   Icon,
-  Toast,
-  showToast,
   useNavigation,
 } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 import { makePlan, at, span, type Inputs } from "./clock";
 
 function Timetable({ plan }: { plan: ReturnType<typeof makePlan> }) {
@@ -82,11 +81,7 @@ export default function Command() {
       setValues({ ...data });
       push(<Timetable plan={plan} />);
     } catch (e) {
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Check the clock settings",
-        message: e instanceof Error ? e.message : "Invalid value",
-      });
+      await showFailureToast(e, { title: "Check the clock settings" });
     }
   }
   return (
