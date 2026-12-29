@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add FTW.AG MCP Server] - 2026-12-29
+
+- Add FTW.AG to the official registry: wallet-signed offers and atomic asset-for-asset settlement for unique assets on Sui testnet, with 33 tools for live order books, signed offers, intents, settlement receipts, RFQs, and operator approval links. Hosted Streamable HTTP server at https://ftw.ag/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no credential for read and planning tools, while state changes are signed in the operator's wallet. Sui testnet, test assets only; external audit is not complete; no token.
+
 ## [Add ExhibitView Legaltech Intelligence MCP Server] - 2026-12-29
 
 - Add ExhibitView Legaltech Intelligence to the official registry: sourced legaltech funding rounds, acquisitions and legal and legaltech conferences, with usage limits and a non-confidential research scope. Hosted Streamable HTTP server at https://mcp.exhibitview.net/public/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
