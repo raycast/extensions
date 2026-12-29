@@ -2,18 +2,26 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "better-screenshoot",
   "title": "Better Screenshoot",
-  "description": "Take screenshots of an area, window or full screen with the Better Screenshoot app and its editor, and open capture history.",
+  "description": "Take screenshots of an area, window, full screen or scrolling page, or record a GIF, with the free Better Screenshoot app and its editor. Requires the app.",
   "icon": "extension-icon.png",
   "author": "sriverogalan",
   "license": "MIT",
-  "categories": ["Applications"],
-  "platforms": ["macOS"],
+  "categories": [
+    "Applications"
+  ],
+  "platforms": [
+    "macOS"
+  ],
   "commands": [
     {
       "name": "capture-area",
       "title": "Capture Area",
       "subtitle": "Better Screenshoot",
-      "description": "Select a region to capture",
+      "description": "Select a region of the screen and capture it",
+      "keywords": [
+        "screenshot",
+        "region"
+      ],
       "icon": "capture-area.png",
       "mode": "no-view"
     },
@@ -22,6 +30,10 @@
       "title": "Capture Screen",
       "subtitle": "Better Screenshoot",
       "description": "Capture the full screen",
+      "keywords": [
+        "screenshot",
+        "full"
+      ],
       "icon": "capture-screen.png",
       "mode": "no-view"
     },
@@ -29,16 +41,59 @@
       "name": "capture-window",
       "title": "Capture Window",
       "subtitle": "Better Screenshoot",
-      "description": "Capture a specific window",
+      "description": "Pick a window and capture it",
+      "keywords": [
+        "screenshot"
+      ],
       "icon": "capture-window.png",
+      "mode": "no-view"
+    },
+    {
+      "name": "capture-scroll",
+      "title": "Capture Scrolling Page",
+      "subtitle": "Better Screenshoot",
+      "description": "Select the content, scroll and press Done to get one tall image",
+      "keywords": [
+        "screenshot",
+        "long",
+        "full page"
+      ],
+      "icon": "capture-scroll.png",
+      "mode": "no-view"
+    },
+    {
+      "name": "capture-gif",
+      "title": "Record GIF",
+      "subtitle": "Better Screenshoot",
+      "description": "Select a region and record it as a GIF, up to one minute",
+      "keywords": [
+        "screen recording",
+        "video"
+      ],
+      "icon": "capture-gif.png",
       "mode": "no-view"
     },
     {
       "name": "open-history",
       "title": "Open History",
       "subtitle": "Better Screenshoot",
-      "description": "Open capture history",
+      "description": "Search and reuse your captures in the app",
+      "keywords": [
+        "screenshots",
+        "library"
+      ],
       "icon": "open-history.png",
+      "mode": "no-view"
+    },
+    {
+      "name": "open-settings",
+      "title": "Open Settings",
+      "subtitle": "Better Screenshoot",
+      "description": "Change the save folder, shortcuts and other settings in the app",
+      "keywords": [
+        "preferences"
+      ],
+      "icon": "open-settings.png",
       "mode": "no-view"
     }
   ],

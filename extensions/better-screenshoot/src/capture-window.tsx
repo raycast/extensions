@@ -1,5 +1,5 @@
-import { runBetterScreenshootAction } from "./utils";
+import { runInApp } from "./utils";
 
 export default async function Command() {
-  await runBetterScreenshootAction("capture-window", "Capture window");
+  await runInApp("capture-window");
 }

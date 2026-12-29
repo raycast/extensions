@@ -1,5 +1,5 @@
-import { runBetterScreenshootAction } from "./utils";
+import { runInApp } from "./utils";
 
 export default async function Command() {
-  await runBetterScreenshootAction("open-history", "History opened");
+  await runInApp("open-history");
 }
