@@ -36,7 +36,7 @@
       "title": "Display Mode",
       "required": false,
       "description": "Choose how to display the results.",
-      "default": "grid",
+      "default": "list",
       "type": "dropdown",
       "data": [
         {

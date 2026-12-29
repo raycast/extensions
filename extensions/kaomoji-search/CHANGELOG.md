@@ -6,7 +6,7 @@
 - Add a category dropdown
 - Search by several words, or by typing or pasting part of a face like `( ͡`
 - Rank Frequently Used and search results by how often and how recently a kaomoji was used, and add a Reset Ranking action
-- Make the grid the default layout, with zoom actions
+- Add zoom actions in the grid layout
 - Scale long kaomoji to fit their grid cell
 - Add an empty view
 - Load results a page at a time
