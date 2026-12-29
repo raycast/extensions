@@ -1,10 +1,9 @@
-import { Action, ActionPanel, Form, showHUD, showToast, Toast, useNavigation, getPreferenceValues } from "@raycast/api";
+import { Action, ActionPanel, Form, showHUD, showToast, Toast, PopToRootType, getPreferenceValues } from "@raycast/api";
 import { useEffect, useState } from "react";
 import {
   appendContentToFile,
   getTodayJournalPath,
   getWorkflowStyle,
-  noop,
   showGraphPathInvalidToast,
   validateUserConfigGraphPath,
 } from "./utils";
@@ -57,7 +56,6 @@ function getScopes(): string[] {
 }
 
 export default function Task() {
-  const { pop } = useNavigation();
   const [whenOptions, isLoading] = useWorkflowStyle();
 
   const scopes = getScopes();
@@ -76,19 +74,22 @@ export default function Task() {
       content += ` #${values.scope}`;
     }
 
-    validateUserConfigGraphPath()
-      .catch((e) => {
-        showGraphPathInvalidToast();
-        throw e;
-      })
-      .then(() => showToast({ style: Toast.Style.Animated, title: "Adding task" }))
-      .then(getTodayJournalPath)
-      .then((filePath) => appendContentToFile(content, filePath))
-      .then(() => showHUD("✅ Task added"))
-      .then(pop)
-      .catch((e) => showToast({ style: Toast.Style.Failure, title: "Failed", message: e }))
-      .catch(noop);
+    try {
+      await validateUserConfigGraphPath();
+    } catch {
+      showGraphPathInvalidToast();
+      return false;
+    }
 
+    try {
+      await showToast({ style: Toast.Style.Animated, title: "Adding task" });
+      await appendContentToFile(content, await getTodayJournalPath());
+    } catch (error) {
+      await showToast({ style: Toast.Style.Failure, title: "Failed to save task", message: String(error) });
+      return false;
+    }
+
+    await showHUD("✅ Task added", { popToRootType: PopToRootType.Immediate });
     return true;
   }
 
