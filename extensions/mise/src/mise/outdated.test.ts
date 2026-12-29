@@ -3,13 +3,23 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import * as exec from "./exec";
 import { MiseOutputError } from "./exec";
-import { listOutdated, outdatedSubtitle, outdatedVersions, parseOutdated, parseUnchecked } from "./outdated";
+import {
+  listOutdated,
+  outdatedSubtitle,
+  outdatedVersions,
+  parseDeprecated,
+  parseOutdated,
+  parseUnchecked,
+} from "./outdated";
 import fixture from "./fixtures/outdated.json";
 import inactiveFixture from "./fixtures/outdated-inactive.json";
 import notInstalledFixture from "./fixtures/outdated-not-installed.json";
 
 // mise 2026.11.0's stderr from `mise outdated --json` when two asdf plugins' list-all failed.
 const uncheckedStderr = readFileSync(join(__dirname, "fixtures/outdated-unchecked-stderr.txt"), "utf8");
+// mise 2026.12.21's stderr from `mise outdated --global --json` with three deprecated tools, and a
+// config that also uses [alias] and env_file.
+const deprecatedStderr = readFileSync(join(__dirname, "fixtures/outdated-deprecated-stderr.txt"), "utf8");
 
 describe("parseOutdated", () => {
   const { tools } = parseOutdated(fixture);
@@ -61,7 +71,7 @@ describe("parseOutdated", () => {
   });
 
   it("returns empty lists when nothing is outdated and mise warned about nothing", () => {
-    expect(parseOutdated({}, "")).toEqual({ tools: [], unchecked: [] });
+    expect(parseOutdated({}, "")).toEqual({ tools: [], unchecked: [], deprecated: [] });
   });
 
   it("reports the tools named in the stderr warning even though the JSON is empty", () => {
@@ -71,7 +81,14 @@ describe("parseOutdated", () => {
         { name: "asdf:unreachable", version: "1.0.0" },
         { name: "asdf:broken", version: "1.0.0" },
       ],
+      deprecated: [],
     });
+  });
+
+  it("reports the deprecated tools named on stderr even though none is outdated", () => {
+    const { tools, deprecated } = parseOutdated({}, deprecatedStderr);
+    expect(tools).toEqual([]);
+    expect(deprecated?.map((t) => t.name)).toEqual(["actionlint", "jactionlint", "localstack"]);
   });
 
   it("keeps a malformed entry by name, logs it, and still parses the rest", () => {
@@ -103,6 +120,12 @@ describe("parseOutdated skills", () => {
       "skill:review": skill,
       "skill:review:global": skill,
     });
+    expect(tools.map((t) => t.name)).toEqual(["jq"]);
+  });
+
+  it("leaves out the bootstrap plugins mise 2026.12.17 lists next to tools", () => {
+    const plugin = { name: "vfox-npm", requested: "1.0.0", current: "1.0.0", bump: null, latest: "1.1.0", source: {} };
+    const { tools } = parseOutdated({ jq: { ...fixture.gh, name: "jq" }, "plugin:vfox-npm": plugin });
     expect(tools.map((t) => t.name)).toEqual(["jq"]);
   });
 });
@@ -143,6 +166,56 @@ describe("parseUnchecked", () => {
     expect(
       parseUnchecked("mise WARN  Error getting latest version for gh: error sending request: client error (Connect)\n"),
     ).toEqual([]);
+  });
+});
+
+describe("parseDeprecated", () => {
+  it("reads each tool's reason and replacement, not the warnings about config keys", () => {
+    expect(parseDeprecated(deprecatedStderr)).toEqual([
+      {
+        name: "actionlint",
+        reason:
+          "arbitre is an actively maintained fork of actionlint with upstream fixes merged. Run `mise use arbitre` instead.",
+        replacement: "arbitre",
+      },
+      {
+        name: "jactionlint",
+        reason:
+          "jactionlint was renamed to arbitre. Run `mise packslip forget github.com/jdx/jactionlint`, then `mise use arbitre` instead.",
+        replacement: "arbitre",
+      },
+      {
+        name: "localstack",
+        reason: "the LocalStack CLI has been superseded by lstk. Run `mise use lstk` instead.",
+        replacement: "lstk",
+      },
+    ]);
+  });
+
+  it("keeps a reason with colons whole, and has no replacement when it names none", () => {
+    expect(parseDeprecated("mise WARN  foo is deprecated: archived upstream: see https://example.com/foo\n")).toEqual([
+      { name: "foo", reason: "archived upstream: see https://example.com/foo" },
+    ]);
+  });
+
+  it("reads a backend-prefixed replacement but no flag as one", () => {
+    const replacement = (command: string) =>
+      parseDeprecated(`mise WARN  foo is deprecated: Run \`${command}\` instead.`)[0].replacement;
+    expect(replacement("mise use npm:@scope/foo@2")).toBe("npm:@scope/foo@2");
+    expect(replacement("mise use --help")).toBeUndefined();
+  });
+
+  it.each([
+    ["verbose = true", "WARN  "],
+    ['log_level = "trace"', "WARN   1 [src/cli/outdated.rs:292] "],
+  ])("reads the warning as mise prints it with %s", (_setting, prefix) => {
+    expect(parseDeprecated(`${prefix}foo is deprecated: archived upstream\n`)).toEqual([
+      { name: "foo", reason: "archived upstream" },
+    ]);
+  });
+
+  it("finds nothing in the stderr of an older mise, which prints no such warning", () => {
+    expect(parseDeprecated(uncheckedStderr)).toEqual([]);
   });
 });
 
@@ -194,7 +267,17 @@ describe("listOutdated", () => {
       { name: "gh", current: "2.100.0", latest: "2.101.0", sourcePath: fixture.gh.source.path },
       { name: "pipx:demo", current: "1.4.0", requested: "1.4.0", latest: "1.7.0", inactive: true },
     ]);
-    expect(result.unchecked).toEqual([{ name: "asdf:gone", version: "1" }]);
+    expect(result.unchecked).toEqual([{ name: "asdf:gone", version: "1", inactive: true }]);
+  });
+
+  it("lists a deprecated tool once when the configured and the inactive call both warn about it", async () => {
+    vi.spyOn(exec, "miseJson").mockImplementation(async (_loc, args, parse) =>
+      args[0] === "ls"
+        ? parse({ actionlint: [{ version: "1.7.6", active: false, install_path: "/tools/1.7.6" }] }, "")
+        : parse({}, deprecatedStderr),
+    );
+    const { deprecated } = await listOutdated(location, { global: true, inactive: true });
+    expect(deprecated?.map((t) => t.name)).toEqual(["actionlint", "jactionlint", "localstack"]);
   });
 
   it("adds --global when asked", async () => {
@@ -217,5 +300,9 @@ describe("outdatedSubtitle", () => {
     expect(outdatedSubtitle({ tools: tools.slice(0, 1), unchecked: [] })).toBe("1 outdated");
     expect(outdatedSubtitle({ tools, unchecked: [] })).toBe("4 outdated");
     expect(outdatedSubtitle({ tools, unchecked })).toBe("4 outdated, 1 unchecked");
+  });
+
+  it("leaves deprecated tools out of the count", () => {
+    expect(outdatedSubtitle(parseOutdated({}, deprecatedStderr))).toBe("All up to date");
   });
 });

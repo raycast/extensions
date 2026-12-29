@@ -1,0 +1,6 @@
+mise WARN  deprecated [TOOL_VERSION_ALIASES]: tool version aliases should be `alias.<TOOL>.versions.<FROM> = <TO>`, not `alias.<TOOL>.<FROM> = <TO>`
+mise WARN  deprecated [alias]: [alias] is deprecated, use [tool_alias] instead in ~/.config/mise/config.toml
+mise WARN  deprecated [config.env_file]: `env_file` in ~/.config/mise/config.toml is deprecated. Use `env._.file` instead. This will be removed in mise 2027.4.0.
+mise WARN  actionlint is deprecated: arbitre is an actively maintained fork of actionlint with upstream fixes merged. Run `mise use arbitre` instead.
+mise WARN  jactionlint is deprecated: jactionlint was renamed to arbitre. Run `mise packslip forget github.com/jdx/jactionlint`, then `mise use arbitre` instead.
+mise WARN  localstack is deprecated: the LocalStack CLI has been superseded by lstk. Run `mise use lstk` instead.

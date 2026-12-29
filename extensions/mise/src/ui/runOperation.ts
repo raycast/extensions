@@ -4,6 +4,7 @@ import {
   Clipboard,
   closeMainWindow,
   environment,
+  type HUDAction,
   open,
   showHUD,
   showToast,
@@ -23,6 +24,7 @@ import {
 import { removedConfigError, removedConfigSummary } from "../mise/removed";
 import { missingInstalls, reviewUpgrade, type UpgradeIssue } from "../mise/upgradeRepair";
 import { readPreferences } from "./preferences";
+import { forgetUpdates } from "./updatesCache";
 import { resolveMiseFromRaycast } from "./useMise";
 
 let running = false;
@@ -64,6 +66,8 @@ export async function runOperation(
   let summary: string | undefined;
   let outcome: Outcome;
   let result: RunResult | undefined;
+  // mise ran to the end. That can still be shown as a failure, when it left undone what was asked.
+  let finished = false;
   const runStep = (args: string[]) =>
     runMise(location, args, {
       signal: controller.signal,
@@ -71,7 +75,8 @@ export async function runOperation(
         const progress = parseProgressLine(line);
         if (!progress) return;
         if (progress.kind === "summary" && args[0] === "upgrade") {
-          toast.message = "Finishing upgrade…";
+          // Looking up versions ends with a summary too, "resolved 1 tool in 1ms".
+          if (!progress.message.startsWith("resolved ")) toast.message = "Finishing upgrade…";
           return;
         }
         if (progress.kind === "summary") summary = progress.message;
@@ -81,17 +86,23 @@ export async function runOperation(
   try {
     result = await runStep(op.args);
     const configured = result;
-    const warning = configured.code === 1 ? partialFailure(op, configured.stderr) : undefined;
+    let warning = configured.code === 1 ? partialFailure(op, configured.stderr) : undefined;
     let failed = configured.code !== 0 && !warning;
+    const stderrs = [configured.stderr];
     for (const args of op.andThen ?? []) {
       if (controller.signal.aborted || failed) break;
       result = await runStep(args);
+      stderrs.push(result.stderr);
       failed = result.code !== 0;
     }
     if (controller.signal.aborted) outcome = { style: Toast.Style.Failure, title: "Cancelled", message: op.title };
     else if (!failed) {
-      outcome = warning ?? success(op, result.stderr, summary);
-      if (op.args[0] === "upgrade" && op.args.includes("--global") && (!outcome.logs || warning)) {
+      finished = true;
+      // The later steps can add to what the first one left undone.
+      if (warning) warning = partialFailure(op, stderrs.join("\n")) ?? warning;
+      outcome = warning ?? success(op, stderrs.join("\n"), summary);
+      // Only an upgrade of everything has a partialFailure. It can have upgraded the rest despite a caveat.
+      if (op.args[0] === "upgrade" && op.args.includes("--global") && (!outcome.logs || op.partialFailure)) {
         outcome = await verifyUpgrade(location, configured, outcome);
       }
     } else outcome = failure(op, result.stderr);
@@ -103,11 +114,12 @@ export async function runOperation(
     outcome = failure(op, error instanceof Error ? error.message : String(error));
   } finally {
     running = false;
+    forgetUpdates();
   }
   await toast.hide();
   const issue = op.args[0] === "upgrade" && outcome.issue;
   if (issue) outcome.fix = { title: "Review Repair", onAction: () => reviewAndRetry(location, issue, op, onChange) };
-  if (closeAfterAction) await showHUD(hudTitle(outcome));
+  if (closeAfterAction) await showOutcomeHUD(outcome);
   else {
     const retry = outcome.next ?? (outcome.logs === undefined ? undefined : op.retry?.(outcome.logs));
     const { fix, style, title, message } = outcome;
@@ -121,7 +133,7 @@ export async function runOperation(
     });
   }
   // An upgrade can install tools before a later lockfile write fails.
-  if (outcome.style === Toast.Style.Success || (op.args[0] === "upgrade" && result)) onChange?.();
+  if (finished || (op.args[0] === "upgrade" && result)) onChange?.();
   // A no-view command takes its toast with it on exit. A successful last step can
   // still leave a skills warning or a verification failure with logs to copy.
   if (
@@ -163,7 +175,21 @@ async function verifyUpgrade(location: MiseLocation, configured: RunResult, comp
   return completed;
 }
 
-// A HUD is one line with no actions, so anything other than a plain success carries its message:
+// Only Copy Logs goes on the HUD: the window is closed, so a repair, fix or retry that needs a
+// confirmation or a refreshed view stays on the toast path. A background launch rejects any
+// HUD action, so the message is shown plain instead.
+async function showOutcomeHUD(outcome: Outcome) {
+  const title = hudTitle(outcome);
+  const primaryAction = copyLogs(outcome.logs);
+  if (!primaryAction) return showHUD(title);
+  try {
+    await showHUD(title, { primaryAction });
+  } catch {
+    await showHUD(title);
+  }
+}
+
+// A HUD is one line, so anything other than a plain success carries its message:
 // the fix for a removed config form, the error, or what a partial success left undone.
 function hudTitle({ style, title, message, logs, issue }: Outcome): string {
   if (issue) return `${message} Open Show Outdated Tools → Review Upgrade Repair`;
@@ -177,14 +203,15 @@ function success(op: MiseOperation, stderr: string, summary: string | undefined)
   return caveatOutcome(caveat, stderr);
 }
 
-// The main work is done, so the view refreshes as on success; the toast names what was left undone.
+// The main work is done, so the view refreshes; the toast names what was left undone.
 function partialFailure(op: MiseOperation, stderr: string): Outcome | undefined {
   const caveat = op.partialFailure?.(stderr);
   return caveat && caveatOutcome(caveat, stderr);
 }
 
 function caveatOutcome(caveat: Caveat, stderr: string): Outcome {
-  return { style: Toast.Style.Success, title: caveat.title, message: caveat.message, logs: stderr, next: caveat.next };
+  const { title, message, failed, next } = caveat;
+  return { style: failed ? Toast.Style.Failure : Toast.Style.Success, title, message, logs: stderr, next };
 }
 
 function failure(op: MiseOperation, logs: string): Outcome {
@@ -258,7 +285,7 @@ function retryAction(location: MiseLocation, retry: Retry, onChange?: () => void
   return { title: retry.title, onAction: () => void runOperation(location, retry.op, onChange) };
 }
 
-function copyLogs(logs: string | undefined): Toast.ActionOptions | undefined {
+function copyLogs(logs: string | undefined): HUDAction | undefined {
   return logs === undefined ? undefined : { title: "Copy Logs", onAction: () => Clipboard.copy(logs) };
 }
 

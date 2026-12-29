@@ -22,6 +22,7 @@ import { listConfigFiles } from "./mise/config";
 import { listInstalled, type InstalledTool, type InstalledVersion } from "./mise/installed";
 import type { MiseLocation } from "./mise/locate";
 import { uninstall, upgrade } from "./mise/operations";
+import { INACTIVE_FLAG_SINCE } from "./mise/outdated";
 import { listRemote } from "./mise/remote";
 import {
   readToolRequest,
@@ -32,6 +33,7 @@ import {
   ubiRemoved,
   type RemovedBackendTool,
 } from "./mise/removed";
+import { atLeast } from "./mise/version";
 import { miseCommandLine } from "./terminal/script";
 import { addGloballyTo, InstallTargetDropdown, UseGloballyIn, useInstallTarget } from "./ui/InstallTarget";
 import { LoadError, loadErrorInView } from "./ui/LoadError";
@@ -234,7 +236,11 @@ function ToolItem({
   if (tool.versions.length > 1) accessories.push({ text: `${tool.versions.length} versions` });
   if (shown.source) accessories.push({ tag: basename(shown.source.path) });
 
-  const upgradeOp = upgrade(tool.name, upgradeOptions(prefs, location, prefs.includeInactive && !shown.active));
+  // Upgrade names this tool, so it needs --inactive even when Include inactive tools leaves it out of the checks.
+  // A tool whose configured version is missing goes without: --inactive would install the latest version as well.
+  const inactive =
+    !shown.active && !tool.missing && (prefs.includeInactive || atLeast(location.version, INACTIVE_FLAG_SINCE));
+  const upgradeOp = upgrade(tool.name, upgradeOptions(prefs, location, inactive));
   const confirmUninstall = async (v: InstalledVersion) => {
     const unuse =
       prefs.uninstallRemovesConfig && v.source && v.requestedVersion

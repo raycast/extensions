@@ -1,0 +1,17 @@
+mise by @jdx – resolving 2 tools
+mise ✓ npm:lodash  0ms
+mise ✓ cowsay      0ms
+mise ████████████████ 2/2 · resolved 2 tools in 1ms
+mise by @jdx – resolving 2 tools
+mise WARN  HTTP GET https://mise-versions.jdx.dev/data/cowsay.toml attempt 1 failed after 681µs (transient): error sending request; retrying in 168.886227ms
+mise WARN  mise-versions endpoint=version_list tool=cowsay outcome=failed status=0 fallback=true error="error sending request"
+mise ✓ npm:lodash@4.17.15  1.0s
+mise ✓ npm:cowsay@1.5.0    1.2s
+mise ████████████████ 2/2 · resolved 2 tools in 1.2s
+mise WARN  HTTP GET https://mise-versions.jdx.dev/data/cowsay.toml attempt 1 failed after 305µs (transient): error sending request; retrying in 131.928941ms
+mise WARN  mise-versions endpoint=version_list tool=cowsay outcome=failed status=0 fallback=true error="error sending request"
+mise WARN  Error getting latest version for cowsay: timed out after 1.00s
+mise WARN  Error getting latest version for npm:lodash: timed out after 1.00s
+mise WARN  Error getting latest version for npm:lodash@4.17.15: timed out after 1.00s
+mise WARN  Error getting latest version for npm:cowsay@1.5.0: timed out after 1.00s
+mise WARN  Could not check 2 tools for updates: npm:cowsay@1.5.0, npm:lodash@4.17.15
