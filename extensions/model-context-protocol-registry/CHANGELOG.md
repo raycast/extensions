@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Uglo MCP Server] - {PR_MERGE_DATE}
+
+- Add Uglo to the official registry: one MCP server for 20 cloud storage services, with cross-drive search and copy, file operations, sharing links, quotas and agent governance. Hosted Streamable HTTP server at https://api.uglohub.com/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add Yambroz MCP Servers] - 2026-12-30
 
 - Add Guest Posting Sites to the official registry: browse guest-posting sites by category and country, with quoted prices when available. Hosted Streamable HTTP server with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
