@@ -1,6 +1,6 @@
 /* Ranking and list composition: picks, overrides, search hits and spelling variants. */
 import { Lexicon } from "./lexicon.ts";
-import { isAmount, isStretched, normalizeLatin } from "./normalize.ts";
+import { isAmount, normalizeLatin } from "./normalize.ts";
 import { lookupOverride, splitProclitic } from "./overrides.ts";
 import { createSearcher, type Hit } from "./search.ts";
 import { joinArabic, transliterateText, type JoinWord } from "./text.ts";
@@ -135,13 +135,11 @@ export function createEngine(options: EngineOptions): Engine {
       const list: Candidate[] = [latin, { text: indic, source: "generated", score: LATIN_SCORE }];
       return unique([...picked, ...list]).slice(0, limit);
     }
-    let amount = isAmount(input);
+    const amount = isAmount(input);
     // Read as letters, 100USD would lose its number.
     if (amount && /[01]/.test(input)) return unique([...picked, latin]).slice(0, limit);
 
     const { ranked, best, held } = rank(searcher.search(normalizeLatin(input), dialect), lexicon);
-    // 77abibi is a stretched 7abibi, but 55euros makes no word.
-    if (isStretched(input) && ranked[0]?.attested) amount = false;
     const top = ranked[0]?.score ?? LATIN_SCORE;
     const head = (texts: readonly string[], source: CandidateSource, score: number): Candidate[] =>
       texts.map((text) => ({ text, source, score }));

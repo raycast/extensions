@@ -38,16 +38,16 @@ const AMOUNT = new RegExp(
   "iu",
 );
 
+/** Words whose first letter people stretch: 77abibi. Any other doubled digit is a number, as in 77offers. */
+const STRETCHED = new Set(
+  "7abibi 7abebi 7abeebi 7abibti 7abibty 7abebti 7abebty 7abayeb 7ob 7elw 7elwa 7aga 7ader 3ashan 3alashan 3la 3ala 3an 3andi 3andy 3ayz 3ayez 3ayza 3arabi 3araby 3omri 3omry 3asal 5alas 5ales 2awi 2awy"
+    .split(" ")
+    .map(collapseDoubles),
+);
+
 /** Whether the digits of `word` are a number, as in 100USD and 10am, not letters as in 7abibi. */
 export function isAmount(word: string): boolean {
-  return AMOUNT.test(word);
-}
-
-/** A doubled digit that may be a letter, being before a vowel and not before something counted. */
-const STRETCHED =
-  /^(\d)\1(?!(?:euro|acre|item|inch|ounce|user|order|event|email|album|episode|employee|issue|image|answer|article|hour|adult|artist|author|entr|error|exam|option|object|update|upload|account|action|address|agent)(?:s|es|ies)?$)[aeiou]\p{L}{3,}$/iu;
-
-/** Whether an amount may be a stretched word instead, as 77abibi is 7abibi. */
-export function isStretched(word: string): boolean {
-  return STRETCHED.test(word);
+  // Normalising drops 0 and 1, so 13ala would look like 3ala.
+  const stretched = !/[01]/.test(word) && STRETCHED.has(collapseDoubles(normalizeLatin(word)));
+  return AMOUNT.test(word) && !stretched;
 }

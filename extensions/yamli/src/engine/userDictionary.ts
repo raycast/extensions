@@ -1,5 +1,5 @@
 /* What the user picked before, kept through a storage adapter. */
-import { collapseDoubles, isAmount, isStretched, normalizeLatin } from "./normalize.ts";
+import { collapseDoubles, isAmount, normalizeLatin } from "./normalize.ts";
 
 /** Synchronous; adapters may cache async storage. */
 export interface PickStore {
@@ -14,8 +14,7 @@ function keyOf(latin: string): string {
   const word = latin.trim();
   // A number is its own key: normalising would drop 0 and 1.
   if (/^\d+$/.test(word)) return word;
-  if (isAmount(word) && !isStretched(word)) return word.toLowerCase();
-  return collapseDoubles(normalizeLatin(word));
+  return isAmount(word) ? word.toLowerCase() : collapseDoubles(normalizeLatin(word));
 }
 
 function invalid(): TypeError {
