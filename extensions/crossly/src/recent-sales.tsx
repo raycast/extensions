@@ -81,7 +81,7 @@ export default function RecentSales() {
         </List.Section>
       ))}
       {cancelled.length > 0 ? (
-        <List.Section title="Cancelled or Refunded" subtitle="Not counted in the totals">
+        <List.Section title="Canceled or Refunded" subtitle="Not counted in the totals">
           {cancelled.map((sale) => (
             <SaleItem
               key={sale.id}

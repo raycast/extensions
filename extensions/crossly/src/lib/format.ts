@@ -100,7 +100,7 @@ export interface SaleTotals {
   net: number;
 }
 
-/** Totals per currency (never summed across currencies). Cancelled sales earn nothing and are left out. */
+/** Totals per currency (never summed across currencies). Canceled sales earn nothing and are left out. */
 export function totalsByCurrency(sales: Sale[]): SaleTotals[] {
   const map = new Map<string, SaleTotals>();
   for (const sale of sales) {

@@ -83,5 +83,5 @@ connection never posts, crossposts or delists twice. Destructive actions (delist
 first.
 
 Net profit is computed the way Crossly computes it: sale price − marketplace fee − shipping you paid − cost of goods.
-Cancelled and refunded sales are listed separately and left out of the totals. Totals are never added up across
+Canceled and refunded sales are listed separately and left out of the totals. Totals are never added up across
 currencies.
