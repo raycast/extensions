@@ -4,6 +4,13 @@ Browse macOS Voice Memos recordings in Raycast, transcribe them with
 [`vmt`](https://github.com/matsubo/voice-memo-stt), and read, copy, or open the results — all from the list
 with **⌘K**.
 
+> **Transcribing needs an [ElevenLabs](https://elevenlabs.io) account and is a
+> paid service.** Each recording is sent to ElevenLabs Scribe with your own API
+> key and billed by its length, $0.20 per hour of audio. The free plan includes
+> 5 hours per month; more than that needs pay-as-you-go credits or a paid plan.
+> Prices as of December 2026, see
+> [ElevenLabs API pricing](https://elevenlabs.io/pricing/api).
+
 ```
 Search Voice Memos
 ┌──────────────────────────────────────────────────────────────────────┐
@@ -38,7 +45,8 @@ refreshes itself when it finishes.
 ## Requirements
 
 1. **`vmt` 0.6.0 or later installed** — `brew install matsubo/tap/vmt`, with an
-   ElevenLabs API key set (`vmt config set engines.elevenlabs.api_key sk-...`).
+   [ElevenLabs API key](https://elevenlabs.io/app/settings/api-keys) set
+   (`vmt config set engines.elevenlabs.api_key sk-...`).
    An older `vmt` is refused with *"vmt is too old"*; run `brew upgrade vmt`.
 2. **Raycast has Full Disk Access.** The Voice Memos database is in a
    TCC-protected container, and the permission is granted per calling app, so
