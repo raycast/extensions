@@ -1,10 +1,20 @@
 # Mocha
 
-Turn a thought or selected text into a task draft in the Mocha Mac app.
+Create and finish personal tasks without leaving Raycast. You need a [Mocha account](https://mocha.day) and an internet connection for task commands. The Mac app is optional.
 
-Install and launch [Mocha](https://mocha.day) on your Mac before using these commands. The app must support task links with title and notes. Earlier releases may open a blank draft.
+## Connect
 
-- **Add Task** — Enter a title and optional notes or a link.
-- **Create Task from Selection** — Select text in another app and invoke the command. The first line becomes the title. If the first line exceeds 120 characters, the whole selection goes into notes so you can write a shorter title.
+Run **Today’s Tasks** and sign in to Mocha in your browser. Choose task write access to add or complete tasks. With read access alone you can browse and search. To remove your local sign-in, run **Sign out of Mocha**. To revoke the grant, open [Mocha Connections](https://mocha.day/connect).
 
-Choose **Open Draft in Mocha**, then save in Mocha. Cancel the draft to discard it. The extension passes text through a local URL and makes no network requests. Avoid including secrets in URLs. Saved tasks follow your Mocha sync settings.
+## Shortcuts
+
+- **Quick Add Task** — Assign a hotkey, type `Review designs tomorrow at 3pm`, and press Return to save. End with `today` or `tomorrow` and optionally `at 14:30` or `at 3pm`. A day without a time uses 9 am on your Mac. Without a date, Mocha applies your task defaults.
+- **Add Task** — Include notes and an optional due date. Press Command-Return to save directly.
+- **Create Task from Selection** — Select text in another app, invoke the command and review it before saving. The first line becomes the title. If it exceeds 120 characters, the entire selection goes into notes. Remove anything private before submitting.
+- **Today’s Tasks** — Filter open tasks due today in your Mac’s time zone.
+- **Search Tasks** — Search open task titles. In either list, Return completes the selected task. Use Command-R to refresh.
+- **Start Focus Session** — Start a local 25-minute menu bar timer. Keep the Focus Timer command enabled. The timer updates every minute and does not sync to Mocha.
+
+## Privacy
+
+Raycast manages OAuth tokens. Task commands send requests directly to Mocha. Search filters results on this Mac. The extension does not persist task text. The timer stores its end time locally. If a save cannot be confirmed, check Search Tasks before submitting again.

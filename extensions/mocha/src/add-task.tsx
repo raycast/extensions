@@ -1,63 +1,60 @@
-import { draftLink } from "./link";
 import {
   Action,
   ActionPanel,
   Form,
   Toast,
-  closeMainWindow,
-  getApplications,
-  open,
   showToast,
+  showHUD,
   popToRoot,
 } from "@raycast/api";
 import { useRef, useState } from "react";
+import { create } from "./api";
+import { draft, splitSelection } from "./tasks";
+import { explain } from "./feedback";
 
 export default function Command() {
   return <TaskForm />;
 }
-
 export function TaskForm({ selection = "" }: { selection?: string }) {
-  const [error, setError] = useState<string>();
+  const { title, notes } = splitSelection(selection);
   const submitting = useRef(false);
-  const lines = selection.replace(/^(?:[ \t]*\r?\n)+/, "").split(/\r?\n/);
-  const long = lines[0].length > 120;
-  async function submit({ title, notes }: { title: string; notes: string }) {
+  const [error, setError] = useState<string>();
+  async function submit(values: {
+    title: string;
+    notes: string;
+    due?: Date | null;
+  }) {
     if (submitting.current) return;
-    if (!title.trim()) return setError("Enter a task title.");
-    const url = draftLink(title, notes);
-    if (url.length > 8192)
-      return setError("Shorten the title or notes before opening Mocha.");
+    if (!values.title.trim()) return setError("Enter a task title.");
     submitting.current = true;
+    const toast = await showToast({
+      style: Toast.Style.Animated,
+      title: "Saving task…",
+    });
     try {
-      const app = (await getApplications("mocha://new-task")).find(
-        (a) => a.bundleId === "com.studiothm.mocha",
-      );
-      if (!app) throw new Error("Missing Mocha");
-      await open(url, app);
-    } catch {
+      await create(draft(values.title, values.notes, values.due));
+    } catch (e) {
+      toast.style = Toast.Style.Failure;
+      toast.title = explain(e);
       submitting.current = false;
-      await showToast({
-        style: Toast.Style.Failure,
-        title: "Couldn’t open Mocha",
-        message: "Install and launch the latest Mocha Mac app first.",
-      });
       return;
     }
-    await closeMainWindow();
+    await toast.hide();
     await popToRoot();
+    await showHUD("Task added to Mocha");
   }
   return (
     <Form
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Open Draft in Mocha" onSubmit={submit} />
+          <Action.SubmitForm title="Add Task to Mocha" onSubmit={submit} />
         </ActionPanel>
       }
     >
       <Form.TextField
         id="title"
         title="Task"
-        defaultValue={long ? "" : lines[0]}
+        defaultValue={title}
         placeholder="What needs doing?"
         error={error}
         onChange={() => setError(undefined)}
@@ -65,11 +62,14 @@ export function TaskForm({ selection = "" }: { selection?: string }) {
       <Form.TextArea
         id="notes"
         title="Notes"
-        defaultValue={long ? selection : lines.slice(1).join("\n")}
+        defaultValue={notes}
         placeholder="Add context or paste a source link"
-        onChange={() => setError(undefined)}
       />
-      <Form.Description text="Review and save the draft in the Mocha Mac app." />
+      <Form.DatePicker
+        id="due"
+        title="Due"
+        type={Form.DatePicker.Type.DateTime}
+      />
     </Form>
   );
 }

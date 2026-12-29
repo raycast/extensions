@@ -2,5 +2,6 @@
 
 ## [Initial Version] - {PR_MERGE_DATE}
 
-- Draft a task with optional notes or a source link.
-- Turn selected text into an editable task draft in Mocha for Mac.
+- Add tasks directly with Quick Add, a form or selected text.
+- Browse today’s tasks, search open tasks and mark them complete.
+- Start a local focus timer in the menu bar.
