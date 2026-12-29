@@ -3,6 +3,7 @@ import path, { resolve } from "path";
 import { homedir } from "os";
 import { ChatGPTAtlasLocalState, SupportedBrowsers } from "../interfaces";
 import { getPreferenceValues } from "@raycast/api";
+import { CHROMIUM_BROWSERS, findProfile, getUserDataDirectory } from "../chromium";
 import {
   defaultProfilePathArc,
   defaultProfilePathBrave,
@@ -22,6 +23,20 @@ import {
   defaultProfilePathZen,
   defaultProfilePathRoar,
 } from "../constants";
+
+export const escapeLike = (term: string) => term.replace(/'/g, "''").replace(/[\\%_]/g, "\\$&");
+
+const isWindows = process.platform === "win32";
+
+const WINDOWS_MOZILLA_DIRECTORIES: Partial<Record<SupportedBrowsers, string[]>> = {
+  [SupportedBrowsers.Firefox]: ["AppData", "Roaming", "Mozilla", "Firefox"],
+  [SupportedBrowsers.Zen]: ["AppData", "Roaming", "zen"],
+};
+
+export const isAvailableOnPlatform = (browser: SupportedBrowsers) =>
+  !isWindows ||
+  browser in WINDOWS_MOZILLA_DIRECTORIES ||
+  CHROMIUM_BROWSERS.some(({ id, windows }) => id === browser && windows);
 
 const userLibraryDirectoryPath = () => {
   if (!process.env.HOME) {
@@ -102,7 +117,25 @@ const getMozillaProfilePath = (directory: string) => {
   );
 };
 
+const getWindowsHistoryDbPath = (browser: SupportedBrowsers) => {
+  const customProfilePath = getPreferenceValues<Preferences.SearchHistory>()[`profilePath${browser}`];
+  const mozillaDirectory = WINDOWS_MOZILLA_DIRECTORIES[browser];
+  if (mozillaDirectory) {
+    const profilePath = customProfilePath || getMozillaProfilePath(path.join(homedir(), ...mozillaDirectory));
+    return path.join(profilePath, "places.sqlite");
+  }
+
+  const chromium = CHROMIUM_BROWSERS.find(({ id }) => id === browser);
+  const userDataDirectory = chromium && getUserDataDirectory(chromium);
+  if (!userDataDirectory) {
+    throw new Error("Unsupported browser.");
+  }
+  return path.join(customProfilePath || findProfile(userDataDirectory) || userDataDirectory, "History");
+};
+
 export const getHistoryDbPath = (browser: SupportedBrowsers) => {
+  if (isWindows) return getWindowsHistoryDbPath(browser);
+
   const {
     profilePathChrome,
     profilePathFirefox,

@@ -2,13 +2,14 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "browser-history",
   "title": "Browser History",
-  "description": "Search browser history across Chrome, Firefox, Safari, Edge, Brave, Vivaldi, Arc, Opera, Orion, Zen and more, and open results in any browser.",
+  "description": "Search browser history across Chrome, Firefox, Safari, Edge, Brave, Vivaldi, Arc, Opera, Orion, Zen and more, open results in any browser, and open sites like from the address bar.",
   "icon": "icon.png",
   "author": "crisboarna",
   "contributors": [
     "tkdkid1000",
     "mikugeek",
-    "ridemountainpig"
+    "ridemountainpig",
+    "allnightlong"
   ],
   "categories": [
     "Applications",
@@ -469,11 +470,41 @@
           "description": "Path to Roar profile folder. Leave empty to use the first space. Default at /Users/username/Library/Application Support/Roar/Default"
         }
       ]
+    },
+    {
+      "name": "open-site",
+      "title": "Open Site",
+      "subtitle": "Browser History",
+      "description": "Type part of a site you visited in a Chromium browser and press Enter; addresses open directly, anything else is searched on the web.",
+      "mode": "view",
+      "keywords": [
+        "omnibox",
+        "address bar",
+        "url",
+        "chrome",
+        "edge",
+        "brave",
+        "yandex",
+        "vivaldi",
+        "opera",
+        "chromium"
+      ],
+      "preferences": [
+        {
+          "name": "searchEngine",
+          "type": "textfield",
+          "required": false,
+          "title": "Search Engine",
+          "description": "Search engine for text that is not an address. Use {{query}} where the search text goes.",
+          "placeholder": "https://www.google.com/search?q={{query}}",
+          "default": "https://www.google.com/search?q={{query}}"
+        }
+      ]
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.94.0",
-    "@raycast/utils": "^1.4.13",
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
     "run-applescript": "6.0.0"
   },
   "devDependencies": {
@@ -482,17 +513,18 @@
     "@types/react": "^19.0.10",
     "eslint": "^8.57.0",
     "prettier": "^3.5.3",
-    "react": "^18.2.0",
-    "typescript": "^4.4.3"
+    "typescript": "^5.9.3"
   },
   "scripts": {
     "build": "ray build -e dist",
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
+    "test": "node --test test/*.test.ts",
     "publish": "ray publish"
   },
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ]
 }
