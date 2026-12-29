@@ -1,17 +1,27 @@
-# Domain Name Finder
+# Project Name Check
 
-See whether a domain name is still free, without leaving Raycast. No account and no key.
+Compare a shortlist before you name a library, publish a package or register a domain. No account, token or setup is required.
 
-## Commands
+## Check Project Names
 
-- **Check Domain Name**: type a name and see the endings it is still free in, with what each one costs the first year and after that. Type a full domain (`acme.com`) to see that one first. Choose _50 Endings_ beside the search bar to look further than the popular ones.
-- **Check Selected Names**: select a list of names in any app (an answer from ChatGPT or Claude, a note, a spreadsheet) and run the command. It checks up to 50 at once. Names without an ending are checked with the one you choose. With nothing selected it reads what you last copied.
-- **Find Available Names**: describe a business, an app or a project in a sentence and get names whose domain nobody has registered. The first ones take a few seconds, more follow in under a minute.
+1. Paste up to four names, one per line or separated by commas. For example, try `tasklyn` and `workzen`.
+2. Choose npm, PyPI or both. Pick the domain ending you want most.
+3. Submit to see the names with no public package listing and an available preferred domain first. Select a row to inspect every check. A name can have an available domain and an existing package.
 
-On a free name, Enter opens its page on [Findadomain.name](https://findadomain.name/?utm_source=raycast), which checks it once more and shows the price at each registrar. You can also go straight to one registrar from the action panel, or copy every free domain of a list at once.
+Press Return to copy a name. Choose **Copy Comparison** for all the results with the check time, **Check Again** to refresh, or **Edit Shortlist** to try another batch. **Compare Prices** opens the selected standard domain on Findadomain.name to recheck it and compare registration and renewal prices.
+
+## Reading the results
+
+Use 2 to 63 ASCII letters or digits per name, with optional internal hyphens. Names are lowercased and duplicates are checked once. Leave out npm scopes, internationalized domain encodings and domain endings. PyPI treats repeated hyphens as one. Each row shows the spelling checked at each registry.
+
+- **Listed** means the registry returned a public record. **Unlisted** means it returned a missing record. Reserved names and registry rules can still prevent publication.
+- **Available** means the domain check reported a standard registration. Premium names appear separately. Availability can change.
+- **Unknown** means a check was inconclusive. Retry before deciding.
+
+The command does not publish packages or reserve names.
 
 ## What is sent
 
-The name, list or description you check goes to `https://findadomain.name/api/mcp`, which asks the domain registries at that moment. Nothing else is sent. **Check Selected Names** reads your selection, or the clipboard when nothing is selected, only when you run it.
+Only submission and **Check Again** start lookups. The selected registries receive each package name through `registry.npmjs.org` or `pypi.org`. The corresponding .dev, .com, .app, .ai, .io and .co domains go in a single request to `https://findadomain.name/api/mcp`. The extension does not read your clipboard, scan files or send analytics.
 
-Some registrar links on Findadomain.name are partner links: it may earn a commission when you register a name there. The price for you stays the same.
+If you choose **Compare Prices**, your browser opens Findadomain.name with the exact domain and Raycast as the referral source. Some of the links are from our partners. We might earn a commission if you click one.
