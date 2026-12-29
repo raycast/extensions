@@ -69,6 +69,7 @@
       "name": "webSearchUrl",
       "type": "textfield",
       "title": "Web Search URL",
+      "placeholder": "https://duckduckgo.com/?q=%s",
       "description": "HTTPS search URL with %s for the query. Used only when you choose Search the Web.",
       "required": false,
       "default": "https://duckduckgo.com/?q=%s"
