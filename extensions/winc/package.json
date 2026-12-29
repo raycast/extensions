@@ -1,0 +1,53 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "winc",
+  "title": "Winc",
+  "description": "Open recent Winc projects by alias, folder name, or path and check the Git branch and working tree before switching projects.",
+  "icon": "winc.png",
+  "author": "loveyu233",
+  "version": "1.1.0",
+  "platforms": [
+    "macOS"
+  ],
+  "categories": [
+    "Developer Tools"
+  ],
+  "commands": [
+    {
+      "name": "search-recent-projects",
+      "title": "Search Recent Projects",
+      "description": "Find a recent Winc project by alias, name or path, check Git status and open it in Winc.",
+      "keywords": [
+        "winc",
+        "folders",
+        "alias",
+        "git",
+        "workspace"
+      ],
+      "mode": "view"
+    }
+  ],
+  "scripts": {
+    "dev": "ray develop",
+    "build": "ray build -e dist",
+    "lint": "ray lint",
+    "fix-lint": "ray lint --fix",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts",
+    "publish": "npx @raycast/api@latest publish"
+  },
+  "dependencies": {
+    "@raycast/api": "2.18.1",
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
+    "typescript": "6.0.3"
+  },
+  "license": "MIT",
+  "type": "module"
+}
