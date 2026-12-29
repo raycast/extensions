@@ -1,47 +1,60 @@
-import { showToast, Toast, clearSearchBar } from "@raycast/api";
+import { showToast, Toast, clearSearchBar, environment, showHUD } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 
 import { createTimeEntry, stopTimeEntry, TimeEntry } from "@/api";
+import type { TimeEntryMetaData } from "@/api/timeEntries";
 import { refreshMenuBar } from "@/helpers/common";
 
 export function useTimeEntryActions(revalidateRunningTimeEntry: () => void, revalidateTimeEntries: () => void) {
-  async function resumeTimeEntry(timeEntry: TimeEntry) {
-    await showToast(Toast.Style.Animated, "Starting timer...");
+  const menuBar = environment.commandName === "menuBar";
+
+  async function runTimerAction(action: () => Promise<unknown>, progress: string, success: string, failure: string) {
+    if (!menuBar) await showToast(Toast.Style.Animated, progress);
     try {
-      await createTimeEntry({
-        projectId: timeEntry.project_id ?? undefined,
-        workspaceId: timeEntry.workspace_id,
-        description: timeEntry.description,
-        tags: timeEntry.tags,
-        billable: timeEntry.billable,
-      });
-      revalidateRunningTimeEntry();
-      revalidateTimeEntries();
-      refreshMenuBar();
-      await showToast(Toast.Style.Success, "Time entry resumed");
+      await action();
     } catch (error) {
-      await showToast(
-        Toast.Style.Failure,
-        "Failed to resume time entry",
-        error instanceof Error ? error.message : undefined,
-      );
-      return;
+      if (menuBar) await showHUD(failure);
+      else await showFailureToast(error, { title: failure });
+      return false;
     }
-    await clearSearchBar({ forceScrollToTop: true }).catch(() => {
-      // Clearing search is optional once the timer has started.
-    });
+
+    revalidateRunningTimeEntry();
+    revalidateTimeEntries();
+    refreshMenuBar();
+    if (menuBar) await showHUD(success);
+    else await showToast(Toast.Style.Success, success);
+    return true;
+  }
+
+  async function resumeTimeEntry(timeEntry: TimeEntry & TimeEntryMetaData) {
+    const resumed = await runTimerAction(
+      () =>
+        createTimeEntry({
+          projectId: timeEntry.project_id ?? undefined,
+          projectDetails: timeEntry,
+          workspaceId: timeEntry.workspace_id,
+          description: timeEntry.description,
+          tags: timeEntry.tags,
+          billable: timeEntry.billable,
+        }),
+      "Starting timer...",
+      "Time entry resumed",
+      "Failed to resume time entry",
+    );
+    if (resumed && !menuBar) {
+      await clearSearchBar({ forceScrollToTop: true }).catch(() => {
+        // Clearing search is optional once the timer has started.
+      });
+    }
   }
 
   async function stopRunningTimeEntry(entry: TimeEntry) {
-    await showToast(Toast.Style.Animated, "Stopping time entry...");
-    try {
-      await stopTimeEntry({ id: entry.id, workspaceId: entry.workspace_id });
-      await showToast(Toast.Style.Success, `Stopped time entry`);
-      revalidateRunningTimeEntry();
-      revalidateTimeEntries();
-      refreshMenuBar();
-    } catch {
-      await showToast(Toast.Style.Failure, "Failed to stop time entry");
-    }
+    await runTimerAction(
+      () => stopTimeEntry({ id: entry.id, workspaceId: entry.workspace_id }),
+      "Stopping time entry...",
+      "Stopped time entry",
+      "Failed to stop time entry",
+    );
   }
 
   return { resumeTimeEntry, stopRunningTimeEntry };
