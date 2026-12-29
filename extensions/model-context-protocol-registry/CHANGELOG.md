@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Add whichprogram MCP Server] - {PR_MERGE_DATE}
+## [Add whichprogram MCP Server] - 2026-12-29
 
 - Add whichprogram to the official registry for affiliate program search and commission comparisons. Raycast connects directly over HTTP without an account or API key.
 
