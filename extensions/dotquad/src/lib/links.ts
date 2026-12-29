@@ -1,8 +1,6 @@
-/** Links to dotquad.app, tagged so the site can count visits from Raycast. */
 export function siteLink(path: string, params: Record<string, string> = {}): string {
   const url = new URL(path, "https://dotquad.app");
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
-  url.searchParams.set("ref", "raycast");
   return url.toString();
 }
 

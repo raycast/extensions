@@ -118,8 +118,7 @@ export function sliceRates(spans: Span[], from: number, to: number): number[] {
     let bytes = 0;
     for (const s of spans)
       if (s.end > s.start)
-        bytes +=
-          (s.bytes * Math.max(Math.min(b, s.end) - Math.max(a, s.start), 0)) / (s.end - s.start);
+        bytes += (s.bytes * Math.max(Math.min(b, s.end) - Math.max(a, s.start), 0)) / (s.end - s.start);
     rates.push(mbps(bytes, SLICE_MS));
   }
   return rates;
@@ -141,17 +140,12 @@ export function steadyRate(
 }
 
 /** The latency added under load: the worse of the two directions, never below 0. */
-export function addedUnderLoad(
-  idle: number,
-  download: number | null,
-  upload: number | null,
-): number | null {
+export function addedUnderLoad(idle: number, download: number | null, upload: number | null): number | null {
   const loaded = [download, upload].filter((v): v is number => v !== null);
   return loaded.length ? Math.max(Math.max(...loaded) - idle, 0) : null;
 }
 
-export const gradeAdded = (added: number): Grade =>
-  added < 30 ? "good" : added <= 100 ? "fair" : "poor";
+export const gradeAdded = (added: number): Grade => (added < 30 ? "good" : added <= 100 ? "fair" : "poor");
 
 export interface Measured {
   mbps: number;
@@ -244,10 +238,7 @@ async function transfers(
   };
   await Promise.all(Array.from({ length: plan.streams }, stream));
   const end = clock();
-  const rate =
-    steadyRate(spans, start, busyUntil, end, plan.percentile) ??
-    percentile(ramp, 90) ??
-    mbps(bytes, end);
+  const rate = steadyRate(spans, start, busyUntil, end, plan.percentile) ?? percentile(ramp, 90) ?? mbps(bytes, end);
   return { mbps: rate, bytes };
 }
 
@@ -296,9 +287,7 @@ export async function measure(
   let up: Measured | null = null;
   let uploadError: string | null = null;
   try {
-    up = await phase(line, "upload", plans.upload, latency, (live) =>
-      onProgress({ step: "upload", live, ...found }),
-    );
+    up = await phase(line, "upload", plans.upload, latency, (live) => onProgress({ step: "upload", live, ...found }));
   } catch (e) {
     // The download stands even when the upload can't be measured.
     uploadError = e instanceof Error ? e.message : String(e);

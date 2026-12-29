@@ -8,11 +8,7 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.GradeD
   if (query?.kind === "domain") return <GradeReport domain={query.value} />;
   return (
     <List>
-      <List.EmptyView
-        icon={Icon.Globe}
-        title="That Isn't a Domain"
-        description="Type a domain such as example.com."
-      />
+      <List.EmptyView icon={Icon.Globe} title="That Isn't a Domain" description="Type a domain such as example.com." />
     </List>
   );
 }

@@ -9,11 +9,12 @@ export const confirmation: Tool.Confirmation<undefined> = async () => ({
 });
 
 export default async function tool() {
-  const [result, local] = await Promise.all([runSpeedTest(), readLocalNetwork()]);
+  const [result, local] = await Promise.all([runSpeedTest(), readLocalNetwork().catch(() => undefined)]);
   const grade = result.under_load_grade;
   return {
     ...result,
     finding: grade && (grade === "poor" ? BUSY_FIX : VERDICTS[grade]),
-    through_vpn: local?.tunnel ?? false,
+    // Null when this computer's network settings couldn't be read.
+    through_vpn: local === undefined ? null : (local?.tunnel ?? false),
   };
 }

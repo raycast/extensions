@@ -1,12 +1,4 @@
-import {
-  calculate,
-  formatAddress,
-  formatCount,
-  parseInput,
-  rangeKind,
-  wildcard,
-  type Lookup,
-} from "@dotquad/net";
+import { calculate, formatAddress, formatCount, parseInput, rangeKind, wildcard, type Lookup } from "@dotquad/net";
 import type { DomainInfo } from "./api";
 import type { Privacy, Whois } from "./types";
 
@@ -44,9 +36,7 @@ export function privacyLabel(privacy: Lookup["privacy"]): string {
   const p = privacy as Privacy | null;
   if (!p) return "Not checked";
   if (p.relay) return p.relay;
-  const kinds = [p.vpn && "VPN", p.proxy && "Proxy", p.tor && "Tor", p.hosting && "Hosting"].filter(
-    Boolean,
-  );
+  const kinds = [p.vpn && "VPN", p.proxy && "Proxy", p.tor && "Tor", p.hosting && "Hosting"].filter(Boolean);
   if (!kinds.length) return "Not a known VPN or datacenter address";
   return p.provider ? `${kinds.join(", ")} (${p.provider})` : kinds.join(", ");
 }
@@ -68,9 +58,7 @@ export function addressRows(l: Lookup): Row[] {
       value: placeName(l.location),
       source: (l.location.city ? l.sources.location : l.sources.country)?.name,
     },
-    l.network.org
-      ? { id: "org", label: "Network", value: l.network.org, source: l.sources.network?.name }
-      : null,
+    l.network.org ? { id: "org", label: "Network", value: l.network.org, source: l.sources.network?.name } : null,
     l.network.asn
       ? {
           id: "asn",
@@ -142,31 +130,22 @@ export function subnetRows(text: string): Row[] {
   return rows;
 }
 
-const date = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" });
+const date = (iso: string) => new Date(iso).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" });
 
 export function domainRows(domain: string, { dns, whois }: DomainInfo): Row[] {
   const rows: Row[] = [{ id: "domain", label: "Domain", value: domain }];
   const age = whois?.age;
-  if (age && age.level !== "good")
-    rows.push({ id: "age", label: "Age", value: age.title, flag: true });
+  if (age && age.level !== "good") rows.push({ id: "age", label: "Age", value: age.title, flag: true });
   if (dns) {
     const addresses = [...dns.records.A, ...dns.records.AAAA].map((r) => r.address);
     addresses.forEach((ip, i) =>
       rows.push({ id: `address-${i}`, label: "Address", value: ip, source: "DNS", lookUp: ip }),
     );
-    if (!addresses.length)
-      rows.push({ id: "address", label: "Address", value: "None", source: "DNS" });
+    if (!addresses.length) rows.push({ id: "address", label: "Address", value: "None", source: "DNS" });
     // An empty exchange is a null MX: the domain says it takes no mail.
-    const mail = [...dns.records.MX]
-      .filter((r) => r.exchange)
-      .sort((a, b) => a.priority - b.priority);
-    mail.forEach((r, i) =>
-      rows.push({ id: `mail-${i}`, label: "Mail server", value: r.exchange, source: "DNS" }),
-    );
-    dns.records.NS.forEach((ns, i) =>
-      rows.push({ id: `ns-${i}`, label: "Nameserver", value: ns, source: "DNS" }),
-    );
+    const mail = [...dns.records.MX].filter((r) => r.exchange).sort((a, b) => a.priority - b.priority);
+    mail.forEach((r, i) => rows.push({ id: `mail-${i}`, label: "Mail server", value: r.exchange, source: "DNS" }));
+    dns.records.NS.forEach((ns, i) => rows.push({ id: `ns-${i}`, label: "Nameserver", value: ns, source: "DNS" }));
   } else {
     rows.push({ id: "dns", label: "DNS", value: "Couldn't be checked" });
   }

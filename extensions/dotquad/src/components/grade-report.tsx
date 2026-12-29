@@ -2,14 +2,7 @@ import { Action, ActionPanel, Color, Icon, List, type Image } from "@raycast/api
 import { usePromise } from "@raycast/utils";
 import { api } from "../lib/api";
 import { links } from "../lib/links";
-import {
-  fixFirst,
-  plain,
-  problemCount,
-  reportText,
-  sectionGrade,
-  sortFindings,
-} from "../lib/report";
+import { fixFirst, plain, problemCount, reportText, sectionGrade, sortFindings } from "../lib/report";
 import type { Finding, Report } from "../lib/types";
 import { COPY_ALL, COPY_JSON, Failure, FLAG, gradeColor, OPEN, RELOAD, SIGNAL } from "../lib/ui";
 
@@ -21,7 +14,7 @@ const LEVELS: Record<Finding["level"], Image.ImageLike> = {
 };
 
 /** The domain report card: each part's grade, and how to fix each problem. */
-export function GradeReport({ domain }: { domain: string }) {
+export function GradeReport({ domain, title }: { domain: string; title?: string }) {
   const { data, error, isLoading, revalidate } = usePromise(api.check, [domain], {
     onError: () => {},
   });
@@ -30,7 +23,7 @@ export function GradeReport({ domain }: { domain: string }) {
     <List
       isLoading={isLoading}
       isShowingDetail={Boolean(data) && !failed}
-      navigationTitle={domain}
+      navigationTitle={title}
       searchBarPlaceholder="Filter problems"
     >
       {failed ? (
@@ -45,28 +38,11 @@ export function GradeReport({ domain }: { domain: string }) {
 function ReportItems({ report, reload }: { report: Report; reload: () => void }) {
   const actions = (finding?: Finding) => (
     <ActionPanel>
-      <Action.OpenInBrowser
-        title="Open Full Report"
-        url={links.report(report.domain)}
-        shortcut={OPEN}
-      />
-      {finding && (
-        <Action.CopyToClipboard
-          title="Copy Finding"
-          content={`${finding.title}. ${finding.detail}`}
-        />
-      )}
+      <Action.OpenInBrowser title="Open Full Report" url={links.report(report.domain)} shortcut={OPEN} />
+      {finding && <Action.CopyToClipboard title="Copy Finding" content={`${finding.title}. ${finding.detail}`} />}
       <ActionPanel.Section>
-        <Action.CopyToClipboard
-          title="Copy Report as Text"
-          content={reportText(report)}
-          shortcut={COPY_ALL}
-        />
-        <Action.CopyToClipboard
-          title="Copy as JSON"
-          content={JSON.stringify(report, null, 2)}
-          shortcut={COPY_JSON}
-        />
+        <Action.CopyToClipboard title="Copy Report as Text" content={reportText(report)} shortcut={COPY_ALL} />
+        <Action.CopyToClipboard title="Copy as JSON" content={JSON.stringify(report, null, 2)} shortcut={COPY_JSON} />
       </ActionPanel.Section>
       <Action title="Grade Again" icon={Icon.ArrowClockwise} shortcut={RELOAD} onAction={reload} />
     </ActionPanel>
@@ -86,9 +62,7 @@ function ReportItems({ report, reload }: { report: Report; reload: () => void })
       <List.Item
         icon={{ source: Icon.Globe, tintColor: Color.SecondaryText }}
         title="Overall"
-        accessories={[
-          { tag: { value: report.grade ?? "Not graded", color: gradeColor(report.grade) } },
-        ]}
+        accessories={[{ tag: { value: report.grade ?? "Not graded", color: gradeColor(report.grade) } }]}
         detail={
           <List.Item.Detail
             markdown={overview}
@@ -96,10 +70,7 @@ function ReportItems({ report, reload }: { report: Report; reload: () => void })
               <List.Item.Detail.Metadata>
                 {report.sections.map((s) => (
                   <List.Item.Detail.Metadata.TagList key={s.id} title={s.title}>
-                    <List.Item.Detail.Metadata.TagList.Item
-                      text={sectionGrade(s)}
-                      color={gradeColor(s.grade)}
-                    />
+                    <List.Item.Detail.Metadata.TagList.Item text={sectionGrade(s)} color={gradeColor(s.grade)} />
                   </List.Item.Detail.Metadata.TagList>
                 ))}
               </List.Item.Detail.Metadata>
@@ -117,9 +88,7 @@ function ReportItems({ report, reload }: { report: Report; reload: () => void })
                 icon={LEVELS[f.level]}
                 title={f.title}
                 keywords={[s.title]}
-                detail={
-                  <List.Item.Detail markdown={`## ${plain(f.title)}\n\n${plain(f.detail)}`} />
-                }
+                detail={<List.Item.Detail markdown={`## ${plain(f.title)}\n\n${plain(f.detail)}`} />}
                 actions={actions(f)}
               />
             ))

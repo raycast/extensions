@@ -9,14 +9,10 @@ const PASS_URL = "https://api.dotquad.app/site/speed";
 const HEADERS = { "user-agent": "DotquadRaycast/1.0 (speed test)" };
 const CHUNK = 64 * 1024;
 
-const fileName = (bytes: number) =>
-  bytes === 0 ? "0" : bytes >= 1e6 ? `${bytes / 1e6}m` : `${bytes / 1000}k`;
+const fileName = (bytes: number) => (bytes === 0 ? "0" : bytes >= 1e6 ? `${bytes / 1e6}m` : `${bytes / 1000}k`);
 
 /** Runs the test. Nothing about the result is sent anywhere. */
-export async function runSpeedTest(
-  signal?: AbortSignal,
-  onProgress?: (p: Progress) => void,
-): Promise<SpeedResult> {
+export async function runSpeedTest(signal?: AbortSignal, onProgress?: (p: Progress) => void): Promise<SpeedResult> {
   const pass = await getPass(signal);
   // A connection for each stream, so they fill the line, and one more for the round trips.
   const agent = new https.Agent({ keepAlive: true, maxSockets: 6 });
@@ -55,12 +51,7 @@ async function getPass(signal?: AbortSignal): Promise<string | null> {
   return body?.pass ?? null;
 }
 
-function serverLine(
-  agent: https.Agent,
-  pingAgent: https.Agent,
-  pass: string | null,
-  signal?: AbortSignal,
-): Line {
+function serverLine(agent: https.Agent, pingAgent: https.Agent, pass: string | null, signal?: AbortSignal): Line {
   // Random, so nothing on the way can make it smaller.
   const noise = randomFillSync(Buffer.allocUnsafe(1 << 20));
 
@@ -68,19 +59,15 @@ function serverLine(
     new Promise<number>((resolve, reject) => {
       const start = performance.now();
       const req = https
-        .get(
-          `${SPEED_HOST}/dl/0.bin`,
-          { agent: pingAgent, headers: HEADERS, signal, timeout: 5000 },
-          (res) => {
-            const ms = performance.now() - start;
-            res.on("error", reject);
-            // Read to the end, so the connection is used again.
-            res.resume().on("end", () => {
-              if (res.statusCode === 200) resolve(ms);
-              else reject(new Error(`The speed server answered ${res.statusCode}.`));
-            });
-          },
-        )
+        .get(`${SPEED_HOST}/dl/0.bin`, { agent: pingAgent, headers: HEADERS, signal, timeout: 5000 }, (res) => {
+          const ms = performance.now() - start;
+          res.on("error", reject);
+          // Read to the end, so the connection is used again.
+          res.resume().on("end", () => {
+            if (res.statusCode === 200) resolve(ms);
+            else reject(new Error(`The speed server answered ${res.statusCode}.`));
+          });
+        })
         .on("timeout", () => req.destroy(new Error("The speed server took too long to answer.")))
         .on("error", reject);
     });
@@ -89,51 +76,45 @@ function serverLine(
     new Promise<Awaited<ReturnType<Line["transfer"]>>>((resolve, reject) => {
       const begun = clock();
       const req = https
-        .get(
-          `${SPEED_HOST}/dl/${fileName(bytes)}.bin`,
-          { agent, headers: HEADERS, signal, timeout: 15000 },
-          (res) => {
-            res.on("error", reject);
-            if (res.statusCode !== 200) {
-              res.resume();
-              return reject(new Error(`The speed server answered ${res.statusCode}.`));
+        .get(`${SPEED_HOST}/dl/${fileName(bytes)}.bin`, { agent, headers: HEADERS, signal, timeout: 15000 }, (res) => {
+          res.on("error", reject);
+          if (res.statusCode !== 200) {
+            res.resume();
+            return reject(new Error(`The speed server answered ${res.statusCode}.`));
+          }
+          const spans: Span[] = [];
+          let first = 0;
+          let firstAt = 0;
+          let total = 0;
+          let open: Span | null = null;
+          res.on("data", (chunk: Buffer) => {
+            const at = clock();
+            total += chunk.length;
+            moved(chunk.length);
+            // The first piece arrives with the time to the first byte, so it isn't timed.
+            if (!open) {
+              first = chunk.length;
+              firstAt = at;
+              open = { start: at, end: at, bytes: 0 };
+              return;
             }
-            const spans: Span[] = [];
-            let first = 0;
-            let firstAt = 0;
-            let total = 0;
-            let open: Span | null = null;
-            res.on("data", (chunk: Buffer) => {
-              const at = clock();
-              total += chunk.length;
-              moved(chunk.length);
-              // The first piece arrives with the time to the first byte, so it isn't timed.
-              if (!open) {
-                first = chunk.length;
-                firstAt = at;
-                open = { start: at, end: at, bytes: 0 };
-                return;
-              }
-              open.bytes += chunk.length;
-              open.end = at;
-              // Pieces of 10 ms are fine enough for 250 ms slices.
-              if (at - open.start >= 10) {
-                spans.push(open);
-                open = { start: at, end: at, bytes: 0 };
-              }
-            });
-            res.on("end", () => {
-              const end = clock();
-              if (!total) return reject(new Error("The speed server sent no data."));
-              if (open?.bytes) spans.push(open);
-              const rate =
-                total > first && end - firstAt >= 20
-                  ? mbps(total - first, end - firstAt)
-                  : mbps(total, end - begun);
-              resolve({ bytes: total, ms: end - begun, mbps: rate, spans });
-            });
-          },
-        )
+            open.bytes += chunk.length;
+            open.end = at;
+            // Pieces of 10 ms are fine enough for 250 ms slices.
+            if (at - open.start >= 10) {
+              spans.push(open);
+              open = { start: at, end: at, bytes: 0 };
+            }
+          });
+          res.on("end", () => {
+            const end = clock();
+            if (!total) return reject(new Error("The speed server sent no data."));
+            if (open?.bytes) spans.push(open);
+            const rate =
+              total > first && end - firstAt >= 20 ? mbps(total - first, end - firstAt) : mbps(total, end - begun);
+            resolve({ bytes: total, ms: end - begun, mbps: rate, spans });
+          });
+        })
         .on("timeout", () => req.destroy(new Error("The download stalled.")))
         .on("error", reject);
     });
@@ -160,14 +141,10 @@ function serverLine(
           res.on("error", reject);
           res.on("data", (s: string) => (text += s));
           res.on("end", () => {
-            if (res.statusCode === 403)
-              return reject(new Error("The speed server didn't accept uploads this time."));
+            if (res.statusCode === 403) return reject(new Error("The speed server didn't accept uploads this time."));
             if (res.statusCode === 429)
-              return reject(
-                new Error("Too many uploads from this address. Try again in a minute."),
-              );
-            if (res.statusCode !== 200)
-              return reject(new Error(`The speed server answered ${res.statusCode}.`));
+              return reject(new Error("Too many uploads from this address. Try again in a minute."));
+            if (res.statusCode !== 200) return reject(new Error(`The speed server answered ${res.statusCode}.`));
             let serverMs = 0;
             try {
               serverMs = Number((JSON.parse(text) as { ms?: number }).ms) || 0;

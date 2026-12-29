@@ -44,7 +44,7 @@
         {
           "name": "query",
           "type": "text",
-          "placeholder": "IP, domain, ASN or CIDR",
+          "placeholder": "IP, Domain, ASN or CIDR",
           "required": false
         }
       ]
@@ -86,7 +86,7 @@
         {
           "name": "url",
           "type": "text",
-          "placeholder": "Paste a link",
+          "placeholder": "Paste a Link",
           "required": true
         }
       ]
@@ -130,7 +130,223 @@
     }
   ],
   "ai": {
-    "instructions": "Never call a link, domain or address safe: no warning signs isn't a guarantee. Locations come from IP data and can be wrong, so say where an address appears to be. Call the time data takes to travel latency, not ping."
+    "instructions": "Never call a link, domain or address safe: no warning signs isn't a guarantee. Locations come from IP data and can be wrong, so say where an address appears to be. Call the time data takes to travel latency, not ping.",
+    "evals": [
+      {
+        "input": "@dotquad what's my public IP address?",
+        "mocks": {
+          "my-public-ip": {
+            "ip": "203.0.113.42",
+            "version": 4,
+            "hostname": null,
+            "location": {
+              "city": "Newark",
+              "region": "New Jersey",
+              "country": "US"
+            },
+            "network": {
+              "asn": "AS64500",
+              "org": "Example Net"
+            },
+            "privacy": {
+              "vpn": false,
+              "proxy": false,
+              "tor": false,
+              "hosting": false,
+              "relay": null
+            }
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "my-public-ip"
+          },
+          {
+            "includes": "203.0.113.42"
+          }
+        ]
+      },
+      {
+        "input": "@dotquad am I on a VPN?",
+        "mocks": {
+          "am-i-on-vpn": {
+            "vpn": true,
+            "tunnel": "utun4",
+            "public_ip_is_vpn": true,
+            "relay": null,
+            "hosting": true,
+            "network": "Example Net",
+            "note": null
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "am-i-on-vpn"
+          },
+          {
+            "meetsCriteria": "Says the user is on a VPN"
+          }
+        ]
+      },
+      {
+        "input": "@dotquad what's my router's address?",
+        "mocks": {
+          "my-local-network": {
+            "interface": "en0",
+            "kind": "Wi-Fi",
+            "ipv4": "192.168.1.20",
+            "ipv6": null,
+            "router": "192.168.1.1",
+            "dns": [
+              "192.168.1.1"
+            ],
+            "tunnel": null
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "my-local-network"
+          },
+          {
+            "includes": "192.168.1.1"
+          }
+        ]
+      },
+      {
+        "input": "@dotquad test my internet speed",
+        "mocks": {
+          "test-speed": {
+            "download_mbps": 412.3,
+            "upload_mbps": 38.1,
+            "upload_error": null,
+            "latency_ms": 12,
+            "jitter_ms": 1.2,
+            "latency_added_under_load_ms": 8.4,
+            "under_load_grade": "good",
+            "finding": "Stays quick when busy",
+            "through_vpn": false
+          }
+        },
+        "expected": [
+          {
+            "callsTool": "test-speed"
+          },
+          {
+            "includes": "412"
+          }
+        ]
+      },
+      {
+        "input": "@dotquad who owns 8.8.8.8?",
+        "mocks": {
+          "look-up": {
+            "ip": "8.8.8.8",
+            "version": 4,
+            "hostname": "dns.google",
+            "location": {
+              "city": "Mountain View",
+              "region": "California",
+              "country": "US"
+            },
+            "network": {
+              "asn": "AS15169",
+              "org": "Google LLC"
+            }
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "look-up",
+              "arguments": {
+                "query": "8.8.8.8"
+              }
+            }
+          },
+          {
+            "includes": "Google"
+          }
+        ]
+      },
+      {
+        "input": "@dotquad why did example.com get its grade?",
+        "mocks": {
+          "grade-domain": {
+            "domain": "example.com",
+            "grade": "C",
+            "score": 76,
+            "problems": 1,
+            "sections": [
+              {
+                "id": "https",
+                "title": "HTTPS and headers",
+                "grade": "F",
+                "findings": [
+                  {
+                    "id": "hsts",
+                    "level": "fail",
+                    "title": "No HSTS",
+                    "detail": "Browsers can still be sent to the plain HTTP version. Add a Strict-Transport-Security header.",
+                    "points": 10
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "grade-domain",
+              "arguments": {
+                "domain": "example.com"
+              }
+            }
+          },
+          {
+            "includes": "HSTS"
+          }
+        ]
+      },
+      {
+        "input": "@dotquad is https://example.com/ safe to open?",
+        "mocks": {
+          "check-link": {
+            "url": "https://example.com/",
+            "final": {
+              "url": "https://example.com/",
+              "domain": "example.com",
+              "status": 200
+            },
+            "redirects": [],
+            "signals": [
+              {
+                "id": "age",
+                "level": "good",
+                "title": "example.com was registered in 1995",
+                "detail": "Scam sites rarely are this old, though old sites can be hacked."
+              }
+            ],
+            "verdict": "no_warning_signs"
+          }
+        },
+        "expected": [
+          {
+            "callsTool": {
+              "name": "check-link",
+              "arguments": {
+                "url": {
+                  "includes": "example.com"
+                }
+              }
+            }
+          },
+          {
+            "meetsCriteria": "Says no warning signs were found, without promising that the link is safe"
+          }
+        ]
+      }
+    ]
   },
   "scripts": {
     "dev": "ray develop",
@@ -138,7 +354,6 @@
     "lint": "ray lint",
     "fix-lint": "ray lint --fix",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
     "publish": "npx @raycast/api@latest publish"
   },
   "dependencies": {
@@ -152,7 +367,6 @@
     "@types/react": "^19.3.0",
     "eslint": "^10.17.0",
     "prettier": "^3.10.3",
-    "typescript": "~6.0.3",
-    "vitest": "^5.1.2"
+    "typescript": "~6.0.3"
   }
 }

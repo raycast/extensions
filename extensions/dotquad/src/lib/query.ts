@@ -27,9 +27,11 @@ function known(v: string): Query | null {
  * and trailing punctuation, and takes the host from a link or an address with a port.
  */
 export function parseQuery(text: string): Query | null {
-  const v = text.trim().replace(/^["'(<[]+|[">)\]'.,;:!?]+$/g, "");
+  // Keeps the last colons at first: they can be part of an address, as in "2001:db8::".
+  const bare = text.trim().replace(/^["'(<[]+|[">)\]'.,;!?]+$/g, "");
+  const v = bare.replace(/[">)\]'.,;:!?]+$/, "");
   if (!v || v.length > 2048) return null;
-  const direct = known(v);
+  const direct = known(bare) ?? known(v);
   if (direct) return direct;
   if (/\s/.test(v) || !/[.:]/.test(v)) return null;
   try {
@@ -37,8 +39,8 @@ export function parseQuery(text: string): Query | null {
     const raw = text.trim();
     const host = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`).hostname;
     const query = known(host.replace(/^\[|\]$/g, ""));
-    // URL turns numbers like "1.5" into an address nobody typed.
-    if (query?.kind === "ip" && !text.toLowerCase().includes(query.value)) return null;
+    // URL turns numbers like "1.5" into an IPv4 address nobody typed. It also shortens IPv6, which is fine.
+    if (query?.kind === "ip" && !query.value.includes(":") && !text.includes(query.value)) return null;
     return query;
   } catch {
     return null;

@@ -11,40 +11,39 @@ import { Rows } from "./rows";
 /** Errors show in the list, so usePromise's own toast would say the same thing twice. */
 const quiet = { onError: () => {} };
 
-export function LookupResult({ query }: { query: Query }) {
+/** `title` is for a pushed view. A command's own first view already shows the command's name. */
+export function LookupResult({ query, title }: { query: Query; title?: string }) {
   switch (query.kind) {
     case "ip":
       return reservedRange(query.value) ? (
-        <SubnetResult text={query.value} />
+        <SubnetResult title={title} text={query.value} />
       ) : (
-        <AddressResult ip={query.value} />
+        <AddressResult title={title} ip={query.value} />
       );
     case "cidr":
-      return <SubnetResult text={query.value} />;
+      return <SubnetResult title={title} text={query.value} />;
     case "asn":
-      return <AsnResult asn={query.value} />;
+      return <AsnResult title={title} asn={query.value} />;
     case "domain":
-      return <DomainResult domain={query.value} />;
+      return <DomainResult title={title} domain={query.value} />;
   }
 }
 
-function AddressResult({ ip }: { ip: string }) {
+function AddressResult({ ip, title }: { ip: string; title?: string }) {
   const { data, error, isLoading, revalidate } = usePromise(api.ip, [ip], quiet);
   return (
-    <List isLoading={isLoading} navigationTitle={ip} searchBarPlaceholder="Filter details">
+    <List isLoading={isLoading} navigationTitle={title} searchBarPlaceholder="Filter details">
       {error && !isLoading ? (
         <Failure error={error} retry={revalidate} />
       ) : (
-        data && (
-          <Rows rows={addressRows(data)} url={links.ip(data.ip)} json={data} reload={revalidate} />
-        )
+        data && <Rows rows={addressRows(data)} url={links.ip(data.ip)} json={data} reload={revalidate} />
       )}
     </List>
   );
 }
 
 /** Worked out on this computer: no request. */
-function SubnetResult({ text }: { text: string }) {
+function SubnetResult({ text, title }: { text: string; title?: string }) {
   const rows = subnetRows(text);
   // A single private address: say what it is, not the maths of a range of one.
   const single = !text.includes("/");
@@ -55,31 +54,29 @@ function SubnetResult({ text }: { text: string }) {
       ]
     : rows;
   return (
-    <List navigationTitle={text} searchBarPlaceholder="Filter details">
+    <List navigationTitle={title} searchBarPlaceholder="Filter details">
       <Rows rows={shown} url={links.subnet(text)} />
     </List>
   );
 }
 
-function AsnResult({ asn }: { asn: string }) {
+function AsnResult({ asn, title }: { asn: string; title?: string }) {
   const { data, error, isLoading, revalidate } = usePromise(api.asn, [asn], quiet);
   return (
-    <List isLoading={isLoading} navigationTitle={asn} searchBarPlaceholder="Filter details">
+    <List isLoading={isLoading} navigationTitle={title} searchBarPlaceholder="Filter details">
       {error && !isLoading ? (
         <Failure error={error} retry={revalidate} />
       ) : (
-        data && (
-          <Rows rows={asnRows(asn, data)} url={links.asn(asn)} json={data} reload={revalidate} />
-        )
+        data && <Rows rows={asnRows(asn, data)} url={links.asn(asn)} json={data} reload={revalidate} />
       )}
     </List>
   );
 }
 
-function DomainResult({ domain }: { domain: string }) {
+function DomainResult({ domain, title }: { domain: string; title?: string }) {
   const { data, error, isLoading, revalidate } = usePromise(api.domain, [domain], quiet);
   return (
-    <List isLoading={isLoading} navigationTitle={domain} searchBarPlaceholder="Filter details">
+    <List isLoading={isLoading} navigationTitle={title} searchBarPlaceholder="Filter details">
       {error && !isLoading ? (
         <Failure error={error} retry={revalidate} />
       ) : (
@@ -94,7 +91,7 @@ function DomainResult({ domain }: { domain: string }) {
                 title="Grade Domain"
                 icon={Icon.CheckCircle}
                 shortcut={{ modifiers: ["cmd"], key: "g" }}
-                target={<GradeReport domain={domain} />}
+                target={<GradeReport domain={domain} title={domain} />}
               />
             }
           />

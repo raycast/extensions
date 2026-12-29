@@ -1,13 +1,7 @@
 import { Action, ActionPanel, Color, Icon, List, type Image, type LaunchProps } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { api } from "./lib/api";
-import {
-  addressBlock,
-  destinationLabel,
-  linkText,
-  linkVerdict,
-  sortSignals,
-} from "./lib/link-check";
+import { addressBlock, destinationLabel, linkText, linkVerdict, sortSignals } from "./lib/link-check";
 import { links } from "./lib/links";
 import { plain } from "./lib/report";
 import type { LinkCheck } from "./lib/types";
@@ -27,11 +21,7 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.CheckL
   });
   const failed = error && !isLoading;
   return (
-    <List
-      isLoading={isLoading}
-      isShowingDetail={Boolean(data) && !failed}
-      searchBarPlaceholder="Filter signs"
-    >
+    <List isLoading={isLoading} isShowingDetail={Boolean(data) && !failed} searchBarPlaceholder="Filter signs">
       {failed ? <Failure error={error} retry={revalidate} /> : data && <Signs check={data} />}
     </List>
   );
@@ -41,23 +31,11 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.CheckL
 function Signs({ check }: { check: LinkCheck }) {
   const actions = (
     <ActionPanel>
-      <Action.OpenInBrowser
-        title="Open Full Check on Dotquad"
-        url={links.link(check.url)}
-        shortcut={OPEN}
-      />
+      <Action.OpenInBrowser title="Open Full Check on Dotquad" url={links.link(check.url)} shortcut={OPEN} />
       <Action.CopyToClipboard title="Copy Real Address" content={check.final.url} />
       <ActionPanel.Section>
-        <Action.CopyToClipboard
-          title="Copy Check as Text"
-          content={linkText(check)}
-          shortcut={COPY_ALL}
-        />
-        <Action.CopyToClipboard
-          title="Copy as JSON"
-          content={JSON.stringify(check, null, 2)}
-          shortcut={COPY_JSON}
-        />
+        <Action.CopyToClipboard title="Copy Check as Text" content={linkText(check)} shortcut={COPY_ALL} />
+        <Action.CopyToClipboard title="Copy as JSON" content={JSON.stringify(check, null, 2)} shortcut={COPY_JSON} />
       </ActionPanel.Section>
     </ActionPanel>
   );
@@ -72,9 +50,7 @@ function Signs({ check }: { check: LinkCheck }) {
     <>
       <List.Item
         icon={
-          check.verdict === "no_warning_signs"
-            ? { source: Icon.Info, tintColor: Color.SecondaryText }
-            : LEVELS.warning
+          check.verdict === "no_warning_signs" ? { source: Icon.Info, tintColor: Color.SecondaryText } : LEVELS.warning
         }
         title={verdict.title}
         detail={<List.Item.Detail markdown={overview.join("\n\n")} />}

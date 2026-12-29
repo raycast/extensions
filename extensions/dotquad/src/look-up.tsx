@@ -15,11 +15,7 @@ function Search({ initial }: { initial: string }) {
   const [text, setText] = useState(initial);
   const query = parseQuery(text);
   return (
-    <List
-      searchText={text}
-      onSearchTextChange={setText}
-      searchBarPlaceholder="IP address, domain, ASN or CIDR range"
-    >
+    <List searchText={text} onSearchTextChange={setText} searchBarPlaceholder="IP address, domain, ASN or CIDR range">
       {query ? (
         <List.Item
           icon={Icon.MagnifyingGlass}
@@ -29,7 +25,7 @@ function Search({ initial }: { initial: string }) {
               <Action.Push
                 title="Look up"
                 icon={Icon.MagnifyingGlass}
-                target={<LookupResult query={query} />}
+                target={<LookupResult query={query} title={query.value} />}
               />
             </ActionPanel>
           }

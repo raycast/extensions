@@ -37,15 +37,6 @@ Limits are shared with dotquad.app: 30 lookups a minute and 1,000 a day, 4 grade
 
 Location by [DB-IP](https://db-ip.com) (CC BY 4.0). Country and network by [IPinfo](https://ipinfo.io) (CC BY-SA 4.0). Time zones by Timezone Boundary Builder (ODbL 1.0).
 
-## Develop
+## Trademarks
 
-```sh
-npm install
-npm run dev     # opens the extension in Raycast and rebuilds on every change
-npm test
-npm run lint
-```
-
-## License
-
-The code is MIT licensed. The Dotquad name, logo and icon belong to BinaryNoir Studios and aren't covered by that license.
+The Dotquad name, logo and icon belong to BinaryNoir Studios.

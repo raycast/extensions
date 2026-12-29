@@ -20,7 +20,7 @@ export default function Command() {
     setProgress(undefined);
     setResult(undefined);
     setError(undefined);
-    Promise.all([runSpeedTest(stop.signal, setProgress), readLocalNetwork()])
+    Promise.all([runSpeedTest(stop.signal, setProgress), readLocalNetwork().catch(() => null)])
       .then(([speed, local]) => {
         if (!stop.signal.aborted) setResult({ speed, tunnel: local?.tunnel ?? null });
       })
@@ -61,12 +61,7 @@ function Running({ progress }: { progress?: Progress }) {
     {
       label: "Download",
       icon: Icon.ArrowDown,
-      value:
-        progress?.download !== undefined
-          ? speedText(progress.download)
-          : step === "download"
-            ? live
-            : "Next",
+      value: progress?.download !== undefined ? speedText(progress.download) : step === "download" ? live : "Next",
     },
     { label: "Upload", icon: Icon.ArrowUp, value: step === "upload" ? live : "Next" },
     {

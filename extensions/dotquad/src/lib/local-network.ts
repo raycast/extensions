@@ -22,9 +22,8 @@ const WARP_IPV4 = "172.16.0.2";
 const isTunnel = (name: string) => /^(utun|ipsec|ppp|tun|tap|wg)\d/.test(name);
 
 function run(file: string, args: string[], input?: string): Promise<string> {
-  return new Promise((resolve) => {
-    // A failed read is an empty answer: each part shows on its own.
-    const child = execFile(file, args, { timeout: 5000 }, (_, stdout) => resolve(stdout ?? ""));
+  return new Promise((resolve, reject) => {
+    const child = execFile(file, args, { timeout: 5000 }, (error, stdout) => (error ? reject(error) : resolve(stdout)));
     child.stdin?.on("error", () => {});
     child.stdin?.end(input);
   });
@@ -57,15 +56,18 @@ export function pickAddresses(addresses: Addresses) {
   };
 }
 
-/** The network this Mac is using, or null when it isn't on one. */
+/** The network this Mac is using, or null when it isn't on one. Throws when macOS doesn't say. */
 export async function readLocalNetwork(): Promise<LocalNetwork | null> {
   const state = ["IPv4", "IPv6", "DNS"].map((k) => `show State:/Network/Global/${k}\n`).join("");
   // `route get` asks the Mac which way traffic would go. It sends nothing.
   const [scutil, ports, route4, route6] = await Promise.all([
-    run("/usr/sbin/scutil", [], `${state}quit\n`),
-    run("/usr/sbin/networksetup", ["-listallhardwareports"]),
-    run("/sbin/route", ["-n", "get", "8.8.8.8"]),
-    run("/sbin/route", ["-n", "get", "-inet6", "2001:4860:4860::8888"]),
+    run("/usr/sbin/scutil", [], `${state}quit\n`).catch(() => {
+      throw new Error("macOS didn't give this Mac's network settings.");
+    }),
+    // These only add to the answer. `route` also fails when there's no way out, such as no IPv6.
+    run("/usr/sbin/networksetup", ["-listallhardwareports"]).catch(() => ""),
+    run("/sbin/route", ["-n", "get", "8.8.8.8"]).catch(() => ""),
+    run("/sbin/route", ["-n", "get", "-inet6", "2001:4860:4860::8888"]).catch(() => ""),
   ]);
   const { primary, router, dns } = parseState(scutil);
   if (!primary) return null;

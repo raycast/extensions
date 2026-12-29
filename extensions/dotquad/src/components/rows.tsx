@@ -69,17 +69,13 @@ export function Rows({ rows, url, json, reload, reloadTitle, extra }: RowsProps)
             <Action.Push
               title={`Look up ${row.lookUp}`}
               icon={Icon.MagnifyingGlass}
-              target={<LookupResult query={parseQuery(row.lookUp)!} />}
+              target={<LookupResult query={parseQuery(row.lookUp)!} title={row.lookUp} />}
             />
           )}
           {extra}
           <Action.OpenInBrowser title="Open on Dotquad" url={url} shortcut={OPEN} />
           <ActionPanel.Section>
-            <Action.CopyToClipboard
-              title="Copy All as Text"
-              content={rowsText(rows)}
-              shortcut={COPY_ALL}
-            />
+            <Action.CopyToClipboard title="Copy All as Text" content={rowsText(rows)} shortcut={COPY_ALL} />
             {json !== undefined && (
               <Action.CopyToClipboard
                 title="Copy as JSON"
@@ -102,8 +98,7 @@ export function Rows({ rows, url, json, reload, reloadTitle, extra }: RowsProps)
   ));
 }
 
-const titleCase = (label: string) =>
-  label.replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\bOf\b/g, "of");
+const titleCase = (label: string) => label.replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\bOf\b/g, "of");
 
 /** Where a value came from. Privacy detection lists five sources, too long for a row. */
 function sourceNote(source: string | null | undefined): List.Item.Accessory[] {

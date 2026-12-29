@@ -16,15 +16,12 @@ export function linkVerdict({ verdict, signals }: LinkCheck): { title: string; d
   const worst = sortSignals(signals).find((s) => s.level === "danger" || s.level === "warning");
   return {
     title: verdict === "caution" ? "Be careful" : "Warning signs",
-    detail: worst
-      ? `${worst.title}. ${worst.detail}`
-      : "Don't open it unless you know who sent it.",
+    detail: worst ? `${worst.title}. ${worst.detail}` : "Don't open it unless you know who sent it.",
   };
 }
 
 /** "Goes to", or that nothing answered there. */
-export const destinationLabel = ({ final }: LinkCheck) =>
-  final.status === null ? "Nothing answered at" : "Goes to";
+export const destinationLabel = ({ final }: LinkCheck) => (final.status === null ? "Nothing answered at" : "Goes to");
 
 export function linkText(check: LinkCheck): string {
   return [
@@ -35,5 +32,4 @@ export function linkText(check: LinkCheck): string {
 }
 
 /** Markdown that shows an address as text. Raycast would otherwise make it a link to click. */
-export const addressBlock = (url: string) =>
-  `\`\`\`\n${url.replace(/[`\s]/g, encodeURIComponent)}\n\`\`\``;
+export const addressBlock = (url: string) => `\`\`\`\n${url.replace(/[`\s]/g, encodeURIComponent)}\n\`\`\``;
