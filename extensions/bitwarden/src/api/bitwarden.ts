@@ -18,6 +18,7 @@ import {
   SendNeedsPasswordError,
   tryExec,
   VaultIsLockedError,
+  CLILaunchError,
 } from "~/utils/errors";
 import { join, dirname } from "path";
 import { chmod, rename, rm } from "fs/promises";
@@ -396,8 +397,8 @@ export class Bitwarden {
     const { reason, skipIfLocked = false, immediate = false } = options ?? {};
     try {
       if (immediate) await this.callActionListeners("lock", reason);
-      if (skipIfLocked) {
-        const lastStatus = await this.getLastSavedVaultStatus();
+      if (skipIfLocked && !this.env.BW_SESSION && !this.tempSessionToken) {
+        const lastStatus = await LocalStorage.getItem<VaultStatus>(LOCAL_STORAGE_KEY.VAULT_LAST_STATUS);
         if (lastStatus === "locked" || lastStatus === "unauthenticated") {
           this.clearSessionToken();
           return { result: undefined };
@@ -762,6 +763,16 @@ export class Bitwarden {
     if (!stderr && !message) return {};
 
     const errorContent = [stderr, message].filter(Boolean).join(",");
+
+    // Already translated, e.g. rethrown by lock() after a failed status check
+    if (error instanceof CLILaunchError) return { error };
+    // macOS dynamic loader failure, typically a broken Homebrew installation of Node
+    if (/Library not loaded/i.test(errorContent)) {
+      const advice = this.preferences.cliPath
+        ? "Reinstall it, or clear the Bitwarden CLI Path preference."
+        : "Please reinstall it.";
+      return { error: new CLILaunchError(`Bitwarden CLI can't start. ${advice}`, stderr, error.stack) };
+    }
 
     const { skipInvalidSessionTokenLogout = false } = options ?? {};
 

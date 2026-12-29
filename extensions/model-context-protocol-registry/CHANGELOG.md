@@ -1,5 +1,17 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Browse AI MCP Server] - 2026-12-29
+
+- Add Browse AI to the official registry: scrape websites into tables and monitor them for changes, from any AI assistant that supports MCP. Hosted Streamable HTTP server at https://mcp.browse.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free has a limited credit allowance; robot runs and monitoring consume credits, and saving a robot or creating a monitor starts a run immediately.
+
+## [Add ValorBrain MCP Server] - 2026-12-29
+
+- Add ValorBrain to the official registry: shared memory for teams that run several AI agents, with decisions and dated facts that carry who said them and the source, and handoffs between sessions. Hosted Streamable HTTP server at https://mcpbrain.valor.digital/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free includes one person and one project; team access and additional projects require paid plans.
+
+## [Add Otobiz MCP Server] - 2026-12-29
+
+- Add Otobiz to the official registry: auto DMs, direct and scheduled publishing, inbox replies and automations across 15+ channels. Hosted Streamable HTTP server at https://mcp.otobiz.ai with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. New workspaces have a limited 7-day free trial; connected accounts and actions are metered from prepaid funds, including separate X rates. Enabled auto top-ups can charge a saved card.
+
 ## [Add Nest MCP Server] - 2026-12-28
 
 - Add Nest by SCALES to the official registry: weekly goals, tasks, focus sessions and promises made to people. Hosted Streamable HTTP server at https://nest.scales.baby/mcp with OAuth 2.1 sign-in through `mcp-remote`. A free Nest account is required.

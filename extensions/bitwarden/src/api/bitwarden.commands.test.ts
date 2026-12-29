@@ -91,6 +91,20 @@ describe("CLI processes started by write commands", () => {
     expect(onLock).toHaveBeenCalledWith("Timeout");
   });
 
+  it("does not skip locking when a session token exists despite a stale saved status", async () => {
+    bitwarden.setSessionToken("fixture-token");
+    jest.mocked(LocalStorage.getItem).mockResolvedValue("locked");
+    await bitwarden.lock({ immediate: true, skipIfLocked: true });
+    expect(startedCommands()).toEqual([["lock"]]);
+    jest.mocked(LocalStorage.getItem).mockReset();
+  });
+
+  it("locks directly when no saved vault status exists", async () => {
+    jest.mocked(LocalStorage.getItem).mockResolvedValueOnce(undefined);
+    await bitwarden.lock({ immediate: true, skipIfLocked: true });
+    expect(startedCommands()).toEqual([["lock"]]);
+  });
+
   it("always locks when not asked to skip", async () => {
     await bitwarden.lock();
     expect(startedCommands()).toEqual([["lock"]]);

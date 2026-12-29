@@ -8,16 +8,23 @@ import { useCachedState } from "@raycast/utils";
 
 const useProfiles = () => {
   const [profiles, setProfiles] = useState<ProfileList>();
-  const profilesPath = getProfilesPath();
+  const [profileError, setProfileError] = useState<string>();
 
   useEffect(() => {
-    // profilesPlist is an array of one element
-    const profilesPlist = parseFileSync(profilesPath);
-    const profiles = parseProfiles(profilesPlist[0]);
-    setProfiles(profiles);
+    try {
+      const [plist] = parseFileSync(getProfilesPath());
+      setProfiles(parseProfiles(plist));
+    } catch (error) {
+      const browser = getOrionAppIdentifier();
+      setProfileError(
+        (error as NodeJS.ErrnoException)?.code === "ENOENT"
+          ? `Open ${browser} once, check the Orion RC preference, then retry.`
+          : `Check that ${browser} can open its profiles and Raycast has permission to read them.`,
+      );
+    }
   }, []);
 
-  return { profiles };
+  return { profiles, profileError };
 };
 
 export const useSelectedProfileId = (id: string) => {
@@ -27,6 +34,8 @@ export const useSelectedProfileId = (id: string) => {
 
 // eslint-disable-next-line  @typescript-eslint/no-explicit-any
 function parseProfiles(items: any): ProfileList {
+  if (typeof items?.defaults?.name !== "string" || !Array.isArray(items.profiles))
+    throw new Error("Invalid profile list");
   return {
     default: {
       name: items.defaults.name,
@@ -38,6 +47,8 @@ function parseProfiles(items: any): ProfileList {
     },
     // eslint-disable-next-line  @typescript-eslint/no-explicit-any
     profiles: items.profiles.map((p: any) => {
+      if (typeof p?.name !== "string" || typeof p.identifier !== "string" || !p.identifier)
+        throw new Error("Invalid profile");
       return {
         name: p.name,
         id: p.identifier,
