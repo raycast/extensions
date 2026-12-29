@@ -95,3 +95,17 @@ export function describeError(error: unknown): ErrorPresentation {
       return { ...base, title: t("error.tool.title"), message: folnaroError.message };
   }
 }
+
+/** Whether the title alone says what is wrong; tool, protocol and foreign errors have a generic one. */
+export function isKnownCause(error: unknown): boolean {
+  return isFolnaroError(error) && error.kind !== "tool" && error.kind !== "protocol";
+}
+
+/**
+ * One line for a menu bar action, where a toast has no window to appear in. The title names a known
+ * cause; only the generic titles need the message with them.
+ */
+export function errorHud(error: unknown): string {
+  const { title, message } = describeError(error);
+  return isKnownCause(error) || !message ? title : `${title}. ${message}`;
+}

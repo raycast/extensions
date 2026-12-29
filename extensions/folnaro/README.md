@@ -56,7 +56,7 @@ in the app. Your data always stays readable.
 
 | Preference | Default | |
 |---|---|---|
-| Helper Path | empty | Only needed when Folnaro lives somewhere unusual: the full path of `folnaro-mcp` inside `Folnaro.app/Contents/MacOS`. |
+| Folnaro App | empty | Only needed when Raycast does not find Folnaro by itself: choose `Folnaro.app`. |
 | Hide when no timer runs (Running Timer) | off | Shows the menu bar item only while a timer runs. |
 
 ## Privacy

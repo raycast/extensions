@@ -10,7 +10,7 @@ const TEXT = {
   "error.appNotInstalled.message": "Install Folnaro from the Mac App Store, open it once, then try again.",
   "error.helperMissing.title": "Folnaro’s agent helper is missing",
   "error.helperMissing.message":
-    "Update Folnaro from the Mac App Store. If you set a helper path in the extension settings, check it.",
+    "Update Folnaro from the Mac App Store. If you chose Folnaro in the extension settings, check that it is still there.",
   "error.helperExited.title": "Folnaro stopped answering",
   "error.helperExited.message": "Open Folnaro once so it can finish an update, then try again.",
   "error.timeout.title": "Folnaro is taking too long",
@@ -31,6 +31,7 @@ const TEXT = {
   "error.duplicateReceipt.message": "Folnaro already keeps this file. Look for it under Expenses.",
   "error.tool.title": "That didn’t work",
   "action.openFolnaro": "Open Folnaro",
+  "action.tryAgain": "Try Again",
   "action.openAppStore": "Open in App Store",
   "action.copyErrorDetails": "Copy Error Details",
   "action.openExtensionPreferences": "Open Extension Settings",
@@ -166,7 +167,6 @@ const TEXT = {
   "menu.openTime": "Open Time in Folnaro",
   "menu.openFolnaro": "Open Folnaro",
   "menu.unavailable": "Folnaro isn’t reachable",
-  "menu.notApproved": "Allow Raycast in Folnaro",
   "menu.today": "Today",
 
   // Invoice draft

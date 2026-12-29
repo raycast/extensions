@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { FolnaroError } from "./errors";
 
-/** Bundle ID of the Folnaro app (CLAUDE.md). */
+/** Bundle ID of the Folnaro app. */
 export const BUNDLE_ID = "app.folnaro.mac";
 
 /** Path of the helper inside the app bundle (docs/mcp/README.md, "Where the server lives"). */
@@ -17,7 +17,7 @@ export interface HelperCommand {
 }
 
 export interface LocateOptions {
-  /** Preference "Helper Path": a folnaro-mcp binary or a Node script that speaks the same protocol. */
+  /** Preference "Folnaro App": Folnaro.app, its folnaro-mcp, or a Node script that speaks the same protocol. */
   overridePath?: string;
   /** Node binary to run a `.mjs`/`.js` override with (Raycast's own `process.execPath`). */
   nodePath?: string;
@@ -52,7 +52,9 @@ export function locateHelper(options: LocateOptions = {}): HelperCommand {
 
   const override = options.overridePath?.trim();
   if (override) {
-    const path = override.startsWith("~/") ? join(options.home ?? homedir(), override.slice(2)) : override;
+    const chosen = override.startsWith("~/") ? join(options.home ?? homedir(), override.slice(2)) : override;
+    // The file picker selects an app as a whole and cannot look inside it.
+    const path = /\.app\/?$/.test(chosen) ? join(chosen, HELPER_IN_BUNDLE) : chosen;
     if (!exists(path)) {
       throw new FolnaroError("helperMissing", `No helper at ${path}.`);
     }
