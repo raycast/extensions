@@ -58,19 +58,6 @@ export default function Command() {
           description={`${ACCESS_HINT}Supported: ${supportedBrowserNames.join(", ")}`}
         />
       )}
-      {/* A list item stays visible above the address and search items, an EmptyView would not. */}
-      {error && (
-        <List.Item
-          icon={Icon.Warning}
-          title="Cannot read browser history"
-          subtitle={error.message}
-          actions={
-            <ActionPanel>
-              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
-            </ActionPanel>
-          }
-        />
-      )}
       {/* Keyed by position: the selection stays on the best guess when history loads above the search item. */}
       {suggestions.map((suggestion, index) => (
         <List.Item
@@ -94,6 +81,20 @@ export default function Command() {
           }
         />
       ))}
+      {/* Last, so that Enter still opens the typed address or search. */}
+      {error && (
+        <List.Item
+          icon={Icon.Warning}
+          title="Cannot read browser history"
+          subtitle={error.message}
+          actions={
+            <ActionPanel>
+              <Action title="Retry" icon={Icon.ArrowClockwise} onAction={revalidate} />
+              <Action.CopyToClipboard title="Copy Error" content={error.message} />
+            </ActionPanel>
+          }
+        />
+      )}
     </List>
   );
 }

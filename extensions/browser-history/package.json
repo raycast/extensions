@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "browser-history",
   "title": "Browser History",
-  "description": "Search browser history across Chrome, Firefox, Safari, Edge, Brave, Vivaldi, Arc, Opera, Orion, Zen and more, open results in any browser, and open sites like from the address bar.",
+  "description": "Search browser history across Chrome, Firefox, Safari, Edge, Brave and more, open results in any browser, or type part of an address to open a site.",
   "icon": "icon.png",
   "author": "crisboarna",
   "contributors": [
@@ -520,7 +520,6 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "test": "node --test test/*.test.ts",
     "publish": "ray publish"
   },
   "platforms": [

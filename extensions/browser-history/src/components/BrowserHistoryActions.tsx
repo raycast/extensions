@@ -125,7 +125,7 @@ function HistoryItemAction({ entry: { url, browser } }: { entry: HistoryEntry })
       <Action
         title={"Open in Comet"}
         icon={"comet-logo.png"}
-        shortcut={openInShortcut("c", "shift")}
+        shortcut={openInShortcut("m", "shift")}
         onAction={() => openNewTab(SupportedBrowsers.Comet, url)}
       />
     ),

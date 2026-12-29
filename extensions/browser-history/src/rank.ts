@@ -15,6 +15,8 @@ export type Suggestion = {
 
 type RankedRow = { suggestion: Suggestion; match: number; score: number };
 
+// Far above any popularity, so a complete address wins over its busier subpages.
+const EXACT_ADDRESS_MATCH = 1000;
 const ADDRESS_PREFIX_MATCH = 100;
 // Start of any host label or title word: "gm" -> "Gmail".
 const WORD_PREFIX_MATCH = 40;
@@ -28,7 +30,10 @@ const MAX_HISTORY_SUGGESTIONS = 30;
 const FILE_NAME =
   /^[^\s/:?#]+\.(js|jsx|mjs|cjs|ts|tsx|json|html|css|scss|php|cpp|java|sql|xml|yml|yaml|toml|csv|txt|log|pdf|png|jpg|exe)$/i;
 
-const withoutScheme = (url: string) => url.toLowerCase().replace(/^[a-z]+:\/\/(www\.)?/, "");
+const withoutScheme = (url: string) => url.replace(/^[a-z]+:\/\/(www\.)?/i, "");
+
+/** Case matters in a path but not in a host, and history has hosts in lower case. */
+const withLowerCaseHost = (address: string) => address.replace(/^[^/?#]*/, (host) => host.toLowerCase());
 
 /** Equal for addresses of the same page: scheme, www and trailing slash are ignored, path case is not. */
 function pageKey(url: string): string {
@@ -45,16 +50,20 @@ function popularity(row: HistoryRow, now: number): number {
 
 function matchLevel(query: string, row: HistoryRow): number {
   const address = withoutScheme(row.url);
-  const title = row.title.toLowerCase();
-  const contains = (term: string) => address.includes(term) || title.includes(term);
+  const typedAddress = withLowerCaseHost(query);
+  if (address.replace(/\/$/, "") === typedAddress.replace(/\/$/, "")) return EXACT_ADDRESS_MATCH;
+  if (address.startsWith(typedAddress)) return ADDRESS_PREFIX_MATCH;
 
-  const terms = query.split(/\s+/);
+  const lowerCaseAddress = address.toLowerCase();
+  const title = row.title.toLowerCase();
+  const contains = (term: string) => lowerCaseAddress.includes(term) || title.includes(term);
+
+  const terms = query.toLowerCase().split(/\s+/);
   if (terms.length > 1) return terms.every(contains) ? SUBSTRING_MATCH : 0;
-  if (address.startsWith(query)) return ADDRESS_PREFIX_MATCH;
-  const host = address.split(/[/:?#]/)[0];
+  const host = lowerCaseAddress.split(/[/:?#]/)[0];
   const words = [...host.split("."), ...title.split(/[^\p{L}\p{N}]+/u)];
-  if (words.some((word) => word.startsWith(query))) return WORD_PREFIX_MATCH;
-  return contains(query) ? SUBSTRING_MATCH : 0;
+  if (words.some((word) => word.startsWith(terms[0]))) return WORD_PREFIX_MATCH;
+  return contains(terms[0]) ? SUBSTRING_MATCH : 0;
 }
 
 /** Address the user probably typed directly, or undefined if it reads like a search query. */
@@ -93,17 +102,19 @@ function withHomePages(rows: HistoryRow[]): HistoryRow[] {
   return [...homePages.values(), ...rows.filter((row) => !homePageUrls.has(row.url))];
 }
 
+/** Strong matches come before the web search, so they also come before all weaker ones. */
+const isStrong = ({ match }: RankedRow) => match >= WORD_PREFIX_MATCH;
+
 function rank(query: string, rows: HistoryRow[], now: number): RankedRow[] {
-  const lowerCaseQuery = query.toLowerCase();
   return withHomePages(rows)
     .map((row) => {
-      const match = query ? matchLevel(lowerCaseQuery, row) : SUBSTRING_MATCH;
+      const match = query ? matchLevel(query, row) : SUBSTRING_MATCH;
       const address = withoutScheme(row.url);
       const suggestion: Suggestion = { kind: "history", url: row.url, title: row.title || address, subtitle: address };
       return { suggestion, match, score: match + 10 * popularity(row, now) };
     })
     .filter(({ match }) => match > 0)
-    .sort((a, b) => b.score - a.score);
+    .sort((a, b) => Number(isStrong(b)) - Number(isStrong(a)) || b.score - a.score);
 }
 
 /** Best guess first, so that a single Enter does the right thing. */
@@ -126,6 +137,6 @@ export function suggest(query: string, rows: HistoryRow[], searchUrlTemplate: st
       subtitle: "Search",
     },
   ];
-  const startsWithStrongMatch = ranked.length > 0 && ranked[0].match >= WORD_PREFIX_MATCH;
+  const startsWithStrongMatch = ranked.length > 0 && isStrong(ranked[0]);
   return startsWithStrongMatch ? [history[0], ...typed, ...history.slice(1)] : [...typed, ...history];
 }

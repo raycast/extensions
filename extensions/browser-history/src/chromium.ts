@@ -100,8 +100,13 @@ function listProfiles(userDataDirectory: string): { directory: string; writtenAt
   }
   // Opera can keep its only profile in the user data directory itself.
   return [userDataDirectory, ...folders.map((folder) => join(userDataDirectory, folder))]
-    .filter((directory) => existsSync(join(directory, "History")))
-    .map((directory) => ({ directory, writtenAt: statSync(join(directory, "History")).mtimeMs }))
+    .flatMap((directory) => {
+      try {
+        return [{ directory, writtenAt: statSync(join(directory, "History")).mtimeMs }];
+      } catch {
+        return [];
+      }
+    })
     .sort((a, b) => b.writtenAt - a.writtenAt);
 }
 
