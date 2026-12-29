@@ -14,6 +14,183 @@
   "categories": [
     "Productivity"
   ],
+  "preferences": [
+    {
+      "name": "appDisplay",
+      "title": "App: Display",
+      "description": "Icon and text shown for the app indicator on shortcut rows",
+      "type": "dropdown",
+      "required": false,
+      "default": "icon",
+      "data": [
+        {
+          "title": "Icon and Text",
+          "value": "icon-text"
+        },
+        {
+          "title": "Icon Only",
+          "value": "icon"
+        },
+        {
+          "title": "Text Only",
+          "value": "text"
+        },
+        {
+          "title": "Don't Show",
+          "value": "none"
+        }
+      ]
+    },
+    {
+      "name": "appPosition",
+      "title": "App: Placement",
+      "description": "Before Title puts the app icon beside the title; Before/After Tags puts it on the right",
+      "type": "dropdown",
+      "required": false,
+      "default": "before-title",
+      "data": [
+        {
+          "title": "Before Title",
+          "value": "before-title"
+        },
+        {
+          "title": "Before Tags",
+          "value": "before-tags"
+        },
+        {
+          "title": "After Tags",
+          "value": "after-tags"
+        }
+      ]
+    },
+    {
+      "name": "tagsPlacement",
+      "title": "Tags: Placement",
+      "description": "Right shows tags on the right side; Left shows them as text beside the title",
+      "type": "dropdown",
+      "required": false,
+      "default": "right",
+      "data": [
+        {
+          "title": "Right",
+          "value": "right"
+        },
+        {
+          "title": "Left",
+          "value": "left"
+        }
+      ]
+    },
+    {
+      "name": "tagsDisplay",
+      "title": "Tags: Display",
+      "description": "Chips or plain text when tags are placed on the right",
+      "type": "dropdown",
+      "required": false,
+      "default": "chip",
+      "data": [
+        {
+          "title": "Chips",
+          "value": "chip"
+        },
+        {
+          "title": "Text",
+          "value": "text"
+        }
+      ]
+    },
+    {
+      "name": "keyDisplay",
+      "title": "Shortcuts: Display",
+      "description": "Plain text, per-key keycap chips, or one grouped chip per chord",
+      "type": "dropdown",
+      "required": false,
+      "default": "plain",
+      "data": [
+        {
+          "title": "Plain Text",
+          "value": "plain"
+        },
+        {
+          "title": "Keycap Chips",
+          "value": "keycaps"
+        },
+        {
+          "title": "Grouped Keycaps",
+          "value": "grouped"
+        }
+      ]
+    },
+    {
+      "name": "keycapColor",
+      "title": "Shortcuts: Color",
+      "description": "Color for keycap chips; No Color uses the default neutral style",
+      "type": "dropdown",
+      "required": false,
+      "default": "none",
+      "data": [
+        {
+          "title": "No Color",
+          "value": "none"
+        },
+        {
+          "title": "Teal",
+          "value": "teal"
+        },
+        {
+          "title": "Blue",
+          "value": "blue"
+        },
+        {
+          "title": "Purple",
+          "value": "purple"
+        },
+        {
+          "title": "Pink",
+          "value": "pink"
+        },
+        {
+          "title": "Orange",
+          "value": "orange"
+        },
+        {
+          "title": "Green",
+          "value": "green"
+        },
+        {
+          "title": "Yellow",
+          "value": "yellow"
+        }
+      ]
+    },
+    {
+      "name": "sectionOrder",
+      "title": "Sections: Order",
+      "description": "Order of the Pinned and Active App sections",
+      "type": "dropdown",
+      "required": false,
+      "default": "active-first",
+      "data": [
+        {
+          "title": "Active App First",
+          "value": "active-first"
+        },
+        {
+          "title": "Pinned First",
+          "value": "pinned-first"
+        }
+      ]
+    },
+    {
+      "name": "showActiveApp",
+      "title": "Active App",
+      "description": "Show shortcuts for the frontmost app at the top of the list",
+      "type": "checkbox",
+      "required": false,
+      "default": true,
+      "label": "Show Active App Section"
+    }
+  ],
   "license": "MIT",
   "platforms": [
     "macOS",
@@ -27,9 +204,15 @@
       "mode": "view"
     },
     {
+      "name": "add-shortcut",
+      "title": "Add Shortcut",
+      "description": "Add a keyboard shortcut to your library",
+      "mode": "view"
+    },
+    {
       "name": "discover-shortcuts",
       "title": "Discover Shortcuts",
-      "description": "Scan macOS app menu shortcut customizations and import them",
+      "description": "Browse active app menu shortcuts and scan macOS menu shortcut customizations",
       "mode": "view"
     }
   ],
@@ -52,6 +235,6 @@
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
     "publish": "npx @raycast/api@latest publish",
-    "test": "tsx --test tests/schema.test.ts tests/discover.test.ts tests/scanner.test.ts"
+    "test": "tsx --test tests/schema.test.ts tests/discover.test.ts tests/scanner.test.ts tests/apps.test.ts tests/key-chord.test.ts tests/key-display.test.ts tests/tags.test.ts tests/key-input.test.ts tests/exporting.test.ts"
   }
 }

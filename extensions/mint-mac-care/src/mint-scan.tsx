@@ -16,6 +16,7 @@ import {
 import { getProgressIcon, usePromise } from "@raycast/utils";
 import { join } from "node:path";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { appearanceNow } from "./appearance";
 import { MintCLIVersion, formatCompact, openMint, plural, processRuns, runMintSurface, shortPath } from "./mint-cli";
 import { Bucket, BucketKey, DiskScan, Entry, OptimizePresent, OptimizeScan, bucketsOf, chipOf } from "./mint-panes";
 import { autoCareSupported, diskRows } from "./mint-care";
@@ -46,6 +47,7 @@ import {
   copiesActionable,
   copiesToKeep,
   looksAgain,
+  mintScannedSince,
   pageOptimizable,
   scanTimeOf,
 } from "./recent-answer";
@@ -68,6 +70,8 @@ import {
   settleDiskRun,
   writtenAt,
 } from "./recent-store";
+import { readListedBefore, readOlderScan, savedPastItsDay, vanishedRows } from "./older-scan";
+import { useMintChanges } from "./use-mint-changes";
 import { lastCopiesLook, lastMintScan, lastScanStamp, savedGroupsAt } from "./mint-saved";
 import { DiskRun, RunOutcome, RunPhase, cleanOutcome, expectedCleanSeconds, runLatch, runPhase } from "./disk-run";
 import { runFraction } from "./progress-estimate";
@@ -75,6 +79,7 @@ import {
   NO_SESSIONS,
   allTickedOf,
   canTick,
+  catchingUp,
   chooseSection,
   cleanPlan,
   copiesLookKey,
@@ -164,7 +169,7 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
   // The row whose pane is shown: the bucket Mac Status opened ("Open Safe to Clean"), else the Scan row.
   const [selected, setSelected] = useState<string>(launch?.bucket ?? SCAN_ROW);
   const { push } = useNavigation();
-  const appearance = environment.appearance;
+  const appearance = appearanceNow();
   const grouped = version.capabilities?.includes("surface.groups.v1") ?? false;
   // Mint 1.1.3: Optimizable's two halves, as the app's Disk page lists them.
   const bothHalves = version.capabilities?.includes("surface.optimizable.v1") ?? false;
@@ -201,14 +206,22 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
     keptOnOpen(readRecent<FreeDiskAnswer>(keptKey), lastRunEnded(), restoredPhase, Date.now()),
   );
   // It is acted on while Mint holds its session: 14 minutes from its Scan, and only with a session left to send.
-  const [openedActs, setOpenedActs] = useState(() => Boolean(opened && canActOn(opened) && opened.data.disk.sessionID));
+  // Not once Mint has scanned since (in the app, or its hourly look): that Scan is asked for and listed instead.
+  const [openedActs, setOpenedActs] = useState(() =>
+    Boolean(
+      opened &&
+      canActOn(opened) &&
+      opened.data.disk.sessionID &&
+      !(savedRows && mintScannedSince(opened.at, lastMintScan()?.at)),
+    ),
+  );
   // Optimizable's look an earlier opening kept alone (`copiesToKeep`): listed for its hour as the kept answer's copies
   // are, and let go by ⌘R as the kept answer is, and once this opening's own look at Optimizable answers (round 11, VM
   // walk 5 F2: a state held it, beside the newer answer, until the view closed). Read once, held by this box only.
   const [keptAlone] = useState(() => ({ current: readRecent<CopiesLook>(copiesKey) }));
   // The menu bar's own figure from Mint's last Scan (hourly ones included): its age when nothing else is listed.
-  const [menuBar] = useState(() => lastMintScan());
-  const [page] = useState(() => savedGroupsAt());
+  const [menuBar, setMenuBar] = useState(() => lastMintScan());
+  const [page, setPage] = useState(() => savedGroupsAt());
   const kept = useRef(opened);
   // ↵ on one group asks only that group's look (2026-11-20): Optimizable never rescans the disk, and a Scan for Safe
   // to clean or Yours never redoes the copies. ⌘R asks both.
@@ -243,7 +256,7 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
   const chooseFeed = useRef(createFeed<Section[]>([]));
   const strike = useStrike();
   // When Mint last looked at copies: the Disk page's Optimizable figure from before it is not shown as Mint's answer.
-  const [copiesAt] = useState(() => lastCopiesLook());
+  const [copiesAt, setCopiesAt] = useState(() => lastCopiesLook());
   // The clean whose answer this view has shown, so it is shown once.
   const shownRun = useRef<string | undefined>(undefined);
   // One ↵ at a time (`free`).
@@ -273,7 +286,9 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
   const [askSaved] = useState(() => savedRows && (!openedActs || otherCommandsScan(opened)));
   // What `disk.saved` listed last, when `last-scan.json` is still the file it came from: listed at once, since Mint
   // takes 2 to 7 s to answer (2026-11-23: ↵ in that wait started a new Scan, and the 45 rows were never listed).
-  const [keptSaved] = useState(() => (askSaved ? readKeptSaved<DiskSaved>(lastScanStamp()) : undefined));
+  // Not once that file is past its day: Mint answers nothing for it, and it is shown as the older Scan it is (`older`).
+  const [pastItsDay] = useState(() => savedPastItsDay());
+  const [keptSaved] = useState(() => (askSaved && !pastItsDay ? readKeptSaved<DiskSaved>(lastScanStamp()) : undefined));
   // A clean asked for before Mint's session is in waits for it.
   const sessionWaiters = useRef<Array<(answer: string | undefined) => void>>([]);
   const settleWaiters = (answer: string | undefined) => {
@@ -389,7 +404,7 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
   );
   // Mint's last Scan is on its way and nothing of it is kept: nothing is offered meanwhile. Not beside a kept answer
   // Mint still holds (round 14): its rows are listed and acted on at once, as before.
-  const reading = askSaved && saved.isLoading && !savedAnswer && !openedActs;
+  const reading = askSaved && saved.isLoading && !savedAnswer && !openedActs && !pastItsDay;
   const scanAnswer = scan.data ?? lastScan.current;
   // Raycast's own answer, as this opening found it (`keptUse`): acted on while Mint holds its session (the one it was
   // opened with, then the one a clean left); for the rest of its hour shown, unless Mint's last Scan is the same look or
@@ -427,6 +442,14 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
     kept: Boolean(liveKept),
     sessions,
   });
+  // Nothing newer to list: the last Scan there was, shown with its age and never acted on (`older-scan.ts`). Not while a
+  // clean of an earlier opening is followed: its rows would be listed as if they were still there.
+  // While Mint reads its newer Scan, what was listed before it, the same way.
+  const showOlder = savedRows && !source && !restored;
+  const older = useMemo(
+    () => (!showOlder ? undefined : reading ? readListedBefore(keptKey) : readOlderScan(keptKey)),
+    [showOlder, reading, keptKey],
+  );
   const savedListed = source === "saved" && saved.data?.available ? saved.data.sessionID : undefined;
   // Once Mint's last Scan is listed in place of another command's kept answer, that answer leaves this opening's list
   // (its copies stay, `kept`): Mint's rows carry ids of their own, so after a clean here it would list a row that went
@@ -501,7 +524,7 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
         ? savedDisk
         : source === "kept"
           ? liveKept?.data.disk
-          : undefined;
+          : older?.disk;
   // A Disk Scan alone leaves kept copies out: they were presented against rows this Scan replaces.
   const diskOnly = look.disk && !look.copies;
   // Optimizable's kept copies: the kept answer's or the look kept alone, the newer one for its hour (`keptCopies`,
@@ -550,12 +573,21 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
         ? scanTimeOf(Date.parse(savedAnswer.savedAt), menuBar?.at)
         : disk && liveKept
           ? liveKept.at
-          : !disk && copiesAnswer && (copiesKept ?? hourKept)
-            ? (copiesKept ?? hourKept)?.at
-            : undefined;
+          : disk && older
+            ? older.at
+            : !disk && copiesAnswer && (copiesKept ?? hourKept)
+              ? (copiesKept ?? hourKept)?.at
+              : undefined;
   // Every place that says "Last Scan" says it of what is listed; with nothing listed, there is no Scan to show (W3-DA).
   // It is the newest Scan, Mint's or one Raycast asked for (round 15), as Mac Status says it.
-  const listedTime = shownScanAt(Boolean(disk || copiesAnswer), listedAt, menuBar?.at, raycastScanAt());
+  // While Mint's newer Scan is read, the rows keep their own time and the bar runs.
+  const listedTime = shownScanAt(
+    Boolean(disk || copiesAnswer),
+    listedAt,
+    menuBar?.at,
+    raycastScanAt(),
+    saved.isLoading,
+  );
 
   /** ↵ on a group with nothing known, or after a run emptied it: that group's look only (2026-11-20). */
   const scanGroup = (key: BucketKey) =>
@@ -653,6 +685,28 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
     }, 1_000);
     return () => clearInterval(timer);
   }, []);
+
+  // Rows whose file has gone since the listed Scan leave the list: a clean in Mint takes nothing out of what Raycast
+  // kept.
+  useEffect(() => {
+    if (disk) strike.vanish(vanishedRows(disk));
+  }, [disk]);
+
+  // Mint scanned or cleaned while this is open: its new Scan takes the place of the one listed, in place.
+  useMintChanges(Boolean(run) || strike.active || scan.isLoading || saved.isLoading, ({ own, scan: rows }) => {
+    // Optimizable's figure is the Disk page's until Free Disk looks at copies itself (VM walk 9: 3.1 GB stayed, 4.7 GB).
+    setPage(savedGroupsAt());
+    setCopiesAt(lastCopiesLook());
+    if (!rows) return;
+    const mint = lastMintScan();
+    const scanned = mintScannedSince(Math.max(scanDoneAt.current, opened?.at ?? 0, menuBar?.at ?? 0), mint?.at);
+    if (own && !scanned) return;
+    setMenuBar(mint);
+    if (disk) strike.vanish(vanishedRows(disk));
+    if (!savedRows || !(scanned || source === "saved" || !source)) return;
+    if (scanned) setOpenedActs(false);
+    void askSavedAgain.current().catch(() => undefined);
+  });
 
   // The bar moves between Mint's reports (a look's share redraws with its progress); otherwise the first row's age
   // ("just now", "3 min ago") moves on every 15 seconds.
@@ -870,12 +924,22 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
   // Optimizable's rows need a look again once Mint no longer holds them, or an Optimize has used them.
   const needsLook = (key: BucketKey) =>
     key === "optimizable" ? !copiesLive || copiesSpent === copiesAnswer?.sessionID : !disk || !diskReady;
+  // What Mac Status kept of Mint's last Scan has no Keep list (only Free Disk asks for it): Keep waits for Mint's answer
+  // (VM walk 9: 1.7 GB, then 61.7 GB two seconds later).
+  const keepOnItsWay =
+    (source === "saved" && saved.isLoading && savedAnswer === keptSaved && !keptSaved?.keep) ||
+    (reading && !older?.disk.keep);
   const groups = buckets.map((bucket) => ({
     bucket,
+    partial: bucket.key === "keep" && keepOnItsWay,
     gone: strike.gone,
     reading: bucket.key !== "optimizable" && reading,
     scanning: looking(bucket.key),
-    answered: bucket.key === "optimizable" ? Boolean(copiesAnswer) : Boolean(disk),
+    // An older Scan read from Mint's file knows Safe to clean alone: no other group is said to be empty.
+    answered:
+      bucket.key === "optimizable"
+        ? Boolean(copiesAnswer)
+        : Boolean(disk) && !(disk === older?.disk && older?.safeOnly && bucket.key !== "safeToClean"),
     receipt: Boolean(receipts[bucket.key]),
   }));
   const sections = sectionsOf(groups, "all", ticks);
@@ -947,7 +1011,7 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
           share: scan.isLoading ? (diskProgress?.fraction ?? 0) : (copiesProgress?.fraction ?? 0),
         }
       : undefined,
-    reading,
+    reading: reading && !older,
     receipts: Object.values(receipts).filter((receipt): receipt is Receipt => Boolean(receipt)),
     finishedAt: Math.max(scanDoneAt.current, copiesDoneAt.current) || undefined,
     listedAt: listedTime,
@@ -960,7 +1024,7 @@ function FreeDisk({ cli, version, launch }: { cli: string; version: MintCLIVersi
   return (
     <List
       isShowingDetail
-      isLoading={lookOn || Boolean(run)}
+      isLoading={lookOn || Boolean(run) || catchingUp(saved.isLoading, listedAt, menuBar?.at)}
       navigationTitle={status.navigationTitle}
       searchBarPlaceholder={status.placeholder}
       selectedItemId={launch?.bucket}

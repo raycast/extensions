@@ -100,9 +100,16 @@
       "subtitle": "Ardia"
     },
     {
+      "name": "recently-closed",
+      "title": "Recently Closed",
+      "description": "Search and reopen recently closed tabs, tab groups and windows.",
+      "mode": "view",
+      "subtitle": "Ardia"
+    },
+    {
       "name": "new-window-in-profile",
       "title": "New Window in Profile",
-      "description": "Pick one of your Ardia profiles and open a new window in it.",
+      "description": "Pick one of your Ardia profiles and open a new window in it or in one of its containers.",
       "mode": "view",
       "subtitle": "Ardia"
     },
@@ -137,7 +144,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^1.100.0",
+    "@raycast/api": "^2.16.1",
     "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
@@ -233,8 +240,17 @@
       "name": "get-tab-contents",
       "title": "Get Tab Contents",
       "description": "Read the visible text of an Ardia tab, or of the tab the user is looking at."
+    },
+    {
+      "name": "mention-tabs",
+      "title": "Tabs",
+      "description": "Find an open Ardia tab to mention in AI Chat, by title or URL; its page text is sent with the message.",
+      "functionalities": [
+        "AI mention search"
+      ]
     }
   ],
+  "resourceProvider": "read-resource",
   "ai": {
     "instructions": "Ardia is a browser with profiles. Use list-profiles to resolve profile names to ids before other tools. Prefer specific tools; use the call-method tool (method 'methods' lists everything) for anything else. To summarize a page or answer questions about it, call list-tabs, pick the tab (the one marked current is the page the user is looking at), then call get-tab-contents with its id; never answer from a tab title or URL alone. If the text ends with \"[truncated]\", say the answer is based on the start of the page.",
     "evals": [

@@ -1,5 +1,15 @@
 # Google Chrome Changelog
 
+## [Update extension icon] - 2026-12-28
+
+- Update Chrome icon
+
+## [Fix New Tab Search] - 2026-12-28
+
+- Searching from New Tab keeps special characters such as `&`, `#`, `+` and quotes instead of cutting the search short or failing.
+- Searching from New Tab works when Open Tab In Profile is set to Current Profile or Original Profile, instead of opening a blank tab.
+- Opening an address that contains a quote or backslash no longer fails.
+
 ## [Copy Tab Links and Collapse Tabs] - 2026-12-23
 
 - Added four commands to copy the active tab or all tabs in the front Chrome window as plain URLs, Markdown links, or rich text links.

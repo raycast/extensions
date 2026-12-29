@@ -1,6 +1,13 @@
 import { LocalStorage } from "@raycast/api";
 import { dataplaneEnabled, dataplaneSummary, getDataplane, peerForDevice } from "../api/surge";
-import { backgroundTtlMs, listDevices, resolveSelfDevice, resolveTailnetScope, widgetContextKey } from "../api/tscli";
+import {
+  SETUP_GUIDE_KINDS,
+  backgroundTtlMs,
+  listDevices,
+  resolveSelfDevice,
+  resolveTailnetScope,
+  widgetContextKey,
+} from "../api/tscli";
 import { dataplaneBadge, Device, SurgeDataplane } from "../types";
 import { deviceLabel, deviceStateLabel, primaryIp, relTime, sortDevices } from "./format";
 
@@ -21,6 +28,8 @@ export interface DevicesSnapshot {
   /** tailnet/self-binding/Surge/cadence fingerprint; a mismatch invalidates the snapshot */
   ctx: string;
   errored: boolean;
+  /** FR-C6: errored specifically due to a cold-start setup failure (binary/version/credentials) */
+  setup?: boolean;
   items: WidgetDeviceRow[];
 }
 
@@ -95,6 +104,8 @@ export interface StatusSnapshot extends StatusData {
   ctx: string;
   /** true when resolution failed; failed snapshots are never persisted */
   errored: boolean;
+  /** FR-C6: errored specifically due to a cold-start setup failure */
+  setup?: boolean;
 }
 
 export const STATUS_SNAPSHOT_KEY = "widget-status-snapshot";
@@ -130,6 +141,7 @@ export async function buildStatusData(): Promise<Omit<StatusSnapshot, "ctx">> {
     return {
       at: Date.now(),
       errored: true,
+      setup: (SETUP_GUIDE_KINDS as readonly string[]).includes(e?.kind),
       title: "Tailscale (tscli)",
       subtitle: `⚠️ ${String(e?.message ?? e)
         .split("\n")[0]
