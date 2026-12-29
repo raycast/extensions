@@ -1,6 +1,6 @@
 # Changelog
 
-## [Clone in Cursor] - {PR_MERGE_DATE}
+## [Clone in Cursor] - 2026-12-29
 
 - Choose Cursor or VS Code Insiders as your clone editor in preferences. VS Code remains the default.
 
