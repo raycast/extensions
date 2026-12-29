@@ -33,14 +33,13 @@ import {
   tokenNumber,
   weeklyMinutes,
   windowTitle,
+  mergeWidgetSnapshot,
+  staleReadingTime,
+  type Snapshot,
   type SessionUsage,
   type UsageWindow,
 } from "../utils/usage-metrics";
-import {
-  calculateRecentTokenUsage,
-  chartReadings,
-  type DailyUsageBucket,
-} from "../utils/token-usage";
+import { calculateRecentTokenUsage, chartReadings } from "../utils/token-usage";
 
 const time = new Intl.DateTimeFormat(undefined, {
   weekday: "short",
@@ -64,18 +63,9 @@ const accentPalettes = new Map<string, readonly [string, string]>([
   ["yellow", ["#e7c84c", "#b9d66d"]],
 ]);
 
-type Snapshot = {
-  fetchedAt: number;
-  windows: UsageWindow[];
-  credits?: ReturnType<typeof readCredits>;
-  blocked?: boolean;
-  session?: SessionUsage;
-  daily?: DailyUsageBucket[] | null;
-  planUnavailable?: boolean;
-};
-
 async function readWidgetUsage(
   metrics: string[],
+  previous?: Snapshot,
   signal?: AbortSignal,
 ): Promise<Snapshot> {
   if (!metrics.length) return { fetchedAt: Date.now(), windows: [] };
@@ -98,6 +88,7 @@ async function readWidgetUsage(
   const windows = blocked ? [] : quotaWindows(snapshot.rateLimits);
   const credits = readCredits(snapshot.rateLimits);
   let session: SessionUsage | undefined;
+  let sessionReadFailed = false;
 
   if (
     typeof snapshot.codexHome === "string" &&
@@ -108,21 +99,32 @@ async function readWidgetUsage(
       signal?.throwIfAborted();
       if (!thread?.path || thread.parentThreadId || thread.ephemeral) continue;
       session = await readSessionUsage(thread.path, sessionsDirectory).catch(
-        () => undefined,
+        () => {
+          sessionReadFailed = true;
+          return undefined;
+        },
       );
       if (session) break;
     }
   }
 
-  return {
-    windows,
-    credits,
-    session,
-    blocked,
-    daily: snapshot.daily,
-    fetchedAt: Date.now(),
-    planUnavailable: limits && !snapshot.rateLimits,
-  };
+  signal?.throwIfAborted();
+  return mergeWidgetSnapshot(
+    {
+      codexHome: snapshot.codexHome,
+      windows,
+      credits,
+      session,
+      blocked,
+      daily: snapshot.daily,
+      fetchedAt: Date.now(),
+    },
+    {
+      ...snapshot.failed,
+      session: snapshot.failed.session || (!session && sessionReadFailed),
+    },
+    previous,
+  );
 }
 
 const commands = [
@@ -172,6 +174,7 @@ function getReadings(
   data: Snapshot,
   now: number,
   palette: readonly [string, string],
+  dailyAt: number,
 ) {
   const { windows, session, credits, daily } = data;
   const primary =
@@ -241,7 +244,7 @@ function getReadings(
   if (daily) {
     const { todayTokens, lastSevenDaysTokens } = calculateRecentTokenUsage(
       daily,
-      new Date(now),
+      new Date(dailyAt),
     );
     items.set("today", {
       title: "Tokens today",
@@ -275,7 +278,7 @@ export default function CodexUsage() {
   ]);
   const metricKey = metrics.join(",");
   const abortable = useRef<AbortController>(null);
-  const lastGood = useRef<{ key: string; snapshot: Snapshot } | undefined>(
+  const lastSnapshot = useRef<{ key: string; snapshot: Snapshot } | undefined>(
     undefined,
   );
   const {
@@ -285,20 +288,26 @@ export default function CodexUsage() {
     revalidate: refresh,
   } = usePromise(
     (key: string) =>
-      readWidgetUsage(key ? key.split(",") : [], abortable.current?.signal),
+      readWidgetUsage(
+        key ? key.split(",") : [],
+        lastSnapshot.current?.key === key
+          ? lastSnapshot.current.snapshot
+          : undefined,
+        abortable.current?.signal,
+      ),
     [metricKey],
     {
       abortable,
       onError: () => undefined,
       onData: (snapshot) => {
-        lastGood.current = { key: metricKey, snapshot };
+        lastSnapshot.current = { key: metricKey, snapshot };
       },
     },
   );
   const data =
     result ??
-    (lastGood.current?.key === metricKey
-      ? lastGood.current.snapshot
+    (lastSnapshot.current?.key === metricKey
+      ? lastSnapshot.current.snapshot
       : undefined);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -341,10 +350,15 @@ export default function CodexUsage() {
       />
     </ActionPanel>
   );
+  const staleAt = (key: string) =>
+    data && staleReadingTime(data, key, Boolean(error));
   const stale = Boolean(error && data);
-  const tooltip = (text?: string) =>
-    stale && data
-      ? `Last updated ${time.format(data.fetchedAt)} · Refresh failed`
+  const tooltip = (
+    text?: string,
+    updated = stale ? data?.fetchedAt : undefined,
+  ) =>
+    updated !== undefined
+      ? `Last updated ${time.format(updated)} · Refresh failed`
       : text;
   const empty = loading
     ? "Loading Codex Usage"
@@ -356,7 +370,10 @@ export default function CodexUsage() {
           ? "Couldn’t Refresh Usage"
           : "Usage Unavailable";
   if (indicatorStyle === "chart") {
-    const points = chartReadings(data?.daily ?? [], new Date(now));
+    const points = chartReadings(
+      data?.daily ?? [],
+      new Date(staleAt("chart") ?? now),
+    );
     const total = points.reduce<number>((sum, x) => sum + (x ?? 0), 0);
     return (
       <Widget.Charts isLoading={loading} actions={actions}>
@@ -383,10 +400,12 @@ export default function CodexUsage() {
       </Widget.Charts>
     );
   }
+  const currentTime = Math.max(now, data?.fetchedAt ?? 0);
   const { items, primary, countdown } = getReadings(
     data ?? { windows: [], fetchedAt: now },
-    Math.max(now, data?.fetchedAt ?? 0),
+    currentTime,
     palette,
+    staleAt("today") ?? currentTime,
   );
   const plan = items.get("plan");
   const reset = items.get("reset");
@@ -422,18 +441,38 @@ export default function CodexUsage() {
     );
   }
 
-  const readings: Reading[] = [];
-  if (data?.blocked || data?.planUnavailable) {
-    readings.push({
-      title: "Included usage",
-      value: data.blocked ? "Blocked" : "Unavailable",
-      tooltip: "Open Usage Stats for account details.",
-    });
+  const readings = new Map<Reading, number | null | undefined>();
+  const titles = new Map([
+    ["today", "Tokens today"],
+    ["week", "Last 7 days"],
+    ["session", "Session tokens"],
+  ]);
+  const unavailable = (title: string): Reading => ({
+    title,
+    value: "Unavailable",
+    tooltip: "Refresh failed · Try Refresh Usage.",
+  });
+  if (data?.blocked || staleAt("plan") === null) {
+    readings.set(
+      data?.blocked
+        ? {
+            title: "Included usage",
+            value: "Blocked",
+            tooltip: "Open Usage Stats for account details.",
+          }
+        : unavailable("Included usage"),
+      staleAt("plan"),
+    );
   }
   for (const key of metrics) {
+    const updated = staleAt(key);
+    if (key === "pace" && updated !== undefined) continue;
     const item = items.get(key);
-    if (key === "pace" && stale) continue;
-    if (item && !readings.includes(item)) readings.push(item);
+    if (item) readings.set(item, updated);
+    else if (updated === null) {
+      const title = titles.get(key);
+      if (title) readings.set(unavailable(title), null);
+    }
   }
   const rings = indicatorStyle !== "numbers";
   return (
@@ -446,14 +485,16 @@ export default function CodexUsage() {
             : "Choose available readings in Configure Widget."
         }
       />
-      {readings.slice(0, 4).map((item, index) => (
+      {[...readings].slice(0, 4).map(([item, updated], index) => (
         <Widget.Stats.Item
           key={index + item.title}
           {...item}
           fraction={rings ? item.fraction : undefined}
           color={rings ? item.color : undefined}
-          isStale={stale}
-          tooltip={tooltip(item.tooltip)}
+          isStale={updated !== undefined}
+          tooltip={
+            updated === null ? item.tooltip : tooltip(item.tooltip, updated)
+          }
         />
       ))}
     </Widget.Stats>

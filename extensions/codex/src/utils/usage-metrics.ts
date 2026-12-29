@@ -1,3 +1,4 @@
+import type { DailyUsageBucket } from "./token-usage";
 import { constants } from "node:fs";
 import { open, realpath } from "node:fs/promises";
 import { isAbsolute, relative, sep } from "node:path";
@@ -267,4 +268,66 @@ export function widgetMetrics(
   const defaults = ["plan", "reset", "credits", "session"];
   const ordered = defaults.map((fallback, index) => slots[index] ?? fallback);
   return [...new Set(ordered.filter((key) => key !== "off"))];
+}
+
+type Source = "limits" | "daily" | "session";
+export type Snapshot = {
+  codexHome?: string;
+  // A null timestamp means the first request failed without a cached value.
+  staleAt?: Partial<Record<Source, number | null>>;
+  fetchedAt: number;
+  windows: UsageWindow[];
+  credits?: CreditUsage;
+  blocked?: boolean;
+  session?: SessionUsage;
+  daily?: DailyUsageBucket[] | null;
+};
+
+export function mergeWidgetSnapshot(
+  fresh: Snapshot,
+  failed: Record<Source, boolean>,
+  previous?: Snapshot,
+): Snapshot {
+  // Empty responses clear cached readings. Only failed requests reuse
+  // a previous value, keeping its original successful fetch time.
+  const prior = previous?.codexHome === fresh.codexHome ? previous : undefined;
+  const staleAt: Snapshot["staleAt"] = {};
+  const result = { ...fresh, staleAt };
+  for (const source of ["limits", "daily", "session"] as const) {
+    if (!failed[source]) continue;
+    const timestamp = prior?.staleAt?.[source];
+    const hasValue =
+      source === "limits"
+        ? prior?.blocked || prior?.windows.length || prior?.credits
+        : prior?.[source];
+    staleAt[source] = prior && hasValue ? (timestamp ?? prior.fetchedAt) : null;
+    if (!prior) continue;
+    if (source === "limits") {
+      result.windows = prior.windows;
+      result.credits = prior.credits;
+      result.blocked = prior.blocked;
+    } else if (source === "session") {
+      result.session = prior.session;
+    } else {
+      result.daily = prior.daily;
+    }
+  }
+  return result;
+}
+
+export function staleReadingTime(
+  snapshot: Snapshot,
+  key: string,
+  refreshFailed: boolean,
+) {
+  const source =
+    key === "session"
+      ? "session"
+      : ["today", "week", "chart"].includes(key)
+        ? "daily"
+        : "limits";
+  const timestamp = snapshot.staleAt?.[source];
+  return timestamp === undefined && refreshFailed
+    ? snapshot.fetchedAt
+    : timestamp;
 }

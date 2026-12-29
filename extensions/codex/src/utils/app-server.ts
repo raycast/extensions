@@ -1078,6 +1078,11 @@ export async function readWidgetUsageSnapshot(
 
     return {
       codexHome,
+      failed: {
+        limits: rateLimits.status === "rejected",
+        daily: usage.status === "rejected",
+        session: threads.status === "rejected",
+      },
       rateLimits:
         rateLimits.status === "fulfilled" ? rateLimits.value : undefined,
       daily:
