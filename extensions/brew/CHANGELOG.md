@@ -4,7 +4,7 @@
 
 - Fixed: on Homebrew 7.0.23, Clean up again shows what it removed when Homebrew can't delete an old version. It used to say "Cleanup Failed" and drop the results
 
-## [Review before Clean up] - 2026-12-22
+## [Review before Clean up] - {PR_MERGE_DATE}
 
 - New: Clean up opens a list of what Homebrew would clean up, with sizes, and deletes nothing until you confirm. It used to start deleting as soon as you ran it
 - New: an old version Homebrew can't delete, such as one owned by root after `sudo brew services`, gets its own row. Fix Permissions there shows the cause and the exact commands, and can run them. The rest of the cleanup still runs
