@@ -49,6 +49,60 @@ describe("AI Gateway credits", () => {
     });
   });
 
+  it("uses fresh Token Pass usage from a 402 instead of a cached reading", async () => {
+    const { options } = setup();
+    await loadCredits(options);
+    const body = { ...response, balance: "0", token_pass: { ...pass, remaining: "2.50" } };
+    options.fetch.mockResolvedValueOnce(Response.json(body, { status: 402 }));
+
+    const current = await loadCredits(options, true);
+    expect(current).toMatchObject({
+      gateway: { balanceUSD: 0, lifetimeSpendUSD: 24.5 },
+      tokenPass: { monthlyRemainingPercent: 50, fiveHourWindow: { remainingPercent: 68 } },
+      isStale: false,
+    });
+    expect(await loadCredits(options)).toEqual(current);
+    expect(options.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not invent Gateway amounts for a 402 with only Token Pass data", async () => {
+    const { options } = setup();
+    options.fetch.mockResolvedValueOnce(Response.json({ token_pass: pass }, { status: 402 }));
+    expect(await loadCredits(options)).toMatchObject({
+      gateway: { balanceUSD: null, lifetimeSpendUSD: null },
+      tokenPass: { monthlyRemainingPercent: 76.4 },
+      isStale: false,
+    });
+  });
+
+  it("keeps the existing failure and cache behavior for a 402 without usable Token Pass data", async () => {
+    const { options, store } = setup();
+    options.fetch.mockResolvedValueOnce(new Response("private", { status: 402 }));
+    await expect(loadCredits(options)).rejects.toThrow("AI Gateway returned HTTP 402.");
+    expect(store.size).toBe(0);
+    const saved = await loadCredits(options);
+    options.fetch.mockResolvedValueOnce(Response.json({ ...response, token_pass: null }, { status: 402 }));
+    expect(await loadCredits(options, true)).toEqual({ ...saved, isStale: true });
+    expect(await loadCredits(options)).toEqual(saved);
+  });
+
+  it("accepts numeric and decimal string amounts in the same response", async () => {
+    const { options } = setup();
+    const token_pass = { ...pass, granted: 5, remaining: 0, window: { ...pass.window, limit: 1, used: 1.25 } };
+    options.fetch.mockResolvedValueOnce(Response.json({ ...response, total_used: 24.5, token_pass }));
+    expect(await loadCredits(options)).toMatchObject({
+      gateway: { balanceUSD: 95.5, lifetimeSpendUSD: 24.5 },
+      tokenPass: { monthlyLimitUSD: 5, monthlyRemainingPercent: 0, fiveHourWindow: { remainingPercent: 0 } },
+    });
+  });
+
+  it.each([false, "", " ", "1.2.3", -1])("rejects invalid window usage %j", async (used) => {
+    const { options } = setup();
+    const token_pass = { ...pass, window: { ...pass.window, used } };
+    options.fetch.mockResolvedValueOnce(Response.json({ ...response, token_pass }));
+    await expect(loadCredits(options)).rejects.toThrow("invalid credit balance");
+  });
+
   it("prefers the reported grant and keeps sub-percent five-hour usage visible in details", async () => {
     const { options } = setup();
     const token_pass = {

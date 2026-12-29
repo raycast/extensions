@@ -2,11 +2,11 @@ import { createHash } from "node:crypto";
 import type { Cache } from "@raycast/api";
 import { z } from "zod";
 
-const amount = z
+const decimal = z
   .string()
   .regex(/^-?\d+(?:\.\d+)?$/)
-  .transform(Number)
-  .pipe(z.number());
+  .transform(Number);
+const amount = z.union([z.number(), decimal.pipe(z.number())]);
 const time = z.iso.datetime({ offset: true });
 const windowSchema = z.object({
   limit: amount.pipe(z.number().positive()),
@@ -26,20 +26,25 @@ const creditsSchema = z.object({
   total_used: amount,
   token_pass: passSchema.nullish(),
 });
+// A team without Gateway credit can still have an active Token Pass in the 402 body.
+const exhaustedGatewaySchema = creditsSchema.partial({ balance: true, total_used: true }).extend({
+  token_pass: passSchema,
+});
 
 function remainingPercent(remaining: number, limit: number) {
   return Math.min(100, Math.max(0, Math.round((remaining / limit) * 10000) / 100));
 }
 
-function parseCredits(value: unknown) {
-  const result = creditsSchema.safeParse(value);
-  if (!result.success) throw new Error("AI Gateway returned an invalid credit balance.");
+function parseCredits(value: unknown, status: number) {
+  const schema = status === 402 ? exhaustedGatewaySchema : creditsSchema;
+  const result = schema.safeParse(value);
+  if (!result.success) return null;
   const { balance, total_used, token_pass: pass } = result.data;
   const window = pass?.window;
   // Vercel caps a five-hour window at 20% of the monthly grant.
   const monthlyLimitUSD = pass?.granted ?? (window ? window.limit * 5 : null);
   return {
-    gateway: { balanceUSD: balance, lifetimeSpendUSD: total_used },
+    gateway: { balanceUSD: balance ?? null, lifetimeSpendUSD: total_used ?? null },
     tokenPass: pass
       ? {
           remainingUSD: pass.remaining,
@@ -60,7 +65,7 @@ function parseCredits(value: unknown) {
   };
 }
 
-export type Credits = ReturnType<typeof parseCredits> & { asOf: string; isStale: boolean };
+export type Credits = NonNullable<ReturnType<typeof parseCredits>> & { asOf: string; isStale: boolean };
 interface Options {
   apiKey: string;
   cache: Pick<Cache, "get" | "set" | "remove">;
@@ -86,12 +91,17 @@ export async function loadCredits(
     cache.remove(key);
     throw new Error("Check your AI Gateway key and team access in extension preferences.");
   }
-  if (!response?.ok) {
+  const reading =
+    response?.ok || response?.status === 402
+      ? parseCredits(await response.json().catch(() => null), response.status)
+      : null;
+  if (!reading) {
+    if (response?.ok) throw new Error("AI Gateway returned an invalid credit balance.");
     if (saved) return { ...saved, isStale: true };
     throw new Error(response ? "AI Gateway returned HTTP " + response.status + "." : "Could not reach AI Gateway.");
   }
 
-  const credits = { ...parseCredits(await response.json()), asOf: new Date().toISOString(), isStale: false };
+  const credits = { ...reading, asOf: new Date().toISOString(), isStale: false };
   cache.set(key, JSON.stringify(credits));
   return credits;
 }

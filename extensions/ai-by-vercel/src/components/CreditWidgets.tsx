@@ -40,7 +40,10 @@ export function TokenPassStats({ credits, isLoading, error, actions, now }: Prop
   const window = pass && pass.remainingUSD !== 0 ? pass.fiveHourWindow : null;
   return (
     <Widget.List layout="rows" isLoading={isLoading} actions={actions}>
-      <Widget.EmptyState title={credits ? "No Active Token Pass" : "Token Pass Unavailable"} subtitle={error} />
+      <Widget.EmptyState
+        title={credits && !credits.isStale && !error ? "No Active Token Pass" : "Token Pass Unavailable"}
+        subtitle={error ?? (credits?.isStale ? "Last checked " + displayTime(new Date(credits.asOf), now) : undefined)}
+      />
       {credits && pass && (
         <Widget.List.Item
           title="Monthly allowance"
@@ -73,14 +76,14 @@ export function GatewayStats({ credits, isLoading, actions, error }: Props) {
   return (
     <Widget.Stats isLoading={isLoading} actions={actions}>
       <Widget.EmptyState title="AI Gateway Unavailable" subtitle={error} />
-      {credits && (
+      {credits && credits.gateway.balanceUSD !== null && (
         <Widget.Stats.Item
           title="AI Gateway Credit"
           value={usd.format(credits.gateway.balanceUSD)}
           isStale={credits.isStale}
         />
       )}
-      {credits && (
+      {credits && credits.gateway.lifetimeSpendUSD !== null && (
         <Widget.Stats.Item
           title="Lifetime Spend"
           value={usd.format(credits.gateway.lifetimeSpendUSD)}
