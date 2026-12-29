@@ -12,7 +12,10 @@ export type Activity = typeof ActivitySchema.infer;
 export const ErrorCodeSchema = type.enumerated("unauthorized", "pairing_code_invalid", "pairing_rate_limited", "not_found", "idempotency_key_missing", "invalid_request", "idempotency_key_reused", "destination_unknown", "url_unsupported", "fetch_finished", "fetch_not_stored", "share_link_unsupported", "conflict", "destination_auth_expired", "range_not_satisfiable", "capability_unsupported", "api_version_unsupported", "internal");
 export type ErrorCode = typeof ErrorCodeSchema.infer;
 
-export const ApiErrorSchema = type({ "code": ErrorCodeSchema, "message": type("string"), "supported_versions?": type("number").array().or("null") });
+export const HaltCodeSchema = type("string");
+export type HaltCode = typeof HaltCodeSchema.infer;
+
+export const ApiErrorSchema = type({ "code": ErrorCodeSchema, "message": type("string"), "supported_versions?": type("number").array().or("null"), "halt_code?": HaltCodeSchema.or("null"), "detail?": type("string").or("null") });
 export type ApiError = typeof ApiErrorSchema.infer;
 
 export const CapabilitySchema = type("string");
@@ -42,7 +45,7 @@ export type CollectionItemDetail = typeof CollectionItemDetailSchema.infer;
 export const CollectionItemSchema = type({ "ordinal": type("number"), "name": type("string"), "status": CollectionItemStatusSchema, "url": type("string"), "path": type("string"), "detail?": CollectionItemDetailSchema.or("null") });
 export type CollectionItem = typeof CollectionItemSchema.infer;
 
-export const ContentsSummarySchema = type({ "kind": type.unit("collection"), "children": type("number"), "done": type("number"), "expected": type("number").or("null") }).or(type({ "kind": type.unit("torrent_pack"), "file_count": type("number"), "selected_count": type("number"), "fetched_count": type("number") }));
+export const ContentsSummarySchema = type({ "kind": type.unit("collection"), "children": type("number"), "done": type("number"), "failed?": type("number"), "expected": type("number").or("null") }).or(type({ "kind": type.unit("torrent_pack"), "file_count": type("number"), "selected_count": type("number"), "fetched_count": type("number") }));
 export type ContentsSummary = typeof ContentsSummarySchema.infer;
 
 export const DestinationIdSchema = type("string");
@@ -51,7 +54,7 @@ export type DestinationId = typeof DestinationIdSchema.infer;
 export const FetchSpeedLimitSchema = type({ "kind": type.unit("unlimited") }).or(type({ "kind": type.unit("cap"), "limit_bps": type("number") }));
 export type FetchSpeedLimit = typeof FetchSpeedLimitSchema.infer;
 
-export const CreateFetchSchema = type({ "url": type("string"), "filename": type("string").or("null"), "destination_id?": DestinationIdSchema.or("null"), "save_path?": type("string").or("null"), "start?": type("boolean").or("null"), "scheduled?": type("boolean").or("null"), "checksum?": type("string").or("null"), "referrer_url?": type("string").or("null"), "skip_auth?": type("boolean").or("null"), "threads?": type("number").or("null"), "speed_limit?": FetchSpeedLimitSchema.or("null") });
+export const CreateFetchSchema = type({ "url": type("string"), "filename": type("string").or("null"), "destination_id?": DestinationIdSchema.or("null"), "save_path?": type("string").or("null"), "start?": type("boolean").or("null"), "scheduled?": type("boolean").or("null"), "checksum?": type("string").or("null"), "referrer_url?": type("string").or("null"), "skip_auth?": type("boolean").or("null"), "threads?": type("number").or("null"), "speed_limit?": FetchSpeedLimitSchema.or("null"), "resolver_hint?": type("string").or("null"), "resolver_answers?": type.Record(type("string"), type("string")).or("null") });
 export type CreateFetch = typeof CreateFetchSchema.infer;
 
 export const PairingCodeSchema = type("string");
@@ -87,6 +90,12 @@ export type FetchId = typeof FetchIdSchema.infer;
 export const FetchShapeSchema = type.enumerated("single", "torrent_pack", "collection");
 export type FetchShape = typeof FetchShapeSchema.infer;
 
+export const SeedingGoalSchema = type({ "kind": type.unit("duration"), "elapsed_minutes": type("number"), "target_minutes": type("number") }).or(type({ "kind": type.unit("size"), "uploaded_bytes": type("number"), "target_bytes": type("number") })).or(type({ "kind": type.unit("ratio"), "current": type("number"), "target": type("number") })).or(type({ "kind": type.unit("unlimited"), "uploaded_bytes": type("number") })).or(type({ "kind": type.unit("unknown") }));
+export type SeedingGoal = typeof SeedingGoalSchema.infer;
+
+export const SeedingStateSchema = type({ "kind": type.unit("checking"), "progress": type("number").or("null"), "goal": SeedingGoalSchema }).or(type({ "kind": type.unit("seeding"), "upload_speed_bps": type("number"), "peer_count": type("number"), "goal": SeedingGoalSchema })).or(type({ "kind": type.unit("waiting"), "ratio": type("number").or("null") })).or(type({ "kind": type.unit("finished"), "ratio": type("number").or("null"), "goal": SeedingGoalSchema })).or(type({ "kind": type.unit("files_missing"), "ratio": type("number").or("null") })).or(type({ "kind": type.unit("files_changed"), "ratio": type("number").or("null") })).or(type({ "kind": type.unit("off"), "ratio": type("number").or("null") })).or(type({ "kind": type.unit("unknown") }));
+export type SeedingState = typeof SeedingStateSchema.infer;
+
 export const ProgressSchema = type({ "done_bytes": type("number"), "total_bytes": type("number").or("null"), "bytes_per_second": type("number").or("null") });
 export type Progress = typeof ProgressSchema.infer;
 
@@ -105,8 +114,8 @@ export type Lane = typeof LaneSchema.infer;
 export const RemedySchema = type.enumerated("none", "self_healing", "manual_refresh", "restart", "open_help", "refresh_link");
 export type Remedy = typeof RemedySchema.infer;
 
-export const HaltCodeSchema = type("string");
-export type HaltCode = typeof HaltCodeSchema.infer;
+export const HaltKindSchema = type("string");
+export type HaltKind = typeof HaltKindSchema.infer;
 
 export const ResolverInputTypeSchema = type.enumerated("string", "secret", "bool", "int", "select", "multi_select");
 export type ResolverInputType = typeof ResolverInputTypeSchema.infer;
@@ -114,10 +123,10 @@ export type ResolverInputType = typeof ResolverInputTypeSchema.infer;
 export const ResolverInputFieldSchema = type({ "key": type("string"), "input_type": ResolverInputTypeSchema, "label": type("string"), "help?": type("string").or("null"), "options?": type("string").array().or("null"), "default?": type("string").or("null"), "required?": type("boolean") });
 export type ResolverInputField = typeof ResolverInputFieldSchema.infer;
 
-export const FetchDetailSchema = type({ "lane": LaneSchema, "priority": type("number"), "host": type("string"), "path": type("string"), "lifecycle": LifecycleSchema, "progress_basis_points": type("number"), "size_bytes": type("number").or("null"), "bytes_per_second": type("number").or("null"), "remaining_seconds": type("number").or("null"), "startable": type("boolean"), "stoppable": type("boolean"), "completed": type("boolean"), "error": type("boolean"), "remedy": RemedySchema, "checksum_verification": ChecksumVerificationSchema, "completed_at": type("string").or("null"), "halt_code": HaltCodeSchema.or("null"), "contents": ContentsSummarySchema.or("null"), "pending_inputs?": ResolverInputFieldSchema.array().or("null") });
+export const FetchDetailSchema = type({ "lane": LaneSchema, "priority": type("number"), "host": type("string"), "path": type("string"), "lifecycle": LifecycleSchema, "progress_basis_points": type("number"), "size_bytes": type("number").or("null"), "bytes_per_second": type("number").or("null"), "remaining_seconds": type("number").or("null"), "startable": type("boolean"), "stoppable": type("boolean"), "completed": type("boolean"), "error": type("boolean"), "remedy": RemedySchema, "checksum_verification": ChecksumVerificationSchema, "completed_at": type("string").or("null"), "halt_code": HaltCodeSchema.or("null"), "halt_kind?": HaltKindSchema.or("null"), "halt_message?": type("string").or("null"), "contents": ContentsSummarySchema.or("null"), "pending_inputs?": ResolverInputFieldSchema.array().or("null") });
 export type FetchDetail = typeof FetchDetailSchema.infer;
 
-export const FetchSchema = type({ "id": FetchIdSchema, "url": type("string"), "filename": type("string"), "destination_id?": DestinationIdSchema.or("null"), "shape?": FetchShapeSchema.or("null"), "needs_input?": type("boolean"), "is_seeding?": type("boolean"), "scheduled?": type("boolean"), "is_startable?": type("boolean").or("null"), "is_stoppable?": type("boolean").or("null"), "is_active?": type("boolean").or("null"), "created_at": type("string"), "updated_at": type("string"), "detail?": FetchDetailSchema.or("null") }).and(type({ "phase": type.unit("queued") }).or(type({ "phase": type.unit("preparing") })).or(type({ "phase": type.unit("downloading"), "progress": ProgressSchema })).or(type({ "phase": type.unit("delivering"), "progress": ProgressSchema })).or(type({ "phase": type.unit("stored"), "stored": StoredSchema })).or(type({ "phase": type.unit("failed"), "failure": FailureSchema })).or(type({ "phase": type.unit("stopped"), "progress": ProgressSchema })));
+export const FetchSchema = type({ "id": FetchIdSchema, "url": type("string"), "filename": type("string"), "destination_id?": DestinationIdSchema.or("null"), "shape?": FetchShapeSchema.or("null"), "needs_input?": type("boolean"), "is_seeding?": type("boolean"), "seeding?": SeedingStateSchema.or("null"), "scheduled?": type("boolean"), "is_startable?": type("boolean").or("null"), "is_stoppable?": type("boolean").or("null"), "is_active?": type("boolean").or("null"), "created_at": type("string"), "updated_at": type("string"), "detail?": FetchDetailSchema.or("null") }).and(type({ "phase": type.unit("queued") }).or(type({ "phase": type.unit("preparing") })).or(type({ "phase": type.unit("downloading"), "progress": ProgressSchema })).or(type({ "phase": type.unit("delivering"), "progress": ProgressSchema })).or(type({ "phase": type.unit("stored"), "stored": StoredSchema })).or(type({ "phase": type.unit("failed"), "failure": FailureSchema })).or(type({ "phase": type.unit("stopped"), "progress": ProgressSchema })));
 export type Fetch = typeof FetchSchema.infer;
 
 export const FeedSchema = type({ "cursor": CursorSchema, "reset": type("boolean"), "fetches": FetchSchema.array(), "removed": FetchIdSchema.array() });

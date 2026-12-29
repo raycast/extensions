@@ -120,8 +120,8 @@ export async function schedulerStatus(): Promise<Scheduler> {
 
 // ─── Writes ──────────────────────────────────────────────────────────
 
-/// Adds `source` without starting it: Pulli's scheduler preferences decide
-/// when it runs.
+/// Adds `source` without starting it. It isn't scheduled either, so it waits
+/// until someone starts it.
 export async function addFetch(source: string): Promise<AddedFetch> {
 	await requireCapability("create_start");
 	if (isTorrentPath(source)) await requireCapability("local_sources");

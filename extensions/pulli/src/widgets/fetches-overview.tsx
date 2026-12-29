@@ -5,13 +5,19 @@ import { OpenPulliAction } from "../lib/open-pulli-action";
 import { listFetches } from "../lib/pulli-client";
 import { usePoller } from "../lib/use-poller";
 import { LaunchPulliCommandAction, WidgetOfflineActions } from "../lib/widget-actions";
-import { buildOverviewStats, isWidgetBlockingError, type OverviewStats, widgetErrorCopy } from "../lib/widget-helpers";
+import {
+	buildOverviewStats,
+	isWidgetBlockingError,
+	type OverviewStats,
+	requireReadableFetchList,
+	widgetErrorCopy,
+} from "../lib/widget-helpers";
 
 const ACTIVE_POLL_MS = 2_000;
 const IDLE_POLL_MS = 10_000;
 
 async function loadOverviewStats(): Promise<OverviewStats> {
-	const { items } = await listFetches();
+	const items = requireReadableFetchList(await listFetches());
 	return buildOverviewStats(items);
 }
 

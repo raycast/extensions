@@ -12,6 +12,7 @@ import { LaunchPulliCommandAction, WidgetOfflineActions } from "../lib/widget-ac
 import {
 	activeWidgetAccessories,
 	isWidgetBlockingError,
+	requireReadableFetchList,
 	selectActiveWidgetFetches,
 	widgetErrorCopy,
 } from "../lib/widget-helpers";
@@ -20,7 +21,7 @@ const ACTIVE_POLL_MS = 2_000;
 const IDLE_POLL_MS = 8_000;
 
 async function loadActiveFetches(): Promise<DetailedFetch[]> {
-	const { items } = await listFetches();
+	const items = requireReadableFetchList(await listFetches());
 	return selectActiveWidgetFetches(items);
 }
 

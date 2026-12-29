@@ -1,4 +1,4 @@
-import { Tool } from "@raycast/api";
+import type { Tool } from "@raycast/api";
 import type { UpdateSchedulerConfig, Weekday } from "../lib/generated/v1.generated";
 import { updateSchedulerConfig } from "../lib/pulli-client";
 import { WEEKDAYS_ORDERED } from "../lib/scheduler-copy";

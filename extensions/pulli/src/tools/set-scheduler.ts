@@ -1,10 +1,11 @@
-import { Tool } from "@raycast/api";
+import type { Tool } from "@raycast/api";
 import { setSchedulerMode } from "../lib/pulli-client";
 import { withToolGuard } from "../lib/tool-guard";
 
 type Input = {
 	/**
-	 * Force the scheduler gate. "active" lets fetches run; "sleep" pauses them.
+	 * Force the scheduler gate. "active" lets scheduled fetches run; "sleep" holds them.
+	 * Fetches the user started keep running through "sleep".
 	 * Session-scoped — the next work-window boundary can still demote the override.
 	 */
 	mode: "active" | "sleep";
@@ -18,7 +19,8 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
 };
 
 /**
- * Force Pulli's fetch scheduler active or asleep.
+ * Force Pulli's fetch scheduler active or asleep. This gates scheduled fetches only.
+ * To stop fetches that are running, use pause-fetches.
  */
 export default async function tool(input: Input) {
 	return withToolGuard(async () => {

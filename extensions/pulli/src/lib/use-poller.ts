@@ -44,7 +44,7 @@ export function usePoller<T>(load: () => Promise<T>, options: PollerOptions<T>) 
 		// Full JSON equality — no hand-maintained field list. Returning the
 		// previous array/object reference lets React skip the re-render.
 		let lastJson = "";
-		let lastErrorCode: string | null = null;
+		let lastErrorKey: string | null = null;
 		let lastIsLoading = true;
 		let hasActive = false;
 		let previousValue: T | null = null;
@@ -74,16 +74,21 @@ export function usePoller<T>(load: () => Promise<T>, options: PollerOptions<T>) 
 				hasActive = isActiveRef.current?.(next, previousValue) ?? false;
 				previousValue = next;
 				// Cleared unconditionally: a refresh starts with a fresh
-				// `lastErrorCode` while the previous run's error is still in state.
-				lastErrorCode = null;
+				// `lastErrorKey` while the previous run's error is still in state.
+				lastErrorKey = null;
 				setError(null);
 				hasToasted = false;
 				scheduleNext();
 			} catch (caught) {
 				if (cancelled) return;
-				const code = caught instanceof PulliError ? caught.code : "unknown";
-				if (code !== lastErrorCode) {
-					lastErrorCode = code;
+				const errorKey =
+					caught instanceof PulliError
+						? `${caught.code}:${caught.message}`
+						: caught instanceof Error
+							? `unknown:${caught.message}`
+							: "unknown";
+				if (errorKey !== lastErrorKey) {
+					lastErrorKey = errorKey;
 					setError(caught);
 				}
 				if (shouldStopPolling(caught)) {

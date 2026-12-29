@@ -14,7 +14,7 @@ import {
 	needsPulliHandoff,
 } from "./fetch-row-copy";
 import { fetchSize, productStatus, progressPercent, type ProductFetchStatus } from "./fetch-projection";
-import { isRestingHalt, isSilentHalt } from "./halt-reason";
+import { isStoppedHalt, isWaitingHalt } from "./halt-reason";
 import { OpenPulliAction } from "./open-pulli-action";
 import { removeFetch, startFetch, stopFetch } from "./pulli-client";
 import { runAction } from "./run-action";
@@ -45,9 +45,21 @@ function FetchRowActions({
 	const showControl = canControlFetch(item);
 	const showContents = hasFileList(item) && fileListView != null;
 	const openPulli = <OpenPulliAction shortcut={{ modifiers: ["cmd", "shift"], key: "m" }} />;
+	const controlsSeeding = item.seeding != null;
+	const fileSection = (
+		<FileSection
+			path={item.detail.path}
+			completed={item.detail.completed}
+			checksumMismatch={item.detail.checksum_verification === "mismatch"}
+		/>
+	);
 
 	return (
 		<ActionPanel>
+			{/* ↵ opens a finished torrent. Seeding is a side control: starting or
+			    stopping it by accident would save that choice. */}
+			{controlsSeeding && fileSection}
+
 			{/* Core flags first so ↵ lands on Start / Stop / Start over / Open Pulli.
 			    Show Contents stays inspection for a file list — it must not
 			    replace Start on a startable parent. */}
@@ -57,7 +69,7 @@ function FetchRowActions({
 					{handsOffToPulli && openPulli}
 					{item.detail.startable && (
 						<Action
-							title="Start"
+							title={controlsSeeding ? "Start Seeding" : "Start"}
 							icon={Icon.Play}
 							shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
 							onAction={() => runAction(() => startFetch(item.id), onChanged)}
@@ -65,7 +77,7 @@ function FetchRowActions({
 					)}
 					{item.detail.stoppable && (
 						<Action
-							title="Stop"
+							title={controlsSeeding ? "Stop Seeding" : "Stop"}
 							icon={Icon.Pause}
 							shortcut={{ modifiers: ["cmd", "shift"], key: "p" }}
 							onAction={() => runAction(() => stopFetch(item.id), onChanged)}
@@ -98,7 +110,7 @@ function FetchRowActions({
 				</ActionPanel.Section>
 			)}
 
-			<FileSection path={item.detail.path} completed={item.detail.completed} />
+			{!controlsSeeding && fileSection}
 
 			{/* Always ahead of Danger, so ↵ never removes a row that has nothing else to offer. */}
 			{!handsOffToPulli && <ActionPanel.Section>{openPulli}</ActionPanel.Section>}
@@ -232,9 +244,9 @@ function statusIconFor(item: DetailedFetch): Image.ImageLike {
 	if (item.detail.remedy === "self_healing") {
 		return { source: Icon.WifiDisabled, tintColor: Color.Orange };
 	}
-	if (!isRestingHalt(item.detail.halt_code)) {
+	if (!isStoppedHalt(item.detail.halt_kind)) {
 		// The schedule or a slot will start it again, so it is waiting, not failed.
-		if (isSilentHalt(item.detail.halt_code)) {
+		if (isWaitingHalt(item.detail.halt_kind)) {
 			if (hasPartialProgress(item)) return iconForPartial(item);
 			return { source: Icon.Clock, tintColor: Color.SecondaryText };
 		}

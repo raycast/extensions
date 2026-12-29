@@ -113,7 +113,7 @@
     {
       "name": "add-fetch",
       "title": "Add Fetch",
-      "description": "Queue a URL, magnet link, or .torrent path in Pulli."
+      "description": "Add a URL, magnet link, or .torrent path to Pulli without starting it."
     },
     {
       "name": "pause-fetches",
@@ -128,12 +128,12 @@
     {
       "name": "get-scheduler",
       "title": "Get Scheduler",
-      "description": "Read Pulli's fetch scheduler gate status."
+      "description": "Read whether Pulli's scheduler lets scheduled fetches run."
     },
     {
       "name": "set-scheduler",
       "title": "Set Scheduler",
-      "description": "Force Pulli's fetch scheduler active or asleep."
+      "description": "Force Pulli's scheduler active or asleep. Holds scheduled fetches only."
     },
     {
       "name": "update-scheduler",

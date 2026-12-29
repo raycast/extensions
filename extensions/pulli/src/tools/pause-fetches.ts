@@ -1,4 +1,4 @@
-import { Tool } from "@raycast/api";
+import type { Tool } from "@raycast/api";
 import { eachFetch } from "../lib/each-fetch";
 import { stopFetch } from "../lib/pulli-client";
 import { withToolGuard } from "../lib/tool-guard";

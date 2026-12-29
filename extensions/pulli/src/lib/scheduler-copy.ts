@@ -82,7 +82,7 @@ export function formatRetry(config: SchedulerSettings): string {
 
 export function cleanScheduleDescription(description: string): string {
 	const stripped = description.replace(/^Work time:\s*/i, "");
-	return stripped.length > 0 ? stripped[0].toUpperCase() + stripped.slice(1) : description;
+	return stripped.length > 0 ? stripped.charAt(0).toUpperCase() + stripped.slice(1) : description;
 }
 
 const formatterCache = new Map<string, Intl.DateTimeFormat>();

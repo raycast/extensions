@@ -25,13 +25,26 @@ export function RevealInFinderAction({ path, shortcut }: { path: string; shortcu
 }
 
 /// Open, reveal and Quick Look for a file on disk. Nothing is listed for a file
-/// that is still downloading or has no path yet.
-export function FileSection({ path, completed }: { path: string; completed: boolean }) {
+/// that is still downloading or has no path yet. A checksum mismatch puts
+/// Reveal in Finder first so Enter never launches unverified bytes directly.
+export function FileSection({
+	path,
+	completed,
+	checksumMismatch = false,
+}: {
+	path: string;
+	completed: boolean;
+	checksumMismatch?: boolean;
+}) {
 	if (!canRevealFile({ completed, path })) return null;
+	const openFile = (
+		<Action.Open title="Open File" target={path} icon={Icon.Document} shortcut={Keyboard.Shortcut.Common.Open} />
+	);
 	return (
 		<ActionPanel.Section title="File">
-			<Action.Open title="Open File" target={path} icon={Icon.Document} shortcut={Keyboard.Shortcut.Common.Open} />
+			{!checksumMismatch && openFile}
 			<RevealInFinderAction path={path} shortcut={{ modifiers: ["cmd", "shift"], key: "f" }} />
+			{checksumMismatch && openFile}
 			<Action.ToggleQuickLook shortcut={Keyboard.Shortcut.Common.ToggleQuickLook} />
 		</ActionPanel.Section>
 	);

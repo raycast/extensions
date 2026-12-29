@@ -12,6 +12,7 @@ import { LaunchPulliCommandAction, WidgetOfflineActions } from "../lib/widget-ac
 import {
 	finishedWidgetAccessories,
 	isWidgetBlockingError,
+	requireReadableFetchList,
 	WIDGET_MAX_ITEMS,
 	widgetErrorCopy,
 } from "../lib/widget-helpers";
@@ -19,7 +20,7 @@ import {
 const POLL_MS = 5_000;
 
 async function loadRecentFinished(): Promise<DetailedFetch[]> {
-	const { items } = await listFetches();
+	const items = requireReadableFetchList(await listFetches());
 	return selectFinishedFetches(items).slice(0, WIDGET_MAX_ITEMS);
 }
 
@@ -63,13 +64,17 @@ export default function RecentFinishedWidget() {
 
 function FinishedItemActions({ item }: { item: DetailedFetch }) {
 	const revealable = !hasFileList(item) && canRevealFile(item.detail);
+	const checksumMismatch = item.detail.checksum_verification === "mismatch";
+	const openFile = <Action.Open title="Open File" target={item.detail.path} icon={Icon.Document} />;
 
 	return (
 		<ActionPanel>
 			{revealable ? (
 				<>
-					<Action.Open title="Open File" target={item.detail.path} icon={Icon.Document} />
+					{!checksumMismatch && openFile}
 					<RevealInFinderAction path={item.detail.path} />
+					{checksumMismatch && <LaunchPulliCommandAction name="show-finished" />}
+					{checksumMismatch && openFile}
 					<Action.CopyToClipboard title="Copy File Path" content={item.detail.path} />
 				</>
 			) : (

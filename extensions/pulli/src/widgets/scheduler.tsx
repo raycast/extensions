@@ -22,8 +22,8 @@ async function readSchedulerSnapshot(): Promise<SchedulerSnapshot> {
 		return { status, hasWork: false };
 	}
 	try {
-		const { items } = await listFetches();
-		return { status, hasWork: hasSchedulerWork(items) };
+		const { items, unreadable } = await listFetches();
+		return { status, hasWork: unreadable > 0 || hasSchedulerWork(items) };
 	} catch (error) {
 		if (!needsPulliUpdate(error)) {
 			console.error("[SchedulerWidget] Failed to read fetches for idle check", error);

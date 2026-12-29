@@ -1,4 +1,4 @@
-import { Tool } from "@raycast/api";
+import type { Tool } from "@raycast/api";
 import { addFetch } from "../lib/pulli-client";
 import { classifySource } from "../lib/source-kind";
 import { withToolGuard } from "../lib/tool-guard";
@@ -19,8 +19,9 @@ export const confirmation: Tool.Confirmation<Input> = async (input) => {
 };
 
 /**
- * Queue a new fetch in Pulli. Accepts http(s) URLs, magnet links, and absolute .torrent paths.
- * Does not start the fetch — Pulli's scheduler picks it up from preferences.
+ * Add a new fetch to Pulli. Accepts http(s) URLs, magnet links, and absolute .torrent paths.
+ * Does not start the fetch, and the scheduler does not pick it up. It waits in the Fetch List
+ * until the user starts it in Pulli or resume-fetches is called with its id.
  */
 export default async function tool(input: Input) {
 	const source = input.source.trim();

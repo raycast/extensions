@@ -1,10 +1,24 @@
 import { Color, type Widget } from "@raycast/api";
+import { unreadableCopy } from "./fetch-list-copy";
 import { fetchSize, productStatus, progressPercent, type ProductFetchStatus } from "./fetch-projection";
-import { fileListCountLabel, hasPartialProgress, needsPulliHandoff } from "./fetch-row-copy";
+import {
+	collectionFailureSummary,
+	doneRowWarning,
+	fileListCountLabel,
+	hasPartialProgress,
+	needsPulliHandoff,
+} from "./fetch-row-copy";
 import { formatDuration, formatSpeed } from "./format";
 import type { Scheduler } from "./generated/v1.generated";
-import { formatHaltReason, isRestingHalt, isSilentHalt } from "./halt-reason";
-import { hasTimedOut, isNotListening, needsPulliUpdate, PulliError, shouldStopPolling } from "./pulli-error";
+import { formatHaltReason, isStoppedHalt, isWaitingHalt } from "./halt-reason";
+import {
+	hasTimedOut,
+	isNotListening,
+	isUnreadableError,
+	needsPulliUpdate,
+	PulliError,
+	shouldStopPolling,
+} from "./pulli-error";
 import { schedulerStatusColor } from "./scheduler-actions";
 import {
 	cleanScheduleDescription,
@@ -15,7 +29,7 @@ import {
 	schedulerTimeZone,
 } from "./scheduler-copy";
 import { parseClockMinutes } from "./scheduler-settings";
-import type { DetailedFetch } from "./types";
+import type { DetailedFetch, FetchList } from "./types";
 
 /// Raycast renders at most 12 items per widget card and warns past that.
 export const WIDGET_MAX_ITEMS = 12;
@@ -26,10 +40,20 @@ export interface WidgetEmptyCopy {
 }
 
 /// True when a widget must drop into its offline/error empty state instead of
-/// keeping stale data (terminal errors like Pulli quitting stop polling).
+/// keeping stale data (terminal errors like Pulli quitting stop polling, and
+/// unreadable snapshots mean this build can't decode what Pulli now returns).
 export function isWidgetBlockingError(error: unknown, hasData: boolean): boolean {
 	if (error == null) return false;
-	return shouldStopPolling(error) || !hasData;
+	return shouldStopPolling(error) || isUnreadableError(error) || !hasData;
+}
+
+/// Rejects a snapshot when Pulli returned rows but this build couldn't read any
+/// of them, so widgets show an update prompt instead of fake zeros or empty state.
+export function requireReadableFetchList(list: FetchList): DetailedFetch[] {
+	if (list.items.length === 0 && list.unreadable > 0) {
+		throw new PulliError("unreadable", unreadableCopy(list.unreadable));
+	}
+	return list.items;
 }
 
 /// Concise empty-state copy for offline / timeout / capability errors in widgets.
@@ -45,6 +69,9 @@ export function widgetErrorCopy(error: unknown): WidgetEmptyCopy {
 	}
 	if (needsPulliUpdate(error) && error instanceof PulliError) {
 		return { title: "Update Pulli", subtitle: error.message };
+	}
+	if (isUnreadableError(error) && error instanceof PulliError) {
+		return { title: "Needs a newer extension", subtitle: error.message };
 	}
 	return {
 		title: "Couldn't reach Pulli",
@@ -63,7 +90,8 @@ export function selectActiveWidgetFetches(items: readonly DetailedFetch[]): Deta
 		if (item.detail.lifecycle.is_active) {
 			active.push(item);
 		} else {
-			const loudError = item.detail.error && !isSilentHalt(item.detail.halt_code);
+			const loudError =
+				item.detail.error && !isStoppedHalt(item.detail.halt_kind) && !isWaitingHalt(item.detail.halt_kind);
 			if (loudError || item.detail.remedy !== "none" || needsPulliHandoff(item)) {
 				attention.push(item);
 			}
@@ -122,12 +150,12 @@ export function activeWidgetAccessories(item: DetailedFetch): Widget.Accessory[]
 
 function haltOrPartialAccessories(item: DetailedFetch): Widget.Accessory[] {
 	const { detail } = item;
-	if (!isRestingHalt(detail.halt_code)) {
-		const reason = formatHaltReason(detail.halt_code, detail.checksum_verification);
-		if (isSilentHalt(detail.halt_code)) {
+	if (!isStoppedHalt(detail.halt_kind)) {
+		const reason = formatHaltReason(detail.halt_code, detail.halt_message, detail.checksum_verification);
+		if (isWaitingHalt(detail.halt_kind)) {
 			if (reason) return [{ text: reason }];
 		} else if (detail.error) {
-			return [{ text: { value: reason ?? "Failed", color: Color.Red } }];
+			return [{ text: { value: collectionFailureSummary(detail) ?? reason ?? "Failed", color: Color.Red } }];
 		}
 	}
 	if (hasPartialProgress(item)) {
@@ -136,8 +164,15 @@ function haltOrPartialAccessories(item: DetailedFetch): Widget.Accessory[] {
 	return [];
 }
 
-/// Right-aligned accessory for a finished fetch row in a widget.
+/// Right-aligned accessory for a finished fetch row in a widget. Flags
+/// checksum caveats and done-row errors ahead of file count or size, matching
+/// Show Finished.
 export function finishedWidgetAccessories(item: DetailedFetch): Widget.Accessory[] {
+	const warning = doneRowWarning(item.detail);
+	if (warning) {
+		const color = item.detail.error || item.detail.checksum_verification === "mismatch" ? Color.Red : Color.Orange;
+		return [{ text: { value: warning, color } }];
+	}
 	const countLabel = fileListCountLabel(item);
 	if (countLabel !== null) return [{ text: countLabel }];
 	const size = fetchSize(item);

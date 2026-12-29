@@ -9,6 +9,7 @@ import type {
 	Stage,
 	WaitReason,
 } from "./generated/v1.generated";
+import { isWaitingHalt } from "./halt-reason";
 import type { DetailedCollectionItem, DetailedFetch, PackFile } from "./types";
 import { match } from "ts-pattern";
 
@@ -44,6 +45,10 @@ export type ProductFetchStatus =
 	| "stopping"
 	| "fetched";
 
+/// What the AI tools say a fetch is doing. A resting row's lifecycle can't say
+/// why it rests, so the tools name that from Core's halt and error.
+export type ToolFetchStatus = ProductFetchStatus | "failed" | "paused" | "waiting" | "upload-pending";
+
 export type FetchShapeName = "single" | ContentsSummary["kind"];
 
 /// Compact fetch shape for AI tools — keeps model context small.
@@ -51,7 +56,7 @@ export interface FetchProjection {
 	id: string;
 	name: string;
 	host: string;
-	status: ProductFetchStatus;
+	status: ToolFetchStatus;
 	phase: DetailedFetch["phase"];
 	startable: boolean;
 	stoppable: boolean;
@@ -178,6 +183,29 @@ export function productStatus({ stage, activity }: Lifecycle): ProductFetchStatu
 		.exhaustive();
 }
 
+export function isAtRest({ detail }: Pick<DetailedFetch, "detail">): boolean {
+	return detail.lifecycle.activity.kind === "idle";
+}
+
+/// Whether Pulli starts the fetch again by itself. `self_healing` covers hosts
+/// that send no `halt_kind`.
+export function isWaitingToResume({ detail }: Pick<DetailedFetch, "detail">): boolean {
+	return isWaitingHalt(detail.halt_kind) || detail.remedy === "self_healing";
+}
+
+/// A collection whose items failed for different reasons has no halt and reads
+/// `queued` in `phase`, so `error` decides. `phase` covers a failed upload on
+/// hosts that leave it out of `detail`.
+function toolStatus(item: DetailedFetch): ToolFetchStatus {
+	const { detail, phase } = item;
+	if (!isAtRest(item)) return productStatus(detail.lifecycle);
+	if (phase === "stopped") return "paused";
+	if (isWaitingToResume(item)) return "waiting";
+	if (detail.error || phase === "failed") return "failed";
+	if (detail.lifecycle.stage === "deliver") return "upload-pending";
+	return productStatus(detail.lifecycle);
+}
+
 export function progressPercent({ detail }: Pick<DetailedFetch, "detail">): number {
 	return Math.round(detail.progress_basis_points / 100);
 }
@@ -221,7 +249,7 @@ export function projectFetch(item: DetailedFetch): FetchProjection {
 		id: item.id,
 		name: fetchName(item),
 		host: item.detail.host,
-		status: productStatus(item.detail.lifecycle),
+		status: toolStatus(item),
 		phase: item.phase,
 		startable: item.detail.startable,
 		stoppable: item.detail.stoppable,

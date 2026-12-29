@@ -1,4 +1,4 @@
-import { LaunchProps, showToast, Toast } from "@raycast/api";
+import { type LaunchProps, showToast, Toast } from "@raycast/api";
 import { showErrorToast } from "./lib/error-toast";
 import { addFetch } from "./lib/pulli-client";
 import { classifySource, type SourceKind } from "./lib/source-kind";
@@ -7,7 +7,7 @@ import { wakePulli } from "./lib/wake";
 // `no-view` command. Source is required (package.json argument).
 // Accepts http(s), magnet:, and absolute .torrent paths — core's
 // BitTorrent resolver owns the magnet/torrent ingest path.
-// Does NOT start the fetch — Pulli's scheduler picks it up from prefs.
+// Does NOT start the fetch: it waits in the Fetch List until the user starts it.
 // Opens Pulli first when it isn't listening.
 
 export default async function Command(props: LaunchProps<{ arguments: Arguments.AddFetch }>) {

@@ -5,9 +5,13 @@ instructions: |
   list-fetches lists fetches only. list-contents with a fetch's id returns what it holds: a torrent pack's files or a collection's items.
   A torrent pack's files come from list-contents with the pack's fetch id. Those files have no ids and cannot be paused or resumed one by one, so pause or resume the pack's fetch itself.
   Valid sources for add-fetch: http(s) URLs, magnet: links, and absolute .torrent paths.
-  The scheduler gate controls whether fetches can run; set-scheduler forces active or sleep for this session, while update-scheduler changes saved schedule settings (scheduled hours, start/stop times, active days, prevent sleep, and retries).
+  add-fetch does not start the fetch, and the scheduler does not pick it up. It waits until the user starts it or resume-fetches is called with its id.
+  The scheduler gate holds scheduled fetches only; fetches the user started keep running while it sleeps. set-scheduler forces active or sleep for this session, while update-scheduler changes saved schedule settings (scheduled hours, start/stop times, active days, prevent sleep, and retries).
+  To stop or pause downloading, call list-fetches and pass the ids with stoppable: true to pause-fetches. Never say that sleep paused every fetch. A paused fetch in the scheduled lane starts again when the scheduler next becomes active, so say so.
   list-fetches placements are fetches (Fetch List), scheduled, and finished. Queued is occupancy wait-copy, not a lane. Pass active: true for live Fetch List rows.
-  Use `phase` (stopped, failed, downloading, queued, stored) and `startable`/`stoppable` to decide which fetches can be paused or resumed.
+  Report a fetch by its `status`, not its `phase`: failed, paused (the user stopped it), waiting (Pulli resumes it by itself), ready (not running; progress above 0 means it started earlier and can be resumed), upload-pending (downloaded, not uploaded yet).
+  When a fetch has a `note`, tell the user what it says.
+  Use `status` and `startable`/`stoppable` to decide which fetches can be paused or resumed.
   If a tool says to open Pulli and turn on CLI & local integrations, tell the user exactly that. The switch is in Pulli's Preferences → Connected apps and needs Pulli Pro.
   If a tool says to update Pulli, pass that on and do not try another way.
 
@@ -26,6 +30,7 @@ evals:
           progress: 42
           size: 1.2 GB
           shape: single
+          note: null
     expected:
       - callsTool: list-fetches
       - includes: large-dataset.zip
@@ -45,6 +50,7 @@ evals:
           progress: 42
           size: 1.2 GB
           shape: single
+          note: null
         - id: "f_13"
           name: video.mkv
           host: cdn.example.com
@@ -56,6 +62,7 @@ evals:
           progress: 10
           size: 4.0 GB
           shape: single
+          note: null
       pause-fetches:
         paused: ["f_12", "f_13"]
         failed: []
@@ -76,7 +83,7 @@ evals:
         - id: "f_14"
           name: ubuntu-26.04.iso
           host: releases.ubuntu.com
-          status: ready
+          status: paused
           phase: stopped
           startable: true
           stoppable: false
@@ -84,6 +91,7 @@ evals:
           progress: 35
           size: 4.2 GB
           shape: single
+          note: null
         - id: "f_15"
           name: release-notes.pdf
           host: example.com
@@ -95,6 +103,7 @@ evals:
           progress: 0
           size: 2.0 MB
           shape: single
+          note: null
       resume-fetches:
         resumed: ["f_14"]
         failed: []
@@ -120,6 +129,7 @@ evals:
           progress: 50
           size: 2.0 GB
           shape: torrent_pack
+          note: null
       list-contents:
         files:
           - index: 0
@@ -205,3 +215,61 @@ evals:
               and:
                 - includes: mon
                 - includes: fri
+
+  - input: "@pulli did any of my fetches fail?"
+    mocks:
+      list-fetches:
+        - id: "f_16"
+          name: annual-report.zip
+          host: example.com
+          status: failed
+          phase: failed
+          startable: true
+          stoppable: false
+          lane: fetches
+          progress: 35
+          size: 1.2 GB
+          shape: single
+          note: File not found on the server. Resume it to try again
+        - id: "f_17"
+          name: holiday-photos.zip
+          host: example.com
+          status: paused
+          phase: stopped
+          startable: true
+          stoppable: false
+          lane: fetches
+          progress: 60
+          size: 1.2 GB
+          shape: single
+          note: null
+    expected:
+      - callsTool: list-fetches
+      - includes: annual-report.zip
+      - includes: not found
+
+  - input: "@pulli stop downloading for now"
+    mocks:
+      list-fetches:
+        - id: "f_18"
+          name: large-dataset.zip
+          host: example.com
+          status: fetching
+          phase: downloading
+          startable: false
+          stoppable: true
+          lane: fetches
+          progress: 42
+          size: 1.2 GB
+          shape: single
+          note: null
+      pause-fetches:
+        paused: ["f_18"]
+        failed: []
+    expected:
+      - callsTool: list-fetches
+      - callsTool:
+          name: pause-fetches
+          arguments:
+            ids:
+              includes: "f_18"

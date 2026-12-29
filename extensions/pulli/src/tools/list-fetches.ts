@@ -1,4 +1,5 @@
 import { isFetchListActive, projectFetch, unreadableRowsNotice, type FetchLane } from "../lib/fetch-projection";
+import { fetchNote } from "../lib/fetch-row-copy";
 import { listFetches } from "../lib/pulli-client";
 import { withToolGuard } from "../lib/tool-guard";
 import type { DetailedFetch } from "../lib/types";
@@ -19,15 +20,18 @@ type Input = {
 
 /**
  * List fetches currently tracked by Pulli.
- * Returns `fetches`, a compact projection (id, name, host, status, lane, progress, size, shape),
+ * Returns `fetches`, a compact projection (id, name, host, status, phase, lane, progress, size, shape, note),
  * and a `notice` when some rows could not be read.
+ * `note` says why a fetch failed or waits, or that its checksum is in doubt. It is null otherwise.
  * Use the returned ids with pause-fetches / resume-fetches.
  */
 export default async function tool(input: Input) {
 	return withToolGuard(async () => {
 		const { items, unreadable } = await listFetches();
 		return {
-			fetches: items.filter((item) => matchesListFetchesFilter(item, input)).map(projectFetch),
+			fetches: items
+				.filter((item) => matchesListFetchesFilter(item, input))
+				.map((item) => ({ ...projectFetch(item), note: fetchNote(item) })),
 			unreadableRows: unreadable,
 			// The model only sees this list: say what it is missing.
 			notice: unreadable > 0 ? unreadableRowsNotice(unreadable) : null,

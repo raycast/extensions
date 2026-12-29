@@ -1,7 +1,14 @@
 import { formatDuration, formatSpeed } from "./format";
-import { formatHaltReason, hasChecksumCaveat, isRestingHalt, isSilentHalt } from "./halt-reason";
-import { fetchSize, productStatus, progressPercent, type ProductFetchStatus } from "./fetch-projection";
-import type { ContentsSummary } from "./generated/v1.generated";
+import { formatHaltReason, hasChecksumCaveat, isStoppedHalt, isWaitingHalt } from "./halt-reason";
+import {
+	fetchSize,
+	isAtRest,
+	isWaitingToResume,
+	productStatus,
+	progressPercent,
+	type ProductFetchStatus,
+} from "./fetch-projection";
+import type { ContentsSummary, FetchDetail, Remedy } from "./generated/v1.generated";
 import type { DetailedFetch, PackFile } from "./types";
 import { match } from "ts-pattern";
 
@@ -90,7 +97,7 @@ export function canMoveFetchToTrash({ detail }: RowDetail): boolean {
 export function canFetchAgainFromScratch({ detail }: RowDetail): boolean {
 	if (detail.remedy === "restart") return true;
 	if (!detail.error) return false;
-	if (isSilentHalt(detail.halt_code)) return false;
+	if (isStoppedHalt(detail.halt_kind) || isWaitingHalt(detail.halt_kind)) return false;
 	return !detail.lifecycle.is_active && detail.lifecycle.stage !== "done";
 }
 
@@ -98,8 +105,8 @@ export function canFetchAgainFromScratch({ detail }: RowDetail): boolean {
 /// Pulli will end or a connection that dropped. It says so in place of a file count.
 function needsAttention({ detail }: RowDetail): boolean {
 	if (detail.remedy !== "none") return true;
-	if (isRestingHalt(detail.halt_code)) return false;
-	return detail.error || isSilentHalt(detail.halt_code);
+	if (isStoppedHalt(detail.halt_kind)) return false;
+	return detail.error || isWaitingHalt(detail.halt_kind);
 }
 
 /// A single download that isn't running but has bytes to resume from. A pack or
@@ -160,13 +167,40 @@ function subtitleForTransfer(item: DetailedFetch): string {
 	return segments.join("  •  ");
 }
 
-function subtitleForDone(item: DetailedFetch): string {
-	const { error, halt_code: haltCode, checksum_verification: checksum } = item.detail;
-	const overlay = formatHaltReason(haltCode, checksum);
+/// Warning copy for a completed row: done-row error or checksum caveat,
+/// shared by Show Finished and the Recent Finished widget.
+export function doneRowWarning(
+	detail: Pick<FetchDetail, "error" | "halt_code" | "halt_message" | "checksum_verification">,
+): string | undefined {
+	const { error, halt_code: haltCode, halt_message: haltMessage, checksum_verification: checksum } = detail;
+	const overlay = formatHaltReason(haltCode, haltMessage, checksum);
 	// A checksum caveat is a stamp on a done row, never an error.
-	const flagged = error || hasChecksumCaveat(checksum);
-	if (flagged && overlay) return overlay;
-	return fetchSize(item) ?? "Fetched";
+	return (error || hasChecksumCaveat(checksum)) && overlay ? overlay : undefined;
+}
+
+function subtitleForDone(item: DetailedFetch): string {
+	return doneRowWarning(item.detail) ?? fetchSize(item) ?? "Fetched";
+}
+
+/// Failure summary for a collection with failed items, matching macOS
+/// ("1 file failed", "2 files failed", or "2 of 50 failed"), plus `: <cause>`
+/// when core reported a shared halt.
+export function collectionFailureSummary(detail: FetchDetail): string | undefined {
+	return detail.error ? collectionFailures(detail) : undefined;
+}
+
+function collectionFailures(detail: FetchDetail): string | undefined {
+	if (detail.contents?.kind !== "collection") return undefined;
+	const { children, failed = 0 } = detail.contents;
+	if (failed <= 0) return undefined;
+	const countLine =
+		failed === children
+			? failed === 1
+				? "1 file failed"
+				: `${failed} files failed`
+			: `${failed} of ${children} failed`;
+	const cause = formatHaltReason(detail.halt_code, detail.halt_message);
+	return cause ? `${countLine}: ${cause}` : countLine;
 }
 
 function subtitleForIdle(item: DetailedFetch, vacant?: string): string | undefined {
@@ -175,9 +209,40 @@ function subtitleForIdle(item: DetailedFetch, vacant?: string): string | undefin
 	if (detail.remedy === "refresh_link") return "Link expired. Refresh it in Pulli";
 	if (detail.remedy === "restart") return "Failed. Start over";
 	const progress = hasPartialProgress(item) ? `${progressPercent(item)}%` : undefined;
-	if (isRestingHalt(detail.halt_code)) return progress ?? vacant;
-	const reason = formatHaltReason(detail.halt_code, detail.checksum_verification);
-	if (detail.error) return reason ?? "Failed";
+	if (isStoppedHalt(detail.halt_kind)) return progress ?? vacant;
+	// Older hosts send `halt_code` without `halt_kind` or `halt_message`, and
+	// mark non-failure pauses with `error: false`.
+	if (detail.halt_code !== null && !detail.halt_kind && !detail.error) return progress ?? vacant;
+	const reason = formatHaltReason(detail.halt_code, detail.halt_message, detail.checksum_verification);
+	if (detail.error) return collectionFailureSummary(detail) ?? reason ?? "Failed";
 	const state = reason ?? vacant;
 	return progress && state ? `${progress}  •  ${state}` : (progress ?? state);
+}
+
+/// What the user can do about a halt, where its message may not say.
+const REMEDY_STEP: Partial<Record<Remedy, string>> = {
+	manual_refresh: "Resume it to try again",
+	refresh_link: "Refresh the link in Pulli",
+	restart: "Resume it from scratch",
+};
+
+/// Why a resting fetch failed or waits, and what fixes it, for the AI tools.
+/// A collection reports its failed items even while others run or are paused:
+/// Core sets its `error` only once every item has ended.
+/// Null when the status already says everything.
+export function fetchNote(item: DetailedFetch): string | null {
+	const failures = collectionFailures(item.detail);
+	if (failures !== undefined) return failures;
+	if (!isAtRest(item)) return null;
+	const steps = [haltCause(item), REMEDY_STEP[item.detail.remedy]].filter((step) => step !== undefined);
+	return steps.length > 0 ? steps.map((step) => step.replace(/\.$/, "")).join(". ") : null;
+}
+
+function haltCause(item: DetailedFetch): string | undefined {
+	const { detail } = item;
+	const { halt_code: code, halt_message: message } = detail;
+	if (isWaitingToResume(item)) return message || "Connection lost, waiting to resume";
+	if (detail.error) return formatHaltReason(code, message);
+	if (item.phase === "failed") return item.failure.message;
+	return detail.completed ? formatHaltReason(null, null, detail.checksum_verification) : undefined;
 }

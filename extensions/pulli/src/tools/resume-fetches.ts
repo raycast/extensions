@@ -1,4 +1,4 @@
-import { Action, Tool } from "@raycast/api";
+import { Action, type Tool } from "@raycast/api";
 import { eachFetch } from "../lib/each-fetch";
 import { PulliError } from "../lib/pulli-error";
 import { readFetch, startFetch } from "../lib/pulli-client";

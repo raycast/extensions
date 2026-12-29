@@ -1,7 +1,7 @@
 import type { ErrorCode } from "./generated/v1.generated";
 
 /// Failures the extension raises itself, beside the ones Pulli answers with.
-type ClientErrorCode = "not_running" | "timeout" | "transport" | "protocol";
+type ClientErrorCode = "not_running" | "timeout" | "transport" | "protocol" | "unreadable";
 
 export type PulliErrorCode = ErrorCode | ClientErrorCode;
 
@@ -39,6 +39,10 @@ export function hasTimedOut(error: unknown): boolean {
 
 export function needsPulliUpdate(error: unknown): boolean {
 	return hasCode(error, "capability_unsupported", "api_version_unsupported");
+}
+
+export function isUnreadableError(error: unknown): boolean {
+	return hasCode(error, "unreadable");
 }
 
 /// Asking again can't help: the user has to open, switch on or update Pulli.
