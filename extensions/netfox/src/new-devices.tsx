@@ -5,7 +5,7 @@ import { OpenNetfoxAction, RefreshAction } from "./components/actions";
 import { DeviceItem } from "./components/device-item";
 import { FailureView, NotesSection, RememberedSection } from "./components/states";
 import { Device } from "./lib/documents";
-import { byArrival, keepLook, lookAt, newSince, storedLook } from "./lib/looks";
+import { byArrival, lookAt, newSince, storedLook, tryToKeepLook } from "./lib/looks";
 import { askForView, DEVICES, store } from "./lib/netfox";
 import { deviceFields, matches } from "./lib/search";
 import { dateTime } from "./lib/text";
@@ -21,7 +21,7 @@ async function loadNew() {
   const { asOf, demoMode } = outcome.answer;
   const previous = await storedLook(store, demoMode);
   if (outcome.failure) return { ...outcome, since: previous?.since ?? asOf };
-  const look = await keepLook(store, demoMode, lookAt(previous, asOf));
+  const look = await tryToKeepLook(store, demoMode, lookAt(previous, asOf));
   // the count in the menu bar goes with it; it fails when the person does not use that command
   await launchCommand({ name: "menu-bar", type: LaunchType.Background }).catch(() => undefined);
   return { ...outcome, since: look.since };

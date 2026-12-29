@@ -113,7 +113,8 @@ export async function askOrRecall<Body>(asking: Asking<Body>, store: Store): Pro
       error instanceof NetfoxFailure ? error : new NetfoxFailure("unreadable", (error as Error)?.message ?? "");
     const mayRecall = failure.kind === "notRunning" || failure.kind === "noAnswer";
     if (!key || !mayRecall) return { answer: null, failure };
-    const answer = await recall(key, asking.read, store);
+    // when the kept answer cannot be read, the failure is shown alone
+    const answer = await recall(key, asking.read, store).catch(() => null);
     return { answer: answer && isEmpty?.(answer) ? null : answer, failure };
   }
 }

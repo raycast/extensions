@@ -58,3 +58,7 @@ export async function keepLook(store: Store, demoMode: boolean, look: Look): Pro
   await store.setItem(keyOf(demoMode), JSON.stringify(look));
   return look;
 }
+
+/** For a command that has its answer already: on a full disk the look is not kept, and the answer still shows. */
+export const tryToKeepLook = (store: Store, demoMode: boolean, look: Look): Promise<Look> =>
+  keepLook(store, demoMode, look).catch(() => look);

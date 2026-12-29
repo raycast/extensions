@@ -13,7 +13,7 @@ import { useEffect } from "react";
 import { kindOf } from "./components/look";
 import { Device } from "./lib/documents";
 import { DOWNLOAD_URL, explain, HELP_URL, NetfoxFailure } from "./lib/failure";
-import { allSeen, keepLook, newSince, storedLook } from "./lib/looks";
+import { allSeen, keepLook, newSince, storedLook, tryToKeepLook } from "./lib/looks";
 import { alerts, ask, DEVICES, openNetfox, store } from "./lib/netfox";
 import { AlertRow, alertRows } from "./lib/rows";
 import { ago, clean, count, nowSeconds, timeOfDay } from "./lib/text";
@@ -31,7 +31,7 @@ async function load(): Promise<Glance | NetfoxFailure> {
   try {
     const [{ devices, asOf, demoMode }, latest] = await Promise.all([ask(DEVICES), ask(alerts(ALERTS))]);
     // the first time, everything is known already: news are counted from here
-    const look = (await storedLook(store, demoMode)) ?? (await keepLook(store, demoMode, allSeen(asOf)));
+    const look = (await storedLook(store, demoMode)) ?? (await tryToKeepLook(store, demoMode, allSeen(asOf)));
     return {
       asOf,
       demoMode,
@@ -90,8 +90,8 @@ export default function Command() {
     revalidate();
   };
 
-  // also while it loads, or the icon would show for a moment at every interval; the answer still arrives
-  if (onlyWhenNew && fresh === 0) return null;
+  // only once it has its answer: `isLoading` is what keeps Raycast from unloading the command before
+  if (onlyWhenNew && fresh === 0 && !isLoading) return null;
 
   return (
     <MenuBarExtra

@@ -50,30 +50,33 @@ export function SshActions(props: { address: string | null }) {
   const { sshUser: preferred } = getPreferenceValues<Preferences>();
   const target = ssh(props.address, preferred);
   if (!target) return null;
-  const unusable = !!preferred?.trim() && !sshUser(preferred);
   const connect = async () => {
-    if (unusable) {
-      await showFailureToast("Use letters, digits, dots, dashes and underscores.", {
-        title: "The SSH user in the preferences is not a user name",
-        primaryAction: { title: "Open Preferences", onAction: () => openExtensionPreferences() },
-      });
-      return;
-    }
     try {
       await open(target.url);
     } catch (error) {
       await showFailureToast(error, { title: "Could not open an SSH session" });
     }
   };
+  // neither goes ahead without the user the person asked for
+  const refuse = () =>
+    showFailureToast("Use letters, digits, dots, dashes and underscores.", {
+      title: "The SSH user in the preferences is not a user name",
+      primaryAction: { title: "Open Preferences", onAction: () => openExtensionPreferences() },
+    });
+  const isRefused = !!preferred?.trim() && !sshUser(preferred);
   return (
     <>
       <Action
         title="Connect with SSH"
         icon={Icon.Terminal}
-        onAction={connect}
+        onAction={isRefused ? refuse : connect}
         shortcut={Keyboard.Shortcut.Common.Duplicate}
       />
-      <Action.CopyToClipboard title="Copy SSH Command" content={target.command} />
+      {isRefused ? (
+        <Action title="Copy SSH Command" icon={Icon.Clipboard} onAction={refuse} />
+      ) : (
+        <Action.CopyToClipboard title="Copy SSH Command" content={target.command} />
+      )}
     </>
   );
 }

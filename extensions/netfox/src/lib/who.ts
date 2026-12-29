@@ -50,7 +50,9 @@ function identify(who: Who, detail: Answer<DeviceDetail>): "same" | "another" | 
     if (!alike.includes("unproven")) return "another";
     return isNamesake ? "same" : "unproven";
   }
-  const hasItsAddress = who.ipv4 !== null && holders.some(({ ipv4 }) => ipv4 === who.ipv4);
+  // one known by its name alone has none in the list, and none here
+  const hasItsAddress =
+    who.ipv4 === null ? holders.every(({ ipv4 }) => ipv4 === null) : holders.some(({ ipv4 }) => ipv4 === who.ipv4);
   const isSame = isNamesake && (isSameReading(who, detail) || (hasNoReading(who, detail) && hasItsAddress));
   return isSame ? "same" : "unproven";
 }
@@ -68,16 +70,16 @@ function compare(one: string, other: string): "same" | "different" | "unproven" 
  * reading: on a machine with two connections it can be either's, and the details have the latest.
  */
 function isSameReading(who: Who, { device, ports }: DeviceDetail): boolean {
-  if ("portsReadAt" in who) return who.portsReadAt === device.portsReadAt;
+  if ("portsReadAt" in who) return who.portsReadAt !== null && who.portsReadAt === device.portsReadAt;
   const latest = ports?.find(({ port }) => port === who.port)?.readAt ?? null;
   const [oldest, listed] = [device.portsReadAt, who.readAt];
   return oldest !== null && listed !== null && latest !== null && oldest <= listed && listed <= latest;
 }
 
 /**
- * Never scanned, though listed under a port: Netfox knows an Echo by three it finds without a scan.
- * A device listed at risk always was. Demo Mode's samples are stamped each time they are read, so
- * they have no reading either.
+ * Never scanned, in the list and now, or never though listed under a port: Netfox knows an Echo by
+ * three it finds without a scan. A device listed at risk always was. Demo Mode's samples are
+ * stamped each time they are read, so they have no reading either.
  */
 const hasNoReading = (who: Who, { device, demoMode, asOf }: Answer<DeviceDetail>) =>
-  device.portsReadAt === null ? "port" in who : demoMode && asOf - device.portsReadAt <= 1;
+  device.portsReadAt === null ? "port" in who || who.portsReadAt === null : demoMode && asOf - device.portsReadAt <= 1;
