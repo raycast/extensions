@@ -95,7 +95,7 @@ export function TaskList({ today }: { today: boolean }) {
             key={task.id}
             id={task.id}
             title={task.title}
-            icon={{ source: Icon.Circle, tintColor: Color.SecondaryText }}
+            icon={{ source: "task-square.svg", tintColor: Color.SecondaryText }}
             accessories={
               due
                 ? [
