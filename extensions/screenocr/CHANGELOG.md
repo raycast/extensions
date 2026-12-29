@@ -1,6 +1,6 @@
 # ScreenOCR Changelog
 
-## [Fix Recognize Text Freezing or Failing Silently on macOS] - {PR_MERGE_DATE}
+## [Fix Recognize Text Freezing or Failing Silently on macOS] - 2026-12-29
 
 - Added a "Recognizing…" progress notification after a screen capture. macOS can take up to a minute to prepare the accurate text model after an install or update, which previously looked like a freeze.
 - Fixed `TextRecognition.CRImageReaderError error 1`: when accurate recognition fails or gets stuck, the same image is now recognized with the fast model if it supports the selected languages.
