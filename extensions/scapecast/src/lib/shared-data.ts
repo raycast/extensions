@@ -14,13 +14,24 @@ function update(key: string, change: Partial<Entry>) {
   listeners.get(key)?.forEach((listener) => listener());
 }
 
+// Thrown by a fetcher that got only some of its data: the views still get `data`, and the error is still reported.
+export class PartialDataError extends Error {
+  constructor(
+    readonly data: unknown,
+    cause: Error,
+  ) {
+    super(cause.message);
+  }
+}
+
 async function load(key: string, fetcher: (force: boolean) => Promise<unknown>, force: boolean) {
   update(key, { isLoading: true });
   try {
     update(key, { data: await fetcher(force), error: undefined, isLoading: false });
   } catch (error) {
     const failure = toError(error);
-    update(key, { error: failure, isLoading: false });
+    const partial = error instanceof PartialDataError ? { data: error.data } : {};
+    update(key, { ...partial, error: failure, isLoading: false });
     return failure;
   }
 }
