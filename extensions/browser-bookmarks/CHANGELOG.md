@@ -1,6 +1,6 @@
 # Browser Bookmarks Changelog
 
-## [Custom Favicon Service] - {PR_MERGE_DATE}
+## [Custom Favicon Service] - 2026-12-29
 
 - Optionally use a Besticon-compatible service. Enabling it sends complete public bookmark URLs to that service. The default remains unchanged.
 
