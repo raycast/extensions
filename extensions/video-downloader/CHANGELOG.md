@@ -1,6 +1,6 @@
 # Video Downloader Changelog
 
-## [Firefox Containers] - {PR_MERGE_DATE}
+## [Firefox Containers] - 2026-12-29
 
 - Optionally select a Firefox container for browser cookies. Leave it blank to keep the existing behavior.
 
