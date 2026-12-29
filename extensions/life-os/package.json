@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "life-os",
   "title": "Life OS",
-  "description": "Add Big Rocks, SOPs, habits, people, epiphanies and Morning Pages to your Life OS without leaving the keyboard.",
+  "description": "Capture priorities, SOPs, habits, ideas, and epiphanies directly in your Life OS.",
   "icon": "icon.png",
   "author": "abbydiamond",
   "platforms": [

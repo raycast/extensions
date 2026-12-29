@@ -43,7 +43,6 @@ export function BigRockForm(props: FormProps) {
   return (
     <Form
       isLoading={sending}
-      navigationTitle="Add Big Rock"
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Add Big Rock" onSubmit={add} />

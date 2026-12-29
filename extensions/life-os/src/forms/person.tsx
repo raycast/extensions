@@ -33,7 +33,6 @@ export function PersonForm(props: FormProps) {
   return (
     <Form
       isLoading={sending}
-      navigationTitle="Add Person"
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Add Person" onSubmit={add} />

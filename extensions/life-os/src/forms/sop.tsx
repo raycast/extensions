@@ -39,7 +39,6 @@ export function SopForm(props: FormProps) {
   return (
     <Form
       isLoading={sending}
-      navigationTitle="Add SOP"
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Add SOP" onSubmit={add} />

@@ -33,7 +33,6 @@ export function HabitForm(props: FormProps) {
   return (
     <Form
       isLoading={sending}
-      navigationTitle="Add Habit"
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Add Habit" onSubmit={add} />

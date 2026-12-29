@@ -48,7 +48,6 @@ export function MorningPagesForm(props: FormProps) {
     <Form
       enableDrafts
       isLoading={sending}
-      navigationTitle="Morning Pages"
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Add to Today's Morning Pages" onSubmit={add} />

@@ -32,7 +32,6 @@ export function EpiphanyForm(props: FormProps) {
     <Form
       enableDrafts
       isLoading={sending}
-      navigationTitle="Add Epiphany"
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Add Epiphany" onSubmit={add} />
