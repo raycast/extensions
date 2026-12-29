@@ -1,6 +1,6 @@
 # Orion Changelog
 
-## [Handle Unavailable Profiles] - {PR_MERGE_DATE}
+## [Handle Unavailable Profiles] - 2026-12-29
 
 - Show setup guidance when Orion or Orion RC profiles are missing or unreadable.
 
