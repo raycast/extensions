@@ -102,10 +102,7 @@ export type Progress = typeof ProgressSchema.infer;
 export const LocationSchema = type({ "kind": type.unit("disk"), "path": type("string") }).or(type({ "kind": type.unit("cloud"), "provider": CloudProviderSchema, "path": type("string") }));
 export type Location = typeof LocationSchema.infer;
 
-export const PublicLinkSchema = type({ "path": type("string"), "expires_at": type("string") });
-export type PublicLink = typeof PublicLinkSchema.infer;
-
-export const StoredSchema = type({ "size_bytes": type("number"), "etag": type("string"), "location": LocationSchema, "public_link?": PublicLinkSchema.or("null"), "share_link": type("string").or("null"), "share_link_expires_at?": type("string").or("null") });
+export const StoredSchema = type({ "size_bytes": type("number"), "etag": type("string"), "location": LocationSchema, "public_link_expires_at?": type("string").or("null") });
 export type Stored = typeof StoredSchema.infer;
 
 export const LaneSchema = type.enumerated("fetches", "scheduled", "finished");
