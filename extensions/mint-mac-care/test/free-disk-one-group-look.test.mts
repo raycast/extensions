@@ -270,6 +270,8 @@ function macStatus(m: Mac, copiesAt: number | undefined) {
     copiesAt,
   };
   scope.parsedTime = viewDeclared(statusView, "parsedTime", scope);
+  scope.freeDiskKey = viewDeclared(statusView, "freeDiskKey", scope);
+  scope.lastMintScan = () => m.menuBar;
   scope.newerFreeDiskLook = viewDeclared(statusView, "newerFreeDiskLook", scope);
   // Round 11: Free Disk's kept answers are read once per opening (`useState`), Safe to clean by `statusSafeToClean`.
   const head = render(statusView, MAC_STATUS_BODY, ["groups", "pageAt"], scope);
@@ -282,17 +284,40 @@ function macStatus(m: Mac, copiesAt: number | undefined) {
   );
   const keptLook = stateInitial<unknown>(statusView, "keptLook", first, MAC_STATUS_BODY);
   // Round 15 (F4): Safe to clean's last answer stands in when its read failed (`freshFailed`, `lastLook`, `lastStands`).
-  const asked = render(statusView, MAC_STATUS_BODY, ["freeDiskActs", "askSaved", "freshFailed"], { ...first, keptLook });
+  const asked = render(statusView, MAC_STATUS_BODY, ["freeDiskActs", "askSaved", "freshFailed"], {
+    ...first,
+    keptLook,
+  });
   const lastLook = stateInitial<unknown>(
     statusView,
     "lastLook",
     { ...asked, readLastSaved: store.readLastSaved },
     MAC_STATUS_BODY,
   );
-  const values = render(statusView, MAC_STATUS_BODY, ["lastStands", "freshLook", "safe", "safeToClean"], {
-    ...asked,
-    lastLook,
-  });
+  const values = render(
+    statusView,
+    MAC_STATUS_BODY,
+    [
+      ...[
+        "lastStands",
+        "freshLook",
+        "asking",
+        "showOlder",
+        "older",
+        "lookOfOlder",
+        "olderLook",
+        "cleaned",
+        "holds",
+        "heldLook",
+      ],
+      ...["shownLook", "safe", "safeToClean"],
+    ],
+    {
+      ...asked,
+      lastLook,
+      before: undefined,
+    },
+  );
   const call = statusView.indexOf("= diskTotal(", MAC_STATUS_BODY);
   const total = evaluate<ReturnType<typeof mintSaved.diskTotal>>(
     js(`diskTotal(${balanced(statusView, call, "(")})`),

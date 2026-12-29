@@ -1,5 +1,26 @@
 # Bitwarden Changelog
 
+## [Faster Unlock] - 2026-12-29
+
+- Unlocking the vault starts fewer Bitwarden CLI processes, so it finishes sooner
+
+## [Copy Username Shortcut Fix] - 2026-12-29
+
+- Change the `Copy Username` shortcut on macOS to ⌘ + ⇧ + U, as ⌥ + U typed `¨` in the search bar instead of copying
+
+## [CLI Launch Error Fixes] - 2026-12-29
+
+- Show a readable message, instead of crashing, when the Bitwarden CLI can't start because a library is missing
+- Show an error, instead of a success message, when locking, logging out, syncing Sends, deleting a Send or removing its password fails
+
+## [Update Contributors] - 2026-12-28
+
+- Add `deivi_perdomo` to the contributors
+
+## [Fix Default Folder] - 2026-12-26
+
+- Fix the `Create Login` and `Edit Item` forms selecting the first folder instead of `No Folder`
+
 ## [Faster Create, Edit and Authenticator] - 2026-12-24
 
 - Creating logins and folders, editing items, and creating or editing Sends start fewer Bitwarden CLI processes, so they finish sooner

@@ -1,8 +1,9 @@
 import fs from "fs";
 import type { FC, ReactNode } from "react";
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
-import { environment } from "@raycast/api";
-import type { Character, CharacterSection } from "@/types";
+import { createContext, useCallback, useContext, useMemo, useState } from "react";
+import { LocalStorage, environment } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
+import type { CharAlias, Character, CharacterSection } from "@/types";
 import { getFilteredDataset } from "@/lib/dataset-manager";
 import { buildList } from "@/lib/list";
 import { useItemList } from "@/hooks/use-item-list";
@@ -15,6 +16,8 @@ const html = JSON.parse(fs.readFileSync(`${environment.assetsPath}/html.json`, "
 const htmlEntitiesMap = new Map(html.html_entities.map((entity) => [entity.code, entity.value]));
 
 interface IListContext {
+  keywords: CharAlias;
+  saveKeywords: (code: number, value: string) => Promise<void>;
   list: CharacterSection[];
   loading: boolean;
   filter: string | null;
@@ -39,18 +42,36 @@ export const useListContext = () => useContext(ListContext);
 
 export const ListContextProvider: FC<{ children: ReactNode }> = ({ children }) => {
   const [datasetFilter, setDatasetFilter] = useState<string | null>(null);
-  const [dataset, setDataset] = useState(getFilteredDataset(null, datasetFilter));
-  const searchTextRef = useRef("");
+  const [searchText, onSearchTextChange] = useState("");
+  const [keywords, setKeywords] = useState<CharAlias>({});
+  const { isLoading: loadingKeywords, error: keywordError } = usePromise(
+    async () => {
+      const stored = await LocalStorage.getItem<string>("keywords");
+      return stored ? (JSON.parse(stored) as CharAlias) : {};
+    },
+    [],
+    { onData: setKeywords },
+  );
+  const dataset = useMemo(
+    () => getFilteredDataset(searchText, datasetFilter, keywords),
+    [searchText, datasetFilter, keywords],
+  );
 
-  function onSearchTextChange(text: string) {
-    searchTextRef.current = text;
-    setDataset(getFilteredDataset(text, datasetFilter));
-  }
-
-  function setDatasetFilterAnd(filter: string | null) {
-    setDatasetFilter(filter);
-    const text = searchTextRef.current;
-    setDataset(getFilteredDataset(text, filter));
+  async function saveKeywords(code: number, value: string) {
+    if (keywordError) throw keywordError;
+    const next = { ...keywords };
+    const words = [
+      ...new Set(
+        value
+          .split(",")
+          .map((word) => word.trim().toLowerCase())
+          .filter(Boolean),
+      ),
+    ];
+    if (words.length) next[code] = words;
+    else delete next[code];
+    await LocalStorage.setItem("keywords", JSON.stringify(next));
+    setKeywords(next);
   }
 
   const {
@@ -89,19 +110,28 @@ export const ListContextProvider: FC<{ children: ReactNode }> = ({ children }) =
 
   const list = useMemo(
     () =>
-      !areRecentlyUsedItemsLoaded || !areFavoritesLoaded
+      loadingKeywords || !areRecentlyUsedItemsLoaded || !areFavoritesLoaded
         ? []
-        : buildList(dataset, recentlyUsedItems, !searchTextRef.current, datasetFilter, favorites),
-    [dataset, recentlyUsedItems, areRecentlyUsedItemsLoaded, areFavoritesLoaded, datasetFilter, favorites],
+        : buildList(dataset, recentlyUsedItems, !searchText, datasetFilter, favorites),
+    [
+      loadingKeywords,
+      searchText,
+      dataset,
+      recentlyUsedItems,
+      areRecentlyUsedItemsLoaded,
+      areFavoritesLoaded,
+      datasetFilter,
+      favorites,
+    ],
   );
-  const loading = !addToRecentlyUsedItems || !list.length;
+  const loading = loadingKeywords || !areRecentlyUsedItemsLoaded || !areFavoritesLoaded;
   const availableSets = useMemo(
     () =>
       dataset.blocks
         .map((block) => block.blockName)
         .filter((s) => s !== "Recently Used")
         .sort((a, b) => a.localeCompare(b)),
-    [list],
+    [dataset.blocks],
   );
 
   return (
@@ -116,7 +146,9 @@ export const ListContextProvider: FC<{ children: ReactNode }> = ({ children }) =
         isRecentlyUsed,
         removeFromRecentlyUsedItems,
         availableSets,
-        setDatasetFilterAnd,
+        setDatasetFilterAnd: setDatasetFilter,
+        keywords,
+        saveKeywords,
         findHtmlEntity,
         addToFavorites,
         removeFromFavorites,
