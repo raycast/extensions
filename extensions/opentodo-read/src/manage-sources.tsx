@@ -159,8 +159,8 @@ function SourceForm({ source, reload }: { source: Source; reload: () => unknown 
         </ActionPanel>
       }
     >
-      <Form.TextField id="name" title="Name" defaultValue={source.name} />
-      <Form.TextField id="folder" title="Folder" defaultValue={source.folder} />
+      <Form.TextField id="name" title="Name" placeholder="Name of the source" defaultValue={source.name} />
+      <Form.TextField id="folder" title="Folder" placeholder="News" defaultValue={source.folder} />
     </Form>
   );
 }

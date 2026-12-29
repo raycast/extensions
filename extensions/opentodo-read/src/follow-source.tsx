@@ -89,7 +89,7 @@ export default function FollowSource(props: Partial<LaunchProps<{ arguments: Arg
               ))}
             </Form.Dropdown>
           )}
-          <Form.TextField id="folder" title="Folder" value={folder} onChange={setFolder} />
+          <Form.TextField id="folder" title="Folder" placeholder="News" value={folder} onChange={setFolder} />
         </>
       )}
     </Form>

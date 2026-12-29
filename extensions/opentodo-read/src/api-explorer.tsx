@@ -147,7 +147,14 @@ function RequestForm({ api, operation }: { api: OpenApi; operation: Operation })
       ))}
       {isJson && (
         <>
-          <Form.TextArea id="body" title="JSON Body" value={body} onChange={setBody} enableMarkdown={false} />
+          <Form.TextArea
+            id="body"
+            title="JSON Body"
+            placeholder="{}"
+            value={body}
+            onChange={setBody}
+            enableMarkdown={false}
+          />
           <Form.Description
             title="Fields"
             text={

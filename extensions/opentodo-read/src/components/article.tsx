@@ -5,7 +5,7 @@ import { readApi } from "../connections";
 import { articleMarkdown, htmlToMarkdown, escapeMarkdown, laterTime, minutesText } from "../lib/format";
 import { errorMessage } from "../lib/http";
 import type { Article, Change } from "../lib/read";
-import { PreferencesAction, run } from "./common";
+import { Empty, PreferencesAction, run } from "./common";
 
 type Reload = () => unknown;
 
@@ -59,10 +59,10 @@ export function ArticleItem(props: { article: Article; reload: Reload; extra?: R
   );
 }
 
-/** Changes one article, and offers to take the change back. */
+/** Changes one article, and offers to take the change back. Returns whether it worked. */
 async function change(article: Article, what: Change, done: string, reload: Reload) {
   const outcome = await run("Updating article", () => readApi().change(article, what), done);
-  if (!outcome.ok) return;
+  if (!outcome.ok) return false;
   const undo = outcome.result;
   if (undo) {
     outcome.toast.primaryAction = {
@@ -75,6 +75,7 @@ async function change(article: Article, what: Change, done: string, reload: Relo
     };
   }
   reload();
+  return true;
 }
 
 export function ArticleActions({ article, reload }: { article: Article; reload: Reload }) {
@@ -211,14 +212,13 @@ function LabelForm({ article, reload }: { article: Article; reload: Reload }) {
             title="Add Label"
             onSubmit={async ({ label }: { label: string }) => {
               if (!label.trim()) return;
-              await change(article, { do: "label", label: label.trim() }, "Label added", reload);
-              pop();
+              if (await change(article, { do: "label", label: label.trim() }, "Label added", reload)) pop();
             }}
           />
         </ActionPanel>
       }
     >
-      <Form.TextField id="label" title="Label" />
+      <Form.TextField id="label" title="Label" placeholder="to discuss" />
     </Form>
   );
 }
@@ -304,10 +304,10 @@ function Generated({ article, kind }: { article: Article; kind: "summary" | "tra
 }
 
 function Similar({ article }: { article: Article }) {
-  const { data, isLoading, revalidate } = usePromise((id: number) => readApi().similar(id), [article.id]);
+  const { data, isLoading, error, revalidate } = usePromise((id: number) => readApi().similar(id), [article.id]);
   return (
     <List isLoading={isLoading} navigationTitle={`Similar to ${article.title}`}>
-      <List.EmptyView title="No Similar Articles" />
+      <Empty error={error} title="No Similar Articles" />
       {data?.map((item) => (
         <ArticleItem key={item.id} article={item} reload={revalidate} />
       ))}

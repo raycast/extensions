@@ -14,7 +14,6 @@ export default function Statistics() {
   return (
     <Detail
       isLoading={isLoading}
-      navigationTitle={`Statistics: ${PERIODS[period]}`}
       markdown={data ? statsMarkdown(data) : error ? `# Could Not Load\n\n${errorMessage(error)}` : ""}
       metadata={
         data && (

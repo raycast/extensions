@@ -14,7 +14,8 @@ export default function SearchMemory() {
     (words: string, place: string) => readApi().memory(words, place),
     [query.trim(), category],
   );
-  const { data: categories } = usePromise(() => readApi().categories());
+  const { data: categories, revalidate: reloadCategories } = usePromise(() => readApi().categories());
+  const reload = () => Promise.all([revalidate(), reloadCategories()]);
   return (
     <List
       isLoading={isLoading}
@@ -50,9 +51,9 @@ export default function SearchMemory() {
                 title="Show Text and Highlights"
                 icon={Icon.Book}
                 target={<KeptDetail id={kept.id} />}
-                onPop={revalidate}
+                onPop={reload}
               />
-              <KeptActions kept={kept} reload={revalidate} />
+              <KeptActions kept={kept} reload={reload} />
             </ActionPanel>
           }
         />
@@ -149,8 +150,13 @@ function HighlightForm({ kept, reload }: { kept: Kept; reload: () => unknown }) 
         </ActionPanel>
       }
     >
-      <Form.TextArea id="quote" title="Quote" info="The words exactly as they are in the text." />
-      <Form.TextArea id="note" title="Note" />
+      <Form.TextArea
+        id="quote"
+        title="Quote"
+        placeholder="Words from the text"
+        info="The words exactly as they are in the text."
+      />
+      <Form.TextArea id="note" title="Note" placeholder="Optional" />
     </Form>
   );
 }
@@ -175,10 +181,11 @@ function KeptForm({ kept, reload }: { kept: Kept; reload: () => unknown }) {
       <Form.TextField
         id="category"
         title="Category"
+        placeholder="Work/Research"
         defaultValue={kept.category}
         info="Up to 4 levels, separated by /"
       />
-      <Form.TextArea id="note" title="Note" defaultValue={kept.note} />
+      <Form.TextArea id="note" title="Note" placeholder="Optional" defaultValue={kept.note} />
     </Form>
   );
 }
