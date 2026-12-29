@@ -16,6 +16,10 @@ Open it once and allow **Screen Recording** when macOS asks. You need macOS 12 o
 
 To install without Homebrew, follow the [install guide](https://github.com/sriverogalan/better-screenshoot#install).
 
+## How it works
+
+![Three steps: run a command, select what to capture, mark it up and copy it](media/how-it-works.png)
+
 ## Commands
 
 | Command | What it does |
