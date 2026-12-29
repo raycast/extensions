@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "exhibitview-legaltech-intelligence",
+    title: "ExhibitView Legaltech Intelligence",
+    description:
+      "Search a stored research collection of legaltech funding rounds and acquisitions from 2026 onward, follow company deal histories, and find legal and legaltech conferences through 2027. Sources include public company announcements, industry reporting and organizer pages; each record links to its sources. Research is updated every two weeks, is not exhaustive, and includes verification labels. Free and read-only with usage limits; no account or API key. Queries go to ExhibitView's hosted service, which records tool names, timing and outcomes; do not submit confidential client or case data. Official server run by ExhibitView. Hosted Streamable HTTP server at https://mcp.exhibitview.net/public/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://mcp.exhibitview.net/assets/exhibitview-icon.png",
+    homepage: "https://mcp.exhibitview.net/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.exhibitview.net/public/mcp"],
+    },
+    remoteUrl: "https://mcp.exhibitview.net/public/mcp",
+  },
+  {
     name: "agent-pay-plugin",
     title: "Clink",
     description:
