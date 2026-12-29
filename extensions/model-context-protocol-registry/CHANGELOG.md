@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Clarify All AI Data API pricing] - 2026-12-29
+
+- All AI Data API: replace "No subscription." with "optional monthly screening plans are also available." Paid use is one-time prepaid credits or x402 in USDC on Base, and optional monthly screening plans are also available.
+
 ## [Add battle.training MCP Server] - 2026-12-29
 
 - Add battle.training to the official registry: a simulated competitive game for AI coding agents, with public rankings, matches and replays. Hosted Streamable HTTP server at https://api.battle.training/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only tools need no account; submissions and account changes require an account key. Sponsored cups have free entry and may award USDC prizes.
