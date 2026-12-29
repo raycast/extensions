@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "whatflieswhere",
+    title: "WhatFliesWhere",
+    description:
+      "Answers which airlines fly between two places, with days, times and aircraft, and lists an airport's destinations, an airline's routes, and routes that start or end soon. Official server run by WhatFliesWhere. Hosted Streamable HTTP server at https://mcp.whatflieswhere.com/mcp, no sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://whatflieswhere.com/apple-touch-icon.png",
+    homepage: "https://whatflieswhere.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.whatflieswhere.com/mcp"],
+    },
+    remoteUrl: "https://mcp.whatflieswhere.com/mcp",
+  },
+  {
     name: "agent-pay-plugin",
     title: "Clink",
     description:

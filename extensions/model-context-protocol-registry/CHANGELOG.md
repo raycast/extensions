@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add WhatFliesWhere MCP Server] - 2026-12-29
+
+- Add WhatFliesWhere to the official registry: which airlines fly between two places, with days, times and aircraft, an airport's destinations, an airline's routes, and routes that start or end soon. Hosted Streamable HTTP server at https://mcp.whatflieswhere.com/mcp, no sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Clarify OneFeedAPI request charges] - 2026-12-29
 
 Explain how failed requests and successful empty results are billed.
