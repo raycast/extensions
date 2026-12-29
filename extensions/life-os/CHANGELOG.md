@@ -9,4 +9,5 @@
 - Add SOP: add a time-based or trigger-based SOP to your EA's library.
 - Add Habit: add a habit to Compound Effect Habits.
 - Add Person: add someone to My People.
+- Add Calendar Event: see when you're free and add an event to the Google Calendar connected to your Life OS.
 - Open Life OS, Open Morning Pages, Open Priority Map: jump to a page.

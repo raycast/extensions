@@ -17,7 +17,7 @@
     {
       "name": "add-to-life-os",
       "title": "Add to Life OS",
-      "description": "Add a Big Rock, SOP, habit, person, epiphany or Morning Pages lines, all from one form.",
+      "description": "Add a Big Rock, SOP, habit, person, epiphany, calendar event or Morning Pages lines, all from one form.",
       "mode": "view"
     },
     {
@@ -60,6 +60,13 @@
       "title": "Add Person",
       "subtitle": "Life OS",
       "description": "Add someone to My People, with how often you want to be in touch.",
+      "mode": "view"
+    },
+    {
+      "name": "add-calendar-event",
+      "title": "Add Calendar Event",
+      "subtitle": "Life OS",
+      "description": "See when you're free and add an event to the Google Calendar connected to your Life OS.",
       "mode": "view"
     },
     {

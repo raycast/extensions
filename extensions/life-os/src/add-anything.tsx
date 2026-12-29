@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { BigRockForm } from "./forms/big-rock";
+import { CalendarEventForm } from "./forms/calendar-event";
 import { EpiphanyForm } from "./forms/epiphany";
 import { HabitForm } from "./forms/habit";
 import { MorningPagesForm } from "./forms/morning-pages";
@@ -16,6 +17,7 @@ const FORMS = {
   habit: HabitForm,
   person: PersonForm,
   epiphany: EpiphanyForm,
+  calendar_event: CalendarEventForm,
   morning_page: MorningPagesForm,
 };
 

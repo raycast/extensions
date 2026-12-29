@@ -1,6 +1,6 @@
 import { Form } from "@raycast/api";
 
-export type What = "big_rock" | "sop" | "habit" | "person" | "epiphany" | "morning_page";
+export type What = "big_rock" | "sop" | "habit" | "person" | "epiphany" | "calendar_event" | "morning_page";
 
 export const WHATS: { value: What; icon: string; title: string }[] = [
   { value: "big_rock", icon: "🟩", title: "Big Rock" },
@@ -8,6 +8,7 @@ export const WHATS: { value: What; icon: string; title: string }[] = [
   { value: "habit", icon: "💪", title: "Habit" },
   { value: "person", icon: "👤", title: "Person" },
   { value: "epiphany", icon: "⭐", title: "Epiphany" },
+  { value: "calendar_event", icon: "🗓️", title: "Calendar Event" },
   { value: "morning_page", icon: "✍️", title: "Morning Pages" },
 ];
 
