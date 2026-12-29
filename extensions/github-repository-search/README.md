@@ -18,7 +18,7 @@
 - **Sort from the search bar** — Best Match, Most Stars, Most Forks, Recently Updated or Least Recently Updated
 - **Visited repositories** — repositories you open are listed first, filtered by what you type
 - **Open anywhere** — the repository, its pull requests, issues, wiki, projects or releases, or a web editor or code browser such as GitHub Dev, VS Code Web, CodeSandbox, DeepWiki, Gitpod, Replit or Sourcegraph
-- **Clone quickly** — copy a `git clone` command or clone straight into VS Code
+- **Clone quickly** — copy a `git clone` command or clone directly into VS Code, VS Code Insiders, or Cursor. Choose **Clone Editor** in the extension preferences to change the default from VS Code
 - **GitHub Enterprise** — point the extension at your own GitHub host with a personal access token
 
 ---
@@ -75,7 +75,7 @@ Anything GitHub's [repository search](https://docs.github.com/en/search-github/s
 | Open Projects | `⌘ ⇧ P` | Open the repository's projects |
 | Browse Releases | `⌘ R` | List the repository's releases |
 | Copy Clone Command | `⌘ ⇧ ,` | Copy `git clone <url>` |
-| Clone in VS Code | | Clone the repository in Visual Studio Code |
+| Clone in VS Code / VS Code Insiders / Cursor | | Clone in the selected editor. Install that editor before using this action. |
 | Copy Repository URL | `⌘ ⇧ C` | Copy the repository's URL |
 | Copy Name with Owner | `⌘ ⌥ C` | Copy `owner/name` |
 | Language | `⌘ ⇧ L` | Filter by primary language |
@@ -89,6 +89,7 @@ Anything GitHub's [repository search](https://docs.github.com/en/search-github/s
 
 | Preference | Values | Default |
 | --- | --- | --- |
+| Clone Editor | VS Code, VS Code Insiders, Cursor | VS Code |
 | Personal Access Token | Password | Empty (sign in with GitHub) |
 | GitHub Base URL | Text, e.g. `https://github.acme-inc.com/api/v3` | Public GitHub |
 | Limit to Owners | Comma-separated users or organizations | Empty |
