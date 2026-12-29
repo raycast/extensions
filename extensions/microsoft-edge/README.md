@@ -21,6 +21,12 @@ Quick access to [Microsoft Edge](https://www.microsoft.com/edge/) - _the AI-powe
 
 > These are due to limitations in the Microsoft Edge API.
 
+## 🪟 Windows
+
+- Search Tabs and the open tabs in New Tab require the [Raycast browser extension](https://www.raycast.com/browser-extension) installed in Edge. All other commands work without it.
+- The tab list may include tabs from other browsers connected to the Raycast browser extension.
+- Switching to a tab matches it by title, so with identical titles the first matching tab is selected.
+
 ## 💪 Supported
 
 <img src="./assets/edge-beta.png" width="100" height="100" />
