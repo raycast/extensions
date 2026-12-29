@@ -1,6 +1,6 @@
 # Toggl Track Changelog
 
-## [Timer actions] - {PR_MERGE_DATE}
+## [Timer actions] - 2026-12-29
 
 - On Windows, press Ctrl+Enter to resume a time entry and keep your search. Enter still resumes and clears the search.
 - Get guidance when the menu bar cannot open Start/Stop Time Entry.
