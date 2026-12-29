@@ -84,8 +84,10 @@ export function followRecent(recent: RecentZone, zones: Zone[], now = Date.now()
   const before = recent.playing ?? [];
   const ids = playingIds(zones);
   const playing = isPlaying(zone) ? ids : before.filter((id) => ids.includes(id));
-  if (playing.join() === before.join()) return recent;
-  return { ...recent, playing, at: isPlaying(zone) || before.includes(zone.zone_id) ? now : recent.at };
+  const at = isPlaying(zone) || before.includes(zone.zone_id) ? now : (recent.at ?? 0);
+  // Once a minute is enough for a zone that just goes on playing.
+  if (playing.join() === before.join() && at - (recent.at ?? 0) < 60_000) return recent;
+  return { ...recent, playing, at };
 }
 
 const plainName = (name: string) => name.trim().toLowerCase();
@@ -107,7 +109,8 @@ export function pickZone(zones: Zone[], chosen?: SavedZone, recent?: RecentZone,
   if (last && isPlaying(last)) return last;
   const others = (last && isHeld(recent, now) && recent?.playing) || [];
   const playing = zones.find((zone) => isPlaying(zone) && !others.includes(zone.zone_id));
-  if (playing || recent) return playing ?? last;
+  // A name that an earlier version saved alone may just be out of date.
+  if (playing || last || recent?.output) return playing ?? last;
   const candidates = zones.length === 1 ? zones : zones.filter((zone) => zone.now_playing);
   return candidates.length === 1 ? candidates[0] : undefined;
 }
@@ -161,6 +164,10 @@ export const keywords = (lines: (string | undefined)[]) => {
   const text = lines.filter(Boolean).join(" ");
   return [...new Set([...text.split(/\s+/), ...text.split(/[^\p{L}\p{M}\p{N}]+/u)])].filter(Boolean);
 };
+
+// Raycast mixes up the actions of menu items that look the same, so a repeated title gets its position.
+export const distinct = (titles: string[]) =>
+  titles.map((title, index) => (titles.indexOf(title) < index ? `${index + 1}. ${title}` : title));
 
 export const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
 

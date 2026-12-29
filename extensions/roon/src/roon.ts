@@ -47,6 +47,19 @@ const imageUrl = ({ host, port }: Address, key: string, size = 128) =>
   `http://${host}:${port}/api/image/${encodeURIComponent(key)}?scale=fit&width=${size}&height=${size}&format=image/jpeg`;
 
 function createApi(transport: RoonApiTransport, browser: RoonApiBrowse): Omit<Api, "imageUrl"> {
+  const watchQueue: Roon["watchQueue"] = (zoneId, onChange) => {
+    let queue: QueueItem[] = [];
+    let stopped = false;
+    const subscription = transport.subscribe_queue(zoneId, QUEUE_LIMIT, (response, data) => {
+      if (stopped || (response !== "Subscribed" && response !== "Changed")) return;
+      queue = applyQueue(queue, data);
+      onChange(queue);
+    });
+    return () => {
+      stopped = true;
+      subscription.unsubscribe();
+    };
+  };
   return {
     control: (zone, command) => done((cb) => transport.control(zone.zone_id, command, cb)),
     seekBy: (zone, seconds) => done((cb) => transport.seek(zone.zone_id, "relative", seconds, cb)),
@@ -59,27 +72,26 @@ function createApi(transport: RoonApiTransport, browser: RoonApiBrowse): Omit<Ap
     },
     mute: (output, muted) => done((cb) => transport.mute(output, muted ? "mute" : "unmute", cb)),
     transfer: (from, to) => done((cb) => transport.transfer_zone(from.zone_id, to.zone_id, cb)),
-    // Roon plays the item without answering, so the answer to a second request shows that it got the first.
-    playFromHere: (zone, item) =>
-      done((cb) => {
-        transport.play_from_here(zone.zone_id, item.queue_item_id, (message) =>
-          cb(message?.name === "Success" ? false : (message?.name ?? "NetworkError")),
-        );
-        transport.get_zones(cb);
-      }),
-    watchQueue: (zoneId, onChange) => {
-      let queue: QueueItem[] = [];
-      let stopped = false;
-      const subscription = transport.subscribe_queue(zoneId, QUEUE_LIMIT, (response, data) => {
-        if (stopped || (response !== "Subscribed" && response !== "Changed")) return;
-        queue = applyQueue(queue, data);
-        onChange(queue);
+    // Roon never answers this request. The queue tells whether it plays the item, because it then starts with it.
+    playFromHere: async (zone, item) => {
+      let stop: (() => void) | undefined;
+      let isSent = false;
+      const play = done((cb) => {
+        stop = watchQueue(zone.zone_id, (queue) => {
+          const index = queue.findIndex(({ queue_item_id: id }) => id === item.queue_item_id);
+          if (!isSent) {
+            if (index < 0) return cb("This track is no longer in the queue");
+            isSent = true;
+            transport.play_from_here(zone.zone_id, item.queue_item_id, (message) => {
+              if (message?.name !== "Success") cb(message?.name ?? "NetworkError");
+            });
+          }
+          if (index === 0) cb(false);
+        });
       });
-      return () => {
-        stopped = true;
-        subscription.unsubscribe();
-      };
+      await play.finally(() => stop?.());
     },
+    watchQueue,
     browse: (options) => answer(BROWSE_LIMIT, (cb) => browser.browse(options, cb)),
     load: (options) => answer(BROWSE_LIMIT, (cb) => browser.load(options, cb)),
   };

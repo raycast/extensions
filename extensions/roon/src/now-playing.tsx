@@ -38,7 +38,6 @@ export default function NowPlaying() {
   }, [isPlaying, isConnected]);
 
   if (!zone || !playing) {
-    const search = <Action title="Search Roon" icon={Icon.MagnifyingGlass} onAction={() => open("search")} />;
     return (
       <Detail
         isLoading={isLoading}
@@ -47,9 +46,8 @@ export default function NowPlaying() {
           <ActionPanel>
             {isConnected ? (
               <>
-                {zone ? search : null}
+                <Action title="Search Roon" icon={Icon.MagnifyingGlass} onAction={() => open("search")} />
                 <Action title="Select Zone" icon={Icon.Speaker} onAction={() => open("select-zone")} />
-                {zone ? null : search}
               </>
             ) : (
               <Action title="Connect to Roon" icon={Icon.Link} onAction={connect} />
@@ -75,7 +73,7 @@ export default function NowPlaying() {
       .join("  \n"),
   ];
   const { length } = playing;
-  const position = playing.seek_position ?? undefined;
+  const position = playing.seek_position == null ? undefined : Math.max(0, playing.seek_position);
   const hasProgress = position !== undefined && !!length;
   const isLiveRadio = !length && zone.is_seek_allowed === false;
   const progress = [position, length].filter((value) => value !== undefined && value !== null) as number[];

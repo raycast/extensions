@@ -69,7 +69,7 @@ This is an unofficial extension, not affiliated with or endorsed by Roon Labs. R
 ### Which zone is used
 
 By default, commands and the widget stay with the zone you used last, so you can pause and resume in the same room. They move to another zone when music starts there and yours is not playing. A zone that was playing already takes over after an hour.
-If your zone is gone, or nothing has been used yet and more than one zone could be meant, commands ask you to choose one instead of starting music in a room you did not mean.
+If your zone is gone, or nothing has been used yet, commands use a zone that is playing. If nothing is playing and it is not clear which zone you mean, they ask you to choose one instead of starting music in a room you did not mean.
 A zone chosen in `Select Zone` is used for everything until you choose `Automatic` again. If that zone is missing, nothing falls back to another zone, so you cannot control music in another room by mistake. Grouping, ungrouping or renaming a zone in Roon keeps the choice.
 
 ## Widget

@@ -115,9 +115,10 @@ export function useRoon({ polite = false } = {}) {
   const remember = (used: Zone) => keepRecent(recentZone(used, zones!));
   const choose = async (next: Zone | undefined) => {
     const saved = next && savedZone(next);
+    await saveZone(saved);
     setChosen(saved);
     // Whoever goes back to Automatic wants the zone that plays, also when it played before.
-    await Promise.all([saveZone(saved), !next && recent && keepRecent({ ...recent, playing: [] })]);
+    if (!next && recent) await keepRecent({ ...recent, playing: [] });
   };
   // Only music that plays counts as use, or a zone shown for want of a better one would replace the one used last. What
   // the widget and the background refreshes show does not count either while that zone is held.
@@ -130,11 +131,13 @@ export function useRoon({ polite = false } = {}) {
     // Earlier versions saved the name alone, which grouping changes.
     if (chosen && !chosen.output && zone) choose(zone);
   }, [roon, recent, chosen]);
+  // Takes the connection for one request while another command has it.
+  const request = <T>(task: (roon: Roon) => Promise<T>) => (roon ? task(roon) : withRoon(task));
   const control = async (command: Control) => {
     const target = zone!;
     // Before the music stops, or the view would move on to another zone that plays.
     await remember(target);
-    await (roon ? roon.control(target, command) : withRoon((next) => next.control(target, command)));
+    await request((next) => next.control(target, command));
   };
 
   return {
@@ -143,8 +146,10 @@ export function useRoon({ polite = false } = {}) {
     choose,
     remember,
     isConnected: !!roon || isElsewhere,
+    zones,
     zone,
     isLoading,
+    request,
     control,
     empty: emptyState(roon?.zones ?? (isElsewhere ? last?.zones : undefined), zone, chosen),
   };

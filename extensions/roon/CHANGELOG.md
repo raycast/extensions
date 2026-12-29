@@ -4,14 +4,14 @@
 
 - See a progress bar, the time left and the next tracks in Now Playing
 - The widget shows the zone used last, also after another command was used
-- Commands stay with the zone used last while other zones play, and after its queue has ended
+- Commands stay with the zone used last while other zones play, and no longer start music in another room when its queue has ended
 - A chosen zone stays chosen when it is grouped, ungrouped or renamed in Roon
 - Play from Here no longer reports an error after it has worked
 - Titles with brackets, such as "(Live)", are shown correctly in Now Playing
-- The menu bar menu always has its controls and Up Next, and shows a new track at once
+- The menu bar menu keeps its controls while another command is connected, and shows a new track at once
 - A second Mac no longer disconnects the first one, unless both were approved before this update
 - Show Queue also finds words in quotes, such as "Emperor"
-- Filters find letters such as ø, ł and ß, and typographic apostrophes and hyphens
+- Filters in the library also find letters such as ø, ł and ß, and typographic apostrophes and hyphens
 
 ## [Initial Version] - 2026-12-28
 
