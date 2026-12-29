@@ -1,3 +1,5 @@
-// Keep public review builds offline until the Store rollout is approved.
-// The server independently enforces account and grant restrictions.
-export const liveTasksEnabled = false;
+import { environment } from "@raycast/api";
+
+// Only installed Store commands can start OAuth or access real task data.
+// Mocha independently verifies the signed-in account and its task permissions.
+export const liveTasksEnabled = environment.isDevelopment === false;

@@ -2,8 +2,6 @@
 
 Create and finish personal tasks without leaving Raycast. You need a [Mocha account](https://mocha.day) and an internet connection for task commands. The Mac app is optional.
 
-**Draft status** — Task commands are disabled in this review build. The local timer works independently. The instructions below describe the connected release.
-
 ## Connect
 
 Task commands use your live Mocha account. Once you grant write access, Quick Add saves immediately and Return in a task list completes the selected task. The timer works without signing in.

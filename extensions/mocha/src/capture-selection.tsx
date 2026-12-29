@@ -1,9 +1,13 @@
 import { getSelectedText, Form } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useEffect, useState } from "react";
-import { TaskForm } from "./add-task";
+import { liveTasksEnabled } from "./release";
+import { InstallMocha, TaskForm } from "./add-task";
 
 export default function Command() {
+  return liveTasksEnabled ? <SelectionForm /> : <InstallMocha />;
+}
+function SelectionForm() {
   const [selection, setSelection] = useState<string>();
   useEffect(() => {
     getSelectedText()

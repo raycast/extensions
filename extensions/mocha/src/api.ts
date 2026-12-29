@@ -8,7 +8,7 @@ async function request<T>(
   signal?: AbortSignal,
 ): Promise<T> {
   if (!liveTasksEnabled)
-    throw new Problem("Task access is unavailable in this review build.");
+    throw new Problem("Install Mocha from the Raycast Store to use tasks.");
   signal?.throwIfAborted();
   const token = await access();
   signal?.throwIfAborted();

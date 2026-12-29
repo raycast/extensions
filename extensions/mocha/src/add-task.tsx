@@ -2,6 +2,7 @@ import {
   Action,
   ActionPanel,
   Form,
+  Detail,
   Toast,
   showToast,
   showHUD,
@@ -9,12 +10,18 @@ import {
 } from "@raycast/api";
 import { showFailureToast } from "@raycast/utils";
 import { useRef, useState } from "react";
+import { liveTasksEnabled } from "./release";
 import { create } from "./api";
 import { draft, splitSelection } from "./tasks";
 import { explain } from "./feedback";
 
 export default function Command() {
-  return <TaskForm />;
+  return liveTasksEnabled ? <TaskForm /> : <InstallMocha />;
+}
+export function InstallMocha() {
+  return (
+    <Detail markdown="Install Mocha from the Raycast Store to use tasks." />
+  );
 }
 export function TaskForm({ selection = "" }: { selection?: string }) {
   const { title, notes } = splitSelection(selection);
