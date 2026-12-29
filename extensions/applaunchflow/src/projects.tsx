@@ -5,6 +5,7 @@ import {
   getPreferenceValues,
   openExtensionPreferences,
 } from "@raycast/api";
+import { requestError } from "./request-error";
 import { useRef, useState } from "react";
 import { usePromise } from "@raycast/utils";
 type Project = { id: string; name: string; platform: string | null };
@@ -23,12 +24,7 @@ async function api<T>(path: string, signal: AbortSignal): Promise<T> {
     redirect: "error",
     headers: { Authorization: "Bearer " + apiKey.trim() },
   });
-  if (res.status === 401) throw Error("Update your AppLaunchFlow API key");
-  if (res.status === 403)
-    throw Error("Check key permissions and project access");
-  if (res.status === 402) throw Error("Your plan needs API access");
-  if (res.status === 429) throw Error("Request limit reached. Retry later.");
-  if (!res.ok) throw Error("AppLaunchFlow request failed (" + res.status + ")");
+  if (!res.ok) throw await requestError(res);
   return ((await res.json()) as { data: T }).data;
 }
 function useItems<T>(path: string) {
@@ -64,7 +60,8 @@ function useItems<T>(path: string) {
 function Failure({ message, retry }: { message: string; retry: () => void }) {
   return (
     <List.EmptyView
-      title={message}
+      title={message.split("\n")[0]}
+      description={message.split("\n")[1]}
       actions={
         <ActionPanel>
           <Action title="Retry" onAction={retry} />

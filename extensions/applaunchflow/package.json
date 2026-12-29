@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "applaunchflow",
   "title": "AppLaunchFlow",
-  "description": "Search app projects and inspect tracked App Store and Google Play keyword rankings. Requires AppLaunchFlow API access.",
+  "description": "Search app projects and inspect tracked App Store and Google Play keyword rankings. Requires a paid AppLaunchFlow Pro or Growth plan with API access.",
   "icon": "icon.png",
   "author": "ynnickw20",
   "categories": [
@@ -28,7 +28,7 @@
       "title": "AppLaunchFlow API Key",
       "type": "password",
       "required": true,
-      "description": "Create a read-only API key in AppLaunchFlow under Developer API.",
+      "description": "Create a read-only key under Developer API on AppLaunchFlow Pro or Growth.",
       "placeholder": "Read-only API key"
     }
   ],
