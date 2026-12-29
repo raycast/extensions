@@ -9,7 +9,8 @@
     "moeyua",
     "iwex",
     "qfettes",
-    "victorcaz"
+    "victorcaz",
+    "0xdhrv"
   ],
   "categories": [
     "Productivity",
@@ -64,6 +65,14 @@
     "lint": "ray lint"
   },
   "preferences": [
+    {
+      "name": "webSearchUrl",
+      "type": "textfield",
+      "title": "Web Search URL",
+      "description": "HTTPS search URL with %s for the query. Used only when you choose Search the Web.",
+      "required": false,
+      "default": "https://duckduckgo.com/?q=%s"
+    },
     {
       "name": "vaultPath",
       "title": "Obsidian Vault Path",

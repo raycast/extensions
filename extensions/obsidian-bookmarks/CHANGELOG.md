@@ -1,5 +1,9 @@
 # Obsidian Bookmarks Changelog
 
+## [Web search fallback] - {PR_MERGE_DATE}
+
+- Search the web in your default browser when no bookmarks match. Choose a search engine URL in preferences. Searches only leave Raycast when you select the web action.
+
 ## [Dia Support] - 2026-10-27
 
 - Fill in the page title when saving a bookmark from Dia. Only the URL used to be detected.

@@ -22,6 +22,7 @@ export type DetailActionPreference =
   | "deleteFile";
 
 export interface Preferences {
+  webSearchUrl?: string;
   vaultPath: string;
   bookmarksPath: string;
   saveSubfolder: string;
