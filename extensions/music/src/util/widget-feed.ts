@@ -13,6 +13,7 @@ export interface MusicItem {
   subtitle?: string;
   artwork: string | null;
   url: string | null;
+  target: string;
 }
 
 function updatedLabel(playlist: CatalogPlaylist) {
@@ -48,7 +49,10 @@ export async function loadWidgetFeed(feed: Feed, refresh = false): Promise<Music
     const id = `${kind}:${entry.id}`;
     if (!entry.id || !entry.title || items.has(id)) continue;
     const subtitle = "curator" in entry ? (feed === "mixes" ? updatedLabel(entry) : entry.curator) : entry.artist;
-    items.set(id, { id, title: entry.title, subtitle, artwork: artworkUrl(entry.artwork, 80), url: entry.url });
+    const search = "artist" in entry && entry.artist ? `${entry.title} ${entry.artist}` : entry.title;
+    const target =
+      entry.url?.replace(/^https:/, "music:") ?? `music://music.apple.com/search?term=${encodeURIComponent(search)}`;
+    items.set(id, { id, title: entry.title, subtitle, artwork: artworkUrl(entry.artwork, 80), url: entry.url, target });
     if (items.size === 12) break;
   }
   return [...items.values()];

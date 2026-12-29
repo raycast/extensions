@@ -2,8 +2,10 @@
 
 ## [Apple Music Widgets] - {PR_MERGE_DATE}
 
-- Added Made for You and Recently Played to Root Search with tile and list layouts, Apple Music sign-in, and manual refresh.
-- Updated the Raycast SDK, utilities, type definitions, ts-pattern, and lint tooling.
+Open **Manage Widgets** to add either widget to Root Search. Choose tiles or a list for each one.
+
+- **Made for You** shows your personal mixes and when each was last updated.
+- **Recently Played** shows your recent albums and playlists. Switch to **Songs** to see individual tracks.
 
 ## [Update Apple Music Icon] - 2026-11-23
 

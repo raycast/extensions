@@ -2,18 +2,15 @@ import { Action, ActionPanel, Icon, Image, Widget } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 
-import { authorizeAndValidate } from "../util/apple-music-auth";
+import { signInToAppleMusic } from "../util/apple-music-auth";
 import { Feed, loadWidgetFeed, MusicItem } from "../util/widget-feed";
 
 type Props = { feed: Feed; layout: Widget.List.Props["layout"] };
 
 function ItemActions({ item }: { item: MusicItem }) {
-  // Library-only resources may not have a shareable catalog URL.
-  const search = encodeURIComponent([item.title, item.subtitle].filter(Boolean).join(" "));
-  const target = item.url?.replace(/^https:/, "music:") ?? `music://music.apple.com/search?term=${search}`;
   return (
     <ActionPanel>
-      <Action.Open title={item.url ? "Open in Music" : "Search in Music"} icon={Icon.Music} target={target} />
+      <Action.Open title={item.url ? "Open in Music" : "Search in Music"} icon={Icon.Music} target={item.target} />
       {item.url && <Action.CopyToClipboard title="Copy Link" content={item.url} />}
     </ActionPanel>
   );
@@ -42,7 +39,7 @@ export function MusicWidget({ feed, layout }: Props) {
               title="Sign in to Apple Music"
               icon={Icon.Person}
               onAction={async () => {
-                await authorizeAndValidate();
+                await signInToAppleMusic();
                 refresh();
               }}
             />

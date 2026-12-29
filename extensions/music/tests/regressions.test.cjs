@@ -35,7 +35,8 @@ function loadSource(entry, runAppleScript = async () => "", moduleMocks = {}) {
     new Function("require", "module", "exports", "fetch", code)(localRequire, module, module.exports, moduleMocks.fetch);
     return module.exports;
   }
-  return load(path.resolve(__dirname, "..", entry));
+  const loadEntry = (file) => load(path.resolve(__dirname, "..", file));
+  return Array.isArray(entry) ? entry.map(loadEntry) : loadEntry(entry);
 }
 
 const row = (id, name, artist = "Artist", album = "Album") =>
@@ -280,7 +281,7 @@ function widgetHost() {
     response: { data: [] },
     status: 200,
   };
-  const { loadWidgetFeed } = loadSource("src/util/widget-feed.ts", undefined, {
+  const [{ loadWidgetFeed }, auth] = loadSource(["src/util/widget-feed.ts", "src/util/apple-music-auth.tsx"], undefined, {
     "@raycast/api": {
       environment: { entryPointType: "widget" },
       Cache: class extends Map {
@@ -294,21 +295,39 @@ function widgetHost() {
           async getTokens() {
             return host.tokens;
           }
+          async authorizationRequest(request) {
+            calls.push(request.endpoint);
+            return { codeVerifier: "test", redirectURI: "https://example.com" };
+          }
+          async authorize() {
+            return { authorizationCode: "test-code" };
+          }
+          async setTokens(tokens) {
+            host.tokens = { accessToken: tokens.access_token, isExpired: () => false };
+          }
         },
       },
-      LocalStorage: { getItem: async () => JSON.stringify({ token: "test", expiresAtMs: Date.now() + 86_400_000 }) },
+      LocalStorage: {
+        getItem: async () => JSON.stringify({ token: "test", expiresAtMs: Date.now() + 86_400_000 }),
+        removeItem: async () => {},
+      },
     },
     "@raycast/utils": { withAccessToken: () => undefined },
     fetch: async (url, init) => {
       const request = new Request(url, init);
-      assert.equal(request.method, "GET");
-      assert.equal(request.headers.get("Music-User-Token"), "fixture");
-      assert.ok(init.signal instanceof AbortSignal);
       calls.push(request.url);
+      if (request.url === "https://apple-music-oauth.raycast.com/token") {
+        assert.equal(request.method, "POST");
+        return Response.json({ access_token: "renewed" });
+      }
+      assert.equal(request.method, "GET");
+      assert.equal(request.headers.get("Music-User-Token"), host.tokens.accessToken);
+      if (request.url.endsWith("/storefront")) return Response.json({ data: [{ id: "us" }] });
+      assert.ok(init.signal instanceof AbortSignal);
       return Response.json(host.response, { status: host.status });
     },
   });
-  return { host, calls, loadWidgetFeed };
+  return { host, calls, loadWidgetFeed, auth };
 }
 
 test("widgets do not request data or authorize in the background without a valid session", async () => {
@@ -348,6 +367,7 @@ test("Made for You recognizes personal mixes in localized rooms and drops duplic
       subtitle: "Updated Today",
       artwork: "https://example.com/80x80.jpg",
       url: mix.attributes.url,
+      target: "music://music.apple.com/us/playlist/mix/pl.1",
     },
   ]);
   assert.deepEqual(calls, ["https://api.music.apple.com/v1/me/recommendations"]);
@@ -371,6 +391,9 @@ test("Recently Played keeps Apple's order, separates history types and supports 
     [["playlist:p1", "Your Library"], ["album:2", "A"], ["playlist:2", "Curator"]],
   );
   assert.equal(albums[0].url, null);
+  assert.equal(albums[0].target, "music://music.apple.com/search?term=Road");
+  assert.equal(albums[1].target, "music://music.apple.com/search?term=Night%20A");
+  assert.equal(albums[2].target, "music://music.apple.com/search?term=Rock");
   host.response.data = [
     { type: "songs", id: "3", attributes: { name: "Song", artistName: "B" } },
     { type: "library-songs", id: "i.4", attributes: { name: "Uploaded" } },
@@ -392,4 +415,35 @@ test("widgets distinguish an empty history, a rejected session and a throttled r
   host.status = 429;
   await assert.rejects(loadWidgetFeed("songs", true), /429/);
   assert.equal(calls.length, 3);
+});
+
+test("a mix without a link searches by title alone, even when it has an update label", async () => {
+  const { host, loadWidgetFeed } = widgetHost();
+  const mix = {
+    id: "pl.1",
+    type: "playlists",
+    attributes: { name: "R&B Mix", playlistType: "personal-mix", lastModifiedDate: new Date().toISOString() },
+  };
+  host.response.data = [{ relationships: { contents: { data: [mix] } } }];
+  const [item] = await loadWidgetFeed("mixes");
+  assert.equal(item.subtitle, "Updated Today");
+  assert.equal(item.target, "music://music.apple.com/search?term=R%26B%20Mix");
+});
+
+test("explicit widget sign-in starts OAuth after a feed denial even if storefront would accept the token", async () => {
+  const { host, calls, loadWidgetFeed, auth } = widgetHost();
+  await loadWidgetFeed("albums");
+  host.status = 403;
+  assert.equal(await loadWidgetFeed("mixes"), null);
+  assert.equal(calls.length, 2);
+  assert.equal(host.tokens.accessToken, "fixture");
+  await auth.signInToAppleMusic();
+  assert.deepEqual(calls.slice(2), [
+    "https://apple-music-oauth.raycast.com/authorize",
+    "https://apple-music-oauth.raycast.com/token",
+  ]);
+  assert.equal(host.tokens.accessToken, "renewed");
+  host.status = 200;
+  host.response.data = [{ type: "albums", id: "2", attributes: { name: "New account" } }];
+  assert.equal((await loadWidgetFeed("albums"))[0].title, "New account");
 });

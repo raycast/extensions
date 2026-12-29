@@ -52,9 +52,13 @@ export function registerAccountCacheClearer(clear: AccountCacheClearer): void {
   accountCacheClearers.push(clear);
 }
 
+async function clearAccountCaches(): Promise<void> {
+  for (const clear of accountCacheClearers) await clear();
+}
+
 async function discardTokens(): Promise<void> {
   await client.removeTokens();
-  for (const clear of accountCacheClearers) await clear();
+  await clearAccountCaches();
 }
 
 async function fetchTokens(authRequest: OAuth.AuthorizationRequest, authCode: string): Promise<OAuth.TokenResponse> {
@@ -89,6 +93,12 @@ async function authorize(): Promise<string> {
     await discardTokens();
   }
 
+  return signInToAppleMusic();
+}
+
+// A feed can reject a token even when /me/storefront accepts it. An explicit
+// widget sign-in must open OAuth and keep the old session if the user cancels.
+export async function signInToAppleMusic(): Promise<string> {
   const authRequest = await client.authorizationRequest({
     endpoint: `${PROXY_BASE_URL}/authorize`,
     clientId: CLIENT_ID,
@@ -97,6 +107,7 @@ async function authorize(): Promise<string> {
   const { authorizationCode } = await client.authorize(authRequest);
   const tokens = await fetchTokens(authRequest, authorizationCode);
   await client.setTokens(tokens);
+  await clearAccountCaches();
   return tokens.access_token;
 }
 
@@ -126,7 +137,7 @@ async function isTokenAccepted(userToken: string): Promise<boolean> {
  * `authorize` structurally cannot catch: a revoked token sails through its
  * expiry check, so without this a command would open, look healthy, and then
  * fail on real work with no route to recovery but a manual sign-out. */
-export async function authorizeAndValidate(): Promise<string> {
+async function authorizeAndValidate(): Promise<string> {
   const storedBefore = (await client.getTokens())?.accessToken;
   const token = await authorize();
   // A token Apple just minted needs no liveness check — only a token that was
