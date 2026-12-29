@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add PostSpan MCP Server] - 2026-12-29
+
+- Add PostSpan to the official registry: plan, write, publish and report on social posts in your brand voice, with one content calendar. Hosted Streamable HTTP server at https://mcp.postspan.io/mcp with OAuth 2.1 sign-in through `mcp-remote`, which requires Node.js. A PostSpan account is required (from US$19/month, with a 7-day trial that needs a card).
+
 ## [Clarify OneFeedAPI request charges] - 2026-12-29
 
 Explain how failed requests and successful empty results are billed.
