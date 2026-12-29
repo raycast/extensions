@@ -116,6 +116,9 @@ export default function SearchThreads() {
         <List.EmptyView
           icon={Icon.MagnifyingGlass}
           title="No matching threads"
+          description={
+            groups.truncated ? `Only the first ${MAX_THREADS.toLocaleString()} threads are searched.` : undefined
+          }
           actions={
             <ActionPanel>
               <Action

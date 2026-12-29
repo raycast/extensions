@@ -118,14 +118,19 @@ async function allThreads(bbPath: string): Promise<{ threads: BbThread[]; trunca
     if (batch.length < PAGE) return { threads, truncated: false };
   }
   // Every page was full: check there really is a thread past the last one.
+  // If that check fails, keep the threads already loaded and assume there are more.
   const left = deadline - Date.now();
   if (left <= 0) return { threads, truncated: true };
-  const more = await runBb<BbThread[]>(
-    bbPath,
-    ["thread", "list", "--limit", "1", "--offset", String(MAX_PAGES * PAGE)],
-    Math.min(10_000, left),
-  );
-  return { threads, truncated: more.length > 0 };
+  try {
+    const more = await runBb<BbThread[]>(
+      bbPath,
+      ["thread", "list", "--limit", "1", "--offset", String(MAX_PAGES * PAGE)],
+      Math.min(10_000, left),
+    );
+    return { threads, truncated: more.length > 0 };
+  } catch {
+    return { threads, truncated: true };
+  }
 }
 
 /** Shows the thread in every open bb window. Returns how many windows got it. */
