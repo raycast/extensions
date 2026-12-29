@@ -1,5 +1,9 @@
 # Bitwarden Changelog
 
+## [Copy Username Shortcut Fix] - 2026-12-29
+
+- Change the `Copy Username` shortcut on macOS to ⌘ + ⇧ + U, as ⌥ + U typed `¨` in the search bar instead of copying
+
 ## [CLI Launch Error Fixes] - 2026-12-29
 
 - Show a readable message, instead of crashing, when the Bitwarden CLI can't start because a library is missing
