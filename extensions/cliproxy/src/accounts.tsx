@@ -130,7 +130,7 @@ function Accounts({ connection }: { connection: ConnectionId }) {
       return describeRefresh(results);
     });
 
-  if (files.error && !files.data) {
+  if (files.error && !files.data?.length) {
     return (
       <List>
         <List.EmptyView

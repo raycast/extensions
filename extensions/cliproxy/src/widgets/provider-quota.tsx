@@ -101,7 +101,7 @@ export default function ProviderQuotaWidget() {
         <ProviderGauge
           key={provider}
           provider={provider}
-          timedOut={timedOut}
+          connectionError={error ? emptyState.title : undefined}
           quotas={indices.map((index) => {
             if (index === null) return null;
             const result = data.quotas[index];
@@ -119,18 +119,19 @@ export default function ProviderQuotaWidget() {
 function ProviderGauge({
   provider,
   quotas,
-  timedOut,
+  connectionError,
   windowType,
 }: {
   provider: string;
   quotas: (QuotaResult | null)[];
-  timedOut: boolean;
+  connectionError?: string;
   windowType: WidgetQuotaWindow;
 }) {
   const { remaining, totalLeft, capacity, nextResetAt, staleSince, accountFailures, failure, partial } =
     summarizeProviderQuota(quotas, windowType);
   const resetDate = nextResetAt === undefined ? undefined : `↻ ${shortDate(nextResetAt)}`;
   const tooltip = [
+    connectionError,
     staleSince !== undefined ? `Last known quota · ${exactDate(staleSince)}` : null,
     nextResetAt ? `Resets · ${exactDate(nextResetAt)}` : null,
     ...remaining.map((left, index) => {
@@ -149,7 +150,8 @@ function ProviderGauge({
       title={`${providerTitle(provider)} · ${windowType}`}
       value={capacity > 0 ? `${Math.round(totalLeft)}%/${capacity}%` : (failure ?? `No ${windowType} quota`)}
       subtitle={
-        timedOut || accountFailures.includes("Timed out") ? "CLIProxyAPI timed out" : partial ? "Partial" : resetDate
+        connectionError ??
+        (accountFailures.includes("Timed out") ? "CLIProxyAPI timed out" : partial ? "Partial" : resetDate)
       }
       color={providerInfo(provider).color}
       fraction={capacity > 0 ? totalLeft / capacity : undefined}
