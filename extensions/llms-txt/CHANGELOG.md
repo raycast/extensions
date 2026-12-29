@@ -1,5 +1,11 @@
 # LLMs Txt Changelog
 
+## [Search and History] - Unreleased
+
+- Reuse search results, handle unavailable storage, and open each guide only once.
+- Keep guides with the same name separate in history and apply default preferences reliably.
+- Use platform-specific shortcuts for copying URLs.
+
 ## [Windows Support] - 2025-11-17
 
 - Added Windows support
