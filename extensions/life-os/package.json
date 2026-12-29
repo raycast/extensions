@@ -1,0 +1,116 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "life-os",
+  "title": "Life OS",
+  "description": "Add Big Rocks, SOPs, habits, people, epiphanies and Morning Pages to your Life OS without leaving the keyboard.",
+  "icon": "icon.png",
+  "author": "abbydiamond",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "add-to-life-os",
+      "title": "Add to Life OS",
+      "description": "Add a Big Rock, SOP, habit, person, epiphany or Morning Pages lines, all from one form.",
+      "mode": "view"
+    },
+    {
+      "name": "write-morning-pages",
+      "title": "Write Morning Pages",
+      "subtitle": "Life OS",
+      "description": "Write a few lines and add them to the end of today's Morning Pages.",
+      "mode": "view"
+    },
+    {
+      "name": "add-big-rock",
+      "title": "Add Big Rock",
+      "subtitle": "Life OS",
+      "description": "Add a Big Rock to your Priority Map: name it, pick this quarter, next quarter or further out.",
+      "mode": "view"
+    },
+    {
+      "name": "add-epiphany",
+      "title": "Add Epiphany",
+      "subtitle": "Life OS",
+      "description": "Catch an epiphany. It becomes a star in your Zoom Out sky, in a life area if you choose one.",
+      "mode": "view"
+    },
+    {
+      "name": "add-sop",
+      "title": "Add SOP",
+      "subtitle": "Life OS",
+      "description": "Add a time-based or trigger-based SOP to your EA's SOP library.",
+      "mode": "view"
+    },
+    {
+      "name": "add-habit",
+      "title": "Add Habit",
+      "subtitle": "Life OS",
+      "description": "Add a habit to Compound Effect Habits: name it, pick its zone and life area.",
+      "mode": "view"
+    },
+    {
+      "name": "add-person",
+      "title": "Add Person",
+      "subtitle": "Life OS",
+      "description": "Add someone to My People, with how often you want to be in touch.",
+      "mode": "view"
+    },
+    {
+      "name": "open-life-os",
+      "title": "Open Life OS",
+      "subtitle": "Life OS",
+      "description": "Jump to any page of your Life OS.",
+      "mode": "view"
+    },
+    {
+      "name": "open-morning-pages",
+      "title": "Open Morning Pages",
+      "subtitle": "Life OS",
+      "description": "Open today's Morning Pages in your browser.",
+      "mode": "no-view"
+    },
+    {
+      "name": "open-priority-map",
+      "title": "Open Priority Map",
+      "subtitle": "Life OS",
+      "description": "Open your Priority Map in your browser.",
+      "mode": "no-view"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "lifeOsKey",
+      "title": "Life OS Key",
+      "description": "Your private Raycast key. In Life OS, open Settings, find Raycast under Connected tools, and press Connect.",
+      "type": "password",
+      "required": true,
+      "placeholder": "Get it in Life OS Settings"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.15.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "eslint": "^9.22.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "scripts": {
+    "build": "ray build",
+    "dev": "ray develop",
+    "fix-lint": "ray lint --fix",
+    "lint": "ray lint",
+    "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
+    "publish": "npx @raycast/api@latest publish"
+  }
+}
