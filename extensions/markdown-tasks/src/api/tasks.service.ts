@@ -110,6 +110,16 @@ export function childNotes(task: Pick<MarkdownTask, "children" | "indent">): str
   });
 }
 
+/** The whole task as Markdown for pasting elsewhere: title, full notes and subtasks, then project and deadline. */
+export function taskMarkdown(task: MarkdownTask): string {
+  const minIndent = Math.min(...task.children.map(indentWidth));
+  const notes = task.children.map((l) => " ".repeat(indentWidth(l) - minIndent) + l.trim()).join("\n");
+  const context = [task.inProject ? `Project: ${task.note}` : "", task.due ? `Deadline: ${task.due}` : ""]
+    .filter(Boolean)
+    .join("\n");
+  return [withoutWaitingTag(task.title), notes, context].filter(Boolean).join("\n\n");
+}
+
 export function taskUrls(task: MarkdownTask): string[] {
   return [...new Set([task.title, ...task.children].join("\n").match(URL_REGEX) ?? [])];
 }

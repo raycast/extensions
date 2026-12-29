@@ -1,11 +1,12 @@
 import { runMise } from "../mise/exec";
 import { listInstalled } from "../mise/installed";
 import type { MiseLocation } from "../mise/locate";
-import { addGlobally, failureMessage, runTask, upgrade, type MiseOperation } from "../mise/operations";
+import { addGlobally, failureMessage, upgrade, type MiseOperation } from "../mise/operations";
 import { listOutdated, type OutdatedTool } from "../mise/outdated";
-import { listTasks, type Task } from "../mise/tasks";
+import { listTasks, runListedTask, type Task } from "../mise/tasks";
 import { miseCommandLine } from "../terminal/script";
 import { outdatedOptions, readPreferences, upgradeOptions } from "../ui/preferences";
+import { forgetUpdates } from "../ui/updatesCache";
 import { resolveMiseFromRaycast } from "../ui/useMise";
 
 // The AI tools run mise the way the commands do: the same binary (Mise Path or detection), the
@@ -62,6 +63,7 @@ export async function runForAI(
 ): Promise<OperationResult> {
   const signal = AbortSignal.timeout(timeoutMs);
   const result = await runMise(location, op.args, { signal });
+  forgetUpdates();
   if (signal.aborted) {
     return {
       ok: false,
@@ -124,6 +126,7 @@ export function describeTask(task: Task) {
     ...(task.description ? { description: task.description } : {}),
     ...(task.aliases.length ? { aliases: task.aliases } : {}),
     ...(task.tags ? { tags: task.tags } : {}),
+    ...(task.miseEnv ? { miseEnv: task.miseEnv } : {}),
     ...(task.file ? { file: task.file } : { run: task.run }),
     ...(task.depends ? { alsoRuns: task.depends } : {}),
     source: task.source,
@@ -141,11 +144,13 @@ export async function findTask(location: MiseLocation, name: string): Promise<Ta
   return task;
 }
 
-// `mise run --dry-run` from the home directory prints every command the run would execute, dependencies
-// included, as mise resolves them from there: a same-named task in ~/mise.toml shows up as itself.
+// The run's own arguments plus --dry-run, which goes before the task name. From the home directory it
+// prints every command the run would execute, dependencies included, as mise resolves them from there:
+// a dependency that ~/mise.toml redefines shows up as that version, with or without --global.
 // It also lists tools the run would install, and installs nothing.
 export async function planTask(location: MiseLocation, task: Task): Promise<string> {
-  const result = await runMise(location, ["run", "--dry-run", task.name]);
+  const [verb, ...rest] = runListedTask(location, task.name).args;
+  const result = await runMise(location, [verb, "--dry-run", ...rest]);
   if (result.code !== 0) {
     throw new Error(failureMessage(result.stderr) || `mise run --dry-run exited with code ${result.code}`);
   }
@@ -158,7 +163,7 @@ export async function planTask(location: MiseLocation, task: Task): Promise<stri
 
 export async function runGlobalTask(location: MiseLocation, name: string): Promise<OperationResult> {
   const task = await findTask(location, name);
-  return runForAI(location, runTask(task.name));
+  return runForAI(location, runListedTask(location, task.name));
 }
 
 export function useToolOperation(tool: string, version: string | undefined): MiseOperation {

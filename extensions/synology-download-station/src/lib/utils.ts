@@ -5,7 +5,9 @@ export function formatFileSize(bytes: number): string {
 
   const k = 1024;
   const sizes = ["B", "KB", "MB", "GB", "TB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  let i = Math.floor(Math.log(bytes) / Math.log(k));
+  // 1023.96 KB rounds to 1024.0: show it in the next unit instead
+  if (parseFloat((bytes / Math.pow(k, i)).toFixed(1)) >= k && i < sizes.length - 1) i++;
 
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
 }
@@ -15,7 +17,9 @@ export function formatSpeed(bytesPerSecond: number): string {
 
   const k = 1024;
   const sizes = ["B/s", "KB/s", "MB/s", "GB/s"];
-  const i = Math.floor(Math.log(bytesPerSecond) / Math.log(k));
+  let i = Math.floor(Math.log(bytesPerSecond) / Math.log(k));
+  // 1023.96 KB rounds to 1024.0: show it in the next unit instead
+  if (parseFloat((bytesPerSecond / Math.pow(k, i)).toFixed(1)) >= k && i < sizes.length - 1) i++;
 
   return `${parseFloat((bytesPerSecond / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`;
 }

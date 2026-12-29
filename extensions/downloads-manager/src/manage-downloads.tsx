@@ -16,6 +16,7 @@ import {
   useNavigation,
 } from "@raycast/api";
 import { showFailureToast, useCachedState, usePromise } from "@raycast/utils";
+import { MoveForm } from "./move-form";
 import { lstatSync } from "fs";
 import { rename } from "fs/promises";
 import { dirname, join } from "path";
@@ -180,6 +181,7 @@ function Command({ currentFolderPath = downloadsFolder }: { currentFolderPath?: 
   const [downloadsLayout, setDownloadsLayout] = useCachedState("downloadsLayout", defaultDownloadsLayout);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [isShowingDetail, setIsShowingDetail] = useCachedState("isShowingDetail", true);
+  const [marked, setMarked] = useState<string[]>([]);
   const cancelRef = useRef<AbortController | null>(null);
   const isLoadPendingRef = useRef(false);
   const loadedCountRef = useRef(0);
@@ -242,17 +244,17 @@ function Command({ currentFolderPath = downloadsFolder }: { currentFolderPath?: 
     }
   }, [loadNextPage]);
 
-  function handleTrash(paths: string | string[]) {
+  function handleRemoved(paths: string | string[]) {
+    const removed = new Set(Array.isArray(paths) ? paths : [paths]);
+    setMarked((current) => current.filter((path) => !removed.has(path)));
+    setNextOffset((offset) => Math.max(0, offset - removed.size));
     restartPendingLoad();
-    setDownloads((downloads: Download[]) =>
-      downloads.filter((download: Download) =>
-        Array.isArray(paths) ? !paths.includes(download.path) : paths !== download.path,
-      ),
-    );
+    setDownloads((current) => current.filter((download) => !removed.has(download.path)));
   }
 
   const handleRenamed = useCallback(
     (oldPath: string, nextPath: string, nextName: string) => {
+      setMarked((items) => items.map((path) => (path === oldPath ? nextPath : path)));
       restartPendingLoad();
       setDownloads((current: Download[]) =>
         current.map((item: Download) => (item.path === oldPath ? { ...item, path: nextPath, file: nextName } : item)),
@@ -291,7 +293,7 @@ function Command({ currentFolderPath = downloadsFolder }: { currentFolderPath?: 
 
     try {
       const { trashedPaths, failedPaths } = await moveToTrash(paths);
-      handleTrash(trashedPaths);
+      handleRemoved(trashedPaths);
 
       if (failedPaths.length > 0) {
         await showToast({
@@ -302,13 +304,17 @@ function Command({ currentFolderPath = downloadsFolder }: { currentFolderPath?: 
         return;
       }
 
-      await showToast({ style: Toast.Style.Success, title: "Item Moved to Trash" });
+      await showToast({
+        style: Toast.Style.Success,
+        title: trashedPaths.length === 1 ? "Item Moved to Trash" : trashedPaths.length + " Items Moved to Trash",
+      });
     } catch (error) {
       await showFailureToast(error, { title: "Move to Trash Failed" });
     }
   }
 
   const handleReload = useCallback(() => {
+    setMarked([]);
     setNextOffset(0);
     loadNextPage(0);
   }, [loadNextPage, setNextOffset]);
@@ -350,6 +356,36 @@ function Command({ currentFolderPath = downloadsFolder }: { currentFolderPath?: 
         </ActionPanel.Section>
         <ActionPanel.Section>
           {primaryAction === "copy" ? openAction : copyAction}
+          <Action
+            title={marked.includes(download.path) ? "Unmark Download" : "Mark Download"}
+            icon={Icon.CheckCircle}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "m" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "m" },
+            }}
+            onAction={() =>
+              setMarked((items) =>
+                items.includes(download.path)
+                  ? items.filter((item) => item !== download.path)
+                  : [...items, download.path],
+              )
+            }
+          />
+          {marked.length > 0 && (
+            <>
+              <Action.Push
+                title={"Move Marked Downloads (" + marked.length + ")"}
+                icon={Icon.Folder}
+                target={<MoveForm paths={marked} onMoved={handleRemoved} />}
+              />
+              <Action title="Clear Marks" icon={Icon.XMarkCircle} onAction={() => setMarked([])} />
+            </>
+          )}
+          <Action.Push
+            title="Cut and Move to Folder"
+            icon={Icon.Folder}
+            target={<MoveForm paths={[download.path]} onMoved={handleRemoved} />}
+          />
           <Action.OpenWith path={download.path} shortcut={Keyboard.Shortcut.Common.OpenWith} />
           <Action.ToggleQuickLook shortcut={Keyboard.Shortcut.Common.ToggleQuickLook} />
           <Action.ShowInFinder
@@ -389,6 +425,14 @@ function Command({ currentFolderPath = downloadsFolder }: { currentFolderPath?: 
           />
         </ActionPanel.Section>
         <ActionPanel.Section>
+          {marked.length > 0 && (
+            <Action
+              title={"Trash Marked Downloads (" + marked.length + ")"}
+              icon={Icon.Trash}
+              style={Action.Style.Destructive}
+              onAction={() => handleMoveToTrash(marked)}
+            />
+          )}
           <Action
             title="Delete Download"
             icon={Icon.Trash}
@@ -429,7 +473,7 @@ function Command({ currentFolderPath = downloadsFolder }: { currentFolderPath?: 
   };
 
   const getItemProps = (download: Download) => ({
-    title: download.file,
+    title: marked.includes(download.path) ? "✓ " + download.file : download.file,
     quickLook: { path: download.path, name: download.file },
     actions: actions(download),
   });

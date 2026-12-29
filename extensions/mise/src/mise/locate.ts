@@ -6,7 +6,8 @@ import type { MiseVersion } from "./version";
 
 export type MiseEnv = Record<string, string> & { PATH: string; MISE_YES: "1"; NO_COLOR: "1" };
 // `version` is read separately (see resolveMiseFromRaycast); undefined means unknown.
-export type MiseLocation = { path: string; env: MiseEnv; version?: MiseVersion };
+// `signal` stops every miseJson call made with this location, for a caller with one deadline for all of them.
+export type MiseLocation = { path: string; env: MiseEnv; version?: MiseVersion; signal?: AbortSignal };
 export type MiseNotFound = { searched: string[] };
 
 export type MiseStorage = { get(key: string): string | undefined; set(key: string, value: string): void };
@@ -23,6 +24,7 @@ export type ResolveOptions = {
 type EnvRecord = { capturedAt: number; path?: string; env: Record<string, string> };
 
 export const BASE_PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin";
+export const PROBE_TIMEOUT_MS = 5000;
 export const PROBE_BACKOFF_MS = 5 * 60 * 1000;
 export const ENV_TTL_MS = 24 * 60 * 60 * 1000;
 const ENV_KEY = "locate.env";
@@ -45,7 +47,7 @@ export function loginShell(): string {
 export const PROBE_LABEL = `login shell (${basename(loginShell())} -ilc)`;
 
 export async function resolveMise(options: ResolveOptions): Promise<MiseLocation | MiseNotFound> {
-  const { storage, exists = existsSync, probe = loginShellProbe, now = Date.now } = options;
+  const { storage, exists = existsSync, probe = () => loginShellProbe(), now = Date.now } = options;
 
   const preferred = options.preferredPath?.trim() || undefined;
   if (preferred && !exists(preferred)) return { searched: [preferred] };
@@ -70,8 +72,10 @@ export async function resolveMise(options: ResolveOptions): Promise<MiseLocation
     if (!result || !(staticPath ?? record?.path)) storage.set(PROBE_MISS_KEY, String(now()));
   }
 
-  const path = staticPath ?? record?.path;
-  return path ? { path, env: miseEnv(record?.env) } : { searched };
+  // When the probe fails, what it read last time is closer to the user's shell than nothing.
+  const last = record ?? cached;
+  const path = staticPath ?? (last?.path && exists(last.path) ? last.path : undefined);
+  return path ? { path, env: miseEnv(last?.env) } : { searched };
 }
 
 function miseEnv(env: Record<string, string> = {}): MiseEnv {
@@ -129,12 +133,14 @@ export function parseProbeOutput(stdout: string): ProbeResult | undefined {
   return { env, command: sentinel[1], installPath: sentinel[2] };
 }
 
-function loginShellProbe(): Promise<ProbeResult | undefined> {
+// SIGKILL, because an interactive zsh ignores the default SIGTERM. It then ran on, wrote to the pipe Node had
+// closed and could deadlock in its exit hooks, and Node never called back.
+export function loginShellProbe(timeout = PROBE_TIMEOUT_MS): Promise<ProbeResult | undefined> {
   return new Promise((resolve) => {
     execFile(
       loginShell(),
       ["-ilc", PROBE_SCRIPT],
-      { timeout: 5000, encoding: "utf8", maxBuffer: 4 * 1024 * 1024 },
+      { timeout, killSignal: "SIGKILL", encoding: "utf8", maxBuffer: 4 * 1024 * 1024 },
       (error, stdout) => resolve(error ? undefined : parseProbeOutput(stdout)),
     );
   });

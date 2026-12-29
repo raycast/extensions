@@ -26,6 +26,14 @@ export function patternVariables(systemMd: string | undefined): string[] {
   return [...variableSpellings(systemMd).keys()];
 }
 
+/** How long the pattern is once its variables hold these values (ISC-157.4); `{{input}}` stays as written. */
+export function filledLength(systemMd: string, values: Record<string, string>): number {
+  let length = systemMd.length;
+  for (const m of systemMd.matchAll(VAR))
+    if (!BUILT_IN.has(m[2])) length += (Object.hasOwn(values, m[2]) ? values[m[2]].length : 0) - m[0].length;
+  return length;
+}
+
 /** The `--variable` map fabric needs: each form value under every spelling the pattern uses. */
 export function variableValues(systemMd: string | undefined, values: Record<string, string>): Record<string, string> {
   const out = dict<string>();

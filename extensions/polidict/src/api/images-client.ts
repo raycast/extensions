@@ -6,6 +6,8 @@ export type ImageSize = "thumbnail" | "normal";
 export interface ImageSearchRequest {
   text: string;
   searchPrompt?: string;
+  languageCode?: string;
+  meaning?: string;
   source?: ImageSource;
   size?: ImageSize;
   page?: number;
@@ -46,6 +48,12 @@ export class ImagesClient {
 
     if (request.searchPrompt) {
       params.searchPrompt = request.searchPrompt;
+    }
+    if (request.languageCode) {
+      params.languageCode = request.languageCode;
+    }
+    if (request.meaning) {
+      params.meaning = request.meaning;
     }
     if (request.source) {
       params.source = request.source;

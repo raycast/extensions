@@ -34,10 +34,20 @@ export function buildTranslateSystem(command: PromptCommand, language?: string):
   return parts.join(" ");
 }
 
+/** Effective system prompt for display (configured languages; no one-off argument override). */
+export function getEffectivePrompt(command: PromptCommand): string {
+  return buildCommandSystem(command);
+}
+
+/** Build the system instruction for any prompt command (Translate uses its built-in base + language rule). */
+export function buildCommandSystem(command: PromptCommand, language?: string): string {
+  return isTranslateCommand(command) ? buildTranslateSystem(command, language) : command.prompt.trim();
+}
+
 /** Build messages for a prompt command: system instruction + selected text as user message. */
 export function buildPromptMessages(command: PromptCommand, selectedText: string, language?: string): ChatMessage[] {
   return [
-    { role: "system", content: buildTranslateSystem(command, language) },
+    { role: "system", content: buildCommandSystem(command, language) },
     { role: "user", content: selectedText },
   ];
 }

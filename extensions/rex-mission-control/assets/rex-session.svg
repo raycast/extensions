@@ -1,7 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
-  <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M5.25 2.5q0-.75.75-.75h4q.75 0 .75.75" />
-    <path d="M3.25 5q0-.75.75-.75h8q.75 0 .75.75" />
-    <rect x="1.75" y="7.25" width="12.5" height="7" rx="2" />
-  </g>
-</svg>
+<svg clip-rule="evenodd" fill-rule="evenodd" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="currentColor"><path d="m7 3.739h10" stroke-width=".8"/><path d="m5.5 6.024h13" stroke-width=".8"/><path d="m20 10.509v6.6c0 1.215-1.008 2.2-2.25 2.2h-11.5c-1.242 0-2.25-.985-2.25-2.2v-6.6c0-1.214 1.008-2.2 2.25-2.2h11.5c1.242 0 2.25.986 2.25 2.2z" stroke-width="1.5"/></g></svg>

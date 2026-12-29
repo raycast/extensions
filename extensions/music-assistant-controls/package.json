@@ -5,6 +5,9 @@
   "description": "Control Music Assistant players: play, skip, set volume, group speakers, browse your library and queue, and show the current song in the menu bar.",
   "icon": "logo.png",
   "author": "yoerivd",
+  "contributors": [
+    "tony_gauderman"
+  ],
   "categories": [
     "Media"
   ],
