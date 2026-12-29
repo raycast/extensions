@@ -241,7 +241,10 @@ function Actions(props: {
           icon={octicon("git-pull-request")}
           title="Open Pull Requests"
           url={`${repository.url}/pulls`}
-          shortcut={Keyboard.Shortcut.Common.OpenWith}
+          shortcut={{
+            macOS: { modifiers: ["cmd", "shift"], key: "g" },
+            Windows: { modifiers: ["ctrl", "shift"], key: "g" },
+          }}
           onOpen={visit}
         />
         {repository.hasIssuesEnabled && (
@@ -281,7 +284,10 @@ function Actions(props: {
           <Action
             icon={octicon("tag")}
             title="Browse Releases"
-            shortcut={Keyboard.Shortcut.Common.Refresh}
+            shortcut={{
+              macOS: { modifiers: ["cmd", "shift"], key: "b" },
+              Windows: { modifiers: ["ctrl", "shift"], key: "b" },
+            }}
             onAction={() => push(<ReleaseView repository={repository} connection={connection} />)}
           />
         )}
@@ -402,7 +408,10 @@ function ReleaseView(props: { repository: Repository; connection: GitHubConnecti
                 {release.description && (
                   <Action.Push
                     title="View Release Detail"
-                    shortcut={Keyboard.Shortcut.Common.Refresh}
+                    shortcut={{
+                      macOS: { modifiers: ["cmd", "shift"], key: "j" },
+                      Windows: { modifiers: ["ctrl", "shift"], key: "j" },
+                    }}
                     icon={Icon.Eye}
                     target={
                       <Detail
