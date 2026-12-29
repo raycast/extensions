@@ -1,6 +1,6 @@
 # Snaplog Search Changelog
 
-## [Faster Search] - {PR_MERGE_DATE}
+## [Faster Search] - 2026-12-29
 
 Search results now update as you type instead of flashing a loading screen after each letter.
 
