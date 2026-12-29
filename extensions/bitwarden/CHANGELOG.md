@@ -1,6 +1,6 @@
 # Bitwarden Changelog
 
-## [Faster Unlock] - {PR_MERGE_DATE}
+## [Faster Unlock] - 2026-12-29
 
 - Unlocking the vault starts fewer Bitwarden CLI processes, so it finishes sooner
 
