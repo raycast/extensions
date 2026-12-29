@@ -3,7 +3,7 @@ import RoonApi, { type Connection } from "node-roon-api";
 import RoonApiBrowse from "node-roon-api-browse";
 import RoonApiTransport from "node-roon-api-transport";
 import type { BrowseApi } from "./browse";
-import { applyQueue, type Output, QUEUE_LIMIT, type QueueItem, type Settings, type Zone } from "./view";
+import { applyQueue, isPlaying, type Output, QUEUE_LIMIT, type QueueItem, type Settings, type Zone } from "./view";
 
 export type Control = "playpause" | "previous" | "next" | "play" | "pause";
 export type Roon = BrowseApi & {
@@ -46,7 +46,28 @@ type Api = Omit<Roon, "zones">;
 const imageUrl = ({ host, port }: Address, key: string, size = 128) =>
   `http://${host}:${port}/api/image/${encodeURIComponent(key)}?scale=fit&width=${size}&height=${size}&format=image/jpeg`;
 
-function createApi(transport: RoonApiTransport, browser: RoonApiBrowse): Omit<Api, "imageUrl"> {
+// Calls back after every change of a zone, also of its position alone.
+type WatchZone = (zoneId: string, onChange: (zone: Zone) => void) => () => void;
+
+// Whether what plays has started again, by the position of its zone. Roon takes the position away while it loads a track
+// from its beginning, but not when it resumes one. A zone that was loading already has to come out near the beginning.
+const NEAR_START = 5;
+const lookAt = (zone?: Zone) => ({
+  isPlaying: isPlaying(zone),
+  position: zone?.now_playing?.seek_position ?? undefined,
+});
+function hasRestarted(before: ReturnType<typeof lookAt>, now: ReturnType<typeof lookAt>) {
+  if (!now.isPlaying) return false;
+  if (now.position === undefined) return before.position !== undefined || !before.isPlaying;
+  return now.position <= NEAR_START && (!before.position || now.position < before.position);
+}
+
+function createApi(
+  transport: RoonApiTransport,
+  browser: RoonApiBrowse,
+  zones: Map<string, Zone>,
+  watchZone: WatchZone,
+): Omit<Api, "imageUrl"> {
   const watchQueue: Roon["watchQueue"] = (zoneId, onChange) => {
     let queue: QueueItem[] = [];
     let stopped = false;
@@ -72,27 +93,33 @@ function createApi(transport: RoonApiTransport, browser: RoonApiBrowse): Omit<Ap
     },
     mute: (output, muted) => done((cb) => transport.mute(output, muted ? "mute" : "unmute", cb)),
     transfer: (from, to) => done((cb) => transport.transfer_zone(from.zone_id, to.zone_id, cb)),
-    // Roon never answers this request. The queue tells whether it plays the item, because it then starts with it.
+    // Roon does not answer this request, not even when it cannot play the item, so what happens has to confirm it. The
+    // queue then starts with the item. If it did so before, only the zone shows that the item has started again.
     playFromHere: async (zone, item) => {
-      let stop: (() => void) | undefined;
-      let isSent = false;
+      const { zone_id: zoneId } = zone;
+      const stops: (() => void)[] = [];
       const play = done((cb) => {
-        stop = watchQueue(zone.zone_id, (queue) => {
+        let isSent = false;
+        let isFirst = false;
+        // Set if it was the first one already.
+        let before: ReturnType<typeof lookAt> | undefined;
+        const onQueue = (queue: QueueItem[]) => {
           const index = queue.findIndex(({ queue_item_id: id }) => id === item.queue_item_id);
-          if (!isSent) {
-            if (index < 0) return cb("This track is no longer in the queue");
-            isSent = true;
-            transport.play_from_here(zone.zone_id, item.queue_item_id, (message) => {
-              if (message?.name !== "Success") cb(message?.name ?? "NetworkError");
-            });
-            // The first item starts again without a change in the queue, so a request that Roon answers confirms it.
-            if (index === 0) transport.control(zone.zone_id, "play", cb);
-            return;
-          }
-          if (index === 0) cb(false);
-        });
+          isFirst = index === 0;
+          if (isSent) return void (isFirst && !before && cb(false));
+          if (index < 0) return cb("This track is no longer in the queue");
+          isSent = true;
+          if (isFirst) before = lookAt(zones.get(zoneId));
+          transport.play_from_here(zoneId, item.queue_item_id, (message) =>
+            cb(message?.name === "Success" ? false : (message?.name ?? "NetworkError")),
+          );
+        };
+        stops.push(
+          watchQueue(zoneId, onQueue),
+          watchZone(zoneId, (now) => before && isFirst && hasRestarted(before, lookAt(now)) && cb(false)),
+        );
       });
-      await play.finally(() => stop?.());
+      await play.finally(() => stops.forEach((stop) => stop()));
     },
     watchQueue,
     browse: (options) => answer(BROWSE_LIMIT, (cb) => browser.browse(options, cb)),
@@ -291,6 +318,15 @@ function openSession(state: State, store: Store, patience: number, events: Sessi
   let closed = false;
   let isRegistering = false;
   const zones = new Map<string, Zone>();
+  const zoneWatchers = new Set<() => void>();
+  const watchZone: WatchZone = (zoneId, onChange) => {
+    const look = () => {
+      const zone = zones.get(zoneId);
+      if (zone) onChange(zone);
+    };
+    zoneWatchers.add(look);
+    return () => zoneWatchers.delete(look);
+  };
   let recheck: NodeJS.Timeout | undefined;
 
   const roon = new RoonApi({
@@ -330,7 +366,8 @@ function openSession(state: State, store: Store, patience: number, events: Sessi
       // Keyed by the class name, which the bundler may change, so the names are not written out here.
       if (closed) return;
       const transport = core.services[RoonApiTransport.name] as RoonApiTransport;
-      onPaired(createApi(transport, core.services[RoonApiBrowse.name] as RoonApiBrowse), { host, port });
+      const browser = core.services[RoonApiBrowse.name] as RoonApiBrowse;
+      onPaired(createApi(transport, browser, zones, watchZone), { host, port });
       const update = (error: string | false, data?: { zones: Zone[] }) => {
         if (closed || error) return;
         // Changed in place, because the library keeps the position current on the objects it has sent.
@@ -347,6 +384,7 @@ function openSession(state: State, store: Store, patience: number, events: Sessi
         for (const zone of [...(data.zones ?? []), ...(data.zones_added ?? []), ...(data.zones_changed ?? [])]) {
           zones.set(zone.zone_id, zone);
         }
+        for (const look of zoneWatchers) look();
         // Roon reports a zone that has just been made by grouping as stopped, also while it plays, and does not correct it.
         if (data.zones_added) {
           clearTimeout(recheck);

@@ -145,9 +145,12 @@ export function upNext(
   const first = queue[0]?.length ?? 0;
   // Live radio has no length, and the queue does not play after it.
   const track = playing?.length || Infinity;
-  // The queue moves on before the zone does, and its new first item is not the work that this track belongs to.
-  const isInStep = queue.length === Math.min(left, QUEUE_LIMIT);
+  // The queue moves on before the zone does, and its new first item is not the work that this track belongs to. One that
+  // is cut off at the limit keeps its length, so it does not tell whether it has moved on.
+  const isInStep = queue.length < QUEUE_LIMIT && queue.length === left;
   if (found < 0 && (first < track || !isInStep)) return [];
+  // Only a queue that is behind has the playing track further down. Otherwise that is the same title once more.
+  if (found > 0 && queue.length <= left) return [];
   const start = Math.max(found, 0) + 1;
   // Roon does not tell which movements are left, so the next item is not what plays right after this one.
   const label = found < 0 && first > track ? "After This Work" : "Up Next";

@@ -29,13 +29,13 @@ export default function NowPlaying() {
   const playing = zone?.now_playing;
   const isPlaying = isZonePlaying(zone);
 
-  // The position moves on without a zone update, so it is read again every second.
-  const [, refresh] = useState(0);
+  // The position changes without a zone update, also when a paused track is moved, so it is read again every second.
+  const [, setPosition] = useState<number | null>();
   useEffect(() => {
-    if (!isPlaying || !isConnected) return;
-    const timer = setInterval(() => refresh((count) => count + 1), 1000);
+    if (!isConnected) return;
+    const timer = setInterval(() => setPosition(zone?.now_playing?.seek_position), 1000);
     return () => clearInterval(timer);
-  }, [isPlaying, isConnected]);
+  }, [zone, isConnected]);
 
   if (!zone || !playing) {
     return (
