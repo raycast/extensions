@@ -1,7 +1,8 @@
 import { ReactNode, useRef, useState } from "react";
 import { homedir } from "os";
 
-import { Icon, List, Action, ActionPanel, closeMainWindow, PopToRootType, Color } from "@raycast/api";
+import { Icon, List, Action, ActionPanel, closeMainWindow, PopToRootType, Color, Keyboard } from "@raycast/api";
+import { REFRESH_KEY } from "./env";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { getWindows, connectToSession, connectToWindow, switchToWindow, SessionWindows, Window } from "./sesh";
 import { openApp } from "./app";
@@ -122,7 +123,7 @@ export function WindowList({ session }: { session: string }) {
     <Action
       title="Refresh Windows"
       icon={Icon.ArrowClockwise}
-      shortcut={{ modifiers: ["cmd"], key: "r" }}
+      shortcut={Keyboard.Shortcut.Common.Refresh}
       onAction={revalidate}
     />
   );
@@ -139,7 +140,7 @@ export function WindowList({ session }: { session: string }) {
         <List.EmptyView
           icon={Icon.Warning}
           title="Couldn't load windows"
-          description="The session may have been closed. Press ⌘R to retry."
+          description={`The session may have been closed. Press ${REFRESH_KEY} to retry.`}
           actions={<ActionPanel>{refreshAction}</ActionPanel>}
         />
       ) : (

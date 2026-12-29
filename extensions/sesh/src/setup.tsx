@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 
 import { Icon, List, Action, ActionPanel } from "@raycast/api";
+import { isWindows, REFRESH_KEY } from "./env";
 import { getSeshVersion, UPGRADE_SESH_MESSAGE } from "./sesh";
 
 export class SeshNotInstalledError extends Error {
@@ -30,7 +31,7 @@ export function renderSetupEmptyView(error: unknown, refreshAction: ReactNode) {
       <List.EmptyView
         icon={Icon.Warning}
         title="sesh isn't installed"
-        description="Install the sesh CLI with Homebrew, then press ⌘R to retry."
+        description={`Install the sesh CLI ${isWindows ? "on Windows" : "with Homebrew"}, then press ${REFRESH_KEY} to retry.`}
         actions={
           <ActionPanel>
             {refreshAction}
@@ -46,7 +47,7 @@ export function renderSetupEmptyView(error: unknown, refreshAction: ReactNode) {
       <List.EmptyView
         icon={Icon.Warning}
         title="Please upgrade to the latest version of the sesh CLI"
-        description="Couldn't read sessions from sesh. Upgrade sesh, then press ⌘R to retry."
+        description={`Couldn't read sessions from sesh. Upgrade sesh, then press ${REFRESH_KEY} to retry.`}
         actions={
           <ActionPanel>
             {refreshAction}

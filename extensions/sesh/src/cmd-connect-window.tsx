@@ -1,5 +1,6 @@
 import { useRef } from "react";
-import { Icon, List, Action, ActionPanel } from "@raycast/api";
+import { Icon, List, Action, ActionPanel, Keyboard } from "@raycast/api";
+import { REFRESH_KEY } from "./env";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { getSessions, getSessionWindows } from "./sesh";
 import { checkSetup, isSetupError, renderSetupEmptyView } from "./setup";
@@ -39,7 +40,7 @@ export default function ConnectWindowCommand() {
     <Action
       title="Refresh Windows"
       icon={Icon.ArrowClockwise}
-      shortcut={{ modifiers: ["cmd"], key: "r" }}
+      shortcut={Keyboard.Shortcut.Common.Refresh}
       onAction={() => {
         noCacheRef.current = true;
         revalidate();
@@ -57,7 +58,7 @@ export default function ConnectWindowCommand() {
         <List.EmptyView
           icon={Icon.Warning}
           title="Couldn't load windows"
-          description="Press ⌘R to retry."
+          description={`Press ${REFRESH_KEY} to retry.`}
           actions={<ActionPanel>{refreshAction}</ActionPanel>}
         />
       );
@@ -66,7 +67,7 @@ export default function ConnectWindowCommand() {
       <List.EmptyView
         icon={Icon.MagnifyingGlass}
         title="No windows found"
-        description="Press ⌘R to refresh."
+        description={`Press ${REFRESH_KEY} to refresh.`}
         actions={<ActionPanel>{refreshAction}</ActionPanel>}
       />
     );

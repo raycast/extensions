@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
-import { Icon, List, Action, ActionPanel, closeMainWindow, clearSearchBar } from "@raycast/api";
+import { Icon, List, Action, ActionPanel, closeMainWindow, clearSearchBar, Keyboard } from "@raycast/api";
+import { REFRESH_KEY } from "./env";
 import { showFailureToast, useCachedPromise } from "@raycast/utils";
 import { getSessions, connectToSession } from "./sesh";
 import { checkSetup, isSetupError, renderSetupEmptyView } from "./setup";
@@ -83,7 +84,7 @@ export default function ConnectCommand() {
     <Action
       title="Refresh Sessions"
       icon={Icon.ArrowClockwise}
-      shortcut={{ modifiers: ["cmd"], key: "r" }}
+      shortcut={Keyboard.Shortcut.Common.Refresh}
       onAction={() => {
         noCacheRef.current = true;
         revalidate();
@@ -101,7 +102,7 @@ export default function ConnectCommand() {
         <List.EmptyView
           icon={Icon.Warning}
           title="Couldn't load sessions"
-          description="Press ⌘R to retry."
+          description={`Press ${REFRESH_KEY} to retry.`}
           actions={<ActionPanel>{refreshAction}</ActionPanel>}
         />
       );
@@ -110,7 +111,7 @@ export default function ConnectCommand() {
       <List.EmptyView
         icon={Icon.MagnifyingGlass}
         title="No sessions found"
-        description="Press ⌘R to refresh."
+        description={`Press ${REFRESH_KEY} to refresh.`}
         actions={<ActionPanel>{refreshAction}</ActionPanel>}
       />
     );
@@ -166,7 +167,7 @@ export default function ConnectCommand() {
                   <Action.OpenInBrowser
                     title="Open Issue or Pull Request"
                     url={getWorktreeUrl(session.Worktree)}
-                    shortcut={{ modifiers: ["cmd"], key: "o" }}
+                    shortcut={Keyboard.Shortcut.Common.Open}
                   />
                 )}
                 {refreshAction}

@@ -1,5 +1,11 @@
 # Sesh Changelog
 
+## [Windows support] - {PR_MERGE_DATE}
+
+- Work on Windows with the Windows build of sesh and Rex, including sessions on Rex hosts such as WSL, then bring the Rex app to the front
+- Use Ctrl+R to refresh and Ctrl+O to open an issue or pull request on Windows
+- Connect to Window now also switches to the right window in Rex when windows in a session share a name
+
 ## [Rex and herdr support] - 2026-12-03
 
 - Work with Rex, herdr, and the Herdr app as well as tmux, and no longer require tmux to be running first
@@ -45,9 +51,11 @@
 - Apply changes to the Environment Path preference immediately, without needing to reload the extension
 
 ## [Force LANG / LC_ALL to UTF-8 Locale] - 2026-06-26
+
 - Force LANG and LC_ALL to UTF-8 to allow emoji and other multibyte names to be rendered correctly
 
 ## [Make PATH configurable] - 2025-10-09
+
 - Add a user-setting for the PATH variable
 
 ## Improve list - 2025-09-25
