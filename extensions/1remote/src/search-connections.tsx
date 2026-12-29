@@ -228,7 +228,7 @@ export default function Command() {
                   <Action
                     title={isShowingDetail ? "Hide Details" : "Show Details"}
                     icon={Icon.Sidebar}
-                    shortcut={{ Windows: { modifiers: ["ctrl"], key: "d" }, macOS: { modifiers: ["cmd"], key: "d" } }}
+                    shortcut={Keyboard.Shortcut.Common.ToggleQuickLook}
                     onAction={() => setIsShowingDetail((value) => !value)}
                   />
                 </ActionPanel.Section>
@@ -247,12 +247,14 @@ export default function Command() {
                 <ActionPanel.Section>
                   <Action.CopyToClipboard
                     title="Copy Address"
+                    icon={Icon.Clipboard}
                     content={hostLabel(connection)}
                     shortcut={Keyboard.Shortcut.Common.Copy}
                   />
                   {connection.userName && (
                     <Action.CopyToClipboard
                       title="Copy User Name"
+                      icon={Icon.Clipboard}
                       content={connection.userName}
                       shortcut={{
                         Windows: { modifiers: ["ctrl", "shift"], key: "u" },

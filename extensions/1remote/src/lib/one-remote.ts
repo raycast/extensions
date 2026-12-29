@@ -157,10 +157,10 @@ async function getAppPaths() {
   const isPortable =
     !fs.existsSync(path.join(exeDir, "FORCE_INTO_APPDATA_MODE")) &&
     (fs.existsSync(path.join(exeDir, "FORCE_INTO_PORTABLE_MODE")) || fs.existsSync(path.join(exeDir, "1Remote.json")));
-  if (isPortable) return { baseDir: exeDir, localityBaseDir: exeDir };
+  if (isPortable) return { exeDir, baseDir: exeDir, localityBaseDir: exeDir };
   const appData = process.env.APPDATA ?? path.join(os.homedir(), "AppData", "Roaming");
   const localAppData = process.env.LOCALAPPDATA ?? path.join(os.homedir(), "AppData", "Local");
-  return { baseDir: path.join(appData, "1Remote"), localityBaseDir: path.join(localAppData, "1Remote") };
+  return { exeDir, baseDir: path.join(appData, "1Remote"), localityBaseDir: path.join(localAppData, "1Remote") };
 }
 
 export async function getDbPath(): Promise<string> {
@@ -169,9 +169,12 @@ export async function getDbPath(): Promise<string> {
     if (fs.existsSync(dbPath)) return dbPath;
     throw new Error(`1Remote database not found at "${dbPath}". Fix or clear the path in the extension preferences.`);
   }
-  const { baseDir } = await getAppPaths();
+  const { exeDir, baseDir } = await getAppPaths();
   const profile = readJsonFile<{ SqliteDatabasePath?: string }>(path.join(baseDir, "1Remote.json"));
-  const resolved = profile?.SqliteDatabasePath || path.join(baseDir, "1Remote.db");
+  // 1Remote sets its working directory to the exe folder, so relative paths start there, even in AppData mode.
+  const resolved = profile?.SqliteDatabasePath
+    ? path.resolve(exeDir, profile.SqliteDatabasePath)
+    : path.join(baseDir, "1Remote.db");
   if (!fs.existsSync(resolved)) throw new Error(`1Remote database not found at "${resolved}".`);
   return resolved;
 }

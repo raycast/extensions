@@ -7,7 +7,7 @@ Search, connect to, edit, duplicate and delete your [1Remote](https://github.com
 - **Search Connections**: lists all connections, most recently used first, with a tag filter.
   - `Enter` connects through `1Remote.exe ULID:<id>`. If 1Remote is already running, the request goes to that instance.
   - `Ctrl+E` edits name, address, port, user, domain, tags, note and color.
-  - `Ctrl+D` shows or hides the details pane (the note is rendered as Markdown).
+  - `Ctrl+Y` shows or hides the details pane (the note is rendered as Markdown).
   - Also included: connect every connection that has a given tag, copy address or user name, duplicate, delete.
 
 ## How it works
