@@ -26,6 +26,7 @@ import { SITE_URL } from "../lib/constants";
 import { createEmojiLookup, loadEmojis } from "../lib/emojis";
 import { formatDateTime, formatRelativeTime } from "../lib/format";
 import {
+  isSiteUrl,
   type NotificationTarget,
   notificationAvatarUrl,
   notificationIcon,
@@ -72,7 +73,7 @@ function NotificationActions({
 }: NotificationActionsProps) {
   const isUnread = item.is_read !== true;
   const isExternalLink = Boolean(
-    target.url && !target.url.startsWith(SITE_URL) && !target.username,
+    target.url && !isSiteUrl(target.url) && !target.username,
   );
   const openAction = target.shortId ? (
     <Action.Push

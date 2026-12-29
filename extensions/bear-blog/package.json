@@ -70,17 +70,17 @@
   ],
   "dependencies": {
     "@lezer/markdown": "^1.8.3",
-    "@raycast/api": "^2.16.2",
-    "@raycast/utils": "^2.3.2",
-    "valibot": "^1.0.0"
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3",
+    "valibot": "^1.6.0"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/node": "^22.0.0",
-    "@types/react": "^19.0.0",
-    "eslint": "^9.0.0",
-    "prettier": "^3.0.0",
-    "typescript": "~5.9.3"
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3"
   },
   "scripts": {
     "dev": "ray develop",

@@ -113,7 +113,7 @@ export function parseTime(text: string | undefined, name: string): string | null
  * given, and the current ones where none is.
  */
 export function nextSchedule(
-  current: Schedule | null,
+  current: Schedule,
   times: { publishAt?: string; unpublishAt?: string },
   published = false
 ): Schedule {
@@ -124,8 +124,8 @@ export function nextSchedule(
   // As Nohead's Schedule dialog offers only unpublishing a live record.
   if (published && publish) throw new Error("It's published already: give only `unpublishAt`.")
   return {
-    publish_at: publish === undefined ? (current?.publish_at ?? null) : publish,
-    unpublish_at: unpublish === undefined ? (current?.unpublish_at ?? null) : unpublish,
+    publish_at: publish === undefined ? current.publish_at : publish,
+    unpublish_at: unpublish === undefined ? current.unpublish_at : unpublish,
   }
 }
 

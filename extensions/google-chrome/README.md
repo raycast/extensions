@@ -1,5 +1,5 @@
 <p align="center">
-    <img src="./assets/chrome-icon.png" wdith="150" height="150" />
+    <img src="./assets/icon.png" wdith="150" height="150" />
 </p>
 
 # Google Chrome Extension
