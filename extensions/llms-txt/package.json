@@ -24,7 +24,7 @@
   "commands": [
     {
       "name": "search-websites",
-      "title": "Search Llms.txt",
+      "title": "Search llms.txt",
       "description": "Search through a curated list of websites that implement the proposed llms.txt standard.",
       "mode": "view"
     },
@@ -142,13 +142,13 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.18.1",
+    "@raycast/api": "^1.104.25",
     "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
-    "@types/node": "26.6.5",
-    "@types/react": "19.3.0",
+    "@types/node": "22.19.17",
+    "@types/react": "19.0.10",
     "eslint": "^9.22.0",
     "prettier": "^3.10.3",
     "typescript": "^5.9.3"
@@ -160,5 +160,19 @@
     "lint": "ray lint",
     "prepublishOnly": "echo \"\\n\\nIt seems like you are trying to publish the Raycast extension to npm.\\n\\nIf you did intend to publish it to npm, remove the \\`prepublishOnly\\` script and rerun \\`npm publish\\` again.\\nIf you wanted to publish it to the Raycast Store instead, use \\`npm run publish\\` instead.\\n\\n\" && exit 1",
     "publish": "ray publish"
+  },
+  "overrides": {
+    "@raycast/api": {
+      "esbuild": "0.28.2",
+      "@oclif/core": {
+        "minimatch": "11.0.30"
+      }
+    }
+  },
+  "pnpm": {
+    "overrides": {
+      "@raycast/api>esbuild": "0.28.2",
+      "@oclif/core>minimatch": "11.0.30"
+    }
   }
 }

@@ -3,6 +3,13 @@ import { LocalStorage, getPreferenceValues } from "@raycast/api";
 
 const HISTORY_KEY = "history";
 
+function historyLimit(input: string | undefined, fallback: number): number {
+  const text = input?.trim();
+  if (!text || !/^\d+$/.test(text)) return fallback;
+  const value = Number(text);
+  return Number.isSafeInteger(value) ? value : fallback;
+}
+
 export async function getHistory(): Promise<HistoryEntry[]> {
   const history = await LocalStorage.getItem<string>(HISTORY_KEY);
 
@@ -23,8 +30,7 @@ export async function getHistory(): Promise<HistoryEntry[]> {
   }
 
   const preferences = getPreferenceValues<Preferences>();
-  const days = Number(preferences.historyRetention || "30");
-  const retentionDays = Number.isSafeInteger(days) && days >= 0 ? days : 30;
+  const retentionDays = historyLimit(preferences.historyRetention, 30);
 
   // If retention is 0, keep all entries
   if (retentionDays === 0) {
@@ -39,8 +45,7 @@ export async function getHistory(): Promise<HistoryEntry[]> {
 export async function addToHistory(website: Website, action: ActionType): Promise<void> {
   try {
     const preferences = getPreferenceValues<Preferences>();
-    const size = Number(preferences.historySize || "50");
-    const historySize = Number.isSafeInteger(size) && size >= 0 ? size : 50;
+    const historySize = historyLimit(preferences.historySize, 50);
 
     const history = await getHistory(); // This will already filter by retention period
     const newEntry: HistoryEntry = {
