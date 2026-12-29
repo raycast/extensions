@@ -7,10 +7,6 @@
 - Pick tags when adding a series from `Search Series`
 - `Edit Tags` action (`⌘T` / `Ctrl+T`) in `Series Library` to change an existing series' tags
 
-### Changed
-
-- Updated `@types/react` to 19.3.0 to match the version used by `@raycast/api`, which fixes the TypeScript build
-
 ## [Second Instance and Windows Connection Fix] - 2026-08-25
 
 ### Added
