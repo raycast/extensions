@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import fs from "node:fs";
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import {
   Action,
   ActionPanel,
@@ -18,6 +19,7 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 import { errorText, plural } from "../lib/format.js";
 import { KIND_COLOR, KIND_ICON, canChat, hostOf, safeImageUrl } from "../lib/kinds.js";
 import {
@@ -88,36 +90,24 @@ function readingText({ state, left }: { state?: LibraryState; left: number }): s
   return `${state.title}: ${state.stage}${percent}${left > 1 ? ` · ${left - 1} more` : ""}`;
 }
 
-type Shown = { query: string; hits: Hit[]; searched: number };
+type Shown = { hits: Hit[]; searched: number };
 
 /** The hits for what is typed; the previous ones stay until the new ones are there. */
-function useSearch(query: string, version: unknown): { shown?: Shown; searching: boolean } {
-  const [shown, setShown] = useState<Shown>();
-  const [searching, setSearching] = useState(false);
-  useEffect(() => {
-    if (!query) {
-      setShown(undefined);
-      setSearching(false);
-      return;
-    }
-    const controller = new AbortController();
-    setSearching(true);
-    const timer = setTimeout(async () => {
-      try {
-        const found = await searchLibrary(libraryDir(), query, { signal: controller.signal });
-        if (!controller.signal.aborted) setShown({ query, ...found });
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        void showToast({ style: Toast.Style.Failure, title: "Couldn't Search", message: errorText(error) });
-      }
-      if (!controller.signal.aborted) setSearching(false);
-    }, TYPING_MS);
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-    };
-  }, [query, version]);
-  return { shown, searching };
+function useSearch(query: string, version: number): { shown?: Shown; searching: boolean; failed: boolean } {
+  const abortable = useRef<AbortController>(null);
+  const { data, isLoading, error } = usePromise(
+    async ({ query }: { query: string; version: number }): Promise<Shown | undefined> => {
+      if (!query) return undefined;
+      const signal = abortable.current?.signal;
+      // The next key typed meanwhile ends this wait, and the search with it.
+      await sleep(TYPING_MS, undefined, { signal });
+      return searchLibrary(libraryDir(), query, { signal });
+    },
+    [{ query, version }],
+    { abortable, failureToastOptions: { title: "Couldn't Search" } },
+  );
+  if (!query) return { searching: false, failed: false };
+  return { shown: data, searching: isLoading, failed: !isLoading && error !== undefined };
 }
 
 /** The passage a moment is in, with the found words marked, or how the item begins. */
@@ -228,7 +218,7 @@ export function SearchLibrary() {
     if (reading.left < readSoFar.current) setVersion((v) => v + 1);
     readSoFar.current = reading.left;
   }, [reading.left]);
-  const { shown, searching } = useSearch(query, version);
+  const { shown, searching, failed } = useSearch(query, version);
   const items = useMemo(() => (query ? [] : listItems(libraryDir(), MOST_LISTED)), [!query, version]);
   const reload = () => setVersion((v) => v + 1);
   const on = libraryOn();
@@ -404,7 +394,7 @@ export function SearchLibrary() {
       {query && shown?.searched !== 0 ? (
         <List.EmptyView
           icon={Icon.MagnifyingGlass}
-          title={searching || !shown ? "Searching…" : "Nothing Found"}
+          title={failed ? "Couldn't Search" : searching || !shown ? "Searching…" : "Nothing Found"}
           description={
             searching || !shown
               ? undefined

@@ -15,6 +15,7 @@ import {
   showToast,
   useNavigation,
 } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 import {
   BatchLink,
   CHANNEL_REFUSAL,
@@ -47,6 +48,7 @@ import { DESELECT_ALL, SELECT_ALL } from "./selection-shortcuts.js";
 type Source = "clipboard" | "selected" | "tabs" | "pasted";
 type Row = BatchLink & { key: string; source: Source; title: string };
 type Found = { clipboard: string[]; selected: string[]; tabs: { url: string; title?: string }[] };
+const NOTHING: Found = { clipboard: [], selected: [], tabs: [] };
 
 const SECTIONS: { source: Source; title: string }[] = [
   { source: "clipboard", title: "Clipboard" },
@@ -185,11 +187,15 @@ export function BatchView({ initialText = "" }: { initialText?: string } = {}) {
   );
   // Downloads that finished while no command was open: the hour's YouTube count includes them before any reservation.
   const settling = useRef<Promise<void> | undefined>(undefined);
+  useEffect(() => {
+    settling.current = settleOnStart();
+  }, []);
   // A second ⌘↵ while the first is still queueing does nothing.
   const busy = useRef(false);
 
-  const [loading, setLoading] = useState(true);
-  const [found, setFound] = useState<Found>({ clipboard: [], selected: [], tabs: [] });
+  const { data: found = NOTHING, isLoading: loading } = usePromise(readSources, [tabsAllowed], {
+    onData: (sources) => pickAtStart(sources),
+  });
   const [searchText, setSearchText] = useState(initialText);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   // As they are now, for the reading that started with the command and ends later.
@@ -241,31 +247,20 @@ export function BatchView({ initialText = "" }: { initialText?: string } = {}) {
     return { next, over: over.length > 0 };
   };
 
-  useEffect(() => {
-    settling.current = settleOnStart();
-    let gone = false;
-    (async () => {
-      const sources = await readSources(tabsAllowed);
-      if (gone) return;
-      setFound(sources);
-      // The clipboard's and the selected text's links are what opening this command asks for: picked from the start,
-      // and so are the links it was opened with. What was pasted meanwhile was picked as it appeared, and may have
-      // been taken out again since: that stays as it is.
-      const inSearchBar = extractLinks(now.current.text);
-      const listed = rowsOf(sources, inSearchBar, limit);
-      const initial = listed.filter((row) => row.source !== "tabs" && !offered.current.has(row.key));
-      for (const row of initial) if (row.source === "pasted") offered.current.add(row.key);
-      const { next, over } = selectUpTo(initial, now.current.selected, listed);
-      setSelected(next);
-      const cut = cutRanges([sources.clipboard, sources.selected, inSearchBar], limit);
-      if (cut.length > 0) tellCut(cut);
-      else if (over) refuseOverCap();
-      setLoading(false);
-    })();
-    return () => {
-      gone = true;
-    };
-  }, []);
+  // The clipboard's and the selected text's links are what opening this command asks for: picked from the start, and so
+  // are the links it was opened with. What was pasted meanwhile was picked as it appeared, and may have been taken out
+  // again since: that stays as it is.
+  const pickAtStart = (sources: Found) => {
+    const inSearchBar = extractLinks(now.current.text);
+    const listed = rowsOf(sources, inSearchBar, limit);
+    const initial = listed.filter((row) => row.source !== "tabs" && !offered.current.has(row.key));
+    for (const row of initial) if (row.source === "pasted") offered.current.add(row.key);
+    const { next, over } = selectUpTo(initial, now.current.selected, listed);
+    setSelected(next);
+    const cut = cutRanges([sources.clipboard, sources.selected, inSearchBar], limit);
+    if (cut.length > 0) tellCut(cut);
+    else if (over) refuseOverCap();
+  };
 
   const onSearchTextChange = (text: string) => {
     setSearchText(text);
