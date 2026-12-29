@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add ShipAtoms MCP Server] - 2026-12-29
+
+- Add ShipAtoms to the official registry: read-only search of open hardware projects, board specs, pinouts and firmware. Hosted Streamable HTTP server at https://shipatoms.com/api/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
 ## [Add whichprogram MCP Server] - 2026-12-29
 
 - Add whichprogram to the official registry for affiliate program search and commission comparisons. Raycast connects directly over HTTP without an account or API key.

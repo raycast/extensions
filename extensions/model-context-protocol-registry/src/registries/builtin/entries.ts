@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "shipatoms",
+    title: "ShipAtoms",
+    description:
+      "Search open hardware projects, board specs, pinouts and firmware from the ShipAtoms catalog. Free and read-only; no account or API key. Official server run by ShipAtoms. Hosted Streamable HTTP server at https://shipatoms.com/api/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://shipatoms.com/app-icon-512.png",
+    homepage: "https://shipatoms.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://shipatoms.com/api/mcp"],
+    },
+    remoteUrl: "https://shipatoms.com/api/mcp",
+  },
+  {
     name: "exhibitview-legaltech-intelligence",
     title: "ExhibitView Legaltech Intelligence",
     description:
