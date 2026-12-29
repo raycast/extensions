@@ -215,10 +215,9 @@ export function dateDiffToString(a: Date, b: Date): string {
 
 export function getElapsedTime(entry: TimeEntry): string {
   if (entry?.timeInterval?.start) {
-    return dateDiffToString(
-      entry?.timeInterval?.end ? new Date(entry.timeInterval.end) : new Date(),
-      new Date(entry.timeInterval.start),
-    );
+    const start = new Date(entry.timeInterval.start);
+    const end = entry.timeInterval.end ? new Date(entry.timeInterval.end) : new Date();
+    return dateDiffToString(end < start ? start : end, start);
   }
 
   return ``;

@@ -218,6 +218,14 @@ export default function Main() {
   );
 }
 
+function latestTimerTime() {
+  return new Date(Date.now() + 30 * 60 * 1000);
+}
+
+function validateTimerTime(value?: Date | null) {
+  if (value && value > latestTimerTime()) return "Choose a time no more than 30 minutes in the future";
+}
+
 function NewEntry({ updateTimeEntries }: { updateTimeEntries: () => void }) {
   const { config, isValidToken } = useConfig();
   const [projects, setProjects] = useState<Project[]>([]);
@@ -235,15 +243,17 @@ function NewEntry({ updateTimeEntries }: { updateTimeEntries: () => void }) {
   }>({
     validation: {
       projectId: FormValidation.Required,
+      startTime: validateTimerTime,
     },
     async onSubmit({ description, projectId, taskId, tagIds, startTime }) {
-      await addNewTimeEntry(
+      const created = await addNewTimeEntry(
         description,
         projectId,
         taskId === "-1" ? null : taskId,
         tagIds || [],
         startTime || undefined,
       );
+      if (!created) return;
       updateTimeEntries();
       pop();
     },
@@ -346,7 +356,7 @@ function NewEntry({ updateTimeEntries }: { updateTimeEntries: () => void }) {
         {...itemProps.startTime}
         title="Start Time (optional)"
         type={Form.DatePicker.Type.DateTime}
-        max={new Date()}
+        max={latestTimerTime()}
       />
 
       <Form.TagPicker {...itemProps.tagIds} title="Tags (optional)" placeholder="Search tags">
@@ -372,10 +382,7 @@ function StopTimerAtForm({ entry, updateTimeEntries }: { entry: TimeEntry; updat
         if (value <= startTime) {
           return `End time must be after start time (${startTime.toLocaleTimeString()})`;
         }
-        if (value > new Date()) {
-          return "End time cannot be in the future";
-        }
-        return undefined;
+        return validateTimerTime(value);
       },
     },
     async onSubmit({ endDate }) {
@@ -419,7 +426,7 @@ function StopTimerAtForm({ entry, updateTimeEntries }: { entry: TimeEntry; updat
         title="Stop at"
         type={Form.DatePicker.Type.DateTime}
         min={startTime}
-        max={new Date()}
+        max={latestTimerTime()}
       />
     </Form>
   );
@@ -450,16 +457,13 @@ function AddTimeEntry({ updateTimeEntries }: { updateTimeEntries: () => void }) 
     },
     validation: {
       projectId: FormValidation.Required,
-      startDate: FormValidation.Required,
+      startDate: (value) => (value ? validateTimerTime(value) : "Start time is required"),
       endDate: (value) => {
         if (!value) return "End time is required";
-        if (value > new Date()) {
-          return "End time cannot be in the future";
-        }
         if (values.startDate && value <= values.startDate) {
           return "End time must be after start time";
         }
-        return undefined;
+        return validateTimerTime(value);
       },
     },
     async onSubmit(formValues) {
@@ -587,9 +591,19 @@ function AddTimeEntry({ updateTimeEntries }: { updateTimeEntries: () => void }) 
 
       <Form.Separator />
 
-      <Form.DatePicker {...itemProps.startDate} title="Start Time" type={Form.DatePicker.Type.DateTime} />
+      <Form.DatePicker
+        {...itemProps.startDate}
+        title="Start Time"
+        type={Form.DatePicker.Type.DateTime}
+        max={latestTimerTime()}
+      />
 
-      <Form.DatePicker {...itemProps.endDate} title="End Time" type={Form.DatePicker.Type.DateTime} max={new Date()} />
+      <Form.DatePicker
+        {...itemProps.endDate}
+        title="End Time"
+        type={Form.DatePicker.Type.DateTime}
+        max={latestTimerTime()}
+      />
 
       <Form.Separator />
 

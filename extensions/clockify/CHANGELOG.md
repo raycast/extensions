@@ -1,5 +1,9 @@
 # Clockify Changelog
 
+## [Future timer times] - {PR_MERGE_DATE}
+
+- Set start and end times up to 30 minutes ahead when starting a timer, adding a time entry or using Stop Timer At.
+
 ## [Reduce menu bar data usage while no timer is running] - 2026-09-22
 
 - The menu bar no longer refetches the full time entry list every 10 seconds while no timer is running. That request returns 500 hydrated entries — roughly 1.2MB — so keeping the five-item "Recent Timers" list up to date cost in the order of 450MB per hour. It is now refreshed at most every 10 minutes, or as soon as the "Time Tracking" command reloads it. The list still appears immediately from cache, so there is no visible change.

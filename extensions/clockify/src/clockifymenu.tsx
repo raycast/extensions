@@ -282,7 +282,7 @@ export default function ClockifyMenuCommand() {
               title={`--- ${millisecondsToDurationString(
                 todayTotal +
                   (currentEntry.timeInterval.start
-                    ? new Date().getTime() - new Date(currentEntry.timeInterval.start).getTime()
+                    ? Math.max(0, Date.now() - new Date(currentEntry.timeInterval.start).getTime())
                     : 0),
               )} on ${currentEntry.project.name} today`}
               icon={{ source: Icon.Clock, tintColor: Color.SecondaryText }}
