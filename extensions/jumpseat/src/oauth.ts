@@ -2,6 +2,10 @@ import { createHash, randomUUID } from "node:crypto";
 import { environment, LaunchType, LocalStorage, OAuth } from "@raycast/api";
 import { withAuthStorageLock } from "./auth-lock";
 import { getJumpseatConfiguration } from "./config";
+import {
+  discoveryCooldown,
+  recordDiscoveryCooldown,
+} from "./discovery-cooldown";
 import { clearFlightCache, migrateFlightCache } from "./flight-cache";
 import {
   jumpseatConfigurationId,
@@ -107,32 +111,21 @@ interface FreshAuthorizationProtocol {
 
 // All three commands share LocalStorage, including across command restarts.
 function discoveryRateLimitError(until: number) {
-  const seconds = Math.max(1, Math.ceil((until - Date.now()) / 1000));
+  const seconds = Math.ceil((until - Date.now()) / 1000);
+  if (seconds <= 0)
+    return new JumpseatAuthenticationError(
+      "Too many sign-in requests. Please try again.",
+    );
   return new JumpseatAuthenticationError(
     `Too many sign-in requests. Try again in ${seconds} ${seconds === 1 ? "second" : "seconds"}.`,
   );
 }
 
-function retryAfterDeadline(header: string | null): number {
-  const now = Date.now();
-  if (header) {
-    const until = /^\d+$/.test(header)
-      ? now + Number(header) * 1000
-      : Date.parse(header);
-    if (Number.isFinite(until) && until > now) return until;
-  }
-  // Match the discovery endpoint's one-minute firewall window.
-  return now + 60_000;
-}
-
 async function discoverFreshAuthorizationProtocol(
   configuration: JumpseatConfiguration,
 ): Promise<FreshAuthorizationProtocol> {
-  const retryKey = `jumpseat-discovery-retry:${configuration.authBaseUrl}`;
-  const retryAt = await LocalStorage.getItem<number>(retryKey);
-  if (typeof retryAt === "number" && retryAt > Date.now()) {
-    throw discoveryRateLimitError(retryAt);
-  }
+  const retryAt = await discoveryCooldown(configuration.authBaseUrl);
+  if (retryAt !== undefined) throw discoveryRateLimitError(retryAt);
   let response: Response;
   try {
     response = await fetch(
@@ -152,8 +145,10 @@ async function discoverFreshAuthorizationProtocol(
     throw new JumpseatAuthenticationError(AUTH_DISCOVERY_ERROR_MESSAGE);
   }
   if (response.status === 429) {
-    const until = retryAfterDeadline(response.headers.get("retry-after"));
-    await LocalStorage.setItem(retryKey, until);
+    const until = await recordDiscoveryCooldown(
+      configuration.authBaseUrl,
+      response.headers.get("retry-after"),
+    );
     throw discoveryRateLimitError(until);
   }
   if (response.status === 404) return { protocol: "legacy" };

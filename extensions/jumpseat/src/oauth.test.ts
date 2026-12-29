@@ -128,6 +128,15 @@ describe("fresh authorization", () => {
   it.each([
     ["120", 120],
     ["Tue, 01 Jan 2030 00:01:30 GMT", 90],
+    ["Tuesday, 01-Jan-30 00:01:30 GMT", 90],
+    ["Tue Jan  1 00:01:30 2030", 90],
+    ["86400", 86400],
+    ["86401", 60],
+    ["9999999999999999999999999", 60],
+    ["Wed, 02 Jan 2030 00:00:01 GMT", 60],
+    ["-45", 60],
+    ["2030-01-01T00:01:30Z", 60],
+    ["Mon, 01 Jan 2030 00:01:30 GMT", 60],
     ["invalid", 60],
     [null, 60],
   ])(
@@ -160,6 +169,78 @@ describe("fresh authorization", () => {
       await expect(startJumpseatCommand()).rejects.toThrow("Too many");
       expect(fetchMock).toHaveBeenCalledTimes(2);
       expect(mocks.authorizationRequest).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["0", "Mon, 31 Dec 2029 23:59:59 GMT"])(
+    "permits immediate manual retry without an automatic retry for %s",
+    async (header) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(Date.parse("2030-01-01T00:00:00Z"));
+      let deadline: number | undefined;
+      mocks.getItem.mockImplementation(async (key: string) =>
+        key.startsWith("jumpseat-discovery-retry:") ? deadline : undefined,
+      );
+      mocks.setItem.mockImplementation(async (_key: string, value: number) => {
+        deadline = value;
+      });
+      const fetchMock = vi.fn().mockImplementation(
+        async () =>
+          new Response(null, {
+            status: 429,
+            headers: { "Retry-After": header },
+          }),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+      await expect(startJumpseatCommand()).rejects.toThrow("Please try again.");
+      expect(fetchMock).toHaveBeenCalledOnce();
+      await expect(startJumpseatCommand()).rejects.toThrow("Please try again.");
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(mocks.authorizationRequest).not.toHaveBeenCalled();
+    },
+  );
+
+  it("recovers from a malformed deadline stored by an older version", async () => {
+    mocks.getItem.mockResolvedValue(Date.parse("2045-01-01T00:00:00Z"));
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(null, { status: 429 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(startJumpseatCommand()).rejects.toThrow("Too many");
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(mocks.setItem.mock.calls[0][1]).toBeLessThanOrEqual(
+      Date.now() + 60_000,
+    );
+  });
+
+  it.each(["10", "0"])(
+    "keeps the longer shared deadline when a concurrent 429 returns %s seconds last",
+    async (shorter) => {
+      const storage = new Map<string, number>();
+      mocks.getItem.mockImplementation(async (key: string) => storage.get(key));
+      mocks.setItem.mockImplementation(async (key: string, value: number) => {
+        storage.set(key, value);
+      });
+      const pending: ((response: Response) => void)[] = [];
+      const fetchMock = vi.fn(
+        () => new Promise<Response>((resolve) => pending.push(resolve)),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+      const first = expect(startJumpseatCommand()).rejects.toThrow("Too many");
+      await vi.waitFor(() => expect(pending).toHaveLength(1));
+      const second = expect(reconnectJumpseat()).rejects.toThrow("Too many");
+      await vi.waitFor(() => expect(pending).toHaveLength(2));
+      const limited = (delay: string) =>
+        new Response(null, { status: 429, headers: { "Retry-After": delay } });
+      pending[0](limited("120"));
+      await first;
+      const saved = [...storage.values()][0];
+      expect(saved).toBeGreaterThan(Date.now() + 110_000);
+      pending[1](limited(shorter));
+      await second;
+      expect([...storage.values()]).toEqual([saved]);
+      await expect(startJumpseatCommand()).rejects.toThrow("Too many");
+      expect(fetchMock).toHaveBeenCalledTimes(2);
     },
   );
 
