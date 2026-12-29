@@ -22,6 +22,8 @@ import {
   WORDS_SAVED,
 } from "./yap";
 
+const SEARCH_PLACEHOLDER = "Filter your local Yap Words";
+
 export default function Command() {
   const [folder] = useState(() => activeYapFolder());
   const [state, setState] = useState(() => readCustomWords(folder));
@@ -50,7 +52,7 @@ export default function Command() {
 
   if (!folder) {
     return (
-      <List>
+      <List searchBarPlaceholder={SEARCH_PLACEHOLDER}>
         <List.EmptyView
           icon={Icon.Book}
           title="Yap is not installed on this Mac"
@@ -63,7 +65,7 @@ export default function Command() {
 
   if (state.error) {
     return (
-      <List>
+      <List searchBarPlaceholder={SEARCH_PLACEHOLDER}>
         <List.EmptyView
           icon={Icon.ExclamationMark}
           title={`Could not read Yap Words (${folder.label})`}
@@ -83,7 +85,7 @@ export default function Command() {
   const addWord = () => push(<AddWordCommand folder={folder} onAdded={reload} />);
 
   return (
-    <List searchBarPlaceholder="Filter your local Yap Words">
+    <List searchBarPlaceholder={SEARCH_PLACEHOLDER}>
       <List.EmptyView
         icon={Icon.Book}
         title="No custom words yet"
