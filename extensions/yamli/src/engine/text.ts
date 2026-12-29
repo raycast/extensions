@@ -40,6 +40,8 @@ const LATIN_ARTICLE = /^(?:el|al|il|ell)$/i;
 /** A word that starts with its own article, assimilated (essa3a) or not. */
 const OWN_ARTICLE = /^(?:el|al|il|[eai]([b-df-hj-np-tv-z3-9])\1)/i;
 const ARABIC_LETTER = /^[\u0621-\u064A]/;
+/** A word that is in Arabic already, after the spaces before it. */
+const ARABIC_NEXT = /^ +([\u0621-\u064A][\p{Script=Arabic}\p{M}]*)(?![\p{L}\p{M}\p{N}'’‘ʼ$])/u;
 
 /** A word of a sentence: what was typed and what is written for it. */
 export interface JoinWord {
@@ -195,7 +197,13 @@ export function transliterateText(
       waiting.push(written);
       return;
     }
-    result += open + joinArabic([...waiting, written], isWord) + close;
+    const words = [...waiting, written];
+    const arabic = waitsForNext(written) && !close && ARABIC_NEXT.exec(text.slice(end));
+    if (arabic) {
+      words.push({ latin: "", arabic: arabic[1]! });
+      end += arabic[0].length;
+    }
+    result += open + joinArabic(words, isWord) + close;
     waiting = [];
   });
   return result + text.slice(end);
