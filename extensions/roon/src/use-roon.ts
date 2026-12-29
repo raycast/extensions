@@ -1,14 +1,28 @@
 import { useEffect, useState } from "react";
 import { connectRoon, type Control, type Roon } from "./roon";
-import { open, showFailure, withRoon } from "./run";
-import { loadLast, loadRecent, loadZone, saveLast, saveRecent, store, turn } from "./store";
-import { emptyState, type LastSeen, pickZone, remaining } from "./view";
+import { open, withRoon } from "./run";
+import { loadLast, loadRecent, loadZone, saveLast, saveRecent, saveZone, store, turn } from "./store";
+import {
+  emptyState,
+  findZone,
+  followRecent,
+  isHeld,
+  isPlaying,
+  type LastSeen,
+  pickZone,
+  type RecentZone,
+  recentZone,
+  remaining,
+  savedZone,
+  type SavedZone,
+  type Zone,
+} from "./view";
 
 export const connect = () => open("connect");
 
 export function useRoon({ polite = false } = {}) {
-  const [preferred, setPreferred] = useState<string>();
-  const [recent, setRecent] = useState<string>();
+  const [chosen, setChosen] = useState<SavedZone>();
+  const [recent, setRecent] = useState<RecentZone>();
   const [roon, setRoon] = useState<Roon>();
   const [last, setLast] = useState<LastSeen>();
   // Another command is using the connection, so Roon is reachable and what that command saved is current.
@@ -32,19 +46,30 @@ export function useRoon({ polite = false } = {}) {
       const saved = await loadLast();
       if (!seen && !unmounted) lost(saved);
     }, 8000);
+    // Not useLocalStorage: the zone has to be known before the connection opens, or a control could go to another zone.
+    // It is read for every connection, because the command that had the one before may have changed it.
+    const readZones = async () => {
+      const [zone, used] = await Promise.all([loadZone(), loadRecent()]);
+      if (unmounted) return;
+      setChosen(zone);
+      setRecent(used);
+    };
+    const load = async () => {
+      await readZones();
+      return store.load();
+    };
     const start = async () => {
-      // Not useLocalStorage: the zone has to be known before the connection opens, or a control could go to another zone.
-      const [name, recentName] = await Promise.all([loadZone(), loadRecent()]);
+      // Also here, because a command that waits for its turn shows the last known zones.
+      await readZones();
       if (unmounted) return () => undefined;
-      setPreferred(name);
-      setRecent(recentName);
-      return connectRoon({ store, turn, polite, onChange, onElsewhere: polite ? onElsewhere : undefined });
+      const onOther = polite ? onElsewhere : undefined;
+      return connectRoon({ store: { ...store, load }, turn, polite, onChange, onElsewhere: onOther });
     };
     const onElsewhere = async () => {
       const before = changes;
-      const [saved, recentName] = await Promise.all([loadLast(), loadRecent()]);
+      await readZones();
+      const saved = await loadLast();
       if (!saved || unmounted || changes !== before) return;
-      setRecent(recentName);
       clearTimeout(timeout);
       seen = { ...saved, at: Date.now() };
       setLast(seen);
@@ -81,25 +106,46 @@ export function useRoon({ polite = false } = {}) {
   }, [roon, isElsewhere, last]);
 
   const zones = roon?.zones ?? (remaining(last, Date.now()) ? last?.zones : undefined);
-  const zone = zones && pickZone(zones, preferred, recent);
-  const current = roon && zone?.display_name;
+  const zone = zones && pickZone(zones, chosen, recent);
+  const keepRecent = (used: RecentZone) => {
+    setRecent(used);
+    return saveRecent(used);
+  };
+  // Makes this the zone used last.
+  const remember = (used: Zone) => keepRecent(recentZone(used, zones!));
+  const choose = async (next: Zone | undefined) => {
+    const saved = next && savedZone(next);
+    setChosen(saved);
+    // Whoever goes back to Automatic wants the zone that plays, also when it played before.
+    await Promise.all([saveZone(saved), !next && recent && keepRecent({ ...recent, playing: [] })]);
+  };
+  // Only music that plays counts as use, or a zone shown for want of a better one would replace the one used last. What
+  // the widget and the background refreshes show does not count either while that zone is held.
+  const playing = roon && isPlaying(zone) && !(polite && isHeld(recent)) ? zone : undefined;
   useEffect(() => {
-    if (!current) return;
-    setRecent(current);
-    saveRecent(current);
-  }, [current]);
-  const send = (command: Control) => () =>
-    (roon ? roon.control(zone!, command) : withRoon((next) => next.control(zone!, command))).catch(showFailure);
+    if (!roon) return;
+    const next = recent && followRecent(recent, roon.zones);
+    if (playing && findZone(roon.zones, recent) !== playing) remember(playing);
+    else if (next && next !== recent) keepRecent(next);
+    // Earlier versions saved the name alone, which grouping changes.
+    if (chosen && !chosen.output && zone) choose(zone);
+  }, [roon, recent, chosen]);
+  const control = async (command: Control) => {
+    const target = zone!;
+    // Before the music stops, or the view would move on to another zone that plays.
+    await remember(target);
+    await (roon ? roon.control(target, command) : withRoon((next) => next.control(target, command)));
+  };
 
   return {
     roon,
-    preferred,
-    recent,
-    setPreferred,
+    chosen,
+    choose,
+    remember,
     isConnected: !!roon || isElsewhere,
     zone,
     isLoading,
-    send,
-    empty: emptyState(roon?.zones ?? (isElsewhere ? last?.zones : undefined), preferred),
+    control,
+    empty: emptyState(roon?.zones ?? (isElsewhere ? last?.zones : undefined), zone, chosen),
   };
 }

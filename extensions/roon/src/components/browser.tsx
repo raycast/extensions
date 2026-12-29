@@ -17,7 +17,7 @@ import { ACTION_ICONS, iconFor, isService } from "../icons";
 import type { Roon } from "../roon";
 import { explain, showFailure } from "../run";
 import { useRoon } from "../use-roon";
-import { targetZone, type Zone } from "../view";
+import { noZone, type Zone } from "../view";
 import { NotConnected } from "./not-connected";
 
 type Shared = {
@@ -26,7 +26,8 @@ type Shared = {
   search: ReturnType<typeof searcher>;
   imageUrl: Roon["imageUrl"];
   library: () => Promise<LibraryPictures>;
-  zone: () => Zone | undefined;
+  // Where music goes, or why it can go nowhere.
+  target: () => Zone | string;
 };
 type Connected = { shared: Shared; isOffline: boolean; isConnected: boolean };
 // Search results come with the session they belong to.
@@ -43,10 +44,10 @@ type Empty = { title: string; description: string };
 type BrowserProps = { hierarchy: Hierarchy; placeholder: string; initialText?: string; empty?: Empty };
 
 export function Browser({ hierarchy, placeholder, initialText, empty }: BrowserProps) {
-  const { roon, preferred, recent, isLoading } = useRoon();
-  const zone = useRef<Zone | undefined>(undefined);
+  const { roon, zone, chosen, isLoading } = useRoon();
+  const target = useRef<Zone | string>("");
   // Kept while the connection is lost, so that playing something then reports that and not a missing zone.
-  if (roon) zone.current = targetZone(roon.zones, preferred, recent);
+  if (roon) target.current = zone ?? noZone(roon.zones, chosen);
 
   const connected = useRef(false);
   connected.current ||= !!roon;
@@ -56,7 +57,8 @@ export function Browser({ hierarchy, placeholder, initialText, empty }: BrowserP
     () => {
       if (!roon) return undefined;
       let library: Promise<LibraryPictures> | undefined;
-      const newSession = () => new BrowseSession(roon, hierarchy, () => zone.current?.zone_id);
+      const zoneId = () => (typeof target.current === "string" ? undefined : target.current.zone_id);
+      const newSession = () => new BrowseSession(roon, hierarchy, zoneId);
       return {
         api: roon,
         session: newSession(),
@@ -68,7 +70,7 @@ export function Browser({ hierarchy, placeholder, initialText, empty }: BrowserP
             library = undefined;
             throw error;
           })),
-        zone: () => zone.current,
+        target: () => target.current,
       };
     },
     // `roon` changes with every zone update, but its functions stay valid, so the browsing position is kept.
@@ -201,8 +203,10 @@ function LevelView(props: {
   }, [shared, hasPlaylists]);
   // Goes up when the user comes back to this list, to look for the covers still missing.
   const [returns, setReturns] = useState(0);
+  // Looking for them moves the position in Roon, which belongs to the view that has been opened from here.
+  const isCovered = useRef(false);
   useEffect(() => {
-    if (!own || !list || hasPlaylists) return;
+    if (!own || !list || hasPlaylists || isCovered.current) return;
     let stale = false;
     findCovers(
       own.api,
@@ -248,20 +252,27 @@ function LevelView(props: {
   };
 
   // Roon closes a list of actions or stations once one has been run, so the next one needs the list again.
+  const reopening = useRef<Promise<Level | undefined>>(undefined);
   const reopen = async () => {
     setIsLoading(true);
     // If that fails the old list stays, because what the user asked for has worked.
-    await load(own!, () => false).then(setLevel, () => undefined);
+    reopening.current = load(own!, () => false).catch(() => undefined);
+    const next = await reopening.current;
+    if (next) setLevel(next);
+    reopening.current = undefined;
     setIsLoading(false);
   };
 
   const play = async (item: BrowseItem, wanted?: string, done?: string) => {
     // Read once, so that the message names the zone the music goes to.
-    const zone = own!.zone();
-    if (!zone) return showFailure("Choose a zone with Select Zone first");
+    const zone = own!.target();
+    if (typeof zone === "string") return showFailure(zone);
     const toast = await showToast({ style: Toast.Style.Animated, title: item.title });
     try {
-      const action = await own!.session.play(item, list!.level, zone.zone_id, wanted);
+      // The keys of the closed list no longer work, so a press from before it was back takes the same item in the new one.
+      const next = await reopening.current;
+      const current = next?.items.find((other) => itemId(other) === itemId(item)) ?? item;
+      const action = await own!.session.play(current, list!.level, zone.zone_id, wanted);
       toast.style = Toast.Style.Success;
       toast.message = `${done ?? action} in ${zone.display_name}`;
       if (item.hint === "action" && list!.level) await reopen();
@@ -280,7 +291,13 @@ function LevelView(props: {
         key="open"
         title={item.hint === "action_list" ? "Show Options" : "Open"}
         icon={item.hint === "action_list" ? Icon.CircleEllipsis : Icon.ArrowRight}
-        onPop={() => setReturns((count) => count + 1)}
+        onPush={() => {
+          isCovered.current = true;
+        }}
+        onPop={() => {
+          isCovered.current = false;
+          setReturns((count) => count + 1);
+        }}
         target={
           <LevelView
             shared={own}

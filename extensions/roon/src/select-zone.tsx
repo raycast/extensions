@@ -1,35 +1,32 @@
 import { Action, ActionPanel, Icon, List, showToast } from "@raycast/api";
 import { NotConnected } from "./components/not-connected";
 import { refreshMenuBar, showFailure } from "./run";
-import { saveZone } from "./store";
 import { useRoon } from "./use-roon";
-import { volumeLabel, type Zone } from "./view";
+import { findZone, volumeLabel, type Zone } from "./view";
 import { isMuted } from "./volume";
 
 const STATES = { playing: "Playing", loading: "Loading", paused: "Paused", stopped: undefined };
 
 export default function SelectZone() {
-  const { roon, zone: current, preferred, setPreferred, isLoading } = useRoon();
+  const { roon, zone: current, chosen, choose, remember, isLoading } = useRoon();
 
-  const select = async (name: string | undefined) => {
-    await saveZone(name);
-    setPreferred(name);
+  const select = async (zone: Zone | undefined) => {
+    await choose(zone);
     refreshMenuBar();
-    await showToast({ title: name ? `Using ${name}` : "Following the Playing Zone" });
+    await showToast({ title: zone ? `Using ${zone.display_name}` : "Following the Playing Zone" });
   };
   const move = async (to: Zone) => {
     try {
       await roon!.transfer(current!, to);
-      if (preferred) {
-        await saveZone(to.display_name);
-        setPreferred(to.display_name);
-        // Roon reports the move a moment later, so refreshing the menu bar now would find the new zone empty.
-      }
+      if (chosen) await choose(to);
+      await remember(to);
+      refreshMenuBar();
       await showToast({ title: `Moved to ${to.display_name}` });
     } catch (error) {
       await showFailure(error);
     }
   };
+  const chosenZone = roon && findZone(roon.zones, chosen);
   const selected = [{ icon: Icon.Checkmark, tooltip: "Selected" }];
 
   if (!roon)
@@ -44,7 +41,7 @@ export default function SelectZone() {
         title="Automatic"
         subtitle="Follow the zone that is playing"
         icon={Icon.Wand}
-        accessories={preferred ? [] : selected}
+        accessories={chosen ? [] : selected}
         actions={
           <ActionPanel>
             <Action title="Use Automatic" icon={Icon.Checkmark} onAction={() => select(undefined)} />
@@ -64,12 +61,12 @@ export default function SelectZone() {
               icon: isMuted(zone) ? Icon.SpeakerOff : Icon.SpeakerHigh,
               tooltip: "Volume",
             },
-            ...(preferred === zone.display_name ? selected : []),
+            ...(zone === chosenZone ? selected : []),
           ]}
           actions={
             <ActionPanel>
-              <Action title="Use This Zone" icon={Icon.Checkmark} onAction={() => select(zone.display_name)} />
-              {current && current.zone_id !== zone.zone_id ? (
+              <Action title="Use This Zone" icon={Icon.Checkmark} onAction={() => select(zone)} />
+              {current?.now_playing && current !== zone ? (
                 <Action
                   title={`Move Music Here from ${current.display_name}`}
                   icon={Icon.Switch}

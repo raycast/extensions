@@ -1,11 +1,10 @@
 import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
 import { NotConnected } from "./components/not-connected";
 import { cover } from "./icons";
-import { showFailure } from "./run";
-import { QUEUE_LIMIT } from "./roon";
+import { open, showFailure } from "./run";
 import { useQueue } from "./use-queue";
 import { useRoon } from "./use-roon";
-import { formatTime, type QueueItem } from "./view";
+import { formatTime, keywords, QUEUE_LIMIT, type QueueItem } from "./view";
 
 export default function Queue() {
   const { roon, zone, isConnected, isLoading, empty } = useRoon();
@@ -20,11 +19,7 @@ export default function Queue() {
         key={item.queue_item_id}
         title={line1}
         subtitle={line2}
-        // Raycast filters by title only, unless told otherwise, and misses a word in quotes such as "Emperor".
-        keywords={[line1, line2, line3]
-          .join(" ")
-          .split(/[^\p{L}\p{N}]+/u)
-          .filter(Boolean)}
+        keywords={keywords([line1, line2, line3])}
         icon={item.image_key ? cover(roon!.imageUrl(item.image_key)) : Icon.Music}
         accessories={item.length ? [{ text: formatTime(item.length) }] : []}
         actions={
@@ -63,7 +58,18 @@ export default function Queue() {
           }
         />
       ) : (
-        <List.EmptyView icon={Icon.Music} title={isWaiting ? "Loading" : current ? "Nothing Found" : empty.title} />
+        <List.EmptyView
+          icon={Icon.Music}
+          title={isWaiting ? "Loading" : current ? "Nothing Found" : empty.title}
+          description={isWaiting || current ? undefined : empty.subtitle}
+          actions={
+            zone ? undefined : (
+              <ActionPanel>
+                <Action title="Select Zone" icon={Icon.Speaker} onAction={() => open("select-zone")} />
+              </ActionPanel>
+            )
+          }
+        />
       )}
       {current ? (
         <List.Section title="Now Playing" subtitle={zone?.display_name}>
