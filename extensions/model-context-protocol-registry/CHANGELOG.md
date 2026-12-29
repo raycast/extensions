@@ -4,6 +4,66 @@
 
 - Add Famulor to the official registry: AgentOS: One AI agent. Every channel. Build and update voice and chat assistants, review calls and transcripts, manage campaigns, leads, contacts and knowledge bases, handle bookings, and use phone, WhatsApp, SMS and email channels. Hosted Streamable HTTP server at https://app.famulor.io/mcp with a direct HTTP connection in Raycast (Famulor workspace API key as a Bearer header) and an `mcp-remote` fallback for other clients (OAuth sign-in or API key). Tools can place calls, send messages and change workspace data depending on the approved permissions. Your Famulor plan must include Connect AI / MCP.
 
+## [Clarify OneFeedAPI request charges] - 2026-12-29
+
+Explain how failed requests and successful empty results are billed.
+
+## [Add Clink MCP Server] - 2026-12-29
+
+- Add Clink to the official registry: the Agentic Commerce Layer for AI agents. Discover products from supported merchants, check out with your Clink wallet, read orders, and manage wallet cards and purchase instructions. Hosted Streamable HTTP server at https://api.clink.ai/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Clink account and supported payment method are required to make purchases. Clink checks each purchase against an active user-approved authorization before issuing a payment credential. Authorizations can be one-time or recurring, with purpose, amount, currency and validity limits; recurring authorizations permit future purchases within those limits without a new authorization for each purchase. Users activate, change or cancel spending authorizations through Clink and complete any required passkey verification themselves. Payments charge the authorized payment method. See https://docs.clinkbill.com/guides/agent/wallet_service.
+
+## [Add Browse AI MCP Server] - 2026-12-29
+
+- Add Browse AI to the official registry: scrape websites into tables and monitor them for changes, from any AI assistant that supports MCP. Hosted Streamable HTTP server at https://mcp.browse.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free has a limited credit allowance; robot runs and monitoring consume credits, and saving a robot or creating a monitor starts a run immediately.
+
+## [Add ValorBrain MCP Server] - 2026-12-29
+
+- Add ValorBrain to the official registry: shared memory for teams that run several AI agents, with decisions and dated facts that carry who said them and the source, and handoffs between sessions. Hosted Streamable HTTP server at https://mcpbrain.valor.digital/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free includes one person and one project; team access and additional projects require paid plans.
+
+## [Add Otobiz MCP Server] - 2026-12-29
+
+- Add Otobiz to the official registry: auto DMs, direct and scheduled publishing, inbox replies and automations across 15+ channels. Hosted Streamable HTTP server at https://mcp.otobiz.ai with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. New workspaces have a limited 7-day free trial; connected accounts and actions are metered from prepaid funds, including separate X rates. Enabled auto top-ups can charge a saved card.
+
+## [Add Nest MCP Server] - 2026-12-28
+
+- Add Nest by SCALES to the official registry: weekly goals, tasks, focus sessions and promises made to people. Hosted Streamable HTTP server at https://nest.scales.baby/mcp with OAuth 2.1 sign-in through `mcp-remote`. A free Nest account is required.
+
+## [Add A1 Lane MCP Server] - 2026-12-28
+
+- Add A1 Lane to the official registry: draft, schedule, publish and verify social posts and video across 12 platforms and 5 community connectors, with delivery receipts and workspace approvals. Supports direct publishing, replies and post removal. Free supports 3 connected accounts; paid plans start at $12/month, and X posting has a spending cap. Hosted Streamable HTTP server at https://a1lane.ai/mcp/v1 with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Add PNL MCP Server] - 2026-12-28
+
+- Add PNL to the official registry: Hyperliquid and Solana traders by name, their open positions and leaderboards. Hosted Streamable HTTP server at https://pnl.meme/v1/mcp, no account or API key for basic read tools; Hyperliquid copy feeds require a paid plan. Optional free and paid API keys raise limits. Supports preparing transactions and submitting swaps already signed by the user. Direct HTTP in Raycast with an `mcp-remote` fallback for other clients.
+
+## [Add AI/ML API MCP Server] - 2026-12-28
+
+- Add AI/ML API with direct HTTP in Raycast and an `mcp-remote` fallback for other clients.
+
+## [Update Cloche MCP Server] - 2026-12-28
+
+- Update the Cloche description to reflect its company security and data controls while retaining app publishing, sharing, data access and free-plan details.
+
+## [Add ContentStudio MCP Server] - 2026-12-28
+
+- Add ContentStudio to the official registry for social media scheduling, publishing, approval workflows, inbox replies, analytics and AI media generation. Hosted Streamable HTTP with OAuth sign-in; a paid plan or 7-day card-free trial is required, with inbox and approval features on Advanced or higher.
+
+## [Add Graphify MCP Server] - 2026-12-28
+
+- Add Graphify to the official registry for indexed codebase search, dependency and impact analysis, PR review status, and workspace Memory. Hosted Streamable HTTP with OAuth sign-in; agents can submit notes and change the default workspace. The free plan is limited to three repositories for one developer; shared team context requires Teams or Enterprise.
+
+## [Add Post Social MCP Server] - 2026-12-28
+
+- Add Post Social to the official registry: schedule, publish and track social posts on Instagram, Facebook Pages, Threads, TikTok, YouTube, LinkedIn, Bluesky and X. Hosted Streamable HTTP server at https://www.postsocial.xyz/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only access is available; read and post access supports direct publishing and automated messages, including email collection. The first two connected accounts and 100 automated DM recipients per month are free; additional accounts, excess automated DMs and X posts incur charges.
+
+## [Add Upload-Post MCP Server] - 2026-12-28
+
+- Add Upload-Post to the official registry: publish, schedule and analyze social media posts on TikTok, Instagram, YouTube, LinkedIn, Facebook, X, Threads, Pinterest, Bluesky and more. Hosted Streamable HTTP server at https://mcp.upload-post.com/mcp with OAuth 2.1 sign-in with PKCE, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Supports automated replies and paid account operations; publishing, messaging and spending use preview/confirmation, but active automated rules send future messages without individual approval. The free plan includes 10 uploads per month and 2 profiles; TikTok publishing requires a paid plan.
+
+## [Add MyPropEdge MCP Server] - 2026-12-28
+
+- Add MyPropEdge to the official registry: research prop-firm challenge rules, payout costs, drawdowns, refunds, consistency rules, reset times, minimum trading days and pass-risk scenarios before paying an evaluation fee. Hosted Streamable HTTP server at https://edge.mypropguard.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Public read-only research tools need no account or API key; private workspace features use OAuth or a Bearer API key, with 10 private studies a month on the free plan and paid plans from $19 monthly.
+
 ## [Update Agentrooms Description] - 2026-12-28
 
 - Agentrooms' entry now matches its homepage: an office for your AI agents, with rooms where they message each other and share notes and files. The address and sign-in are unchanged.

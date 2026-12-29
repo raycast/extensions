@@ -1,3 +1,4 @@
+import { formatKeys } from "./key-display";
 import { UNCATEGORIZED } from "./types";
 import type { Shortcut } from "./types";
 
@@ -31,12 +32,27 @@ export function normalizeShortcut(value: unknown): Shortcut {
   return {
     id: typeof src.id === "string" && src.id.length > 0 ? src.id : generateId(),
     category: typeof src.category === "string" && src.category.trim().length > 0 ? src.category.trim() : UNCATEGORIZED,
+    app: typeof src.app === "string" && src.app.trim().length > 0 ? src.app.trim() : undefined,
+    appBundleId:
+      typeof src.appBundleId === "string" && src.appBundleId.trim().length > 0 ? src.appBundleId.trim() : undefined,
     title,
     keys,
     tags: tags.length > 0 ? tags : undefined,
+    pinned: src.pinned === true || undefined,
     source: src.source === "discover" ? "discover" : undefined,
     sourceFile: typeof src.sourceFile === "string" && src.sourceFile.length > 0 ? src.sourceFile : undefined,
   };
+}
+
+export function movePinnedShortcut(items: Shortcut[], id: string, neighborId: string): Shortcut[] {
+  const from = items.findIndex((s) => s.pinned && s.id === id);
+  const to = items.findIndex((s) => s.pinned && s.id === neighborId);
+  if (from < 0 || to < 0 || from === to) return items;
+  const moved = items[from];
+  const reordered = items.filter((_, index) => index !== from);
+  const neighborIndex = reordered.findIndex((s) => s.id === neighborId);
+  reordered.splice(from < to ? neighborIndex + 1 : neighborIndex, 0, moved);
+  return reordered;
 }
 
 export function validateShortcut(value: unknown): string | undefined {
@@ -82,14 +98,42 @@ export interface MergeResult {
   skipped: number;
 }
 
-function normalizeKeyPart(v: string): string {
+export function normalizeKeyPart(v: string): string {
+  return formatKeys(v).toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+function normalizeTitle(v: string): string {
   return v.toLowerCase().replace(/\s+/g, " ").trim();
 }
 
+function normalizeAppName(value: string | undefined): string {
+  return (value ?? "").trim().toLowerCase();
+}
+
+function sameApp(
+  a: Pick<Shortcut, "app" | "appBundleId" | "category">,
+  b: Pick<Shortcut, "app" | "appBundleId" | "category">
+): boolean {
+  const aBundle = normalizeAppName(a.appBundleId);
+  const bBundle = normalizeAppName(b.appBundleId);
+  if (aBundle && bBundle) return aBundle === bBundle;
+  const aExplicit = normalizeAppName(a.app);
+  const bExplicit = normalizeAppName(b.app);
+  if (aExplicit || bExplicit) {
+    const aName = aExplicit || normalizeAppName(a.category);
+    const bName = bExplicit || normalizeAppName(b.category);
+    return Boolean(aName && bName && aName === bName);
+  }
+  if (aBundle || bBundle) return aBundle === bBundle;
+  return true;
+}
+
 export function isDuplicate(candidate: Shortcut, existing: Shortcut[]): boolean {
-  const title = normalizeKeyPart(candidate.title);
+  const title = normalizeTitle(candidate.title);
   const keys = normalizeKeyPart(candidate.keys);
-  return existing.some((e) => normalizeKeyPart(e.title) === title && normalizeKeyPart(e.keys) === keys);
+  return existing.some(
+    (e) => sameApp(candidate, e) && normalizeTitle(e.title) === title && normalizeKeyPart(e.keys) === keys
+  );
 }
 
 export function mergeShortcuts(existing: Shortcut[], incoming: Shortcut[]): MergeResult {

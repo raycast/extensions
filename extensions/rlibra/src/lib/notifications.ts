@@ -240,7 +240,7 @@ function absoluteUrl(value: string): string {
     : `${SITE_URL}${value.startsWith("/") ? value : `/${value}`}`;
 }
 
-function isSiteUrl(value: string): boolean {
+export function isSiteUrl(value: string): boolean {
   try {
     return new URL(value, SITE_URL).origin === SITE_URL;
   } catch {

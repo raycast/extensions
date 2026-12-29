@@ -1,5 +1,13 @@
 # Rlibra Changelog
 
+## [Feed and Interaction Improvements] - 2026-12-28
+
+- Load more posts automatically when reaching the end of feeds or search results
+- Align post channels with 2Libra's New Posts, Hot Today, and Hot This Week labels
+- Prioritize replies and reactions in interaction actions, focus the comment editor automatically, and unify action labels
+- Simplify the unread notifications widget empty state
+- Restrict avatar loading to 2Libra's image host and classify notification links by exact 2Libra origin
+
 ## [Initial Version] - 2026-12-28
 
 - Browse 2Libra feeds and search public posts

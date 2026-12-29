@@ -25,6 +25,174 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     },
   },
   {
+    name: "agent-pay-plugin",
+    title: "Clink",
+    description:
+      "Clink is the Agentic Commerce Layer for AI agents: discover products from supported merchants, check out with your Clink wallet, read orders, and manage wallet cards and purchase instructions. Hosted Streamable HTTP server at https://api.clink.ai/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no API key in the configuration. A Clink account and supported payment method are required to make purchases. Clink checks each purchase against an active user-approved authorization before issuing a payment credential. Authorizations can be one-time or recurring, with purpose, amount, currency and validity limits; recurring authorizations permit future purchases within those limits without a new authorization for each purchase. Users activate, change or cancel spending authorizations through Clink and complete any required passkey verification themselves. Payments charge the authorized payment method. See https://docs.clinkbill.com/guides/agent/wallet_service.",
+    icon: "https://raw.githubusercontent.com/clinkbillcom/agent-pay-plugin/697b194e55ef004880279983a08a1fd72d81b3ee/assets/clink.png",
+    homepage: "https://clinkbill.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.clink.ai/mcp"],
+    },
+    remoteUrl: "https://api.clink.ai/mcp",
+  },
+  {
+    name: "browse-ai",
+    title: "Browse AI",
+    description:
+      "Browse AI scrapes websites into tables and monitors them for changes, with no code. Paste a URL and AI proposes the columns. Review the table, refine it in plain language, then run it or put it on a schedule. You can also work from any AI assistant that supports MCP, including Claude, ChatGPT and Cursor. Ask for the data you want, and your assistant builds the robot, runs it across a list of pages and checks them for changes. Free includes a limited monthly credit allowance without a card; paid plans increase available credits and limits. Robot training, runs and scheduled monitor checks consume workspace credits. Saving a robot or creating a monitor immediately starts a run. See https://www.browse.ai/pricing and https://www.browse.ai/integrations/mcp. Only use the service on sites and data you are authorized to access and extract. Official server run by Browse AI. Hosted Streamable HTTP server at https://mcp.browse.ai/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Browse AI account is required.",
+    icon: "https://raw.githubusercontent.com/BrowseAI-Official/BrowseAI-Plugin/main/assets/logo.png",
+    homepage: "https://www.browse.ai/integrations/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.browse.ai/mcp"],
+    },
+    remoteUrl: "https://mcp.browse.ai/mcp",
+  },
+  {
+    name: "valorbrain",
+    title: "ValorBrain",
+    description:
+      "Shared memory for teams that run several AI agents. Save and search decisions and dated facts with who said them and the source, change a fact and keep its earlier values, and hand work from one session to the next, in Raycast AI, Claude Code, Codex, Cursor, Gemini CLI and any other MCP client. Official server run by Valor Digital, which makes ValorBrain. Hosted Streamable HTTP server at https://mcpbrain.valor.digital/mcp with OAuth 2.1 sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no API key to paste. A ValorBrain account is required and can be created at sign-in. Free includes one person, one project and 2 GB of storage, without a card. Multiple projects and connectors require a paid plan (Solo from US$39/month); additional people require a team plan (Core from US$99/month). Memory writes and updates are stored in the hosted workspace and are available to authorized people and agents. See https://valorbrain.si/pricing/. A read-only demo with made-up data and no account is at https://valorbrain.si/demo/.",
+    icon: "https://raw.githubusercontent.com/ValorBrain/valorbrain-plugin/main/assets/icon.png",
+    homepage: "https://valorbrain.si/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcpbrain.valor.digital/mcp?profile=team"],
+    },
+    remoteUrl: "https://mcpbrain.valor.digital/mcp?profile=team",
+  },
+  {
+    name: "otobiz",
+    title: "Otobiz",
+    description:
+      "Manage social media across 15+ channels: draft, schedule and publish posts, send or reply to DMs and comments, and configure automations that run on their own. Read or write permissions are selected for each area at sign-in. Official server run by Otobiz. Hosted Streamable HTTP server at https://mcp.otobiz.ai with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with PKCE, no API key in the configuration. An Otobiz account is required. New workspaces get a card-free 7-day trial for one channel with US$2 in sending credit. After the trial, connected accounts cost US$10 each per 30 days for up to 10 accounts (volume discounts apply), plus metered AI and other actions; X has separate rates. Charges use prepaid funds, and enabled auto top-ups can charge a saved card. See https://otobiz.ai/pricing.",
+    icon: "https://mcp.otobiz.ai/icon-512.png",
+    homepage: "https://otobiz.ai/docs/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.otobiz.ai"],
+    },
+    remoteUrl: "https://mcp.otobiz.ai",
+  },
+  {
+    name: "nest-scales",
+    title: "Nest by SCALES",
+    description:
+      "Keep your week in Nest, a personal organizer: see weekly goals and what is due, add, update and complete tasks, run focus sessions, and keep track of promises you made to people. It can also look up your contact notes before a call. It never sends messages. Official server run by SCALES, the maker of Nest. Hosted Streamable HTTP server at https://nest.scales.baby/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration) through mcp-remote, which requires Node.js. A free Nest account is required. Nest is in beta. Contact tools are not available on encrypted accounts. Not related to Google Nest.",
+    icon: "https://nest.scales.baby/icon.png",
+    homepage: "https://nest.scales.baby/docs/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://nest.scales.baby/mcp"],
+    },
+  },
+  {
+    name: "a1lane",
+    title: "A1 Lane",
+    description:
+      "Draft, schedule, publish and check delivery of social posts and video across 12 platforms and 5 community connectors. Agents can schedule or repeat posts, publish immediately, read analytics, reply to comments, remove live posts where supported, and pause or disconnect accounts. The publish scope can send posts directly unless workspace approval is required; destructive actions and comment replies require confirmation. Delivery receipts distinguish verified live posts from send-only confirmations and uncertain outcomes. A1 Lane states that publishing uses the platforms' official APIs for connected accounts (https://a1lane.ai/legal/terms). Official server run by A1 Lane. Hosted Streamable HTTP server at https://a1lane.ai/mcp/v1 with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in, no API key in the configuration. An A1 Lane account is required. MCP is included on all plans: Free supports 3 connected accounts, 1 workspace and 50 queued posts, with a card-free 30-day trial of higher limits; paid plans start at $12/month. A1 Lane covers X per-post charges but requires cost acknowledgment and applies a spending cap (https://a1lane.ai/pricing).",
+    icon: "https://a1lane.ai/apple-touch-icon.png",
+    homepage: "https://a1lane.ai/mcp?ref=raycast",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://a1lane.ai/mcp/v1"],
+    },
+    remoteUrl: "https://a1lane.ai/mcp/v1",
+  },
+  {
+    name: "pnl",
+    title: "PNL",
+    description:
+      "Read crypto traders by name: who is long or short a Hyperliquid market, leaderboards for 24 hours, 7 days and 30 days, a ranked trader's open positions, 2 to 20 traders side by side, and the Solana coins being called right now. The server lists 20 read tools; public reads need no account or API key (30 requests a minute), but the `copy_feed` tool needs a paid plan for Hyperliquid accounts. An optional PNL key raises the limits, free for 500 calls a day, paid plans from $29 for 30 days. PNL reads blockchains, trading venues and other public sources. The same server lists 10 further tools that prepare swaps, orders and plan claims, and that submit a swap your own wallet has already signed; no tool signs or takes a private key. Hosted Streamable HTTP server at https://pnl.meme/v1/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://raw.githubusercontent.com/0motionguy/pnl-trader-kit/372df2d8432f0450acf828e10859a4d304bc9c3c/assets/logo-400.png",
+    homepage: "https://pnl.social/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://pnl.meme/v1/mcp"],
+    },
+    remoteUrl: "https://pnl.meme/v1/mcp",
+  },
+  {
+    name: "aimlapi",
+    title: "AI/ML API",
+    description:
+      "Search 10,000+ AI tools and models, compare pricing, transcribe audio, and generate media. Sign in with an AI/ML API (aimlapi) account. Tool and model calls may incur charges. Raycast connects directly over HTTP with OAuth. Other clients use `mcp-remote` via Node.js.",
+    icon: getFavicon("https://aimlapi.com"),
+    homepage: "https://docs.aimlapi.com/quickstart/mcp",
+    remoteUrl: "https://mcp.aimlapi.com/mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.aimlapi.com/mcp"],
+    },
+  },
+  {
+    name: "contentstudio",
+    title: "ContentStudio",
+    description:
+      "Manage social media from your AI assistant. Schedule and publish posts to Facebook, Instagram, LinkedIn, X, TikTok, YouTube, Pinterest, Threads, Bluesky, Telegram and Google Business Profile, create drafts, edit or delete unpublished posts, generate AI images and videos, send or approve posts for review, reply to comments, messages and reviews, and track analytics. Publishing and replies can affect connected accounts directly. Official server run by ContentStudio. Hosted Streamable HTTP server at https://mcp.contentstudio.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (PKCE, dynamic client registration). A ContentStudio account with a paid plan or a 7-day free trial (no credit card required) is required. Social inbox and approval workflows require Advanced or higher; AI generation and API usage have plan-specific allowances (https://contentstudio.io/pricing).",
+    icon: "https://contentstudio.io/favicons/apple-touch-icon-144x144.png",
+    homepage: "https://contentstudio.io/mcp-server",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.contentstudio.io/mcp"],
+    },
+    remoteUrl: "https://mcp.contentstudio.io/mcp",
+  },
+  {
+    name: "graphify",
+    title: "Graphify",
+    description:
+      "Codebase context for coding agents: search indexed repositories, trace callers, assess change impact, and inspect pull request review status. Agents can retrieve workspace Memory and submit new notes to it; they can also switch workspaces and persist a new default workspace. Notes are stored in Graphify, not written to GitHub files. Official server run by Graphify. Hosted Streamable HTTP server at https://api.graphify.com/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A Graphify account and indexed repository are required; no API key is needed. The card-free Free plan is for one developer with up to three repositories, 25,000 graph nodes per repository and 10 PR reviews per month. Individual Memory is available on hosted plans; shared team context requires Teams or Enterprise (https://graphify.com/pricing). See https://docs.graphify.com/platform/memory and https://docs.graphify.com/platform/graphify-mcp for write and workspace behavior.",
+    icon: "https://graphify.com/icon.png",
+    homepage: "https://docs.graphify.com/platform/graphify-mcp",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.graphify.com/mcp"],
+    },
+    remoteUrl: "https://api.graphify.com/mcp",
+  },
+  {
+    name: "post-social",
+    title: "Post Social",
+    description:
+      "Schedule, publish and track social posts from your AI assistant on Instagram, Facebook Pages, Threads, TikTok, YouTube, LinkedIn, Bluesky and X. Check a post against each platform's rules, save drafts, move or cancel scheduled posts, get the live link once a post is out, and read post and account stats. Comments, DMs and comment-to-DM automations work with Instagram accounts and Facebook Pages. Read and post access can publish directly, reply to real people, and enable automatic DMs, including collecting email addresses and exporting them to connected mailing-list tools; choose Read only to prevent changes. Ask the assistant to save drafts for approval before publishing. See https://www.postsocial.xyz/docs/safety and https://www.postsocial.xyz/docs/automations. Official server run by Post Social. Hosted Streamable HTTP server at https://www.postsocial.xyz/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in (dynamic client registration and PKCE), no API key to paste. A Post Social account is required. The first two connected accounts and automated DMs to the first 100 people per month are free; additional accounts, automated DMs beyond that allowance, and X posts incur charges and require a card (https://www.postsocial.xyz/pricing).",
+    icon: "https://www.postsocial.xyz/post-social-icon-1024.png",
+    homepage: "https://www.postsocial.xyz/docs/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://www.postsocial.xyz/mcp"],
+    },
+    remoteUrl: "https://www.postsocial.xyz/mcp",
+  },
+  {
+    name: "upload-post",
+    title: "Upload-Post",
+    description:
+      "Publish, schedule and analyze social media posts on TikTok, Instagram, YouTube, LinkedIn, Facebook, X, Threads, Pinterest, Bluesky, Google Business, Telegram, Discord and more. Agents can post videos, photos, carousels, text and LinkedIn documents with a different caption per platform, schedule posts or add them to a queue, read and reply to comments, send DMs, and read post and profile analytics. The server also supports automated replies, post deletion, account management, and paid ad and phone-number operations. According to its permissions guide (https://docs.upload-post.com/guides/mcp-tool-permissions), publishing, messaging and spending require a preview and confirmation; active automatic reply rules send future messages without individual approval. Official server run by Upload-Post. Hosted Streamable HTTP server at https://mcp.upload-post.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with dynamic client registration and PKCE, no API key in the configuration. An Upload-Post account is required; the free plan includes 10 uploads per month and 2 profiles. TikTok publishing requires a paid plan, and some operations have separate usage limits (https://www.upload-post.com/pricing/).",
+    icon: "https://www.upload-post.com/uploadpost-logo-512.png",
+    homepage: "https://docs.upload-post.com/guides/mcp-server-integration",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.upload-post.com/mcp"],
+    },
+    remoteUrl: "https://mcp.upload-post.com/mcp",
+  },
+  {
+    name: "mypropedge",
+    title: "MyPropEdge",
+    description:
+      "Research prop-firm challenge rules before paying an evaluation fee: compare fees, payout costs, drawdowns, refunds, consistency rules, reset times, minimum trading days, and pass-risk scenarios across tracked plans. Official server run by Tickwire Labs. Hosted Streamable HTTP server at https://edge.mypropguard.io/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Public read-only research tools need no account or API key. OAuth or a Bearer API key unlocks private library and validation features; the free workspace includes 10 private studies a month, and paid plans start at $19 monthly. It does not execute trades or provide financial advice.",
+    icon: "https://edge.mypropguard.io/icon.png",
+    homepage: "https://edge.mypropguard.io/ai",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://edge.mypropguard.io/mcp"],
+    },
+    remoteUrl: "https://edge.mypropguard.io/mcp",
+  },
+  {
     name: "posteahora",
     title: "PosteAhora",
     description:
@@ -1576,7 +1744,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "onefeedapi",
     title: "OneFeedAPI",
     description:
-      "Find public posts and comments on Xiaohongshu, Douyin and WeChat. Inspect parameters and pricing for free. Live queries need a OneFeedAPI key and an explicit USD cap.",
+      "Search Xiaohongshu, Douyin and WeChat. Pricing previews and failed calls are free. Successful empty pages may cost credits. Live queries require a OneFeedAPI key and a USD cap.",
     icon: "https://github.com/onefeedapi.png",
     homepage: "https://onefeedapi.com/docs/mcp/",
     apiKeyUrl: "https://onefeedapi.com/en/console/",
@@ -2728,7 +2896,7 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "cloche",
     title: "Cloche",
     description:
-      "Publish a client-side app with Cloche and share it with a link. Your agent can publish a new app or update one, check whether it is live, choose who can open it, and read and change the records an app keeps.",
+      "Publish and share client-side apps built with AI, with controls for company security and data policies. Your agent can publish or update apps, check their status, manage visibility and sharing links, and read or change app records. Apps start private unless shared; public or link sharing can expose shared records. Connected service data normally follows each viewer's permissions, but owners can share a saved copy with all app viewers. Publishing approval can be configured by organizations. Official hosted server run by Cloche; sign in with a Cloche account. One builder and three apps are free without a card, with paid capacity for additional builders and apps (https://cloche.dev/pricing/). See https://cloche.dev/docs/sharing/ and https://cloche.dev/docs/data/ for access and data controls.",
     icon: "https://raw.githubusercontent.com/cloche-it/plugin/main/assets/logo.png",
     homepage: "https://cloche.dev",
     configuration: {
