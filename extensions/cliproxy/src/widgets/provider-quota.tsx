@@ -67,7 +67,8 @@ export default function ProviderQuotaWidget() {
   return (
     <Widget.Gauges
       variant={Widget.Gauges.Variant.Ring}
-      isLoading={isLoading}
+      // Raycast queues Enter until the widget is ready. A cached snapshot already has usable actions.
+      isLoading={isLoading && !data}
       actions={
         <ActionPanel>
           {error && !data ? (
