@@ -288,24 +288,19 @@ export async function getTags(instance: RadarrInstance | null): Promise<Tag[]> {
     throw new Error("Invalid Radarr instance configuration");
   }
 
-  try {
-    const response = await fetch(`${instance.url}/api/v3/tag`, {
-      headers: {
-        "X-Api-Key": instance.apiKey,
-        "Content-Type": "application/json",
-      },
-    });
+  const response = await fetch(`${instance.url}/api/v3/tag`, {
+    headers: {
+      "X-Api-Key": instance.apiKey,
+      "Content-Type": "application/json",
+    },
+  });
 
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-    }
-
-    const tags = (await response.json()) as Tag[];
-    return tags.map(tag => ({ id: tag.id, label: tag.label })).sort((a, b) => a.label.localeCompare(b.label));
-  } catch (error) {
-    console.error("Failed to get tags:", error);
-    return [];
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
   }
+
+  const tags = (await response.json()) as Tag[];
+  return tags.map(tag => ({ id: tag.id, label: tag.label })).sort((a, b) => a.label.localeCompare(b.label));
 }
 
 export async function setMovieTags(instance: RadarrInstance | null, movieId: number, tags: number[]): Promise<void> {

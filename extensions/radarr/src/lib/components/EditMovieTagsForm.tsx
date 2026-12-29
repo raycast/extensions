@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { Action, ActionPanel, Form, Icon, showToast, Toast, useNavigation } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
 
 import { getTags, setMovieTags } from "@/lib/hooks/useRadarrAPI";
 import { formatMovieTitle } from "@/lib/utils/formatting";
 import type { RadarrInstance } from "@/lib/types/config";
-import type { Movie, Tag } from "@/lib/types/movie";
+import type { Movie } from "@/lib/types/movie";
 
 interface EditMovieTagsFormProps {
   movie: Movie;
@@ -14,19 +15,19 @@ interface EditMovieTagsFormProps {
 
 export default function EditMovieTagsForm({ movie, instance, onSaved }: EditMovieTagsFormProps) {
   const { pop } = useNavigation();
-  const [tags, setTags] = useState<Tag[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const {
+    data: tags = [],
+    isLoading,
+    error,
+    revalidate,
+  } = usePromise(getTags, [instance], {
+    failureToastOptions: { title: "Could Not Load Tags" },
+  });
 
-  useEffect(() => {
-    getTags(instance)
-      .then(setTags)
-      .finally(() => setIsLoading(false));
-  }, [instance]);
-
-  const handleSubmit = async (values: { tags: string[] }) => {
+  const handleSubmit = async (values: { tags?: string[] }) => {
     const toast = await showToast({ style: Toast.Style.Animated, title: "Saving tags" });
     try {
-      await setMovieTags(instance, movie.id, values.tags.map(Number));
+      await setMovieTags(instance, movie.id, (values.tags ?? []).map(Number));
       toast.style = Toast.Style.Success;
       toast.title = "Tags Updated";
       toast.message = formatMovieTitle(movie);
@@ -39,17 +40,22 @@ export default function EditMovieTagsForm({ movie, instance, onSaved }: EditMovi
     }
   };
 
+  const canSave = !isLoading && !error && tags.length > 0;
+
   return (
     <Form
       isLoading={isLoading}
       navigationTitle={`Tags: ${formatMovieTitle(movie)}`}
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Save Tags" icon={Icon.Tag} onSubmit={handleSubmit} />
+          {canSave && <Action.SubmitForm title="Save Tags" icon={Icon.Tag} onSubmit={handleSubmit} />}
+          {error && <Action title="Retry" icon={Icon.RotateClockwise} onAction={revalidate} />}
         </ActionPanel>
       }
     >
-      {!isLoading && tags.length === 0 ? (
+      {error ? (
+        <Form.Description title="Error" text={`Could not load tags from ${instance.name}: ${error.message}`} />
+      ) : !isLoading && tags.length === 0 ? (
         <Form.Description text="No tags exist on this Radarr instance yet. Create them in Radarr under Settings → Tags." />
       ) : (
         <Form.TagPicker id="tags" title="Tags" defaultValue={movie.tags.map(String)}>

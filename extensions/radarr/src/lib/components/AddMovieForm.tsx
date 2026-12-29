@@ -42,7 +42,14 @@ export default function AddMovieForm({ movie, instance }: AddMovieFormProps) {
         const [folders, profiles, availableTags, savedOptions] = await Promise.all([
           getRootFolders(instance),
           getQualityProfiles(instance),
-          getTags(instance),
+          getTags(instance).catch(error => {
+            showToast({
+              style: Toast.Style.Failure,
+              title: "Could Not Load Tags",
+              message: `The movie can still be added without tags: ${error instanceof Error ? error.message : "Unknown error"}`,
+            });
+            return [];
+          }),
           loadRememberedAddMovieOptions(),
         ]);
 
