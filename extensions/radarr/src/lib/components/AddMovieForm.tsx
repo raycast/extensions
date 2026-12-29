@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Form, ActionPanel, Action, Icon, showToast, Toast, popToRoot, LocalStorage } from "@raycast/api";
+import { showFailureToast } from "@raycast/utils";
 
 import { addMovie, getRootFolders, getQualityProfiles, getTags } from "@/lib/hooks/useRadarrAPI";
 import {
@@ -42,12 +43,8 @@ export default function AddMovieForm({ movie, instance }: AddMovieFormProps) {
         const [folders, profiles, availableTags, savedOptions] = await Promise.all([
           getRootFolders(instance),
           getQualityProfiles(instance),
-          getTags(instance).catch(error => {
-            showToast({
-              style: Toast.Style.Failure,
-              title: "Could Not Load Tags",
-              message: `The movie can still be added without tags: ${error instanceof Error ? error.message : "Unknown error"}`,
-            });
+          getTags(instance).catch(async error => {
+            await showFailureToast(error, { title: "Could Not Load Tags" });
             return [];
           }),
           loadRememberedAddMovieOptions(),
