@@ -1,5 +1,11 @@
 # Ward — AI Agent Audit Changelog
 
+## [Clearer First Run] - 2026-12-29
+
+- Replaced the error screen when the `ward` CLI is not installed with a guided setup view featuring one-click Homebrew (Apple Silicon) and Cargo (Intel Mac) install commands, quick refresh, and a GitHub link
+- Updated the extension description to clarify local Claude Code and Codex session log auditing and the `ward` CLI prerequisite
+- Listed under Security instead of System
+
 ## [Initial Version] - 2026-12-28
 
 - Added **Audit AI Agents** command to run `ward audit --days <7|30|90> --json` locally in read-only mode
