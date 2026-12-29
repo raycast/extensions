@@ -1,6 +1,6 @@
 # Twingate Changelog
 
-## [Fix Out of Memory Crashes] - {PR_MERGE_DATE}
+## [Fix Out of Memory Crashes] - 2026-12-29
 
 - Show at most 100 resources at a time in Search Resources; search still covers all resources
 - Stop loading resources when the API returns a page cursor that does not advance
