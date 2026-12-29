@@ -48,6 +48,11 @@ export function writeCache<T>(key: string, data: T, cache = defaultCache): void 
   cache.set(key, JSON.stringify({ fetchedAt: Date.now(), data } satisfies CacheEntry<T>));
 }
 
+// The cached copy, however old, without making a request.
+export function readCachedJson<T>(key: string, cache = defaultCache): T | undefined {
+  return readCache<T>(key, cache)?.data;
+}
+
 function readCache<T>(key: string, cache: Cache): CacheEntry<T> | undefined {
   const value = cache.get(key);
   return value ? (JSON.parse(value) as CacheEntry<T>) : undefined;
