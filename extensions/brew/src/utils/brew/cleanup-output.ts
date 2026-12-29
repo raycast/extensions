@@ -68,7 +68,7 @@ const AUTOREMOVE_HEADER = /^==> Would autoremove (\d+) unneeded formula/;
 const FREED_LINE = /^==> This operation (?:would free|has freed) approximately (\S+) of disk space/;
 /** brew announces a removal BEFORE trying it, and some failures only warn (exit 0). */
 const FAILED_WARNING = /^Warning: (?:Permission denied|Operation not permitted|Directory not empty) @ \S+ - (\/.+)$/;
-const DENIED_HEADER = /^Error: Could not cleanup old kegs!/;
+const DENIED_HEADER = /^Error: .*\bold kegs\b/;
 const ARCHIVE_EXTENSION = /\.(?:tar\.\w+|tgz|tbz|zip|dmg|pkg|jar|gz|xz|ttf|otf|git|bottle\.\S+)$/i;
 
 /** `path... (37 files, 46.5MB)` → its path, file count and size. */
