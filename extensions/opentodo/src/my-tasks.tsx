@@ -14,7 +14,7 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { createDeeplink, showFailureToast } from "@raycast/utils";
 import { useEffect, useMemo, useState } from "react";
 import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
 import type { Task } from "./api/types";
@@ -917,6 +917,19 @@ export default function MyTasksCommand({
     />
   );
 
+  const quicklinkUrl = useMemo(
+    () =>
+      createDeeplink({
+        command: "my-tasks",
+        context: {
+          view,
+          workspaceId: savedView ? strictWsId : undefined,
+          widget: view === "widget" ? widget : undefined,
+        },
+      }),
+    [view, savedView, strictWsId, widget],
+  );
+
   const quickCreateOrgActions = (
     <>
       <Action.Push
@@ -949,7 +962,7 @@ export default function MyTasksCommand({
         title={`Create Quicklink to "${viewTitle}"`}
         quicklink={{
           name: `OpenTodo · ${viewTitle}`,
-          link: `raycast://extensions/sibbl/opentodo/my-tasks?context=${encodeURIComponent(JSON.stringify({ view, workspaceId: savedView ? strictWsId : undefined, widget: view === "widget" ? widget : undefined }))}`,
+          link: quicklinkUrl,
         }}
       />
     </>
