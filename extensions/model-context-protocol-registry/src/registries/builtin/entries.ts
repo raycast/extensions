@@ -8,6 +8,18 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "postspan",
+    title: "PostSpan",
+    description:
+      "Plan, write, publish and report on social posts in your brand voice, from the AI assistant you already use, with one content calendar. Save a voice for each social account, draft and schedule posts, and read how they performed. Tools can publish to the social accounts you connect. Official server run by PostSpan. Hosted Streamable HTTP server at https://mcp.postspan.io/mcp with OAuth 2.1 sign-in (PKCE and dynamic client registration) through mcp-remote, which requires Node.js; no API key in the configuration. A PostSpan account is required (from US$19/month, with a 7-day trial that needs a card). See https://postspan.io/pricing/.",
+    icon: "https://postspan.io/icon-512.png",
+    homepage: "https://postspan.io/agents",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://mcp.postspan.io/mcp"],
+    },
+  },
+  {
     name: "agent-pay-plugin",
     title: "Clink",
     description:
