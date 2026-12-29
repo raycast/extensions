@@ -12,6 +12,11 @@ interface ParseResult {
   error: AntigravityError | null;
 }
 
+interface AccountInfo {
+  email?: string | null;
+  plan?: string | null;
+}
+
 export function parseAntigravityUserStatusResponse(raw: unknown, quotaSummaryRaw?: unknown): ParseResult {
   const body = asRecord(raw);
   if (!body) {
@@ -276,13 +281,11 @@ function parseError(message: string): ParseResult {
 }
 
 /**
- * Parse Cloud Code / local RetrieveUserQuotaSummary payloads.
- * Accepts `{ groups }`, `{ response: { groups } }`, or `{ summary: { groups } }`.
+ * Parse Cloud Code / local RetrieveUserQuotaSummary / `agy usage --json` payloads.
+ * Accepts `{ groups }`, `{ response: { groups } }`, `{ summary: { groups } }`,
+ * or `{ command: { data: { groups } } }`.
  */
-export function parseAntigravityQuotaSummaryResponse(
-  raw: unknown,
-  account?: { email?: string | null; plan?: string | null },
-): ParseResult {
+export function parseAntigravityQuotaSummaryResponse(raw: unknown, account?: AccountInfo): ParseResult {
   const parsedQuotaGroups = parseQuotaGroups(raw);
   if (parsedQuotaGroups.length === 0) {
     return parseError("No quota groups available");
@@ -299,6 +302,43 @@ export function parseAntigravityQuotaSummaryResponse(
       quotaGroups: parsedQuotaGroups,
     },
     error: null,
+  };
+}
+
+const PLACEHOLDER_RESET_MS = 5 * 60 * 60 * 1000;
+const PLACEHOLDER_TOLERANCE_MS = 60_000;
+
+/**
+ * Whether a reset time is a placeholder: when no window is open, servers report a
+ * full fraction with reset = request time + 5h, re-anchored on every fetch — so the
+ * countdown never actually moves. Detect it so those rows render as unmetered
+ * ("Starts on first use") instead of a stuck ~5h countdown.
+ */
+export function isPlaceholderReset(resetAt: string | null, nowMs: number): boolean {
+  if (!resetAt) return false;
+  const reset = Date.parse(resetAt);
+  if (!Number.isFinite(reset)) return false;
+  return Math.abs(reset - (nowMs + PLACEHOLDER_RESET_MS)) <= PLACEHOLDER_TOLERANCE_MS;
+}
+
+/**
+ * Whether a bucket is a "no window open" sentinel: a full fraction without a
+ * reset time means the quota is not metered, not full. Rendering those as 100%
+ * remaining is what made accounts look permanently full.
+ */
+function isUnmeteredSentinel(remainingFraction: number, resetTimeRaw: string | null): boolean {
+  return remainingFraction === 1 && resetTimeRaw === null;
+}
+
+/** Convert a remaining fraction and raw reset time into display fields. */
+function toQuotaReading(
+  remainingFraction: number,
+  resetTimeRaw: string | null,
+): Pick<AntigravityQuotaBucket, "percentLeft" | "resetsIn" | "resetAt"> {
+  return {
+    percentLeft: clamp(Math.round(remainingFraction * 100), 0, 100),
+    resetsIn: formatResetTime(resetTimeRaw),
+    resetAt: parseDate(resetTimeRaw ?? "")?.toISOString() ?? null,
   };
 }
 
@@ -320,7 +360,8 @@ function parseQuotaGroups(raw: unknown): AntigravityQuotaGroup[] {
   const body = asRecord(raw);
   if (!body) return [];
 
-  const nested = asRecord(body.response) ?? asRecord(body.summary);
+  const commandData = asRecord(asRecord(body.command)?.data);
+  const nested = commandData ?? asRecord(body.response) ?? asRecord(body.summary);
   const container = nested ?? body;
   const groups = asArray(container.groups);
 
@@ -329,9 +370,9 @@ function parseQuotaGroups(raw: unknown): AntigravityQuotaGroup[] {
       const groupRecord = asRecord(g);
       if (!groupRecord) return null;
 
-      const displayName = toStringOr(groupRecord?.displayName, "Unknown group");
-      const description = toNullableString(groupRecord?.description) ?? undefined;
-      const buckets = asArray(groupRecord?.buckets)
+      const displayName = toStringOr(groupRecord.displayName ?? groupRecord.name, "Unknown group");
+      const description = toNullableString(groupRecord.description) ?? undefined;
+      const buckets = asArray(groupRecord.buckets)
         .map(parseQuotaBucket)
         .filter((bucket): bucket is AntigravityQuotaBucket => bucket !== null);
 
@@ -350,18 +391,33 @@ function parseQuotaBucket(raw: unknown): AntigravityQuotaBucket | null {
   const bucketRecord = asRecord(raw);
   if (!bucketRecord) return null;
 
-  const remainingFraction = toNumber(bucketRecord.remainingFraction);
+  const remainingFraction = toNumber(bucketRecord.remainingFraction ?? bucketRecord.remaining_fraction);
   if (remainingFraction === null) return null;
 
-  const resetTimeRaw = toNullableString(bucketRecord.resetTime);
+  const window = toStringOr(bucketRecord.window, "unknown");
+  const resetTimeRaw = toNullableString(bucketRecord.resetTime ?? bucketRecord.reset_time);
+  const reading = toQuotaReading(remainingFraction, resetTimeRaw);
+
+  // Unmetered = no window open: either no reset time at all, or a placeholder
+  // reset anchored to request time + 5h (re-anchored on every fetch). Normalize
+  // both so the row renders the kickoff label instead of a stuck countdown. An
+  // explicit weekly window is excluded because its real reset can be near +5h.
+  const unmetered =
+    isUnmeteredSentinel(remainingFraction, resetTimeRaw) ||
+    (remainingFraction === 1 && window !== "weekly" && isPlaceholderReset(reading.resetAt, Date.now()));
+
+  // Window-labeled buckets stay visible even when unmetered: the limit exists,
+  // it just has no open window right now.
+  const hasKnownWindow = window === "5h" || window === "weekly";
+  if (!hasKnownWindow && unmetered) return null;
 
   return {
-    bucketId: toStringOr(bucketRecord.bucketId, "unknown"),
-    displayName: toStringOr(bucketRecord.displayName, "Limit"),
+    bucketId: toStringOr(bucketRecord.bucketId ?? bucketRecord.id, "unknown"),
+    displayName: toStringOr(bucketRecord.displayName ?? bucketRecord.name, "Limit"),
     description: toNullableString(bucketRecord.description) ?? undefined,
-    window: toStringOr(bucketRecord.window, "unknown"),
-    percentLeft: clamp(Math.round(remainingFraction * 100), 0, 100),
-    resetsIn: formatResetTime(resetTimeRaw),
-    resetAt: parseDate(resetTimeRaw ?? "")?.toISOString() ?? null,
+    window,
+    percentLeft: reading.percentLeft,
+    resetsIn: unmetered ? "unknown" : reading.resetsIn,
+    resetAt: unmetered ? null : reading.resetAt,
   };
 }

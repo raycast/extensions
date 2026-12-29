@@ -1,5 +1,9 @@
 # Coffee Changelog
 
+## [Display sleep when locked] - 2026-12-24
+
+- Add **Allow display sleep when locked** (macOS), which lets the display sleep while the screen is locked, after the delay set in System Settings > Lock Screen. It's also in the menu bar's **Options for Future Sessions**.
+
 ## [Battery Limit and start on power adapter] - 2026-12-22
 
 - Add the **Battery Limit** preference (macOS). Coffee stops its session when the battery falls below the chosen level and doesn't start one below it ([#16504](https://github.com/raycast/extensions/issues/16504)).

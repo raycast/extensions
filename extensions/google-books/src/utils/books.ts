@@ -7,14 +7,22 @@ export function bookCount(n: number): string {
   return `${n} ${n === 1 ? "book" : "books"}`;
 }
 
+export function getBookLink(item: VolumeItem): string | undefined {
+  return item.volumeInfo?.infoLink ?? item.selfLink;
+}
+
+export function getCategory(item: VolumeItem): string | undefined {
+  return item.volumeInfo?.categories?.[0];
+}
+
 export function getLargeCover(item: VolumeItem): string | undefined {
   const thumb = item.volumeInfo?.imageLinks?.thumbnail;
   if (!thumb) return undefined;
   return thumb.replace("http://", "https://").replace(/zoom=\d/, "zoom=3");
 }
 
-export function getMaskedImage(item: VolumeItem | undefined): Image.ImageLike {
-  const cover = item ? getLargeCover(item) : undefined;
+export function getMaskedImage(item: VolumeItem): Image.ImageLike {
+  const cover = getLargeCover(item);
   return cover
     ? { source: cover, mask: Image.Mask.RoundedRectangle }
     : { source: Icon.Book, tintColor: Color.SecondaryText };

@@ -57,6 +57,7 @@ test("shows the same rows in the same order for every login", () => {
     "totp:TOTP Code",
     "website:Website",
     "note:Note",
+    "attachments:Attachments",
     "vault:Vault",
     "folder:Folder",
     "type:Type",
@@ -69,7 +70,14 @@ test("shows the same rows in the same order for every login", () => {
 
 test("a note shows its note first, without a login's rows", () => {
   const rows = getPanelRows({ item: note, isLoading: false, now: NOW });
-  assert.deepEqual(layout(rows), ["note:Note", "vault:Vault", "folder:Folder", "type:Type", "modified:Last Modified"]);
+  assert.deepEqual(layout(rows), [
+    "note:Note",
+    "attachments:Attachments",
+    "vault:Vault",
+    "folder:Folder",
+    "type:Type",
+    "modified:Last Modified",
+  ]);
   assert.deepEqual(valueOf(rows, "note"), { kind: "masked" });
 });
 
@@ -96,7 +104,7 @@ test("groups the credentials apart from the details about the item", () => {
   );
   assert.deepEqual(
     rows.details.map((row) => row.id),
-    ["website", "note", "vault", "folder", "type", "modified"],
+    ["website", "note", "attachments", "vault", "folder", "type", "modified"],
   );
 });
 
@@ -173,7 +181,14 @@ function itemOf(type: Item["type"], title: string): Item {
   return { shareId: "vault-1", itemId: `item-${type}`, title, type, vaultName: "Personal", hasTotp: false };
 }
 
-const DETAILS = ["note:Note", "vault:Vault", "folder:Folder", "type:Type", "modified:Last Modified"];
+const DETAILS = [
+  "note:Note",
+  "attachments:Attachments",
+  "vault:Vault",
+  "folder:Folder",
+  "type:Type",
+  "modified:Last Modified",
+];
 
 test("each type shows its own fields first, the same ones for every item of the type", () => {
   const layouts: [Item["type"], string[]][] = [
@@ -305,4 +320,41 @@ test("custom fields keep their section, and TOTP fields are masked while dates a
       ["Renewal", "Contract", { kind: "text", text: "Jun 14, 2026" }],
     ],
   );
+});
+
+test("the Attachments row lists each file with its size, right after the note, on every type of item", () => {
+  const attachments = [
+    { id: "attachment-1", name: "passport.pdf", size: 1_258_291 },
+    { id: "attachment-2", name: "contract.pdf", size: 86_016 },
+    { id: "attachment-3", name: "notes.txt" },
+  ];
+  const loaded = getPanelRows({ item: login, detail: { ...login, attachments }, isLoading: false });
+  assert.deepEqual(valueOf(loaded, "attachments"), {
+    kind: "attachments",
+    labels: ["passport.pdf · 1.2 MB", "contract.pdf · 84 KB", "notes.txt"],
+  });
+
+  // An item without attachments keeps the row, empty, like the other rows.
+  for (const detail of [{ ...login, attachments: [] }, { ...login }, undefined]) {
+    assert.deepEqual(valueOf(getPanelRows({ item: login, detail, isLoading: false }), "attachments"), {
+      kind: "empty",
+    });
+  }
+  // The list says an item has attachments before its details say which.
+  const listed = { ...login, hasAttachments: true };
+  assert.deepEqual(valueOf(getPanelRows({ item: listed, isLoading: true }), "attachments"), { kind: "loading" });
+  assert.deepEqual(valueOf(getPanelRows({ item: listed, isLoading: false, error: "boom" }), "attachments"), {
+    kind: "unavailable",
+  });
+  // The loaded details are newer than the list: attachments removed since no longer show.
+  assert.deepEqual(
+    valueOf(getPanelRows({ item: listed, detail: { ...listed, attachments: [] }, isLoading: false }), "attachments"),
+    { kind: "empty" },
+  );
+
+  const card: Item = { ...login, type: "credit_card" };
+  for (const item of [note, card]) {
+    const rows = getPanelRows({ item, detail: { ...item, attachments }, isLoading: false });
+    assert.equal(valueOf(rows, "attachments")?.kind, "attachments");
+  }
 });

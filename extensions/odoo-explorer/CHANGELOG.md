@@ -1,5 +1,14 @@
 # Odoo Explorer Changelog
 
+## [Variant & contact improvements] - 2026-12-22
+
+### Improvements
+
+- Product search displays variant attributes and codes, supports searching by variant attribute value, and includes attribute rows in detail views.
+- Contact details include related company and country; both are searchable, and related company appears in list rows when set.
+- Search Odoo's empty-query screen now lists every enabled model, including CRM Leads, Project Tasks and Helpdesk Tickets.
+- Detail views no longer repeat the title as a field row.
+
 ## [Initial Version] - 2026-12-22
 
 ### Features

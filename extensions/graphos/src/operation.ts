@@ -1,4 +1,5 @@
 import { Kind, parse, type TypeNode } from "graphql/language";
+import { maskUnquotedPlaceholders } from "./placeholders";
 
 export type OperationHeader = { name: string; value: string };
 
@@ -23,12 +24,12 @@ function isUpload(type: TypeNode): boolean {
   return type.name.value === "Upload" || type.name.value === "FileUpload";
 }
 
-function parseOperations(query: string) {
+export function parseOperationDocument(query: string) {
   if (!query.trim()) {
     throw new Error("Enter a GraphQL operation.");
   }
-  const { definitions } = parse(query, { noLocation: true });
-  const operations = definitions.filter((definition) => definition.kind === Kind.OPERATION_DEFINITION);
+  const document = parse(query, { noLocation: true });
+  const operations = document.definitions.filter((definition) => definition.kind === Kind.OPERATION_DEFINITION);
   if (operations.length === 0) {
     throw new Error("Include an operation, not just fragments.");
   }
@@ -36,19 +37,32 @@ function parseOperations(query: string) {
   if (operations.length > 1 && (names.includes(undefined) || new Set(names).size !== names.length)) {
     throw new Error("Give each operation a unique name.");
   }
-  return operations;
+  return { document, operations };
 }
 
 export function operationNames(query: string): string[] {
   try {
-    return parseOperations(query).flatMap(({ name }) => (name ? [name.value] : []));
+    return parseOperationDocument(query).operations.flatMap(({ name }) => (name ? [name.value] : []));
   } catch {
     // The document can be incomplete while typing. Report syntax errors on submission.
     return [];
   }
 }
 
-function parseVariables(text: string): Record<string, unknown> {
+export function clipboardOperation(query: string) {
+  const { operations } = parseOperationDocument(maskUnquotedPlaceholders(query));
+  function template(op: (typeof operations)[number]) {
+    const required = (op.variableDefinitions ?? [])
+      .filter((def) => def.type.kind === Kind.NON_NULL_TYPE && !def.defaultValue)
+      .map((def) => [def.variable.name.value, null]);
+    return required.length ? JSON.stringify(Object.fromEntries(required), null, 2) : "";
+  }
+  if (operations.length === 1) return { query, variables: template(operations[0]) };
+  const templates = new Map(operations.map((op) => [op.name?.value ?? "", template(op)]));
+  return { query, variables: "", templates };
+}
+
+export function parseVariables(text: string): Record<string, unknown> {
   if (!text.trim()) {
     return {};
   }
@@ -103,10 +117,9 @@ export function overrideOrigin(endpoint: string, variantEndpoint: string): strin
   return url && url.origin !== parseEndpoint(variantEndpoint)?.origin ? url.origin : undefined;
 }
 
-export async function sendOperation(request: OperationRequest): Promise<OperationResponse> {
-  const operations = parseOperations(request.query);
-  const selected =
-    operations.length === 1 ? operations[0] : operations.find((op) => op.name?.value === request.operationName);
+export function selectOperation(query: string, operationName?: string) {
+  const { operations } = parseOperationDocument(query);
+  const selected = operations.length === 1 ? operations[0] : operations.find((op) => op.name?.value === operationName);
   if (!selected) {
     throw new Error("Choose an operation to run.");
   }
@@ -114,6 +127,11 @@ export async function sendOperation(request: OperationRequest): Promise<Operatio
     throw new UnsupportedOperationError();
   }
 
+  return selected;
+}
+
+export async function sendOperation(request: OperationRequest): Promise<OperationResponse> {
+  const selected = selectOperation(request.query, request.operationName);
   const endpoint = parseEndpoint(request.endpoint);
   if (!endpoint) {
     throw new Error("Enter an HTTP or HTTPS endpoint without embedded credentials.");

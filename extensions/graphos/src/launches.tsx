@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Color, Detail, Icon, Keyboard, List } from "@raycast/api";
 import { codeBlock } from "./markdown";
 import { usePlatformList } from "./use-platform-list";
-import { changes, history, launchDetails, type Launch } from "./launch-data";
+import { changes, history, launchDetails } from "./launch-data";
 import { studioUrl } from "./variant";
 
 const states = {
@@ -48,7 +48,7 @@ export function Launches({ graphRef }: { graphRef: string }) {
                 <Action.Push
                   title="View Launch"
                   icon={Icon.List}
-                  target={<LaunchDetails graphRef={graphRef} launch={launch} />}
+                  target={<LaunchDetails graphRef={graphRef} launchId={launch.id} navigationTitle={graphRef} />}
                 />
                 <Action.CopyToClipboard title="Copy Launch ID" content={launch.id} />
                 {refresh}
@@ -61,10 +61,18 @@ export function Launches({ graphRef }: { graphRef: string }) {
   );
 }
 
-function LaunchDetails({ graphRef, launch }: { graphRef: string; launch: Launch }) {
+export function LaunchDetails({
+  graphRef,
+  launchId,
+  navigationTitle,
+}: {
+  graphRef: string;
+  launchId: string;
+  navigationTitle?: string;
+}) {
   const { data, isLoading, errorView, revalidate } = usePlatformList(
     launchDetails,
-    [graphRef, launch.id],
+    [graphRef, launchId],
     "Couldn't load launch",
   );
   if (errorView) return errorView;
@@ -75,6 +83,7 @@ function LaunchDetails({ graphRef, launch }: { graphRef: string; launch: Launch 
       ? build.errorMessages.map(({ code, message }) => [code, message].filter(Boolean).join(": ")).filter(Boolean)
       : [];
   const sections = [`## ${states[data.status].title}`];
+  if (!navigationTitle) sections.push(codeBlock(graphRef));
   if (errors.length) {
     sections.push("### Build Errors", ...errors.slice(0, 5).map((message) => codeBlock(message)));
     if (errors.length > 5) {
@@ -87,20 +96,20 @@ function LaunchDetails({ graphRef, launch }: { graphRef: string; launch: Launch 
         : "GraphOS did not return error details for this launch.",
     );
   }
-  sections.push(new Date(launch.createdAt).toLocaleString());
+  sections.push(new Date(data.createdAt).toLocaleString());
   if (data.isPublished === true) {
     sections.push(
       data.publication ? `Published ${new Date(data.publication.publishedAt).toLocaleString()}` : "Published",
     );
   } else sections.push(data.isPublished === false ? "Not published" : "Publication status unavailable");
-  if (launch.subgraphChanges?.length)
+  if (data.subgraphChanges?.length)
     sections.push(
       "### Subgraph changes",
-      codeBlock(launch.subgraphChanges.map((c) => c.type + " · " + c.name).join("\n")),
+      codeBlock(data.subgraphChanges.map((c) => c.type + " · " + c.name).join("\n")),
     );
   return (
     <Detail
-      navigationTitle={graphRef}
+      navigationTitle={navigationTitle}
       markdown={sections.join("\n\n")}
       isLoading={isLoading}
       actions={
@@ -116,7 +125,7 @@ function LaunchDetails({ graphRef, launch }: { graphRef: string; launch: Launch 
             <Action.Push
               title="View Schema Changes"
               icon={Icon.List}
-              target={<SchemaChanges graphRef={graphRef} launchId={launch.id} />}
+              target={<SchemaChanges graphRef={graphRef} launchId={launchId} />}
             />
           )}
           <Action.OpenInBrowser title="Open Variant in Studio" url={studioUrl(graphRef)} />

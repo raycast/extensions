@@ -1,5 +1,13 @@
 # Resilience Club Changelog
 
+## [Names as Written] - 2026-12-28
+
+- Habits, tasks, lists and pages are shown as they are written, no longer in uppercase.
+
+## [Task Performance Removed] - 2026-12-23
+
+- Open Resilience Club no longer lists Task Performance, a page the app no longer has.
+
 ## [Last List Fix] - 2026-12-21
 
 - Fixed Create Task opening on the first list instead of the list used last.

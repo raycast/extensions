@@ -1,4 +1,4 @@
-import { Action, ActionPanel, Color, Icon } from "@raycast/api";
+import { Action, ActionPanel, Color, Icon, Keyboard } from "@raycast/api";
 import { Frequency } from "../types/frequency";
 import { Reminder } from "../types/reminder";
 
@@ -56,7 +56,7 @@ export function ListActionPanel({
         title="Delete Reminder"
         style={Action.Style.Destructive}
         icon={Icon.Trash}
-        shortcut={{ modifiers: ["cmd", "shift"], key: "backspace" }}
+        shortcut={Keyboard.Shortcut.Common.Remove}
         onAction={() => onDeleteReminderAction(reminder.id)}
       />
     </ActionPanel>

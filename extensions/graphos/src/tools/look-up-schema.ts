@@ -1,5 +1,6 @@
 import { excerpt, preview, requirePublishedSchema } from "../ai-results";
 import { withExistingGraphOSSignIn } from "../platform-api";
+import { resultLink } from "../result-link";
 import { indexSchema, searchSchema, type SchemaItem } from "../schema-reference";
 import { studioUrl } from "../variant";
 
@@ -21,6 +22,7 @@ export default function tool({ graphRef, search }: Input) {
     function summarize(item: SchemaItem) {
       return {
         coordinate: item.coordinate,
+        raycastUrl: resultLink("schema", graphRef, item.coordinate),
         signature: preview(item.signature),
         description: preview(item.description),
         deprecationReason: preview(item.deprecationReason),

@@ -1,5 +1,6 @@
 import { gql } from "@apollo/client";
-import { getGitLabGQL, gitlab } from "../common";
+import { queryMergeRequests } from "./mr_compat";
+import { gitlab } from "../common";
 import { Group, Label, MergeRequest, Project, User } from "../gitlabapi";
 import { getIdFromGqlId, projectFullPathFromWebUrl } from "../utils";
 import { MRScope, MRState } from "./mr";
@@ -384,7 +385,8 @@ interface GqlMRListNode {
   resolvedDiscussionsCount?: number | null;
   resolvableDiscussionsCount?: number | null;
   description?: string | null;
-  project?: { webUrl: string; fullPath?: string | null } | null;
+  draft?: boolean;
+  project?: { archived?: boolean; webUrl: string; fullPath?: string | null } | null;
   author?: GqlUserNode | null;
   assignees?: { nodes: GqlUserNode[] };
   reviewers?: { nodes: GqlUserNode[] };
@@ -522,7 +524,7 @@ export function gqlNodeToMergeRequest(node: GqlMRListNode, currentUsername?: str
     merge_commit_sha: "",
     sha: "",
     milestone: node.milestone ? { id: getIdFromGqlId(node.milestone.id), title: node.milestone.title } : undefined,
-    draft: false,
+    draft: node.draft ?? false,
     has_conflicts: node.conflicts === true,
     force_remove_source_branch: node.forceRemoveSourceBranch ?? undefined,
     squash_on_merge: node.squashOnMerge ?? undefined,
@@ -752,7 +754,6 @@ async function queryMergeRequestConnection(
   source: MRListSource,
   variables: MRListGqlFilters & { first: number; after?: string },
 ): Promise<GqlMRConnection> {
-  const client = getGitLabGQL().client;
   let query;
   switch (source.kind) {
     case "project":
@@ -802,12 +803,35 @@ async function queryMergeRequestConnection(
     gqlVariables.fullPath = source.fullPath;
   }
 
-  const response = await client.query({ query, variables: gqlVariables });
-  const connection = connectionFromResponse(source, response.data);
-  if (!connection) {
-    throw new Error("Could not load merge requests");
+  // A filtered page may be empty. Advance to the next match so pagination stays reachable.
+  for (;;) {
+    const { data, localFilters } = await queryMergeRequests(query, gqlVariables);
+    const connection = connectionFromResponse(source, data);
+    if (!connection) throw new Error("Could not load merge requests");
+    if (!localFilters.size) return connection;
+
+    // Match independent words in any order, keeping quoted phrases together.
+    const terms = localFilters.has("search")
+      ? variables.search
+          ?.toLowerCase()
+          .match(/"[^"]+"|\S+/g)
+          ?.map((term) => term.replace(/^"(.+)"$/, "$1"))
+      : undefined;
+    const nodes = connection.nodes.filter((node) => {
+      if (terms && !terms.every((term) => node.title.toLowerCase().includes(term))) return false;
+      if (
+        localFilters.has("labelName") &&
+        variables.labelName?.some((name) => !node.labels?.nodes.some((label) => label.title === name))
+      )
+        return false;
+      if (localFilters.has("draft") && variables.draft !== undefined && node.draft !== variables.draft) return false;
+      return !(localFilters.has("includeArchived") && variables.includeArchived === false && node.project?.archived);
+    });
+    const { hasNextPage, endCursor } = connection.pageInfo;
+    if (nodes.length || !hasNextPage) return { ...connection, nodes };
+    if (!endCursor || endCursor === gqlVariables.after) throw new Error("Invalid merge request cursor");
+    gqlVariables.after = endCursor;
   }
-  return connection;
 }
 
 let cachedUsername: string | undefined;
@@ -912,9 +936,9 @@ export async function fetchMergeRequestsGqlList(options: {
 }
 
 export async function fetchMergeRequestGqlByProjectIid(project: Project, iid: number): Promise<MergeRequest> {
-  const response = await getGitLabGQL().client.query({
-    query: PROJECT_MERGE_REQUEST_BY_IID,
-    variables: { fullPath: project.fullPath, iid: `${iid}` },
+  const response = await queryMergeRequests(PROJECT_MERGE_REQUEST_BY_IID, {
+    fullPath: project.fullPath,
+    iid: `${iid}`,
   });
   const node = response.data?.project?.mergeRequest as GqlMRListNode | undefined;
   if (!node) {

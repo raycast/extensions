@@ -5,6 +5,9 @@
   "description": "Browse your Hevy workouts and routines with their exercises and sets, and ask Raycast AI about your training.",
   "icon": "hevy.png",
   "author": "clins1994",
+  "contributors": [
+    "0xdhrv"
+  ],
   "platforms": [
     "macOS",
     "Windows"

@@ -28,7 +28,14 @@ export const getBuiltinSearchEngine = (trigger: string) => builtinSearchEnginesB
 
 export const getCustomSearchEnginesByTrigger = (
   customSearchEngines: SearchEngine[],
-): ReadonlyMap<string, SearchEngine> => new Map(customSearchEngines.map((engine) => [engine.t, engine]));
+): ReadonlyMap<string, SearchEngine> => {
+  const triggers = new Map<string, SearchEngine>();
+  for (const engine of customSearchEngines) {
+    triggers.set(engine.t, engine);
+    for (const alias of engine.ts ?? []) triggers.set(alias, engine);
+  }
+  return triggers;
+};
 
 // An exact custom trigger wins; otherwise aliases inherit their primary's override.
 const resolveTrigger = (key: string, customEnginesByTrigger: ReadonlyMap<string, SearchEngine>) => {
@@ -59,15 +66,20 @@ export const getEffectiveAliases = (
   engine: SearchEngine,
   customEnginesByTrigger: ReadonlyMap<string, SearchEngine>,
 ) => {
-  const builtinEngine = builtinSearchEnginesByPrimaryTrigger.get(engine.t.toLowerCase());
-  if (!builtinEngine || resolveTrigger(builtinEngine.t.toLowerCase(), customEnginesByTrigger) !== engine) return [];
-
-  return (builtinAliasesByEngine.get(builtinEngine) ?? []).filter(
-    (alias) => resolveTrigger(alias.toLowerCase(), customEnginesByTrigger) === engine,
-  );
+  const aliases = new Set(engine.isCustom ? engine.ts : []);
+  for (const trigger of [engine.t, ...aliases]) {
+    const builtin = builtinSearchEnginesByPrimaryTrigger.get(trigger.toLowerCase());
+    if (!builtin) continue;
+    for (const alias of builtinAliasesByEngine.get(builtin) ?? []) {
+      if (alias !== engine.t && resolveTrigger(alias.toLowerCase(), customEnginesByTrigger) === engine) {
+        aliases.add(alias);
+      }
+    }
+  }
+  return [...aliases];
 };
 
 export const getEffectiveSearchEngines = (customSearchEngines: SearchEngine[]) => {
-  const customTriggers = new Set(customSearchEngines.map((engine) => engine.t));
+  const customTriggers = getCustomSearchEnginesByTrigger(customSearchEngines);
   return [...customSearchEngines, ...builtinSearchEngines.filter((engine) => !customTriggers.has(engine.t))];
 };

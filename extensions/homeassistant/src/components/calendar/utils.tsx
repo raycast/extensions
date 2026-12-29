@@ -51,8 +51,12 @@ export function formatDateToHAString(date: Date) {
 }
 
 export async function getCalendarEvents(calendarStates: State[] | undefined, args: GetCalendarEventArgs) {
+  const calendarIds = calendarStates?.map((state) => state.entity_id).filter((id) => id.startsWith("calendar."));
+  if (!calendarIds?.length) {
+    return;
+  }
+
   const con = await getHAWSConnection();
-  const calcs = calendarStates?.filter((s) => s.entity_id.startsWith("calendar."));
 
   const msg = {
     type: "execute_script",
@@ -65,7 +69,7 @@ export async function getCalendarEvents(calendarStates: State[] | undefined, arg
           duration: args.duration,
         },
         target: {
-          entity_id: calcs?.map((s) => s.entity_id),
+          entity_id: calendarIds,
         },
         response_variable: "service_result",
       },

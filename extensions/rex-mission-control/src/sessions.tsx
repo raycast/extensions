@@ -13,7 +13,7 @@ import {
   Toast,
 } from "@raycast/api";
 import { showFailureToast, useCachedState, usePromise } from "@raycast/utils";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { commands, shortcuts } from "./lib/commands";
 import { LOOKS, programIcon, REX_ICON, SESSION_ICON, TAB_ICON } from "./lib/icons";
 import { Session, State, STATES, Status, statusTitle, Tab, tilde } from "./lib/model";
@@ -56,6 +56,75 @@ function fenced(output: string) {
   const fence = "`".repeat(Math.max(3, longest + 1));
   return `${fence}text\n${output}\n${fence}`;
 }
+
+// The status's look, with the title it has earned from its kind and progress
+const look = (status: Status) => ({
+  ...LOOKS[status.state],
+  title: statusTitle(status),
+});
+
+// A state's look without any one status's kind or progress
+const stateLook = (state: State) => look({ state, block: "" });
+
+type Capture = { pane: string; label?: string; text: string; error?: string };
+
+/** A tab's captured output as markdown when it belongs to the tab's pane */
+function outputMarkdown(session: Session, tab: Tab, output?: Capture, loading?: boolean) {
+  const pane = `${session.host}:${paneOf(tab)}`;
+  if (output?.pane === pane) {
+    if (output.error) return `_Couldn't capture the output: ${output.error}_`;
+    if (output.text.trim()) return fenced(output.text);
+  }
+  return loading ? "_Loading output…_" : "_No output._";
+}
+
+/** A session's details, shared by the sessions-only and sessions-and-tabs views */
+const sessionDetail = (session: Session, tabs: Tab[], shown?: Look) => {
+  const counts = (Object.keys(STATES) as State[])
+    .map((state) => ({ state, count: tabs.filter((tab) => tab.status?.state === state).length }))
+    .filter(({ count }) => count > 0);
+  const idle = tabs.filter((tab) => tab.idle).length;
+  const statuses = [
+    ...counts.map(({ state, count }) => {
+      const { title, color } = stateLook(state);
+      return { text: `${title} ${count}`, color };
+    }),
+    ...(idle ? [{ text: `Idle ${idle}`, color: IDLE_LOOK.color }] : []),
+  ];
+  const panes = tabs.reduce((sum, tab) => sum + tab.panes, 0);
+  const programs = [...new Set(tabs.flatMap((tab) => (tab.program ? [tab.program] : [])))];
+  const folders = [...new Set(tabs.flatMap((tab) => (tab.cwd ? [tilde(tab.cwd, tab.home)] : [])))];
+  return (
+    <List.Item.Detail
+      metadata={
+        <List.Item.Detail.Metadata>
+          {shown && (
+            <List.Item.Detail.Metadata.TagList title="Status">
+              <List.Item.Detail.Metadata.TagList.Item text={shown.title} color={shown.color} />
+            </List.Item.Detail.Metadata.TagList>
+          )}
+          <List.Item.Detail.Metadata.Label title="Host" text={session.host || "This Mac"} />
+          <List.Item.Detail.Metadata.Label title="Tabs" text={String(tabs.length)} />
+          {panes > tabs.length && <List.Item.Detail.Metadata.Label title="Panes" text={String(panes)} />}
+          {statuses.length > 0 && (
+            <List.Item.Detail.Metadata.TagList title="Statuses">
+              {statuses.map(({ text, color }) => (
+                <List.Item.Detail.Metadata.TagList.Item key={text} text={text} color={color} />
+              ))}
+            </List.Item.Detail.Metadata.TagList>
+          )}
+          {programs.length > 0 && <List.Item.Detail.Metadata.Label title="Programs" text={programs.join(", ")} />}
+          {folders.length > 0 && (
+            <List.Item.Detail.Metadata.Label
+              title="Folders"
+              text={folders.length > 3 ? `${folders.length} folders` : folders.join(", ")}
+            />
+          )}
+        </List.Item.Detail.Metadata>
+      }
+    />
+  );
+};
 
 /** The empty view's title, worded for the filter that left the list empty */
 function emptyTitle(filter: string): string {
@@ -104,6 +173,11 @@ export default function Command() {
   const { hosts, isLoading, retry } = useSessions();
   const [chosen, setFilter] = useCachedState("filter", "all");
   const [showDetail, setShowDetail] = useCachedState("detail", false);
+  const [showOutput, setShowOutput] = useCachedState("output", false);
+  const showPanel = (view: "none" | "details" | "output") => {
+    setShowDetail(view !== "none");
+    if (view !== "none") setShowOutput(view === "output");
+  };
   const [searchText, setSearchText] = useState("");
   const [selectedId, setSelectedId] = useState<string>();
   // With tabs hidden, a search is for the text in a session's name, not Raycast's fuzzy match
@@ -116,7 +190,11 @@ export default function Command() {
   const selectedPane = selected && paneOf(selected.tab);
   // The status's update time is an argument so that each report captures the output again. A
   // failure is kept with its pane, so another pane never shows it while its own capture loads.
-  const { data: output, revalidate: recapture } = usePromise(
+  const {
+    data: output,
+    isLoading: loadingOutput,
+    revalidate: recapture,
+  } = usePromise(
     async (host: string, session: string, block: string, reported: string) => {
       const pane = `${host}:${block}`;
       try {
@@ -132,7 +210,7 @@ export default function Command() {
       }
     },
     [selected?.session.host ?? "", selected?.session.id ?? "", selectedPane ?? "", selected?.tab.status?.updated ?? ""],
-    { execute: showDetail && !!selectedPane },
+    { execute: showDetail && showOutput && !!selectedPane },
   );
 
   const press = async (session: Session, tab: Tab, block: string, key: (typeof KEYS)[number]) => {
@@ -150,15 +228,13 @@ export default function Command() {
   const remote = hosts.filter((h) => h.host && !h.error).map((h) => h.host);
   // What went wrong last time isn't news until the host says so again
   const down = hosts.filter((h) => h.error && h.live);
+  // Hosts whose panes couldn't all be read just now: their rows show the last statuses read
+  const behind = hosts.filter((h) => !h.error && h.live && h.unread);
   // A host that was filtered on last time may be gone
   const filter = chosen.startsWith("host:") && ![...remote, ""].includes(chosen.slice(5)) ? "all" : chosen;
   const count = (state: State) => sessions.flatMap((s) => s.tabs).filter((t) => t.status?.state === state).length;
   const idle = sessions.flatMap((s) => s.tabs).filter((t) => t.idle).length;
 
-  const look = (status: Status) => ({
-    ...LOOKS[status.state],
-    title: statusTitle(status),
-  });
   // With the details showing there is only room for the icon
   const badge = ({ icon, color, title }: Look, compact: boolean): List.Item.Accessory[] => {
     const tinted = showStatusIcon ? { source: icon, tintColor: color } : undefined;
@@ -167,6 +243,8 @@ export default function Command() {
   };
 
   const actions = (session?: Session, tab?: Tab) => {
+    // Session rows only have details, so a remembered output view shows their details
+    const panel = !showDetail ? "none" : tab && showOutput ? "output" : "details";
     const where = session?.host ? `${session.label} on ${session.host}` : session?.label;
     const pane = tab && paneOf(tab);
     // Opens beside the selected tab, in its folder
@@ -314,12 +392,25 @@ export default function Command() {
             shortcut={{ modifiers: ["cmd", "shift"], key: "t" }}
             onAction={() => setShowTabs(!showTabs)}
           />
+          {/* The right panel shows nothing, the details or (for a tab) the output. Each action opens
+              its own view, from nothing or the other view, and closes the panel when it's showing. */}
           <Action
-            title={showDetail ? "Hide Details" : "Show Details"}
+            title={panel === "details" ? "Hide Details" : "Show Details"}
             icon={Icon.Sidebar}
             shortcut={{ modifiers: ["cmd", "shift"], key: "i" }}
-            onAction={() => setShowDetail(!showDetail)}
+            onAction={() => showPanel(panel === "details" ? "none" : "details")}
           />
+          {tab && (
+            <Action
+              title={panel === "output" ? "Hide Preview" : "Show Preview"}
+              icon={Icon.Terminal}
+              shortcut={{
+                macOS: { modifiers: ["cmd", "shift"], key: "p" },
+                Windows: { modifiers: ["ctrl", "shift"], key: "p" },
+              }}
+              onAction={() => showPanel(panel === "output" ? "none" : "output")}
+            />
+          )}
           <Action title="Configure Extension" icon={Icon.Gear} onAction={openExtensionPreferences} />
         </ActionPanel.Section>
       </ActionPanel>
@@ -337,7 +428,8 @@ export default function Command() {
       <List.Item
         key={`${session.host}:${tab.id}`}
         id={itemId(session, tab)}
-        title={tab.name}
+        // A non-breaking space, so Raycast keeps the one-space indent under the session row
+        title={`\u00a0${tab.name}`}
         subtitle={showDetail ? undefined : (status?.msg ?? folder)}
         icon={{
           value: programIcon(tab, !session.host),
@@ -360,48 +452,49 @@ export default function Command() {
           ]
         }
         detail={
-          <List.Item.Detail
-            markdown={
-              output?.pane !== `${session.host}:${paneOf(tab)}`
-                ? undefined
-                : output.error
-                  ? `_Couldn't capture the output: ${output.error}_`
-                  : output.text.trim() && fenced(output.text)
-            }
-            metadata={
-              <List.Item.Detail.Metadata>
-                {shown && (
-                  <List.Item.Detail.Metadata.TagList title="Status">
-                    <List.Item.Detail.Metadata.TagList.Item text={shown.title} color={shown.color} />
-                  </List.Item.Detail.Metadata.TagList>
-                )}
-                {status?.msg && <List.Item.Detail.Metadata.Label title="Message" text={status.msg} />}
-                {updated && <List.Item.Detail.Metadata.Label title={when} text={updated.toLocaleString()} />}
-                <List.Item.Detail.Metadata.Label title="Session" text={session.label} />
-                <List.Item.Detail.Metadata.Label title="Host" text={session.host || "This Mac"} />
-                {tab.program && <List.Item.Detail.Metadata.Label title="Program" text={tab.program} />}
-                {tab.exit !== undefined && (
-                  <List.Item.Detail.Metadata.TagList title="Exit Code">
-                    <List.Item.Detail.Metadata.TagList.Item
-                      text={String(tab.exit)}
-                      color={tab.exit === 0 ? undefined : Color.Red}
+          showOutput ? (
+            <List.Item.Detail markdown={outputMarkdown(session, tab, output, loadingOutput)} />
+          ) : (
+            <List.Item.Detail
+              metadata={
+                <List.Item.Detail.Metadata>
+                  {shown && (
+                    <List.Item.Detail.Metadata.TagList title="Status">
+                      <List.Item.Detail.Metadata.TagList.Item text={shown.title} color={shown.color} />
+                    </List.Item.Detail.Metadata.TagList>
+                  )}
+                  {status?.msg && <List.Item.Detail.Metadata.Label title="Message" text={status.msg} />}
+                  {updated && <List.Item.Detail.Metadata.Label title={when} text={updated.toLocaleString()} />}
+                  <List.Item.Detail.Metadata.Label title="Session" text={session.label} />
+                  <List.Item.Detail.Metadata.Label title="Host" text={session.host || "This Mac"} />
+                  {tab.program && <List.Item.Detail.Metadata.Label title="Program" text={tab.program} />}
+                  {status?.app && status.app !== tab.program && (
+                    <List.Item.Detail.Metadata.Label title="App" text={status.app} />
+                  )}
+                  {tab.path && <List.Item.Detail.Metadata.Label title="Path" text={tab.path} />}
+                  {tab.exit !== undefined && (
+                    <List.Item.Detail.Metadata.TagList title="Exit Code">
+                      <List.Item.Detail.Metadata.TagList.Item
+                        text={String(tab.exit)}
+                        color={tab.exit === 0 ? undefined : Color.Red}
+                      />
+                    </List.Item.Detail.Metadata.TagList>
+                  )}
+                  {folder && <List.Item.Detail.Metadata.Label title="Folder" text={folder} />}
+                  {tab.panes > 1 && (
+                    <List.Item.Detail.Metadata.Label
+                      title="Panes"
+                      text={
+                        output?.pane === `${session.host}:${paneOf(tab)}` && output.label
+                          ? `${tab.panes}, showing ${output.label}`
+                          : String(tab.panes)
+                      }
                     />
-                  </List.Item.Detail.Metadata.TagList>
-                )}
-                {folder && <List.Item.Detail.Metadata.Label title="Folder" text={folder} />}
-                {tab.panes > 1 && (
-                  <List.Item.Detail.Metadata.Label
-                    title="Panes"
-                    text={
-                      output?.pane === `${session.host}:${paneOf(tab)}` && output.label
-                        ? `${tab.panes}, showing ${output.label}`
-                        : String(tab.panes)
-                    }
-                  />
-                )}
-              </List.Item.Detail.Metadata>
-            }
-          />
+                  )}
+                </List.Item.Detail.Metadata>
+              }
+            />
+          )
         }
         actions={actions(session, tab)}
       />
@@ -521,21 +614,7 @@ export default function Command() {
               subtitle={showDetail ? undefined : host}
               icon={SESSION_ICON}
               accessories={[...(shown ? badge(shown, showDetail) : []), ...(showDetail ? [] : [{ text: tabCount }])]}
-              detail={
-                <List.Item.Detail
-                  metadata={
-                    <List.Item.Detail.Metadata>
-                      {shown && (
-                        <List.Item.Detail.Metadata.TagList title="Status">
-                          <List.Item.Detail.Metadata.TagList.Item text={shown.title} color={shown.color} />
-                        </List.Item.Detail.Metadata.TagList>
-                      )}
-                      <List.Item.Detail.Metadata.Label title="Host" text={session.host || "This Mac"} />
-                      <List.Item.Detail.Metadata.Label title="Tabs" text={String(session.tabs.length)} />
-                    </List.Item.Detail.Metadata>
-                  }
-                />
-              }
+              detail={sessionDetail(session, tabs, shown)}
               actions={actions(session)}
             />
           );
@@ -545,17 +624,31 @@ export default function Command() {
           const tabs = session.tabs.filter((tab) => matches(filter, session, tab));
           // A session whose last tab was moved away still has to be reachable
           const empty = session.tabs.length === 0 && matches(filter, session);
+          // The tab that most needs you speaks for the session
+          const pressing = tabs
+            .flatMap((tab) => tab.status ?? [])
+            .sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state))[0];
+          const shown = pressing ? look(pressing) : tabs.some((tab) => tab.idle) ? IDLE_LOOK : undefined;
+          // Sessions are rows, like with tabs hidden, so they keep the same text size and icon
           return (
             (tabs.length > 0 || empty) && (
-              <List.Section
-                key={`${session.host}:${session.id}`}
-                title={session.label}
-                subtitle={session.host || (remote.length > 0 ? "This Mac" : undefined)}
-              >
+              <Fragment key={`${session.host}:${session.id}`}>
+                <List.Item
+                  title={session.label}
+                  subtitle={session.host || (remote.length > 0 ? "This Mac" : undefined)}
+                  icon={SESSION_ICON}
+                  // Its tabs' words keep the session in sight while a search shows them
+                  keywords={tabs
+                    .flatMap((tab) => [tab.name, tab.program ?? ""])
+                    .flatMap((w) => w.split(/\s+/))
+                    .filter(Boolean)}
+                  detail={sessionDetail(session, tabs, shown)}
+                  actions={actions(session)}
+                />
                 {tabs.map((tab) => item(session, tab))}
                 {empty && (
                   <List.Item
-                    title="No Tabs"
+                    title={"\u00a0No Tabs"}
                     icon={{
                       source: Icon.Minus,
                       tintColor: Color.SecondaryText,
@@ -564,7 +657,7 @@ export default function Command() {
                     actions={actions(session)}
                   />
                 )}
-              </List.Section>
+              </Fragment>
             )
           );
         })}
@@ -575,6 +668,23 @@ export default function Command() {
               key={host}
               title={host || "This Mac"}
               subtitle={error}
+              icon={{ source: Icon.Warning, tintColor: Color.Yellow }}
+              actions={
+                <ActionPanel>
+                  <Action title="Try Again" icon={Icon.ArrowClockwise} onAction={retry} />
+                </ActionPanel>
+              }
+            />
+          ))}
+        </List.Section>
+      )}
+      {!filter.startsWith("state:") && !query && (
+        <List.Section title="Out of Date">
+          {behind.map(({ host, unread }) => (
+            <List.Item
+              key={`unread:${host}`}
+              title={host || "This Mac"}
+              subtitle={`Couldn't read ${unread === 1 ? "1 pane" : `${unread} panes`}; showing the last status read. Trying again.`}
               icon={{ source: Icon.Warning, tintColor: Color.Yellow }}
               actions={
                 <ActionPanel>

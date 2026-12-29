@@ -1,5 +1,9 @@
 # Google Calendar Changelog
 
+## [Search Event Details] - 2026-12-23
+
+- In **List Events**, find meetings by attendee name, email address, domain, or text in the event description.
+
 ## [RSVP Notes] - 2026-12-19
 
 - **List Events**: Add **Respond with a Note** under Change Response Status (⌘⌥N / Ctrl+Alt+N). One-tap Yes, Maybe, and No still work and keep an existing note. Notes are stored on your attendee as a comment and follow the Send Invitations preference.

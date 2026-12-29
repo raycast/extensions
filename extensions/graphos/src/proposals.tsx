@@ -1,6 +1,6 @@
 import { Action, ActionPanel, Detail, Icon, List } from "@raycast/api";
 import { codeBlock } from "./markdown";
-import { loadDetails, loadProposals, type Proposal } from "./proposal-data";
+import { loadDetails, loadProposals } from "./proposal-data";
 import { usePlatformList } from "./use-platform-list";
 import { studioUrl } from "./variant";
 
@@ -33,7 +33,7 @@ export function Proposals({ graphRef }: { graphRef: string }) {
                   <Action.Push
                     title="View Reviews and Revisions"
                     icon={Icon.List}
-                    target={<ProposalDetails graphRef={graphRef} proposal={p} />}
+                    target={<ProposalDetails graphRef={graphRef} proposalId={p.id} navigationTitle={p.displayName} />}
                   />
                   {refresh}
                 </ActionPanel>
@@ -46,8 +46,16 @@ export function Proposals({ graphRef }: { graphRef: string }) {
   );
 }
 
-function ProposalDetails({ graphRef, proposal }: { graphRef: string; proposal: Proposal }) {
-  const { data, isLoading, errorView } = usePlatformList(loadDetails, [proposal.id], "Couldn't load proposal");
+export function ProposalDetails({
+  graphRef,
+  proposalId,
+  navigationTitle,
+}: {
+  graphRef: string;
+  proposalId: string;
+  navigationTitle?: string;
+}) {
+  const { data, isLoading, errorView } = usePlatformList(loadDetails, [graphRef, proposalId], "Couldn't load proposal");
   if (errorView) return errorView;
   if (!data) return <Detail isLoading />;
   const {
@@ -59,6 +67,7 @@ function ProposalDetails({ graphRef, proposal }: { graphRef: string; proposal: P
     codeBlock(data.description || "No description"),
     `### Revisions (${revisions.length} of ${totalCount})`,
   ];
+  if (!navigationTitle) sections.unshift(codeBlock(`${data.displayName} · ${graphRef}`));
   for (const r of revisions) {
     const decisions = reviews
       .filter((v) => v.revision?.id === r.id && !v.isDismissed)
@@ -74,13 +83,13 @@ function ProposalDetails({ graphRef, proposal }: { graphRef: string; proposal: P
   }
   return (
     <Detail
-      navigationTitle={proposal.displayName}
+      navigationTitle={navigationTitle}
       isLoading={isLoading}
       markdown={sections.join("\n\n")}
       actions={
         <ActionPanel>
           <Action.OpenInBrowser title="Open Variant in Studio" url={studioUrl(graphRef)} />
-          <Action.CopyToClipboard title="Copy Proposal ID" content={proposal.id} />
+          <Action.CopyToClipboard title="Copy Proposal ID" content={proposalId} />
         </ActionPanel>
       }
     />

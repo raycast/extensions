@@ -1,5 +1,10 @@
 # Kind Words Changelog
 
+## [Plainer compliments] - 2026-12-23
+
+- Rewrote the compliments. They're short, and general enough to send to almost anyone.
+- Fixed: "You've" and similar openings kept their capital after a name, as in "Sam, You've".
+
 ## [Kind notes, saving and AI] - 2026-12-22
 
 - New: Write Kind Note. Fill in what happened and get a short note for a teammate, with wording you can shuffle without losing your answers. Occasions: thanks, recognition, encouragement, welcome, goodbye and apologies.

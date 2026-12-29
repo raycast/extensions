@@ -1,5 +1,6 @@
 import { Icon, Image } from "@raycast/api";
 import { Player } from "../music-assistant/external-code/interfaces";
+import { getOtherGroupMemberIds } from "../music-assistant/delegates/player-grouping-delegate";
 import MusicAssistantClient from "../music-assistant/music-assistant-client";
 
 export function getPlayerListIcon(
@@ -41,7 +42,7 @@ export function getPlayerListSubtitle(
 
   const status = client.getGroupStatus(player);
   if (status === "Leader") {
-    return `Group leader · ${player.group_childs.length} member(s)`;
+    return `Group leader · ${getOtherGroupMemberIds(player).length} member(s)`;
   }
   return "Standalone";
 }

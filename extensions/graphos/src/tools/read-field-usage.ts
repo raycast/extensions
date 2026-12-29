@@ -2,6 +2,7 @@ import { excerpt, requirePublishedSchema } from "../ai-results";
 import { trafficReport } from "../ai-traffic";
 import { loadClients } from "../insight-data";
 import { withExistingGraphOSSignIn } from "../platform-api";
+import { resultLink } from "../result-link";
 import { indexSchema } from "../schema-reference";
 
 type Input = {
@@ -30,6 +31,7 @@ export default function tool({ graphRef, coordinate, hours = "1", includeClients
     return {
       ...report,
       coordinate,
+      raycastUrl: resultLink("schema", graphRef, coordinate),
       clientUsage: usage && {
         since: report.from,
         snapshotLimited: usage.limited,

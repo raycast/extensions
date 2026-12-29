@@ -1,4 +1,5 @@
 import { environment, getPreferenceValues, open, showToast, Toast } from "@raycast/api";
+import { writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import {
@@ -22,12 +23,30 @@ import {
   savedDetachedLogin,
   startDetachedLogin,
 } from "./core/login";
-import { MOCK_FOLDERS, MOCK_ITEM_DETAILS, MOCK_ITEMS, MOCK_TOTP_CODES, MOCK_VAULTS } from "./mock-data";
+import { saveDownload } from "./download";
+import {
+  MOCK_ATTACHMENT_TEXT,
+  MOCK_FOLDERS,
+  MOCK_ITEM_DETAILS,
+  MOCK_ITEMS,
+  MOCK_TOTP_CODES,
+  MOCK_VAULTS,
+} from "./mock-data";
 import { isSharedWithMe, listedUnder, SHARED_WITH_ME, withoutDuplicates } from "./shared-items";
 import { itemKey } from "./format";
 import { ListedFolders, VaultFolder, vaultFolders, withFolderPaths } from "./folders";
 import { generateTotp, parseOtpauthUri } from "./totp";
-import { Item, ItemDetail, PassCliError, PasswordOptions, PasswordScore, Vault, VaultSharing } from "./types";
+import {
+  Attachment,
+  Folder,
+  Item,
+  ItemDetail,
+  PassCliError,
+  PasswordOptions,
+  PasswordScore,
+  Vault,
+  VaultSharing,
+} from "./types";
 
 export type { SessionLock };
 
@@ -452,11 +471,18 @@ export async function listVaults(): Promise<Vault[]> {
  */
 const totpUris = new Map<string, string>();
 
-async function listItemsFromVault(shareId: string, vaultName: string): Promise<Item[]> {
+async function listItemsFromVault(
+  shareId: string,
+  vaultName: string,
+  onFolders?: (folders: Folder[]) => void,
+): Promise<Item[]> {
   try {
     return await (
       await getAdapter()
-    ).listItems(shareId, vaultName, (itemId, uri) => totpUris.set(itemKey({ shareId, itemId }), uri));
+    ).listItems(shareId, vaultName, {
+      onTotpUri: (itemId, uri) => totpUris.set(itemKey({ shareId, itemId }), uri),
+      onFolders,
+    });
   } catch (error) {
     // Codes stop with the session, ended or locked, and come back with the listing once it's unlocked.
     if (error instanceof PassCliError && PassCliError.isSessionBlocked(error.type)) totpUris.clear();
@@ -493,12 +519,18 @@ async function listFoldersOf(shareId: string, vaultName: string): Promise<VaultF
   }
 }
 
-/** A vault's items, with the path of their folder, and its folders, which pass-cli lists apart, at the same time. */
+/**
+ * A vault's items, with the path of their folder, and its folders. pass-cli prints them with the items from 2.6.0;
+ * otherwise, e.g. with pass-cli 2.5.1, they're listed apart.
+ */
 async function listVaultContents(shareId: string, vaultName: string) {
-  const [items, folders] = await Promise.all([
-    listingCommands(() => listItemsFromVault(shareId, vaultName)),
-    listFoldersOf(shareId, vaultName),
-  ]);
+  let listedFolders: Folder[] | undefined;
+  const items = await listingCommands(() =>
+    listItemsFromVault(shareId, vaultName, (folders) => {
+      listedFolders = folders;
+    }),
+  );
+  const folders = listedFolders ? vaultFolders(shareId, listedFolders) : await listFoldersOf(shareId, vaultName);
   return { items: folders ? withFolderPaths(items, folders) : items, folders };
 }
 
@@ -557,8 +589,8 @@ async function listItemsOfSources(
       return [];
     }
   };
-  // Each command waits for its turn among the listing commands, rather than each vault: a vault lists its items and
-  // its folders at once.
+  // Each command waits for its turn among the listing commands, rather than each vault: one whose folders must be
+  // listed apart frees its turn between its two commands.
   const itemsPerSource = await Promise.all(sources.map(listSource));
   return { items: itemsPerSource.flat(), failedVaults: Array.from(failures.values()), folders };
 }
@@ -662,6 +694,20 @@ export async function getItem(shareId: string, itemId: string, vaultName?: strin
     throw new PassCliError("Item not found", "invalid_output");
   }
   return (await getAdapter()).getItem(shareId, itemId, vaultName);
+}
+
+/**
+ * Downloads an attachment into the Downloads folder and returns the file's path. The file is the attachment decrypted:
+ * from then on it's a file like any other, outside Proton Pass, which nothing removes.
+ */
+export async function downloadAttachment(shareId: string, itemId: string, attachment: Attachment): Promise<string> {
+  return saveDownload(join(homedir(), "Downloads"), attachment.name, async (path) => {
+    if (USE_MOCK_DATA) {
+      await writeFile(path, MOCK_ATTACHMENT_TEXT);
+      return;
+    }
+    await (await getAdapter()).downloadAttachment(shareId, itemId, attachment.id, path);
+  });
 }
 
 export async function getTotpCodes(shareId: string, itemId: string): Promise<Record<string, string>> {

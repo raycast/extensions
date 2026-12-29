@@ -11,13 +11,13 @@
 - **Trim** videos and audio via Start / End fields in Convert Media, or use lossless **Trim** (`-c copy`, with optional in-place replacement via Trash / Recycle Bin) in **Edit Media**
 - **Replace original file** — optional checkbox in Convert Media, Manage Presets, and Edit Media → Trim to move the original to Trash / Recycle Bin once processing succeeds
 - **Video codec selection** for `.mp4` and `.mkv` (`H.264`, `H.265 / HEVC`, `AV1` via `libsvtav1`/`libaom-av1`, and hardware-detected NVIDIA NVENC)
-- **Strip metadata** (EXIF, GPS, tags) for privacy — per-run toggle or a default preference
+- **Image metadata** — preserve supported tags, remove location information, or strip metadata. Choose separately whether to keep the original modification date.
 - **Custom output folder** — save converted files anywhere (per-run or as a preference)
 - **Before/After size comparison** in the success toast (e.g. "saved 42 MB (58%)")
 - **Live progress %** and ETA for video and GIF conversions
 - **Target file size** for video — enter an approximate MB limit and the extension calculates a two-pass bitrate
 - **Persistent conversion queue** — add multiple conversions, reorder, cancel, retry, and recover jobs interrupted by Raycast closing
-- **Media Inspector** — view container, duration, codecs, dimensions, frame rate, bitrate, audio details, and metadata
+- **Media Doctor** — check for playback issues locally, with an optional full decode and technical details.
 - **Editing tools** — resize/crop, change playback speed, extract audio, normalize loudness, burn subtitles, or remove subtitle streams
 - **Media history** — browse conversions and merges; re-run conversions, open outputs, or copy FFmpeg commands
 - **Presets** — built-in presets (Web WebP, Email MP4, Podcast MP3, Twitter GIF, …) plus save-your-own
@@ -41,7 +41,7 @@
 
 1. Open Raycast and search for "Convert Media"
 2. Select files to convert (⌘ + click for multiple) OR select files in Finder before opening the extension
-3. (Optional) Pick a **Preset**, adjust **Trim**, toggle **Strip metadata**, or change the **Save to** folder
+3. (Optional) Pick a **Preset**, adjust **Trim**, choose **Metadata** and **Preserve Original Modification Date**, or change the **Save to** folder
 4. Choose your desired output format and quality settings (defaults are fine)
 5. For supported video outputs, optionally enter a **Target Size** in MB
 6. Press &#8984;↵ to start conversion, or use **Add to Conversion Queue** (⌘⇧↵)
@@ -60,9 +60,11 @@ Select any video file, pick `.gif` as the output format, then choose frame rate 
 3. Pick an output format and filename
 4. Turn on "Always re-encode" if your inputs have different codecs/resolutions; otherwise the extension tries fast stream-copy first.
 
-### Inspect Media
+### Media Doctor
 
-Open **Inspect Media** with files selected in Finder, or choose files in the command. The inspector shows file size, container, duration, bitrate, video and audio stream details, subtitle streams, and embedded metadata.
+Open **Media Doctor** (formerly **Inspect Media**) with files selected in Finder, or choose files in the command. The quick check reads file information and suggests next steps. It does not verify the whole file.
+
+Choose **Run Full Check** to decode audio and video tracks locally without saving a copy. You can stop it at any time. A pass means FFmpeg could decode the media, not that every device can play it. Press **⌘ I** for technical details, including codecs, duration, dimensions and metadata. **Open in Convert Media** lets you review settings before creating a copy.
 
 ### Conversion Queue
 
@@ -116,8 +118,12 @@ You can also set defaults in extension preferences:
 - **Default GIF Width**: default output width for GIFs (`original`, `480`, `720`, `1080`).
 - **Default Output Location**: `Same folder as input` or `Custom folder` (see next).
 - **Custom Output Folder**: absolute path used when `Default Output Location` is set to `Custom folder`.
-- **Preserve original files' date when modified**: when on (default), keeps the original file's Date Modified timestamp on converted outputs (skipped when Strip Metadata is enabled).
-- **Strip Metadata By Default**: when on, converted files get `-map_metadata -1` applied so EXIF/GPS/tags are removed.
+- **Preserve Original Modification Date**: enabled by default. Each output can keep its own source file’s date, even when you remove embedded metadata. Turn this off if the file date is sensitive.
+- **Image Metadata**: choose a default or inherit **Strip Metadata By Default**. Change it per conversion or save it in a preset.
+  - **Preserve** keeps what the format and installed tools support. Install ExifTool for more complete transfers between formats.
+  - **Remove Location** requires ExifTool. It rebuilds common camera, capture, and copyright tags and checks the output for location tags. Other fields may be lost. This does not redact visible locations, filenames, or text in descriptions.
+  - **Remove All** removes embedded tags, not filesystem dates. The ICC color profile is retained where supported for accurate colors. HEIC output requires ExifTool for this option.
+- **Strip Metadata By Default** also applies to audio and video conversions. Check the destination and metadata settings in the AI confirmation before approving a conversion.
 
 You can still override all values in the Convert Media form every time you run a conversion.
 
@@ -148,9 +154,15 @@ Open the extension preferences and turn on "More Conversion Settings (Advanced)"
 ### Requirements
 
 - FFmpeg:
-  - **RECOMMENDED:** If no FFmpeg is auto-detected, the extension will install a correct binary executable. That binary will only be available for the extension (not system-wide), and will be uninstalled when the extension is uninstalled. On MacOS, that weights about 45.6 MB.
+  - If no FFmpeg is detected, open **Convert Media** to configure or download it.
   - If FFmpeg is already installed (and auto-detected) and is of version 6.0+, that will be used
-  - If you have a 6.0+ FFmpeg binary executable but the extension didn't auto-detect it, you can specify the path to that binary on the Welcome page under actions, &#9881; Specify Local FFmpeg Path (Advanced)
+  - If detection fails, set **Custom FFmpeg Path** to your local FFmpeg executable.
+
+### Optional tools
+
+- **ExifTool**: on macOS, run `brew install exiftool`. On Windows, install [ExifTool](https://exiftool.org/) and set **Custom ExifTool Path** to the executable if it isn't on PATH. No file is exported if Remove Location cannot run.
+- **Subtitles**: burning captions requires the FFmpeg subtitles filter (libass). On macOS, install `brew install ffmpeg-full` and set **Custom FFmpeg Path** to the executable under `$(brew --prefix ffmpeg-full)/bin/ffmpeg`. Removing existing subtitle tracks does not need this filter.
+- **WebP**: when FFmpeg lacks libwebp, macOS can use Homebrew’s `cwebp` for PNG and JPEG inputs (`brew install webp`).
 
 ### For Contributors
 

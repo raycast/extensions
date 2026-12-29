@@ -31,10 +31,13 @@ const styleFor = (status: string | null | undefined) => STATUS_STYLE[status?.toL
 
 const formatSeconds = (seconds: number | null | undefined): string => {
   if (seconds === null || seconds === undefined) return "—";
-  if (seconds < 60) return `${seconds.toFixed(seconds < 10 ? 1 : 0)}s`;
-  const hours = Math.floor(seconds / 3600);
-  const mins = Math.floor((seconds % 3600) / 60);
-  const secs = Math.round(seconds % 60);
+  if (seconds < 9.95) return `${seconds.toFixed(1)}s`;
+  // Round to whole seconds once, then split, so 119.6s reads "2m 0s" and not "1m 60s"
+  const total = Math.round(seconds);
+  if (total < 60) return `${total}s`;
+  const hours = Math.floor(total / 3600);
+  const mins = Math.floor((total % 3600) / 60);
+  const secs = total % 60;
   return hours > 0 ? `${hours}h ${mins}m` : `${mins}m ${secs}s`;
 };
 

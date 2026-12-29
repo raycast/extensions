@@ -56,7 +56,7 @@ describe("shipped copy sounds like a person wrote it", () => {
   }
 
   it("keeps ready-made compliments short", () => {
-    const long = compliments.filter((c) => c.text.length > 100).map((c) => `${c.id} (${c.text.length})`);
+    const long = compliments.filter((c) => c.text.length > 60).map((c) => `${c.id} (${c.text.length})`);
     expect(long).toEqual([]);
   });
 

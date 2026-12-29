@@ -1,5 +1,28 @@
-import { escapeMarkdown, formatFieldValue, formatMoney, recordTitle } from "./format";
-import { FieldMeta, ModelConfig, OdooRecord } from "./types";
+import { escapeMarkdown, formatFieldValue, formatMany2One, formatMoney, recordTitle } from "./format";
+import { DetailRelationConfig, FieldMeta, ModelConfig, OdooRecord } from "./types";
+
+export interface DetailRelationRow {
+  label: string;
+  value: string;
+}
+
+export function detailRelationFields(config: ModelConfig): string[] {
+  return (config.detailRelations ?? []).map((relation) => relation.field);
+}
+
+export function formatDetailRelationRows(records: OdooRecord[], relation: DetailRelationConfig): DetailRelationRow[] {
+  const rows: DetailRelationRow[] = [];
+  for (const record of records) {
+    const labelValue = relation.labelField ? formatMany2One(record[relation.labelField]) : "";
+    const rawValue = relation.valueField ? record[relation.valueField] : record.display_name;
+    const value = formatFieldValue(rawValue);
+    const label = labelValue || relation.labelField || relation.field;
+    if (value) {
+      rows.push({ label, value });
+    }
+  }
+  return rows;
+}
 
 function identityFields(config: ModelConfig): string[] {
   return Array.from(
@@ -30,11 +53,23 @@ export function buildDetailMarkdown(
   fields: string[],
   meta: Record<string, FieldMeta>,
   config: ModelConfig,
+  relationRows: DetailRelationRow[] = [],
 ): { title: string; markdown: string } {
   const title = recordTitle(record, config, meta);
+  const rawTitle = formatFieldValue(record[config.titleField], meta[config.titleField]);
+  const displayTitle = typeof record.display_name === "string" ? record.display_name : "";
+  const titleSourceField =
+    rawTitle && rawTitle !== "/"
+      ? config.titleField
+      : displayTitle && displayTitle !== "/"
+        ? "display_name"
+        : undefined;
 
   const rows: string[] = [];
   for (const field of fields) {
+    if (field === titleSourceField) {
+      continue;
+    }
     const fieldMeta = meta[field];
     const rawValue = record[field];
     const value =
@@ -46,6 +81,14 @@ export function buildDetailMarkdown(
     }
     const label = fieldMeta?.string ?? field;
     rows.push(`- **${escapeMarkdown(label)}:** ${escapeMarkdown(value.replace(/\r?\n/g, " "))}`);
+  }
+
+  for (const row of relationRows) {
+    const value = row.value.replace(/\r?\n/g, " ").trim();
+    if (!value) {
+      continue;
+    }
+    rows.push(`- **${escapeMarkdown(row.label)}:** ${escapeMarkdown(value)}`);
   }
 
   const markdown = [`# ${escapeMarkdown(title)}`, "", ...(rows.length > 0 ? rows : ["_No readable fields._"])].join(

@@ -772,7 +772,7 @@ export default class MusicAssistantClient {
    * @example
    * ```typescript
    * const status = client.getGroupStatus(player);
-   * // Returns: "Leader" if has group_childs, "Member" if synced_to, else "Standalone"
+   * // Returns: "Leader" if has group_members (or legacy group_childs), "Member" if synced_to, else "Standalone"
    * ```
    */
   getGroupStatus(player?: Player): "Leader" | "Member" | "Standalone" {
@@ -822,7 +822,7 @@ export default class MusicAssistantClient {
    * @returns True if the player is a group leader with members
    * @example
    * ```typescript
-   * const leader = { player_id: "leader-1", group_childs: ["member-1"] };
+   * const leader = { player_id: "leader-1", group_members: ["member-1"] };
    * if (client.shouldUseGroupVolume(leader)) {
    *   // Use group volume commands
    * }
@@ -830,7 +830,7 @@ export default class MusicAssistantClient {
    */
   shouldUseGroupVolume(player?: Player): boolean {
     if (!player) return false;
-    return this.isGroupLeader(player) && player.group_childs.length > 0;
+    return this.isGroupLeader(player);
   }
 
   /**

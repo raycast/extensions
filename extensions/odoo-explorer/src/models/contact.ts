@@ -7,8 +7,8 @@ export const CONTACT_CONFIG: ModelConfig = {
   icon: "👤",
   titleField: "name",
   subtitleFields: ["email", "phone"],
-  searchFields: ["name", "email", "phone", "vat", "ref"],
-  listFields: ["name", "email", "phone", "city", "display_name"],
+  searchFields: ["name", "email", "phone", "vat", "ref", "parent_id", "country_id"],
+  listFields: ["name", "email", "phone", "city", "parent_id", "display_name"],
   orderBy: "name asc, id asc",
   filters: [
     { key: "all", title: "All", domain: [] },
@@ -17,6 +17,10 @@ export const CONTACT_CONFIG: ModelConfig = {
     { key: "customers", title: "Customers", domain: [["customer_rank", ">", 0]] },
     { key: "vendors", title: "Vendors", domain: [["supplier_rank", ">", 0]] },
   ],
-  columns: [{ field: "city", label: "City" }],
-  searchPlaceholder: "Search by name, email, phone or VAT...",
+  columns: [
+    { field: "city", label: "City" },
+    { field: "parent_id", label: "Related Company" },
+  ],
+  detailFields: ["name", "email", "phone", "parent_id", "country_id", "city", "vat", "ref"],
+  searchPlaceholder: "Search by name, email, phone, VAT, company or country...",
 };

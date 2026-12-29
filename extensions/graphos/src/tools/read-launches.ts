@@ -1,6 +1,7 @@
 import { excerpt, preview, requireGraphRef } from "../ai-results";
 import { changes, history, launchDetails } from "../launch-data";
 import { withExistingGraphOSSignIn } from "../platform-api";
+import { resultLink } from "../result-link";
 import { studioUrl } from "../variant";
 
 type Input = {
@@ -29,10 +30,12 @@ export default function tool({ graphRef, launchId, failedOnly }: Input) {
       searchLimit: 25,
       recentLaunches: excerpt(recent, 8, ({ subgraphChanges, ...summary }) => ({
         ...summary,
+        raycastUrl: resultLink("launch", graphRef, summary.id),
         subgraphChanges: subgraphChanges && excerpt(subgraphChanges, 10, (change) => change),
       })),
       selectedLaunch: selected && {
-        id,
+        id: selected.id,
+        raycastUrl: resultLink("launch", graphRef, selected.id),
         status: selected.status,
         isPublished: selected.isPublished,
         publishedAt: selected.publication?.publishedAt,

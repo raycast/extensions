@@ -104,6 +104,7 @@ try {
     }
 
     if (-not $rpcUp -and $running.Count -eq 0) {
+        Stop-Aria2Watcher -Paths $paths
         Write-Output 'aria2 is not running.'
         Write-Aria2EngineLog -Paths $paths -Message 'stop: not running' -Secret $secret
         exit $exitCodes.Success

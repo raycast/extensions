@@ -103,10 +103,19 @@ describe("addressTo", () => {
     expect(addressTo("Sam", "Thanks for the notes.")).toBe("Sam, thanks for the notes.");
   });
 
+  it("lowers a contraction", () => {
+    expect(addressTo("Sam", "You've taught me a lot")).toBe("Sam, you've taught me a lot");
+    expect(addressTo("Sam", "You’d do this well")).toBe("Sam, you’d do this well");
+    expect(addressTo("Sam", "It's good to see you")).toBe("Sam, it's good to see you");
+  });
+
   it("keeps I, contractions of I and acronyms", () => {
     expect(addressTo("Sam", "I learned a lot.")).toBe("Sam, I learned a lot.");
     expect(addressTo("Sam", "I'm glad you joined.")).toBe("Sam, I'm glad you joined.");
     expect(addressTo("Sam", "PR reviews from you are the best.")).toBe("Sam, PR reviews from you are the best.");
+    expect(addressTo("Sam", "A's across the board")).toBe("Sam, A's across the board");
+    expect(addressTo("Sam", "An's team loves you")).toBe("Sam, An's team loves you");
+    expect(addressTo("Sam", "An’s team loves you")).toBe("Sam, An’s team loves you");
   });
 
   it("keeps the capital of a word that could be a name", () => {
@@ -117,7 +126,7 @@ describe("addressTo", () => {
   it("lowers the first word of every line that ships", () => {
     const lines = [...compliments, ...templates].map((line) => line.text);
     const kept = lines.filter((text) => addressTo("Sam", text) === `Sam, ${text}`);
-    expect(kept.filter((text) => !/^I('m)? /.test(text))).toEqual([]);
+    expect(kept.filter((text) => !/^I('(d|ll|m|ve))? /.test(text))).toEqual([]);
   });
 
   it("ignores empty names and trailing commas", () => {

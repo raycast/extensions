@@ -67,33 +67,113 @@ function sha256(path: string): string {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
 }
 
+export function homeDirectory(): string {
+  const fromEnvironment = isWindows
+    ? process.env.USERPROFILE?.trim()
+    : process.env.HOME?.trim();
+  if (fromEnvironment) return fromEnvironment;
+  try {
+    return homedir();
+  } catch {
+    if (isWindows) {
+      const drive = process.env.HOMEDRIVE ?? "C:";
+      const path = process.env.HOMEPATH ?? "\\Users\\Public";
+      return drive + path;
+    }
+    return "/tmp";
+  }
+}
+
+function curlExecutable(): string {
+  if (isWindows) {
+    return join(
+      process.env.SystemRoot ?? "C:\\Windows",
+      "System32",
+      "curl.exe",
+    );
+  }
+  return "/usr/bin/curl";
+}
+
+function hasControlChar(value: string): boolean {
+  for (let i = 0; i < value.length; i += 1) {
+    if (value.charCodeAt(i) < 0x20) return true;
+  }
+  return false;
+}
+
+function normalizeProxyUrl(proxy: string): string {
+  const trimmed = proxy.trim();
+  if (/\s/.test(trimmed) || hasControlChar(trimmed)) {
+    throw new Error(
+      "Proxy URL must not contain whitespace or control characters.",
+    );
+  }
+  return /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)
+    ? trimmed
+    : "http://" + trimmed;
+}
+
 function runCurl(
   args: string[],
   timeout: number,
-): Promise<{ code: number; stdout: string }> {
+  proxy?: string,
+): Promise<{ code: number; stdout: string; stderr: string }> {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  if (proxy) {
+    const url = normalizeProxyUrl(proxy);
+    env.HTTPS_PROXY = url;
+    env.HTTP_PROXY = url;
+    env.ALL_PROXY = url;
+  }
   return new Promise((resolve) => {
     execFile(
-      "curl",
+      curlExecutable(),
       args,
       {
         windowsHide: true,
         timeout,
+        env,
         maxBuffer: 8 * 1024 * 1024,
         encoding: "utf8",
       },
-      (error, stdout) =>
-        resolve({ code: error ? 1 : 0, stdout: String(stdout ?? "") }),
+      (error, stdout, stderr) =>
+        resolve({
+          code: error ? 1 : 0,
+          stdout: String(stdout ?? ""),
+          stderr: String(stderr ?? error?.message ?? ""),
+        }),
     );
   });
 }
 
 let binaryPromise: Promise<string> | undefined;
+let verifiedBinary: { path: string; size: number; mtimeMs: number } | undefined;
 
-/** Shares one download across concurrent callers (list + quota on first open). */
+function isCachedBinaryValid(target: string, expected: string): boolean {
+  if (!existsSync(target)) return false;
+  const stat = statSync(target);
+  if (!stat.isFile() || stat.size <= 1_000_000) return false;
+  if (
+    verifiedBinary &&
+    verifiedBinary.path === target &&
+    verifiedBinary.size === stat.size &&
+    verifiedBinary.mtimeMs === stat.mtimeMs
+  ) {
+    return true;
+  }
+  if (sha256(target) !== expected) {
+    return false;
+  }
+  verifiedBinary = { path: target, size: stat.size, mtimeMs: stat.mtimeMs };
+  return true;
+}
+
+/** Shares an in-flight download across concurrent callers and re-validates on each call. */
 export function ensureAgyAuthBinary(proxy?: string): Promise<string> {
-  binaryPromise ??= downloadAgyAuthBinary(proxy).catch((error) => {
+  if (binaryPromise) return binaryPromise;
+  binaryPromise = downloadAgyAuthBinary(proxy).finally(() => {
     binaryPromise = undefined;
-    throw error;
   });
   return binaryPromise;
 }
@@ -102,20 +182,22 @@ async function downloadAgyAuthBinary(proxy?: string): Promise<string> {
   const asset = agyAssetName();
   const target = agyCachePath();
   if (!asset || !target) throw new Error("Unsupported platform for agy-auth.");
-  if (existsSync(target) && statSync(target).size > 1_000_000) return target;
-
-  mkdirSync(dirname(target), { recursive: true });
-  const proxyArgs = proxy ? ["--proxy", proxy] : [];
-
   const expected = PINNED_SHA256[asset];
   if (!expected) throw new Error("No pinned checksum for " + asset + ".");
+
+  if (isCachedBinaryValid(target, expected)) return target;
+
+  mkdirSync(dirname(target), { recursive: true });
 
   const temp = target + "." + Date.now() + ".download";
   const download = await runCurl(
     [
       "-sL",
       "--fail",
-      ...proxyArgs,
+      "--proto",
+      "=https",
+      "--proto-redir",
+      "=https",
       "--max-time",
       "300",
       "-o",
@@ -123,11 +205,15 @@ async function downloadAgyAuthBinary(proxy?: string): Promise<string> {
       RELEASE_BASE + "/" + asset,
     ],
     320_000,
+    proxy,
   );
   if (download.code !== 0 || !existsSync(temp)) {
     rmSync(temp, { force: true });
+    const detail = download.stderr.trim().slice(0, 160);
     throw new Error(
-      "Could not download " + asset + ". Check the Proxy preference.",
+      "Could not download " +
+        asset +
+        (detail ? " (" + detail + ")" : ". Check the Proxy preference."),
     );
   }
   if (sha256(temp) !== expected) {
@@ -136,13 +222,17 @@ async function downloadAgyAuthBinary(proxy?: string): Promise<string> {
   }
   renameSync(temp, target);
   if (!isWindows) chmodSync(target, 0o755);
+  const stat = statSync(target);
+  verifiedBinary = { path: target, size: stat.size, mtimeMs: stat.mtimeMs };
   return target;
 }
 
 /** Candidate locations of the Antigravity CLI, which agy-auth needs for OAuth client discovery. */
 export function agyBinaryCandidates(): string[] {
-  const home = homedir();
+  const home = homeDirectory();
   if (isWindows) {
+    const localAppData =
+      process.env.LOCALAPPDATA?.trim() || join(home, "AppData", "Local");
     return [
       join(
         home,
@@ -153,12 +243,7 @@ export function agyBinaryCandidates(): string[] {
         "antigravity-cli.exe",
       ),
       join(home, "scoop", "shims", "agy.exe"),
-      join(
-        process.env.LOCALAPPDATA ?? join(home, "AppData", "Local"),
-        "Programs",
-        "Antigravity",
-        "agy.exe",
-      ),
+      join(localAppData, "Programs", "Antigravity", "agy.exe"),
     ];
   }
   return [

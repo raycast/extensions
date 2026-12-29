@@ -7,7 +7,7 @@ type SectionAppearance = {
 
 /**
  * Sections come from the remote table of contents, so this is a best-effort map rather than an
- * exhaustive one — anything unrecognised falls back to a neutral document icon.
+ * exhaustive one — anything unrecognized falls back to a neutral document icon.
  */
 const SECTION_APPEARANCE: Record<string, SectionAppearance> = {
   "Table of contents": { icon: Icon.List, tintColor: Color.SecondaryText },
@@ -24,13 +24,13 @@ const SECTION_APPEARANCE: Record<string, SectionAppearance> = {
 const FALLBACK: SectionAppearance = { icon: Icon.Document, tintColor: Color.SecondaryText };
 
 /**
- * The section decides the colour; being an external link decides the shape. A row therefore reads
+ * The section decides the color; being an external link decides the shape. A row therefore reads
  * as "which part of the docs" at a glance without losing the external-link signal.
  */
 export function getLinkAppearance(sectionTitle: string | undefined, external: boolean) {
   // Object.hasOwn, not a truthiness check: section titles come from remote markdown, and a
   // heading named `constructor` or `toString` would otherwise resolve to an inherited property
-  // — truthy, so it silently replaces the fallback with undefined icon and colour.
+  // — truthy, so it silently replaces the fallback with undefined icon and color.
   const { icon, tintColor } =
     sectionTitle && Object.hasOwn(SECTION_APPEARANCE, sectionTitle) ? SECTION_APPEARANCE[sectionTitle] : FALLBACK;
 

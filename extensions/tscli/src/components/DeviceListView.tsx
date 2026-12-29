@@ -37,7 +37,7 @@ import {
   setStoredSelfDevice,
   writeProtectionStatus,
 } from "../api/tscli";
-import { DeviceTextForm, RoutesEnableForm, failureText } from "./DeviceForms";
+import { DeviceTextForm, EditMachineNameForm, RoutesEnableForm, failureText } from "./DeviceForms";
 import { errorDiagnosisActions, launchRecoveryCommand } from "./ErrorList";
 
 function adminURL(): string {
@@ -177,7 +177,7 @@ export function DeviceListView(props: {
 
 /** A failed device write, recorded by the caller (`DeviceListView`) so the list can
  * keep a reachable failure row with `retry` for the Try Again action. */
-interface WriteFailure {
+export interface WriteFailure {
   action: string;
   error: unknown;
   retry: () => Promise<void>;
@@ -191,7 +191,7 @@ interface WriteFailure {
  *   toggles, approval) keep the plain confirmation.
  * - `onFailure` records the error + a retry closure in addition to the transient
  *   toast, so the standard error actions survive it. */
-function writeFlow(o: {
+export function writeFlow(o: {
   title: string;
   message: string;
   icon?: Image.ImageLike;
@@ -341,9 +341,9 @@ function DeviceRow({
           <Action.OpenInBrowser url={adminURL()} title="Open in Admin Console" icon={Icon.Globe} />
           <ActionPanel.Section title="Manage (writes)">
             <Action.Push
-              title="Rename…"
+              title="Edit Machine Name…"
               icon={Icon.Pencil}
-              target={<DeviceTextForm d={d} kind="name" reload={reload} />}
+              target={<EditMachineNameForm d={d} reload={reload} />}
             />
             <Action.Push
               title="Replace Tags…"

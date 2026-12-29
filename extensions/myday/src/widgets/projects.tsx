@@ -1,7 +1,8 @@
 import { Color, Widget } from "@raycast/api";
 import { CardActions } from "../actions";
 import { useMyDay } from "../hooks";
-import { ask, Category, Day, emptyState, hm, minutesOf, MyDayError } from "../myday";
+import { ask, Category, Day, emptyState, hm, minutesOf } from "../myday";
+import { sampleDay, sampleTitle, SAMPLE_TOOLTIP } from "../sample";
 
 async function load() {
   const [day, cats] = await ask([{ name: "get_day", arguments: {} }, { name: "get_categories" }]);
@@ -14,7 +15,7 @@ const RINGS = [Color.Orange, Color.Green, Color.Magenta, Color.Purple, Color.Yel
 
 // Each project as its share of the day's work.
 export default function Projects() {
-  const { data, isLoading, error, revalidate } = useMyDay(load);
+  const { data, isLoading, error, revalidate, missing, isSample } = useMyDay(load, sampleDay);
   const totals = data?.day.totals ?? [];
   const work = totals.find((t) => t.category === "work")?.minutes ?? 0;
   const projects = (data?.day.projects ?? [])
@@ -30,8 +31,8 @@ export default function Projects() {
       isLoading={isLoading}
       actions={
         <CardActions
-          missing={error instanceof MyDayError && error.kind === "missing"}
-          copy={copy ? `Projects today: ${copy}` : undefined}
+          missing={missing}
+          copy={!isSample && copy ? `Projects today: ${copy}` : undefined}
           onRefresh={revalidate}
         />
       }
@@ -42,11 +43,11 @@ export default function Projects() {
             ...projects.map((p, i) => (
               <Widget.Stats.Item
                 key={`p-${p.name}`}
-                title={p.name}
+                title={isSample ? sampleTitle(p.name) : p.name}
                 value={hm(p.minutes)}
                 fraction={Math.min(1, p.minutes / (work || 1))}
                 color={RINGS[i % RINGS.length]}
-                tooltip={`${Math.round((p.minutes / (work || 1)) * 100)}% of today's work`}
+                tooltip={isSample ? SAMPLE_TOOLTIP : `${Math.round((p.minutes / (work || 1)) * 100)}% of today's work`}
               />
             )),
           ]}

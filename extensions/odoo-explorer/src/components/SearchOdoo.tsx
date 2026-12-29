@@ -246,10 +246,7 @@ function SearchOdooContent({ profile, client, reload }: ConnectionContext) {
       }
     >
       {!hasQuery && configs && initialConfigs.length > 0 ? (
-        <List.Section
-          title="Models"
-          subtitle={`${initialConfigs.length} shortcuts · type to search ${configs.length} enabled`}
-        >
+        <List.Section title="Models" subtitle={`${initialConfigs.length} enabled · type to search`}>
           {initialConfigs.map((config) => (
             <List.Item
               key={config.model}

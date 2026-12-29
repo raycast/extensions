@@ -3,7 +3,7 @@ import { Detail, useNavigation } from "@raycast/api"
 import { useState } from "react"
 import { useCachedPromise } from "@raycast/utils"
 import { recordTitle } from "../lib/fields"
-import { nohead, scheduleOf, type Project } from "../lib/nohead"
+import { nohead, type Project } from "../lib/nohead"
 import { scheduleSummary } from "../lib/schedule"
 import { expandable, namesOf, recordPreview } from "../lib/preview"
 import { RecordActions } from "./record-actions"
@@ -34,12 +34,14 @@ export function RecordPreview(props: {
   } = useCachedPromise(
     async (projectId: string, id: string, expand: string[]) =>
       nohead(projectId).records.get(id, { rich_text: "markdown", expand }),
-    [projectId, props.record.id, expandable(collection?.fields ?? [], collections)],
+    [projectId, props.record.id, expandable(collection?.fields ?? [], collections, { richText: true })],
     { initialData: listed, keepPreviousData: true }
   )
-  const { data: schedule, revalidate: reloadSchedule } = useCachedPromise(scheduleOf, [projectId, props.record.id], {
-    onError: () => {},
-  })
+  const { data: schedule, revalidate: reloadSchedule } = useCachedPromise(
+    async (projectId: string, id: string) => nohead(projectId).records.getSchedule(id),
+    [projectId, props.record.id],
+    { onError: () => {} }
+  )
   const scheduled = scheduleSummary(schedule)
   const fields = collection?.fields ?? []
   // The list's copy has rich text as plain text and what the record points

@@ -87,7 +87,7 @@ export default function Command() {
                   key={key(s.host, s.id)}
                   value={key(s.host, s.id)}
                   title={s.label}
-                  icon="new-session.png"
+                  icon={SESSION_ICON}
                 />
               ))}
             </Form.Dropdown.Section>

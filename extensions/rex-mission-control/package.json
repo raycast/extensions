@@ -8,7 +8,8 @@
   "contributors": [
     "marckohlbrugge",
     "chrismessina",
-    "mattiacolombomc"
+    "mattiacolombomc",
+    "yanbing_hao"
   ],
   "categories": [
     "Developer Tools"
@@ -135,7 +136,6 @@
       "name": "new-session",
       "title": "New Session",
       "description": "Create a Rex session on this Mac or another host, in a folder you choose or a new one, and open it.",
-      "icon": "new-session.png",
       "mode": "view",
       "arguments": [
         {
@@ -150,35 +150,71 @@
       "name": "new-tab",
       "title": "New Tab",
       "description": "Open a tab in one of your Rex sessions, with the first of your New Tab Commands typed into it.",
-      "icon": "new-tab.png",
       "mode": "view"
     },
     {
       "name": "add-remote-host",
       "title": "Add Remote Host…",
       "description": "Add another Mac's Rex server as a host, by address or pairing link.",
-      "icon": "add-remote-host.png",
       "mode": "view"
     },
     {
       "name": "change-theme",
       "title": "Change Theme",
       "description": "Preview Rex's themes and choose the ones it uses in light and dark appearance.",
-      "icon": "change-theme.png",
       "mode": "view"
     },
     {
       "name": "doctor",
       "title": "Rex Doctor",
       "description": "Check that Rex is installed and running, and fix what is missing.",
-      "mode": "view",
-      "icon": "doctor.png"
+      "mode": "view"
     },
     {
       "name": "search-output",
       "title": "Search Rex Session Output",
       "description": "Search what was typed and printed in every Rex terminal on this Mac, and go to the pane of a match.",
       "mode": "view"
+    },
+    {
+      "name": "quick-new-session",
+      "title": "Quick New Session",
+      "description": "Create a Rex session on this Mac immediately without opening the form.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "sessionName",
+          "placeholder": "Session Name",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "open-with-rex",
+      "title": "Open with Rex",
+      "description": "Open the selected Finder items, active Finder folder, or home directory in Rex.",
+      "mode": "no-view",
+      "preferences": [
+        {
+          "name": "openIn",
+          "title": "Open In",
+          "description": "Choose whether to open folders in a new tab or a new session.",
+          "type": "dropdown",
+          "required": false,
+          "default": "tab",
+          "data": [
+            {
+              "title": "New Tab (Current Session)",
+              "value": "tab"
+            },
+            {
+              "title": "New Session",
+              "value": "session"
+            }
+          ]
+        }
+      ]
     }
   ],
   "widgets": [

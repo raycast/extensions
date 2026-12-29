@@ -20,7 +20,7 @@ In **Monthly Roman Calendar**, enter `03/-44` for March 44 BCE. Use **⌘←** a
 - The Nones fall on the fifth and the Ides on the thirteenth, except in March, May, July, and October, when they fall on the seventh and fifteenth.
 - In leap years, the sixth day before the Kalends of March occurs twice. February 25 is the second occurrence.
 
-Use **Copy Today’s Roman Date** for a quick copy. You can also enable the menu bar command or add **Today’s Roman Date** in Manage Widgets.
+Use **Copy Today’s Roman Date** for a quick copy. You can also run **Roman Date in Menu Bar** to show the date in the menu bar; to remove it, use Raycast’s **Deactivate Menu Bar Item** action or disable the command in Raycast Settings → Extensions. You can also add **Today’s Roman Date** in Manage Widgets.
 
 ## Preferences and historical limits
 
