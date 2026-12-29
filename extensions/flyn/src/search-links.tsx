@@ -1,5 +1,5 @@
 import { Color, Icon, List } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { LinkActions } from "./components/LinkActions";
 import { LoadErrorActions } from "./components/LoadErrorActions";
@@ -13,7 +13,8 @@ const PAGE_SIZE = 50;
 function SearchLinks() {
   const [searchText, setSearchText] = useState("");
 
-  const { data, isLoading, error, pagination, revalidate } = useCachedPromise(
+  // Not cached on disk: after a change of account, no list of the earlier one may show.
+  const { data, isLoading, error, pagination, revalidate } = usePromise(
     (search: string) => async (options: { page: number }) => {
       const result = await flynClient().listLinks({
         search,
@@ -25,7 +26,6 @@ function SearchLinks() {
       return { data: result.links, hasMore: result.pagination.hasMore };
     },
     [searchText],
-    { keepPreviousData: true },
   );
 
   return (
@@ -50,7 +50,7 @@ function SearchLinks() {
           description={searchText ? "Try another search." : "Use the Shorten URL command to create your first link."}
         />
       )}
-      {(data ?? []).map((link) => (
+      {(error ? [] : (data ?? [])).map((link) => (
         <List.Item
           key={link.id}
           icon={{ source: Icon.Link, tintColor: link.status === "active" ? Color.Green : Color.SecondaryText }}

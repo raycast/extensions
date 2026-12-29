@@ -9,7 +9,8 @@
  *   Selected text and the clipboard need an explicit http(s):// URL, so a file
  *   name such as "notes.md" or "report.pdf" is not taken for a web address.
  * - Otherwise the first http(s) URL inside the text is used, minus trailing
- *   punctuation that usually ends a sentence.
+ *   punctuation that usually ends a sentence. A closing bracket stays when the
+ *   URL also opens it, as in https://en.wikipedia.org/wiki/Foo_(bar).
  * - Anything else (other schemes, plain words) returns null.
  */
 export function extractUrl(input: string | null | undefined, options: { allowBareHost?: boolean } = {}): string | null {
@@ -27,10 +28,22 @@ export function extractUrl(input: string | null | undefined, options: { allowBar
 
   const match = text.match(/https?:\/\/[^\s<>"'`]+/i);
   if (match) {
-    const trimmed = match[0].replace(/[),.;:!?\]}>]+$/, "");
-    return asHttpUrl(trimmed);
+    return asHttpUrl(trimSentenceEnd(match[0]));
   }
   return null;
+}
+
+const OPENING: Record<string, string> = { ")": "(", "]": "[", "}": "{" };
+
+function trimSentenceEnd(url: string): string {
+  let end = url;
+  while (/[),.;:!?\]}>]$/.test(end)) {
+    const last = end[end.length - 1];
+    const opening = OPENING[last];
+    if (opening && end.split(opening).length >= end.split(last).length) break;
+    end = end.slice(0, -1);
+  }
+  return end;
 }
 
 function asHttpUrl(candidate: string): string | null {

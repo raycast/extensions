@@ -1,5 +1,5 @@
 import { Icon, List } from "@raycast/api";
-import { useCachedPromise } from "@raycast/utils";
+import { usePromise } from "@raycast/utils";
 import { useState } from "react";
 import { LinkActions } from "./components/LinkActions";
 import { LoadErrorActions } from "./components/LoadErrorActions";
@@ -45,7 +45,8 @@ function LinkDetail({ link }: { link: FlynLink }) {
 function LinkAnalytics() {
   const [searchText, setSearchText] = useState("");
 
-  const { data, isLoading, error, pagination, revalidate } = useCachedPromise(
+  // Not cached on disk: after a change of account, no list of the earlier one may show.
+  const { data, isLoading, error, pagination, revalidate } = usePromise(
     (search: string) => async (options: { page: number }) => {
       const result = await flynClient().listLinks({
         search,
@@ -57,7 +58,6 @@ function LinkAnalytics() {
       return { data: result.links, hasMore: result.pagination.hasMore };
     },
     [searchText],
-    { keepPreviousData: true },
   );
 
   return (
@@ -83,7 +83,7 @@ function LinkAnalytics() {
           description="Clicks show up here once your links get visitors."
         />
       )}
-      {(data ?? []).map((link) => (
+      {(error ? [] : (data ?? [])).map((link) => (
         <List.Item
           key={link.id}
           icon={Icon.BarChart}

@@ -17,7 +17,7 @@ You can connect in one of two ways:
 
 ## What your plan includes
 
-The extension uses Flyn's public API, so your plan's rules apply as they do everywhere else:
+The extension uses Flyn's public API, so your [plan](https://www.flyn.to/pricing)'s rules apply as they do everywhere else:
 
 - Free accounts can create 25 links per month. Click analytics on Free cover the last 30 days, without country, device, browser, operating system or referrer detail.
 - Pro, Lifetime and Team accounts have no monthly link cap and get full click detail.
