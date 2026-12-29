@@ -1,40 +1,51 @@
-import { useCachedState } from "@raycast/utils";
+import { useCachedState, useFrecencySorting } from "@raycast/utils";
 import { useCallback, useMemo } from "react";
-import { KaomojiUsage, SearchResult } from "../types";
+import { SearchResult } from "../types";
+import { uniqueKaomoji } from "../utils/search";
 
-const WEEK = 7 * 24 * 60 * 60 * 1000;
-
-// Use count, halved for every week since last use, so old favorites fade out.
-const frecency = (usage: KaomojiUsage) => usage.count * 0.5 ** ((Date.now() - usage.lastUsed) / WEEK);
+const byName = new Map(uniqueKaomoji.map((kaomoji) => [kaomoji.name, kaomoji]));
 
 export function useKaomojiUsage() {
-  // The recents list from before use counts existed seeds the ranking.
+  // useFrecencySorting does not expose which items were used; the old recents list seeds the names.
   const [legacyRecents] = useCachedState<SearchResult[]>("recentKaomoji", []);
-  const seed = useMemo(() => {
-    const now = Date.now();
-    return Object.fromEntries(
-      legacyRecents.map((kaomoji, i) => [kaomoji.name, { ...kaomoji, count: 1, lastUsed: now - i * 1000 }]),
-    );
-  }, [legacyRecents]);
-  const [usage, setUsage] = useCachedState<Record<string, KaomojiUsage>>("kaomojiUsage", seed);
+  const seed = useMemo(() => legacyRecents.map((kaomoji) => kaomoji.name), [legacyRecents]);
+  const [used, setUsed] = useCachedState<string[]>("usedKaomoji", seed);
 
-  const addKaomoji = useCallback(({ id, name, description, category }: SearchResult) => {
-    setUsage((prev) => ({
-      ...prev,
-      [name]: { id, name, description, category, count: (prev[name]?.count ?? 0) + 1, lastUsed: Date.now() },
-    }));
-  }, []);
+  const {
+    data: sorted,
+    visitItem,
+    resetRanking: resetFrecency,
+  } = useFrecencySorting(uniqueKaomoji, { namespace: "kaomoji", key: (kaomoji) => kaomoji.name });
 
-  const resetRanking = useCallback((kaomoji: SearchResult) => {
-    setUsage((prev) => Object.fromEntries(Object.entries(prev).filter(([name]) => name !== kaomoji.name)));
-  }, []);
-
-  const rank = useCallback(
-    (kaomoji: SearchResult) => (usage[kaomoji.name] ? frecency(usage[kaomoji.name]) : 0),
-    [usage],
+  // The hook sorts in place and returns the same array, so memoize on the resulting order instead.
+  const usedNames = new Set(used);
+  const order = JSON.stringify(sorted.filter((kaomoji) => usedNames.has(kaomoji.name)).map((kaomoji) => kaomoji.name));
+  const frequentlyUsed = useMemo(
+    () => (JSON.parse(order) as string[]).flatMap((name) => byName.get(name) ?? []),
+    [order],
+  );
+  const ranks = useMemo(
+    () => new Map(frequentlyUsed.map((kaomoji, i) => [kaomoji.name, frequentlyUsed.length - i])),
+    [frequentlyUsed],
   );
 
-  const frequentlyUsed = useMemo(() => Object.values(usage).sort((a, b) => frecency(b) - frecency(a)), [usage]);
+  const addKaomoji = useCallback(
+    (kaomoji: SearchResult) => {
+      visitItem(kaomoji);
+      setUsed((prev) => (prev.includes(kaomoji.name) ? prev : [...prev, kaomoji.name]));
+    },
+    [visitItem],
+  );
+
+  const resetRanking = useCallback(
+    (kaomoji: SearchResult) => {
+      resetFrecency(kaomoji);
+      setUsed((prev) => prev.filter((name) => name !== kaomoji.name));
+    },
+    [resetFrecency],
+  );
+
+  const rank = useCallback((kaomoji: SearchResult) => ranks.get(kaomoji.name) ?? 0, [ranks]);
 
   return {
     frequentlyUsed,

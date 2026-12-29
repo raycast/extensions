@@ -65,6 +65,12 @@ export const categories = [
 const categoryOrder = new Map(categories.map((category, i) => [category, i]));
 index.sort((a, b) => (categoryOrder.get(a.result.category) ?? 0) - (categoryOrder.get(b.result.category) ?? 0));
 
+// One entry per face, for usage ranking. Sorted in place by useFrecencySorting.
+const seenNames = new Set<string>();
+export const uniqueKaomoji = index
+  .map(({ result }) => result)
+  .filter((result) => !seenNames.has(result.name) && seenNames.add(result.name));
+
 export function browse(category: string): SearchResult[] {
   return index.filter(({ result }) => !category || result.category === category).map(({ result }) => result);
 }
