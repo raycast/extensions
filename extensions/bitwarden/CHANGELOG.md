@@ -1,5 +1,9 @@
 # Bitwarden Changelog
 
+## [Faster Unlock] - 2026-12-29
+
+- Unlocking the vault starts fewer Bitwarden CLI processes, so it finishes sooner
+
 ## [Copy Username Shortcut Fix] - 2026-12-29
 
 - Change the `Copy Username` shortcut on macOS to ⌘ + ⇧ + U, as ⌥ + U typed `¨` in the search bar instead of copying

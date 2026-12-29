@@ -34,7 +34,7 @@ describe("Bitwarden CLI that cannot start", () => {
   it("does not throw while locking the vault on startup", async () => {
     const bitwarden = await new Bitwarden().initialize();
 
-    const { error } = await bitwarden.lock({ immediate: true, checkVaultStatus: true });
+    const { error } = await bitwarden.lock({ immediate: true, skipIfLocked: true });
 
     expect(error).toBeInstanceOf(CLILaunchError);
   });

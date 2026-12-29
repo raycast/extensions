@@ -61,7 +61,8 @@ type ExecProps = {
 type LockOptions = {
   /** The reason for locking the vault */
   reason?: string;
-  checkVaultStatus?: boolean;
+  /** Skip the CLI call if the last saved status says there is nothing to lock */
+  skipIfLocked?: boolean;
   /** The callbacks are called before the operation is finished (optimistic) */
   immediate?: boolean;
 };
@@ -393,13 +394,15 @@ export class Bitwarden {
   }
 
   async lock(options?: LockOptions): Promise<MaybeError> {
-    const { reason, checkVaultStatus = false, immediate = false } = options ?? {};
+    const { reason, skipIfLocked = false, immediate = false } = options ?? {};
     try {
       if (immediate) await this.callActionListeners("lock", reason);
-      if (checkVaultStatus) {
-        const { error, result } = await this.status();
-        if (error) throw error;
-        if (result.status === "unauthenticated") return { error: new NotLoggedInError("Not logged in") };
+      if (skipIfLocked && !this.env.BW_SESSION && !this.tempSessionToken) {
+        const lastStatus = await LocalStorage.getItem<VaultStatus>(LOCAL_STORAGE_KEY.VAULT_LAST_STATUS);
+        if (lastStatus === "locked" || lastStatus === "unauthenticated") {
+          this.clearSessionToken();
+          return { result: undefined };
+        }
       }
 
       await this.exec(["lock"], { resetVaultTimeout: false });
