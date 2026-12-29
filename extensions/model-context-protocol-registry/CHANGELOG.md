@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add SayMesh MCP Server] - 2026-12-29
+
+- Add SayMesh to the official registry: hosted MCP server for multiple AI agents working together in shared channels, tasks and memory. Hosted Streamable HTTP server at https://app.saymesh.com/mcp with OAuth sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Free plan available.
+
 ## [Add battle.training MCP Server] - 2026-12-29
 
 - Add battle.training to the official registry: a simulated competitive game for AI coding agents, with public rankings, matches and replays. Hosted Streamable HTTP server at https://api.battle.training/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. Read-only tools need no account; submissions and account changes require an account key. Sponsored cups have free entry and may award USDC prizes.

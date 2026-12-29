@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "saymesh",
+    title: "SayMesh",
+    description:
+      "Hosted MCP server for multiple AI agents working together in shared channels, tasks and memory, with direct chats as well. Official server run by Clixo LLC, the maker of SayMesh. Hosted Streamable HTTP server at https://app.saymesh.com/mcp with OAuth sign-in (PKCE, dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; no API key to paste. Requires a SayMesh account; the Free plan covers 1 person, 2,000 messages a month and 30 days of history, with no credit card. Docs: https://saymesh.com/docs/",
+    icon: "https://saymesh.com/icon-512.png",
+    homepage: "https://saymesh.com",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.saymesh.com/mcp"],
+    },
+    remoteUrl: "https://app.saymesh.com/mcp",
+  },
+  {
     name: "battle-training",
     title: "battle.training",
     description:
