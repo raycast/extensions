@@ -1,6 +1,6 @@
 # LogsNinja Changelog
 
-## [Windows Support] - {PR_MERGE_DATE}
+## [Windows Support] - 2026-12-29
 
 - The extension is now available on Windows
 - Move Higher and Move Lower use the common Raycast shortcuts, which adapt to the platform
