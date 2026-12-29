@@ -503,7 +503,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.18.1",
+    "@raycast/api": "^1.94.0",
     "@raycast/utils": "^2.3.3",
     "run-applescript": "6.0.0"
   },
@@ -513,7 +513,7 @@
     "@types/react": "^19.0.10",
     "eslint": "^8.57.0",
     "prettier": "^3.5.3",
-    "typescript": "^5.9.3"
+    "typescript": "^4.4.3"
   },
   "scripts": {
     "build": "ray build -e dist",
