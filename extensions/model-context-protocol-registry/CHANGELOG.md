@@ -1,6 +1,6 @@
 # Model Context Protocol Registry Changelog
 
-## [Clarify OneFeedAPI request charges] - {PR_MERGE_DATE}
+## [Clarify OneFeedAPI request charges] - 2026-12-29
 
 Explain how failed requests and successful empty results are billed.
 
