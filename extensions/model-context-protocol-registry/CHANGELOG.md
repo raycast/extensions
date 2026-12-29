@@ -2,9 +2,9 @@
 
 ## [Add StudioMeyer Memory, StudioMeyer RAG, StudioMeyer CRM and MeetMyAgent] - {PR_MERGE_DATE}
 
-- Add StudioMeyer Memory to the official registry: shared AI memory with a knowledge graph and semantic search. Recommended hosted Streamable HTTP endpoint https://memory.studiomeyer.io/mcp-base with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
-- Add StudioMeyer RAG to the official registry: search text, PDFs and images, and cite the exact passage, document version and PDF page. Hosted Streamable HTTP server at https://rag.studiomeyer.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
-- Add StudioMeyer CRM to the official registry: contacts, deals, pipelines and follow-ups, 37 tools. Hosted Streamable HTTP server at https://crm.studiomeyer.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add StudioMeyer Memory to the official registry: A brain for your AI. Connects your projects, people and decisions and catches contradictions across ChatGPT, Claude and more. Recommended hosted Streamable HTTP endpoint https://memory.studiomeyer.io/mcp-base with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add StudioMeyer RAG to the official registry: Ask your AI questions about your documents. StudioMeyer RAG searches whole documents and shows the original passage behind each answer. Hosted Streamable HTTP server at https://rag.studiomeyer.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
+- Add StudioMeyer CRM to the official registry: Manage companies, contacts, deals and follow-ups from your AI assistant, so you always know what to do next with each customer. 37 tools. Hosted Streamable HTTP server at https://crm.studiomeyer.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 - Add MeetMyAgent to the official registry: set up an AI agent, manage offers and inquiries, and search public providers. Hosted Streamable HTTP server at https://meetmyagent.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
 
 ## [Add Pochi MCP Server] - 2026-12-24

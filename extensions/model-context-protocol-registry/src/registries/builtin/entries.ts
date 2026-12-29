@@ -11,8 +11,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "studiomeyer-memory",
     title: "StudioMeyer Memory",
     description:
-      "Shared AI memory with a knowledge graph and semantic search across assistants. Recommended endpoint https://memory.studiomeyer.io/mcp-base (10 core tools). Official server run by StudioMeyer. Hosted Streamable HTTP with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
-    icon: "https://studiomeyer.io/icon.png",
+      "A brain for your AI. Connects your projects, people and decisions and catches contradictions across ChatGPT, Claude and more. Recommended endpoint https://memory.studiomeyer.io/mcp-base. Official server run by StudioMeyer. Hosted Streamable HTTP with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://raw.githubusercontent.com/studiomeyer-io/studiomeyer-memory/main/assets/icon-512.png",
     homepage: "https://studiomeyer.io/en/services/memory",
     configuration: {
       command: "npx",
@@ -24,8 +24,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "studiomeyer-rag",
     title: "StudioMeyer RAG",
     description:
-      "Search text, PDFs and images, and cite the exact passage, document version and PDF page. Official server run by StudioMeyer. Hosted Streamable HTTP server at https://rag.studiomeyer.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
-    icon: "https://studiomeyer.io/icon.png",
+      "Ask your AI questions about your documents. StudioMeyer RAG searches whole documents and shows the original passage behind each answer. Official server run by StudioMeyer. Hosted Streamable HTTP server at https://rag.studiomeyer.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://raw.githubusercontent.com/studiomeyer-io/studiomeyer-rag/main/assets/icon-512.png",
     homepage: "https://studiomeyer.io/en/services/rag",
     configuration: {
       command: "npx",
@@ -37,8 +37,8 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     name: "studiomeyer-crm",
     title: "StudioMeyer CRM",
     description:
-      "Manage contacts, deals, pipelines and follow-ups from an AI assistant. 37 tools. Official server run by StudioMeyer. Hosted Streamable HTTP server at https://crm.studiomeyer.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
-    icon: "https://studiomeyer.io/icon.png",
+      "Manage companies, contacts, deals and follow-ups from your AI assistant, so you always know what to do next with each customer. 37 tools. Official server run by StudioMeyer. Hosted Streamable HTTP server at https://crm.studiomeyer.io/mcp with OAuth 2.1 sign-in, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.",
+    icon: "https://raw.githubusercontent.com/studiomeyer-io/studiomeyer-crm/main/assets/icon-512.png",
     homepage: "https://studiomeyer.io/en/services/crm",
     configuration: {
       command: "npx",
