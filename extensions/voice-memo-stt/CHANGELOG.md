@@ -1,6 +1,6 @@
 # Voice Memos Transcription Changelog
 
-## [Initial Version] - {PR_MERGE_DATE}
+## [Initial Version] - 2026-12-29
 
 - Search Voice Memos recordings and filter them by transcription state
 - Transcribe a recording with vmt; transcribing a recording again asks first
