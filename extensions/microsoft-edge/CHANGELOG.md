@@ -1,6 +1,6 @@
 # Microsoft Edge Changelog
 
-## [Windows Support] - {PR_MERGE_DATE}
+## [Windows Support] - 2026-12-29
 
 - Add Windows support for all commands and all builds (Stable, Beta, Dev, Canary)
 - **Search Tabs** requires the [Raycast browser extension](https://www.raycast.com/browser-extension) on Windows
