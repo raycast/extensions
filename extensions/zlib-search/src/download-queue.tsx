@@ -20,7 +20,7 @@ import {
   runBulkDownload,
   downloadsDir,
 } from "./lib/zlib";
-import { listDownloads } from "./lib/downloads";
+import { completedBooks } from "./lib/downloads";
 import Downloads from "./downloads";
 
 export default function Command() {
@@ -37,16 +37,10 @@ export default function Command() {
 
   // A download can finish after the command that started it was closed, so
   // count completed downloads as well as the stored flag.
-  const completed = listDownloads(downloadsDir()).filter(
-    (d) => d.status === "completed",
-  );
+  const savedAt = completedBooks(downloadsDir());
   const queue = storedQueue.map((item) => ({
     ...item,
-    downloaded:
-      item.downloaded ||
-      completed.some(
-        (d) => d.bookId === item.id && (d.finishedAt ?? 0) > item.queuedAt,
-      ),
+    downloaded: item.downloaded || (savedAt.get(item.id) ?? 0) > item.queuedAt,
   }));
   const finishedElsewhere = queue.some(
     (item, i) => item.downloaded !== storedQueue[i].downloaded,
@@ -119,6 +113,19 @@ export default function Command() {
           icon={Icon.Tray}
           title="Queue is empty"
           description='Add books from "Search Books" with the Add to Queue action.'
+          actions={
+            <ActionPanel>
+              <Action.Push
+                title="Show Downloads"
+                icon={Icon.List}
+                target={<Downloads />}
+                shortcut={{
+                  macOS: { modifiers: ["cmd"], key: "j" },
+                  Windows: { modifiers: ["ctrl"], key: "j" },
+                }}
+              />
+            </ActionPanel>
+          }
         />
       ) : (
         <>

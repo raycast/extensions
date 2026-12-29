@@ -309,6 +309,15 @@ export default function Command() {
                         language,
                       )}
                     />
+                    <Action.Push
+                      title="Show Downloads"
+                      icon={Icon.List}
+                      target={<Downloads />}
+                      shortcut={{
+                        macOS: { modifiers: ["cmd"], key: "j" },
+                        Windows: { modifiers: ["ctrl"], key: "j" },
+                      }}
+                    />
                   </ActionPanel>
                 }
               />
