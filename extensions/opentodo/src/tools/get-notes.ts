@@ -23,15 +23,14 @@ export default async function getNotesTool(input: Input = {}) {
     client.listNotes(),
   ]);
   const targetWs = await resolveToolWorkspace(workspaces, input.workspace);
-  if (targetWs && !isWorkspaceFeatureEnabled(targetWs, "notes")) {
-    return { workspace: targetWs.name, disabled: true, notes: [] };
+  if (!isWorkspaceFeatureEnabled(targetWs, "notes")) {
+    return { workspace: safeText(targetWs.name), disabled: true, notes: [] };
   }
   const partitioner = new WorkspacePartitioner(workspaces, projects, []);
-  const wsId = targetWs?.id ?? partitioner.defaultWorkspaceId;
   const needle = input.search?.trim().toLowerCase();
 
   const filtered = partitioner
-    .filterNotes(notes, wsId)
+    .filterNotes(notes, targetWs.id)
     .filter((n) => {
       if (n.deleted_at) return false;
       if (input.dailyOnly && !n.day) return false;
@@ -46,7 +45,7 @@ export default async function getNotesTool(input: Input = {}) {
     .slice(0, 40);
 
   return {
-    workspace: targetWs?.name ?? "Default",
+    workspace: safeText(targetWs.name),
     notes: filtered.map((n) => ({
       id: n.id,
       title: safeText(n.title),

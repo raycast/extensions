@@ -24,21 +24,20 @@ export default async function getHabitsTool(input: Input = {}) {
   const tz = getLocalTimeZone();
   const workspaces = await client.listWorkspaces();
   const targetWs = await resolveToolWorkspace(workspaces, input.workspace);
-  if (targetWs && !isWorkspaceFeatureEnabled(targetWs, "habits")) {
+  if (!isWorkspaceFeatureEnabled(targetWs, "habits")) {
     return { workspace: safeText(targetWs.name), disabled: true, habits: [] };
   }
 
   const [tasks, { habits, today }] = await Promise.all([
-    client.listTasks({ workspace_id: targetWs?.id }),
+    client.listTasks({ workspace_id: targetWs.id }),
     client.listHabits({ graduated: input.includeGraduated, timezone: tz }),
   ]);
   const partitioner = new WorkspacePartitioner(workspaces, [], tasks);
-  const wsId = targetWs?.id ?? partitioner.defaultWorkspaceId;
   const records = habitCheckIns(tasks, today);
-  const scoped = partitioner.filterHabits(habits, wsId);
+  const scoped = partitioner.filterHabits(habits, targetWs.id);
 
   return {
-    workspace: safeText(targetWs?.name, "Default"),
+    workspace: safeText(targetWs.name),
     habits: scoped.map((h) => ({
       id: h.id,
       title: safeText(h.untrusted_text.title),

@@ -1,5 +1,6 @@
 import { Tool } from "@raycast/api";
 import { getOpenTodoClient } from "../api/instance";
+import { safeText } from "../lib/e2ee";
 
 type Input = {
   /** ID of the task to complete or reopen */
@@ -18,7 +19,7 @@ export default async function completeTaskTool(input: Input) {
   });
   return {
     id: updated.id,
-    title: updated.title,
+    title: safeText(updated.title),
     completed: Boolean(updated.completed_at),
   };
 }

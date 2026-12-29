@@ -11,6 +11,7 @@ import type {
   Workspace,
   WorkspaceFeatureKey,
 } from "../api/types";
+import { safeText } from "./e2ee";
 
 export const ALL_WORKSPACES_ID = "__all__";
 
@@ -81,6 +82,30 @@ export function findWorkspaceByNameOrId(
 export interface WorkspaceSelection {
   id?: string;
   preferred?: string;
+}
+
+// Quick commands and AI tools can accept an explicit name or ID. A typo
+// must never turn a write into a request for the default workspace.
+export function resolveCommandWorkspace(
+  workspaces: Workspace[],
+  selection: WorkspaceSelection,
+  requested?: string,
+): Workspace {
+  const query = requested?.trim();
+  if (query) {
+    const matched = findWorkspaceByNameOrId(workspaces, query);
+    if (matched) return matched;
+    const available = workspaces.map((w) => safeText(w.name)).join(", ");
+    throw new Error(
+      `Workspace "${safeText(query)}" not found.${available ? ` Available workspaces: ${available}.` : ""}`,
+    );
+  }
+  const { activeWorkspace } = resolveWorkspaceSelection(workspaces, {
+    id: selection.id === ALL_WORKSPACES_ID ? undefined : selection.id,
+    preferred: selection.preferred,
+  });
+  if (!activeWorkspace) throw new Error("No workspace available.");
+  return activeWorkspace;
 }
 
 // Resolve a stored selection against the workspaces this token can actually see.

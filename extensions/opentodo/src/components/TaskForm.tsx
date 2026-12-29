@@ -12,6 +12,7 @@ import {
 import { showFailureToast } from "@raycast/utils";
 import { format } from "date-fns";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { formatErrorMessage } from "../api/errors";
 import { getOpenTodoClient } from "../api/instance";
 import type {
   DayPart,
@@ -55,8 +56,10 @@ interface TaskFormProps {
   sections: Section[];
   labels: Label[];
   partitioner: WorkspacePartitioner;
-  /** Optional subtle metadata loading hint when cold-starting with no cache */
+  /** The draft stays editable while the workspace selection is loading. */
   isLoadingMetadata?: boolean;
+  metadataError?: unknown;
+  onRetryMetadata?: () => void;
   /** True when rendered as the root Create Task command (pops to root / closes window on submit) */
   isRootCommand?: boolean;
   shouldCloseMainWindow?: boolean;
@@ -77,6 +80,8 @@ export function TaskForm({
   labels,
   partitioner,
   isLoadingMetadata = false,
+  metadataError,
+  onRetryMetadata,
   isRootCommand = false,
   shouldCloseMainWindow = false,
   onSaved,
@@ -278,6 +283,7 @@ export function TaskForm({
   }
 
   async function handleSubmit() {
+    if (isSubmitting) return;
     const cleanTitle = title.trim();
     if (!cleanTitle) {
       await showToast({
@@ -319,15 +325,34 @@ export function TaskForm({
       return;
     }
 
-    const client = getOpenTodoClient();
-    const targetWs =
-      activeWorkspace ?? resolveDefaultWorkspace(sortedWorkspaces);
-    const writeWsId = getWriteWorkspaceId(targetWs, {
-      isScopedToken: client.isWorkspaceScopedToken,
-    });
+    // An omitted workspace on create can silently route a draft to the server default.
+    if (mode === "create" && (isLoadingMetadata || !activeWorkspace)) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: isLoadingMetadata
+          ? "Workspace is still loading"
+          : "No workspace available",
+        message: metadataError
+          ? formatErrorMessage(metadataError)
+          : isLoadingMetadata
+            ? "Try saving again when the workspace has loaded."
+            : "Check your token's workspace access and reload workspaces.",
+      });
+      return;
+    }
+
     const targetProject = projectId
       ? wsProjects.find((p) => p.id === projectId)
       : undefined;
+    if (mode === "create" && projectId && !targetProject) {
+      await showToast({
+        style: Toast.Style.Failure,
+        title: "Project unavailable in this workspace",
+        message: "Choose another project or Inbox.",
+      });
+      return;
+    }
+    const client = getOpenTodoClient();
 
     const due = dueDate
       ? {
@@ -353,6 +378,9 @@ export function TaskForm({
 
     setIsSubmitting(true);
     if (mode === "create") {
+      const writeWsId = getWriteWorkspaceId(activeWorkspace, {
+        isScopedToken: client.isWorkspaceScopedToken,
+      });
       const payload: TaskCreateInput = {
         title: cleanTitle,
         priority: Number(priority) as TaskPriority,
@@ -393,15 +421,15 @@ export function TaskForm({
             ? "Reopened existing item on reusable list"
             : created.reused === "open"
               ? "Item was already open on reusable list"
-              : targetWs
-                ? `Added in ${targetWs.name}`
+              : activeWorkspace
+                ? `Added in ${safeText(activeWorkspace.name)}`
                 : undefined;
 
         await showToast({
           style: Toast.Style.Success,
           title: created.reused
-            ? `Reusable list: ${created.title}`
-            : `Added: ${created.title}`,
+            ? `Reusable list: ${safeText(created.title)}`
+            : `Added: ${safeText(created.title)}`,
           message: msg,
         });
         await onSaved?.(created);
@@ -473,14 +501,12 @@ export function TaskForm({
         : "Create Task"
       : "Edit Task";
   const navTitle = activeWorkspace
-    ? `${navTitleBase} · ${activeWorkspace.name}`
+    ? `${navTitleBase} · ${safeText(activeWorkspace.name)}`
     : navTitleBase;
 
   return (
     <Form
-      isLoading={
-        isSubmitting || (isLoadingMetadata && sortedWorkspaces.length === 0)
-      }
+      isLoading={isSubmitting || isLoadingMetadata}
       navigationTitle={isRootCommand ? undefined : navTitle}
       actions={
         <ActionPanel>
@@ -489,6 +515,13 @@ export function TaskForm({
             icon={mode === "create" ? Icon.Plus : Icon.Check}
             onSubmit={handleSubmit}
           />
+          {onRetryMetadata && !isLoadingMetadata && (
+            <Action
+              title="Reload Workspaces"
+              icon={Icon.ArrowClockwise}
+              onAction={onRetryMetadata}
+            />
+          )}
         </ActionPanel>
       }
     >
@@ -524,7 +557,9 @@ export function TaskForm({
             <Form.Dropdown.Item
               key={w.id}
               value={w.id}
-              title={w.default ? `${w.name} (Default)` : w.name}
+              title={
+                w.default ? `${safeText(w.name)} (Default)` : safeText(w.name)
+              }
             />
           ))}
         </Form.Dropdown>

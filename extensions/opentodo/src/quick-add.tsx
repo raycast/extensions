@@ -14,14 +14,13 @@ import { getExtensionPreferences, getOpenTodoClient } from "./api/instance";
 import { getStoredWorkspaceId } from "./hooks/useWorkspace";
 import { fetchWorkspaceMetadata } from "./hooks/useWorkspaceMetadata";
 import { readCachedMetadata } from "./lib/cache";
+import { safeText } from "./lib/e2ee";
 import { executeQuickAdd } from "./lib/quick-add";
 import { getTaskWebUrl } from "./lib/urls";
 import { commandShortcut } from "./lib/ui";
 import {
-  ALL_WORKSPACES_ID,
   WorkspacePartitioner,
-  findWorkspaceByNameOrId,
-  resolveDefaultWorkspace,
+  resolveCommandWorkspace,
 } from "./lib/workspaces";
 
 const METADATA_STALE_MS = 5 * 60_000;
@@ -62,32 +61,18 @@ export default async function QuickAddCommand(
       getStoredWorkspaceId(),
     ]);
 
-    const requestedWs = props.arguments.workspace?.trim();
-    const argWs = requestedWs
-      ? findWorkspaceByNameOrId(meta.workspaces, requestedWs)
-      : undefined;
-    if (requestedWs && !argWs) {
-      throw new Error(
-        `Workspace "${requestedWs}" not found. Available: ${meta.workspaces.map((w) => w.name).join(", ")}.`,
-      );
-    }
-    const storedWs =
-      storedWsId && storedWsId !== ALL_WORKSPACES_ID
-        ? meta.workspaces.find((w) => w.id === storedWsId)
-        : undefined;
-    const prefWs = findWorkspaceByNameOrId(
+    const targetWorkspace = resolveCommandWorkspace(
       meta.workspaces,
-      extPrefs.defaultWorkspace,
+      { id: storedWsId, preferred: extPrefs.defaultWorkspace },
+      props.arguments.workspace,
     );
-    const targetWorkspace =
-      argWs ?? storedWs ?? prefWs ?? resolveDefaultWorkspace(meta.workspaces);
 
     const partitioner = new WorkspacePartitioner(
       meta.workspaces,
       meta.projects,
       [],
     );
-    const wsId = targetWorkspace?.id ?? partitioner.defaultWorkspaceId;
+    const wsId = targetWorkspace.id;
     const wsProjects = partitioner
       .filterProjects(meta.projects, wsId)
       .filter((p) => !p.deleted_at);
@@ -110,8 +95,7 @@ export default async function QuickAddCommand(
       void fetchWorkspaceMetadata().catch(() => {});
     }
 
-    const details: string[] = [];
-    if (targetWorkspace) details.push(targetWorkspace.name);
+    const details = [safeText(targetWorkspace.name)];
     if (result.task.reused === "reopened")
       details.push("reopened on reusable list");
     if (result.task.reused === "open")
@@ -125,8 +109,8 @@ export default async function QuickAddCommand(
     const taskUrl = getTaskWebUrl(extPrefs.serverUrl, result.task.id);
     toast.style = Toast.Style.Success;
     toast.title = result.task.reused
-      ? `Reusable list: ${result.task.title}`
-      : `Added: ${result.task.title}`;
+      ? `Reusable list: ${safeText(result.task.title)}`
+      : `Added: ${safeText(result.task.title)}`;
     toast.message = details.join(" · ") || undefined;
     toast.primaryAction = {
       title: "Open in OpenTodo",

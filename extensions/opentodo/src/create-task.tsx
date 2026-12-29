@@ -74,7 +74,9 @@ export default function CreateTaskCommand() {
       sections={sections}
       labels={labels}
       partitioner={partitioner}
-      isLoadingMetadata={!hasCache && isRefreshing}
+      isLoadingMetadata={!wsState.isLoaded || (!hasCache && isRefreshing)}
+      metadataError={error}
+      onRetryMetadata={revalidate}
       isRootCommand
       shouldCloseMainWindow={Boolean(cmdPrefs.shouldCloseMainWindow)}
     />

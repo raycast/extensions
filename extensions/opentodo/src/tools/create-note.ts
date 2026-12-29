@@ -1,6 +1,7 @@
 import { Tool } from "@raycast/api";
 import { getOpenTodoClient } from "../api/instance";
 import { getLocalToday } from "../lib/dates";
+import { safeText } from "../lib/e2ee";
 import { WorkspacePartitioner, getWriteWorkspaceId } from "../lib/workspaces";
 import { resolveToolWorkspace } from "./get-workspaces";
 
@@ -18,7 +19,7 @@ type Input = {
 export const confirmation: Tool.Confirmation<Input> = async (input) => ({
   message: input.isDaily
     ? `Append to today's OpenTodo Daily Note?`
-    : `Create OpenTodo note "${input.title}"?`,
+    : `Create OpenTodo note "${safeText(input.title)}"?`,
 });
 
 export default async function createNoteTool(input: Input) {
@@ -36,15 +37,14 @@ export default async function createNoteTool(input: Input) {
     const today = getLocalToday();
     const notes = await client.listNotes();
     const partitioner = new WorkspacePartitioner(workspaces, projects, []);
-    const wsId = targetWs?.id ?? partitioner.defaultWorkspaceId;
     const existing = partitioner
-      .filterNotes(notes, wsId)
+      .filterNotes(notes, targetWs.id)
       .find((n) => !n.deleted_at && n.day === today);
     if (existing) {
       if (input.body) await client.appendNote(existing.id, input.body);
       return {
         id: existing.id,
-        title: existing.title,
+        title: safeText(existing.title),
         day: today,
         appended: true,
       };
@@ -57,7 +57,7 @@ export default async function createNoteTool(input: Input) {
     });
     return {
       id: created.id,
-      title: created.title,
+      title: safeText(created.title),
       day: today,
       appended: false,
     };
@@ -70,7 +70,7 @@ export default async function createNoteTool(input: Input) {
   });
   return {
     id: created.id,
-    title: created.title,
-    workspace: targetWs?.name ?? "Default",
+    title: safeText(created.title),
+    workspace: safeText(targetWs.name),
   };
 }

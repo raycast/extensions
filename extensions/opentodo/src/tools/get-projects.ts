@@ -18,14 +18,13 @@ export default async function getProjectsTool(input: Input = {}) {
   ]);
   const targetWs = await resolveToolWorkspace(workspaces, input.workspace);
   const partitioner = new WorkspacePartitioner(workspaces, projects, []);
-  const wsId = targetWs?.id ?? partitioner.defaultWorkspaceId;
 
   const list = partitioner
-    .filterProjects(projects, wsId)
+    .filterProjects(projects, targetWs.id)
     .filter((p) => !p.deleted_at && (input.includeArchived || !p.archived));
 
   return {
-    workspace: targetWs?.name ?? "Default",
+    workspace: safeText(targetWs.name),
     projects: list.map((p) => ({
       id: p.id,
       name: safeText(p.name),

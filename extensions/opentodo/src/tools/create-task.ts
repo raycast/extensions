@@ -1,6 +1,7 @@
 import { Tool } from "@raycast/api";
 import { getOpenTodoClient } from "../api/instance";
 import type { EnergyLevel, TaskPriority } from "../api/types";
+import { safeText } from "../lib/e2ee";
 import { executeQuickAdd } from "../lib/quick-add";
 import { WorkspacePartitioner, getWriteWorkspaceId } from "../lib/workspaces";
 import { resolveToolWorkspace } from "./get-workspaces";
@@ -33,7 +34,7 @@ type Input = {
 };
 
 export const confirmation: Tool.Confirmation<Input> = async (input) => ({
-  message: `Create OpenTodo task "${input.text}"${input.workspace ? ` in workspace ${input.workspace}` : ""}?`,
+  message: `Create OpenTodo task "${safeText(input.text)}"${input.workspace ? ` in workspace ${safeText(input.workspace)}` : ""}?`,
 });
 
 export default async function createTaskTool(input: Input) {
@@ -50,7 +51,7 @@ export default async function createTaskTool(input: Input) {
 
   const targetWs = await resolveToolWorkspace(workspaces, input.workspace);
   const partitioner = new WorkspacePartitioner(workspaces, projects, []);
-  const wsId = targetWs?.id ?? partitioner.defaultWorkspaceId;
+  const wsId = targetWs.id;
 
   if (
     !input.rawTitle &&
@@ -76,8 +77,8 @@ export default async function createTaskTool(input: Input) {
     });
     return {
       id: res.task.id,
-      title: res.task.title,
-      workspace: targetWs?.name ?? "Default",
+      title: safeText(res.task.title),
+      workspace: safeText(targetWs.name),
       reused: res.task.reused ?? null,
     };
   }
@@ -105,7 +106,7 @@ export default async function createTaskTool(input: Input) {
 
   return {
     id: task.id,
-    title: task.title,
-    workspace: targetWs?.name ?? "Default",
+    title: safeText(task.title),
+    workspace: safeText(targetWs.name),
   };
 }

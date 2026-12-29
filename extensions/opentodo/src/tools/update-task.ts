@@ -6,6 +6,7 @@ import type {
   TaskPatchInput,
   TaskPriority,
 } from "../api/types";
+import { safeText } from "../lib/e2ee";
 
 type Input = {
   /** ID of the task to update */
@@ -102,7 +103,7 @@ export default async function updateTaskTool(input: Input) {
   const updated = await client.updateTask(input.taskId, patch);
   return {
     id: updated.id,
-    title: updated.title,
+    title: safeText(updated.title),
     priority: updated.priority,
     due: updated.due,
     deadline: updated.deadline,
