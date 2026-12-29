@@ -10906,6 +10906,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
       args: ["-y", "mcp-remote", "https://mcp.vedika.io/mcp"],
     },
   },
+  {
+    name: "uglo",
+    title: "Uglo",
+    description:
+      "One MCP server for 20 cloud storage services: OneDrive, Google Drive, SharePoint, Dropbox, Box, Google Cloud Storage, Azure Blob, Baidu Netdisk, Aliyun Drive, Quark, S3-compatible storage and WebDAV. List connected drives, search across drives, read and download files, upload, create folders, move, copy, delete, inspect metadata, quotas and sharing links. Official server run by Uglo. Hosted Streamable HTTP server at https://api.uglohub.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth 2.1 sign-in with PKCE and dynamic client registration, no API key in the configuration; some consumer cloud drives use vendor-issued credentials instead of OAuth. A free Uglo account works with limits; paid plans are available. Uglo never stores user files, and connected drives can be revoked from the dashboard at any time.",
+    icon: "https://uglohub.com/uglo-app-icon.png",
+    homepage: "https://uglohub.com/en/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://api.uglohub.com/mcp"],
+    },
+    remoteUrl: "https://api.uglohub.com/mcp",
+  },
 ];
 
 export const COMMUNITY_ENTRIES: RegistryEntry[] = [
