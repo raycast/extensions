@@ -1,5 +1,9 @@
 # Model Context Protocol Registry Changelog
 
+## [Add Plinda MCP Server] - 2026-12-29
+
+- Add Plinda to the official registry: check how ChatGPT, Claude, Gemini, Perplexity, Copilot, Grok, Meta AI, Google AI Overviews and Google AI Mode mention and cite a brand, with competitors, tracked prompts and cited sources. Hosted Streamable HTTP server at https://app.plinda.com/mcp with OAuth sign-in with the Plinda account (PKCE and dynamic client registration), a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients. A free Plinda account is enough to start. Available in English and Spanish.
+
 ## [Add ExhibitView Legaltech Intelligence MCP Server] - 2026-12-29
 
 - Add ExhibitView Legaltech Intelligence to the official registry: sourced legaltech funding rounds, acquisitions and legal and legaltech conferences, with usage limits and a non-confidential research scope. Hosted Streamable HTTP server at https://mcp.exhibitview.net/public/mcp with no sign-in or API key, a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients.
