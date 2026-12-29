@@ -5842,6 +5842,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://www.whichprogram.com/mcp",
   },
   {
+    name: "vitela",
+    title: "Vitela",
+    description:
+      "Annual accounts of more than 25,000 companies in about 120 countries, from official filings: income statement, balance sheet, cash flow, ratios, rankings and comparisons, in euros. Official server run by Vitela. Read-only, no account or API key required.",
+    icon: "https://vitela.ai/vitela-96.png",
+    homepage: "https://vitela.ai/en/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://vitela.ai/mcp"],
+    },
+    remoteUrl: "https://vitela.ai/mcp",
+  },
+  {
     name: "paper-plane-post",
     title: "Paper Plane Post",
     description: "Create and send an AI-illustrated postcard anywhere in the world",
