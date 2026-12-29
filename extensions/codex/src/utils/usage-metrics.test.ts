@@ -4,6 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
+  estimateRunway,
+  nextRefreshDelay,
+  widgetMetrics,
   quotaWindows,
   readCredits,
   readSessionUsage,
@@ -90,4 +93,48 @@ test("reads only cumulative tokens within the Codex sessions directory", async (
     recordedAt: undefined,
   });
   assert.equal(await readSessionUsage(link, sessions), undefined);
+});
+
+test("keeps all four default readings, skips duplicates and respects fixed styles", () => {
+  assert.deepEqual(widgetMetrics(undefined, []), [
+    "plan",
+    "reset",
+    "credits",
+    "session",
+  ]);
+  const custom = ["today", "session", "today", "off"];
+  assert.deepEqual(widgetMetrics("numbers", custom), ["today", "session"]);
+  assert.deepEqual(widgetMetrics("rings", Array(4).fill("off")), []);
+  assert.deepEqual(widgetMetrics("dials", custom), ["plan", "reset"]);
+  assert.deepEqual(widgetMetrics("chart", custom), ["chart"]);
+});
+
+test("refreshes just after the earliest upcoming reset, never loops on an old one", () => {
+  const plan = { id: "primary", remaining: 40, resetsAt: 105 };
+  const secondary = { ...plan, id: "secondary", resetsAt: 102 };
+  assert.equal(nextRefreshDelay([plan, secondary], 100000, 100500), 2500);
+  assert.equal(nextRefreshDelay([plan], 100000, 110000), 0);
+  assert.equal(nextRefreshDelay([plan], 105000, 105000), 300000);
+  assert.equal(nextRefreshDelay([], 100000, 120000), 280000);
+});
+
+test("estimates remaining allowance only for established windows", () => {
+  const plan = { id: "primary", duration: 120, resetsAt: 7200, remaining: 25 };
+  const now = 3600000;
+  assert.deepEqual(estimateRunway(plan, now), {
+    lastsUntilReset: false,
+    exhaustedAt: 4800000,
+  });
+  assert.equal(
+    estimateRunway({ ...plan, remaining: 75 }, now)?.lastsUntilReset,
+    true,
+  );
+  for (const remaining of [0, 100, NaN])
+    assert.equal(estimateRunway({ ...plan, remaining }, now), undefined);
+  assert.equal(estimateRunway(plan, 120000), undefined);
+  assert.equal(estimateRunway(plan, 7200000), undefined);
+  assert.equal(
+    estimateRunway({ ...plan, duration: undefined }, now),
+    undefined,
+  );
 });

@@ -218,3 +218,53 @@ export function windowTitle({ id, duration }: UsageWindow): string {
   if (duration % 60 === 0) return `${duration / 60}h left`;
   return `${duration}m left`;
 }
+
+// Extrapolate the average percentage spent since this allowance window opened.
+// The estimate is unreliable near the start or when usage rounds to zero.
+export function estimateRunway(window: UsageWindow, now: number) {
+  if (
+    !window.duration ||
+    !window.resetsAt ||
+    !Number.isFinite(window.remaining) ||
+    window.remaining <= 0
+  )
+    return;
+  const left = window.resetsAt * 1000 - now;
+  const duration = window.duration * 60_000;
+  const elapsed = duration - left;
+  const spent = 100 - window.remaining;
+  if (
+    left <= 0 ||
+    elapsed < Math.max(15 * 60_000, duration * 0.05) ||
+    spent < 1
+  )
+    return;
+  const runway = (elapsed * window.remaining) / spent;
+  return { lastsUntilReset: runway >= left, exhaustedAt: now + runway };
+}
+
+export function nextRefreshDelay(
+  windows: UsageWindow[],
+  fetchedAt: number,
+  now: number,
+) {
+  // Ignore a reset already due when this snapshot arrived. A delayed server
+  // rollover must not trigger a tight loop.
+  let next = fetchedAt + 5 * 60_000;
+  for (const { resetsAt } of windows) {
+    if (resetsAt && resetsAt * 1000 > fetchedAt)
+      next = Math.min(next, resetsAt * 1000 + 1000);
+  }
+  return Math.max(0, next - now);
+}
+
+export function widgetMetrics(
+  style: string | undefined,
+  slots: (string | undefined)[],
+) {
+  if (style === "dials") return ["plan", "reset"];
+  if (style === "chart") return ["chart"];
+  const defaults = ["plan", "reset", "credits", "session"];
+  const ordered = defaults.map((fallback, index) => slots[index] ?? fallback);
+  return [...new Set(ordered.filter((key) => key !== "off"))];
+}
