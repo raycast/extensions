@@ -276,18 +276,20 @@ test("playlist lists fetch each property in bulk so large libraries stay under t
 // Keep the production auth, request, cache, and feed code. Only replace host and HTTP boundaries.
 function widgetHost() {
   const calls = [];
+  const cache = new Map();
   const host = {
     tokens: { accessToken: "fixture", isExpired: () => false },
     response: { data: [] },
     status: 200,
   };
-  const [{ loadWidgetFeed }, auth] = loadSource(["src/util/widget-feed.ts", "src/util/apple-music-auth.tsx"], undefined, {
+  const mocks = {
     "@raycast/api": {
       environment: { entryPointType: "widget" },
-      Cache: class extends Map {
-        constructor() {
-          super();
-        }
+      Cache: class {
+        get = (key) => cache.get(key);
+        set = (key, value) => cache.set(key, value);
+        remove = (key) => cache.delete(key);
+        clear = () => cache.clear();
       },
       OAuth: {
         RedirectMethod: { Web: "web" },
@@ -324,10 +326,20 @@ function widgetHost() {
       assert.equal(request.headers.get("Music-User-Token"), host.tokens.accessToken);
       if (request.url.endsWith("/storefront")) return Response.json({ data: [{ id: "us" }] });
       assert.ok(init.signal instanceof AbortSignal);
-      return Response.json(host.response, { status: host.status });
+      host.onFeedRequest?.();
+      return Response.json(await host.response, { status: host.status });
     },
-  });
-  return { host, calls, loadWidgetFeed, auth };
+  };
+  // Separate module instances share Raycast's token store and disk cache.
+  const openWidget = () => {
+    const [{ loadWidgetFeed }, auth] = loadSource(
+      ["src/util/widget-feed.ts", "src/util/apple-music-auth.tsx"],
+      undefined,
+      mocks,
+    );
+    return { loadWidgetFeed, auth };
+  };
+  return { host, calls, cache, openWidget, ...openWidget() };
 }
 
 test("widgets do not request data or authorize in the background without a valid session", async () => {
@@ -416,6 +428,52 @@ test("widgets distinguish an empty history, a rejected session and a throttled r
   await assert.rejects(loadWidgetFeed("songs", true), /429/);
   assert.equal(calls.length, 3);
 });
+
+test("an open widget reads only the active account's history from the shared cache", async () => {
+  const { host, calls, cache, openWidget, loadWidgetFeed } = widgetHost();
+  const other = openWidget();
+  host.response.data = [{ type: "albums", id: "1", attributes: { name: "First account" } }];
+  assert.equal((await loadWidgetFeed("albums"))[0].title, "First account");
+  assert.equal((await other.loadWidgetFeed("albums"))[0].title, "First account");
+  assert.equal(calls.length, 1);
+  assert.ok(!JSON.stringify([...cache]).includes(host.tokens.accessToken));
+
+  host.tokens = { accessToken: "different-token", isExpired: () => false };
+  host.response.data = [{ type: "albums", id: "2", attributes: { name: "Second account" } }];
+  assert.equal((await other.loadWidgetFeed("albums"))[0].title, "Second account");
+  assert.equal((await loadWidgetFeed("albums"))[0].title, "Second account");
+  assert.equal(calls.length, 2);
+});
+
+test("a late response after sign-in in another widget cannot display or overwrite the new history", async () => {
+  const { host, loadWidgetFeed, openWidget } = widgetHost();
+  const other = openWidget();
+  const pending = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  host.onFeedRequest = started.resolve;
+  host.response = pending.promise;
+  const previous = loadWidgetFeed("songs");
+  await started.promise;
+  await other.auth.signInToAppleMusic();
+  host.response = { data: [{ type: "songs", id: "2", attributes: { name: "New history" } }] };
+  const current = await other.loadWidgetFeed("songs");
+  assert.equal(current[0].title, "New history");
+  pending.resolve({ data: [{ type: "songs", id: "1", attributes: { name: "Old history" } }] });
+  assert.equal(await previous, null);
+  assert.deepEqual(await loadWidgetFeed("songs"), current);
+});
+
+for (const status of [401, 403]) {
+  test(`a ${status} on refresh evicts previously cached history for subsequent renders`, async () => {
+    const { host, calls, loadWidgetFeed } = widgetHost();
+    host.response.data = [{ type: "songs", id: "1", attributes: { name: "Private" } }];
+    assert.equal((await loadWidgetFeed("songs"))[0].title, "Private");
+    host.status = status;
+    assert.equal(await loadWidgetFeed("songs", true), null);
+    assert.equal(await loadWidgetFeed("songs"), null);
+    assert.equal(calls.length, 3);
+  });
+}
 
 test("a mix without a link searches by title alone, even when it has an update label", async () => {
   const { host, loadWidgetFeed } = widgetHost();

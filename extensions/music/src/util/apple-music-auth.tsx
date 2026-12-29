@@ -1,5 +1,6 @@
 import { Action, environment, Icon, LocalStorage, OAuth, showToast, Toast } from "@raycast/api";
 import { withAccessToken } from "@raycast/utils";
+import { createHash } from "node:crypto";
 
 // Apple Music authentication via Raycast's OAuth proxy. The auth handshake
 // below follows the reference implementation the Raycast team supplied.
@@ -150,10 +151,21 @@ async function authorizeAndValidate(): Promise<string> {
   return authorize();
 }
 
-// Automatic widget renders may read an existing session but cannot present OAuth.
-export async function hasAppleMusicSession(): Promise<boolean> {
+async function getActiveUserToken() {
   const tokens = await client.getTokens();
-  return Boolean(tokens?.accessToken && !tokens.isExpired());
+  if (tokens?.accessToken && !tokens.isExpired()) return tokens.accessToken;
+}
+
+// Bind the cache key and every request (including retries) to the same token.
+// Automatic widget renders may read the session but cannot start OAuth.
+export async function getAppleMusicSession() {
+  const token = await getActiveUserToken();
+  if (!token) return;
+  return {
+    fingerprint: createHash("sha256").update(token).digest("hex"),
+    fetch: (path: string, init?: RequestInit) => appleMusicRequest(path, token, init),
+    isCurrent: async () => (await getActiveUserToken()) === token,
+  };
 }
 
 /** Wraps a command so the sign-in flow runs before the command body does —

@@ -25,6 +25,9 @@
     "narallee"
   ],
   "license": "MIT",
+  "categories": [
+    "Media"
+  ],
   "keywords": [
     "music",
     "player",

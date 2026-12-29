@@ -1,7 +1,6 @@
 import { pipe } from "fp-ts/function";
 import * as TE from "fp-ts/TaskEither";
 
-import { hasAppleMusicSession } from "./apple-music-auth";
 import { AppleMusicAuthorizationError, artworkUrl, getRecentlyPlayed, getRecommendations } from "./catalog-api";
 import { CatalogPlaylist } from "./models";
 
@@ -36,7 +35,6 @@ const getMixes = (refresh: boolean) =>
 
 // null means authorization is needed. An empty array is a valid signed-in feed.
 export async function loadWidgetFeed(feed: Feed, refresh = false): Promise<MusicItem[] | null> {
-  if (!(await hasAppleMusicSession())) return null;
   const response = feed === "mixes" ? await getMixes(refresh)() : await getRecentlyPlayed(feed, refresh)();
   if (response._tag === "Left") {
     if (response.left instanceof AppleMusicAuthorizationError) return null;
