@@ -3,73 +3,18 @@ import {
   Action,
   ActionPanel,
   Color,
-  Form,
   Icon,
   List,
   openExtensionPreferences,
-  useNavigation,
   Keyboard,
 } from "@raycast/api";
-import { useState } from "react";
-import {
-  DENON_COMMANDS as commands,
-  formatSetVolumeCommand,
-  inputLabel,
-  parseSetVolumeInput,
-} from "./lib/format";
-import { getMenuBarInputActions } from "./lib/menu-bar-actions";
+import { DENON_COMMANDS as commands, inputLabel } from "./lib/format";
+import { CONTROL_TITLES, getMenuBarInputActions } from "./lib/menu-bar-actions";
 import { useSleepTimer } from "./lib/use-sleep-timer";
 import { useReceiver } from "./lib/use-receiver";
 import { InputPicker } from "./set-input";
 import { SleepTimerPicker } from "./set-sleep-timer";
-
-type Receiver = ReturnType<typeof useReceiver>;
-
-export function VolumeForm({ receiver }: { receiver: Receiver }) {
-  const { pop } = useNavigation();
-  const [error, setError] = useState<string>();
-  const [sending, setSending] = useState(false);
-  const limit = receiver.limit ?? 25;
-  return (
-    <Form
-      isLoading={sending}
-      navigationTitle="Set Volume"
-      actions={
-        <ActionPanel>
-          <Action.SubmitForm
-            title="Set Volume"
-            icon={Icon.SpeakerHigh}
-            onSubmit={async ({ level }: { level: string }) => {
-              if (sending) return;
-              try {
-                const command = formatSetVolumeCommand(
-                  parseSetVolumeInput(level),
-                  limit,
-                );
-                setSending(true);
-                if (await receiver.run(command)) pop();
-              } catch (e) {
-                setError(e instanceof Error ? e.message : "Invalid volume");
-              } finally {
-                setSending(false);
-              }
-            }}
-          />
-        </ActionPanel>
-      }
-    >
-      <Form.TextField
-        id="level"
-        title="Volume"
-        placeholder={`0–${limit}`}
-        defaultValue={String(receiver.status?.volume ?? "")}
-        info={`Choose a whole number from 0 to ${limit}.`}
-        error={error}
-        onChange={() => setError(undefined)}
-      />
-    </Form>
-  );
-}
+import { RemoteVolumePicker, useVolumeStore } from "./components/volume-picker";
 
 export default function Command() {
   if (!hasHost()) return <ReceiverSetup />;
@@ -78,6 +23,7 @@ export default function Command() {
 
 function Remote() {
   const receiver = useReceiver();
+  const volumeStore = useVolumeStore(receiver);
   const { status, favorites, loading, error, limit, refresh, run } = receiver;
   const timer = useSleepTimer(status);
   const on = status?.power === "on";
@@ -88,13 +34,13 @@ function Remote() {
       {primary}
       <ActionPanel.Section title="Volume">
         <Action
-          title="Volume up"
+          title={CONTROL_TITLES.volumeUp}
           icon={Icon.Plus}
           shortcut={{ modifiers: ["cmd"], key: "=" }}
           onAction={() => receiver.stepVolume(1)}
         />
         <Action
-          title="Volume Down"
+          title={CONTROL_TITLES.volumeDown}
           icon={Icon.Minus}
           shortcut={{ modifiers: ["cmd"], key: "-" }}
           onAction={() => receiver.stepVolume(-1)}
@@ -155,7 +101,7 @@ function Remote() {
               <Action.Push
                 title="Set Volume"
                 icon={Icon.SpeakerHigh}
-                target={<VolumeForm receiver={receiver} />}
+                target={<RemoteVolumePicker store={volumeStore} />}
               />,
             )}
           />
@@ -233,7 +179,7 @@ function Remote() {
             ]}
             actions={panel(
               <Action
-                title={on ? "Enter Standby" : "Power on"}
+                title={on ? "Enter Standby" : CONTROL_TITLES.powerOn}
                 icon={on ? Icon.Moon : Icon.Power}
                 onAction={() => run(on ? commands.standby : commands.powerOn)}
               />,

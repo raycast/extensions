@@ -35,7 +35,7 @@ const filterList = (list: Category[], searchText: string, category: string): Cat
 const getEmojipediaLink = (description: string) =>
   `https://emojipedia.org/${description.toLowerCase().replace(/:? /g, "-")}/`;
 
-export default function Main(): ReactElement {
+export default function Main({ arguments: args }: { arguments: Arguments.Emoji }): ReactElement {
   const [list, setList] = usePersistentState<Emoji[]>("emoji-list-v2", []);
   const [categories, setCategories] = usePersistentState<string[]>("emoji-categories", []);
   useEffect(() => {
@@ -74,13 +74,14 @@ export default function Main(): ReactElement {
   };
 
   const [category, setCategory] = useState<string>("");
-  const [searchText, setSearchText] = useState("");
+  const [searchText, setSearchText] = useState(args.query ?? "");
 
   const isLoading = list.length === 0 || loadingRecentlyUsed;
 
   return (
     <List
       isLoading={isLoading}
+      searchText={searchText}
       onSearchTextChange={setSearchText}
       searchBarAccessory={
         <List.Dropdown tooltip="Select Category" onChange={setCategory}>

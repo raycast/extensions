@@ -6,7 +6,8 @@
   "icon": "icon.png",
   "author": "JulesMandoX",
   "platforms": [
-    "macOS"
+    "macOS",
+    "Windows"
   ],
   "categories": [
     "Developer Tools",

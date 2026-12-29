@@ -6,7 +6,7 @@ import {
 import { handleRecognitionOutcome, ResultAction } from "./ocr/result";
 import { RecognitionOutcome } from "./ocr/types";
 import { LaunchContext } from "./types";
-import { hideToast, recognize, showRecognizingToast } from "./utils";
+import { recognize, withRecognizingToast } from "./utils";
 
 export default async function command(
   props?: LaunchProps<{ launchContext?: LaunchContext }>,
@@ -19,12 +19,10 @@ export default async function command(
     if (process.platform === "darwin") {
       const { recognizeClipboard } = await import("./ocr/macos");
       // Cross-extension callers receive the result directly and skip output UI.
-      const toast = callbackOptions ? undefined : await showRecognizingToast();
-      try {
-        outcome = await recognizeClipboard();
-      } finally {
-        await hideToast(toast);
-      }
+      outcome = await withRecognizingToast(
+        !callbackOptions,
+        recognizeClipboard,
+      );
       const { clipboardResultAction } =
         getPreferenceValues<Preferences.RecognizeClipboard>();
       action =

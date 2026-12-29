@@ -1,4 +1,4 @@
-import { execFile, spawn } from "node:child_process";
+import { execFile, spawn, spawnSync } from "node:child_process";
 import { homedir } from "node:os";
 import type { MiseLocation } from "./locate";
 
@@ -41,6 +41,25 @@ function report(args: string[], code: number | null, startedAt: number): void {
   observer?.({ args, code, ms: Date.now() - startedAt });
 }
 
+// Stops a mise and everything it started, parents first so that none can move on to its next step. Killing only
+// the first isn't enough: `mise outdated --global` and `mise upgrade --global` work in a second mise, and that one
+// runs installers in process groups of their own.
+function stopTree(root: number | undefined): void {
+  if (root === undefined) return;
+  const { stdout } = spawnSync("/bin/ps", ["-A", "-o", "pid=,ppid="], { encoding: "utf8" });
+  const processes = (stdout ?? "").split("\n").map((line) => line.trim().split(/\s+/).map(Number));
+  const tree = [root];
+  // The loop also visits the children it adds.
+  for (const parent of tree) for (const [pid, ppid] of processes) if (ppid === parent) tree.push(pid);
+  for (const pid of tree) {
+    try {
+      process.kill(pid, "SIGTERM");
+    } catch {
+      // It has exited since.
+    }
+  }
+}
+
 export function miseJson<T>(
   location: MiseLocation,
   args: string[],
@@ -53,8 +72,12 @@ export function miseJson<T>(
   const separator = args.indexOf("--");
   fullArgs.splice(separator < 0 ? args.length : separator, 0, "--json");
   const startedAt = Date.now();
+  const signal = options.signal ?? location.signal;
   return new Promise((resolve, reject) => {
-    execFile(
+    // Added before execFile's own listener, which kills only the first mise.
+    const onAbort = () => stopTree(child.pid);
+    signal?.addEventListener("abort", onAbort, { once: true });
+    const child = execFile(
       location.path,
       fullArgs,
       {
@@ -62,9 +85,10 @@ export function miseJson<T>(
         env: envFor(location),
         encoding: "utf8",
         maxBuffer: 64 * 1024 * 1024,
-        signal: options.signal,
+        signal,
       },
       (error, stdout, stderr) => {
+        signal?.removeEventListener("abort", onAbort);
         const code = error ? (typeof error.code === "number" ? error.code : null) : 0;
         report(fullArgs, code, startedAt);
         if (error && !(code !== null && options.okCodes?.includes(code))) {
@@ -75,7 +99,12 @@ export function miseJson<T>(
         try {
           json = JSON.parse(stdout);
         } catch {
-          reject(new MiseOutputError(`mise ${args.join(" ")} did not return JSON`, stdout));
+          // An accepted code can also be a plain failure: `mise audit` exits 1 without a report when it is offline.
+          reject(
+            error
+              ? new MiseExitError(args, code, stderr)
+              : new MiseOutputError(`mise ${args.join(" ")} did not return JSON`, stdout),
+          );
           return;
         }
         try {
@@ -109,7 +138,11 @@ export function runMise(location: MiseLocation, args: string[], options: RunOpti
       pending = lines.pop() ?? "";
       for (const line of lines) options.onLine?.(line);
     });
-    const onAbort = () => child.kill("SIGTERM");
+    const onAbort = () => {
+      // `mise run` passes the signal on to everything its tasks started, but only while their shells are alive.
+      if (args[0] === "run") child.kill("SIGTERM");
+      else stopTree(child.pid);
+    };
     options.signal?.addEventListener("abort", onAbort, { once: true });
     child.on("error", (error) => {
       options.signal?.removeEventListener("abort", onAbort);

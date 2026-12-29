@@ -3,7 +3,16 @@ import { klack } from "../lib/klack";
 
 type Input = {
   /** One of Klack's switch sets. Use "None" to disable typing sounds. */
-  switch: "None" | "Japanese Black" | "Crystal Purple" | "Oreo" | "Cardboard" | "Milky Yellow" | "Super Red" | "Cream";
+  switch:
+    | "None"
+    | "Aqua Pop"
+    | "Japanese Black"
+    | "Crystal Purple"
+    | "Oreo"
+    | "Cardboard"
+    | "Milky Yellow"
+    | "Super Red"
+    | "Cream";
 };
 
 export default async function tool(input: Input): Promise<string> {

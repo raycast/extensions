@@ -1,5 +1,6 @@
 import { Action, ActionPanel, Icon, Keyboard, List } from "@raycast/api";
 import { MiseExitError } from "../mise/exec";
+import { failureMessage } from "../mise/operations";
 import {
   CONFIG_FORMS_GUIDE,
   CONFIG_FORMS_REMOVED_IN,
@@ -57,6 +58,5 @@ export function loadErrorMessage(error: Error): string {
   if (!(error instanceof MiseExitError)) return error.message;
   const removed = removedConfigIn(error);
   if (removed) return removedConfigSummary(removed);
-  const lines = error.stderr.split("\n").map((line) => line.trim());
-  return lines.findLast((line) => line !== "") ?? error.message;
+  return failureMessage(error.stderr) || error.message;
 }

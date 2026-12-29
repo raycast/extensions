@@ -10,7 +10,7 @@ import runTask, { confirmation as confirmRun } from "../tools/run-task";
 import upgradeTools, { confirmation as confirmUpgrade } from "../tools/upgrade-tools";
 import useTool, { confirmation as confirmUse } from "../tools/use-tool";
 import { runTask as runTaskOp } from "../mise/operations";
-import { checkTool, checkVersion, runForAI, tail } from "./tools";
+import { checkTool, checkVersion, describeTask, runForAI, tail } from "./tools";
 
 const backup: Task = {
   name: "backup",
@@ -98,6 +98,17 @@ describe("run-task", () => {
     expect(run).toHaveBeenCalledWith(expect.anything(), ["run", "--dry-run", "backup"]);
   });
 
+  it("plans and runs with --global on a mise that takes it with a task name", async () => {
+    vi.spyOn(version, "readVersion").mockResolvedValue({ version: "2026.12.8" });
+    vi.spyOn(tasks, "listTasks").mockResolvedValue([backup]);
+    const run = stubRun();
+
+    await confirmRun({ task: "bk" });
+    expect(run).toHaveBeenLastCalledWith(expect.anything(), ["run", "--dry-run", "--global", "backup"]);
+    await expect(runTask({ task: "bk" })).resolves.toMatchObject({ command: "mise run --global backup" });
+    expect(run).toHaveBeenLastCalledWith(expect.anything(), ["run", "--global", "backup"], expect.anything());
+  });
+
   it("refuses to confirm when mise can't plan the run", async () => {
     vi.spyOn(tasks, "listTasks").mockResolvedValue([backup]);
     stubRun({ code: 1, stdout: "", stderr: "mise ERROR Config files in ~/mise.toml are not trusted.\n" });
@@ -179,6 +190,13 @@ describe("list-outdated", () => {
   });
 });
 
+describe("list-tasks", () => {
+  it("names the config environment of a task that selects one", () => {
+    expect(describeTask({ ...backup, miseEnv: "ci,test" })).toMatchObject({ name: "backup", miseEnv: "ci,test" });
+    expect(describeTask(backup)).not.toHaveProperty("miseEnv");
+  });
+});
+
 describe("task dependencies", () => {
   it("lists every dependency shape mise reports, before and after the task", () => {
     const [task] = tasks.parseTasks([
@@ -207,7 +225,7 @@ describe("run timeout", () => {
         ),
     );
     const location = { path: "/bin/sh", env: { PATH: "/bin", MISE_YES: "1", NO_COLOR: "1" } } as const;
-    await expect(runForAI(location, runTaskOp("watch"), 20)).resolves.toMatchObject({
+    await expect(runForAI(location, runTaskOp("watch", { global: false }), 20)).resolves.toMatchObject({
       ok: false,
       output: "watching…",
       error: expect.stringMatching(/^Stopped after/),
