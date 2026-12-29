@@ -70,18 +70,7 @@ export default function MyTasksWidget() {
       layout={Widget.List.Layout.Tiles}
       actions={error ? <SetupActionPanel primary="configure" /> : <MyTasksCardActions />}
     >
-      {error ? (
-        <Widget.EmptyState title="Couldn't load your tasks" subtitle={error} />
-      ) : tasks.length === 0 ? (
-        <Widget.EmptyState
-          title={onlyHighPriority ? "Nothing urgent or high priority" : "Nothing actionable right now"}
-          subtitle={
-            onlyHighPriority
-              ? "Turn off Focus Mode in this widget's settings to see every priority."
-              : "No overdue, upcoming, urgent, or in-progress tasks. Undated backlog stays in the My Tasks command."
-          }
-        />
-      ) : (
+      {!error &&
         tasks.map((task) => {
           const accessories: Widget.Accessory[] = [];
           const dateAccessory = taskDateAccessory(task, todayStr, tomorrowStr);
@@ -101,8 +90,22 @@ export default function MyTasksWidget() {
               actions={<TaskActionPanel task={task} slugMap={data?.slugMap ?? new Map()} apiKey={apiKey} />}
             />
           );
-        })
-      )}
+        })}
+      <Widget.EmptyState
+        title={
+          error
+            ? "Couldn't load your tasks"
+            : onlyHighPriority
+              ? "Nothing urgent or high priority"
+              : "Nothing actionable right now"
+        }
+        subtitle={
+          error ??
+          (onlyHighPriority
+            ? "Turn off Focus Mode in this widget's settings to see every priority."
+            : "No overdue, upcoming, urgent, or in-progress tasks. Undated backlog stays in the My Tasks command.")
+        }
+      />
     </Widget.List>
   );
 }

@@ -90,7 +90,7 @@ export async function fetchAssignedTasksCached(apiKey: string): Promise<ArcaData
 export function useArcaTasks() {
   const rawApiKey = getPreferenceValues<Preferences>().apiKey;
   const apiKey = rawApiKey?.trim() || undefined;
-  const widgetName = environment.commandName;
+  const widgetName = environment.entryPointName;
   const [rawData, setRawData] = useState<ArcaData | null>(null);
   const [widgetFilter, setWidgetFilterState] = useState(() => getCachedWidgetFilter(widgetName));
   const [error, setError] = useState<string | null>(null);
@@ -266,7 +266,7 @@ export function ChooseWorkspacesAction() {
         launchCommand({
           name: "my-tasks",
           type: LaunchType.UserInitiated,
-          context: { configureWidget: true, widget: environment.commandName },
+          context: { configureWidget: true, widget: environment.entryPointName },
         })
       }
     />

@@ -33,22 +33,20 @@ export default function TaskBreakdownWidget() {
       variant="ring"
       actions={error ? <SetupActionPanel primary="configure" /> : <TaskListCardActions />}
     >
-      {error ? (
-        <Widget.EmptyState title="Couldn't load task breakdown" subtitle={error} />
-      ) : totalOpen === 0 ? (
-        <Widget.EmptyState title="All caught up" subtitle="No open tasks assigned to you." />
-      ) : (
+      {!error && (
         <>
-          <Widget.Gauges.Item
-            id="overdue"
-            title="Overdue"
-            value={String(overdue)}
-            subtitle={`${percent(overdue, totalOpen)} of open`}
-            fraction={fraction(overdue, totalOpen)}
-            color={Color.Red}
-            tooltip={`${overdue} of ${totalOpen} open tasks are overdue`}
-            actions={itemActionLaunch("planned")}
-          />
+          {totalOpen > 0 && (
+            <Widget.Gauges.Item
+              id="overdue"
+              title="Overdue"
+              value={String(overdue)}
+              subtitle={`${percent(overdue, totalOpen)} of open`}
+              fraction={fraction(overdue, totalOpen)}
+              color={Color.Red}
+              tooltip={`${overdue} of ${totalOpen} open tasks are overdue`}
+              actions={itemActionLaunch("planned")}
+            />
+          )}
           {todayTotal > 0 && (
             <Widget.Gauges.Item
               id="done-today"
@@ -61,28 +59,36 @@ export default function TaskBreakdownWidget() {
               actions={itemActionLaunch("planned")}
             />
           )}
-          <Widget.Gauges.Item
-            id="in-progress"
-            title="In Progress"
-            value={String(inProgress)}
-            subtitle={`${percent(inProgress, totalOpen)} of open`}
-            fraction={fraction(inProgress, totalOpen)}
-            color={Color.Blue}
-            tooltip={`${inProgress} of ${totalOpen} open tasks are in progress`}
-            actions={itemActionLaunch("my-tasks")}
-          />
-          <Widget.Gauges.Item
-            id="high-priority"
-            title="High Priority"
-            value={String(highPriority)}
-            subtitle={`${percent(highPriority, totalOpen)} of open`}
-            fraction={fraction(highPriority, totalOpen)}
-            color={Color.Purple}
-            tooltip={`${highPriority} of ${totalOpen} open tasks are urgent or high priority`}
-            actions={itemActionLaunch("my-tasks")}
-          />
+          {totalOpen > 0 && (
+            <>
+              <Widget.Gauges.Item
+                id="in-progress"
+                title="In Progress"
+                value={String(inProgress)}
+                subtitle={`${percent(inProgress, totalOpen)} of open`}
+                fraction={fraction(inProgress, totalOpen)}
+                color={Color.Blue}
+                tooltip={`${inProgress} of ${totalOpen} open tasks are in progress`}
+                actions={itemActionLaunch("my-tasks")}
+              />
+              <Widget.Gauges.Item
+                id="high-priority"
+                title="High Priority"
+                value={String(highPriority)}
+                subtitle={`${percent(highPriority, totalOpen)} of open`}
+                fraction={fraction(highPriority, totalOpen)}
+                color={Color.Purple}
+                tooltip={`${highPriority} of ${totalOpen} open tasks are urgent or high priority`}
+                actions={itemActionLaunch("my-tasks")}
+              />
+            </>
+          )}
         </>
       )}
+      <Widget.EmptyState
+        title={error ? "Couldn't load task breakdown" : "All caught up"}
+        subtitle={error ?? "No open tasks assigned to you."}
+      />
     </Widget.Gauges>
   );
 }

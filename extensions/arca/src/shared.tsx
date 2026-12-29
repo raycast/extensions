@@ -383,7 +383,7 @@ export async function fetchAssignedTasks(apiKey: string): Promise<ArcaData> {
         const res = await fetch(`${BASE_URL}/workspaces/${ws.id}/tasks?assignee_id=${me.id}&limit=100&page=${page}`, {
           headers,
         });
-        if (!res.ok) break;
+        if (!res.ok) throw new Error(`Failed to fetch tasks for ${ws.name} (${res.status})`);
         const data = await res.json();
         const items: Task[] = data.data || [];
         tasks.push(...items);

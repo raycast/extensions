@@ -26,11 +26,7 @@ export default function TaskPulseWidget() {
       isLoading={isLoading}
       actions={error ? <SetupActionPanel primary="configure" /> : <TaskListCardActions />}
     >
-      {error ? (
-        <Widget.EmptyState title="Couldn't load task pulse" subtitle={error} />
-      ) : totalOpen === 0 ? (
-        <Widget.EmptyState title="All caught up" subtitle="No open tasks assigned to you." />
-      ) : (
+      {!error && totalOpen > 0 && (
         <>
           <Widget.Stats.Item
             id="overdue"
@@ -70,6 +66,10 @@ export default function TaskPulseWidget() {
           />
         </>
       )}
+      <Widget.EmptyState
+        title={error ? "Couldn't load task pulse" : "All caught up"}
+        subtitle={error ?? "No open tasks assigned to you."}
+      />
     </Widget.Stats>
   );
 }

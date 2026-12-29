@@ -9,7 +9,11 @@ export default function NextDeadlineWidget() {
   const { todayStr } = todayStrings();
 
   if (isLoading) {
-    return <Widget.Timer isLoading title="Next Deadline" actions={<SetupActionPanel />} />;
+    return (
+      <Widget.Timer isLoading title="Next Deadline" actions={<SetupActionPanel />}>
+        <Widget.EmptyState title="Loading deadlines" />
+      </Widget.Timer>
+    );
   }
 
   if (error) {
@@ -41,36 +45,42 @@ export default function NextDeadlineWidget() {
     .sort((a, b) => a.end - b.end);
 
   const next = deadlines[0];
-  if (!next) {
-    return (
-      <Widget.Timer isLoading={false} title="Next Deadline" actions={<SetupActionPanel />}>
-        <Widget.EmptyState
-          title="No upcoming deadlines"
-          subtitle={
-            overdueCount > 0
-              ? `${overdueCount} overdue task${overdueCount === 1 ? "" : "s"} need attention.`
-              : "Nothing due or starting ahead."
-          }
-        />
-      </Widget.Timer>
-    );
-  }
-
-  const remaining = next.end - now;
-  const color = remaining <= HOUR_MS ? Color.Red : remaining <= 24 * HOUR_MS ? Color.Orange : undefined;
-  const created = new Date(next.task.created_at).getTime();
-  const duration = Number.isFinite(created) && next.end > created ? next.end - created : undefined;
-  const dateLabel = formatBucketDate(next.dateStr);
+  const remaining = next ? next.end - now : 0;
+  const color = next
+    ? remaining <= HOUR_MS
+      ? Color.Red
+      : remaining <= 24 * HOUR_MS
+        ? Color.Orange
+        : undefined
+    : undefined;
+  const created = next ? new Date(next.task.created_at).getTime() : Number.NaN;
+  const duration = next && Number.isFinite(created) && next.end > created ? next.end - created : undefined;
+  const dateLabel = next ? formatBucketDate(next.dateStr) : "";
 
   return (
     <Widget.Timer
       isLoading={false}
-      title={next.task.title}
-      subtitle={`${next.isDue ? "Due" : "Starts"} ${dateLabel}`}
-      endsAt={new Date(next.end)}
+      title={next ? next.task.title : "Next Deadline"}
+      subtitle={next ? `${next.isDue ? "Due" : "Starts"} ${dateLabel}` : undefined}
+      endsAt={next ? new Date(next.end) : undefined}
       duration={duration}
       color={color}
-      actions={<TaskActionPanel task={next.task} slugMap={data!.slugMap} apiKey={apiKey} includeWidgetActions />}
-    />
+      actions={
+        next ? (
+          <TaskActionPanel task={next.task} slugMap={data!.slugMap} apiKey={apiKey} includeWidgetActions />
+        ) : (
+          <SetupActionPanel />
+        )
+      }
+    >
+      <Widget.EmptyState
+        title="No upcoming deadlines"
+        subtitle={
+          overdueCount > 0
+            ? `${overdueCount} overdue task${overdueCount === 1 ? "" : "s"} need attention.`
+            : "Nothing due or starting ahead."
+        }
+      />
+    </Widget.Timer>
   );
 }

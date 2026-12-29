@@ -67,6 +67,7 @@ export default function WidgetFilterForm({ widget }: { widget?: string }) {
   const [labels, setLabels] = useState<LabelOption[]>([]);
   const [isDataLoading, setIsDataLoading] = useState(true);
   const [isFilterLoading, setIsFilterLoading] = useState(true);
+  const [optionsLoaded, setOptionsLoaded] = useState(false);
   const isLoading = isDataLoading || isFilterLoading;
 
   function applyFilter(filter: WidgetFilter) {
@@ -146,6 +147,7 @@ export default function WidgetFilterForm({ widget }: { widget?: string }) {
         setLists(perWorkspace.flatMap((workspace) => workspace.lists));
         setStatuses(perWorkspace.flatMap((workspace) => workspace.statuses));
         setLabels(perWorkspace.flatMap((workspace) => workspace.labels));
+        setOptionsLoaded(true);
       } catch (error) {
         await showToast({
           style: Toast.Style.Failure,
@@ -160,7 +162,8 @@ export default function WidgetFilterForm({ widget }: { widget?: string }) {
   }, [apiKey]);
 
   useEffect(() => {
-    if (isLoading) return;
+    if (isLoading || !optionsLoaded) return;
+    if (workspaceMode === "specific" && selectedWorkspaceIds.length === 0) return;
     const allowedWorkspaces = workspaceMode === "all" ? null : new Set(selectedWorkspaceIds);
     const isAllowed = (workspaceId: number) => allowedWorkspaces == null || allowedWorkspaces.has(String(workspaceId));
 
@@ -186,7 +189,7 @@ export default function WidgetFilterForm({ widget }: { widget?: string }) {
       const next = previous.filter((id) => availableLabelIds.has(id));
       return next.length === previous.length ? previous : next;
     });
-  }, [workspaceMode, selectedWorkspaceIds, lists, statuses, labels, isLoading]);
+  }, [workspaceMode, selectedWorkspaceIds, lists, statuses, labels, isLoading, optionsLoaded]);
 
   async function handleWidgetChange(name: string) {
     setWidgetName(name);
@@ -271,7 +274,6 @@ export default function WidgetFilterForm({ widget }: { widget?: string }) {
   return (
     <Form
       isLoading={isLoading}
-      navigationTitle="Choose Widget Filters"
       actions={
         <ActionPanel>
           <Action.SubmitForm title="Save Widget Filters" onSubmit={handleSubmit} />

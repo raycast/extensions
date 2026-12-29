@@ -49,18 +49,7 @@ export default function PlannedTasksWidget() {
       layout={Widget.List.Layout.Rows}
       actions={error ? <SetupActionPanel primary="configure" /> : <TaskListCardActions />}
     >
-      {error ? (
-        <Widget.EmptyState title="Couldn't load planned tasks" subtitle={error} />
-      ) : tasks.length === 0 ? (
-        <Widget.EmptyState
-          title="Nothing planned"
-          subtitle={
-            windowDays == null
-              ? "No overdue or planned tasks assigned to you."
-              : `No overdue or planned tasks in the next ${windowDays} days.`
-          }
-        />
-      ) : (
+      {!error &&
         tasks.map(({ task }) => {
           const accessories: Widget.Accessory[] = [];
           const dateAccessory = taskDateAccessory(task, todayStr, tomorrowStr);
@@ -79,8 +68,16 @@ export default function PlannedTasksWidget() {
               actions={<TaskActionPanel task={task} slugMap={data?.slugMap ?? new Map()} apiKey={apiKey} />}
             />
           );
-        })
-      )}
+        })}
+      <Widget.EmptyState
+        title={error ? "Couldn't load planned tasks" : "Nothing planned"}
+        subtitle={
+          error ??
+          (windowDays == null
+            ? "No overdue or planned tasks assigned to you."
+            : `No overdue or planned tasks in the next ${windowDays} days.`)
+        }
+      />
     </Widget.List>
   );
 }

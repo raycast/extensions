@@ -44,18 +44,8 @@ export default function UpcomingLoadWidget() {
       isLoading={isLoading}
       actions={error ? <SetupActionPanel primary="configure" /> : <TaskListCardActions />}
     >
-      {error ? (
-        <Widget.EmptyState title="Couldn't load upcoming load" subtitle={error} />
-      ) : !hasUpcoming ? (
-        <Widget.EmptyState
-          title="Nothing planned"
-          subtitle={
-            overdue > 0
-              ? `${overdue} overdue task${overdue === 1 ? "" : "s"} need attention.`
-              : "No tasks due or starting in the next 4 weeks."
-          }
-        />
-      ) : (
+      {!error &&
+        hasUpcoming &&
         weeks.map(({ id, title, counts, total }) => (
           <Widget.Charts.Item
             key={id}
@@ -67,8 +57,16 @@ export default function UpcomingLoadWidget() {
             min={0}
             actions={itemActionLaunch("planned")}
           />
-        ))
-      )}
+        ))}
+      <Widget.EmptyState
+        title={error ? "Couldn't load upcoming load" : "Nothing planned"}
+        subtitle={
+          error ??
+          (overdue > 0
+            ? `${overdue} overdue task${overdue === 1 ? "" : "s"} need attention.`
+            : "No tasks due or starting in the next 4 weeks.")
+        }
+      />
     </Widget.Charts>
   );
 }
