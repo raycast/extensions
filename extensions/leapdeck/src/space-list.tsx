@@ -1,5 +1,6 @@
-import { Action, ActionPanel, Application, Color, getApplications, Icon, List } from "@raycast/api";
-import { useEffect, useState } from "react";
+import { Action, ActionPanel, Color, getApplications, Icon, List } from "@raycast/api";
+import { usePromise } from "@raycast/utils";
+import { useState } from "react";
 import { WEBSITE } from "./links";
 import { byDisplay, Listing, Space } from "./spaces";
 import { useSpaces } from "./use-spaces";
@@ -67,15 +68,10 @@ export function SpaceList({ placeholder, verb, actions }: Props) {
 
 /** Shown over an empty search: Leapdeck is missing, closed, or too old to list its Spaces. */
 function NoList() {
-  const [app, setApp] = useState<Application | null>();
-  useEffect(() => {
-    getApplications().then(
-      (all) => setApp(all.find((one) => one.bundleId === BUNDLE_ID) ?? null),
-      () => setApp(null),
-    );
-  }, []);
+  const { data: apps, isLoading } = usePromise(getApplications);
+  if (isLoading) return null;
 
-  if (app === undefined) return null;
+  const app = apps?.find((one) => one.bundleId === BUNDLE_ID);
   return app ? (
     <List.EmptyView
       icon={{ fileIcon: app.path }}

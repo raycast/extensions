@@ -2,7 +2,7 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "leapdeck",
   "title": "Leapdeck",
-  "description": "Search your macOS Spaces by name or app and jump straight to one, send the front window to another Space, and jump back with Leapdeck.",
+  "description": "Search your Mac's Spaces by name or app, switch to one and send windows between them (needs the Leapdeck app, and Leapdeck Pro to switch).",
   "icon": "icon.png",
   "author": "baris_celik",
   "categories": [
@@ -81,7 +81,8 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.18.1"
+    "@raycast/api": "^2.18.1",
+    "@raycast/utils": "^2.3.3"
   },
   "devDependencies": {
     "@raycast/eslint-config": "^2.2.0",
@@ -96,7 +97,6 @@
     "dev": "ray develop",
     "fix-lint": "ray lint --fix",
     "lint": "ray lint",
-    "publish": "npx @raycast/api@latest publish",
-    "test": "node --test test/*.test.ts"
+    "publish": "npx @raycast/api@latest publish"
   }
 }

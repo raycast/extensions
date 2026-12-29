@@ -2,13 +2,13 @@
 
 Go straight to any macOS Space from Raycast, full-screen apps included.
 
+This extension needs the [Leapdeck](https://leapdeck.app) app, a free download. Switching Spaces or sending windows from Raycast is part of Leapdeck Pro, a one-time purchase, with its price at [leapdeck.app](https://leapdeck.app/#pro). Without Pro you see your Spaces listed, and the commands open Leapdeck's Pro tab.
+
 ## Setup
 
 1. Install [Leapdeck](https://leapdeck.app) and open it. It needs macOS 14 or later.
 2. Give it Accessibility access when it asks, which is how it switches Spaces.
 3. Run **Switch Space** in Raycast.
-
-Switching from another app, Raycast included, is part of Leapdeck Pro. Without it the commands open Leapdeck's Pro tab.
 
 Leapdeck tells this extension which Spaces you have while it is running. If you see a field to type in instead of a list, open Leapdeck and update it. A Space's name or number works either way.
 
