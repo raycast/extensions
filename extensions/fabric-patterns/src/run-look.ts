@@ -1,4 +1,4 @@
-import { Color, Icon } from "@raycast/api";
+import { Color, Icon, type Keyboard } from "@raycast/api";
 import type { BgStatus } from "../lib/background";
 
 /**
@@ -11,3 +11,6 @@ export const STATUS_LOOK: Record<BgStatus, { icon: Icon; color: Color }> = {
   failed: { icon: Icon.XMarkCircle, color: Color.Red },
   stopped: { icon: Icon.StopFilled, color: Color.SecondaryText },
 };
+
+/** ⌘R for Run Again, spelled out: Raycast keeps Common.Refresh for actions that refresh (ISC-156). */
+export const RUN_AGAIN_SHORTCUT = { modifiers: ["cmd"], key: "r" } as const satisfies Keyboard.Shortcut;
