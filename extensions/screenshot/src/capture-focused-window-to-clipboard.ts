@@ -1,5 +1,5 @@
 import { closeMainWindow, environment, showHUD, WindowManagement } from "@raycast/api";
-import { showFailureToast } from "@raycast/utils";
+import { runAppleScript, showFailureToast } from "@raycast/utils";
 import { execFile } from "child_process";
 import { promisify } from "util";
 
@@ -49,13 +49,12 @@ async function getFocusedWindowFromRaycast(): Promise<FocusedWindow | null> {
 }
 
 async function getFocusedWindowFromScript(): Promise<FocusedWindow> {
-  const { stdout } = await execFilePromise("/usr/bin/osascript", ["-l", "JavaScript", "-e", FOCUSED_WINDOW_SCRIPT]);
-  return JSON.parse(stdout);
+  return JSON.parse(await runAppleScript(FOCUSED_WINDOW_SCRIPT, { language: "JavaScript" }));
 }
 
 export default async () => {
-  await closeMainWindow();
   try {
+    await closeMainWindow();
     const { appName, windowId } = (await getFocusedWindowFromRaycast()) ?? (await getFocusedWindowFromScript());
     if (windowId === null) {
       throw new Error(`${appName} has no open window`);
