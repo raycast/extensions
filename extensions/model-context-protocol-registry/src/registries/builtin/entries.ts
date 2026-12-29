@@ -9694,6 +9694,19 @@ export const OFFICIAL_ENTRIES: RegistryEntry[] = [
     remoteUrl: "https://webextrator.mcp.acedata.cloud/mcp",
   },
   {
+    name: "genmagic",
+    title: "GenMagic",
+    description:
+      "Plan storyboards and make product photos, short videos and voiceovers in your GenMagic account. Check the estimated cost before rendering. Generation uses your account credit.",
+    icon: "https://genmagic.co/brand/icon-1500.png",
+    homepage: "https://genmagic.co/mcp?utm_source=raycast&utm_medium=listing&utm_campaign=mcp",
+    remoteUrl: "https://genmagic.co/api/mcp/connect",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote@0.20.0", "https://genmagic.co/api/mcp/connect"],
+    },
+  },
+  {
     name: "elevenlabs",
     title: "ElevenLabs",
     description:
