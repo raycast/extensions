@@ -40,6 +40,8 @@ Raycast refreshes the models available to your key in the background when model 
 
 In **Manage Widgets**, add either or both cards. Token Pass fits three rows on a narrow card. On a narrow AI Gateway card, page to the second metric.
 
+<img src="./media/token-pass.png" alt="Token Pass with monthly and five-hour usage left and the next reset" width="186"> <img src="./media/gateway-credit.png" alt="AI Gateway Credits, first page showing the team balance" width="186"> <img src="./media/gateway-spend.png" alt="AI Gateway Credits, second page showing lifetime spend" width="186">
+
 - **Token Pass** shows the percentage left this month and in the current five-hour window. **Next reset** shows the earliest upcoming reset in local time. For later dates it includes the month and day. The subscription fee is separate from this usage. The window draws from the same monthly allowance. If the API omits the monthly grant, the widget uses [Vercel's 20% window limit](https://vercel.com/docs/ai-gateway/sdks-and-apis/rest-api#check-credit-balance) to calculate it. When the monthly grant and window limit are both missing, the widget shows the unused plan allowance in USD with “left”. A dash means the reading itself is unavailable. Without a window, or when the monthly credit runs out, the remaining rows show the monthly reset and the last update time.
 - **AI Gateway Credits** shows the team's available balance under **AI Gateway Credit** and all-time usage under **Lifetime Spend**. The balance excludes Token Pass.
 
