@@ -9,7 +9,6 @@
 - "Decode IATA Airline Code" now uses offline data from Wikidata, since the previously used API isn't available any longer
 - New airline actions: Copy IATA Code (default), Copy Airline Details, Open Website, and View on Wikidata. Airline logos and the conditions-of-carriage link are no longer available.
 - Remove the "Decode IATA Aircraft Code" command, since its API isn't available any longer.
-- Update to the latest Raycast API and tooling.
 
 ## [Maintenance] - 2025-02-12
 
