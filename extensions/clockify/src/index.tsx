@@ -28,7 +28,7 @@ import {
   isProjectBillable,
 } from "./utils";
 import { TimeEntry, Project, Task, Tag } from "./types";
-import { FormValidation, useCachedState, useForm } from "@raycast/utils";
+import { FormValidation, showFailureToast, useCachedState, useForm } from "@raycast/utils";
 
 function OpenWebPage() {
   return <Action.OpenInBrowser title="Open Website" url="https://app.clockify.me" />;
@@ -149,8 +149,8 @@ export default function Main({ launchContext }: LaunchProps<{ launchContext: { s
         await showToast(Toast.Style.Failure, "Could not confirm the selected timer");
       }
     }
-    openScheduledTimer().catch(() => {
-      if (!cancelled) showToast(Toast.Style.Failure, "Could not load the timer");
+    openScheduledTimer().catch((error) => {
+      if (!cancelled) return showFailureToast(error, { title: "Could not load the timer" });
     });
     return () => {
       cancelled = true;
