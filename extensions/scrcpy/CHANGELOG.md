@@ -1,5 +1,9 @@
 # scrcpy Changelog
 
+## [Wireless device connection] - {PR_MERGE_DATE}
+
+- Enter a TCP/IP address and optional port to mirror a device over Wi-Fi. Leave it blank to use the selected device or let scrcpy choose. Extra options accept quoted arguments without shell expansion.
+
 ## [New Additions] - 2025-03-12
 
 - Add "--audio-codec" option
