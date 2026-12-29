@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "JCFA",
+    title: "Jerusalem Center for Security and Foreign Affairs (JCFA)",
+    description:
+      "Find research articles and policy analysis from the Jerusalem Center for Security and Foreign Affairs (JCFA). Search publications about Middle Eastern affairs, Israeli security, diplomacy, and international relations. Results reflect JCFA publications and their authors' perspectives. Coverage is limited to publications available through the connected search service.",
+    icon: "jcfa-logo.svg",
+    homepage: "https://jcfa.org/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://raily.jcfa.org/mcp"],
+    },
+    remoteUrl: "https://raily.jcfa.org/mcp",
+  },
+  {
     name: "battle-training",
     title: "battle.training",
     description:
