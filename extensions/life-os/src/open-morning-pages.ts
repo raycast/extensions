@@ -1,6 +1,5 @@
-import { open } from "@raycast/api";
-import { SITE } from "./places";
+import { openPage } from "./open-page";
 
 export default async function OpenMorningPages() {
-  await open(`${SITE}/morningpages`);
+  await openPage("Morning Pages", "/morningpages");
 }

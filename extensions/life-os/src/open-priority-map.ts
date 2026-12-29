@@ -1,6 +1,5 @@
-import { open } from "@raycast/api";
-import { SITE } from "./places";
+import { openPage } from "./open-page";
 
 export default async function OpenPriorityMap() {
-  await open(`${SITE}/prioritymap`);
+  await openPage("Priority Map", "/prioritymap");
 }
