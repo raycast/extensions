@@ -17,7 +17,7 @@ import { useState } from "react";
 
 import { apiUrl, authHeaders, type Offer, parseResponse, request, webUrl } from "./lib/api";
 import { ErrorEmptyView, reportError } from "./lib/errors";
-import { formatCents, formatDateTime, statusColor, titleCase } from "./lib/format";
+import { escapeMarkdown, formatCents, formatDateTime, parseAmountCents, statusColor, titleCase } from "./lib/format";
 
 const STATUSES = [
   { value: "pending", title: "Pending" },
@@ -135,7 +135,7 @@ function OfferItem({ offer, onChange }: { offer: Offer; onChange: () => void }) 
       ]}
       detail={
         <List.Item.Detail
-          markdown={offer.message ? `> ${offer.message.replace(/\n/g, "\n> ")}` : undefined}
+          markdown={offer.message ? `> ${escapeMarkdown(offer.message).replace(/\r?\n/g, "\n> ")}` : undefined}
           metadata={
             <List.Item.Detail.Metadata>
               <List.Item.Detail.Metadata.Label title="Offer" text={formatCents(offer.amountCents)} />
@@ -205,7 +205,8 @@ function CounterForm({ offer, asking, onDone }: { offer: Offer; asking: number; 
   const { handleSubmit, itemProps } = useForm<{ amount: string }>({
     initialValues: { amount: suggested > 0 ? (suggested / 100).toFixed(2) : "" },
     async onSubmit(values) {
-      const counterCents = Math.round(Number(values.amount.replace(/[$,\s]/g, "")) * 100);
+      const counterCents = parseAmountCents(values.amount);
+      if (counterCents === null) return;
       if (await respond(offer, { action: "counter", counterCents })) {
         onDone();
         pop();
@@ -213,9 +214,9 @@ function CounterForm({ offer, asking, onDone }: { offer: Offer; asking: number; 
     },
     validation: {
       amount: (value) => {
-        const n = Number((value ?? "").replace(/[$,\s]/g, ""));
-        if (!value || !Number.isFinite(n) || n <= 0) return "Enter an amount, e.g. 40.00";
-        if (Math.round(n * 100) <= offer.amountCents) return "A counter should be above the buyer's offer";
+        const cents = parseAmountCents(value);
+        if (cents === null) return "Enter an amount, e.g. 40.00";
+        if (cents <= offer.amountCents) return "A counter should be above the buyer's offer";
         return undefined;
       },
     },

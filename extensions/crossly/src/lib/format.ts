@@ -9,6 +9,24 @@ export function toNumber(value: string | number | null | undefined): number | nu
   return Number.isFinite(n) ? n : null;
 }
 
+/**
+ * A typed amount → cents, or null when it isn't one. Accepts "24.99", "$24.99" and "1,250.50". A comma is only a
+ * thousands separator (groups of three digits), so "24,99" is refused instead of being read as 2,499, and so are a
+ * third decimal place ("0.001") and zero.
+ */
+export function parseAmountCents(value: string | null | undefined): number | null {
+  const text = (value ?? "").trim().replace(/^\$\s*/, "");
+  if (!/^(\d+|\d{1,3}(,\d{3})+)?(\.\d{1,2})?$/.test(text)) return null;
+  const [whole, fraction = ""] = text.replace(/,/g, "").split(".");
+  const cents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+  return Number.isSafeInteger(cents) && cents > 0 ? cents : null;
+}
+
+/** Backslash-escapes Markdown syntax so text someone else wrote renders literally (no images, links or HTML). */
+export function escapeMarkdown(text: string): string {
+  return text.replace(/[\\`*_{}[\]<>()#+.!|~-]/g, "\\$&");
+}
+
 export function formatMoney(amount: number | null | undefined, currency?: string | null): string {
   if (amount === null || amount === undefined) return "—";
   try {

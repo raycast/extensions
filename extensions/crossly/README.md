@@ -4,6 +4,10 @@ A [Raycast](https://raycast.com) extension for [Crossly](https://crossly.net), t
 platform for resellers. List once, sell on eBay, Poshmark, Mercari, Depop and more, and look up a listing, check
 today's sales or answer an offer without opening a browser tab.
 
+Crossly is freemium and this extension needs a Crossly account. The Free plan covers 25 new inventory items and 50
+crossposts per month (publishing one listing to three marketplaces is three crossposts); paid plans raise those
+limits. See [billing and plans](https://crossly.net/guides/billing-and-plans).
+
 ## Commands
 
 | Command | What it does |

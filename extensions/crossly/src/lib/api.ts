@@ -63,7 +63,10 @@ export function insecureUrlError(): CrosslyError | null {
 
 /** Absolute URL of a public API v1 path, e.g. apiUrl("/listings", { page: 1 }). */
 export function apiUrl(path: string, query: Record<string, string | number | boolean | undefined> = {}): string {
-  const url = new URL(`${webUrl()}/api/v1${path}`);
+  // Commands build this while rendering, so a malformed Crossly URL preference must not throw here. Fall back to the
+  // default origin: authHeaders() sends no token, and parseResponse() / request() report the invalid preference.
+  const origin = insecureUrlError()?.code === "invalid_base_url" ? "https://crossly.net" : webUrl();
+  const url = new URL(`${origin}/api/v1${path}`);
   for (const [key, value] of Object.entries(query)) {
     if (value !== undefined && value !== "") url.searchParams.set(key, String(value));
   }
@@ -176,13 +179,26 @@ export async function request<T>(
 
   // A thrown fetch (offline, timeout) leaves the key pending: the write may or may not have happened.
   const response = await fetch(url, { method, headers, body });
-  if (submission && settled(response.status)) {
-    submission.rotate();
-    if (!options.submission) actionKeys.delete(fingerprint);
+  // The key is released only once the answer has been read in full. If a success body is cut off, the caller sees a
+  // failure and its unchanged retry must reuse the key, so Crossly replays the write instead of running it twice.
+  const settle = () => {
+    if (submission && settled(response.status)) {
+      submission.rotate();
+      if (!options.submission) actionKeys.delete(fingerprint);
+    }
+  };
+  if (!response.ok) {
+    const error = await toError(response);
+    settle();
+    throw error;
   }
-  if (!response.ok) throw await toError(response);
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  if (response.status === 204) {
+    settle();
+    return undefined as T;
+  }
+  const result = (await response.json()) as T;
+  settle();
+  return result;
 }
 
 // ─── Shapes (only the fields this extension reads) ───────────────────────────

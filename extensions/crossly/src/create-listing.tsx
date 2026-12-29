@@ -4,6 +4,7 @@ import { FormValidation, useForm } from "@raycast/utils";
 
 import { type CreateListingResponse, request, SubmissionKey, webUrl } from "./lib/api";
 import { reportError, tokenSettingsUrl } from "./lib/errors";
+import { parseAmountCents } from "./lib/format";
 import { useConnectedMarketplaces, usePlatformNames } from "./lib/hooks";
 
 /** Crossly's master condition enum (POST /v1/listings `condition`), mapped to each marketplace's own value. */
@@ -30,10 +31,10 @@ interface Values {
   createInventoryItem: boolean;
 }
 
+/** The typed price in dollars, or null when it isn't a valid amount (see parseAmountCents). */
 function parsePrice(value: string | undefined): number | null {
-  if (!value) return null;
-  const n = Number(value.replace(/[$,\s]/g, ""));
-  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+  const cents = parseAmountCents(value);
+  return cents === null ? null : cents / 100;
 }
 
 function photoUrls(value: string): string[] {
