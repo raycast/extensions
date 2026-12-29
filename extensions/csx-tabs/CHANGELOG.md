@@ -1,6 +1,6 @@
 # CSX Tabs Changelog
 
-## [Remote Rex Hosts] - {PR_MERGE_DATE}
+## [Remote Rex Hosts] - 2026-12-29
 
 - Tabs on remote Rex hosts are listed. They show the host name, as in Rex · studio, and the agent's current activity. Search matches the host and the activity.
 - Requires csx 0.4.0 or later.
