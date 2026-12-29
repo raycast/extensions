@@ -3,6 +3,7 @@ import { showFailureToast } from "@raycast/utils";
 import { AudioManager } from "./audio/AudioManager";
 import { beginSpeechSession, endSpeechSession, stopActivePlayback } from "./audio/playback";
 import { getTextPreview, getTextStats } from "./text/processing";
+import { replaceExpiredVoice } from "./voice/expired";
 import { prepareVoiceSettings } from "./voice/settings";
 
 async function showActiveSessionStatus(): Promise<void> {
@@ -41,7 +42,7 @@ export async function speakText(getText: () => Promise<string>): Promise<void> {
     const audioManager = new AudioManager({
       sessionId,
       text,
-      voiceId: preferences.voiceId,
+      voiceId: replaceExpiredVoice(preferences.voiceId),
       apiKey: preferences.elevenLabsApiKey,
       settings,
       playbackSpeed: preferences.playbackSpeed,
