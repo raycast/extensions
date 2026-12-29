@@ -121,3 +121,20 @@ export function extractCmuxWorkingDirectory(sidebarState: unknown): string {
 
   throw new Error("cmux did not return a focused workspace with a working directory");
 }
+
+function readAbsolutePath(output: string, key: string): string | undefined {
+  return output.match(new RegExp(`^${key}=(/.*)$`, "m"))?.[1];
+}
+
+// Some cmux versions (0.65.2, for example) ignore --json for sidebar-state and print key=value lines
+// that describe the selected workspace.
+export function parseCmuxWorkingDirectory(output: string): string {
+  let sidebarState: unknown;
+  try {
+    sidebarState = JSON.parse(output);
+  } catch {
+    sidebarState = { focused_cwd: readAbsolutePath(output, "focused_cwd") ?? readAbsolutePath(output, "cwd") };
+  }
+
+  return extractCmuxWorkingDirectory(sidebarState);
+}

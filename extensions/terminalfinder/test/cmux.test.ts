@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { formatCmuxError } from "../src/cmux-error";
-import { extractCmuxWorkingDirectory } from "../src/cmux";
+import { extractCmuxWorkingDirectory, parseCmuxWorkingDirectory } from "../src/cmux";
 
 test("returns the cwd for the focused workspace", () => {
   const sidebarState = {
@@ -83,5 +83,34 @@ test("formats cmux broken pipe socket errors", () => {
   assert.match(
     formatCmuxError("Error: Failed to write to socket (Broken pipe, errno 32)"),
     /Unable to reach cmux over its automation socket/,
+  );
+});
+
+test("reads focused_cwd from key=value output, even after cwd and with = in the path", () => {
+  const output = [
+    "tab=17E6141A-69EB-4935-8B8C-34522888D12D",
+    "color=none",
+    "cwd=/tmp/other",
+    "focused_cwd=/tmp/builds/release = 2",
+    "ports=none",
+  ].join("\n");
+
+  assert.equal(parseCmuxWorkingDirectory(output), "/tmp/builds/release = 2");
+});
+
+test("falls back to cwd when key=value output has no focused_cwd path", () => {
+  assert.equal(parseCmuxWorkingDirectory("tab=1\ncwd=/tmp/only\nfocused_cwd=none"), "/tmp/only");
+});
+
+test("still reads JSON output", () => {
+  const output = JSON.stringify({ cwd: "/tmp/other", focused_cwd: "/tmp/focused" });
+
+  assert.equal(parseCmuxWorkingDirectory(output), "/tmp/focused");
+});
+
+test("throws when key=value output has no working directory", () => {
+  assert.throws(
+    () => parseCmuxWorkingDirectory("tab=1\ncolor=none"),
+    /cmux did not return a focused workspace with a working directory/,
   );
 });

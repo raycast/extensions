@@ -1,5 +1,9 @@
 # Terminal Finder Changelog
 
+## [Fix cmux → Finder] - {PR_MERGE_DATE}
+
+- Fixed `cmux → Finder` failing with a JSON error when cmux prints its sidebar state as plain text (ref: [Issue #36169](https://github.com/raycast/extensions/issues/36169))
+
 ## [Open in New Window Preference] - 2026-12-20
 
 - Added an optional **Open in New Window** preference to open Finder and Clipboard directories in a new terminal window instead of a tab in an existing window
