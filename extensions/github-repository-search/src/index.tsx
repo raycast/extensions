@@ -226,6 +226,9 @@ function Actions(props: {
   const { repository, connection, searchBar } = props;
   const { push } = useNavigation();
   const visit = () => props.onVisit(repository);
+  const { cloneEditor } = getPreferenceValues<Preferences>();
+  const editor = cloneEditor === "cursor" || cloneEditor === "vscode-insiders" ? cloneEditor : "vscode";
+  const editorName = { cursor: "Cursor", "vscode-insiders": "VS Code Insiders", vscode: "VS Code" }[editor];
 
   return (
     <ActionPanel title={repository.nameWithOwner}>
@@ -285,9 +288,9 @@ function Actions(props: {
           shortcut={{ modifiers: ["cmd", "shift"], key: "," }}
         />
         <Action.OpenInBrowser
-          icon={VSCODE_ICON}
-          title="Clone in VS Code"
-          url={`vscode://vscode.git/clone?url=${repository.url}`}
+          icon={editor === "cursor" ? octicon("repo-clone") : VSCODE_ICON}
+          title={`Clone in ${editorName}`}
+          url={`${editor}://vscode.git/clone?url=${encodeURIComponent(repository.url)}`}
         />
       </ActionPanel.Section>
       <ActionPanel.Section title="Copy">
