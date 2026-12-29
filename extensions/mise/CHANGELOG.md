@@ -1,6 +1,6 @@
 # Mise Changelog
 
-## [Tool Updates Widget] - {PR_MERGE_DATE}
+## [Tool Updates Widget] - 2026-12-29
 
 - New **Tool Updates** widget for Root Search: see how many tools are outdated, how many have known vulnerabilities (mise 2026.11.12 or later) and how many mise couldn't check. From the card you can open Show Outdated Tools, refresh the counts or start **Upgrade All**. Counts are reused for up to an hour, and checked again after you install, upgrade or uninstall a tool from Raycast.
 - Show Outdated Tools has a **Deprecated** section for tools in your global config that mise's registry marks as deprecated, even when they're up to date (mise 2026.12.9 or later). Each row shows mise's reason and, when it names one, the replacement. **Copy Replacement Command** copies `mise use -g <tool>`.
