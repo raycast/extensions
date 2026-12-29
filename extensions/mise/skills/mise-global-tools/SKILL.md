@@ -91,9 +91,12 @@ tags = ["demo"]
 uses it. `mise run --tag <tag>` runs every task with that tag, and
 `mise tasks ls --tag <tag>` lists them.
 
-**Manage Tasks** lists them. **Run in Terminal** opens `mise run <task>` in the
-user's terminal; **Run and Show Output** runs it in the background and shows the
-output. On mise 2026.10.25 or later it can also create, edit and delete tasks
+**Manage Tasks** lists them. **Run in Terminal** opens `mise run --global <task>`
+in the user's terminal (`mise run <task>` before mise 2026.12.8). `--global` runs
+the global task even in a project with a task of the same name, but a dependency
+the project redefines still runs the project's version. **Run and Show Output**
+runs the task in the background and shows the output.
+On mise 2026.10.25 or later it can also create, edit and delete tasks
 (`mise tasks add --global`, `mise tasks set`, `mise tasks rm`). With tags, a
 dropdown filters by tag and **Run Tagged Tasks in Terminal** runs
 `mise run --tag <tag>`. From mise 2026.11.3 each task shows its last run's status

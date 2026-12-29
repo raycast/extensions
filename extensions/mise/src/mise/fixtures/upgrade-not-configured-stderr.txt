@@ -1,0 +1,2 @@
+mise WARN  jq is not configured here, so it was not checked for updates
+mise WARN  shfmt is not configured here, so it was not checked for updates

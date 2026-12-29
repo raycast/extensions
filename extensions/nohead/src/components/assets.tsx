@@ -13,15 +13,19 @@ import {
   useNavigation,
 } from "@raycast/api"
 import { createDeeplink, useCachedPromise, useCachedState, useForm } from "@raycast/utils"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { QuicklinkContext } from "./quicklink"
 import { Failure } from "./problem"
 import { SignOutAction } from "./sign-out-action"
 import { UploadForm } from "./upload-form"
 import {
   assetMarkdown,
+  assetSize,
   assetUrl,
+  awaitsPreview,
+  dimensions,
   formatBytes,
+  formatLength,
   previewMarkdown,
   resizeWidths,
   resizedUrl,
@@ -82,6 +86,15 @@ export function Assets(props: {
     { keepPreviousData: true, abortable }
   )
 
+  // A new video's preview comes a few seconds after its upload: load again
+  // until it's there. Not once the grid has scrolled past its first page,
+  // which loading again goes back to, nor after a failure.
+  useEffect(() => {
+    if (isLoading || error || assets.length > LIMIT || !awaitsPreview(assets)) return
+    const timer = setTimeout(revalidate, 3000)
+    return () => clearTimeout(timer)
+  }, [assets, isLoading, error, revalidate])
+
   return (
     <Grid
       columns={5}
@@ -126,7 +139,7 @@ export function Assets(props: {
               : { value: kindIcon(asset), tooltip: asset.filename }
           }
           title={asset.filename}
-          subtitle={formatBytes(asset.byte_size)}
+          subtitle={assetSize(asset)}
           actions={<AssetActions asset={asset} project={project} onChange={revalidate} />}
         />
       ))}
@@ -162,6 +175,7 @@ function AssetPreview(props: AssetProps) {
   const { pop } = useNavigation()
   const [asset, setAsset] = useState(props.asset)
   const url = assetUrl(asset)
+  const size = dimensions(asset)
   return (
     <Detail
       navigationTitle={asset.filename}
@@ -170,9 +184,8 @@ function AssetPreview(props: AssetProps) {
         <Detail.Metadata>
           <Detail.Metadata.Label title="Type" text={asset.content_type} />
           <Detail.Metadata.Label title="Size" text={formatBytes(asset.byte_size)} />
-          {asset.width && asset.height ? (
-            <Detail.Metadata.Label title="Dimensions" text={`${asset.width} × ${asset.height} px`} />
-          ) : null}
+          {asset.duration_ms && <Detail.Metadata.Label title="Length" text={formatLength(asset.duration_ms)} />}
+          {size && <Detail.Metadata.Label title="Dimensions" text={`${size.width} × ${size.height} px`} />}
           <Detail.Metadata.Label title="Alt Text" text={asset.alt || "None"} />
           <Detail.Metadata.Label title="Uploaded" text={dateTime(asset.uploaded_at ?? asset.created_at)} />
           {url && <Detail.Metadata.Link title="URL" text="Open" target={url} />}

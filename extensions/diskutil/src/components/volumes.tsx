@@ -35,7 +35,7 @@ export const Volumes = () => {
         ...res,
         ...disk.APFSVolumes.filter((vol) => vol.MountPoint && vol.VolumeName && vol.VolumeUUID)
           .filter((vol) => !deleted.includes(vol.VolumeUUID!))
-          .filter(({ MountPoint: mp = "" }) => mp.startsWith("/Volumes")),
+          .filter(({ MountPoint: mp = "" }) => mp.startsWith("/Volumes/") && mp !== "/Volumes/Recovery"),
       ];
     });
 

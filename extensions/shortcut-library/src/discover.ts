@@ -1,6 +1,6 @@
 import { UNCATEGORIZED } from "./types";
 import type { Shortcut } from "./types";
-import { normalizeShortcut, mergeShortcuts } from "./schema";
+import { normalizeKeyPart, normalizeShortcut, mergeShortcuts } from "./schema";
 
 export const SOURCE_DISCOVER = "discover" as const;
 
@@ -25,14 +25,15 @@ const SPECIAL_KEYS: Record<string, string> = {
   "\uF701": "Down",
   "\uF702": "Left",
   "\uF703": "Right",
-  "\uF728": "Delete",
+  "\uF728": "Forward Delete",
   "\uF729": "Home",
   "\uF72B": "End",
   "\uF72C": "Page Up",
   "\uF72D": "Page Down",
+  "\uF727": "Help",
 };
 
-for (let i = 0xf704; i <= 0xf716; i++) {
+for (let i = 0xf704; i <= 0xf717; i++) {
   SPECIAL_KEYS[String.fromCharCode(i)] = `F${i - 0xf703}`;
 }
 
@@ -67,7 +68,7 @@ export function parseAppPreferences(json: unknown, appName: string, sourceFile?:
     const title = rawTitle.trim();
     const keys = decodeKeyEquivalent(rawCode);
     if (!title || !keys) continue;
-    out.push(normalizeShortcut({ category: appName, title, keys, source: SOURCE_DISCOVER, sourceFile }));
+    out.push(normalizeShortcut({ category: appName, app: appName, title, keys, source: SOURCE_DISCOVER, sourceFile }));
   }
   return out.sort((a, b) => a.title.localeCompare(b.title));
 }
@@ -117,7 +118,11 @@ export function applyDiscovery(
   sweep: boolean,
   readFiles: Iterable<string> = []
 ): DiscoveryOutcome {
-  let keep: Shortcut[];
+  const next: Shortcut[] = [];
+  const added: Shortcut[] = [];
+  const removed: Shortcut[] = [];
+  const consumedIncoming = new Set<Shortcut>();
+
   if (sweep) {
     const fresh = new Set(readFiles);
     const freshByFile = new Map<string, Set<string>>();
@@ -127,21 +132,68 @@ export function applyDiscovery(
       if (!set) freshByFile.set(s.sourceFile, (set = new Set()));
       set.add(entryKey(s));
     }
-    keep = existing.filter((e) => {
-      if (e.source !== SOURCE_DISCOVER) return true;
+    for (const e of existing) {
+      if (e.source !== SOURCE_DISCOVER) {
+        next.push(e);
+        continue;
+      }
       const file = e.sourceFile;
-      if (file === undefined || !fresh.has(file)) return true; // no evidence this run → keep
-      return freshByFile.get(file)?.has(entryKey(e)) ?? false; // read but gone → remove
-    });
+      if (file === undefined || !fresh.has(file)) {
+        next.push(e); // no evidence this run → keep
+        continue;
+      }
+      if (freshByFile.get(file)?.has(entryKey(e))) {
+        const match = incoming.find((s) => isSameDiscoverItem(e, s));
+        if (match) consumedIncoming.add(match);
+        next.push(e);
+        continue;
+      }
+      const replacement = incoming.find((s) => isSameDiscoverItem(e, s));
+      if (!replacement) {
+        removed.push(e); // read but gone → remove
+        continue;
+      }
+      consumedIncoming.add(replacement);
+      const updated = updateDiscovered(e, replacement);
+      next.push(updated);
+      added.push(updated);
+      removed.push(e);
+    }
   } else {
-    keep = existing.filter((e) => e.source !== SOURCE_DISCOVER || !incoming.some((s) => isSameDiscoverItem(e, s)));
+    for (const e of existing) {
+      if (e.source !== SOURCE_DISCOVER) {
+        next.push(e);
+        continue;
+      }
+      const replacement = incoming.find((s) => isSameDiscoverItem(e, s));
+      if (!replacement) {
+        next.push(e);
+        continue;
+      }
+      consumedIncoming.add(replacement);
+      const updated = updateDiscovered(e, replacement);
+      next.push(updated);
+      added.push(updated);
+      removed.push(e);
+    }
   }
 
-  const removed = existing.filter((e) => !keep.includes(e));
-  const { added } = mergeShortcuts(keep, incoming);
-  return { next: [...keep, ...added], added, removed };
+  const remaining = incoming.filter((s) => !consumedIncoming.has(s));
+  const { added: newItems } = mergeShortcuts(next, remaining);
+  next.push(...newItems);
+  added.push(...newItems);
+  return { next, added, removed };
+}
+
+function updateDiscovered(existing: Shortcut, incoming: Shortcut): Shortcut {
+  return {
+    ...incoming,
+    id: existing.id,
+    pinned: existing.pinned,
+    tags: existing.tags ?? incoming.tags,
+  };
 }
 
 function entryKey(s: Pick<Shortcut, "title" | "keys">): string {
-  return `${normalizeKey(s.title)}|${normalizeKey(s.keys)}`;
+  return `${normalizeKey(s.title)}|${normalizeKeyPart(s.keys)}`;
 }

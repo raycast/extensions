@@ -2,8 +2,7 @@ import { Cache } from "@raycast/api";
 import type { KlackState } from "./types";
 
 const STATE_KEY = "klack.state.v1";
-const INSTALL_KEY = "klack.installed.v1";
-const INSTALL_TTL_MS = 60 * 60 * 1000;
+const APP_PATH_KEY = "klack.app-path.v1";
 
 const cache = new Cache();
 
@@ -23,10 +22,10 @@ export function writeCachedState(patch: Partial<KlackState>) {
   cache.set(STATE_KEY, JSON.stringify(next));
 }
 
-export function markInstallVerified() {
-  cache.set(INSTALL_KEY, String(Date.now()));
+export function readCachedAppPath(): string | undefined {
+  return cache.get(APP_PATH_KEY);
 }
 
-export function isInstallVerifiedFresh(): boolean {
-  return Date.now() - Number(cache.get(INSTALL_KEY) ?? 0) < INSTALL_TTL_MS;
+export function writeCachedAppPath(path: string) {
+  cache.set(APP_PATH_KEY, path);
 }

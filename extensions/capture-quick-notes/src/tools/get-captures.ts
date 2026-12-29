@@ -5,8 +5,8 @@ type Input = {
   query?: string;
   /** Only return captures in the list with this exact name. */
   list?: string;
-  /** Include archived captures in the results. Defaults to false. */
-  includeArchived?: boolean;
+  /** Include deleted captures in the results. Defaults to false. */
+  includeDeleted?: boolean;
   /** Maximum number of captures to return. Defaults to 25. */
   limit?: number;
 };
@@ -16,6 +16,6 @@ export default async function (input: Input) {
     input.query ?? "",
     input.limit ?? 25,
     input.list,
-    input.includeArchived ?? false,
+    input.includeDeleted ?? false,
   );
 }

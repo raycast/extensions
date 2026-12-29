@@ -1,0 +1,57 @@
+{
+  "vulnerabilities": [
+    {
+      "tool": "jq",
+      "version": "1.8.1",
+      "id": "CVE-2026-32316",
+      "aliases": ["GHSA-q3h9-m34w-h76f"],
+      "severity": "high",
+      "cvss": {
+        "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:H",
+        "score": 8.2
+      },
+      "summary": "jq: Integer overflow in jvp_string_append() allows Heap-based Buffer Overflow",
+      "fixed": [],
+      "url": "https://osv.dev/vulnerability/CVE-2026-32316",
+      "source": {
+        "type": "mise.toml",
+        "path": "/Users/me/.config/mise/config.toml"
+      }
+    },
+    {
+      "tool": "jq",
+      "version": "1.7.1",
+      "id": "CVE-2024-23337",
+      "aliases": ["GHSA-2q6r-344g-cx46"],
+      "severity": "medium",
+      "cvss": {
+        "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:L",
+        "score": 4.3
+      },
+      "summary": "jq has signed integer overflow in jv.c:jvp_array_write",
+      "fixed": [],
+      "url": "https://osv.dev/vulnerability/CVE-2024-23337",
+      "source": {
+        "type": "unknown"
+      }
+    },
+    {
+      "tool": "jq",
+      "version": "1.7.1",
+      "id": "CVE-2025-48060",
+      "aliases": ["GHSA-p7rr-28xf-3m5w"],
+      "severity": "high",
+      "cvss": {
+        "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N/E:P",
+        "score": 8.7
+      },
+      "summary": "AddressSanitizer: stack-buffer-overflow in jq_fuzz_execute (jv_string_vfmt)",
+      "fixed": [],
+      "url": "https://osv.dev/vulnerability/CVE-2025-48060",
+      "source": {
+        "type": "unknown"
+      }
+    }
+  ],
+  "unchecked": []
+}

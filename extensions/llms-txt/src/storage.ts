@@ -3,6 +3,13 @@ import { LocalStorage, getPreferenceValues } from "@raycast/api";
 
 const HISTORY_KEY = "history";
 
+function historyLimit(input: string | undefined, fallback: number): number {
+  const text = input?.trim();
+  if (!text || !/^\d+$/.test(text)) return fallback;
+  const value = Number(text);
+  return Number.isSafeInteger(value) ? value : fallback;
+}
+
 export async function getHistory(): Promise<HistoryEntry[]> {
   const history = await LocalStorage.getItem<string>(HISTORY_KEY);
 
@@ -13,13 +20,17 @@ export async function getHistory(): Promise<HistoryEntry[]> {
   let entries: HistoryEntry[] = [];
 
   try {
-    entries = JSON.parse(history);
+    const parsed: unknown = JSON.parse(history);
+    if (!Array.isArray(parsed)) return [];
+    entries = parsed.filter(
+      (entry) => Number.isFinite(entry?.timestamp) && typeof entry?.website?.llmsTxtUrl === "string",
+    );
   } catch {
     return [];
   }
 
   const preferences = getPreferenceValues<Preferences>();
-  const retentionDays = Number.parseInt(preferences.historyRetention || "30", 10);
+  const retentionDays = historyLimit(preferences.historyRetention, 30);
 
   // If retention is 0, keep all entries
   if (retentionDays === 0) {
@@ -34,7 +45,7 @@ export async function getHistory(): Promise<HistoryEntry[]> {
 export async function addToHistory(website: Website, action: ActionType): Promise<void> {
   try {
     const preferences = getPreferenceValues<Preferences>();
-    const historySize = Number.parseInt(preferences.historySize || "50", 10);
+    const historySize = historyLimit(preferences.historySize, 50);
 
     const history = await getHistory(); // This will already filter by retention period
     const newEntry: HistoryEntry = {
@@ -55,7 +66,7 @@ export async function addToHistory(website: Website, action: ActionType): Promis
 export async function removeFromHistory(entry: HistoryEntry): Promise<void> {
   const history = await getHistory();
   const updatedHistory = history.filter(
-    (e) => !(e.website.name === entry.website.name && e.timestamp === entry.timestamp),
+    (e) => !(e.website.llmsTxtUrl === entry.website.llmsTxtUrl && e.timestamp === entry.timestamp),
   );
   await LocalStorage.setItem(HISTORY_KEY, JSON.stringify(updatedHistory));
 }

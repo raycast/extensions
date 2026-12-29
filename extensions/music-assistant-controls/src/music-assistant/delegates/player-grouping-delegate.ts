@@ -1,11 +1,23 @@
-import { Player } from "../external-code/interfaces";
+import { Player, PlayerType } from "../external-code/interfaces";
+
+export function getGroupMemberIds(player?: Player): string[] {
+  if (!player) return [];
+  const members = player.group_members ?? player.group_childs;
+  return Array.isArray(members) ? members : [];
+}
+
+export function getOtherGroupMemberIds(player?: Player): string[] {
+  if (!player) return [];
+  return getGroupMemberIds(player).filter((id) => id !== player.player_id);
+}
 
 export function getGroupMembers(player: Player, allPlayers: Player[]): Player[] {
-  if (!player.group_childs || player.group_childs.length === 0) {
+  const memberIds = getGroupMemberIds(player);
+  if (memberIds.length === 0) {
     return [];
   }
 
-  return player.group_childs
+  return memberIds
     .map((childId) => allPlayers.find((p) => p.player_id === childId))
     .filter((p): p is Player => p !== undefined);
 }
@@ -48,12 +60,16 @@ export function getVolumeOptions(): Array<{ level: number; display: string }> {
 
 export function canFormGroup(player?: Player): boolean {
   if (!player) return false;
-  return player.can_group_with.length > 0;
+  return (player.can_group_with?.length ?? 0) > 0;
 }
 
 export function isGroupLeader(player?: Player): boolean {
   if (!player) return false;
-  return player.group_childs.length > 0;
+  const memberIds = getGroupMemberIds(player);
+  if (player.type === PlayerType.GROUP) {
+    return memberIds.length > 0;
+  }
+  return memberIds.some((id) => id !== player.player_id);
 }
 
 export function getGroupStatus(player?: Player): "Leader" | "Member" | "Standalone" {
@@ -71,12 +87,13 @@ export function getGroupStatus(player?: Player): "Leader" | "Member" | "Standalo
 }
 
 export function getCompatiblePlayers(targetPlayer: Player, allPlayers: Player[]): Player[] {
+  const targetProviders = targetPlayer.can_group_with ?? [];
   return allPlayers.filter(
     (p) =>
       p.player_id !== targetPlayer.player_id &&
       p.available &&
       p.enabled &&
-      targetPlayer.can_group_with.some((provider) => p.can_group_with.includes(provider)),
+      targetProviders.some((provider) => (p.can_group_with ?? []).includes(provider)),
   );
 }
 

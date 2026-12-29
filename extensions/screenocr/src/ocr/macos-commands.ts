@@ -13,9 +13,10 @@ export async function recognizeTextCommand({
 }: LaunchProps<{ launchContext?: LaunchContext }>) {
   const { closeRaycast } = getPreferenceValues<Preferences.RecognizeText>();
   if (closeRaycast) await closeMainWindow();
-  await handleRecognitionOutcome(await recognizeText(), {
-    callbackOptions: launchContext?.callbackLaunchOptions,
-  });
+  const callbackOptions = launchContext?.callbackLaunchOptions;
+  // Cross-extension callers receive the result directly and skip output UI.
+  const outcome = await recognizeText(false, !callbackOptions);
+  await handleRecognitionOutcome(outcome, { callbackOptions });
 }
 
 export async function recognizeTextFullscreenCommand() {

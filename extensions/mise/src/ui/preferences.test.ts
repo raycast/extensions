@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { defaultPreferences, mocks } from "../../test/raycast-api";
-import { outdatedOptions, parseJobs, readPreferences, upgradeOptions } from "./preferences";
+import { auditOptions, outdatedOptions, parseJobs, readPreferences, upgradeOptions } from "./preferences";
 
 const env = { PATH: "/bin", MISE_YES: "1", NO_COLOR: "1" } as const;
 const mise = (version?: string) => ({ path: "/bin/sh", env, version: version ? { version } : undefined });
@@ -15,6 +15,21 @@ describe("parseJobs", () => {
     expect(parseJobs("-2")).toBeUndefined();
     expect(parseJobs("2.5")).toBeUndefined();
     expect(parseJobs("eight")).toBeUndefined();
+  });
+});
+
+describe("auditOptions", () => {
+  it("audits inactive installs only with the preference on and mise 2026.12.19, which added audit --inactive", () => {
+    mocks.getPreferenceValues.mockReturnValue({ ...defaultPreferences, includeInactive: true });
+    const on = readPreferences();
+    for (const version of ["2026.12.19", "2026.12.21", "2027.1.0"]) {
+      expect(auditOptions(on, mise(version)), version).toEqual({ inactive: true });
+    }
+    for (const version of ["2026.12.18", "2026.11.12", undefined]) {
+      expect(auditOptions(on, mise(version)), version).toEqual({ inactive: false });
+    }
+    mocks.getPreferenceValues.mockReturnValue({ ...defaultPreferences, includeInactive: false });
+    expect(auditOptions(readPreferences(), mise("2026.12.21"))).toEqual({ inactive: false });
   });
 });
 

@@ -1,4 +1,15 @@
-import { Action, ActionPanel, Alert, confirmAlert, Icon, List, showToast, Toast, useNavigation } from "@raycast/api";
+import {
+  Action,
+  ActionPanel,
+  Alert,
+  confirmAlert,
+  Icon,
+  List,
+  showToast,
+  Toast,
+  useNavigation,
+  Keyboard,
+} from "@raycast/api";
 import { useState } from "react";
 import { createApiClient } from "../api";
 import { DefinitionForm } from "./DefinitionForm";
@@ -172,7 +183,7 @@ export function DefinitionsManager({
               <Action
                 title="Add Definition"
                 icon={Icon.Plus}
-                shortcut={{ modifiers: ["cmd"], key: "n" }}
+                shortcut={Keyboard.Shortcut.Common.New}
                 onAction={handleAddDefinition}
               />
               {hasServerAI && text.length >= 2 && definitions.length < MAX_DEFINITIONS && (

@@ -3,7 +3,7 @@ import { useCachedPromise } from "@raycast/utils";
 import { useState } from "react";
 import { WorkflowForm } from "./components/workflow-form";
 import { credentials } from "./lib/preferences";
-import { listWorkflows } from "./lib/wiro";
+import { listWorkflows, type Credentials } from "./lib/wiro";
 import { fullSlugOf, workflowUrl } from "./lib/workflow";
 
 const PAGE_SIZE = 30;
@@ -12,16 +12,16 @@ const WORKFLOWS_URL = "https://wiro.ai/panel/workflows";
 export default function RunWorkflow() {
   const [search, setSearch] = useState("");
   const { data, isLoading, error, pagination, revalidate } = useCachedPromise(
-    (text: string) =>
+    (text: string, project: Credentials) =>
       async ({ page }: { page: number }) => {
-        const { workflows, total } = await listWorkflows(credentials(), {
+        const { workflows, total } = await listWorkflows(project, {
           search: text,
           start: page * PAGE_SIZE,
           limit: PAGE_SIZE,
         });
         return { data: workflows, hasMore: (page + 1) * PAGE_SIZE < total };
       },
-    [search],
+    [search, credentials()],
     { keepPreviousData: true },
   );
   const workflows = (data ?? []).filter((row) => fullSlugOf(row));
