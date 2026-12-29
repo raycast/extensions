@@ -1,6 +1,6 @@
 # Logseq Changelog
 
-## [Journal capture] - {PR_MERGE_DATE}
+## [Journal capture] - 2026-12-29
 
 - Return to root search after saving a note or task and preserve journal content when another app creates the file at the same time.
 
