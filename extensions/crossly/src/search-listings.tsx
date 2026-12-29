@@ -6,6 +6,7 @@ import { CrosspostForm } from "./components/crosspost-form";
 import {
   apiUrl,
   authHeaders,
+  insecureUrlError,
   type ListEnvelope,
   type Listing,
   type ListingDetail,
@@ -62,6 +63,8 @@ export default function SearchListings() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const platformName = usePlatformNames();
   const query = searchText.trim();
+  // An unusable Crossly URL preference: nothing is requested and the view says so.
+  const urlError = insecureUrlError();
 
   // Browsing: the paginated list, newest first.
   const browse = useFetch<ListEnvelope<Listing>, undefined, Row[]>(
@@ -74,7 +77,7 @@ export default function SearchListings() {
         data: result.data.map(fromListing),
         hasMore: result.data.length === PAGE_SIZE,
       }),
-      execute: query.length === 0,
+      execute: !urlError && query.length === 0,
       keepPreviousData: true,
       onError: (error) => reportError(error, "Couldn't load listings"),
     },
@@ -96,14 +99,15 @@ export default function SearchListings() {
           platforms: h.platforms,
         })),
       }),
-      execute: query.length > 0,
+      execute: !urlError && query.length > 0,
       keepPreviousData: true,
       onError: (error) => reportError(error, "Search failed"),
     },
   );
 
   const active = query.length > 0 ? search : browse;
-  const rows = active.data ?? [];
+  const rows = (!urlError && active.data) || [];
+  const failure = urlError ?? active.error;
 
   const detail = useCachedPromise(
     (id: string) => request<ListingDetail>("GET", `/listings/${id}`),
@@ -134,8 +138,8 @@ export default function SearchListings() {
         </List.Dropdown>
       }
     >
-      {active.error && rows.length === 0 ? (
-        <ErrorEmptyView error={active.error} onRetry={active.revalidate} />
+      {failure && rows.length === 0 ? (
+        <ErrorEmptyView error={failure} onRetry={active.revalidate} />
       ) : (
         <List.EmptyView
           icon={Icon.MagnifyingGlass}

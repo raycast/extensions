@@ -2,7 +2,15 @@ import { Action, ActionPanel, Icon, Image, Keyboard, List } from "@raycast/api";
 import { useFetch } from "@raycast/utils";
 import { useState } from "react";
 
-import { apiUrl, authHeaders, type InventoryItem, type ListEnvelope, parseResponse, webUrl } from "./lib/api";
+import {
+  apiUrl,
+  authHeaders,
+  insecureUrlError,
+  type InventoryItem,
+  type ListEnvelope,
+  parseResponse,
+  webUrl,
+} from "./lib/api";
 import { ErrorEmptyView, reportError } from "./lib/errors";
 import { formatCents, formatDate, formatMoney, statusColor, titleCase, toNumber } from "./lib/format";
 
@@ -26,6 +34,8 @@ export default function SearchInventory() {
   const [searchText, setSearchText] = useState("");
   const [status, setStatus] = useState("");
   const [showDetail, setShowDetail] = useState(true);
+  // An unusable Crossly URL preference: nothing is requested and the view says so.
+  const urlError = insecureUrlError();
 
   const { data, isLoading, error, pagination, revalidate } = useFetch<
     ListEnvelope<InventoryItem>,
@@ -49,11 +59,13 @@ export default function SearchInventory() {
             ? result.pagination.page < result.pagination.totalPages
             : result.data.length === PAGE_SIZE,
       }),
+      execute: !urlError,
       keepPreviousData: true,
       onError: (e) => reportError(e, "Couldn't load inventory"),
     },
   );
-  const items = data ?? [];
+  const items = (!urlError && data) || [];
+  const failure = urlError ?? error;
 
   return (
     <List
@@ -72,8 +84,8 @@ export default function SearchInventory() {
         </List.Dropdown>
       }
     >
-      {error && items.length === 0 ? (
-        <ErrorEmptyView error={error} onRetry={revalidate} />
+      {failure && items.length === 0 ? (
+        <ErrorEmptyView error={failure} onRetry={revalidate} />
       ) : (
         <List.EmptyView
           icon={Icon.Box}

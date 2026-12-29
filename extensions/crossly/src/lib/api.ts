@@ -63,10 +63,10 @@ export function insecureUrlError(): CrosslyError | null {
 
 /** Absolute URL of a public API v1 path, e.g. apiUrl("/listings", { page: 1 }). */
 export function apiUrl(path: string, query: Record<string, string | number | boolean | undefined> = {}): string {
-  // Commands build this while rendering, so a malformed Crossly URL preference must not throw here. Fall back to the
-  // default origin: authHeaders() sends no token, and parseResponse() / request() report the invalid preference.
-  const origin = insecureUrlError()?.code === "invalid_base_url" ? "https://crossly.net" : webUrl();
-  const url = new URL(`${origin}/api/v1${path}`);
+  // Commands build this while rendering, so a malformed Crossly URL preference must not throw here. Nothing requests
+  // this placeholder: the list commands skip their fetch and show insecureUrlError(), and request() throws it.
+  if (insecureUrlError()?.code === "invalid_base_url") return "https://crossly.net/api/v1";
+  const url = new URL(`${webUrl()}/api/v1${path}`);
   for (const [key, value] of Object.entries(query)) {
     if (value !== undefined && value !== "") url.searchParams.set(key, String(value));
   }

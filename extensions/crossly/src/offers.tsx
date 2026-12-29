@@ -15,7 +15,7 @@ import {
 import { useFetch, useForm } from "@raycast/utils";
 import { useState } from "react";
 
-import { apiUrl, authHeaders, type Offer, parseResponse, request, webUrl } from "./lib/api";
+import { apiUrl, authHeaders, insecureUrlError, type Offer, parseResponse, request, webUrl } from "./lib/api";
 import { ErrorEmptyView, reportError } from "./lib/errors";
 import { escapeMarkdown, formatCents, formatDateTime, parseAmountCents, statusColor, titleCase } from "./lib/format";
 
@@ -60,17 +60,21 @@ async function respond(offer: Offer, body: Respond): Promise<boolean> {
 
 export default function Offers() {
   const [status, setStatus] = useState("pending");
+  // An unusable Crossly URL preference: nothing is requested and the view says so.
+  const urlError = insecureUrlError();
   const { data, isLoading, error, revalidate } = useFetch<{ offers: Offer[] }, undefined, Offer[]>(
     apiUrl("/offers", { status: status || undefined, limit: 200 }),
     {
       headers: authHeaders(),
       parseResponse: parseResponse<{ offers: Offer[] }>,
       mapResult: (result: { offers: Offer[] }) => ({ data: result.offers }),
+      execute: !urlError,
       keepPreviousData: true,
       onError: (e) => reportError(e, "Couldn't load offers"),
     },
   );
-  const offers = data ?? [];
+  const offers = (!urlError && data) || [];
+  const failure = urlError ?? error;
 
   return (
     <List
@@ -85,8 +89,8 @@ export default function Offers() {
         </List.Dropdown>
       }
     >
-      {error && offers.length === 0 ? (
-        <ErrorEmptyView error={error} onRetry={revalidate} />
+      {failure && offers.length === 0 ? (
+        <ErrorEmptyView error={failure} onRetry={revalidate} />
       ) : (
         <List.EmptyView
           icon={Icon.SpeechBubble}
