@@ -68,15 +68,11 @@ export function packSelectionCopy(summary: Pick<TorrentPackSummary, "file_count"
 		: null;
 }
 
-/// What only the Mac app can carry out: answer a fetch's question, Review a
-/// changed file, or re-capture an expired link from its page. Starting the row here would
+/// What only the Mac app can carry out: answer a fetch's question or
+/// re-capture an expired link from its page. Starting the row here would
 /// only send the same refused request again.
 export function needsPulliHandoff({ detail }: RowDetail): boolean {
-	return (
-		productStatus(detail.lifecycle) === "awaiting-input" ||
-		detail.remedy === "manual_refresh" ||
-		detail.remedy === "refresh_link"
-	);
+	return productStatus(detail.lifecycle) === "awaiting-input" || detail.remedy === "refresh_link";
 }
 
 /// Core owns start/stop (`startable` / `stoppable`: parents only). Do not
@@ -205,7 +201,6 @@ function collectionFailures(detail: FetchDetail): string | undefined {
 
 function subtitleForIdle(item: DetailedFetch, vacant?: string): string | undefined {
 	const { detail } = item;
-	if (detail.remedy === "manual_refresh") return "Failed. Refresh metadata in Pulli";
 	if (detail.remedy === "refresh_link") return "Link expired. Refresh it in Pulli";
 	if (detail.remedy === "restart") return "Failed. Start over";
 	const progress = hasPartialProgress(item) ? `${progressPercent(item)}%` : undefined;

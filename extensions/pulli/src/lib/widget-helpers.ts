@@ -135,7 +135,7 @@ export function activeWidgetAccessories(item: DetailedFetch): Widget.Accessory[]
 	if (status === "awaiting-input") {
 		return [{ text: { value: "Needs input", color: Color.Orange } }];
 	}
-	if (detail.remedy === "manual_refresh" || detail.remedy === "refresh_link") {
+	if (detail.remedy === "refresh_link") {
 		return [{ text: { value: "Open Pulli", color: Color.Orange } }];
 	}
 	if (detail.remedy === "restart") {
