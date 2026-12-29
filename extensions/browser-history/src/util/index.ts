@@ -24,8 +24,6 @@ import {
   defaultProfilePathRoar,
 } from "../constants";
 
-export const escapeLike = (term: string) => term.replace(/'/g, "''").replace(/[\\%_]/g, "\\$&");
-
 const isWindows = process.platform === "win32";
 
 const WINDOWS_MOZILLA_DIRECTORIES: Partial<Record<SupportedBrowsers, string[]>> = {

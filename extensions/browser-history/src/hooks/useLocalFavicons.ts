@@ -1,5 +1,6 @@
 import { environment } from "@raycast/api";
 import { executeSQL, usePromise } from "@raycast/utils";
+import { createHash } from "crypto";
 import { existsSync, mkdirSync, writeFileSync } from "fs";
 import { join } from "path";
 
@@ -20,10 +21,12 @@ async function loadFavicons(profile: string, origins: string[]): Promise<Record<
       ORDER BY b.width DESC LIMIT 1)`,
   );
   const rows = await executeSQL<{ origin: string; key: string; data: string }>(database, queries.join(" UNION ALL "));
+  // Icon ids repeat across profiles.
+  const profileHash = createHash("sha1").update(profile).digest("hex").slice(0, 8);
   mkdirSync(FAVICON_DIRECTORY, { recursive: true });
   return Object.fromEntries(
     rows.map(({ origin, key, data }) => {
-      const file = join(FAVICON_DIRECTORY, `${key}.png`);
+      const file = join(FAVICON_DIRECTORY, `${profileHash}-${key}.png`);
       if (!existsSync(file)) writeFileSync(file, Buffer.from(data, "hex"));
       return [origin, file];
     }),

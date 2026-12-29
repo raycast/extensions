@@ -6,23 +6,18 @@ import { openInApplication } from "./actions";
 import { CHROMIUM_BROWSERS, detectBrowser, getUserDataDirectory } from "./chromium";
 import { useLocalFavicons } from "./hooks/useLocalFavicons";
 import { HistoryRow, suggest, Suggestion } from "./rank";
-import { escapeLike } from "./util";
+import { candidatesQuery } from "./sql";
 
 const DEFAULT_SEARCH_ENGINE = "https://www.google.com/search?q={{query}}";
 
-const detected = detectBrowser();
+const ACCESS_HINT =
+  process.platform === "darwin" ? "If yours is installed, allow Full Disk Access for Raycast in System Settings. " : "";
 
-function candidatesQuery(searchText: string): string {
-  const conditions = searchText
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .map(escapeLike)
-    .map((term) => `AND (url LIKE '%${term}%' ESCAPE '\\' OR title LIKE '%${term}%' ESCAPE '\\')`);
-  // Chromium counts microseconds since 1601, which overflows JavaScript numbers.
-  return `SELECT url, title, visit_count, typed_count, last_visit_time / 1000 - 11644473600000 AS last_visit_ms
-    FROM urls WHERE hidden = 0 ${conditions.join(" ")} ORDER BY visit_count DESC LIMIT 500;`;
-}
+const supportedBrowserNames = CHROMIUM_BROWSERS.filter((browser) => getUserDataDirectory(browser)).map(
+  ({ names }) => names[0],
+);
+
+const detected = detectBrowser();
 
 function originOf(url: string): string {
   try {
@@ -66,9 +61,7 @@ export default function Command() {
       {!detected && (
         <List.EmptyView
           title="No Chromium browser history found"
-          description={CHROMIUM_BROWSERS.filter((browser) => getUserDataDirectory(browser))
-            .map(({ names }) => names[0])
-            .join(", ")}
+          description={`${ACCESS_HINT}Supported: ${supportedBrowserNames.join(", ")}`}
         />
       )}
       {/* A list item stays visible above the address and search items, an EmptyView would not. */}

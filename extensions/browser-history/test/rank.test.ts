@@ -61,6 +61,10 @@ test("asUrl", () => {
   assert.equal(asUrl("яндекс.рф"), "https://яндекс.рф");
   assert.equal(asUrl("cook rice"), undefined);
   assert.equal(asUrl("node"), undefined);
+  assert.equal(asUrl("node.js"), undefined);
+  assert.equal(asUrl("package.json"), undefined);
+  assert.equal(asUrl("docs.rs"), "https://docs.rs");
+  assert.equal(asUrl("https://node.js"), "https://node.js");
   assert.equal(asUrl("example.com?mode=preview"), "https://example.com?mode=preview");
   assert.equal(asUrl("example.com#section"), "https://example.com#section");
   assert.equal(asUrl("localhost?x=1"), "http://localhost?x=1");
@@ -74,4 +78,14 @@ test("typed path keeps its case: history /abc does not swallow /ABC", () => {
 test("typed address already in history is not offered twice", () => {
   const list = suggest("EXAMPLE.com/abc", [row("https://example.com/abc", "abc", 5)], S, NOW);
   assert.ok(!list.some((s) => s.kind === "url"));
+});
+
+test("ports of one host are different sites", () => {
+  const list = suggest(
+    "localh",
+    [row("http://localhost:3000/app", "My app", 100), row("http://localhost:8080/", "Admin", 1)],
+    S,
+    NOW,
+  );
+  assert.equal(list[0].url, "http://localhost:3000/");
 });

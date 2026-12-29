@@ -22,6 +22,12 @@ const SUBSTRING_MATCH = 10;
 
 const DAY_MS = 86_400_000;
 
+const MAX_HISTORY_SUGGESTIONS = 30;
+
+// Names like "node.js" read as addresses, but these are not top-level domains (unlike .py, .md or .sh).
+const FILE_NAME =
+  /^[^\s/:?#]+\.(js|jsx|mjs|cjs|ts|tsx|json|html|css|scss|php|cpp|java|sql|xml|yml|yaml|toml|csv|txt|log|pdf|png|jpg|exe)$/i;
+
 const withoutScheme = (url: string) => url.toLowerCase().replace(/^[a-z]+:\/\/(www\.)?/, "");
 
 function parseUrl(url: string): URL | undefined {
@@ -63,6 +69,7 @@ function matchLevel(query: string, row: HistoryRow): number {
 export function asUrl(query: string): string | undefined {
   if (/^[a-z][a-z0-9+.-]*:\/\/\S+$/i.test(query)) return query;
   if (/^(localhost|\d{1,3}(\.\d{1,3}){3})(:\d+)?([/?#]\S*)?$/i.test(query)) return `http://${query}`;
+  if (FILE_NAME.test(query)) return undefined;
   if (/^[^\s/.?#]+(\.[^\s/.?#]+)*\.\p{L}{2,}(:\d+)?([/?#]\S*)?$/u.test(query)) return `https://${query}`;
   return undefined;
 }
@@ -73,7 +80,7 @@ function withHomePages(rows: HistoryRow[]): HistoryRow[] {
   for (const row of rows) {
     const parsed = parseUrl(row.url);
     if (!parsed || !/^https?:$/.test(parsed.protocol)) continue;
-    const host = parsed.hostname.replace(/^www\./, "");
+    const host = parsed.host.replace(/^www\./, "");
     const homePage = homePages.get(host) ?? {
       url: `${parsed.protocol}//${parsed.host}/`,
       title: "",
@@ -108,15 +115,9 @@ function rank(query: string, rows: HistoryRow[], now: number): RankedRow[] {
 }
 
 /** Best guess first, so that a single Enter does the right thing. */
-export function suggest(
-  query: string,
-  rows: HistoryRow[],
-  searchUrlTemplate: string,
-  now = Date.now(),
-  limit = 30,
-): Suggestion[] {
+export function suggest(query: string, rows: HistoryRow[], searchUrlTemplate: string, now = Date.now()): Suggestion[] {
   const trimmedQuery = query.trim();
-  const ranked = rank(trimmedQuery, rows, now).slice(0, limit);
+  const ranked = rank(trimmedQuery, rows, now).slice(0, MAX_HISTORY_SUGGESTIONS);
   const history = ranked.map(({ suggestion }) => suggestion);
   if (!trimmedQuery) return history;
 

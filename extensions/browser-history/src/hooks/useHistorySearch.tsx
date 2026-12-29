@@ -1,7 +1,8 @@
 import { existsSync } from "fs";
 import { useSQL } from "@raycast/utils";
 import { HistoryEntry, HistoryQueryFunction, SearchResult, SupportedBrowsers } from "../interfaces";
-import { escapeLike, getHistoryDateColumn, getHistoryDbPath, getHistoryTable } from "../util";
+import { escapeLike } from "../sql";
+import { getHistoryDateColumn, getHistoryDbPath, getHistoryTable } from "../util";
 import { NotInstalledError } from "../components";
 
 const whereClauses = (tableTitle: string, terms: string[], tableUrl?: string) => {

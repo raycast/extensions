@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CHROMIUM_BROWSERS, detectBrowser, findProfile, getUserDataDirectory } from "../src/chromium.ts";
@@ -28,6 +28,18 @@ test("the browser with the most recently written history wins, whatever the orde
 
   assert.equal(detected?.browser.id, "Vivaldi");
   assert.equal(detected?.profile, join(userDataDirectory(home, "Vivaldi"), "Default"));
+});
+
+test("a folder without access is skipped", () => {
+  const home = createHome();
+  const directory = userDataDirectory(home, "Chrome");
+  createHistory(join(directory, "Default"), 100);
+  mkdirSync(join(directory, "Locked"), { mode: 0 });
+  try {
+    assert.equal(detectBrowser(home)?.profile, join(directory, "Default"));
+  } finally {
+    chmodSync(join(directory, "Locked"), 0o700);
+  }
 });
 
 test("no browser is detected without a history", () => {
