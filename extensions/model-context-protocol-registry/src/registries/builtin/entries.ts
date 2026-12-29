@@ -8,6 +8,19 @@ const METABRAIN_DB_PATH = join(homedir(), ".metabrain.db");
 
 export const OFFICIAL_ENTRIES: RegistryEntry[] = [
   {
+    name: "plinda",
+    title: "Plinda",
+    description:
+      "Check how ChatGPT, Claude, Gemini, Perplexity, Copilot, Grok, Meta AI, Google AI Overviews and Google AI Mode mention and cite a brand, see the competitors they name instead, track prompts and the sources AI answers cite, and find wrong claims about the brand. Official server run by Plinda. Hosted Streamable HTTP server at https://app.plinda.com/mcp with a direct HTTP connection in Raycast and an `mcp-remote` fallback for other clients; OAuth sign-in with the Plinda account (PKCE and dynamic client registration), no API key in the configuration. A free Plinda account is enough to start. Listing the tools and checking whether AI crawlers can read a site need no sign-in. Reads run right away; anything that touches a live website, an account, something public or money waits for a person to approve it in Plinda. Available in English and Spanish.",
+    icon: "https://plinda.com/assets/recursos/icono-180.png",
+    homepage: "https://plinda.com/en/mcp/",
+    configuration: {
+      command: "npx",
+      args: ["-y", "mcp-remote", "https://app.plinda.com/mcp"],
+    },
+    remoteUrl: "https://app.plinda.com/mcp",
+  },
+  {
     name: "exhibitview-legaltech-intelligence",
     title: "ExhibitView Legaltech Intelligence",
     description:
