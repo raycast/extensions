@@ -15,8 +15,8 @@ import {
   Toast,
   useNavigation,
 } from "@raycast/api";
-import { usePromise } from "@raycast/utils";
-import { useReducer, useRef, useState } from "react";
+import { useForm, usePromise } from "@raycast/utils";
+import { useReducer, useRef } from "react";
 import { arabicError, checkImport, type Entry, entries, latinError, saveEntry } from "./lib/dictionary.ts";
 import { Failure } from "./failure.tsx";
 import { showFailure } from "./lib/toast.ts";
@@ -61,90 +61,70 @@ interface FormProps {
 }
 
 function WordForm({ yomli, refresh, old }: FormProps & { old?: Entry }) {
-  const [errors, setErrors] = useState<{ latin?: string; arabic?: string }>({});
   const submit = useSubmit();
-  const title = old ? "Save Word" : "Add Word";
-
-  const save = ({ latin, arabic }: { latin: string; arabic: string }): Promise<void> =>
-    submit(async () => {
+  const { handleSubmit, itemProps } = useForm<{ latin: string; arabic: string }>({
+    initialValues: { latin: old?.latin ?? "", arabic: old?.arabic ?? "" },
+    validation: {
       // A key the engine made itself, like 3', may stay though it could not be typed in.
-      const found = {
-        latin: latin === old?.latin ? undefined : latinError(latin),
-        arabic: arabicError(arabic),
-      };
-      setErrors(found);
-      if (found.latin || found.arabic) return false;
-      return keep({ yomli, refresh }, "Word Saved", (engine) => saveEntry(engine, { latin, arabic }, old));
-    });
+      latin: (latin = "") => (latin === old?.latin ? undefined : latinError(latin)),
+      arabic: (arabic = "") => arabicError(arabic),
+    },
+    onSubmit: (entry) =>
+      submit(() => keep({ yomli, refresh }, "Word Saved", (engine) => saveEntry(engine, entry, old))),
+  });
 
   return (
     <Form
       actions={
         <ActionPanel>
-          <Action.SubmitForm title={title} onSubmit={save} />
+          <Action.SubmitForm title={old ? "Save Word" : "Add Word"} onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
-      <Form.TextField
-        id="latin"
-        title="Latin"
-        placeholder="7abibi"
-        defaultValue={old?.latin}
-        error={errors.latin}
-        onChange={() => setErrors(({ arabic }) => ({ arabic }))}
-      />
-      <Form.TextField
-        id="arabic"
-        title="Arabic"
-        placeholder="حبيبي"
-        defaultValue={old?.arabic}
-        error={errors.arabic}
-        onChange={() => setErrors(({ latin }) => ({ latin }))}
-      />
+      <Form.TextField title="Latin" placeholder="7abibi" {...itemProps.latin} />
+      <Form.TextField title="Arabic" placeholder="حبيبي" {...itemProps.arabic} />
     </Form>
   );
 }
 
 function ImportForm({ yomli, refresh }: FormProps) {
-  const [error, setError] = useState<string>();
   const submit = useSubmit();
 
-  const read = ({ files }: { files: string[] }): Promise<void> =>
-    submit(async () => {
-      const file = files[0];
-      setError(file ? undefined : "Choose a file");
-      if (!file) return false;
-      let json: string;
-      try {
-        json = await readFile(file, "utf8");
-      } catch (error) {
-        await showFailure("Could Not Read the File", error);
-        return false;
-      }
-      try {
-        checkImport(json);
-      } catch (error) {
-        await showFailure("This Is Not a Yomli Dictionary", error);
-        return false;
-      }
-      return keep({ yomli, refresh }, "Dictionary Imported", (engine) => engine.user.import(json));
-    });
+  const read = async (file: string): Promise<boolean> => {
+    let json: string;
+    try {
+      json = await readFile(file, "utf8");
+    } catch (error) {
+      await showFailure("Could Not Read the File", error);
+      return false;
+    }
+    try {
+      checkImport(json);
+    } catch (error) {
+      await showFailure("This Is Not a Yomli Dictionary", error);
+      return false;
+    }
+    return keep({ yomli, refresh }, "Dictionary Imported", (engine) => engine.user.import(json));
+  };
+  const { handleSubmit, itemProps } = useForm<{ files: string[] }>({
+    initialValues: { files: [] },
+    validation: { files: (files) => (files?.length ? undefined : "Choose a file") },
+    onSubmit: ({ files }) => submit(() => read(files[0]!)),
+  });
 
   return (
     <Form
       actions={
         <ActionPanel>
-          <Action.SubmitForm title="Import" onSubmit={read} />
+          <Action.SubmitForm title="Import" onSubmit={handleSubmit} />
         </ActionPanel>
       }
     >
       <Form.FilePicker
-        id="files"
         title="Dictionary File"
         allowMultipleSelection={false}
         canChooseDirectories={false}
-        error={error}
-        onChange={() => setError(undefined)}
+        {...itemProps.files}
       />
     </Form>
   );
