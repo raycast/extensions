@@ -185,7 +185,7 @@ export function ConnectView({ onConnected }: ConnectViewProps) {
             url={PRO_TRIAL_URL}
           />
           <Action.OpenInBrowser
-            title="Buy 500 Non-Expiring Credits ($9)"
+            title="Buy 500 Credits ($9 Once)"
             url={STARTER_PACK_URL}
           />
         </ActionPanel>
