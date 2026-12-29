@@ -35,8 +35,8 @@ export function useConnect() {
   return {
     isConnecting,
     connectSession: (session: string) => run(() => connectToSession(session), "Couldn't connect to session"),
-    connectWindow: (session: string, window: Window, sessionWindows: Window[]) =>
-      run(() => switchToWindow(session, window, sessionWindows), "Couldn't connect to window"),
+    connectWindow: (session: string, window: Window) =>
+      run(() => switchToWindow(session, window), "Couldn't connect to window"),
     createWindow: (session: string, name: string) =>
       run(() => connectToWindow(session, name, { create: true }), "Couldn't connect to window"),
   };
@@ -151,7 +151,7 @@ export function WindowList({ session }: { session: string }) {
           <WindowItem
             key={window.Index}
             window={window}
-            onConnect={() => connectWindow(session, window, windows)}
+            onConnect={() => connectWindow(session, window)}
             refreshAction={refreshAction}
           />
         ))}

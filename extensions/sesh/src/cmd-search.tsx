@@ -124,7 +124,7 @@ export default function SearchCommand() {
         <SessionWindowsSection
           key={session.name}
           session={session}
-          onConnect={(window) => connectWindow(session.name, window, session.windows)}
+          onConnect={(window) => connectWindow(session.name, window)}
           refreshAction={refreshAction}
         />
       ))}

@@ -126,41 +126,10 @@ export async function connectToWindow(session: string, name: string, { create = 
   ]);
 }
 
-async function rexFocus(session: string, index: number): Promise<void> {
-  // rex focus N selects the Nth window, numbered from 1 like sesh's Index
-  const focus = (name: string) => ["focus", "--session", name, String(index)];
-  try {
-    // local session names can contain @, so try the whole name before <session>@<host>
-    await runOrReject("rex", focus(session));
-  } catch (localError) {
-    const at = session.lastIndexOf("@");
-    if (at <= 0) {
-      throw localError;
-    }
-    await runOrReject("rex", ["--server", session.slice(at + 1), ...focus(session.slice(0, at))]);
-  }
-}
-
-export async function selectWindow(session: string, index: number): Promise<void> {
-  try {
-    // the = prefix makes tmux match the session name exactly
-    await runOrReject("tmux", ["select-window", "-t", `=${session}:${index}`]);
-  } catch (tmuxError) {
-    // sesh doesn't say which multiplexer a session is in
-    await rexFocus(session, index).catch(() => {
-      throw tmuxError;
-    });
-  }
-}
-
-export async function switchToWindow(session: string, window: Window, sessionWindows: Window[]) {
-  // sesh picks the lowest-indexed window when names repeat, target duplicates by index
-  if (sessionWindows.filter((w) => w.Name === window.Name).length > 1) {
-    await selectWindow(session, window.Index);
-    await connectToSession(session);
-  } else {
-    await connectToWindow(session, window.Name);
-  }
+// "session:N" focuses window N on any multiplexer, numbered like Window.Index, so windows
+// that share a name are told apart
+export async function switchToWindow(session: string, window: Window): Promise<void> {
+  await connectToSession(`${session}:${window.Index}`);
 }
 
 export type WorktreeSource = "browser" | "clipboard";
