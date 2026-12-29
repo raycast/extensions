@@ -3,6 +3,14 @@ import { CliMissingError, INSTALL_HINT, NotRunningError, thumbnail, watchUrl } f
 import { describeError, EMBER, openSetRadioApp, sr, titleOf } from "../lib/setradio";
 import { useStation } from "../lib/station";
 
+/** The widget clips long titles, and the channel is already on the second line: drop it from the title. */
+function shortTitle(title: string, channel?: string): string {
+  if (!channel) return title;
+  const esc = channel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const short = title.replace(new RegExp(`^\\s*${esc}\\s*[-–—:|•]\\s*`, "i"), "").trim();
+  return short || title;
+}
+
 export default function NowPlaying() {
   const st = useStation({ pollMs: 5000, queueLimit: 1 });
   const s = st.status;
@@ -72,10 +80,10 @@ export default function NowPlaying() {
       media={
         s && cur
           ? {
-              title: titleOf(cur),
-              artist: [cur.channel, `${s.cached_hours} h cached`].filter(Boolean).join(" · "),
+              title: shortTitle(titleOf(cur), cur.channel),
+              artist: cur.channel,
               artwork: { source: thumbnail(cur.id), fallback: "extension-icon.png" },
-              duration: cur.duration_s,
+              // No duration: sets run for hours, so the progress bar only wastes space.
               position: cur.position_s,
               observedAt: st.observedAt,
               isPlaying: s.playing,

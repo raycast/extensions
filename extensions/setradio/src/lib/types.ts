@@ -11,6 +11,8 @@ export interface Track {
 export interface CurrentTrack extends Track {
   position_s: number;
   loved: boolean;
+  /** Present when the set has a tracklist. */
+  song?: { name: string; start_s: number };
 }
 
 export interface QueueItem extends Track {
@@ -40,6 +42,25 @@ export interface Why extends Track {
   rules: string[];
   verdict: string;
   state: string;
+}
+
+export interface Song {
+  name: string;
+  saved: boolean;
+  plays: number;
+  set_id: string;
+  set_title: string;
+  position_s: number;
+  listen: string;
+  beatport?: string;
+  bandcamp?: string;
+  apple_music?: string;
+}
+
+export interface SaveResult {
+  song?: string;
+  position_s: number;
+  set: Track;
 }
 
 export interface LoveResult {
@@ -82,6 +103,8 @@ export interface Results {
   seek: Status;
   refill: Status;
   love: LoveResult;
+  save: SaveResult;
+  songs: Song[];
   ban: BanResult;
   next: NextResult;
   playnow: NextResult;

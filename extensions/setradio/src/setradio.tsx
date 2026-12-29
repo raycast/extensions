@@ -1,5 +1,5 @@
 import { Action, ActionPanel, Alert, Color, confirmAlert, Detail, Icon, Image, Keyboard, List } from "@raycast/api";
-import { showFailureToast, useCachedPromise, usePromise } from "@raycast/utils";
+import { showFailureToast, useCachedPromise, useCachedState, usePromise } from "@raycast/utils";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { useEffect, useRef, useState } from "react";
@@ -88,7 +88,8 @@ function useLivePosition(status?: Status): number | undefined {
 }
 
 export default function Command() {
-  const [showDetail, setShowDetail] = useState(false);
+  // On by default (big artwork and the full title); ⌘Y toggles and the choice is remembered.
+  const [showDetail, setShowDetail] = useCachedState("showDetail", true);
   const [selected, setSelected] = useState<string | undefined>();
 
   // Polled: no failure toast every 5 s; the error states below explain it instead.

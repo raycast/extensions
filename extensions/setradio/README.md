@@ -20,6 +20,8 @@ If yours is elsewhere, set **setradio CLI Path** in the extension preferences.
 | **Search Sets** | Search YouTube for DJ sets. ⏎ play next, ⌘⏎ play now, ⌥⏎ steer the station. |
 | **Toggle Play/Pause** | Play or pause. |
 | **Skip** | Next set. |
+| **Save This Song** | Save the song playing now to your library. |
+| **Songs** | Songs you heard and saved, with Beatport, Bandcamp and Apple Music links. |
 | **Love Current Set** | Make the current set a strong seed. |
 | **Not for Me** | Ban the current set and skip it. |
 | **Jump Forward / Back 5 Minutes** | Seek in the current set. |

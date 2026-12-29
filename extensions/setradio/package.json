@@ -39,6 +39,20 @@
       "mode": "no-view"
     },
     {
+      "name": "save-song",
+      "title": "Save This Song",
+      "subtitle": "SetRadio",
+      "description": "Save the song playing now to your library.",
+      "mode": "no-view"
+    },
+    {
+      "name": "songs",
+      "title": "Songs",
+      "subtitle": "SetRadio",
+      "description": "The songs you heard and saved, with links to Beatport, Bandcamp and Apple Music.",
+      "mode": "view"
+    },
+    {
       "name": "love",
       "title": "Love Current Set",
       "subtitle": "SetRadio",
