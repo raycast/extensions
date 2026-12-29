@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.5.5] - {PR_MERGE_DATE}
+## [1.5.5] - 2026-12-29
 
 - New "Device Approval" command: when the Admin Console enables Device Approval, joining-but-unauthorized devices surface as an approval queue — review each in full detail and approve it from Raycast through the same API the Admin Console uses (respects the extension's Write Protection default). Denying or removing a device stays in the Admin Console, since the Tailscale API's single-device delete isn't available through `tscli`.
 - First-run setup guard: when `tscli` is missing, points to a bad path, or is unauthenticated, the affected commands and the menu bar now open a guided checklist instead of a raw CLI error — copyable install/upgrade/credential commands (including the correct Homebrew tap), a Re-detect button, a jump to extension preferences, and links to this extension's setup guide and the tscli README. The tscli version baseline (≥ 0.12.0) is verified by **Run Doctor**. Widgets and the menu bar point cold-start users to the same guide.
